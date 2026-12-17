@@ -61,6 +61,8 @@ export type ComposerState = {
   only?: ComposerSurface;
   expect: {
     parts: readonly ComposerPart[];
+    /** The photos waiting sit in a row at the top of the box. */
+    uploads?: true;
     /** The box's parts start to end on each surface (stacked: the field first). */
     box: Record<ComposerSurface, readonly ComposerBoxPart[]>;
     /** The phone's shape; web's is always one row. */
@@ -244,7 +246,8 @@ export const COMPOSER_STATES: readonly ComposerState[] = [
     "photo uploading",
     { text: W.typed, files: 1, uploading: true },
     {
-      parts: ["staged", "box"],
+      parts: ["box"],
+      uploads: true,
       box: {
         web: ["plus", "field", "send"],
         phone: ["field", "plus", "mic", "send"],

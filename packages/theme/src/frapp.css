@@ -232,6 +232,9 @@
   --spacing-composer-field-max: 146px;
   --spacing-composer-row-gap: 4px;
   --spacing-composer-lines: 8px;
+  --spacing-composer-upload-tile: 64px;
+  --spacing-composer-upload-gap: 8px;
+  --spacing-composer-upload-ring: 28px;
 
   /* Radius */
   --radius-pane: 20px;

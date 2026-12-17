@@ -102,7 +102,7 @@ export function MessageFiles({
   }
   const mine = new Map<string, LocalPhoto>();
   for (const photo of localPhotos ?? []) {
-    if (photo.match) mine.set(photo.match, photo);
+    mine.set(photo.match, photo);
   }
   const photos = data.filter((file) => isViewableImage(file.content_type));
   const files = data.filter((file) => !isViewableImage(file.content_type));

@@ -15,10 +15,10 @@ export interface LocalPhoto {
   height: number | null;
   /**
    * `filename|byte_size` of the claim this photo became, matched against the
-   * server's attachment rows once they load. Null while the upload is still
-   * running, when the pending row only needs the picture.
+   * server's attachment rows once they load. A message goes only once its
+   * photos are in (#8179), so every one has its claim.
    */
-  match: string | null;
+  match: string;
 }
 
 const byMessage = new Map<string, LocalPhoto[]>();
@@ -37,22 +37,6 @@ export function rememberLocalPhotos(
     if (oldest === undefined) break;
     byMessage.delete(oldest);
   }
-}
-
-/** Fill in each photo's server match once its claim is known. */
-export function matchLocalPhotos(
-  clientMessageId: string,
-  matches: (string | null)[],
-): void {
-  const photos = byMessage.get(clientMessageId);
-  if (!photos) return;
-  byMessage.set(
-    clientMessageId,
-    photos.map((photo, index) => ({
-      ...photo,
-      match: matches[index] ?? photo.match,
-    })),
-  );
 }
 
 export function forgetLocalPhotos(clientMessageId: string): void {

@@ -197,7 +197,6 @@ import { forgetCreateDrafts, keepCreateDraft } from "@repo/hooks/create-drafts";
 import { screenText } from "@/test/screen-text";
 import {
   composerAnatomy,
-  opacity,
   radius,
   sendCorner,
   size,
@@ -223,7 +222,7 @@ import {
   useComposerAttach,
   useThreadGifAttach,
 } from "./composer-attach";
-import { stagedPhotoName } from "./staged-photos";
+import { uploadName } from "./composer-uploads";
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 
 function photo(
@@ -236,6 +235,7 @@ function photo(
     width: 100,
     height: 100,
     status,
+    progress: status === "ready" ? 1 : 0.4,
     attachment: null,
     reason: status === "failed" ? "It didn't upload." : null,
   };
@@ -638,11 +638,22 @@ describe("the composer's plus on the phone", () => {
     expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(0);
   });
 
-  it("shows the photos waiting above the field, each with its own remove", async () => {
+  it("shows the photos waiting inside the box, each with its own remove (#8179)", async () => {
     const attach = attachOf({ photos: [photo("p1"), photo("p2")] });
     await draw({ attach });
-    expect(byLabel(stagedPhotoName(0))).toHaveLength(1);
-    await press(COMPOSER_WORDS.removeFile(stagedPhotoName(1)));
+    const bar = tree!.root.find(
+      (node) =>
+        typeof node.type === "string" && node.props.testID === "composer-bar",
+    );
+    expect(
+      bar.findAll((node) => node.props.testID === "composer-uploads").length,
+    ).toBeGreaterThan(0);
+    // No card of their own over the box.
+    expect(
+      tree!.root.findAll((node) => node.props.testID === "composer-over"),
+    ).toHaveLength(0);
+    expect(byLabel(uploadName(0))).toHaveLength(1);
+    await press(COMPOSER_WORDS.removeFile(uploadName(1)));
     expect(attach.removePhoto).toHaveBeenCalledWith("p2");
   });
 
@@ -651,11 +662,17 @@ describe("the composer's plus on the phone", () => {
     expect(sendButton().props.disabled).toBeFalsy();
 
     await draw({ attach: attachOf({ photos: [photo("p1", "uploading")] }) });
-    const [going] = byLabel(COMPOSER_WORDS.uploading(stagedPhotoName(0)));
-    // Dim in place while it goes up, with no spinner (P4.2).
-    expect(going!.props.style).toEqual(
-      expect.arrayContaining([{ opacity: opacity.away }]),
-    );
+    const [going] = byLabel(COMPOSER_WORDS.uploading(uploadName(0)));
+    // Grey, with a ring that fills with what has gone up (#8179).
+    expect(going!.props.accessibilityValue).toEqual({
+      min: 0,
+      max: 100,
+      now: 40,
+    });
+    expect(
+      going!.findAll((node) => node.props.testID === "composer-upload-ring")
+        .length,
+    ).toBeGreaterThan(0);
     // Grey, and a press says why over the box (#7626, as web's).
     expect(sendButton().props.accessibilityState.disabled).toBe(true);
     expect(sendButton().props.accessibilityHint).toBe(
@@ -668,7 +685,7 @@ describe("the composer's plus on the phone", () => {
   it("tries a photo that didn't upload again on a tap", async () => {
     const attach = attachOf({ photos: [photo("p1", "failed")] });
     await draw({ attach });
-    const name = COMPOSER_WORDS.uploadFailed(stagedPhotoName(0));
+    const name = COMPOSER_WORDS.uploadFailed(uploadName(0));
     expect(byLabel(name)[0]!.props.accessibilityHint).toBe("It didn't upload.");
     await press(name);
     expect(attach.retryPhoto).toHaveBeenCalledWith("p1");
@@ -855,7 +872,7 @@ describe("what the plus adds (useComposerAttach)", () => {
     const staged = vi.mocked(chat.addPhotos).mock.calls[0]![0];
     expect(staged).toHaveLength(1);
     expect(staged[0]).toMatchObject({ previewUri: "file:///a.jpg" });
-    await staged[0]!.upload();
+    await staged[0]!.upload(() => undefined);
     expect(state.uploads).toEqual([{ channelId: "ch1", uri: "file:///a.jpg" }]);
   });
 
@@ -1068,7 +1085,7 @@ describe("a message waiting to be forwarded on the phone", () => {
     const attach = attachOf({ photos: [photo("a", "uploading")] });
     await draw({ attach });
     expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(0);
-    expect(byLabel(COMPOSER_WORDS.uploading(stagedPhotoName(0)))).toHaveLength(
+    expect(byLabel(COMPOSER_WORDS.uploading(uploadName(0)))).toHaveLength(
       0,
     );
     // A photo still going up doesn't hold a forward, which carries none.
@@ -1695,7 +1712,6 @@ describe("the phone's composer against the shared composer states", () => {
       const parts = [
         "drop",
         "error",
-        "staged",
         "target",
         "status",
         "dictated",
@@ -1704,6 +1720,15 @@ describe("the phone's composer against the shared composer states", () => {
       expect(inOrder(parts.map((part) => `composer-${part}`))).toEqual(
         s.expect.parts.map((part) => `composer-${part}`),
       );
+      // The photos waiting sit inside the box, over the words (#8179).
+      const bar = tree!.root.find(
+        (node) =>
+          typeof node.type === "string" && node.props.testID === "composer-bar",
+      );
+      expect(
+        bar.findAll((node) => node.props.testID === "composer-uploads").length >
+          0,
+      ).toBe(s.expect.uploads ?? false);
       const box = {
         plus: "composer-plus",
         field: "composer-field",

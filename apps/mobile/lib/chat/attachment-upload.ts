@@ -50,7 +50,7 @@ import {
  * return value is a *claim* and not a file. A send can go up while its photos
  * still upload (the optimistic row waits on the claims, `use-chat-channel.ts`),
  * but nothing reaches the outbox or the server without them. Removing an
- * uploaded photo from the tray drops the claim, not the object, and an
+ * uploaded photo from the composer drops the claim, not the object, and an
  * abandoned composer leaves the object unreferenced. Nothing collects an upload that no message ever claimed, so it
  * stays there as an orphan until #2197's sweep exists. Web took this trade
  * deliberately (`composer.tsx`, "Files uploaded and waiting to be claimed by
@@ -778,6 +778,8 @@ async function uploadPickedImageUntracked(
    * pick passes its own, since "that photo" misnames a PDF.
    */
   failedCopy: string = UPLOAD_FAILED,
+  /** Told how much of the image has gone up, 0 to 1, as it goes. */
+  onProgress?: UploadProgress,
 ): Promise<Exclude<ImageUploadResult, { status: "cancelled" }>> {
   try {
     const ticket = await requestUploadUrl({
@@ -794,7 +796,7 @@ async function uploadPickedImageUntracked(
     // Both PUTs at once: the preview is a fraction of the original's bytes,
     // so it adds next to nothing to the wait.
     const [ok, previewOk] = await Promise.all([
-      putFile(signedUrl, image.uri, image.contentType),
+      putFile(signedUrl, image.uri, image.contentType, onProgress),
       previewTicket && previewUri
         ? putFile(previewTicket.signedUrl, previewUri, "image/jpeg").catch(
             () => false,
@@ -835,17 +837,25 @@ export function uploadPickedImage(
   return trackUpload(() => uploadPickedImageUntracked(...args));
 }
 
-/** PUT the file at `uri` to a signed upload URL; true on a 2xx. */
+/** How much of an upload has gone up, from 0 to 1. */
+export type UploadProgress = (sent: number) => void;
+
+/**
+ * PUT the file at `uri` to a signed upload URL; true on a 2xx. With
+ * `onProgress`, it is told the share of the bytes sent as they go (the
+ * composer's ring, #8179).
+ */
 async function putFile(
   signedUrl: string,
   uri: string,
   contentType: string,
+  onProgress?: UploadProgress,
 ): Promise<boolean> {
   // `useUploadSignedUrl` in `@repo/hooks` is not reachable from here: it
   // PUTs a DOM `File`, which React Native has no equivalent of for a
   // `file://` URI. `uploadAsync` with BINARY_CONTENT is the same request
   // — raw bytes, one Content-Type header — made from a URI instead.
-  const response = await FileSystem.uploadAsync(signedUrl, uri, {
+  const options: FileSystem.FileSystemUploadOptions = {
     httpMethod: "PUT",
     uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
     headers: { "Content-Type": contentType },
@@ -854,11 +864,24 @@ async function putFile(
     // to survive the app being suspended, not to be quick, and it added
     // seconds to every upload while the member watched. The trade: a
     // foreground task stops if the app is suspended mid-PUT, and the caller
-    // reports a failure the member can retry (s12's pending row does). With
+    // reports a failure the member can retry (the photo's tile does). With
     // photos shrunk first (`PHOTO_MAX_EDGE`) a PUT is a second or two.
     sessionType: FileSystem.FileSystemSessionType.FOREGROUND,
-  });
-  return response.status >= 200 && response.status < 300;
+  };
+  const response = onProgress
+    ? // The same request as a task, whose events say how far it has got.
+      await FileSystem.createUploadTask(signedUrl, uri, options, (data) => {
+        if (data.totalBytesExpectedToSend > 0) {
+          onProgress(data.totalBytesSent / data.totalBytesExpectedToSend);
+        }
+      }).uploadAsync()
+    : await FileSystem.uploadAsync(signedUrl, uri, options);
+  return (
+    response !== null &&
+    response !== undefined &&
+    response.status >= 200 &&
+    response.status < 300
+  );
 }
 
 /** How a pick, upload and confirm ended. */
@@ -920,10 +943,10 @@ const CHAT_COPY: ImagePickOptions["copy"] = {
 /**
  * A photo the member picked for chat, still only on the device.
  *
- * `previewUri` is the picker's own file, which the composer tray and the
+ * `previewUri` is the picker's own file, which the composer and the
  * sender's own message draw at once. Nothing is transcoded, shrunk or
  * uploaded yet: that is {@link uploadChatPhoto}, run in the background so
- * the tray shows the picture the moment the picker closes.
+ * the composer shows the picture the moment the picker closes.
  */
 export interface PickedChatPhoto {
   previewUri: string;
@@ -940,7 +963,7 @@ export type ChatPhotoPickResult =
 
 /**
  * Open the library for up to `limit` photos. Never throws. Uploads nothing:
- * a photo removed from the tray before its upload starts costs no request.
+ * a photo removed from the composer before its upload starts costs no request.
  */
 export async function pickChatPhotos(
   limit: number = CHAT_PHOTO_LIMIT,
@@ -975,7 +998,7 @@ function chatPhotoOf(asset: LibraryAsset): PickedChatPhoto {
 }
 
 /**
- * Take one photo with the camera for the composer's tray (#6464): the
+ * Take one photo with the camera for the composer (#6464): the
  * camera's {@link pickChatPhotos}. Uploads nothing; never throws.
  */
 export async function takeChatPhoto(): Promise<ChatPhotoTakeResult> {
@@ -991,7 +1014,7 @@ export async function takeChatPhoto(): Promise<ChatPhotoTakeResult> {
 /**
  * Where the phone notes that chat's camera is open, and for which channel, so
  * a shot Android strands by closing Frapp behind the camera (low memory, or
- * "Don't keep activities") goes back to that channel's tray and nowhere else.
+ * "Don't keep activities") goes back to that channel's composer and nowhere else.
  * The picker's pending slot is one for the whole app: a stranded album, task
  * or profile pick lands there too, and without this note it would be taken
  * for chat's. Kept in storage because the process that wrote it is gone.
@@ -1028,7 +1051,7 @@ async function clearCameraNote(storage: CameraNoteStorage): Promise<void> {
 }
 
 /**
- * Take one photo for `channelId`'s tray: {@link takeChatPhoto}, noting the
+ * Take one photo for `channelId`'s composer: {@link takeChatPhoto}, noting the
  * channel while the camera is up so {@link recoverChatPhotos} can return a
  * shot Android stranded to it.
  */
@@ -1082,12 +1105,14 @@ export async function recoverChatPhotos(
 /**
  * Prepare one picked photo (transcode or shrink, then gate) and PUT it to a
  * signed URL minted for `channelId`, returning the claim a send carries.
- * Never throws: every failure is a sentence for the tray.
+ * Never throws: every failure is a sentence for the photo's tile.
  */
 export async function uploadChatPhoto(
   channelId: string,
   photo: PickedChatPhoto,
   requestUploadUrl: RequestUploadUrl,
+  /** Told how much of the photo has gone up, 0 to 1, for its ring. */
+  onProgress?: UploadProgress,
 ): Promise<AttachmentPickResult> {
   let prepared: Awaited<ReturnType<typeof preparePickedAsset>>;
   try {
@@ -1110,6 +1135,8 @@ export async function uploadChatPhoto(
     prepared.image,
     (body) => requestUploadUrl({ id: channelId, body }),
     described.previewUri,
+    undefined,
+    onProgress,
   );
   if (result.status !== "uploaded") return result;
   return {

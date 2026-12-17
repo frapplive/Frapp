@@ -48,7 +48,7 @@ export type ComposerCreate = {
 
 /**
  * What the composer's plus adds to a message (#6995, step 4g): the photos
- * waiting above the field, the GIF picker, and the forms (4g2). Handed to
+ * waiting in the box (#8179), the GIF picker, and the forms (4g2). Handed to
  * `Composer` as `attach`; a composer without it draws no plus.
  */
 export type ComposerAttach = {
@@ -68,7 +68,7 @@ export type ComposerAttach = {
   removePhoto: (key: string) => void;
   retryPhoto: (key: string) => void;
   /**
-   * Opens the camera for one photo, which waits in the tray like a picked
+   * Opens the camera for one photo, which waits in the box like a picked
    * one and goes with the next send (#6503, Paul's picks: never sent on
    * its own); `null` where the composer takes no photos.
    */
@@ -144,7 +144,8 @@ export function useComposerAttach(
           previewUri: photo.previewUri,
           width: photo.width,
           height: photo.height,
-          upload: () => uploadChatPhoto(channelId, photo, requestUrl),
+          upload: (onProgress) =>
+            uploadChatPhoto(channelId, photo, requestUrl, onProgress),
         })),
       ),
     [addPhotos, channelId, requestUrl],
@@ -181,9 +182,9 @@ export function useComposerAttach(
     [open, channelId],
   );
   // A shot Android stranded by closing Frapp behind the camera comes back
-  // to this channel's tray, unsent, as today's thread brings it back
+  // to this channel's composer, unsent, as today's thread brings it back
   // (`recoverChatPhotos` takes only this channel's own shot), while the
-  // tray has room for it. The refs keep it one function for the channel,
+  // message has room for it. The refs keep it one function for the channel,
   // so the composer asks once as it mounts.
   const stageRef = useRef(stage);
   const roomRef = useRef(room);

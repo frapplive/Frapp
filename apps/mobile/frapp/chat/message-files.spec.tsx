@@ -231,7 +231,7 @@ describe("a message's photos and files on the phone (#7570)", () => {
 
   it("draws the sender's own photos from the phone while the message sends", () => {
     rememberLocalPhotos("c1", [
-      { uri: "file:///a.jpg", width: 400, height: 300, match: null },
+      { uri: "file:///a.jpg", width: 400, height: 300, match: "a.jpg|1" },
     ]);
     const drawn = draw(
       message({ attachment_count: 1, _status: "pending" } as never),

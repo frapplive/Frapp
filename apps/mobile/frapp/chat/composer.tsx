@@ -93,7 +93,7 @@ import { GifPicker } from "./gif-picker";
 import { MentionList } from "./mention-list";
 import { minutesSendFailureBody } from "@repo/hooks/minutes-send";
 import { SendLaterSheets, type SendLaterStep } from "./send-later";
-import { StagedPhotos } from "./staged-photos";
+import { ComposerUploads } from "./composer-uploads";
 import { type ComposerMentions, useMentionList } from "./use-mention-list";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 
@@ -164,9 +164,10 @@ export type ComposerSend = {
  *
  * The plus at the field's start (#6995, step 4g; R6Phones, "The plus,
  * pressed") opens a small menu over it, not a sheet: Photo and GIF, in
- * web's order and words. Photos wait above the field, going up at once,
- * and Send waits for them, as on web; a GIF opens its own sheet and sends
- * as its own message. Poll, Event and Task follow (#7037 and #7090,
+ * web's order and words. Photos wait inside the box over the words (#8179;
+ * Paul, 2026-12-17), each going up at once, grey with a ring that fills
+ * as it goes, and Send waits for them, as on web; a GIF opens its own
+ * sheet and sends as its own message. Poll, Event and Task follow (#7037 and #7090,
  * steps 4g2 and 4g3), by the shared `plusMenuModel`: greyed with its
  * reason, or marked "Draft" while its form keeps one, and opening its form
  * pushed over the conversation. Where a GIF is all the plus holds (a thread's reply), the
@@ -211,8 +212,8 @@ export type ComposerSend = {
  * 2026-12-10, after Slack's phone composer): the field on top and, under
  * it, the plus at the start and the camera, the mic and Send at the end.
  * The model decides the shape (focus, more than one line, a reply, edit,
- * forward or minutes over the field, or staged photos); the field keeps its place in one keyed row that
- * wraps, so it never remounts and keeps its focus as the box changes. The
+ * forward or minutes over the field, or photos waiting in the box); the
+ * field keeps its place in one keyed row that wraps, so it never remounts and keeps its focus as the box changes. The
  * change animates unless the member asked their phone for less motion; the
  * timeline is inverted, so a taller box lifts it from the foot and the
  * newest message stays where it was.
@@ -222,7 +223,7 @@ export type ComposerSend = {
  * heard and Done; Done lands them in the field, tidied where the screen
  * allows (never in a direct conversation), with an Original chip over the
  * box that puts back what was said. The camera (#6503) sits beside it while
- * nothing is written and takes one photo into the tray, which waits there
+ * nothing is written and takes one photo into the box, which waits there
  * to be sent like a picked one.
  *
  * A new message's composer (#6989) says what its send still `needs`
@@ -238,7 +239,7 @@ export type ComposerSend = {
  * and their picks clear as the request goes and Send waits for the answer;
  * they come back if it fails while the box is still empty, and a failure
  * after the composer has gone is a toast with the words
- * (`scheduleFromComposer`). The photos leave the tray and a reply strip
+ * (`scheduleFromComposer`). The photos leave the box and a reply strip
  * goes once it is scheduled.
  *
  * A role picked from the `@` list is held by its saved id (#7614) and goes
@@ -463,7 +464,7 @@ export function Composer({
   });
   const phase = voice.dictation.phase;
   const dictating = phase !== "idle";
-  // A shot Android stranded behind the camera comes back to the tray as
+  // A shot Android stranded behind the camera comes back to the box as
   // the composer opens: only where the member can write (#6503).
   const recoverShot = attach?.recoverShot ?? null;
   useEffect(() => {
@@ -492,7 +493,7 @@ export function Composer({
   const plusButton = useRef<View>(null);
   const [plusAt, setPlusAt] = useState<MenuPoint | null>(null);
   const [pickingGif, setPickingGif] = useState(false);
-  // Photos wait above the field, kept while editing or forwarding and drawn
+  // Photos wait in the box, kept while editing or forwarding and drawn
   // again after; the model leaves them out of an edit or a forward.
   const staged = attach?.photos ?? [];
   // The forms' rows, by the shared model, as web's composer builds them.
@@ -811,7 +812,7 @@ export function Composer({
       words: shown,
       say: (line) => setHeld(line === null ? null : { of, line }),
       // The words and their picks clear on the press; the photos leave the
-      // tray only once it is scheduled, as today's phone does, and Send
+      // box only once it is scheduled, as today's phone does, and Send
       // waits meanwhile so they can't go twice.
       clear: () => {
         setSaid(null);
@@ -1096,10 +1097,23 @@ export function Composer({
   // stays first in the top row in both shapes, so it is never remounted.
   // Under the words: the plus (or dictation's cancel) at the start, the
   // rest at the end, as Claude's app draws it.
+  // The photos waiting sit at the top of the box, over the words (#8179),
+  // in their own keyed row, so the words row never remounts as they come
+  // and go.
+  const uploads =
+    model.uploads && attach ? (
+      <ComposerUploads
+        key="uploads"
+        photos={photos}
+        onRemove={attach.removePhoto}
+        onRetry={attach.retryPhoto}
+      />
+    ) : null;
   const drawBox = () => {
     // Always a list, so the top row is the same element in both shapes.
     if (model.rows === null) {
       return [
+        uploads,
         <View key="top" style={styles.row} testID="composer-row">
           {model.box.map((part) => boxParts[part])}
         </View>,
@@ -1109,6 +1123,7 @@ export function Composer({
     const lead = tools[0] === "plus" || tools[0] === "cancel" ? 1 : 0;
     const level = tools.includes("level");
     return [
+      uploads,
       <View key="top" style={styles.row} testID="composer-row">
         {model.rows.words.map((part) => boxParts[part])}
       </View>,
@@ -1134,15 +1149,6 @@ export function Composer({
         {error}
       </Text>
     ),
-    staged: attach ? (
-      <View key="staged" testID="composer-staged">
-        <StagedPhotos
-          photos={photos}
-          onRemove={attach.removePhoto}
-          onRetry={attach.retryPhoto}
-        />
-      </View>
-    ) : null,
     target: target ? (
       <View key="target" style={styles.target} testID="composer-target">
         <View style={styles.targetWords}>

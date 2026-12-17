@@ -19,7 +19,7 @@ import type { ComposerTarget } from "./composer-target";
 export type ComposerInput = {
   /** What the field holds: the draft, or the message being edited. */
   text: string;
-  /** Photos and files waiting above the field (all of them, not just ready ones). */
+  /** Photos and files waiting in the box (all of them, not just ready ones). */
   files: number;
   /** Whether one of those is still going up. */
   uploading: boolean;
@@ -111,7 +111,7 @@ export type ComposerInput = {
  * `@` and `+` list floats over the box and is not one of them.
  */
 export type ComposerPart =
-  "drop" | "error" | "staged" | "target" | "status" | "dictated" | "box";
+  "drop" | "error" | "target" | "status" | "dictated" | "box";
 
 /**
  * The parts inside the box, start to end. Web adds its emoji button before
@@ -172,6 +172,13 @@ export type ComposerModel = {
    */
   status: readonly string[];
   parts: readonly ComposerPart[];
+  /**
+   * The photos and files waiting for this send sit inside the box, in a
+   * row over the words (Paul, 2026-12-17, after ChatGPT's, Gemini's and X's
+   * composers): never a card of their own over it. Each is grey with a ring
+   * that fills as it goes up, and Send stays grey until every one is in.
+   */
+  uploads: boolean;
   shape: ComposerShape;
   /**
    * The box's parts start to end. Stacked, the field (or, dictating, the
@@ -251,7 +258,6 @@ export function composerModel(input: ComposerInput): ComposerModel {
   const parts: ComposerPart[] = [];
   if (input.dragging && adds && input.adds.photos) parts.push("drop");
   if (input.error) parts.push("error");
-  if (files > 0) parts.push("staged");
   if (input.target) parts.push("target");
   if (status.length > 0) parts.push("status");
   if (input.dictated && !dictating) parts.push("dictated");
@@ -284,7 +290,7 @@ export function composerModel(input: ComposerInput): ComposerModel {
   ];
   // Two rows while the member writes or dictates, or once the words run
   // past one line, a reply, edit, forward or minutes over the field, or
-  // staged photos; one row at rest. A line of status or a dictation notice
+  // photos waiting in the box; one row at rest. A line of status or a dictation notice
   // doesn't stack it, and neither does an empty field's placeholder. Focus,
   // not the keyboard: a hardware keyboard never raises the soft one.
   const wrote = input.text.length > 0;
@@ -328,6 +334,7 @@ export function composerModel(input: ComposerInput): ComposerModel {
     },
     status,
     parts,
+    uploads: files > 0,
     shape: stacked ? "stacked" : "row",
     box,
     rows: stacked
