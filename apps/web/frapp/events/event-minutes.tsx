@@ -3,9 +3,11 @@
 import type { EventMinutes as EventMinutesData } from "@repo/hooks/event-minutes";
 import { MINUTES_PAGE_COPY } from "@repo/validation";
 import { ErrorCard } from "../ui/states";
-import type { SuggestionFormSeed } from "../tasks/task-form";
 import { MinutesNotYet, type MinutesEvent } from "./minutes-not-yet";
-import { SuggestedTaskCard } from "./suggested-task-card";
+import {
+  SuggestedTaskCard,
+  type SuggestionOpening,
+} from "./suggested-task-card";
 
 /**
  * The minutes' place above an event's tabs (#7280, agreed with #7281): the
@@ -22,8 +24,8 @@ export function EventMinutes({
 }: {
   minutes: EventMinutesData;
   event: MinutesEvent;
-  /** A suggested task's Change before creating: the page opens the form. */
-  onChangeSuggestion: (seed: SuggestionFormSeed) => void;
+  /** A suggested task's Change before creating or Create event: the page opens the form. */
+  onChangeSuggestion: (opening: SuggestionOpening) => void;
   /** The head's Start minutes starts them while it is on: no start card. */
   startElsewhere?: boolean;
 }) {
@@ -41,9 +43,6 @@ export function EventMinutes({
     return <MinutesNotYet event={event} startElsewhere={startElsewhere} />;
   }
   return minutes.status === "posted" ? (
-    <SuggestedTaskCard
-      meeting={minutes.meeting}
-      onChangeFirst={onChangeSuggestion}
-    />
+    <SuggestedTaskCard meeting={minutes.meeting} onOpen={onChangeSuggestion} />
   ) : null;
 }

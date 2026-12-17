@@ -57,11 +57,7 @@ import {
   useMinutesFailureToast,
   useMinutesLeaveWarning,
 } from "../minutes/minutes-editor";
-import {
-  ActionItemTaskPane,
-  SuggestionTaskPane,
-  type SuggestionFormSeed,
-} from "../tasks/task-form";
+import { ActionItemTaskPane } from "../tasks/task-form";
 import { toast } from "../ui/toast";
 import { EventMinutes } from "./event-minutes";
 import { EVENT_TABS_ID, EventTabs } from "./event-tabs";
@@ -79,6 +75,10 @@ import { EventPeople } from "./event-people";
 import { eventFullPagePath, loneEntry, useEventMenu } from "./event-menu";
 import { IconButton } from "../ui/icon-button";
 import { WhenInPlace, type EventHeadEditing } from "./event-head-edit";
+import {
+  SuggestionFormPane,
+  type SuggestionOpening,
+} from "./suggested-task-card";
 
 /** The one-shot mark a link uses to open Ask to be excused (`?excuse=1`). */
 const EXCUSE_PARAM = WEB_ADDRESS_PARAMS.events.excuse;
@@ -152,8 +152,7 @@ export function EventPage({
   // Beside the list, leaving closes the panel over the list as it was; the
   // event's own page goes back to Calendar.
   const closePanel = useClosePanel();
-  const leave = () =>
-    side ? closePanel() : router.push(PLACE_PATHS.calendar);
+  const leave = () => (side ? closePanel() : router.push(PLACE_PATHS.calendar));
   const params = useSearchParams();
   const page = useEventPage(eventId);
   const minutes = useEventMinutes(eventId);
@@ -180,7 +179,7 @@ export function EventPage({
   // changed in place.
   const heldEdit = mayEdit && hold.hold ? hold.hold : null;
   const [asking, setAsking] = useState(false);
-  const [changing, setChanging] = useState<SuggestionFormSeed | null>(null);
+  const [changing, setChanging] = useState<SuggestionOpening | null>(null);
   // A Not tasks row's Make a task (#6062): New task's form on the item.
   const [making, setMaking] = useState<MinutesTaskRow | null>(null);
   const [sending, setSending] = useState(false);
@@ -224,11 +223,10 @@ export function EventPage({
   const title = page.status === "ready" ? page.event.name : calendar.title;
   if (changing) {
     return (
-      <SuggestionTaskPane
-        seed={changing}
+      <SuggestionFormPane
+        opening={changing}
         back={{ to: title, onBack: () => setChanging(null) }}
         onClose={() => setChanging(null)}
-        onCreated={() => setChanging(null)}
       />
     );
   }
@@ -440,7 +438,7 @@ function EventPageBody({
   editing: EventHeadEditing | null;
   onAsk: () => void;
   onAttend: () => void;
-  onChangeSuggestion: (seed: SuggestionFormSeed) => void;
+  onChangeSuggestion: (opening: SuggestionOpening) => void;
   onMakeTask: (row: MinutesTaskRow) => void;
 }) {
   switch (page.status) {
@@ -492,7 +490,7 @@ function ReadyBody({
   editing: EventHeadEditing | null;
   onAsk: () => void;
   onAttend: () => void;
-  onChangeSuggestion: (seed: SuggestionFormSeed) => void;
+  onChangeSuggestion: (opening: SuggestionOpening) => void;
   onMakeTask: (row: MinutesTaskRow) => void;
 }) {
   const agenda = useEventAgendaHere(page);
@@ -580,11 +578,7 @@ function ReadyBody({
       {page.excuses && page.excuses.rows.length > 0 ? (
         <EventExcuses eventId={page.event.id} excuses={page.excuses} />
       ) : null}
-      <MyExcuse
-        eventId={page.event.id}
-        mine={page.myExcuse}
-        onAsk={onAsk}
-      />
+      <MyExcuse eventId={page.event.id} mine={page.myExcuse} onAsk={onAsk} />
       <EventTabs
         eventName={page.event.name}
         agenda={agenda}
@@ -727,7 +721,10 @@ function EventHead({
             }
           />
         ) : page.event.location?.trim() ? (
-          <InPlaceLine icon={S.place} textClassName="fr:text-label fr:text-text-muted">
+          <InPlaceLine
+            icon={S.place}
+            textClassName="fr:text-label fr:text-text-muted"
+          >
             {page.event.location.trim()}
           </InPlaceLine>
         ) : null}

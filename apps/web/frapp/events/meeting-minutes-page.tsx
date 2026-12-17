@@ -21,11 +21,7 @@ import { pushAddress, replaceAddress } from "@/lib/address/address";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useMinutesMenu } from "../minutes/minutes-menu";
 import { MinutesReadersChip } from "../minutes/minutes-readers";
-import {
-  ActionItemTaskPane,
-  SuggestionTaskPane,
-  type SuggestionFormSeed,
-} from "../tasks/task-form";
+import { ActionItemTaskPane } from "../tasks/task-form";
 import type { MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
@@ -40,7 +36,11 @@ import {
 import { S } from "../ui/symbol";
 import { minutesTabPanels } from "./minutes-tabs";
 import { SendMinutesPicker } from "./send-minutes-picker";
-import { SuggestedTaskCard } from "./suggested-task-card";
+import {
+  SuggestedTaskCard,
+  SuggestionFormPane,
+  type SuggestionOpening,
+} from "./suggested-task-card";
 
 const TAB_PARAM = WEB_ADDRESS_PARAMS.events.tab;
 const PART_PARAM = WEB_ADDRESS_PARAMS.events.part;
@@ -64,14 +64,13 @@ export function MeetingMinutesPage({ meetingId }: { meetingId: string }) {
   const minutes = useMeetingMinutes(meetingId);
   const calendar = shellPage(PLACE_PATHS.calendar);
   const minutesMenu = useMinutesMenu({ view: "event" });
-  const [changing, setChanging] = useState<SuggestionFormSeed | null>(null);
+  const [changing, setChanging] = useState<SuggestionOpening | null>(null);
   const [making, setMaking] = useState<MinutesTaskRow | null>(null);
   const [sending, setSending] = useState(false);
 
   // Minutes with somewhere else to open replace this page there, so Back
   // skips it.
-  const elsewhere =
-    minutes.status === "elsewhere" ? minutes.meeting : null;
+  const elsewhere = minutes.status === "elsewhere" ? minutes.meeting : null;
   useEffect(() => {
     if (!elsewhere) return;
     router.replace(
@@ -83,11 +82,10 @@ export function MeetingMinutesPage({ meetingId }: { meetingId: string }) {
   const title = posted ? posted.title : calendar.title;
   if (changing) {
     return (
-      <SuggestionTaskPane
-        seed={changing}
+      <SuggestionFormPane
+        opening={changing}
         back={{ to: title, onBack: () => setChanging(null) }}
         onClose={() => setChanging(null)}
-        onCreated={() => setChanging(null)}
       />
     );
   }
@@ -173,13 +171,10 @@ function PostedBody({
   onChangeSuggestion,
   onMakeTask,
 }: {
-  minutes: Extract<
-    ReturnType<typeof useMeetingMinutes>,
-    { status: "posted" }
-  >;
+  minutes: Extract<ReturnType<typeof useMeetingMinutes>, { status: "posted" }>;
   /** The address's `tab`. */
   tab: string | null;
-  onChangeSuggestion: (seed: SuggestionFormSeed) => void;
+  onChangeSuggestion: (opening: SuggestionOpening) => void;
   onMakeTask: (row: MinutesTaskRow) => void;
 }) {
   const panels = minutesTabPanels({
@@ -204,7 +199,7 @@ function PostedBody({
       </div>
       <SuggestedTaskCard
         meeting={minutes.meeting}
-        onChangeFirst={onChangeSuggestion}
+        onOpen={onChangeSuggestion}
       />
       {panels.entries.length === 1 ? (
         <div>{panels.entries[0]?.content}</div>

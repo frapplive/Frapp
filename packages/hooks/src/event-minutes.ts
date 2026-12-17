@@ -41,6 +41,7 @@ import {
   minutesDraftTasksOf,
   TASK_AUDIENCE_COPY,
   type MinutesDraftTasks,
+  SUGGESTION_KIND_COPY,
 } from "@repo/validation";
 import { useMeetingsOn } from "./chapter-gates";
 import { useCurrentChapter } from "./use-chapters";
@@ -51,10 +52,7 @@ import {
   useMinutesEditorOver,
   type MinutesEditor,
 } from "./minutes-editor";
-import {
-  rollCallComparator,
-  type RollCallPerson,
-} from "./fraternal-order";
+import { rollCallComparator, type RollCallPerson } from "./fraternal-order";
 import { useMemberDisplayNames, useMembers } from "./use-members";
 import { usePledgeClasses } from "./use-pledge-classes";
 import {
@@ -145,6 +143,11 @@ export interface MinutesTaskRow {
    * `tasks:manage`, or the member it went to (#6062).
    */
   taskId: string | null;
+  /**
+   * The event the item became (#8159: its suggestion's Create event or Same
+   * event), for its chip, which opens it. Null for every other item.
+   */
+  event?: { id: string; name: string } | null;
   /** The item as the minutes hold it: what Assign and Make a task send. */
   item: MeetingActionItem;
   /**
@@ -244,7 +247,9 @@ export type TabbedMinutes = PostedMinutes | DraftMinutes;
 /** A text section's lines as one list: a head kept before its words. */
 function sectionLines(text: string): string[] {
   return parseMinutesNotes(text, { outline: false }).map((line) =>
-    line.kind === "line" && line.head ? `${line.head}: ${line.text}` : line.text,
+    line.kind === "line" && line.head
+      ? `${line.head}: ${line.text}`
+      : line.text,
   );
 }
 
@@ -360,7 +365,9 @@ export function minutesTasksOf(parts: {
     (row): MinutesTaskRow => {
       const mark = marks?.get(row.index) ?? null;
       const item = row.item;
-      const dueLabel = item.due_date ? meetingDueLabel(item.due_date, now) : null;
+      const dueLabel = item.due_date
+        ? meetingDueLabel(item.due_date, now)
+        : null;
       if (!mark) {
         // Not a task (yet): whoever the minutes named, as the item names
         // them (one member, several, or everyone invited), and its day.
@@ -391,8 +398,29 @@ export function minutesTasksOf(parts: {
                 : [],
           mine: row.mine,
           taskId: null,
+          event: null,
           item,
           makeable: makeable.has(row.index),
+        };
+      }
+      if (mark.event) {
+        // It became an event (#8159): done, given to nobody, its day said.
+        return {
+          index: row.index,
+          title: item.text,
+          meta: [
+            SUGGESTION_KIND_COPY.event,
+            meetingDayLabel(mark.event.start_time, now),
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          status: mark.status,
+          faces: [],
+          mine: row.mine,
+          taskId: null,
+          event: { id: mark.event.id, name: mark.event.name },
+          item,
+          makeable: false,
         };
       }
       const owner = minutesActionOwner({
@@ -415,6 +443,7 @@ export function minutesTasksOf(parts: {
         faces: [...mark.who.assignee_ids],
         mine: row.mine,
         taskId: mark.task?.id ?? null,
+        event: null,
         item,
         makeable: false,
       };
@@ -571,8 +600,7 @@ function usePostedMinutesAnswer(
   },
 ): PostedMinutes | null {
   const marks = useMeetingActionItemTasks(posted?.id ?? null, {
-    enabled:
-      withSummary && !!posted && posted.content.action_items.length > 0,
+    enabled: withSummary && !!posted && posted.content.action_items.length > 0,
   });
   const {
     isError: marksFailed,
@@ -580,8 +608,7 @@ function usePostedMinutesAnswer(
     isFetching: marksFetching,
     refetch: refetchMarks,
   } = marks;
-  const dates =
-    withSummary && posted ? posted.content.dates : NO_DATES;
+  const dates = withSummary && posted ? posted.content.dates : NO_DATES;
   const canMake = useCanManageTasks();
   const { tracking } = useComingUpTracking(dates);
 
@@ -612,14 +639,12 @@ function usePostedMinutesAnswer(
       },
     );
     const { inShort, notes } = minutesReadOf(posted, content, now);
-    const comingUp = content.dates.map(
-      (date, index): MinutesComingUpRow => ({
-        date: date.date,
-        day: meetingDueLabel(date.date, now),
-        text: date.text,
-        eventId: tracking[index]?.event?.id ?? null,
-      }),
-    );
+    const comingUp = content.dates.map((date, index): MinutesComingUpRow => ({
+      date: date.date,
+      day: meetingDueLabel(date.date, now),
+      text: date.text,
+      eventId: tracking[index]?.event?.id ?? null,
+    }));
     const postedBy = posted.posted_by ? nameFor(posted.posted_by) : null;
     return {
       meeting: posted,
@@ -748,14 +773,12 @@ export function useEventMinutes(
         inShort,
         comingUp: draftContent.dates
           .filter((date) => date.date && date.text.trim())
-          .map(
-            (date): MinutesComingUpRow => ({
-              date: date.date,
-              day: meetingDueLabel(date.date, now),
-              text: date.text,
-              eventId: null,
-            }),
-          ),
+          .map((date): MinutesComingUpRow => ({
+            date: date.date,
+            day: meetingDueLabel(date.date, now),
+            text: date.text,
+            eventId: null,
+          })),
       },
       notes,
       tasks: minutesDraftTasksOf(
@@ -863,7 +886,11 @@ export function useMeetingMinutes(
   if (answer && posted) {
     return {
       status: "posted",
-      title: minutesPageTitle(posted.event_name, posted.event_start_time, nowMs),
+      title: minutesPageTitle(
+        posted.event_name,
+        posted.event_start_time,
+        nowMs,
+      ),
       ...answer,
     };
   }
@@ -998,7 +1025,10 @@ function useMinutesPartOf(
   const row = minutes.notes.parts.find((entry) => entry.part === part);
   if (!row) return { status: "gone" };
   const meeting = minutes.meeting;
-  const head = [meeting.event_name, meetingDayLabel(meeting.event_start_time, now)]
+  const head = [
+    meeting.event_name,
+    meetingDayLabel(meeting.event_start_time, now),
+  ]
     .filter(Boolean)
     .join(" · ");
   if (part === "transcript") {

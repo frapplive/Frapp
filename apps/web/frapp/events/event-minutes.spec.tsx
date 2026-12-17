@@ -227,7 +227,12 @@ vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
     readers_added: ["role:new"],
     total: 44,
     groups: [
-      { entry: "role:actives", label: "Actives", count: 34, state: "on_folder" },
+      {
+        entry: "role:actives",
+        label: "Actives",
+        count: 34,
+        state: "on_folder",
+      },
       { entry: "tier:top", label: "President", count: 1, state: "always" },
       { entry: "role:new", label: "New members", count: 9, state: "added" },
     ],
@@ -251,6 +256,14 @@ vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
   };
 });
 vi.mock("../ui/toast", () => ({ toast: state.toast, Toaster: () => null }));
+// New event itself is its own spec's (`event-form.spec.tsx`); here only that
+// Create event opens it on the card's seed.
+vi.mock("./event-form", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./event-form")>()),
+  NewEventPane: ({ seed }: { seed?: { key: string } }) => (
+    <p>New event on {seed?.key}</p>
+  ),
+}));
 vi.mock("./take-attendance", () => ({
   AttendanceMarking: () => <p>Marking attendance</p>,
 }));
@@ -424,9 +437,7 @@ function postedAnswer(overrides: Partial<PostedMinutes> = {}): EventMinutes {
       ],
       overdue: 1,
       done: [task(8, "Book the DJ", "done", "Ada", true, "t8")],
-      notTasks: [
-        task(9, "Think about spring", null, "Unassigned · Suggested"),
-      ],
+      notTasks: [task(9, "Think about spring", null, "Unassigned · Suggested")],
       mine: 2,
     },
     ...overrides,
@@ -768,7 +779,9 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
       screen.queryByRole("button", { name: /Assign Think about spring/ }),
     ).toBeNull();
     expect(
-      screen.queryByRole("button", { name: "Make a task of Think about spring" }),
+      screen.queryByRole("button", {
+        name: "Make a task of Think about spring",
+      }),
     ).toBeNull();
   });
 
@@ -779,7 +792,9 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     await userEvent.click(
       screen.getByRole("button", { name: /Assign Think about spring/ }),
     );
-    await userEvent.click(screen.getByRole("checkbox", { name: "Tess Vaughn" }));
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Tess Vaughn" }),
+    );
     await userEvent.keyboard("{Escape}");
     expect(state.make).not.toHaveBeenCalled();
     // The picks went with it: Done now has nobody to send.
@@ -807,7 +822,9 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     await userEvent.click(
       screen.getByRole("button", { name: /Assign Think about spring/ }),
     );
-    await userEvent.click(screen.getByRole("checkbox", { name: "Tess Vaughn" }));
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Tess Vaughn" }),
+    );
     // A tick alone sends nothing: several can be picked first.
     expect(state.make).not.toHaveBeenCalled();
     await userEvent.click(
@@ -836,7 +853,9 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     await userEvent.click(
       screen.getByRole("button", { name: /Assign Think about spring/ }),
     );
-    await userEvent.click(screen.getByRole("checkbox", { name: "Tess Vaughn" }));
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Tess Vaughn" }),
+    );
     await userEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", { name: "Done" }),
     );
@@ -1071,7 +1090,9 @@ describe("the reader's own draft under the tabs (3B7)", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: /^More/ }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Edit event" }));
-    expect(state.routerPush).toHaveBeenCalledWith("/events?event=e1&edit=1&full=1");
+    expect(state.routerPush).toHaveBeenCalledWith(
+      "/events?event=e1&edit=1&full=1",
+    );
     state.page = page;
   });
 
@@ -1336,7 +1357,18 @@ function card(patch: Partial<SuggestedTaskCard> = {}): SuggestedTaskCard {
     flagged: false,
     busy: false,
     creating: false,
-    twin: null,
+    kind: "task",
+    setKind: vi.fn(),
+    canEvent: true,
+    eventName: "Folding tables",
+    eventDay: null,
+    eventDayGuessed: false,
+    pickEventDay: vi.fn(),
+    eventSeed: vi.fn(() => ({
+      key: "suggestion-event:s1",
+      draft: {} as ReturnType<SuggestedTaskCard["eventSeed"]>["draft"],
+    })),
+    match: null,
     canAgenda: true,
     previous: null,
     next: vi.fn(),
@@ -1347,8 +1379,8 @@ function card(patch: Partial<SuggestedTaskCard> = {}): SuggestedTaskCard {
     createWith: vi.fn(),
     dismiss: vi.fn(async () => null),
     toAgenda: vi.fn(),
-    sameAsTwin: vi.fn(async () => ({ ok: true as const, line: "Noted" })),
-    notTwin: vi.fn(),
+    sameAsMatch: vi.fn(async () => ({ ok: true as const, line: "Noted" })),
+    madeEvent: vi.fn(async () => ({ ok: true as const, line: "Created" })),
     ...patch,
   };
 }
@@ -1508,30 +1540,87 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
     expect(screen.getByText("Report this suggestion")).toBeTruthy();
   });
 
-  it("asks about a task the chapter already has before making a second", async () => {
+  it("shows a look-alike task as one quiet row, with Same task, and keeps Create task (#8159)", async () => {
     const shown = card({
-      twin: {
-        id: "t9",
-        title: "Bring folding tables",
-        status: "todo",
-        due: null,
-        points_awarded: false,
-        sent_back_at: null,
-      } as unknown as SuggestedTaskCard["twin"],
+      match: {
+        kind: "task",
+        task: {
+          id: "t9",
+          title: "Bring folding tables",
+          status: "TODO",
+          due: null,
+          points_awarded: false,
+          sent_back_at: null,
+        },
+      },
     });
     state.card = shown;
     state.minutes = posted();
     render(<EventPage eventId="e1" />);
-    expect(screen.getByText("Looks like a task you already have")).toBeTruthy();
-    expect(screen.getByText("Bring folding tables")).toBeTruthy();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Already a task" }),
-    );
-    await waitFor(() => expect(shown.sameAsTwin).toHaveBeenCalled());
-    await userEvent.click(
-      screen.getByRole("button", { name: "Create anyway" }),
-    );
-    expect(shown.notTwin).toHaveBeenCalled();
+    // The old side-by-side and its words are gone.
+    expect(screen.queryByText("Looks like a task you already have")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Create anyway" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Bring folding tables" }),
+    ).toBeTruthy();
+    expect(screen.getByLabelText("Possible match")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Create task" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Same task" }));
+    await waitFor(() => expect(shown.sameAsMatch).toHaveBeenCalled());
+  });
+
+  it("switches between Task and Event, with the held segment plain (#8159)", async () => {
+    const shown = card();
+    state.card = shown;
+    state.minutes = posted();
+    render(<EventPage eventId="e1" />);
+    const task = screen.getByRole("radio", { name: "Task" });
+    expect(task.getAttribute("aria-checked")).toBe("true");
+    expect(task.className).toContain("fr:bg-held");
+    expect(task.className).not.toContain("accent");
+    await userEvent.click(screen.getByRole("radio", { name: "Event" }));
+    expect(shown.setKind).toHaveBeenCalledWith("event");
+  });
+
+  it("greys Event for an officer who can't make events", () => {
+    state.card = card({ canEvent: false });
+    state.minutes = posted();
+    render(<EventPage eventId="e1" />);
+    expect(
+      (screen.getByRole("radio", { name: "Event" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+  });
+
+  it("draws the Event side and opens New event filled in from Create event (#8159)", async () => {
+    const shown = card({
+      kind: "event",
+      eventName: "Rush postering night",
+      eventDay: "2026-12-12",
+      eventDayGuessed: true,
+      match: {
+        kind: "event",
+        event: {
+          id: "e7",
+          name: "Rush postering",
+          start_time: "2026-12-12T23:00:00Z",
+        },
+      },
+    });
+    state.card = shown;
+    state.minutes = posted();
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("Rush postering night")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Same event" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Create task" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Time?" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Who's coming" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Create event" }));
+    expect(shown.eventSeed).toHaveBeenCalled();
+    // The page draws New event in the minutes' place, on the card's seed.
+    expect(
+      await screen.findByText("New event on suggestion-event:s1"),
+    ).toBeTruthy();
   });
 });
 
@@ -1567,7 +1656,9 @@ describe("posted minutes with no event, on their own page (#7809)", () => {
       screen.getByText("Minutes posted by Elias Brandt at 10:05 PM"),
     ).toBeTruthy();
     expect(
-      within(screen.getByRole("tablist", { name: "Minutes of Retreat planning" }))
+      within(
+        screen.getByRole("tablist", { name: "Minutes of Retreat planning" }),
+      )
         .getAllByRole("tab")
         .map((tab) => tab.textContent),
     ).toEqual(["Summary", "Notes", "Tasks"]);
@@ -1607,7 +1698,9 @@ describe("posted minutes with no event, on their own page (#7809)", () => {
     state.meetingMinutes = { status: "none" };
     render(<EventsPlace />);
     expect(screen.getByText("These minutes aren't here.")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: /Back to Calendar/ }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /Back to Calendar/ }),
+    );
     expect(state.routerPush).toHaveBeenCalledWith("/events");
   });
 

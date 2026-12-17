@@ -15102,8 +15102,8 @@ export interface components {
             status: "todo" | "overdue" | "done";
             /** @description The task, for a caller with `tasks:manage`, or for the one member a task for one member went to (#6062); null for everyone else, and for an item posted up for grabs that nobody has claimed yet (#5508), which has no task until it is claimed. */
             task: components["schemas"]["ActionItemTaskRefDto"] | null;
-            /** @description The event the item's suggestion became (#8159: Create event or Same event), for a viewer who may see that event; null otherwise. Such an item is `done`, given to nobody, with `task` null. */
-            event: components["schemas"]["ActionItemEventDto"] | null;
+            /** @description The event the item's suggestion became (#8159: Create event or Same event), for a viewer who may see that event; null otherwise (absent from a server before it). Such an item is `done`, given to nobody, with `task` null. */
+            event?: components["schemas"]["ActionItemEventDto"] | null;
         };
         MakeActionItemTaskDto: {
             /** @description The item’s text as the officer saw it, so an edit to the minutes meanwhile is caught. */

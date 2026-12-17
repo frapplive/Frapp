@@ -131,13 +131,13 @@ export class MeetingActionItemTaskDto {
   })
   task!: ActionItemTaskRefDto | null;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     type: ActionItemEventDto,
     nullable: true,
     description:
-      "The event the item's suggestion became (#8159: Create event or Same event), for a viewer who may see that event; null otherwise. Such an item is `done`, given to nobody, with `task` null.",
+      "The event the item's suggestion became (#8159: Create event or Same event), for a viewer who may see that event; null otherwise (absent from a server before it). Such an item is `done`, given to nobody, with `task` null.",
   })
-  event!: ActionItemEventDto | null;
+  event?: ActionItemEventDto | null;
 
   static from(mark: ActionItemTask): MeetingActionItemTaskDto {
     return {
