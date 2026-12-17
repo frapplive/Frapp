@@ -19,6 +19,8 @@ const state = vi.hoisted(() => ({
   toAgenda: vi.fn(),
   undo: vi.fn(),
   twin: null as unknown,
+  permissions: [] as string[],
+  events: [] as unknown[],
 }));
 
 vi.mock("./use-ai-suggestions", async (importOriginal) => ({
@@ -47,6 +49,12 @@ vi.mock("./use-members", () => ({
     nameFor: (id: string) =>
       id === JAKE ? "Jake Moreno" : id === SAM ? "Sam Whitlock" : null,
   }),
+}));
+vi.mock("./use-events", () => ({
+  useEvents: () => ({ data: state.events }),
+}));
+vi.mock("./use-user", () => ({
+  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
 }));
 vi.mock("./use-chapters", () => ({
   useCurrentChapter: () => ({ data: { enabled_modules: state.modules } }),
@@ -97,6 +105,8 @@ beforeEach(() => {
   }));
   state.undo = vi.fn(async () => undefined);
   state.twin = null;
+  state.permissions = [];
+  state.events = [];
 });
 
 describe("useSuggestedTaskCard", () => {
@@ -215,6 +225,148 @@ describe("useSuggestedTaskCard", () => {
       ok: false,
       line: "Couldn't create the task",
       detail: "Another officer already decided this one.",
+    });
+  });
+
+  describe("the Task / Event switch (#8159)", () => {
+    const EVENT_ID = "33333333-3333-4333-8333-333333333333";
+    const allowed = () => {
+      state.modules = { events: true };
+      state.permissions = ["events:create", "members:view"];
+    };
+
+    it("starts on Event for an item the minutes wrote as an event, and stays on Task without leave to make events", () => {
+      const rush = suggestion("s1", {
+        title: "Create event: Rush postering night",
+        event: { name: "Rush postering night", date: "2026-12-12" },
+      });
+      state.items = [rush];
+      expect(
+        renderHook(() => useSuggestedTaskCard(MEETING)).result.current?.kind,
+      ).toBe("task");
+      allowed();
+      const { result } = renderHook(() => useSuggestedTaskCard(MEETING));
+      expect(result.current?.kind).toBe("event");
+      expect(result.current?.eventName).toBe("Rush postering night");
+      expect(result.current?.eventDay).toBe("2026-12-12");
+      expect(result.current?.eventDayGuessed).toBe(true);
+    });
+
+    it("names an older line by taking its ask off when switched by hand", () => {
+      allowed();
+      state.items = [
+        suggestion("s1", {
+          title: "Create the event for the rush postering night",
+          due_date: "2026-12-12",
+        }),
+      ];
+      const { result } = renderHook(() => useSuggestedTaskCard(MEETING));
+      expect(result.current?.kind).toBe("task");
+      act(() => result.current?.setKind("event"));
+      expect(result.current?.kind).toBe("event");
+      expect(result.current?.eventName).toBe("Rush postering night");
+      expect(result.current?.eventDay).toBe("2026-12-12");
+      expect(result.current?.eventDayGuessed).toBe(false);
+      act(() => result.current?.pickEventDay("2026-12-13"));
+      expect(result.current?.eventDay).toBe("2026-12-13");
+    });
+
+    it("seeds New event with the name, day, context and link, and no time", () => {
+      allowed();
+      state.items = [
+        suggestion("s1", {
+          title: "Create event: Rush postering night",
+          description: "Posters go up across campus.",
+          event: { name: "Rush postering night", date: "2026-12-12" },
+        }),
+      ];
+      const { result } = renderHook(() => useSuggestedTaskCard(MEETING));
+      const seed = result.current!.eventSeed("https://example.test/minutes");
+      expect(seed.key).toBe("suggestion-event:s1");
+      expect(seed.draft.name).toBe("Rush postering night");
+      expect(seed.draft.date).toBe("2026-12-12");
+      expect(seed.draft.startTime).toBe("");
+      expect(seed.draft.endTime).toBe("");
+      expect(seed.draft.description).toContain("Posters go up across campus.");
+      expect(seed.draft.description).toContain("https://example.test/minutes");
+    });
+
+    it("reads that day's event as the match on the Event side, and Same event records it", async () => {
+      allowed();
+      state.items = [
+        suggestion("s1", {
+          title: "Create event: Rush postering night",
+          event: { name: "Rush postering night", date: "2026-12-12" },
+        }),
+      ];
+      state.events = [
+        {
+          id: EVENT_ID,
+          name: "Rush postering",
+          start_time: new Date("2026-12-12T12:00:00").toISOString(),
+        },
+      ];
+      const { result } = renderHook(() => useSuggestedTaskCard(MEETING));
+      expect(result.current?.match).toEqual({
+        kind: "event",
+        event: expect.objectContaining({ id: EVENT_ID }),
+      });
+      let outcome: unknown;
+      await act(async () => {
+        outcome = await result.current!.sameAsMatch();
+      });
+      expect(state.accept).toHaveBeenCalledWith({
+        id: "s1",
+        task: { existing_event_id: EVENT_ID },
+      });
+      expect(outcome).toMatchObject({
+        ok: true,
+        open: { kind: "event", id: EVENT_ID },
+      });
+    });
+
+    it("shows the look-alike task on the Task side, and Same task records it", async () => {
+      state.items = [suggestion("s1", { assignee_id: JAKE })];
+      state.twin = { id: "t9", title: "Task s1", status: "TODO", due: null };
+      const { result } = renderHook(() => useSuggestedTaskCard(MEETING));
+      expect(result.current?.match).toEqual({
+        kind: "task",
+        task: expect.objectContaining({ id: "t9" }),
+      });
+      await act(async () => {
+        await result.current!.sameAsMatch();
+      });
+      expect(state.accept).toHaveBeenCalledWith({
+        id: "s1",
+        task: { existing_task_id: "t9" },
+      });
+    });
+
+    it("records a made event, and takes the suggestion down when it can't", async () => {
+      allowed();
+      state.items = [suggestion("s1", { title: "Create event: Formal" })];
+      const { result } = renderHook(() => useSuggestedTaskCard(MEETING));
+      let outcome: unknown;
+      await act(async () => {
+        outcome = await result.current!.madeEvent(EVENT_ID, "Formal");
+      });
+      expect(state.accept).toHaveBeenCalledWith({
+        id: "s1",
+        task: { existing_event_id: EVENT_ID },
+      });
+      expect(outcome).toMatchObject({
+        ok: true,
+        line: "Created Formal",
+        open: { kind: "event", id: EVENT_ID },
+      });
+      expect(state.dismiss).not.toHaveBeenCalled();
+
+      state.accept.mockRejectedValueOnce(new Error("expired"));
+      await act(async () => {
+        outcome = await result.current!.madeEvent(EVENT_ID, "Formal");
+      });
+      expect(state.dismiss).toHaveBeenCalledWith({ id: "s1" });
+      expect(outcome).toMatchObject({ ok: true, line: "Created Formal" });
     });
   });
 });

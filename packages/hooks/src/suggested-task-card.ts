@@ -2,10 +2,19 @@
 
 import { useMemo, useState } from "react";
 import { codeOf } from "@repo/api-sdk";
+import {
+  eventFormDraftFrom,
+  type EventFormDraft,
+} from "@repo/chat-core/event-form";
 import { suggestTaskDue } from "@repo/formatting";
 import {
   AI_SUGGESTION_COPY,
+  EVENT_CREATE_PERMISSIONS,
   SIMILAR_TASK_COPY,
+  SUGGESTION_KIND_COPY,
+  canAll,
+  eventNameFrom,
+  sameDayEvent,
   actionItemWhoLabel,
   actionItemWhoOf,
   aiSuggestionRefusalLine,
@@ -30,7 +39,9 @@ import {
   type WaitingTaskSuggestion,
 } from "./use-ai-suggestions";
 import { useCurrentChapter } from "./use-chapters";
+import { useEvents } from "./use-events";
 import { useMemberDisplayNames, useMembers } from "./use-members";
+import { useMyPermissions } from "./use-user";
 
 /**
  * The suggested-task card at the top of posted minutes in the new look
@@ -72,6 +83,101 @@ export interface SuggestedTaskPick {
 export interface SuggestedTaskGuess {
   userId: string | null;
   due: string | null;
+}
+
+/** Which the card makes of a suggestion (#8159): a task, or an event. */
+export type SuggestionKind = "task" | "event";
+
+/** An event the chapter has, as much of it as the match row shows. */
+export interface ExistingEvent {
+  id: string;
+  name: string;
+  start_time: string;
+}
+
+/**
+ * What the suggestion reads like (#5562, #8159): an open task on the Task
+ * side, or that day's event on the Event side. The card shows it as one
+ * quiet row with Same task or Same event.
+ */
+export type SuggestionMatch =
+  | { kind: "task"; task: ExistingTask }
+  | { kind: "event"; event: ExistingEvent };
+
+/** What the officer picked on the Event side; absent while untouched. */
+export interface SuggestedEventPick {
+  day?: string;
+}
+
+/**
+ * Which side a suggestion's card starts on: Event when the minutes wrote its
+ * item as an event to create (`event` on the payload), else Task.
+ */
+export function suggestionStartKind(
+  task: WaitingTaskSuggestion["task"],
+): SuggestionKind {
+  return task.event ? "event" : "task";
+}
+
+/**
+ * The Event side's name and day: the minutes' own when they wrote the item
+ * as an event (the day then dashed, since Frapp read it), else the line with
+ * its ask taken off and the task's day, and the officer's pick over both.
+ */
+export function suggestedEventValues(
+  task: WaitingTaskSuggestion["task"],
+  pick: SuggestedEventPick | undefined,
+): { name: string; day: string | null; dayGuessed: boolean } {
+  const said = task.event;
+  const name = said?.name ?? eventNameFrom(task.title);
+  const fromMinutes = said ? said.date : task.due_date;
+  return {
+    name,
+    day: pick?.day ?? fromMinutes ?? null,
+    dayGuessed: pick?.day === undefined && !!said?.date,
+  };
+}
+
+/**
+ * What Create event opens New event on (#8159): the name and the day, no
+ * time (so its Create stays grey until one is set), and the description:
+ * the minutes' context and, when the app has one, a link back to them. Kept
+ * under the suggestion's own key, so Cancel and coming back keeps what was
+ * typed.
+ */
+export function suggestedEventSeed(
+  suggestionId: string,
+  values: { name: string; day: string | null },
+  context: string | null,
+  minutesLink: string | null,
+  now: Date = new Date(),
+): { draft: EventFormDraft; key: string } {
+  const draft = eventFormDraftFrom(
+    {
+      name: values.name,
+      ...(values.day ? { date: values.day } : {}),
+      description: [context, minutesLink].filter(Boolean).join("\n\n"),
+    },
+    now,
+  );
+  return {
+    key: `suggestion-event:${suggestionId}`,
+    draft: { ...draft, startTime: "", endTime: "" },
+  };
+}
+
+/** The events list's rows as events, skipping any row it can't read. */
+export function readExistingEvents(rows: unknown): ExistingEvent[] {
+  if (!Array.isArray(rows)) return [];
+  return (rows as unknown[]).flatMap((row) => {
+    if (!row || typeof row !== "object") return [];
+    const r = row as Record<string, unknown>;
+    return typeof r.id === "string" &&
+      typeof r.name === "string" &&
+      typeof r.start_time === "string"
+      ? [{ id: r.id, name: r.name, start_time: r.start_time }]
+      : [];
+  });
 }
 
 /** Who the suggestion itself names, as the minutes said it. */
@@ -241,7 +347,13 @@ export function suggestedTaskRefusal(error: unknown): string {
 
 /** What a press on the card came to, for the app to say. */
 export type SuggestedTaskOutcome =
-  | { ok: true; line: string; detail?: string }
+  | {
+      ok: true;
+      line: string;
+      detail?: string;
+      /** What the toast's Open opens: the task or event it is now. */
+      open?: { kind: "task" | "event"; id: string };
+    }
   | { ok: false; line: string; detail: string };
 
 /** Add to next meeting's agenda's outcome, with its Undo. */
@@ -274,8 +386,26 @@ export interface SuggestedTaskCard {
   /** A press on this card is on its way. */
   busy: boolean;
   creating: boolean;
-  /** The open task it reads like, while the officer hasn't said (#5562). */
-  twin: ExistingTask | null;
+  /** Task or Event (#8159), as the switch holds it. */
+  kind: SuggestionKind;
+  setKind: (kind: SuggestionKind) => void;
+  /** Whether the officer may make it an event: Events on, and allowed to. */
+  canEvent: boolean;
+  /** The Event side's name, day, and whether Frapp read the day. */
+  eventName: string;
+  eventDay: string | null;
+  eventDayGuessed: boolean;
+  pickEventDay: (day: string) => void;
+  /** New event's draft for Create event, with a link back to the minutes. */
+  eventSeed: (minutesLink: string | null) => {
+    draft: EventFormDraft;
+    key: string;
+  };
+  /**
+   * What it reads like on the side shown (#5562, #8159): an open task, or
+   * that day's event. Null with none, or on the Event side with no day.
+   */
+  match: SuggestionMatch | null;
   /** Add to next meeting's agenda is offered (Events on). */
   canAgenda: boolean;
   previous: (() => void) | null;
@@ -294,10 +424,18 @@ export interface SuggestedTaskCard {
   createWith: (task: TaskSuggestionEdits) => Promise<void>;
   dismiss: () => Promise<SuggestedTaskOutcome | null>;
   toAgenda: () => Promise<SuggestedTaskAgendaOutcome>;
-  /** Already a task: the suggestion is that task, and its item follows it. */
-  sameAsTwin: () => Promise<SuggestedTaskOutcome>;
-  /** Create anyway. */
-  notTwin: () => void;
+  /** Same task or Same event: the suggestion is that, and its item follows it. */
+  sameAsMatch: () => Promise<SuggestedTaskOutcome>;
+  /**
+   * After New event made the event from Create event: the suggestion is
+   * that event, and the card moves on. When the suggestion can't record it
+   * (it expired, or someone else decided it), it is dismissed instead, so
+   * it is never offered again for an event already made.
+   */
+  madeEvent: (
+    eventId: string | null,
+    name: string,
+  ) => Promise<SuggestedTaskOutcome>;
 }
 
 /**
@@ -330,6 +468,26 @@ export function useSuggestedTaskCard(
   const toNextAgenda = useSendAiSuggestionToNextAgenda();
   const undoNextAgenda = useUndoAiSuggestionNextAgenda();
   const similar = useSimilarTasks(items);
+  const permissions = useMyPermissions().data?.permissions;
+  const canEvent =
+    eventsOn &&
+    canAll(
+      EVENT_CREATE_PERMISSIONS,
+      permissions as readonly string[] | undefined,
+    );
+  const [kinds, setKinds] = useState<Record<string, SuggestionKind>>({});
+  const [eventPicks, setEventPicks] = useState<
+    Record<string, SuggestedEventPick>
+  >({});
+  // The calendar is read only once a card is on its Event side.
+  const anyEvent = items.some(
+    (item) => (kinds[item.id] ?? suggestionStartKind(item.task)) === "event",
+  );
+  const eventsQuery = useEvents({ enabled: canEvent && anyEvent });
+  const events = useMemo(
+    () => readExistingEvents(eventsQuery.data),
+    [eventsQuery.data],
+  );
   const [index, setIndex] = useState(0);
   const [picks, setPicks] = useState<Record<string, SuggestedTaskPick>>({});
   const [flagged, setFlagged] = useState<ReadonlySet<string>>(new Set());
@@ -357,6 +515,24 @@ export function useSuggestedTaskCard(
   const pick = picks[item.id];
   const values = suggestedTaskValues(item, pick, guess);
   const nameOf = (userId: string) => memberLabel(nameFor(userId), userId);
+  const kind: SuggestionKind = canEvent
+    ? (kinds[item.id] ?? suggestionStartKind(item.task))
+    : "task";
+  const event = suggestedEventValues(item.task, eventPicks[item.id]);
+  const context = suggestionContext(item.task.description, item.quote);
+  const twin = similar.twinOf(item.id);
+  const dayEvent =
+    kind === "event" && event.day
+      ? sameDayEvent(event.name, event.day, events)
+      : null;
+  const match: SuggestionMatch | null =
+    kind === "task"
+      ? twin
+        ? { kind: "task", task: twin }
+        : null
+      : dayEvent
+        ? { kind: "event", event: dayEvent }
+        : null;
 
   async function run<T>(work: () => Promise<T>): Promise<T> {
     setBusyId(item.id);
@@ -372,7 +548,7 @@ export function useSuggestedTaskCard(
     count: items.length,
     item,
     title: item.task.title,
-    context: suggestionContext(item.task.description, item.quote),
+    context,
     who: values.who,
     whoLabel: suggestedTaskWhoLabel(values.who, nameOf),
     whoGuessed: values.whoGuessed,
@@ -381,7 +557,17 @@ export function useSuggestedTaskCard(
     flagged: flagged.has(item.id) && !values.who,
     busy: busyId !== null,
     creating: creatingId === item.id,
-    twin: similar.twinOf(item.id),
+    kind,
+    setKind: (next) => setKinds((now) => ({ ...now, [item.id]: next })),
+    canEvent,
+    eventName: event.name,
+    eventDay: event.day,
+    eventDayGuessed: event.dayGuessed,
+    pickEventDay: (day) =>
+      setEventPicks((now) => ({ ...now, [item.id]: { day } })),
+    eventSeed: (minutesLink) =>
+      suggestedEventSeed(item.id, event, context, minutesLink),
+    match,
     canAgenda:
       eventsOn && item.source.type === "meeting" && !item.task.last_year_on,
     previous: at > 0 ? () => setIndex(at - 1) : null,
@@ -485,33 +671,79 @@ export function useSuggestedTaskCard(
           };
         }
       }),
-    sameAsTwin: () =>
+    sameAsMatch: () =>
       run(async (): Promise<SuggestedTaskOutcome> => {
-        const twin = similar.twinOf(item.id);
-        if (!twin)
+        const failed =
+          match?.kind === "event"
+            ? SIMILAR_TASK_COPY.linkEventFailed
+            : SIMILAR_TASK_COPY.linkFailed;
+        if (!match)
           return {
             ok: false,
-            line: SIMILAR_TASK_COPY.linkFailed,
+            line: failed,
             detail: AI_SUGGESTION_COPY.tryAgain,
           };
         try {
+          if (match.kind === "task") {
+            await accept.mutateAsync({
+              id: item.id,
+              task: { existing_task_id: match.task.id },
+            });
+            return {
+              ok: true,
+              line: SIMILAR_TASK_COPY.linked,
+              detail: match.task.title,
+              open: { kind: "task", id: match.task.id },
+            };
+          }
           await accept.mutateAsync({
             id: item.id,
-            task: { existing_task_id: twin.id },
+            task: { existing_event_id: match.event.id },
           });
           return {
             ok: true,
-            line: SIMILAR_TASK_COPY.linked,
-            detail: twin.title,
+            line: SIMILAR_TASK_COPY.linkedEvent,
+            detail: match.event.name,
+            open: { kind: "event", id: match.event.id },
           };
         } catch (error) {
           return {
             ok: false,
-            line: SIMILAR_TASK_COPY.linkFailed,
+            line: failed,
             detail: suggestedTaskRefusal(error),
           };
         }
       }),
-    notTwin: () => similar.keep(item.id),
+    madeEvent: (eventId, name) =>
+      run(async (): Promise<SuggestedTaskOutcome> => {
+        const made: SuggestedTaskOutcome = {
+          ok: true,
+          line: SUGGESTION_KIND_COPY.createdEvent(name),
+          ...(eventId ? { open: { kind: "event" as const, id: eventId } } : {}),
+        };
+        if (eventId) {
+          try {
+            await accept.mutateAsync({
+              id: item.id,
+              task: { existing_event_id: eventId },
+            });
+            return made;
+          } catch {
+            // Taken down below.
+          }
+        }
+        // The event is made either way: a suggestion that can't name it is
+        // taken down, so its card never offers to make it again.
+        try {
+          await dismiss.mutateAsync({ id: item.id });
+          return made;
+        } catch (error) {
+          return {
+            ok: false,
+            line: SUGGESTION_KIND_COPY.linkFailed,
+            detail: suggestedTaskRefusal(error),
+          };
+        }
+      }),
   };
 }

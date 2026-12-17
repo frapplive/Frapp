@@ -37,6 +37,7 @@ const mark = (
   who: { audience: null, audience_name: null, assignee_ids: [], ...who },
   status,
   task: null,
+  event: null,
   ...patch,
 });
 
