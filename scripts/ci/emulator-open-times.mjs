@@ -140,13 +140,12 @@ export function idleOnIn(texts) {
 
 /**
  * Whether the screen at the failure (mobile-emulator-proof.sh's
- * `hierarchy.csv`) was still Chat home, by its title's label
- * ("<chapter>, the chapter's page", `chapterPageLabel`). A wait for a
+ * `hierarchy.csv`) was still Chat home, by its channel filter. A wait for a
  * channel's messages that ran out there means the tap never opened the
  * channel (it missed, or something covered the row), not that the channel
  * hung: a hang leaves the channel's own loading screen up.
  */
-const CHAT_HOME_MARK = /the chapter's page/;
+const CHAT_HOME_MARK = /Filter channels/;
 function onChatHome(dir) {
   const file = join(dir, "hierarchy.csv");
   return existsSync(file) && CHAT_HOME_MARK.test(readFileSync(file, "utf8"));

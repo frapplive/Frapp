@@ -21,6 +21,9 @@ const ONLY_QUESTION = { step: 1, of: 1 } as const;
 /** Today's sign-in, for a visit here with no account. */
 const SIGN_IN_PATH = "/sign-in";
 
+/** How Continue lands: with the tabs under the page it opens. */
+const LANDS_OVER_TABS = { withAnchor: true } as const;
+
 /**
  * Back on a new phone (Cutover 4.6, #6564; the "Jordan, new phone" lane of
  * `O-Paths`, 3 to 5), served at `/welcome-back`, where the new Frapp's
@@ -58,7 +61,10 @@ export function WelcomeBackFlow() {
       rememberHeldAccount(data.userId);
       owesSignedInCard(data.userId);
     }
-    router.replace(target.current);
+    // Welcome back is outside the app's stack, so the landing builds that
+    // stack from nothing: `withAnchor` puts the tabs under the channel (the
+    // `(app)` layout's anchor), so Back goes to Chat home, not out of Frapp.
+    router.replace(target.current, LANDS_OVER_TABS);
   }, [data.userId, router]);
 
   const onward = useCallback((to: string) => {
@@ -104,8 +110,7 @@ export function WelcomeBackFlow() {
       rows={data.rows}
       onContinue={() =>
         onward(
-          asked ??
-            (data.landingId ? channelPath(data.landingId) : HOME_PATH),
+          asked ?? (data.landingId ? channelPath(data.landingId) : HOME_PATH),
         )
       }
       onCatchUp={() =>

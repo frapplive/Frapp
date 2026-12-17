@@ -199,7 +199,7 @@ describe("emulator-open-times", () => {
     mkdirSync(join(dir, "run-10", "screens", "flow"), { recursive: true });
     writeFileSync(join(dir, "run-10", "screens", "flow", "proof-02-chat-home.png"), "");
     writeFileSync(join(dir, "run-10", "maestro.out"), 'Assertion is false: ".*Undefeated season on the line.*" is visible\n');
-    writeFileSync(join(dir, "run-2", "hierarchy.csv"), "1,0,accessibilityText=Beta Theta Omega, the chapter's page;,0\n");
+    writeFileSync(join(dir, "run-2", "hierarchy.csv"), "1,0,accessibilityText=Filter channels;,0\n");
     const runs = readRuns(dir);
     assert.deepEqual(runs.map((r) => r.name), ["run-1", "run-2", "run-10"]);
     assert.ok(Number.isNaN(runs[2].exit));

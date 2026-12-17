@@ -77,16 +77,11 @@ tags:
     visible: "Welcome back.*|general(,.*)?"
     timeout: 60000
 - runFlow: ../subflows/dismiss-interstitials.yaml
-# Welcome back's Continue lands in the chapter's channel (its "Signed in"
-# card dismissed above); Back from there is Chat home, known by its title,
-# which a screen reader hears as "<chapter>, the chapter's page".
-- runFlow:
-    when:
-      notVisible: ".*the chapter's page"
-    commands:
-      - back
+# Welcome back's Continue lands in the chapter's channel, over the tabs;
+# the subflow above took its "Back to Channels", so this is Chat home, known
+# by its channel filter.
 - extendedWaitUntil:
-    visible: ".*the chapter's page"
+    visible: "Filter channels"
     timeout: 60000
 - extendedWaitUntil:
     visible: "general(,.*)?"
