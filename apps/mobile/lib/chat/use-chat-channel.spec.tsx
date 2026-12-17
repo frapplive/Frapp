@@ -2112,7 +2112,7 @@ describe("staged photos", () => {
     expect(args.attachments).toEqual([claim("a.jpg")]);
   });
 
-  it("holds the send while a photo is marked failed, and names it", async () => {
+  it("holds the send while a photo is marked failed; the composer says why (#8179)", async () => {
     const { result } = renderChannel();
     await waitFor(() => expect(result.current.canSend).toBe(true));
     await act(async () => {
@@ -2130,7 +2130,8 @@ describe("staged photos", () => {
     });
     expect(queued).toBe(false);
     expect(mocks.sendMessage).not.toHaveBeenCalled();
-    expect(result.current.sendError).toMatch(/didn't upload/);
+    // The shared composer model says it over the box, with Send grey.
+    expect(result.current.sendError).toBeNull();
   });
 
   it("retries a failed photo with the same upload", async () => {

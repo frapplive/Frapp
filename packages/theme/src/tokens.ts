@@ -968,6 +968,8 @@ export const composerAnatomy = {
    */
   uploadRing: space[7],
   uploadRingLine: 2.5,
+  /** The ring's sliver before the first bytes go, so it reads as started. */
+  uploadRingLeast: 0.04,
   /**
    * The phone's: from the last message to the composer's first part. The
    * composer owns it (the conversation's list leaves no foot of its own).

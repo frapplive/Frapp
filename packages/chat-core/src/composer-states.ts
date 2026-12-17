@@ -258,6 +258,25 @@ export const COMPOSER_STATES: readonly ComposerState[] = [
       glyph: "send",
     },
   ),
+  // The phone keeps a photo that didn't upload, to try again; web drops it
+  // with a toast, so only the phone reaches this.
+  state(
+    "photo failed",
+    { text: W.typed, files: 1, failed: 1 },
+    {
+      parts: ["status", "box"],
+      uploads: true,
+      box: {
+        web: ["plus", "field", "send"],
+        phone: ["field", "plus", "mic", "send"],
+      },
+      shape: "stacked",
+      send: "off",
+      press: "say",
+      glyph: "send",
+    },
+    "phone",
+  ),
   state(
     "editing",
     { text: W.edited, target: "edit" },

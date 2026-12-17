@@ -124,6 +124,7 @@ import {
   type ChatMessage,
   type OutgoingGif,
 } from "@repo/chat-core/types";
+import { nextUploadProgress } from "@repo/chat-core/attachments";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import type { PollPayload } from "@repo/chat-core/polls";
 import type { FindTimePayload } from "@repo/chat-core/find-times";
@@ -202,13 +203,6 @@ interface PhotoJob {
   /** Which attempt this is: a queued attempt whose job was replaced or removed is skipped. */
   token: object;
 }
-
-/**
- * The least change in a photo's progress worth a render: the ring moves in
- * steps a member can't tell from smooth, and a fast phone reports many
- * events a second.
- */
-const PROGRESS_STEP = 0.04;
 
 /** Couldn't upload, with no reason given back. */
 const PHOTO_FAILED = "A photo didn't upload. Tap it to try again.";
@@ -1130,20 +1124,14 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         alreadySent(channelId)
       )
         return false;
-      // A failed photo holds the send: sending without it would quietly drop
-      // a picture the member can still see in the composer.
-      if (staged.some((photo) => photo.status === "failed")) {
-        setSendError(
-          staged.filter((photo) => photo.status === "failed").length === 1
-            ? "A photo didn't upload. Tap it to try again, or remove it."
-            : "Some photos didn't upload. Tap them to try again, or remove them.",
-        );
-        return false;
-      }
-      // Send waits for every photo (#8179): a message never goes up ahead of
-      // its pictures. The composer says so under a grey Send, so a press
-      // that gets here anyway sends nothing.
-      if (staged.some((photo) => photo.status !== "ready" || !photo.attachment)) {
+      // Send waits for every photo, and a failed one holds it (#8179): a
+      // message never goes up ahead of its pictures, nor drops one the
+      // member can still see in the box. The composer says why over the box
+      // with Send grey (the shared composer model), so a press that gets
+      // here anyway sends nothing.
+      if (
+        staged.some((photo) => photo.status !== "ready" || !photo.attachment)
+      ) {
         return false;
       }
       const clientMessageId = randomClientId();
@@ -1258,15 +1246,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       }
       return queued;
     },
-    [
-      alreadySent,
-      apiClient,
-      photos,
-      cancelDraftTimer,
-      channelId,
-      ctx,
-      drafts,
-    ],
+    [alreadySent, apiClient, photos, cancelDraftTimer, channelId, ctx, drafts],
   );
   const sendInFlight = useCallback(
     () => alreadySent(currentChannelIdRef.current),
@@ -1521,7 +1501,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
 
   /**
    * Puts a photo in the upload queue. Its ring follows the bytes as they go,
-   * in steps of `PROGRESS_STEP`, and it lands ready with its claim or
+   * in steps (`nextUploadProgress`), and it lands ready with its claim or
    * failed with why.
    */
   const startPhotoJob = useCallback(
@@ -1538,8 +1518,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         let shown = 0;
         const onProgress: UploadProgress = (sent) => {
           if (photoJobsRef.current.get(key)?.token !== token) return;
-          const now = Math.min(1, Math.max(0, sent));
-          if (now - shown < PROGRESS_STEP && now < 1) return;
+          const now = nextUploadProgress(shown, sent);
+          if (now === null) return;
           shown = now;
           updatePhoto(key, { progress: now });
         };

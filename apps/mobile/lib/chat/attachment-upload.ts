@@ -47,9 +47,9 @@ import {
  * ## The bytes land before the message is queued
  *
  * The object is in the bucket the moment an upload resolves, which is why the
- * return value is a *claim* and not a file. A send can go up while its photos
- * still upload (the optimistic row waits on the claims, `use-chat-channel.ts`),
- * but nothing reaches the outbox or the server without them. Removing an
+ * return value is a *claim* and not a file. Send waits for every photo's claim
+ * (#8179, `use-chat-channel.ts`), so nothing reaches the outbox or the server
+ * without them. Removing an
  * uploaded photo from the composer drops the claim, not the object, and an
  * abandoned composer leaves the object unreferenced. Nothing collects an upload that no message ever claimed, so it
  * stays there as an orphan until #2197's sweep exists. Web took this trade

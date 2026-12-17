@@ -69,7 +69,9 @@ export function ComposerUploads({
                     ? COMPOSER_WORDS.uploading(name)
                     : name
               }
-              accessibilityHint={failed ? (photo.reason ?? undefined) : undefined}
+              accessibilityHint={
+                failed ? (photo.reason ?? undefined) : undefined
+              }
               accessibilityState={{ busy: uploading }}
               accessibilityValue={
                 uploading ? { min: 0, max: 100, now: percent } : undefined
@@ -92,7 +94,9 @@ export function ComposerUploads({
                       : FadeOut.duration(motion.standard.duration)
                   }
                   style={styles.grey}
-                  testID={failed ? "composer-upload-failed" : "composer-upload-going"}
+                  testID={
+                    failed ? "composer-upload-failed" : "composer-upload-going"
+                  }
                 >
                   {failed ? (
                     <Symbol name="retry" tint={color.text} />
@@ -126,15 +130,13 @@ const RING = anatomy.uploadRing;
 const LINE = anatomy.uploadRingLine;
 const R = (RING - LINE) / 2;
 const AROUND = 2 * Math.PI * R;
-/** A sliver shows before the first bytes go, so the ring reads as started. */
-const LEAST = 0.04;
 
 /**
  * The ring over a photo going up: a faint track and the share sent drawn
  * round it from the top, clockwise. Web's `UploadRing` draws the same.
  */
 function UploadRing({ progress }: { progress: number }) {
-  const shown = Math.min(1, Math.max(LEAST, progress));
+  const shown = Math.min(1, Math.max(anatomy.uploadRingLeast, progress));
   return (
     <Svg
       width={RING}

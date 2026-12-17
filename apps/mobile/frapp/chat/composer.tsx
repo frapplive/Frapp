@@ -510,6 +510,7 @@ export function Composer({
     text,
     files: staged.length,
     uploading: staged.some((photo) => photo.status === "uploading"),
+    failed: staged.filter((photo) => photo.status === "failed").length,
     target: target?.kind ?? null,
     hold,
     needs,

@@ -235,11 +235,26 @@ describe("the composer model", () => {
     expect(at({ files: 2, target: "forward" }).uploads).toBe(false);
   });
 
-  it("keeps Send grey with \"Still uploading\" until every photo is in", () => {
+  it('keeps Send grey with "Still uploading" until every photo is in', () => {
     const going = at({ text: "hi", files: 2, uploading: true });
     expect(going.send.state).toBe("off");
     expect(going.send.why).toBe(COMPOSER_WORDS.stillUploading);
     expect(at({ files: 2, uploading: false }).send.state).toBe("ready");
+  });
+
+  it("holds Send while a photo that didn't upload waits, and says so over the box at once", () => {
+    const one = at({ text: "hi", files: 2, failed: 1 });
+    expect(one.send.state).toBe("off");
+    expect(one.send.why).toBe(COMPOSER_WORDS.photosFailed(1));
+    expect(one.status).toEqual([COMPOSER_WORDS.photosFailed(1)]);
+    // Said before "still uploading", since only the member can fix it.
+    expect(at({ files: 3, failed: 2, uploading: true }).send.why).toBe(
+      COMPOSER_WORDS.photosFailed(2),
+    );
+    // A forward carries no photos, so none of them holds it.
+    expect(at({ files: 1, failed: 1, target: "forward" }).send.state).toBe(
+      "ready",
+    );
   });
 
   it("names Send Save, with a check, while editing", () => {

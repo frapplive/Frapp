@@ -92,8 +92,9 @@ import {
  * the phone, the moment the picker closes. Its upload runs in the background:
  * an uploading photo draws faded (the pending rule, components.md §10: gray
  * until sent, no spinner, nothing moves), a ready one at full strength, and a
- * failed one dimmed under a try-again glyph the member taps. Send never waits
- * on the tray (`send` in `use-chat-channel.ts`).
+ * failed one dimmed under a try-again glyph the member taps. (Legacy: the new
+ * composer's photos sit inside its box and `send` in `use-chat-channel.ts`
+ * waits for them, #8179; this file goes with the sweep, #6461.)
  *
  * **Reply and Edit stage above the input** (#2775) as one strip, `context`:
  * "Replying to <name>" with the parent's preview, or "Editing message". The

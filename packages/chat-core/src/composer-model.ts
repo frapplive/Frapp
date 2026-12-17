@@ -24,6 +24,11 @@ export type ComposerInput = {
   /** Whether one of those is still going up. */
   uploading: boolean;
   /**
+   * How many of those didn't upload (#8179). The phone keeps one in the box
+   * to try again; web drops it with a toast, so web's is always 0.
+   */
+  failed: number;
+  /**
    * What waits above the field: a reply, an edit, a forward, minutes, or a
    * Frapp Intelligence answer to post here (#7370).
    */
@@ -202,6 +207,11 @@ export function composerModel(input: ComposerInput): ComposerModel {
   const wordsOnly = editing || carrying;
   const files = wordsOnly ? 0 : input.files;
   const uploading = !wordsOnly && input.uploading;
+  // A photo that didn't upload holds Send like one still going up, and says
+  // so over the box at once: a message never drops a picture the member
+  // can still see in the box (#8179).
+  const failed = wordsOnly ? 0 : input.failed;
+  const unfinished = uploading || failed > 0;
   // A forward, minutes or an answer go with or without a note.
   const empty = !carrying && input.text.trim().length === 0 && files === 0;
   const dictating = input.dictation !== "idle";
@@ -214,17 +224,16 @@ export function composerModel(input: ComposerInput): ComposerModel {
   // While dictation listens or tidies, Send is white: it stops listening
   // and sends the words once they land (Claude's phone app, Paul
   // 2026-12-14). The shell holds the press until then.
-  const dictationSends = dictating && !blocked && !input.needs && !uploading;
+  const dictationSends = dictating && !blocked && !input.needs && !unfinished;
   const ready =
-    dictationSends || (!stopped && !input.needs && !empty && !uploading);
+    dictationSends || (!stopped && !input.needs && !empty && !unfinished);
+  const failedLine = failed > 0 ? COMPOSER_WORDS.photosFailed(failed) : null;
   const why =
     input.hold ??
     input.needs ??
     (empty
       ? COMPOSER_WORDS.nothingToSend
-      : uploading
-        ? COMPOSER_WORDS.stillUploading
-        : null);
+      : (failedLine ?? (uploading ? COMPOSER_WORDS.stillUploading : null)));
   const press: SendPress = ready
     ? "send"
     : stopped
@@ -247,6 +256,7 @@ export function composerModel(input: ComposerInput): ComposerModel {
     ...new Set(
       [
         input.hold,
+        failedLine,
         input.needs && input.needsSaid ? input.needs : null,
         input.said !== null && input.said === why ? input.said : null,
         input.held,
@@ -351,6 +361,7 @@ export const COMPOSER_AT_REST: ComposerInput = {
   text: "",
   files: 0,
   uploading: false,
+  failed: 0,
   target: null,
   hold: null,
   needs: null,

@@ -127,8 +127,6 @@ const RING = composerAnatomy.uploadRing;
 const LINE = composerAnatomy.uploadRingLine;
 const R = (RING - LINE) / 2;
 const AROUND = 2 * Math.PI * R;
-/** A sliver shows before the first bytes go, so the ring reads as started. */
-const LEAST = 0.04;
 
 /**
  * The ring over a file going up: a faint track and the share sent drawn
@@ -141,7 +139,10 @@ function UploadRing({
   progress: number;
   percent: number;
 }) {
-  const shown = Math.min(1, Math.max(LEAST, progress));
+  const shown = Math.min(
+    1,
+    Math.max(composerAnatomy.uploadRingLeast, progress),
+  );
   return (
     <svg
       role="progressbar"

@@ -1,7 +1,10 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import { CHAT_FILE_LIMIT } from "@repo/chat-core/attachments";
+import {
+  CHAT_FILE_LIMIT,
+  nextUploadProgress,
+} from "@repo/chat-core/attachments";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import { useRequestChatUploadUrl, useUploadSignedUrl } from "@repo/hooks";
 import {
@@ -30,12 +33,6 @@ export type StagedFile = {
   progress: number;
   attachment: OutboxAttachment | null;
 };
-
-/**
- * The least change in a file's progress worth drawing again: the ring moves
- * in steps a member can't tell from smooth.
- */
-const PROGRESS_STEP = 0.04;
 
 /*
  * What waits, per conversation, for this tab. Held outside React because a
@@ -131,12 +128,14 @@ export function useStagedFiles(channelId: string | null) {
           mint,
           put,
           onProgress: (sent) => {
-            if (removed.has(key) || sent - shown < PROGRESS_STEP) return;
-            shown = sent;
+            if (removed.has(key)) return;
+            const now = nextUploadProgress(shown, sent);
+            if (now === null) return;
+            shown = now;
             change(channelId, (rows) =>
               rows.map((row) =>
                 row.key === key && !row.attachment
-                  ? { ...row, progress: Math.min(1, sent) }
+                  ? { ...row, progress: now }
                   : row,
               ),
             );

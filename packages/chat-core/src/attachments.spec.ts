@@ -4,6 +4,7 @@ import {
   isPlayableVideo,
   isViewableImage,
   viewableImageExtension,
+  nextUploadProgress,
 } from "./attachments";
 
 describe("isViewableImage", () => {
@@ -100,5 +101,15 @@ describe("live chat's image uploads", () => {
     ].filter((mime) => isAllowedUploadMime("document", mime));
     expect(images.length).toBeGreaterThan(0);
     for (const mime of images) expect(isViewableImage(mime)).toBe(true);
+  });
+});
+
+describe("nextUploadProgress", () => {
+  it("draws a step a member can see, skips a smaller one, and always draws the end", () => {
+    expect(nextUploadProgress(0, 0.4)).toBe(0.4);
+    expect(nextUploadProgress(0.4, 0.41)).toBeNull();
+    expect(nextUploadProgress(0.98, 1)).toBe(1);
+    expect(nextUploadProgress(0.5, 1.2)).toBe(1);
+    expect(nextUploadProgress(0, -1)).toBeNull();
   });
 });

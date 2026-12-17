@@ -195,12 +195,7 @@ import {
 import { FORWARD_UNAVAILABLE_BODY } from "@repo/hooks/forward-destinations";
 import { forgetCreateDrafts, keepCreateDraft } from "@repo/hooks/create-drafts";
 import { screenText } from "@/test/screen-text";
-import {
-  composerAnatomy,
-  radius,
-  sendCorner,
-  size,
-} from "@/frapp/theme";
+import { composerAnatomy, radius, sendCorner, size } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
 import type { ComposerSendLater } from "@repo/hooks/composer-send-later";
 import { errorCopy } from "@repo/hooks/error-copy";
@@ -1085,9 +1080,7 @@ describe("a message waiting to be forwarded on the phone", () => {
     const attach = attachOf({ photos: [photo("a", "uploading")] });
     await draw({ attach });
     expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(0);
-    expect(byLabel(COMPOSER_WORDS.uploading(uploadName(0)))).toHaveLength(
-      0,
-    );
+    expect(byLabel(COMPOSER_WORDS.uploading(uploadName(0)))).toHaveLength(0);
     // A photo still going up doesn't hold a forward, which carries none.
     expect(sendButton().props.disabled).toBeFalsy();
     // Drawn again once nothing waits.
@@ -1622,7 +1615,10 @@ describe("the phone's composer against the shared composer states", () => {
     };
     const attach = attachOf({
       photos: Array.from({ length: input.files }, (_, i) =>
-        photo(`p${i}`, input.uploading ? "uploading" : "ready"),
+        photo(
+          `p${i}`,
+          i < input.failed ? "failed" : input.uploading ? "uploading" : "ready",
+        ),
       ),
       pickPhotos: input.adds.photos ? vi.fn() : null,
       takePhoto: input.adds.photos ? vi.fn() : null,
@@ -1709,14 +1705,7 @@ describe("the phone's composer against the shared composer states", () => {
     "%s",
     async (_name, s) => {
       const handlers = await drawState(s);
-      const parts = [
-        "drop",
-        "error",
-        "target",
-        "status",
-        "dictated",
-        "box",
-      ];
+      const parts = ["drop", "error", "target", "status", "dictated", "box"];
       expect(inOrder(parts.map((part) => `composer-${part}`))).toEqual(
         s.expect.parts.map((part) => `composer-${part}`),
       );
@@ -2530,15 +2519,14 @@ describe("Send later from the phone's composer (R15Messages)", () => {
     return { schedule, settle };
   };
 
-  it("says a photo that didn't upload in today's words, apart from one still going up", async () => {
+  it("says a photo that didn't upload over the box at once, and offers no Send later until it is fixed (#8179)", async () => {
     const schedule = vi.fn(async () => undefined);
     await draw(
       "On my way",
       { offline: false, schedule },
       { attach: attachOf({ photos: [photo("p1", "failed")] }) },
     );
-    await hold();
-    await pick(SCHEDULE_COPY.inAnHour);
+    expect(sendButton().props.onLongPress).toBeUndefined();
     expect(schedule).not.toHaveBeenCalled();
     expect(screenText(tree!)).toContain(
       "A photo didn't upload. Tap it to try again, or remove it.",

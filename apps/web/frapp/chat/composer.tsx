@@ -95,7 +95,7 @@ import {
 import { minutesSendFailureBody } from "@repo/hooks/minutes-send";
 import { S } from "../ui/symbol";
 import { ComposerUploads } from "./composer-uploads";
-import { useStagedFiles } from "./staged-files";
+import { useStagedFiles, type StagedFile } from "./staged-files";
 import { ownOrigins } from "./own-link";
 import { SendLater } from "./send-later";
 import { SlashList, slashOptionId } from "./slash-list";
@@ -483,6 +483,8 @@ export function Composer({
     text,
     files: staged.files.length,
     uploading: staged.uploading,
+    // A file that didn't upload leaves the box with a toast.
+    failed: 0,
     target: target?.kind ?? null,
     hold,
     needs,
