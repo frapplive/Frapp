@@ -49,7 +49,7 @@ export function WhatsNewHost() {
   const preview = whatsNewPreview(shown.notes, "phone", fresh);
 
   return (
-    <Sheet open onClose={close} title={WHATS_NEW_HOST_WORDS.title}>
+    <Sheet open onClose={close} title={WHATS_NEW_HOST_WORDS.title} info>
       <View style={styles.body}>
         {releaseNoteChangesByDate(preview.changes).map((day) => (
           <View key={day.date} style={styles.day}>

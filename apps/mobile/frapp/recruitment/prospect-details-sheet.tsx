@@ -69,6 +69,7 @@ export function ProspectDetailsSheet({
       title={title}
       label={WORDS.moreFor(props.candidate.display_name)}
       height="tall"
+      info
     >
       <ProspectDetails {...props} />
     </Sheet>

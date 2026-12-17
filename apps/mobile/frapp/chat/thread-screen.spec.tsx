@@ -819,7 +819,15 @@ describe("a thread on the phone", () => {
     expect(
       drawnText(tree!.root.findByProps({ testID: "reactor-row-u1" })),
     ).toContain("Jordan Ellis");
-    await press("Done");
+    // Who reacted only shows: its head closes by a round glass X.
+    await act(async () =>
+      tree!.root
+        .find(
+          (node) =>
+            node.props.symbol === "close" && node.props.surface === "glass",
+        )
+        .props.onPress(),
+    );
     expect(screenText(tree!)).not.toContain(REACTORS_WORDS.title);
     await act(async () =>
       chip(MESSAGE_WORDS.reactedWith(2, "🎉"))!.props.onLongPress(),
