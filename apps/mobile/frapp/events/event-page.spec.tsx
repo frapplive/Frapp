@@ -2264,7 +2264,7 @@ describe("an event's screen on the phone", () => {
     await press(SUGGESTION_KIND_COPY.createEvent);
     expect(shown.eventSeed).toHaveBeenCalledWith(null);
     expect(state.push).toHaveBeenCalledWith(
-      "/x/event-new?made-from=suggestion",
+      "/event-new?made-from=suggestion",
     );
     // What New event calls once it made the event names it on the suggestion.
     handedSuggestionEvent()!.onCreated("e9", "Bus day");
