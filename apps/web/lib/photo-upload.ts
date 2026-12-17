@@ -3,6 +3,8 @@ export type PutSignedFile = (input: {
   signedUrl: string;
   file: File;
   contentType: string;
+  /** Told the share sent, 0 to 1, as it goes (the composer's ring, #8179). */
+  onProgress?: (sent: number) => void;
 }) => Promise<unknown>;
 
 /**
@@ -21,6 +23,7 @@ export async function putPhotoWithPreview({
   contentType,
   previewTicket,
   preview,
+  onProgress,
 }: {
   put: PutSignedFile;
   signedUrl: string;
@@ -28,9 +31,11 @@ export async function putPhotoWithPreview({
   contentType: string;
   previewTicket: { signedUrl: string; storagePath: string } | null;
   preview: Blob | null | undefined;
+  /** Told how much of the original has gone up, 0 to 1. */
+  onProgress?: (sent: number) => void;
 }): Promise<string | null> {
   const [, previewStoragePath] = await Promise.all([
-    put({ signedUrl, file, contentType }),
+    put({ signedUrl, file, contentType, onProgress }),
     putPreviewCopy({ put, ticket: previewTicket, preview }),
   ]);
   return previewStoragePath;

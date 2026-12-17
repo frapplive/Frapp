@@ -175,6 +175,9 @@ export function frappThemeVars(): readonly (readonly [string, readonly Line[]])[
           "fieldMax",
           "rowGap",
           "lines",
+          "uploadTile",
+          "uploadGap",
+          "uploadRing",
         ] as const
       ).map(
         (key) =>

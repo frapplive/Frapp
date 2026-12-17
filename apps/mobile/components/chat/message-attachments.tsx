@@ -263,7 +263,7 @@ export function MessageAttachments({
   const imageIds = new Set(viewerImages(query.data).map((image) => image.id));
   const localByMatch = new Map<string, LocalPhoto>();
   for (const photo of localPhotos ?? []) {
-    if (photo.match) localByMatch.set(photo.match, photo);
+    localByMatch.set(photo.match, photo);
   }
   const images = query.data
     .filter((attachment) => imageIds.has(attachment.id))

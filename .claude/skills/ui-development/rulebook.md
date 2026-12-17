@@ -297,6 +297,8 @@ These cause most of the iterations, so they come first.
   layout; the typing line is reserved so the chat doesn't jump. (11-06, 11-11, P4.2)
   Changed 2026-12-07 by Paul (#3478): a video uploading in the composer's tray dims its frame and shows a
   ring that fills with what has gone up, since a video's upload runs for minutes; the tile keeps its size.
+  Changed 2026-12-17 by Paul (#8179): every photo or file waiting in the composer sits inside the box, grey
+  under the scrim with that ring until it is in, then at full brightness; Send stays grey until all are in.
 - **Empty states keep the real layout at zero** and put the first action where the first item would go.
   A done state or a search miss is one inline line; a card survives only for errors. Don't "customise the
   shit that was already bad" with nicer copy on the same card. Hide features a member can't use or set

@@ -30,7 +30,7 @@ const NOT_A_SCREEN: Record<string, string> = {
   "ask/ask-card.tsx": "an answer streaming in after the screen is there",
   "ask/ask-sources.tsx": "a source's link resolving under an answer",
   "chat/composer.tsx": "the composer's own send in flight",
-  "chat/staged-photos.tsx": "a photo uploading in the composer",
+  "chat/composer-uploads.tsx": "a photo uploading in the composer",
   "chat/gif-picker.tsx": "a picker's tiles, inside an open sheet",
   "chat/album-offer.tsx":
     "the album offer's Keep in flight and its dialog's photos, after the conversation is there",

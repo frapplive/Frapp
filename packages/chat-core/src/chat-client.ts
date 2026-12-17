@@ -493,22 +493,6 @@ export interface SendMessageArgs {
    */
   attachments?: OutboxAttachment[] | null;
   /**
-   * Claims still uploading when the member pressed Send (mobile's photo tray).
-   * The optimistic row goes up at once, carrying `attachmentCount`; the
-   * outbox write and the POST wait for this to resolve, and the claims it
-   * resolves to are sent in place of `attachments`. A rejection leaves the
-   * row in place, failed with the rejection's message, and rejects with
-   * {@link AttachmentsNotReadyError}. Nothing is in the outbox yet, so the
-   * caller owns Retry and Discard for that row: it sends again under the same
-   * `clientMessageId`, or removes the row.
-   *
-   * Until it resolves the message lives only in memory: an app killed while
-   * photos upload loses it. The window is the upload time of shrunk photos.
-   */
-  attachmentsReady?: Promise<OutboxAttachment[]> | null;
-  /** How many files the optimistic row shows while `attachmentsReady` runs. */
-  attachmentCount?: number;
-  /**
    * A GIF from the picker (#4631). The message is the GIF: `content` is
    * empty and there are no attachments. The server checks its token, so only
    * a GIF the API's own search returned is accepted.
@@ -551,17 +535,6 @@ export interface SendMessageArgs {
    * value. Omitted (a first-time compose send) reads as `0`.
    */
   priorAttempts?: number;
-}
-
-/**
- * `sendMessage`'s `attachmentsReady` rejected. The optimistic row is still in
- * the cache, marked failed with this message; nothing was queued.
- */
-export class AttachmentsNotReadyError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "AttachmentsNotReadyError";
-  }
 }
 
 /**
@@ -641,7 +614,7 @@ export async function sendMessage(
     kind: args.kind,
     payload: args.payload,
     replyToId: args.replyToId ?? null,
-    attachmentCount: args.attachmentCount ?? args.attachments?.length ?? 0,
+    attachmentCount: args.attachments?.length ?? 0,
     gif: args.gif ?? null,
     rolePicks: args.rolePicks ?? null,
   });
@@ -652,8 +625,7 @@ export async function sendMessage(
 
   // Draft clear is a Dexie drafts-table op that happens to sit on this
   // path, for a compose send only (`keepDraft`). Failing it must not fail a
-  // send that can still enqueue. Before any wait for uploads below, so a
-  // draft the member types meanwhile is never the one cleared.
+  // send that can still enqueue.
   if (!args.keepDraft) {
     try {
       await ctx.outbox.clearDraft(args.channelId);
@@ -662,24 +634,7 @@ export async function sendMessage(
     }
   }
 
-  let attachments = args.attachments ?? null;
-  if (args.attachmentsReady) {
-    try {
-      attachments = await args.attachmentsReady;
-    } catch (err) {
-      // The row stays, failed, with the reason: the caller holds what a
-      // retry needs (no outbox row exists yet) and the member sees which
-      // message didn't go, in whatever channel it was sent from.
-      const reason =
-        err instanceof Error && err.message
-          ? err.message
-          : "A photo didn't upload.";
-      patchCache(ctx.queryClient, args.channelId, (cache) =>
-        markFailed(cache, clientId, reason),
-      );
-      throw new AttachmentsNotReadyError(reason);
-    }
-  }
+  const attachments = args.attachments ?? null;
 
   const intent = {
     kind: args.kind ?? "text",

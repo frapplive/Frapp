@@ -585,8 +585,8 @@ describe("several photos and the sender's own", () => {
 
   it("draws the sender's photos from the phone while the message sends, fetching nothing", () => {
     rememberLocalPhotos("c-1", [
-      { uri: "file:///a.jpg", width: 3, height: 4, match: null },
-      { uri: "file:///b.jpg", width: 4, height: 3, match: null },
+      { uri: "file:///a.jpg", width: 3, height: 4, match: "a.jpg|1" },
+      { uri: "file:///b.jpg", width: 4, height: 3, match: "b.jpg|1" },
     ]);
     hookState.result = { isPending: true };
     const tree = render({ count: 2, clientMessageId: "c-1", confirmed: false });

@@ -19,10 +19,15 @@ import type { ComposerTarget } from "./composer-target";
 export type ComposerInput = {
   /** What the field holds: the draft, or the message being edited. */
   text: string;
-  /** Photos and files waiting above the field (all of them, not just ready ones). */
+  /** Photos and files waiting in the box (all of them, not just ready ones). */
   files: number;
   /** Whether one of those is still going up. */
   uploading: boolean;
+  /**
+   * How many of those didn't upload (#8179). The phone keeps one in the box
+   * to try again; web drops it with a toast, so web's is always 0.
+   */
+  failed: number;
   /**
    * What waits above the field: a reply, an edit, a forward, minutes, or a
    * Frapp Intelligence answer to post here (#7370).
@@ -111,7 +116,7 @@ export type ComposerInput = {
  * `@` and `+` list floats over the box and is not one of them.
  */
 export type ComposerPart =
-  "drop" | "error" | "staged" | "target" | "status" | "dictated" | "box";
+  "drop" | "error" | "target" | "status" | "dictated" | "box";
 
 /**
  * The parts inside the box, start to end. Web adds its emoji button before
@@ -172,6 +177,13 @@ export type ComposerModel = {
    */
   status: readonly string[];
   parts: readonly ComposerPart[];
+  /**
+   * The photos and files waiting for this send sit inside the box, in a
+   * row over the words (Paul, 2026-12-17, after ChatGPT's, Gemini's and X's
+   * composers): never a card of their own over it. Each is grey with a ring
+   * that fills as it goes up, and Send stays grey until every one is in.
+   */
+  uploads: boolean;
   shape: ComposerShape;
   /**
    * The box's parts start to end. Stacked, the field (or, dictating, the
@@ -195,6 +207,11 @@ export function composerModel(input: ComposerInput): ComposerModel {
   const wordsOnly = editing || carrying;
   const files = wordsOnly ? 0 : input.files;
   const uploading = !wordsOnly && input.uploading;
+  // A photo that didn't upload holds Send like one still going up, and says
+  // so over the box at once: a message never drops a picture the member
+  // can still see in the box (#8179).
+  const failed = wordsOnly ? 0 : input.failed;
+  const unfinished = uploading || failed > 0;
   // A forward, minutes or an answer go with or without a note.
   const empty = !carrying && input.text.trim().length === 0 && files === 0;
   const dictating = input.dictation !== "idle";
@@ -207,17 +224,16 @@ export function composerModel(input: ComposerInput): ComposerModel {
   // While dictation listens or tidies, Send is white: it stops listening
   // and sends the words once they land (Claude's phone app, Paul
   // 2026-12-14). The shell holds the press until then.
-  const dictationSends = dictating && !blocked && !input.needs && !uploading;
+  const dictationSends = dictating && !blocked && !input.needs && !unfinished;
   const ready =
-    dictationSends || (!stopped && !input.needs && !empty && !uploading);
+    dictationSends || (!stopped && !input.needs && !empty && !unfinished);
+  const failedLine = failed > 0 ? COMPOSER_WORDS.photosFailed(failed) : null;
   const why =
     input.hold ??
     input.needs ??
     (empty
       ? COMPOSER_WORDS.nothingToSend
-      : uploading
-        ? COMPOSER_WORDS.stillUploading
-        : null);
+      : (failedLine ?? (uploading ? COMPOSER_WORDS.stillUploading : null)));
   const press: SendPress = ready
     ? "send"
     : stopped
@@ -240,6 +256,7 @@ export function composerModel(input: ComposerInput): ComposerModel {
     ...new Set(
       [
         input.hold,
+        failedLine,
         input.needs && input.needsSaid ? input.needs : null,
         input.said !== null && input.said === why ? input.said : null,
         input.held,
@@ -251,7 +268,6 @@ export function composerModel(input: ComposerInput): ComposerModel {
   const parts: ComposerPart[] = [];
   if (input.dragging && adds && input.adds.photos) parts.push("drop");
   if (input.error) parts.push("error");
-  if (files > 0) parts.push("staged");
   if (input.target) parts.push("target");
   if (status.length > 0) parts.push("status");
   if (input.dictated && !dictating) parts.push("dictated");
@@ -284,7 +300,7 @@ export function composerModel(input: ComposerInput): ComposerModel {
   ];
   // Two rows while the member writes or dictates, or once the words run
   // past one line, a reply, edit, forward or minutes over the field, or
-  // staged photos; one row at rest. A line of status or a dictation notice
+  // photos waiting in the box; one row at rest. A line of status or a dictation notice
   // doesn't stack it, and neither does an empty field's placeholder. Focus,
   // not the keyboard: a hardware keyboard never raises the soft one.
   const wrote = input.text.length > 0;
@@ -328,6 +344,7 @@ export function composerModel(input: ComposerInput): ComposerModel {
     },
     status,
     parts,
+    uploads: files > 0,
     shape: stacked ? "stacked" : "row",
     box,
     rows: stacked
@@ -344,6 +361,7 @@ export const COMPOSER_AT_REST: ComposerInput = {
   text: "",
   files: 0,
   uploading: false,
+  failed: 0,
   target: null,
   hold: null,
   needs: null,

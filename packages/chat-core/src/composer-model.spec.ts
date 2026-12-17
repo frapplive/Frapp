@@ -16,6 +16,7 @@ describe.each(["web", "phone"] as const satisfies readonly ComposerSurface[])(
       (_name, s) => {
         const model = composerModel(inputFor(s, surface));
         expect(model.parts).toEqual(s.expect.parts);
+        expect(model.uploads).toBe(s.expect.uploads ?? false);
         expect(model.box).toEqual(s.expect.box[surface]);
         expect(model.shape).toBe(surface === "web" ? "row" : s.expect.shape);
         expect(model.send.state).toBe(s.expect.send);
@@ -48,7 +49,7 @@ describe("the composer's shape and its tools (#7627)", () => {
     });
   });
 
-  it("stacks for a reply or staged photos even with the field let go", () => {
+  it("stacks for a reply or photos waiting even with the field let go", () => {
     expect(phone({ target: "reply" }).shape).toBe("stacked");
     expect(phone({ files: 1 }).shape).toBe("stacked");
   });
@@ -222,14 +223,38 @@ describe("the composer model", () => {
       held: "h",
       adds: { photos: true, gif: false, forms: 0 },
     });
-    expect(model.parts).toEqual([
-      "drop",
-      "error",
-      "staged",
-      "target",
-      "status",
-      "box",
-    ]);
+    expect(model.parts).toEqual(["drop", "error", "target", "status", "box"]);
+  });
+
+  it("draws the photos waiting inside the box, never as a part over it (Paul, 2026-12-17)", () => {
+    expect(at({ files: 2, uploading: true }).uploads).toBe(true);
+    expect(at({ files: 2, uploading: true }).parts).toEqual(["box"]);
+    expect(at({}).uploads).toBe(false);
+    // Kept while editing or forwarding, and drawn again after.
+    expect(at({ files: 2, target: "edit", text: "x" }).uploads).toBe(false);
+    expect(at({ files: 2, target: "forward" }).uploads).toBe(false);
+  });
+
+  it('keeps Send grey with "Still uploading" until every photo is in', () => {
+    const going = at({ text: "hi", files: 2, uploading: true });
+    expect(going.send.state).toBe("off");
+    expect(going.send.why).toBe(COMPOSER_WORDS.stillUploading);
+    expect(at({ files: 2, uploading: false }).send.state).toBe("ready");
+  });
+
+  it("holds Send while a photo that didn't upload waits, and says so over the box at once", () => {
+    const one = at({ text: "hi", files: 2, failed: 1 });
+    expect(one.send.state).toBe("off");
+    expect(one.send.why).toBe(COMPOSER_WORDS.photosFailed(1));
+    expect(one.status).toEqual([COMPOSER_WORDS.photosFailed(1)]);
+    // Said before "still uploading", since only the member can fix it.
+    expect(at({ files: 3, failed: 2, uploading: true }).send.why).toBe(
+      COMPOSER_WORDS.photosFailed(2),
+    );
+    // A forward carries no photos, so none of them holds it.
+    expect(at({ files: 1, failed: 1, target: "forward" }).send.state).toBe(
+      "ready",
+    );
   });
 
   it("names Send Save, with a check, while editing", () => {

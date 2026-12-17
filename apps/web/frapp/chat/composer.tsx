@@ -76,7 +76,6 @@ import { COMPOSER_SURFACES } from "@repo/chat-core/composer-states";
 import { filesFromClipboard } from "@/lib/chat/clipboard-files";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
-import { FOCUS_CLASS, REACH_CLASS } from "../ui/focus";
 import { growField } from "../ui/grow-field";
 import { toast } from "../ui/toast";
 import { IconButton } from "../ui/icon-button";
@@ -95,6 +94,7 @@ import {
 } from "./mention-list";
 import { minutesSendFailureBody } from "@repo/hooks/minutes-send";
 import { S } from "../ui/symbol";
+import { ComposerUploads } from "./composer-uploads";
 import { useStagedFiles, type StagedFile } from "./staged-files";
 import { ownOrigins } from "./own-link";
 import { SendLater } from "./send-later";
@@ -122,8 +122,9 @@ import { useChannelAskAccess } from "../ask/ask-in-channel";
  *
  * The plus at the field's start (R6Composer, #6450 step 3b) adds a Photo or
  * a GIF. Photos, and a file pasted or dropped on the conversation, go up at
- * once and wait above the field until sent, each with its own remove, dim
- * while still on their way; Send waits for them. A GIF goes as its own
+ * once and wait inside the box over the words until sent, each with its
+ * own remove, grey with a ring filling while still on their way
+ * (`composer-uploads.tsx`, #8179); Send waits for them. A GIF goes as its own
  * message, a reply when one is staged. Where a GIF is all it can add (a
  * thread's reply), the plus opens the GIF picker itself.
  *
@@ -182,12 +183,12 @@ import { useChannelAskAccess } from "../ask/ask-in-channel";
  * every size and colour is the composer's anatomy (`composerAnatomy`): this
  * file draws them and keeps its own state. Lines about the send (a hold,
  * what it needs, why a press didn't go) sit over the box, as the phone's
- * do, where they read with the strip and the photos.
+ * do, where they read with the strip.
  */
 
 /** The plus's glyph, by the composer's anatomy (#7626). */
 const PlusGlyph = COMPOSER_GLYPH[composerAnatomy.glyph.plus];
-/** A strip's or a staged file's remove, by the composer's anatomy (#7629). */
+/** A strip's remove, by the composer's anatomy (#7629). */
 const RemoveGlyph = COMPOSER_GLYPH[composerAnatomy.glyph.remove];
 
 /** The symbol on each of the plus's form rows (R6Composer). */
@@ -257,7 +258,7 @@ export function Composer({
   onCancelTarget: () => void;
   /**
    * Sends a new message, or a reply to `target`, with the photos and files
-   * waiting above the field. Answering `false` says they weren't taken, and
+   * waiting in the box. Answering `false` says they weren't taken, and
    * the box keeps them.
    */
   onSend: (
@@ -482,6 +483,8 @@ export function Composer({
     text,
     files: staged.files.length,
     uploading: staged.uploading,
+    // A file that didn't upload leaves the box with a toast.
+    failed: 0,
     target: target?.kind ?? null,
     hold,
     needs,
@@ -524,7 +527,7 @@ export function Composer({
   // A picker that closed because GIFs went away (a thread went offline)
   // doesn't come back on its own when they return.
   if (!takesGif && pickingGif) setPickingGif(false);
-  // Waiting above the field: kept while editing or forwarding, drawn again
+  // Waiting in the box: kept while editing or forwarding, drawn again
   // after.
   const files = model.wordsOnly ? [] : staged.files;
   const createRows = model.adds ? formRows : [];
@@ -1102,11 +1105,14 @@ export function Composer({
     );
   }
 
+  // The box: the photos waiting at its top (#8179), then the row of the
+  // plus, the words and Send. The row is always the same element, so the
+  // field never remounts as photos come and go.
   const box = (
     <div
       data-part="box"
       className={cn(
-        "fr:relative fr:flex fr:min-h-composer fr:items-end fr:gap-composer-gap fr:rounded-composer fr:border fr:bg-fill-field fr:py-composer-inset fr:pr-composer-inset fr:focus-within:border-control-mark",
+        "fr:relative fr:flex fr:min-h-composer fr:flex-col fr:justify-end fr:gap-composer-upload-gap fr:rounded-composer fr:border fr:bg-fill-field fr:py-composer-inset fr:pr-composer-inset fr:focus-within:border-control-mark",
         plus ? "fr:pl-composer-inset" : "fr:pl-composer-field-start",
         dragging ? "fr:border-control-mark" : "fr:border-field-edge",
       )}
@@ -1128,82 +1134,94 @@ export function Composer({
           onPick={mention.pick}
         />
       ) : null}
-      {plus}
-      {takesPhotos ? (
-        <input
-          ref={filePicker}
-          type="file"
-          accept="image/*"
-          multiple
-          hidden
-          tabIndex={-1}
-          aria-hidden="true"
-          onChange={(event: ChangeEvent<HTMLInputElement>) => {
-            const picked = Array.from(event.target.files ?? []);
-            event.target.value = "";
-            addFiles(picked);
+      {model.uploads ? (
+        <ComposerUploads
+          files={files}
+          under={plus ? "plus" : "words"}
+          onRemove={(key) => {
+            staged.remove(key);
+            field.current?.focus();
           }}
         />
       ) : null}
-      <textarea
-        ref={field}
-        data-grows
-        rows={1}
-        value={text}
-        readOnly={model.fieldLocked}
-        aria-busy={model.fieldLocked || undefined}
-        aria-label={placeholder}
-        placeholder={placeholder}
-        onChange={(event: ChangeEvent<HTMLTextAreaElement>) => {
-          mention.typed(event.target.value, event.target.selectionEnd);
-          write(event.target.value);
-        }}
-        {...mention.fieldProps}
-        aria-autocomplete="list"
-        aria-controls={
-          slashOpen ? slashListId : mention.open ? mentionListId : undefined
-        }
-        aria-activedescendant={
-          slashOpen && slashRows[slashAt]
-            ? slashOptionId(slashListId, slashRows[slashAt])
-            : mention.activeRow
-              ? mentionOptionId(mentionListId, mention.activeRow)
-              : undefined
-        }
-        onKeyDown={onKeyDown}
-        onPaste={onPaste}
-        className="fr:max-h-composer-field-max fr:min-w-0 fr:flex-1 fr:resize-none fr:self-center fr:border-0 fr:bg-transparent fr:py-composer-field-pad fr:text-body-large fr:text-text fr:outline-none fr:read-only:text-text-muted fr:placeholder:truncate fr:placeholder:text-text-faint"
-      />
-      <EmojiPicker
-        open={picking}
-        onOpenChange={setPicking}
-        onPick={insertEmoji}
-        trigger={
-          <IconButton label={COMPOSER_WORDS.emoji}>
-            <S.status aria-hidden="true" />
-          </IconButton>
-        }
-      />
-      {/* Mounted while a schedule is out too, so its custom time's
+      <div data-part="row" className="fr:flex fr:items-end fr:gap-composer-gap">
+        {plus}
+        {takesPhotos ? (
+          <input
+            ref={filePicker}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={(event: ChangeEvent<HTMLInputElement>) => {
+              const picked = Array.from(event.target.files ?? []);
+              event.target.value = "";
+              addFiles(picked);
+            }}
+          />
+        ) : null}
+        <textarea
+          ref={field}
+          data-grows
+          rows={1}
+          value={text}
+          readOnly={model.fieldLocked}
+          aria-busy={model.fieldLocked || undefined}
+          aria-label={placeholder}
+          placeholder={placeholder}
+          onChange={(event: ChangeEvent<HTMLTextAreaElement>) => {
+            mention.typed(event.target.value, event.target.selectionEnd);
+            write(event.target.value);
+          }}
+          {...mention.fieldProps}
+          aria-autocomplete="list"
+          aria-controls={
+            slashOpen ? slashListId : mention.open ? mentionListId : undefined
+          }
+          aria-activedescendant={
+            slashOpen && slashRows[slashAt]
+              ? slashOptionId(slashListId, slashRows[slashAt])
+              : mention.activeRow
+                ? mentionOptionId(mentionListId, mention.activeRow)
+                : undefined
+          }
+          onKeyDown={onKeyDown}
+          onPaste={onPaste}
+          className="fr:max-h-composer-field-max fr:min-w-0 fr:flex-1 fr:resize-none fr:self-center fr:border-0 fr:bg-transparent fr:py-composer-field-pad fr:text-body-large fr:text-text fr:outline-none fr:read-only:text-text-muted fr:placeholder:truncate fr:placeholder:text-text-faint"
+        />
+        <EmojiPicker
+          open={picking}
+          onOpenChange={setPicking}
+          onPick={insertEmoji}
+          trigger={
+            <IconButton label={COMPOSER_WORDS.emoji}>
+              <S.status aria-hidden="true" />
+            </IconButton>
+          }
+        />
+        {/* Mounted while a schedule is out too, so its custom time's
           dialog stays open, with why, if it fails. */}
-      {sendLater ? (
-        <SendLater offered={laterShown} onPick={scheduleAt} />
-      ) : null}
-      <SendButton
-        label={model.send.label}
-        blocked={model.send.state === "off"}
-        reason={model.send.why}
-        reasonId={reasonId}
-        reasonShown={
-          model.send.why !== null && model.status.includes(model.send.why)
-        }
-        glyph={model.send.glyph}
-        onClick={submit}
-      />
-      {/* Send's reason, read with it whether or not the word is showing. */}
-      <span id={reasonId} hidden>
-        {model.send.why}
-      </span>
+        {sendLater ? (
+          <SendLater offered={laterShown} onPick={scheduleAt} />
+        ) : null}
+        <SendButton
+          label={model.send.label}
+          blocked={model.send.state === "off"}
+          reason={model.send.why}
+          reasonId={reasonId}
+          reasonShown={
+            model.send.why !== null && model.status.includes(model.send.why)
+          }
+          glyph={model.send.glyph}
+          onClick={submit}
+        />
+        {/* Send's reason, read with it whether or not the word is showing. */}
+        <span id={reasonId} hidden>
+          {model.send.why}
+        </span>
+      </div>
     </div>
   );
 
@@ -1223,24 +1241,6 @@ export function Composer({
     error: null,
     // Web has no mic (#5276; Paul, 2026-11-21), so nothing is dictated here.
     dictated: null,
-    staged: (
-      <ul
-        key="staged"
-        data-part="staged"
-        className="fr:m-0 fr:mb-composer-lines fr:flex fr:list-none fr:flex-wrap fr:gap-1.5 fr:px-2 fr:pt-1.5"
-      >
-        {files.map((file) => (
-          <WaitingFile
-            key={file.key}
-            file={file}
-            onRemove={() => {
-              staged.remove(file.key);
-              field.current?.focus();
-            }}
-          />
-        ))}
-      </ul>
-    ),
     target: target ? (
       <div
         key="target"
@@ -1391,67 +1391,6 @@ export function ComposerClosed({ line }: { line: string }) {
     <p className="fr:m-0 fr:shrink-0 fr:px-pane-pad fr:pt-3.5 fr:pb-6 fr:text-center fr:text-meta fr:text-text-muted">
       {line}
     </p>
-  );
-}
-
-/**
- * One photo or file waiting above the field (R6Composer): the photo itself
- * as a square, a file as its symbol and name, and its own remove on the
- * corner. Dim in place while it is still going up, with no spinner (P4.2).
- */
-function WaitingFile({
-  file,
-  onRemove,
-}: {
-  file: StagedFile;
-  onRemove: () => void;
-}) {
-  const uploading = !file.attachment;
-  return (
-    <li
-      aria-busy={uploading || undefined}
-      className={cn(
-        "fr:relative fr:size-16 fr:shrink-0 fr:rounded-tile fr:border fr:border-line-strong fr:bg-fill-active fr:transition-opacity fr:duration-micro",
-        uploading && "fr:opacity-away",
-      )}
-    >
-      {file.previewUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element -- a blob: URL of the picked file, which Next's image optimiser can't load.
-        <img
-          src={file.previewUrl}
-          alt={
-            uploading ? COMPOSER_WORDS.uploading(file.filename) : file.filename
-          }
-          className="fr:block fr:size-full fr:rounded-tile fr:object-cover"
-        />
-      ) : (
-        <span className="fr:flex fr:size-full fr:flex-col fr:items-center fr:justify-center fr:gap-1 fr:px-1.5 fr:text-small fr:text-text-muted">
-          <S.attachment
-            aria-hidden="true"
-            className="fr:size-icon-small fr:shrink-0"
-          />
-          <span className="fr:w-full fr:truncate fr:text-center">
-            {uploading
-              ? COMPOSER_WORDS.uploading(file.filename)
-              : file.filename}
-          </span>
-        </span>
-      )}
-      <button
-        type="button"
-        aria-label={COMPOSER_WORDS.removeFile(file.filename)}
-        onClick={onRemove}
-        className={cn(
-          "fr:absolute fr:-top-1.5 fr:-right-1.5 fr:grid fr:size-icon fr:cursor-pointer fr:place-items-center fr:rounded-button fr:border fr:border-line-strong fr:bg-float fr:p-0 fr:text-text fr:hover:bg-fill-active",
-          // Answers a finger across 44 (#8085); it stays absolute, since
-          // the reach's `relative` is written under `:where()`.
-          REACH_CLASS,
-          FOCUS_CLASS,
-        )}
-      >
-        <RemoveGlyph aria-hidden="true" className="fr:size-icon-small" />
-      </button>
-    </li>
   );
 }
 

@@ -36,7 +36,7 @@ import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**
  * The composer's plus, step 3b of #6450 (R6Composer): Photo and GIF, the
- * photos waiting above the field with their own remove, a pasted or dropped
+ * photos waiting inside the box with their own remove, a pasted or dropped
  * file, and Send waiting for an upload. The upload itself is today's
  * (`useRequestChatUploadUrl`, the signed PUT), stubbed here.
  */
@@ -363,8 +363,8 @@ describe("the composer's plus", () => {
   });
 });
 
-describe("photos waiting above the field", () => {
-  it("draws a picked photo dim while it goes up, and Send waits for it", async () => {
+describe("photos waiting in the box", () => {
+  it("draws a picked photo grey inside the box while it goes up, and Send waits for it", async () => {
     let land: () => void = () => undefined;
     hooks.put.mockImplementation(
       () => new Promise<void>((resolve) => (land = resolve)),
@@ -375,6 +375,14 @@ describe("photos waiting above the field", () => {
       name: COMPOSER_WORDS.uploading("beach.png"),
     });
     expect(waiting.closest("li")).toHaveAttribute("aria-busy", "true");
+    // Inside the box, over the row of the plus, the words and Send (#8179).
+    const box = document.querySelector('[data-part="box"]');
+    expect(box?.querySelector('[data-part="uploads"]')).toContainElement(
+      waiting,
+    );
+    expect(
+      box?.querySelector('[data-part="uploads"]')?.nextElementSibling,
+    ).toHaveAttribute("data-part", "row");
     expect(send()).toHaveAttribute("aria-disabled", "true");
     await userEvent.setup().click(send());
     expect(screen.getByRole("status")).toHaveTextContent(
@@ -405,6 +413,36 @@ describe("photos waiting above the field", () => {
     expect(send()).toBe(waiting);
     expect(document.activeElement).toBe(waiting);
     expect(waiting).toHaveAttribute("aria-disabled", "false");
+  });
+
+  it("fills a ring with what has gone up, and lets it go once the photo is in (#8179)", async () => {
+    let tell: (sent: number) => void = () => undefined;
+    let land: () => void = () => undefined;
+    hooks.put.mockImplementation(
+      ({ onProgress }: { onProgress?: (sent: number) => void }) =>
+        new Promise<void>((resolve) => {
+          if (onProgress) tell = onProgress;
+          land = resolve;
+        }),
+    );
+    render(<Harness />);
+    fireEvent.change(fileInput(), { target: { files: [photo()] } });
+    const ring = await screen.findByRole("progressbar", {
+      name: COMPOSER_WORDS.uploadProgress,
+    });
+    expect(ring).toHaveAttribute("aria-valuenow", "0");
+    act(() => tell(0.4));
+    expect(
+      screen.getByRole("progressbar", { name: COMPOSER_WORDS.uploadProgress }),
+    ).toHaveAttribute("aria-valuenow", "40");
+    // A step too small to see isn't drawn again.
+    act(() => tell(0.41));
+    expect(
+      screen.getByRole("progressbar", { name: COMPOSER_WORDS.uploadProgress }),
+    ).toHaveAttribute("aria-valuenow", "40");
+    await act(async () => land());
+    await screen.findByRole("img", { name: "beach.png" });
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });
 
   it("sends the photos with the words, then empties the row", async () => {
@@ -475,7 +513,7 @@ describe("photos waiting above the field", () => {
     ]);
   });
 
-  it("gives a staged file's remove and Send a finger's reach of 44 (#8085)", async () => {
+  it("gives a waiting file's remove and Send a finger's reach of 44 (#8085)", async () => {
     render(<Harness />);
     fireEvent.change(fileInput(), { target: { files: [photo("a.png")] } });
     await screen.findByRole("img", { name: "a.png" });
@@ -792,11 +830,19 @@ describe("web's composer against the shared composer states", () => {
     "%s",
     async (_name, s) => {
       const { view, handlers } = await drawState(s);
+      // The parts over the box, and the box: what sits inside it is
+      // checked on its own below.
       const parts = () =>
-        Array.from(view.container.querySelectorAll("[data-part]")).map((node) =>
-          node.getAttribute("data-part"),
-        );
+        Array.from(view.container.querySelectorAll("[data-part]"))
+          .filter((node) => !node.parentElement?.closest('[data-part="box"]'))
+          .map((node) => node.getAttribute("data-part"));
       expect(parts()).toEqual(s.expect.parts);
+      // Photos waiting sit inside the box, never over it (#8179).
+      expect(
+        view.container.querySelector(
+          '[data-part="box"] [data-part="uploads"]',
+        ) !== null,
+      ).toBe(s.expect.uploads ?? false);
 
       const plus =
         screen.queryByRole("button", { name: COMPOSER_WORDS.add }) ??

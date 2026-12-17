@@ -122,3 +122,20 @@ export function viewerImages(
  * keeps the first ones; iMessage and Discord both stop at 10.
  */
 export const CHAT_FILE_LIMIT = 10;
+
+/**
+ * The least change in an upload's progress worth drawing again: the ring
+ * over a photo waiting in the composer (#8179) moves in steps a member
+ * can't tell from smooth, and a fast connection reports many a second.
+ */
+const UPLOAD_PROGRESS_STEP = 0.04;
+
+/**
+ * The share of an upload to draw next, from what was last drawn (`shown`)
+ * and what the upload reports sent, or null when it isn't worth a render.
+ * Both apps' composers feed their rings through it; the end always draws.
+ */
+export function nextUploadProgress(shown: number, sent: number): number | null {
+  const now = Math.min(1, Math.max(0, sent));
+  return now - shown < UPLOAD_PROGRESS_STEP && now < 1 ? null : now;
+}

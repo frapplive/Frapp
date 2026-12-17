@@ -87,7 +87,6 @@ import {
   hydrateOutboxIntoCache,
   react as reactAction,
   retryOutboxRow,
-  AttachmentsNotReadyError,
   sendMessage,
   unreact as unreactAction,
   type CardActionArgs,
@@ -100,7 +99,6 @@ import {
   mergeUnheldRows,
   newestConfirmed,
   reconcileNewestPage,
-  removeMessage,
   selectMessages,
   sentryCacheOrderReporter,
   setCacheOrderReporter,
@@ -126,6 +124,7 @@ import {
   type ChatMessage,
   type OutgoingGif,
 } from "@repo/chat-core/types";
+import { nextUploadProgress } from "@repo/chat-core/attachments";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import type { PollPayload } from "@repo/chat-core/polls";
 import type { FindTimePayload } from "@repo/chat-core/find-times";
@@ -141,11 +140,10 @@ import {
   type TaskInput,
 } from "@repo/chat-core/dispatch";
 import { randomClientId } from "@repo/api-sdk";
-import type { AttachmentPickResult } from "./attachment-upload";
+import type { AttachmentPickResult, UploadProgress } from "./attachment-upload";
 import {
   attachmentMatchKey,
   forgetLocalPhotos,
-  matchLocalPhotos,
   rememberLocalPhotos,
 } from "./local-photos";
 import {
@@ -175,37 +173,35 @@ interface NewStagedPhoto {
   previewUri: string;
   width: number | null;
   height: number | null;
-  /** Never rejects (`uploadChatPhoto`); `cancelled` reads as failed. */
-  upload: () => Promise<AttachmentPickResult>;
+  /**
+   * Never rejects (`uploadChatPhoto`); `cancelled` reads as failed. Tells
+   * `onProgress` how much has gone up as it goes.
+   */
+  upload: (onProgress: UploadProgress) => Promise<AttachmentPickResult>;
 }
 
+/**
+ * A photo waiting in the composer for the next send (#8179). It goes up as
+ * soon as it is picked, and Send waits until every one is `ready`: a
+ * message never leaves before its photos.
+ */
 export interface StagedPhoto {
   key: string;
   previewUri: string;
   width: number | null;
   height: number | null;
   status: "uploading" | "ready" | "failed";
+  /** How much has gone up, from 0 to 1: the ring over the photo. */
+  progress: number;
   attachment: OutboxAttachment | null;
   /** Why it failed, in a sentence. */
   reason: string | null;
 }
 
-interface PendingPhotoSend {
-  channelId: string;
-  body: string;
-  replyToId: string | null;
-  mentionPicks: readonly MentionPick[] | null;
-  rolePicks: readonly MentionRolePick[] | null;
-  /** The photos' keys, in the order the message shows them. */
-  keys: string[];
-}
-
 interface PhotoJob {
-  upload: () => Promise<AttachmentPickResult>;
+  upload: NewStagedPhoto["upload"];
   /** Which attempt this is: a queued attempt whose job was replaced or removed is skipped. */
   token: object;
-  /** Settles with this attempt's claim; rejects with the reason. */
-  claim: Promise<OutboxAttachment>;
 }
 
 /** Couldn't upload, with no reason given back. */
@@ -326,14 +322,9 @@ export interface UseChatChannelResult {
    * staged reply) can keep it. Never rejects, except with `keepDraft`
    * (words written elsewhere), which has no draft to restore into.
    *
-   * Photos still uploading do not hold the send: the message goes up at once
-   * with the sender's own pictures, and its outbox write waits for the
-   * uploads off the composer (`attachmentsReady` in chat-core), so the next
-   * message can be sent straight away. A photo that then fails turns the
-   * message into a failed row in its own channel, whose Retry uploads the
-   * failed photos again and sends, and whose Discard removes it. A photo
-   * already marked failed in the tray holds the send instead, so the member
-   * decides: try it again or remove it.
+   * Photos hold the send until every one is in (#8179): one still going up
+   * sends nothing (the composer's Send is grey meanwhile), and one that
+   * failed says so, so the member decides: try it again or remove it.
    */
   send: (content: string, options?: SendOptions) => Promise<boolean>;
   /**
@@ -351,7 +342,7 @@ export interface UseChatChannelResult {
    * `/poll` makes. It goes through the outbox like any message, so it is
    * optimistic, survives going offline, and a refusal lands as a failed row
    * in the thread with Retry and Discard. It touches neither the draft nor
-   * the photo tray. Resolves once the card is queued, with `warning` when it
+   * the photos waiting in the composer. Resolves once the card is queued, with `warning` when it
    * posted but wasn't saved on this phone, or with the reason it couldn't be
    * (signed out, or an outbox that refused the row). Never rejects.
    */
@@ -370,8 +361,8 @@ export interface UseChatChannelResult {
   }) => Promise<{ ok: true; warning?: string } | { ok: false; error: string }>;
   /**
    * The + sheet's GIF picker (#4631): the GIF as its own message, through
-   * the outbox like any message. It touches neither the draft nor the photo
-   * tray. Never rejects; resolves `ok: false` with the reason it couldn't
+   * the outbox like any message. It touches neither the draft nor the photos
+   * waiting in the composer. Never rejects; resolves `ok: false` with the reason it couldn't
    * queue. `replyToId` sends it as a reply, as web's does (#6990).
    */
   sendGif: (
@@ -821,12 +812,6 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
    * tap and the next render must not be missed.
    */
   const photoJobsRef = useRef(new Map<string, PhotoJob>());
-  /**
-   * The newest state of every photo staged or riding a pending send, kept
-   * past the tray, so a send that waits on uploads reads each one as it now
-   * stands.
-   */
-  const latestPhotoRef = useRef(new Map<string, StagedPhoto>());
   /** Uploads waiting for a slot, oldest first, and how many are running. */
   const photoQueueRef = useRef<(() => void)[]>([]);
   const photoRunningRef = useRef(0);
@@ -1077,91 +1062,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
    * after it (#3464).
    */
   const sendGenerationRef = useRef(0);
-  /** The generation of the newest send in each channel, photo sends included. */
+  /** The generation of the newest send in each channel. */
   const newestSendRef = useRef(new Map<string, number>());
-
-  /** Photos a send has taken out of the tray whose message isn't confirmed yet. */
-  const sentPhotoKeysRef = useRef(new Set<string>());
-  /**
-   * Messages sent while their photos were still uploading, by client id,
-   * until the server confirms them. Holds what Retry needs, since nothing is
-   * in the outbox until every upload lands.
-   */
-  const pendingPhotoSendsRef = useRef(new Map<string, PendingPhotoSend>());
-
-  const settlePendingPhotoSend = useCallback((clientMessageId: string) => {
-    const pending = pendingPhotoSendsRef.current.get(clientMessageId);
-    if (!pending) return;
-    pendingPhotoSendsRef.current.delete(clientMessageId);
-    for (const key of pending.keys) {
-      sentPhotoKeysRef.current.delete(key);
-      photoJobsRef.current.delete(key);
-      latestPhotoRef.current.delete(key);
-    }
-  }, []);
-
-  /**
-   * Send (or send again) a message whose photos may still be uploading. The
-   * first send clears the channel's saved draft, since the draft is what it
-   * sends; a Retry keeps it, because whatever is saved by then is a newer
-   * message the member is still writing.
-   */
-  const runPendingPhotoSend = useCallback(
-    (clientMessageId: string, options?: { retry?: boolean }) => {
-      const pending = pendingPhotoSendsRef.current.get(clientMessageId);
-      if (!pending || !ctx) return;
-      const attachmentsReady = Promise.all(
-        pending.keys.map((key) => {
-          const job = photoJobsRef.current.get(key);
-          const latest = latestPhotoRef.current.get(key);
-          if (latest?.status === "ready" && latest.attachment) {
-            return Promise.resolve(latest.attachment);
-          }
-          return job ? job.claim : Promise.reject(new Error(PHOTO_FAILED));
-        }),
-      ).then((claims) => {
-        matchLocalPhotos(
-          clientMessageId,
-          claims.map((claim) =>
-            attachmentMatchKey(claim.filename, claim.byteSize),
-          ),
-        );
-        return claims;
-      });
-      void sendMessage(ctx, {
-        channelId: pending.channelId,
-        content: pending.body,
-        replyToId: pending.replyToId,
-        mentionPicks: pending.mentionPicks,
-        rolePicks: pending.rolePicks,
-        clientMessageId,
-        attachmentsReady,
-        attachmentCount: pending.keys.length,
-        keepDraft: options?.retry === true,
-      })
-        .then((result) => {
-          // A send confirmed live may have a hint for its sender (#6299).
-          if (result.sent) void askChatHint(apiClient, result.sent);
-          settlePendingPhotoSend(clientMessageId);
-        })
-        .catch((error: unknown) => {
-          // A failed upload leaves the row failed in its channel, and this
-          // entry for Retry. Anything else is a failed enqueue, which took the
-          // row back out: there is nothing left to retry.
-          if (error instanceof AttachmentsNotReadyError) return;
-          settlePendingPhotoSend(clientMessageId);
-          forgetLocalPhotos(clientMessageId);
-          if (currentChannelIdRef.current === pending.channelId) {
-            setSendError(
-              error instanceof Error && error.message
-                ? error.message
-                : "Couldn't queue that message. Try again.",
-            );
-          }
-        });
-    },
-    [apiClient, ctx, settlePendingPhotoSend],
-  );
 
   /**
    * Whether a tap in `forChannelId` now would send again the message already
@@ -1222,24 +1124,16 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         alreadySent(channelId)
       )
         return false;
-      // A failed photo holds the send: sending without it would quietly drop
-      // a picture the member can still see in the tray.
-      if (staged.some((photo) => photo.status === "failed")) {
-        setSendError(
-          staged.filter((photo) => photo.status === "failed").length === 1
-            ? "A photo didn't upload. Tap it to try again, or remove it."
-            : "Some photos didn't upload. Tap them to try again, or remove them.",
-        );
+      // Send waits for every photo, and a failed one holds it (#8179): a
+      // message never goes up ahead of its pictures, nor drops one the
+      // member can still see in the box. The composer says why over the box
+      // with Send grey (the shared composer model), so a press that gets
+      // here anyway sends nothing.
+      if (
+        staged.some((photo) => photo.status !== "ready" || !photo.attachment)
+      ) {
         return false;
       }
-      // Two taps in one tick read the same tray: the second finds its photos
-      // already taken by the first.
-      if (staged.some((photo) => sentPhotoKeysRef.current.has(photo.key))) {
-        return false;
-      }
-      const allReady = staged.every(
-        (photo) => photo.status === "ready" && photo.attachment,
-      );
       const clientMessageId = randomClientId();
       rememberLocalPhotos(
         clientMessageId,
@@ -1247,44 +1141,12 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
           uri: photo.previewUri,
           width: photo.width,
           height: photo.height,
-          match: photo.attachment
-            ? attachmentMatchKey(
-                photo.attachment.filename,
-                photo.attachment.byteSize,
-              )
-            : null,
+          match: attachmentMatchKey(
+            photo.attachment!.filename,
+            photo.attachment!.byteSize,
+          ),
         })),
       );
-
-      // Photos still uploading: the message goes up now and its uploads finish
-      // behind it, off the composer. Nothing here is awaited, so the composer
-      // is free for the next message at once, in this
-      // channel or any other. A photo that fails turns the row into a failed
-      // one in its own channel, with Retry and Discard (`retry` / `discard`
-      // below), never a restore into a composer the member has moved on from.
-      if (staged.length > 0 && !allReady) {
-        newestSendRef.current.set(channelId, ++sendGenerationRef.current);
-        const keys = staged.map((photo) => photo.key);
-        for (const key of keys) sentPhotoKeysRef.current.add(key);
-        pendingPhotoSendsRef.current.set(clientMessageId, {
-          channelId,
-          body,
-          replyToId: options?.replyToId ?? null,
-          mentionPicks: options?.mentionPicks ?? null,
-          rolePicks: options?.rolePicks ?? null,
-          keys,
-        });
-        cancelDraftTimer();
-        latestDraftRef.current = "";
-        setDraftState("");
-        latestDraftPicksRef.current = NO_DRAFT_PICKS;
-        setDraftPicksState(NO_DRAFT_PICKS);
-        setSendError(null);
-        const sent = new Set(keys);
-        setPhotos((current) => current.filter((photo) => !sent.has(photo.key)));
-        runPendingPhotoSend(clientMessageId);
-        return true;
-      }
 
       sendsOutRef.current += 1;
       lastSentRef.current = {
@@ -1328,7 +1190,6 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         if (result.sent) void askChatHint(apiClient, result.sent);
         for (const photo of staged) {
           photoJobsRef.current.delete(photo.key);
-          latestPhotoRef.current.delete(photo.key);
         }
         queued = true;
         // Only when the composer is still empty. A member who started the
@@ -1385,16 +1246,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       }
       return queued;
     },
-    [
-      alreadySent,
-      apiClient,
-      photos,
-      cancelDraftTimer,
-      channelId,
-      ctx,
-      drafts,
-      runPendingPhotoSend,
-    ],
+    [alreadySent, apiClient, photos, cancelDraftTimer, channelId, ctx, drafts],
   );
   const sendInFlight = useCallback(
     () => alreadySent(currentChannelIdRef.current),
@@ -1627,8 +1479,6 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
 
   const updatePhoto = useCallback(
     (key: string, patch: Partial<StagedPhoto>) => {
-      const before = latestPhotoRef.current.get(key);
-      if (before) latestPhotoRef.current.set(key, { ...before, ...patch });
       setPhotos((current) =>
         current.map((photo) =>
           photo.key === key ? { ...photo, ...patch } : photo,
@@ -1649,44 +1499,54 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     }
   }, []);
 
+  /**
+   * Puts a photo in the upload queue. Its ring follows the bytes as they go,
+   * in steps (`nextUploadProgress`), and it lands ready with its claim or
+   * failed with why.
+   */
   const startPhotoJob = useCallback(
-    (key: string, upload: () => Promise<AttachmentPickResult>) => {
+    (key: string, upload: NewStagedPhoto["upload"]) => {
       const token = {};
-      const claim = new Promise<OutboxAttachment>((resolve, reject) => {
-        photoQueueRef.current.push(() => {
-          // Removed from the tray, left behind by a channel switch, or
-          // replaced by a retry while it waited: costs no request.
-          if (photoJobsRef.current.get(key)?.token !== token) {
-            reject(new Error(PHOTO_FAILED));
+      photoQueueRef.current.push(() => {
+        // Removed from the composer, left behind by a channel switch, or
+        // replaced by a retry while it waited: costs no request.
+        if (photoJobsRef.current.get(key)?.token !== token) {
+          photoRunningRef.current -= 1;
+          pumpPhotoQueue();
+          return;
+        }
+        let shown = 0;
+        const onProgress: UploadProgress = (sent) => {
+          if (photoJobsRef.current.get(key)?.token !== token) return;
+          const now = nextUploadProgress(shown, sent);
+          if (now === null) return;
+          shown = now;
+          updatePhoto(key, { progress: now });
+        };
+        void upload(onProgress)
+          .then((result) => {
+            if (photoJobsRef.current.get(key)?.token !== token) return;
+            if (result.status === "attached") {
+              updatePhoto(key, {
+                status: "ready",
+                progress: 1,
+                attachment: result.attachment,
+                reason: null,
+              });
+            } else {
+              updatePhoto(key, {
+                status: "failed",
+                reason:
+                  result.status === "refused" ? result.reason : PHOTO_FAILED,
+              });
+            }
+          })
+          .finally(() => {
             photoRunningRef.current -= 1;
             pumpPhotoQueue();
-            return;
-          }
-          void upload()
-            .then((result) => {
-              if (result.status === "attached") {
-                updatePhoto(key, {
-                  status: "ready",
-                  attachment: result.attachment,
-                  reason: null,
-                });
-                resolve(result.attachment);
-              } else {
-                const reason =
-                  result.status === "refused" ? result.reason : PHOTO_FAILED;
-                updatePhoto(key, { status: "failed", reason });
-                reject(new Error(reason));
-              }
-            })
-            .finally(() => {
-              photoRunningRef.current -= 1;
-              pumpPhotoQueue();
-            });
-        });
+          });
       });
-      // Read by a send, if one is waiting; otherwise the tray shows it.
-      claim.catch(() => undefined);
-      photoJobsRef.current.set(key, { upload, claim, token });
+      photoJobsRef.current.set(key, { upload, token });
       pumpPhotoQueue();
     },
     [pumpPhotoQueue, updatePhoto],
@@ -1700,11 +1560,11 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         width: photo.width,
         height: photo.height,
         status: "uploading",
+        progress: 0,
         attachment: null,
         reason: null,
       }));
       composerRevisionRef.current += 1;
-      for (const photo of staged) latestPhotoRef.current.set(photo.key, photo);
       setPhotos((current) => [...current, ...staged]);
       staged.forEach((photo, index) =>
         startPhotoJob(photo.key, picked[index]!.upload),
@@ -1713,21 +1573,16 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     [startPhotoJob],
   );
 
-  // Photos left in a channel's tray are abandoned on a switch (the tray
-  // resets above): drop their jobs, so queued ones never start. Photos riding
-  // a pending send keep going, whichever channel is on screen.
+  // Photos left in a channel's composer are abandoned on a switch (it
+  // resets above): drop their jobs, so queued ones never start and one
+  // going up lands nowhere.
   useEffect(() => {
-    for (const key of [...photoJobsRef.current.keys()]) {
-      if (sentPhotoKeysRef.current.has(key)) continue;
-      photoJobsRef.current.delete(key);
-      latestPhotoRef.current.delete(key);
-    }
+    photoJobsRef.current.clear();
   }, [channelId]);
 
   const removePhoto = useCallback((key: string) => {
     composerRevisionRef.current += 1;
     photoJobsRef.current.delete(key);
-    latestPhotoRef.current.delete(key);
     setPhotos((current) => current.filter((photo) => photo.key !== key));
   }, []);
 
@@ -1736,7 +1591,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       const job = photoJobsRef.current.get(key);
       if (!job) return;
       setSendError(null);
-      updatePhoto(key, { status: "uploading", reason: null });
+      updatePhoto(key, { status: "uploading", progress: 0, reason: null });
       startPhotoJob(key, job.upload);
     },
     [startPhotoJob, updatePhoto],
@@ -1788,46 +1643,19 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   const retry = useCallback(
     async (clientMessageId: string) => {
       if (!ctx) return;
-      const pending = pendingPhotoSendsRef.current.get(clientMessageId);
-      if (pending) {
-        // Upload again only what didn't upload; the rest keep their claims.
-        for (const key of pending.keys) {
-          const latest = latestPhotoRef.current.get(key);
-          const job = photoJobsRef.current.get(key);
-          if (latest?.status === "ready" || !job) continue;
-          latestPhotoRef.current.set(key, {
-            ...latest!,
-            status: "uploading",
-            reason: null,
-          });
-          startPhotoJob(key, job.upload);
-        }
-        runPendingPhotoSend(clientMessageId, { retry: true });
-        return;
-      }
       const row = await findOutboxRow(clientMessageId);
       if (row) await retryOutboxRow(ctx, row);
     },
-    [ctx, findOutboxRow, runPendingPhotoSend, startPhotoJob],
+    [ctx, findOutboxRow],
   );
 
   const discard = useCallback(
     async (clientMessageId: string) => {
       if (!ctx) return;
-      const pending = pendingPhotoSendsRef.current.get(clientMessageId);
-      if (pending) {
-        settlePendingPhotoSend(clientMessageId);
-        forgetLocalPhotos(clientMessageId);
-        queryClient.setQueryData<ChannelCache>(
-          chatMessagesKey(pending.channelId),
-          (cache) => (cache ? removeMessage(cache, clientMessageId) : cache),
-        );
-        return;
-      }
       const row = await findOutboxRow(clientMessageId);
       if (row) await discardOutboxRow(ctx, row);
     },
-    [ctx, findOutboxRow, queryClient, settlePendingPhotoSend],
+    [ctx, findOutboxRow],
   );
 
   // Best-effort flush whenever this channel's connection comes live. The runtime

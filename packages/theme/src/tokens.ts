@@ -965,8 +965,24 @@ export const composerAnatomy = {
    */
   stopMark: 12,
   stopApart: space[2],
-  /** Between the parts over the box: a strip, the staged photos, a line. */
+  /** Between the parts over the box: a strip, a line. */
   lines: space[2],
+  /**
+   * A photo or file waiting in the box, square, in a row over the words
+   * (Paul, 2026-12-17, after ChatGPT's and Gemini's composers).
+   */
+  uploadTile: space[16],
+  /** Between two waiting photos, and from the row to the words under it. */
+  uploadGap: space[2],
+  /**
+   * The ring over a waiting photo that fills with what has gone up, across,
+   * and its line: grey photo, filling ring, then the photo at full
+   * brightness once it is in.
+   */
+  uploadRing: space[7],
+  uploadRingLine: 2.5,
+  /** The ring's sliver before the first bytes go, so it reads as started. */
+  uploadRingLeast: 0.04,
   /**
    * The phone's: from the last message to the composer's first part. The
    * composer owns it (the conversation's list leaves no foot of its own).
@@ -1076,7 +1092,7 @@ export const opacity = {
   disabled: 0.38,
   /**
    * Someone who is away: their face's fill and photo, never its letters
-   * (#6680). Also a file thumbnail while it uploads (`chat/composer.tsx`).
+   * (#6680).
    */
   away: 0.55,
   /**

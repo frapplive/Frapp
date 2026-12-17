@@ -45,12 +45,15 @@ export async function uploadChatFile({
   channelId,
   mint,
   put,
+  onProgress,
 }: {
   file: File;
   contentType: string;
   channelId: string;
   mint: MintChatUpload;
   put: PutSignedFile;
+  /** Told how much of the file has gone up, 0 to 1, for its ring (#8179). */
+  onProgress?: (sent: number) => void;
 }): Promise<OutboxAttachment> {
   const described = await describeChatPhoto(file, contentType);
   const signed = await mint({
@@ -72,6 +75,7 @@ export async function uploadChatFile({
     contentType,
     previewTicket: described.preview ? readPreviewUpload(signed) : null,
     preview: described.preview,
+    onProgress,
   });
   return {
     storagePath,

@@ -37,6 +37,7 @@ export const UI_PAIRS = [
       shells: [
         "apps/web/frapp/chat/composer.tsx",
         "apps/web/frapp/ui/send-button.tsx",
+        "apps/web/frapp/chat/composer-uploads.tsx",
       ],
       contract: "apps/web/frapp/chat/composer-files.spec.tsx",
       /** The one web file that imports the anatomy's glyphs from the icon set. */
@@ -50,7 +51,7 @@ export const UI_PAIRS = [
       shells: [
         "apps/mobile/frapp/chat/composer.tsx",
         "apps/mobile/frapp/ui/send-button.tsx",
-        "apps/mobile/frapp/chat/staged-photos.tsx",
+        "apps/mobile/frapp/chat/composer-uploads.tsx",
       ],
       contract: "apps/mobile/frapp/chat/composer.spec.tsx",
       /** The anatomy's glyphs as the phone's `Symbol` names them (`composerAnatomy.glyph`). */

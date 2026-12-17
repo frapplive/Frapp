@@ -30,9 +30,12 @@ const NOT_A_PAGE: Record<string, string> = {
   "ask/ask-card.tsx": "an answer streaming in after the page is there",
   "ask/ask-sources.tsx": "an answer's sources, after the page is there",
   "chat/composer.tsx": "the composer sending or uploading",
+  "chat/composer-uploads.tsx":
+    "a photo waiting in the composer while it goes up",
   "chat/gif-picker.tsx": "a picker's tiles, inside an open sheet",
   "chat/emoji-picker.tsx": "a picker's panel, inside an open sheet",
-  "chat/album-offer.tsx": "a message card's photo tiles; the channel is there without them",
+  "chat/album-offer.tsx":
+    "a message card's photo tiles; the channel is there without them",
   "photos/tile-menu.tsx": "a photo's action pending",
 };
 

@@ -391,12 +391,22 @@ export const COMPOSER_WORDS = {
   gif: "GIF",
   /** The plus where a GIF is all it holds: a thread's reply. */
   sendGif: "Send a GIF",
-  /** A photo or file waiting above the field: "Remove beach.jpg". */
+  /** A photo or file waiting in the box: "Remove beach.jpg". */
   removeFile: (name: string) => `Remove ${name}`,
   /** Its name for a screen reader while it uploads. */
   uploading: (name: string) => `${name}, uploading`,
+  /** The ring over it while it uploads, read with how far it has got. */
+  uploadProgress: "Uploaded",
   /** Send, greyed while a photo is still on its way up. */
   stillUploading: "Photos uploading",
+  /**
+   * Over the box, and Send's reason, while a photo that didn't upload waits
+   * in it (the phone keeps one to try again, #8179).
+   */
+  photosFailed: (count: number) =>
+    count === 1
+      ? "A photo didn't upload. Tap it to try again, or remove it."
+      : "Some photos didn't upload. Tap them to try again, or remove them.",
   /** Over the conversation while files are held above it. */
   dropHere: "Drop to add to the message",
   uploadFailed: (name: string) => `${name} didn't upload`,

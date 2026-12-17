@@ -315,8 +315,8 @@ Find a time cards (#6335, `components/chat/find-time-card.tsx`): Yes, If needed 
 Role picker cards (#4958, `components/chat/role-picker-card.tsx`): the officer's title, then each listed role with Join or Leave for the viewer, or "Closed. An officer can add or remove it."; no longer made from the + sheet since #5772; [`../../behavior/chat/integrations.md` § Role picker cards](../../behavior/chat/integrations.md#role-picker-cards).
 
 Attachments read in the row (`message-attachments.tsx`); tapping a photo opens `image-viewer.tsx` over the thread, the shared photo pager (`components/photo-pager.tsx`): swipe between the message's photos, pinch, pan or double-tap to zoom, and Save and Share beside the close (#2874).
-**Photos send from the thread** (#2464; rebuilt 2026-11-07, [`../design-system/components.md`](../design-system/components.md) § Chat photos): up to 10 from the library at once, each a 64pt thumbnail in a tray above the input the moment the picker closes, uploading in the background three at a time, faded until uploaded and dimmed under a try-again glyph if it fails.
-Send never waits on the tray, and the message draws the sender's own photos from the phone while it sends.
+**Photos send from the thread** (#2464; rebuilt 2026-11-07, [`../design-system/components.md`](../design-system/components.md) § Chat photos): up to 10 from the library at once, each a 64pt thumbnail inside the composer's box, over the words, the moment the picker closes, uploading three at a time, grey under a ring that fills as it goes until it is in, and under a try-again glyph if it fails (changed 2026-12-17 by Paul, [#8179](https://github.com/frapplive/Frapp/issues/8179): they sat in a card above the input and Send went at once).
+Send stays grey until every photo is in, and the message draws the sender's own photos from the phone while it sends.
 Photos are transcoded from HEIC when needed, shrunk to 2560px and uploaded with a signed-URL PUT; the same pipeline also uploads s21's document photos and s20's service-hour proof.
 A reply quotes its parent (`reply_to_id`) resolved from the loaded window, or "Original message not loaded" when it is not.
 
