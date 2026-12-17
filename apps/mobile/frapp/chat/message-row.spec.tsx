@@ -1714,9 +1714,21 @@ describe("a reply's quote, in every state both apps draw (#8205)", () => {
         const name = byTestId("quote-name");
         if (state.shows.name) {
           expect(drawnText(name[0]!)).toBe(state.shows.name);
+          // Their role's colour, and their small face beside it.
+          const nameStyle = Object.assign(
+            {},
+            ...[name[0]!.props.style].flat(Infinity).filter(Boolean),
+          ) as Record<string, unknown>;
+          expect(nameStyle.color).toBe(state.quote.author?.roleColor);
         } else {
           expect(name).toHaveLength(0);
         }
+        const [quoteNode] = byTestId("reply-quote");
+        expect(
+          quoteNode!.findAll(
+            (node) => node.type === Face && node.props.size === "tiny",
+          ),
+        ).toHaveLength(state.shows.name ? 1 : 0);
         const [words] = byTestId("quote-words");
         expect(drawnText(words!)).toBe(state.shows.text);
         const style = Object.assign(

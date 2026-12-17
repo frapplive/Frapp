@@ -25,14 +25,13 @@ import {
   CHANNEL_UNAVAILABLE_TITLE,
 } from "@repo/chat-core/join-denied";
 import {
-  replyTargetAuthor,
+  replyTarget,
   type ComposerTarget,
 } from "@repo/chat-core/composer-target";
 import {
   channelAllowsReplies,
   channelAllowsThreads,
 } from "@repo/chat-core/message-actions";
-import { replyPreviewText } from "@repo/chat-core/reply-preview";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useReplyQuotes } from "@repo/hooks/reply-quotes";
 import {
@@ -587,13 +586,13 @@ function Conversation({
     (message: ChatMessage) => {
       cancelAskPost();
       cancelForward();
-      setStaged({
-        kind: "reply",
-        messageId: message.id,
-        name: resolveAuthorLabel(message, nameFor, null),
-        text: replyPreviewText(message),
-        author: replyTargetAuthor(people.authorOf(message)),
-      });
+      setStaged(
+        replyTarget(
+          message,
+          resolveAuthorLabel(message, nameFor, null),
+          people.authorOf(message),
+        ),
+      );
     },
     [cancelAskPost, cancelForward, nameFor, people],
   );

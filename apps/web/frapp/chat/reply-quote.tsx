@@ -52,7 +52,7 @@ function QuoteWords({
           />
           <span
             data-slot="quote-name"
-            className="fr:max-w-full fr:shrink-0 fr:truncate fr:font-semibold fr:text-text"
+            className="fr:max-w-1/2 fr:shrink-0 fr:truncate fr:font-semibold fr:text-text"
             style={author.roleColor ? { color: author.roleColor } : undefined}
           >
             <EmojiText text={author.name} />
@@ -63,7 +63,9 @@ function QuoteWords({
         data-slot="quote-words"
         className={cn(
           "fr:min-w-0 fr:truncate",
-          quote.quiet && "fr:text-text-faint fr:italic",
+          // An italic's last letter leans past its box; room so the
+          // clip doesn't cut it.
+          quote.quiet && "fr:pr-0_5 fr:text-text-faint fr:italic",
         )}
       >
         <EmojiText text={quote.text} />
@@ -89,7 +91,7 @@ function QuoteWords({
       onClick={onOpen}
       className={cn(
         wordsClass,
-        "fr:cursor-pointer fr:border-0 fr:text-left fr:hover:text-text",
+        "fr:cursor-pointer fr:text-left fr:hover:text-text",
         FOCUS_CLASS,
       )}
     >

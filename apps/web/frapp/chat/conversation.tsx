@@ -6,7 +6,7 @@ import type { ViewerImage } from "@repo/chat-core/attachments";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
 import { visibleReactions, withForwardedMasked } from "@repo/chat-core/blocks";
 import {
-  replyTargetAuthor,
+  replyTarget,
   type ComposerTarget,
 } from "@repo/chat-core/composer-target";
 import { setChannelLocked } from "@repo/chat-core/density";
@@ -37,7 +37,6 @@ import {
   type FindTimeSchedule,
   type FindTimeScheduleLink,
 } from "@repo/chat-core/find-time-schedule";
-import { replyPreviewText } from "@repo/chat-core/reply-preview";
 import {
   stageForward,
   takeStagedForward,
@@ -869,14 +868,9 @@ export function Conversation({
 
   const startReply = useCallback(
     (message: ChatMessage) =>
-      setTarget({
-        kind: "reply",
-        // A reply to a reply quotes the reply it answers (#8205).
-        messageId: message.id,
-        name: authorName(message),
-        text: replyPreviewText(message),
-        author: replyTargetAuthor(people.authorOf(message)),
-      }),
+      setTarget(
+        replyTarget(message, authorName(message), people.authorOf(message)),
+      ),
     [authorName, people, setTarget],
   );
 

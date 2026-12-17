@@ -235,8 +235,8 @@ These cause most of the iterations, so they come first.
 - **Search results are dated**, and Find is a centred dialog on web. (11-05)
 - **A chat reply is linked to what it answers, Discord-style.** A line runs from the reply's face up into
   its quote: the quoted author's small face, their name in their role's colour, and one line of their
-  words, which a click or tap jumps to (paging back for an earlier one). Bubbles puts the quote in the
-  bubble. A reply to a reply quotes the reply it answers, and the timeline stays flat
+  words, which a click or tap jumps to (paging back for an earlier one). Bubbles draws the quote as a
+  faint bubble of its own just above the reply's. A reply to a reply quotes the reply it answers, and the timeline stays flat
   ([`chat/README.md` § Reply threads](../../../spec/behavior/chat/README.md)). (12-17, #8205)
 - **A ranking shows a tie once and marks your own row.** Eleven members on 0 never read as eleven
   "#3"s: the first of the tied rows carries the place, the rest leave it blank, and each says the tie

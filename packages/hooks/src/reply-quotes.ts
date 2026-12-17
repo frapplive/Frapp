@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import {
   hiddenQuoteText,
   withForwardedMasked,
@@ -7,7 +7,10 @@ import {
 import { replyPreviewText } from "@repo/chat-core/reply-preview";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { MESSAGE_WORDS } from "@repo/validation";
-import type { MemberAvatarTint } from "./member-avatar-color";
+import {
+  replyAuthorLook,
+  type ReplyAuthorLook,
+} from "@repo/chat-core/composer-target";
 
 /**
  * A reply's quote of the message it answers, one rule and one store for web's
@@ -17,12 +20,8 @@ import type { MemberAvatarTint } from "./member-avatar-color";
  */
 
 /** Who wrote the message a reply answers, as its quote draws them. */
-export type ReplyQuoteAuthor<Src = string> = {
+export type ReplyQuoteAuthor<Src = string> = ReplyAuthorLook<Src> & {
   name: string;
-  src: Src | null;
-  tint: MemberAvatarTint | null;
-  /** Their highest coloured role's colour, already contrast-checked. */
-  roleColor: string | null;
 };
 
 export type ReplyQuote<Src = string> = {
@@ -77,9 +76,9 @@ export function replyQuote<Src>(
   if (hidden !== null) {
     return { author: null, text: hidden, quiet: true, opens: false };
   }
-  const { name, src, tint, roleColor } = input.authorOf(parent);
+  const author = input.authorOf(parent);
   return {
-    author: { name, src, tint, roleColor: roleColor ?? null },
+    author: { name: author.name, ...replyAuthorLook(author) },
     text: replyPreviewText(
       withForwardedMasked(parent, input.blockState, input.viewerId),
     ),
@@ -124,36 +123,63 @@ export function useReplyQuotes<Src>(input: {
   authorOf: AuthorOf<Src>;
 }): ReplyQuotes<Src> {
   const { messages, blockState, viewerId, authorOf } = input;
-  const latest = useRef({ messages, blockState, viewerId, authorOf });
-  const store = useRef<{
-    byId: Map<string, ChatMessage> | null;
-    held: Map<string, ReplyQuote<Src>>;
-    listeners: Set<() => void>;
-  }>({ byId: null, held: new Map(), listeners: new Set() });
+  const [store] = useState(() => new QuoteStore<Src>(input));
+  // A row that mounts in this render (a page's first rows, an older page
+  // with a reply and what it answers) reads this render's list, not the
+  // last one's, so it never draws "Earlier message" for a frame. Rows
+  // already drawn hear of the change before the paint.
+  store.sync({ messages, blockState, viewerId, authorOf });
   useLayoutEffect(() => {
-    latest.current = { messages, blockState, viewerId, authorOf };
-    store.current.byId = null;
-    for (const listener of store.current.listeners) listener();
-  }, [messages, blockState, viewerId, authorOf]);
-  return useMemo<ReplyQuotes<Src>>(
-    () => ({
-      get: (messageId) => {
-        const now = latest.current;
-        const box = store.current;
-        box.byId ??= new Map(now.messages.map((row) => [row.id, row]));
-        const next = replyQuote(box.byId.get(messageId) ?? null, now);
-        const held = box.held.get(messageId);
-        if (held && sameQuote(held, next)) return held;
-        box.held.set(messageId, next);
-        return next;
-      },
-      subscribe: (onChange) => {
-        store.current.listeners.add(onChange);
-        return () => store.current.listeners.delete(onChange);
-      },
-    }),
-    [],
-  );
+    store.notify();
+  }, [store, messages, blockState, viewerId, authorOf]);
+  return store.quotes;
+}
+
+type QuoteInput<Src> = Parameters<typeof useReplyQuotes<Src>>[0];
+
+/** `useReplyQuotes`' store: the list it reads, and each parent's quote. */
+class QuoteStore<Src> {
+  private input: QuoteInput<Src>;
+  private byId: Map<string, ChatMessage> | null = null;
+  private readonly held = new Map<string, ReplyQuote<Src>>();
+  private readonly listeners = new Set<() => void>();
+
+  constructor(input: QuoteInput<Src>) {
+    this.input = input;
+  }
+
+  sync(input: QuoteInput<Src>) {
+    const now = this.input;
+    if (
+      now.messages === input.messages &&
+      now.blockState === input.blockState &&
+      now.viewerId === input.viewerId &&
+      now.authorOf === input.authorOf
+    ) {
+      return;
+    }
+    this.input = input;
+    this.byId = null;
+  }
+
+  notify() {
+    for (const listener of this.listeners) listener();
+  }
+
+  readonly quotes: ReplyQuotes<Src> = {
+    get: (messageId) => {
+      this.byId ??= new Map(this.input.messages.map((row) => [row.id, row]));
+      const next = replyQuote(this.byId.get(messageId) ?? null, this.input);
+      const held = this.held.get(messageId);
+      if (held && sameQuote(held, next)) return held;
+      this.held.set(messageId, next);
+      return next;
+    },
+    subscribe: (onChange) => {
+      this.listeners.add(onChange);
+      return () => this.listeners.delete(onChange);
+    },
+  };
 }
 
 const NO_QUOTES = () => () => undefined;

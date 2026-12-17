@@ -13,6 +13,7 @@ import {
   opacity,
   replyAnatomy,
   replyElbow,
+  space,
   text,
 } from "../theme";
 import { emojiText } from "../ui/emoji";
@@ -61,7 +62,7 @@ function QuoteWords({
       disabled={!opens}
       onPress={opens ? onOpen : undefined}
       onLongPress={onLongPress}
-      hitSlop={touchReach(replyAnatomy.line)}
+      hitSlop={QUOTE_REACH}
       style={({ pressed }) => [
         styles.words,
         style,
@@ -139,6 +140,14 @@ export function ReplyBubble(props: QuoteProps) {
   );
 }
 
+/**
+ * A finger's reach across 44, all of it upward: the row under the quote is
+ * a later sibling and would win any reach downward, so the name under it
+ * keeps its own press.
+ */
+const REACH = touchReach(replyAnatomy.line);
+const QUOTE_REACH = { ...REACH, top: REACH.top + REACH.bottom, bottom: 0 };
+
 const styles = StyleSheet.create({
   line: {
     height: replyAnatomy.line,
@@ -163,10 +172,17 @@ const styles = StyleSheet.create({
     ...text("meta", "semibold"),
     color: color.text,
     flexShrink: 0,
-    maxWidth: "100%",
+    // A long name keeps at most half, so the words always show.
+    maxWidth: "50%",
   },
   text: { ...text("meta"), color: color.textMuted, flexShrink: 1 },
-  quiet: { color: CONVERSATION_QUIET_INK, fontFamily: italicFont.regular },
+  // An italic's last letter leans past its box; room so the clip of a
+  // line cut short doesn't take it.
+  quiet: {
+    color: CONVERSATION_QUIET_INK,
+    fontFamily: italicFont.regular,
+    paddingRight: space[0.5],
+  },
   pressed: { opacity: opacity.pressed },
   bubbleSpace: { marginBottom: replyAnatomy.below, maxWidth: "100%" },
   bubble: {

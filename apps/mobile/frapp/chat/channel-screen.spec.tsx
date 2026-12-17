@@ -3508,6 +3508,27 @@ describe("a channel on the phone", () => {
       );
     };
 
+    it("goes to the message a reply's quote names, on a tap (#8205)", async () => {
+      const messages = state.chat.messages as ChatMessage[];
+      const answered = messages[0]!;
+      messages.push(
+        message("u1", "Me too", "2026-12-04T18:06:00Z", {
+          reply_to_id: answered.id,
+        } as Partial<ChatMessage>),
+      );
+      await draw();
+      const [quote] = tree!.root.findAll(
+        (node) =>
+          node.props.testID === "reply-quote-words" &&
+          typeof node.props.onPress === "function",
+      );
+      expect(quote).toBeDefined();
+      expect(quote!.props.disabled).toBe(false);
+      state.scrolledTo.length = 0;
+      await act(async () => quote!.props.onPress());
+      expect(state.scrolledTo).toContain(answered.id);
+    });
+
     it("pushes a search inside the channel from the first row of its More (Paul's pick, 2026-12-14)", async () => {
       await draw();
       await openChannelMore();

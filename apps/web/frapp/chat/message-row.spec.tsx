@@ -1351,6 +1351,13 @@ describe("a reply's quote, in every state both apps draw (#8205)", () => {
         expect(quote).toHaveTextContent(state.shows.text);
         const name = quote?.querySelector('[data-slot="quote-name"]');
         expect(name?.textContent ?? null).toBe(state.shows.name);
+        // Named: their role's colour and their small face; unnamed: neither.
+        expect((name as HTMLElement | null)?.style.color ?? null).toBe(
+          state.quote.author?.roleColor ? "rgb(240, 115, 154)" : null,
+        );
+        expect(!!quote?.querySelector(`[class~="fr:size-face-tiny"]`)).toBe(
+          state.shows.name !== null,
+        );
         const words = quote?.querySelector('[data-slot="quote-words"]');
         expect(words?.className.includes("fr:italic")).toBe(state.quiet);
         // Cozy and Compact join the quote to the row with a line; Bubbles

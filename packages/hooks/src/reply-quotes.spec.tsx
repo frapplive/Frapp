@@ -1,4 +1,4 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, render, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { BlockState } from "@repo/chat-core/blocks";
 import { HELD_QUOTE_TEXT, TOMBSTONE_TEXT } from "@repo/chat-core/block-copy";
@@ -6,7 +6,12 @@ import { DELETED_MESSAGE_PLACEHOLDER } from "@repo/chat-core/reply-preview";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { MESSAGE_WORDS } from "@repo/validation";
 import { REPLY_QUOTE_STATES } from "./reply-quote-states";
-import { replyQuote, useReplyQuote, useReplyQuotes } from "./reply-quotes";
+import {
+  replyQuote,
+  useReplyQuote,
+  useReplyQuotes,
+  type ReplyQuotes,
+} from "./reply-quotes";
 
 const VIEWER = "viewer";
 const BLOCKED = "blocked-member";
@@ -136,6 +141,32 @@ describe("useReplyQuotes", () => {
       rerender({ messages: [message({ id: "p1", content: "meet at 10" })] }),
     );
     expect(result.current?.text).toBe("meet at 10");
+  });
+
+  it('draws a row that mounts with its parent from that list, never "Earlier message" first', () => {
+    // What each row drew on each of its renders.
+    const drawn: string[] = [];
+    function Row({ quotes }: { quotes: ReplyQuotes }) {
+      drawn.push(useReplyQuote(quotes, "p1")?.text ?? "none");
+      return null;
+    }
+    function List({ messages }: { messages: readonly ChatMessage[] }) {
+      const quotes = useReplyQuotes({
+        messages,
+        blockState: ready(),
+        viewerId: VIEWER,
+        authorOf,
+      });
+      // The reply's row arrives in the same page as the message it answers.
+      return messages.length > 0 ? <Row quotes={quotes} /> : null;
+    }
+    const { rerender } = render(<List messages={[]} />);
+    act(() =>
+      rerender(
+        <List messages={[message({ id: "p1" }), message({ id: "r1" })]} />,
+      ),
+    );
+    expect(drawn).toEqual(["meet at 9"]);
   });
 
   it("gives a row that answers nothing no quote", () => {
