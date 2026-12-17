@@ -13,7 +13,7 @@ appId: live.frapp.mobile
       # Then the push step (a build that can push), and the chapter's channel
       # with the one-time "Signed in" card, whose Dismiss the steps below tap.
       - extendedWaitUntil:
-          visible: "Not now|Dismiss|Back to [Cc]hat"
+          visible: "Not now|Dismiss|Back to Channels"
           timeout: 20000
       - runFlow:
           when:
@@ -21,7 +21,7 @@ appId: live.frapp.mobile
           commands:
             - tapOn: "Not now"
             - extendedWaitUntil:
-                visible: "Dismiss|Back to [Cc]hat"
+                visible: "Dismiss|Back to Channels"
                 timeout: 20000
 - runFlow:
     when:
@@ -49,6 +49,6 @@ appId: live.frapp.mobile
     timeout: 5000
 - runFlow:
     when:
-      visible: "Back to [Cc]hat"
+      visible: "Back to Channels"
     commands:
-      - tapOn: "Back to [Cc]hat"
+      - tapOn: "Back to Channels"

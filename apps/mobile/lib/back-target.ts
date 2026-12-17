@@ -6,6 +6,7 @@ import {
 import type { Href } from "expo-router";
 import { moduleScreenTitle } from "@repo/hooks/module-settings";
 import { SECTION_NAMES } from "@repo/validation";
+import { TAB_KEYS } from "@/frapp/shell/places";
 import { goBackTo } from "@/lib/href";
 
 /**
@@ -27,6 +28,8 @@ import { goBackTo } from "@/lib/href";
  */
 export const SCREEN_TITLES = {
   index: "Chat",
+  // The new look's Chat tab, and the tab group's first route (`TAB_KEYS`).
+  chat: "Chat",
   activity: SECTION_NAMES.activity,
   // Tab 3 since #5310, where Calendar was; a pushed screen behind Chat
   // home's door until then.
@@ -176,7 +179,7 @@ export function screenBelowName(
     return nested.routes[nested.index ?? nested.routes.length - 1]!.name;
   }
   const screen = (below.params as { screen?: unknown } | undefined)?.screen;
-  return typeof screen === "string" ? screen : "index";
+  return typeof screen === "string" ? screen : TAB_KEYS[0];
 }
 
 /** What a back control returns to, and the way there. */

@@ -55,7 +55,7 @@ describe("screenBelowName", () => {
       screenBelowName([tabs({ params: { screen: "events" } }), top], "top"),
     ).toBe("events");
     // Anchored under a cold link and never rendered: its first route.
-    expect(screenBelowName([tabs({}), top], "top")).toBe("index");
+    expect(screenBelowName([tabs({}), top], "top")).toBe("chat");
   });
 });
 
