@@ -4,6 +4,8 @@ import { useGlobalSearchParams, usePathname, useSegments } from "expo-router";
 import { setApiReadListener } from "@repo/api-sdk";
 import {
   contentAway,
+  contentCovered,
+  contentUncovered,
   nextFrame,
   phoneMoveTimer,
   useContentReady,
@@ -16,9 +18,11 @@ import { moveScreenFor } from "./move-screen";
  * every press still reaches its control), the route's change is the frame
  * that answered it, and the route's marker, keyed on the route alone
  * (`moveScreenFor`), ends it once no skeleton shows on the focused screen
- * (`ui/content-ready.ts`). API reads are counted into the open move. When
- * the app goes to the background the open move ends there: a screen nobody
- * is looking at is not a wait (#8053).
+ * (`ui/content-ready.ts`). API reads are counted into the open move, and
+ * how many are still unanswered. When the app goes to the background the
+ * open move ends there: a screen nobody is looking at is not a wait (#8053).
+ * While it is covered (`inactive`: Control Center, the shade, the app
+ * switcher) the stall watch pauses and resumes when it is active (#8162).
  */
 export function MoveTiming({ children }: { children: ReactNode }) {
   const segments = useSegments();
@@ -36,6 +40,8 @@ export function MoveTiming({ children }: { children: ReactNode }) {
   useEffect(() => {
     const state = AppState.addEventListener("change", (next) => {
       if (next === "background") contentAway();
+      else if (next === "inactive") contentCovered();
+      else if (next === "active") contentUncovered();
     });
     return () => state.remove();
   }, []);

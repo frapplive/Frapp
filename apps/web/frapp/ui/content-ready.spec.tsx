@@ -11,6 +11,19 @@ vi.mock("@sentry/nextjs", () => ({
   startInactiveSpan: vi.fn(() => ({ end: vi.fn() })),
 }));
 
+// The API client's read hook, as the shell sets it: a test plays a read
+// going out (and its answer) through what the shell gave it (#8162).
+let readGoesOut: (() => ((ok: boolean) => void) | void) | null = null;
+vi.mock("@repo/api-sdk", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/api-sdk")>()),
+  setApiReadListener: (listener: () => ((ok: boolean) => void) | void) => {
+    readGoesOut = listener;
+    return () => {
+      if (readGoesOut === listener) readGoesOut = null;
+    };
+  },
+}));
+
 beforeEach(() => {
   window.__frappMoves = [];
   vi.useFakeTimers({ toFake: ["requestAnimationFrame", "performance"] });
@@ -104,12 +117,13 @@ describe("click to content on web (#7604)", () => {
     await act(async () => vi.advanceTimersByTime(200));
     expect(Sentry.captureMessage).toHaveBeenCalledTimes(1);
     expect(Sentry.captureMessage).toHaveBeenCalledWith(
-      "Screen stalled on loading: tasks",
+      "Screen stalled on loading: tasks (screen)",
       expect.objectContaining({
         level: "error",
         fingerprint: ["screen-stall", "tasks"],
         tags: expect.objectContaining({
           stall: "screen",
+          "stall.cause": "screen",
           "stall.outcome": "loading",
         }),
       }),
@@ -123,6 +137,36 @@ describe("click to content on web (#7604)", () => {
     expect(window.__frappMoves!.at(-1)!.contentMs).toBeGreaterThanOrEqual(
       12_000,
     );
+  });
+
+  // #8162: the shell hands each read's answer back to the timer.
+  it("says network for a page whose read is still out at the check", async () => {
+    vi.useFakeTimers({
+      toFake: [
+        "requestAnimationFrame",
+        "performance",
+        "setTimeout",
+        "clearTimeout",
+      ],
+    });
+    vi.mocked(Sentry.captureMessage).mockClear();
+    const view = render(<App />);
+    await act(async () => vi.advanceTimersToNextFrame());
+    const tasks = view.getByText("Tasks");
+    fireEvent.pointerDown(tasks);
+    fireEvent.click(tasks);
+    const answered = readGoesOut!();
+    await act(async () => vi.advanceTimersByTime(5_100));
+    expect(Sentry.captureMessage).toHaveBeenCalledWith(
+      "Screen stalled on loading: tasks (network)",
+      expect.objectContaining({
+        tags: expect.objectContaining({
+          "stall.cause": "network",
+          "stall.api_pending": "1",
+        }),
+      }),
+    );
+    answered!(true);
   });
 
   it("says nothing about a skeleton left up in a hidden tab", async () => {

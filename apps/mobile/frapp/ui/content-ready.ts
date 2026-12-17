@@ -98,6 +98,21 @@ export function contentAway(): void {
 }
 
 /**
+ * The app is covered but still up (#8162): iOS's `inactive`, for Control
+ * Center, the notification shade, the app switcher or a system sheet. The
+ * wait under it is paused, not dropped, since a member often pulls the
+ * shade because the screen is stuck.
+ */
+export function contentCovered(): void {
+  gate.covered();
+}
+
+/** The app is active again: a paused wait resumes. */
+export function contentUncovered(): void {
+  gate.uncovered();
+}
+
+/**
  * The route's marker, mounted once over every new-look screen
  * (`shell/move-timer.tsx`): `screen` is a route name (`moveScreenFor`),
  * `of` what re-arms it (the route with its parameters), never sent.

@@ -9,10 +9,17 @@
  * once, with the trip, and a read answered without one counts not at all.
  * Only GET and HEAD: a move's writes (a send, a save) are not reads.
  *
+ * The listener may return what to call when that read is answered (#8162):
+ * the stall alarm tells "the network is slow" (reads still in flight) from
+ * "the screen never let go of its skeleton" (none). `fetchWithTimeout` calls
+ * it once, after the body is read or the request failed, was aborted or
+ * timed out (a stream once its headers are in), with whether it succeeded:
+ * a failed read is one a retry may now be waiting out.
+ *
  * One listener: an app runs one timer. Setting it returns the way to take it
  * off again, which leaves a later listener in place.
  */
-type ReadListener = () => void;
+type ReadListener = () => ((ok: boolean) => void) | void;
 
 let listener: ReadListener | null = null;
 
@@ -23,8 +30,20 @@ export function setApiReadListener(next: ReadListener): () => void {
   };
 }
 
-/** Called for each request that goes out (`client.ts`). */
-export function noteApiRequest(method: string): void {
-  if (method !== "GET" && method !== "HEAD") return;
-  listener?.();
+const answered = (): void => undefined;
+
+/**
+ * Called for each request that goes out (`client.ts`). Returns what to call
+ * once it is answered (or failed); calling it more than once does nothing.
+ */
+export function noteApiRequest(method: string): (ok: boolean) => void {
+  if (method !== "GET" && method !== "HEAD") return answered;
+  const done = listener?.();
+  if (!done) return answered;
+  let called = false;
+  return (ok) => {
+    if (called) return;
+    called = true;
+    done(ok);
+  };
 }
