@@ -1,4 +1,4 @@
-import { expect, type BrowserContext, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { dismissNewAppDialogs, signInAsDemoPresident } from "./demo-sign-in";
 
 /**
@@ -148,33 +148,22 @@ export async function timedMove(
 }
 
 /**
- * Signs in as the demo president at desktop width, with the cookie that
- * serves the new look. The page is still wherever sign-in left it.
+ * Signs in as the demo president at desktop width. The page is still
+ * wherever sign-in left it.
  */
-export async function signInToNewLook(
-  page: Page,
-  context: BrowserContext,
-  baseURL: string | undefined,
-): Promise<void> {
+export async function signInToNewLook(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 960 });
   await signInAsDemoPresident(page);
-  await context.addCookies([
-    { name: "frapp_new", value: "1", url: baseURL ?? "http://localhost:3000" },
-  ]);
 }
 
 /**
  * Signs in and leaves the page on the new look with nothing over it: its own
- * dialogs (its Terms prompt, the preview notice, What's new) sit over the
+ * dialogs (its Terms prompt, What's new) sit over the
  * sidebar on a fresh seed. What's new opens once the bootstrap read is in,
  * so the page settles first. Returns the sidebar.
  */
-export async function openNewLook(
-  page: Page,
-  context: BrowserContext,
-  baseURL: string | undefined,
-) {
-  await signInToNewLook(page, context, baseURL);
+export async function openNewLook(page: Page) {
+  await signInToNewLook(page);
   await page.waitForLoadState("networkidle");
   const sidebar = page.getByRole("navigation").first();
   const terms = page.getByRole("button", { name: "Agree and continue" });

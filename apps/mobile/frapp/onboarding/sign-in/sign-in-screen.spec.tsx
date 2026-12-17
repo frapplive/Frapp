@@ -193,7 +193,7 @@ describe("the phone's sign-in in the house", () => {
     const redirect = tree!.root.findAll(
       (node) => (node.type as unknown) === "Redirect",
     );
-    expect(redirect[0]?.props.href).toBe("/x/join?token=tok-north");
+    expect(redirect[0]?.props.href).toBe("/join?token=tok-north");
   });
 
   it("opens a copied invite from Paste", async () => {
@@ -203,7 +203,7 @@ describe("the phone's sign-in in the house", () => {
     draw();
     await press.press(SIGN_IN_WORDS.paste);
     expect(router.push).toHaveBeenCalledWith(
-      "/x/join?token=0b9b6c0e-3f4a-4c55-9a51-2d3c4b5a6f70", // gitleaks:allow (a made-up invite token)
+      "/join?token=0b9b6c0e-3f4a-4c55-9a51-2d3c4b5a6f70", // gitleaks:allow (a made-up invite token)
     );
   });
 

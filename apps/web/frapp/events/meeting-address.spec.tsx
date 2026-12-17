@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MeetingAddress, meetingAddressTarget } from "./meeting-address";
 
 /**
- * Today's minutes addresses in the new look (3B12, #7290): each replaces
- * itself with where Calendar keeps the minutes, or goes back to today's
- * page for minutes it can't place.
+ * The minutes addresses (3B12, #7290): each replaces itself with where
+ * Calendar keeps the minutes, or, for minutes it can't place, Resources'
+ * Minutes view, where `/meetings` goes since the flip (#6460).
  */
 const state = vi.hoisted(() => ({
   replace: vi.fn(),
@@ -48,27 +48,22 @@ describe("meetingAddressTarget", () => {
     expect(meetingAddressTarget("m1", part, meeting)).toBe(target);
   });
 
+  // A note-taker's notes of minutes with no event: where the minutes open.
   it.each([
-    ["notes", NO_EVENT, "/meetings/m1/notes?frapp_new=0"],
-    [
-      "notes",
-      { event_id: null, status: "draft" as const },
-      "/meetings/m1/notes?frapp_new=0",
-    ],
-    ["minutes", null, "/meetings/m1?frapp_new=0"],
-    ["notes", null, "/meetings/m1/notes?frapp_new=0"],
-  ] as const)(
-    "keeps %s of %j on today's page, marked for it",
-    (part, meeting, target) => {
-      expect(meetingAddressTarget("m1", part, meeting)).toBe(target);
+    ["notes", NO_EVENT, "/events?meeting=m1"],
+    ["notes", { event_id: null, status: "draft" as const }, "/events?minutes=m1"],
+  ] as const)("opens %s of %j at %s", (part, meeting, target) => {
+    expect(meetingAddressTarget("m1", part, meeting)).toBe(target);
+  });
+
+  it.each(["minutes", "notes", "transcript"] as const)(
+    "opens %s it can't read on Resources' Minutes view",
+    (part) => {
+      expect(meetingAddressTarget("m1", part, null)).toBe(
+        "/documents?type=minutes",
+      );
     },
   );
-
-  it("carries the address's query back to today's page", () => {
-    expect(meetingAddressTarget("m1", "minutes", null, "from=push")).toBe(
-      "/meetings/m1?from=push&frapp_new=0",
-    );
-  });
 });
 
 describe("MeetingAddress", () => {
@@ -84,9 +79,9 @@ describe("MeetingAddress", () => {
     );
   });
 
-  it("goes back to today's page when the read fails", () => {
+  it("goes to Resources' Minutes view when the read fails", () => {
     state.meeting = { data: undefined, isError: true };
     render(<MeetingAddress meetingId="m1" part="minutes" />);
-    expect(state.replace).toHaveBeenCalledWith("/meetings/m1?frapp_new=0");
+    expect(state.replace).toHaveBeenCalledWith("/documents?type=minutes");
   });
 });

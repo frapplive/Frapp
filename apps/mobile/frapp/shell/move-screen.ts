@@ -2,10 +2,10 @@ import { isMoveScreenName } from "@repo/observability";
 
 /**
  * The name a move's span carries for a new-look phone route (#7604): its
- * route file's segments under `/x` (expo-router's `useSegments`, so a
+ * route file's segments (expo-router's `useSegments`, so a
  * catch-all is `[missing]`, never the words it caught) and the names of the
  * parameters it was opened with, never their values.
- * `/x/channel?channel=…&thread=…` is `channel/thread`; the tabs' home is
+ * `/channel?channel=…&thread=…` is `channel/thread`; the tabs' home is
  * `home`. `of`, the address as it is (`pathname` and the values), re-arms
  * the marker when the same route opens something else; it is never sent.
  */
@@ -15,7 +15,7 @@ export function moveScreenFor(
   params: Readonly<Record<string, unknown>>,
 ): { screen: string; of: string } {
   const segments = routeSegments
-    .filter((segment) => segment && segment !== "x" && !/^\(.*\)$/.test(segment))
+    .filter((segment) => segment && !/^\(.*\)$/.test(segment))
     .map((segment) => segment.replace(/^\[\.\.\.(\w+)\]$/, "[$1]"))
     .map((segment) =>
       isMoveScreenName(segment) && !segment.includes("/") ? segment : "[id]",

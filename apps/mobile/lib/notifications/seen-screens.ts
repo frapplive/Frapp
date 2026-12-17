@@ -3,32 +3,33 @@
  *
  * Opening the screen a notification points at reads it
  * (`spec/behavior/notifications.md` § How an in-app row is marked read). This
- * is the inverse of `targets.ts`' `ROUTES` (screen → route): route → the
- * `data.target.screen` values that land there. Chat is absent on purpose: a
+ * is the inverse of where a tap lands: `targets.ts`' `ROUTES` names an old
+ * route and `frapp/flip-map.ts`' `arrivalOf` the screen it opens now, so the
+ * keys here are those screens' routes, and the spec walks every screen through
+ * both. Chat is absent on purpose: a
  * chat row is read by reading its channel, which the API does on
  * `POST /v1/channels/{id}/read`. `chat_reports` and `discord_import` have no
  * screen here (their pages are web-only), so those rows are read by tapping
  * them, or by opening the page on web.
  */
+import { PLACE_PATHS, SHELL_PATHS, TABS } from "@/frapp/shell/places";
+
 const SCREENS_BY_PATHNAME: Record<string, readonly string[]> = {
-  "/events": ["events"],
-  "/event-details": ["events"],
-  // A task push opens the task's own screen since the Tasks screen folded
-  // into Activity (#5948).
-  "/task-details": ["tasks"],
-  // The member's own points, where a points notification opens (#5950).
-  "/points": ["points"],
-  // A submitted task's review opens from here (`?review=`, which pushes the
-  // task's screen over it), beside the tasks waiting on the member, so a
-  // visit reads task rows too, and the weekly
-  // recap push (#4985) opens here.
-  "/activity": ["tasks", "activity"],
-  "/service-hours": ["service"],
-  "/directory": ["members"],
-  "/suggested-tasks": ["ai_suggestions"],
-  // Recruitment follow-ups and stale alerts (#5934), as `targets.ts` opens them.
-  "/rush": ["rush"],
-  "/rush-prospect": ["rush"],
+  // Calendar shows the chapter's events and, on its Tasks view (the same
+  // route), the tasks waiting on the member, the suggested ones (#7460) and
+  // where the weekly recap push (#4985) lands, as Activity did before it.
+  [PLACE_PATHS.calendar]: ["events", "tasks", "activity", "ai_suggestions"],
+  [SHELL_PATHS.event]: ["events"],
+  [SHELL_PATHS.task]: ["tasks"],
+  // Points and service hours are the Profile tab's (3D7, #7439).
+  [TABS.profile.path]: ["points", "service"],
+  [PLACE_PATHS.directory]: ["members"],
+  // The suggestions push opens the minutes its tasks came from (#7811).
+  [SHELL_PATHS.meeting]: ["ai_suggestions"],
+  [SHELL_PATHS.minutes]: ["ai_suggestions"],
+  // Recruitment follow-ups and stale alerts (#5934).
+  [PLACE_PATHS.recruitment]: ["rush"],
+  [SHELL_PATHS.prospect]: ["rush"],
 };
 
 const NONE: readonly string[] = [];

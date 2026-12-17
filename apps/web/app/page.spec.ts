@@ -40,9 +40,9 @@ describe("/ (the signed-out gate)", () => {
     expect(await land()).toBe("/sign-in");
   });
 
-  it("sends a signed-in member to chat", async () => {
+  it("sends a signed-in member to Messages, the app's first page", async () => {
     getSession.mockResolvedValue({ data: { session: { user: { id: "u" } } } });
-    expect(await land()).toBe("/chat");
+    expect(await land()).toBe("/messages");
   });
 
   it("keeps the query on the hop to the form, so redirectTo survives", async () => {

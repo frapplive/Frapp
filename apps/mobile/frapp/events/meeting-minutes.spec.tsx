@@ -145,7 +145,7 @@ describe("posted minutes with no event on the phone (#7809)", () => {
     };
     options.onOpenPart("announcements");
     expect(state.push).toHaveBeenCalledWith(
-      "/x/minutes-part?meeting=m1&part=announcements",
+      "/minutes-part?meeting=m1&part=announcements",
     );
   });
 
@@ -155,14 +155,14 @@ describe("posted minutes with no event on the phone (#7809)", () => {
       meeting: { id: "m1", event_id: "e1", status: "posted" },
     };
     await draw();
-    expect(state.replace).toHaveBeenCalledWith("/x/event?id=e1");
+    expect(state.replace).toHaveBeenCalledWith("/event?id=e1");
     act(() => tree?.unmount());
     state.view = {
       status: "elsewhere",
       meeting: { id: "m1", event_id: null, status: "draft" },
     };
     await draw();
-    expect(state.replace).toHaveBeenCalledWith("/x/minutes?id=m1");
+    expect(state.replace).toHaveBeenCalledWith("/minutes?id=m1");
   });
 
   it("says minutes that are gone are gone", async () => {

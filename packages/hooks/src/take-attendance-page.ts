@@ -41,7 +41,7 @@ export { rollCallComparator } from "./fraternal-order";
  * {@link useTakeAttendancePage} answers, in the same order and the same
  * words ({@link TAKE_ATTENDANCE_WORDS}): web at `/events?event=<id>&attend=1`
  * (`apps/web/frapp/events/take-attendance.tsx`), the phone at
- * `/x/attendance?id=<id>` (`apps/mobile/frapp/events/take-attendance.tsx`).
+ * `/attendance?id=<id>` (`apps/mobile/frapp/events/take-attendance.tsx`).
  *
  * The list is the roster read (`useAttendanceRoster`), one list in the
  * chapter's fraternal order when it keeps one (#6526, #6529), as the

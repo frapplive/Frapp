@@ -15,7 +15,9 @@ fenced new tree, and switched over for everyone in one flip PR. Since 2026-12-15
 look is every member's default, ahead of the flip, with a way back through the preview switch, so
 whatever the new tree draws, a placeholder included, reaches every member, not only testers. The tracker is the epic
 [#6440](https://github.com/frapplive/Frapp/issues/6440); this skill is deleted with the legacy UI at
-Stage 5.
+Stage 5. Since the flip (#6460, 2026-12-17) the new tree is the app at the real addresses, with no `/x`
+prefix and no switch: what is left of Stage 5 is the sweep (#6461) and dropping the table
+([`spec/ui/cutover.md`](../../../spec/ui/cutover.md) says where things live now).
 
 ## Where the truth is
 

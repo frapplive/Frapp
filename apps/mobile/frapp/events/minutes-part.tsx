@@ -41,7 +41,7 @@ import {
  * `MinutesPartPage` (`apps/web/frapp/events/minutes-part.tsx`):
  * Announcements, Discussion by topic, a chapter's officer reports or
  * business, or the transcript with its find. Pushed at
- * `/x/minutes-part?id=<event>&part=<part>` (`minutesPartPath`) from its
+ * `/minutes-part?id=<event>&part=<part>` (`minutesPartPath`) from its
  * Notes row, so back goes to the meeting.
  */
 export function MinutesPartScreen(
@@ -62,7 +62,7 @@ function EventPart({ eventId, part }: { eventId: string; part: MinutesPart }) {
 }
 
 /**
- * Minutes with no event (#7809): `/x/minutes-part?meeting=<id>&part=`.
+ * Minutes with no event (#7809): `/minutes-part?meeting=<id>&part=`.
  * Minutes that have an event now, or are a draft, take the part on to
  * where they open, in this screen's place, as their screen does.
  */

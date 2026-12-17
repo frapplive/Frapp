@@ -18,7 +18,6 @@ const state = vi.hoisted(() => ({
   confirmUnlink: vi.fn(),
   signOut: vi.fn(),
   deleteAccount: vi.fn(),
-  leave: vi.fn(),
   toast: vi.fn(),
 }));
 
@@ -90,9 +89,6 @@ vi.mock("@/lib/settings/sign-in-link", () => ({
     confirmUnlink: state.confirmUnlink,
     busy: null,
   }),
-}));
-vi.mock("@/frapp/shell/use-leave-preview", () => ({
-  useLeavePreview: () => ({ leave: state.leave, leaving: false }),
 }));
 vi.mock("@/frapp/ui/toast", async () => {
   const actual =
@@ -171,7 +167,7 @@ describe("the phone's Account settings", () => {
     );
   };
 
-  it("draws Sign in, then Session, then the New Frapp switch, in web's order", async () => {
+  it("draws Sign in, then Session, in web's order, and no New Frapp switch", async () => {
     await draw();
     const said = screenText(tree!);
     const order = [
@@ -182,11 +178,10 @@ describe("the phone's Account settings", () => {
       "Session",
       "Sign out",
       "Delete account",
-      "New Frapp",
-      "Beta",
     ].map((word) => said.indexOf(word));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(said).not.toContain("New Frapp");
   });
 
   it("links a way in that isn't set up", async () => {
@@ -250,18 +245,6 @@ describe("the phone's Account settings", () => {
     await draw();
     await press("Sign out");
     expect(state.signOut).toHaveBeenCalled();
-  });
-
-  it("goes back to the current Frapp when New Frapp is turned off", async () => {
-    await draw();
-    const toggle = tree!.root.find(
-      (node) =>
-        node.props.accessibilityLabel === "New Frapp" &&
-        typeof node.props.onValueChange === "function",
-    );
-    expect(toggle.props.value).toBe(true);
-    await act(async () => toggle.props.onValueChange(false));
-    expect(state.leave).toHaveBeenCalled();
   });
 
   it("has no My invoices row (#7928)", async () => {

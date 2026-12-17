@@ -36,14 +36,6 @@ export default [
     },
   },
   {
-    // Loaded by next.config.js in Node and by the switch in the browser: the
-    // cookie helpers touch `document` only when they're called there.
-    files: ["frapp/preview.js"],
-    languageOptions: {
-      globals: { document: "readonly", window: "readonly" },
-    },
-  },
-  {
     files: ["components/ui/**/*.tsx"],
     rules: {
       "react/prop-types": "off",
@@ -138,6 +130,10 @@ export default [
         "error",
         ...webUiSyntaxExcept(["emoji", "tailwindBareVar"]),
       ],
+      // A spec's `<a href>` is a fixture a component is handed, not a way
+      // through the app. Since the flip the app's routes sit at the real
+      // addresses, so the rule reads every such fixture as a page link.
+      "@next/next/no-html-link-for-pages": "off",
     },
   },
   // New-tree files that predate one of #6685's rules, held back because an

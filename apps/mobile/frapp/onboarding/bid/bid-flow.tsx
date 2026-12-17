@@ -37,7 +37,6 @@ import {
   JoinHolding,
   PanelLine,
 } from "../join/join-frame";
-import { endJoinFlow } from "../join/join-preview";
 import { SignInWays, TermsLine } from "../join/sign-in-ways";
 import { WelcomeFlow } from "../join/welcome-flow";
 import { HoldToAccept } from "./hold-to-accept";
@@ -116,7 +115,7 @@ function bidHouse(
 type BidHandle = { token: string } | { bid_id: string };
 
 /**
- * `/x/bid` on the phone (Cutover 4.3, #6561): a bid's link (`/bid#<token>`,
+ * `/bid` on the phone (Cutover 4.3, #6561): a bid's link (`/bid#<token>`,
  * handed here as `?token=` by `app/+native-intent.tsx`), or with no token
  * the bids waiting for the signed-in account (the projector's
  * `frapp.live/bid`). Keyed by the token, so another link starts fresh.
@@ -405,7 +404,6 @@ function BidFlow({
   );
 
   const openClassChannel = useCallback(() => {
-    endJoinFlow();
     router.replace(HOME_PATH);
     const id = classChannelId(channels.data, className, knownChannel);
     // No channel at all: the chapter's chat, where home already is.

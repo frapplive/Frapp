@@ -3,7 +3,7 @@ import { EMAIL_CODE_LENGTH, EMAIL_CODE_COPY } from "./auth-error-copy";
 
 /**
  * Sign-in in the new Frapp (Cutover 4.6, #6564): the words and the small
- * rules web's `/sign-in` and the phone's `/x/sign-in` both draw, so the two
+ * rules web's `/sign-in` and the phone's `/sign-in` both draw, so the two
  * say the same thing. Boards: `M-Phone` 1, `N-PhoneStates` 1 and 4, and the
  * "Jordan, new phone" lane of `O-Paths` (`spec/ui/reference/onboarding/`).
  * The ways in themselves (Apple, Google, Email me a code, the Terms line)

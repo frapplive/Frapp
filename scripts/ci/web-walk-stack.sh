@@ -27,6 +27,11 @@ case "$walk" in
     exit 2
     ;;
 esac
+# The app walk also carries the layout floors, which need a signed-in
+# chapter since the flip (#6460): every page past sign-in is the new Frapp,
+# whose gate draws nothing without one (`tests/visual/signed-in.ts`).
+specs=("$walk")
+if [ "$walk" = app-walk ]; then specs+=(responsive-floor document-fit nav-fit); fi
 
 # The stack itself (Supabase, the demo chapter in the new look, the API on
 # :3001) is shared with the phone's emulator proof; it sets `url` and `anon`.
@@ -49,7 +54,7 @@ cd apps/web
 report="$(mktemp)"
 env PLAYWRIGHT_BASE_URL=http://localhost:3000 "${gate}=1" \
   PLAYWRIGHT_JSON_OUTPUT_NAME="$report" \
-  npx playwright test "$walk" --trace off --reporter=list,json
+  npx playwright test "${specs[@]}" --trace off --reporter=list,json
 
 # A walk that skipped (its variable renamed away, a `test.skip` left in) exits
 # 0 having walked nothing, and `web-app-walk` is a required check. Playwright

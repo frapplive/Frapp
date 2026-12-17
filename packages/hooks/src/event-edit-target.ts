@@ -108,7 +108,7 @@ export function useEventEditTarget(
 
 /**
  * Whether the viewer may open an event's Edit (`mayEditEvent`), for web's
- * `/events?event=<id>&edit=1` and the phone's `/x/event-edit`: an
+ * `/events?event=<id>&edit=1` and the phone's `/event-edit`: an
  * `events:update` holder at once, whoever made it once the event is read
  * (Paul, 2026-12-16), anyone else no. `undefined` while that is still
  * unknown, so a gate draws nothing rather than sending the event's maker

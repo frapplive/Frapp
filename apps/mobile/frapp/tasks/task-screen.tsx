@@ -125,7 +125,7 @@ const EMPTY_PROOF: ProofDraft = { link: "", note: "", photos: [] };
  * is last in a person's menu, in red. What it says, and for whom, is
  * `useTaskPage` (`@repo/hooks/use-task-page`), which web reads too.
  *
- * Pushed at `/x/task?id=<id>` (`taskPath`). Edit, for whoever may change
+ * Pushed at `/task?id=<id>` (`taskPath`). Edit, for whoever may change
  * it, pushes its form (`taskEditPath`, 3A9, #7008), as web's.
  */
 export function TaskScreen({ taskId }: { taskId: string }) {

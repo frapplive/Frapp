@@ -94,7 +94,7 @@ type RecorderParts = {
  * the member's own, and the people. What it says, and for whom, is
  * `useEventPage` (`@repo/hooks/event-page`), which web reads too.
  *
- * Pushed at `/x/event?id=<id>` (`eventPath`). `askOnOpen` (a link's
+ * Pushed at `/event?id=<id>` (`eventPath`). `askOnOpen` (a link's
  * `excuse=1`) opens Ask to be excused once, when it can be asked.
  *
  * Take attendance (3A7, #7006) is on the action bar while it is on and

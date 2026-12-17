@@ -50,12 +50,12 @@ describe("proxy(): / is answered in the proxy (#7463)", () => {
     return proxy(new NextRequest(url));
   }
 
-  test("sends a member with a session to chat", async () => {
+  test("sends a member with a session to messages", async () => {
     getSession.mockResolvedValue({ data: { session: { user: { id: "u" } } } });
     const response = await visit("https://app.frapp.live/");
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe(
-      "https://app.frapp.live/chat",
+      "https://app.frapp.live/messages",
     );
   });
 
@@ -95,7 +95,7 @@ describe("proxy(): / is answered in the proxy (#7463)", () => {
     getSession.mockResolvedValue({ data: { session: { user: { id: "u" } } } });
     const response = await visit("https://app.frapp.live/");
     expect(response.headers.get("location")).toBe(
-      "https://app.frapp.live/chat",
+      "https://app.frapp.live/messages",
     );
     expect(response.headers.get("set-cookie")).toContain(
       "sb-example-auth-token=fresh",

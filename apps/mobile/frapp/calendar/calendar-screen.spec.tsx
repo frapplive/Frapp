@@ -347,11 +347,11 @@ describe("the phone's Calendar", () => {
     ];
     await draw();
     await press("New event");
-    expect(state.pushed).toEqual(["/x/event-new"]);
+    expect(state.pushed).toEqual(["/event-new"]);
     await press("Tasks");
     expect(named("New event")).toBeUndefined();
     await press("New task");
-    expect(state.pushed).toEqual(["/x/event-new", "/x/task-new"]);
+    expect(state.pushed).toEqual(["/event-new", "/task-new"]);
   });
 
   it("greys New event with the plan's hold", async () => {
@@ -404,7 +404,7 @@ describe("the phone's Calendar", () => {
     const text = screenText(tree!);
     expect(text.indexOf("Overdue")).toBeLessThan(text.indexOf("This week"));
     await press("Wash the rags");
-    expect(state.pushed).toEqual(["/x/task?id=t-photo"]);
+    expect(state.pushed).toEqual(["/task?id=t-photo"]);
     expect(named("Mark done: Wash the rags")).toBeUndefined();
     state.toasts = [];
     await press("Mark done: Return the cash box");
@@ -530,7 +530,7 @@ describe("the phone's Calendar", () => {
     expect(text).not.toContain("Mine to do");
     await press("Claim");
     expect(state.claim).toHaveBeenCalledWith("o-1", expect.anything());
-    expect(state.pushed).toEqual(["/x/task?id=t-new"]);
+    expect(state.pushed).toEqual(["/task?id=t-new"]);
   });
 
   it("holds the posting a link names, on Whole chapter, past a long section's first rows (#7713)", async () => {
@@ -645,8 +645,8 @@ describe("the phone's Calendar", () => {
     await press("Exec meeting");
     // Minutes with no event open on their own screen (#7809).
     expect(state.pushed).toEqual([
-      "/x/event?id=e-1",
-      "/x/meeting?id=m-2",
+      "/event?id=e-1",
+      "/meeting?id=m-2",
     ]);
   });
 
@@ -689,8 +689,8 @@ describe("the phone's Calendar", () => {
     await press("Winter Formal");
     await press("Book the formal venue");
     expect(state.pushed).toEqual([
-      "/x/event-new?suggestion=ly-event",
-      "/x/task-new?suggestion=1",
+      "/event-new?suggestion=ly-event",
+      "/task-new?suggestion=1",
     ]);
     const { handedSuggestionChange } = await import(
       "@/frapp/events/suggestion-change"

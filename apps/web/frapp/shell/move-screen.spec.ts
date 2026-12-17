@@ -22,7 +22,7 @@ describe("moveScreenFor (#7604)", () => {
     ["/settings/members", "", "settings/members"],
     ["/settings/chapter/roles", "", "settings/chapter/roles"],
     ["/f/tau-nu-fall", "", "f/[id]"],
-    ["/x/join", "?code=ABC123", "x/join"],
+    ["/join", "?code=ABC123", "join"],
     ["/", "", "home"],
   ])("names %s%s as %s", (pathname, search, screen) => {
     const named = moveScreenFor(pathname, search);

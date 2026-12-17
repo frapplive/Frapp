@@ -214,7 +214,7 @@ describe("a part of the minutes on the phone", () => {
       );
     });
     expect(state.replace).toHaveBeenCalledWith(
-      "/x/minutes-part?id=e1&part=transcript",
+      "/minutes-part?id=e1&part=transcript",
     );
     state.elsewhere = null;
   });

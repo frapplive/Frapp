@@ -132,11 +132,10 @@ describe("Welcome back on the web (#6564)", () => {
 
   it("tells a page asked for from the app's own landing", () => {
     expect(asksForSomewhere("/", "")).toBe(false);
-    expect(asksForSomewhere("/x", "")).toBe(false);
     expect(asksForSomewhere("/messages", "")).toBe(false);
-    expect(asksForSomewhere("/x/chat", "")).toBe(false);
+    expect(asksForSomewhere("/chat", "")).toBe(false);
     expect(asksForSomewhere("/chat", "?channel=c1")).toBe(true);
-    expect(asksForSomewhere("/x/events", "")).toBe(true);
+    expect(asksForSomewhere("/events", "")).toBe(true);
   });
 
   it("draws the phone's still shape while the account and chapter read (#6564 review)", () => {

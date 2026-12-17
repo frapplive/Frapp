@@ -106,9 +106,7 @@ describe("a posted Ask answer", () => {
   it("opens a source's own screen from its chip", () => {
     const rendered = render(message());
     act(() => buttons(rendered)[0]!.props.onPress());
-    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
-      "/minutes-details?id=m1",
-    );
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith("/meeting?id=m1");
   });
 
   it("says some sources may not open when one was not open to everyone", () => {

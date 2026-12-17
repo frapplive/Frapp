@@ -73,7 +73,7 @@ import { MinutesProperties } from "./minutes-readers";
  * what members already read. Leaving asks first only when typing would be
  * lost: posted minutes with changes, or a draft someone else saved over.
  *
- * Pushed at `/x/minutes?id=<id>` (`minutesPath`).
+ * Pushed at `/minutes?id=<id>` (`minutesPath`).
  */
 export function MinutesEditorScreen({ meetingId }: { meetingId: string }) {
   const read = useMinutesEditor(meetingId);

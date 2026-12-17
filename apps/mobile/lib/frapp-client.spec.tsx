@@ -304,7 +304,7 @@ describe("FrappProvider — View as a role on the phone (#7552)", () => {
     roleId: "r-rec",
     roleName: "Recruitment Chair",
     permissions: ["members:view"],
-    returnTo: "/x/settings-page?page=roles&view=role&item=r-rec",
+    returnTo: "/settings-page?page=roles&view=role&item=r-rec",
   };
   type Refuser = {
     onRequest: (options: { request: Request }) => Response | undefined;

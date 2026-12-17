@@ -9,25 +9,23 @@ import {
 } from "@repo/hooks";
 import {
   chatLaunchWindowLeftMs,
-  claimNewFrappLaunch,
-  newFrappLaunchOpen,
+  claimLaunchJump,
+  launchJumpOpen,
   readLastChannel,
 } from "@/lib/chat/last-channel";
 
 /**
- * The new Frapp's half of the launch jump: launch opens the last channel
- * the member was in, then back goes to the list, the way Discord does
- * (owner, 2026-11-05; `spec/ui/mobile/navigation.md` § Launch). A launch
- * that moves into the new Frapp hands the jump to its Chat tab
- * (`takeChatLaunch`), which makes it here once the channel list has
- * answered (#7153).
+ * The launch jump: launch opens the last channel the member was in, then
+ * back goes to the list, the way Discord does (owner, 2026-11-05;
+ * `spec/ui/mobile/navigation.md` § Launch). The Chat tab makes it here once
+ * the channel list has answered (#7153).
  *
- * The rule for which channel counts is `lastChannelLandingId`, the one chat
- * home and web read, so a channel hidden, deleted or no longer visible since
- * is not opened. The channel is the one either Frapp kept: both write the
- * same per-device memory (`lib/chat/last-channel.ts`).
+ * The rule for which channel counts is `lastChannelLandingId`, the one web
+ * reads too, so a channel hidden, deleted or no longer visible since is not
+ * opened. The channel is the one an open conversation kept in the
+ * per-device memory (`lib/chat/last-channel.ts`).
  *
- * Once per launch, like chat home's: a list that answers after the tab has
+ * Once per launch: a list that answers after the tab has
  * lost focus spends the jump, and a read that answers after it opens
  * nothing, so the member is never pulled out of where they moved on to.
  *
@@ -35,9 +33,7 @@ import {
  * while the jump may still happen, so the list never flashes before the
  * channel lands over it (owner, 2026-11-07).
  */
-export function useNewFrappLaunchChannel(
-  open: (channelId: string) => void,
-): boolean {
+export function useLaunchChannel(open: (channelId: string) => void): boolean {
   const viewerId = useViewerUserId();
   const chapterId = useActiveChapterId();
   const channels = useChannels();
@@ -50,7 +46,7 @@ export function useNewFrappLaunchChannel(
     };
   }, [focused]);
   const listAnswered = channels.isSuccess;
-  const [holding, setHolding] = useState(() => newFrappLaunchOpen());
+  const [holding, setHolding] = useState(() => launchJumpOpen());
   useEffect(() => {
     if (!holding) return;
     if (channels.isError || !focused) {
@@ -73,9 +69,9 @@ export function useNewFrappLaunchChannel(
   }, [channels.data, open]);
   useEffect(() => {
     if (!listAnswered || !viewerId) return;
-    // Spent either way; no cancellation on cleanup, for chat home's reason
-    // (a re-run must not lose the jump for good).
-    if (!claimNewFrappLaunch() || !focused) {
+    // Spent either way; no cancellation on cleanup: a re-run must not lose
+    // the jump for good.
+    if (!claimLaunchJump() || !focused) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- the claim is a one-shot module flag outside React; nothing to hold for once it is spent
       setHolding(false);
       return;

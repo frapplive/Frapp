@@ -206,7 +206,7 @@ describe("the phone's welcome after joining", () => {
         motion.context.duration + motion.signature.duration,
       );
     });
-    expect(router.replace).toHaveBeenCalledWith("/x/chat");
+    expect(router.replace).toHaveBeenCalledWith("/chat");
   });
 
   it("Go inside skips the wait", async () => {
@@ -230,7 +230,7 @@ describe("the phone's welcome after joining", () => {
     act(() => {
       vi.advanceTimersByTime(timing.frontDoorBeat);
     });
-    expect(router.replace).toHaveBeenCalledWith("/x/chat");
+    expect(router.replace).toHaveBeenCalledWith("/chat");
   });
 
   it("a door already walked through, on any device, is never shown again", async () => {
@@ -239,7 +239,7 @@ describe("the phone's welcome after joining", () => {
     await leaveRoom();
     await press.press(JOIN_WORDS.notNow);
     expect(text()).not.toContain("You're in");
-    expect(router.replace).toHaveBeenCalledWith("/x/chat");
+    expect(router.replace).toHaveBeenCalledWith("/chat");
   });
 
   it("marks the account held on this phone, so Welcome back never follows (#6564)", () => {

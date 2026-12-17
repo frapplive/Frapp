@@ -41,7 +41,6 @@ export const ROUTE_WORDS: ReadonlySet<string> = new Set([
   "welcome",
   "whats-new",
   "withdraw",
-  "x",
   ...SETTINGS_PAGES.map((page) => page.slug),
 ]);
 

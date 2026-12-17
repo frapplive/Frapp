@@ -18,13 +18,12 @@ vi.mock("@/lib/supabase/client", () => ({
 }));
 vi.mock("@/lib/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 
-import SignInPage from "@/app/(auth)/sign-in/page";
-import SignUpPage from "@/app/(auth)/sign-up/page";
-import NoAccessPage from "@/app/(auth)/no-access/page";
 import { AuthFrame } from "@/components/auth/auth-frame";
+import { SignInScreen } from "@/components/auth/sign-in-screen";
 
 /**
- * The three pre-auth screens this can render without a session or a chapter.
+ * The old app's sign-in screen, which stays until the sweep (#6461). Its
+ * sign-up and No access pages went at the flip (#6460).
  *
  * `/` is a server component (it awaits `getSession()`), and `/join` mounts
  * `useRedeemInvite` plus a real session check, so both are covered by
@@ -32,9 +31,7 @@ import { AuthFrame } from "@/components/auth/auth-frame";
  * `components/profile/family-call-sites.spec.ts` instead.
  */
 const SCREENS = [
-  { name: "/sign-in", render: () => render(<SignInPage />) },
-  { name: "/sign-up", render: () => render(<SignUpPage />) },
-  { name: "/no-access", render: () => render(<NoAccessPage />) },
+  { name: "/sign-in", render: () => render(<SignInScreen />) },
 ] as const;
 
 describe("every pre-auth screen has exactly one typographic anchor", () => {
@@ -60,7 +57,7 @@ describe("the mark", () => {
     // screen, so it heads sign-in and sign-up alike.
     const { container } = render(
       <AuthFrame>
-        <SignUpPage />
+        <SignInScreen />
       </AuthFrame>,
     );
     const marks = container.querySelectorAll(".signet-mark");
@@ -81,19 +78,19 @@ describe("the mark", () => {
     // `Button variant="default"` resolves to the baked default seed on these
     // routes, which is s01's gold to within a hair, and painting it
     // `--gold-house` instead would fork the button primitive for five screens.
-    const { container } = render(<SignInPage />);
+    const { container } = render(<SignInScreen />);
     expect(container.querySelector("button.bg-primary")).not.toBeNull();
   });
 
   it("is not drawn again by a screen inside the frame", () => {
-    const { container } = render(<SignInPage />);
+    const { container } = render(<SignInScreen />);
     expect(container.querySelector(".signet-mark")).toBeNull();
   });
 });
 
 describe("sign-in and sign-up are one page with different fields", () => {
   it("keeps the frame's one <main> and the form's one <h1> on both", () => {
-    for (const Page of [SignInPage, SignUpPage]) {
+    for (const Page of [SignInScreen]) {
       const { container, unmount } = render(
         <AuthFrame>
           <Page />
@@ -106,7 +103,7 @@ describe("sign-in and sign-up are one page with different fields", () => {
   });
 
   it("offers the invite route from sign-in, where `/` now sends a visitor", () => {
-    render(<SignInPage />);
+    render(<SignInScreen />);
     // Not `/join` itself (#3776): it is gated and would bounce a signed-out
     // visitor straight back here. This form, pointed at `/join`.
     expect(
@@ -117,7 +114,7 @@ describe("sign-in and sign-up are one page with different fields", () => {
   it("offers a new account the way to join, keeping the invite (#3776)", () => {
     searchParams.value = new URLSearchParams("redirectTo=/join?token=abc");
     try {
-      render(<SignInPage />);
+      render(<SignInScreen />);
       expect(screen.queryByRole("link", { name: "Join your chapter" })).toBeNull();
       expect(
         screen
@@ -128,20 +125,6 @@ describe("sign-in and sign-up are one page with different fields", () => {
       searchParams.value = new URLSearchParams();
     }
   });
-
-  it("draws no back link on sign-up; the mode toggle is the way across", () => {
-    render(<SignUpPage />);
-    expect(screen.queryByRole("link", { name: "Back" })).toBeNull();
-    const toggle = screen.getByRole("navigation", {
-      name: "Sign in or create an account",
-    });
-    expect(
-      within(toggle).getByRole("link", { name: "Create account" }).getAttribute("aria-current"),
-    ).toBe("page");
-    expect(within(toggle).getByRole("link", { name: "Sign in" })).not.toHaveAttribute(
-      "aria-current",
-    );
-  });
 });
 
 describe("the redirect chain survives the rebuild", () => {
@@ -150,7 +133,7 @@ describe("the redirect chain survives the rebuild", () => {
     // "survives the sign-in ↔ sign-up hop". A rebuilt screen that drops it sends a member to
     // `/chat` instead of the deep link they opened.
     searchParams.value = new URLSearchParams("redirectTo=%2Fevents");
-    render(<SignInPage />);
+    render(<SignInScreen />);
     const toggle = screen.getByRole("navigation", {
       name: "Sign in or create an account",
     });
@@ -164,7 +147,7 @@ describe("the redirect chain survives the rebuild", () => {
   });
 
   it("keeps the password primary, the providers equal, and the email code a text link", () => {
-    render(<SignInPage />);
+    render(<SignInScreen />);
     const apple = screen.getByRole("button", { name: "Continue with Apple" });
     const google = screen.getByRole("button", { name: "Continue with Google" });
     const emailCode = screen.getByRole("button", { name: "Email me a code instead" });
@@ -179,7 +162,7 @@ describe("the redirect chain survives the rebuild", () => {
   });
 
   it("puts Continue before the email code in tab order", () => {
-    render(<SignInPage />);
+    render(<SignInScreen />);
     const submit = screen.getByRole("button", { name: "Continue" });
     const emailCode = screen.getByRole("button", { name: "Email me a code instead" });
     expect(
@@ -193,7 +176,7 @@ describe("the redirect chain survives the rebuild", () => {
     const user = userEvent.setup();
     signInWithOAuth.mockClear();
     searchParams.value = new URLSearchParams("redirectTo=%2Fjoin%3Ftoken%3Dinv-1");
-    render(<SignInPage />);
+    render(<SignInScreen />);
     await user.click(screen.getByRole("button", { name: "Continue with Apple" }));
     expect(signInWithOAuth).toHaveBeenCalledWith({
       provider: "apple",
@@ -207,28 +190,14 @@ describe("the redirect chain survives the rebuild", () => {
     searchParams.value = new URLSearchParams();
   });
 
-  it("does not tag the sign-up screen's OAuth, which creates accounts on purpose", async () => {
-    const user = userEvent.setup();
-    signInWithOAuth.mockClear();
-    render(<SignUpPage />);
-    await user.click(screen.getByRole("button", { name: "Continue with Apple" }));
-    expect(signInWithOAuth).toHaveBeenCalledWith(
-      expect.objectContaining({
-        options: expect.objectContaining({
-          redirectTo: expect.not.stringContaining("intent="),
-        }),
-      }),
-    );
-  });
-
   it("applies the open-redirect guard rather than trusting the query", () => {
     // `resolveRedirectPath` falls back to `/chat` for anything that does not
     // start with `/` — the same guard `proxy.ts` applies, applied again here.
     searchParams.value = new URLSearchParams("redirectTo=https%3A%2F%2Fevil.example");
-    render(<SignUpPage />);
+    render(<SignInScreen />);
     expect(
-      screen.getByRole("link", { name: "Sign in" }).getAttribute("href"),
-    ).toBe("/sign-in?redirectTo=%2Fchat");
+      screen.getByRole("link", { name: "Create account" }).getAttribute("href"),
+    ).toBe("/sign-up?redirectTo=%2Fchat");
     searchParams.value = new URLSearchParams();
   });
 });

@@ -96,8 +96,9 @@ export const CI_CHECKS = [
   // so every parent of a required check must be required too (ADR-15 amendment
   // 2026-08-19). It always runs: its condition is on the filter step, not the job.
   "changes",
-  // Every dashboard route renders without horizontal scroll at 375px (#1152,
-  // spec/ui/web-dashboard/README.md). No baseline and no pixels, so nothing to
+  // The signed-out pages (`/` and sign-in) render without horizontal scroll at
+  // 375px (#1152); since the flip (#6460) the app's own pages are held to it
+  // signed in, in `web-app-walk` below. No baseline and no pixels, so nothing to
   // flake on (docs/ci-cd/quality-gates.md). ROLLOUT: same caveat as secret-scan.
   "web-responsive-floor",
   // The landing fold holds the reskin boards' geometry and reveal behaviour

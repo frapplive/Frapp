@@ -280,7 +280,7 @@ describe("the phone's Roles and permissions", () => {
     await draw(<RolesPageScreen />);
     await press("Recruitment Chair");
     expect(router.push).toHaveBeenCalledWith(
-      "/x/settings-page?page=roles&view=role&item=r-rec",
+      "/settings-page?page=roles&view=role&item=r-rec",
     );
     await draw(<RolesPageScreen />);
     const permissionRows = named("Permissions").filter(
@@ -288,7 +288,7 @@ describe("the phone's Roles and permissions", () => {
     );
     await act(async () => permissionRows[1]!.props.onPress());
     expect(router.push).toHaveBeenCalledWith(
-      "/x/settings-page?page=roles&view=tier&item=t-chairs",
+      "/settings-page?page=roles&view=tier&item=t-chairs",
     );
   });
 
@@ -331,7 +331,7 @@ describe("the phone's Roles and permissions", () => {
       tier_id: "t-chairs",
     });
     expect(router.push).toHaveBeenCalledWith(
-      "/x/settings-page?page=roles&view=role&item=r-new",
+      "/settings-page?page=roles&view=role&item=r-new",
     );
   });
 
@@ -641,14 +641,14 @@ describe("the phone's Roles and permissions", () => {
         chapterId: "c1",
         roleId: "r-rec",
         roleName: "Recruitment Chair",
-        returnTo: "/x/settings-page?page=roles&view=role&item=r-rec",
+        returnTo: "/settings-page?page=roles&view=role&item=r-rec",
       });
       expect([...rolePreviewStore.get()!.permissions].sort()).toEqual([
         "chat:read",
         "events:create",
         "members:view",
       ]);
-      expect(router.dismissTo).toHaveBeenCalledWith("/x/chat");
+      expect(router.dismissTo).toHaveBeenCalledWith("/chat");
     });
 
     it("offers no View as on the President's role, nor to who can't manage roles", async () => {

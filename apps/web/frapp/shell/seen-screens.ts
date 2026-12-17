@@ -1,0 +1,52 @@
+/**
+ * Which notifications a page shows the subject of, read by the shell on
+ * every page (`ShellLive`).
+ *
+ * A notification row names where it points in `data.target.screen`
+ * (`spec/behavior/notifications.md` § Deep Linking). Opening the page that
+ * screen maps to reads those rows (§ How an in-app row is marked read), so
+ * this is the inverse of the drawer's `deepLinkFor`: page → screens. Chat is
+ * absent on purpose: a chat row is read by reading its channel, which the API
+ * does on `POST /v1/channels/{id}/read`. Billing is absent too: since #3827
+ * it is a tab of Chapter settings, and a pathname can't tell Plan and
+ * billing from Roles, so
+ * mapping `/settings` would mark a lapse alert read on a visit to Roles. A
+ * billing row is read when it is opened. The report queue and Discord import
+ * live inside Chapter settings too (#3837), so they mark their own rows read
+ * while they are open (`MarkScreensSeen` in `settings-page.tsx`).
+ */
+import { MINUTES_LINK_PATH_PREFIX } from "@repo/validation";
+import { PAGE_PATHS, PLACE_PATHS } from "./pages";
+
+const SCREENS_BY_ROUTE: readonly (readonly [string, readonly string[]])[] = [
+  // Calendar: the chapter's events, and on its Tasks view (the same page)
+  // every task, the reviews and requests for more time waiting on the
+  // member, the suggested tasks (#7460) and the weekly recap (#4985), which
+  // the old Activity page held before the flip (#6460).
+  [
+    PLACE_PATHS.calendar,
+    ["events", "tasks", "activity", "ai_suggestions"],
+  ],
+  // Suggested tasks are reviewed under the minutes they came from too,
+  // where the notice for them opens (#7811).
+  [MINUTES_LINK_PATH_PREFIX.slice(0, -1), ["ai_suggestions"]],
+  // A member's own points and service hours are read on their Profile, whose
+  // tabs show what those rows are about (3D7, #7439).
+  [PAGE_PATHS.profile, ["points", "service"]],
+  [PLACE_PATHS.directory, ["members"]],
+  // Recruitment follow-ups and stale alerts (#5934) open on the pipeline.
+  [PLACE_PATHS.recruitment, ["rush"]],
+];
+
+const NONE: readonly string[] = [];
+
+/** The `data.target.screen` values whose subject `pathname` shows. */
+export function notificationScreensForPath(
+  pathname: string | null,
+): readonly string[] {
+  if (!pathname) return NONE;
+  for (const [route, screens] of SCREENS_BY_ROUTE) {
+    if (pathname === route || pathname.startsWith(`${route}/`)) return screens;
+  }
+  return NONE;
+}

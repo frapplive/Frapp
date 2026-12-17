@@ -338,7 +338,7 @@ describe("the phone's file viewer", () => {
   it("opens minutes on their meeting", async () => {
     await draw("minutes");
     // Where Resources' rows open them: the meeting's screen.
-    expect(router.replace).toHaveBeenCalledWith("/x/event?id=event-1");
+    expect(router.replace).toHaveBeenCalledWith("/event?id=event-1");
   });
 
   it("says a file isn't there", async () => {

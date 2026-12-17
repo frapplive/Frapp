@@ -76,8 +76,8 @@ test.describe("Settings switches in the browser", () => {
   test.skip(!SIGN_IN, "needs a signed-in chapter: SETTINGS_SWITCH_SIGN_IN=1");
   test.setTimeout(120_000);
 
-  test.beforeEach(async ({ page, context, baseURL }) => {
-    await signInToNewLook(page, context, baseURL);
+  test.beforeEach(async ({ page }) => {
+    await signInToNewLook(page);
   });
 
   test("switches between the nine pages with no page request", async ({

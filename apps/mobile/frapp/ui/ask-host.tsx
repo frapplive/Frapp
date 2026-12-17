@@ -7,7 +7,7 @@ import { Dialog } from "./dialog";
 /**
  * Draws Frapp's questions (`appAlert`, `ask` in `lib/ask.ts`) in the app's
  * own dialog (#7947), one at a time, in the order they were asked. Each
- * layout that draws the new look mounts one inside its `FrappUi` (`/x`'s
+ * layout that draws the new look mounts one inside its `FrappUi` (`app/(app)`'s
  * layout and the join layout): not the provider itself, whose hooks the
  * dialog's own buttons read.
  *

@@ -37,7 +37,6 @@ import {
   editProfilePath,
   settingsPageRoute,
 } from "../shell/places";
-import { useLeavePreview } from "../shell/use-leave-preview";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space, text } from "../theme";
 import { Header } from "../ui/header";
@@ -104,7 +103,6 @@ export function ProfileScreen({
   const router = useRouter();
   const open = useShellNav();
   const { signOut } = useAuthSession();
-  const { leave, leaving } = useLeavePreview();
   const ringProof = useRingProofAllowed();
   const me = useCurrentUser();
   const profile = ownProfileOf(me.data);
@@ -227,12 +225,6 @@ export function ProfileScreen({
     },
     ...testScreenEntries(tests, open),
     "separator",
-    {
-      label: PREVIEW_WORDS.leave,
-      icon: "undo",
-      disabled: leaving,
-      onSelect: leave,
-    },
     {
       label: SHELL_WORDS.signOut,
       icon: "leave",

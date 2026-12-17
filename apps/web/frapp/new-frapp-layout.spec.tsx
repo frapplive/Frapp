@@ -34,12 +34,11 @@ import {
 } from "@repo/hooks";
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { prefetchConversationMessages } from "./chat/prefetch-conversation";
-import { NEW_FRAPP_COOKIE } from "./preview.js";
 
 const BASE = "https://api.test";
 
 const nav = vi.hoisted(() => ({
-  pathname: "/x/chat",
+  pathname: "/chat",
   search: "",
   activeChapterId: "chapter-1" as string | null,
   hasHydrated: true,
@@ -171,7 +170,7 @@ vi.mock("@/frapp/root/frapp-root", () => ({
   },
 }));
 
-import NewFrappLayout from "@/app/(frapp)/x/layout";
+import NewFrappLayout from "@/app/(frapp)/(shell)/layout";
 
 interface FakeRealtimeChannel {
   topic: string;
@@ -243,7 +242,6 @@ function makeBootstrapBody(
   overrides: Record<string, unknown> = {},
 ): Record<string, unknown> {
   const defaults: Record<string, unknown> = {
-    new_frapp_preview: { allowed: true, on: true, notice_seen: true },
     chapters: [{ chapter_id: "chapter-1", has_completed_onboarding: true }],
     legal_acceptance: { required: false },
     permissions: { permissions: ["members:view"] },
@@ -386,13 +384,12 @@ describe("NewFrappLayout cold-load batching and fail-closed gates", () => {
     currentQueryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
-    nav.pathname = "/x/chat";
+    nav.pathname = "/chat";
     nav.search = "";
     nav.activeChapterId = "chapter-1";
     nav.hasHydrated = true;
     nav.routerReplace.mockReset();
     replace.mockReset();
-    document.cookie = `${NEW_FRAPP_COOKIE}=1; path=/`;
     vi.stubGlobal("location", {
       ...window.location,
       protocol: "http:",
@@ -408,10 +405,9 @@ describe("NewFrappLayout cold-load batching and fail-closed gates", () => {
     vi.restoreAllMocks();
     window.sessionStorage.clear();
     window.localStorage.clear();
-    document.cookie = `${NEW_FRAPP_COOKIE}=; path=/; max-age=0`;
   });
 
-  it("co-fires new_frapp_preview, all four AppGate reads, and FrappShell reads in one 12 ms batch wave", async () => {
+  it("co-fires all four AppGate reads and FrappShell reads in one 12 ms batch wave", async () => {
     markChannelGone("chan-1");
     expect(isChannelGone("chan-1")).toBe(true);
     const bootstrapIncludes: string[][] = [];
@@ -450,13 +446,13 @@ describe("NewFrappLayout cold-load batching and fail-closed gates", () => {
     await new Promise((r) => setTimeout(r, 30));
 
     const urls = urlsOf(fetchMock);
-    // Zero unbatched /v1/users/me/new-frapp calls.
+    // The preview switch is gone since the flip (#6460): never read.
     expect(urls.some((u) => u.startsWith("/v1/users/me/new-frapp"))).toBe(false);
     // Exactly 2 parallel GET /v1/bootstrap calls in wave 1 (shell layer + page layer).
     expect(bootstrapIncludes).toHaveLength(2);
 
     const shellLayer = bootstrapIncludes.find((inc) =>
-      inc.includes("new_frapp_preview"),
+      inc.includes("legal_acceptance"),
     );
     const pageLayer = bootstrapIncludes.find((inc) =>
       inc.includes("channels"),
@@ -464,10 +460,10 @@ describe("NewFrappLayout cold-load batching and fail-closed gates", () => {
     expect(shellLayer).toBeDefined();
     expect(pageLayer).toBeDefined();
 
-    // Preview + all 4 AppGate reads + shell-layer FrappShell reads in the same shell bootstrap call.
+    // All 4 AppGate reads + shell-layer FrappShell reads in the same shell bootstrap call.
+    expect(shellLayer).not.toContain("new_frapp_preview");
     expect(shellLayer).toEqual(
       expect.arrayContaining([
-        "new_frapp_preview",
         "chapters",
         "legal_acceptance",
         "permissions",
@@ -485,40 +481,8 @@ describe("NewFrappLayout cold-load batching and fail-closed gates", () => {
     expect(isChannelGone("chan-1")).toBe(false);
   });
 
-  it("renders zero shell or page DOM and redirects when preview switch answers off", async () => {
-    const fetchMock = vi.fn(
-      async (input: RequestInfo | URL, init?: RequestInit) => {
-        const req =
-          input instanceof Request ? input : new Request(String(input), init);
-        const url = new URL(req.url);
-        if (url.pathname === "/v1/bootstrap") {
-          const include = url.searchParams.get("include")?.split(",") ?? [];
-          return json(
-            makeBootstrapBody(include, {
-              new_frapp_preview: { allowed: true, on: false, notice_seen: false },
-            }),
-          );
-        }
-        return json({});
-      },
-    );
-    vi.stubGlobal("fetch", fetchMock);
-
-    render(
-      <NewFrappLayout>
-        <p data-testid="page-content">Secret Chat</p>
-      </NewFrappLayout>,
-    );
-
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/chat"));
-    expect(screen.queryByTestId("frapp-shell")).toBeNull();
-    expect(screen.queryByTestId("page-content")).toBeNull();
-    expect(screen.queryByTestId("desktop-runtime")).toBeNull();
-    expect(document.cookie).not.toContain(`${NEW_FRAPP_COOKIE}=1`);
-  });
-
   it("renders TermsPage, zero shell/page DOM, and fires zero /open calls behind Terms", async () => {
-    nav.pathname = "/x/chat";
+    nav.pathname = "/chat";
     nav.search = "?channel=chan-42";
     vi.stubGlobal("location", {
       ...window.location,
@@ -580,9 +544,6 @@ describe("NewFrappLayout cold-load batching and fail-closed gates", () => {
         const req =
           input instanceof Request ? input : new Request(String(input), init);
         const url = new URL(req.url);
-        if (url.pathname === "/v1/users/me/new-frapp") {
-          return json({ allowed: true, on: true, notice_seen: true });
-        }
         if (url.pathname === "/v1/chapters") {
           return json([
             { chapter_id: "chapter-1", has_completed_onboarding: true },
@@ -605,7 +566,7 @@ describe("NewFrappLayout cold-load batching and fail-closed gates", () => {
 
     expect(await screen.findByTestId("choose-chapter-page")).toBeTruthy();
     const urls = urlsOf(fetchMock);
-    expect(urls).toContain("/v1/users/me/new-frapp");
+    expect(urls).not.toContain("/v1/users/me/new-frapp");
     expect(urls.some((u) => u.startsWith("/v1/bootstrap"))).toBe(false);
     expect(urls.some((u) => u.startsWith("/v1/channels"))).toBe(false);
     expect(urls.some((u) => u.startsWith("/v1/notifications"))).toBe(false);
@@ -627,7 +588,7 @@ describe("NewFrappLayout cold-load batching and fail-closed gates", () => {
     expect(inbox).toBeDefined();
     inbox?.trigger("SUBSCRIBED");
 
-    nav.pathname = "/x/chat";
+    nav.pathname = "/chat";
     nav.search = "?channel=chan-42";
     vi.stubGlobal("location", {
       ...window.location,
@@ -700,7 +661,7 @@ describe("NewFrappLayout cold-load batching and fail-closed gates", () => {
   });
 
   it("waits until gates resolve before firing /open so slow gates never expire held parts", async () => {
-    nav.pathname = "/x/chat";
+    nav.pathname = "/chat";
     nav.search = "?channel=chan-slow";
     vi.stubGlobal("location", {
       ...window.location,
@@ -797,57 +758,5 @@ describe("NewFrappLayout cold-load batching and fail-closed gates", () => {
         chatMessagesKey("chan-ephemeral"),
       ),
     ).toBeUndefined();
-  });
-
-  it("skips all prefetches when preview is already known off in cache or on a public route", async () => {
-    const { newFrappPreviewQueryKey } = await import("@repo/hooks");
-    currentQueryClient.setQueryData(newFrappPreviewQueryKey(), {
-      allowed: true,
-      on: false,
-      notice_seen: false,
-    });
-    nav.pathname = "/x/chat";
-    nav.search = "?channel=chan-99";
-    vi.stubGlobal("location", {
-      ...window.location,
-      protocol: "http:",
-      search: nav.search,
-      replace,
-    });
-
-    const fetchMock = vi.fn(async () => json({}));
-    vi.stubGlobal("fetch", fetchMock);
-
-    const view = render(
-      <NewFrappLayout>
-        <p data-testid="page-content">Chat Page</p>
-      </NewFrappLayout>,
-    );
-
-    await waitFor(() => expect(replace).toHaveBeenCalled());
-    await new Promise((r) => setTimeout(r, 25));
-    expect(fetchMock).not.toHaveBeenCalled();
-    view.unmount();
-
-    // Public route guard check (e.g. /f/alpha).
-    currentQueryClient.clear();
-    nav.pathname = "/f/alpha";
-    nav.search = "";
-    const publicFetch = vi.fn(async () =>
-      json({ allowed: true, on: true, notice_seen: true }),
-    );
-    vi.stubGlobal("fetch", publicFetch);
-
-    render(
-      <NewFrappLayout>
-        <p data-testid="page-content">Public Form</p>
-      </NewFrappLayout>,
-    );
-
-    await new Promise((r) => setTimeout(r, 25));
-    const publicUrls = urlsOf(publicFetch);
-    // Only PreviewGate's own read fires if mounted; NewFrappPrefetch fires no bootstrap/shell/conversation prefetches.
-    expect(publicUrls.some((u) => u.startsWith("/v1/bootstrap"))).toBe(false);
-    expect(publicUrls.some((u) => u.startsWith("/v1/channels"))).toBe(false);
   });
 });

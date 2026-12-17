@@ -28,7 +28,7 @@ import { useMyPermissions } from "./use-user";
  * A task up for grabs opened on its own page in the new look (#7840):
  * Calendar's Tasks' Up for grabs row opens it, beside the list on web
  * (`/events?view=tasks&posting=<id>`) and pushed on the phone
- * (`/x/posting?posting=<id>`). Whoever may claim it reads it and claims it;
+ * (`/posting?posting=<id>`). Whoever may claim it reads it and claims it;
  * whoever may manage tasks (`tasks:manage`) also hands it to someone,
  * changes who may claim it, edits it and takes it down, today's manager
  * panel's jobs (`apps/web/components/tasks/up-for-grabs.tsx`). What it says

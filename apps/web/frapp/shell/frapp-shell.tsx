@@ -13,12 +13,10 @@ import { useChapterAccent } from "@repo/hooks";
 import { chapterAccentVars } from "@repo/chapter-theme/accent-vars";
 import { AskHost, useAskHost } from "../ask/ask-host";
 import { AskPanel } from "../ask/ask-panel";
-import { realPathFor } from "../preview.js";
 import { Window } from "../ui/window";
 import { Bell } from "./bell";
 import { FindDialog } from "./find-dialog";
 import { MoveTiming } from "./content-marker";
-import { NewFrappNotice } from "./new-frapp-notice";
 import {
   OpenChannelProvider,
   chatAddress,
@@ -75,7 +73,7 @@ export function FrappShell({ children }: { children: ReactNode }) {
 }
 
 function ShellBody({ children }: { children: ReactNode }) {
-  const pathname = realPathFor(usePathname());
+  const pathname = usePathname();
   const router = useRouter();
   const go = useGoToConversation();
   const form = useWindowForm();
@@ -157,7 +155,6 @@ function ShellBody({ children }: { children: ReactNode }) {
           onOpenChannel={(channelId) => go(chatAddress(channelId))}
         />
       ) : null}
-      <NewFrappNotice />
       <WhatsNewHost />
     </>
   );

@@ -86,7 +86,7 @@ describe("a channel's details screen on the phone", () => {
   };
 
   it("has its own address, not Members' (#7899 row 15)", () => {
-    expect(channelDetailsPath("c1")).toBe("/x/channel-details?channel=c1");
+    expect(channelDetailsPath("c1")).toBe("/channel-details?channel=c1");
     expect(channelDetailsPath("c1")).not.toBe(membersPath("c1"));
   });
 

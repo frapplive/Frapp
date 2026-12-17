@@ -14,9 +14,6 @@ import { AppRuntime } from "@/components/app-runtime";
 import { ClientPolicyGate } from "@/components/client-policy-gate";
 import { LaunchCover } from "@/components/launch-cover";
 import { AppErrorScreen } from "@/components/route-error";
-import { RecordingBar } from "@/components/minutes/recording-bar";
-import { NetworkBanner } from "@/components/network-banner";
-import { UpdateReadyPill } from "@/components/update-ready-pill";
 import { FrappProvider } from "@/lib/frapp-client";
 import { ItemMenuHost } from "@/components/item-actions-menu";
 import { AnalyticsProvider } from "@/lib/analytics-provider";
@@ -123,6 +120,8 @@ function RootLayoutContent() {
       */}
       <ThemeProvider value={navigationTheme}>
         <Stack>
+          {/* `/`, which sends a cold start on to Chat (`app/index.tsx`). */}
+          <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="(auth)" options={{ headerShown: false }} />
           <Stack.Screen name="(app)" options={{ headerShown: false }} />
         </Stack>
@@ -172,16 +171,6 @@ function RootProviders() {
                       <BottomSheetModalProvider>
                         <RootLayoutContent />
                       </BottomSheetModalProvider>
-                      {/*
-                        After the sheet provider, whose portal host paints
-                        every open sheet and scrim, so the floating connection
-                        pill draws over those too
-                        (`components/network-banner.tsx`).
-                      */}
-                      <NetworkBanner />
-                      <RecordingBar />
-                      {/* Restart to update, once one has downloaded (#7103). */}
-                      <UpdateReadyPill />
                       {/* The glass menu `openItemMenu` opens from anywhere. */}
                       <ItemMenuHost />
                     </ClientPolicyGate>

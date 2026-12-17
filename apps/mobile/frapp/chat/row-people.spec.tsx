@@ -44,12 +44,12 @@ describe("useRowPeople's openProfile", () => {
 
   it("opens your own Profile tab", () => {
     people().openProfile!("me");
-    expect(router.dismissTo).toHaveBeenCalledWith("/x/profile");
+    expect(router.dismissTo).toHaveBeenCalledWith("/profile");
     expect(router.push).not.toHaveBeenCalled();
   });
 
   it("pushes anyone else's page", () => {
     people().openProfile!("u2");
-    expect(router.push).toHaveBeenCalledWith("/x/member?member=u2");
+    expect(router.push).toHaveBeenCalledWith("/member?member=u2");
   });
 });

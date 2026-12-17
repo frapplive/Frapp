@@ -14,7 +14,7 @@ import { scheduleEventPath } from "../shell/places";
  * (`findTimeSchedule`), as web's opens it in the side pane. The address
  * carries the Schedule's key (`?schedule=`); the template and the link ride
  * beside it (`handFindTimeSchedule`), as a posted meeting's name does;
- * `/x/event-new` draws it (`ScheduledNewEventScreen`).
+ * `/event-new` draws it (`ScheduledNewEventScreen`).
  */
 export function useOpenFindTimeSchedule(): (
   message: ChatMessage,

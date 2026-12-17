@@ -229,7 +229,7 @@ describe("a posting's screen on the phone", () => {
     expect(screenText(tree!)).not.toContain(POSTING_PAGE_WORDS.assign);
     await press(POSTING_PAGE_WORDS.claim);
     expect(state.toast).toHaveBeenCalledWith({ line: TASK_VIEW_WORDS.claimed });
-    expect(state.replaced).toEqual(["/x/task?id=t-9"]);
+    expect(state.replaced).toEqual(["/task?id=t-9"]);
   });
 
   it("gives a manager Edit, Who can claim and Assign", async () => {
@@ -240,7 +240,7 @@ describe("a posting's screen on the phone", () => {
     expect(text).toContain(POSTING_PAGE_WORDS.assign);
     expect(text).toContain(POSTING_PAGE_WORDS.assignPick);
     await press(POSTING_PAGE_WORDS.edit);
-    expect(state.pushed).toEqual(["/x/task-edit?posting=open-1"]);
+    expect(state.pushed).toEqual(["/task-edit?posting=open-1"]);
   });
 
   it("opens the member's task once a hand-off lands", async () => {
@@ -250,7 +250,7 @@ describe("a posting's screen on the phone", () => {
     expect(state.toast).toHaveBeenCalledWith({
       line: POSTING_PAGE_WORDS.assigned("Stock the pantry", "Sam Lee"),
     });
-    expect(state.replaced).toEqual(["/x/task?id=t-7"]);
+    expect(state.replaced).toEqual(["/task?id=t-7"]);
   });
 
   it("takes it down only once asked, then leaves", async () => {

@@ -12,7 +12,7 @@ const { pass, ask, form, address } = vi.hoisted(() => ({
     },
   },
   form: { now: "wide" as "wide" | "narrow" | "rail" },
-  address: { path: "/x/messages" },
+  address: { path: "/messages" },
 }));
 
 vi.mock("next/navigation", () => ({
@@ -33,7 +33,6 @@ vi.mock("../ask/ask-panel", () => ({
 vi.mock("../ui/window", () => ({ Window: pass }));
 vi.mock("./bell", () => ({ Bell: () => null }));
 vi.mock("./find-dialog", () => ({ FindDialog: () => null }));
-vi.mock("./new-frapp-notice", () => ({ NewFrappNotice: () => null }));
 vi.mock("./whats-new-host", () => ({ WhatsNewHost: () => null }));
 vi.mock("./shell-live", () => ({ ShellLive: pass }));
 vi.mock("./sidebar", () => ({
@@ -159,14 +158,14 @@ describe("FrappShell", () => {
       </FrappShell>,
     );
     expect(setPanel).not.toHaveBeenCalled();
-    address.path = "/x/members";
+    address.path = "/members";
     rerender(
       <FrappShell>
         <section aria-label="The page" />
       </FrappShell>,
     );
     expect(setPanel).toHaveBeenCalledWith(false);
-    address.path = "/x/messages";
+    address.path = "/messages";
     ask.host = null;
     form.now = "wide";
   });

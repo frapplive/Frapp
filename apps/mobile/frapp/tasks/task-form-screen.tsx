@@ -127,7 +127,7 @@ export type TaskFormChat = {
  * (`apps/web/frapp/tasks/task-form.tsx`) as a pushed screen: Cancel, the
  * title and Give on top, the name, then People, Due, Repeats, Proof,
  * Points and Details. Give stays grey until there is a name and someone
- * it's for. From Calendar's Tasks (`/x/task-new`) or chat's plus (`chat`),
+ * it's for. From Calendar's Tasks (`/task-new`) or chat's plus (`chat`),
  * where one person's task posts its card; several people's copies are made
  * without one, as web decides. Both apps hold `@repo/chat-core/task-form`'s
  * draft.
@@ -399,7 +399,7 @@ function SeededTaskScreen({
 }
 
 /**
- * A task's Edit at `/x/task-edit?id=<id>`, once its page has read it, as
+ * A task's Edit at `/task-edit?id=<id>`, once its page has read it, as
  * web's `EditTaskPlace`: for whoever may change it (`controls.edit`), the
  * form; while it reads, its skeleton; anyone else, the line a task's screen
  * says when it isn't theirs to see.
@@ -447,7 +447,7 @@ export function TaskEditScreen({
 }
 
 /**
- * Edit, the same form, from a task's screen (`/x/task-edit?id=<id>`), web's
+ * Edit, the same form, from a task's screen (`/task-edit?id=<id>`), web's
  * `EditTaskPane`: it sends only what changed, to one person. On the copy of
  * a repeating task still to come it asks This task or All upcoming tasks
  * (`taskSaveScope`), the server's `instance` and `series`.
@@ -563,7 +563,7 @@ export function EditTaskScreen({
 }
 
 /**
- * A posting up for grabs's Edit (#7840), `/x/task-edit?posting=<id>`, web's
+ * A posting up for grabs's Edit (#7840), `/task-edit?posting=<id>`, web's
  * `EditPostingPlace`: for a manager, the form; while it reads, its
  * skeleton; anyone else, or a posting no longer open, the line its screen
  * says.
@@ -1101,7 +1101,7 @@ function StepsRows({
 }
 
 /**
- * A task's Duplicate (#7897), `/x/task-new?duplicate=<id>`, web's
+ * A task's Duplicate (#7897), `/task-new?duplicate=<id>`, web's
  * `DuplicateTaskPlace`: New task filled in from the task once its page has
  * read it (`taskDuplicateSeed`); a task that can't be read says so.
  */

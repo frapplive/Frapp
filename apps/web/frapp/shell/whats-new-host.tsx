@@ -12,7 +12,6 @@ import {
 } from "@repo/validation";
 import { useWhatsNewDecision } from "@/lib/whats-new-decision";
 import { useFreshReleaseLines } from "@/lib/whats-new-fresh";
-import { realPathFor } from "../preview.js";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -46,7 +45,7 @@ const SEE_ALL_CLASS =
 export { WHATS_NEW_OPEN_DELAY_MS } from "@/lib/whats-new-decision";
 
 export function WhatsNewHost() {
-  const pathname = realPathFor(usePathname());
+  const pathname = usePathname();
   const fresh = useFreshReleaseLines();
   const { shown, close } = useWhatsNewDecision(pathname, SUPPRESSED_PREFIXES);
 

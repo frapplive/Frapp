@@ -54,8 +54,8 @@ describe("click to content covers the new web (#7604)", () => {
   it("each of the new look's roots times its moves", () => {
     for (const root of [
       join(FRAPP, "shell", "frapp-shell.tsx"),
-      join(APP, "(standalone)", "x", "layout.tsx"),
-      join(APP, "(public)", "x", "layout.tsx"),
+      join(APP, "(standalone)", "layout.tsx"),
+      join(APP, "(public)", "layout.tsx"),
     ]) {
       expect(readFileSync(root, "utf8"), root).toMatch(/<MoveTiming \/>/);
     }

@@ -6,7 +6,7 @@ import {
 } from "@repo/observability/next/sentry-build-config.js";
 import { assertProductionWebPublicEnv } from "./lib/assert-production-public-env.js";
 import { contentSecurityPolicyHeaders } from "./lib/content-security-policy.js";
-import { newFrappRedirects, newFrappRewrites } from "./frapp/preview.js";
+import { flipRedirects } from "./frapp/flip-map.js";
 
 // Vercel Production (`VERCEL_ENV=production`) inlines NEXT_PUBLIC_* into the
 // dashboard. Unset/staging/localhost would ship FrappProvider's
@@ -31,6 +31,12 @@ const sentryGitSha = process.env.VERCEL_GIT_COMMIT_SHA || "";
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   transpilePackages: ["@repo/theme", "@repo/formatting", "@repo/observability"],
+  // `next dev` blocks its HMR socket for a page opened at another host than
+  // the one it names, and a page whose socket is blocked never hydrates.
+  // The browser suite opens `127.0.0.1` (`playwright.config.ts`), and since
+  // the flip (#6460) every page there is the new Frapp, whose gates draw
+  // only once hydrated. Dev only: a build ignores it.
+  allowedDevOrigins: ["127.0.0.1"],
   // `X-Robots-Tag: noindex, nofollow` on every response while Frapp is hidden
   // from search (#4758); the `web` switch in search-indexing.mjs turns it off. The
   // `Content-Security-Policy` limits what the app may frame (#6410).
@@ -52,14 +58,10 @@ const nextConfig = {
       },
     ];
   },
-  // The new Frapp preview (#6443, `frapp/preview.js`): with the account's
-  // `frapp_new` cookie on, the URLs the new app has are served from its `/x`
-  // pages; without it, `/x` goes back to the real URL.
-  async rewrites() {
-    return { beforeFiles: newFrappRewrites(), afterFiles: [], fallback: [] };
-  },
+  // The old app's addresses since the flip (#6460, `frapp/flip-map.js`):
+  // each goes to the page of the new Frapp that does its job.
   async redirects() {
-    return newFrappRedirects();
+    return flipRedirects();
   },
   experimental: {
     // Next 16 defaults this to true and then looks for `typescript/bin/tsc`.

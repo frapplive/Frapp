@@ -38,7 +38,7 @@ import {
  * chapter's document types (`&view=document-types`, #7900) and its Google
  * Drive folder, its own screen (`&view=drive`), whose Who
  * sees its files opens the connected folder's Who can see and edit (3C9's
- * `/x/resource-access`; 3C13, #7505). The phone connects by link: Google's
+ * `/resource-access`; 3C13, #7505). The phone connects by link: Google's
  * picker is a web page's (`apps/web/lib/google-drive-picker.ts`).
  */
 export function ResourcesScreen({

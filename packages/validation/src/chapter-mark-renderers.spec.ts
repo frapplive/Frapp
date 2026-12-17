@@ -68,8 +68,6 @@ const ALLOWED: Record<string, string> = {
     "the new Settings' words for the Greek letters field's label and placeholder (#7446)",
   "apps/web/components/settings/settings-chapter-mark-card.tsx":
     "the Settings preview, which feeds resolveChapterMark",
-  "apps/mobile/app/(auth)/create-chapter.tsx":
-    "the mobile wizard's input for the field",
   "apps/mobile/lib/chapter-branding.ts":
     "turns show_greek_letters off for an organization that hides its letters (FIJI) before Chat home's mark goes through chapterTextMark",
   "apps/api/src/domain/utils/chapter-card-mark.ts":

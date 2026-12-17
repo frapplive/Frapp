@@ -50,10 +50,4 @@ export async function signOutCurrentSession(
     throw error;
   }
   resetObservabilityOnLogout();
-  // The `frapp_new` cookie stays: since the new look became the default
-  // (#8023) the next account on this browser is almost always on it too, so
-  // it opens there without first drawing today's app and reloading. The
-  // new tree's gate draws nothing until that account's own answer, and
-  // sends an account on the previous look back (`preview-gate.tsx`). Until
-  // then the cookie belonged to the account that set it (#6443).
 }

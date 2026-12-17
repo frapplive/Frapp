@@ -143,7 +143,7 @@ describe("the new Frapp's status marks", () => {
     presidency.eligible = false;
     presidency.line = null;
     preview.now = null;
-    vi.mocked(usePathname).mockReturnValue("/x/channel");
+    vi.mocked(usePathname).mockReturnValue("/channel");
     vi.mocked(useGlobalSearchParams).mockReturnValue({});
   });
   afterEach(() => {
@@ -240,7 +240,7 @@ describe("the new Frapp's status marks", () => {
     expect(mark!.props.symbol).toBe("mic");
     expect(mark!.props.tint).toBe(color.bad);
     act(() => mark!.props.onPress());
-    expect(vi.mocked(router.push).mock.calls).toEqual([["/x/event?id=e1"]]);
+    expect(vi.mocked(router.push).mock.calls).toEqual([["/event?id=e1"]]);
   });
 
   // Minutes with no event, and a recording begun before the meeting's page
@@ -260,15 +260,15 @@ describe("the new Frapp's status marks", () => {
     } as RecorderState;
     draw();
     act(() => marks()[0]!.props.onPress());
-    expect(vi.mocked(router.push).mock.calls).toEqual([["/x/minutes?id=m1"]]);
+    expect(vi.mocked(router.push).mock.calls).toEqual([["/minutes?id=m1"]]);
     // It steps aside there, and not on some event's page.
     act(() => tree?.unmount());
-    vi.mocked(usePathname).mockReturnValue("/x/minutes");
+    vi.mocked(usePathname).mockReturnValue("/minutes");
     vi.mocked(useGlobalSearchParams).mockReturnValue({ id: "m1" });
     draw();
     expect(marks()).toHaveLength(0);
     act(() => tree?.unmount());
-    vi.mocked(usePathname).mockReturnValue("/x/event");
+    vi.mocked(usePathname).mockReturnValue("/event");
     draw();
     expect(marks()).toHaveLength(1);
   });
@@ -289,12 +289,12 @@ describe("the new Frapp's status marks", () => {
       const [mark] = marks();
       expect(mark!.props.tint).toBe(color.warn);
       act(() => mark!.props.onPress());
-      expect(vi.mocked(router.push).mock.calls).toEqual([["/x/event?id=e1"]]);
+      expect(vi.mocked(router.push).mock.calls).toEqual([["/event?id=e1"]]);
     },
   );
 
   it.each([
-    ["own page", "/x/event", "e1", "e2"],
+    ["own page", "/event", "e1", "e2"],
     ["minutes in today's app", "/minutes-details", "m1", "m2"],
   ])("steps aside on that meeting's %s, and on no other's", (_, path, own, other) => {
     session.state = RECORDING;
@@ -310,7 +310,7 @@ describe("the new Frapp's status marks", () => {
 
   it("stays on the minutes' own page when the meeting's page holds the recorder", () => {
     session.state = RECORDING;
-    vi.mocked(usePathname).mockReturnValue("/x/minutes");
+    vi.mocked(usePathname).mockReturnValue("/minutes");
     vi.mocked(useGlobalSearchParams).mockReturnValue({ id: "m1" });
     draw();
     expect(marks()).toHaveLength(1);
@@ -395,7 +395,7 @@ describe("the new Frapp's status marks", () => {
     expect(text).toContain(PRESIDENCY_CLAIM_WORDS.title);
     // The recording's line goes to its screen.
     press(marks()[0]!.props.label.split(". ")[0]!);
-    expect(router.push).toHaveBeenCalledWith("/x/event?id=e1");
+    expect(router.push).toHaveBeenCalledWith("/event?id=e1");
   });
 
   it("closes an open sentence when it changes, and never brings it back by itself", () => {

@@ -1,4 +1,4 @@
-import { useTrackCurrentPathname } from "@/lib/current-pathname";
+import { useEffect, useRef } from "react";
 import {
   Redirect,
   Stack,
@@ -7,58 +7,83 @@ import {
   type ErrorBoundaryProps,
 } from "expo-router";
 import { checkInTargetFrom } from "@repo/validation";
-import { useEffect, useRef } from "react";
+import { useTrackCurrentPathname } from "@/lib/current-pathname";
 import {
   clearPendingCheckIn,
   rememberPendingCheckIn,
 } from "@/lib/events/pending-check-in";
-import { AppErrorScreen, stackScreenLayout } from "@/components/route-error";
-import { SCREEN_TITLES } from "@/lib/back-target";
 import { resolveAuthGate } from "@/lib/auth-gate";
 import { useAuthSession } from "@/lib/auth-session";
-import { useFrappTheme } from "@/lib/theme";
-import { useNewFrappLaunch } from "@/components/new-frapp-row";
+import { FrappFonts } from "@/frapp/fonts";
+import { AppGate } from "@/frapp/gate/app-gate";
+import { SIGN_IN_FLOW_PATH } from "@/frapp/onboarding/join/join-paths";
+import {
+  FrappLayoutError,
+  frappStackScreenLayout,
+} from "@/frapp/root/frapp-error";
+import { FrappShell } from "@/frapp/shell/frapp-shell";
+import {
+  CHECK_IN_TOKEN_PARAM,
+  EVENT_ID_PARAM,
+  RESOURCES_FOLDER_PARAM,
+  SHELL_PATHS,
+} from "@/frapp/shell/places";
+import { StatusLayer, StatusMarksProvider } from "@/frapp/shell/status-marks";
+import { NEW_FRAPP_SCREEN, channelScreenOptions } from "@/frapp/shell/stack";
+import { WhatsNewHost } from "@/frapp/shell/whats-new-host";
+import { AskHost } from "@/frapp/ui/ask-host";
+import { FrappUi } from "@/frapp/ui/provider";
 
 /**
- * Put the tabs under anything opened by link. A notification tap or a
- * `frapp://event-details` link can open a pushed screen cold; with the tabs
- * anchored under it, its swipe back and its back capsule land on Chat home
- * rather than nowhere.
+ * The stack opens on the tabs, so a link straight to a pushed screen
+ * (`/notifications`, a push's event) still has the tabs under it to go
+ * back to.
  */
-export const unstable_settings = {
-  anchor: "(tabs)",
-};
+export const unstable_settings = { anchor: "(tabs)" };
 
 /**
- * Everything a member in a chapter sees: the four tabs, and every other
- * screen pushed over them (`spec/ui/mobile/navigation.md` § Going back).
+ * Each of Resources' places is its own screen of one route (3C3, #7295),
+ * told apart by its folder, so a step of the path pressed in a folder pops
+ * back to that screen (`dismissTo`) rather than turning the one in front
+ * into it.
+ */
+function resourcesScreenId({ params }: { params?: Record<string, unknown> }) {
+  const folder = params?.[RESOURCES_FOLDER_PARAM];
+  return typeof folder === "string" && folder ? folder : "top";
+}
+
+/**
+ * Everything a member in a chapter sees (`spec/ui/cutover.md`): the four
+ * tabs, and every other screen pushed over them in one native stack, so a
+ * pushed screen goes back by the platform's own gesture.
  *
- * A native stack, so each pushed screen slides in over the tabs and goes back
- * by the platform's own gesture: the edge swipe on iOS, the back button and
- * back gesture on Android. No route turns the gesture off, and a screen that
- * holds it for a moment does so where it holds, with its reason
- * (`useHoldSwipeBack`, s05's photo viewer). They used to be hidden tabs, and a tab
- * switch has no back gesture, so none of them could be swiped away.
+ * The auth gate is here, so it covers the pushed screens too: a signed-out
+ * member who follows a link to one is sent to sign-in like one who opens
+ * the app. Only a check-in link opened while signed out (#4767) is kept
+ * across the sign-in, as its event (`pending-check-in.ts`); the `(auth)`
+ * gate opens it after.
  *
- * Pushed screens cover the floating tab bar, as the Canvas board draws s05,
- * s07 and s10–s22; the tabs are one swipe back. No screen gets the stack's
- * header (#2485): each draws its own top, and its way back is the back capsule
- * (`components/back-row.tsx`), s05's `‹`, or the close control on s18 and s22.
- *
- * The auth gate lives here rather than on the tabs so it covers the pushed
- * screens too: a signed-out member who follows a link to one is sent to
- * sign-in like one who opens the app.
+ * `FrappUi` is the new tree's provider: the chapter's colour, the member's
+ * accessibility settings, the new tree's own face paint, and the layer its
+ * sheets, menus and dialogs draw in. `StatusMarksProvider` hands every
+ * header the app's status marks (the connection, a recording, an update, a
+ * vacant presidency), which each draws beside its menu; `StatusLayer` in
+ * `over` carries the View as bar, and the marks while no header in front
+ * draws them (`frapp/shell/status-marks.tsx`). `AppGate` holds every screen
+ * until the account may see it (`resolveAppGate`, the rule web's gate reads
+ * too). What's new opens by itself inside the gate (`WhatsNewHost`, #6697),
+ * so it decides nothing while the gate is still deciding.
  */
 export default function AppLayout() {
   // What `openHref` compares a link against outside a component (#3723).
   useTrackCurrentPathname();
   const { status, chapterId, isChapterResolving } = useAuthSession();
-  const { tokens } = useFrappTheme();
   const pathname = usePathname();
   const params = useGlobalSearchParams<{
-    event?: string | string[];
-    t?: string | string[];
+    [EVENT_ID_PARAM]?: string | string[];
+    [CHECK_IN_TOKEN_PARAM]?: string | string[];
   }>();
+  const onEvent = pathname === SHELL_PATHS.event;
 
   // A member signed out here (a sign-out, or a session the server ended)
   // leaves nothing for whoever signs in next: only a link opened while signed
@@ -73,242 +98,60 @@ export default function AppLayout() {
       clearPendingCheckIn();
     }
   }, [status]);
+  // Once its event is open signed in, a kept check-in has been delivered.
+  useEffect(() => {
+    if (status === "authenticated" && onEvent) clearPendingCheckIn();
+  }, [status, onEvent]);
 
   const destination = resolveAuthGate({
     status,
     chapterId,
     isChapterResolving,
   });
-  // An account with the new Frapp's preview switch on opens in it (#6443).
-  useNewFrappLaunch({ ready: destination === "tabs" });
 
   if (destination === "hold") {
     return null;
   }
 
   if (destination === "sign-in") {
-    // A check-in link scanned while signed out waits for the sign-in, and
-    // the `(auth)` gate opens it after (#4767). Nothing else is kept.
-    const checkIn =
-      pathname === "/check-in"
-        ? checkInTargetFrom(params.event, params.t)
-        : null;
+    // A check-in link scanned while signed out (`/event?id=…&t=…`, as
+    // `+native-intent` opens one) waits for the sign-in. Nothing else is kept.
+    const checkIn = onEvent
+      ? checkInTargetFrom(params[EVENT_ID_PARAM], params[CHECK_IN_TOKEN_PARAM])
+      : null;
     if (checkIn) rememberPendingCheckIn(checkIn);
-    return <Redirect href="/(auth)/sign-in" />;
+    return <Redirect href={SIGN_IN_FLOW_PATH} />;
   }
 
   return (
-    <Stack
-      // Each pushed screen in its own error boundary, as each tab is (#3378).
-      screenLayout={stackScreenLayout}
-      screenOptions={{
-        headerShown: false,
-        // The swipe reveals the screen under it, so the window behind both
-        // is the app's background, never the platform's white.
-        contentStyle: { backgroundColor: tokens.color.surface.background },
-      }}
-    >
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen
-        name="chat-thread"
-        // The launch jump to the last channel lands with no slide
-        // (`landing`, chat home); every other open slides in.
-        options={({ route }) => ({
-          title: SCREEN_TITLES["chat-thread"],
-          animation:
-            (route.params as { landing?: string } | undefined)?.landing === "1"
-              ? "none"
-              : "default",
-        })}
-      />
-      <Stack.Screen
-        name="event-details"
-        options={{ title: SCREEN_TITLES["event-details"] }}
-      />
-      <Stack.Screen
-        name="notifications"
-        options={{ title: SCREEN_TITLES.notifications }}
-      />
-      {/* The task board left the tab bar for Activity and Calendar
-          (#4610); it opens from Activity, a task on Calendar and Up next. */}
-      <Stack.Screen name="tasks" options={{ title: SCREEN_TITLES.tasks }} />
-      {/* One task, pushed from a task row anywhere (#5492): the screen that
-          replaces the task sheets. */}
-      <Stack.Screen
-        name="task-details"
-        options={{ title: SCREEN_TITLES["task-details"] }}
-      />
-      {/* Calendar left the tab bar for Messages (#5310, Paul's direction
-          B): the month, pushed from Activity's Calendar row. The route
-          stays `events` so links and notification targets keep working. */}
-      <Stack.Screen name="events" options={{ title: SCREEN_TITLES.events }} />
-      {/* One day's hour grid, pushed from the month's day heading (#5310). */}
-      <Stack.Screen
-        name="calendar-day"
-        options={{ title: SCREEN_TITLES["calendar-day"] }}
-      />
-      {/* s16's drawn title is "Settings"; the route filename stays
-          `preferences.tsx` per spec/ui/mobile/screens.md § Notes. */}
-      <Stack.Screen
-        name="preferences"
-        options={{ title: SCREEN_TITLES.preferences }}
-      />
-      <Stack.Screen
-        name="service-hours"
-        options={{ title: SCREEN_TITLES["service-hours"] }}
-      />
-      <Stack.Screen name="study" options={{ title: SCREEN_TITLES.study }} />
-      {/* A member's own points, pushed from You (#5950). */}
-      <Stack.Screen name="points" options={{ title: SCREEN_TITLES.points }} />
-      <Stack.Screen
-        name="documents"
-        options={{ title: SCREEN_TITLES.documents }}
-      />
-      {/* Pushed from Chat home's Search round (#5139). */}
-      <Stack.Screen name="search" options={{ title: SCREEN_TITLES.search }} />
-      <Stack.Screen
-        name="directory"
-        options={{ title: SCREEN_TITLES.directory }}
-      />
-      {/* A member's profile, pushed from the Directory and from chat
-          (#5568): the screen that replaced the member sheet. */}
-      <Stack.Screen name="member" options={{ title: SCREEN_TITLES.member }} />
-      <Stack.Screen name="invite" options={{ title: SCREEN_TITLES.invite }} />
-      {/* Presents the Ask sheet for a `frapp://ask` link, or pops to Chat
-          home for a member without Ask. */}
-      <Stack.Screen name="ask" options={{ title: "Frapp Intelligence" }} />
-      {/* A message's link, `app.frapp.live/chat?channel=…&message=…`
-          (#3723): hands off to the thread and draws nothing itself. */}
-      <Stack.Screen name="chat" options={{ title: "Chat" }} />
-      <Stack.Screen name="minutes" options={{ title: SCREEN_TITLES.minutes }} />
-      <Stack.Screen
-        name="minutes-details"
-        options={{ title: SCREEN_TITLES["minutes-details"] }}
-      />
-      <Stack.Screen
-        name="minutes-transcript"
-        options={{ title: SCREEN_TITLES["minutes-transcript"] }}
-      />
-      <Stack.Screen
-        name="minutes-series"
-        options={{ title: SCREEN_TITLES["minutes-series"] }}
-      />
-      <Stack.Screen
-        name="suggested-tasks"
-        options={{ title: SCREEN_TITLES["suggested-tasks"] }}
-      />
-      <Stack.Screen
-        name="check-in"
-        options={{ title: SCREEN_TITLES["check-in"] }}
-      />
-      <Stack.Screen
-        name="host-check-in"
-        options={{ title: SCREEN_TITLES["host-check-in"] }}
-      />
-      <Stack.Screen
-        name="whats-new"
-        options={{ title: SCREEN_TITLES["whats-new"] }}
-      />
-      {/* From the welcome card in a new member's first channel (#5627). */}
-      <Stack.Screen
-        name="finish-profile"
-        options={{ title: SCREEN_TITLES["finish-profile"] }}
-      />
-      <Stack.Screen
-        name="arrange-channels"
-        options={{ title: SCREEN_TITLES["arrange-channels"] }}
-      />
-      {/* One channel's settings (#6031); its doors are listed at `channelSettingsRoute`. */}
-      <Stack.Screen
-        name="channel-settings"
-        options={{ title: SCREEN_TITLES["channel-settings"] }}
-      />
-      {/* Chapter settings and its Roles screens (#4074), from Chat home's chapter menu. */}
-      <Stack.Screen
-        name="chapter-settings"
-        options={{ title: SCREEN_TITLES["chapter-settings"] }}
-      />
-      {/* The pages Chapter settings' Chapter rows push (#6027), as web's
-          Chapter tab opens them behind `?page=`. */}
-      <Stack.Screen
-        name="chapter-mark"
-        options={{ title: SCREEN_TITLES["chapter-mark"] }}
-      />
-      <Stack.Screen
-        name="chapter-identity"
-        options={{ title: SCREEN_TITLES["chapter-identity"] }}
-      />
-      <Stack.Screen
-        name="chapter-type"
-        options={{ title: SCREEN_TITLES["chapter-type"] }}
-      />
-      <Stack.Screen
-        name="chapter-vocabulary"
-        options={{ title: SCREEN_TITLES["chapter-vocabulary"] }}
-      />
-      {/* Chapter settings' Privacy and AI (#6028), each a pushed screen of
-          web's page; AI also opens from Settings' Chapter AI row. */}
-      <Stack.Screen
-        name="chapter-privacy"
-        options={{ title: SCREEN_TITLES["chapter-privacy"] }}
-      />
-      <Stack.Screen
-        name="chapter-ai"
-        options={{ title: SCREEN_TITLES["chapter-ai"] }}
-      />
-      {/* The record of officer changes (Paul, 2026-11-21), from Chapter settings. */}
-      <Stack.Screen
-        name="chapter-logs"
-        options={{ title: SCREEN_TITLES["chapter-logs"] }}
-      />
-      {/* A module's screen and its own screens (#6030), from Chapter
-          settings' Modules group, as web's module pages open behind `?page=`. */}
-      <Stack.Screen
-        name="module-settings"
-        options={{ title: SCREEN_TITLES["module-settings"] }}
-      />
-      <Stack.Screen
-        name="chapter-roles"
-        options={{ title: SCREEN_TITLES["chapter-roles"] }}
-      />
-      <Stack.Screen
-        name="role-tier"
-        options={{ title: SCREEN_TITLES["role-tier"] }}
-      />
-      <Stack.Screen name="role" options={{ title: SCREEN_TITLES.role }} />
-      {/* Chapter settings' Member fields (#6029), a list, and one field's
-          page pushed from it. */}
-      <Stack.Screen
-        name="member-fields"
-        options={{ title: SCREEN_TITLES["member-fields"] }}
-      />
-      <Stack.Screen
-        name="member-field"
-        options={{ title: SCREEN_TITLES["member-field"] }}
-      />
-      {/* The recruitment pipeline (#5924), from its row on You, and one
-          prospect from a row of it. */}
-      <Stack.Screen name="rush" options={{ title: SCREEN_TITLES.rush }} />
-      <Stack.Screen
-        name="rush-prospect"
-        options={{ title: SCREEN_TITLES["rush-prospect"] }}
-      />
-      {/* Photos (#6263): the chapter's albums, and one album. Registered
-          ahead of their screens, which fill these files in. */}
-      <Stack.Screen name="photos" options={{ title: SCREEN_TITLES.photos }} />
-      <Stack.Screen
-        name="photo-album"
-        options={{ title: SCREEN_TITLES["photo-album"] }}
-      />
-    </Stack>
+    <FrappFonts>
+      <StatusMarksProvider>
+        <FrappUi over={<StatusLayer />}>
+          <FrappShell>
+            <AppGate>
+              <Stack
+                screenOptions={NEW_FRAPP_SCREEN}
+                screenLayout={frappStackScreenLayout}
+              >
+                <Stack.Screen name="channel" options={channelScreenOptions} />
+                <Stack.Screen name="resources" getId={resourcesScreenId} />
+              </Stack>
+              <WhatsNewHost />
+            </AppGate>
+          </FrappShell>
+          {/* Frapp's own dialog for questions (#7947), over every screen. */}
+          <AskHost />
+        </FrappUi>
+      </StatusMarksProvider>
+    </FrappFonts>
   );
 }
 
 /**
- * What expo-router renders if this layout itself fails: the stack, the gate,
- * or a hook above them. A screen's own failure stops at its `screenLayout`
- * boundary first. `components/route-error.tsx` has the rest.
+ * This layout itself failing (its gate, its shell, a provider): the new
+ * look's error, in place of the layout (3H, #7693). A screen's own failure
+ * stops at its `screenLayout` boundary first.
  */
 export function ErrorBoundary(props: ErrorBoundaryProps) {
-  return <AppErrorScreen {...props} boundary="app" />;
+  return <FrappLayoutError {...props} />;
 }

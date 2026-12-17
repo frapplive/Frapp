@@ -104,7 +104,10 @@ const APP_JSON = "apps/mobile/app.json";
 const APP_CONFIG = "apps/mobile/app.config.js";
 const EAS_JSON = "apps/mobile/eas.json";
 const MOBILE_PACKAGE_JSON = "apps/mobile/package.json";
-const EVENT_DETAILS = "apps/mobile/app/(app)/event-details.tsx";
+// Since the flip (#6460) no screen is named event-details: the phone's flip
+// map opens an old `frapp://event-details?id=` link (every exported .ics
+// file's) on the new event page, reading its `id`.
+const EVENT_DETAILS = "apps/mobile/frapp/flip-map.ts";
 
 export const SCHEME = "frapp";
 export const SLUG = "frapp";
@@ -265,8 +268,8 @@ const SHARED_FIELDS = [
  */
 export function eventDetailsDeepLinkProblems(source) {
   const problems = [];
-  if (!/useLocalSearchParams<\{[^}]*\bid\?\s*:/.test(source)) {
-    problems.push(`${EVENT_DETAILS} must declare the id param in useLocalSearchParams<{ id?: … }>`);
+  if (!/"\/event-details":\s*\(params\)\s*=>\s*\{\s*const event = one\(params, "id"\);/.test(source)) {
+    problems.push(`${EVENT_DETAILS} must open "/event-details" by its id param: one(params, "id")`);
   }
   return problems;
 }
@@ -604,7 +607,7 @@ test("no config file Expo prefers shadows app.json or app.config.js", () => {
   assert.deepEqual(shadowingConfigProblems(), []);
 });
 
-test("the event-details screen still reads the id param exported .ics files carry", () => {
+test("an old event-details link still opens by the id param exported .ics files carry", () => {
   assert.deepEqual(eventDetailsDeepLinkProblems(readRepo(EVENT_DETAILS)), []);
 });
 
@@ -928,7 +931,7 @@ test("resolveExpoConfig clears ambient build variables and restores process.env"
 
 for (const [label, find, replace, expected] of [
   // The member line itself, since the generic wraps once it holds two params.
-  ["renaming the screen's param", "  id?: string | string[];", "  eventId?: string | string[];", "id param"],
+  ["renaming the screen's param", 'const event = one(params, "id");', 'const event = one(params, "eventId");', "id param"],
 ]) {
   test(`${label} fails`, () => {
     const source = readRepo(EVENT_DETAILS);

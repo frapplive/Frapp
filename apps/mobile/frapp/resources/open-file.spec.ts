@@ -54,15 +54,15 @@ describe("what a tap on a file does on the phone (#7300)", () => {
 });
 
 describe("minutesOpeningRoute", () => {
-  it("opens the meeting's screen, the editor, or today's minutes screen", () => {
+  it("opens the meeting's screen, the editor, or the minutes' own screen", () => {
     expect(minutesOpeningRoute({ kind: "event", eventId: "e-1" })).toBe(
-      "/x/event?id=e-1",
+      "/event?id=e-1",
     );
     expect(minutesOpeningRoute({ kind: "editor", meetingId: "m-1" })).toBe(
-      "/x/minutes?id=m-1",
+      "/minutes?id=m-1",
     );
     expect(minutesOpeningRoute({ kind: "today", meetingId: "m-1" })).toBe(
-      "/minutes-details?id=m-1",
+      "/meeting?id=m-1",
     );
   });
 });

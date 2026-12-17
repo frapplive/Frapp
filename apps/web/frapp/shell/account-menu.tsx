@@ -4,11 +4,7 @@ import { useState } from "react";
 import { useCurrentUser, useMemberAvatarPaint } from "@repo/hooks";
 import { MEMBER_STATUS_LABEL } from "@repo/hooks/member-status";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
-import {
-  PREVIEW_WORDS,
-  SHELL_WORDS,
-  TERMS_PROMPT_COPY,
-} from "@repo/validation";
+import { SHELL_WORDS, TERMS_PROMPT_COPY } from "@repo/validation";
 import { signOutCurrentSession } from "@/lib/auth/session";
 import { useWhatsNewUnread } from "@/lib/whats-new";
 import { StatusDialog } from "../profile/status-dialog";
@@ -24,7 +20,6 @@ import { UnreadDot } from "./count";
 import { ownStatusEntries, useOwnStatus } from "./own-status";
 import { PAGE_PATHS } from "./pages";
 import { usePrefetchPages } from "./use-prefetch-pages";
-import { useLeavePreview } from "./use-leave-preview";
 
 export const ACCOUNT_MENU_WORDS = {
   /** Under What's new while an entry waits to be read. */
@@ -46,9 +41,7 @@ const ACCOUNT_RAIL_BUTTON_CLASS =
  * (Paul, 2026-11-30, 11:36 AM).
  *
  * The row shows who is signed in and their status in words. The menu is
- * headed by your name and sign-in address, never by a title. An account
- * previewing the new Frapp also has the way back to the current one here,
- * last; that row goes with the preview switch at the flip.
+ * headed by your name and sign-in address, never by a title.
  */
 export function AccountMenu({
   form,
@@ -70,7 +63,6 @@ export function AccountMenu({
     | undefined;
   const { status, away, line: statusLine, setStatus } = useOwnStatus();
   const paint = useMemberAvatarPaint();
-  const preview = useLeavePreview();
   const prefetch = usePrefetchPages();
   const [editingLine, setEditingLine] = useState(false);
 
@@ -134,17 +126,6 @@ export function AccountMenu({
       icon: <S.leave aria-hidden="true" />,
       onSelect: signOut,
     },
-    ...(preview.on
-      ? [
-          "separator" as const,
-          {
-            label: PREVIEW_WORDS.leave,
-            icon: <S.undo aria-hidden="true" />,
-            disabled: preview.leaving,
-            onSelect: preview.leave,
-          } satisfies MenuEntry,
-        ]
-      : []),
   ];
 
   // The full row draws your face at full strength with your status in a

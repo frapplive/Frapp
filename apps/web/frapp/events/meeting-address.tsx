@@ -12,17 +12,16 @@ import {
   MINUTES_PAGE_COPY,
   WEB_ADDRESS_PARAMS,
   eventWebHref,
-  minutesWebHref,
   type MinutesPart,
 } from "@repo/validation";
-import { currentAppAddress } from "../preview.js";
+import { MINUTES_PATH } from "../resources/resource-paths";
 import { Pane, PaneBody } from "../ui/pane";
 import { Skeleton, SkeletonLine } from "../ui/states";
 
 /** The transcript's part of a meeting's minutes, on its own page (3B4). */
 const TRANSCRIPT: MinutesPart = "transcript";
 
-/** Today's three minutes addresses: `/meetings/<id>`, `/notes`, `/transcript`. */
+/** The three minutes addresses: `/meetings/<id>`, `/notes`, `/transcript`. */
 export type MeetingAddressPart = "minutes" | "notes" | "transcript";
 
 /**
@@ -41,30 +40,23 @@ export type MeetingAddressPart = "minutes" | "notes" | "transcript";
  *   page's start card holds (3B5), so the event's page.
  *
  * Posted minutes with no event open on their own page (`?meeting=<id>`,
- * #7809), the transcript there too; a note-taker's notes of them, and a
- * read that failed (gone, the meetings module off, no access), stay on
- * today's page at the same address, marked for it (`currentAppAddress`),
- * as a page the new look can't open does.
+ * #7809), the transcript there too, and so do a note-taker's notes of
+ * them. Minutes the read can't place (gone, the meetings module off, no
+ * access) open Resources' Minutes view, where `/meetings` itself goes
+ * since the flip (#6460, `flip-map.js`): before it they stayed on the old
+ * app's page at the same address, which is gone.
  */
 export function meetingAddressTarget(
   meetingId: string,
   part: MeetingAddressPart,
   meeting: Pick<MeetingMinutes, "event_id" | "status"> | null,
-  search = "",
 ): string {
-  const today = () =>
-    currentAppAddress(
-      part === "minutes"
-        ? minutesWebHref(meetingId)
-        : `${minutesWebHref(meetingId)}/${part}`,
-      search,
-    );
-  if (!meeting) return today();
-  if (part === "notes") {
-    return meeting.event_id ? eventWebHref(meeting.event_id) : today();
+  if (!meeting) return MINUTES_PATH;
+  if (part === "notes" && meeting.event_id) {
+    return eventWebHref(meeting.event_id);
   }
   const opening = minutesOpening(meetingId, meeting);
-  if (opening.kind === "today") return today();
+  if (opening.kind === "today") return MINUTES_PATH;
   const href = minutesOpeningWebHref(opening);
   if (
     part === "transcript" &&
@@ -78,9 +70,8 @@ export function meetingAddressTarget(
 }
 
 /**
- * The page behind today's minutes addresses, for an account previewing the
- * new look (`MEETING_ADDRESSES` in `preview.js`): it reads the
- * minutes and replaces itself with where they open
+ * The page behind the minutes addresses: it reads the minutes and replaces
+ * itself with where they open
  * ({@link meetingAddressTarget}), so Back skips it.
  */
 export function MeetingAddress({
@@ -97,14 +88,7 @@ export function MeetingAddress({
 
   useEffect(() => {
     if (read === undefined && !failed) return;
-    router.replace(
-      meetingAddressTarget(
-        meetingId,
-        part,
-        read ?? null,
-        window.location.search,
-      ),
-    );
+    router.replace(meetingAddressTarget(meetingId, part, read ?? null));
   }, [router, meetingId, part, read, failed]);
 
   return (

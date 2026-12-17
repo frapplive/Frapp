@@ -172,9 +172,8 @@ Five structural facts the table alone does not carry:
 - **The channel list keeps room for eight rows at 1024×768, with every row showing.**
   Each fixed row costs 30px (the 28px Row step plus the 2px gap) taken from the list; a channel row is 28px, a category heading about 28px at most and the list's top gutter 12px, so eight rows under one heading need 264px.
   _(Changed 2026-11-26 by Paul, [#6115](https://github.com/pdcarlson/Frapp/issues/6115): rows were 34px and channel rows 32 until the control size scale moved one step denser; the room measured for the demo president on the local stack went from 348px to 396px, enough for about twelve one-line rows under one heading.)_
-  [`apps/web/tests/visual/nav-fit.spec.ts`](../../../apps/web/tests/visual/nav-fit.spec.ts) fails the required `web-responsive-floor` job when the list is given less.
-  The harness runs sessionless with an owner's `*` permissions stubbed and the chapter read held open, so every permission and module row shows, More included: more rows than any seeded role sees.
-  It measures the room the list is given rather than drawn rows, because the list needs a signed-in chat; the room was about 348px when #5946 added the test.
+  [`apps/web/tests/visual/nav-fit.spec.ts`](../../../apps/web/tests/visual/nav-fit.spec.ts) fails the required `web-app-walk` job when the list is given less.
+  Since the flip (#6460) it measures the new Frapp's sidebar signed in as the demo president: the room from under More to the member at the foot, against eight of the rows actually drawn and a heading. Until then it ran sessionless in `web-responsive-floor`, with an owner's `*` permissions stubbed; the room was about 348px when #5946 added the test.
   A new destination finds a home inside an existing row (a tab, the member's menu, or Chapter settings) rather than growing the list.
   _Changed in #6263 by `gampheadband`, 2026-11-30:_ Photos is a sixth fixed row after Directory, as `spec/behavior/photos.md` § Screens asks (30px of the list; about 366px of room is left against the 264px eight rows need). The rule stands for other destinations.
   It replaced the rule below, kept for its reasons:
@@ -1394,7 +1393,7 @@ Each row also names the new-look phone screen (`frapp`, under `/x`) its record a
   turning Polls off also withdraws the Vote on chat poll cards, which read the same hook's `useChapterModuleGateState()` and hold the Vote, saying why, until the read answers ([#3012](https://github.com/pdcarlson/Frapp/issues/3012)).
   Data is preserved and re-enabling restores everything ([`spec/behavior/settings/README.md`](../../behavior/settings/README.md)).
 - **Default route.**
-  Chat is the post-sign-in landing surface (`/chat` is the shell with no tool page open, [§ Chat](#chat)): `/` redirects to `/chat` once a Supabase session is present (and to `/sign-in` without one, since 2026-11-05), `/dashboard` is a legacy alias that also redirects to `/chat`, and `app/(dashboard)/page.tsx` (the route-group index) redirects there as well so bookmarks and internal tooling always find a segment root.
+  Messages is the post-sign-in landing page: `/` redirects to `/messages` once a Supabase session is present (and to `/sign-in` without one, since 2026-11-05; `rootTarget` in `lib/auth/root-redirect.ts`), and `/dashboard`, a legacy alias, redirects to `/chat`. *Changed 2026-12-17 by pdcarlson (the flip, #6460): Chat at `/chat` was the landing until then.*
   The standalone `/home` overview was removed in the chat-first rework; chapter health at a glance is meant to become the pulse card, an inline chat artifact that is designed but not built yet ([`spec/behavior/chat/catch-up.md`](../../behavior/chat/catch-up.md)).
   Users with zero permissions land on `/no-access`, which explains how to request a role without dumping them back to sign-in.
   The shell sends them there once `GET /v1/users/me/permissions` has answered with an empty set ([`no-access-redirect.tsx`](../../../apps/web/components/layout/no-access-redirect.tsx)), never while that read is loading or after it failed with nothing cached, and only when the active chapter is their only one: `/no-access` has no chapter switcher, so a member of another chapter stays in the shell, where they can switch.
@@ -1455,8 +1454,7 @@ Source of truth: [`apps/web/components/layout/dashboard-shell.tsx`](../../../app
   Chapter settings never sits beside chat: it takes the whole width and hides chat while it is open ([#4068](https://github.com/pdcarlson/Frapp/issues/4068) decision 3), so its rail and panel keep viewport breakpoints.
   Personal Settings joined it on Paul's pick of 2026-11-25 ([#6032](https://github.com/pdcarlson/Frapp/issues/6032)): beside chat its rail wrapped into lines of words.
   A field grid inside a card or pane that sits beside another (Roles' cards, Chat admin's edit pane) is its own container, so it counts the card's width rather than the page's.
-  [`beside-chat-floor.spec.ts`](../../../apps/web/tests/visual/beside-chat-floor.spec.ts) opens every tool page but the two Settings pages (Chat admin and the Alumni tab included) at its 375px floor beside chat in a 1440px window;
-  in CI it runs sessionless, so populated pages are measured only by its signed-in local mode.
+  `beside-chat-floor.spec.ts` opened every tool page but the two Settings pages at its 375px floor beside chat in a 1440px window; it went with the old app's chat side panel at the flip (#6460).
   Viewport breakpoints stay for what follows the window: the top bar, the sidebar, dialogs and sheets.
   A shape CSS can't draw is measured instead ([`use-is-narrow.ts`](../../../apps/web/lib/use-is-narrow.ts)): below 600px the Events calendar is a month of days with a dot per event, and the picked day's events listed under it by name ([`writing.md` § Events (dashboard)](../design-system/writing.md#events-dashboard)).
 - **375px is the floor.**

@@ -107,9 +107,10 @@ Run it from the repo root:
 npm run test:floor -w apps/web
 ```
 
-That runs every spec under `apps/web/tests/visual/` (the 375px floor specs, e.g.
-`responsive-floor.spec.ts`, which asserts each dashboard route renders without
-horizontal scroll, plus `nav-fit.spec.ts`). It stores no baseline and compares no pixels, so
+That runs every spec under `apps/web/tests/visual/`: signed out, the 375px floor
+of `/` and sign-in. The app's own pages are measured signed in with the app walk
+since the flip (#6460), so `responsive-floor.spec.ts`, `document-fit.spec.ts` and
+`nav-fit.spec.ts` skip here ([`tests/visual/README.md`](../../../apps/web/tests/visual/README.md)). It stores no baseline and compares no pixels, so
 there is no regeneration ritual and no browser-revision sensitivity: any
 Chromium Playwright will launch gives the same answer. Prefix with `CI=true` to
 match CI's `workers: 1` and `forbidOnly` exactly when reproducing a failure.

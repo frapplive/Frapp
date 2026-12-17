@@ -119,7 +119,7 @@ describe("useNotificationSyncRuntime: the change ping (#3929)", () => {
 
 describe("useNotificationSyncRuntime: seen on screen (#3929)", () => {
   it("reads the notices about the open screen while the app is in front", () => {
-    state.pathname = "/task-details";
+    state.pathname = "/task";
     renderHook(() => useNotificationSyncRuntime());
 
     expect(state.seen).toHaveBeenLastCalledWith(["tasks"], {
@@ -128,7 +128,7 @@ describe("useNotificationSyncRuntime: seen on screen (#3929)", () => {
   });
 
   it("stops while the app is in the background, and resumes in front", () => {
-    state.pathname = "/events";
+    state.pathname = "/event";
     renderHook(() => useNotificationSyncRuntime());
 
     act(() => {
@@ -146,7 +146,7 @@ describe("useNotificationSyncRuntime: seen on screen (#3929)", () => {
 
   it("reads nothing while signed out", () => {
     state.signedIn = false;
-    state.pathname = "/events";
+    state.pathname = "/event";
     renderHook(() => useNotificationSyncRuntime());
 
     expect(state.seen).toHaveBeenLastCalledWith(["events"], { enabled: false });

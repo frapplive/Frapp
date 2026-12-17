@@ -6,12 +6,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const route = vi.hoisted(() => ({
   pathname: undefined as string | undefined,
-  threadRootId: undefined as string | undefined,
 }));
-// The real rule over the stand-in route: a thread is never replaceable.
 vi.mock("@/lib/current-pathname", () => ({
-  currentReplaceablePathname: () =>
-    route.threadRootId ? undefined : route.pathname,
+  currentPathname: () => route.pathname,
 }));
 import {
   LINK_OPEN_FAILED_BODY,
@@ -70,14 +67,13 @@ describe("openMessageLink", () => {
       vi.mocked(router.replace).mockClear();
       delete process.env.EXPO_PUBLIC_APP_URL;
       route.pathname = undefined;
-      route.threadRootId = undefined;
     });
 
     it("replaces an open channel rather than stacking a second", async () => {
-      route.pathname = "/chat-thread";
+      route.pathname = "/channel";
       await openMessageLink(LINK, IN_APP);
       expect(router.replace).toHaveBeenCalledWith(
-        "/chat-thread?channelId=c1&focusMessageId=m1",
+        "/channel?channel=c1&message=m1",
       );
       expect(router.push).not.toHaveBeenCalled();
     });
@@ -85,14 +81,14 @@ describe("openMessageLink", () => {
     it("opens a message's link in the app from a message body", async () => {
       await openMessageLink(LINK, IN_APP);
       expect(router.push).toHaveBeenCalledWith(
-        "/chat-thread?channelId=c1&focusMessageId=m1",
+        "/channel?channel=c1&message=m1",
       );
       expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
     });
 
     it("opens the web's channel-only Copy link on the channel", async () => {
       await openMessageLink("https://app.frapp.live/chat?channel=c1", IN_APP);
-      expect(router.push).toHaveBeenCalledWith("/chat-thread?channelId=c1");
+      expect(router.push).toHaveBeenCalledWith("/channel?channel=c1");
     });
 
     it("opens an event link on the event, from the shared address table", async () => {
@@ -100,7 +96,7 @@ describe("openMessageLink", () => {
         "https://app.frapp.live/events?day=2026-11-30&event=e1",
         IN_APP,
       );
-      expect(router.push).toHaveBeenCalledWith("/event-details?id=e1");
+      expect(router.push).toHaveBeenCalledWith("/event?id=e1");
     });
 
     it("opens a thread link over its channel", async () => {
@@ -108,23 +104,19 @@ describe("openMessageLink", () => {
         "https://app.frapp.live/chat?channel=c1&thread=t1",
         IN_APP,
       );
-      expect(router.push).toHaveBeenNthCalledWith(
-        1,
-        "/chat-thread?channelId=c1",
-      );
+      expect(router.push).toHaveBeenNthCalledWith(1, "/channel?channel=c1");
       expect(router.push).toHaveBeenNthCalledWith(
         2,
-        "/chat-thread?channelId=c1&threadRootId=t1",
+        "/thread?channel=c1&thread=t1",
       );
     });
 
     it("pushes over a thread a link is tapped in, never replacing it", async () => {
-      route.pathname = "/chat-thread";
-      route.threadRootId = "t0";
+      route.pathname = "/thread";
       await openMessageLink(LINK, IN_APP);
       expect(router.replace).not.toHaveBeenCalled();
       expect(router.push).toHaveBeenCalledWith(
-        "/chat-thread?channelId=c1&focusMessageId=m1",
+        "/channel?channel=c1&message=m1",
       );
     });
 
@@ -164,7 +156,7 @@ describe("openMessageLink", () => {
         IN_APP,
       );
       expect(router.push).toHaveBeenCalledWith(
-        "/chat-thread?channelId=c1&focusMessageId=m1",
+        "/channel?channel=c1&message=m1",
       );
       delete process.env.EXPO_PUBLIC_APP_URL;
     });

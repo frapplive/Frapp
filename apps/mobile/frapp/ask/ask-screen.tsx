@@ -76,7 +76,7 @@ const ASK_STARTER_STORE = askStarterStore({
 });
 
 /**
- * Frapp Intelligence's page on the phone, at `/x/ask` (3E5, #7366; boards
+ * Frapp Intelligence's page on the phone, at `/ask` (3E5, #7366; boards
  * R11Phones frame 1, R15Ask's phone states), pushed over wherever the
  * member was by the plus's ask line or Search's "Ask about…". Web's
  * `frapp/ask/ask-page.tsx` mirrored, part for part, in its words and order:

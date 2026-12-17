@@ -18,7 +18,7 @@ import { ChannelMissing, useScreenChannel } from "./screen-channel";
 
 /**
  * A channel's details on the phone, its own screen (#7899 row 15),
- * `/x/channel-details?channel=<id>`: pushed from the channel's title, its
+ * `/channel-details?channel=<id>`: pushed from the channel's title, its
  * row's long press and Settings › Chat › Channels, as web opens its Details
  * pane from the same places. Titled with the channel; its members are a row
  * that opens them (`membersPath`), where web's pane shows a strip of faces

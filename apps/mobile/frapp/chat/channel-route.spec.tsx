@@ -20,7 +20,7 @@ vi.mock("@/frapp/chat/channel-screen", () => ({
 }));
 vi.mock("@/frapp/ui/states", () => ({ EmptyLine: () => null }));
 
-import NewFrappChannel from "@/app/(app)/(frapp)/x/channel";
+import NewFrappChannel from "@/app/(app)/channel";
 
 /**
  * One channel's route (#6851). The launch jump opens it with `landing`, for

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
-import { usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SignetTokens } from "@repo/theme/signet";
 import { useOpenChatTransport } from "@repo/hooks/open-chat-transport";
@@ -10,7 +9,6 @@ import { useIndicatorDismissal } from "@/lib/connection/use-indicator-dismissal"
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import { CloseGlyph } from "@/components/control-glyphs";
 import { IconButton } from "@/components/icon-button";
-import { isNewFrappPath } from "@/components/new-frapp-row";
 
 /**
  * The one connection indicator — `spec/ui/resilience/connection-state.md`
@@ -61,10 +59,7 @@ export function NetworkBanner() {
   const styles = createStyles(tokens);
   const { state } = useConnection();
   const transport = useOpenChatTransport();
-  // The new Frapp draws its own (`frapp/shell/status-marks.tsx`, #6447), so
-  // under its routes this one has nothing to say.
-  const inNewFrapp = isNewFrappPath(usePathname());
-  const indicator = inNewFrapp ? null : connectionIndicator(state, transport);
+  const indicator = connectionIndicator(state, transport);
   // Dismissal and the opened sentence are both of what the pill said: a new
   // thing to say shows again at once, closed.
   const said = indicator?.description ?? null;

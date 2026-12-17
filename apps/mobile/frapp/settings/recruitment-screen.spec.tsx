@@ -249,7 +249,7 @@ describe("the phone's Chapter › Recruitment", () => {
     );
     act(() => row.props.onOpen());
     expect(state.nav).toHaveBeenCalledWith(
-      "/x/settings-page?page=recruitment&view=stages",
+      "/settings-page?page=recruitment&view=stages",
     );
   });
 

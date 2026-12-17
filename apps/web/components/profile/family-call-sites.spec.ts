@@ -38,14 +38,8 @@ const ROOT = join(__dirname, "..", "..");
  * edited deliberately.
  */
 const FAMILY = [
-  "app/(auth)/layout.tsx",
   "app/page.tsx",
-  "app/(auth)/sign-in/page.tsx",
-  "app/(auth)/sign-up/page.tsx",
-  "app/(auth)/join/join-page-client.tsx",
-  "app/(auth)/no-access/page.tsx",
   "app/global-error.tsx",
-  "app/(dashboard)/profile/page.tsx",
   "components/auth/auth-screen.tsx",
   "components/auth/auth-frame.tsx",
   "components/auth/sign-in-screen.tsx",
@@ -66,7 +60,6 @@ const FAMILY = [
   "components/onboarding/welcome-about.tsx",
   // `/profile`'s settings blocks, moved to the personal Settings page (#3856).
   // Listed so the rules that governed them inside `profile-panel.tsx` still do.
-  "app/(dashboard)/preferences/page.tsx",
   "components/personal-settings/personal-settings-page.tsx",
   "components/personal-settings/quiet-hours-section.tsx",
   "components/personal-settings/chapter-alerts-section.tsx",
@@ -198,8 +191,6 @@ describe("mono is reserved for machine values", () => {
     // cutover removed the second colour picker, then two until 2026-11-06,
     // when the invite step stopped showing the join link at all.
     "components/onboarding/chapter-wizard.tsx": 1,
-    // The invite token a member reads character by character.
-    "app/(auth)/join/join-page-client.tsx": 1,
   };
 
   it.each(FAMILY)("%s", (file) => {
@@ -227,11 +218,7 @@ describe("the accent slot never paints a pre-auth screen", () => {
    */
   const PRE_AUTH = [
     "app/page.tsx",
-    "app/(auth)/sign-in/page.tsx",
-    "app/(auth)/sign-up/page.tsx",
-    "app/(auth)/join/join-page-client.tsx",
-    "app/(auth)/no-access/page.tsx",
-    "components/auth/auth-screen.tsx",
+            "components/auth/auth-screen.tsx",
     "components/auth/auth-frame.tsx",
     "components/auth/sign-in-screen.tsx",
     "components/auth/auth-mode-toggle.tsx",

@@ -27,25 +27,21 @@ function visit(path: string): void {
 
 /**
  * The root's walk onto join and the Terms prompt spares the founder's path
- * (`/x/found`, Cutover 4.4, #6562) as it spares today's `/create-chapter`:
- * founding flips the membership count mid-flow, and Open <chapter> is the
+ * (`/found`, Cutover 4.4, #6562): founding flips the membership count mid-flow, and Open <chapter> is the
  * Terms acceptance.
  */
-describe("useOnboardingRedirect and the new Frapp's founding", () => {
+describe("useOnboardingRedirect and founding", () => {
   const router = vi.mocked(useRouter)();
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   it.each([
-    ["join", "/x/found"],
-    ["terms", "/x/found"],
-    ["join", "/create-chapter"],
-    ["terms", "/create-chapter"],
-    ["join", "/x/chapters"],
-    ["join", "/chapter-picker"],
+    ["join", "/found"],
+    ["terms", "/found"],
+    ["join", "/chapters"],
     // The new Terms prompt (#6564): `/terms` hands to it, so no loop.
-    ["terms", "/x/terms"],
+    ["terms", "/terms"],
   ])("leaves %s alone on %s", (destination, path) => {
     gate.destination = destination;
     visit(path);
@@ -53,9 +49,9 @@ describe("useOnboardingRedirect and the new Frapp's founding", () => {
   });
 
   it.each([
-    ["join", "/x/channel", "/join"],
-    ["terms", "/x/chapters", "/terms"],
-    ["terms", "/x/channel", "/terms"],
+    ["join", "/channel", "/join"],
+    ["terms", "/chapters", "/terms"],
+    ["terms", "/channel", "/terms"],
   ])("still walks %s off %s to %s", (destination, path, to) => {
     gate.destination = destination;
     visit(path);

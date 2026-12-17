@@ -13,20 +13,20 @@ import {
   PLACE_PATHS,
   TABS,
   channelPath,
+  profilePath,
 } from "../shell/places";
 
 /**
- * Where each live-data source opens in the new tree, or null for one whose
- * page the new tree hasn't built yet: today's screen opens it
- * (`lib/ask/source-route.ts`). Web's `frapp/ask/source-href.ts` names the
- * same places. Points and standings are Profile's and the Directory's
- * pieces of later stages; dues has no front end (#7928).
+ * Where each live-data source opens, or null for one with no page: dues has
+ * no front end (#7928). Web's `frapp/ask/source-href.ts` names the same
+ * places. Points are your Profile's Points (3D7, #7439), standings the
+ * Directory, as the flip map opens today's `/points` and `/directory`.
  */
 const PAGES: Record<AskSourcePage, string | null> = {
   members: PLACE_PATHS.directory,
   events: TABS.calendar.path,
-  points: null,
-  standings: null,
+  points: profilePath("points"),
+  standings: PLACE_PATHS.directory,
   dues: null,
   tasks: CALENDAR_TASKS_PATH,
 };
@@ -37,8 +37,8 @@ const PAGES: Record<AskSourcePage, string | null> = {
  * Minutes open where a tap on them opens anywhere in the new tree (3B12,
  * #7290; `minutesOpening`): posted on their meeting's screen, a draft in
  * the editor, found in `minutes` (the list `useMinutesMeetings` reads).
- * Minutes not in it yet open today's address marked as a link's arrival,
- * whose route hands them on once it reads them. A document or a backwork
+ * Minutes not in it yet open on their own screen, which reads them and
+ * hands them on (`minutesArrivalRoute`). A document or a backwork
  * file (which fetch their link instead) answers null here, and
  * `useAskSourceOpener` does the rest.
  */

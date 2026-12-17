@@ -190,7 +190,7 @@ export interface PhoneAddress {
 }
 
 /**
- * A new-look phone screen a web address opens (#7609): the route under `/x`
+ * A new-look phone screen a web address opens (#7609): the route
  * (or, where the new tree has no screen for the record yet, today's phone
  * screen, named in the row's `frappMissing`), and its parameter names.
  *
@@ -201,7 +201,7 @@ export interface PhoneAddress {
 export interface FrappAddress {
   /** The parameters that pick this screen: every one present and non-empty. */
   when: readonly string[];
-  /** The expo-router pathname: `/x/resource-file`. */
+  /** The expo-router pathname: `/resource-file`. */
   pathname: string;
   /** Web parameter name → the screen's parameter name. */
   params: Readonly<Record<string, string>>;
@@ -270,13 +270,13 @@ function conversationScreens(names: {
   return [
     {
       when: [names.channel, names.thread],
-      pathname: "/x/thread",
+      pathname: "/thread",
       params: { [names.channel]: "channel", [names.thread]: "thread" },
       implied: [names.message],
     },
     {
       when: [names.channel],
-      pathname: "/x/channel",
+      pathname: "/channel",
       params: { [names.channel]: "channel", [names.message]: "message" },
     },
   ];
@@ -347,14 +347,14 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
       // was opened from, which the file screen doesn't need.
       {
         when: [P.documents.document],
-        pathname: "/x/resource-file",
+        pathname: "/resource-file",
         params: { [P.documents.document]: "id" },
         implied: [P.documents.folder],
       },
       // Who can see and edit a file (3C9, #7301), over its folder.
       {
         when: [P.documents.access],
-        pathname: "/x/resource-access",
+        pathname: "/resource-access",
         params: { [P.documents.access]: "id" },
         implied: [P.documents.folder],
       },
@@ -362,7 +362,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
       // (`placeFromAddress`), a folder's id, `gap:<id>` or No folder.
       {
         when: [P.documents.folder],
-        pathname: "/x/resources",
+        pathname: "/resources",
         params: { [P.documents.folder]: "folder" },
       },
     ],
@@ -398,26 +398,26 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
       // on their own screen (#7809).
       {
         when: [P.events.meeting, P.events.part],
-        pathname: "/x/minutes-part",
+        pathname: "/minutes-part",
         params: { [P.events.meeting]: "meeting", [P.events.part]: "part" },
       },
       {
         when: [P.events.meeting],
-        pathname: "/x/meeting",
+        pathname: "/meeting",
         params: { [P.events.meeting]: "id" },
         implied: [P.events.tab],
       },
       // An event's Duplicate (#7897): New event filled in from it.
       {
         when: [P.events.duplicate],
-        pathname: "/x/event-new",
+        pathname: "/event-new",
         params: { [P.events.duplicate]: "duplicate" },
       },
       // An event (#7005), with Ask to be excused once (`excuse=1`). Its
       // editor, a day and the hours stay on the dashboard page.
       {
         when: [P.events.event],
-        pathname: "/x/event",
+        pathname: "/event",
         params: { [P.events.event]: "id", [P.events.excuse]: "excuse" },
         // The Calendar view the event was opened over.
         implied: [P.events.view, P.events.whose],
@@ -425,19 +425,19 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
       // Minutes in the one-page editor (#7288).
       {
         when: [P.events.minutes],
-        pathname: "/x/minutes",
+        pathname: "/minutes",
         params: { [P.events.minutes]: "id" },
       },
       // A task on the new Calendar (#7007).
       {
         when: [P.events.task],
-        pathname: "/x/task",
+        pathname: "/task",
         params: { [P.events.task]: "id" },
       },
       // A posting up for grabs, held in Calendar's Tasks (#7713).
       {
         when: [P.events.posting],
-        pathname: "/x/calendar",
+        pathname: "/calendar",
         params: { [P.events.posting]: "posting" },
         implied: [P.events.view, P.events.whose],
       },
@@ -499,13 +499,13 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
     frapp: [
       {
         when: [P.activity.posting],
-        pathname: "/x/calendar",
+        pathname: "/calendar",
         params: { [P.activity.posting]: "posting" },
       },
       ...[P.activity.task, P.activity.review, P.activity.extension].map(
         (param) => ({
           when: [param],
-          pathname: "/x/task",
+          pathname: "/task",
           params: { [param]: "id" },
         }),
       ),
@@ -537,7 +537,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
     frapp: [
       {
         when: [P.members.member],
-        pathname: "/x/member",
+        pathname: "/member",
         params: { [P.members.member]: "member" },
         implied: [P.members.tab],
       },
@@ -559,7 +559,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
     frapp: [
       {
         when: [P.rush.prospect],
-        pathname: "/x/prospect",
+        pathname: "/prospect",
         params: { [P.rush.prospect]: "prospect" },
       },
     ],
@@ -580,7 +580,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
       // An album (3H, #7694); its Add photos is opened from the album.
       {
         when: [P.photos.album],
-        pathname: "/x/photo-album",
+        pathname: "/photo-album",
         params: { [P.photos.album]: "id" },
         implied: [P.photos.panel],
       },
@@ -604,7 +604,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
     frapp: [
       {
         when: [],
-        pathname: "/x/profile",
+        pathname: "/profile",
         params: { [P.profile.open]: P.profile.open },
       },
     ],
@@ -623,11 +623,11 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
     ids: SETTINGS_IDS,
     // One channel's settings are its details in the new look (#6450), its
     // own pages (`page=see|post|pins|reports`) and Description focus rows
-    // there, as web's flip sends them (`apps/web/frapp/flip-map.ts`).
+    // there, as web's flip sends them (`apps/web/frapp/flip-map.js`).
     frapp: [
       {
         when: [P.settings.channel],
-        pathname: "/x/channel-details",
+        pathname: "/channel-details",
         params: { [P.settings.channel]: CHAT_LINK_CHANNEL_PARAM },
         implied: [
           P.settings.tab,
@@ -640,7 +640,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
       SETTINGS_IDS.filter((param) => param !== P.settings.channel).map(
         (param) => [
           param,
-          "New-look Settings opens a page by its own key and item (`/x/settings-page?page=&item=`), not by this address; a settings link stays a web page there.",
+          "New-look Settings opens a page by its own key and item (`/settings-page?page=&item=`), not by this address; a settings link stays a web page there.",
         ],
       ),
     ),
@@ -773,7 +773,7 @@ export function frappAddressFor(
 }
 
 /**
- * The new-look phone route a link opens, as one path (`/x/resource-file?id=…`),
+ * The new-look phone route a link opens, as one path (`/resource-file?id=…`),
  * or `null`: the link is on one of `origins` (the build's own dashboard) and
  * `frappAddressFor` names a screen for it.
  */

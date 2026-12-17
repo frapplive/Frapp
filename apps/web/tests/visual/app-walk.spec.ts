@@ -128,13 +128,11 @@ test.describe("The app, walked on a real stack", () => {
 
   test("every walked screen shows its content, and none stalls or throws", async ({
     page,
-    context,
-    baseURL,
   }) => {
     const faults = watchFaults(page);
     const api = watchApi(page);
     const signInResync = api.unreadResync();
-    const sidebar = await openNewLook(page, context, baseURL);
+    const sidebar = await openNewLook(page);
     await sidebar.getByRole("link", { name: /^Messages$/ }).click();
     await settled(page, /^messages$/);
     await loaded(api, signInResync);
@@ -189,11 +187,10 @@ test.describe("The app, walked on a real stack", () => {
   test("a message sent in a channel is there for a fresh browser", async ({
     page,
     context,
-    baseURL,
     browser,
   }) => {
     const faults = watchFaults(page);
-    const sidebar = await openNewLook(page, context, baseURL);
+    const sidebar = await openNewLook(page);
     await sidebar.getByRole("button", { name: /^general\b/ }).click();
     await settled(page, /^chat\/channel$/);
 

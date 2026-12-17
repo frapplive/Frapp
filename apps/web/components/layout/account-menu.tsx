@@ -34,10 +34,6 @@ import {
   PresenceGlyph,
 } from "@/components/members/presence-dot";
 import { CustomStatusDialog } from "@/components/layout/custom-status-dialog";
-import {
-  NewFrappCookieSync,
-  NewFrappRow,
-} from "@/components/layout/new-frapp-row";
 import { SETTINGS_TITLE } from "@/components/layout/page-title";
 import { START_COUNCIL_ENTRY } from "@repo/validation";
 import { START_COUNCIL_PATH } from "@/lib/auth/join-visit";
@@ -399,8 +395,6 @@ export function AccountMenu({
           </>
         ) : null}
         <DropdownMenuSeparator />
-        {/* Every account's switch to the new Frapp, tagged Beta (#6443, #6484). */}
-        <NewFrappRow onDone={onNavigate} />
         <DropdownMenuItem asChild>
           <Link href="/whats-new" onClick={onNavigate}>
             <Sparkles className="h-4 w-4" aria-hidden="true" />
@@ -428,7 +422,6 @@ export function AccountMenu({
         </DropdownMenuItem>
       </DropdownMenuContent>
       {confirmDropDialog}
-      <NewFrappCookieSync />
       {editingLine ? (
         <CustomStatusDialog
           current={own?.line ?? null}

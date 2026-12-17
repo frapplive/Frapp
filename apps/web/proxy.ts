@@ -6,28 +6,27 @@ import { assignResolvedRedirect } from "./lib/auth/redirect";
 import { authLinkTarget, rootTarget } from "./lib/auth/root-redirect";
 import { reportServerAuthFailure } from "./lib/sentry/auth-failures";
 
-export const AUTH_ROUTES = ["/sign-in", "/sign-up"];
+export const AUTH_ROUTES = ["/sign-in"];
+/**
+ * The pages a session is needed for: every page of the new Frapp's shell,
+ * and its pages outside it that an account reaches (joining, the welcome,
+ * Start a council, bid night, founding a chapter). Not sign-in, the public
+ * pages (`/f/<slug>`, `/withdraw`, `/recruitment/confirm`), the bid page
+ * (`/bid`, which asks for a sign-in itself) or `/desktop-sign-in`. The old
+ * app's addresses whose job moved never reach the proxy: `next.config.js`
+ * redirects them first (`frapp/flip-map.js`). `tests/proxy.spec.ts` holds
+ * every page of the shell to this list.
+ */
 export const PROTECTED_ROUTE_PREFIXES = [
   "/dashboard",
-  "/activity",
   "/members",
-  "/alumni",
-  "/roles",
   "/events",
-  "/tasks",
-  "/service",
   "/documents",
+  // Backwork's bulk upload, `/backwork/upload`.
   "/backwork",
-  "/discord-import",
-  "/geofences",
-  "/study",
   "/chat",
-  "/chat-admin",
-  "/points",
   "/billing",
-  "/reports",
   "/profile",
-  "/preferences",
   "/settings",
   "/ask",
   "/meetings",
@@ -36,21 +35,13 @@ export const PROTECTED_ROUTE_PREFIXES = [
   "/photos",
   "/whats-new",
   "/chapters",
-  "/affiliations",
+  "/gallery",
   "/join",
-  "/no-access",
   "/welcome",
   "/start-council",
   "/bid-night",
-  // Founding a chapter in the new Frapp (Cutover 4.4, #6562); today's app
-  // has no page there (`FOUND_TODAY` in `frapp/preview.js`).
+  // Founding a chapter (Cutover 4.4, #6562).
   "/found",
-  // The new Frapp's pages (#6443, `frapp/preview.js`), for a direct visit;
-  // its real URLs are gated by their own entries above, and a page today's
-  // app has no route for by its entry below. `tests/proxy.spec.ts` holds
-  // every `NEW_FRAPP_ROUTES` entry to being in this list.
-  "/x",
-  "/gallery",
 ];
 
 function needsAuth(pathname: string) {
@@ -74,7 +65,7 @@ function isAuthRoute(pathname: string) {
  * two places. The sign-in page does not read `token`, but Vercel logs,
  * Referer headers, and any future auth-token parser would. The invite belongs
  * only inside `redirectTo`, which is how the join page itself builds this
- * hop (`app/(auth)/join/join-page-client.tsx`).
+ * hop (`frapp/onboarding/join/no-chapter.tsx`).
  */
 export function buildSignInRedirectUrl(requestUrl: URL): URL {
   const destination = new URL(requestUrl.href);
@@ -268,10 +259,17 @@ export async function proxy(request: NextRequest) {
  *   API with the member's own token, so an unsigned prefetch gets an empty
  *   shell and no more.
  *
+ * Since the flip (#6460) the `(dashboard)` routes are gone and the same
+ * addresses are the new Frapp's shell pages, under the same rule they had
+ * for every member on the new look since #8023 (served there by a rewrite
+ * the proxy saw at the same address). Its layout reads no cookies, so the
+ * first point above no longer holds for it as written; the second does, as
+ * the shell reads everything from the API with the member's token.
+ *
  * Everything else keeps the proxy on every request, prefetch or not:
  *
- * - `/`, the auth routes, `/join`, `/no-access`, `/welcome`, `/start-council`,
- *   `/bid-night`, `/found` and `/dashboard` are static.
+ * - `/`, sign-in, `/join`, `/welcome`, `/start-council`, `/bid-night`,
+ *   `/found` and `/dashboard` are static.
  *   Next prefetches a static route whole and reuses that for the navigation
  *   with no second request, so a skipped prefetch would skip the redirect.
  * - `/` stays the plain string because Next only adds the root's transport
@@ -301,9 +299,7 @@ export const config = {
   matcher: [
     "/",
     "/sign-in",
-    "/sign-up",
     "/join",
-    "/no-access",
     "/welcome",
     "/start-council",
     "/bid-night",
@@ -311,7 +307,7 @@ export const config = {
     "/dashboard/:path*",
     {
       source:
-        "/((?:activity|members|alumni|roles|events|tasks|service|documents|backwork|discord-import|geofences|study|chat|chat-admin|points|billing|reports|profile|preferences|settings|ask|meetings|messages|rush|photos|whats-new|chapters|affiliations|x|gallery)(?:/.*)?)",
+        "/((?:members|events|documents|backwork|chat|billing|profile|settings|ask|meetings|messages|rush|photos|whats-new|chapters|gallery)(?:/.*)?)",
       missing: [{ type: "header", key: "next-router-prefetch" }],
     },
   ],

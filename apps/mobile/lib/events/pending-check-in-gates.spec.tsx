@@ -10,9 +10,10 @@ import {
 } from "@/lib/events/pending-check-in";
 
 /**
- * A check-in link opened while signed out, across both gates (#4767): the
- * `(app)` gate keeps it on its way to sign-in, and the `(auth)` gate opens it
- * once signed in. Tested here because a spec under `app/` ships as a route
+ * A check-in link opened while signed out, across both gates (#4767): it
+ * arrives as its event with the code (`/event?id=…&t=…`, as the flip map
+ * opens today's `/check-in`), the `(app)` gate keeps it on its way to
+ * sign-in, and the `(auth)` gate opens its event once signed in. Tested here because a spec under `app/` ships as a route
  * module.
  */
 
@@ -34,25 +35,28 @@ vi.mock("@/lib/auth-session", () => ({
     isChapterResolving: false,
   }),
 }));
-// Today's join for these: the new Frapp's joining has its own spec
-// (`lib/onboarding/auth-layout.spec.tsx`).
-vi.mock("@/frapp/onboarding/join/join-preview", () => ({
-  useJoinPreview: () => "today",
-}));
 vi.mock("@/lib/current-pathname", () => ({
   useTrackCurrentPathname: () => undefined,
 }));
-vi.mock("@/components/new-frapp-row", () => ({
-  useNewFrappLaunch: () => undefined,
+vi.mock("@/frapp/onboarding/join/join-layout", () => ({
+  JoinLayout: "JoinLayout",
 }));
-vi.mock("@/lib/theme", () => ({
-  useFrappTheme: () => ({
-    tokens: { color: { surface: { background: "#000" } } },
-  }),
+// The signed-in layout draws nothing here: these are the gates' specs.
+vi.mock("@/frapp/fonts", () => ({ FrappFonts: () => null }));
+vi.mock("@/frapp/shell/frapp-shell", () => ({ FrappShell: "FrappShell" }));
+vi.mock("@/frapp/shell/status-marks", () => ({
+  StatusLayer: "StatusLayer",
+  StatusMarksProvider: "StatusMarksProvider",
 }));
-vi.mock("@/components/route-error", () => ({
-  AppErrorScreen: () => null,
-  stackScreenLayout: undefined,
+vi.mock("@/frapp/ui/provider", () => ({ FrappUi: "FrappUi" }));
+vi.mock("@/frapp/ui/ask-host", () => ({ AskHost: "AskHost" }));
+vi.mock("@/frapp/gate/app-gate", () => ({ AppGate: "AppGate" }));
+vi.mock("@/frapp/shell/whats-new-host", () => ({
+  WhatsNewHost: "WhatsNewHost",
+}));
+vi.mock("@/frapp/root/frapp-error", () => ({
+  FrappLayoutError: "FrappLayoutError",
+  frappStackScreenLayout: () => null,
 }));
 
 import AppLayout from "@/app/(app)/_layout";
@@ -87,13 +91,13 @@ afterEach(() => {
 
 describe("a check-in link opened while signed out (#4767)", () => {
   it("is kept on the way to sign-in", () => {
-    vi.mocked(usePathname).mockReturnValue("/check-in");
+    vi.mocked(usePathname).mockReturnValue("/event");
     vi.mocked(useGlobalSearchParams).mockReturnValue({
-      event: "event-1",
+      id: "event-1",
       t: "tok-1",
     });
     const tree = render(<AppLayout />);
-    expect(redirectTarget(tree)).toBe("/(auth)/sign-in");
+    expect(redirectTarget(tree)).toBe("/sign-in");
     expect(peekPendingCheckIn()).toEqual({
       eventId: "event-1",
       token: "tok-1",
@@ -102,26 +106,26 @@ describe("a check-in link opened while signed out (#4767)", () => {
   });
 
   it("keeps nothing for another screen, or a check-in link with no code", () => {
-    vi.mocked(usePathname).mockReturnValue("/event-details");
+    vi.mocked(usePathname).mockReturnValue("/task");
     vi.mocked(useGlobalSearchParams).mockReturnValue({
-      event: "event-1",
+      id: "event-1",
       t: "tok-1",
     });
     let tree = render(<AppLayout />);
     expect(peekPendingCheckIn()).toBeNull();
     act(() => tree.unmount());
 
-    vi.mocked(usePathname).mockReturnValue("/check-in");
-    vi.mocked(useGlobalSearchParams).mockReturnValue({ event: "event-1" });
+    vi.mocked(usePathname).mockReturnValue("/event");
+    vi.mocked(useGlobalSearchParams).mockReturnValue({ id: "event-1" });
     tree = render(<AppLayout />);
     expect(peekPendingCheckIn()).toBeNull();
     act(() => tree.unmount());
   });
 
   it("is dropped when a signed-in member is signed out on the check-in", () => {
-    vi.mocked(usePathname).mockReturnValue("/check-in");
+    vi.mocked(usePathname).mockReturnValue("/event");
     vi.mocked(useGlobalSearchParams).mockReturnValue({
-      event: "event-1",
+      id: "event-1",
       t: "tok-1",
     });
     gate.app = "tabs";
@@ -130,7 +134,18 @@ describe("a check-in link opened while signed out (#4767)", () => {
     gate.app = "sign-in";
     gate.status = "unauthenticated";
     act(() => tree.update(<AppLayout />));
-    expect(redirectTarget(tree)).toBe("/(auth)/sign-in");
+    expect(redirectTarget(tree)).toBe("/sign-in");
+    expect(peekPendingCheckIn()).toBeNull();
+    act(() => tree.unmount());
+  });
+
+  it("is let go once its event opens signed in", () => {
+    rememberPendingCheckIn({ eventId: "event-1", token: "tok-1" });
+    gate.app = "tabs";
+    gate.status = "authenticated";
+    vi.mocked(usePathname).mockReturnValue("/event");
+    vi.mocked(useGlobalSearchParams).mockReturnValue({ id: "event-1" });
+    const tree = render(<AppLayout />);
     expect(peekPendingCheckIn()).toBeNull();
     act(() => tree.unmount());
   });
@@ -145,20 +160,15 @@ describe("a check-in link opened while signed out (#4767)", () => {
     rememberPendingCheckIn({ eventId: "event-1", token: "tok-1" });
     vi.mocked(usePathname).mockReturnValue("/welcome");
     const tree = render(<AuthLayout />);
-    expect(redirectTarget(tree)).toBe("/");
+    expect(redirectTarget(tree)).toBeNull();
     act(() => tree.unmount());
   });
 
-  // Marked as a link (#7412): only a link sends a signed-out member here,
-  // so the check-in can hand off to the new Frapp's event page.
-  it("opens once signed in, instead of home, marked as a link", () => {
+  it("opens its event once signed in, instead of home", () => {
     rememberPendingCheckIn({ eventId: "event-1", token: "tok-1" });
     vi.mocked(usePathname).mockReturnValue("/sign-in");
     const tree = render(<AuthLayout />);
-    expect(redirectTarget(tree)).toEqual({
-      pathname: "/check-in",
-      params: { event: "event-1", t: "tok-1", from: "link" },
-    });
+    expect(redirectTarget(tree)).toBe("/event?id=event-1");
     act(() => tree.unmount());
   });
 
@@ -175,7 +185,7 @@ describe("a check-in link opened while signed out (#4767)", () => {
   it("lands on home with none kept", () => {
     vi.mocked(usePathname).mockReturnValue("/sign-in");
     const tree = render(<AuthLayout />);
-    expect(redirectTarget(tree)).toBe("/");
+    expect(redirectTarget(tree)).toBe("/chat");
     act(() => tree.unmount());
   });
 });

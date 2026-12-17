@@ -24,8 +24,8 @@ import { openBodyLink } from "./open-link";
  * task's pill.
  *
  * A record the reader may open opens through `openBodyLink` on the token,
- * pushed over the chat: an event its screen in the new look (`/x/event`,
- * #7005), a document its file screen (`/x/resource-file`, #7609). The row
+ * pushed over the chat: an event its screen in the new look (`/event`,
+ * #7005), a document its file screen (`/resource-file`, #7609). The row
  * offers the same as a named accessibility
  * action (`collectLinks` in `message-body.tsx`).
  */

@@ -20,12 +20,12 @@ vi.mock("@/lib/supabase/client", () => ({
 }));
 vi.mock("@/lib/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 
-import SignInPage from "@/app/(auth)/sign-in/page";
-import SignUpPage from "@/app/(auth)/sign-up/page";
+import { SignInScreen } from "./sign-in-screen";
 
+// The old app's sign-up page went at the flip (#6460), with password
+// sign-up; its sign-in screen stays until the sweep (#6461).
 const PAGES = [
-  { name: "/sign-in", Page: SignInPage, current: "Sign in", other: "Create account" },
-  { name: "/sign-up", Page: SignUpPage, current: "Create account", other: "Sign in" },
+  { name: "/sign-in", Page: SignInScreen, current: "Sign in", other: "Create account" },
 ] as const;
 
 function toggle() {

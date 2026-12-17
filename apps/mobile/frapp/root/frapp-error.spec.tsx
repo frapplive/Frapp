@@ -6,13 +6,11 @@ import { useRouter } from "expo-router";
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-const leave = vi.hoisted(() => ({ mutate: vi.fn() }));
 vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
-  useSetNewFrappPreview: () => ({ mutate: leave.mutate, isPending: false }),
 }));
 
-import { FRAPP_ERROR_WORDS, NOT_FOUND_WORDS, PREVIEW_WORDS } from "@repo/validation";
+import { FRAPP_ERROR_WORDS, NOT_FOUND_WORDS } from "@repo/validation";
 import { HOME_PATH } from "@/frapp/shell/places";
 import { NotFoundScreen } from "@/frapp/shell/not-found-screen";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -82,7 +80,7 @@ describe("the new Frapp's error boundary on the phone", () => {
     expect(drawn).toContain(FRAPP_ERROR_WORDS.brokeLine);
     expect(Sentry.captureException).toHaveBeenCalledTimes(1);
     expect(vi.mocked(Sentry.captureException).mock.calls[0]![1]).toEqual({
-      tags: { error_boundary: "frapp-screen", route_path: "/x/event" },
+      tags: { error_boundary: "frapp-screen", route_path: "/event" },
     });
   });
 
@@ -135,7 +133,7 @@ describe("the new Frapp's error boundary on the phone", () => {
 describe("the new Frapp's layout failing on the phone", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("draws the card with Retry and the way out of the preview", async () => {
+  it("draws the broken card in place of the layout, and reports it", async () => {
     let tree: ReactTestRenderer | undefined;
     const retry = vi.fn();
     await act(async () => {
@@ -144,13 +142,6 @@ describe("the new Frapp's layout failing on the phone", () => {
     const drawn = screenText(tree!);
     expect(drawn).toContain(FRAPP_ERROR_WORDS.broke);
     expect(Sentry.captureException).toHaveBeenCalledTimes(1);
-    const out = tree!.root.find(
-      (node) =>
-        (node.type as unknown) === "Pressable" &&
-        node.props.accessibilityLabel === PREVIEW_WORDS.leave,
-    );
-    await act(async () => out.props.onPress());
-    expect(leave.mutate).toHaveBeenCalledWith(false, expect.anything());
     act(() => tree!.unmount());
   });
 });

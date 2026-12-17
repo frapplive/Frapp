@@ -518,15 +518,12 @@ export type SettingsAddress = {
  * the window reads where it is from here: `/settings[/<slug>]` under User,
  * `/settings/chapter[/<slug>]` under Chapter, with `?view=` (and `?item=`
  * on a Chapter page), as the five server routes read them.
- * The browser shows the real address, not the `/x` one the preview rewrite
- * serves (proved on a build, #7605), but both read the same.
  */
 export function settingsAddress(
   pathname: string,
   search: string | URLSearchParams = "",
 ): SettingsAddress | undefined {
-  const path = pathname.startsWith("/x/") ? pathname.slice(2) : pathname;
-  const parts = path.split("/").filter(Boolean);
+  const parts = pathname.split("/").filter(Boolean);
   if (parts[0] !== "settings" || parts.length > 3) return undefined;
   const chapter = parts[1] === "chapter";
   if (!chapter && parts.length > 2) return undefined;

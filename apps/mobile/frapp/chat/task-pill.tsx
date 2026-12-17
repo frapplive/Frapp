@@ -17,7 +17,7 @@ import { OverBackgroundContext } from "./over-background";
  *
  * It is a run inside the body's one `Text`, which takes a fill but no
  * padding, radius or symbol, so the fill alone sets it apart, as it does
- * code. A task the reader can see opens its screen (`/x/task`, #7007),
+ * code. A task the reader can see opens its screen (`/task`, #7007),
  * as web's pill opens its page; "a task" opens nothing.
  */
 export function TaskPill({ taskId }: { taskId: string }) {
