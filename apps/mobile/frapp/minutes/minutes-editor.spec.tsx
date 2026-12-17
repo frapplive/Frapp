@@ -203,16 +203,6 @@ import { drawnSymbols } from "@/test/symbols";
 
 type Ready = Extract<MinutesEditorRead, { status: "ready" }>;
 
-/** The words under a node, joined: a checkbox's label. */
-function screenTextOf(node: { children: unknown[] }): string {
-  return node.children
-    .map((child) =>
-      typeof child === "string"
-        ? child
-        : screenTextOf(child as { children: unknown[] }),
-    )
-    .join("");
-}
 
 const CONTENT: MeetingContent = {
   ...EMPTY_MEETING_CONTENT,
