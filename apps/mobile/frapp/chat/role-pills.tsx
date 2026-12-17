@@ -106,6 +106,7 @@ export function RolePills({
           />
           <Sheet
             scrolls={false}
+            edge="flush"
             open={adding}
             onClose={() => setAdding(false)}
             title={CHANNEL_EDIT_WORDS.addTo(question)}

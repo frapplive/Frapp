@@ -8,7 +8,10 @@ import {
   useRef,
   useState,
 } from "react";
-import { BackHandler, StyleSheet, View } from "react-native";
+import { BackHandler, Pressable, StyleSheet, View } from "react-native";
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import { CONTROL_WORDS } from "@repo/validation";
+import { color, motion } from "../theme";
 
 /**
  * Where the new Frapp draws what floats over a screen: a sheet, a menu, a
@@ -24,10 +27,15 @@ import { BackHandler, StyleSheet, View } from "react-native";
  * colour, the accessibility settings), not the context of the screen that
  * opened it.
  */
-type Entry = { node: ReactNode; passive: boolean };
+type Entry = { node: ReactNode; passive: boolean; dim?: () => void };
 
 type Layers = {
-  put: (id: string, node: ReactNode, passive: boolean) => void;
+  put: (
+    id: string,
+    node: ReactNode,
+    passive: boolean,
+    dim?: () => void,
+  ) => void;
   drop: (id: string) => void;
 };
 
@@ -56,10 +64,10 @@ export function LayerHost({
   );
   const api = useMemo<Layers>(
     () => ({
-      put: (id, node, passive) =>
+      put: (id, node, passive, dim) =>
         setLayers((before) => {
           const next = new Map(before);
-          next.set(id, { node, passive });
+          next.set(id, { node, passive, dim });
           return next;
         }),
       drop: (id) =>
@@ -76,6 +84,15 @@ export function LayerHost({
   // A passive layer (a word shown over a control, a toast) takes nothing
   // over: the screen under it stays reachable and pressable.
   const taken = entries.some(([, entry]) => !entry.passive);
+  // One dim, under the top layer that asks for one: two sheets, or a sheet
+  // and its "Discard your changes?", darken the screen once, and a swap from
+  // one sheet to the next keeps the dim where it is instead of fading it out
+  // and in again (#8192). Its key moves it, never remounts it.
+  let dimmed = -1;
+  entries.forEach(([, entry], index) => {
+    if (entry.dim) dimmed = index;
+  });
+  const dim = dimmed === -1 ? undefined : entries[dimmed]![1].dim;
   return (
     <LayerContext value={api}>
       <View style={styles.fill}>
@@ -90,13 +107,13 @@ export function LayerHost({
         >
           {children}
         </View>
-        {entries.map(([id, entry], index) => {
+        {entries.flatMap(([id, entry], index) => {
           // Under another layer that takes the screen: hidden from a screen
           // reader, as the screen is.
           const under = entries
             .slice(index + 1)
             .some(([, above]) => !above.passive);
-          return (
+          const layer = (
             <View
               key={id}
               style={styles.layer}
@@ -108,6 +125,10 @@ export function LayerHost({
               {entry.node}
             </View>
           );
+          // The dim goes under its layer, and from a screen reader with it.
+          return index === dimmed && dim
+            ? [<Dim key="dim" onPress={dim} hidden={under} />, layer]
+            : [layer];
         })}
         {over ? (
           <View
@@ -123,6 +144,34 @@ export function LayerHost({
   );
 }
 
+/** The host's one dim: a tap on it is a tap outside the top layer. */
+function Dim({
+  onPress,
+  hidden = false,
+}: {
+  onPress: () => void;
+  /** Under a layer that takes the screen (a menu over a sheet). */
+  hidden?: boolean;
+}) {
+  return (
+    <Animated.View
+      style={styles.dim}
+      accessibilityElementsHidden={hidden}
+      importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
+      entering={FadeIn.duration(motion.standard.duration)}
+      exiting={FadeOut.duration(motion.standard.duration)}
+      testID="layer-dim"
+    >
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        accessibilityRole="button"
+        accessibilityLabel={CONTROL_WORDS.close}
+        onPress={onPress}
+      />
+    </Animated.View>
+  );
+}
+
 /**
  * Draws `children` over the whole screen, in the host. `onBack` is what
  * Android's back button does while the layer is up (close it): the top
@@ -131,21 +180,27 @@ export function LayerHost({
  * `passive` is for something that only shows and never takes the screen: a
  * control's word, a toast. A screen reader still reaches the screen under
  * it, and it must leave touches outside itself alone.
+ *
+ * `onOutside` asks for the host's dim under the layer (a sheet, a dialog),
+ * and is what a tap on it does. The host draws one dim, under the top layer
+ * that asks, so a layer never draws its own.
  */
 export function Layer({
   children,
   onBack,
+  onOutside,
   passive = false,
 }: {
   children: ReactNode;
   onBack?: () => void;
+  onOutside?: () => void;
   passive?: boolean;
 }) {
   const host = useContext(LayerContext);
   const id = useId();
   useEffect(() => {
-    host?.put(id, children, passive);
-  }, [host, id, children, passive]);
+    host?.put(id, children, passive, onOutside);
+  }, [host, id, children, passive, onOutside]);
   useEffect(() => () => host?.drop(id), [host, id]);
   // One subscription for the layer's life, reading the latest `onBack`.
   // Android calls the handler registered last first, so the layer opened
@@ -168,10 +223,23 @@ export function Layer({
     return () => subscription.remove();
   }, [answersBack]);
   // No host (a component drawn outside the provider, as a spec may): in place.
-  return host ? null : <>{children}</>;
+  return host ? null : (
+    <>
+      {onOutside ? <Dim onPress={onOutside} /> : null}
+      {children}
+    </>
+  );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   layer: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
+  dim: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: color.scrim,
+  },
 });

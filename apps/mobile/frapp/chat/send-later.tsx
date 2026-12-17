@@ -10,8 +10,7 @@ import {
   scheduleTimeWord,
   sendLaterPresets,
 } from "@repo/hooks/scheduled-message-times";
-import { color, size, space, text } from "../theme";
-import { Button } from "../ui/button";
+import { color, space, text } from "../theme";
 import { DateField, TimeField } from "../ui/date-field";
 import { Field } from "../ui/field";
 import { type MenuEntry, MenuSheet } from "../ui/menu";
@@ -52,16 +51,10 @@ export function SendLaterSheets({
         // second one.
         onPickOwn={() => onStep("pick")}
       />
-      <Sheet
-        open={step === "pick"}
-        onClose={() => onStep(null)}
-        title={SCHEDULE_COPY.scheduleMessage}
-      >
-        {/* Mounted while open, so each opening starts at tomorrow's 9. */}
-        {step === "pick" ? (
-          <PickTime onPick={onPick} onClose={() => onStep(null)} />
-        ) : null}
-      </Sheet>
+      {/* Mounted while open, so each opening starts at tomorrow's 9. */}
+      {step === "pick" ? (
+        <PickTime onPick={onPick} onClose={() => onStep(null)} />
+      ) : null}
     </>
   );
 }
@@ -148,54 +141,54 @@ function PickTime({
       .finally(() => setBusy(false));
   };
   return (
-    <View style={styles.form}>
-      <View style={styles.fields}>
-        <Field label={SCHEDULE_COPY.date}>
-          <DateField
-            label={SCHEDULE_COPY.date}
-            value={date || null}
-            min={initial.first}
-            max={initial.last}
-            onChange={setDate}
-          />
-        </Field>
-        <Field label={SCHEDULE_COPY.time} error={date && time ? problem : null}>
-          <TimeField
+    <Sheet
+      open
+      onClose={onClose}
+      title={SCHEDULE_COPY.scheduleMessage}
+      changed={date !== initial.parts.date || time !== initial.parts.time}
+      commit={{
+        label: SCHEDULE_COPY.schedule,
+        pending: busy,
+        unmet: problem ? scheduleTimeWord(at, new Date()) : null,
+        onPress: schedule,
+      }}
+    >
+      <View style={styles.form}>
+        <View style={styles.fields}>
+          <Field label={SCHEDULE_COPY.date}>
+            <DateField
+              label={SCHEDULE_COPY.date}
+              value={date || null}
+              min={initial.first}
+              max={initial.last}
+              onChange={setDate}
+            />
+          </Field>
+          <Field
             label={SCHEDULE_COPY.time}
-            value={time || null}
-            anchor={time || "09:00"}
-            onChange={setTime}
-          />
-        </Field>
+            error={date && time ? problem : null}
+          >
+            <TimeField
+              label={SCHEDULE_COPY.time}
+              value={time || null}
+              anchor={time || "09:00"}
+              onChange={setTime}
+            />
+          </Field>
+        </View>
+        {refused ? (
+          <Text accessibilityRole="alert" style={refusedStyle.line}>
+            {refused}
+          </Text>
+        ) : null}
       </View>
-      {refused ? (
-        <Text accessibilityRole="alert" style={refusedStyle.line}>
-          {refused}
-        </Text>
-      ) : null}
-      <View style={styles.actions}>
-        <Button size="base" label={SCHEDULE_COPY.cancel} onPress={onClose} />
-        <Button
-          size="base"
-          variant="main"
-          label={SCHEDULE_COPY.schedule}
-          pending={busy}
-          unmet={problem ? scheduleTimeWord(at, new Date()) : null}
-          onPress={schedule}
-        />
-      </View>
-    </View>
+    </Sheet>
   );
 }
 
 export const sendLaterStyles = StyleSheet.create({
-  form: {
-    gap: space[4],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
-  },
+  form: { gap: space[4], paddingBottom: space[2] },
   fields: { flexDirection: "row", flexWrap: "wrap", gap: space[4] },
-  actions: { flexDirection: "row", justifyContent: "flex-end", gap: space[2] },
 });
 const styles = sendLaterStyles;
 const refusedStyle = StyleSheet.create({

@@ -802,9 +802,5 @@ const styles = StyleSheet.create({
   },
   addPressed: { backgroundColor: color.fillHover },
   addLabel: { ...text("label"), color: color.text },
-  voteSheet: {
-    gap: space[3],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
-  },
+  voteSheet: { gap: space[3], paddingBottom: space[2] },
 });

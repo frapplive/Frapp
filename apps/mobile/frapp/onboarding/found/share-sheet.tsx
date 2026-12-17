@@ -115,11 +115,32 @@ export function ShareSheet({
 
   const unready = link.url ? null : FOUND_WORDS.noLinkWord;
   return (
-    <Sheet open={open} onClose={onClose} label={FOUND_WORDS.shareTitle}>
+    <Sheet
+      open={open}
+      onClose={() => {
+        // Closing throws an edit away (after asking), so the next open
+        // starts from the chapter's own message, not the discarded one.
+        setMessage(FOUND_WORDS.message);
+        onClose();
+      }}
+      title={FOUND_WORDS.shareTitle}
+      changed={message !== FOUND_WORDS.message}
+      commit={{
+        label: FOUND_WORDS.share,
+        unmet: unready,
+        pending: sharing,
+        onPress: () => void share(),
+      }}
+      options={
+        <Button
+          size="base"
+          label={FOUND_WORDS.copy}
+          unmet={unready}
+          onPress={copy}
+        />
+      }
+    >
       <View style={styles.content}>
-        <Text style={styles.title} accessibilityRole="header">
-          {FOUND_WORDS.shareTitle}
-        </Text>
         <View
           style={styles.card}
           onLayout={(event) => setCardWidth(event.nativeEvent.layout.width)}
@@ -145,27 +166,13 @@ export function ShareSheet({
         {link.failed && !link.url ? (
           <PanelLine tone="bad">{FOUND_WORDS.linkFailed}</PanelLine>
         ) : null}
-        <Button
-          wide
-          variant="main"
-          label={FOUND_WORDS.share}
-          unmet={unready}
-          pending={sharing}
-          onPress={() => void share()}
-        />
-        <Button wide label={FOUND_WORDS.copy} unmet={unready} onPress={copy} />
       </View>
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    gap: space[4],
-    paddingHorizontal: size.screenInset,
-    paddingTop: space[2],
-  },
-  title: { ...text("heading", "semibold"), color: color.text },
+  content: { gap: space[4], paddingBottom: space[2] },
   card: {
     overflow: "hidden",
     borderRadius: radius.pane,

@@ -71,7 +71,10 @@ export function MinutesNotYet({
   startElsewhere?: boolean;
 }) {
   const state = useMinutesNotYet(eventId);
-  if (startElsewhere && (state.status === "start" || state.status === "loading")) {
+  if (
+    startElsewhere &&
+    (state.status === "start" || state.status === "loading")
+  ) {
     return null;
   }
   return (
@@ -339,7 +342,9 @@ function StartCard({
             label={MINUTES_NOT_YET_COPY.uploadTranscript}
             // Held while the notes load or a draft runs; grey with Draft's
             // word when the chapter has drafting off.
-            pending={card.addingTranscript || card.drafting || card.loadingNotes}
+            pending={
+              card.addingTranscript || card.drafting || card.loadingNotes
+            }
             unmet={
               card.canAddTranscript ||
               card.addingTranscript ||
@@ -419,6 +424,7 @@ function NoteTakerSheet({
   return (
     <Sheet
       scrolls={false}
+      edge="flush"
       open={open}
       onClose={onClose}
       title={MINUTES_NOT_YET_COPY.addNoteTaker}

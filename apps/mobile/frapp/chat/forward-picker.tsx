@@ -69,7 +69,13 @@ export function ForwardPicker({
   return (
     // The sheet draws nothing while closed, so each opening starts with an
     // empty search.
-    <Sheet scrolls={false} open={open} onClose={onClose} title={title}>
+    <Sheet
+      scrolls={false}
+      edge="flush"
+      open={open}
+      onClose={onClose}
+      title={title}
+    >
       <Destinations
         viewerId={viewerId}
         people={people}
@@ -117,13 +123,12 @@ function Destinations({
           holds still under the thumb (P4.4). */}
       <View style={styles.list}>
         {failed ? (
-          <View style={styles.inset}>
-            <ErrorCard
-              error={failed.error}
-              retrying={failed.retrying}
-              onRetry={failed.retry}
-            />
-          </View>
+          // In a flush sheet the card adds the screen's inset itself.
+          <ErrorCard
+            error={failed.error}
+            retrying={failed.retrying}
+            onRetry={failed.retry}
+          />
         ) : empty ? (
           <View style={styles.none}>
             <EmptyLine line={empty} />
@@ -181,7 +186,6 @@ const styles = StyleSheet.create({
     paddingBottom: space[2],
   },
   list: { height: size.pickerList },
-  inset: { paddingHorizontal: size.screenInset },
   // The empty line carries a group's inset; in a sheet it starts at the
   // sheet's edge, as the rows do.
   none: { marginLeft: -size.controlInset, paddingLeft: size.screenInset },

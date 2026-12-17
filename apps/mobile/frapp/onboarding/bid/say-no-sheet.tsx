@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { BID_WORDS, RUSH_BID_DECLINE_NOTE_MAX } from "@repo/validation";
-import { color, size, space, text } from "../../theme";
+import { color, space, text } from "../../theme";
 import { Button } from "../../ui/button";
 import { Field, TextArea } from "../../ui/field";
 import { Sheet } from "../../ui/sheet";
@@ -12,9 +12,13 @@ import { Sheet } from "../../ui/sheet";
  * Northfield?", who will see the answer, a note only the chair reads (up to
  * `RUSH_BID_DECLINE_NOTE_MAX`, and optional), then Say no and Keep it open.
  *
- * Say no is a quiet button, not a red one: saying no to a bid is a fair
- * answer, not a mistake (the board's note). Keep it open, a tap outside or
- * a drag down closes the sheet and changes nothing.
+ * Both are quiet buttons in the body, not the sheet's filled commit: saying
+ * no to a bid is a fair answer but not one to nudge toward, and Keep it open
+ * is the easy way out (the board's note: "Kind and quiet: no red button").
+ * The join flow's stacked wide buttons are the one place they are allowed
+ * (principle 12). Keep it open, a tap outside or a drag down closes the
+ * sheet and changes nothing, asking first once a note is typed; the note
+ * goes with the close.
  */
 export function SayNoSheet({
   open,
@@ -34,12 +38,20 @@ export function SayNoSheet({
   onClose: () => void;
 }) {
   const [note, setNote] = useState("");
+  // Closing throws the note away (after asking, when there is one), so the
+  // next Say no starts empty rather than sending what was discarded.
+  const close = () => {
+    setNote("");
+    onClose();
+  };
   return (
-    <Sheet open={open} onClose={onClose} label={BID_WORDS.sayNoTitle(chapter)}>
+    <Sheet
+      open={open}
+      onClose={close}
+      title={BID_WORDS.sayNoTitle(chapter)}
+      changed={note.trim().length > 0}
+    >
       <View style={styles.body}>
-        <Text accessibilityRole="header" style={styles.title}>
-          {BID_WORDS.sayNoTitle(chapter)}
-        </Text>
         <Text style={styles.line}>{BID_WORDS.sayNoLine(extender)}</Text>
         <Field label={BID_WORDS.noteLabel(extender)} error={error}>
           <TextArea
@@ -61,7 +73,7 @@ export function SayNoSheet({
           variant="quiet"
           label={BID_WORDS.keepOpen}
           pending={pending}
-          onPress={onClose}
+          onPress={close}
         />
       </View>
     </Sheet>
@@ -69,11 +81,6 @@ export function SayNoSheet({
 }
 
 const styles = StyleSheet.create({
-  body: {
-    gap: space[3],
-    paddingHorizontal: size.screenInset,
-    paddingTop: space[2],
-  },
-  title: { ...text("title", "bold"), color: color.text },
+  body: { gap: space[3], paddingBottom: space[2] },
   line: { ...text("meta"), color: color.textMuted },
 });

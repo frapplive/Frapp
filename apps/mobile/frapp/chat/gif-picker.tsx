@@ -95,7 +95,8 @@ function GifPanel({
   const favorites = useGifFavorites();
   const toggle = useToggleGifFavorite();
   const frame = useWindowDimensions();
-  // Two columns across the sheet, inside its inset, with a gap between.
+  // Two columns across the sheet, inside the sheet body's inset, with a gap
+  // between.
   const tileWidth = (frame.width - size.screenInset * 2 - space[2]) / 2;
 
   const star = (gif: GifResult) => {
@@ -366,12 +367,9 @@ function GifSkeleton() {
 
 const styles = StyleSheet.create({
   panel: { flex: 1, gap: space[2] },
-  head: { gap: space[2], paddingHorizontal: size.screenInset },
+  head: { gap: space[2] },
   scroller: { flex: 1 },
-  scrolled: {
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[3],
-  },
+  scrolled: { paddingBottom: space[3] },
   columns: { flexDirection: "row", alignItems: "flex-start", gap: space[2] },
   dimmed: { opacity: opacity.pressed },
   column: { flex: 1, minWidth: 0, gap: space[2] },

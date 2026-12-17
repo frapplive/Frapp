@@ -15,8 +15,7 @@ import {
   RUSH_CONTACT_KIND_PAST,
   RUSH_CONTACT_NOTE_MAX,
 } from "@repo/validation";
-import { color, size, space, text } from "../theme";
-import { Button } from "../ui/button";
+import { color, space, text } from "../theme";
 import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
 import { Field, TextArea } from "../ui/field";
@@ -117,12 +116,13 @@ function LogContactSheet({
     <Sheet
       open
       onClose={onClose}
-      label={WORDS.logTitle(candidate.display_name)}
+      title={WORDS.logTitle(candidate.display_name)}
+      // The draft is kept for this prospect across a close, so a close
+      // loses nothing and asks nothing.
+      changed={false}
+      commit={{ label: WORDS.logCommit, onPress: submit }}
     >
       <View style={styles.sheet}>
-        <Text accessibilityRole="header" style={styles.title}>
-          {WORDS.logTitle(candidate.display_name)}
-        </Text>
         <View style={styles.chips}>
           {RUSH_MORE_CONTACT_KINDS.map((kind) => (
             <Chip
@@ -156,10 +156,6 @@ function LogContactSheet({
             onChangeText={(note) => setDraft({ ...draft, note })}
           />
         </Field>
-        <View style={styles.actions}>
-          <Button variant="quiet" label={WORDS.cancel} onPress={onClose} />
-          <Button variant="main" label={WORDS.logCommit} onPress={submit} />
-        </View>
       </View>
     </Sheet>
   );
@@ -173,17 +169,7 @@ const styles = StyleSheet.create({
     gap: space[2],
   },
   rowLabel: { ...text("meta"), color: color.textMuted },
-  sheet: {
-    gap: space[3],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
-  },
-  title: { ...text("title"), color: color.text },
+  sheet: { gap: space[3], paddingBottom: space[2] },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
   section: { ...text("label", "semibold"), color: color.textMuted },
-  actions: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    gap: space[2],
-  },
 });

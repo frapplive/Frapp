@@ -50,7 +50,12 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
     sync.mutate(undefined, {
       onSuccess: () => toast({ line: DRIVE_STATUS_WORDS.asked }),
       onError: (error) =>
-        toast({ line: toastLine(DRIVE_STATUS_WORDS.cantAsk, errorCopy(error, undefined, { serverWritesForMembers: true })) }),
+        toast({
+          line: toastLine(
+            DRIVE_STATUS_WORDS.cantAsk,
+            errorCopy(error, undefined, { serverWritesForMembers: true }),
+          ),
+        }),
     });
 
   return (
@@ -65,7 +70,11 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
       >
         <Symbol name="drive" tint={STATE_TINT[state]} />
       </Pressable>
-      <Sheet open={open} onClose={() => setOpen(false)} label={DRIVE_STATUS_WORDS.label}>
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        label={DRIVE_STATUS_WORDS.label}
+      >
         <View style={styles.body}>
           <Text style={[styles.state, { color: STATE_TINT[state] }]}>
             {DRIVE_STATUS_WORDS.states[state]}
@@ -92,8 +101,8 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
               symbol="opens"
               label={DRIVE_STATUS_WORDS.openFolder}
               onPress={() =>
-                void WebBrowser.openBrowserAsync(connection.folder_url).catch(() =>
-                  toast({ line: RESOURCES_WORDS.cantOpen }),
+                void WebBrowser.openBrowserAsync(connection.folder_url).catch(
+                  () => toast({ line: RESOURCES_WORDS.cantOpen }),
                 )
               }
             />
@@ -147,7 +156,10 @@ function ConnectForm({ onClose }: { onClose: () => void }) {
           toast({ line: DRIVE_STATUS_WORDS.connected });
           onClose();
         },
-        onError: (failure) => setError(errorCopy(failure, undefined, { serverWritesForMembers: true })),
+        onError: (failure) =>
+          setError(
+            errorCopy(failure, undefined, { serverWritesForMembers: true }),
+          ),
       },
     );
   };
@@ -156,11 +168,18 @@ function ConnectForm({ onClose }: { onClose: () => void }) {
     <Dialog
       open
       title={DRIVE_STATUS_WORDS.connectTitle}
-      line={DRIVE_STATUS_WORDS.connectLine(status.data?.service_account_email ?? null)}
+      line={DRIVE_STATUS_WORDS.connectLine(
+        status.data?.service_account_email ?? null,
+      )}
       onClose={onClose}
       actions={
         <>
-          <Button variant="quiet" size="base" label={RESOURCES_WORDS.cancel} onPress={onClose} />
+          <Button
+            variant="quiet"
+            size="base"
+            label={RESOURCES_WORDS.cancel}
+            onPress={onClose}
+          />
           <Button
             variant="main"
             size="base"
@@ -199,9 +218,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  body: { paddingHorizontal: size.screenInset, gap: space[1.5] },
+  body: { gap: space[1.5] },
   state: { ...text("label") },
   name: { ...text("body"), color: color.text },
   line: { ...text("meta"), color: color.textMuted },
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: space[2], paddingTop: space[2] },
+  actions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: space[2],
+    paddingTop: space[2],
+  },
 });

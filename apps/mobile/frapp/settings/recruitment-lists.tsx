@@ -250,40 +250,38 @@ export function TagsScreen() {
   );
 }
 
-/** A name typed in a sheet: a stage's or a tag's. */
-function NameSheet({
-  open,
+/**
+ * A name typed in a sheet: a stage's or a tag's. Mounted only while open,
+ * so each opening starts from the name it was given.
+ */
+function NameSheet({ open, ...form }: NameEditorProps) {
+  return open ? <NameForm {...form} /> : null;
+}
+
+function NameForm({
   title,
   value,
   maxLength,
   onClose,
   onSave,
-}: NameEditorProps) {
-  return (
-    <Sheet open={open} onClose={onClose} title={title}>
-      {open ? (
-        <NameForm value={value} maxLength={maxLength} onSave={onSave} />
-      ) : null}
-    </Sheet>
-  );
-}
-
-function NameForm({
-  value,
-  maxLength,
-  onSave,
-}: {
-  value: string;
-  maxLength: number;
-  onSave: (name: string) => void;
-}) {
+}: Omit<NameEditorProps, "open">) {
   const [name, setName] = useState(value);
   const trimmed = name.trim();
   const save = () => {
     if (trimmed) onSave(trimmed);
   };
   return (
-    <View style={styles.form}>
+    <Sheet
+      open
+      onClose={onClose}
+      title={title}
+      changed={name !== value}
+      commit={{
+        label: WORDS.save,
+        unmet: trimmed ? null : WORDS.nameMissing,
+        onPress: save,
+      }}
+    >
       <Field label={WORDS.name}>
         <TextField
           size="base"
@@ -295,20 +293,13 @@ function NameForm({
           returnKeyType="done"
         />
       </Field>
-      <Button
-        variant="main"
-        label={WORDS.save}
-        unmet={trimmed ? null : WORDS.nameMissing}
-        onPress={save}
-      />
-    </View>
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
   stack: { gap: space[4] },
   stageTools: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  form: { gap: space[3] },
   problem: {
     ...text("meta"),
     color: color.bad,

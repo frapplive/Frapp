@@ -1,7 +1,6 @@
 import { type ReactNode, useEffect, useRef } from "react";
-import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
+import { Keyboard, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
-import { CONTROL_WORDS } from "@repo/validation";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { color, elevation, motion, radius, size, space, text } from "../theme";
 import { Layer } from "./layer";
@@ -59,19 +58,7 @@ export function Dialog({
     else if (!typed.current) onClose();
   };
   return (
-    <Layer onBack={onClose}>
-      <Animated.View
-        style={styles.scrim}
-        entering={FadeIn.duration(motion.standard.duration)}
-        exiting={FadeOut.duration(motion.standard.duration)}
-      >
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          accessibilityRole="button"
-          accessibilityLabel={CONTROL_WORDS.close}
-          onPress={outside}
-        />
-      </Animated.View>
+    <Layer onBack={onClose} onOutside={outside}>
       {/* The box is centred in what the keyboard leaves, in flow, so the
         avoiding area's padding lifts it and Save is never under the keys. */}
       <KeyboardAvoidingArea style={styles.centre} pointerEvents="box-none">
@@ -101,14 +88,6 @@ export function Dialog({
 }
 
 const styles = StyleSheet.create({
-  scrim: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: color.scrim,
-  },
   centre: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
   place: {
     flex: 1,

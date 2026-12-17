@@ -150,8 +150,31 @@ export function InviteSheet({
     <Sheet
       // The role list scrolls itself; the invite around it scrolls here.
       scrolls={!pickingRole}
+      // The role list's rows carry the sheet's edge themselves.
+      edge={pickingRole ? "flush" : "inset"}
       open={open}
       onClose={close}
+      changed={emails.length > 0 || typed.trim().length > 0}
+      commit={
+        pickingRole
+          ? undefined
+          : {
+              label: WORDS.send(bad.length === 0 ? all.length : 0),
+              unmet,
+              pending: send.isPending,
+              onPress: submit,
+            }
+      }
+      options={
+        pickingRole ? undefined : (
+          <PickerPill
+            shown={picked ? WORDS.asRole(roleLabel) : null}
+            label={WORDS.asRole(roleLabel)}
+            held={pickingRole}
+            onPress={() => setPickingRole(true)}
+          />
+        )
+      }
       title={
         pickingRole
           ? WORDS.asRole(roleLabel)
@@ -221,23 +244,6 @@ export function InviteSheet({
               {unmet}
             </Text>
           ) : null}
-          <View style={styles.sendLine}>
-            <PickerPill
-              shown={picked ? WORDS.asRole(roleLabel) : null}
-              label={WORDS.asRole(roleLabel)}
-              held={pickingRole}
-              onPress={() => setPickingRole(true)}
-            />
-            <View style={styles.fill} />
-            <Button
-              variant="main"
-              size="base"
-              label={WORDS.send(bad.length === 0 ? all.length : 0)}
-              unmet={unmet}
-              pending={send.isPending}
-              onPress={submit}
-            />
-          </View>
           <View style={styles.link}>
             <View style={styles.fill}>
               <Text style={styles.linkTitle}>{WORDS.linkTitle}</Text>
@@ -290,14 +296,9 @@ export function InviteSheet({
 
 const styles = StyleSheet.create({
   inset: { paddingHorizontal: size.screenInset, paddingBottom: space[2] },
-  body: {
-    gap: space[3],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
-  },
+  body: { gap: space[3], paddingBottom: space[2] },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space[1.5] },
   bad: { ...text("meta"), color: color.bad },
-  sendLine: { flexDirection: "row", alignItems: "center", gap: space[2.5] },
   fill: { flex: 1 },
   link: {
     flexDirection: "row",

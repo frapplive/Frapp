@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { codeOf } from "@repo/api-sdk";
 import { useAiReportPolicy, useReportAi } from "@repo/hooks/use-ai-report";
 import {
@@ -10,7 +10,6 @@ import {
   type AiReportReason,
 } from "@repo/validation";
 import { color, size, space, text } from "../theme";
-import { Button } from "../ui/button";
 import { TextArea } from "../ui/field";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
@@ -81,16 +80,18 @@ export function ReportSuggestionSheet({
   };
   return (
     <Sheet
-      scrolls={false}
       open={suggestionId !== null}
       onClose={close}
       title={AI_REPORT_COPY.titles.ai_suggestion}
+      changed={reason !== null || note.trim().length > 0}
+      commit={{
+        label: AI_REPORT_COPY.send,
+        unmet: reason ? null : AI_REPORT_COPY.prompt,
+        pending: report.isPending || keepsText === null,
+        onPress: send,
+      }}
     >
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        contentContainerStyle={styles.body}
-      >
+      <View style={styles.body}>
         <Text style={styles.line}>{AI_REPORT_COPY.who_reads}</Text>
         <Text style={styles.prompt}>{AI_REPORT_COPY.prompt}</Text>
         <View
@@ -128,26 +129,13 @@ export function ReportSuggestionSheet({
             {aiReportAttachedLine("ai_suggestion", keepsText)}
           </Text>
         )}
-        <View style={styles.send}>
-          <Button
-            variant="main"
-            label={AI_REPORT_COPY.send}
-            unmet={reason ? null : AI_REPORT_COPY.prompt}
-            pending={report.isPending || keepsText === null}
-            onPress={send}
-          />
-        </View>
-      </ScrollView>
+      </View>
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  body: {
-    gap: space[3],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
-  },
+  body: { gap: space[3], paddingBottom: space[2] },
   line: { ...text("meta"), color: color.textMuted },
   prompt: { ...text("body", "semibold"), color: color.text },
   reason: {
@@ -158,5 +146,4 @@ const styles = StyleSheet.create({
   },
   held: { backgroundColor: color.fillActive },
   reasonLabel: { flex: 1, ...text("body"), color: color.text },
-  send: { alignItems: "flex-end" },
 });

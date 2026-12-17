@@ -164,10 +164,11 @@ describe("the reminder sheet", () => {
     expect(onPick).not.toHaveBeenCalled();
   });
 
-  it("closes with Cancel", async () => {
+  it("closes from the dim, with no Cancel of its own", async () => {
     const onClose = vi.fn();
     await draw(<RemindSheet open onClose={onClose} onPick={vi.fn()} />);
-    act(() => pressable(CONTROL_WORDS.cancel).props.onPress());
+    expect(screenText(tree!)).not.toContain(CONTROL_WORDS.cancel);
+    act(() => pressable(CONTROL_WORDS.close).props.onPress());
     expect(onClose).toHaveBeenCalled();
   });
 

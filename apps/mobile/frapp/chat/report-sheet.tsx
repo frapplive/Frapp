@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   REPORT_ALREADY_BODY,
   REPORT_ALREADY_TITLE,
@@ -15,7 +15,6 @@ import {
 } from "@repo/chat-core/report-copy";
 import { CHAT_REPORT_DETAILS_MAX_LENGTH, useReportMessage } from "@repo/hooks";
 import { color, size, space, text } from "../theme";
-import { Button } from "../ui/button";
 import { TextArea } from "../ui/field";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
@@ -67,18 +66,23 @@ export function ReportSheet({
   };
   return (
     <Sheet
-      scrolls={false}
       open={messageId !== null}
       onClose={close}
       title={REPORT_FORM_TITLE}
+      changed={reason !== null || details !== ""}
+      commit={{
+        label: REPORT_SEND_LABEL,
+        unmet: reason ? null : REPORT_REASON_NEEDED,
+        pending: report.isPending,
+        onPress: send,
+      }}
     >
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        contentContainerStyle={styles.body}
-      >
+      <View style={styles.body}>
         <Text style={styles.prompt}>{REPORT_FORM_PROMPT}</Text>
-        <View accessibilityRole="radiogroup" accessibilityLabel={REPORT_FORM_PROMPT}>
+        <View
+          accessibilityRole="radiogroup"
+          accessibilityLabel={REPORT_FORM_PROMPT}
+        >
           {REPORT_REASON_OPTIONS.map((option) => {
             const chosen = option.reason === reason;
             return (
@@ -101,26 +105,13 @@ export function ReportSheet({
           maxLength={CHAT_REPORT_DETAILS_MAX_LENGTH}
           onChangeText={setDetails}
         />
-        <View style={styles.send}>
-          <Button
-            variant="main"
-            label={REPORT_SEND_LABEL}
-            unmet={reason ? null : REPORT_REASON_NEEDED}
-            pending={report.isPending}
-            onPress={send}
-          />
-        </View>
-      </ScrollView>
+      </View>
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  body: {
-    gap: space[3],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
-  },
+  body: { gap: space[3], paddingBottom: space[2] },
   prompt: { ...text("body", "semibold"), color: color.text },
   reason: {
     flexDirection: "row",
@@ -130,5 +121,4 @@ const styles = StyleSheet.create({
   },
   held: { backgroundColor: color.fillActive },
   reasonLabel: { flex: 1, ...text("body"), color: color.text },
-  send: { alignItems: "flex-end" },
 });

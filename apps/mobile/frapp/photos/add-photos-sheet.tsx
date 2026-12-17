@@ -27,7 +27,6 @@ import {
   takeAlbumPhoto,
 } from "@/lib/photos/add-photos";
 import { color, opacity, radius, size, space, text } from "../theme";
-import { Button } from "../ui/button";
 import { PickerList, type PickerOption } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
@@ -261,35 +260,39 @@ export function AddPhotosSheet({
   return (
     <Sheet
       scrolls={false}
+      // The sources, the grid and the channel list carry the sheet's edge
+      // in their own rows.
+      edge="flush"
       open={open}
       onClose={onClose}
-      label={PHOTOS_COPY.addPhotos}
+      title={choosing ? PHOTOS_COPY.pickChannel : PHOTOS_COPY.addPhotos}
       height="tall"
+      // The picks stay in the sheet while it is closed, so closing loses
+      // nothing and asks nothing.
+      changed={false}
+      commit={
+        choosing
+          ? undefined
+          : {
+              label: sending
+                ? PHOTOS_COPY.uploading
+                : addPickedPhotosLabel(count),
+              pending: sending,
+              unmet:
+                writeBlockedReason ??
+                (count === 0 ? PHOTOS_COPY.addPhotos : null),
+              onPress: () => void send(),
+            }
+      }
     >
-      <View style={styles.top}>
-        <Text accessibilityRole="header" style={styles.title}>
-          {choosing ? PHOTOS_COPY.pickChannel : PHOTOS_COPY.addPhotos}
-        </Text>
-        {choosing ? (
+      {choosing ? (
+        <View style={styles.top}>
           <LinkButton
             label={CONTROL_WORDS.back}
             onPress={() => setChoosing(false)}
           />
-        ) : (
-          <Button
-            variant="main"
-            size="base"
-            label={
-              sending ? PHOTOS_COPY.uploading : addPickedPhotosLabel(count)
-            }
-            pending={sending}
-            unmet={
-              writeBlockedReason ?? (count === 0 ? PHOTOS_COPY.addPhotos : null)
-            }
-            onPress={() => void send()}
-          />
-        )}
-      </View>
+        </View>
+      ) : null}
       {choosing ? (
         // From a channel's pick, in the sheet's place: the list, with its
         // search line past eight, as every pick does (rulebook § 9).
@@ -410,14 +413,10 @@ function PickTile({
 
 const styles = StyleSheet.create({
   top: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: space[3],
+    alignItems: "flex-start",
     paddingHorizontal: size.screenInset,
-    paddingBottom: space[3],
+    paddingBottom: space[2],
   },
-  title: { ...text("heading"), color: color.text, flexShrink: 1 },
   head: { gap: space[3], paddingBottom: space[3] },
   failure: {
     ...text("label"),

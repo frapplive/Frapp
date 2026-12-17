@@ -55,7 +55,9 @@ type Line = { key: string; emojis: string[] };
 type Section = { key: string; title: string; data: Line[] };
 
 /** The sections laid out in lines of `EMOJI_COLUMNS`, for the list. */
-export function pickerLines(sections: readonly EmojiPickerSection[]): Section[] {
+export function pickerLines(
+  sections: readonly EmojiPickerSection[],
+): Section[] {
   return sections.map((section) => {
     const data: Line[] = [];
     for (let i = 0; i < section.emojis.length; i += EMOJI_COLUMNS) {
@@ -124,6 +126,7 @@ export function EmojiPicker({
       onClose={onClose}
       label={CHAT_PICKER_WORDS.emoji}
       height="tall"
+      edge="flush"
     >
       {open ? (
         <EmojiGrid

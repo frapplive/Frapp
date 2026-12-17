@@ -76,6 +76,7 @@ export function ClosedReasonSheet({
   return (
     <Sheet
       scrolls={false}
+      edge="flush"
       open={asking !== null}
       onClose={onCancel}
       title={

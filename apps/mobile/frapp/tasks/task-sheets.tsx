@@ -18,7 +18,7 @@ import {
   TASK_EXTENSION_REASON_MAX_LENGTH,
   TASK_SEND_BACK_REASON_MAX,
 } from "@repo/validation";
-import { color, size, space, text } from "../theme";
+import { color, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { DateField, TimeField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
@@ -81,14 +81,22 @@ export function ReasonSheet({
     }
   };
   return (
-    <Sheet open={open} onClose={close} label={title} height="fit">
+    <Sheet
+      open={open}
+      onClose={close}
+      title={title}
+      height="fit"
+      changed={trimmed !== ""}
+      commit={{
+        label: commit,
+        unmet: trimmed || !unmet ? null : unmet,
+        pending,
+        onPress: () => void submit(),
+      }}
+    >
       <View style={styles.sheet}>
-        <View style={styles.head}>
-          <Text accessibilityRole="header" style={styles.title}>
-            {title}
-          </Text>
-          {line ? <Text style={styles.meta}>{line}</Text> : null}
-        </View>
+        {/* A sentence, often longer than the head's one meta line. */}
+        {line ? <Text style={styles.meta}>{line}</Text> : null}
         <TextArea
           value={reason}
           autoFocus
@@ -105,20 +113,6 @@ export function ReasonSheet({
             {problem}
           </Text>
         ) : null}
-        <View style={styles.actions}>
-          <Button
-            variant="quiet"
-            label={CONTROL_WORDS.cancel}
-            onPress={close}
-          />
-          <Button
-            variant="main"
-            label={commit}
-            unmet={trimmed || !unmet ? null : unmet}
-            pending={pending}
-            onPress={() => void submit()}
-          />
-        </View>
       </View>
     </Sheet>
   );
@@ -201,8 +195,13 @@ export function AskMoreTimeSheet({
   onClose: () => void;
 }) {
   const request = useRequestTaskExtension();
-  const [draft, setDraft] = useState(() => extensionDraftOf(task, now));
+  const [opening] = useState(() => extensionDraftOf(task, now));
+  const [draft, setDraft] = useState(opening);
   const [reason, setReason] = useState("");
+  const changed =
+    reason.trim() !== "" ||
+    draft?.date !== opening?.date ||
+    draft?.time !== opening?.time;
   const [problem, setProblem] = useState<string | null>(null);
   const close = () => {
     if (request.isPending) return;
@@ -230,16 +229,18 @@ export function AskMoreTimeSheet({
     <Sheet
       open={open}
       onClose={close}
-      label={TASK_PAGE_WORDS.askTitle}
+      title={TASK_PAGE_WORDS.askTitle}
       height="fit"
+      changed={changed}
+      commit={{
+        label: TASK_PAGE_WORDS.send,
+        unmet: reason.trim() ? null : TASK_PAGE_WORDS.askReasonUnmet,
+        pending: request.isPending,
+        onPress: () => void submit(),
+      }}
     >
       <View style={styles.sheet}>
-        <View style={styles.head}>
-          <Text accessibilityRole="header" style={styles.title}>
-            {TASK_PAGE_WORDS.askTitle}
-          </Text>
-          <Text style={styles.meta}>{TASK_PAGE_WORDS.askHint}</Text>
-        </View>
+        <Text style={styles.meta}>{TASK_PAGE_WORDS.askHint}</Text>
         {draft ? (
           <View style={styles.due}>
             <DateField
@@ -272,20 +273,6 @@ export function AskMoreTimeSheet({
             {problem}
           </Text>
         ) : null}
-        <View style={styles.actions}>
-          <Button
-            variant="quiet"
-            label={CONTROL_WORDS.cancel}
-            onPress={close}
-          />
-          <Button
-            variant="main"
-            label={TASK_PAGE_WORDS.send}
-            unmet={reason.trim() ? null : TASK_PAGE_WORDS.askReasonUnmet}
-            pending={request.isPending}
-            onPress={() => void submit()}
-          />
-        </View>
       </View>
     </Sheet>
   );
@@ -335,19 +322,8 @@ export function ConfirmStep({
 }
 
 const styles = StyleSheet.create({
-  sheet: {
-    gap: space[3],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
-  },
-  head: { gap: space[1] },
-  title: { ...text("title"), color: color.text },
+  sheet: { gap: space[3], paddingBottom: space[2] },
   meta: { ...text("meta"), color: color.textMuted },
   problem: { ...text("meta"), color: color.bad },
   due: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
-  actions: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    gap: space[2],
-  },
 });

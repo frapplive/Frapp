@@ -153,10 +153,7 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
           disabled={isOffline || everyone}
           locked={lockedReason}
           onSave={(name) =>
-            savedOrSaid(
-              () => view.rename(name),
-              view.renameFailed,
-            )
+            savedOrSaid(() => view.rename(name), view.renameFailed)
           }
         />
         <Group>
@@ -952,7 +949,7 @@ function OwnSwitches({
 
 const styles = StyleSheet.create({
   lockedHue: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  colors: { gap: space[4], paddingHorizontal: size.screenInset },
+  colors: { gap: space[4] },
   custom: { gap: space[3] },
   square: {
     width: "100%",

@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { color, opacity, size, space, text } from "../theme";
+import { useOwnInset } from "./edge";
 import { emojiText } from "./emoji";
 import { SECTION_HEADER_INK } from "./on-wash";
 import { useAccent } from "./provider";
@@ -87,8 +88,9 @@ export function SectionHeader({
     useGuardedBySwipe(
       onFoldedChange ? () => onFoldedChange(!folded) : undefined,
     ) ?? undefined;
+  const inset = useOwnInset(size.screenInset);
   return (
-    <View style={styles.header}>
+    <View style={[styles.header, { paddingHorizontal: inset }]}>
       {onFoldedChange ? (
         // As the page header's title door is built (`header.tsx`): one
         // press for a finger, two things for a screen reader, so a section
@@ -211,7 +213,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space[2],
     minHeight: size.controlSmall,
-    paddingHorizontal: size.screenInset,
   },
   fold: {
     flexDirection: "row",

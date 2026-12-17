@@ -51,6 +51,7 @@ export function NotificationSheet({
   return (
     <Sheet
       scrolls={false}
+      edge="flush"
       open={open}
       onClose={onClose}
       title={CHANNEL_NOTIFICATIONS_LABEL}

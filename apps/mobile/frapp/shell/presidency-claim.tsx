@@ -1,8 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
-import { CONTROL_WORDS, PRESIDENCY_CLAIM_WORDS } from "@repo/validation";
+import { PRESIDENCY_CLAIM_WORDS } from "@repo/validation";
 import type { usePresidencyClaim } from "@repo/hooks/presidency-claim";
-import { color, size, space, text } from "../theme";
-import { Button } from "../ui/button";
+import { color, space, text } from "../theme";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 
@@ -15,7 +14,8 @@ type PresidencyClaim = ReturnType<typeof usePresidencyClaim>;
  * which only the officer the status read says may claim it sees. A mark
  * holds no words, so the sheet carries what web's shell bar says beside its button
  * (`apps/web/frapp/shell/shell-notices.tsx`): the title, who can claim it,
- * then web's confirm, Cancel and Claim presidency.
+ * then web's confirm and Claim presidency, the sheet's commit. A tap
+ * outside, a drag down or Back is its Cancel.
  */
 export function PresidencyClaimSheet({
   open,
@@ -33,47 +33,28 @@ export function PresidencyClaimSheet({
     toast({ line });
   };
   return (
-    <Sheet open={open} onClose={onClose} label={words.title} height="fit">
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={words.confirmTitle}
+      height="fit"
+      commit={{
+        label: words.claim,
+        pending: presidency.pending,
+        onPress: () => void claim(),
+      }}
+    >
       <View style={styles.sheet}>
-        <View style={styles.head}>
-          <Text accessibilityRole="header" style={styles.title}>
-            {words.confirmTitle}
-          </Text>
-          {presidency.line ? (
-            <Text style={styles.meta}>{presidency.line}</Text>
-          ) : null}
-          <Text style={styles.meta}>{words.confirmBody}</Text>
-        </View>
-        <View style={styles.actions}>
-          <Button
-            variant="quiet"
-            label={CONTROL_WORDS.cancel}
-            onPress={onClose}
-          />
-          <Button
-            variant="main"
-            label={words.claim}
-            pending={presidency.pending}
-            onPress={() => void claim()}
-          />
-        </View>
+        {presidency.line ? (
+          <Text style={styles.meta}>{presidency.line}</Text>
+        ) : null}
+        <Text style={styles.meta}>{words.confirmBody}</Text>
       </View>
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: {
-    gap: space[3],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
-  },
-  head: { gap: space[1] },
-  title: { ...text("title"), color: color.text },
+  sheet: { gap: space[1], paddingBottom: space[2] },
   meta: { ...text("meta"), color: color.textMuted },
-  actions: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    gap: space[2],
-  },
 });

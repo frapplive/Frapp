@@ -7,8 +7,7 @@ import {
   useAddRushProspect,
 } from "@repo/hooks";
 import { describeLoadFailure } from "@repo/hooks/error-copy";
-import { size, space } from "../theme";
-import { Button } from "../ui/button";
+import { space } from "../theme";
 import { Field, TextField } from "../ui/field";
 import { Sheet } from "../ui/sheet";
 
@@ -54,6 +53,14 @@ export function AddProspectSheet({
         onClose();
       }}
       title={RUSH_ADD_PROSPECT.title}
+      // What was typed stays for the next open, so closing loses nothing.
+      changed={false}
+      commit={{
+        label: RUSH_ADD_PROSPECT.commit,
+        pending: add.isPending,
+        unmet: trimmed ? null : RUSH_ADD_PROSPECT.missing,
+        onPress: () => void submit(),
+      }}
     >
       <View style={styles.body}>
         <Field label={RUSH_ADD_PROSPECT.field} error={problem}>
@@ -72,26 +79,11 @@ export function AddProspectSheet({
             }}
           />
         </Field>
-        <View style={styles.commit}>
-          <Button
-            variant="main"
-            size="base"
-            label={RUSH_ADD_PROSPECT.commit}
-            pending={add.isPending}
-            unmet={trimmed ? null : RUSH_ADD_PROSPECT.missing}
-            onPress={() => void submit()}
-          />
-        </View>
       </View>
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  body: {
-    gap: space[3],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
-  },
-  commit: { flexDirection: "row", justifyContent: "flex-end" },
+  body: { gap: space[3] },
 });

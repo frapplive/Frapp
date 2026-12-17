@@ -7,12 +7,10 @@ import {
 } from "@repo/hooks/minutes-menu";
 import {
   MEETING_OTHER_LABEL_MAX_LENGTH,
-  MINUTES_PAGE_EDITOR_COPY,
   MINUTES_READ_COPY,
   STANDARDS_MEETING_NOTE,
 } from "@repo/validation";
-import { color, size, space, text } from "../theme";
-import { Button } from "../ui/button";
+import { color, space, text } from "../theme";
 import { DateField, TimeField } from "../ui/date-field";
 import { TextField } from "../ui/field";
 import { Choice } from "../ui/segments";
@@ -47,17 +45,22 @@ export function MinutesDetailsSheet({
     onSaved: onClose,
   });
   const { draft, problem } = details;
+  // The draft is plain words and picks, so equal text is an equal draft.
+  const changed = JSON.stringify(draft) !== JSON.stringify(details.stored);
 
   return (
     <Sheet
       open
       onClose={() => (details.saving ? undefined : onClose())}
-      label={details.eventFields ? WORDS.title : WORDS.typeTitle}
+      title={details.eventFields ? WORDS.title : WORDS.typeTitle}
+      changed={changed}
+      commit={{
+        label: WORDS.save,
+        pending: details.saving,
+        onPress: () => void details.submit(),
+      }}
     >
       <View style={styles.sheet}>
-        <Text accessibilityRole="header" style={styles.title}>
-          {details.eventFields ? WORDS.title : WORDS.typeTitle}
-        </Text>
         <Text style={styles.label}>
           {!details.eventFields
             ? WORDS.typeOnly
@@ -120,31 +123,13 @@ export function MinutesDetailsSheet({
             {problem}
           </Text>
         ) : null}
-        <View style={styles.actions}>
-          <Button
-            variant="quiet"
-            label={MINUTES_PAGE_EDITOR_COPY.cancel}
-            onPress={() => (details.saving ? undefined : onClose())}
-          />
-          <Button
-            variant="main"
-            label={WORDS.save}
-            pending={details.saving}
-            onPress={() => void details.submit()}
-          />
-        </View>
       </View>
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: {
-    gap: space[3],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
-  },
-  title: { ...text("title"), color: color.text },
+  sheet: { gap: space[3], paddingBottom: space[2] },
   field: { gap: space[2] },
   label: { ...text("meta"), color: color.textMuted },
   values: {
@@ -154,9 +139,4 @@ const styles = StyleSheet.create({
     gap: space[2],
   },
   problem: { ...text("meta"), color: color.bad },
-  actions: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    gap: space[2],
-  },
 });

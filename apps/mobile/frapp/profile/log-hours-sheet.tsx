@@ -33,7 +33,7 @@ import { TextField } from "../ui/field";
 import { Picker } from "../ui/picker";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
-import { useUnsavedGuard } from "../ui/unsaved-guard";
+import { DraftRestored } from "../ui/unsaved-guard";
 
 /** A photo picked on this visit, and where its bytes went once they're up. */
 type Proof = { image: PickedImage; path: string | null };
@@ -48,19 +48,30 @@ type Proof = { image: PickedImage; path: string | null };
  *
  * Proof is a photo, through today's pick and signed upload
  * (`lib/more/service-proof.ts`), sent up on Send and kept for a retry. A
- * swipe away keeps the draft for the next open; Cancel with something
- * typed asks first.
+ * close keeps the draft for the next open, so the sheet asks nothing; the
+ * next open says "Draft restored" with Discard beside it.
  */
 export function useLogHoursSheet() {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<LogHoursDraft>(() => emptyLogDraft());
   const [proof, setProof] = useState<Proof | null>(null);
+  // Opened on what an earlier visit left: it says so, with the one way to
+  // throw it away (`DraftRestored`), since a close keeps it.
+  const [restored, setRestored] = useState(false);
+  const empty = () => {
+    setDraft(emptyLogDraft());
+    setProof(null);
+    setRestored(false);
+  };
   return {
     /** Opens the sheet, on `from` when it is a new start ("Log it again"). */
     open: (from?: LogHoursDraft) => {
       if (from) {
         setDraft(from);
         setProof(null);
+        setRestored(false);
+      } else {
+        setRestored(draft.description.trim() !== "" || proof !== null);
       }
       setOpen(true);
     },
@@ -72,10 +83,11 @@ export function useLogHoursSheet() {
         onDraft={setDraft}
         proof={proof}
         onProof={setProof}
+        restored={restored}
+        onDiscard={empty}
         onDone={() => {
           setOpen(false);
-          setDraft(emptyLogDraft());
-          setProof(null);
+          empty();
         }}
       />
     ),
@@ -89,6 +101,8 @@ function LogHoursSheet({
   onDraft,
   proof,
   onProof,
+  restored,
+  onDiscard,
   onDone,
 }: {
   open: boolean;
@@ -97,6 +111,9 @@ function LogHoursSheet({
   onDraft: (draft: LogHoursDraft) => void;
   proof: Proof | null;
   onProof: (proof: Proof | null) => void;
+  /** It opened on a kept draft: offer to throw it away. */
+  restored: boolean;
+  onDiscard: () => void;
   onDone: () => void;
 }) {
   const permissions = usePermissionList();
@@ -114,8 +131,6 @@ function LogHoursSheet({
     refusedForProof,
   });
   const unmet = logHoursUnmet(draft, { required, added: proof !== null });
-  const changed = draft.description.trim() !== "" || proof !== null;
-  const guard = useUnsavedGuard({ changed });
   const edit = (patch: Partial<LogHoursDraft>) => {
     setProblem(null);
     onDraft({ ...draft, ...patch });
@@ -167,113 +182,97 @@ function LogHoursSheet({
     }
   };
 
-  const cancel = () => {
-    if (sending) return;
-    guard.attempt(onDone);
-  };
-
   return (
-    <>
-      <Sheet
-        open={open}
-        onClose={() => (sending ? undefined : onClose())}
-        label={WORDS.logTitle}
-      >
-        <View style={styles.sheet}>
-          <Text accessibilityRole="header" style={styles.title}>
-            {WORDS.logTitle}
-          </Text>
-          <View style={styles.field}>
-            <Text style={styles.label}>{WORDS.what}</Text>
-            <TextField
-              value={draft.description}
-              placeholder={WORDS.whatPlaceholder}
-              accessibilityLabel={WORDS.what}
-              maxLength={SERVICE_DESCRIPTION_MAX_LENGTH}
-              onChangeText={(description) => edit({ description })}
+    <Sheet
+      open={open}
+      onClose={() => (sending ? undefined : onClose())}
+      title={WORDS.logTitle}
+      // The draft lives in `useLogHoursSheet` and survives a close, so a
+      // close loses nothing and asks nothing.
+      changed={false}
+      commit={{
+        label: WORDS.send,
+        unmet,
+        pending: sending,
+        onPress: () => void send(),
+      }}
+    >
+      <View style={styles.sheet}>
+        {restored ? <DraftRestored onDiscard={onDiscard} /> : null}
+        <View style={styles.field}>
+          <Text style={styles.label}>{WORDS.what}</Text>
+          <TextField
+            value={draft.description}
+            placeholder={WORDS.whatPlaceholder}
+            accessibilityLabel={WORDS.what}
+            maxLength={SERVICE_DESCRIPTION_MAX_LENGTH}
+            onChangeText={(description) => edit({ description })}
+          />
+        </View>
+        <View style={styles.line}>
+          <Text style={styles.lineLabel}>{WORDS.day}</Text>
+          <DateField
+            label={WORDS.day}
+            value={draft.day}
+            onChange={(day) => edit({ day })}
+          />
+        </View>
+        <View style={styles.line}>
+          <Text style={styles.lineLabel}>{WORDS.howLong}</Text>
+          <View style={styles.values}>
+            <Picker
+              label={WORDS.hours}
+              value={String(draft.hours)}
+              onChange={(hours) => edit({ hours: Number(hours) })}
+              options={LOG_HOURS_CHOICES.map((count) => ({
+                value: String(count),
+                label: WORDS.hoursChoice(count),
+              }))}
             />
-          </View>
-          <View style={styles.line}>
-            <Text style={styles.lineLabel}>{WORDS.day}</Text>
-            <DateField
-              label={WORDS.day}
-              value={draft.day}
-              onChange={(day) => edit({ day })}
-            />
-          </View>
-          <View style={styles.line}>
-            <Text style={styles.lineLabel}>{WORDS.howLong}</Text>
-            <View style={styles.values}>
-              <Picker
-                label={WORDS.hours}
-                value={String(draft.hours)}
-                onChange={(hours) => edit({ hours: Number(hours) })}
-                options={LOG_HOURS_CHOICES.map((count) => ({
-                  value: String(count),
-                  label: WORDS.hoursChoice(count),
-                }))}
-              />
-              <Picker
-                label={WORDS.minutes}
-                value={String(draft.minutes)}
-                onChange={(minutes) => edit({ minutes: Number(minutes) })}
-                options={LOG_MINUTES_CHOICES.map((count) => ({
-                  value: String(count),
-                  label: WORDS.minutesChoice(count),
-                }))}
-              />
-            </View>
-          </View>
-          <View style={styles.line}>
-            <Text style={styles.lineLabel}>{WORDS.proof}</Text>
-            <View style={styles.values}>
-              {proof ? (
-                <Chip
-                  label={proof.image.filename}
-                  onRemove={sending ? undefined : () => onProof(null)}
-                  removeLabel={WORDS.removeProof}
-                />
-              ) : (
-                <Button
-                  variant="quiet"
-                  size="base"
-                  symbol="camera"
-                  label={WORDS.addPhoto}
-                  onPress={() => void pick()}
-                />
-              )}
-              {required ? <Chip label={WORDS.required} /> : null}
-            </View>
-          </View>
-          {problem ? (
-            <Text accessibilityLiveRegion="polite" style={styles.problem}>
-              {problem}
-            </Text>
-          ) : null}
-          <View style={styles.actions}>
-            <Button variant="quiet" label={WORDS.cancel} onPress={cancel} />
-            <Button
-              variant="main"
-              label={WORDS.send}
-              unmet={unmet}
-              pending={sending}
-              onPress={() => void send()}
+            <Picker
+              label={WORDS.minutes}
+              value={String(draft.minutes)}
+              onChange={(minutes) => edit({ minutes: Number(minutes) })}
+              options={LOG_MINUTES_CHOICES.map((count) => ({
+                value: String(count),
+                label: WORDS.minutesChoice(count),
+              }))}
             />
           </View>
         </View>
-      </Sheet>
-      {guard.dialog}
-    </>
+        <View style={styles.line}>
+          <Text style={styles.lineLabel}>{WORDS.proof}</Text>
+          <View style={styles.values}>
+            {proof ? (
+              <Chip
+                label={proof.image.filename}
+                onRemove={sending ? undefined : () => onProof(null)}
+                removeLabel={WORDS.removeProof}
+              />
+            ) : (
+              <Button
+                variant="quiet"
+                size="base"
+                symbol="camera"
+                label={WORDS.addPhoto}
+                onPress={() => void pick()}
+              />
+            )}
+            {required ? <Chip label={WORDS.required} /> : null}
+          </View>
+        </View>
+        {problem ? (
+          <Text accessibilityLiveRegion="polite" style={styles.problem}>
+            {problem}
+          </Text>
+        ) : null}
+      </View>
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: {
-    gap: space[3],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
-  },
-  title: { ...text("title"), color: color.text },
+  sheet: { gap: space[3], paddingBottom: space[2] },
   field: { gap: space[2] },
   label: { ...text("meta"), color: color.textMuted },
   line: { flexDirection: "row", alignItems: "center", gap: space[4] },
@@ -290,9 +289,4 @@ const styles = StyleSheet.create({
     gap: space[2],
   },
   problem: { ...text("meta"), color: color.bad },
-  actions: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    gap: space[2],
-  },
 });

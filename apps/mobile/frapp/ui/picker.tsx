@@ -207,6 +207,7 @@ export function Picker<T extends string>({
       </Beside>
       <Sheet
         scrolls={false}
+        edge="flush"
         open={open}
         onClose={() => setOpen(false)}
         title={label}
@@ -223,12 +224,19 @@ export function PickerList<T extends string>({
   options,
   onPick,
   beside = false,
+  inline = false,
 }: {
   value: T | null;
   options: readonly PickerOption<T>[];
   onPick: (value: T) => void;
   /** In a pill's bubble: menu-sized rows, inset from the bubble's edge. */
   beside?: boolean;
+  /**
+   * Inside something that already scrolls (a sheet with more in it than
+   * the list): a short list draws plainly, the scroll around it moving it.
+   * Left out, the list scrolls itself, for a sheet that holds only it.
+   */
+  inline?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const searches = options.length > PICKER_SEARCH_PAST;
@@ -274,8 +282,11 @@ export function PickerList<T extends string>({
       </Pressable>
     );
   };
-  if (beside) {
-    // Eight rows at most, so a plain list: nothing to scroll or search.
+  if (beside || (inline && !searches)) {
+    // Eight rows at most, so a plain list: nothing to search. In a bubble
+    // there is nothing to scroll; `inline` is a list inside a body that
+    // scrolls already, where a virtualized list of its own is one React
+    // Native refuses (#8192).
     return <View accessibilityRole="radiogroup">{options.map(row)}</View>;
   }
   return (

@@ -371,7 +371,8 @@ These cause most of the iterations, so they come first.
   stretched across a profile, card, panel or page body. A person's profile puts Message beside the other
   actions as a compact button (iMessage, Slack and Linear profiles), not a bar under the name. Web and phone
   alike. Full width stays only on single-column sign-in and setup forms (Linear, Notion, Slack sign-in);
-  sheet commits are the floating glass action bar since Paul's call of 11-20 (§ 9). "Not a big huge
+  a screen's commit is the floating glass action bar since Paul's call of 11-20 (§ 9), and a sheet's is the
+  same centred pill at the sheet's foot (12-17, #8192). "Not a big huge
   button guy." (11-20, #5708)
 - **Near-black neutral surfaces**, no warm yellow. On the phone every card sits one surface step down;
   tinted tiles only on You. (11-05, 11-11, 11-13) *Changed 11-30 in #5311 by shawnatomklein-eng, from Paul's
@@ -483,6 +484,13 @@ These cause most of the iterations, so they come first.
 - **Several sections to fill in is a pushed screen on the phone, not a sheet.** A sheet is for one short
   pick or action over what's under it; a profile or settings page with sections opens as its own screen with
   a back row, on the page background ("not sure a sheet is the move here", on Finish your profile). (11-20)
+  *Changed 12-17 by Paul ([#8192](https://github.com/frapplive/Frapp/issues/8192)): a sheet that already
+  holds a few sections (Prospect details, New channel, Points adjust) stays a sheet, because "more screens
+  means more maintenance". A profile or a settings page is still a screen.*
+- **A phone sheet holding a form has no Cancel.** Its commit is one centred pill at the sheet's foot
+  (`Sheet`'s `commit`), above the keyboard; a tap outside, a drag down or Back closes it and asks "Discard
+  your changes?" first when work would be lost. Its title is in the sheet's head, in the one style, and
+  everything in it starts at the sheet's 14 pt edge. (12-17, Paul's picks on the sheets concept, #8192)
 - **Standard affordances everywhere:** right-click, long-press, share sheet, pull to refresh, drag a file
   onto chat. As obvious as Discord or iMessage on day one. (11-06, P7)
 
@@ -538,7 +546,8 @@ the plan and the screens still to migrate are #5739. A site not yet migrated is 
   editing, saved per row. **Phone commit is the floating glass action bar** from task approval
   (`TaskActionBar`; Paul, 11-20: "i like the one for the task approval a lot and how it has options
   embedded"): one labelled pill with its glyph and verb, plus icon buttons for related options, each a
-  glyph everyone reads the same or else in the ⋯. **Web commit is one small labelled button at the
+  glyph everyone reads the same or else in the ⋯. In a sheet the same pill and options sit at the
+  sheet's foot, solid, not on glass (12-17, #8192). **Web commit is one small labelled button at the
   header's trailing edge** that names the thing ("Create event", never "Create") and, while it can't be
   pressed, is dimmed and says why ("Add a title first"); a long page form also ends with it. A short
   question (rename, report, confirm) is a centred dialog with compact buttons on the right.

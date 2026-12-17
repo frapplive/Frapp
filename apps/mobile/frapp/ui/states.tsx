@@ -5,6 +5,7 @@ import { canTryAgain, errorCopy } from "@repo/hooks/error-copy";
 import { ERROR_CARD_WORDS } from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
 import { Button } from "./button";
+import { useOwnInset } from "./edge";
 import { Symbol } from "./symbol";
 
 /**
@@ -65,8 +66,12 @@ export function ErrorCard({
 }) {
   const line = body ?? (error === undefined ? null : errorCopy(error));
   const retry = onRetry && (error === undefined || canTryAgain(error));
+  const inset = useOwnInset(size.screenInset);
   return (
-    <View style={styles.error} accessibilityRole="alert">
+    <View
+      style={[styles.error, { marginHorizontal: inset }]}
+      accessibilityRole="alert"
+    >
       <Symbol name="problem" tint={color.bad} />
       <View style={styles.errorWords}>
         <Text style={styles.errorTitle}>{title}</Text>
@@ -191,7 +196,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space[3],
-    marginHorizontal: size.screenInset,
     paddingHorizontal: size.controlInset,
     paddingVertical: space[3],
     borderRadius: radius.group,
