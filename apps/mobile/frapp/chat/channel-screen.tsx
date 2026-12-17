@@ -24,14 +24,17 @@ import {
   CHANNEL_UNAVAILABLE_BODY,
   CHANNEL_UNAVAILABLE_TITLE,
 } from "@repo/chat-core/join-denied";
-import type { ComposerTarget } from "@repo/chat-core/composer-target";
+import {
+  replyTargetAuthor,
+  type ComposerTarget,
+} from "@repo/chat-core/composer-target";
 import {
   channelAllowsReplies,
   channelAllowsThreads,
-  replyTargetId,
 } from "@repo/chat-core/message-actions";
 import { replyPreviewText } from "@repo/chat-core/reply-preview";
 import type { ChatMessage } from "@repo/chat-core/types";
+import { useReplyQuotes } from "@repo/hooks/reply-quotes";
 import {
   conversationTitle,
   movedInArrivals,
@@ -122,12 +125,7 @@ import type { RowKit } from "./message-row";
 import { useReaderCount } from "./reader-count";
 import { OverBackgroundContext } from "./over-background";
 import { useReactorsSheet } from "./reactors-sheet";
-import {
-  reactionToggle,
-  useMentionTargets,
-  useReplyQuotes,
-  useRowPeople,
-} from "./row-people";
+import { reactionToggle, useMentionTargets, useRowPeople } from "./row-people";
 import {
   ChannelMissing,
   ConversationFrame,
@@ -594,9 +592,10 @@ function Conversation({
         messageId: message.id,
         name: resolveAuthorLabel(message, nameFor, null),
         text: replyPreviewText(message),
+        author: replyTargetAuthor(people.authorOf(message)),
       });
     },
-    [cancelAskPost, cancelForward, nameFor],
+    [cancelAskPost, cancelForward, nameFor, people],
   );
   const startEdit = useCallback(
     (message: ChatMessage) => {
@@ -614,17 +613,12 @@ function Conversation({
     );
   if (stagedGone) setStaged(null);
   const target = askTarget ?? forward.target ?? staged;
-  // The reply a send carries, at its thread's root (`replyTargetId`), and
-  // the strip it closes. Read off the loaded message, which a reply to a
-  // reply points past.
+  // The reply a send carries, which is the message the member answered
+  // (#8205), and the strip it closes.
   const stagedRef = useRef(staged);
   useEffect(() => {
     stagedRef.current = staged;
   }, [staged]);
-  const messagesRef = useRef(chat.messages);
-  useEffect(() => {
-    messagesRef.current = chat.messages;
-  }, [chat.messages]);
   const takeReply = useCallback((): StagedHere | null => {
     const waiting = stagedRef.current;
     if (waiting?.kind !== "reply") return null;
@@ -632,22 +626,16 @@ function Conversation({
     setStaged(null);
     return waiting;
   }, []);
-  const replyIdOf = useCallback((waiting: StagedHere) => {
-    const message = messagesRef.current.find(
-      (row) => row.id === waiting.messageId,
-    );
-    return message ? replyTargetId(message) : waiting.messageId;
-  }, []);
   // A GIF goes as the staged reply; one that couldn't queue gives it back.
   const takeGifReply = useCallback(() => {
     const waiting = takeReply();
     return waiting
       ? {
-          replyToId: replyIdOf(waiting),
+          replyToId: waiting.messageId,
           giveBack: () => setStaged((now) => now ?? waiting),
         }
       : null;
-  }, [takeReply, replyIdOf]);
+  }, [takeReply]);
   // While a forward or an edit is on its way, its strip waits for the
   // answer: nothing else can be staged over it, so a remove never looks
   // like a cancel the request didn't hear, and its answer lands on its own
@@ -735,19 +723,53 @@ function Conversation({
   // (#8028). A task's pill and code paint an opaque fill over it
   // (`OverBackgroundContext` says why).
   const background = useConversationBackground(channel);
-  // A reply's quote (#7590), each row reading its own parent.
-  const quotes = useReplyQuotes({
+  // A reply's quote (#8205), each row reading its own parent.
+  const quotes = useReplyQuotes<string | number>({
     messages: chat.messages,
     blockState,
     viewerId,
+    authorOf: people.authorOf,
   });
 
+  // Going to one message (#6993): the one the route names as the
+  // conversation opens, or a pin or a search hit asked for from a screen
+  // pushed over this one. The live read of who is signed in, as web's
+  // waits for: until it answers, the rows may be the screenful kept from
+  // the last visit.
+  const liveViewerId = useViewerUserId();
+  const { loadOlder: pageOlder, loadNewer } = chat;
+  const drawnIds = useMemo(
+    () => new Set(thread.rows.map((row) => row.message.id)),
+    [thread.rows],
+  );
+  const consumeNamed = useCallback(
+    () => onMessageSettled?.(),
+    [onMessageSettled],
+  );
+  const jumping = useMessageJump({
+    named: messageId,
+    ready: liveViewerId !== null,
+    messages: chat.messages,
+    drawnIds,
+    isLoading: chat.isLoading,
+    loadError: Boolean(chat.loadError),
+    hasOlder: chat.hasOlder,
+    isLoadingOlder: chat.isLoadingOlder,
+    olderError: chat.olderError,
+    loadOlder: pageOlder,
+    loadNewer,
+    consumeNamed,
+  });
+  // The line floats where a jump's line does, so it waits under one; the
+  // timeline's own "N hidden" count says it meanwhile.
+  const blockLineShown = blockNotice !== null && jumping.notice === null;
   const kit = useMemo<RowKit>(
     () => ({
       viewerId,
       density,
       ...people,
       quotes,
+      jumpTo: jumping.jumpTo,
       openThread: threads ? openThread : null,
       canReact,
       blockState,
@@ -773,6 +795,7 @@ function Conversation({
       density,
       people,
       quotes,
+      jumping.jumpTo,
       threads,
       openThread,
       canReact,
@@ -799,40 +822,8 @@ function Conversation({
     faceOf: people.faceOf,
   });
 
-  const { loadOlder: pageOlder, loadNewer } = chat;
   const loadOlder = useCallback(() => void pageOlder(), [pageOlder]);
 
-  // Going to one message (#6993): the one the route names as the
-  // conversation opens, or a pin or a search hit asked for from a screen
-  // pushed over this one. The live read of who is signed in, as web's
-  // waits for: until it answers, the rows may be the screenful kept from
-  // the last visit.
-  const liveViewerId = useViewerUserId();
-  const drawnIds = useMemo(
-    () => new Set(thread.rows.map((row) => row.message.id)),
-    [thread.rows],
-  );
-  const consumeNamed = useCallback(
-    () => onMessageSettled?.(),
-    [onMessageSettled],
-  );
-  const jumping = useMessageJump({
-    named: messageId,
-    ready: liveViewerId !== null,
-    messages: chat.messages,
-    drawnIds,
-    isLoading: chat.isLoading,
-    loadError: Boolean(chat.loadError),
-    hasOlder: chat.hasOlder,
-    isLoadingOlder: chat.isLoadingOlder,
-    olderError: chat.olderError,
-    loadOlder: pageOlder,
-    loadNewer,
-    consumeNamed,
-  });
-  // The line floats where a jump's line does, so it waits under one; the
-  // timeline's own "N hidden" count says it meanwhile.
-  const blockLineShown = blockNotice !== null && jumping.notice === null;
   useJumpRequests(channel.id, jumping.jumpTo, focused);
 
   // Today's "1 important message" (#4186), over the top of the messages
@@ -876,7 +867,7 @@ function Conversation({
       setFollow((count) => count + 1);
       const reply = takeReply();
       void send(body, {
-        replyToId: reply ? replyIdOf(reply) : null,
+        replyToId: reply?.messageId ?? null,
         mentionPicks: mentionPicks.length > 0 ? mentionPicks : null,
         rolePicks: rolePicks.length > 0 ? rolePicks : null,
         restoreText,
@@ -886,7 +877,7 @@ function Conversation({
         }
       });
     },
-    [send, takeReply, replyIdOf],
+    [send, takeReply],
   );
   const saveEdit = useCallback(
     (

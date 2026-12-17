@@ -31,6 +31,8 @@ import { cn } from "./cn";
  * the kind in words.
  */
 const FACE_SIZE_CLASSES = {
+  /** In a reply's quote (#8205): too small for letters, so the tint alone. */
+  tiny: "fr:size-face-tiny",
   small: "fr:size-face-small fr:text-caption",
   base: "fr:size-face fr:text-caption",
   medium: "fr:size-face-medium fr:text-meta",
@@ -129,7 +131,7 @@ export function Face({
         delayMs={src ? 300 : 0}
         className="fr:relative fr:grid fr:place-items-center fr:[&>svg]:size-icon"
       >
-        {children ?? initials}
+        {children ?? (size === "tiny" ? null : initials)}
       </Avatar.Fallback>
     </Avatar.Root>
   );

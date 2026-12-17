@@ -5,7 +5,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import type { ViewerImage } from "@repo/chat-core/attachments";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
 import { visibleReactions, withForwardedMasked } from "@repo/chat-core/blocks";
-import type { ComposerTarget } from "@repo/chat-core/composer-target";
+import {
+  replyTargetAuthor,
+  type ComposerTarget,
+} from "@repo/chat-core/composer-target";
 import { setChannelLocked } from "@repo/chat-core/density";
 import {
   forwardTargetLine,
@@ -19,7 +22,6 @@ import {
   channelAllowsThreadReplies,
   channelAllowsThreads,
   copyableText,
-  replyTargetId,
   rosterMembership,
 } from "@repo/chat-core/message-actions";
 import {
@@ -94,6 +96,7 @@ import {
 import { useChannelPass } from "@repo/hooks/channel-pass";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
+import { useReplyQuotes } from "@repo/hooks/reply-quotes";
 import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
 import {
   CONTROL_WORDS,
@@ -470,6 +473,20 @@ export function Conversation({
     viewerId,
   );
   const rows = useMemo(() => decorateThread(thread.rows), [thread.rows]);
+  // Who wrote each row and what its people open (#7602), and a reply's
+  // quote of what it answers (#8205), each row reading its own parent.
+  const people = useRowPeople({
+    channelId,
+    messages: chat.messages,
+    blockState,
+    viewerId,
+  });
+  const quotes = useReplyQuotes<string>({
+    messages: chat.messages,
+    blockState,
+    viewerId,
+    authorOf: people.authorOf,
+  });
 
   // A loaded window whose every message was deleted draws no rows, so no
   // timeline is there to find the list short and read older ones: read them
@@ -854,12 +871,13 @@ export function Conversation({
     (message: ChatMessage) =>
       setTarget({
         kind: "reply",
-        // A reply to a reply references its thread's root (#6990).
-        messageId: replyTargetId(message),
+        // A reply to a reply quotes the reply it answers (#8205).
+        messageId: message.id,
         name: authorName(message),
         text: replyPreviewText(message),
+        author: replyTargetAuthor(people.authorOf(message)),
       }),
-    [authorName, setTarget],
+    [authorName, people, setTarget],
   );
 
   const menuOf = useCallback(
@@ -1084,12 +1102,6 @@ export function Conversation({
 
   // Who this conversation's `@` words could have addressed, for its chips.
   const mentionTargets = useMentionTargets();
-  const people = useRowPeople({
-    channelId,
-    messages: chat.messages,
-    blockState,
-    viewerId,
-  });
   // A name, face or chip in the conversation (or a thread beside it) opens
   // the member's card to its right; the pane beside stays as it was.
   const { open: openPopout } = popout;
@@ -1148,6 +1160,7 @@ export function Conversation({
       viewerId,
       density,
       ...people,
+      quotes,
       openProfile,
       reactionsOf: (message) =>
         visibleReactions(message.reactions, blockState, viewerId),
@@ -1200,6 +1213,7 @@ export function Conversation({
       answer,
       readers,
       people,
+      quotes,
       openProfile,
     ],
   );
@@ -1698,7 +1712,6 @@ export function Conversation({
                       : thread.heldCount
                   }
                   kit={kit}
-                  byId={byId}
                   receipt={receipt}
                   albumOffer={albumOffer}
                   addingAgendaId={addingFrom}

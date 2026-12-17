@@ -6,13 +6,29 @@
  * (#7285), or a Frapp Intelligence answer waiting to be posted for everyone
  * here (#7370). Only one waits at a time.
  */
+/** The face and colour a reply's strip draws its author with (#8205). */
+export type ReplyTargetAuthor = {
+  /** A photo's address, or the phone's bundled crest for Frapp's own post. */
+  src: string | number | null;
+  tint: { fill: string; text: string } | null;
+  roleColor: string | null;
+};
+
 export type ComposerTarget =
   /**
    * A reply: who wrote the message, and its one line (`replyPreviewText`).
-   * `messageId` is the message itself; the send normalizes it to its
-   * thread's root (`replyTargetId`) where that matters.
+   * `messageId` is the message itself, and the send carries it as it is:
+   * a reply to a reply quotes the reply it answers (#8205). `author` is how
+   * the sent reply's quote will draw them (#8205): their face and their
+   * role's colour, so the strip looks like the quote it becomes.
    */
-  | { kind: "reply"; messageId: string; name: string; text: string }
+  | {
+      kind: "reply";
+      messageId: string;
+      name: string;
+      text: string;
+      author?: ReplyTargetAuthor | null;
+    }
   /** An edit: the message's words as they stand, tokens and all. */
   | { kind: "edit"; messageId: string; text: string }
   /**
@@ -57,4 +73,18 @@ export function composerTargetKey(target: ComposerTarget | null): string {
  */
 export function editUnchanged(opened: string, now: string): boolean {
   return opened.trim() === now.trim();
+}
+
+/**
+ * A reply strip's author, from what a row draws its author with (a row
+ * kit's `authorOf`): the face and the role's colour, nothing else.
+ */
+export function replyTargetAuthor(
+  author: Omit<ReplyTargetAuthor, "roleColor"> & { roleColor?: string | null },
+): ReplyTargetAuthor {
+  return {
+    src: author.src,
+    tint: author.tint,
+    roleColor: author.roleColor ?? null,
+  };
 }

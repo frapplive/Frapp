@@ -60,6 +60,7 @@ import {
   motion,
   opacity,
   radius,
+  replyAnatomy,
   sendCorner,
   size,
   space,
@@ -72,6 +73,7 @@ import { Menu, type MenuEntry, menuParts, type MenuPoint } from "../ui/menu";
 import { COMPOSER_QUIET_INK } from "../ui/on-wash";
 import { SendButton } from "../ui/send-button";
 import { Symbol, type SymbolName } from "../ui/symbol";
+import { Face } from "../ui/face";
 import { touchReach } from "../ui/touch";
 import { toast } from "../ui/toast";
 import { useUi } from "../ui/provider";
@@ -1153,34 +1155,62 @@ export function Composer({
     target: target ? (
       <View key="target" style={styles.target} testID="composer-target">
         <View style={styles.targetWords}>
-          <Text numberOfLines={1} style={styles.targetTitle}>
-            {target.kind === "edit" ? (
-              COMPOSER_WORDS.editing
-            ) : target.kind === "ask" ? (
-              <>
-                {`${ASK_MENTION_NAME} · `}
-                <Text style={styles.targetName}>{target.question}</Text>
-              </>
-            ) : target.kind === "minutes" ? (
-              <>
-                {`${MINUTES_CARD_WORDS.type} · `}
-                <Text style={styles.targetName}>
-                  {emojiText(target.name, "meta")}
-                </Text>
-              </>
-            ) : target.name === null ? (
-              COMPOSER_WORDS.forwarding
-            ) : (
-              <>
-                {target.kind === "reply"
-                  ? COMPOSER_WORDS.replyingTo
-                  : COMPOSER_WORDS.forwardingFrom}{" "}
-                <Text style={styles.targetName}>
-                  {emojiText(target.name, "meta")}
-                </Text>
-              </>
-            )}
-          </Text>
+          {/* A reply's author as its quote will draw them (#8205): their
+              small face, and their name in their role's colour. */}
+          {target.kind === "reply" && target.author ? (
+            <View style={styles.targetAuthor}>
+              <Text style={styles.targetTitle}>
+                {COMPOSER_WORDS.replyingTo}
+              </Text>
+              <Face
+                size="tiny"
+                name={target.name}
+                src={target.author.src}
+                tint={target.author.tint}
+              />
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.targetName,
+                  styles.targetAuthorName,
+                  target.author.roleColor
+                    ? { color: target.author.roleColor }
+                    : null,
+                ]}
+              >
+                {emojiText(target.name, "meta")}
+              </Text>
+            </View>
+          ) : (
+            <Text numberOfLines={1} style={styles.targetTitle}>
+              {target.kind === "edit" ? (
+                COMPOSER_WORDS.editing
+              ) : target.kind === "ask" ? (
+                <>
+                  {`${ASK_MENTION_NAME} · `}
+                  <Text style={styles.targetName}>{target.question}</Text>
+                </>
+              ) : target.kind === "minutes" ? (
+                <>
+                  {`${MINUTES_CARD_WORDS.type} · `}
+                  <Text style={styles.targetName}>
+                    {emojiText(target.name, "meta")}
+                  </Text>
+                </>
+              ) : target.name === null ? (
+                COMPOSER_WORDS.forwarding
+              ) : (
+                <>
+                  {target.kind === "reply"
+                    ? COMPOSER_WORDS.replyingTo
+                    : COMPOSER_WORDS.forwardingFrom}{" "}
+                  <Text style={styles.targetName}>
+                    {emojiText(target.name, "meta")}
+                  </Text>
+                </>
+              )}
+            </Text>
+          )}
           {target.kind !== "edit" ? (
             <Text numberOfLines={1} style={styles.targetLine}>
               {emojiText(target.text, "meta")}
@@ -1378,6 +1408,12 @@ const styles = StyleSheet.create({
   },
   targetTitle: { ...text("meta"), color: color.textMuted },
   targetName: { ...text("meta", "semibold"), color: color.text },
+  targetAuthor: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: replyAnatomy.gap,
+  },
+  targetAuthorName: { flexShrink: 1 },
   targetLine: { ...text("meta"), color: COMPOSER_QUIET_INK },
   targetAskLine: { ...text("meta"), color: color.text, marginTop: space[1] },
   waiting: { opacity: opacity.disabled },
