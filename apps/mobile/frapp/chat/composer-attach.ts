@@ -124,6 +124,10 @@ export function useComposerAttach(
   onSent?: () => void,
   takeReply?: () => { replyToId: string; giveBack: () => void } | null,
   openCreate?: (kind: CreateKind) => void,
+  // A GIF from the plus waits in the box as a card, to go with words
+  // (#8187); answers false while a reply, edit or forward is staged, and
+  // the GIF sends at once as before.
+  stageGif?: (gif: OutgoingGif) => boolean,
 ): ComposerAttach {
   const { isOffline } = useConnection();
   const requestUploadUrl = useRequestChatUploadUrl();
@@ -203,9 +207,11 @@ export function useComposerAttach(
   const { provider } = gifs;
   const sendPicked = useCallback(
     (gif: GifResult) => {
+      const picked = gifToSend(gif, provider);
+      if (stageGif?.(picked)) return;
       onSent?.();
       const reply = takeReply?.() ?? null;
-      void sendGif(gifToSend(gif, provider), {
+      void sendGif(picked, {
         replyToId: reply?.replyToId ?? null,
       }).then((result) => {
         if (result.ok) return;
@@ -213,7 +219,7 @@ export function useComposerAttach(
         toast({ line: result.error });
       });
     },
-    [sendGif, provider, onSent, takeReply],
+    [sendGif, provider, onSent, takeReply, stageGif],
   );
 
   // Photo's own limit, in the shared model's words ("Up to 10 photos").

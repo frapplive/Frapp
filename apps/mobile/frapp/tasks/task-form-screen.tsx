@@ -41,10 +41,16 @@ import {
   useViewerUserId,
   useActiveChapterId,
   type OpenTask,
+  useMemberDisplayNames,
 } from "@repo/hooks";
 import { claimLost } from "@repo/hooks/open-task-lines";
 import { POSTING_PAGE_WORDS, usePostingPage } from "@repo/hooks/posting-page";
 import { useCreateDraft } from "@repo/hooks/create-drafts";
+import { taskDueLine } from "@repo/hooks/task-card";
+import {
+  taskComposerCard,
+  type ComposerCard,
+} from "@repo/chat-core/composer-card";
 import type { MinutesTaskRow } from "@repo/hooks/event-minutes";
 import {
   actionItemFormSeed,
@@ -89,6 +95,8 @@ import {
   taskFirstDue,
   taskSeriesBody,
   type TaskProofKind,
+  CHAT_CARD_WORDS,
+  COMPOSER_CARD_WORDS,
 } from "@repo/validation";
 import {
   ChoiceRow,
@@ -126,6 +134,14 @@ export type TaskFormChat = {
   post: (input: TaskInput) => Promise<DispatchResult>;
   /** The plus's own rules: a role, a module, the connection. */
   hold?: { refused: string | null; loading: boolean };
+  /**
+   * Puts one person's task in the composer as a card instead of giving it
+   * (#8187): it is made when that message is sent. A task for several
+   * people has no card, so it is still given at once.
+   */
+  stage?: (card: ComposerCard) => void;
+  /** The waiting card's draft, opened again by its pencil: Edit task. */
+  editing?: TaskFormDraft;
 };
 
 /**
@@ -165,6 +181,7 @@ export function NewTaskScreen({
         ? `duplicate:${duplicate.taskId}`
         : (chat?.channelId ?? calendarFormKey(chapterId)),
       onDone: onClose,
+      editing: chat?.editing,
     },
     "task",
     () =>
@@ -173,6 +190,10 @@ export function NewTaskScreen({
   // A draft kept by an older build lacks the newer rows' fields.
   const draft = withTaskFormDefaults(kept.draft);
   const [problem, setProblem] = useState<Problem>(null);
+  const { nameFor } = useMemberDisplayNames();
+  const editing = chat?.editing !== undefined;
+  // One person's task waits in the composer as a card (#8187).
+  const stages = Boolean(chat?.stage) && draft.assigneeIds.length <= 1;
 
   const submit = (sent: TaskFormDraft = draft) => {
     const checked = taskFormCreate(
@@ -198,6 +219,18 @@ export function NewTaskScreen({
       return;
     }
     const body = checked.value.body;
+    if (chat?.stage && body.assignee_id) {
+      const stage = chat.stage;
+      const input: TaskInput = { ...body, assignee_id: body.assignee_id };
+      const card = taskComposerCard(input, {
+        who: CHAT_CARD_WORDS.assignedTo(nameFor(body.assignee_id)),
+        due:
+          taskDueLine(input.due_at ?? input.due_date ?? null, null, new Date())
+            ?.text ?? null,
+      });
+      kept.stage((held) => stage({ ...card, draft: held }));
+      return;
+    }
     if (chat && body.assignee_id) {
       const input: TaskInput = { ...body, assignee_id: body.assignee_id };
       void kept.send(() =>
@@ -233,8 +266,16 @@ export function NewTaskScreen({
 
   return (
     <TaskFormFrame
-      heading={TASK_FORM_LABELS.newTitle}
-      actionLabel={TASK_FORM_LABELS.give}
+      heading={
+        editing ? COMPOSER_CARD_WORDS.editTitle.task : TASK_FORM_LABELS.newTitle
+      }
+      actionLabel={
+        editing
+          ? COMPOSER_CARD_WORDS.update
+          : stages
+            ? COMPOSER_CARD_WORDS.addToMessage
+            : TASK_FORM_LABELS.give
+      }
       draft={draft}
       // A task up for grabs posts no card, so a conversation's New task
       // gives to people only.
@@ -244,11 +285,16 @@ export function NewTaskScreen({
         kept.update(next);
       }}
       problem={problem}
-      hold={chat?.hold?.refused ?? paid.hold}
+      hold={
+        chat?.hold?.refused ??
+        paid.hold ??
+        (editing && !kept.touched ? COMPOSER_CARD_WORDS.unchanged : null)
+      }
       pending={kept.posting || paid.loading || (chat?.hold?.loading ?? false)}
       onAction={submit}
       onClose={() => {
-        kept.drop();
+        // Closing Edit task leaves the waiting card as it was.
+        if (!editing) kept.drop();
         onClose();
       }}
       restored={kept.restored}

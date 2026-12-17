@@ -53,6 +53,7 @@ import {
   type MentionPick,
   type MentionRolePick,
   type RecordMentionPick,
+  COMPOSER_CARD_WORDS,
 } from "@repo/validation";
 import {
   color,
@@ -94,6 +95,11 @@ import { MentionList } from "./mention-list";
 import { minutesSendFailureBody } from "@repo/hooks/minutes-send";
 import { SendLaterSheets, type SendLaterStep } from "./send-later";
 import { ComposerUploads } from "./composer-uploads";
+import { WaitingCard } from "./composer-card";
+import {
+  composerCardKey,
+  composerCardThing,
+} from "@repo/chat-core/composer-card";
 import { type ComposerMentions, useMentionList } from "./use-mention-list";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 
@@ -245,6 +251,16 @@ export type ComposerSend = {
  * A role picked from the `@` list is held by its saved id (#7614) and goes
  * with the send, the edit and a scheduled message as a role pick.
  */
+/** What the box needs for the card waiting in it (#8187). */
+export type ComposerCardControls = {
+  /** A document's "2 of 30 here can't open this". */
+  warn?: string | null;
+  onEdit: () => void;
+  onRemove: () => void;
+  /** Sends the card with the words as its note. Rejects to keep both. */
+  onSend: (note: string, mentionPicks: MentionPick[]) => Promise<void>;
+};
+
 export function Composer({
   placeholder,
   draft,
@@ -269,6 +285,7 @@ export function Composer({
   ask = null,
   askPost = null,
   sendLater = null,
+  card = null,
 }: {
   /** "Message # Brothers". */
   placeholder: string;
@@ -341,6 +358,12 @@ export function Composer({
   askPost?: AskPostInComposer | null;
   /** Send later, where the member may schedule here. */
   sendLater?: ComposerSendLater | null;
+  /**
+   * The card waiting in the box (`target` "card", #8187): the pencil, the
+   * X, a document's reach line, and its Send, which rejects to keep the
+   * card and the words.
+   */
+  card?: ComposerCardControls | null;
 }) {
   const field = useRef<TextInput>(null);
   const forwarding = target?.kind === "forward" ? target : null;
@@ -349,6 +372,12 @@ export function Composer({
   const passing = forwarding ?? minutes;
   const editing = target?.kind === "edit" ? target : null;
   const answer = target?.kind === "ask" ? target : null;
+  const cardWaiting = target?.kind === "card" ? target.card : null;
+  // The words go as a note with what waits: never a question for Frapp.
+  const noting = passing !== null || cardWaiting !== null;
+  // Why the card didn't go, in red over the box with Retry (#8187).
+  const [cardFailed, setCardFailed] = useState<string | null>(null);
+  if (!cardWaiting && cardFailed) setCardFailed(null);
   const askNames = mentions?.spacedNames ?? NO_NAMES;
   // Why a forward didn't go or an edit didn't save, said until the words
   // change or it is given up; kept with the message it is about, so the
@@ -503,6 +532,7 @@ export function Composer({
     ? plusCreateRows(create.context, {
         replying: target?.kind === "reply",
         photosStaged: staged.length,
+        cardWaiting: cardWaiting ? composerCardThing(cardWaiting) : null,
       })
     : [];
   const gif = attach?.gif ?? null;
@@ -512,6 +542,9 @@ export function Composer({
     uploading: staged.some((photo) => photo.status === "uploading"),
     failed: staged.filter((photo) => photo.status === "failed").length,
     target: target?.kind ?? null,
+    // The phone's form is a screen over the conversation, so the box is
+    // never seen while its card is being edited.
+    cardEditing: false,
     hold,
     needs,
     needsSaid,
@@ -526,7 +559,7 @@ export function Composer({
     warned: Boolean(answer && askPost?.warned),
     held: heldLine,
     said,
-    error,
+    error: error ?? cardFailed,
     dragging: false,
     adds: {
       photos: Boolean(attach?.pickPhotos),
@@ -651,7 +684,7 @@ export function Composer({
       // held with where to ask from a thread's reply. Each refusal keeps the
       // words and says what to change.
       const of = targetKey ?? "";
-      if (ask.send && !passing) {
+      if (ask.send && !noting) {
         const reading = readChannelAsk({
           text,
           names: askNames,
@@ -680,13 +713,41 @@ export function Composer({
           text,
           askNames,
           ask.access,
-          passing ? "note" : (ask.where ?? "reply"),
+          noting ? "note" : (ask.where ?? "reply"),
         );
         if (refusal) {
           setHeld({ of, line: refusal });
           return;
         }
       }
+    }
+    if (cardWaiting) {
+      if (!card) return;
+      const of = composerTargetKey({ kind: "card", card: cardWaiting });
+      const note = list.bodyFor(shown);
+      if (apiTextLength(note) > CHAT_MESSAGE_CONTENT_MAX_LENGTH) {
+        setHeld({
+          of,
+          line: tooLongRefusal("your message", CHAT_MESSAGE_CONTENT_MAX_LENGTH),
+        });
+        return;
+      }
+      setHeld(null);
+      setSaid(null);
+      setCardFailed(null);
+      setSending("forward");
+      void card
+        .onSend(note, list.picksFor(shown))
+        .then(() => {
+          // The card and its note went together; the host lets the card go.
+          refreshTaskMentions(note);
+          onDraft("");
+          list.clearPicks();
+        })
+        // Both stay, with why, and nothing was made (#8187).
+        .catch(() => setCardFailed(COMPOSER_CARD_WORDS.couldntSend))
+        .finally(() => setSending(null));
+      return;
     }
     if (passing) {
       const go =
@@ -848,8 +909,15 @@ export function Composer({
                 {
                   label: COMPOSER_WORDS.photo,
                   icon: "photo" as const,
-                  detail: attach.photoOff ?? undefined,
-                  disabled: attach.photoOff !== null,
+                  // One card per message, never with photos (#8187).
+                  detail:
+                    attach.photoOff ??
+                    (cardWaiting
+                      ? COMPOSER_CARD_WORDS.sendFirst(
+                          composerCardThing(cardWaiting),
+                        )
+                      : undefined),
+                  disabled: attach.photoOff !== null || !model.addsPhotos,
                   onSelect: pickPhotos,
                 },
               ]
@@ -859,8 +927,14 @@ export function Composer({
                 {
                   label: COMPOSER_WORDS.gif,
                   icon: "gif" as const,
-                  detail: gif.off ?? undefined,
-                  disabled: gif.off !== null,
+                  detail:
+                    gif.off ??
+                    (cardWaiting
+                      ? COMPOSER_CARD_WORDS.sendFirst(
+                          composerCardThing(cardWaiting),
+                        )
+                      : undefined),
+                  disabled: gif.off !== null || !model.addsCards,
                   onSelect: () => setPickingGif(true),
                 },
               ]
@@ -972,7 +1046,7 @@ export function Composer({
               model.shape === "stacked" && styles.fieldStacked,
             ]}
           >
-            {placeholder}
+            {cardWaiting ? COMPOSER_CARD_WORDS.placeholder : placeholder}
           </Text>
         ) : null}
         <TextInput
@@ -1101,6 +1175,24 @@ export function Composer({
   // The photos waiting sit at the top of the box, over the words (#8179),
   // in their own keyed row, so the words row never remounts as they come
   // and go.
+  const waitingCard =
+    model.card && cardWaiting ? (
+      <WaitingCard
+        key="card"
+        card={cardWaiting}
+        popKey={composerCardKey(cardWaiting)}
+        sending={sending === "forward"}
+        warn={card?.warn ?? null}
+        onEdit={() =>
+          // Change GIF picks another in place of this one.
+          cardWaiting.kind === "gif" ? setPickingGif(true) : card?.onEdit()
+        }
+        onRemove={() => {
+          setCardFailed(null);
+          card?.onRemove();
+        }}
+      />
+    ) : null;
   const uploads =
     model.uploads && attach ? (
       <ComposerUploads
@@ -1114,6 +1206,7 @@ export function Composer({
     // Always a list, so the top row is the same element in both shapes.
     if (model.rows === null) {
       return [
+        waitingCard,
         uploads,
         <View key="top" style={styles.row} testID="composer-row">
           {model.box.map((part) => boxParts[part])}
@@ -1124,6 +1217,7 @@ export function Composer({
     const lead = tools[0] === "plus" || tools[0] === "cancel" ? 1 : 0;
     const level = tools.includes("level");
     return [
+      waitingCard,
       uploads,
       <View key="top" style={styles.row} testID="composer-row">
         {model.rows.words.map((part) => boxParts[part])}
@@ -1147,10 +1241,20 @@ export function Composer({
         accessibilityRole="alert"
         style={styles.error}
       >
-        {error}
+        {error ?? cardFailed}
+        {cardFailed && !error ? (
+          <Text
+            accessibilityRole="button"
+            onPress={send}
+            style={styles.retry}
+          >
+            {"  "}
+            {COMPOSER_CARD_WORDS.retry}
+          </Text>
+        ) : null}
       </Text>
     ),
-    target: target ? (
+    target: target && target.kind !== "card" ? (
       <View key="target" style={styles.target} testID="composer-target">
         <View style={styles.targetWords}>
           <Text numberOfLines={1} style={styles.targetTitle}>
@@ -1362,6 +1466,7 @@ const styles = StyleSheet.create({
   },
   lines: { gap: anatomy.lines },
   error: { ...text("small"), color: color.bad },
+  retry: { ...text("small", "semibold"), color: color.text },
   hold: { ...text("small"), color: color.textMuted },
   // The waiting message: a line down its side, as a quote (web's strip).
   target: {

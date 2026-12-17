@@ -126,6 +126,14 @@ export function useWaitingCard<C>(
   return [card, set] as const;
 }
 
+/** The card waiting in a conversation's composer, outside React. */
+export function keptWaitingCard<C>(
+  viewerId: string | null,
+  channelId: string,
+): C | undefined {
+  return readKeptDraft<C>(waitingKeyOf(viewerId, channelId));
+}
+
 /** Forgets every kept create draft: for tests. */
 export function forgetCreateDrafts(): void {
   dropAllKeptDrafts();

@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import * as Sentry from "@sentry/react-native";
@@ -27,8 +27,17 @@ import {
 } from "@repo/chat-core/poll-draft";
 import { buildPollMessage } from "@repo/chat-core/polls";
 import { withChatRecordRefresh } from "@repo/hooks";
-import { useCreateDraft, type CreateKind } from "@repo/hooks/create-drafts";
 import {
+  useCreateDraft,
+  useWaitingCard,
+  type CreateKind,
+} from "@repo/hooks/create-drafts";
+import {
+  pollComposerCard,
+  type ComposerCard,
+} from "@repo/chat-core/composer-card";
+import {
+  COMPOSER_CARD_WORDS,
   CREATE_CARD_WORDS,
   POLL_OPTION_MAX_LENGTH,
   POLL_QUESTION_MAX_LENGTH,
@@ -36,8 +45,11 @@ import {
 import { useChatActionContext } from "@/lib/chat/use-chat-runtime";
 import { channelPath } from "../shell/places";
 import { FormTitle } from "../calendar/form-rows";
-import { NewEventScreen } from "../events/event-form-screen";
-import { NewTaskScreen } from "../tasks/task-form-screen";
+import {
+  NewEventScreen,
+  type EventFormChat,
+} from "../events/event-form-screen";
+import { NewTaskScreen, type TaskFormChat } from "../tasks/task-form-screen";
 import { color, size, space, text } from "../theme";
 import { ActionBar } from "../ui/action-bar";
 import { IconButton } from "../ui/button";
@@ -94,8 +106,49 @@ export function CreateScreen({
     if (!opened) router.replace(channelPath(channelId));
   }, [opened, router, channelId]);
   if (!opened) return null;
-  if (kind === "poll") return <PollScreen channelId={channelId} />;
-  return <ChatFormScreen kind={kind} channelId={channelId} />;
+  return <StagedForm kind={kind} channelId={channelId} />;
+}
+
+/**
+ * What the form makes waits in the conversation's box as a card, made on
+ * Send there (#8187). While a card of this kind waits, this form can only
+ * have been opened by its pencil (the plus greys the rest), so it opens on
+ * the card's own draft as Edit, and Update puts the card back changed.
+ */
+function StagedForm({
+  kind,
+  channelId,
+}: {
+  kind: CreateKind;
+  channelId: string;
+}) {
+  const { viewerId } = useChatActionContext();
+  const [waiting, setWaiting] = useWaitingCard<ComposerCard>(
+    viewerId,
+    channelId,
+  );
+  // Read once as the form opens: Update replaces the card under it.
+  const [editing] = useState(() =>
+    waiting?.made && waiting.kind === kind ? waiting.draft : undefined,
+  );
+  const stage = (card: ComposerCard) => setWaiting(card);
+  if (kind === "poll") {
+    return (
+      <PollScreen
+        channelId={channelId}
+        stage={stage}
+        editing={editing as PollDraft | undefined}
+      />
+    );
+  }
+  return (
+    <ChatFormScreen
+      kind={kind}
+      channelId={channelId}
+      stage={stage}
+      editing={editing}
+    />
+  );
 }
 
 /**
@@ -166,23 +219,50 @@ function CreateFrame({
   );
 }
 
-function PollScreen({ channelId }: { channelId: string }) {
+function PollScreen({
+  channelId,
+  stage,
+  editing: opened,
+}: {
+  channelId: string;
+  stage?: (card: ComposerCard) => void;
+  editing?: PollDraft;
+}) {
   const router = useRouter();
   const { ctx, viewerId } = useChatActionContext();
   const kept = useCreateDraft<PollDraft>(
-    { viewerId, channelId, onDone: () => router.back() },
+    { viewerId, channelId, onDone: () => router.back(), editing: opened },
     "poll",
     emptyPollDraft,
   );
+  const editing = opened !== undefined;
   const { draft } = kept;
   const guard = useUnsavedGuard({ changed: kept.changed });
   const closes = draft.closes;
   const checked = checkPollDraft(draft);
   const hold = plusCreateHold(usePlusCreateContext(), "poll");
-  const unmet = hold.refused ?? pollDraftUnmet(draft, checked);
+  const unmet =
+    hold.refused ??
+    pollDraftUnmet(draft, checked) ??
+    (editing && !kept.touched ? COMPOSER_CARD_WORDS.unchanged : null);
 
   const submit = () => {
     if (!checked.ok || hold.loading || hold.refused) return;
+    if (stage) {
+      // Waits in the composer; the poll is made when that message is sent.
+      const now = new Date();
+      const card = pollComposerCard(
+        buildPollMessage({
+          question: checked.question,
+          options: checked.options,
+          closesAt: closesAtFor(closes, now),
+          multiple: draft.multiple,
+        }),
+        now,
+      );
+      kept.stage((held) => stage({ ...card, draft: held }));
+      return;
+    }
     void kept.send(async () => {
       // Through the outbox like a message, so it queues offline; the
       // channel under this screen owns the flush (`useChatActionContext`).
@@ -216,13 +296,22 @@ function PollScreen({ channelId }: { channelId: string }) {
 
   return (
     <CreateFrame
-      heading={CREATE_CARD_WORDS.pollTitle}
-      actionLabel={CREATE_CARD_WORDS.createPoll}
+      heading={
+        editing ? COMPOSER_CARD_WORDS.editTitle.poll : CREATE_CARD_WORDS.pollTitle
+      }
+      actionLabel={
+        editing
+          ? COMPOSER_CARD_WORDS.update
+          : stage
+            ? COMPOSER_CARD_WORDS.addToMessage
+            : CREATE_CARD_WORDS.createPoll
+      }
       unmet={unmet}
       pending={kept.posting || hold.loading}
       onAction={submit}
       onClose={() => {
-        kept.drop();
+        // Closing Edit poll leaves the waiting card as it was.
+        if (!editing) kept.drop();
         router.back();
       }}
       guard={guard}
@@ -318,9 +407,13 @@ function PollScreen({ channelId }: { channelId: string }) {
 function ChatFormScreen({
   kind,
   channelId,
+  stage,
+  editing,
 }: {
   kind: "event" | "task";
   channelId: string;
+  stage: (card: ComposerCard) => void;
+  editing: unknown;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -335,6 +428,8 @@ function ChatFormScreen({
           channelId,
           viewerId,
           hold,
+          stage,
+          editing: editing as EventFormChat["editing"],
           post: async (input) =>
             ctx
               ? withChatRecordRefresh(queryClient, "event", () =>
@@ -357,6 +452,8 @@ function ChatFormScreen({
         channelId,
         viewerId,
         hold,
+        stage,
+        editing: editing as TaskFormChat["editing"],
         post: async (input) =>
           ctx
             ? withChatRecordRefresh(queryClient, "task", () =>

@@ -48,7 +48,11 @@ import {
   useComposerSendLater,
   useImportantMessages,
 } from "@repo/hooks";
-import type { CreateKind } from "@repo/hooks/create-drafts";
+import { type CreateKind, useWaitingCard } from "@repo/hooks/create-drafts";
+import {
+  gifComposerCard,
+  type ComposerCard,
+} from "@repo/chat-core/composer-card";
 import {
   CHANNEL_MEETING_WORDS,
   channelMeetingTitleLine,
@@ -614,6 +618,26 @@ function Conversation({
     );
   if (stagedGone) setStaged(null);
   const target = askTarget ?? forward.target ?? staged;
+  // The card from the plus waits in the box until Send (#8187), kept per
+  // conversation like a draft. A reply, edit or forward stages over it.
+  const [waitingCard, setWaitingCard] = useWaitingCard<ComposerCard>(
+    viewerId,
+    channel.id,
+  );
+  const composerTarget: ComposerTarget | null =
+    target ?? (waitingCard ? { kind: "card", card: waitingCard } : null);
+  const targetRef = useRef(target);
+  useEffect(() => {
+    targetRef.current = target;
+  }, [target]);
+  const stageGif = useCallback(
+    (gif: Parameters<typeof gifComposerCard>[0]) => {
+      if (targetRef.current) return false;
+      setWaitingCard(gifComposerCard(gif));
+      return true;
+    },
+    [setWaitingCard],
+  );
   // The reply a send carries, at its thread's root (`replyTargetId`), and
   // the strip it closes. Read off the loaded message, which a reply to a
   // reply points past.
@@ -941,6 +965,7 @@ function Conversation({
     followSend,
     takeGifReply,
     openCreate,
+    stageGif,
   );
 
   if (chat.unavailable) {
@@ -1051,8 +1076,34 @@ function Conversation({
           draftPicks={chat.draftPicks}
           onDraftPicksChange={chat.setDraftPicks}
           attach={attach}
-          target={target}
+          target={composerTarget}
           onCancelTarget={cancelTarget}
+          card={{
+            // Pressing a made poll, task or event opens its form again,
+            // filled, as "Edit poll" with Update (#8187).
+            onEdit: () => {
+              const kind = waitingCard?.kind;
+              if (
+                waitingCard?.made &&
+                (kind === "poll" || kind === "event" || kind === "task")
+              ) {
+                openCreate(kind);
+              }
+            },
+            onRemove: () => setWaitingCard(null),
+            onSend: async (note, mentionPicks) => {
+              if (!waitingCard) return;
+              const answer = await chat.sendCard(waitingCard, {
+                content: note,
+                mentionPicks,
+              });
+              if (!answer.ok) throw new Error(answer.error);
+              if ("warning" in answer && answer.warning) {
+                toast({ line: answer.warning, lasting: true });
+              }
+              setWaitingCard(null);
+            },
+          }}
           onForward={sendForward}
           onSendMinutes={sendMinutes}
           onSaveEdit={saveEdit}

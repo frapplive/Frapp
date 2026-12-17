@@ -185,6 +185,7 @@ import {
   ASK_COPY,
   ASK_POST_COPY,
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
+  COMPOSER_CARD_WORDS,
   COMPOSER_WORDS,
   CREATE_CARD_WORDS,
   GIF_PICKER_WORDS,
@@ -1613,6 +1614,7 @@ describe("the phone's composer against the shared composer states", () => {
       onCancelTarget: vi.fn(),
       post: vi.fn(),
     };
+    const sendCard = vi.fn(async () => undefined);
     const attach = attachOf({
       photos: Array.from({ length: input.files }, (_, i) =>
         photo(
@@ -1652,6 +1654,7 @@ describe("the phone's composer against the shared composer states", () => {
               : null
           }
           dictation={{ key: "c1", tidy: true }}
+          card={{ onEdit: vi.fn(), onRemove: vi.fn(), onSend: sendCard }}
           {...handlers}
         />
       </FrappUi>
@@ -1674,7 +1677,7 @@ describe("the phone's composer against the shared composer states", () => {
     if (input.focused && input.dictation === "idle") {
       await act(async () => field().props.onFocus());
     }
-    return handlers;
+    return { ...handlers, card: sendCard };
   };
   const inOrder = (ids: readonly string[]) =>
     tree!.root
@@ -1718,6 +1721,10 @@ describe("the phone's composer against the shared composer states", () => {
         bar.findAll((node) => node.props.testID === "composer-uploads").length >
           0,
       ).toBe(s.expect.uploads ?? false);
+      // A card waits inside the box too, never as a strip over it (#8187).
+      expect(
+        bar.findAll((node) => node.props.testID === "composer-card").length > 0,
+      ).toBe(s.expect.card ?? false);
       const box = {
         plus: "composer-plus",
         field: "composer-field",
@@ -1812,6 +1819,7 @@ describe("the phone's composer against the shared composer states", () => {
         forward: handlers.onForward,
         minutes: handlers.onSendMinutes,
         post: handlers.post,
+        card: handlers.card,
       };
       const went = Object.values(calls).reduce(
         (sum, handler) => sum + handler.mock.calls.length,
@@ -2577,5 +2585,130 @@ describe("Send later from the phone's composer (R15Messages)", () => {
     expect(schedule).toHaveBeenCalledOnce();
     expect(field().props.value).toBe("On my way");
     expect(screenText(tree!)).toContain(`${SCHEDULE_COPY.failed}.`);
+  });
+});
+
+/**
+ * The card waiting in the phone's box (#8187): its pencil and X, Send with
+ * the words as its note, and Couldn't send with Retry, keeping both.
+ */
+describe("the card waiting in the phone's box", () => {
+  let tree: ReactTestRenderer | undefined;
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+  const card = composerStateTarget("card");
+  const draw = async (
+    controls: {
+      onEdit?: () => void;
+      onRemove?: () => void;
+      onSend: (note: string) => Promise<void>;
+    },
+    words = "Rides at six?",
+  ) => {
+    function Host() {
+      const [draft, setDraft] = useState(words);
+      return (
+        <FrappUi>
+          <Composer
+            placeholder="Message # Brothers"
+            draft={draft}
+            onDraft={setDraft}
+            onSend={vi.fn()}
+            canSend
+            error={null}
+            mentions={null}
+            target={card}
+            card={{
+              onEdit: controls.onEdit ?? vi.fn(),
+              onRemove: controls.onRemove ?? vi.fn(),
+              onSend: controls.onSend,
+            }}
+          />
+        </FrappUi>
+      );
+    }
+    await act(async () => {
+      tree = create(<Host />);
+    });
+  };
+  const button = (label: string) => {
+    const node = tree!.root.find(
+      (each) =>
+        typeof each.type === "string" &&
+        each.props.accessibilityLabel === label &&
+        typeof each.props.onPress === "function",
+    );
+    return node;
+  };
+  const sendButton = () =>
+    tree!.root.find(
+      (node) =>
+        typeof node.type === "string" && node.props.testID === "send-button",
+    );
+  const field = () =>
+    tree!.root.find(
+      (node) =>
+        typeof node.type === "string" && node.props.testID === "composer-field",
+    );
+
+  it("says Add a message under the card, and its pencil and X are always there", async () => {
+    const onEdit = vi.fn();
+    const onRemove = vi.fn();
+    await draw({ onEdit, onRemove, onSend: vi.fn(async () => undefined) }, "");
+    const hint = tree!.root.find(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.testID === "composer-placeholder",
+    );
+    expect(hint.children).toContain(COMPOSER_CARD_WORDS.placeholder);
+    // The card itself and its pencil both open it to change it.
+    const edits = tree!.root.findAll(
+      (each) =>
+        typeof each.type === "string" &&
+        each.props.accessibilityLabel === COMPOSER_CARD_WORDS.edit("poll") &&
+        typeof each.props.onPress === "function",
+    );
+    expect(edits).toHaveLength(2);
+    for (const edit of edits) await act(async () => edit.props.onPress());
+    expect(onEdit).toHaveBeenCalledTimes(2);
+    await act(async () =>
+      button(COMPOSER_CARD_WORDS.remove("poll")).props.onPress(),
+    );
+    expect(onRemove).toHaveBeenCalledOnce();
+  });
+
+  it("sends the card with the words as its note, then clears the words", async () => {
+    const onSend = vi.fn<(note: string) => Promise<void>>(
+      async () => undefined,
+    );
+    await draw({ onSend });
+    await act(async () => sendButton().props.onPress());
+    expect(onSend.mock.calls[0]![0]).toBe("Rides at six?");
+    expect(field().props.value).toBe("");
+  });
+
+  it("says Couldn't send and keeps the card and the words; Retry sends again", async () => {
+    const onSend = vi
+      .fn<(note: string) => Promise<void>>()
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValueOnce(undefined);
+    await draw({ onSend });
+    await act(async () => sendButton().props.onPress());
+    expect(screenText(tree!)).toContain(COMPOSER_CARD_WORDS.couldntSend);
+    expect(field().props.value).toBe("Rides at six?");
+    const retry = tree!.root.find(
+      (node) =>
+        node.props.accessibilityRole === "button" &&
+        typeof node.props.onPress === "function" &&
+        node.findAll((each) =>
+          each.children.includes(COMPOSER_CARD_WORDS.retry),
+        ).length > 0,
+    );
+    await act(async () => retry.props.onPress());
+    expect(onSend).toHaveBeenCalledTimes(2);
+    expect(screenText(tree!)).not.toContain(COMPOSER_CARD_WORDS.couldntSend);
+    expect(field().props.value).toBe("");
   });
 });

@@ -345,6 +345,14 @@ describe("the new plus's form rows, shared by both apps (#7037)", () => {
     expect(
       plusCreateRows(context, { replying: false, photosStaged: 2 })[0]!.why,
     ).toBe("Send the photo first");
+    // One card per message: a card in the box greys every form (#8187).
+    expect(
+      plusCreateRows(context, {
+        replying: false,
+        photosStaged: 0,
+        cardWaiting: "poll",
+      })[0]!.why,
+    ).toBe("Send the poll first");
   });
 
   it("holds a form reached without its row by the same rules", () => {

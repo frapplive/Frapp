@@ -381,7 +381,9 @@ export const COMPOSER_STATES: readonly ComposerState[] = [
       glyph: "send",
     },
   ),
-  // Its form is open again to change it: Send waits for Update.
+  // Its form is open again beside the conversation to change it: Send
+  // waits for Update. The phone's form is a screen pushed over the
+  // conversation, so its composer is never seen in this state.
   state(
     "card being edited",
     { target: "card", text: W.typed, cardEditing: true },
@@ -397,6 +399,7 @@ export const COMPOSER_STATES: readonly ComposerState[] = [
       press: "say",
       glyph: "send",
     },
+    "web",
   ),
   state(
     "hold",

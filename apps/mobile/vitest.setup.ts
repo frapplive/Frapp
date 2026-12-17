@@ -532,6 +532,8 @@ vi.mock("react-native-reanimated", () => {
     withTiming: vi.fn(<T>(value: T) => value),
     withRepeat: vi.fn(<T>(value: T) => value),
     withDelay: vi.fn(<T>(_delay: number, value: T) => value),
+    // A sequence lands on its last step, as the steps above land at once.
+    withSequence: vi.fn(<T>(...steps: T[]) => steps[steps.length - 1]),
     // There is one thread here: a gesture's call back to JS runs at once.
     runOnJS:
       <A extends unknown[], R>(fn: (...args: A) => R) =>

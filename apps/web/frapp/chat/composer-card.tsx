@@ -1,5 +1,6 @@
 "use client";
 
+import { ChoiceMark } from "../ui/choice-mark";
 import {
   composerCardEditLabel,
   composerCardThing,
@@ -108,8 +109,8 @@ export function WaitingCard({
       <div
         ref={body}
         className={cn(
-          "fr:group fr:relative fr:w-full fr:max-w-dialog fr:origin-bottom-left fr:rounded-group fr:border fr:border-card-waiting-edge fr:bg-held fr:shadow-card-waiting",
-          "fr:transition-[translate,opacity] fr:duration-micro fr:motion-reduce:transition-none",
+          "fr:group fr:relative fr:flex fr:w-full fr:max-w-dialog fr:items-start fr:origin-bottom-left fr:rounded-group fr:border fr:border-card-waiting-edge fr:bg-held fr:shadow-card-waiting",
+          "fr:transition fr:duration-micro fr:motion-reduce:transition-none",
           !sending && !editing && "fr:hover:-translate-y-0.5",
           sending && "fr:opacity-in-flight",
           editing && "fr:ring-2 fr:ring-accent-border",
@@ -130,8 +131,11 @@ export function WaitingCard({
           onClick={onEdit}
           className="fr:absolute fr:inset-0 fr:cursor-pointer fr:rounded-group fr:border-0 fr:bg-transparent fr:p-0 fr:disabled:cursor-default"
         />
-        <CardFace card={card} colour={colour} warn={warn} />
-        <div className="fr:absolute fr:top-1.5 fr:right-1.5 fr:flex fr:gap-1">
+        {/* Drawing only: a press on it reaches the card's own button. */}
+        <div className="fr:pointer-events-none fr:min-w-0 fr:flex-1">
+          <CardFace card={card} colour={colour} warn={warn} />
+        </div>
+        <div className="fr:relative fr:flex fr:shrink-0 fr:gap-1 fr:p-1.5">
           <IconButton
             label={editLabel}
             size="small"
@@ -171,14 +175,14 @@ function CardFace({
   const { face } = card;
   if (card.kind === "gif" && face.picture) {
     return (
-      <div className="fr:p-2 fr:pr-20">
+      <div className="fr:p-2">
         {/* eslint-disable-next-line @next/next/no-img-element -- the GIF provider's own URL, which Next's image optimiser doesn't load. */}
         <img
           src={face.picture.url}
           alt={face.picture.title}
           width={face.picture.width}
           height={face.picture.height}
-          className="fr:block fr:h-auto fr:max-h-36 fr:w-auto fr:max-w-full fr:rounded-tile"
+          className="fr:block fr:h-auto fr:max-h-photo fr:w-auto fr:max-w-full fr:rounded-tile"
         />
       </div>
     );
@@ -186,10 +190,7 @@ function CardFace({
   const striped = card.kind === "event";
   return (
     <div
-      className={cn(
-        "fr:relative fr:py-3 fr:pr-20",
-        striped ? "fr:pl-6" : "fr:pl-3.5",
-      )}
+      className={cn("fr:relative fr:py-3", striped ? "fr:pl-6" : "fr:pl-3.5")}
     >
       {striped ? (
         <span
@@ -221,16 +222,12 @@ function CardFace({
               {face.options.map((option, index) => (
                 <li
                   // Options may repeat while the form is still being filled.
-                  // eslint-disable-next-line react/no-array-index-key
                   key={index}
                   className="fr:flex fr:items-center fr:gap-2 fr:text-meta fr:text-text"
                 >
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "fr:size-3.5 fr:shrink-0 fr:border-2 fr:border-control-mark",
-                      face.multiple ? "fr:rounded-mark" : "fr:rounded-full",
-                    )}
+                  <ChoiceMark
+                    shape={face.multiple ? "square" : "round"}
+                    checked={false}
                   />
                   <span className="fr:min-w-0 fr:truncate">
                     <EmojiText text={option} />
