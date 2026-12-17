@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useWelcomeBackData } from "@repo/hooks";
 import { WELCOME_BACK_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
+import { landInApp } from "../../shell/land-in-app";
 import { channelPath, HOME_PATH, TABS } from "../../shell/places";
 import { Skeleton, SkeletonLine } from "../../ui/states";
 import { JoinFrame } from "../join/join-frame";
@@ -20,9 +21,6 @@ const ONLY_QUESTION = { step: 1, of: 1 } as const;
 
 /** Today's sign-in, for a visit here with no account. */
 const SIGN_IN_PATH = "/sign-in";
-
-/** How Continue lands: with the tabs under the page it opens. */
-const LANDS_OVER_TABS = { withAnchor: true } as const;
 
 /**
  * Back on a new phone (Cutover 4.6, #6564; the "Jordan, new phone" lane of
@@ -61,10 +59,9 @@ export function WelcomeBackFlow() {
       rememberHeldAccount(data.userId);
       owesSignedInCard(data.userId);
     }
-    // Welcome back is outside the app's stack, so the landing builds that
-    // stack from nothing: `withAnchor` puts the tabs under the channel (the
-    // `(app)` layout's anchor), so Back goes to Chat home, not out of Frapp.
-    router.replace(target.current, LANDS_OVER_TABS);
+    // Welcome back is outside the app's stack: land with the tabs under the
+    // page, so Back goes to them, not out of Frapp.
+    landInApp(router, target.current);
   }, [data.userId, router]);
 
   const onward = useCallback((to: string) => {

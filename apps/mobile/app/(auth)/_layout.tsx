@@ -96,7 +96,9 @@ export default function AuthLayout() {
   const pendingCheckIn =
     pathname === SIGN_IN_FLOW_PATH ? peekPendingCheckIn() : null;
   if (pendingCheckIn) {
-    return <Redirect href={eventPath(pendingCheckIn.eventId)} />;
+    // With the tabs under it (the `(app)` layout's anchor), so the event's
+    // Back has somewhere in Frapp to go.
+    return <Redirect href={eventPath(pendingCheckIn.eventId)} withAnchor />;
   }
 
   return <Redirect href={HOME_PATH} />;

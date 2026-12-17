@@ -77,7 +77,7 @@ tags:
     visible: "Welcome back.*|general(,.*)?"
     timeout: 60000
 - runFlow: ../subflows/dismiss-interstitials.yaml
-# Welcome back's Continue lands in the chapter's channel, over the tabs;
+# Welcome back's Continue lands in the chapter's channel, over Chat home;
 # the subflow above took its "Back to Channels", so this is Chat home, known
 # by its channel filter.
 - extendedWaitUntil:
