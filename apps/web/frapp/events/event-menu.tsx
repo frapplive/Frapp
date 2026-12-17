@@ -34,6 +34,14 @@ export function eventEditorPath(eventId: string): string {
   return `${eventWebHref(eventId)}&${WEB_ADDRESS_PARAMS.events.edit}=1`;
 }
 
+/**
+ * `/events?event=<id>&full=1`: the event on its own page, the side panel's
+ * expand (#8138). Plain `eventWebHref` opens it beside Calendar's list.
+ */
+export function eventFullPagePath(eventId: string): string {
+  return `${eventWebHref(eventId)}&${WEB_ADDRESS_PARAMS.events.full}=1`;
+}
+
 const ICONS: Record<EventMenuKey, ReactNode> = {
   edit: <S.edit />,
   duplicate: <S.duplicate />,
@@ -52,9 +60,12 @@ const ICONS: Record<EventMenuKey, ReactNode> = {
  */
 export function useEventMenu({
   onDeleted,
+  full = false,
 }: {
   /** After a delete lands: the event page leaves for Calendar. */
   onDeleted?: (eventId: string) => void;
+  /** On the event's own page: Edit comes back to it, not the panel. */
+  full?: boolean;
 } = {}) {
   const router = useRouter();
   const menu = useEventMenuModel<MenuEntry>({
@@ -68,7 +79,12 @@ export function useEventMenu({
     onDeleted,
     make: (key, row) => ({ ...row, icon: ICONS[key] }),
     moves: {
-      edit: (id) => router.push(eventEditorPath(id)),
+      edit: (id) =>
+        router.push(
+          full
+            ? `${eventEditorPath(id)}&${WEB_ADDRESS_PARAMS.events.full}=1`
+            : eventEditorPath(id),
+        ),
       duplicate: (id) => router.push(duplicateEventPath(id)),
       copyLink: (id) =>
         copyText(

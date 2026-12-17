@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { takeStagedMinutes } from "@repo/chat-core/staged-minutes";
@@ -32,6 +32,12 @@ const state = vi.hoisted(() => ({
   liveRecordingsAsked: null as null | { enabled?: boolean },
   startNow: vi.fn(),
   startNowPending: false,
+  /** The head's in-place saves (`useEventHeadEdit`, its own spec in hooks). */
+  headSave: vi.fn(),
+  headProblem: null as null | { field: string; text: string },
+  headDraft: null as unknown,
+  /** The chapter's paid-write hold, or `null`. */
+  hold: null as string | null,
 }));
 
 // Start minutes is `minutes-start.spec.tsx`'s; it doesn't show here.
@@ -114,6 +120,20 @@ vi.mock("@repo/hooks/event-agenda", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-agenda")>()),
   useEventAgenda: () => state.agenda,
 }));
+vi.mock("@repo/hooks/event-head-edit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/event-head-edit")>()),
+  useEventHeadEdit: () => ({
+    ready: true,
+    draft: state.headDraft,
+    problem: state.headProblem,
+    pending: null,
+    asking: null,
+    save: state.headSave,
+    answer: vi.fn(),
+    cancel: vi.fn(),
+    clearProblem: vi.fn(),
+  }),
+}));
 vi.mock("@repo/hooks/event-page", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-page")>()),
   useEventPage: () => state.page,
@@ -153,7 +173,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
 }));
 vi.mock("../chat/chapter-modules", () => ({
-  usePaidWriteHold: () => ({ hold: null, loading: false }),
+  usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
 }));
 
 type Ready = Extract<EventPageData, { status: "ready" }>;
@@ -170,7 +190,11 @@ const person = (userId: string, came: boolean, excused = false) => ({
 function ready(overrides: Partial<Ready> = {}): Ready {
   return {
     status: "ready",
-    event: { id: "e1", name: "Chapter" } as Ready["event"],
+    event: {
+      id: "e1",
+      name: "Chapter",
+      location: "Third Floor Lounge",
+    } as Ready["event"],
     phase: "upcoming",
     type: { name: "Chapter meeting", color: null },
     required: true,
@@ -205,11 +229,16 @@ function ready(overrides: Partial<Ready> = {}): Ready {
 }
 
 beforeEach(() => {
+  state.hold = null;
   state.params = new URLSearchParams();
   state.liveRecordings = [];
   state.liveRecordingsAsked = null;
   eventMenuState.permissions = [];
   state.minutes = { status: "none" };
+  state.headProblem = null;
+  state.headDraft = null;
+  state.headSave.mockReset();
+  state.headSave.mockResolvedValue(true);
   state.go.mockReset();
   takeStagedMinutes("none");
   for (const fn of [
@@ -368,7 +397,8 @@ describe("the event page", () => {
     // People, where attendance is marked (Paul, 2026-12-14).
     await user.click(screen.getByRole("button", { name: "Take attendance" }));
     expect(state.replace).toHaveBeenCalledWith({ tab: "people" });
-    expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
+    // The organizer changes the name where it is read (Paul, 2026-12-16).
+    expect(screen.getByRole("button", { name: "Rename: Chapter" })).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: "Ask to be excused" }),
     ).toBeNull();
@@ -720,7 +750,7 @@ describe("the event's ⋯ (#7897)", () => {
     expect(screen.queryByRole("button", { name: /^More/ })).toBeNull();
   });
 
-  it("gives an exec Duplicate, Copy link, then Delete last, with Edit as the header's button", async () => {
+  it("gives an exec Edit, Duplicate, Copy link, then Delete last, with no Edit button in the header (Paul, 2026-12-16)", async () => {
     eventMenuState.permissions = ["*"];
     state.page = ready({
       canEdit: true,
@@ -731,9 +761,14 @@ describe("the event's ⋯ (#7897)", () => {
       } as Ready["event"],
     });
     render(<EventPage eventId="e1" />);
-    expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: /^More/ }));
-    expect(rowsOf()).toEqual(["Duplicate", "Copy link", "Delete event"]);
+    expect(rowsOf()).toEqual([
+      "Edit event",
+      "Duplicate",
+      "Copy link",
+      "Delete event",
+    ]);
     await userEvent.click(screen.getByRole("menuitem", { name: "Duplicate" }));
     expect(state.push).toHaveBeenCalledWith("/events?new=1&duplicate=e1");
   });
@@ -865,6 +900,231 @@ describe("the event's ⋯ (#7897)", () => {
   });
 });
 
+describe("changing the head in place (Paul, 2026-12-16)", () => {
+  const editable = (overrides: Partial<Ready> = {}) =>
+    ready({
+      canEdit: true,
+      event: {
+        id: "e1",
+        name: "Chapter",
+        location: "Third Floor Lounge",
+        description: null,
+        start_time: "2030-12-06T23:48:00Z",
+      } as unknown as Ready["event"],
+      ...overrides,
+    });
+
+  it("gives a member the head to read, with nothing to press", () => {
+    state.page = ready({
+      description: "Bring dues.",
+      event: {
+        id: "e1",
+        name: "Chapter",
+        location: "Third Floor Lounge",
+      } as Ready["event"],
+    });
+    render(<EventPage eventId="e1" />);
+    expect(screen.queryByRole("button", { name: /^Rename/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Change when/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Change where/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Edit details/ })).toBeNull();
+    expect(screen.getByText("Third Floor Lounge")).toBeTruthy();
+    expect(screen.getByText("Bring dues.")).toBeTruthy();
+  });
+
+  it("renames it where the name is, saving on Enter", async () => {
+    state.page = editable();
+    const user = userEvent.setup();
+    render(<EventPage eventId="e1" />);
+    await user.click(screen.getByRole("button", { name: "Rename: Chapter" }));
+    const field = screen.getByRole("textbox", { name: "Rename" });
+    expect(field).toHaveProperty("value", "Chapter");
+    await user.clear(field);
+    await user.type(field, "Chapter meeting{Enter}");
+    expect(state.headSave).toHaveBeenCalledTimes(1);
+    const [part, change] = state.headSave.mock.calls[0]!;
+    expect(part).toBe("name");
+    expect(change({ name: "Chapter", location: "x" })).toEqual({
+      name: "Chapter meeting",
+      location: "x",
+    });
+    // The field closes, back to the words: nothing else on the page moved.
+    expect(screen.queryByRole("textbox", { name: "Rename" })).toBeNull();
+  });
+
+  it("puts the name back on Escape, saving nothing", async () => {
+    state.page = editable();
+    const user = userEvent.setup();
+    render(<EventPage eventId="e1" />);
+    await user.click(screen.getByRole("button", { name: "Rename: Chapter" }));
+    await user.type(screen.getByRole("textbox", { name: "Rename" }), " x");
+    await user.keyboard("{Escape}");
+    expect(state.headSave).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Rename: Chapter" })).toBeTruthy();
+  });
+
+  it("keeps the field open on what was typed when the save is refused", async () => {
+    state.page = editable();
+    state.headSave.mockResolvedValue(false);
+    state.headProblem = { field: "name", text: "Add a name" };
+    const user = userEvent.setup();
+    render(<EventPage eventId="e1" />);
+    await user.click(screen.getByRole("button", { name: "Rename: Chapter" }));
+    const field = screen.getByRole("textbox", { name: "Rename" });
+    await user.clear(field);
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("textbox", { name: "Rename" })).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe("Add a name");
+  });
+
+  it("changes where in place, and offers Add where and Add details when empty", async () => {
+    state.page = editable({
+      event: {
+        id: "e1",
+        name: "Chapter",
+        location: null,
+        description: null,
+      } as unknown as Ready["event"],
+    });
+    const user = userEvent.setup();
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByRole("button", { name: "Add details" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Add where" }));
+    await user.type(
+      screen.getByRole("textbox", { name: "Change where" }),
+      "Library{Enter}",
+    );
+    const [part, change] = state.headSave.mock.calls[0]!;
+    expect(part).toBe("where");
+    expect(change({ location: "" })).toEqual({ location: "Library" });
+  });
+
+  it("saves the details on leaving the field, Enter making a new line", async () => {
+    state.page = editable();
+    const user = userEvent.setup();
+    render(<EventPage eventId="e1" />);
+    await user.click(screen.getByRole("button", { name: "Add details" }));
+    const field = screen.getByRole("textbox", { name: "Edit details" });
+    await user.type(field, "Bring dues.{Enter}Wear the pin.");
+    expect(state.headSave).not.toHaveBeenCalled();
+    await user.tab();
+    const [part, change] = state.headSave.mock.calls[0]!;
+    expect(part).toBe("details");
+    expect(change({ description: "" })).toEqual({
+      description: "Bring dues.\nWear the pin.",
+    });
+  });
+
+  it("opens When's controls under the when, and saves the picked shape with Save", async () => {
+    state.page = editable();
+    state.headDraft = {
+      name: "Chapter",
+      date: "2030-12-06",
+      endDate: "2030-12-06",
+      startTime: "18:48",
+      endTime: "19:48",
+      allDay: false,
+      timeTbd: false,
+      lastDay: null,
+    };
+    const user = userEvent.setup();
+    render(<EventPage eventId="e1" />);
+    await user.click(
+      screen.getByRole("button", {
+        name: "Change when: Sunday, December 6 · 6:48 – 7:48 PM",
+      }),
+    );
+    const panel = screen.getByRole("dialog", { name: "When" });
+    expect(within(panel).getByRole("button", { name: /^Day/ })).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: /^Starts/ })).toBeTruthy();
+    await user.click(within(panel).getByRole("button", { name: "Save" }));
+    const [part, change] = state.headSave.mock.calls[0]!;
+    expect(part).toBe("when");
+    expect(change({})).toMatchObject({ startTime: "18:48", endTime: "19:48" });
+    expect(screen.queryByRole("dialog", { name: "When" })).toBeNull();
+  });
+
+  it("sends only When's own fields, over the event as it stands when saved", async () => {
+    state.page = editable();
+    state.headDraft = {
+      name: "Chapter",
+      location: "Third Floor Lounge",
+      date: "2030-12-06",
+      endDate: "2030-12-06",
+      startTime: "18:48",
+      endTime: "19:48",
+      allDay: false,
+      timeTbd: false,
+      lastDay: null,
+    };
+    const user = userEvent.setup();
+    render(<EventPage eventId="e1" />);
+    await user.click(screen.getByRole("button", { name: /^Change when/ }));
+    await user.click(
+      within(screen.getByRole("dialog", { name: "When" })).getByRole("button", {
+        name: "Save",
+      }),
+    );
+    const [, change] = state.headSave.mock.calls[0]!;
+    // Someone renamed it and moved it while the panel was open: those stay.
+    expect(
+      change({ name: "Renamed", location: "Library", startTime: "09:00" }),
+    ).toMatchObject({
+      name: "Renamed",
+      location: "Library",
+      startTime: "18:48",
+      endTime: "19:48",
+    });
+  });
+
+  it("keeps a refused field open without pulling focus back from where the person went", async () => {
+    state.page = editable();
+    state.headSave.mockResolvedValue(false);
+    state.headProblem = { field: "where", text: "That change wasn't saved. Try again." };
+    const user = userEvent.setup();
+    render(<EventPage eventId="e1" />);
+    await user.click(
+      screen.getByRole("button", { name: "Change where: Third Floor Lounge" }),
+    );
+    await user.type(screen.getByRole("textbox", { name: "Change where" }), " B");
+    await user.click(screen.getByRole("button", { name: "Add details" }));
+    await waitFor(() => expect(state.headSave).toHaveBeenCalled());
+    const where = screen.getByRole("textbox", { name: "Change where" });
+    expect(where).toHaveProperty("value", "Third Floor Lounge B");
+    expect(document.activeElement).not.toBe(where);
+  });
+
+  it("reads as a member's while writes are held, with a greyed Edit that says why", () => {
+    state.page = editable();
+    state.hold = "Billing needs attention";
+    render(<EventPage eventId="e1" />);
+    expect(screen.queryByRole("button", { name: /^Rename/ })).toBeNull();
+    const edit = screen.getByRole("button", { name: /^Edit/ });
+    expect(edit.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("leaves the when as it was on Escape", async () => {
+    state.page = editable();
+    state.headDraft = {
+      name: "Chapter",
+      date: "2030-12-06",
+      endDate: "2030-12-06",
+      startTime: "18:48",
+      endTime: "19:48",
+      allDay: false,
+      timeTbd: false,
+      lastDay: null,
+    };
+    const user = userEvent.setup();
+    render(<EventPage eventId="e1" />);
+    await user.click(screen.getByRole("button", { name: /^Change when/ }));
+    expect(screen.getByRole("dialog", { name: "When" })).toBeTruthy();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "When" })).toBeNull();
+    expect(state.headSave).not.toHaveBeenCalled();
+  });
+});
+
 describe("the agenda in its own tab (Paul, 2026-12-14)", () => {
   afterEach(() => {
     state.agenda = { visible: false };
@@ -899,5 +1159,39 @@ describe("the agenda in its own tab (Paul, 2026-12-14)", () => {
     expect(within(panel).getByText("New business")).toBeTruthy();
     // The tab names it, so the panel doesn't say Agenda again.
     expect(within(panel).queryByRole("heading", { name: "Agenda" })).toBeNull();
+  });
+});
+
+// Paul, 2026-12-16: "I'd like to be able to open events in the sidebar next
+// to the main calendar page" (#8138).
+describe("beside Calendar's list (#8138)", () => {
+  it("has an expand to its own page and an X, and no back arrow", async () => {
+    state.page = ready();
+    state.params = new URLSearchParams("day=2026-12-06&event=e1");
+    render(<EventPage eventId="e1" side />);
+    expect(screen.queryByRole("button", { name: /^Back/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Full page" }));
+    expect(state.push).toHaveBeenLastCalledWith("/events?event=e1&full=1");
+    await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
+    // Closing keeps the list's day.
+    expect(state.push).toHaveBeenLastCalledWith("/events?day=2026-12-06");
+  });
+
+  it("takes the list's place in a narrow window, with a back arrow to it", async () => {
+    state.page = ready();
+    state.params = new URLSearchParams("event=e1");
+    render(<EventPage eventId="e1" side narrow />);
+    expect(screen.queryByRole("button", { name: "Full page" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Calendar/ }));
+    expect(state.push).toHaveBeenLastCalledWith("/events");
+  });
+
+  it("stacks the head: who came goes under where, not at its right", () => {
+    state.page = ready({ phase: "past", cameLine: "9 of 11 came" });
+    render(<EventPage eventId="e1" side />);
+    expect(screen.getByText(/9 of 11 came/)).toHaveClass("fr:text-label");
+    cleanup();
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("9 of 11 came")).toHaveClass("fr:text-body");
   });
 });

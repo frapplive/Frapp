@@ -197,10 +197,47 @@ describe("the start card", () => {
     authorName: null,
   };
 
+  /** Minutes nobody started are one quiet line until it is pressed. */
+  function showOpened(next: MinutesNotYetState) {
+    const shown = show(next);
+    fireEvent.click(
+      screen.getByRole("button", { name: MINUTES_NOT_YET_COPY.takeNotes }),
+    );
+    return shown;
+  }
+
+  it("is one quiet line until pressed, then the card with its box ready (Paul, 2026-12-16)", () => {
+    show(start);
+    expect(
+      screen.queryByPlaceholderText(MINUTES_NOT_YET_COPY.notesPlaceholder),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Draft the minutes" })).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: MINUTES_NOT_YET_COPY.takeNotes }),
+    );
+    const box = screen.getByPlaceholderText(MINUTES_NOT_YET_COPY.notesPlaceholder);
+    expect(document.activeElement).toBe(box);
+  });
+
+  it("opens straight on the card for minutes already started, or a note-taker", () => {
+    const { unmount } = show({ ...start, meetingId: "m1" });
+    expect(
+      screen.getByPlaceholderText(MINUTES_NOT_YET_COPY.notesPlaceholder),
+    ).toBeTruthy();
+    unmount();
+    show({ ...start, role: "note_taker", authorName: "Tess Vaughn" });
+    expect(
+      screen.getByPlaceholderText(MINUTES_NOT_YET_COPY.notesPlaceholder),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: MINUTES_NOT_YET_COPY.takeNotes }),
+    ).toBeNull();
+  });
+
   it("keeps Draft the minutes grey until there are notes", async () => {
     const empty = card();
     state.card = empty;
-    const { unmount } = show(start);
+    const { unmount } = showOpened(start);
     const draft = screen.getByRole("button", { name: "Draft the minutes" });
     expect(draft.getAttribute("aria-disabled")).toBe("true");
     await userEvent.click(draft);
@@ -209,7 +246,7 @@ describe("the start card", () => {
 
     const filled = card({ notes: "Formal moves", canDraft: true });
     state.card = filled;
-    show(start);
+    showOpened(start);
     const ready = screen.getByRole("button", { name: "Draft the minutes" });
     expect(ready.getAttribute("aria-disabled")).toBeNull();
     await userEvent.click(ready);
@@ -219,7 +256,7 @@ describe("the start card", () => {
   it("hands what is typed to the card, and says where the save is", async () => {
     const typing = card({ saveStatus: "saved" });
     state.card = typing;
-    show(start);
+    showOpened(start);
     const box = screen.getByPlaceholderText(MINUTES_NOT_YET_COPY.notesPlaceholder);
     await userEvent.type(box, "F");
     expect(typing.change).toHaveBeenCalledWith("F");
@@ -229,7 +266,7 @@ describe("the start card", () => {
   it("starts the minutes and opens the editor for Own notes only", async () => {
     const byHand = card();
     state.card = byHand;
-    show(start);
+    showOpened(start);
     await userEvent.click(screen.getByRole("button", { name: "Own notes only" }));
     expect(byHand.byHand).toHaveBeenCalled();
     expect(state.pushHref).toHaveBeenCalledWith("/events?minutes=m9");
@@ -237,7 +274,7 @@ describe("the start card", () => {
 
   it("offers Upload a meeting transcript, and names the note-takers", () => {
     state.card = card({ noteTakersLine: "You and Tess Vaughn" });
-    show(start);
+    showOpened(start);
     expect(
       screen.getByRole("button", { name: "Upload a meeting transcript" }),
     ).toBeTruthy();
@@ -249,7 +286,7 @@ describe("the start card", () => {
   it("hands a picked transcript's words to the card, cleaned of its timings (#8045)", async () => {
     const taking = card();
     state.card = taking;
-    show(start);
+    showOpened(start);
     const vtt = "WEBVTT\n\n1\n00:00:01.000 --> 00:00:03.000\n<v Tess>Call to order\n";
     fireEvent.change(screen.getByTestId("transcript-file"), {
       target: { files: [new File([vtt], "call.vtt", { type: "text/vtt" })] },
@@ -262,18 +299,18 @@ describe("the start card", () => {
   it("says where a recording the phone made stands, and why it failed (#8045)", () => {
     state.card = card({ meetingId: "m1" });
     state.recording = { status: "transcribing" };
-    const { unmount } = show(start);
+    const { unmount } = showOpened(start);
     expect(screen.getByText(/Drafting minutes/)).toBeTruthy();
     unmount();
     state.recording = { status: "failed", failure_message: "The audio couldn't be read." };
-    show(start);
+    showOpened(start);
     expect(screen.getByText("The audio couldn't be read.")).toBeTruthy();
   });
 
   it("refuses a file it can't read as a transcript, and drafts nothing", async () => {
     const taking = card();
     state.card = taking;
-    show(start);
+    showOpened(start);
     fireEvent.change(screen.getByTestId("transcript-file"), {
       target: { files: [new File(["x"], "minutes.docx")] },
     });
@@ -288,7 +325,7 @@ describe("the start card", () => {
   it("adds a note-taker from the chapter's members", async () => {
     const adding = card();
     state.card = adding;
-    show(start);
+    showOpened(start);
     await userEvent.click(screen.getByRole("button", { name: "Add a note-taker" }));
     // The viewer is never offered.
     expect(screen.queryByRole("option", { name: "Elias Brandt" })).toBeNull();
@@ -298,7 +335,7 @@ describe("the start card", () => {
 
   it("says what went wrong, and keeps the notes", () => {
     state.card = card({ notes: "Formal moves", problem: "Couldn't start the minutes" });
-    show(start);
+    showOpened(start);
     expect(screen.getByRole("alert").textContent).toBe("Couldn't start the minutes");
     expect(
       (screen.getByPlaceholderText(MINUTES_NOT_YET_COPY.notesPlaceholder) as HTMLTextAreaElement)

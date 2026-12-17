@@ -20,6 +20,8 @@ export type MonthGridChip = {
   title: string;
   color: EventColor | null;
   href?: string;
+  /** Open beside Calendar (#8138): held, as a list's open row is. */
+  current?: boolean;
   /** The event's own menu on right click, and what the menu is called. */
   menu?: { entries: MenuEntries; label: string };
 };
@@ -146,7 +148,8 @@ function Cell({
           </>
         );
         const chipClass = cn(
-          "fr:relative fr:block fr:rounded-chip fr:bg-fill-hover fr:py-1 fr:pr-1.5 fr:pl-2.5 fr:text-meta fr:font-semibold fr:text-text",
+          "fr:relative fr:block fr:rounded-chip fr:py-1 fr:pr-1.5 fr:pl-2.5 fr:text-meta fr:font-semibold fr:text-text",
+          chip.current ? "fr:bg-fill-active" : "fr:bg-fill-hover",
           !cell.inMonth && "fr:opacity-disabled",
         );
         if (chip.href) {
@@ -155,6 +158,7 @@ function Cell({
               key={chip.key}
               href={chip.href}
               tabIndex={-1}
+              aria-current={chip.current ? "true" : undefined}
               className={cn(chipClass, "fr:hover:bg-fill-active")}
             >
               {body}

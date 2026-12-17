@@ -33,20 +33,25 @@ vi.mock("../calendar/calendar-page", () => ({
   // The list draws its task links, in order, inside the marked list, as
   // the real views do: Up and Down read them as drawn.
   CalendarPage: ({ hidden = false }: { hidden?: boolean }) => (
-    <div data-task-list="">
+    <div data-panel-list="">
       <p>{hidden ? "Calendar (under)" : "Calendar"}</p>
       {["t0", "t1", "t2"].map((id) => (
         <a key={id} href={`/events?view=tasks&task=${id}`}>
           {id}
         </a>
       ))}
+      <a href="/events?event=e9">e9</a>
     </div>
   ),
 }));
 vi.mock("../shell/use-window-form", () => ({
   useWindowForm: () => state.form,
 }));
-vi.mock("./event-page", () => ({ EventPage: () => <p>Event page</p> }));
+vi.mock("./event-page", () => ({
+  EventPage: ({ side = false }: { side?: boolean }) => (
+    <p>{side ? "Event beside" : "Event page"}</p>
+  ),
+}));
 vi.mock("../tasks/task-page", () => ({
   TaskPage: ({ side = false }: { side?: boolean }) => (
     <p>{side ? "Task beside" : "Task page"}</p>
@@ -54,7 +59,11 @@ vi.mock("../tasks/task-page", () => ({
 }));
 vi.mock("./event-form", () => ({
   NewEventPane: () => <p>New event form</p>,
-  EditEventPane: () => <p>Edit event form</p>,
+  EditEventPane: ({ onClose }: { onClose: () => void }) => (
+    <button type="button" onClick={onClose}>
+      Edit event form
+    </button>
+  ),
 }));
 vi.mock("../tasks/task-form", () => ({
   NewTaskPane: () => <p>New task form</p>,
@@ -89,7 +98,12 @@ describe("/events' forms", () => {
     ["new=task", OFFICER, "New task form"],
     ["new=task", ["events:create", "members:view"], "Calendar"],
     ["event=e1&edit=1", OFFICER, "Edit event form"],
-    ["event=e1&edit=1", ["events:create", "members:view"], "Event page"],
+    ["event=e1&edit=1", ["events:create", "members:view"], "Event beside"],
+    [
+      "event=e1&full=1&edit=1",
+      ["events:create", "members:view"],
+      "Event page",
+    ],
     // Whoever made the event opens its Edit too (Paul, 2026-12-16).
     [
       "event=e1&edit=1",
@@ -161,7 +175,7 @@ describe("a task beside Calendar's list", () => {
     render(
       <>
         <EventsPlace />
-        <div data-task-panel="">
+        <div data-calendar-panel="">
           <button type="button">In the panel</button>
         </div>
         <div role="status" data-state="open">
@@ -222,5 +236,67 @@ describe("a posting beside Calendar's list", () => {
     expect(state.push).toHaveBeenLastCalledWith(
       "/events?view=tasks&whose=chapter",
     );
+  });
+});
+
+// Paul, 2026-12-16: "I'd like to be able to open events in the sidebar next
+// to the main calendar page" (#8138).
+describe("an event beside Calendar's list", () => {
+  it("keeps the list and docks the event beside it", () => {
+    state.params = new URLSearchParams("event=e1");
+    state.form = "wide";
+    render(<EventsPlace />);
+    expect(screen.getByText("Calendar")).toBeTruthy();
+    expect(screen.getByText("Event beside")).toBeTruthy();
+  });
+
+  it("opens the event on its own page with full=1", () => {
+    state.params = new URLSearchParams("event=e1&full=1");
+    render(<EventsPlace />);
+    expect(screen.queryByText("Calendar")).toBeNull();
+    expect(screen.getByText("Event page")).toBeTruthy();
+  });
+
+  it("takes the list's place in a narrow window, keeping it under", () => {
+    state.params = new URLSearchParams("event=e1");
+    state.form = "narrow";
+    render(<EventsPlace />);
+    expect(screen.getByText("Calendar (under)")).toBeTruthy();
+    expect(screen.getByText("Event beside")).toBeTruthy();
+    state.form = "wide";
+  });
+
+  it("steps from a task to the event under it, and closes with Escape", () => {
+    state.params = new URLSearchParams("day=2026-12-18&task=t2");
+    state.push.mockClear();
+    state.replace.mockClear();
+    render(<EventsPlace />);
+    fireEvent.keyDown(window, { key: "ArrowDown" });
+    expect(state.replace).toHaveBeenLastCalledWith(
+      "/events?day=2026-12-18&event=e9",
+    );
+    cleanup();
+    state.params = new URLSearchParams("day=2026-12-18&event=e9");
+    render(<EventsPlace />);
+    fireEvent.keyDown(window, { key: "ArrowUp" });
+    expect(state.replace).toHaveBeenLastCalledWith(
+      "/events?day=2026-12-18&task=t2",
+    );
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(state.push).toHaveBeenLastCalledWith("/events?day=2026-12-18");
+  });
+
+  it("goes back to the panel after Edit, or to the own page it came from", () => {
+    state.permissions = OFFICER;
+    state.push.mockClear();
+    state.params = new URLSearchParams("event=e1&edit=1");
+    render(<EventsPlace />);
+    fireEvent.click(screen.getByText("Edit event form"));
+    expect(state.push).toHaveBeenLastCalledWith("/events?event=e1");
+    cleanup();
+    state.params = new URLSearchParams("event=e1&full=1&edit=1");
+    render(<EventsPlace />);
+    fireEvent.click(screen.getByText("Edit event form"));
+    expect(state.push).toHaveBeenLastCalledWith("/events?event=e1&full=1");
   });
 });

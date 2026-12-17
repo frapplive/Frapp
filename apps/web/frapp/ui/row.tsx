@@ -68,12 +68,14 @@ const rowTitleClass = (emphasis: RowEmphasis, wrap = false) =>
 /**
  * The title as the row's control, stretched over the row by its `after`, so
  * the row has one name and a trailing button is never nested inside
- * another. Its focus ring is drawn just inside the row's edge.
+ * another. Its focus ring is drawn just inside the row's edge, its corners
+ * rounded to sit inside a group's: a square ring was cut off by the group's
+ * corners on a first or last row (Paul, 2026-12-16, "Change which events?").
  */
 const rowTargetClass = (emphasis: RowEmphasis) =>
   cn(
     rowTitleClass(emphasis),
-    "fr:w-full fr:cursor-pointer fr:rounded-none fr:border-0 fr:bg-transparent fr:p-0 fr:outline-none fr:after:absolute fr:after:inset-0 fr:focus-visible:after:outline-3 fr:focus-visible:after:-outline-offset-3 fr:focus-visible:after:outline-focus",
+    "fr:w-full fr:cursor-pointer fr:rounded-none fr:border-0 fr:bg-transparent fr:p-0 fr:outline-none fr:after:absolute fr:after:inset-0 fr:focus-visible:after:outline-3 fr:focus-visible:after:-outline-offset-3 fr:focus-visible:after:rounded-tile fr:focus-visible:after:outline-focus",
   );
 
 /** What every row draws around its title: the lead, the meta line, the trailing slot. */

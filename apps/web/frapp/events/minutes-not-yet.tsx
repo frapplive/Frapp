@@ -33,6 +33,8 @@ import { growField } from "../ui/grow-field";
 import { LinkButton } from "../ui/section-header";
 import { Picker, type PickerOption } from "../ui/picker";
 import { S } from "../ui/symbol";
+import { cn } from "../ui/cn";
+import { FOCUS_CLASS, REACH_CLASS } from "../ui/focus";
 import { toast } from "../ui/toast";
 import { useTranscriptPicker } from "./transcript-upload";
 
@@ -77,6 +79,9 @@ export function MinutesNotYet({
   // catches up with them: re-keyed, or dropped for a loading pass, it would
   // lose the box's words and its focus.
   const [startedHere, setStartedHere] = useState<string | null>(null);
+  // Minutes nobody has started are one quiet line until it is pressed
+  // (Paul, 2026-12-16: "the minutes is also way too prominent").
+  const [opened, setOpened] = useState(false);
   const shown: MinutesNotYetState =
     startedHere && (state.status === "loading" || state.status === "hidden")
       ? {
@@ -125,6 +130,14 @@ export function MinutesNotYet({
     case "drafting":
       return <DraftingCard />;
     case "start":
+      if (
+        shown.role === "author" &&
+        shown.meetingId === null &&
+        !startedHere &&
+        !opened
+      ) {
+        return <TakeNotesLine onOpen={() => setOpened(true)} />;
+      }
       return (
         <StartCard
           // Keyed by whose card it is, never by the minutes' id: the id
@@ -137,9 +150,34 @@ export function MinutesNotYet({
           role={shown.role}
           authorName={shown.authorName}
           onStarted={(id) => setStartedHere(id)}
+          focusOnOpen={opened}
         />
       );
   }
+}
+
+/**
+ * Minutes nobody has started, for whoever may write them: one quiet line
+ * under the event's when and where, with their kind of symbol, as Google
+ * Calendar's event offers "Take meeting notes". A press opens the start card
+ * in its place, its box ready to type in. Nothing starts until a word is
+ * typed or a button pressed, as before.
+ */
+function TakeNotesLine({ onOpen }: { onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={cn(
+        "fr:-mx-2 fr:flex fr:w-fit fr:max-w-full fr:cursor-pointer fr:items-center fr:gap-2 fr:rounded-chip fr:border-0 fr:bg-transparent fr:px-2 fr:py-1 fr:font-sans fr:text-label fr:font-medium fr:text-text-muted fr:transition-colors fr:hover:bg-fill-hover fr:hover:text-text",
+        FOCUS_CLASS,
+        REACH_CLASS,
+      )}
+    >
+      <S.minutes aria-hidden="true" className="fr:size-icon fr:shrink-0" />
+      {COPY.takeNotes}
+    </button>
+  );
 }
 
 /** Minutes, where they stand, and at most one action (R15Meetings). */
@@ -246,12 +284,15 @@ function StartCard({
   role,
   authorName,
   onStarted,
+  focusOnOpen = false,
 }: {
   event: MinutesEvent;
   meetingId: string | null;
   role: "author" | "note_taker";
   authorName: string | null;
   onStarted: (id: string) => void;
+  /** Opened from Take meeting notes: the box takes the typing at once. */
+  focusOnOpen?: boolean;
 }) {
   const card = useMinutesStartCard({
     eventId: event.id,
@@ -298,6 +339,7 @@ function StartCard({
       <div className="fr:flex fr:flex-col fr:gap-1.5">
         <TextArea
           ref={box}
+          autoFocus={focusOnOpen}
           aria-label={COPY.notesLabel}
           placeholder={COPY.notesPlaceholder}
           value={card.notes}

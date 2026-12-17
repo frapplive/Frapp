@@ -13,6 +13,15 @@ import {
 import { CONTROL_WORDS } from "@repo/validation";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
+import {
+  FILLED_FIELD_CLASS,
+  FILLED_FOCUS_CLASS,
+  FILLED_FOCUS_WITHIN_CLASS,
+  FILLED_HOVER_CLASS,
+  FILLED_HOVER_WITHIN_CLASS,
+  FILLED_INVALID_CLASS,
+  FILLED_SHAPE_CLASS,
+} from "./filled-field";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { S } from "./symbol";
 
@@ -29,8 +38,10 @@ import { S } from "./symbol";
  * hears it once as it appears, and again on landing on the control. There is no
  * helper sentence: a label that needs one is the wrong label (P1.2).
  *
- * The focus mark of a field is its edge in the chapter's colour (R9bLeave's
- * Major, R15Calendar's search), not the white ring a button draws.
+ * A field is a filled field (`filled-field.ts`): a tint with a line under
+ * it, the line in the chapter's colour while it is typed in, not the white
+ * ring a button draws. Changed 2026-12-16 by Paul: it was an outlined box
+ * whose edge turned the chapter's colour, with a glow.
  */
 type FieldControl = {
   /** The control's id, which the label points at. */
@@ -115,9 +126,15 @@ export function Field({
   );
 }
 
-/** The corner is each field's own: round for one line (#7947), a box for several. */
-const FIELD_CLASS =
-  "fr:w-full fr:min-w-0 fr:border fr:border-field-edge fr:bg-fill-field fr:font-sans fr:text-text fr:outline-none fr:transition-colors fr:placeholder:text-text-faint fr:hover:border-control-mark fr:focus:border-accent-text fr:focus:ring-3 fr:focus:ring-accent-subtle-bg fr:disabled:cursor-default fr:disabled:opacity-disabled fr:disabled:hover:border-field-edge fr:aria-invalid:border-bad-edge";
+/** Every field's look but its size (`filled-field.ts`). */
+const FIELD_CLASS = cn(
+  "fr:w-full fr:min-w-0 fr:font-sans fr:text-text fr:outline-none fr:placeholder:text-text-faint fr:disabled:cursor-default fr:disabled:opacity-disabled",
+  FILLED_FIELD_CLASS,
+  FILLED_HOVER_CLASS,
+  FILLED_FOCUS_CLASS,
+  FILLED_INVALID_CLASS,
+  "fr:disabled:hover:border-field-edge fr:disabled:hover:bg-fill-field",
+);
 
 /**
  * What is typed starts at the one in-control inset at every size (#6706),
@@ -153,7 +170,6 @@ export function TextField({
       aria-invalid={field?.invalid ? true : undefined}
       className={cn(
         FIELD_CLASS,
-        "fr:rounded-field",
         FIELD_SIZE_CLASSES[size],
         className,
       )}
@@ -178,7 +194,7 @@ export function TextArea({
       aria-invalid={field?.invalid ? true : undefined}
       className={cn(
         FIELD_CLASS,
-        "fr:block fr:rounded-control fr:min-h-field-area fr:resize-none fr:px-control-inset fr:py-2.5 fr:text-body",
+        "fr:block fr:min-h-field-area fr:resize-none fr:px-control-inset fr:py-2.5 fr:text-body",
         className,
       )}
       {...props}
@@ -264,7 +280,12 @@ export function SearchField({
   return (
     <div
       className={cn(
-        "fr:flex fr:min-w-0 fr:items-center fr:gap-2.5 fr:rounded-field fr:border fr:bg-fill-field fr:pr-1.5 fr:transition-colors fr:focus-within:border-accent-text fr:focus-within:ring-3 fr:focus-within:ring-accent-subtle-bg fr:has-[:disabled]:opacity-disabled",
+        "fr:flex fr:min-w-0 fr:items-center fr:gap-2.5 fr:pr-1.5 fr:has-[:disabled]:opacity-disabled",
+        FILLED_SHAPE_CLASS,
+        "fr:bg-fill-field fr:transition-colors",
+        FILLED_HOVER_WITHIN_CLASS,
+        FILLED_FOCUS_WITHIN_CLASS,
+        // A search that holds words keeps the stronger line.
         value ? "fr:border-control-mark" : "fr:border-field-edge",
         SEARCH_SIZE_CLASSES[size],
         className,

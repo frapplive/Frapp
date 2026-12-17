@@ -31,11 +31,11 @@ import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { ConfirmDialog } from "./task-dialogs";
 import {
+  PANEL_MARK,
+  panelAddress,
   postingPanelAddress,
-  TASK_PANEL_MARK,
-  taskPanelAddress,
-  useCloseTaskPanel,
-} from "./task-panel";
+  useClosePanel,
+} from "../calendar/calendar-panel";
 import { TaskHeadView } from "./task-page";
 
 type Ready = Extract<PostingPageData, { status: "ready" }>;
@@ -60,7 +60,7 @@ export function PostingPage({
   const router = useRouter();
   const params = useSearchParams();
   const page = usePostingPage(postingId);
-  const back = useCloseTaskPanel();
+  const back = useClosePanel();
   const hold = usePaidWriteHold();
   const docked = !narrow;
   const ready = page.status === "ready" ? page : null;
@@ -69,7 +69,7 @@ export function PostingPage({
   const moves = usePostingMoves({
     say: (line) => toast({ line }),
     openTask: (taskId) => {
-      if (taskId) router.replace(taskPanelAddress(params, taskId));
+      if (taskId) router.replace(panelAddress(params, { kind: "task", id: taskId }));
       else back();
     },
     leave: back,
@@ -91,7 +91,7 @@ export function PostingPage({
     <Pane
       width={docked ? "side" : "fill"}
       aria-label={ready?.posting.title ?? POSTING_PAGE_WORDS.eyebrow}
-      {...{ [TASK_PANEL_MARK]: "" }}
+      {...{ [PANEL_MARK]: "" }}
     >
       <PaneHeader
         compact={docked}

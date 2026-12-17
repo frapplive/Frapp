@@ -9,6 +9,8 @@ import {
 } from "@repo/theme/tokens";
 import { SHAPE_WORDS } from "@repo/validation";
 import { useShape } from "../shape";
+import { cn } from "../ui/cn";
+import { FILLED_FIELD_CLASS } from "../ui/filled-field";
 import { RadioGroup, RadioRow } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { settingMark } from "@repo/hooks/settings-search";
@@ -52,8 +54,7 @@ function ShapePreview({ set }: { set: ShapeSetName }) {
         />
         <span
           data-part="field"
-          className="fr:h-6 fr:min-w-0 fr:flex-1 fr:border fr:border-field-edge fr:bg-fill-field"
-          style={{ borderRadius: radius.field }}
+          className={cn("fr:h-6 fr:min-w-0 fr:flex-1", FILLED_FIELD_CLASS)}
         />
       </div>
     </div>

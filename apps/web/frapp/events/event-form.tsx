@@ -22,12 +22,8 @@ import {
   eventFormWhoEditable,
   withEventFormCalendarOnly,
   withEventFormEntryRequired,
-  withEventFormTiming,
-  withEventFormDate,
-  withEventFormEnd,
   withEventFormEveryone,
   withEventFormRequired,
-  withEventFormStart,
   withEventFormType,
   withEventFormWhoAdded,
   withEventFormWhoRemoved,
@@ -69,7 +65,7 @@ import {
   type EventEditTarget,
 } from "@repo/validation";
 import { RepeatPicker } from "../calendar/repeat-picker";
-import type { EventTiming } from "@repo/validation";
+import { EventWhenControls } from "./event-when";
 import { IconButton } from "../ui/icon-button";
 import { Menu } from "../ui/menu";
 import { Picker } from "../ui/picker";
@@ -80,7 +76,6 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "../ui/button";
 import { Chip, EventDot, EVENT_COLOR_CLASSES, eventColorOf } from "../ui/chip";
 import { cn } from "../ui/cn";
-import { DateField } from "../ui/date-field";
 import { TextArea, TextField } from "../ui/field";
 import {
   FormPane,
@@ -93,7 +88,6 @@ import { PaneHeader } from "../ui/pane-header";
 import { LinkButton } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { usePointWords } from "@repo/hooks/use-point-words";
@@ -710,53 +704,7 @@ function EventFormFrame({
         </div>
       ) : null}
       <PropertyRow label={EVENT_FORM_LABELS.when} problem={problemOf("when")}>
-        <DateField
-          label={EVENT_FORM_LABELS.day}
-          value={draft.date || null}
-          onChange={(date) => update(withEventFormDate(draft, date))}
-        />
-        {draft.timeTbd ? null : draft.allDay ? (
-          <>
-            <span className="fr:text-label fr:text-text-muted">
-              {EVENT_FORM_LABELS.to}
-            </span>
-            <DateField
-              label={EVENT_FORM_LABELS.lastDay}
-              value={draft.lastDay ?? draft.date ?? null}
-              min={draft.date || undefined}
-              onChange={(lastDay) =>
-                update({
-                  ...draft,
-                  lastDay: lastDay === draft.date ? null : lastDay,
-                })
-              }
-            />
-          </>
-        ) : (
-          <>
-            <TimeField
-              label={EVENT_FORM_LABELS.starts}
-              value={draft.startTime || null}
-              onChange={(time) => update(withEventFormStart(draft, time))}
-            />
-            <span className="fr:text-label fr:text-text-muted">
-              {EVENT_FORM_LABELS.to}
-            </span>
-            <TimeField
-              label={EVENT_FORM_LABELS.ends}
-              value={draft.endTime || null}
-              anchor={draft.startTime || undefined}
-              onChange={(time) => update(withEventFormEnd(draft, time))}
-            />
-          </>
-        )}
-        <Picker<EventTiming>
-          label={EVENT_FORM_LABELS.timing}
-          value={eventFormTiming(draft)}
-          options={TIMING_OPTIONS}
-          align="end"
-          onChange={(timing) => update(withEventFormTiming(draft, timing))}
-        />
+        <EventWhenControls draft={draft} update={update} />
       </PropertyRow>
       {/* A dated event doesn't repeat (#6098): its row isn't drawn. */}
       {eventFormDated(draft) ? null : (
@@ -877,13 +825,6 @@ function EventFormFrame({
     </FormPane>
   );
 }
-
-/** When's three shapes (#7897), today's editor's. */
-const TIMING_OPTIONS: readonly { value: EventTiming; label: string }[] = [
-  { value: "timed", label: EVENT_FORM_LABELS.timed },
-  { value: "all_day", label: EVENT_FORM_LABELS.allDay },
-  { value: "time_tbd", label: EVENT_FORM_LABELS.timeTbd },
-];
 
 /**
  * Required (#7897): one switch while everyone invited is treated alike, and

@@ -83,7 +83,11 @@ export type EventDetail = components["schemas"]["EventDetailResponseDto"];
 
 export const EVENT_PAGE_WORDS = {
   back: "Calendar",
+  /** The side panel's name while the event reads (#8138). */
+  eyebrow: "Event",
   edit: "Edit",
+  /** The side panel's expand (#8138): the event on its own page. */
+  fullPage: "Full page",
   loading: "Loading the event",
   cantLoad: "Couldn't load this event",
   gone: "This event isn't available. It may have been deleted, or it isn't for you.",

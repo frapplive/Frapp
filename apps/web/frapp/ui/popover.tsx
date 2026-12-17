@@ -108,6 +108,7 @@ export function Popover({
   className,
   onInteractOutside,
   onCloseAutoFocus,
+  onEscapeKeyDown,
   children,
 }: {
   /** The button that opens it. It must take a ref and spread its props. */
@@ -135,6 +136,8 @@ export function Popover({
    * popover has no button, so it says where the focus goes instead.
    */
   onCloseAutoFocus?: (event: Event) => void;
+  /** Escape, before it closes: a panel that saves as it closes skips it then. */
+  onEscapeKeyDown?: (event: globalThis.KeyboardEvent) => void;
   children: ReactNode;
 }) {
   const host = useLayerHost();
@@ -156,6 +159,7 @@ export function Popover({
           aria-label={label}
           onInteractOutside={onInteractOutside}
           onCloseAutoFocus={onCloseAutoFocus}
+          onEscapeKeyDown={onEscapeKeyDown}
           onKeyDown={holdTab}
           className={cn(
             FLOAT_SURFACE_CLASS,

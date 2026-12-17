@@ -69,6 +69,22 @@ const pointWords = vi.hoisted(() => ({
   current: { point: "point", points: "points" },
 }));
 // Start minutes is `minutes-start.spec.tsx`'s; it doesn't show here.
+// The head's in-place editing is `event-page.spec.tsx`'s; it reads nothing
+// here, so the page draws the head as a member reads it.
+vi.mock("@repo/hooks/event-head-edit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/event-head-edit")>()),
+  useEventHeadEdit: () => ({
+    ready: false,
+    draft: null,
+    problem: null,
+    pending: null,
+    asking: null,
+    save: async () => false,
+    answer: () => undefined,
+    cancel: () => undefined,
+    clearProblem: () => undefined,
+  }),
+}));
 vi.mock("./minutes-start", () => ({
   useMinutesStartButton: () => ({ shown: false, node: null }),
 }));
@@ -264,7 +280,7 @@ const page: Ready = {
   canTakeAttendance: false,
   attendanceAction: null,
   attendanceComplete: false,
-  cameLine: null,
+  cameLine: "43 of 50 came",
   startNow: null,
   live: null,
   excuses: null,
@@ -1055,7 +1071,7 @@ describe("the reader's own draft under the tabs (3B7)", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: /^More/ }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Edit event" }));
-    expect(state.routerPush).toHaveBeenCalledWith("/events?event=e1&edit=1");
+    expect(state.routerPush).toHaveBeenCalledWith("/events?event=e1&edit=1&full=1");
     state.page = page;
   });
 

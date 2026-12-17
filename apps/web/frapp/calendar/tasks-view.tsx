@@ -32,7 +32,7 @@ import {
   usePostingPanelHref,
   useTaskPanel,
   useTaskPanelHref,
-} from "../tasks/task-panel";
+} from "./calendar-panel";
 import { taskPagePath } from "../tasks/task-paths";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";

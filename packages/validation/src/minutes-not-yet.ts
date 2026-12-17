@@ -18,6 +18,11 @@ const DRAFT_NOT_POSTED = NOT_POSTED_YET;
 
 export const MINUTES_NOT_YET_COPY = {
   heading: "Minutes",
+  /**
+   * The quiet line that opens the start card on an event nobody has started
+   * minutes for (Paul, 2026-12-16: the card was "way too prominent").
+   */
+  takeNotes: "Take meeting notes",
   /** The event page's row, and the phone's draft bar's line under Draft. */
   notPosted: NOT_POSTED_YET,
   ask: "Ask for them",
