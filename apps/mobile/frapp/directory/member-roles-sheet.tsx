@@ -84,15 +84,10 @@ export function MemberRolesSheet({
       open={open}
       onClose={close}
       title={MEMBER_ROLES_WORDS.title}
-      label={`${MEMBER_ROLES_WORDS.title}: ${name}`}
+      meta={name || undefined}
       height={finds ? "tall" : "fit"}
     >
       <View style={styles.body}>
-        {name ? (
-          <Text style={styles.line} numberOfLines={1}>
-            {name}
-          </Text>
-        ) : null}
         {finds ? (
           <SearchField
             value={query}
@@ -129,12 +124,7 @@ export function MemberRolesSheet({
 }
 
 const styles = StyleSheet.create({
-  body: {
-    gap: space[1],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
-  },
-  line: { ...text("meta"), color: color.textMuted, paddingBottom: space[1] },
+  body: { gap: space[1], paddingBottom: space[2] },
   locked: {
     flexDirection: "row",
     alignItems: "center",

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import {
   BLOCK_CONFIRM_LABEL,
   BLOCK_FAILURE_BODY,
@@ -36,7 +36,7 @@ import {
   CONTROL_WORDS,
   type ChatTimeoutDurationKey,
 } from "@repo/validation";
-import { color, size, space, text } from "../theme";
+import { color, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
@@ -99,16 +99,45 @@ export function TimeOutSheet({
 
   return (
     <Sheet
-      scrolls={false}
       open={target !== null}
       onClose={close}
       title={CHAT_TIMEOUT_COPY.title(name)}
+      changed={duration !== "1h" || reason !== ""}
+      commit={{
+        label: CHAT_TIMEOUT_COPY.commit,
+        unmet: allowed ? null : CHAT_TIMEOUT_COPY.outOfReach,
+        pending: timeOut.isPending,
+        onPress: () => {
+          if (!memberId || !allowed) return;
+          setFailure(null);
+          void run(
+            timeOut.mutateAsync({ memberId, duration, reason }),
+            CHAT_TIMEOUT_COPY.failed,
+            CHAT_TIMEOUT_COPY.done(name),
+          );
+        },
+      }}
+      options={
+        running && allowed ? (
+          <Button
+            variant="quiet"
+            size="base"
+            label={CHAT_TIMEOUT_COPY.lift}
+            pending={lift.isPending}
+            onPress={() => {
+              if (!memberId) return;
+              setFailure(null);
+              void run(
+                lift.mutateAsync({ memberId }),
+                CHAT_TIMEOUT_COPY.liftFailed,
+                CHAT_TIMEOUT_COPY.lifted(name),
+              );
+            }}
+          />
+        ) : null
+      }
     >
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        contentContainerStyle={styles.body}
-      >
+      <View style={styles.body}>
         <Text style={styles.line}>{CHAT_TIMEOUT_COPY.effect}</Text>
         {running ? <Text style={styles.strong}>{running}</Text> : null}
         {member && !allowed ? (
@@ -140,40 +169,7 @@ export function TimeOutSheet({
             {failure}
           </Text>
         ) : null}
-        <View style={styles.actions}>
-          {running && allowed ? (
-            <Button
-              variant="quiet"
-              label={CHAT_TIMEOUT_COPY.lift}
-              pending={lift.isPending}
-              onPress={() => {
-                if (!memberId) return;
-                setFailure(null);
-                void run(
-                  lift.mutateAsync({ memberId }),
-                  CHAT_TIMEOUT_COPY.liftFailed,
-                  CHAT_TIMEOUT_COPY.lifted(name),
-                );
-              }}
-            />
-          ) : null}
-          <Button
-            variant="main"
-            label={CHAT_TIMEOUT_COPY.commit}
-            unmet={allowed ? null : CHAT_TIMEOUT_COPY.outOfReach}
-            pending={timeOut.isPending}
-            onPress={() => {
-              if (!memberId || !allowed) return;
-              setFailure(null);
-              void run(
-                timeOut.mutateAsync({ memberId, duration, reason }),
-                CHAT_TIMEOUT_COPY.failed,
-                CHAT_TIMEOUT_COPY.done(name),
-              );
-            }}
-          />
-        </View>
-      </ScrollView>
+      </View>
     </Sheet>
   );
 }
@@ -211,10 +207,11 @@ export function MuteSheet({
   const openedKey = target
     ? `${target.userId}:${target.channel?.id ?? ""}`
     : null;
+  const openingScope: MuteScope = target?.channel ? "channel" : "everywhere";
   const [openedFor, setOpenedFor] = useState(openedKey);
   if (openedKey !== openedFor) {
     setOpenedFor(openedKey);
-    setScope(target?.channel ? "channel" : "everywhere");
+    setScope(openingScope);
     setReason("");
     setFailure(null);
   }
@@ -239,16 +236,49 @@ export function MuteSheet({
 
   return (
     <Sheet
-      scrolls={false}
       open={target !== null}
       onClose={close}
       title={CHAT_MUTE_COPY.title(name, whereName)}
+      changed={reason !== "" || scope !== openingScope}
+      commit={{
+        label: CHAT_MUTE_COPY.commit,
+        unmet: allowed ? null : CHAT_MUTE_COPY.outOfReach,
+        pending: mute.isPending,
+        onPress: () => {
+          if (!memberId || !allowed) return;
+          setFailure(null);
+          void run(
+            mute.mutateAsync({
+              memberId,
+              channelId: where?.id ?? null,
+              reason,
+            }),
+            CHAT_MUTE_COPY.failed,
+            CHAT_MUTE_COPY.done(name, whereName),
+          );
+        },
+      }}
+      options={
+        current && allowed ? (
+          <Button
+            variant="quiet"
+            size="base"
+            label={CHAT_MUTE_COPY.unmute(whereName)}
+            pending={unmute.isPending}
+            onPress={() => {
+              if (!memberId) return;
+              setFailure(null);
+              void run(
+                unmute.mutateAsync({ memberId, channelId: where?.id ?? null }),
+                CHAT_MUTE_COPY.unmuteFailed,
+                CHAT_MUTE_COPY.undone(name, whereName),
+              );
+            }}
+          />
+        ) : null
+      }
     >
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        contentContainerStyle={styles.body}
-      >
+      <View style={styles.body}>
         <Text style={styles.line}>{CHAT_MUTE_COPY.effect(whereName)}</Text>
         {current ? (
           <Text style={styles.strong}>
@@ -286,44 +316,7 @@ export function MuteSheet({
             {failure}
           </Text>
         ) : null}
-        <View style={styles.actions}>
-          {current && allowed ? (
-            <Button
-              variant="quiet"
-              label={CHAT_MUTE_COPY.unmute(whereName)}
-              pending={unmute.isPending}
-              onPress={() => {
-                if (!memberId) return;
-                setFailure(null);
-                void run(
-                  unmute.mutateAsync({ memberId, channelId: where?.id ?? null }),
-                  CHAT_MUTE_COPY.unmuteFailed,
-                  CHAT_MUTE_COPY.undone(name, whereName),
-                );
-              }}
-            />
-          ) : null}
-          <Button
-            variant="main"
-            label={CHAT_MUTE_COPY.commit}
-            unmet={allowed ? null : CHAT_MUTE_COPY.outOfReach}
-            pending={mute.isPending}
-            onPress={() => {
-              if (!memberId || !allowed) return;
-              setFailure(null);
-              void run(
-                mute.mutateAsync({
-                  memberId,
-                  channelId: where?.id ?? null,
-                  reason,
-                }),
-                CHAT_MUTE_COPY.failed,
-                CHAT_MUTE_COPY.done(name, whereName),
-              );
-            }}
-          />
-        </View>
-      </ScrollView>
+      </View>
     </Sheet>
   );
 }
@@ -420,8 +413,7 @@ export function AskFirst({
   const ask = useAskFirst({
     ...write,
     onClose,
-    say: (title, why) =>
-      toast({ line: why ? toastLine(title, why) : title }),
+    say: (title, why) => toast({ line: why ? toastLine(title, why) : title }),
   });
   return (
     <Dialog
@@ -451,13 +443,8 @@ export function AskFirst({
 }
 
 const styles = StyleSheet.create({
-  body: {
-    gap: space[3],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
-  },
+  body: { gap: space[3], paddingBottom: space[2] },
   line: { ...text("body"), color: color.textMuted },
   strong: { ...text("body", "semibold"), color: color.text },
   failure: { ...text("meta"), color: color.bad },
-  actions: { flexDirection: "row", justifyContent: "flex-end", gap: space[2] },
 });

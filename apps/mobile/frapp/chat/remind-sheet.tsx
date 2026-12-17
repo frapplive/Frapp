@@ -8,13 +8,8 @@ import {
   messageReminderPresetTime,
   reminderEntryToDate,
 } from "@repo/hooks/use-message-reminders";
-import {
-  CONTROL_WORDS,
-  MESSAGE_MENU_WORDS,
-  REMINDER_WORDS,
-} from "@repo/validation";
-import { size, space } from "../theme";
-import { Button } from "../ui/button";
+import { MESSAGE_MENU_WORDS, REMINDER_WORDS } from "@repo/validation";
+import { space } from "../theme";
 import { DateField, TimeField } from "../ui/date-field";
 import { Field } from "../ui/field";
 import { type MenuEntry, MenuSheet } from "../ui/menu";
@@ -80,12 +75,8 @@ export function RemindSheet({
   onClose: () => void;
   onPick: (at: Date) => void;
 }) {
-  return (
-    <Sheet open={open} onClose={onClose} title={REMINDER_WORDS.title}>
-      {/* Mounted while open, so each opening starts from tomorrow morning. */}
-      {open ? <RemindForm onClose={onClose} onPick={onPick} /> : null}
-    </Sheet>
-  );
+  // Mounted while open, so each opening starts from tomorrow morning.
+  return open ? <RemindForm onClose={onClose} onPick={onPick} /> : null;
 }
 
 function RemindForm({
@@ -96,9 +87,8 @@ function RemindForm({
   onPick: (at: Date) => void;
 }) {
   const [opened] = useState(() => new Date());
-  const [day, setDay] = useState<string | null>(() =>
-    addIsoDays(localIsoDate(opened), 1),
-  );
+  const start = addIsoDays(localIsoDate(opened), 1);
+  const [day, setDay] = useState<string | null>(start);
   const [time, setTime] = useState<string | null>("09:00");
   const [problem, setProblem] = useState<string | null>(null);
   const set = () => {
@@ -109,7 +99,17 @@ function RemindForm({
     else onPick(at);
   };
   return (
-    <View style={styles.form}>
+    <Sheet
+      open
+      onClose={onClose}
+      title={REMINDER_WORDS.title}
+      changed={day !== start || time !== "09:00"}
+      commit={{
+        label: REMINDER_WORDS.set,
+        unmet: day && time ? null : REMINDER_WORDS.needsBoth,
+        onPress: set,
+      }}
+    >
       <View style={styles.fields}>
         <Field label={REMINDER_WORDS.day} error={problem}>
           <DateField
@@ -138,26 +138,15 @@ function RemindForm({
           />
         </Field>
       </View>
-      <View style={styles.actions}>
-        <Button size="base" label={CONTROL_WORDS.cancel} onPress={onClose} />
-        <Button
-          size="base"
-          variant="main"
-          label={REMINDER_WORDS.set}
-          unmet={day && time ? null : REMINDER_WORDS.needsBoth}
-          onPress={set}
-        />
-      </View>
-    </View>
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  form: {
+  fields: {
+    flexDirection: "row",
+    flexWrap: "wrap",
     gap: space[4],
-    paddingHorizontal: size.screenInset,
     paddingBottom: space[2],
   },
-  fields: { flexDirection: "row", flexWrap: "wrap", gap: space[4] },
-  actions: { flexDirection: "row", justifyContent: "flex-end", gap: space[2] },
 });

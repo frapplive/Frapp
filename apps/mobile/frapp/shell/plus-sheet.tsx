@@ -73,7 +73,14 @@ export function PlusSheet({
   const openAction = (key: NewActionKey) => go(newActionPath(key));
 
   return (
-    <Sheet open={open} onClose={onClose} label={PLUS_SHEET_WORDS.title}>
+    // The grid pads itself to the sheet's edge, so the sheet adds none; the
+    // ask line carries the same inset.
+    <Sheet
+      open={open}
+      onClose={onClose}
+      label={PLUS_SHEET_WORDS.title}
+      edge="flush"
+    >
       <View style={styles.body}>
         {mayAsk ? (
           <Pressable
@@ -102,8 +109,9 @@ export function PlusSheet({
 }
 
 const styles = StyleSheet.create({
-  body: { gap: space[5], paddingHorizontal: size.screenInset },
+  body: { gap: space[5] },
   ask: {
+    marginHorizontal: size.screenInset,
     flexDirection: "row",
     alignItems: "center",
     gap: space[2.5],

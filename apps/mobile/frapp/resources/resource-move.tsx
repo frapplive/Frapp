@@ -10,7 +10,7 @@ import {
   moveResourceTitle,
   useMoveResource,
 } from "@repo/hooks/use-resource-dialogs";
-import { color, size, space, text } from "../theme";
+import { color, space, text } from "../theme";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
 import { Group, Row } from "../ui/row";
@@ -67,14 +67,15 @@ function MoveList({
   onClose: () => void;
   onMoved?: () => void;
 }) {
-  const { query, setQuery, error, nowhere, shown, meta, pick } = useMoveResource({
-    files,
-    data,
-    onClose,
-    onMoved,
-    move: useMoveDocuments(),
-    toasts: RESOURCE_TOASTS,
-  });
+  const { query, setQuery, error, nowhere, shown, meta, pick } =
+    useMoveResource({
+      files,
+      data,
+      onClose,
+      onMoved,
+      move: useMoveDocuments(),
+      toasts: RESOURCE_TOASTS,
+    });
 
   if (nowhere) {
     return <EmptyLine line={RESOURCES_WORDS.nowhereToMove} />;
@@ -122,6 +123,6 @@ function MoveList({
 
 const styles = StyleSheet.create({
   body: { gap: space[3] },
-  inset: { paddingHorizontal: size.screenInset, gap: space[2] },
+  inset: { gap: space[2] },
   failure: { ...text("meta"), color: color.bad },
 });

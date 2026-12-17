@@ -16,7 +16,7 @@ import {
   type EventPageExcuse,
   type EventPageMyExcuse,
 } from "@repo/hooks/event-page";
-import { CONTROL_WORDS, EVENT_EXCUSE_REASON_MAX } from "@repo/validation";
+import { EVENT_EXCUSE_REASON_MAX } from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Face } from "../ui/face";
@@ -156,9 +156,9 @@ export function MyExcuse({
 /**
  * Ask to be excused as a sheet over the event (R15Calendar, "Asking to be
  * excused on the phone"), web's `AskExcuseDialog`: the event and its time
- * under the title, the reason, and Cancel and Send, Send grey until there is
- * a reason. The same sheet changes a sent excuse (`editing`), with Save.
- * What was typed is kept while it is closed.
+ * under the title, the reason, and Send at its foot, grey until there is a
+ * reason. The same sheet changes a sent excuse (`editing`), with Save.
+ * What was typed is kept while it is closed, so closing asks nothing.
  */
 export function AskExcuseSheet({
   eventId,
@@ -198,14 +198,22 @@ export function AskExcuseSheet({
   };
 
   return (
-    <Sheet open={open} onClose={close} label={title} height="fit">
+    <Sheet
+      open={open}
+      onClose={close}
+      title={title}
+      meta={subtitle}
+      height="fit"
+      // The reason lives in `useAskExcuse` and survives the close.
+      changed={false}
+      commit={{
+        label: ask.submitLabel,
+        unmet: trimmed ? null : EVENT_PAGE_WORDS.askUnmet,
+        pending: write.isPending,
+        onPress: submit,
+      }}
+    >
       <View style={styles.sheet}>
-        <View style={styles.sheetHead}>
-          <Text accessibilityRole="header" style={styles.sheetTitle}>
-            {title}
-          </Text>
-          <Text style={styles.meta}>{subtitle}</Text>
-        </View>
         <TextArea
           value={ask.reason}
           autoFocus
@@ -219,20 +227,6 @@ export function AskExcuseSheet({
             {ask.problem}
           </Text>
         ) : null}
-        <View style={styles.sheetActions}>
-          <Button
-            variant="quiet"
-            label={CONTROL_WORDS.cancel}
-            onPress={close}
-          />
-          <Button
-            variant="main"
-            label={ask.submitLabel}
-            unmet={trimmed ? null : EVENT_PAGE_WORDS.askUnmet}
-            pending={write.isPending}
-            onPress={submit}
-          />
-        </View>
       </View>
     </Sheet>
   );
@@ -259,17 +253,6 @@ const styles = StyleSheet.create({
   reason: { ...text("label"), color: color.text },
   meta: { ...text("meta"), color: color.textMuted },
   actions: { flexDirection: "row", gap: space[2], marginTop: space[2] },
-  sheet: {
-    gap: space[3],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
-  },
-  sheetHead: { gap: space[1] },
-  sheetTitle: { ...text("title"), color: color.text },
+  sheet: { gap: space[3], paddingBottom: space[2] },
   problem: { ...text("meta"), color: color.bad },
-  sheetActions: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    gap: space[2],
-  },
 });

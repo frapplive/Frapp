@@ -4,7 +4,7 @@ import { usePickableRoles, useSetPickedRole } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { MORE_CARD_WORDS } from "@repo/validation";
-import { size, space } from "../theme";
+import { space } from "../theme";
 import { Checkbox } from "../ui/checkbox";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
@@ -73,9 +73,5 @@ export function PickRolesSheet({
 }
 
 const styles = StyleSheet.create({
-  body: {
-    gap: space[1],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
-  },
+  body: { gap: space[1], paddingBottom: space[2] },
 });

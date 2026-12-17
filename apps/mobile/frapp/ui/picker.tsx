@@ -207,6 +207,7 @@ export function Picker<T extends string>({
       </Beside>
       <Sheet
         scrolls={false}
+        edge="flush"
         open={open}
         onClose={() => setOpen(false)}
         title={label}
@@ -274,8 +275,11 @@ export function PickerList<T extends string>({
       </Pressable>
     );
   };
-  if (beside) {
-    // Eight rows at most, so a plain list: nothing to scroll or search.
+  if (beside || !searches) {
+    // Eight rows at most, so a plain list: nothing to search, and nothing
+    // for a list of its own to scroll. In a sheet the sheet scrolls it, and
+    // a virtualized list inside the sheet's scroll view is one React Native
+    // refuses (#8192).
     return <View accessibilityRole="radiogroup">{options.map(row)}</View>;
   }
   return (

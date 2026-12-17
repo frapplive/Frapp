@@ -1307,6 +1307,7 @@ export function Layers({ say }: { say: Say }) {
         open={plus}
         onClose={() => setPlus(false)}
         label={PHONE_WORDS.plus}
+        edge="flush"
       >
         <QuickActions actions={quick} />
       </Sheet>

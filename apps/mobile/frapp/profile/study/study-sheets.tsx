@@ -10,7 +10,7 @@ import {
   locationSettingsPath,
   turnOnLocationStep,
 } from "@/lib/study/location-settings-path";
-import { color, size, space, text } from "../../theme";
+import { color, space, text } from "../../theme";
 import { Button } from "../../ui/button";
 import { PickerList, type PickerOption } from "../../ui/picker";
 import { Sheet } from "../../ui/sheet";
@@ -54,6 +54,7 @@ export function ZoneSheet({
   return (
     <Sheet
       scrolls={false}
+      edge="flush"
       open={open}
       onClose={onClose}
       title={STUDY_WORDS.zone}
@@ -80,6 +81,7 @@ export function ZoneSheet({
  * branch opens it and spells out the path (`locationSettingsPath`, which
  * differs by OS and iOS version). The web build has no Settings to open: the
  * line says to allow the site in the browser, and there is no button.
+ * The way on is the sheet's commit, with Not now beside it.
  */
 export function PrimerSheet({
   open,
@@ -94,8 +96,32 @@ export function PrimerSheet({
 }) {
   const words = usePointWords();
   const settingsPath = locationSettingsPath();
+  const notNow = (
+    <Button size="base" label={STUDY_WORDS.primerNotNow} onPress={onClose} />
+  );
+  const commit = canAskAgain
+    ? { label: STUDY_WORDS.primerContinue, onPress: onAllow }
+    : settingsPath !== null
+      ? {
+          label: STUDY_WORDS.primerOpenSettings,
+          onPress: () => {
+            // Closed first: the member comes back from Settings to Start,
+            // not to a sheet still saying location is off.
+            onClose();
+            Linking.openSettings().catch(() => {
+              // The line above says where to go.
+            });
+          },
+        }
+      : undefined;
   return (
-    <Sheet open={open} onClose={onClose} title={STUDY_WORDS.primerTitle}>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={STUDY_WORDS.primerTitle}
+      commit={commit}
+      options={commit ? notNow : undefined}
+    >
       <View style={styles.body}>
         <Text style={styles.copy}>{STUDY_WORDS.primerBody(words)}</Text>
         <View style={styles.points}>
@@ -107,47 +133,14 @@ export function PrimerSheet({
             {STUDY_WORDS.primerBlocked(turnOnLocationStep(settingsPath))}
           </Text>
         )}
-        <View style={styles.actions}>
-          <Button label={STUDY_WORDS.primerNotNow} onPress={onClose} />
-          {canAskAgain ? (
-            <Button
-              variant="main"
-              label={STUDY_WORDS.primerContinue}
-              onPress={onAllow}
-            />
-          ) : settingsPath !== null ? (
-            <Button
-              variant="main"
-              label={STUDY_WORDS.primerOpenSettings}
-              onPress={() => {
-                // Closed first: the member comes back from Settings to Start,
-                // not to a sheet still saying location is off.
-                onClose();
-                Linking.openSettings().catch(() => {
-                  // The line above says where to go.
-                });
-              }}
-            />
-          ) : null}
-        </View>
       </View>
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  body: {
-    gap: space[3],
-    paddingHorizontal: size.screenInset,
-    paddingTop: space[1],
-  },
+  body: { gap: space[3], paddingTop: space[1] },
   copy: { ...text("body"), color: color.text },
   points: { gap: space[1] },
   point: { ...text("meta"), color: color.textMuted },
-  actions: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    gap: space[2],
-    paddingTop: space[2],
-  },
 });

@@ -105,6 +105,6 @@ function CategoryAccess({ category }: { category: ChapterCategoryRow }) {
 }
 
 const styles = StyleSheet.create({
-  body: { paddingHorizontal: space[4], paddingBottom: space[4] },
+  body: { paddingBottom: space[4] },
   stack: { gap: space[3] },
 });

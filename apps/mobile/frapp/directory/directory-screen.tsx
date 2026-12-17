@@ -477,6 +477,7 @@ function SortPicker({
       />
       <Sheet
         scrolls={false}
+        edge="flush"
         open={open}
         onClose={() => setOpen(false)}
         title={WORDS.sortBy}
@@ -533,6 +534,7 @@ function FilterSheetButton({
       />
       <Sheet
         scrolls={false}
+        edge="flush"
         open={open}
         onClose={close}
         title={

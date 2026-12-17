@@ -26,6 +26,7 @@ import { FrappUi } from "@/frapp/ui/provider";
 import { Group, Row } from "@/frapp/ui/row";
 import { SectionHeader } from "@/frapp/ui/section-header";
 import { Choice, Tabs, ViewSwitch } from "@/frapp/ui/segments";
+import { Sheet } from "@/frapp/ui/sheet";
 import { EmptyLine, ErrorCard, SkeletonRow } from "@/frapp/ui/states";
 
 /**
@@ -108,13 +109,13 @@ describe("a sheet's one edge", () => {
       <Picker label="Role" value="r0" onChange={() => {}} options={ROLES} />,
     );
     act(() => (pressable("Role, Role 0").props.onPress as () => void)());
-    // The title's row.
+    // The title's row: the title, over its words' column.
     const title = tree!.root
       .findAllByType(Text)
       .find((node) => [node.props.children].flat().join("") === "Role")!;
-    expect(drawn(title.parent as unknown as Node).paddingHorizontal).toBe(
-      size.screenInset,
-    );
+    expect(
+      drawn(title.parent!.parent as unknown as Node).paddingHorizontal,
+    ).toBe(size.screenInset);
     // An option, and the line the search box sits in.
     expect(drawn(pressable("Role 1")).paddingHorizontal).toBe(size.screenInset);
     const search = hosts("TextInput")[0]!;
@@ -133,6 +134,36 @@ describe("a sheet's one edge", () => {
       size.controlInset,
       size.controlInset,
     ]);
+  });
+});
+
+describe("a sheet's body", () => {
+  it("starts a field, a heading, a group and an error card at the sheet's one edge (#8192)", async () => {
+    await draw(
+      <Sheet open onClose={() => {}} title="Points adjust" changed={false}>
+        <TextField value="" onChangeText={() => {}} accessibilityLabel="Why" />
+        <SectionHeader title="Members" />
+        <Group>
+          <Row title="Maya Kim" />
+        </Group>
+        <ErrorCard title="The members didn't load" />
+      </Sheet>,
+    );
+    const body = hosts("ScrollView").find(
+      (node) => node.props.testID === "sheet-body",
+    )!;
+    // The body holds the one edge, under the head's title.
+    expect(flatStyle(body.props.contentContainerStyle).paddingHorizontal).toBe(
+      size.screenInset,
+    );
+    // And nothing in it adds a second.
+    expect(drawnValues("marginHorizontal")).toEqual([0, 0]);
+    const heading = tree!.root
+      .findAllByType(Text)
+      .find((node) => [node.props.children].flat().join("") === "Members")!;
+    expect(
+      drawn(heading.parent!.parent as unknown as Node).paddingHorizontal,
+    ).toBe(0);
   });
 });
 

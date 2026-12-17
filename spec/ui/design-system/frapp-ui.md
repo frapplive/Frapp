@@ -536,10 +536,18 @@ Its main action greys the way `Button` does until it can be done.
 
 ### Sheet
 
-For one short pick or one action over what is under it, and for the plus (`QuickActions`).
-Several sections to fill in is a pushed screen, not a sheet.
-A tap outside, a drag down or Android's back closes it.
+For a pick, a short form, a thing's details, or the plus (`QuickActions`), over what is under it.
+A sheet that holds a few sections stays a sheet; a profile or a settings page is a pushed screen (Paul, 2026-12-17, #8192: "more screens means more maintenance").
 It fits what is in it, up to 85% of the screen. `height="short"` stands it at 37%, where the keyboard would be, so the thing pressed stays in view above it (a message's press and hold, R6Phones; Paul, 2026-11-29: "if this could be shorter"); `height="tall"` stands it at 85% for a list that fills it (the emoji picker).
+
+`Sheet` draws the three parts every sheet shares, so no sheet lays them out by hand (#8192, the concept "Phone sheets: before and after"):
+
+- **The head**: the centred grabber and the `title`, in the one title style, with an optional `meta` line under it. A drag anywhere on the head pulls the sheet, and a drag that closes it lets it go from where the finger left it. A pick sheet has Done beside the title; a form has none. A sheet headed by its own thing (a member, a file, the plus) passes `label` for a screen reader instead.
+- **The body**, which scrolls, at the sheet's one 14 pt edge: a field, a line of words, a `Group`, a `SectionHeader` and an `ErrorCard` all start under the title, the last three adding no inset of their own inside it. `edge="flush"` is for rows that reach the sheet's sides and carry the inset inside themselves (a menu's, a picker's, a grid).
+- **The foot**: a form's `commit`, one centred main pill with its quiet `options` beside it, as the action bar draws a screen's. It stays outside the scroll and above the keyboard.
+
+A form has no Cancel. A tap outside, a drag down or Android's back closes any sheet; a form passes `changed`, and those ask "Discard your changes?" first when work would be lost. A form that keeps its draft through a close passes `changed={false}`.
+The layer host draws one dim, under the top layer that asks for one, so two sheets, or a sheet and its question, darken the screen once, and a swap from one sheet to the next doesn't flicker.
 
 ### LongPress
 

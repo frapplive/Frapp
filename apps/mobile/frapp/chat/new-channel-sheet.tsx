@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   CHANNEL_DESCRIPTION_MAX,
   CHANNEL_EDIT_WORDS,
   CHAPTER_CHANNELS_WORDS as WORDS,
+  IN_NO_CATEGORY,
   channelAccessPills,
   useNewChannelForm,
   usePermissionList,
@@ -16,7 +18,6 @@ import {
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { space } from "../theme";
-import { Button } from "../ui/button";
 import { Field, TextArea, TextField } from "../ui/field";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
@@ -54,20 +55,17 @@ export function NewChannelSheet({
   /** The new channel's id, to open it. */
   onCreated?: (channelId: string) => void;
 }) {
-  return (
-    <Sheet open={open} onClose={onClose} title={WORDS.newChannel}>
-      {open ? (
-        <NewChannelForm
-          categories={categories}
-          startCategoryId={startCategoryId}
-          onClose={(channelId) => {
-            onClose();
-            if (channelId) onCreated?.(channelId);
-          }}
-        />
-      ) : null}
-    </Sheet>
-  );
+  // The form mounts with the sheet, so it opens empty each time.
+  return open ? (
+    <NewChannelForm
+      categories={categories}
+      startCategoryId={startCategoryId}
+      onClose={(channelId) => {
+        onClose();
+        if (channelId) onCreated?.(channelId);
+      }}
+    />
+  ) : null;
 }
 
 function NewChannelForm({
@@ -87,93 +85,113 @@ function NewChannelForm({
     startCategoryId,
     canSetAccess: can("channels:manage", usePermissionList()),
   });
+  // Who can see and who can post are typed work too, once changed.
+  const [accessTouched, setAccessTouched] = useState(false);
   const access = form.access;
+  const changed =
+    form.name !== "" ||
+    form.description !== "" ||
+    form.isPrivate ||
+    form.categoryId !== (startCategoryId ?? IN_NO_CATEGORY) ||
+    accessTouched;
   return (
-    <View style={styles.form}>
-      <Field label={WORDS.channelName} error={form.problem}>
-        <TextField
-          size="base"
-          autoFocus
-          value={form.name}
-          placeholder={WORDS.channelNamePlaceholder}
-          onChangeText={form.setName}
-          onSubmitEditing={form.save}
-          returnKeyType="done"
-        />
-      </Field>
-      <Field
-        label={CHANNEL_SETTINGS_COPY.description}
-        error={form.descriptionProblem}
-      >
-        <TextArea
-          value={form.description}
-          placeholder={CHANNEL_EDIT_WORDS.descriptionPlaceholder}
-          maxLength={CHANNEL_DESCRIPTION_MAX}
-          onChangeText={form.setDescription}
-        />
-      </Field>
-      <Group>
-        <Row
-          size="compact"
-          title={WORDS.category}
-          trailing={
-            <Picker<string>
-              size="chip"
-              label={WORDS.category}
-              value={form.categoryId}
-              options={form.categoryOptions}
-              onChange={form.setCategoryId}
-            />
-          }
-        />
-        <Row
-          size="compact"
-          title={WORDS.private}
-          meta={WORDS.privateLine}
-          trailing={
-            <Switch
-              label={WORDS.private}
-              checked={form.isPrivate}
-              onCheckedChange={form.setPrivate}
-            />
-          }
-        />
-      </Group>
-      {access ? (
+    <Sheet
+      open
+      onClose={() => onClose(null)}
+      title={WORDS.newChannel}
+      changed={changed}
+      commit={{
+        label: WORDS.create,
+        onPress: form.save,
+        pending: form.sending,
+        unmet: form.unmet ?? (isOffline ? OFFLINE_WORD : null),
+      }}
+    >
+      <View style={styles.form}>
+        <Field label={WORDS.channelName} error={form.problem}>
+          <TextField
+            size="base"
+            autoFocus
+            value={form.name}
+            placeholder={WORDS.channelNamePlaceholder}
+            onChangeText={form.setName}
+            onSubmitEditing={form.save}
+            returnKeyType="done"
+          />
+        </Field>
+        <Field
+          label={CHANNEL_SETTINGS_COPY.description}
+          error={form.descriptionProblem}
+        >
+          <TextArea
+            value={form.description}
+            placeholder={CHANNEL_EDIT_WORDS.descriptionPlaceholder}
+            maxLength={CHANNEL_DESCRIPTION_MAX}
+            onChangeText={form.setDescription}
+          />
+        </Field>
         <Group>
-          <Fact label={SIDE_PANE_WORDS.whoCanSee}>
-            <RolePills
-              question="see"
-              everyone={access.see === null}
-              pills={channelAccessPills(access.see, access.options)}
-              options={access.options}
-              disabled={!access.known}
-              onChange={access.setSee}
-            />
-          </Fact>
-          <Fact label={SIDE_PANE_WORDS.whoCanPost}>
-            <RolePills
-              question="post"
-              everyone={access.post === null}
-              pills={channelAccessPills(access.post, access.options)}
-              options={access.options}
-              disabled={!access.known}
-              onChange={access.setPost}
-            />
-          </Fact>
+          <Row
+            size="compact"
+            title={WORDS.category}
+            trailing={
+              <Picker<string>
+                size="chip"
+                label={WORDS.category}
+                value={form.categoryId}
+                options={form.categoryOptions}
+                onChange={form.setCategoryId}
+              />
+            }
+          />
+          <Row
+            size="compact"
+            title={WORDS.private}
+            meta={WORDS.privateLine}
+            trailing={
+              <Switch
+                label={WORDS.private}
+                checked={form.isPrivate}
+                onCheckedChange={form.setPrivate}
+              />
+            }
+          />
         </Group>
-      ) : null}
-      <Button
-        variant="main"
-        label={WORDS.create}
-        pending={form.sending}
-        unmet={form.unmet ?? (isOffline ? OFFLINE_WORD : null)}
-        onPress={form.save}
-      />
-    </View>
+        {access ? (
+          <Group>
+            <Fact label={SIDE_PANE_WORDS.whoCanSee}>
+              <RolePills
+                question="see"
+                everyone={access.see === null}
+                pills={channelAccessPills(access.see, access.options)}
+                options={access.options}
+                disabled={!access.known}
+                onChange={(next) => {
+                  setAccessTouched(true);
+                  access.setSee(next);
+                }}
+              />
+            </Fact>
+            <Fact label={SIDE_PANE_WORDS.whoCanPost}>
+              <RolePills
+                question="post"
+                everyone={access.post === null}
+                pills={channelAccessPills(access.post, access.options)}
+                options={access.options}
+                disabled={!access.known}
+                onChange={(next) => {
+                  setAccessTouched(true);
+                  access.setPost(next);
+                }}
+              />
+            </Fact>
+          </Group>
+        ) : null}
+      </View>
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  form: { gap: space[4], paddingHorizontal: space[4], paddingBottom: space[4] },
+  form: { gap: space[4], paddingBottom: space[4] },
 });

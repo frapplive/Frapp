@@ -69,60 +69,60 @@ export function useOwnDetailRows(): {
 
   return {
     rows: fields.map((field) =>
-          field.type === "boolean" ? (
-            <View key={field.field_id} style={styles.switchRow}>
-              <Text style={styles.label} numberOfLines={2}>
-                {field.label}
-              </Text>
-              <Switch
-                label={field.label}
-                checked={field.value === "true"}
-                disabled={update.isPending}
-                onCheckedChange={(on) =>
-                  save(field.field_id, on ? "true" : "false")
+      field.type === "boolean" ? (
+        <View key={field.field_id} style={styles.switchRow}>
+          <Text style={styles.label} numberOfLines={2}>
+            {field.label}
+          </Text>
+          <Switch
+            label={field.label}
+            checked={field.value === "true"}
+            disabled={update.isPending}
+            onCheckedChange={(on) =>
+              save(field.field_id, on ? "true" : "false")
+            }
+          />
+        </View>
+      ) : (
+        <OwnFactRow
+          key={field.field_id}
+          label={field.label}
+          value={formatCustomFieldValue(field.type, field.value) ?? null}
+          // Who else sees it, when that isn't the whole chapter, as web
+          // marks it (`CUSTOM_FIELD_AUDIENCE_LINE`).
+          mark={
+            field.visibility === "chapter"
+              ? undefined
+              : {
+                  symbol: "hidden",
+                  word: CUSTOM_FIELD_AUDIENCE_LINE[field.visibility],
                 }
-              />
-            </View>
-          ) : (
-            <OwnFactRow
-              key={field.field_id}
-              label={field.label}
-              value={formatCustomFieldValue(field.type, field.value) ?? null}
-              // Who else sees it, when that isn't the whole chapter, as web
-              // marks it (`CUSTOM_FIELD_AUDIENCE_LINE`).
-              mark={
-                field.visibility === "chapter"
-                  ? undefined
-                  : {
-                      symbol: "hidden",
-                      word: CUSTOM_FIELD_AUDIENCE_LINE[field.visibility],
-                    }
-              }
-              onEdit={() => setEditing(field)}
-            />
-          ),
+          }
+          onEdit={() => setEditing(field)}
+        />
+      ),
     ),
     editors: (
       <>
-      <PickSheet
-        field={editing?.type === "select" ? editing : null}
-        onClose={() => setEditing(null)}
-        onPick={(value) => {
-          const field = editing;
-          setEditing(null);
-          if (field && value !== (field.value ?? "")) {
-            save(field.field_id, value === "" ? null : value);
+        <PickSheet
+          field={editing?.type === "select" ? editing : null}
+          onClose={() => setEditing(null)}
+          onPick={(value) => {
+            const field = editing;
+            setEditing(null);
+            if (field && value !== (field.value ?? "")) {
+              save(field.field_id, value === "" ? null : value);
+            }
+          }}
+        />
+        <TypeDialog
+          field={
+            editing && editing.type !== "select" && editing.type !== "boolean"
+              ? editing
+              : null
           }
-        }}
-      />
-      <TypeDialog
-        field={
-          editing && editing.type !== "select" && editing.type !== "boolean"
-            ? editing
-            : null
-        }
-        onClose={() => setEditing(null)}
-      />
+          onClose={() => setEditing(null)}
+        />
       </>
     ),
   };
@@ -152,6 +152,7 @@ function PickSheet({
   return (
     <Sheet
       scrolls={false}
+      edge="flush"
       open={field !== null}
       onClose={onClose}
       title={field?.label}

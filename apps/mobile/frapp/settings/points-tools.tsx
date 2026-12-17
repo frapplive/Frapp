@@ -294,7 +294,21 @@ export function AdjustSheet({
   const { hold } = usePaidWriteHold();
   const unmet = hold ?? form.unmet;
   return (
-    <Sheet open onClose={onClose} title={title} changed={form.changed}>
+    <Sheet
+      open
+      onClose={onClose}
+      title={title}
+      changed={form.changed}
+      commit={{
+        label: ADJUST_WORDS.submit,
+        unmet,
+        pending: form.saving,
+        onPress: () =>
+          void form.save().then((done) => {
+            if (done) onClose();
+          }),
+      }}
+    >
       <View style={styles.form}>
         {/* From a member's page the title names them: no one to pick. */}
         {member ? null : (
@@ -328,17 +342,6 @@ export function AdjustSheet({
             onChangeText={(reason) => form.set({ reason })}
           />
         </Field>
-        <Button
-          variant="main"
-          label={ADJUST_WORDS.submit}
-          unmet={unmet}
-          pending={form.saving}
-          onPress={() =>
-            void form.save().then((done) => {
-              if (done) onClose();
-            })
-          }
-        />
       </View>
     </Sheet>
   );
@@ -730,6 +733,23 @@ function ZoneForm({
       onClose={onClose}
       title={STUDY_ZONES_WORDS.edit}
       changed={form.changed}
+      commit={{
+        label: STUDY_ZONES_WORDS.save,
+        unmet: hold ?? form.unmet,
+        pending: form.saving,
+        onPress: () =>
+          void form.save().then((done) => {
+            if (done) onClose();
+          }),
+      }}
+      options={
+        <Button
+          variant="quietDanger"
+          size="base"
+          label={STUDY_ZONES_WORDS.delete}
+          onPress={() => setConfirming(true)}
+        />
+      }
     >
       <View style={styles.form}>
         <Field label={STUDY_ZONES_WORDS.name}>
@@ -762,22 +782,6 @@ function ZoneForm({
           ))}
         </Group>
         <Footnote>{STUDY_ZONES_WORDS.earnsLine}</Footnote>
-        <Button
-          variant="main"
-          label={STUDY_ZONES_WORDS.save}
-          unmet={hold ?? form.unmet}
-          pending={form.saving}
-          onPress={() =>
-            void form.save().then((done) => {
-              if (done) onClose();
-            })
-          }
-        />
-        <Button
-          variant="quietDanger"
-          label={STUDY_ZONES_WORDS.delete}
-          onPress={() => setConfirming(true)}
-        />
         <Dialog
           open={confirming}
           title={STUDY_ZONES_WORDS.deleteTitle(zone.name)}
@@ -826,5 +830,5 @@ const styles = StyleSheet.create({
   flagged: { ...text("meta", "medium"), color: color.bad },
   amount: { ...text("label", "semibold"), color: color.text },
   count: { ...text("meta"), color: color.textMuted },
-  form: { gap: space[4], paddingHorizontal: space[4], paddingBottom: space[4] },
+  form: { gap: space[4], paddingBottom: space[4] },
 });

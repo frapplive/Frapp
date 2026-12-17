@@ -213,6 +213,22 @@ function TypeForm<T extends ListedType>({
       onClose={onClose}
       title={type ? SHARED.editType : SHARED.newType}
       changed={form.changed}
+      commit={{
+        label: type ? SHARED.save : words.add,
+        pending: form.saving,
+        unmet,
+        onPress: save,
+      }}
+      options={
+        type ? (
+          <Button
+            variant="quietDanger"
+            size="base"
+            label={words.delete}
+            onPress={() => setConfirming(true)}
+          />
+        ) : null
+      }
     >
       <View style={styles.form}>
         <Field label={SHARED.name}>
@@ -228,20 +244,6 @@ function TypeForm<T extends ListedType>({
           />
         </Field>
         {form.fields?.(save)}
-        <Button
-          variant="main"
-          label={type ? SHARED.save : words.add}
-          pending={form.saving}
-          unmet={unmet}
-          onPress={save}
-        />
-        {type ? (
-          <Button
-            variant="quietDanger"
-            label={words.delete}
-            onPress={() => setConfirming(true)}
-          />
-        ) : null}
         {confirming && type ? (
           <Dialog
             open
@@ -280,5 +282,5 @@ function TypeForm<T extends ListedType>({
 
 const styles = StyleSheet.create({
   stack: { gap: space[4] },
-  form: { gap: space[4], paddingHorizontal: space[4], paddingBottom: space[4] },
+  form: { gap: space[4], paddingBottom: space[4] },
 });

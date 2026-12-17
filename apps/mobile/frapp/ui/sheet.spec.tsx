@@ -9,7 +9,9 @@ vi.mock("@/frapp/face-paint", () => ({
 }));
 
 import { CONTROL_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
+import { size } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
+import { Group, Row } from "@/frapp/ui/row";
 import { QuickActions, Sheet } from "@/frapp/ui/sheet";
 
 /**
@@ -183,17 +185,21 @@ describe("Sheet's body and its form", () => {
     );
 
   it("scrolls its body unless the body scrolls itself", async () => {
+    const scroller = () =>
+      tree!.root.findAll(
+        (node) =>
+          node.props.testID === "sheet-body" &&
+          (node.type as unknown) === "ScrollView",
+      );
     await draw({});
-    expect(
-      tree!.root.findAllByProps({ testID: "sheet-body" }),
-    ).not.toHaveLength(0);
+    expect(scroller()).not.toHaveLength(0);
     // A sheet that is no form keeps its Done.
     expect(
       tree!.root.findAll((node) => node.props.label === "Done"),
     ).not.toHaveLength(0);
     act(() => tree!.unmount());
     await draw({ scrolls: false });
-    expect(tree!.root.findAllByProps({ testID: "sheet-body" })).toHaveLength(0);
+    expect(scroller()).toHaveLength(0);
   });
 
   it("asks before a tap outside throws away a changed form, and has no Done", async () => {
@@ -218,5 +224,131 @@ describe("Sheet's body and its form", () => {
     await draw({ changed: false, onClose });
     act(() => labelled(CONTROL_WORDS.close)[0]!.props.onPress());
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * The parts every sheet shares (#8192): one dim under the top layer, the
+ * body at the sheet's one edge, and a form's commit at the foot.
+ */
+describe("Sheet's slots", () => {
+  let tree: ReactTestRenderer | undefined;
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+  const draw = async (ui: React.ReactElement) => {
+    await act(async () => {
+      tree = create(<FrappUi>{ui}</FrappUi>);
+    });
+  };
+  const dims = () => tree!.root.findAllByProps({ testID: "layer-dim" });
+  const margin = () =>
+    tree!.root
+      .findAll(
+        (node) =>
+          (node.type as unknown) === "View" &&
+          node.props.accessibilityRole === "list",
+      )
+      .map(
+        (node) =>
+          [node.props.style]
+            .flat(9)
+            .reduce(
+              (all: Record<string, unknown>, part) => ({
+                ...all,
+                ...(part ?? {}),
+              }),
+              {},
+            ).marginHorizontal,
+      );
+
+  it("darkens the screen once under two sheets, and a tap on it closes the top one", async () => {
+    const lower = vi.fn();
+    const upper = vi.fn();
+    await draw(
+      <>
+        <Sheet open onClose={lower} label="Lower">
+          <Text>Lower</Text>
+        </Sheet>
+        <Sheet open onClose={upper} label="Upper">
+          <Text>Upper</Text>
+        </Sheet>
+      </>,
+    );
+    expect(dims()).toHaveLength(1);
+    act(() =>
+      dims()[0]!
+        .findByProps({ accessibilityLabel: CONTROL_WORDS.close })
+        .props.onPress(),
+    );
+    expect(upper).toHaveBeenCalledTimes(1);
+    expect(lower).not.toHaveBeenCalled();
+  });
+
+  it("holds a form's commit at its foot, with no Done and no Cancel", async () => {
+    const send = vi.fn();
+    await draw(
+      <Sheet
+        open
+        onClose={vi.fn()}
+        title="Log hours"
+        changed={false}
+        commit={{ label: "Send for approval", onPress: send }}
+      >
+        <Text>Body</Text>
+      </Sheet>,
+    );
+    const foot = tree!.root.findByProps({ testID: "sheet-foot" });
+    const main = foot.findAll(
+      (node) => node.props.label === "Send for approval",
+    )[0]!;
+    expect(main.props.variant).toBe("main");
+    act(() => main.props.onPress());
+    expect(send).toHaveBeenCalledTimes(1);
+    // Outside the scroll, so it never scrolls away.
+    expect(
+      tree!.root
+        .findByProps({ testID: "sheet-body" })
+        .findAllByProps({ testID: "sheet-foot" }),
+    ).toHaveLength(0);
+    expect(
+      tree!.root.findAll((node) => node.props.label === "Done"),
+    ).toHaveLength(0);
+    expect(
+      tree!.root.findAll((node) => node.props.label === "Cancel"),
+    ).toHaveLength(0);
+  });
+
+  it("puts what is in it at its one edge, where a group adds no inset of its own", async () => {
+    await draw(
+      <Sheet open onClose={vi.fn()} title="Roles">
+        <Group>
+          <Row title="Treasurer" />
+        </Group>
+      </Sheet>,
+    );
+    expect(margin()).toEqual([0]);
+    act(() => tree!.unmount());
+    await draw(
+      <Sheet open onClose={vi.fn()} title="Roles" edge="flush">
+        <Group>
+          <Row title="Treasurer" />
+        </Group>
+      </Sheet>,
+    );
+    expect(margin()).toEqual([size.screenInset]);
+  });
+
+  it("lets a drag anywhere on its head pull it, title and all", async () => {
+    await draw(
+      <Sheet open onClose={vi.fn()} title="Sort by">
+        <Text>Body</Text>
+      </Sheet>,
+    );
+    const head = tree!.root.findByProps({ testID: "sheet-head" });
+    expect(
+      head.findAll((node) => node.props.accessibilityRole === "header"),
+    ).not.toHaveLength(0);
   });
 });

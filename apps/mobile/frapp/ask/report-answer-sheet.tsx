@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { codeOf } from "@repo/api-sdk";
 import { useAiReportPolicy, useReportAi } from "@repo/hooks";
 import {
@@ -12,7 +12,6 @@ import {
   type AiReportReason,
 } from "@repo/validation";
 import { color, opacity, size, space, text } from "../theme";
-import { Button } from "../ui/button";
 import { Field, TextArea } from "../ui/field";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
@@ -27,8 +26,9 @@ import { toast, toastLine } from "../ui/toast";
  * member wants, and before Send exactly what goes with it, who reads it and
  * for how long, because this is the one place Frapp keeps AI text. It can't
  * be closed while the report is out: closing would throw it away. Like
- * every sheet, it closes by Done or a drag rather than a Cancel button
- * (web's dialog has one).
+ * every form sheet, Send sits at its foot and it closes by a tap outside or
+ * a drag rather than a Cancel button (web's dialog has one), asking first
+ * once a reason or a note is set.
  */
 export function ReportAnswerSheet({
   askId,
@@ -89,16 +89,18 @@ export function ReportAnswerSheet({
 
   return (
     <Sheet
-      scrolls={false}
       open
       onClose={close}
       title={AI_REPORT_COPY.titles.ask_answer}
+      changed={reason !== initialReason || note.trim().length > 0}
+      commit={{
+        label: AI_REPORT_COPY.send,
+        unmet: reason ? null : AI_REPORT_COPY.reasonNeeded,
+        pending: report.isPending || keepsText === null,
+        onPress: () => void send(),
+      }}
     >
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        contentContainerStyle={styles.body}
-      >
+      <View style={styles.body}>
         <Text style={styles.line}>{AI_REPORT_COPY.who_reads}</Text>
         <Text style={styles.prompt}>{AI_REPORT_COPY.prompt}</Text>
         <View
@@ -141,27 +143,13 @@ export function ReportAnswerSheet({
             {failure}
           </Text>
         ) : null}
-        <View style={styles.actions}>
-          <Button
-            size="base"
-            variant="main"
-            label={AI_REPORT_COPY.send}
-            unmet={reason ? null : AI_REPORT_COPY.reasonNeeded}
-            pending={report.isPending || keepsText === null}
-            onPress={() => void send()}
-          />
-        </View>
-      </ScrollView>
+      </View>
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  body: {
-    gap: space[3],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
-  },
+  body: { gap: space[3], paddingBottom: space[2] },
   line: { ...text("label"), color: color.textMuted },
   prompt: { ...text("body", "semibold"), color: color.text },
   reason: {
@@ -174,5 +162,4 @@ const styles = StyleSheet.create({
   reasonLabel: { flex: 1, ...text("body"), color: color.text },
   attached: { ...text("meta"), color: color.textMuted, minHeight: space[10] },
   failure: { ...text("meta"), color: color.bad },
-  actions: { alignItems: "flex-end" },
 });

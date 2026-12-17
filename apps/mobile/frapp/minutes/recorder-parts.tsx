@@ -45,26 +45,30 @@ export function RecordAsk({
   notice: RecorderNotice | null;
 }) {
   return (
-    <Sheet open={open} onClose={onClose} label={RECORDING_SCREEN_WORDS.askTitle}>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={RECORDING_SCREEN_WORDS.askTitle}
+      commit={{
+        label: RECORDING_SCREEN_WORDS.record,
+        symbol: "mic",
+        pending: !notice,
+        onPress: () => {
+          if (!notice) return;
+          onClose();
+          notice.start();
+        },
+      }}
+      options={
+        <Button
+          size="base"
+          label={RECORDING_SCREEN_WORDS.notNow}
+          onPress={onClose}
+        />
+      }
+    >
       <View style={styles.notice}>
-        <Text accessibilityRole="header" style={styles.noticeTitle}>
-          {RECORDING_SCREEN_WORDS.askTitle}
-        </Text>
         <Text style={styles.noticeText}>{RECORDING_SCREEN_WORDS.askLine}</Text>
-        <View style={styles.noticeActions}>
-          <Button label={RECORDING_SCREEN_WORDS.notNow} onPress={onClose} />
-          <Button
-            variant="main"
-            symbol="mic"
-            label={RECORDING_SCREEN_WORDS.record}
-            pending={!notice}
-            onPress={() => {
-              if (!notice) return;
-              onClose();
-              notice.start();
-            }}
-          />
-        </View>
       </View>
     </Sheet>
   );
@@ -222,7 +226,10 @@ export function StillLevel() {
   );
 }
 
-const STILL = Array.from({ length: RECORDER_LEVEL_SAMPLES }, (_, index) => index);
+const STILL = Array.from(
+  { length: RECORDER_LEVEL_SAMPLES },
+  (_, index) => index,
+);
 
 const styles = StyleSheet.create({
   liveDot: {
@@ -261,17 +268,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.chip,
     backgroundColor: color.text,
   },
-  notice: {
-    gap: space[3],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[4],
-  },
-  noticeTitle: { ...text("heading"), color: color.text },
+  notice: { paddingBottom: space[2] },
   noticeText: { ...text("body"), color: color.textMuted },
-  noticeActions: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    gap: space[2],
-    paddingTop: space[2],
-  },
 });

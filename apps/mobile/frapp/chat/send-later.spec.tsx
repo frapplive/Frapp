@@ -15,6 +15,7 @@ vi.mock("react-native", async () => {
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
 import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
+import { CONTROL_WORDS } from "@repo/validation";
 import { SendLaterSheets, type SendLaterStep } from "@/frapp/chat/send-later";
 import { DateField, TimeField } from "@/frapp/ui/date-field";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -154,9 +155,10 @@ describe("a day and time of your own", () => {
     expect(onPick).not.toHaveBeenCalled();
   });
 
-  it("closes with Cancel", async () => {
+  it("closes from the dim, with no Cancel of its own", async () => {
     await draw("pick", vi.fn());
-    await act(async () => pressable(SCHEDULE_COPY.cancel).props.onPress());
+    expect(screenText(tree!)).not.toContain(SCHEDULE_COPY.cancel);
+    await act(async () => pressable(CONTROL_WORDS.close).props.onPress());
     expect(screenText(tree!)).not.toContain(SCHEDULE_COPY.scheduleMessage);
   });
 });

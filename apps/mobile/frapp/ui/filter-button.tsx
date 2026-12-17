@@ -56,11 +56,7 @@ export function FilterButton({
           onPress={() => setOpen(true)}
         />
       )}
-      <Sheet
-        open={open}
-        onClose={() => setOpen(false)}
-        title={title}
-      >
+      <Sheet open={open} onClose={() => setOpen(false)} title={title}>
         <View style={styles.filters}>{children}</View>
       </Sheet>
     </>
@@ -70,7 +66,6 @@ export function FilterButton({
 const styles = StyleSheet.create({
   filters: {
     gap: space[4],
-    paddingHorizontal: size.screenInset,
     paddingTop: space[1],
     paddingBottom: space[2],
   },

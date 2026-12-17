@@ -141,6 +141,9 @@ function MemberSheet({
       onClose={onClose}
       label={name || WORDS.title}
       band={roleBand(titleRole?.color ?? null, color.raised)}
+      // The band reaches the sheet's sides, and the profile's rows carry
+      // the sheet's edge themselves.
+      edge="flush"
     >
       {member ? (
         <MemberBody

@@ -197,26 +197,13 @@ export function ScheduledLine({
         }
         label={SCHEDULE_COPY.moreFor}
       />
-      <Sheet
-        // As before: the form keeps its own height, so the mention list in
-        // it is the one thing that scrolls (Android passes no nested drag).
-        scrolls={false}
-        open={step?.kind === "edit"}
-        onClose={() => {
-          // The field lets go before the sheet takes it away.
-          Keyboard.dismiss();
-          setStep({ kind: "list" });
-        }}
-        title={SCHEDULE_COPY.editTitle}
-      >
-        {/* Mounted while open, so each opening starts from what is saved. */}
-        {step?.kind === "edit" ? (
-          <EditScheduled
-            row={step.row}
-            onClose={() => setStep({ kind: "list" })}
-          />
-        ) : null}
-      </Sheet>
+      {/* Mounted while open, so each opening starts from what is saved. */}
+      {step?.kind === "edit" ? (
+        <EditScheduled
+          row={step.row}
+          onClose={() => setStep({ kind: "list" })}
+        />
+      ) : null}
       <Dialog
         open={step?.kind === "delete"}
         title={SCHEDULE_COPY.deleteTitle}
@@ -370,70 +357,77 @@ function EditScheduled({
   };
 
   return (
-    <View style={sendLaterStyles.form}>
-      <Field label={SCHEDULE_COPY.message}>
-        <TextArea
-          ref={field}
-          value={value}
-          {...list.fieldProps}
-          disabled={update.isPending}
-        />
-      </Field>
-      {list.open ? (
-        <MentionList rows={list.rows} mentions={mentions} onPick={list.pick} />
-      ) : null}
-      <View style={sendLaterStyles.fields}>
-        <Field label={SCHEDULE_COPY.date}>
-          <DateField
-            label={SCHEDULE_COPY.date}
-            value={date || null}
-            min={opened.days.first}
-            max={opened.days.last}
-            onChange={setDate}
+    <Sheet
+      // As before: the form keeps its own height, so the mention list in
+      // it is the one thing that scrolls (Android passes no nested drag).
+      scrolls={false}
+      open
+      onClose={() => {
+        // The field lets go before the sheet takes it away.
+        Keyboard.dismiss();
+        onClose();
+      }}
+      title={SCHEDULE_COPY.editTitle}
+      changed={value !== opened.text || timeChanged}
+      commit={{
+        label: SCHEDULE_COPY.save,
+        pending: update.isPending,
+        unmet: empty
+          ? SCHEDULE_COPY.emptyWord
+          : problem
+            ? scheduleTimeWord(at, new Date())
+            : null,
+        onPress: save,
+      }}
+    >
+      <View style={sendLaterStyles.form}>
+        <Field label={SCHEDULE_COPY.message}>
+          <TextArea
+            ref={field}
+            value={value}
+            {...list.fieldProps}
+            disabled={update.isPending}
           />
         </Field>
-        <Field label={SCHEDULE_COPY.time} error={date && time ? problem : null}>
-          <TimeField
+        {list.open ? (
+          <MentionList
+            rows={list.rows}
+            mentions={mentions}
+            onPick={list.pick}
+          />
+        ) : null}
+        <View style={sendLaterStyles.fields}>
+          <Field label={SCHEDULE_COPY.date}>
+            <DateField
+              label={SCHEDULE_COPY.date}
+              value={date || null}
+              min={opened.days.first}
+              max={opened.days.last}
+              onChange={setDate}
+            />
+          </Field>
+          <Field
             label={SCHEDULE_COPY.time}
-            value={time || null}
-            anchor={time || opened.parts.time || "09:00"}
-            onChange={setTime}
-          />
-        </Field>
+            error={date && time ? problem : null}
+          >
+            <TimeField
+              label={SCHEDULE_COPY.time}
+              value={time || null}
+              anchor={time || opened.parts.time || "09:00"}
+              onChange={setTime}
+            />
+          </Field>
+        </View>
+        {failed ? (
+          <Text style={styles.note}>{SCHEDULE_COPY.sendAtOnce}</Text>
+        ) : null}
+        {error ? (
+          <Text accessibilityRole="alert" style={styles.problem}>
+            {error}
+          </Text>
+        ) : null}
       </View>
-      {failed ? (
-        <Text style={styles.note}>{SCHEDULE_COPY.sendAtOnce}</Text>
-      ) : null}
-      {error ? (
-        <Text accessibilityRole="alert" style={styles.problem}>
-          {error}
-        </Text>
-      ) : null}
-      <View style={sendLaterStyles.actions}>
-        <Button
-          size="base"
-          label={SCHEDULE_COPY.cancel}
-          onPress={() => {
-            field.current?.blur();
-            onClose();
-          }}
-        />
-        <Button
-          size="base"
-          variant="main"
-          label={SCHEDULE_COPY.save}
-          pending={update.isPending}
-          unmet={
-            empty
-              ? SCHEDULE_COPY.emptyWord
-              : problem
-                ? scheduleTimeWord(at, new Date())
-                : null
-          }
-          onPress={save}
-        />
-      </View>
-    </View>
+    </Sheet>
   );
 }
 
@@ -456,11 +450,7 @@ const styles = StyleSheet.create({
   pressed: { backgroundColor: color.held },
   lineWords: { ...text("meta"), color: color.textMuted, flexShrink: 1 },
   bad: { color: color.bad },
-  list: {
-    gap: space[3],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
-  },
+  list: { gap: space[3], paddingBottom: space[2] },
   problem: { ...text("meta"), color: color.bad },
   note: { ...text("meta"), color: color.textMuted },
 });

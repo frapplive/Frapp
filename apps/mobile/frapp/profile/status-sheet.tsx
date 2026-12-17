@@ -14,7 +14,6 @@ import {
 } from "@repo/hooks/member-status";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { color, size, space, text } from "../theme";
-import { Button } from "../ui/button";
 import { Field, TextField } from "../ui/field";
 import { Picker, PickerList } from "../ui/picker";
 import { Sheet } from "../ui/sheet";
@@ -28,7 +27,9 @@ const NEVER = "never";
  * pressing the status under your name opens the four choices and your own
  * line, with when it clears, as web's status menu and its custom status
  * dialog hold them (`frapp/profile/status-dialog.tsx`). A choice takes at
- * once; the line saves on Done, and a blank one clears it. With Do Not
+ * once; the line saves on Done, the sheet's commit, and a blank one clears
+ * it. What is in it scrolls inside the sheet, so How long's lengths never
+ * push the line under the sheet's foot. With Do Not
  * Disturb on, its lengths follow under How long (R15Profile), as web's
  * submenu lists them (`ownStatusEntries`).
  */
@@ -39,11 +40,8 @@ export function StatusSheet({
   open: boolean;
   onClose: () => void;
 }) {
-  return (
-    <Sheet scrolls={false} open={open} onClose={onClose} title={WORDS.status}>
-      {open ? <StatusBody onClose={onClose} /> : null}
-    </Sheet>
-  );
+  // The form's state starts afresh on each open.
+  return open ? <StatusBody onClose={onClose} /> : null;
 }
 
 function StatusBody({ onClose }: { onClose: () => void }) {
@@ -59,6 +57,7 @@ function StatusBody({ onClose }: { onClose: () => void }) {
   const [saving, setSaving] = useState(false);
   const problem = lineProblem(line, CUSTOM_STATUS_MAX);
   const trimmed = line.trim();
+  const changed = trimmed !== (current ?? "").trim() || touchedClearAfter;
 
   const done = () => {
     if (problem) return;
@@ -78,77 +77,84 @@ function StatusBody({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <View style={styles.body}>
-      <PickerList
-        value={own.status}
-        options={OWN_STATUSES.map((status) => ({
-          value: status,
-          label: MEMBER_STATUS_LABEL[status],
-          detail: MEMBER_STATUS_HINT[status],
-        }))}
-        onPick={(next) => own.setStatus(next)}
-      />
-      {own.status === "dnd" ? (
-        <View>
-          <Text style={[styles.label, styles.inset]}>
-            {own.statusUntil
-              ? `${WORDS.howLong} · ${own.statusUntil}`
-              : WORDS.howLong}
+    <Sheet
+      open
+      onClose={onClose}
+      title={WORDS.status}
+      // The choices' rows reach the sheet's sides and pad themselves; the
+      // line under them carries the sheet's inset.
+      edge="flush"
+      changed={changed}
+      commit={{
+        label: WORDS.done,
+        pending: saving,
+        unmet: problem,
+        onPress: done,
+      }}
+    >
+      <View style={styles.body}>
+        <PickerList
+          value={own.status}
+          options={OWN_STATUSES.map((status) => ({
+            value: status,
+            label: MEMBER_STATUS_LABEL[status],
+            detail: MEMBER_STATUS_HINT[status],
+          }))}
+          onPick={(next) => own.setStatus(next)}
+        />
+        {own.status === "dnd" ? (
+          <View>
+            <Text style={[styles.label, styles.inset]}>
+              {own.statusUntil
+                ? `${WORDS.howLong} · ${own.statusUntil}`
+                : WORDS.howLong}
+            </Text>
+            <PickerList
+              value={null}
+              options={dndChoices(new Date()).map((choice) => ({
+                value: choice.duration ?? NEVER,
+                label: choice.label,
+                detail: choice.detail ?? undefined,
+              }))}
+              onPick={(picked) => {
+                const choice = dndChoices(new Date()).find(
+                  (each) => (each.duration ?? NEVER) === picked,
+                );
+                if (choice) own.setStatus("dnd", choice.endsAt());
+              }}
+            />
+          </View>
+        ) : null}
+        <View style={styles.line}>
+          <Field label={WORDS.customStatus} error={problem}>
+            <TextField
+              value={line}
+              placeholder={WORDS.customStatusPlaceholder}
+              autoComplete="off"
+              onChangeText={setLine}
+            />
+          </Field>
+          <Text style={styles.count}>
+            {codePointLength(trimmed)}/{CUSTOM_STATUS_MAX}
           </Text>
-          <PickerList
-            value={null}
-            options={dndChoices(new Date()).map((choice) => ({
-              value: choice.duration ?? NEVER,
-              label: choice.label,
-              detail: choice.detail ?? undefined,
-            }))}
-            onPick={(picked) => {
-              const choice = dndChoices(new Date()).find(
-                (each) => (each.duration ?? NEVER) === picked,
-              );
-              if (choice) own.setStatus("dnd", choice.endsAt());
-            }}
-          />
-        </View>
-      ) : null}
-      <View style={styles.line}>
-        <Field label={WORDS.customStatus} error={problem}>
-          <TextField
-            value={line}
-            placeholder={WORDS.customStatusPlaceholder}
-            autoComplete="off"
-            onChangeText={setLine}
-          />
-        </Field>
-        <Text style={styles.count}>
-          {codePointLength(trimmed)}/{CUSTOM_STATUS_MAX}
-        </Text>
-        <View style={styles.foot}>
-          <Text style={styles.label}>{WORDS.clearAfter}</Text>
-          <Picker
-            label={WORDS.clearAfter}
-            value={clearAfter}
-            options={LINE_DURATIONS.map(({ duration, label }) => ({
-              value: duration ?? NEVER,
-              label,
-            }))}
-            onChange={(next) => {
-              setClearAfter(next);
-              setTouchedClearAfter(true);
-            }}
-          />
-          <View style={styles.spacer} />
-          <Button
-            variant="main"
-            size="base"
-            label={WORDS.done}
-            pending={saving}
-            unmet={problem}
-            onPress={done}
-          />
+          <View style={styles.foot}>
+            <Text style={styles.label}>{WORDS.clearAfter}</Text>
+            <Picker
+              label={WORDS.clearAfter}
+              value={clearAfter}
+              options={LINE_DURATIONS.map(({ duration, label }) => ({
+                value: duration ?? NEVER,
+                label,
+              }))}
+              onChange={(next) => {
+                setClearAfter(next);
+                setTouchedClearAfter(true);
+              }}
+            />
+          </View>
         </View>
       </View>
-    </View>
+    </Sheet>
   );
 }
 
@@ -159,5 +165,4 @@ const styles = StyleSheet.create({
   foot: { flexDirection: "row", alignItems: "center", gap: space[2] },
   label: { ...text("meta"), color: color.textMuted },
   inset: { paddingHorizontal: size.screenInset },
-  spacer: { flex: 1 },
 });

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
   WHATS_NEW_HOST_WORDS,
@@ -11,7 +11,7 @@ import {
 } from "@repo/validation";
 import { useWhatsNewDecision } from "@/lib/whats-new-decision";
 import { useFreshReleaseLines } from "@/lib/whats-new-fresh";
-import { color, scrollbar, size, space, text } from "../theme";
+import { color, size, space, text } from "../theme";
 import { Group } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
@@ -49,16 +49,8 @@ export function WhatsNewHost() {
   const preview = whatsNewPreview(shown.notes, "phone", fresh);
 
   return (
-    <Sheet
-      scrolls={false}
-      open
-      onClose={close}
-      title={WHATS_NEW_HOST_WORDS.title}
-    >
-      <ScrollView
-        indicatorStyle={scrollbar.indicatorOnPhone}
-        contentContainerStyle={styles.body}
-      >
+    <Sheet open onClose={close} title={WHATS_NEW_HOST_WORDS.title}>
+      <View style={styles.body}>
         {releaseNoteChangesByDate(preview.changes).map((day) => (
           <View key={day.date} style={styles.day}>
             <SectionHeader title={formatReleaseNoteDate(day.date)} />
@@ -82,7 +74,7 @@ export function WhatsNewHost() {
             }}
           />
         </View>
-      </ScrollView>
+      </View>
     </Sheet>
   );
 }
@@ -124,7 +116,6 @@ const styles = StyleSheet.create({
   line: { ...text("body"), color: color.text },
   seeAll: {
     alignItems: "flex-start",
-    paddingHorizontal: size.screenInset,
     minHeight: size.controlSmall,
     justifyContent: "center",
   },

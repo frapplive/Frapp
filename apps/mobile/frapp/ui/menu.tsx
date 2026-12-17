@@ -281,6 +281,7 @@ export function MenuSheet({
   return (
     <Sheet
       scrolls={false}
+      edge="flush"
       open={open}
       onClose={onClose}
       title={title}

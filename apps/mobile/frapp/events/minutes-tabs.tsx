@@ -58,7 +58,7 @@ import {
   taskPath,
 } from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
-import { Button, IconButton } from "../ui/button";
+import { IconButton } from "../ui/button";
 import { DateField } from "../ui/date-field";
 import { TaskCircle } from "../ui/day-list";
 import { Face, FaceStack } from "../ui/face";
@@ -70,12 +70,7 @@ import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice, type SegmentOption } from "../ui/segments";
 import { Chip } from "../ui/chip";
-import {
-  EmptyLine,
-  ErrorCard,
-  Skeleton,
-  SkeletonRow,
-} from "../ui/states";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
 import { toast, toastLine } from "../ui/toast";
@@ -128,9 +123,7 @@ export function minutesTabPanels({
       ) : (
         <MinutesTasksTab meetingId={minutes.meeting.id} tasks={minutes.tasks} />
       ),
-    people: people ? (
-      <MinutesPeopleTab people={people} />
-    ) : null,
+    people: people ? <MinutesPeopleTab people={people} /> : null,
   } satisfies Record<MinutesTab, ReactNode>;
   return {
     tabs: minutesTabsShown(minutes.tabs, people),
@@ -703,25 +696,21 @@ function DraftTellRow({
         open={editing !== null}
         onClose={() => setEditing(null)}
         title={MINUTES_DRAFT_COPY.editMessage}
+        changed={editing !== null && editing !== row.message}
+        commit={{
+          label: MINUTES_DRAFT_COPY.saveMessage,
+          unmet: editing?.trim() ? null : MINUTES_DRAFT_COPY.messageNeeded,
+          onPress: save,
+        }}
       >
-        <View style={styles.editSheet}>
-          <TextArea
-            value={editing ?? ""}
-            onChangeText={setEditing}
-            maxLength={MEETING_TELL_MESSAGE_MAX_LENGTH}
-            accessibilityLabel={MINUTES_DRAFT_COPY.message}
-            placeholder={MINUTES_DRAFT_COPY.message}
-            autoFocus
-          />
-          <View style={styles.editSave}>
-            <Button
-              variant="main"
-              label={MINUTES_DRAFT_COPY.saveMessage}
-              unmet={editing?.trim() ? null : MINUTES_DRAFT_COPY.messageNeeded}
-              onPress={save}
-            />
-          </View>
-        </View>
+        <TextArea
+          value={editing ?? ""}
+          onChangeText={setEditing}
+          maxLength={MEETING_TELL_MESSAGE_MAX_LENGTH}
+          accessibilityLabel={MINUTES_DRAFT_COPY.message}
+          placeholder={MINUTES_DRAFT_COPY.message}
+          autoFocus
+        />
       </Sheet>
     </View>
   );
@@ -979,12 +968,6 @@ const styles = StyleSheet.create({
   draftWords: { flex: 1, gap: space[2] },
   draftTitle: { ...text("body", "semibold"), color: color.text },
   draftChips: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
-  editSheet: {
-    gap: space[3],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
-  },
-  editSave: { alignItems: "flex-end" },
   filterLine: {
     flexDirection: "row",
     alignItems: "center",

@@ -20,6 +20,7 @@ import { selectionHaptic } from "@/lib/haptics";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { color, radius, size, space, text } from "../theme";
 import { IconButton } from "./button";
+import { useOwnInset } from "./edge";
 import { emojiText } from "./emoji";
 import { LitWords } from "./lit";
 import { type MenuEntry, useThingMenu } from "./menu";
@@ -52,11 +53,12 @@ export function Group({
 }) {
   const rows = Children.toArray(children);
   const bare = look === "bare";
+  const inset = useOwnInset(size.screenInset);
   return (
     <GroupLook.Provider value={look}>
       <View
         testID={setting ? settingTestId(setting) : undefined}
-        style={bare ? styles.groupBare : styles.group}
+        style={[bare ? null : styles.group, { marginHorizontal: inset }]}
         accessibilityRole="list"
       >
         {rows.map((row, index) => (
@@ -215,8 +217,7 @@ function RowView({
 }: RowProps & { radio?: boolean }) {
   const [pressed, setPressed] = useState(false);
   const bare = useContext(GroupLook) === "bare";
-  const named =
-    label ?? [title, meta, detail].filter(Boolean).join(", ");
+  const named = label ?? [title, meta, detail].filter(Boolean).join(", ");
   const words = (
     <>
       {lead ? <View style={styles.lead}>{lead}</View> : null}
@@ -492,14 +493,12 @@ function withSpoken(
 
 const styles = StyleSheet.create({
   group: {
-    marginHorizontal: size.screenInset,
     borderRadius: radius.pane,
     borderWidth: 1,
     borderColor: color.line,
     backgroundColor: color.pane,
     overflow: "hidden",
   },
-  groupBare: { marginHorizontal: size.screenInset },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.line },
   row: {
     flexDirection: "row",

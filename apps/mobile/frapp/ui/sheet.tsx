@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import {
+  type GestureResponderEvent,
   Keyboard,
   Pressable,
   ScrollView,
@@ -12,17 +13,19 @@ import Animated, {
   FadeIn,
   FadeOut,
   ReduceMotion,
+  type ExitAnimationsValues,
   runOnJS,
   SlideInDown,
-  SlideOutDown,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { CONTROL_WORDS } from "@repo/validation";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { color, motion, radius, scrollbar, size, space, text } from "../theme";
+import { Button } from "./button";
+import { EdgeTaken } from "./edge";
 import { Layer } from "./layer";
 import { useUi } from "./provider";
 import { LinkButton } from "./section-header";
@@ -34,15 +37,31 @@ import { PHONE_WORDS } from "./words";
 const CLOSE_DISTANCE = size.floatingBar;
 const CLOSE_VELOCITY = 900;
 
+/** A sheet's commit: the form's one main action, as `ActionBar`'s. */
+export type SheetCommit = {
+  label: string;
+  onPress: (event: GestureResponderEvent) => void;
+  symbol?: SymbolName;
+  /** Why it can't be done yet; the button is greyed and a press says so. */
+  unmet?: string | null;
+  pending?: boolean;
+  /** The commit destroys something (Remove, Report): filled red. */
+  danger?: boolean;
+};
+
 type SheetProps = {
   open: boolean;
   onClose: () => void;
   /**
-   * What is being picked, drawn at the head with Done beside it: "Sort by",
-   * "Status" (R8Phones, R9bPhones). A sheet headed by its own thing (the
-   * plus, a file's menu) passes none.
+   * The sheet's heading, in its one style at the head: what is picked
+   * ("Sort by", "Status", R8Phones, R9bPhones) or what the form makes ("Log
+   * hours"). A pick sheet has Done beside it; a form has none. A sheet
+   * headed by its own thing (the plus, a file's menu) passes none, and
+   * `label` instead.
    */
   title?: string;
+  /** One quiet line under the title: whose, or for what ("Due Friday"). */
+  meta?: string;
   /** What the sheet is, for a screen reader, when it has no title: "New". */
   label?: string;
   /**
@@ -63,13 +82,32 @@ type SheetProps = {
    */
   scrolls?: boolean;
   /**
+   * Where what is in it starts. `inset` (the default): at the sheet's 14 pt
+   * edge, the head's, so a field, a line of words, a group and a section
+   * heading all line up under the title, and a group, a heading or an
+   * error card adds no inset of its own (#8192). `flush`: at the sheet's
+   * own sides, for rows that reach them and carry the inset inside
+   * themselves (a menu's, a picker's, a grid of photos).
+   */
+  edge?: "inset" | "flush";
+  /**
    * Set on a sheet that holds a form: whether it holds work that closing
-   * would throw away. The head then has no Done (the form's own button
-   * saves), and a tap outside, a drag down or Android's back ask "Discard
-   * your changes?" before losing it (2026-12-14: Done closed four forms
-   * unsaved). Leave it out on a sheet where picking is the commit.
+   * would throw away. The head then has no Done (the commit saves), and a
+   * tap outside, a drag down or Android's back ask "Discard your changes?"
+   * before losing it (2026-12-14: Done closed four forms unsaved). Leave it
+   * out on a sheet where picking is the commit.
    */
   changed?: boolean;
+  /**
+   * The form's commit, at the sheet's foot: one main pill in the middle
+   * with its options beside it, as the action bar draws a screen's
+   * (principle 12; Paul, 2026-12-17). It stays outside the scroll and above
+   * the keyboard. There is no Cancel beside it: the ways out of the sheet
+   * are its Cancel.
+   */
+  commit?: SheetCommit;
+  /** Quiet buttons beside the commit, at its leading side. */
+  options?: ReactNode;
   /**
    * A colour the head is painted in, under the handle, for a sheet that
    * leads with a band of its own (a member's profile, in their title's
@@ -80,31 +118,39 @@ type SheetProps = {
 };
 
 /**
- * A short sheet over what is under it: one pick, or the plus (R10Phones,
- * R9bPhones). Solid, like every layer that is read (Paul, 2026-12-01). A
- * page with sections to fill in is a pushed screen, never a sheet
- * (rulebook § 8).
+ * A sheet over what is under it: a pick, a short form, a thing's details,
+ * or the plus (R10Phones, R9bPhones). Solid, like every layer that is read
+ * (Paul, 2026-12-01). It draws the three parts every sheet shares, so no
+ * sheet lays them out by hand (#8192):
  *
- * It closes by a tap outside, a drag down on the handle, Android's back
- * button, a screen reader's escape gesture, or Done when it has a title. It
- * carries no Cancel and no Save: picking is the commit (rulebook § 4). A
- * sheet holding a short form passes `changed`, which drops Done and asks
- * before a close would lose what was typed.
+ * - the head: the handle and the title, which a drag anywhere on pulls
+ *   down;
+ * - the body, at the sheet's one edge, scrolling;
+ * - the foot: a form's commit, above the keyboard.
+ *
+ * It closes by a tap outside, a drag down on its head, Android's back
+ * button, a screen reader's escape gesture, or Done on a pick sheet. A form
+ * passes `changed`, so a close that would lose what was typed asks first,
+ * and carries no Cancel (Paul, 2026-12-17).
  */
 export function Sheet({
   open,
   onClose,
   title,
+  meta,
   label,
   height = "fit",
   scrolls = true,
+  edge = "inset",
   changed,
+  commit,
+  options,
   band = null,
   children,
 }: SheetProps) {
   const insets = useSafeAreaInsets();
   const guard = useUnsavedGuard({ changed: changed === true });
-  const isForm = changed !== undefined;
+  const isForm = changed !== undefined || commit !== undefined;
   const close = () => guard.attempt(onClose);
   const { reduceMotion } = useUi();
   // Over the keyboard the sheet's foot rests on it: the home indicator's
@@ -123,39 +169,59 @@ export function Sheet({
       hidden.remove();
     };
   }, []);
+  // A drag that closes lets the sheet go from where the finger left it: its
+  // slide away starts there, not again from its resting place (#8192).
   const dragged = useSharedValue(0);
+  useEffect(() => {
+    if (open) dragged.set(0);
+  }, [open, dragged]);
+  const asks = changed === true;
   const drag = Gesture.Pan()
     .onChange((event) => {
       dragged.set(Math.max(0, event.translationY));
     })
     .onEnd((event) => {
-      if (
-        event.translationY > CLOSE_DISTANCE ||
-        event.velocityY > CLOSE_VELOCITY
-      ) {
-        runOnJS(close)();
-      }
-      dragged.set(withTiming(0, { duration: motion.standard.duration }));
+      const far =
+        event.translationY > CLOSE_DISTANCE || event.velocityY > CLOSE_VELOCITY;
+      if (far) runOnJS(close)();
+      // Work to lose: back up while it asks. Going: stay where it was let go,
+      // and come back up only if its owner keeps it open (a send in flight).
+      dragged.set(
+        far && !asks
+          ? withDelay(
+              motion.context.duration,
+              withTiming(0, { duration: motion.standard.duration }),
+            )
+          : withTiming(0, { duration: motion.standard.duration }),
+      );
     });
+  const slideAway = (values: ExitAnimationsValues) => {
+    "worklet";
+    return {
+      initialValues: { transform: [{ translateY: dragged.get() }] },
+      animations: {
+        transform: [
+          {
+            translateY: withTiming(values.currentHeight, {
+              duration: motion.standard.duration,
+              reduceMotion: ReduceMotion.Never,
+            }),
+          },
+        ],
+      },
+    };
+  };
   const follow = useAnimatedStyle(() => ({
     transform: [{ translateY: dragged.get() }],
   }));
   if (!open) return null;
+  const inset = edge === "inset";
+  const body = (
+    <EdgeTaken.Provider value={inset}>{children}</EdgeTaken.Provider>
+  );
   return (
     <>
-      <Layer onBack={close}>
-        <Animated.View
-          style={styles.scrim}
-          entering={FadeIn.duration(motion.standard.duration)}
-          exiting={FadeOut.duration(motion.standard.duration)}
-        >
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            accessibilityRole="button"
-            accessibilityLabel={CONTROL_WORDS.close}
-            onPress={close}
-          />
-        </Animated.View>
+      <Layer onBack={close} onOutside={close}>
         {/* The sheet rides above the keyboard, so a search line or a field in
           it is never typed into blind (P7.2). */}
         <KeyboardAvoidingArea style={styles.dock} pointerEvents="box-none">
@@ -177,50 +243,80 @@ export function Sheet({
             entering={(reduceMotion ? FadeIn : SlideInDown)
               .duration(motion.context.duration)
               .reduceMotion(ReduceMotion.Never)}
-            exiting={(reduceMotion ? FadeOut : SlideOutDown)
-              .duration(motion.standard.duration)
-              .reduceMotion(ReduceMotion.Never)}
+            exiting={
+              reduceMotion
+                ? FadeOut.duration(motion.standard.duration).reduceMotion(
+                    ReduceMotion.Never,
+                  )
+                : slideAway
+            }
             accessibilityViewIsModal
             accessibilityLabel={title ?? label}
             onAccessibilityEscape={close}
           >
             <GestureDetector gesture={drag}>
               <View
-                style={[
-                  styles.handle,
-                  band !== null && { backgroundColor: band },
-                ]}
+                testID="sheet-head"
+                style={band !== null && { backgroundColor: band }}
               >
-                <View style={styles.grab} />
+                <View style={styles.handle}>
+                  <View style={styles.grab} />
+                </View>
+                {title ? (
+                  <View style={styles.head}>
+                    <View style={styles.headWords}>
+                      <Text
+                        style={styles.title}
+                        accessibilityRole="header"
+                        numberOfLines={1}
+                      >
+                        {title}
+                      </Text>
+                      {meta ? (
+                        <Text style={styles.meta} numberOfLines={1}>
+                          {meta}
+                        </Text>
+                      ) : null}
+                    </View>
+                    {isForm ? null : (
+                      <LinkButton label={PHONE_WORDS.done} onPress={close} />
+                    )}
+                  </View>
+                ) : null}
               </View>
             </GestureDetector>
-            {title ? (
-              <View style={styles.head}>
-                <Text
-                  style={styles.title}
-                  accessibilityRole="header"
-                  numberOfLines={1}
-                >
-                  {title}
-                </Text>
-                {isForm ? null : (
-                  <LinkButton label={PHONE_WORDS.done} onPress={close} />
-                )}
-              </View>
-            ) : null}
             {scrolls ? (
               <ScrollView
                 testID="sheet-body"
                 style={styles.body}
+                contentContainerStyle={inset && styles.inset}
                 keyboardShouldPersistTaps="handled"
                 keyboardDismissMode="on-drag"
                 indicatorStyle={scrollbar.indicatorOnPhone}
               >
-                {children}
+                {body}
               </ScrollView>
             ) : (
-              children
+              <View
+                testID="sheet-body"
+                style={[styles.fixedBody, inset && styles.inset]}
+              >
+                {body}
+              </View>
             )}
+            {commit ? (
+              <View style={styles.foot} testID="sheet-foot">
+                {options}
+                <Button
+                  variant={commit.danger ? "danger" : "main"}
+                  label={commit.label}
+                  onPress={commit.onPress}
+                  symbol={commit.symbol}
+                  unmet={commit.unmet}
+                  pending={commit.pending}
+                />
+              </View>
+            ) : null}
           </Animated.View>
         </KeyboardAvoidingArea>
       </Layer>
@@ -283,14 +379,6 @@ const HEIGHT = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  scrim: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: color.scrim,
-  },
   dock: {
     position: "absolute",
     top: 0,
@@ -312,14 +400,29 @@ const styles = StyleSheet.create({
   banded: { overflow: "hidden" },
   // Sized by what is in it, shrinking to fit under the sheet's 85%.
   body: { flexGrow: 0, flexShrink: 1 },
+  // A body that scrolls by itself still shrinks under the 85%, and a sheet
+  // of a fixed height gives it what the head and the foot leave.
+  fixedBody: { flexShrink: 1 },
+  inset: { paddingHorizontal: size.screenInset },
   head: {
     flexDirection: "row",
     alignItems: "center",
     gap: space[3],
     minHeight: size.controlLarge,
     paddingHorizontal: size.screenInset,
+    paddingBottom: space[2],
   },
-  title: { flex: 1, ...text("title"), color: color.text },
+  headWords: { flex: 1 },
+  title: { ...text("title"), color: color.text },
+  meta: { ...text("meta"), color: color.textMuted },
+  foot: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: space[1.5],
+    paddingTop: space[3],
+    paddingHorizontal: size.screenInset,
+  },
   handle: {
     alignItems: "center",
     justifyContent: "center",

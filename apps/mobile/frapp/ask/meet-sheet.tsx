@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { errorCopy, useFrappAiChoice } from "@repo/hooks";
 import { useAiConsentPrompt } from "@repo/hooks/ai-consent-prompt";
 import { FRAPP_AI_COPY, joinNames } from "@repo/validation";
 import { PRIVACY_LINK } from "@/lib/more/legal";
-import { color, font, size, space, text } from "../theme";
+import { color, font, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { useAccent } from "../ui/provider";
 import { Sheet } from "../ui/sheet";
@@ -61,17 +61,26 @@ function MeetSheet({
 
   return (
     <Sheet
-      scrolls={false}
       open={open}
       onClose={() => {
         if (pending === null) onDismiss();
       }}
-      label={FRAPP_AI_COPY.title}
+      title={FRAPP_AI_COPY.title}
+      commit={{
+        label: FRAPP_AI_COPY.continue,
+        pending: pending === "on",
+        onPress: () => void submit(true),
+      }}
+      options={
+        <Button
+          size="base"
+          label={FRAPP_AI_COPY.notNow}
+          pending={pending === "off"}
+          onPress={() => void submit(false)}
+        />
+      }
     >
-      <ScrollView contentContainerStyle={styles.body}>
-        <Text style={styles.title} accessibilityRole="header">
-          {FRAPP_AI_COPY.title}
-        </Text>
+      <View style={styles.body}>
         <View style={styles.points}>
           {FRAPP_AI_COPY.points.map((point) => (
             <View key={point.key} style={styles.point}>
@@ -97,22 +106,7 @@ function MeetSheet({
             {error}
           </Text>
         ) : null}
-        <View style={styles.actions}>
-          <Button
-            size="base"
-            label={FRAPP_AI_COPY.notNow}
-            pending={pending === "off"}
-            onPress={() => void submit(false)}
-          />
-          <Button
-            size="base"
-            variant="main"
-            label={FRAPP_AI_COPY.continue}
-            pending={pending === "on"}
-            onPress={() => void submit(true)}
-          />
-        </View>
-      </ScrollView>
+      </View>
     </Sheet>
   );
 }
@@ -145,12 +139,7 @@ export function useMeetGate(): {
 }
 
 const styles = StyleSheet.create({
-  body: {
-    gap: space[3.5],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
-  },
-  title: { ...text("heading"), color: color.text },
+  body: { gap: space[3.5], paddingBottom: space[2] },
   points: { gap: space[2.5] },
   point: { flexDirection: "row", alignItems: "flex-start", gap: space[2.5] },
   pointWords: { flex: 1, ...text("label"), color: color.text },
@@ -161,5 +150,4 @@ const styles = StyleSheet.create({
     textDecorationLine: "underline",
   },
   error: { ...text("meta"), color: color.bad },
-  actions: { flexDirection: "row", justifyContent: "flex-end", gap: space[2] },
 });
