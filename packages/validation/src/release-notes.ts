@@ -139,6 +139,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Start minutes now offers Upload a meeting transcript, so a call's exported transcript drafts the minutes.",
       "Whoever makes an event can now edit or delete it, even without officer permissions.",
       "Change an event's name, time, place and details right where you read them on the web.",
+      "Meeting minutes on the phone stop offering Record again while your recording is being drafted.",
     ],
     phone: [
       "On Android, linking Discord in Settings now brings you back to Linked apps.",
