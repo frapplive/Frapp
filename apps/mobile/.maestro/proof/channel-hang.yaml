@@ -141,9 +141,9 @@ tags:
 - evalScript: ${output.stamp = 'Emulator proof ' + Date.now()}
 # By what a screen reader hears: on Android the composer's field and send
 # button carry these labels, not their test IDs.
-- tapOn: "Message #intramurals"
+- tapOn: "Message # intramurals"
 - inputText: ${output.stamp}
-- tapOn: "Send message"
+- tapOn: "Send"
 - extendedWaitUntil:
     visible: ${output.stamp}
     timeout: 15000
