@@ -22,9 +22,8 @@ import { clearShellCache } from "@/lib/shell-cache/shell-cache-clear";
 import { useToast } from "@/lib/hooks/use-toast";
 import { reportAuthFailure } from "@/lib/sentry/auth-failures";
 import {
-  EMAIL_CONFIRMED_AUTH_ERROR,
+  AUTH_ERROR_TITLE,
   describeAuthError,
-  describeAuthErrorTitle,
   resolveRedirectPath,
 } from "@/lib/auth/redirect";
 import { requestEmailCode } from "@/lib/auth/email-code";
@@ -71,8 +70,8 @@ import {
  *
  * **The emailed sign-in is a 6-digit code** (#6134, Paul 2026-11-26): Email me
  * a code instead swaps the form for "Check your email" and the code box
- * (`email-code-step.tsx`), and the code signs this tab in. Until then it
- * emailed a magic link, which signed in whichever browser opened it.
+ * (`email-code-step.tsx`), and the code signs this tab in. No Auth email
+ * carries a link (#6136).
  *
  * The redirect plumbing is a data contract
  * (`spec/ui/web-dashboard/README.md` §Gating & routing semantics):
@@ -80,8 +79,7 @@ import {
  * value survives the sign-in ↔ sign-up hop, and a code typed here goes to it
  * directly. Google and Apple carry it as the `next` of `/auth/callback`
  * (`buildAuthCallbackUrl`), the route that exchanges the PKCE code a provider
- * comes back with, as does the link production's emails keep beside the code
- * until Paul pastes the code-only templates. `/auth/callback` sends a failed
+ * comes back with. `/auth/callback` sends a failed
  * return back here with `authError` set; the toast below is the only place
  * that code is read.
  *
@@ -118,20 +116,14 @@ function SignInPageContent() {
   const sessionEnded =
     searchParams.get(SESSION_ENDED_PARAM) === SESSION_ENDED_VALUE;
 
-  // A link that could not be turned into a session lands here with the reason.
+  // A Google or Apple return that could not be turned into a session lands
+  // here with the reason.
   // Shown once, on arrival; the parameter is not carried into the next hop.
   useEffect(() => {
     if (!authError) return;
     // Reported by `/auth/callback` itself, with GoTrue's own error (#3832).
-    if (authError === EMAIL_CONFIRMED_AUTH_ERROR) {
-      toast({
-        title: "Email confirmed",
-        description: describeAuthError(authError),
-      });
-      return;
-    }
     toast({
-      title: describeAuthErrorTitle(authError),
+      title: AUTH_ERROR_TITLE,
       description: describeAuthError(authError),
       variant: "destructive",
     });
@@ -161,7 +153,7 @@ function SignInPageContent() {
     router.refresh();
   }
 
-  const requestCode = (address: string) => requestEmailCode(address, redirectTo);
+  const requestCode = (address: string) => requestEmailCode(address);
 
   async function handlePasswordSignIn(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -213,7 +205,7 @@ function SignInPageContent() {
       setPassword("");
       setCodeSent({ email: address, cooldown: EMAIL_RESEND_COOLDOWN_SECONDS, notice: null });
     } catch (error) {
-      reportAuthFailure({ flow: "magic_link_send", screen: "/sign-in", error });
+      reportAuthFailure({ flow: "email_code_send", screen: "/sign-in", error });
       const cooldown = emailCooldownSeconds(error);
       if (cooldown !== undefined) {
         // An email went out under a minute ago (the confirmation, or the
@@ -269,7 +261,6 @@ function SignInPageContent() {
       <AuthScreen title={EMAIL_CODE_COPY.confirmTitle}>
         <CheckEmail
           email={unconfirmedEmail}
-          redirectTo={redirectTo}
           screen="/sign-in"
           lead={EMAIL_CODE_COPY.unconfirmed(unconfirmedEmail)}
           initialCooldownSeconds={0}
@@ -291,7 +282,7 @@ function SignInPageContent() {
           initialCooldownSeconds={codeSent.cooldown}
           initialNotice={codeSent.notice}
           resend={() => requestCode(codeSent.email)}
-          resendFlow="magic_link_send"
+          resendFlow="email_code_send"
           onVerified={signedIn}
           backLabel="Back to sign in"
           onBack={() => setCodeSent(null)}

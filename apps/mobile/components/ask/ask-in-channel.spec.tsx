@@ -324,9 +324,7 @@ describe("a turn in the channel", () => {
         String(node.props.accessibilityLabel).startsWith("Source 1:"),
     )[0]!;
     await act(async () => source.props.onPress());
-    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
-      "/minutes-details?id=m1",
-    );
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith("/meeting?id=m1");
   });
 
   it("asks a failed turn again with the same asks", () => {

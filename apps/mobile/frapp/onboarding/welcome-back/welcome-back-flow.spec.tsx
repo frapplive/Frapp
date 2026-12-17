@@ -150,12 +150,12 @@ describe("the phone's Welcome back flow (#6564)", () => {
 
   it("Continue finishes on the page the member was headed to (#6564 review)", async () => {
     vi.mocked(useLocalSearchParams).mockReturnValue({
-      to: "/x/event?id=e1",
+      to: "/event?id=e1",
     });
     draw();
     await press.press(WELCOME_BACK_WORDS.next);
     await press.press(JOIN_WORDS.notNow);
-    expect(router.replace).toHaveBeenCalledWith("/x/event?id=e1");
+    expect(router.replace).toHaveBeenCalledWith("/event?id=e1");
   });
 
   it("never follows a `to` outside the new Frapp", async () => {
@@ -170,7 +170,7 @@ describe("the phone's Welcome back flow (#6564)", () => {
 
   it("Catch me up still opens Announcements when a page was asked for", async () => {
     vi.mocked(useLocalSearchParams).mockReturnValue({
-      to: "/x/event?id=e1",
+      to: "/event?id=e1",
     });
     state.data = {
       ...base,

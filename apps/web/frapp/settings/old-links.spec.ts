@@ -8,7 +8,6 @@ const redirect = vi.hoisted(() =>
 vi.mock("next/navigation", () => ({ redirect }));
 
 import { BUILT_SETTINGS_PAGES } from "@repo/hooks/settings-pages";
-import { CURRENT_APP_PARAM } from "../preview.js";
 import { followOldSettingsLink } from "./old-links";
 
 /** Where the window's page sends a query, or `null` when it draws. */
@@ -40,14 +39,10 @@ describe("an old settings link at the window's address (3F10, #7452)", () => {
     expect(sent({ tab: ["org", "roles"] })).toBe("/settings/chapter/profile");
   });
 
-  it("sends a link with a parameter only today's page reads back there, marked for it", () => {
-    const to = new URL(
-      sent({ section: "apps", gcal: "confirm" })!,
-      "http://frapp.test",
-    );
-    expect(to.pathname).toBe("/preferences");
-    expect(to.searchParams.get("section")).toBe("apps");
-    expect(to.searchParams.get(CURRENT_APP_PARAM)).toBe("0");
+  // The old app's page that read it is gone since the flip (#6460): the
+  // window's own list for the link's side opens instead.
+  it("opens the window's list for a link it can't place", () => {
+    expect(sent({ section: "apps", gcal: "confirm" })).toBe("/settings");
   });
 
   it("brings Stripe's return to Plan and billing with its outcome (#7713)", () => {

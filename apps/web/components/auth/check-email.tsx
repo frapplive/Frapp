@@ -1,25 +1,14 @@
 "use client";
 
 import { EmailCodeStep } from "@/components/auth/email-code-step";
-import { buildAuthCallbackUrl } from "@/lib/auth/redirect";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-
-/**
- * Where a transition-era confirmation link lands: `/auth/callback` with
- * `next` and `intent=confirm`. The email carries only a code once a host's
- * Confirm signup template is the code-only one (#6134); production's keeps a
- * link beside the code until Paul pastes it, so the send still names one.
- */
-export function confirmationRedirectUrl(origin: string, redirectTo: string): string {
-  return buildAuthCallbackUrl(origin, redirectTo, { intent: "confirm" });
-}
 
 /**
  * "Confirm your email": the code box a new password account sees between
  * creating itself and signing in (#6134). Hosted projects require the
  * address to be confirmed (#3776), so a web sign-up never comes back with a
  * session; the code from the Confirm signup email gives it one here, and the
- * member carries on to `redirectTo` in this tab.
+ * member carries on in this tab (`onConfirmed`).
  *
  * It replaced "Check your email" with a link (2026-11-09, #3831), which
  * itself replaced a toast and a bounce to the sign-in form. That link could
@@ -33,7 +22,6 @@ export function confirmationRedirectUrl(origin: string, redirectTo: string): str
  */
 export function CheckEmail({
   email,
-  redirectTo,
   screen,
   lead,
   initialCooldownSeconds,
@@ -42,7 +30,6 @@ export function CheckEmail({
   onConfirmed,
 }: {
   email: string;
-  redirectTo: string;
   /** The route, for the auth-failure report. */
   screen: string;
   /** Overrides the sent line (the sign-in screen's unconfirmed address). */
@@ -70,9 +57,6 @@ export function CheckEmail({
         const { error } = await supabase.auth.resend({
           type: "signup",
           email: email.trim(),
-          options: {
-            emailRedirectTo: confirmationRedirectUrl(window.location.origin, redirectTo),
-          },
         });
         if (error) throw error;
       }}

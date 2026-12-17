@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useWhoChoices } from "@repo/hooks/event-who-choices";
 import { usePostingMoves } from "@repo/hooks/posting-moves";
+import { TASK_WHO_FINDER_WORDS } from "@repo/hooks/task-who-finder";
 import {
   POSTING_PAGE_WORDS,
   usePostingPage,
@@ -41,7 +42,7 @@ import { TaskHeadView } from "./task-head";
 type Ready = Extract<PostingPageData, { status: "ready" }>;
 
 /**
- * A task up for grabs on its own screen (#7840), `/x/posting?posting=<id>`,
+ * A task up for grabs on its own screen (#7840), `/posting?posting=<id>`,
  * pushed from Calendar's Tasks' Up for grabs row: web's
  * `tasks/posting-page.tsx` with its words in its order. Its head is a task's
  * head; Claim for whoever may take it; for a manager (`tasks:manage`), Who
@@ -251,7 +252,7 @@ function WhoCanClaim({
   onWho: (who: TaskWho | null) => void;
   onAssign: (userId: string) => void;
 }) {
-  const choices = usePostingWhoChoices();
+  const choices = usePostingWhoChoices(page.posting);
   const people = useWhoChoices({ roles: false });
   const who = usePostingWhoDraft(page.posting, onWho);
   // Read once the bubble is put away, which can follow a tick at once.
@@ -279,6 +280,7 @@ function WhoCanClaim({
         >
           <WhoFinder
             label={POSTING_PAGE_WORDS.whoCanClaim}
+            words={TASK_WHO_FINDER_WORDS}
             choices={choices.choices}
             loading={choices.loading}
             picked={who.picked}

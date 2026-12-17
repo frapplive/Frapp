@@ -15,6 +15,8 @@ import {
   taskFormReady,
   taskFormRows,
   withTaskFormDefaults,
+  taskFormSet,
+  withTaskFormAudience,
   withoutTaskFormAudience,
   withoutTaskFormPerson,
   withTaskFormDue,
@@ -53,6 +55,91 @@ describe("People", () => {
     expect(withoutTaskFormPerson(two, "user-jordan").assigneeIds).toEqual([
       "user-tess",
     ]);
+  });
+});
+
+describe("a set in People (2026-12-17)", () => {
+  const exec = { kind: "tier", id: "tier-exec" } as const;
+
+  it("replaces the people, and a person replaces it", () => {
+    const set = withTaskFormAudience(draft(), exec);
+    expect(set).toMatchObject({ assigneeIds: [], audience: exec });
+    expect(taskFormSet(set)).toEqual(exec);
+    expect(taskFormReady(set)).toBe(true);
+    const person = withTaskFormPerson(set, "user-tess");
+    expect(person).toMatchObject({ audience: null, assigneeIds: ["user-tess"] });
+    expect(taskFormSet(withoutTaskFormAudience(set))).toBeNull();
+  });
+
+  it("gives each member a copy: the chapter narrowed to the set", () => {
+    const role = { kind: "role", id: "role-rush" } as const;
+    const group = { kind: "group", id: "group-fall" } as const;
+    expect(checkTaskForm(withTaskFormAudience(draft(), exec), now)).toEqual({
+      ok: true,
+      value: {
+        title: "Take out the recycling",
+        audience: "everyone",
+        audience_tier_id: "tier-exec",
+      },
+    });
+    expect(checkTaskForm(withTaskFormAudience(draft(), role), now)).toMatchObject(
+      { ok: true, value: { audience: "everyone", audience_role_id: "role-rush" } },
+    );
+    expect(
+      checkTaskForm(withTaskFormAudience(draft(), group), now),
+    ).toMatchObject({
+      ok: true,
+      value: { audience: "everyone", audience_group_id: "group-fall" },
+    });
+    const chapter = checkTaskForm(
+      withTaskFormAudience(draft(), { kind: "chapter" }),
+      now,
+    );
+    expect(chapter).toEqual({
+      ok: true,
+      value: { title: "Take out the recycling", audience: "everyone" },
+    });
+  });
+
+  it("is open to the set's members when up for grabs", () => {
+    const grabs = (audience: Parameters<typeof withTaskFormAudience>[1]) =>
+      taskFormCreate(
+        { ...withTaskFormAudience(draft(), audience), upForGrabs: true, due: "2026-12-18" },
+        now,
+      );
+    expect(grabs(exec)).toMatchObject({
+      ok: true,
+      value: { route: "open-tasks", body: { tier_id: "tier-exec" } },
+    });
+    expect(grabs({ kind: "role", id: "role-rush" })).toMatchObject({
+      value: { body: { role_id: "role-rush" } },
+    });
+    const chapter = grabs({ kind: "chapter" });
+    expect(chapter.ok && chapter.value.body).not.toHaveProperty("user_ids");
+  });
+
+  it("can't repeat yet, and an Edit refuses it", () => {
+    const set = {
+      ...withTaskFormAudience(draft(), exec),
+      due: "2026-12-13",
+      repeat: pickRepeatPreset(taskFormDraftFrom().repeat, "WEEKLY"),
+    };
+    expect(checkTaskForm(set, now)).toMatchObject({
+      ok: false,
+      field: "repeat",
+      problem: TASK_FORM_WORDS.noRepeatForMany,
+    });
+    const stored: TaskFormStored = {
+      title: "Take out the recycling",
+      description: null,
+      assignee_id: "user-jordan",
+      due_date: null,
+      point_reward: null,
+      recurrence_rule: null,
+    };
+    expect(
+      taskFormEdit(stored, withTaskFormAudience(taskFormDraftOf(stored), exec), now),
+    ).toMatchObject({ ok: false, field: "people" });
   });
 });
 
@@ -507,6 +594,7 @@ describe("taskFormRows: one form, every job (#7976)", () => {
   it("shows a new task every row a manager may fill", () => {
     expect(taskFormRows("new", draft({ due: "2026-12-18" }), manager)).toEqual({
       people: true,
+      peopleSets: true,
       clearDue: true,
       grabs: false,
       dueTime: true,
@@ -525,6 +613,8 @@ describe("taskFormRows: one form, every job (#7976)", () => {
     const rows = taskFormRows("suggestion", draft({ due: "2026-12-18" }), manager);
     expect(rows).toMatchObject({ from: false, fixedDeadline: false, steps: false });
     expect(rows).toMatchObject({ repeat: true, points: true });
+    // Its accept takes a role, tier or class (2026-12-17).
+    expect(rows.peopleSets).toBe(true);
   });
 
   it("keeps an action item's task to a name, people and a due day (#6062)", () => {
@@ -532,6 +622,7 @@ describe("taskFormRows: one form, every job (#7976)", () => {
       taskFormRows("action-item", draft({ due: "2026-12-18" }), manager),
     ).toEqual({
       people: true,
+      peopleSets: false,
       clearDue: true,
       grabs: false,
       dueTime: false,
@@ -586,6 +677,7 @@ describe("a posting's Edit (#7840)", () => {
       taskFormRows("posting", postingFormDraftOf(posting), manager),
     ).toEqual({
       people: false,
+      peopleSets: false,
       clearDue: false,
       grabs: false,
       dueTime: true,

@@ -7,7 +7,7 @@ import type {
   EventExcuseStatus,
 } from '#domain/entities/event-excuse.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
-import { IN_CHUNK } from '../in-chunk';
+import { chunkIds } from '#domain/utils/chunk-ids';
 
 /** Postgres `unique_violation`. */
 const UNIQUE_VIOLATION = '23505';
@@ -89,14 +89,14 @@ export class SupabaseEventExcuseRepository implements IEventExcuseRepository {
     const pending: string[] = [];
     // In chunks, so a semester of events never builds a request URL past
     // what a proxy in front of PostgREST accepts.
-    for (let start = 0; start < ids.length; start += IN_CHUNK) {
+    for (const batch of chunkIds(ids)) {
       const { data, error } = await this.supabase
         .from('event_excuses')
         .select('event_id')
         .eq('chapter_id', chapterId)
         .eq('user_id', userId)
         .eq('status', 'PENDING')
-        .in('event_id', ids.slice(start, start + IN_CHUNK));
+        .in('event_id', batch);
       if (error) throw new SupabaseQueryError(error);
       pending.push(...(data ?? []).map((row) => row.event_id));
     }

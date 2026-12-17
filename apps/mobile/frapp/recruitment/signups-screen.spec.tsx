@@ -233,7 +233,7 @@ describe("Recruitment's code at the table on the phone", () => {
     await draw();
     await press(/^Ben Okafor/);
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
-      "/x/prospect?prospect=c2",
+      "/prospect?prospect=c2",
     );
   });
 

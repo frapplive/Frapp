@@ -250,7 +250,7 @@ describe("the phone's join from an invite", () => {
     act(() => {
       vi.advanceTimersByTime(2000);
     });
-    expect(router.replace).toHaveBeenCalledWith("/x/welcome");
+    expect(router.replace).toHaveBeenCalledWith("/welcome");
   });
 
   it("already a member: your room is here, Open Northfield, never a sign-in", async () => {
@@ -262,7 +262,7 @@ describe("the phone's join from an invite", () => {
     expect(words).not.toContain(JOIN_WORDS.apple);
     await press.press(JOIN_WORDS.open("Northfield"));
     expect(state.select).toHaveBeenCalledWith("ch-north");
-    expect(router.replace).toHaveBeenCalledWith("/x/chat");
+    expect(router.replace).toHaveBeenCalledWith("/chat");
   });
 
   it("a link nobody shared: the chapter's mark speaks", () => {

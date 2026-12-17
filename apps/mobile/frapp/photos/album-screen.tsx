@@ -55,7 +55,7 @@ function photoName(index: number, total: number): string {
 
 /**
  * One album on the phone (#7694; `spec/behavior/photos.md` § Screens),
- * pushed from Photos as `/x/photo-album?id=<id>` (P3HPhoneAlbum): its
+ * pushed from Photos as `/photo-album?id=<id>` (P3HPhoneAlbum): its
  * photos three to a line in the order they were added, each opening full
  * screen to swipe through (`ui/photo-pages.tsx`, the frame chat's photos
  * open in), and **Add photos** in the floating bar beside the count, for

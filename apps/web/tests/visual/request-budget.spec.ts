@@ -53,12 +53,10 @@ test.describe("Request budgets for the new look's moves", () => {
 
   test("sidebar and Settings moves stay inside the budget file", async ({
     page,
-    context,
-    baseURL,
   }) => {
     const api = watchApi(page);
     const signInResync = api.unreadResync();
-    const sidebar = await openNewLook(page, context, baseURL);
+    const sidebar = await openNewLook(page);
     // A second visit counts as one only inside the read cache's 30 s; a
     // runner too slow for that fails as slow, never as a regression. Timed
     // from the walk's start, not each page's first visit: the screen a walk

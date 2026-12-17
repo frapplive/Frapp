@@ -83,10 +83,11 @@ type AuthFailureFlow =
   /** Web's sign-up form. Mobile has none: its first sign-in creates the account. */
   | "sign_up"
   /**
-   * Asking for a sign-in code. Named for the magic link that email carried
-   * until #6134; kept so one series spans the builds still installed.
+   * Asking for a sign-in code. `magic_link_send` until #6136 (2026-12-17), so
+   * Sentry groups and PostHog series split there, and phone builds that never
+   * took that update still send the old name.
    */
-  | "magic_link_send"
+  | "email_code_send"
   /** Typing an email's six-digit code (#5625; every Auth email since #6134). */
   | "email_code_verify"
   /** Sending the sign-up confirmation code again. */
@@ -94,8 +95,8 @@ type AuthFailureFlow =
   /** Starting Google or Apple, in the browser or natively. */
   | "oauth_start"
   /**
-   * A provider return, or an email link from before #6134, that didn't become
-   * a session: web's `/auth/callback`, mobile's deep link.
+   * A Google or Apple return that didn't become a session: web's
+   * `/auth/callback`, mobile's deep link.
    */
   | "auth_callback"
   /** A session the API stopped accepting, read back from Auth before signing out. */
@@ -424,10 +425,9 @@ export interface RefreshRefusalLoggerOptions {
  *   `session_not_found`, carries no code, so it is reported under that code.
  *
  * Which call started a refresh can't be told from the log: auth-js's default
- * path takes no lock, so its steps can overlap. So a mobile deep link whose
- * expired token `setSession` failed to refresh, from a device with no session
- * of its own, is reported here and as `auth_callback` (email links have been
- * codes since #6134, so only a transition-era link can do it).
+ * path takes no lock, so its steps can overlap. So a mobile OAuth browser
+ * return whose expired token `setSession` failed to refresh, from a device
+ * with no session of its own, is reported here and as `auth_callback`.
  *
  * Every other debug line is ignored
  * without being read; some carry the session, and none of it is kept or

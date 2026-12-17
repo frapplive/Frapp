@@ -280,6 +280,9 @@ const FENCE_APP = {
   "apps/app/lib/glass-paint.ts": TS("export const G = 1;"),
   "apps/app/lib/status-tone-hue.ts": TS("export const SH = 1;"),
   "apps/app/app/(app)/chat.ts": TS("export const L = 1;"),
+  // The app's root beside the route groups: legacy on both apps, since the
+  // phone's new tree is only its `(app)` and `(auth)` groups since the flip.
+  "apps/app/app/root.ts": TS("export const R = 1;"),
   "apps/app/tailwind.config.ts": TS("export default {};"),
   // Legacy may import the new tree (the switch row opens it); never the reverse.
   "apps/app/app/(app)/home.ts": TS(
@@ -307,7 +310,7 @@ const FENCE_APP = {
   ),
   "apps/app/app/(app)/(frapp)/x/messages.ts": TS(
     "import { L } from '../../chat';\nimport { S } from '@/frapp/shell';\n" +
-      "export const M = [L, S];",
+      "import { R } from '@/app/root';\nexport const M = [L, S, R];",
   ),
   // The pass-through: an open module that leads to legacy.
   "apps/app/frapp/through.ts": TS(
@@ -376,6 +379,7 @@ test("new-ui-no-legacy: the new tree imports no legacy UI, on web", () => {
   const hits = cruiseFenceProbe("apps/web");
   assert.deepEqual(hits["new-ui-no-legacy"], [
     "app/(app)/(frapp)/x/messages.ts -> app/(app)/chat.ts",
+    "app/(app)/(frapp)/x/messages.ts -> app/root.ts",
     "frapp/direct.ts -> components/button.ts",
     "frapp/direct.ts -> lib/frapp-client.ts",
     "frapp/direct.ts -> lib/glass-paint.ts",
@@ -484,8 +488,10 @@ test("new-ui-no-legacy: every named plumbing module is a module of web's lib/", 
 
 test("new-ui-no-legacy: on the phone, lib/ plumbing stays open but not its look modules, nor what a lib/ module leads to", () => {
   const hits = cruiseFenceProbe("apps/mobile");
+  // Since the flip (#6460) the phone's `(app)` group is the new tree's, so
+  // a screen there may import another; the root beside it stays fenced.
   assert.deepEqual(hits["new-ui-no-legacy"], [
-    "app/(app)/(frapp)/x/messages.ts -> app/(app)/chat.ts",
+    "app/(app)/(frapp)/x/messages.ts -> app/root.ts",
     "frapp/direct.ts -> components/button.ts",
     "frapp/direct.ts -> lib/glass-paint.ts",
     "frapp/direct.ts -> lib/status-tone-hue.ts",

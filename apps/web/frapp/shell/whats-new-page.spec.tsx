@@ -20,7 +20,7 @@ vi.mock("@/lib/whats-new-fresh", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/x/whats-new",
+  usePathname: () => "/whats-new",
   useRouter: () => ({ push: state.push }),
 }));
 vi.mock("@repo/hooks", () => ({

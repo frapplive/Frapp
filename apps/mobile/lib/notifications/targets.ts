@@ -25,9 +25,8 @@
  * `discord_import`, the notice that a Discord import ended. Both are web
  * surfaces (`/chat-admin`, `/discord-import`), so they take the fallback
  * above rather than a guess. A new report's carries its screen there
- * (`?screen=chat_reports`, which today's list ignores), so with the new
- * Frapp on the tap opens the new Settings' report queue (3F10, #7452;
- * `lib/links/settings-handoff.tsx`).
+ * (`?screen=chat_reports`), so the tap opens Settings' report queue
+ * (3F10, #7452; the flip map's `/notifications`, `frapp/flip-map.ts`).
  *
  * ## Where the paths and parameter names come from
  *
@@ -206,9 +205,8 @@ const FALLBACK: NotificationTarget = {
 
 /**
  * A new report's screen (`CHAT_REPORTS_NOTIFICATION_SCREEN` in
- * `@repo/hooks`), and the param the fallback list carries it in, which
- * today's list ignores and the new Frapp's hand-off reads
- * (`lib/links/settings-handoff.tsx`, 3F10 #7452).
+ * `@repo/hooks`), and the param the fallback list carries it in, which the
+ * flip map reads to open the report queue (`frapp/flip-map.ts`, 3F10 #7452).
  */
 export const CHAT_REPORTS_SCREEN = "chat_reports";
 export const FALLBACK_SCREEN_PARAM = "screen";

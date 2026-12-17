@@ -18,7 +18,7 @@ export type RecordInviteStep = (input: InviteFunnelStepInput) => void;
  * The visit id is each app's own, because where it lives differs: the web
  * keeps it a day in `localStorage` (`inviteVisitId` in
  * `apps/web/lib/auth/join-visit.ts`) so a sign-in that leaves for Apple or
- * Google, or an email link opened in another tab, is still the same visit;
+ * Google is still the same visit;
  * the phone keeps it in memory for the native sign-ins that never leave the
  * app. Both mint it as a random
  * UUID. With no token or no visit id, nothing is sent.

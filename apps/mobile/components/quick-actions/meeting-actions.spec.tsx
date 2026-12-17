@@ -390,7 +390,7 @@ describe("Record, on New minutes", () => {
     await act(async () => data.noticeProps?.onStart());
     // Nothing on now: No meeting, linked later (Paul, 2026-11-20).
     expect(data.start).toHaveBeenCalledWith({ meeting_type: "other" });
-    expect(router().push).toHaveBeenCalledWith("/x/minutes?id=m-new");
+    expect(router().push).toHaveBeenCalledWith("/minutes?id=m-new");
     expect(data.recorderStart).toHaveBeenCalledWith(
       { meetingId: "m-new", eventName: "Minutes", maxSeconds: 3600 },
       true,
@@ -404,7 +404,7 @@ describe("Record, on New minutes", () => {
     await record();
     expect(data.noticeProps?.maxSeconds).toBe(3600);
     await act(async () => data.noticeProps?.onStart());
-    expect(router().push).toHaveBeenCalledWith("/x/event?id=e1");
+    expect(router().push).toHaveBeenCalledWith("/event?id=e1");
     expect(data.recorderStart).toHaveBeenCalledWith(
       { meetingId: "m-new", eventId: "e1", eventName: "Exec Meeting", maxSeconds: 3600 },
       true,
@@ -477,7 +477,7 @@ describe("Record, on New minutes", () => {
       await record();
       await act(async () => data.noticeProps?.onStart());
       expect(data.recorderStart).not.toHaveBeenCalled();
-      expect(router().push).toHaveBeenCalledWith("/x/event?id=e1");
+      expect(router().push).toHaveBeenCalledWith("/event?id=e1");
       expect(confirm).toHaveBeenCalledWith(
         expect.stringContaining("already has a recording"),
       );

@@ -268,7 +268,7 @@ describe("the phone's search", () => {
     await draw();
     await type("banquet");
     await press("Maya Banquet");
-    expect(vi.mocked(router.dismissTo).mock.calls).toEqual([["/x/profile"]]);
+    expect(vi.mocked(router.dismissTo).mock.calls).toEqual([["/profile"]]);
     expect(router.replace).not.toHaveBeenCalled();
   });
 
@@ -283,14 +283,14 @@ describe("the phone's search", () => {
     await type("banquet");
     await press("Spring banquet");
     // A tab: down to the tabs, with search out of the stack.
-    expect(vi.mocked(router.dismissTo).mock.calls).toEqual([["/x/calendar"]]);
+    expect(vi.mocked(router.dismissTo).mock.calls).toEqual([["/calendar"]]);
     await press("Jordan Banquet");
     // A member's page takes search's place, so back lands on Chat.
     expect(vi.mocked(router.replace).mock.calls).toEqual([
-      ["/x/member?member=u2"],
+      ["/member?member=u2"],
     ]);
     await press("banquet-planning");
-    expect(vi.mocked(router.dismissTo).mock.calls.at(-1)).toEqual(["/x/chat"]);
+    expect(vi.mocked(router.dismissTo).mock.calls.at(-1)).toEqual(["/chat"]);
   });
 
   it("finds a file in Resources' library, and opens its folder (3C4)", async () => {
@@ -320,7 +320,7 @@ describe("the phone's search", () => {
     expect(screenText(tree!)).toContain("Banquet seating chart");
     await press("Banquet seating chart");
     expect(vi.mocked(router.replace).mock.calls).toEqual([
-      ["/x/resources?folder=f1"],
+      ["/resources?folder=f1"],
     ]);
   });
 
@@ -355,7 +355,7 @@ describe("the phone's search", () => {
       "Looked in channels, settings, messages, people, events and documents",
     );
     await press('Ask Frapp Intelligence about "zzzz"');
-    expect(vi.mocked(router.replace).mock.calls).toEqual([["/x/ask"]]);
+    expect(vi.mocked(router.replace).mock.calls).toEqual([["/ask"]]);
     // The words go with it, into Ask's field (#7427).
     expect(state.keptDraft).toBe("zzzz");
   });
@@ -407,7 +407,7 @@ describe("the phone's search", () => {
     await type("quiet hours");
     await press("Quiet hours");
     expect(router.push).toHaveBeenCalledWith(
-      "/x/settings-page?page=notifications",
+      "/settings-page?page=notifications",
     );
   });
 

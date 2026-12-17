@@ -1,21 +1,25 @@
 # Dashboard browser suite
 
-Playwright tests that drive the app's routes against a real `next dev`. Nine
-suites, all in the **required** `web-responsive-floor` job, and after them two
-walks that run signed in on a real stack, each in a job of its own:
+Playwright tests that drive the app's routes against a real server. The
+signed-out suites run in the **required** `web-responsive-floor` job; since the
+flip (#6460), when every page past sign-in became the new Frapp, whose gate draws
+nothing without a signed-in chapter, the layout floors run signed in with the app
+walk, in the **required** `web-app-walk` job (`signed-in.ts`), and skip in
+`web-responsive-floor`:
 
 | Suite | Covers |
 | --- | --- |
-| `responsive-floor.spec.ts` | every `DASHBOARD_ROUTES` entry at 375px |
-| `pre-auth-floor.spec.ts` | every `PRE_AUTH_ROUTES` entry at 375px, plus one guard |
-| `nav-fit.spec.ts` | the sidebar's channel list keeps room for eight rows at 1024×768 with every row showing (#5946; until then, that the twelve-row nav fit, #2946) |
-| `pre-auth-fit.spec.ts` | `/sign-in` and `/sign-up` fit a 1280×650 window without scrolling |
-| `document-fit.spec.ts` | no `DASHBOARD_ROUTES` entry scrolls the document at 1280×420 (#4000) |
-| `menu-floor.spec.ts` | a submenu opens inside a 375px screen: the Filter menu on Directory (#6350) and the account menu's Status (#6363); a right-click menu does too, from a chat rail row and a Documents row, and still opens at the pointer at 1440 (#6398); signed in only, so CI skips it, and its header says how to run it against the demo seed |
+| `pre-auth-floor.spec.ts` | every `PRE_AUTH_ROUTES` entry at 375px, plus one guard. `web-responsive-floor` |
+| `pre-auth-fit.spec.ts` | `/sign-in` fits a 1280×650 window without scrolling. `web-responsive-floor` |
+| `responsive-floor.spec.ts` | every `DASHBOARD_ROUTES` entry at 375px, and a page header keeps its title at 375 and 390: the conversation, Recruitment and the Directory each show at least 64px of title (or all of it) and no header item overlaps another or runs past the edge (#6763). Signed in, `web-app-walk` |
+| `document-fit.spec.ts` | no `DASHBOARD_ROUTES` entry scrolls the document, or the window that holds the shell, at 1280×420 (#4000). Signed in, `web-app-walk` |
+| `nav-fit.spec.ts` | the sidebar's channel list keeps room for eight rows at 1024×768 (#5946). Signed in, `web-app-walk` |
+| `menu-floor.spec.ts` | a submenu opens inside a 375px screen: the Filter menu on Directory (#6350) and the account menu's Status (#6363); a right-click menu does too, and still opens at the pointer at 1440 (#6398); signed in only, so CI skips it, and its header says how to run it against the demo seed |
 | `picker-scroll.spec.ts` | a picker's list takes the wheel in New event's pane and inside a dialog, where it opens above the dialog's scrim (#7685); signed in only, so CI skips it, and its header says how to run it against the demo seed |
-| `beside-chat-floor.spec.ts` | every tool page (the dashboard routes but `/chat` and `/messages`, which are chat's own, and `/settings`, which takes the whole width and hides chat, plus Chat admin and the Alumni tab) holds 375px beside chat in a 1440px window (#4033); its header says how to run it signed in against the demo seed |
-| `responsive-floor.spec.ts`, signed in | a page header keeps its title at 375 and 390 in the new look: the conversation, Recruitment and the Directory each show at least 64px of title (or all of it) and no header item overlaps another or runs past the edge (#6763); a block of `responsive-floor.spec.ts` gated on `PANE_HEADER_SIGN_IN=1`, so CI skips it, and its header says how to run it against the demo seed |
-| `settings-switch.spec.ts` | a switch between Settings pages in the new look makes no document or `_rsc` request, across the nine pages #7605 timed, and Back, Forward, a reload, a deep link and an unknown page still work (#7605); signed in only, so CI skips it, and its header says how to run it against the demo seed |
+| `settings-switch.spec.ts` | a switch between Settings pages makes no document or `_rsc` request, across the nine pages #7605 timed, and Back, Forward, a reload, a deep link and an unknown page still work (#7605); signed in only, so CI skips it, and its header says how to run it against the demo seed |
+
+The old app's beside-chat floor (`beside-chat-floor.spec.ts`, #4033) went with
+the old app's chat side panel at the flip.
 
 | Walk | Covers |
 | --- | --- |
@@ -26,7 +30,9 @@ walks that run signed in on a real stack, each in a job of its own:
 
 The floor suites and `document-fit.spec.ts` read `routes.ts`. Add a screen
 there and those specs pick it up. `nav-fit.spec.ts` measures one route, because the sidebar is the
-same on every route.
+same on every route. Run the signed-in ones by hand on the cloud sandbox's stack
+(the demo seeded, the API and the web app up, as either walk's header says) with
+`PLAYWRIGHT_BASE_URL=http://localhost:3000 FLOOR_SIGN_IN=1 npx playwright test responsive-floor document-fit nav-fit`.
 
 **Why a separate pre-auth floor suite and not one list.** The dashboard suite asserts each route did
 *not* end up on `/sign-in` — the guard that stops a regressed
@@ -140,30 +146,23 @@ config widens the inferred type past what the package exports. It is not in
 
 ## What the harness does and does not exercise
 
-Every spec here runs in CI with **no session and no active chapter**, with six exceptions, and the two walks in the table above, which CI runs signed in on a real stack and `web-responsive-floor` skips. `beside-chat-floor.spec.ts`, `menu-floor.spec.ts`, `settings-switch.spec.ts`, `picker-scroll.spec.ts` and the header block of `responsive-floor.spec.ts` have signed-in local modes, `BESIDE_CHAT_SIGN_IN=1`, `MENU_FLOOR_SIGN_IN=1`, `SETTINGS_SWITCH_SIGN_IN=1`, `PICKER_SCROLL_SIGN_IN=1` and `PANE_HEADER_SIGN_IN=1`, that CI doesn't run; all five sign in through `demo-sign-in.ts`, and `settings-switch.spec.ts` and `picker-scroll.spec.ts` skip entirely without their flags. `nav-fit.spec.ts` seeds an active chapter and stubs the permission read with an owner's `*` while holding the chapter read unanswered, because the nav's permission gate fails closed until that read answers (#3854) and a sessionless page would draw no gated row. Otherwise Playwright opens
-a fresh context with empty `localStorage`, so the persisted
-`frapp-active-chapter` key is missing and `useChapterStore.activeChapterId` is
-`null` (`apps/web/lib/stores/chapter-store.ts`). Several routes therefore render
-an empty state or a "Select an active chapter" card rather than their populated
-content — `/backwork` early-returns before its real surface mounts.
+`web-responsive-floor` runs with **no session and no active chapter**, so it
+measures only what a signed-out visitor sees: `/` and sign-in. Every other page
+is the new Frapp, whose gate holds the page until the account's reads answer, so
+signed out it draws nothing worth measuring. Until the flip (#6460) this job
+measured the old app's shell signed out, which showed empty states rather than a
+chapter's content.
 
-`/chat` stopped being one of them in [#2145](https://github.com/pdcarlson/Frapp/issues/2145):
-its whole-route early return was folded into a `no-chapter` state the frame
-renders, so the sessionless run now measures the real two-column layout — both
-48px column headers, the channels column and its hairline, the thread column's
-`h2` and its `⋯` menu — with a "No chapter selected" card
-where the timeline goes. That is more coverage than before, not less, and it is
-why the floor number for this route is now measuring something worth measuring.
+The floors on the app's own pages run signed in as the demo president, on the
+demo chapter's populated pages (`signed-in.ts`, in `web-app-walk`). That closes
+the gap this section used to name: a page whose populated content overflows at
+375px while its empty state does not now fails. What they still don't see is a
+chapter larger or stranger than the demo seed.
 
-That is a real limit, not a formality: a route whose *populated* table overflows
-at 375px while its empty state does not would still pass. Seeding an active
-chapter in CI would flip every route that gates on `activeChapterId` at once and is its
-own piece of work, not a side effect of a test change; the beside-chat spec's local
-mode shows the sign-in and chapter seeding it would take.
-
-It is not a hole for the defect the floor gate was built for. The shell is
-identical on every route, and it was the shell — one missing `min-w-0` — that
-broke six of the seven routes in #1142.
+`menu-floor.spec.ts`, `settings-switch.spec.ts` and `picker-scroll.spec.ts` have
+signed-in local modes, `MENU_FLOOR_SIGN_IN=1`, `SETTINGS_SWITCH_SIGN_IN=1` and
+`PICKER_SCROLL_SIGN_IN=1`, that CI doesn't run; they sign in through
+`demo-sign-in.ts`.
 
 ## Why `webServer.env` has benign defaults
 
@@ -184,6 +183,6 @@ values via Vercel + Infisical and never set the bypass flag.
 If you export real values locally (`.env.local` or the shell), those win — the
 defaults only fill gaps.
 
-`responsive-floor.spec.ts` asserts the landed URL still matches the route it
-requested, which is what stops a regressed bypass from silently turning the whole
-suite into green measurements of the sign-in card, one per dashboard route.
+`pre-auth-floor.spec.ts` asserts the landed URL for each route, and the signed-in
+floors that the route they asked for is the one that drew (`openScreen` in
+`signed-in.ts`), so neither turns into green measurements of the sign-in card.

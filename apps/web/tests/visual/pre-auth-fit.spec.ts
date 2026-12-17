@@ -17,7 +17,7 @@ test.describe("sign-in and sign-up fit a laptop window", () => {
     await page.setViewportSize(FIT);
   });
 
-  for (const route of ["/sign-in", "/sign-up"]) {
+  for (const route of ["/sign-in"]) {
     test(`${route} does not scroll vertically at ${FIT.width}×${FIT.height}`, async ({
       page,
     }) => {

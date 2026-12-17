@@ -3,7 +3,6 @@ import React from "react";
 import { act } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { usePathname } from "expo-router";
 import {
   resetOpenChatTransportForTests,
   useReportOpenChatTransport,
@@ -75,17 +74,6 @@ describe("NetworkBanner (one connection indicator)", () => {
   it("draws nothing on a healthy connection", () => {
     const tree = render(<NetworkBanner />);
     expect(tree.toJSON()).toBeNull();
-  });
-
-  it("steps aside under the new Frapp's routes, which draw their own", () => {
-    connection.state = "OFFLINE";
-    vi.mocked(usePathname).mockReturnValue("/x/notifications");
-    try {
-      expect(render(<NetworkBanner />).toJSON()).toBeNull();
-    } finally {
-      vi.mocked(usePathname).mockReturnValue("/");
-    }
-    expect(render(<NetworkBanner />).toJSON()).not.toBeNull();
   });
 
   it("draws the short label and names the whole sentence", () => {

@@ -188,6 +188,24 @@ vi.mock("@repo/hooks/suggested-task-card", async (importOriginal) => ({
   useSuggestedTaskCard: () => state.card,
 }));
 // A draft's who finder lists these two.
+// The task finder's chapter (2026-12-17): its people, read as the app reads them.
+vi.mock("@repo/hooks/task-who-finder", async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import("@repo/hooks/task-who-finder")>();
+  const { buildWhoDirectory } = await import("@repo/hooks/task-who-picker");
+  const directory = buildWhoDirectory({
+    viewerUserId: null,
+    members: [
+      { user_id: "u2", display_name: "Tess Vaughn", role_ids: [] },
+      { user_id: "u3", display_name: "Sam Whitlock", role_ids: [] },
+    ],
+  });
+  return {
+    ...real,
+    useTaskWhoChoices: (options: { sets?: boolean; chapter?: boolean } = {}) =>
+      real.taskWhoChoicesIn(directory, options),
+  };
+});
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => {
   const real =
     await importOriginal<typeof import("@repo/hooks/event-who-choices")>();
@@ -741,14 +759,12 @@ describe("an event's screen on the phone", () => {
     expect(text).toContain("Rush budget");
     expect(text).toContain("You don't have access");
     await press("Rush budget, Chapter Files");
-    expect(state.push).toHaveBeenCalledWith("/x/resource-file?id=d-1");
+    expect(state.push).toHaveBeenCalledWith("/resource-file?id=d-1");
     expect(labelled("You don't have access, Document")).toEqual([]);
-    // Minutes go by today's address marked as a link's arrival, which hands
-    // them on to their meeting's screen or the editor.
+    // Minutes go by their own screen, which reads them and hands them on
+    // to their meeting's screen or the editor.
     await press("Minutes");
-    expect(state.push).toHaveBeenCalledWith(
-      "/minutes-details?id=m-1&from=link",
-    );
+    expect(state.push).toHaveBeenCalledWith("/meeting?id=m-1");
   });
 
   it("asks to be excused from a sheet: Send stays held until there is a reason", async () => {
@@ -905,11 +921,11 @@ describe("an event's screen on the phone", () => {
     expect(text).toContain("Gift Exchange · On the calendar");
     // A tracked date opens its event; Notes isn't drawn until picked.
     await press("Saturday, December 12, Gift Exchange · On the calendar");
-    expect(state.push).toHaveBeenCalledWith("/x/event?id=e9");
+    expect(state.push).toHaveBeenCalledWith("/event?id=e9");
     expect(text).not.toContain("Decisions");
     // A Yours row opens the task it became, and one with no task doesn't.
     await press("Bring two folding tables, Overdue");
-    expect(state.push).toHaveBeenCalledWith("/x/task?id=t1");
+    expect(state.push).toHaveBeenCalledWith("/task?id=t1");
     expect(
       labelled("Submit your spring housing form, Due Thursday, December 3"),
     ).toEqual([]);
@@ -933,7 +949,7 @@ describe("an event's screen on the phone", () => {
     state.canAddEvents = true;
     await draw();
     await press(MINUTES_PAGE_COPY.addToCalendar);
-    expect(state.push).toHaveBeenCalledWith("/x/event-new?day=2026-12-19");
+    expect(state.push).toHaveBeenCalledWith("/event-new?day=2026-12-19");
     // New event opens on that day, named for the date's words.
     expect(handedEventFormName("2026-12-19")).toBe("Winter formal");
     expect(handedEventFormName("2026-12-20")).toBeUndefined();
@@ -947,7 +963,7 @@ describe("an event's screen on the phone", () => {
     state.page = ready({ canEdit: true });
     await draw();
     await press(EVENT_PAGE_WORDS.edit);
-    expect(state.push).toHaveBeenCalledWith("/x/event-edit?id=e1");
+    expect(state.push).toHaveBeenCalledWith("/event-edit?id=e1");
   });
 
   it("offers Start now in the bar before it starts, asks once, then starts it", async () => {
@@ -1007,7 +1023,7 @@ describe("an event's screen on the phone", () => {
     // A part row pushes its own screen.
     await press("Transcript");
     expect(state.push).toHaveBeenCalledWith(
-      "/x/minutes-part?id=e1&part=transcript",
+      "/minutes-part?id=e1&part=transcript",
     );
   });
 
@@ -1029,7 +1045,7 @@ describe("an event's screen on the phone", () => {
       more[0]!.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
     );
     await press(MINUTES_PAGE_COPY.editMinutes);
-    expect(state.push).toHaveBeenCalledWith("/x/minutes?id=m1");
+    expect(state.push).toHaveBeenCalledWith("/minutes?id=m1");
   });
 
   /** The page's ⋯, opened. */
@@ -1064,7 +1080,7 @@ describe("an event's screen on the phone", () => {
     expect(labelled("Copy minutes link").length).toBeGreaterThan(0);
     await press("Transcript");
     expect(state.push).toHaveBeenCalledWith(
-      "/x/minutes-part?id=e1&part=transcript",
+      "/minutes-part?id=e1&part=transcript",
     );
     await openMore();
     await press("Delete minutes");
@@ -1108,7 +1124,7 @@ describe("an event's screen on the phone", () => {
     await draw();
     await openMore();
     await press("Duplicate");
-    expect(state.push).toHaveBeenCalledWith("/x/event-new?duplicate=e1");
+    expect(state.push).toHaveBeenCalledWith("/event-new?duplicate=e1");
     await openMore();
     await press("Delete event");
     expect(screenText(tree!)).toContain("Delete this event?");
@@ -1139,7 +1155,7 @@ describe("an event's screen on the phone", () => {
       name: "Chapter",
       text: "Sunday, November 29 · Chapter meeting",
     });
-    expect(state.push).toHaveBeenCalledWith("/x/channel?channel=ch2");
+    expect(state.push).toHaveBeenCalledWith("/channel?channel=ch2");
   });
 
   it("gives an editor both Send to a channel and Edit minutes (#7285)", async () => {
@@ -1266,7 +1282,7 @@ describe("an event's screen on the phone", () => {
     expect(text).toContain("Print programs");
     // A row the marks give its task opens it; one without doesn't.
     await press("Send the budget, Cy · Overdue");
-    expect(state.push).toHaveBeenCalledWith("/x/task?id=t3");
+    expect(state.push).toHaveBeenCalledWith("/task?id=t3");
     expect(labelled("Book the DJ, Ada")).toEqual([]);
   });
 
@@ -1353,7 +1369,7 @@ describe("an event's screen on the phone", () => {
     await draw();
     await pickTab("Tasks");
     await press(MINUTES_PAGE_COPY.tasks.makeTaskOf("Think about spring"));
-    expect(state.push).toHaveBeenCalledWith("/x/task-new?item=1");
+    expect(state.push).toHaveBeenCalledWith("/task-new?item=1");
     expect(handedActionItemTask()).toMatchObject({
       meetingId: "m1",
       row: { index: 9, item: { text: "Think about spring" } },
@@ -2039,7 +2055,7 @@ describe("an event's screen on the phone", () => {
     );
     await press(MINUTES_PAGE_COPY.editMinutes);
     expect(minutes.editor.save).toHaveBeenCalled();
-    expect(state.push).toHaveBeenCalledWith("/x/minutes?id=m1");
+    expect(state.push).toHaveBeenCalledWith("/minutes?id=m1");
   });
 
   it("posts the draft from its bar and lands on Tasks (3B7)", async () => {
@@ -2140,7 +2156,7 @@ describe("an event's screen on the phone", () => {
     await act(async () => change!.onSelect!());
     // The form is its own screen over the meeting (#7976), so Back comes
     // back here, opened on the suggestion as the card stands.
-    expect(state.push).toHaveBeenCalledWith("/x/task-new?suggestion=1");
+    expect(state.push).toHaveBeenCalledWith("/task-new?suggestion=1");
     expect(handedSuggestionChange()?.seed.audience).toBe("invited");
   });
 

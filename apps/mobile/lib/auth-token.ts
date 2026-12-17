@@ -14,7 +14,7 @@ type Listener = () => void;
 const listeners = new Set<Listener>();
 
 /**
- * In-process copy of the token so a magic-link account swap can update the
+ * In-process copy of the token so an in-app account switch can update the
  * API client on the same turn as `setSession`. SecureStore writes are async;
  * identity `GET /v1/analytics/identity` must not go out with the previous
  * member's Bearer while that write is still in flight.

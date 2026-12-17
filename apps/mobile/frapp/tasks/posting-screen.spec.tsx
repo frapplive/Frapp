@@ -71,6 +71,24 @@ vi.mock("@repo/hooks/open-task-officer", () => ({
     };
   },
 }));
+// The task finder's chapter (2026-12-17): its people, read as the app reads them.
+vi.mock("@repo/hooks/task-who-finder", async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import("@repo/hooks/task-who-finder")>();
+  const { buildWhoDirectory } = await import("@repo/hooks/task-who-picker");
+  const directory = buildWhoDirectory({
+    viewerUserId: null,
+    members: [
+      { user_id: "u1", display_name: "Sam Lee", role_ids: ["r1"] },
+    ],
+    roles: [{ id: "r1", name: "Philanthropy", display_order: 1 }],
+  });
+  return {
+    ...real,
+    useTaskWhoChoices: (options: { sets?: boolean; chapter?: boolean } = {}) =>
+      real.taskWhoChoicesIn(directory, options),
+  };
+});
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
   useWhoChoices: (options: { roles?: boolean } = {}) => ({
@@ -229,7 +247,7 @@ describe("a posting's screen on the phone", () => {
     expect(screenText(tree!)).not.toContain(POSTING_PAGE_WORDS.assign);
     await press(POSTING_PAGE_WORDS.claim);
     expect(state.toast).toHaveBeenCalledWith({ line: TASK_VIEW_WORDS.claimed });
-    expect(state.replaced).toEqual(["/x/task?id=t-9"]);
+    expect(state.replaced).toEqual(["/task?id=t-9"]);
   });
 
   it("gives a manager Edit, Who can claim and Assign", async () => {
@@ -240,7 +258,7 @@ describe("a posting's screen on the phone", () => {
     expect(text).toContain(POSTING_PAGE_WORDS.assign);
     expect(text).toContain(POSTING_PAGE_WORDS.assignPick);
     await press(POSTING_PAGE_WORDS.edit);
-    expect(state.pushed).toEqual(["/x/task-edit?posting=open-1"]);
+    expect(state.pushed).toEqual(["/task-edit?posting=open-1"]);
   });
 
   it("opens the member's task once a hand-off lands", async () => {
@@ -250,7 +268,7 @@ describe("a posting's screen on the phone", () => {
     expect(state.toast).toHaveBeenCalledWith({
       line: POSTING_PAGE_WORDS.assigned("Stock the pantry", "Sam Lee"),
     });
-    expect(state.replaced).toEqual(["/x/task?id=t-7"]);
+    expect(state.replaced).toEqual(["/task?id=t-7"]);
   });
 
   it("takes it down only once asked, then leaves", async () => {

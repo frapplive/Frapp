@@ -26,8 +26,8 @@ import {
 } from "@repo/validation";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { AcceptanceLabel } from "../gate/terms-page";
-import { currentAppAddress } from "../preview.js";
-import { HOME_PATH, JOIN_PATH, START_COUNCIL_PATH } from "../routes";
+import { SchoolVerify } from "../onboarding/school-verify";
+import { HOME_PATH, JOIN_PATH } from "../routes";
 import { useConfirmDropUploads } from "../shell/confirm-drop-uploads";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -70,9 +70,9 @@ const TYPE_OPTIONS: readonly PickerOption<CouncilType>[] = COUNCIL_TYPES.map(
  * inviting delegates is the Chapters page's "...". A council made but not
  * opened is opened again by the same button rather than made twice.
  *
- * With no verified school the form can't start: it says so and hands the
- * school-email step to today's page, which comes back to its own form
- * (onboarding is Stage 4's, #6459).
+ * With no verified school the form can't start: it says so and asks for
+ * the school email in the same pane (`SchoolVerify`, #8150), then the form
+ * follows once the school is proved.
  */
 export function StartCouncilPage() {
   const router = useRouter();
@@ -130,19 +130,15 @@ export function StartCouncilPage() {
   }
 
   const mine = schools.data ?? [];
+  // No verified school: the school email step, in this pane (#8150). Its
+  // confirm refreshes `useMySchools`, so the form follows by itself.
   if (mine.length === 0) {
     return frame(
       <div className="fr:flex fr:flex-col fr:gap-4">
         <p className="fr:m-0 fr:text-body fr:text-text-muted">
           {COPY.noSchool}
         </p>
-        <div>
-          <Button asChild variant="main">
-            <a href={currentAppAddress(START_COUNCIL_PATH, "")}>
-              {COPY.verifySchool}
-            </a>
-          </Button>
-        </div>
+        <SchoolVerify onDone={() => void schools.refetch()} />
       </div>,
     );
   }

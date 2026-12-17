@@ -116,7 +116,7 @@ describe("This time last year on the phone (#7811)", () => {
   it("opens Add to calendar from a tap, and saves Already planned and Not this year from its menu", async () => {
     await draw(<LastYearRowView row={eventRow} />);
     await press("Winter Formal");
-    expect(state.pushed).toEqual(["/x/event-new?suggestion=ly-event"]);
+    expect(state.pushed).toEqual(["/event-new?suggestion=ly-event"]);
     await press("More for Winter Formal");
     await press("Already planned");
     expect(state.alreadyPlanned).toHaveBeenCalledWith("ly-event");

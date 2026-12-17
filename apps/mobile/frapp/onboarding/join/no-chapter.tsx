@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import {
   ACCOUNT_PAGE_WORDS,
   isApplePrivateRelay,
@@ -18,6 +19,7 @@ import {
 } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { consumeRememberedInviteToken } from "@/lib/onboarding/invite-token";
+import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { useDeleteAccountDialog } from "../../settings/delete-account-dialog";
 import { color, radius, space, text } from "../../theme";
 import { HOME_PATH } from "../../shell/places";
@@ -29,17 +31,23 @@ import { toast } from "../../ui/toast";
 import { House } from "../house";
 import { JoinFrame, JoinHeading, JoinHolding } from "./join-frame";
 import { FOUND_FLOW_PATH, joinFlowPath } from "./join-paths";
-import { endJoinFlow } from "./join-preview";
 import { OtherLinkForm } from "./other-link-form";
 import { SchoolChapters, useSchoolChaptersPending } from "./school-chapters";
 
-/** Today's council wizard: founding a council isn't in the new Frapp yet. */
-const CREATE_COUNCIL_PATH = "/create-chapter";
+/**
+ * Start a council on the web (#5933): the phone has no screen for it since
+ * the flip (#6460) removed the old app's council wizard, so the button opens
+ * the web app's `/start-council` in the in-app browser, on the build's own
+ * web origin (staging's on a staging build).
+ */
+export function startCouncilUrl(origin: string = webAppOrigin()): string {
+  return `${origin}/start-council`;
+}
 /** Today's sign-in, for a visit here with no invite and no account. */
 const SIGN_IN_PATH = "/sign-in";
 
 /**
- * `/x/join` with no invite in hand, on the phone (`N-InviteStates`' last,
+ * `/join` with no invite in hand, on the phone (`N-InviteStates`' last,
  * "Signed in, no chapter"): web's `no-chapter.tsx`. Frapp is speaking, so
  * the house is the gold outline. Any invite sent to the account's verified
  * email shows first, each opening its own house; then Paste a link; then a
@@ -262,7 +270,6 @@ export function NoChapter() {
               wide
               label={JOIN_WORDS.open(current)}
               onPress={() => {
-                endJoinFlow();
                 router.replace(HOME_PATH);
               }}
             />
@@ -271,8 +278,7 @@ export function NoChapter() {
               <Button
                 wide
                 label={JOIN_WORDS.startChapter}
-                // The founder's house (Cutover 4.4, #6562), in the new
-                // Frapp: the flow stays latched there until the chapter.
+                // The founder's house (Cutover 4.4, #6562).
                 onPress={() => router.push(FOUND_FLOW_PATH)}
               />
               {/* A council's officer starts it the same way (#5933). */}
@@ -280,11 +286,7 @@ export function NoChapter() {
                 wide
                 label={START_COUNCIL_ENTRY.action}
                 onPress={() => {
-                  endJoinFlow();
-                  router.push({
-                    pathname: CREATE_COUNCIL_PATH,
-                    params: { kind: "council" },
-                  });
+                  void WebBrowser.openBrowserAsync(startCouncilUrl());
                 }}
               />
             </>

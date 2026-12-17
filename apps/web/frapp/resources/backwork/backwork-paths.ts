@@ -4,8 +4,8 @@ import { PLACE_PATHS } from "../../shell/pages";
 /**
  * Backwork's addresses in the new look (3C12 and 3C13, #7304 and #7305).
  * The view is Resources' second, at `/documents?view=backwork`, so Back and
- * a link both land on it; with the preview on, today's `/backwork` is sent
- * there (`preview.js`). Bulk upload keeps today's address.
+ * a link both land on it; the old `/backwork` is sent there
+ * (`flip-map.js`). Bulk upload keeps its address.
  */
 export const BACKWORK_VIEW = "backwork";
 

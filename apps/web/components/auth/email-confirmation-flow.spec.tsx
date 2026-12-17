@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { AuthApiError, AuthWeakPasswordError } from "@supabase/supabase-js";
+import { AuthApiError } from "@supabase/supabase-js";
 
 /**
  * The launch-day path (2026-11-09), screen by screen: an invited member
  * creates a password account on a hosted project, which requires email
  * confirmation (#3776), so no session comes back. Before this, the sign-up
  * screen toasted and bounced to the sign-in form, where every attempt read
- * "Something went wrong" and the magic link hit GoTrue's email cooldown.
+ * "Something went wrong" and the emailed sign-in hit GoTrue's email cooldown.
  * Since #6134 the email carries a 6-digit code, typed on the same screen.
  */
 
@@ -38,7 +38,6 @@ vi.mock("@/lib/supabase/client", () => ({
 }));
 vi.mock("@/lib/hooks/use-toast", () => ({ useToast: () => ({ toast }) }));
 
-import SignUpPage from "@/app/(auth)/sign-up/page";
 import { SignInScreen } from "./sign-in-screen";
 import {
   EMAIL_SEND_CAPPED_COPY,
@@ -63,129 +62,8 @@ beforeEach(() => {
   searchParams.value = new URLSearchParams({ redirectTo: INVITE });
 });
 
-describe("sign-up on a project that confirms email", () => {
-  beforeEach(() => {
-    auth.signUp.mockResolvedValue({
-      data: { session: null, user: { id: "u1", identities: [{ id: "i1" }] } },
-      error: null,
-    });
-  });
-
-  it("stays on the screen as 'Check your email' instead of bouncing to sign-in", async () => {
-    render(<SignUpPage />);
-    fill(/email/i, EMAIL);
-    fill(/password/i, "correct horse");
-    await submit(/create account/i);
-
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Check your email");
-    expect(screen.getByText(`Enter the 6-digit code we sent to ${EMAIL}.`)).toBeInTheDocument();
-    expect(replace).not.toHaveBeenCalled();
-    expect(screen.queryByLabelText(/password/i)).toBeNull();
-  });
-
-  it("confirms the account with the emailed code and carries the invite on", async () => {
-    render(<SignUpPage />);
-    fill(/email/i, EMAIL);
-    fill(/password/i, "correct horse");
-    await submit(/create account/i);
-    fireEvent.change(screen.getByLabelText("6-digit code"), { target: { value: "654321" } });
-    await waitFor(() => expect(replace).toHaveBeenCalledWith(INVITE));
-    expect(auth.verifyOtp).toHaveBeenCalledWith({ email: EMAIL, token: "654321", type: "email" });
-  });
-
-  it("asks for the confirmation link to come back with intent=confirm and the invite", async () => {
-    render(<SignUpPage />);
-    fill(/email/i, EMAIL);
-    fill(/password/i, "correct horse");
-    await submit(/create account/i);
-
-    const [args] = auth.signUp.mock.calls[0] as unknown as [
-      { options: { emailRedirectTo: string } },
-    ];
-    const link = new URL(args.options.emailRedirectTo);
-    expect(link.pathname).toBe("/auth/callback");
-    expect(link.searchParams.get("next")).toBe(INVITE);
-    expect(link.searchParams.get("intent")).toBe("confirm");
-  });
-
-  it("holds Send a new code for the minute after the first email", async () => {
-    render(<SignUpPage />);
-    fill(/email/i, EMAIL);
-    fill(/password/i, "correct horse");
-    await submit(/create account/i);
-    expect(screen.getByRole("button", { name: "Send again in 60s" })).toBeDisabled();
-  });
-
-  it("goes back to 'Check your email' when the same address is resubmitted inside the minute", async () => {
-    auth.signUp.mockResolvedValue({
-      data: { session: null, user: null },
-      error: new AuthApiError(
-        "For security purposes, you can only request this after 37 seconds.",
-        429,
-        "over_email_send_rate_limit",
-      ),
-    });
-    render(<SignUpPage />);
-    fill(/email/i, EMAIL);
-    fill(/password/i, "correct horse");
-    await submit(/create account/i);
-
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Check your email");
-    expect(screen.getByRole("button", { name: "Send again in 37s" })).toBeDisabled();
-    expect(toast).not.toHaveBeenCalledWith(expect.objectContaining({ variant: "destructive" }));
-  });
-
-  it("holds Send a new code for at least a second when GoTrue says 'after 0 seconds'", async () => {
-    auth.signUp.mockResolvedValue({
-      data: { session: null, user: null },
-      error: new AuthApiError(
-        "For security purposes, you can only request this after 0 seconds.",
-        429,
-        "over_email_send_rate_limit",
-      ),
-    });
-    render(<SignUpPage />);
-    fill(/email/i, EMAIL);
-    fill(/password/i, "correct horse");
-    await submit(/create account/i);
-    expect(screen.getByRole("button", { name: "Send again in 1s" })).toBeDisabled();
-  });
-
-  it("names a breached password through the page, not GoTrue's sentence", async () => {
-    auth.signUp.mockResolvedValue({
-      data: { session: null, user: null },
-      error: new AuthWeakPasswordError("Password is known to be weak and easy to guess", 422, [
-        "pwned",
-      ]),
-    });
-    render(<SignUpPage />);
-    fill(/email/i, EMAIL);
-    fill(/password/i, "password123");
-    await submit(/create account/i);
-
-    const call = toast.mock.calls.at(-1)?.[0] as { title: string; description: string };
-    expect(call.title).toBe("Unable to create account");
-    expect(call.description).toMatch(/data breach/);
-    expect(call.description).not.toMatch(/known to be weak/);
-  });
-
-  it("tells an address that already has an account to sign in, not to wait for email", async () => {
-    auth.signUp.mockResolvedValue({
-      data: { session: null, user: { id: "u1", identities: [] } },
-      error: null,
-    });
-    render(<SignUpPage />);
-    fill(/email/i, EMAIL);
-    fill(/password/i, "correct horse");
-    await submit(/create account/i);
-
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Create your account");
-    expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "You already have an account" }),
-    );
-  });
-});
-
+// The old app's sign-up page went at the flip (#6460), with password
+// sign-up; its sign-in screen stays until the sweep (#6461).
 describe("password sign-in before the email is confirmed", () => {
   beforeEach(() => {
     auth.signInWithPassword.mockResolvedValue({
@@ -275,17 +153,12 @@ describe("other sign-in refusals", () => {
     expect(toast).not.toHaveBeenCalledWith(expect.objectContaining({ variant: "destructive" }));
   });
 
-  it("keeps intent=sign-in-link on the transition-era link beside the code (#3801)", async () => {
+  it("asks for a sign-in code with no emailRedirectTo (#6136)", async () => {
     auth.signInWithOtp.mockResolvedValue({ data: { session: null, user: null }, error: null });
     render(<SignInScreen />);
     fill(/email/i, EMAIL);
     await submit(/email me a code/i);
-    const [args] = auth.signInWithOtp.mock.calls[0] as unknown as [
-      { options: { emailRedirectTo: string } },
-    ];
-    const link = new URL(args.options.emailRedirectTo);
-    expect(link.searchParams.get("next")).toBe(INVITE);
-    expect(link.searchParams.get("intent")).toBe("sign-in-link");
+    expect(auth.signInWithOtp).toHaveBeenCalledWith({ email: EMAIL });
   });
 
   it("reports the hourly email cap as a failure that sent nothing", async () => {
@@ -303,18 +176,6 @@ describe("other sign-in refusals", () => {
         variant: "destructive",
       }),
     );
-  });
-
-  it("greets a confirmation link that couldn't sign this browser in as good news", () => {
-    searchParams.value = new URLSearchParams({
-      redirectTo: INVITE,
-      authError: "email_confirmed",
-    });
-    render(<SignInScreen />);
-    expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Email confirmed" }),
-    );
-    expect(toast).not.toHaveBeenCalledWith(expect.objectContaining({ variant: "destructive" }));
   });
 
   it("words a stale Google or Apple return as a sign-in that expired, not a link (#5939)", () => {

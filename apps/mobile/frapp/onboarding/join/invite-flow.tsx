@@ -51,12 +51,11 @@ import { ErrorCard } from "../../ui/states";
 import { House } from "../house";
 import { JoinFrame, JoinHeading, JoinHolding, PanelLine } from "./join-frame";
 import { WELCOME_FLOW_PATH } from "./join-paths";
-import { endJoinFlow } from "./join-preview";
 import { OtherLinkForm } from "./other-link-form";
 import { SignInWays, TermsLine } from "./sign-in-ways";
 
 /**
- * `/x/join` opened with an invite, on the phone (Cutover 4.2, #6560;
+ * `/join` opened with an invite, on the phone (Cutover 4.2, #6560;
  * boards `M-Join` 1 and `N-InviteStates`): the chapter's house before any
  * account, "<Sharer> saved you a seat", and the ways in, where one tap is
  * the sign-in and the join together. Web's `invite-flow.tsx`, case for case
@@ -174,7 +173,6 @@ export function InviteFlow({ token }: { token: string }) {
       setBusy(true);
       consumeRememberedInviteToken();
       await selectChapter(chapterId);
-      endJoinFlow();
       router.replace(HOME_PATH);
     },
     [router, selectChapter],

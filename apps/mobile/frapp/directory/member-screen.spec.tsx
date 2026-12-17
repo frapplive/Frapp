@@ -402,7 +402,7 @@ describe("a member's page on the phone", () => {
     };
     await act(async () => done.onSuccess({ id: "dm1" }));
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
-      "/x/channel?channel=dm1",
+      "/channel?channel=dm1",
     );
   });
 
@@ -437,7 +437,7 @@ describe("a member's page on the phone", () => {
     state.dir = directory({ viewerId: "u1" });
     await draw();
     expect(vi.mocked(useRouter)().dismissTo).toHaveBeenCalledWith(
-      "/x/profile",
+      "/profile",
     );
     // Nothing about you is drawn as someone else's page meanwhile.
     expect(labels().some((label) => label.startsWith("More for"))).toBe(false);

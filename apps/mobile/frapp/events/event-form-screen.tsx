@@ -135,7 +135,7 @@ export type EventFormPrefill = Parameters<typeof eventFormDraftFrom>[0];
  * is said under its group when it is pressed. Both apps hold
  * `@repo/chat-core/event-form`'s draft and ask it everything.
  *
- * Opened from Calendar's New (`/x/event-new`), a posted meeting's Add to
+ * Opened from Calendar's New (`/event-new`), a posted meeting's Add to
  * Calendar (`?day=`), or chat's plus (`chat`), where a card is posted when
  * the event can carry one (`eventFormCardFor`), as web decides. A Find a
  * time's Schedule opens it filled in (`template`, `?schedule=`), under that
@@ -318,7 +318,7 @@ function useEventFormGrants(plus?: {
 type Grants = ReturnType<typeof useEventFormGrants>;
 
 /**
- * Edit, "this same form" (R15Calendar), at `/x/event-edit?id=<id>`, web's
+ * Edit, "this same form" (R15Calendar), at `/event-edit?id=<id>`, web's
  * `EditEventPane`. It opens once the event, its series' head and its next
  * meetings are read (`useEventEditTarget`), then sends only what changed; a
  * change to a repeating event asks "Change which events?" first.

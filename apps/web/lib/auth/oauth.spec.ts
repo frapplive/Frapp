@@ -7,7 +7,7 @@ import {
 } from "./oauth";
 
 describe("describeOAuthKickoffError", () => {
-  it("guides a colliding email back to password or magic link", () => {
+  it("guides a colliding email back to password or an email code", () => {
     expect(
       describeOAuthKickoffError({ code: "identity_already_exists" }),
     ).toBe(IDENTITY_COLLISION_COPY);
@@ -193,7 +193,7 @@ describe("startWebOAuth", () => {
     });
   });
 
-  it("refuses an off-origin next the same way magic-link does", async () => {
+  it("refuses an off-origin next the same way every return does", async () => {
     const signInWithOAuth = vi.fn(async () => ({ error: null }));
     await startWebOAuth(
       { auth: { signInWithOAuth } },

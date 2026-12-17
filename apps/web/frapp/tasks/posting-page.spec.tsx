@@ -67,6 +67,26 @@ vi.mock("@repo/hooks/use-groups", async (importOriginal) => ({
     isLoading: false,
   }),
 }));
+// The task finder's chapter (2026-12-17): its people, read as the app reads them.
+vi.mock("@repo/hooks/task-who-finder", async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import("@repo/hooks/task-who-finder")>();
+  const { buildWhoDirectory } = await import("@repo/hooks/task-who-picker");
+  const directory = buildWhoDirectory({
+    viewerUserId: null,
+    members: [
+      { user_id: "u1", display_name: "Sam Lee", role_ids: ["r1"] },
+      { user_id: "u2", display_name: "Alex Kim", role_ids: [] },
+    ],
+    roles: [{ id: "r1", name: "Philanthropy", display_order: 1 }],
+    groups: [{ id: "g1", name: "Fall 2026 class", member_ids: ["u2"] }],
+  });
+  return {
+    ...real,
+    useTaskWhoChoices: (options: { sets?: boolean; chapter?: boolean } = {}) =>
+      real.taskWhoChoicesIn(directory, options),
+  };
+});
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
   useWhoChoices: (options: { roles?: boolean } = {}) => ({

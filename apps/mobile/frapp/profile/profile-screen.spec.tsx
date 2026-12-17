@@ -15,7 +15,6 @@ const state = vi.hoisted(() => ({
   save: vi.fn(),
   settings: vi.fn(),
   signOut: vi.fn(),
-  leave: vi.fn(),
   settingsData: { status: "online" } as Record<string, unknown>,
   pickable: [] as Record<string, unknown>[],
   pick: vi.fn(),
@@ -52,9 +51,6 @@ vi.mock("@/frapp/chat/chapter-modules", () => ({
 }));
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({ signOut: state.signOut }),
-}));
-vi.mock("@/frapp/shell/use-leave-preview", () => ({
-  useLeavePreview: () => ({ leave: state.leave, leaving: false }),
 }));
 vi.mock("@/lib/more/profile-photo", () => ({
   pickAndSetProfilePhoto: vi.fn(() => Promise.resolve({ status: "updated" })),
@@ -135,7 +131,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { FrappClientProvider } from "@repo/hooks";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
-import { PREVIEW_WORDS } from "@repo/validation";
 import { EditProfileScreen } from "@/frapp/profile/edit-profile-screen";
 import {
   ProfileScreen,
@@ -287,7 +282,7 @@ describe("your Profile tab", () => {
     await draw(<ProfileScreen />);
     await press("Major, Computer Science");
     expect(vi.mocked(useRouter().push)).toHaveBeenCalledWith(
-      "/x/edit-profile?focus=major",
+      "/edit-profile?focus=major",
     );
   });
 
@@ -303,7 +298,7 @@ describe("your Profile tab", () => {
     await press("Settings");
     await press("Edit profile");
     expect(vi.mocked(useRouter().push)).toHaveBeenCalledWith(
-      "/x/edit-profile",
+      "/edit-profile",
     );
   });
 
@@ -320,7 +315,6 @@ describe("your Profile tab", () => {
       "Gallery",
       "Glass test",
       "Ring switch test",
-      PREVIEW_WORDS.leave,
       "Sign out",
     ]);
   });
@@ -432,7 +426,7 @@ describe("your Profile tab", () => {
     await draw(<ProfileScreen />);
     await press("Settings");
     await pressMenu("Settings");
-    expect(vi.mocked(useRouter().push)).toHaveBeenCalledWith("/x/settings");
+    expect(vi.mocked(useRouter().push)).toHaveBeenCalledWith("/settings");
     await press("Settings");
     await press("Sign out");
     expect(state.signOut).toHaveBeenCalledTimes(1);

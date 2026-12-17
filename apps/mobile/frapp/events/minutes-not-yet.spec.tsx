@@ -265,7 +265,7 @@ describe("a meeting with no minutes yet, on the phone", () => {
     );
     await press(MINUTES_NOT_YET_COPY.byHand);
     expect(state.card.byHand).toHaveBeenCalled();
-    expect(state.push).toHaveBeenCalledWith("/x/minutes?id=m1");
+    expect(state.push).toHaveBeenCalledWith("/minutes?id=m1");
   });
 
   it("offers Record only where a recording can be written out", async () => {
@@ -406,7 +406,7 @@ describe("a meeting with no minutes yet, on the phone", () => {
     await draw();
     expect(screenText(tree!)).toContain(MINUTES_NOT_YET_COPY.draftRow);
     await press(MINUTES_NOT_YET_COPY.open);
-    expect(state.push).toHaveBeenCalledWith("/x/minutes?id=m1");
+    expect(state.push).toHaveBeenCalledWith("/minutes?id=m1");
   });
 
   it("holds its place while it loads", async () => {

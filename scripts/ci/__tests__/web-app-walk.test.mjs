@@ -99,6 +99,16 @@ describe("web-walk-stack.sh", () => {
     assert.match(failed.stderr, /::error::app-walk: 1 test\(s\) failed/);
   });
 
+  // Since the flip (#6460) the layout floors run signed in, on this stack
+  // only: in `web-responsive-floor` they skip (`tests/visual/signed-in.ts`).
+  it("runs the layout floors with the app walk", () => {
+    assert.match(
+      text,
+      /^if \[ "\$walk" = app-walk \]; then specs\+=\(responsive-floor document-fit nav-fit\); fi$/m,
+    );
+    assert.match(text, /npx playwright test "\$\{specs\[@\]\}"/);
+  });
+
   it("stops at a failed walk: nothing swallows Playwright's exit", () => {
     assert.match(text, /^set -euo pipefail$/m);
     const run = /\n(env PLAYWRIGHT_BASE_URL[\s\S]+?npx playwright test [^\n]+)\n/.exec(text);

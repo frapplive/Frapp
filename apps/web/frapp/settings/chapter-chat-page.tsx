@@ -27,6 +27,8 @@ import { formatBytes } from "@repo/formatting";
 import {
   CHAPTER_CHAT_WORDS,
   useChannelTree,
+  CHAT_REPORTS_NOTIFICATION_SCREEN,
+  DISCORD_IMPORT_NOTIFICATION_SCREEN,
   useChannels,
   useChatReportAttachments,
   useChatReports,
@@ -35,6 +37,7 @@ import {
   useOrgConfig,
   usePatchOrgConfig,
   usePendingConfigKeys,
+  useMarkNotificationScreensSeen,
   useMyPermissions,
   usePermissionList,
   type ChatReport,
@@ -54,6 +57,7 @@ import {
   useGoToConversation,
   useOpenChannel,
 } from "../shell/open-channel";
+import { usePageVisible } from "../shell/use-page-visible";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Picker } from "../ui/picker";
@@ -145,7 +149,12 @@ function reportsView(channelId?: string) {
   return {
     key: "reports",
     title: CHAPTER_CHAT_WORDS.reports,
-    body: <ReportQueue channelId={channelId} />,
+    body: (
+      <>
+        <ReadNotices screen={CHAT_REPORTS_NOTIFICATION_SCREEN} />
+        <ReportQueue channelId={channelId} />
+      </>
+    ),
   };
 }
 
@@ -181,8 +190,24 @@ function discordImportView(discordReturn?: DiscordReturn) {
   return {
     key: "discord-import",
     title: CHAPTER_CHAT_WORDS.discordImportTitle,
-    body: <DiscordImportView discordReturn={discordReturn} />,
+    body: (
+      <>
+        <ReadNotices screen={DISCORD_IMPORT_NOTIFICATION_SCREEN} />
+        <DiscordImportView discordReturn={discordReturn} />
+      </>
+    ),
   };
+}
+
+/**
+ * Reads the notifications about a view while it is open and the tab shows
+ * (`spec/behavior/notifications.md` § How an in-app row is marked read): the
+ * report queue and Discord import have no page of their own for the shell's
+ * `seen-screens.ts` to map.
+ */
+function ReadNotices({ screen }: { screen: string }) {
+  useMarkNotificationScreensSeen([screen], { enabled: usePageVisible() });
+  return null;
 }
 
 /**

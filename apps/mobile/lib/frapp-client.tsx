@@ -70,7 +70,7 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
    * emptied. An effect runs after commit, so `chapterIdRef` above already
    * carries the new chapter and every refetch this triggers is correctly scoped.
    * Keying the effect on the chapter id covers `lib/select-chapter.ts` and the
-   * picker. A magic-link account swap also derives `chapterId` to null, which
+   * picker. An in-app account switch also derives `chapterId` to null, which
    * hits this path — but that is not the product-cache owner. Two accounts can
    * share a chapter, and both-null chapters skip this effect; unscoped keys
    * (`["user","me"]`, `["settings"]`) are dropped in `auth-session.tsx`
@@ -166,7 +166,7 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
         The legacy tree's paint for a member with no photo. `@repo/hooks`
         says whose face it is and reads no theme, so each UI tree hands it
         its own paint (#6515); the new tree mounts its own over this one
-        in `app/(app)/(frapp)/x/_layout.tsx` (`frapp/face-paint.tsx`).
+        in `app/(app)/_layout.tsx` (`frapp/face-paint.tsx`).
       */}
       <MemberAvatarPaintContext value={LEGACY_MEMBER_AVATAR_PAINT}>
         <FrappClientProvider

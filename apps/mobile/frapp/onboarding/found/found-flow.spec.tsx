@@ -499,7 +499,7 @@ describe("the phone's founder's path", () => {
     ];
     await press.press(FOUND_WORDS.open("Northfield"));
     await press.press(FOUND_WORDS.later);
-    expect(router.replace).toHaveBeenCalledWith("/x/chat");
+    expect(router.replace).toHaveBeenCalledWith("/chat");
     expect(router.push).toHaveBeenCalledWith(
       expect.stringContaining("channel=c-ann"),
     );
@@ -600,8 +600,8 @@ describe("the phone's founder's path", () => {
     await press.press(FOUND_WORDS.open("Northfield"));
     expect(swipeHeld()).toBe(true);
     await pressBack();
-    expect(router.replace).toHaveBeenCalledWith("/x/chat");
-    expect(router.replace).not.toHaveBeenCalledWith("/x/join");
+    expect(router.replace).toHaveBeenCalledWith("/chat");
+    expect(router.replace).not.toHaveBeenCalledWith("/join");
     expect(router.back).not.toHaveBeenCalled();
     expect(router.push).toHaveBeenCalledWith(
       expect.stringContaining("channel=c-ann"),
@@ -664,7 +664,7 @@ describe("the phone's founder's path", () => {
     expect(words()).toContain(FOUND_WORDS.movedIn("Chris Okafor"));
     expect(words()).toContain(FOUND_WORDS.movedInClass("Fall 2024"));
     await press.press(FOUND_WORDS.openChapter("Northfield"));
-    expect(router.replace).toHaveBeenCalledWith("/x/chat");
+    expect(router.replace).toHaveBeenCalledWith("/chat");
     expect(router.push).toHaveBeenCalledWith(
       expect.stringContaining("channel=c-ann"),
     );

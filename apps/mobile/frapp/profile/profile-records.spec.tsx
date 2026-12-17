@@ -289,7 +289,7 @@ describe("Hours", () => {
     expect(find("Not approved. Luke Anders")).toBeTruthy();
     await press("Campus cleanup, Sunday, November 22 · 1 hour");
     expect(vi.mocked(useRouter().push)).toHaveBeenCalledWith(
-      "/x/service-entry?entry=wait",
+      "/service-entry?entry=wait",
     );
   });
 

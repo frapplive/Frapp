@@ -11,8 +11,6 @@ const state = vi.hoisted(() => ({
   linkIdentity: vi.fn(),
   deleteAccount: vi.fn(),
   signOut: vi.fn(),
-  previewOn: true,
-  leave: vi.fn(),
   confirmDrop: vi.fn(),
 }));
 const toast = vi.hoisted(() => vi.fn());
@@ -43,13 +41,6 @@ vi.mock("@/lib/auth/session", () => ({
   signOutCurrentSession: state.signOut,
 }));
 vi.mock("@/lib/desktop/bridge", () => ({ desktopBridge: () => null }));
-vi.mock("../shell/use-leave-preview", () => ({
-  useLeavePreview: () => ({
-    on: state.previewOn,
-    leave: state.leave,
-    leaving: false,
-  }),
-}));
 vi.mock("../shell/confirm-drop-uploads", () => ({
   useConfirmDropUploads: () => ({
     confirmDrop: state.confirmDrop,
@@ -93,13 +84,11 @@ describe("Account", () => {
       { provider: "google", identity_data: { email: "maya@example.edu" } },
     ];
     state.identitiesFail = false;
-    state.previewOn = true;
     for (const fn of [
       state.unlinkIdentity,
       state.linkIdentity,
       state.deleteAccount,
       state.signOut,
-      state.leave,
       state.confirmDrop,
       toast,
     ]) {
@@ -189,14 +178,6 @@ describe("Account", () => {
     await waitFor(() => expect(state.signOut).toHaveBeenCalled());
     expect(assign).toHaveBeenCalledWith("/sign-in");
     vi.unstubAllGlobals();
-  });
-
-  it("leaves the preview when New Frapp is turned off", async () => {
-    draw();
-    const toggle = screen.getByRole("switch", { name: "New Frapp" });
-    expect(toggle).toHaveAttribute("aria-checked", "true");
-    await userEvent.click(toggle);
-    expect(state.leave).toHaveBeenCalled();
   });
 
   it("says a Link that came back, once, and strips it", async () => {

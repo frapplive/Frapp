@@ -52,10 +52,6 @@ vi.mock("@repo/hooks", async () => {
     },
   };
 });
-const leavePreview = vi.hoisted(() => vi.fn());
-vi.mock("@/frapp/shell/use-leave-preview", () => ({
-  useLeavePreview: () => ({ leave: leavePreview, leaving: false }),
-}));
 vi.mock("@/lib/tenant-kind", () => ({ useIsCouncil: () => state.council }));
 // Chapter › Chat is built (3F7, #7449) and reads the API: its own spec draws
 // it. Here a stand-in says whether it was opened in its list's place, and
@@ -165,28 +161,11 @@ describe("the phone's Settings lists", () => {
       "Account",
       "What's new",
       "Terms and privacy",
-      "Use the previous look",
     ].map((word) => said.indexOf(word));
+    expect(said).not.toContain("Use the previous look");
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(said).not.toContain("Chapter profile");
-  });
-
-  it("goes back to the previous look from its row, the way the notice names (#8023)", async () => {
-    await draw(<SettingsListScreen area="personal" />);
-    const row = tree!.root.find(
-      (node) =>
-        (node.props as { title?: unknown }).title === "Use the previous look" &&
-        typeof (node.props as { onOpen?: unknown }).onOpen === "function",
-    );
-    act(() => (row.props as { onOpen: () => void }).onOpen());
-    expect(leavePreview).toHaveBeenCalledTimes(1);
-  });
-
-  it("draws no way back on Chapter settings", async () => {
-    state.permissions = ["chapter:settings"];
-    await draw(<SettingsListScreen area="chapter" />);
-    expect(screenText(tree!)).not.toContain("Use the previous look");
   });
 
   // #7605: a page's reads start before the member gets there, as on web.
@@ -215,9 +194,7 @@ describe("the phone's Settings lists", () => {
   it("opens a page by its own screen", async () => {
     await draw(<SettingsListScreen area="personal" />);
     await press("Linked apps");
-    expect(router.push).toHaveBeenCalledWith(
-      "/x/settings-page?page=linked-apps",
-    );
+    expect(router.push).toHaveBeenCalledWith("/settings-page?page=linked-apps");
   });
 
   it("lists an exec's fourteen Chapter pages, in web's order", async () => {
@@ -250,7 +227,7 @@ describe("the phone's Settings lists", () => {
     state.permissions = ["members:view", "channels:manage"];
     await draw(<SettingsListScreen area="chapter" />);
     expect(router.replace).toHaveBeenCalledWith(
-      "/x/settings-page?page=chapter-chat&straight=1",
+      "/settings-page?page=chapter-chat&straight=1",
     );
     expect(router.replace).toHaveBeenCalledTimes(1);
   });
@@ -387,7 +364,7 @@ describe("the phone's Settings lists", () => {
     await type("quiet");
     await press("Quiet hours");
     expect(router.push).toHaveBeenCalledWith(
-      "/x/settings-page?page=notifications",
+      "/settings-page?page=notifications",
     );
     expect(vi.mocked(openSetting)).not.toHaveBeenCalled();
   });
@@ -403,7 +380,7 @@ describe("the phone's Settings lists", () => {
     await type("unblock");
     await press("Blocked members");
     expect(router.push).toHaveBeenCalledWith(
-      "/x/settings-page?page=chat&view=blocked",
+      "/settings-page?page=chat&view=blocked",
     );
   });
 });

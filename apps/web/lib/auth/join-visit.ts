@@ -205,8 +205,8 @@ export function joinPathWithoutThen(search: URLSearchParams): string {
 
 /**
  * The invite card's visit id (#5663): one random UUID per invite per browser,
- * kept beside the join mark so a sign-in that leaves for Apple or Google, or
- * an email link opened in another tab, comes back as the same visit and the
+ * kept beside the join mark so a sign-in that leaves for Apple or Google
+ * comes back as the same visit and the
  * join lands in the same funnel as the card view. A day old, or another
  * invite, starts a new visit. Analytics only: it names no one, and losing it
  * (storage off) just splits one visit in two.

@@ -5,7 +5,6 @@ import { usePathname, type ErrorBoundaryProps } from "expo-router";
 import { createReportOnce } from "@repo/observability";
 import { FRAPP_ERROR_WORDS } from "@repo/validation";
 import { GateFrame } from "../gate/gate-frame";
-import { LeavePreviewButton } from "../shell/leave-preview-button";
 import { size } from "../theme";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
@@ -56,10 +55,7 @@ function FrappErrorCard({ onRetry }: { onRetry: () => void }) {
  * expo-router's `ErrorBoundary` for the new stack's layout: the layout and
  * its providers are gone, so it draws on the gate's frame, which needs
  * nothing above it but the safe area, with the kit's house colour. Retry
- * mounts the layout again. With no shell there is no back and no Profile
- * menu, and the launch jump would bring a member back to this screen, so
- * Leave preview is offered beside the card, as on the gate's stop screens:
- * today's app's boundary used to catch this with a way back to its Chat.
+ * mounts the layout again.
  */
 export function FrappLayoutError({ error, retry }: ErrorBoundaryProps) {
   const routePath = usePathname();
@@ -72,9 +68,6 @@ export function FrappLayoutError({ error, retry }: ErrorBoundaryProps) {
   return (
     <GateFrame>
       <FrappErrorCard onRetry={() => void retry()} />
-      <View style={styles.out}>
-        <LeavePreviewButton />
-      </View>
     </GateFrame>
   );
 }
@@ -186,7 +179,7 @@ export class FrappScreenBoundary extends Component<BoundaryProps, BoundaryState>
   componentDidCatch(error: unknown): void {
     reportFrappError(error, {
       boundary: this.props.kind,
-      routePath: `/x/${this.props.route}`,
+      routePath: `/${this.props.route}`,
     });
   }
 
@@ -215,5 +208,4 @@ export class FrappScreenBoundary extends Component<BoundaryProps, BoundaryState>
 
 const styles = StyleSheet.create({
   card: { paddingTop: size.screenInset },
-  out: { flexDirection: "row", paddingHorizontal: size.screenInset },
 });

@@ -84,11 +84,6 @@ describe("UpdateReadyPill", () => {
     expect(render().toJSON()).toBeNull();
   });
 
-  it("steps aside under the new Frapp, which draws its own", () => {
-    vi.mocked(expoRouter.usePathname).mockReturnValue("/x/chat");
-    expect(render().toJSON()).toBeNull();
-  });
-
   it("waits while the connection or the recording pill has something to say", () => {
     expect(render().toJSON()).not.toBeNull();
     connection.state = "OFFLINE";

@@ -71,6 +71,29 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-who-directory", () => ({
   useWhoDirectory: () => ({ followers: [] }),
 }));
+// The task finder's chapter (2026-12-17): its people, read as the app reads them.
+vi.mock("@repo/hooks/task-who-finder", async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import("@repo/hooks/task-who-finder")>();
+  const { buildWhoDirectory } = await import("@repo/hooks/task-who-picker");
+  const directory = buildWhoDirectory({
+    viewerUserId: null,
+    members: [
+      { user_id: "u2", display_name: "Maya Kim", role_ids: ["r-pres"] },
+      { user_id: "u3", display_name: "Sam Lee", role_ids: ["r-treas"] },
+    ],
+    roles: [
+      { id: "r-pres", name: "President", tier_id: "t-exec", display_order: 1 },
+      { id: "r-treas", name: "Treasurer", tier_id: "t-exec", display_order: 2 },
+    ],
+    tiers: [{ id: "t-exec", name: "Exec board", position: 1 }],
+  });
+  return {
+    ...real,
+    useTaskWhoChoices: (options: { sets?: boolean; chapter?: boolean } = {}) =>
+      real.taskWhoChoicesIn(directory, options),
+  };
+});
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
   useWhoChoices: () => ({
@@ -299,6 +322,67 @@ describe("New task's Steps, From and Up for grabs (#7897)", () => {
       }),
     );
     expect(state.createTask).not.toHaveBeenCalled();
+  });
+
+  it("gives a tier picked in People a copy each, in place of the people (2026-12-17)", async () => {
+    const user = userEvent.setup();
+    render(<NewTaskPane duplicate={seed()} onClose={vi.fn()} />);
+    await user.click(
+      screen.getByRole("button", { name: TASK_FORM_LABELS.addPeople }),
+    );
+    expect(screen.getByText("Roles and tiers")).toBeTruthy();
+    expect(screen.getByText("Tier · 2 people")).toBeTruthy();
+    await user.click(screen.getByRole("checkbox", { name: /Exec board/ }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(screen.getByText("Everyone in Exec board")).toBeTruthy();
+    // How many copies go out shows before Give task sends them.
+    expect(screen.getByText(/gets their own copy/)).toBeTruthy();
+    // The tier replaced Maya, who was picked before.
+    expect(
+      screen.queryByRole("button", {
+        name: TASK_FORM_LABELS.removePerson("Maya Kim"),
+      }),
+    ).toBeNull();
+    await user.click(
+      screen.getByRole("button", { name: TASK_FORM_LABELS.give }),
+    );
+    await waitFor(() =>
+      expect(state.createTask).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Sweep the porch",
+          audience: "everyone",
+          audience_tier_id: "t-exec",
+        }),
+      ),
+    );
+    expect(state.createTask.mock.calls[0]![0]).not.toHaveProperty(
+      "assignee_id",
+    );
+  });
+
+  it("puts it up for grabs for a role's holders", async () => {
+    const user = userEvent.setup();
+    render(<NewTaskPane duplicate={seed()} onClose={vi.fn()} />);
+    await user.click(
+      screen.getByRole("button", { name: TASK_FORM_LABELS.addPeople }),
+    );
+    await user.click(screen.getByRole("checkbox", { name: /Treasurer/ }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    await user.click(
+      screen.getByRole("switch", { name: TASK_FORM_LABELS.upForGrabs }),
+    );
+    expect(screen.getByText("Someone in Treasurer")).toBeTruthy();
+    await user.click(
+      screen.getByRole("button", { name: TASK_FORM_LABELS.give }),
+    );
+    await waitFor(() =>
+      expect(state.createOpenTask).toHaveBeenCalledWith(
+        expect.objectContaining({ role_id: "r-treas" }),
+      ),
+    );
+    expect(state.createOpenTask.mock.calls[0]![0]).not.toHaveProperty(
+      "user_ids",
+    );
   });
 
   it("offers no Up for grabs from a conversation, which posts a card", () => {

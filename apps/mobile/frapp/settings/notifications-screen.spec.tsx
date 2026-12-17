@@ -249,7 +249,7 @@ describe("the phone's Notifications", () => {
     await draw(<NotificationsScreen />);
     await press("Conversations you changed");
     expect(router.push).toHaveBeenCalledWith(
-      "/x/settings-page?page=notifications&view=conversations",
+      "/settings-page?page=notifications&view=conversations",
     );
   });
 

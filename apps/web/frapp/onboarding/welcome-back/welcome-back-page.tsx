@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useChapterAccent, useWelcomeBackData } from "@repo/hooks";
 import { chapterAccentVars } from "@repo/chapter-theme/accent-vars";
 import { WELCOME_BACK_WORDS } from "@repo/validation";
-import { realPathFor } from "../../preview.js";
 import { HOME_PATH } from "../../routes";
 import { CHAT_PATH } from "../../shell/pages";
 import { Skeleton, SkeletonLine } from "../../ui/states";
@@ -22,9 +21,8 @@ import { WelcomeBackScreen } from "./welcome-back-screen";
  * the chapter's channel, and the link carried through sign-in is kept.
  */
 export function asksForSomewhere(pathname: string, search: string): boolean {
-  const real = realPathFor(pathname);
-  if (real === "/") return false;
-  if (real === HOME_PATH || real === CHAT_PATH) return search.length > 1;
+  if (pathname === "/") return false;
+  if (pathname === HOME_PATH || pathname === CHAT_PATH) return search.length > 1;
   return true;
 }
 

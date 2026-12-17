@@ -20,7 +20,7 @@ const PREVIEW = {
   roleId: "r-rec",
   roleName: "Recruitment Chair",
   permissions: ["members:view"],
-  returnTo: "/x/settings-page?page=roles&view=role&item=r-rec",
+  returnTo: "/settings-page?page=roles&view=role&item=r-rec",
 };
 
 /** View as a role's bar on the phone (#7552), web's Role preview bar. */

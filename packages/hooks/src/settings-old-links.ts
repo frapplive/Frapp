@@ -29,10 +29,9 @@ import {
  * A page not built yet (`BUILT_SETTINGS_PAGES`) keeps opening today's page,
  * and so does an address naming something only today's page opens (a
  * sign-in's return): the new page would land without it. One channel's
- * settings is no page of Settings: web's switch sends it to the channel
- * with its details (`MOVED_ADDRESS_PARAMS` in `apps/web/frapp/preview.js`)
- * before the window reads it, and the phone hands it to the channel's
- * details (#6450). Discord import (`tool=discord-import`) opens Chat's view, carrying
+ * settings is no page of Settings: web's flip map sends it to the channel
+ * with its details (`apps/web/frapp/flip-map.js`) before the window reads
+ * it, and the phone's to the channel's details (#6450). Discord import (`tool=discord-import`) opens Chat's view, carrying
  * its page and Discord's return with it (3H step 5, #7697). A study zone's
  * map editor (`page=study-zones&zone=<id|new>`, and `/geofences?zone=`,
  * which redirects there) opens the new one (#7713).
@@ -390,7 +389,7 @@ export function oldSettingsWebPath(
  * Where a whole old web address of Settings (`/settings?tab=billing`) opens
  * in the new one: its page's address, `/settings` for one naming nothing
  * old, or `null` for one the window still leaves on today's page. Read by
- * the flip map (`apps/web/frapp/flip-map.ts`) and the new tree's `/billing`
+ * the flip map (`apps/web/frapp/flip-map.js`) and the new tree's `/billing`
  * (#7918), so the two never disagree.
  */
 export function oldSettingsAddressTarget(address: string): string | null {
@@ -436,9 +435,9 @@ const PHONE_ROUTE_PARAMS: Partial<
 /**
  * Where a phone route of today's settings opens in the new Settings, by its
  * route and params. One channel's settings (`/channel-settings`) is no page
- * of Settings, so it answers today's screen here; the phone's hand-off and
- * flip map open the channel's details for it instead
- * (`apps/mobile/lib/links/settings-handoff.tsx`, #6450).
+ * of Settings, so it answers today's screen here; the phone's flip map
+ * opens the channel's details for it instead (`apps/mobile/frapp/flip-map.ts`,
+ * #6450).
  */
 export function oldPhoneSettingsLink(
   route: OldPhoneSettingsRoute,

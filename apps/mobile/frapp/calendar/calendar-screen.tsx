@@ -121,9 +121,9 @@ function CalendarFilterSheet({ data }: { data: CalendarData }) {
  * once for both apps (`@repo/hooks/calendar-view`); Tasks (3A5, #7004) is
  * its own reads (`TasksView`, `@repo/hooks/calendar-task-view`).
  *
- * New event pushes its form (`/x/event-new`, 3A9 #7008), drawn only for who
+ * New event pushes its form (`/event-new`, 3A9 #7008), drawn only for who
  * may make one (`EVENT_CREATE_PERMISSIONS`) and greyed while the chapter's
- * plan holds writes; on Tasks it is New task (`/x/task-new`,
+ * plan holds writes; on Tasks it is New task (`/task-new`,
  * `TASK_CREATE_PERMISSIONS`), as web's.
  *
  * `initialPosting` (`?posting=<id>`, #7713) opens Tasks on Whole chapter

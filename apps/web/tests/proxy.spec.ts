@@ -36,7 +36,7 @@ describe("apps/web/proxy.ts", () => {
     const mod = await import("../proxy");
     expect(typeof mod.proxy).toBe("function");
     expect(mod.config).toMatchObject({
-      matcher: expect.arrayContaining(["/", "/sign-in", "/sign-up"]),
+      matcher: expect.arrayContaining(["/", "/sign-in"]),
     });
   });
 
@@ -69,7 +69,6 @@ describe("apps/web/proxy.ts", () => {
       "/",
       ...AUTH_ROUTES,
       "/join",
-      "/no-access",
       "/welcome",
       "/start-council",
       "/found",
@@ -85,7 +84,7 @@ describe("apps/web/proxy.ts", () => {
     const dynamicPrefixes = PROTECTED_ROUTE_PREFIXES.filter(
       (prefix) => !staticRoutes.includes(prefix),
     );
-    expect(dynamicPrefixes.length).toBeGreaterThan(15);
+    expect(dynamicPrefixes.length).toBeGreaterThan(10);
     for (const prefix of dynamicPrefixes) {
       for (const path of [prefix, `${prefix}/x`]) {
         expect(onNavigation(path), path).toBe(true);
@@ -121,24 +120,35 @@ describe("apps/web/proxy.ts", () => {
     }
   });
 
-  test("gates every dashboard page: a route under app/(dashboard) is a protected prefix", async () => {
-    // `/ask` (2026-11-22), `/meetings` and `/whats-new` were left out of
-    // both lists, so a signed-out visit rendered an empty shell instead of
+  test("gates every page of the new Frapp's shell and its own pages outside it", async () => {
+    // `/ask` (2026-11-22), `/meetings` and `/whats-new` were once left out
+    // of both lists, so a signed-out visit rendered an empty shell instead of
     // going to sign-in, and the check above, which only holds the two lists
-    // to each other, stayed green.
+    // to each other, stayed green. Since the flip (#6460) the pages are the
+    // new tree's: the shell's, and `(standalone)`'s but sign-in.
     const { readdirSync, statSync } = await import("node:fs");
     const { join } = await import("node:path");
-    const { PROTECTED_ROUTE_PREFIXES } = await import("../proxy");
-    const dashboard = join(__dirname, "../app/(dashboard)");
-    const routes = readdirSync(dashboard).filter(
-      (name) =>
-        statSync(join(dashboard, name)).isDirectory() &&
-        !name.startsWith("(") &&
-        !name.startsWith("_"),
+    const { PROTECTED_ROUTE_PREFIXES, AUTH_ROUTES } = await import("../proxy");
+    const routesIn = (group: string) => {
+      const dir = join(__dirname, "../app/(frapp)", group);
+      return readdirSync(dir)
+        .filter(
+          (name) =>
+            statSync(join(dir, name)).isDirectory() &&
+            !name.startsWith("(") &&
+            !name.startsWith("[") &&
+            !name.startsWith("_"),
+        )
+        .map((name) => `/${name}`);
+    };
+    const shell = routesIn("(shell)");
+    expect(shell.length).toBeGreaterThan(10);
+    const standalone = routesIn("(standalone)").filter(
+      (route) => !AUTH_ROUTES.includes(route),
     );
-    expect(routes.length).toBeGreaterThan(10);
-    for (const route of routes) {
-      expect(PROTECTED_ROUTE_PREFIXES, `/${route}`).toContain(`/${route}`);
+    expect(standalone).toContain("/join");
+    for (const route of [...shell, ...standalone]) {
+      expect(PROTECTED_ROUTE_PREFIXES, route).toContain(route);
     }
   });
 
@@ -198,40 +208,21 @@ describe("apps/web/proxy.ts", () => {
     expect(visit("https://app.frapp.live/chat?token=abc")).toBe(false);
   });
 
-  test("every real URL the new Frapp serves is behind the sign-in gate", async () => {
-    // `/x/...` is gated as a prefix, but a rewrite serves the new app at its
-    // real URL, and the proxy sees that URL. `/messages` was gated because
-    // today's app has the page; a page only the new app has (`/gallery`) is
-    // gated only by being listed. Without this, a signed-out browser that
-    // still holds the preview cookie is served the new page's shell.
-    const { PROTECTED_ROUTE_PREFIXES } = await import("../proxy");
-    const { NEW_FRAPP_ROUTES } = await import("../frapp/preview.js");
-    expect(NEW_FRAPP_ROUTES.length).toBeGreaterThan(0);
-    // Gated by its own entry, or by the entry it sits under
-    // (`/backwork/upload` under `/backwork`, 3C13 #7305).
-    for (const route of NEW_FRAPP_ROUTES) {
-      expect(
-        PROTECTED_ROUTE_PREFIXES.some(
-          (prefix) => route === prefix || route.startsWith(`${prefix}/`),
-        ),
-        route,
-      ).toBe(true);
-    }
-  });
-
   test("leaves the new app's public pages open to a signed-out prospect", async () => {
     // 3G9 (#7422): a prospect opens the interest form, the withdraw link and
-    // the bid confirmation with no account. Gating them would send anyone
-    // the rewrite serves them to (a previewer whose session lapsed, and
-    // every prospect after the flip) to sign-in instead of the form.
+    // the bid confirmation with no account. Gating them would send every
+    // prospect to sign-in instead of the form. The bid page (#6561) too:
+    // the bid email opens it signed out, and the page asks for the sign-in
+    // itself. And the page a desktop app's sign-in ends on (#4841).
     const { PROTECTED_ROUTE_PREFIXES } = await import("../proxy");
-    // The bid page (#6561, `OPEN_ROUTES`) too: the bid email opens it
-    // signed out, and the page asks for the sign-in itself.
-    const { OPEN_ROUTES, PUBLIC_ROUTES } = await import("../frapp/preview.js");
-    expect(PUBLIC_ROUTES.length).toBeGreaterThan(0);
-    expect(OPEN_ROUTES).toContain("/bid");
-    expect(OPEN_ROUTES).toContain("/recruitment/confirm");
-    for (const route of [...PUBLIC_ROUTES, ...OPEN_ROUTES]) {
+    const open = [
+      "/f/sigma-spring",
+      "/withdraw",
+      "/recruitment/confirm",
+      "/bid",
+      "/desktop-sign-in",
+    ];
+    for (const route of open) {
       expect(PROTECTED_ROUTE_PREFIXES, route).not.toContain(route);
       for (const prefix of PROTECTED_ROUTE_PREFIXES) {
         expect(route === prefix || route.startsWith(`${prefix}/`), route).toBe(

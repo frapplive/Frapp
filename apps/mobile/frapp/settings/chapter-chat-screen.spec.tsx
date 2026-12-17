@@ -181,7 +181,7 @@ describe("the phone's Chapter › Chat", () => {
     await draw(<ChapterChatScreen />);
     await press("Reports");
     expect(router.push).toHaveBeenCalledWith(
-      "/x/settings-page?page=chapter-chat&view=reports",
+      "/settings-page?page=chapter-chat&view=reports",
     );
   });
 
@@ -208,7 +208,7 @@ describe("the phone's Chapter › Chat", () => {
     const first = modulePermissions("polls")[0]!;
     await press(first.label);
     expect(router.push).toHaveBeenCalledWith(
-      `/x/settings-page?page=chapter-chat&tab=polls&can=${encodeURIComponent(first.permission)}`,
+      `/settings-page?page=chapter-chat&tab=polls&can=${encodeURIComponent(first.permission)}`,
     );
   });
 
@@ -249,7 +249,7 @@ describe("the phone's Chapter › Chat", () => {
   it("lists the channels, each opening its details (#7899 row 8)", async () => {
     await draw(<ChannelsScreen />);
     await press("general");
-    expect(router.push).toHaveBeenCalledWith("/x/channel-details?channel=c1");
+    expect(router.push).toHaveBeenCalledWith("/channel-details?channel=c1");
   });
 
   it("shows Discord import as a fact, not a row that opens (#7899 row 16)", async () => {
@@ -300,7 +300,7 @@ describe("the phone's Chapter › Chat", () => {
   it("opens Arrange channels for who manages channels, and offers it to no one else (#7696)", async () => {
     await draw(<ChannelsScreen />);
     await press("Arrange channels");
-    expect(router.push).toHaveBeenCalledWith("/x/arrange-channels");
+    expect(router.push).toHaveBeenCalledWith("/arrange-channels");
     act(() => tree?.unmount());
     state.permissions = ["channels:create"];
     await draw(<ChannelsScreen />);

@@ -24,7 +24,6 @@ vi.mock("@/lib/providers/network-provider", () => ({
 }));
 
 import { SegmentError } from "@/components/shared/segment-error";
-import DashboardSegmentError from "@/app/(dashboard)/error";
 
 function chunkLoadError() {
   const error = new Error("Failed to load chunk static/chunks/x.js");
@@ -151,55 +150,5 @@ describe("SegmentError", () => {
     expect(screen.getByRole("heading").textContent).toBe(
       "Couldn't load this page",
     );
-  });
-});
-
-describe("the (dashboard) segment boundary", () => {
-  it("renders an h2, under the top bar's h1 that the shell keeps around it", () => {
-    // The shell renders the route's h1 (the top bar's page title) around this
-    // boundary too, so a second h1 here would give the document two.
-    render(<DashboardSegmentError error={new Error("boom")} retry={vi.fn()} />);
-
-    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
-    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(
-      "Couldn't load this page",
-    );
-  });
-
-  it("adds no gutter of its own, because the tool page already pads it", () => {
-    // CSS padding is additive: a `p-4` here would double the shell's inset
-    // and step the card in from where the skeleton it replaces sat.
-    const { container } = render(
-      <DashboardSegmentError error={new Error("boom")} retry={vi.fn()} />,
-    );
-    expect(container.firstElementChild?.className).not.toMatch(/\bp-4\b/);
-    expect(container.firstElementChild?.className).toMatch(/\bmax-w-md\b/);
-  });
-
-  it("degrades to §10's card rather than a second full-page crest", () => {
-    // The whole point of the file: `app/error.tsx` paints `CrestPage`, which is
-    // `min-h-screen` with the 260px raster. Rendered under a shell that is
-    // still working, that would be a full-viewport takeover inside a viewport
-    // that is not gone. Guarding on the crest because that is the concrete
-    // regression — someone "consolidating" the two boundaries.
-    const { container } = render(
-      <DashboardSegmentError error={new Error("boom")} retry={vi.fn()} />,
-    );
-
-    expect(container.querySelector("img")).toBeNull();
-    expect(container.querySelector("main")).toBeNull();
-    expect(container.innerHTML).not.toMatch(/min-h-screen/);
-    // §10's Error variant: the sanctioned semantic border on card chrome.
-    expect(container.innerHTML).toMatch(/border-destructive/);
-  });
-
-  it("takes `retry`, not `reset` — both exist in Next 16", () => {
-    // Reaching for `reset` from memory type-checks and ships a Retry that
-    // re-renders without re-fetching. This pins the prop the component reads.
-    const retry = vi.fn();
-    render(<DashboardSegmentError error={new Error("boom")} retry={retry} />);
-
-    screen.getByRole("button", { name: "Retry" }).click();
-    expect(retry).toHaveBeenCalledOnce();
   });
 });

@@ -3,7 +3,7 @@ import { WELCOME_BACK_PATH } from "../join/join-paths";
 
 /**
  * Where Welcome back hands the member on to (Cutover 4.6, #6564 review).
- * The gate replaces the route a member asked for with `/x/welcome-back`, so
+ * The gate replaces the route a member asked for with `/welcome-back`, so
  * a link carried through sign-in (an emailed event, a message's link) rides
  * along as `to`, and Continue finishes there instead of the chapter's
  * channel. The app's own landing (Chat with nothing named) carries nothing.
@@ -11,7 +11,7 @@ import { WELCOME_BACK_PATH } from "../join/join-paths";
 export const WELCOME_BACK_TO_PARAM = "to";
 
 /** Paths that are the app's own landing, not somewhere the member asked for. */
-const LANDINGS = new Set(["/", "/x", HOME_PATH]);
+const LANDINGS = new Set(["/", HOME_PATH]);
 
 /** The route the member asked for, as an address with its params. */
 function addressOf(
@@ -40,12 +40,13 @@ export function welcomeBackHref(
 }
 
 /**
- * The `to` Welcome back was given, when it is one of the new Frapp's own
- * routes: never another app's address, and never Welcome back again.
+ * The `to` Welcome back was given, when it is one of the app's own routes:
+ * never another app's address (a `//host` one included), and never Welcome
+ * back again.
  */
 export function welcomeBackReturn(raw: unknown): string | null {
   const to = Array.isArray(raw) ? raw[0] : raw;
-  if (typeof to !== "string" || !to.startsWith("/x/")) return null;
+  if (typeof to !== "string" || !/^\/(?![/\\])/.test(to)) return null;
   if (to === WELCOME_BACK_PATH || to.startsWith(`${WELCOME_BACK_PATH}?`)) {
     return null;
   }

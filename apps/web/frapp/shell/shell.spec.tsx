@@ -1,10 +1,7 @@
+import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { size } from "@repo/theme/tokens";
-import {
-  NEW_ADDRESS_ROUTES,
-  NEW_FRAPP_ROUTES,
-  PREFERENCES_RETURNS,
-} from "../preview.js";
+import { dashboardRoutes } from "@/components/layout/dashboard-routes";
 import {
   NOTIFICATION_PLACE,
   type NotificationKind,
@@ -130,36 +127,20 @@ describe("the window's form", () => {
 
 describe("the shell's pages", () => {
   it("serves every page it names, and names every page it serves", () => {
-    // The gallery is the one new route that is not a page of the app.
-    // A page at an address today's app has no page at (Appearance, the
-    // Settings window's pages) is reached by the rewrite of the route above
-    // it, so it has no entry of its own in the routing's list; it is named
-    // in NEW_ADDRESS_ROUTES instead, `[page]` written `:page`.
-    const own = Object.keys(NEW_ADDRESS_ROUTES);
-    const under = (path: string) =>
-      own.includes(path.replace(/\[(\w+)\]/g, ":$1"));
-    expect(
-      SHELL_PAGES.map((page) => page.path)
-        .filter((path) => !under(path))
-        .sort(),
-    ).toEqual(
-      NEW_FRAPP_ROUTES.filter(
-        // Start a council stands outside the shell (#7695): its own pane,
-        // with no sidebar row and no shell header. So do joining and the
-        // steps after it (#6560) and founding a chapter (#6562), which come
-        // before the app, and bid night (#6561), the projector's full screen.
-        // `/billing` is no page: it sends a viewer on by role (#7918).
-        (route) =>
-          ![
-            "/billing",
-            "/gallery",
-            "/start-council",
-            "/join",
-            "/welcome",
-            "/bid-night",
-            "/found",
-          ].includes(route),
-      ).sort(),
+    // The shell's own pages (`app/(frapp)/(shell)`), less those that are no
+    // page of the app: the catch-all (#7693), the gallery (#6445),
+    // `/billing`, which sends a viewer on by role (#7918), and the minutes
+    // addresses, which replace themselves with where the minutes open
+    // (#7290).
+    const served = dashboardRoutes(
+      path.resolve(__dirname, "../../app/(frapp)/(shell)"),
+    ).filter(
+      (route) =>
+        !["/[...missing]", "/billing", "/gallery"].includes(route) &&
+        !route.startsWith("/meetings/"),
+    );
+    expect(SHELL_PAGES.map((page) => page.path).sort()).toEqual(
+      served.sort(),
     );
   });
 
@@ -212,14 +193,9 @@ describe("the shell's pages", () => {
  */
 describe("a council's space", () => {
   it("lists only pages the new tree serves", () => {
+    const served = dashboardRoutes();
     for (const route of [...COUNCIL_ROUTES, ...COUNCIL_ONLY_ROUTES]) {
-      // `/preferences` is served only where a sign-in comes back to the
-      // new Settings (`PREFERENCES_RETURNS`, 3F3 #7445).
-      if (route === "/preferences") {
-        expect(Object.keys(PREFERENCES_RETURNS).length).toBeGreaterThan(0);
-        continue;
-      }
-      expect(NEW_FRAPP_ROUTES).toContain(route);
+      expect(served).toContain(route);
     }
   });
 

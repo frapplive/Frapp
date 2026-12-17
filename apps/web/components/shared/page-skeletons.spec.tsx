@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -9,7 +9,6 @@ import {
 } from "@/components/shared/page-skeletons";
 
 const WEB = join(__dirname, "..", "..");
-const DASHBOARD = join(WEB, "app", "(dashboard)");
 
 describe("PageSkeleton", () => {
   it("announces the load once, on a line of its own", () => {
@@ -98,27 +97,6 @@ function walk(dir: string, match: (file: string) => boolean): string[] {
     return match(path) ? [path] : [];
   });
 }
-
-describe("route loaders", () => {
-  /*
-   * Without its own `loading.tsx`, a route falls back to the dashboard-wide
-   * one, which knows nothing about the page it stands in for. That fallback
-   * used to be the only loader, and it is what drew a generic card on every
-   * route. A new route ships its own, mirroring its layout.
-   */
-  const pages = walk(DASHBOARD, (file) => file.endsWith("page.tsx"));
-  const routes = pages
-    .filter((page) => !/\bredirect\(/.test(readFileSync(page, "utf8")))
-    .map((page) => relative(DASHBOARD, join(page, "..")));
-
-  it("finds the routes it is guarding", () => {
-    expect(routes.length).toBeGreaterThan(10);
-  });
-
-  it.each(routes)("/%s has its own loading.tsx", (route) => {
-    expect(existsSync(join(DASHBOARD, route, "loading.tsx"))).toBe(true);
-  });
-});
 
 describe("generic loading states", () => {
   /*

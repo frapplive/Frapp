@@ -217,7 +217,7 @@ describe("the phone's Chapter profile", () => {
     await draw(<ChapterProfilePageScreen />);
     await press(row);
     expect(router.push).toHaveBeenCalledWith(
-      `/x/settings-page?page=chapter-profile&view=${view}`,
+      `/settings-page?page=chapter-profile&view=${view}`,
     );
   });
 

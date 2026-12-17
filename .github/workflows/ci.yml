@@ -1297,7 +1297,9 @@ jobs:
         if: steps.pw-cache.outputs.cache-hit != 'true'
         run: npx playwright install chromium
 
-      - name: Assert every dashboard route holds the 375px floor
+      # Signed out, so `/` and sign-in; since the flip (#6460) the app's own
+      # pages hold the floor signed in, in `web-app-walk`.
+      - name: Assert the signed-out pages hold the 375px floor
         run: npm run test:floor -w apps/web
 
       # No artifact: the failure names the route, the widest element, its width and classes.

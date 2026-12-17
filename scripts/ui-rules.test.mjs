@@ -940,7 +940,8 @@ const NEW_TREE_DIRS = [
   "apps/mobile/frapp",
   "apps/mobile/app",
 ];
-const IN_NEW_TREE = /^apps\/(web|mobile)\/(frapp\/|app\/(.*\/)?\(frapp\)\/)/;
+const IN_NEW_TREE =
+  /^apps\/(web|mobile)\/(frapp\/|app\/(.*\/)?\(frapp\)\/)|^apps\/mobile\/app\/\((app|auth)\)\//;
 const STYLESHEET = /\.(css|pcss|scss|sass|less)$/;
 
 // `@repo/theme/frapp.css` is the stylesheet generated from the new tree's

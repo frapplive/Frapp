@@ -544,7 +544,7 @@ describe("useFirstChunkCache", () => {
   });
 
   it("refuses the same way when the member changes but the chapter does not", async () => {
-    // A same-tab magic-link swap keeps the chapter, so only the auth uid moves
+    // A same-tab account switch can keep the chapter, so only the auth uid moves
     // — `multi-tenancy.md`'s account-swap case, and why the key is the auth uid
     // rather than the chapter alone.
     const client = makeClient();
@@ -620,7 +620,7 @@ describe("useFirstChunkCache — cached viewer id", () => {
       **The A-as-B guard, and the reason this is state-with-a-scope rather than a
       bare string.**
 
-      A same-tab magic-link swap does not remount this tree. The `QueryClient` is
+      An account switch in the same tab does not remount this tree. The `QueryClient` is
       cleared and the database is wiped from an ancestor effect, but this
       component keeps rendering — so a bare `string` would still be Alice's
       `users.id` on every commit until the asynchronous re-read resolved. Bob's

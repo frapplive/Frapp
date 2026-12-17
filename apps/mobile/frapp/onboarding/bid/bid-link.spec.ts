@@ -1,15 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@repo/hooks", () => ({ useNewFrappPreview: vi.fn() }));
-vi.mock("@/lib/auth-session", () => ({ useAuthSession: vi.fn() }));
 vi.mock("@/lib/onboarding/chapter-wizard/invite-link", () => ({
   webAppOrigin: () => "https://app.frapp.live",
 }));
 
-import { systemLinkPath } from "@/lib/links/new-frapp-link";
+import { systemLinkPath } from "@/lib/links/system-link";
 import { isJoinFlowPath } from "../join/join-paths";
-import { todayPathFor } from "../join/join-layout";
-import { bidPathForLink, webBidUrl } from "./bid-link";
+import { bidPathForLink } from "./bid-link";
 
 const ORIGIN = ["https://app.frapp.live"];
 
@@ -17,22 +14,22 @@ const ORIGIN = ["https://app.frapp.live"];
 describe("a bid's link on the phone", () => {
   it("opens the bid screen from the web address, the token from its fragment", () => {
     expect(bidPathForLink("https://app.frapp.live/bid#tok-1", ORIGIN)).toBe(
-      "/x/bid?token=tok-1",
+      "/bid?token=tok-1",
     );
-    expect(bidPathForLink("/bid#tok-1", ORIGIN)).toBe("/x/bid?token=tok-1");
+    expect(bidPathForLink("/bid#tok-1", ORIGIN)).toBe("/bid?token=tok-1");
     expect(bidPathForLink("frapp://bid#tok-1", ORIGIN)).toBe(
-      "/x/bid?token=tok-1",
+      "/bid?token=tok-1",
     );
   });
 
   it("with no token, the account's own bids (the projector's link)", () => {
-    expect(bidPathForLink("https://app.frapp.live/bid", ORIGIN)).toBe("/x/bid");
+    expect(bidPathForLink("https://app.frapp.live/bid", ORIGIN)).toBe("/bid");
   });
 
   it("opens the paper bid's confirm", () => {
     expect(
       bidPathForLink("https://app.frapp.live/recruitment/confirm#p-1", ORIGIN),
-    ).toBe("/x/bid-confirm?token=p-1");
+    ).toBe("/bid-confirm?token=p-1");
     expect(bidPathForLink("/recruitment/confirm", ORIGIN)).toBeNull();
   });
 
@@ -43,20 +40,13 @@ describe("a bid's link on the phone", () => {
   });
 
   it("is what the system's link becomes", () => {
-    expect(systemLinkPath("https://app.frapp.live/bid#tok-1", false)).toBe(
-      "/x/bid?token=tok-1",
+    expect(systemLinkPath("https://app.frapp.live/bid#tok-1", ORIGIN)).toBe(
+      "/bid?token=tok-1",
     );
   });
 
-  it("counts as joining, so the gates let it be; today's phone sends it to the web", () => {
-    expect(isJoinFlowPath("/x/bid")).toBe(true);
-    expect(isJoinFlowPath("/x/bid-confirm")).toBe(true);
-    expect(todayPathFor("/x/bid", "tok")).toBe("/");
-    expect(webBidUrl("bid", "tok", "https://app.frapp.live")).toBe(
-      "https://app.frapp.live/bid#tok",
-    );
-    expect(webBidUrl("confirm", "p", "https://app.frapp.live")).toBe(
-      "https://app.frapp.live/recruitment/confirm#p",
-    );
+  it("counts as joining, so the gates let it be", () => {
+    expect(isJoinFlowPath("/bid")).toBe(true);
+    expect(isJoinFlowPath("/bid-confirm")).toBe(true);
   });
 });

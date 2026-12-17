@@ -19,8 +19,8 @@ import { signInAsDemoPresident } from "./demo-sign-in";
  * **Signed in only.** Without a session neither menu is drawn, so CI's
  * sessionless harness skips this; `filter-menu.spec.tsx`,
  * `account-menu.spec.tsx` and `channel-row-menu.spec.tsx` pin the behaviour
- * there. Run it against the demo seed the way `beside-chat-floor.spec.ts`'s
- * header says, from `apps/web`:
+ * there. Run it against the demo seed (the stack, the seed, the API and the
+ * web app up, as `app-walk.spec.ts`'s header says), from `apps/web`:
  *
  *   PLAYWRIGHT_BASE_URL=http://localhost:3000 MENU_FLOOR_SIGN_IN=1 \
  *     npx playwright test menu-floor

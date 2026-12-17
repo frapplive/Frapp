@@ -24,7 +24,10 @@ export const ID_CHUNK_SIZE = 100;
  * aggregates need it in a service, and the narrow user-display lookup needs it
  * inside a repository.
  */
-export function chunkIds(ids: string[], size = ID_CHUNK_SIZE): string[][] {
+export function chunkIds(
+  ids: readonly string[],
+  size = ID_CHUNK_SIZE,
+): string[][] {
   const chunks: string[][] = [];
   for (let i = 0; i < ids.length; i += size) {
     chunks.push(ids.slice(i, i + size));

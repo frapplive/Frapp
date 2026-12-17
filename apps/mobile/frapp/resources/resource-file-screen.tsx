@@ -30,7 +30,7 @@ import { useResourceMenu } from "./resource-menu";
 
 /**
  * A file opened from Resources on the phone (3C8, #7300; R4Phones2), at
- * `/x/resource-file?id=<id>`, pushed over Resources by a tap: web's
+ * `/resource-file?id=<id>`, pushed over Resources by a tap: web's
  * `resources/resource-file.tsx` on a phone. The header holds Back to the
  * file's folder, its name with the Drive mark, Save or share, and More (the
  * file's one menu).

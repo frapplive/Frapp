@@ -64,7 +64,6 @@ import {
   useDecideEventExcuse,
   useMarkNotificationRead,
   useMeeting,
-  useNewFrappPreview,
   useRegisterPushToken,
   useRemovePushToken,
 } from "@repo/hooks";
@@ -130,24 +129,15 @@ async function readNotificationsEnabled(): Promise<boolean | undefined> {
 import {
   NOTIFICATION_FALLBACK_PATHNAME,
   notificationIdFrom,
-  openNotificationTarget,
   pushChapterIdFrom,
   replaceablePathname,
   resolveNotificationTarget,
 } from "./targets";
 import type { NotificationTarget } from "./targets";
 import type { PushNotificationResponse } from "./push-types";
-import { markTargetArrival } from "../links/link-arrival";
-import {
-  minutesIdOf,
-  newFrappTargetOf,
-  openNewFrappTarget,
-} from "./new-frapp-targets";
-import { SHELL_PATHS } from "@/frapp/shell/places";
-import {
-  phoneNewFrappOf,
-  useNewFrappMemory,
-} from "@/frapp/onboarding/join/new-frapp-memory";
+import { openArrival } from "./open-arrival";
+import { arrivalOf, minutesIdOf } from "@/frapp/flip-map";
+import { HOME_PATH, SHELL_PATHS } from "@/frapp/shell/places";
 import { appAlert } from "@/lib/ask";
 
 let handlerConfigured = false;
@@ -185,13 +175,12 @@ interface ChapterFlight {
 export function usePushRuntime(): void {
   const router = useRouter();
   // The focused screen's path, so a tap for a channel while one is open
-  // replaces it rather than stacking a second (`openHref`). Never a message
-  // thread, which shares the channel's path (`replaceablePathname`). A thread
+  // replaces it rather than stacking a second (`openArrival`). A thread
   // reply's tap opens its channel the same way, then the thread over it
-  // (`openNotificationTarget`, #4054).
+  // (#4054).
   const { threadRootId, thread } = useGlobalSearchParams<{
     threadRootId?: string | string[];
-    /** The new Frapp's thread screen names its root `thread` (`threadPath`). */
+    /** The thread screen names its root `thread` (`threadPath`). */
     thread?: string | string[];
   }>();
   const pathname = replaceablePathname(usePathname(), threadRootId);
@@ -255,28 +244,11 @@ export function usePushRuntime(): void {
   const selectChapter = useSelectChapter();
   const selectChapterRef = useRef(selectChapter);
   const activeChapterId = useActiveChapterId();
-  // The phone's look (#8023): a tap opens the new Frapp's screen for an
-  // account on the new look. It waits for the account's answer, which the
-  // launch logo covers, because a memory left by another device's pick or
-  // another account would open a screen the new Frapp's layout then sends
-  // back from, losing the tap. Offline, or a read that failed, goes by the
-  // phone's memory.
-  const preview = useNewFrappPreview({ enabled: isAuthenticated });
-  const { remembered } = useNewFrappMemory();
-  const accountPending =
-    preview.data === undefined &&
-    preview.isPending &&
-    preview.fetchStatus !== "paused";
-  const newLook = accountPending
-    ? null
-    : phoneNewFrappOf(preview.data, remembered);
   // Minutes open where they stand (#8046): a draft in the editor, posted
   // minutes on their meeting's screen. So a tap naming minutes reads them
   // first, in the chapter the tap opens in: once any switch to the push's
-  // chapter has landed. Read here rather than on today's minutes screen,
-  // whose own hand-off left a "Minutes drafted" tap on today's screen.
+  // chapter has landed, and opens straight there.
   const tapMinutesId =
-    newLook === true &&
     pendingTap !== null &&
     pendingTap.chapterSwitch !== "switching" &&
     (!pendingTap.chapterId ||
@@ -289,7 +261,8 @@ export function usePushRuntime(): void {
   // may be posted by now, and a "Minutes posted" tap belongs on the event.
   // The tap waits until that read is back. One that fails, is paused
   // offline, or can't run (no chapter yet) lets the tap go on what is
-  // cached, or open today's screen, which says what went wrong.
+  // cached, or open the minutes' own screen, which reads them again and
+  // says what went wrong.
   const [readMinutesId, setReadMinutesId] = useState<string | null>(null);
   const refetchMinutes = tapMinutes.refetch;
   useEffect(() => {
@@ -328,7 +301,7 @@ export function usePushRuntime(): void {
 
   const handleResponse = useCallback((response: PushNotificationResponse) => {
     // A tap decides where the member goes, so the launch jump to the last
-    // channel stands aside, in either Frapp (`lib/chat/last-channel.ts`).
+    // channel stands aside (`lib/chat/last-channel.ts`).
     standAsideForTap();
     const data = response.notification.request.content.data;
     const identifier = response.notification.request.identifier;
@@ -343,10 +316,7 @@ export function usePushRuntime(): void {
       void clearLocalNotification(identifier);
     }
     setPendingTap({
-      // Marked as arriving from outside the app, so an event's push opens
-      // the new Frapp's event page once the preview switch answers on
-      // (#7412); the in-app notification list stays on today's screens.
-      target: markTargetArrival(resolveNotificationTarget(data)),
+      target: resolveNotificationTarget(data),
       notificationId: notificationIdFrom(data),
       decision,
       chapterId: pushChapterIdFrom(data),
@@ -420,9 +390,6 @@ export function usePushRuntime(): void {
     // a normal working state, not a reason to swallow a deep link.
     if (status === "hydrating" || isChapterResolving || !isAuthenticated)
       return;
-    // Which look it opens in isn't known until the account answers, or,
-    // offline, until the phone's memory is read.
-    if (newLook === null) return;
 
     const { target, notificationId, decision, chapterSwitch, seq } = pendingTap;
 
@@ -446,20 +413,11 @@ export function usePushRuntime(): void {
               : EXCUSE_OTHER_CHAPTER_NOTICE;
           appAlert(notice.title, notice.body);
         }
-        // The notification list of the look the member is on (#8023).
-        if (newLook) {
-          openNewFrappTarget(
-            router,
-            { path: SHELL_PATHS.notifications },
-            pathnameRef.current,
-          );
-        } else {
-          openNotificationTarget(
-            router,
-            { pathname: NOTIFICATION_FALLBACK_PATHNAME },
-            pathnameRef.current,
-          );
-        }
+        openArrival(
+          router,
+          { path: SHELL_PATHS.notifications },
+          pathnameRef.current,
+        );
         return;
       }
     }
@@ -525,31 +483,22 @@ export function usePushRuntime(): void {
     // from a tap that arrived *as* a notification stacks the list on itself.
     const rootId = target.params?.threadRootId;
     if (rootId && rootId === openRootIdRef.current) return;
-    if (switched) router.dismissTo(asRoute("/"));
-    // On the new look, the new Frapp's own screen, opened straight (#8023,
-    // #8046). A target it has none for here (minutes that didn't read, a
-    // check-in) keeps today's, which hands an arrival on itself where it
-    // can (`markTargetArrival`).
-    const newTarget = newLook
-      ? newFrappTargetOf(
-          target,
-          minutesIdOf(target) === tapMinutesId ? tapMinutes.data : undefined,
-        )
-      : null;
-    if (newTarget) {
-      openNewFrappTarget(
-        router,
-        newTarget,
-        switched ? "/" : pathnameRef.current,
-      );
+    if (switched) router.dismissTo(asRoute(HOME_PATH));
+    // A push this build can't place resolves to the bare notification list:
+    // opening that from a tap that arrived *as* a notification would stack
+    // the list on itself, so the member stays where they are.
+    if (target.pathname === NOTIFICATION_FALLBACK_PATHNAME && !target.params) {
       return;
     }
-    if (target.pathname !== NOTIFICATION_FALLBACK_PATHNAME || target.params) {
-      openNotificationTarget(
-        router,
-        target,
-        switched ? "/" : pathnameRef.current,
-      );
+    // The screen the push names, by the flip map's rules for the route the
+    // payload names (`frapp/flip-map.ts`): minutes where they stand once
+    // read, every other target straight.
+    const arrival = arrivalOf(
+      target,
+      minutesIdOf(target) === tapMinutesId ? tapMinutes.data : undefined,
+    );
+    if (arrival) {
+      openArrival(router, arrival, switched ? HOME_PATH : pathnameRef.current);
     }
   }, [
     pendingTap,
@@ -558,7 +507,6 @@ export function usePushRuntime(): void {
     isAuthenticated,
     activeChapterId,
     flightAnswers,
-    newLook,
     tapMinutesId,
     tapMinutesWaiting,
     tapMinutes.data,

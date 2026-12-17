@@ -1,7 +1,7 @@
 "use client";
 
 import { useMarkNotificationScreensSeen } from "@repo/hooks";
-import { usePageVisible } from "@/lib/notifications/use-page-visible";
+import { usePageVisible } from "@/frapp/shell/use-page-visible";
 
 /**
  * Reads the notifications about what is on screen, for a view that has no

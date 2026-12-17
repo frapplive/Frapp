@@ -23,6 +23,7 @@ import {
   tooLongRefusal,
   type RepeatDraft,
   type TaskProofKind,
+  type TaskWhoSet,
   raised,
   type PointWords,
 } from "@repo/validation";
@@ -45,9 +46,12 @@ export interface TaskFormDraft {
   /** Who it's for, in the order picked. Each gets their own copy. */
   assigneeIds: string[];
   /**
-   * Everyone the meeting invites, kept from a suggested task whose minutes
-   * said so (`meeting_invited`, #7533): read at accept time, so the form
-   * sends no who while it is kept. Picking anyone replaces it.
+   * A set in place of people (2026-12-17): the chapter, a role, a tier or a
+   * class, each of whose members gets a copy (or, up for grabs, may claim
+   * it). Or Everyone the meeting invites, kept from a suggested task whose
+   * minutes said so (`meeting_invited`, #7533): read at accept time, so the
+   * form sends no who while it is kept. Picking a person replaces either,
+   * and picking a set replaces the people.
    */
   audience: TaskFormAudience;
   /** `YYYY-MM-DD`, or `null` for no due date (#5761). */
@@ -80,8 +84,19 @@ export interface TaskFormDraft {
   upForGrabs: boolean;
 }
 
-/** A who the form holds in place of people: everyone the meeting invites. */
-export type TaskFormAudience = "invited" | null;
+/**
+ * A who the form holds in place of people: everyone the meeting invites,
+ * or a set picked in People's finder.
+ */
+export type TaskFormAudience = "invited" | TaskWhoSet | null;
+
+/** The set People holds, or null for people or Everyone invited. */
+export function taskFormSet(
+  draft: Pick<TaskFormDraft, "audience">,
+): TaskWhoSet | null {
+  const { audience } = draft;
+  return audience && audience !== "invited" ? audience : null;
+}
 
 /** A new task's draft: for whoever the plus or the page already names. */
 export function taskFormDraftFrom(
@@ -227,19 +242,33 @@ export function withTaskFormPerson(
   };
 }
 
-/** Everyone invited picked again in People's finder: it replaces the people. */
-export function withTaskFormAudience(draft: TaskFormDraft): TaskFormDraft {
-  return { ...draft, assigneeIds: [], audience: "invited" };
+/**
+ * Everyone invited, or a set, picked in People's finder: it replaces the
+ * people, and whichever set was there.
+ */
+export function withTaskFormAudience(
+  draft: TaskFormDraft,
+  audience: Exclude<TaskFormAudience, null> = "invited",
+): TaskFormDraft {
+  return { ...draft, assigneeIds: [], audience };
 }
 
-/** Everyone invited's chip ×: People asks for who again. */
+/** Everyone invited's or a set's chip ×, or its line unticked: People asks for who again. */
 export function withoutTaskFormAudience(draft: TaskFormDraft): TaskFormDraft {
   return { ...draft, audience: null };
 }
 
-/** Whether People holds anyone: picked people, or Everyone invited. */
+/** Whether People holds anyone: picked people, a set, or Everyone invited. */
 function hasWho(draft: Pick<TaskFormDraft, "assigneeIds" | "audience">) {
-  return draft.assigneeIds.length > 0 || draft.audience === "invited";
+  return draft.assigneeIds.length > 0 || draft.audience !== null;
+}
+
+/**
+ * Whether the task goes out as copies: several people, a set, or Everyone
+ * invited. Such a task can't repeat yet (`spec/behavior/tasks.md` § Not yet).
+ */
+function isGroupWho(draft: Pick<TaskFormDraft, "assigneeIds" | "audience">) {
+  return draft.assigneeIds.length > 1 || draft.audience !== null;
 }
 
 /** A person's chip ×. */
@@ -311,6 +340,11 @@ export interface TaskFormBody {
   assignee_id?: string;
   /** Several people, a copy each (`assignee_ids`). */
   assignee_ids?: string[];
+  /** A set, a copy each: the chapter, narrowed by one of the three ids. */
+  audience?: "everyone";
+  audience_role_id?: string;
+  audience_group_id?: string;
+  audience_tier_id?: string;
   due_date?: string;
   due_at?: string;
   recurrence_rule?: string;
@@ -335,6 +369,10 @@ export interface OpenTaskFormBody {
   proof_kind?: TaskProofKind;
   subtasks?: string[];
   user_ids?: string[];
+  /** A set who may claim it, in place of `user_ids`. */
+  role_id?: string;
+  group_id?: string;
+  tier_id?: string;
 }
 
 /** Which create a New task sends. */
@@ -412,8 +450,8 @@ function checkShared(
     };
   }
   if (draft.repeat.preset !== "NONE") {
-    // Everyone invited is a copy each, as several people are.
-    if (draft.assigneeIds.length > 1 || draft.audience === "invited") {
+    // Everyone invited and a set are a copy each, as several people are.
+    if (isGroupWho(draft)) {
       return {
         ok: false,
         field: "repeat",
@@ -467,9 +505,16 @@ export function checkTaskForm(
   if (!checked.ok) return checked;
   const { title, dueFields, rule, points } = checked.value;
   const body: TaskFormBody = { title, ...dueFields };
-  // One person's task is theirs alone; several get a copy each. Everyone
-  // invited sends no who: the suggestion's accept keeps the minutes' own.
-  if (draft.audience !== "invited") {
+  // One person's task is theirs alone; several get a copy each, as a set's
+  // members do. Everyone invited sends no who: the suggestion's accept keeps
+  // the minutes' own.
+  const set = taskFormSet(draft);
+  if (set) {
+    body.audience = "everyone";
+    if (set.kind === "role") body.audience_role_id = set.id;
+    if (set.kind === "group") body.audience_group_id = set.id;
+    if (set.kind === "tier") body.audience_tier_id = set.id;
+  } else if (draft.audience !== "invited") {
     if (draft.assigneeIds.length === 1) body.assignee_id = draft.assigneeIds[0];
     else body.assignee_ids = [...draft.assigneeIds];
   }
@@ -530,7 +575,14 @@ export function taskFormCreate(
   if (description) body.description = description;
   const steps = taskFormSteps(draft.steps);
   if (steps.length > 0) body.subtasks = steps;
-  if (draft.assigneeIds.length > 0) body.user_ids = [...draft.assigneeIds];
+  // Nobody picked, or the chapter, is open to the whole chapter.
+  const set = taskFormSet(draft);
+  if (set?.kind === "role") body.role_id = set.id;
+  else if (set?.kind === "group") body.group_id = set.id;
+  else if (set?.kind === "tier") body.tier_id = set.id;
+  else if (!set && draft.assigneeIds.length > 0) {
+    body.user_ids = [...draft.assigneeIds];
+  }
   return { ok: true, value: { route: "open-tasks", body } };
 }
 
@@ -576,7 +628,7 @@ export function taskFormEdit(
       problem: TASK_FORM_WORDS.repeatOnlyNew,
     };
   }
-  if (draft.assigneeIds.length > 1) {
+  if (isGroupWho(draft)) {
     return {
       ok: false,
       field: "people",
@@ -647,7 +699,7 @@ export const TASK_FORM_LABELS = {
   fixedDeadline: TASK_EXTENSION_COPY.fixedDeadline,
   fixedDeadlineHint: TASK_EXTENSION_COPY.fixedDeadlineHint,
   upForGrabs: "Up for grabs",
-  /** Under Up for grabs: who may claim it. */
+  /** Under Up for grabs: who may claim it, with people picked or none. */
   upForGrabsHint: (people: number) =>
     people === 0
       ? "The first in the chapter to claim it gets it."
@@ -767,6 +819,13 @@ export type TaskFormMode =
 export interface TaskFormRows {
   /** People: not on a posting, whose who-may-claim is its page's. */
   people: boolean;
+  /**
+   * People's finder offers the chapter, tiers, roles and classes beside
+   * the people (2026-12-17): on New task and Change before creating, whose
+   * routes take a set. An Edit gives the task to one person, and a chat's
+   * task and an action item's go to people.
+   */
+  peopleSets: boolean;
   /** Due's clear: a posting keeps a due day. */
   clearDue: boolean;
   /** Up for grabs is on: the task goes to whoever claims it first. */
@@ -817,6 +876,7 @@ export function taskFormRows(
   const posting = mode === "posting";
   return {
     people: !posting,
+    peopleSets: mode === "new" || suggestion,
     clearDue: !posting,
     grabs,
     dueTime: !item,

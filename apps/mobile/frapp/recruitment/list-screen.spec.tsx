@@ -252,7 +252,7 @@ describe("Recruitment's list on the phone", () => {
     await draw();
     await press(/^Owen Bradley/);
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
-      "/x/prospect?prospect=p1",
+      "/prospect?prospect=p1",
     );
   });
 
@@ -262,7 +262,7 @@ describe("Recruitment's list on the phone", () => {
     await press(/^More for/);
     await press(RUSH_BOARD_WORDS.signups);
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
-      "/x/recruitment-signups",
+      "/recruitment-signups",
     );
   });
 });
@@ -401,7 +401,7 @@ describe("the list's states", () => {
     state.entry = entry([], { show: false, settled: true });
     await draw();
     // Opened by a link, with nothing behind it: the chapter's page.
-    expect(vi.mocked(useRouter)().replace).toHaveBeenCalledWith("/x/chapter");
+    expect(vi.mocked(useRouter)().replace).toHaveBeenCalledWith("/chapter");
     act(() => tree!.unmount());
     vi.mocked(vi.mocked(useRouter)().canGoBack).mockReturnValueOnce(true);
     await draw();

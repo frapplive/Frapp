@@ -1,7 +1,11 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { useMarkNotificationScreensSeen } from "@repo/hooks";
 import { useFrappUser } from "@/lib/auth/use-frapp-user";
+import { notificationScreensForPath } from "./seen-screens";
+import { usePageVisible } from "./use-page-visible";
 import { ChatProvider } from "@/lib/chat/chat-provider";
 import { useChatRealtimeBinding } from "@/lib/chat/use-chat-realtime-binding";
 import { ChapterPresenceProvider } from "@/lib/providers/chapter-presence-provider";
@@ -27,6 +31,10 @@ import { ToastBridge } from "../root/toast-bridge";
  *   written offline, and the first screenful kept for a fast open. Today's
  *   app keeps chat mounted on every page; so does this, so a message queued
  *   offline sends from whichever page the member is on.
+ * - **Reading what is on screen**: a page that shows what a notification is
+ *   about reads that notification while it is open and the tab is showing
+ *   (`seen-screens.ts`; `spec/behavior/notifications.md` § How an in-app row
+ *   is marked read).
  * - **Toasts** the plumbing reports, drawn in the new look (`ToastBridge`).
  */
 export function ShellLive({ children }: { children: ReactNode }) {
@@ -49,6 +57,10 @@ function LiveBindings() {
     scopeId: userId,
     invalidate: [["notifications"]],
     enabled: Boolean(userId),
+  });
+  const visible = usePageVisible();
+  useMarkNotificationScreensSeen(notificationScreensForPath(usePathname()), {
+    enabled: visible && Boolean(userId),
   });
   return <ToastBridge />;
 }

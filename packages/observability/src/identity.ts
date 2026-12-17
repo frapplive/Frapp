@@ -43,7 +43,7 @@ export async function fetchAnalyticsIdentity(
  * TanStack Query key for `GET /v1/analytics/identity`.
  *
  * Subject is the Supabase auth uid, not `users.id` / `useViewerUserId`.
- * `["user","me"]` is not account-scoped, so a magic-link swap can keep the
+ * `["user","me"]` is not account-scoped, so an account switch can keep the
  * previous Frapp user row while the JWT has already changed. Chapter is
  * second so a switch still refetches `chapter_group_id`.
  */

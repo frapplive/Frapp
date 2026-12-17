@@ -26,7 +26,6 @@ import { useWelcomeBackGate } from "../onboarding/welcome-back/use-welcome-back-
 import { welcomeBackHref } from "../onboarding/welcome-back/welcome-back-return";
 import { CHAPTER_ONLY_PATHS, HOME_PATH } from "../shell/places";
 import { LoadingScreen } from "../shell/loading-screen";
-import { LeavePreviewButton } from "../shell/leave-preview-button";
 import { size, space } from "../theme";
 import { Button } from "../ui/button";
 import { ErrorCard } from "../ui/states";
@@ -40,7 +39,7 @@ import { useRolePreview } from "@/lib/role-preview-store";
  * (#6564), outside this gate (`onboarding/join/`,
  * `gate/choose-chapter-screen.tsx`, `onboarding/welcome-back/`). The Terms
  * prompt leaves to today's `/terms`, whose layout hands the new look on to
- * `/x/terms` (`gate/terms-screen.tsx`, 4.6). The gate draws none of them.
+ * `/terms` (`gate/terms-screen.tsx`, 4.6). The gate draws none of them.
  */
 const LEAVES_TO: Partial<Record<AppGateVerdict, string>> = {
   "no-chapter": JOIN_FLOW_PATH,
@@ -149,9 +148,6 @@ export function AppGate({ children }: { children: ReactNode }) {
             for (const read of failed) void read.refetch();
           }}
         />
-        <View style={styles.out}>
-          <LeavePreviewButton />
-        </View>
       </GateFrame>
     );
   }
@@ -171,7 +167,6 @@ export function AppGate({ children }: { children: ReactNode }) {
             label={SHELL_WORDS.signOut}
             onPress={() => void signOut()}
           />
-          <LeavePreviewButton />
         </View>
       </GateFrame>
     );

@@ -7,11 +7,13 @@ import { useRoleTiers } from "./use-role-tiers";
 import { useRoles } from "./use-roles";
 
 /**
- * The people and roles finder that New event's Who and New task's People
+ * The people and roles finder that New event's Who and a task's finders
  * open (R15Calendar, cutover 3A9, #7008), on web and the phone alike: one
  * list of the chapter's tiers, roles and members, searched by the start of
  * any word, as Take attendance's Find a name and today's attendance editor
- * search (`matchesWordStarts`). A task's People lists only people.
+ * search (`matchesWordStarts`). A task's finder lists its own lines
+ * (`task-who-finder.ts`): the chapter, tiers, roles and classes with how
+ * many each reaches, then people.
  */
 
 /** The finder's words, the same on web's popover and the phone's sheet. */
@@ -33,8 +35,10 @@ export type WhoChoice =
       name: string;
       /** A tier's "Tier · 3 roles". */
       detail?: string;
+      /** The heading it sits under, where the finder draws headings. */
+      section?: string;
     }
-  | { kind: "person"; id: string; name: string };
+  | { kind: "person"; id: string; name: string; section?: string };
 
 export interface WhoChoices {
   /** Tiers and roles, then people, each by name. */
@@ -108,8 +112,8 @@ export function whoChoicesFrom(
 }
 
 /**
- * The finder's choices for this chapter. `roles: false` for a task's People,
- * which takes only people.
+ * The finder's choices for this chapter. `roles: false` for a finder of
+ * people alone (a posting's Assign, To tell's member).
  */
 export function useWhoChoices(
   options: { roles?: boolean; enabled?: boolean } = {},

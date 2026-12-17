@@ -1,5 +1,3 @@
-import { readFileSync, readdirSync, existsSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { resolvePageTitle } from "./page-title";
 import { DASHBOARD_NAV_ITEMS } from "./nav-config";
@@ -82,24 +80,6 @@ describe("resolvePageTitle", () => {
   it("invents nothing for a route it does not know", () => {
     expect(resolvePageTitle("/somewhere-new")).toBeNull();
     expect(resolvePageTitle(null)).toBeNull();
-  });
-
-  it("matches each route's browser-tab title, so the tab and the heading agree", () => {
-    // Each route also names itself in `metadata.title`. Read as text, because
-    // importing every page would pull the whole app into this test.
-    const dashboard = join(__dirname, "../../app/(dashboard)");
-    let checked = 0;
-    for (const dir of readdirSync(dashboard)) {
-      const page = join(dashboard, dir, "page.tsx");
-      if (!existsSync(page)) continue;
-      const match = /metadata\s*=\s*\{[^}]*title:\s*"([^"]+)"/.exec(
-        readFileSync(page, "utf8"),
-      );
-      if (!match) continue; // a redirect-only route names nothing
-      expect(resolvePageTitle(`/${dir}`)?.title, `/${dir}`).toBe(match[1]);
-      checked += 1;
-    }
-    expect(checked).toBeGreaterThan(10);
   });
 });
 

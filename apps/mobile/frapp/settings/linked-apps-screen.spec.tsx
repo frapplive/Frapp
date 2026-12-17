@@ -212,7 +212,7 @@ describe("the phone's Linked apps", () => {
 
   it("has Discord come back to this page, as Google does (#7555)", async () => {
     await draw();
-    expect(discordReturn.path).toBe("x/settings-page?page=linked-apps");
+    expect(discordReturn.path).toBe("settings-page?page=linked-apps");
   });
 
   it("offers Unlink for a linked Discord account", async () => {

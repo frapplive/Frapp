@@ -26,7 +26,7 @@ import {
   suggestTaskOwner,
   suggestionContext,
   taskWhoSuggestionFields,
-  type ActionItemWho,
+  type TaskWhoSet,
 } from "@repo/validation";
 import { type ExistingTask, useSimilarTasks } from "./similar-tasks";
 import {
@@ -45,6 +45,7 @@ import { readComingUpEvents } from "./coming-up-tracking";
 import { useCurrentChapter } from "./use-chapters";
 import { useEvents } from "./use-events";
 import { useMemberDisplayNames, useMembers } from "./use-members";
+import type { TaskPickedWho } from "./task-who-finder";
 import { useMyPermissions } from "./use-user";
 
 /**
@@ -67,18 +68,35 @@ import { useMyPermissions } from "./use-user";
 
 /**
  * Who the card shows for a suggestion: an action item's who
- * (`ActionItemWho`), with null for nobody yet, so the card and the draft's
- * Tasks tab read and word it one way.
+ * (`ActionItemWho`), or a set the officer picked on the card (2026-12-17),
+ * with null for nobody yet, so the card and the draft's Tasks tab read and
+ * word it one way.
  */
-export type SuggestedTaskWho = Exclude<
-  ActionItemWho,
-  { kind: "nobody" }
-> | null;
+export type SuggestedTaskWho = Exclude<TaskPickedWho, { kind: "nobody" }> | null;
+
+/**
+ * The card's who as the task form opens with it (Change before creating):
+ * its people, or Everyone invited or a set kept until a pick replaces it
+ * (#7533).
+ */
+export function suggestedTaskFormWho(who: SuggestedTaskWho): {
+  assigneeIds: string[];
+  audience: "invited" | TaskWhoSet | null;
+} {
+  return {
+    assigneeIds: who?.kind === "people" ? who.userIds : [],
+    audience:
+      who?.kind === "invited" ? "invited" : who?.kind === "set" ? who.set : null,
+  };
+}
 
 /** What the officer changed on a card before deciding it. */
 export interface SuggestedTaskPick {
-  /** People picked on the card; absent while untouched. */
-  who?: string[];
+  /**
+   * People picked on the card, or a set (the chapter, a tier, a role or a
+   * class) in their place; absent while untouched.
+   */
+  who?: string[] | TaskWhoSet;
   /** A day picked on the card; absent while untouched. */
   due?: string;
 }
@@ -224,11 +242,14 @@ export function suggestedTaskValues(
   dueGuessed: boolean;
 } {
   const said = suggestedTaskWhoOf(item.task);
+  const picked = pick?.who;
   const who: SuggestedTaskWho =
-    pick?.who !== undefined
-      ? pick.who.length > 0
-        ? { kind: "people", userIds: pick.who }
-        : null
+    picked !== undefined
+      ? !Array.isArray(picked)
+        ? { kind: "set", set: picked }
+        : picked.length > 0
+          ? { kind: "people", userIds: picked }
+          : null
       : (said ??
         (guess.userId ? { kind: "people", userIds: [guess.userId] } : null));
   const whoGuessed = pick?.who === undefined && !said && !!guess.userId;
@@ -253,14 +274,14 @@ export function suggestedTaskAccept(
   if (!values.who) return null;
   const edits: TaskSuggestionEdits = {};
   if (pick?.who !== undefined || values.whoGuessed) {
-    const userIds = values.who.kind === "people" ? values.who.userIds : [];
-    Object.assign(
-      edits,
-      taskWhoSuggestionFields({
-        kind: "each",
-        target: { kind: "people", userIds },
-      }),
-    );
+    const target =
+      values.who.kind === "set"
+        ? values.who.set
+        : {
+            kind: "people" as const,
+            userIds: values.who.kind === "people" ? values.who.userIds : [],
+          };
+    Object.assign(edits, taskWhoSuggestionFields({ kind: "each", target }));
   }
   if (values.due !== (item.task.due_date ?? null)) {
     edits.due_date = values.due;
@@ -307,8 +328,8 @@ export function suggestionEditsFromForm(
   },
   who: {
     assigneeIds: readonly string[];
-    /** `"invited"` while the form keeps Everyone invited. */
-    audience: "invited" | null;
+    /** `"invited"` while the form keeps Everyone invited, or a set picked. */
+    audience: "invited" | TaskWhoSet | null;
   },
 ): TaskSuggestionEdits {
   return {
@@ -318,7 +339,10 @@ export function suggestionEditsFromForm(
       ? {}
       : taskWhoSuggestionFields({
           kind: "each",
-          target: { kind: "people", userIds: [...who.assigneeIds] },
+          target: who.audience ?? {
+            kind: "people",
+            userIds: [...who.assigneeIds],
+          },
         })),
     due_date: body.due_date ?? null,
     due_at: body.due_at ?? null,
@@ -328,11 +352,16 @@ export function suggestionEditsFromForm(
   };
 }
 
-/** The who chip's words: names, "Everyone invited", or null for Who?. */
+/**
+ * The who chip's words: names, "Everyone invited", or null for Who?. A set
+ * is named by the chip itself, which reads the chapter's sets; here it
+ * reads null.
+ */
 export function suggestedTaskWhoLabel(
   who: SuggestedTaskWho,
   nameOf: (userId: string) => string,
 ): string | null {
+  if (who?.kind === "set") return null;
   return actionItemWhoLabel(who ?? { kind: "nobody" }, nameOf);
 }
 
@@ -414,7 +443,7 @@ export interface SuggestedTaskCard {
    * puts back who the minutes said. Both apps' chips hand theirs straight
    * here, so the same tap means the same on each.
    */
-  pickWho: (who: ActionItemWho) => void;
+  pickWho: (who: TaskPickedWho) => void;
   pickDue: (day: string) => void;
   create: () => Promise<SuggestedTaskOutcome | null>;
   /** What the card guessed, sent with any accept for the change log. */
@@ -590,18 +619,20 @@ export function useSuggestedTaskCard(
     previous: at > 0 ? () => setIndex(at - 1) : null,
     next: at < items.length - 1 ? () => setIndex(at + 1) : null,
     pickWho: (who) => {
-      const userIds =
+      const picked: string[] | TaskWhoSet | null =
         who.kind === "invited"
           ? null
-          : who.kind === "people"
-            ? who.userIds
-            : [];
+          : who.kind === "set"
+            ? who.set
+            : who.kind === "people"
+              ? who.userIds
+              : [];
       setPicks((now) => {
         const rest: SuggestedTaskPick = { ...now[item.id] };
         delete rest.who;
         return {
           ...now,
-          [item.id]: userIds === null ? rest : { ...rest, who: userIds },
+          [item.id]: picked === null ? rest : { ...rest, who: picked },
         };
       });
     },

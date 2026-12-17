@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { usePathname, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import { SignetTokens } from "@repo/theme/signet";
@@ -9,7 +9,6 @@ import { recordingBarView } from "@/lib/minutes/recorder/row-view";
 import { recorderMeetingId } from "@/lib/minutes/recorder/machine";
 import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
 import { typeRole, useFrappTheme } from "@/lib/theme";
-import { isNewFrappPath } from "@/components/new-frapp-row";
 import { eventPath, minutesPath } from "@/frapp/shell/places";
 import { asRoute } from "@/lib/href";
 
@@ -43,7 +42,6 @@ export function RecordingBar() {
   const insets = useSafeAreaInsets();
   const styles = createStyles(tokens);
   const router = useRouter();
-  const pathname = usePathname();
   const { state } = useMeetingRecorder();
   const connection = connectionIndicator(
     useConnection().state,
@@ -53,8 +51,6 @@ export function RecordingBar() {
   const view = recordingBarView(state);
   const meetingId = recorderMeetingId(state);
   if (!view || !meetingId) return null;
-  // The new Frapp draws its own (`frapp/shell/status-marks.tsx`, #6447).
-  if (isNewFrappPath(pathname)) return null;
 
   const dot =
     view.dot === "live"

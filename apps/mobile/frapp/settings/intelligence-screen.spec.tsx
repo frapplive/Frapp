@@ -207,7 +207,7 @@ describe("the phone's Frapp Intelligence settings", () => {
     expect(said).toContain("3 of 4");
     await press("What the chapter has on");
     expect(router.push).toHaveBeenCalledWith(
-      "/x/settings-page?page=chapter-intelligence",
+      "/settings-page?page=chapter-intelligence",
     );
   });
 

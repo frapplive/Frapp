@@ -384,7 +384,7 @@ describe("the phone's bid screen", () => {
       );
     });
     expect(state.markSeen).toHaveBeenCalledTimes(1);
-    expect(router.replace).toHaveBeenCalledWith("/x/chat");
+    expect(router.replace).toHaveBeenCalledWith("/chat");
     expect(router.push).toHaveBeenCalledWith(channelPath("c-spring"));
   });
 
@@ -402,7 +402,7 @@ describe("the phone's bid screen", () => {
     await press.press(JOIN_WORDS.continue);
     await press.press(JOIN_WORDS.continue);
     await act(async () => undefined);
-    expect(router.replace).toHaveBeenCalledWith("/x/chat");
+    expect(router.replace).toHaveBeenCalledWith("/chat");
     expect(router.push).not.toHaveBeenCalled();
   });
 

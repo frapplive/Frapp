@@ -203,6 +203,25 @@ vi.mock("@repo/hooks/suggested-task-card", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/suggested-task-card")>()),
   useSuggestedTaskCard: () => state.card,
 }));
+// The task finder's chapter (2026-12-17): its people, read as the app reads them.
+vi.mock("@repo/hooks/task-who-finder", async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import("@repo/hooks/task-who-finder")>();
+  const { buildWhoDirectory } = await import("@repo/hooks/task-who-picker");
+  const directory = buildWhoDirectory({
+    viewerUserId: null,
+    members: [
+      { user_id: "tess", display_name: "Tess Vaughn", role_ids: ["r-rush"] },
+      { user_id: "sam", display_name: "Sam Whitlock", role_ids: [] },
+    ],
+    roles: [{ id: "r-rush", name: "Rush Chair", display_order: 1 }],
+  });
+  return {
+    ...real,
+    useTaskWhoChoices: (options: { sets?: boolean; chapter?: boolean } = {}) =>
+      real.taskWhoChoicesIn(directory, options),
+  };
+});
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
   useWhoChoices: () => ({
@@ -1424,6 +1443,35 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
     );
     await waitFor(() => expect(shown.create).toHaveBeenCalled());
     expect(state.toast).toHaveBeenCalledWith({ line: "Task created" });
+  });
+
+  it("gives it to a role picked on the card's who, and names it (2026-12-17)", async () => {
+    const shown = card();
+    state.card = shown;
+    state.minutes = posted();
+    const { unmount } = render(<EventPage eventId="e1" />);
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "Who Bring two folding tables is for, tess and sam",
+      }),
+    );
+    expect(screen.getByText("Roles and tiers")).toBeTruthy();
+    await userEvent.click(screen.getByRole("checkbox", { name: /Rush Chair/ }));
+    expect(shown.pickWho).toHaveBeenCalledWith({
+      kind: "set",
+      set: { kind: "role", id: "r-rush" },
+    });
+    unmount();
+    state.card = card({
+      who: { kind: "set", set: { kind: "role", id: "r-rush" } },
+      whoLabel: null,
+    });
+    render(<EventPage eventId="e1" />);
+    expect(
+      screen.getByRole("button", {
+        name: "Who Bring two folding tables is for, Everyone in Rush Chair",
+      }),
+    ).toBeTruthy();
   });
 
   it("reads Everyone invited, and dashes Frapp's guess", () => {

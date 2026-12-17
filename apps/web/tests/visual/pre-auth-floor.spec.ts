@@ -130,5 +130,7 @@ test("the dashboard floor suite still exists and still measures every dashboard 
     // Twelve since #5950: `/points`, `/service` and `/study` redirect to the
     // member's own panels on `/profile`, which this list already measures.
     // Eleven since #5948: `/tasks` redirects to `/activity`, measured above.
-  ).toHaveLength(11);
+    // Eight since the flip (#6460): `/activity`, `/preferences` and
+    // `/backwork` redirect into `/events`, `/settings` and `/documents`.
+  ).toHaveLength(8);
 });

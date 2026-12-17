@@ -41,10 +41,10 @@ export const FOUND_STEPS = [
 export type FoundStep = (typeof FOUND_STEPS)[number];
 
 /**
- * Web's address for the founder's path: `/found`, which the preview rewrite
- * serves from `app/(frapp)/(standalone)/x/found`. The phone's route is
- * `/x/found` (`FOUND_FLOW_PATH` in `apps/mobile/frapp/onboarding/join/join-paths.ts`),
- * since expo-router has no rewrite; its gate exemptions key on that.
+ * The founder's path on both apps: web's `app/(frapp)/(standalone)/found`,
+ * and the phone's `/found` (`FOUND_FLOW_PATH` in
+ * `apps/mobile/frapp/onboarding/join/join-paths.ts`), whose gate exemptions
+ * key on it.
  */
 export const FOUND_PATH = "/found";
 

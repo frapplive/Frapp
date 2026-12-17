@@ -84,6 +84,8 @@ export const SCHOOL_STEP_COPY = {
   searchLabel: "School",
   searchPlaceholder: "Search for your school",
   noMatch: "No school matches that. Check the spelling, or skip for now.",
+  /** Where there is no skip: Start a council's own school step (#8150). */
+  noMatchNoSkip: "No school matches that. Check the spelling.",
   searchFailed: "Couldn't search schools. Check your connection and try again.",
   notSetUp: "Your school isn't set up for verification yet.",
   change: "Change",

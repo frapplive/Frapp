@@ -31,9 +31,8 @@ vi.mock("@/lib/notifications/push", () => ({
   hasLaunchNotificationTap: () => state.tapPending,
 }));
 
-const { resetChatLaunchForTests, takeChatLaunch } =
-  await import("@/lib/chat/last-channel");
-const { useNewFrappLaunchChannel } = await import("./launch-channel");
+const { resetChatLaunchForTests } = await import("@/lib/chat/last-channel");
+const { useLaunchChannel } = await import("./launch-channel");
 
 const { __blur, __refocus } = router as unknown as {
   __blur: () => void;
@@ -48,7 +47,7 @@ const CHANNELS = [
 
 const held: boolean[] = [];
 function Probe({ open }: { open: (id: string) => void }) {
-  held.push(useNewFrappLaunchChannel(open));
+  held.push(useLaunchChannel(open));
   return null;
 }
 
@@ -60,10 +59,10 @@ async function settle() {
 }
 
 /**
- * The new Frapp's Chat tab makes the launch jump to the last channel that a
- * launch into the new Frapp hands it (#7153; `spec/ui/cutover.md`).
+ * The Chat tab makes the launch jump to the last channel (#7153), once per
+ * launch.
  */
-describe("the new Frapp's launch into the last channel", () => {
+describe("the launch into the last channel", () => {
   let tree: ReactTestRenderer | undefined;
   const open = vi.fn();
   beforeEach(() => {
@@ -91,23 +90,26 @@ describe("the new Frapp's launch into the last channel", () => {
     });
   }
 
-  it("opens the last channel once launch was handed to the new Frapp", async () => {
-    takeChatLaunch();
+  it("opens the last channel at launch", async () => {
     render();
     await settle();
     expect(open).toHaveBeenCalledTimes(1);
     expect(open).toHaveBeenCalledWith("rush");
   });
 
-  it("opens nothing on a visit that wasn't a launch", async () => {
+  it("opens nothing on a visit after the launch", async () => {
     render();
     await settle();
-    expect(open).not.toHaveBeenCalled();
+    expect(open).toHaveBeenCalledTimes(1);
+    act(() => tree?.unmount());
+    held.length = 0;
+    render();
+    await settle();
+    expect(open).toHaveBeenCalledTimes(1);
     expect(held).not.toContain(true);
   });
 
   it("holds the list behind its skeleton until the jump has opened", async () => {
-    takeChatLaunch();
     render();
     expect(held[0]).toBe(true);
     await settle();
@@ -116,7 +118,6 @@ describe("the new Frapp's launch into the last channel", () => {
   });
 
   it("lets the list show when there is no channel to open", async () => {
-    takeChatLaunch();
     state.stored = null;
     render();
     await settle();
@@ -125,7 +126,6 @@ describe("the new Frapp's launch into the last channel", () => {
   });
 
   it("lets the list show at once when the list read fails", async () => {
-    takeChatLaunch();
     state.channels = { isSuccess: false, isError: false, data: undefined };
     render();
     expect(held.at(-1)).toBe(true);
@@ -135,7 +135,6 @@ describe("the new Frapp's launch into the last channel", () => {
   });
 
   it("waits for the list, then opens once, never again on a re-render", async () => {
-    takeChatLaunch();
     state.channels = { isSuccess: false, isError: false, data: undefined };
     render();
     await settle();
@@ -152,7 +151,6 @@ describe("the new Frapp's launch into the last channel", () => {
   });
 
   it("opens nothing for a channel hidden or gone since", async () => {
-    takeChatLaunch();
     state.stored = "old";
     render();
     await settle();
@@ -160,7 +158,6 @@ describe("the new Frapp's launch into the last channel", () => {
 
     resetChatLaunchForTests();
     act(() => tree?.unmount());
-    takeChatLaunch();
     state.stored = "deleted";
     render();
     await settle();
@@ -168,7 +165,6 @@ describe("the new Frapp's launch into the last channel", () => {
   });
 
   it("stands aside for a notification tap that launched the app", async () => {
-    takeChatLaunch();
     state.tapPending = true;
     render();
     expect(held[0]).toBe(false);
@@ -177,7 +173,6 @@ describe("the new Frapp's launch into the last channel", () => {
   });
 
   it("spends the jump when the list answers while the tab is out of focus", async () => {
-    takeChatLaunch();
     state.channels = { isSuccess: false, isError: false, data: undefined };
     render();
     act(() => __blur());
@@ -190,7 +185,6 @@ describe("the new Frapp's launch into the last channel", () => {
   });
 
   it("opens nothing once the member has left the tab before the read answers", async () => {
-    takeChatLaunch();
     render();
     act(() => __blur());
     await settle();

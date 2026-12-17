@@ -1,56 +1,31 @@
 import { describe, expect, it } from "vitest";
-import {
-  CURRENT_APP_PARAM,
-  NEW_FRAPP_COOKIE,
-  NEW_FRAPP_ROUTES,
-  SIGN_IN_ROUTES,
-  newFrappRedirects,
-  newFrappRewrites,
-} from "../../preview.js";
-import { AUTH_ROUTES } from "../../../proxy";
+import { AUTH_ROUTES, PROTECTED_ROUTE_PREFIXES } from "../../../proxy";
+import { AUTH_FLIP_MAP } from "../../flip-map.js";
 
 /**
- * Sign-in in the new Frapp (Cutover 4.6, #6564): `/sign-in` is served from
- * `/x/sign-in` with the preview cookie on, and today's
- * sign-in answers without it, or marked for today's app.
+ * Sign-in in the new Frapp (Cutover 4.6, #6564), at `/sign-in` since the
+ * flip (#6460), and the desktop app's hand-off at `/desktop-sign-in`.
  */
 describe("sign-in's routing", () => {
-  const on = [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }];
-
-  it.each(Object.entries(SIGN_IN_ROUTES))(
-    "serves %s from /x%s with the cookie, unless marked for today's app",
-    (source, page) => {
-      const rule = newFrappRewrites().find((each) => each.source === source);
-      expect(rule).toEqual({
-        source,
-        has: on,
-        missing: [{ type: "query", key: CURRENT_APP_PARAM }],
-        destination: `/x${page}`,
-      });
-    },
-  );
-
-  it("takes only the address itself, nothing under it", () => {
-    const sources = newFrappRewrites().map((rule) => rule.source);
-    expect(sources).not.toContain("/sign-in/:path+");
-    expect(sources).not.toContain("/sign-up/:path+");
-    expect(sources).not.toContain("/desktop-sign-in/:path+");
-  });
-
   it("keeps sign-in out of the gated routes: the proxy never signs it in first", () => {
-    for (const route of Object.keys(SIGN_IN_ROUTES)) {
-      expect(NEW_FRAPP_ROUTES).not.toContain(route);
+    for (const route of ["/sign-in", "/desktop-sign-in"]) {
+      expect(
+        PROTECTED_ROUTE_PREFIXES.some(
+          (prefix) => route === prefix || route.startsWith(`${prefix}/`),
+        ),
+        route,
+      ).toBe(false);
     }
-    expect(AUTH_ROUTES).toContain("/sign-in");
+    // Signed in, the proxy sends a visit to sign-in on to where it was going.
+    expect(AUTH_ROUTES).toEqual(["/sign-in"]);
   });
 
-  it("sends /x/sign-in without the cookie to today's sign-in", () => {
-    const catchAll = newFrappRedirects().find(
-      (rule) => rule.source === "/x/:path*",
-    );
-    expect(catchAll).toMatchObject({
-      missing: on,
-      destination: "/:path*",
+  it("serves both at their own addresses, and sends sign-up to sign-in", () => {
+    expect(AUTH_FLIP_MAP["/sign-in"]).toEqual({ kind: "home" });
+    expect(AUTH_FLIP_MAP["/desktop-sign-in"]).toEqual({ kind: "home" });
+    expect(AUTH_FLIP_MAP["/sign-up"]).toMatchObject({
+      kind: "redirect",
+      to: "/sign-in",
     });
   });
 });

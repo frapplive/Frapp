@@ -147,6 +147,18 @@ export function frappThemeVars(): readonly (readonly [string, readonly Line[]])[
       ],
     ],
     [
+      // The room the window leaves a menu or a popover, as Radix measures it
+      // on the float's own wrapper (2026-12-17: a long finder opened past
+      // the window's top). Read where the float wears the class, so inline.
+      "The room a float has: read on the float itself",
+      [
+        [
+          "--spacing-float-room",
+          "var(--radix-popper-available-height)",
+        ] as const,
+      ],
+    ],
+    [
       "The composer's anatomy (#7626): the phone reads the same values",
       (
         [
@@ -245,7 +257,10 @@ export function frappThemeVars(): readonly (readonly [string, readonly Line[]])[
 
 /** A section whose values are read at runtime from a scope's own properties. */
 function isRuntime(lines: readonly Line[]): boolean {
-  return lines.some(([, value]) => value.startsWith("var(--accent-"));
+  return lines.some(
+    ([, value]) =>
+      value.startsWith("var(--accent-") || value.startsWith("var(--radix-"),
+  );
 }
 
 /**

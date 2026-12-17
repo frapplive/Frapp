@@ -40,7 +40,7 @@ import { Field, TextField } from "../../ui/field";
 import { PanelLine } from "./join-frame";
 
 /** The screen a failure report names, by default. */
-const SCREEN = "/x/join";
+const SCREEN = "/join";
 
 const PROVIDER_WORDS: Record<OAuthProvider, string> = {
   apple: JOIN_WORDS.apple,

@@ -314,38 +314,12 @@ export function askAboutLabel(query: string): string {
 }
 
 /**
- * The words of the preview itself, which go with the preview switch at the
- * flip: the way back to today's app, and the two preview-only screens.
+ * The names of the test screens a build for development lists in Profile's
+ * gear (the component gallery and the glass test).
  */
 export const PREVIEW_WORDS = {
-  leave: "Back to the current Frapp",
-  /** Settings' way back since the new look became the default (#8023). */
-  previousLook: "Use the previous look",
   gallery: "Gallery",
   glassTest: "Glass test",
-} as const;
-
-/**
- * The switch's row, in web's account menu and on the phone's You (#6484):
- * the same words on both apps. Goes with the preview switch at the flip, as
- * `PREVIEW_WORDS` does.
- */
-export const NEW_FRAPP_ROW_WORDS = {
-  label: "New Frapp",
-  beta: "Beta",
-} as const;
-
-/**
- * The notice both apps show once per account since the new look became the
- * default (#8023): that the look changed, that feedback is welcome, and the
- * way back by its own name (`PREVIEW_WORDS.previousLook`, in Settings). Paul
- * approved these words on 2026-12-15. It replaced the "still being built"
- * notice (#6484). Goes with the preview switch at the flip.
- */
-export const NEW_FRAPP_NOTICE_WORDS = {
-  title: "Frapp has a new look",
-  body: `We've updated Frapp's design and we'd love your feedback. If you need to, you can switch back in Settings → ${PREVIEW_WORDS.previousLook}.`,
-  done: "Got it",
 } as const;
 
 /**

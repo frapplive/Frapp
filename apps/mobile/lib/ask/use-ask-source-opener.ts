@@ -7,7 +7,10 @@ import {
   useFetchBackworkResource,
 } from "@repo/hooks";
 import type { AskSource } from "@repo/validation";
+import { arrivalOf } from "@/frapp/flip-map";
+import { currentPathname } from "@/lib/current-pathname";
 import { asRoute, openHref } from "@/lib/href";
+import { openArrival } from "@/lib/notifications/open-arrival";
 import { notificationHref } from "@/lib/notifications/targets";
 import { askSourceOpening } from "./source-route";
 
@@ -27,8 +30,9 @@ import { askSourceOpening } from "./source-route";
  * `leave` runs first, then the screen opens. `openHere` lets a caller open
  * its own screen for a source (the new tree's places, by the shell's own
  * navigation, so a tab is gone down to and never pushed over itself): it
- * answers whether it did, and a source it didn't open opens today's screen
- * (`askSourceOpening`).
+ * answers whether it did, and a source it didn't open opens the screen
+ * `askSourceOpening` names, a route from before the flip (#6460), where the
+ * flip map sends it (`arrivalOf`).
  */
 export function useAskSourceOpener(
   leave?: () => void,
@@ -55,7 +59,9 @@ export function useAskSourceOpener(
       if (opening.kind === "route") {
         leave?.();
         if (openHere?.(source)) return;
-        openHref(router, asRoute(notificationHref(opening.target)));
+        const arrival = arrivalOf(opening.target);
+        if (arrival) openArrival(router, arrival, currentPathname());
+        else openHref(router, asRoute(notificationHref(opening.target)));
         return;
       }
       // One browser at a time: iOS rejects a second presentation.

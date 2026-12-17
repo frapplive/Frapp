@@ -54,17 +54,17 @@ describe("useAskSourceOpener", () => {
     state.documentUrl = null;
   });
 
-  it("opens today's screen for a source, after leaving", async () => {
+  it("opens a source's screen, where the flip map sends its route, after leaving", async () => {
     const leave = vi.fn();
     const opener = draw(leave);
     await act(() =>
       opener.current.open("t1", source({ type: "meeting", meeting_id: "m1" })),
     );
     expect(leave).toHaveBeenCalled();
-    expect(router.push).toHaveBeenCalledWith("/minutes-details?id=m1");
+    expect(router.push).toHaveBeenCalledWith("/meeting?id=m1");
   });
 
-  it("lets the caller open its own screen, and opens today's for a source it doesn't", async () => {
+  it("lets the caller open its own screen, and opens the source's for one it doesn't", async () => {
     const openHere = vi.fn(
       (opened: AskSource) => opened.target?.type === "message",
     );
@@ -80,7 +80,7 @@ describe("useAskSourceOpener", () => {
     await act(() =>
       opener.current.open("t1", source({ type: "meeting", meeting_id: "m1" })),
     );
-    expect(router.push).toHaveBeenCalledWith("/minutes-details?id=m1");
+    expect(router.push).toHaveBeenCalledWith("/meeting?id=m1");
   });
 
   it("opens one browser at a time, and names the source whose link is out", async () => {

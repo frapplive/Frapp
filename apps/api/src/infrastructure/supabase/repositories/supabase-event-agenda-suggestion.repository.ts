@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { chunkIds } from '#domain/utils/chunk-ids';
 import type {
   EventAgendaSuggestion,
   EventAgendaSuggestionRun,
@@ -114,17 +115,13 @@ export class SupabaseEventAgendaSuggestionRepository implements IEventAgendaSugg
   ): Promise<Set<string>> {
     const found = new Set<string>();
     const unique = [...new Set(keys)];
-    for (let i = 0; i < unique.length; i += KEYS_PER_READ) {
+    for (const batch of chunkIds(unique, KEYS_PER_READ)) {
       const { data, error } = await this.supabase
         .from('event_agenda_suggestions')
         .select('dedupe_key')
         .eq('chapter_id', chapterId)
         .eq('status', 'added')
-        .filter(
-          'dedupe_key',
-          'in',
-          inTextList(unique.slice(i, i + KEYS_PER_READ)),
-        );
+        .filter('dedupe_key', 'in', inTextList(batch));
       if (error) throw new SupabaseQueryError(error);
       for (const row of data) found.add(row.dedupe_key);
     }

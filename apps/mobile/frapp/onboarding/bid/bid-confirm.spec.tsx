@@ -181,7 +181,7 @@ describe("the phone's paper bid confirm", () => {
     draw();
     await press.press(BID_WORDS.confirmYes);
     expect(state.invitesFor).toContain("u-leo");
-    expect(router.replace).toHaveBeenCalledWith("/x/join");
+    expect(router.replace).toHaveBeenCalledWith("/join");
   });
 
   it("Yes, signed in with no seat in the chapter: Wrong account, and sign in with the rush email", async () => {

@@ -16,7 +16,7 @@ import type {
   EventAttendance,
 } from '#domain/entities/event-attendance.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
-import { IN_CHUNK } from '../in-chunk';
+import { chunkIds } from '#domain/utils/chunk-ids';
 
 @Injectable()
 export class SupabaseAttendanceRepository implements IAttendanceRepository {
@@ -56,12 +56,12 @@ export class SupabaseAttendanceRepository implements IAttendanceRepository {
     const rows: EventAttendance[] = [];
     // In chunks, so a semester of events never builds a request URL past
     // what a proxy in front of PostgREST accepts.
-    for (let start = 0; start < ids.length; start += IN_CHUNK) {
+    for (const batch of chunkIds(ids)) {
       const { data, error } = await this.supabase
         .from('event_attendance')
         .select('*')
         .eq('user_id', userId)
-        .in('event_id', ids.slice(start, start + IN_CHUNK));
+        .in('event_id', batch);
       if (error) throw new SupabaseQueryError(error);
       rows.push(...(data ?? []));
     }
@@ -71,8 +71,7 @@ export class SupabaseAttendanceRepository implements IAttendanceRepository {
   async findByEvents(eventIds: readonly string[]): Promise<EventAttendance[]> {
     const ids = [...new Set(eventIds)];
     const rows: EventAttendance[] = [];
-    for (let start = 0; start < ids.length; start += IN_CHUNK) {
-      const chunk = ids.slice(start, start + IN_CHUNK);
+    for (const chunk of chunkIds(ids)) {
       // Paged within the chunk: a row per invited member per event passes
       // the server's row cap in a big chapter, silently (#4792).
       rows.push(

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { DASHBOARD_ROUTES } from "./routes";
+import { SIGNED_IN, openScreen, useDemoSession } from "./signed-in";
 
 /**
  * Neither the document nor the shell scrolls on a dashboard route (#4000,
@@ -15,9 +16,11 @@ import { DASHBOARD_ROUTES } from "./routes";
  * still let the skip link, focus or `scrollIntoView` scroll; hence the second
  * check, which tries to scroll the shell and expects it not to move.
  *
- * A short window is what makes it show: this harness has no session, so pages
- * render without data, and only Billing's plan table is long enough at a
- * normal height. 420px puts more pages' content below the fold.
+ * A short window is what makes it show: 420px puts more of each page below
+ * the fold. Since the flip (#6460) the pages are the new Frapp's, measured
+ * signed in on `web-app-walk`'s stack against the demo chapter's populated
+ * pages (`signed-in.ts`; it skips in `web-responsive-floor`); the shell
+ * whose scroll is tried is every box that holds the shell's `<main>`.
  *
  * Deliberately NOT a screenshot: it compares integers.
  */
@@ -25,40 +28,50 @@ import { DASHBOARD_ROUTES } from "./routes";
 const WIDTH = 1280;
 const HEIGHT = 420;
 
-for (const route of DASHBOARD_ROUTES) {
-  test(`${route}: the document and the shell stay one window tall`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: WIDTH, height: HEIGHT });
-    await page.goto(route);
-    await page.waitForLoadState("networkidle");
-    // A redirect to `/sign-in` would measure a page with no shell.
-    const shell = page.locator("[data-dashboard-shell]");
-    await expect(shell).toBeVisible();
+test.describe("the document stays one window tall", () => {
+  test.skip(!SIGNED_IN, "needs a signed-in chapter: APP_WALK=1 or FLOOR_SIGN_IN=1");
+  useDemoSession(test);
 
-    const measured = await shell.evaluate((el) => {
-      // Every scroll a page can cause on its ancestors at once: the last box
-      // in the shell centred into view, then a direct write.
-      const all = el.querySelectorAll("*");
-      all[all.length - 1]?.scrollIntoView({ block: "center" });
-      el.scrollTop = 10_000;
-      return {
-        documentHeight: document.scrollingElement?.scrollHeight ?? 0,
-        shellScrollTop: el.scrollTop,
-      };
+  for (const route of DASHBOARD_ROUTES) {
+    test(`${route}: the document and the shell stay one window tall`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+      await openScreen(page, route);
+
+      const measured = await page.locator("main").evaluate((main) => {
+        // Every scroll a page can cause on its ancestors at once: the last
+        // box in the page centred into view, then a direct write to each box
+        // that holds the shell.
+        const all = main.querySelectorAll("*");
+        all[all.length - 1]?.scrollIntoView({ block: "center" });
+        const holders: Element[] = [];
+        for (let el = main.parentElement; el && el !== document.body; el = el.parentElement) {
+          holders.push(el);
+        }
+        for (const el of holders) el.scrollTop = 10_000;
+        window.scrollTo(0, 10_000);
+        const moved = holders.find((el) => el.scrollTop > 0);
+        return {
+          documentHeight: document.scrollingElement?.scrollHeight ?? 0,
+          windowScroll: window.scrollY,
+          moved: moved
+            ? `<${moved.tagName.toLowerCase()} class="${moved.getAttribute("class") ?? ""}"> by ${moved.scrollTop}px`
+            : null,
+        };
+      });
+      expect(
+        measured.documentHeight,
+        `${route}: the document is ${measured.documentHeight}px tall in a ` +
+          `${HEIGHT}px window, so it scrolls and carries the shell up. Look for ` +
+          "a box positioned outside the window's containing block (#4000).",
+      ).toBeLessThanOrEqual(HEIGHT);
+      expect(measured.windowScroll, `${route}: the window scrolled`).toBe(0);
+      expect(
+        measured.moved,
+        `${route}: a box that holds the shell scrolled, which slides the ` +
+          "sidebar and the page up past the window",
+      ).toBeNull();
     });
-    expect(
-      measured.documentHeight,
-      `${route}: the document is ${measured.documentHeight}px tall in a ` +
-        `${HEIGHT}px window, so it scrolls and carries the shell up. Look for ` +
-        "a box positioned outside the shell's containing block " +
-        "(`dashboard-shell.tsx`, #4000).",
-    ).toBeLessThanOrEqual(HEIGHT);
-    expect(
-      measured.shellScrollTop,
-      `${route}: the shell scrolled ${measured.shellScrollTop}px, which ` +
-        "slides the nav and top bar up past the window. The shell must stay " +
-        "`overflow-clip` (`dashboard-shell.tsx`, #4000).",
-    ).toBe(0);
-  });
-}
+  }
+});

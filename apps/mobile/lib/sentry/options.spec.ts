@@ -103,14 +103,14 @@ describe("environment tagging", () => {
     const member = buildMobileSentryOptions(DSN);
     const auth = {
       type: undefined,
-      fingerprint: ["signed-out-auth", "magic_link_send", "server"],
+      fingerprint: ["signed-out-auth", "email_code_send", "server"],
     };
     const send = (o: typeof robot, e: object) =>
       o.beforeSend!(e as never, {}) as { fingerprint?: string[] } | null;
     expect(send(robot, auth)?.fingerprint).toEqual([
       "test-lab",
       "signed-out-auth",
-      "magic_link_send",
+      "email_code_send",
       "server",
     ]);
     expect(send(robot, { type: undefined })?.fingerprint).toEqual([

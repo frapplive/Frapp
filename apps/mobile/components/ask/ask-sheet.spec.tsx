@@ -653,9 +653,7 @@ describe("AskSheet", () => {
     const tree = render();
     await act(async () => sourceRow(tree, 2).props.onPress());
     expect(modal.dismiss).toHaveBeenCalled();
-    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
-      "/minutes-details?id=m1",
-    );
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith("/meeting?id=m1");
   });
 
   // #5139: search left the field for its own screen; typing lists nothing.

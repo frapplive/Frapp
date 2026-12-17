@@ -16,7 +16,6 @@ import { HOME_PATH } from "../../shell/places";
 import { JOIN_WORDS } from "@repo/validation";
 import { Skeleton, SkeletonLine } from "../../ui/states";
 import { FrontDoor } from "./front-door";
-import { endJoinFlow } from "./join-preview";
 import { NotificationsStep } from "./notifications-step";
 import { StepFrame } from "./step-frame";
 import { rememberHeldAccount } from "../welcome-back/welcome-back-memory";
@@ -37,7 +36,7 @@ function questionsOf(steps: readonly JoinStep[]): JoinStep[] {
  * Notifications, then the front door once per person, then the chapter's
  * channel. Web's `welcome-page.tsx`, on the same steps (`joinStepsFor`):
  * the phone adds Notifications, which is its last question, so leaving it
- * marks onboarding done (#5815). Served at `/x/welcome`, where the gate
+ * marks onboarding done (#5815). Served at `/welcome`, where the gate
  * sends an account that hasn't finished joining, so a member who left
  * halfway comes back here. Replaces today's `/welcome` for a previewer.
  *
@@ -92,7 +91,6 @@ export function WelcomeFlow({
           onChapter();
           return;
         }
-        endJoinFlow();
         router.replace(HOME_PATH);
         return;
       }

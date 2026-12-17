@@ -74,6 +74,8 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
 vi.mock("@repo/chat-core/reported-message-reads", () => ({
   reportedMessageTimeline: {},
 }));
+const readNotices = vi.hoisted(() => vi.fn());
+
 vi.mock("@repo/hooks", async () => {
   const actual =
     await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
@@ -82,6 +84,7 @@ vi.mock("@repo/hooks", async () => {
   return {
     ...actual,
     ...chapterChatHookMocks(state, vi.fn),
+    useMarkNotificationScreensSeen: readNotices,
     useChannelTree: () => ({
       loaded: state.channels !== undefined,
       channels: state.channels ?? [],
@@ -259,6 +262,9 @@ describe("Chapter › Chat", () => {
     render(<ChapterChatPage view="discord-import" />);
     expect(screen.getByText("The import")).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Chat" })).toBeNull();
+    expect(readNotices).toHaveBeenCalledWith(["discord_import"], {
+      enabled: true,
+    });
   });
 
   it("says why, rather than dropping the view, for a role that can't manage channels", () => {
@@ -325,6 +331,10 @@ describe("Chapter › Chat", () => {
       expect(screen.getByText("buy my crypto")).toBeInTheDocument();
       expect(screen.getByText("Devin Okafor")).toBeInTheDocument();
       expect(screen.getByText("Spam")).toBeInTheDocument();
+      // The queue reads the report notices while it is open.
+      expect(readNotices).toHaveBeenCalledWith(["chat_reports"], {
+        enabled: true,
+      });
     });
 
     it("shows one channel's reports when its Details opened the queue (#7899 row 14)", () => {

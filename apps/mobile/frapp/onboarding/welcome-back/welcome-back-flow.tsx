@@ -5,7 +5,6 @@ import { WELCOME_BACK_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { channelPath, HOME_PATH, TABS } from "../../shell/places";
 import { Skeleton, SkeletonLine } from "../../ui/states";
-import { endJoinFlow } from "../join/join-preview";
 import { JoinFrame } from "../join/join-frame";
 import { NotificationsStep } from "../join/notifications-step";
 import { House } from "../house";
@@ -24,7 +23,7 @@ const SIGN_IN_PATH = "/sign-in";
 
 /**
  * Back on a new phone (Cutover 4.6, #6564; the "Jordan, new phone" lane of
- * `O-Paths`, 3 to 5), served at `/x/welcome-back`, where the new Frapp's
+ * `O-Paths`, 3 to 5), served at `/welcome-back`, where the new Frapp's
  * gate sends a member whose account this phone has never held
  * (`welcomeBackDecision`): Welcome back, then 4.2's Notifications step
  * (each phone asks for itself; it finishes nothing, since this member
@@ -59,7 +58,6 @@ export function WelcomeBackFlow() {
       rememberHeldAccount(data.userId);
       owesSignedInCard(data.userId);
     }
-    endJoinFlow();
     router.replace(target.current);
   }, [data.userId, router]);
 

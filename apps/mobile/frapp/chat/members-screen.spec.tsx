@@ -158,7 +158,7 @@ describe("a channel's members on the phone", () => {
     );
     await act(async () => row.props.onPress());
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
-      "/x/member?member=a",
+      "/member?member=a",
     );
   });
 
@@ -172,7 +172,7 @@ describe("a channel's members on the phone", () => {
         node.props.accessibilityLabel.startsWith("Name me"),
     );
     await act(async () => row.props.onPress());
-    expect(vi.mocked(useRouter)().dismissTo).toHaveBeenCalledWith("/x/profile");
+    expect(vi.mocked(useRouter)().dismissTo).toHaveBeenCalledWith("/profile");
     expect(vi.mocked(useRouter)().push).not.toHaveBeenCalled();
   });
 

@@ -537,7 +537,7 @@ describe("the Find a time card's Schedule (#7590)", () => {
     expect(schedules()[1]!.props.accessibilityHint).toMatch(/^Schedule /);
     press(schedules()[1]!);
     expect(push.mock.calls).toEqual([
-      ["/x/event-new?schedule=find-time%3Am1%3Ao2"],
+      ["/event-new?schedule=find-time%3Am1%3Ao2"],
     ]);
     // The template and the link ride beside the address.
     const handed = handedFindTimeSchedule("find-time:m1:o2");
@@ -616,8 +616,8 @@ describe("the form card", () => {
     press(only("button", "Fill out"));
     press(only("button", FORM_PAGE_WORDS.responses));
     expect(vi.mocked(useRouter().push).mock.calls).toEqual([
-      ["/x/form?channel=brothers&message=m1"],
-      ["/x/form?channel=brothers&message=m1&view=responses"],
+      ["/form?channel=brothers&message=m1"],
+      ["/form?channel=brothers&message=m1&view=responses"],
     ]);
   });
 

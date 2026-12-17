@@ -3,22 +3,14 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { WEB_ADDRESSES, webAddressRow } from "@repo/validation";
 import { dashboardRoutes } from "@/components/layout/dashboard-routes";
-import {
-  LEGACY_ADDRESS_PARAMS,
-  MEETING_ADDRESSES,
-  NEW_ADDRESS_ROUTES,
-  OPEN_ROUTES,
-  PREVIEW_ONLY_ROUTES,
-  PUBLIC_ROUTES,
-  realPathFor,
-} from "@/frapp/preview.js";
+import { WEB_FLIP_MAP } from "@/frapp/flip-map.js";
 
 /**
  * Everything that draws its own back arrow or X has an address, and Back does
  * what that arrow does (rulebook § 8, Paul 2026-11-25, #6034). Walks every
- * route under `app/(dashboard)` against the address table in
- * `@repo/validation` (`web-addresses.ts`, which the phone maps links from),
- * and that table against the spec's § Addresses, so a new page fails here
+ * page of the app (`app/(frapp)` since the flip, #6460) against the address
+ * table in `@repo/validation` (`web-addresses.ts`, which the phone maps
+ * links from), and that table against the spec's § Addresses, so a new page fails here
  * until both name it, and a parameter the table lists fails until the
  * spec's Address cell names it. It doesn't read page code: a family's PR
  * lists the parameters its pages read in the table.
@@ -47,20 +39,20 @@ function specTable(): Map<string, string> {
 const ROUTES = dashboardRoutes();
 const TABLE = specTable();
 
-describe("every dashboard page has an address", () => {
-  it("finds the routes and the spec's table", () => {
+describe("the address table names pages and old addresses", () => {
+  it("finds the pages and the spec's table", () => {
     expect(ROUTES.length).toBeGreaterThan(10);
     expect(TABLE.size).toBeGreaterThan(10);
   });
 
-  it.each(ROUTES)("%s has a row in the address table", (route) => {
-    expect(webAddressRow(route)?.path).toBe(route);
-  });
-
+  // A row is a page of the app, or an old address a link may still carry,
+  // which the flip map sends to the page that does its job (#6460).
   it.each(WEB_ADDRESSES.map((row) => row.path))(
-    "%s in the address table is a page",
+    "%s in the address table is a page, or an old address the flip sends on",
     (row) => {
-      expect(ROUTES).toContain(row);
+      expect(
+        ROUTES.includes(row) || WEB_FLIP_MAP[row]?.kind === "redirect",
+      ).toBe(true);
     },
   );
 
@@ -77,275 +69,118 @@ describe("every dashboard page has an address", () => {
 });
 
 /**
- * The new tree's pages (`app/(frapp)`, the UI cutover) live under `/x` and are
- * served at their real address, so each is held to the same table by that
- * address: a new page with no row fails here.
- *
- * A row's parameters are another matter. While a new page can't open what an
- * address names, that address stays on today's page (`LEGACY_ADDRESS_PARAMS`
- * in `frapp/preview.js`), and the page is named here with what its stage owes.
- * The two lists are held together, so the line goes when the page learns its
- * parameters, and can't go before.
+ * Pages that are not part of the product: a workbench nothing in the app
+ * links to and the phone never maps a link to. The address table is the
+ * product's (`WEB_ADDRESSES`, which the phone reads, and the spec's
+ * § Addresses), so a page here must stay out of it; it is named with why
+ * instead. A member's page never belongs in this list: it gets its row.
  */
-const NEW_TREE_OWES: Readonly<Record<string, string>> = {
-  // Messages and chat (Stage 2, #6450) open every parameter of their rows:
-  // `/chat`'s New message and chapter wizard go to the pages that do their
-  // job, and so does one channel's settings on `/settings`
-  // (MOVED_ADDRESS_PARAMS). Calendar, Resources and Recruitment (the
-  // shell's placeholders, Stage 1.4, #6447) do since #7713, which gave the
-  // last ones a home. So no page has a line.
-};
-
-/**
- * New-tree pages that are not part of the product: a workbench only an
- * account previewing the new app is served, which nothing in the app links
- * to and the phone never maps a link to. The address table is the product's
- * (`WEB_ADDRESSES`, which the phone reads, and the spec's § Addresses), so a
- * page here must stay out of it; it is named with why instead. A member's
- * page never belongs in this list: it gets its row.
- */
-const NEW_TREE_PREVIEW_ONLY: Readonly<Record<string, string>> = {
-  "/x/gallery":
+const WORKBENCH: Readonly<Record<string, string>> = {
+  "/gallery":
     "Stage 1's component gallery (#6445): every component of the new tree " +
     "in every state, for the people building and reviewing it. It draws " +
     "nothing with a back arrow or an X and holds no view worth a link.",
 };
 
 /**
- * The new tree's public pages (3G9, #7422): a prospect's, opened with no
- * account from a QR code or an email, never from inside the app, so they
- * draw no back arrow and have no row in the member's address table, as
- * today's `(public)` pages have none. `PUBLIC_ROUTES` (`frapp/preview.js`)
- * serves them, and the two lists are held together.
+ * The public pages (3G9, #7422): a prospect's, opened with no account from
+ * a QR code or an email, never from inside the app, so they draw no back
+ * arrow and have no row in the member's address table.
  */
-const NEW_TREE_PUBLIC: Readonly<Record<string, string>> = {
-  "/x/f/[slug]": "A chapter's interest form, served at /f/<slug>.",
-  "/x/withdraw": "The withdraw link's page, served at /withdraw.",
+const PUBLIC: Readonly<Record<string, string>> = {
+  "/f/[slug]": "A chapter's interest form.",
+  "/withdraw": "The withdraw link's page.",
+  "/recruitment/confirm":
+    "The paper bid's confirm (#6561), opened from the confirm email.",
+  "/bid":
+    "A bid (Cutover 4.3, #6561): opened from the bid email or bid night's " +
+    "code, signed in or not, its token in the fragment.",
 };
 
 /**
- * The new tree's pages served to every browser, preview switch or not
- * (`OPEN_ROUTES` in `frapp/preview.js`): a page real people are already sent
- * to that today's app has no page for. A prospect's, opened from an email
- * or a code, so like the public pages they have no row in the member's
- * address table. The two lists are held together.
+ * The pages outside the shell before the app (Start a council, joining,
+ * founding, sign-in), which the old app's `(auth)` pages were too, with no
+ * row in the table either.
  */
-const NEW_TREE_OPEN: Readonly<Record<string, string>> = {
-  "/x/bid":
-    "A bid (Cutover 4.3, #6561), served at /bid: opened from the bid email " +
-    "or bid night's code, signed in or not, its token in the fragment.",
-  "/x/recruitment/confirm":
-    "The paper bid's confirm (#6561), served at /recruitment/confirm: " +
-    "opened from the confirm email, its seat no longer waits on an invite " +
-    "email today's page promises. Drawn in the public pages' frame.",
+const OUTSIDE_THE_APP: Readonly<Record<string, string>> = {
+  "/start-council": "Start a council (#7695).",
+  "/join": "Joining from an invite (#6560).",
+  "/welcome": "Your room and the front door after a join (#6560).",
+  "/found": "Founding a chapter (#6562).",
+  "/sign-in": "Sign-in (#6564); /sign-up goes there since the flip.",
+  "/desktop-sign-in": "The desktop app's browser hand-off (#4841).",
 };
 
 /**
- * The new tree's pages at an address today's app serves outside
- * `app/(dashboard)`, which the address table doesn't walk: Start a council
- * (#7695) and joining (#6560), today's `(auth)` pages, which have no row
- * there either, and founding (#6562), which today's app has no page for
- * (its chapter wizard opens over chat, where `FOUND_TODAY` sends the
- * address without the preview). The rest of onboarding's addresses are
- * Stage 4's (#6459).
+ * The catch-all (3H, #7693): an address no page answers draws the
+ * not-found page inside the shell. It is no member's page, so it has no
+ * address of its own. So is `/billing`, which only sends a viewer on.
  */
-const NEW_TREE_OUTSIDE_DASHBOARD: Readonly<Record<string, string>> = {
-  "/x/start-council":
-    "Start a council, served at /start-council, today's (auth) page.",
-  "/x/join": "Joining from an invite, served at /join, today's (auth) page.",
-  "/x/welcome":
-    "Your room and the front door after a join, served at /welcome, today's (auth) page.",
-  "/x/found":
-    "Founding a chapter, served at /found; today's app answers it with its chapter wizard over chat.",
-  "/x/sign-in":
-    "Sign-in (#6564), served at /sign-in, today's (auth) page; /sign-up goes there at the flip.",
-  "/x/desktop-sign-in":
-    "The desktop app's browser hand-off, served at /desktop-sign-in, today's (auth) page.",
+const SYSTEM: Readonly<Record<string, string>> = {
+  "/[...missing]": "The not-found page, for any address no page answers.",
+  "/billing":
+    "/billing (#7918): no page, it sends a viewer to Plan and billing or chat by role.",
 };
 
 /**
- * The new tree's catch-all (3H, #7693): an address under one it serves with
- * no page of its own draws the new not-found page inside the shell. It is
- * no member's page, so it has no address of its own. So is `/billing`,
- * which only sends a viewer on, as today's redirect-only page does.
+ * A member's pages at an address the old app had no page at, so the table
+ * (written from the old app's routes) has no row for them yet. Each is
+ * owed its row in `WEB_ADDRESSES` (`packages/validation`) and the spec's
+ * § Addresses (#6460): once a row lands, its line here fails and goes.
  */
-const NEW_TREE_SYSTEM: Readonly<Record<string, string>> = {
-  "/x/[...missing]": "The not-found page, for any address no page answers.",
-  "/x/billing":
-    "/billing (#7918): no page, it sends a viewer to Plan and billing or chat by role, as today's redirect-only /billing does.",
+const OWED_A_ROW: Readonly<Record<string, string>> = {
+  "/settings/appearance":
+    "Appearance (#6720): a member's own density, a page of the Settings " +
+    "window under User since 3F10 (#7452).",
+  "/settings/[page]":
+    "One of User's pages in the Settings window (3F, #6456). The old app " +
+    "kept them at /preferences, which goes to /settings.",
+  "/settings/chapter":
+    "The Settings window at Chapter (3F, #6456), as the chapter's name opens it.",
+  "/settings/chapter/[page]":
+    "One of Chapter's pages in the Settings window (3F, #6456). The old " +
+    "app's were tabs of /settings.",
+  "/bid-night":
+    "Bid night (Cutover 4.3, #6561): the projector page a recruitment " +
+    "chair puts up, counts only.",
 };
 
-const NEW_TREE_ROUTES = dashboardRoutes(
-  path.resolve(__dirname, "../../app/(frapp)"),
+const NAMED = { ...WORKBENCH, ...PUBLIC, ...OUTSIDE_THE_APP, ...SYSTEM };
+const PAGES = ROUTES.filter(
+  (route) => !(route in NAMED) && !(route in OWED_A_ROW),
 );
-/**
- * A member's pages the new tree has at an address today's app has no page
- * at. The address table lists only pages that draw today (`WEB_ADDRESSES`
- * is held to today's routes above), so such a page can't have its row until
- * the flip moves the new routes out from under `/x`: it is named here with
- * what the flip owes it. `NEW_ADDRESS_ROUTES` (`frapp/preview.js`) is where
- * leaving the preview lands from each, and the two lists are held together.
- */
-const NEW_TREE_NEW_ADDRESS: Readonly<Record<string, string>> = {
-  "/x/settings/appearance":
-    "Appearance (#6720), served at /settings/appearance: a member's own " +
-    "density, a page of the Settings window under User since " +
-    "3F10 (#7452). Today's app has no page there. The flip PR adds its row " +
-    "to WEB_ADDRESSES and the spec's § Addresses.",
-  "/x/settings/[page]":
-    "One of User's pages in the Settings window (3F, #6456), served at " +
-    "/settings/<page>. Today's app keeps them at /preferences. The flip PR " +
-    "adds its row to WEB_ADDRESSES and the spec's § Addresses.",
-  "/x/settings/chapter":
-    "The Settings window at Chapter (3F, #6456), as the chapter's name " +
-    "opens it, served at /settings/chapter. Today's Chapter settings are " +
-    "at /settings. The flip PR adds its row.",
-  "/x/settings/chapter/[page]":
-    "One of Chapter's pages in the Settings window (3F, #6456), served at " +
-    "/settings/chapter/<page>. Today's are tabs of /settings. The flip PR " +
-    "adds its row.",
-  "/x/bid-night":
-    "Bid night (Cutover 4.3, #6561), served at /bid-night: the projector " +
-    "page a recruitment chair puts up, counts only. Today's app has no " +
-    "page there; its nearest is Recruitment. The flip PR adds its row.",
-};
 
-/** A route's address as a redirect names it: `[page]` is `:page`. */
-const asRedirectSource = (route: string) =>
-  realPathFor(route).replace(/\[(\w+)\]/g, ":$1");
-
-const NEW_TREE_PAGES = NEW_TREE_ROUTES.filter(
-  (route) =>
-    !(route in NEW_TREE_PREVIEW_ONLY) &&
-    !(route in NEW_TREE_NEW_ADDRESS) &&
-    !(route in NEW_TREE_PUBLIC) &&
-    !(route in NEW_TREE_OPEN) &&
-    !(route in NEW_TREE_OUTSIDE_DASHBOARD) &&
-    !(route in NEW_TREE_SYSTEM),
-);
-const kept: Readonly<Record<string, readonly string[]>> = LEGACY_ADDRESS_PARAMS;
-
-describe("every new-tree page has an address", () => {
-  it("finds the new tree's pages", () => {
-    expect(NEW_TREE_ROUTES.length).toBeGreaterThan(0);
+describe("every page has an address", () => {
+  it.each(PAGES)("%s has a row in the address table", (route) => {
+    expect(webAddressRow(route)?.path).toBe(route);
   });
 
-  it.each(NEW_TREE_PAGES)(
-    "%s is served at an address the table has",
-    (route) => {
-      const address = realPathFor(route);
-      expect(webAddressRow(address)?.path).toBe(address);
-    },
-  );
-
-  it.each(NEW_TREE_PAGES)(
-    "%s opens its address's parameters, or is named with what its stage owes",
-    (route) => {
-      const address = realPathFor(route);
-      const stillOnTodaysPage = (kept[address] ?? []).length > 0;
-      expect(route in NEW_TREE_OWES).toBe(stillOnTodaysPage);
-    },
-  );
-
-  it.each(Object.keys(NEW_TREE_OWES))("%s is still a page", (route) => {
-    expect(NEW_TREE_ROUTES).toContain(route);
+  it.each(Object.keys(NAMED))("%s is still a page", (route) => {
+    expect(ROUTES).toContain(route);
   });
 
-  it.each(Object.keys(NEW_TREE_SYSTEM))("%s is still a page", (route) => {
-    expect(NEW_TREE_ROUTES).toContain(route);
-  });
-
-  it("names public pages only the routing serves as public", () => {
-    // Both ways: a public route left with no page would have its rewrite
-    // send a previewer to a 404 in place of today's working page.
-    for (const prefix of PUBLIC_ROUTES) {
-      expect(
-        Object.keys(NEW_TREE_PUBLIC).some((route) => {
-          const address = realPathFor(route);
-          return address === prefix || address.startsWith(`${prefix}/`);
-        }),
-        prefix,
-      ).toBe(true);
-    }
-    for (const route of Object.keys(NEW_TREE_PUBLIC)) {
-      expect(NEW_TREE_ROUTES).toContain(route);
-      const address = realPathFor(route);
-      expect(
-        PUBLIC_ROUTES.some(
-          (prefix) => address === prefix || address.startsWith(`${prefix}/`),
-        ),
-        address,
-      ).toBe(true);
-    }
-  });
-
-  it("names pages served to every browser only the routing serves so", () => {
-    // Both ways, as the public pages are held: an open route with no page
-    // would answer every prospect's bid link with a 404.
-    const open = (address: string) =>
-      OPEN_ROUTES.some(
-        (prefix) => address === prefix || address.startsWith(`${prefix}/`),
-      );
-    for (const prefix of OPEN_ROUTES) {
-      expect(
-        Object.keys(NEW_TREE_OPEN).some((route) => open(realPathFor(route))),
-        prefix,
-      ).toBe(true);
-    }
-    for (const route of Object.keys(NEW_TREE_OPEN)) {
-      expect(NEW_TREE_ROUTES).toContain(route);
-      expect(open(realPathFor(route)), route).toBe(true);
-    }
-  });
-
-  it("serves today's minutes addresses from the new tree's resolver pages (3B12, #7290)", () => {
-    // Not `NEW_FRAPP_ROUTES`: each of the three is rewritten on its own, and
-    // each has its page, which hands the address on to Calendar.
-    const resolvers = NEW_TREE_ROUTES.filter((route) =>
-      route.startsWith("/x/meetings/"),
-    );
-    expect(resolvers.map(asRedirectSource).sort()).toEqual(
-      [...MEETING_ADDRESSES].sort(),
+  it("serves the minutes addresses from the resolver pages (3B12, #7290)", () => {
+    const resolvers = ROUTES.filter((route) => route.startsWith("/meetings/"));
+    expect(resolvers.sort()).toEqual(
+      Object.keys(WEB_FLIP_MAP)
+        .filter((route) => route.startsWith("/meetings/"))
+        .sort(),
     );
   });
 
-  it("names the same preview-only pages the routing does", () => {
-    // `PREVIEW_ONLY_ROUTES` is what sends someone leaving the preview from
-    // one of these to today's front door, since today's app has no such page.
-    expect(Object.keys(NEW_TREE_PREVIEW_ONLY).map(realPathFor).sort()).toEqual(
-      [...PREVIEW_ONLY_ROUTES].sort(),
-    );
-  });
-
-  it("names the same new addresses the routing does", () => {
-    expect(
-      Object.keys(NEW_TREE_NEW_ADDRESS).map(asRedirectSource).sort(),
-    ).toEqual(Object.keys(NEW_ADDRESS_ROUTES).sort());
-  });
-
-  it.each(Object.keys(NEW_TREE_NEW_ADDRESS))(
-    "%s is a page only the new tree has an address for",
+  it.each(Object.keys(OWED_A_ROW))(
+    "%s is a page still owed its row",
     (route) => {
-      expect(NEW_TREE_ROUTES).toContain(route);
-      const address = realPathFor(route);
-      // No row yet: today's app has no such page, and the table is held to
-      // today's routes. It names nothing by a parameter either.
-      expect(webAddressRow(address)).toBeNull();
-      expect(route in NEW_TREE_OWES).toBe(false);
-      expect(kept[address] ?? []).toEqual([]);
+      expect(ROUTES).toContain(route);
+      expect(webAddressRow(route)).toBeNull();
     },
   );
 
-  it.each(Object.keys(NEW_TREE_PREVIEW_ONLY))(
-    "%s is a preview-only page, kept out of the product's address table",
+  it.each(Object.keys(WORKBENCH))(
+    "%s is a workbench, kept out of the product's address table",
     (route) => {
-      expect(NEW_TREE_ROUTES).toContain(route);
-      const address = realPathFor(route);
-      expect(webAddressRow(address)).toBeNull();
-      expect(TABLE.has(address)).toBe(false);
-      // It holds nothing an address names, so it owes no parameters either.
-      expect(route in NEW_TREE_OWES).toBe(false);
-      expect(kept[address] ?? []).toEqual([]);
+      expect(webAddressRow(route)).toBeNull();
+      expect(TABLE.has(route)).toBe(false);
     },
   );
 });

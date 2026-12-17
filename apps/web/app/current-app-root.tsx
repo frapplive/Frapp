@@ -18,8 +18,9 @@ export const NEW_FRAPP_GROUP = "(frapp)";
  * the root layout above holds only the page's `html`, `body` and typeface.
  * Next has no second root layout short of moving every route of this app
  * into a group, so the two share that one and part ways here, by the route
- * group the page is in. The address can't tell them apart: a previewing
- * browser is served `/x/messages` at `/messages` (`frapp/preview.js`).
+ * group the page is in. Since the flip (#6460) the old app's pages are
+ * gone but for `/`, `/dashboard` and the root's error and not-found pages,
+ * which the sweep (#6461) takes with this.
  *
  * This app's stylesheet is not mounted here, because a stylesheet imported
  * by the root would load for the new tree too: each of this app's layouts

@@ -2,7 +2,6 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { LOADING_WORDS, NOT_FOUND_WORDS } from "@repo/validation";
-import { realPathFor } from "../preview.js";
 import { HOME_PATH } from "../routes";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -52,7 +51,7 @@ export function FrappNotFound() {
  * loading shape takes over once its code is in.
  */
 export function FrappLoading() {
-  const title = shellPageFor(realPathFor(usePathname()))?.title;
+  const title = shellPageFor(usePathname())?.title;
   return (
     <Pane>
       {title ? <PaneHeader title={title} /> : null}

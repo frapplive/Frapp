@@ -37,9 +37,6 @@ import {
   inTextList,
 } from '../supabase.utils';
 
-/** Task ids per subtask read: 100 uuids keep the URL near 4 KB. */
-const SUBTASK_READ_BATCH = 100;
-
 /**
  * Rows per request. PostgREST's default cap; a hosted project set lower still
  * reads every row, in more trips (`fetchCountedPages`).
@@ -532,12 +529,12 @@ export class SupabaseTaskRepository implements ITaskRepository {
   async findGroups(chapterId: string, ids: string[]): Promise<TaskGroup[]> {
     if (ids.length === 0) return [];
     const groups: TaskGroup[] = [];
-    for (let i = 0; i < ids.length; i += SUBTASK_READ_BATCH) {
+    for (const batch of chunkIds(ids)) {
       const { data, error } = await this.supabase
         .from('task_groups')
         .select('*')
         .eq('chapter_id', chapterId)
-        .in('id', ids.slice(i, i + SUBTASK_READ_BATCH));
+        .in('id', batch);
       if (error) throw new SupabaseQueryError(error);
       groups.push(...(data ?? []));
     }
@@ -595,8 +592,8 @@ export class SupabaseTaskRepository implements ITaskRepository {
     read: (batch: string[]) => Promise<T[]>,
   ): Promise<T[]> {
     const rows: T[] = [];
-    for (let i = 0; i < groupIds.length; i += SUBTASK_READ_BATCH) {
-      rows.push(...(await read(groupIds.slice(i, i + SUBTASK_READ_BATCH))));
+    for (const batch of chunkIds(groupIds)) {
+      rows.push(...(await read(batch)));
     }
     return rows;
   }
@@ -676,12 +673,12 @@ export class SupabaseTaskRepository implements ITaskRepository {
   async findSeries(chapterId: string, ids: string[]): Promise<TaskSeries[]> {
     if (ids.length === 0) return [];
     const series: TaskSeries[] = [];
-    for (let i = 0; i < ids.length; i += SUBTASK_READ_BATCH) {
+    for (const batch of chunkIds(ids)) {
       const { data, error } = await this.supabase
         .from('task_series')
         .select('*')
         .eq('chapter_id', chapterId)
-        .in('id', ids.slice(i, i + SUBTASK_READ_BATCH));
+        .in('id', batch);
       if (error) throw new SupabaseQueryError(error);
       series.push(...(data ?? []));
     }
@@ -746,12 +743,12 @@ export class SupabaseTaskRepository implements ITaskRepository {
 
   async findPhotos(chapterId: string, taskIds: string[]): Promise<TaskPhoto[]> {
     const rows: TaskPhoto[] = [];
-    for (let i = 0; i < taskIds.length; i += SUBTASK_READ_BATCH) {
+    for (const batch of chunkIds(taskIds)) {
       const { data, error } = await this.supabase
         .from('task_photos')
         .select('*')
         .eq('chapter_id', chapterId)
-        .in('task_id', taskIds.slice(i, i + SUBTASK_READ_BATCH))
+        .in('task_id', batch)
         .order('task_id', { ascending: true })
         .order('kind', { ascending: false })
         .order('position', { ascending: true })
@@ -806,12 +803,12 @@ export class SupabaseTaskRepository implements ITaskRepository {
     // In batches, so a chapter-wide list of hundreds of tasks never builds a
     // request URL past what PostgREST accepts.
     const rows: TaskSubtask[] = [];
-    for (let i = 0; i < taskIds.length; i += SUBTASK_READ_BATCH) {
+    for (const batch of chunkIds(taskIds)) {
       const { data, error } = await this.supabase
         .from('task_subtasks')
         .select('*')
         .eq('chapter_id', chapterId)
-        .in('task_id', taskIds.slice(i, i + SUBTASK_READ_BATCH))
+        .in('task_id', batch)
         .order('task_id', { ascending: true })
         .order('position', { ascending: true })
         .order('created_at', { ascending: true });
