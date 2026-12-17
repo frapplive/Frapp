@@ -76,7 +76,7 @@ import { COMPOSER_SURFACES } from "@repo/chat-core/composer-states";
 import { filesFromClipboard } from "@/lib/chat/clipboard-files";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS, REACH_CLASS } from "../ui/focus";
 import { growField } from "../ui/grow-field";
 import { toast } from "../ui/toast";
 import { IconButton } from "../ui/icon-button";
@@ -1443,6 +1443,9 @@ function WaitingFile({
         onClick={onRemove}
         className={cn(
           "fr:absolute fr:-top-1.5 fr:-right-1.5 fr:grid fr:size-icon fr:cursor-pointer fr:place-items-center fr:rounded-button fr:border fr:border-line-strong fr:bg-float fr:p-0 fr:text-text fr:hover:bg-fill-active",
+          // Answers a finger across 44 (#8085); it stays absolute, since
+          // the reach's `relative` is written under `:where()`.
+          REACH_CLASS,
           FOCUS_CLASS,
         )}
       >

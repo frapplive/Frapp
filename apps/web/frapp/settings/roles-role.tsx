@@ -181,7 +181,7 @@ function RoleBody({
         onSave={(name) =>
           savedOrSaid(
             () => view.rename(name),
-            ROLES_PAGE_WORDS.renameFailed(role.name),
+            view.renameFailed,
           )
         }
       />

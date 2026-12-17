@@ -16,6 +16,7 @@ import {
   text,
 } from "../theme";
 import { type as typeRole } from "@repo/theme/tokens";
+import { COMPOSER_QUIET_INK, COMPOSER_QUIET_MARK } from "../ui/on-wash";
 import { Symbol } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
 
@@ -250,7 +251,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: anatomy.fieldStart - anatomy.inset,
   },
   words: { ...text(anatomy.field), color: color.text },
-  wordsWaiting: { color: color.textFaint },
+  // On the composer's glass: muted, not faint (#8087).
+  wordsWaiting: { color: COMPOSER_QUIET_INK },
   level: {
     flex: 1,
     flexDirection: "row",
@@ -271,7 +273,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     backgroundColor: color.text,
   },
-  barQuiet: { height: space[0.5], backgroundColor: color.textFaint },
+  barQuiet: { height: space[0.5], backgroundColor: COMPOSER_QUIET_MARK },
   stop: { backgroundColor: color.fillActive, marginRight: anatomy.stopApart },
   stopMark: {
     width: anatomy.stopMark,

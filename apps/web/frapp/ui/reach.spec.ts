@@ -47,11 +47,6 @@ const WITHOUT_REACH: { file: string; marker: string; why: string }[] = [
     marker: "back.onBack",
     why: "the back line's words, hidden from a screen reader; the back arrow beside it is an IconButton with the reach",
   },
-  {
-    file: "send-button.tsx",
-    marker: "composerAnatomy",
-    why: "the composer pair's Send (36): the composer belongs to its own thread, filed as #8085 with the composer's staged-file X",
-  },
 ];
 
 /** The opening tags of the controls in one file's source. */

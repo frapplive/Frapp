@@ -211,6 +211,23 @@ describe("the head's quiet line", () => {
       taskPageMeta({ meeting: null, givenBy: null, group: null }),
     ).toBeNull();
   });
+
+  it("ends with how many times it was reminded, and says nothing at 0 (#8020)", () => {
+    expect(
+      taskPageMeta({
+        meeting: null,
+        givenBy: TASK_PAGE_WORDS.givenByYou,
+        group: null,
+        reminded: 2,
+      }),
+    ).toBe("Given by you · Reminded 2 times");
+    expect(
+      taskPageMeta({ meeting: null, givenBy: null, group: null, reminded: 1 }),
+    ).toBe("Reminded 1 time");
+    expect(
+      taskPageMeta({ meeting: null, givenBy: null, group: null, reminded: 0 }),
+    ).toBeNull();
+  });
 });
 
 describe("the head's facts, as symbols (#7897)", () => {

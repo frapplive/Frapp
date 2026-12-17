@@ -256,6 +256,20 @@ describe("a member's task", () => {
     ).toBeTruthy();
   });
 
+  it("says how many times it was reminded in the head's quiet line, nothing at 0 (#8020)", () => {
+    state.task = taskRead({ meeting_id: "m-1", reminder_count: 3 });
+    draw();
+    expect(
+      screen.getByText(
+        "From Cabinet Meeting · Given by Tess Vaughn · Reminded 3 times",
+      ),
+    ).toBeTruthy();
+    cleanup();
+    state.task = taskRead({ meeting_id: "m-1", reminder_count: 0 });
+    draw();
+    expect(screen.queryByText(/Reminded/)).toBeNull();
+  });
+
   it("keeps Mark done greyed until the link is in, then sends it with the link", async () => {
     state.task = taskRead({ proof_kind: "link" });
     draw();
