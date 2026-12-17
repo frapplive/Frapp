@@ -1,6 +1,7 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRouter } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 
 const state = vi.hoisted(() => ({
   status: "authenticated" as string,
@@ -63,7 +64,7 @@ import {
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 import { FrappUi } from "../../ui/provider";
-import { NoChapter } from "./no-chapter";
+import { NoChapter, startCouncilUrl } from "./no-chapter";
 
 /**
  * Signed in with no chapter, on the phone (`N-InviteStates`' last): the gold
@@ -142,13 +143,20 @@ describe("the phone's join with no invite in hand", () => {
     await press.press(JOIN_WORDS.startChapter);
     expect(router.push).toHaveBeenCalledWith("/found");
   });
-  it("Start a council sits beside Start a chapter (#5933)", async () => {
+  // The phone has no Start a council screen since the flip (#6460): the
+  // button opens the web app's in the in-app browser.
+  it("Start a council sits beside Start a chapter, and opens the web's (#5933)", async () => {
     draw();
     await press.press(START_COUNCIL_ENTRY.action);
-    expect(router.push).toHaveBeenCalledWith({
-      pathname: "/create-chapter",
-      params: { kind: "council" },
-    });
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(
+      startCouncilUrl(),
+    );
+    expect(router.push).not.toHaveBeenCalled();
+  });
+  it("the web's Start a council is on the build's own origin", () => {
+    expect(startCouncilUrl("https://app.staging.frapp.live")).toBe(
+      "https://app.staging.frapp.live/start-council",
+    );
   });
 
   it("Sign out forgets the account's remembered invite and ends the session", async () => {

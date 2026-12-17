@@ -206,7 +206,7 @@ describe("app/ is the shipped route graph", () => {
         .map((t) => `  app/${t}`)
         .join(
           "\n",
-        )}\n\nMove each one under lib/ or components/ and reach the screen through the "@/" alias — lib/onboarding/join-screen.spec.tsx is the pattern. See docs/mobile/testing.md § Gotchas.`,
+        )}\n\nMove each one beside the screen it tests, under frapp/ (frapp/onboarding/join/invite-flow.spec.tsx is the pattern). See docs/mobile/testing.md § Gotchas.`,
     ).toEqual([]);
   });
 });

@@ -3,22 +3,17 @@ import { notificationScreensForPath } from "./seen-screens";
 
 describe("notificationScreensForPath", () => {
   it("names the screens a page shows the subject of", () => {
-    expect(notificationScreensForPath("/events")).toEqual([
-      "events",
-      "ai_suggestions",
-    ]);
-    expect(notificationScreensForPath("/events/abc")).toEqual([
-      "events",
-      "ai_suggestions",
-    ]);
+    // Calendar, with its Tasks view: the old Activity's rows went with it.
+    const calendar = ["events", "tasks", "activity", "ai_suggestions"];
+    expect(notificationScreensForPath("/events")).toEqual(calendar);
+    expect(notificationScreensForPath("/events/abc")).toEqual(calendar);
     expect(notificationScreensForPath("/members")).toEqual(["members"]);
-    // Task reviews, the weekly recap push (#4985), and every task since the
-    // Tasks page folded in (#5948). Not suggested tasks: Everyone's marks
-    // those itself, since a visit to Mine never shows them.
-    expect(notificationScreensForPath("/activity")).toEqual([
-      "tasks",
-      "activity",
+    expect(notificationScreensForPath("/profile")).toEqual([
+      "points",
+      "service",
     ]);
+    // The old Activity is gone: it redirects to Calendar's Tasks.
+    expect(notificationScreensForPath("/activity")).toEqual([]);
     // Suggested tasks are reviewed under their minutes too.
     expect(notificationScreensForPath("/meetings/abc")).toEqual([
       "ai_suggestions",

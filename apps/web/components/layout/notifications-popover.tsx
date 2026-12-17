@@ -70,12 +70,12 @@ import {
 import { asArray, cn } from "@/lib/utils";
 import { useRealtimeTable } from "@/lib/realtime/use-realtime-table";
 import { useFrappUser } from "@/lib/auth/use-frapp-user";
-import { notificationScreensForPath } from "@/lib/notifications/seen-screens";
+import { notificationScreensForPath } from "@/frapp/shell/seen-screens";
 import {
   deepLinkFor,
   type NotificationRow as Notification,
 } from "@/lib/notifications/deep-link";
-import { usePageVisible } from "@/lib/notifications/use-page-visible";
+import { usePageVisible } from "@/frapp/shell/use-page-visible";
 
 type NotificationsPopoverProps = {
   open: boolean;

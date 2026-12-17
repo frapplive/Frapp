@@ -1,5 +1,6 @@
 /**
- * Which notifications a dashboard page shows the subject of.
+ * Which notifications a page shows the subject of, read by the shell on
+ * every page (`ShellLive`).
  *
  * A notification row names where it points in `data.target.screen`
  * (`spec/behavior/notifications.md` § Deep Linking). Opening the page that
@@ -14,25 +15,27 @@
  * live inside Chapter settings too (#3837), so they mark their own rows read
  * while they are open (`MarkScreensSeen` in `settings-page.tsx`).
  */
+import { MINUTES_LINK_PATH_PREFIX } from "@repo/validation";
+import { PAGE_PATHS, PLACE_PATHS } from "./pages";
+
 const SCREENS_BY_ROUTE: readonly (readonly [string, readonly string[]])[] = [
-  // Events suggested from this time last year are reviewed here (#3930).
-  ["/events", ["events", "ai_suggestions"]],
-  // And under the minutes they came from, where the push for them opens
-  // (`/meetings/<id>`; the Meetings list itself folded into Documents, #5949).
-  ["/meetings", ["ai_suggestions"]],
-  // A submitted task's review opens here (`?review=`), as do the tasks
-  // waiting on the member and every task link (the Tasks page folded in,
-  // #5948), so a visit reads task rows too, and the weekly recap push
-  // (#4985) opens here. Suggested tasks (#4313) are drawn only on Everyone's,
-  // which a pathname can't tell from Mine, so that view marks them itself
-  // (`MarkScreensSeen` in `tasks-board.tsx`).
-  ["/activity", ["tasks", "activity"]],
+  // Calendar: the chapter's events, and on its Tasks view (the same page)
+  // every task, the reviews and requests for more time waiting on the
+  // member, the suggested tasks (#7460) and the weekly recap (#4985), which
+  // the old Activity page held before the flip (#6460).
+  [
+    PLACE_PATHS.calendar,
+    ["events", "tasks", "activity", "ai_suggestions"],
+  ],
+  // Suggested tasks are reviewed under the minutes they came from too,
+  // where the notice for them opens (#7811).
+  [MINUTES_LINK_PATH_PREFIX.slice(0, -1), ["ai_suggestions"]],
   // A member's own points and service hours are read on their Profile, whose
-  // figures and panels show what those rows are about (#5950).
-  ["/profile", ["points", "service"]],
-  ["/members", ["members"]],
+  // tabs show what those rows are about (3D7, #7439).
+  [PAGE_PATHS.profile, ["points", "service"]],
+  [PLACE_PATHS.directory, ["members"]],
   // Recruitment follow-ups and stale alerts (#5934) open on the pipeline.
-  ["/rush", ["rush"]],
+  [PLACE_PATHS.recruitment, ["rush"]],
 ];
 
 const NONE: readonly string[] = [];

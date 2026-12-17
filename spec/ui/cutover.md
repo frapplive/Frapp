@@ -602,7 +602,7 @@ served at today's `/sign-in` with the cookie on (`SIGN_IN_ROUTES` in `frapp/prev
 `/sign-up` stays on today's page until the flip, which sends it to sign-in: Paul dropped password
 sign-up on 2026-12-17, since sign-in's Apple, Google and email code create an account too, and
 accounts that have a password keep signing in with it there (`AUTH_FLIP_MAP` in
-`frapp/flip-map.ts`). Since the same day `/desktop-sign-in`, the browser page a desktop app's
+`frapp/flip-map.js`). Since the same day `/desktop-sign-in`, the browser page a desktop app's
 Google or Apple sign-in ends on, is here too (`SIGN_IN_ROUTES`). `/sign-in` is a signed-out address
 the proxy never gates, so it stays out of `NEW_FRAPP_ROUTES`, and a browser that has never had a member signed in keeps today's sign-in until
 the flip. The other pages here join through
@@ -877,7 +877,7 @@ On Paul's go. Everything that decides which app a member gets changes here, and 
    member is left on the legacy shell: the epic names Dues, deleted at the flip and rebuilt in the
    new look when dues returns after the beta. Each member route's home or redirect (web
    `app/(dashboard)` and `/check-in`, the phone's `app/(app)` outside `(frapp)`) is in the flip maps,
-   `apps/web/frapp/flip-map.ts` and `apps/mobile/frapp/flip-map.ts` (#7698), which this PR reads;
+   `apps/web/frapp/flip-map.js` and `apps/mobile/frapp/flip-map.ts` (#7698), which this PR reads;
    their specs walk every route there, and the PR can't land while either map's `STILL_BUILDING`
    lists a route or its `STILL_OWED` an address today's page still answers, or a job its new page
    lacks (`lacks`; managing a posting, #7840, was the last, built 2026-12-16). The web map's `by` rules

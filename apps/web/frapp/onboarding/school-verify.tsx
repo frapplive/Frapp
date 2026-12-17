@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   SCHOOL_SEARCH_MIN_LENGTH,
   schoolStepErrorCopy,
@@ -52,19 +52,32 @@ type Stage =
  * (`useConfirmSchoolVerification`), so a page reading `useMySchools` moves
  * on by itself; the done stage holds the verified line until it does.
  */
-export function SchoolVerify() {
+export function SchoolVerify({ onDone }: { onDone: () => void }) {
   const [stage, setStage] = useState<Stage>({ kind: "pick" });
+  // Kept here, not in each stage, so Change and Use another email come back
+  // to what was typed.
+  const [query, setQuery] = useState("");
+  const [email, setEmail] = useState("");
 
   if (stage.kind === "done") {
     return (
-      <p role="status" className="fr:m-0 fr:text-body fr:text-text">
-        {schoolVerifiedLine(stage.school.name)}
-      </p>
+      <div className="fr:flex fr:flex-col fr:gap-3">
+        <p role="status" className="fr:m-0 fr:text-body fr:text-text">
+          {schoolVerifiedLine(stage.school.name)}
+        </p>
+        {/* The page moves on once it reads the school; this asks again if
+            that read failed. */}
+        <Button variant="main" className="fr:w-full" onClick={onDone}>
+          {WORDS.continue}
+        </Button>
+      </div>
     );
   }
   if (stage.kind === "pick") {
     return (
       <PickSchool
+        query={query}
+        onQuery={setQuery}
         onPick={(school) => setStage({ kind: "email", school })}
       />
     );
@@ -76,6 +89,8 @@ export function SchoolVerify() {
       {stage.kind === "email" ? (
         <SchoolEmail
           school={stage.school}
+          email={email}
+          onEmail={setEmail}
           onSent={(sentTo, wait) =>
             setStage({ kind: "code", school: stage.school, sentTo, wait })
           }
@@ -101,8 +116,15 @@ export function SchoolVerify() {
  * The search and a row per school. A school that can't verify students yet
  * says so under the list and stays picked, so the founder sees why.
  */
-function PickSchool({ onPick }: { onPick: (school: SchoolSummary) => void }) {
-  const [query, setQuery] = useState("");
+function PickSchool({
+  query,
+  onQuery,
+  onPick,
+}: {
+  query: string;
+  onQuery: (query: string) => void;
+  onPick: (school: SchoolSummary) => void;
+}) {
   const [unready, setUnready] = useState<SchoolSummary | null>(null);
   const debounced = useDebouncedValue(query, timing.searchDebounce);
   const search = useSchoolSearch(debounced);
@@ -134,7 +156,9 @@ function PickSchool({ onPick }: { onPick: (school: SchoolSummary) => void }) {
     );
   } else if (asked && rows.length === 0) {
     results = (
-      <p className="fr:m-0 fr:text-meta fr:text-text-muted">{WORDS.noMatch}</p>
+      <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+        {WORDS.noMatchNoSkip}
+      </p>
     );
   } else if (asked) {
     results = (
@@ -173,7 +197,7 @@ function PickSchool({ onPick }: { onPick: (school: SchoolSummary) => void }) {
       <SearchField
         value={query}
         onChange={(next) => {
-          setQuery(next);
+          onQuery(next);
           setUnready(null);
         }}
         label={WORDS.searchLabel}
@@ -220,14 +244,23 @@ function ChosenSchool({
 /** The school address, and Send code. */
 function SchoolEmail({
   school,
+  email,
+  onEmail,
   onSent,
 }: {
   school: SchoolSummary;
+  email: string;
+  onEmail: (email: string) => void;
   onSent: (sentTo: string, wait: number) => void;
 }) {
   const start = useStartSchoolVerification();
-  const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const field = useRef<HTMLInputElement>(null);
+  // Sending holds the field, which lets go of the focus; a send that failed
+  // gives it back, so the fix is typed straight in.
+  useEffect(() => {
+    if (error && !start.isPending) field.current?.focus();
+  }, [error, start.isPending]);
 
   async function send(event?: FormEvent) {
     event?.preventDefault();
@@ -261,10 +294,11 @@ function SchoolEmail({
           autoComplete="email"
           autoFocus
           placeholder={schoolEmailPlaceholder(school.email_domains)}
+          ref={field}
           value={email}
           disabled={start.isPending}
           onChange={(event) => {
-            setEmail(event.target.value);
+            onEmail(event.target.value);
             setError(null);
           }}
         />
@@ -304,6 +338,9 @@ function SchoolCode({
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sentLine, setSentLine] = useState(sentTo);
+  // A new send draws the boxes afresh, so they take the focus back from the
+  // Send a new code button that the wait replaces.
+  const [round, setRound] = useState(0);
   const lastTried = useRef<string | null>(null);
 
   async function verify(value: string) {
@@ -331,6 +368,7 @@ function SchoolCode({
       });
       setSentLine(sent.email);
       setCode("");
+      setRound((count) => count + 1);
       lastTried.current = null;
       wait.restart(sent.resend_after_seconds ?? SCHOOL_CODE_RESEND_SECONDS);
     } catch (caught) {
@@ -345,6 +383,7 @@ function SchoolCode({
       </p>
       <div className="fr:flex fr:justify-center">
         <CodeBoxes
+          key={round}
           value={code}
           length={SCHOOL_CODE_LENGTH}
           label={WORDS.codeLabel}

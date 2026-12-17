@@ -138,7 +138,7 @@ export function StartCouncilPage() {
         <p className="fr:m-0 fr:text-body fr:text-text-muted">
           {COPY.noSchool}
         </p>
-        <SchoolVerify />
+        <SchoolVerify onDone={() => void schools.refetch()} />
       </div>,
     );
   }

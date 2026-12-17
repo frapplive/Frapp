@@ -623,7 +623,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
     ids: SETTINGS_IDS,
     // One channel's settings are its details in the new look (#6450), its
     // own pages (`page=see|post|pins|reports`) and Description focus rows
-    // there, as web's flip sends them (`apps/web/frapp/flip-map.ts`).
+    // there, as web's flip sends them (`apps/web/frapp/flip-map.js`).
     frapp: [
       {
         when: [P.settings.channel],

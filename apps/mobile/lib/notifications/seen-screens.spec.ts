@@ -1,44 +1,59 @@
 import { describe, expect, it } from "vitest";
+import { arrivalOf } from "@/frapp/flip-map";
 import { notificationScreensForPathname } from "./seen-screens";
 import { resolveNotificationTarget } from "./targets";
 
+/** The route a tapped notification lands on: its target, then the flip map. */
+function landsOn(screen: string, params: Record<string, string>): string {
+  const route = resolveNotificationTarget({ target: { screen, ...params } });
+  const path = arrivalOf(route)?.path ?? route.pathname;
+  return path.split("?")[0] ?? path;
+}
+
 describe("notificationScreensForPathname", () => {
   it("names the screens whose notifications a route shows the subject of", () => {
-    expect(notificationScreensForPathname("/events")).toEqual(["events"]);
-    expect(notificationScreensForPathname("/event-details")).toEqual(["events"]);
-    expect(notificationScreensForPathname("/task-details")).toEqual(["tasks"]);
-    expect(notificationScreensForPathname("/points")).toEqual(["points"]);
+    expect(notificationScreensForPathname("/event")).toEqual(["events"]);
+    expect(notificationScreensForPathname("/task")).toEqual(["tasks"]);
+    expect(notificationScreensForPathname("/profile")).toEqual([
+      "points",
+      "service",
+    ]);
     expect(notificationScreensForPathname("/directory")).toEqual(["members"]);
-    expect(notificationScreensForPathname("/activity")).toEqual([
+    expect(notificationScreensForPathname("/calendar")).toEqual([
+      "events",
       "tasks",
       "activity",
+      "ai_suggestions",
     ]);
   });
 
   it("leaves chat to the channel read, and unknown routes alone", () => {
-    expect(notificationScreensForPathname("/chat-thread")).toEqual([]);
+    expect(notificationScreensForPathname("/thread")).toEqual([]);
+    expect(notificationScreensForPathname("/channel")).toEqual([]);
     expect(notificationScreensForPathname("/notifications")).toEqual([]);
     expect(notificationScreensForPathname(null)).toEqual([]);
   });
 
-  it("covers every non-chat screen a notification tap can route to", () => {
-    const params = { eventId: "e-1", taskId: "t-1" };
+  it("covers every non-chat screen a notification tap lands on", () => {
+    const params = { eventId: "e-1", taskId: "t-1", candidateId: "c-1" };
     for (const screen of [
       "events",
       "tasks",
       "points",
-      // Not "billing": it opens You, which doesn't show its subject, since
-      // the Dues screen went with dues's front end (#7928). It's read when
-      // opened.
+      // Not "billing": it opens Profile, which doesn't show its subject,
+      // since the Dues screen went with dues's front end (#7928). It's read
+      // when opened.
       "service",
       "members",
+      "rush",
+      "ai_suggestions",
       // The weekly recap push (#4985).
       "activity",
     ]) {
-      const { pathname } = resolveNotificationTarget({
-        target: { screen, ...params },
-      });
-      expect(notificationScreensForPathname(pathname)).toContain(screen);
+      expect(
+        notificationScreensForPathname(landsOn(screen, params)),
+        screen,
+      ).toContain(screen);
     }
   });
 });

@@ -15,11 +15,9 @@ import { authLinkTarget, rootTarget } from "@/lib/auth/root-redirect";
  * sign-in form carries both of its other exits: the toggle above its title
  * ("Create account") and its footer ("Join your chapter").
  *
- * It redirects rather than rendering the form itself because it cannot join
- * the `(auth)` group that keeps the signed-out frame mounted across routes:
- * `app/(dashboard)/page.tsx` is that group's index and would resolve to the
- * same `/`. Rendering the frame here instead would remount it, and restart its
- * product panel, on the hop to `/sign-up`.
+ * It redirects rather than rendering the form itself so that `/sign-in`
+ * stays the one page that draws it, with the invite and sign-in-link handling
+ * that page owns.
  *
  * A real deployment answers `/` in the proxy (`proxy.ts`), with the same
  * rule from `lib/auth/root-redirect.ts`, so this page runs only where the

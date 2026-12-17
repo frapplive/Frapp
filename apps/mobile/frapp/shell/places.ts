@@ -177,10 +177,8 @@ export const SHELL_PATHS = {
 /**
  * The path of one channel's conversation, `/channel?channel=<id>`, named
  * by the parameter a chat link carries. The Chat tab's rows open it, and so
- * does a chat link tapped in a message there (`frapp/chat/open-link.ts`); a
- * chat link opened anywhere else (a notification, the system) still opens
- * today's thread (`app/(app)/chat.tsx`) until a later step of #6851 points
- * it here.
+ * do a chat link tapped in a message (`frapp/chat/open-link.ts`) and one
+ * from a notification or the system (the flip map's `/chat`, #6460).
  */
 export function channelPath(
   channelId: string,
@@ -819,9 +817,9 @@ export function settingsPageRoute(
 
 /**
  * An old settings link's place in the new tree (3F10, #7452): its page
- * (`settingsPageRoute`), or its list for a link to a group. `null` keeps
- * today's screen. The link hand-off (`lib/links/settings-handoff.tsx`) and
- * the flip map (`frapp/flip-map.ts`) read it.
+ * (`settingsPageRoute`), or its list for a link to a group. `null` for a
+ * link with no page of its own, which the flip map (`frapp/flip-map.ts`)
+ * opens at Settings.
  */
 export function oldSettingsLinkPath(link: OldSettingsLink): string | null {
   if (link.to === "today") return null;

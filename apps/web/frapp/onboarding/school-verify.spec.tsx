@@ -33,6 +33,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 
 const { SchoolVerify } = await import("./school-verify");
 
+const onDone = vi.fn();
+
 const RPI = {
   id: "school-rpi",
   name: "Rensselaer Polytechnic Institute",
@@ -82,7 +84,7 @@ async function toCode() {
 
 describe("School email step", () => {
   it("searches, then a school with a domain asks for its email", async () => {
-    render(<SchoolVerify />);
+    render(<SchoolVerify onDone={onDone} />);
     await userEvent.type(
       screen.getByRole("searchbox", { name: "School" }),
       "rens",
@@ -96,7 +98,7 @@ describe("School email step", () => {
   });
 
   it("a school that can't verify yet says so and stays on the search", async () => {
-    render(<SchoolVerify />);
+    render(<SchoolVerify onDone={onDone} />);
     await userEvent.type(
       screen.getByRole("searchbox", { name: "School" }),
       "exam",
@@ -112,20 +114,18 @@ describe("School email step", () => {
 
   it("says when nothing matches", async () => {
     state.search.data = [];
-    render(<SchoolVerify />);
+    render(<SchoolVerify onDone={onDone} />);
     await userEvent.type(
       screen.getByRole("searchbox", { name: "School" }),
       "zzz",
     );
     expect(
-      screen.getByText(
-        "No school matches that. Check the spelling, or skip for now.",
-      ),
+      screen.getByText("No school matches that. Check the spelling."),
     ).toBeInTheDocument();
   });
 
   it("an address without @ is not sent", async () => {
-    render(<SchoolVerify />);
+    render(<SchoolVerify onDone={onDone} />);
     await userEvent.type(
       screen.getByRole("searchbox", { name: "School" }),
       "rens",
@@ -145,7 +145,7 @@ describe("School email step", () => {
   });
 
   it("sends the code, and six digits check themselves", async () => {
-    render(<SchoolVerify />);
+    render(<SchoolVerify onDone={onDone} />);
     await toCode();
     expect(state.start).toHaveBeenCalledWith({
       schoolId: "school-rpi",
@@ -165,11 +165,15 @@ describe("School email step", () => {
         "You're verified at Rensselaer Polytechnic Institute",
       ),
     ).toBeInTheDocument();
+    // Verified, the step hands back to the page, which picks the school.
+    expect(onDone).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(onDone).toHaveBeenCalledTimes(1);
   });
 
   it("a wrong code says why and empties the boxes", async () => {
     state.confirm.mockRejectedValue(new Error("network"));
-    render(<SchoolVerify />);
+    render(<SchoolVerify onDone={onDone} />);
     await toCode();
     await userEvent.keyboard("111111");
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -181,18 +185,19 @@ describe("School email step", () => {
   });
 
   it("Use another email goes back to the address, Change to the search", async () => {
-    render(<SchoolVerify />);
+    render(<SchoolVerify onDone={onDone} />);
     await toCode();
     await userEvent.click(
       screen.getByRole("button", { name: "Use another email" }),
     );
-    expect(
-      screen.getByRole("textbox", { name: "School email" }),
-    ).toBeInTheDocument();
+    // Going back keeps what was typed: one wrong letter needs no retyping.
+    expect(screen.getByRole("textbox", { name: "School email" })).toHaveValue(
+      "founder@rpi.edu",
+    );
     await userEvent.click(screen.getByRole("button", { name: "Change" }));
-    expect(
-      screen.getByRole("searchbox", { name: "School" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("searchbox", { name: "School" })).toHaveValue(
+      "rens",
+    );
   });
 
   it("Send a new code comes back after the wait and sends again", async () => {
@@ -202,7 +207,7 @@ describe("School email step", () => {
         email: "founder@rpi.edu",
         resend_after_seconds: 2,
       });
-      render(<SchoolVerify />);
+      render(<SchoolVerify onDone={onDone} />);
       await toCode();
       expect(
         screen.queryByRole("button", { name: "Send a new code" }),

@@ -535,9 +535,9 @@ describe("NotificationsPopover: reading notifications (#3929)", () => {
     pathname.value = "/events";
     renderDrawer();
 
-    // Events also shows what was suggested from this time last year (#3930).
+    // Events is the new look's Calendar since the flip (`seen-screens.ts`).
     expect(mockScreensSeen).toHaveBeenLastCalledWith(
-      ["events", "ai_suggestions"],
+      ["events", "tasks", "activity", "ai_suggestions"],
       { enabled: true },
     );
   });

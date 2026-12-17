@@ -226,6 +226,34 @@ describe("every old web address lands on a page of the new tree", () => {
     }
   });
 
+  // Every page the old app had on the day of the flip (#6460), frozen here
+  // because its files are gone: each is a map entry or a page of the new
+  // tree at the same address, so dropping an entry from either map fails
+  // rather than sending its bookmarks to the not-found page.
+  const OLD_APP_PAGES = [
+    "/", "/activity", "/affiliations", "/alumni", "/ask", "/backwork",
+    "/backwork/upload", "/billing", "/chapters", "/chat", "/chat-admin",
+    "/check-in", "/desktop-sign-in", "/discord-import", "/documents",
+    "/events", "/f/[slug]", "/geofences", "/join", "/meetings",
+    "/meetings/[id]", "/meetings/[id]/notes", "/meetings/[id]/transcript",
+    "/members", "/messages", "/no-access", "/photos", "/points",
+    "/preferences", "/profile", "/recruitment/confirm", "/reports", "/roles",
+    "/rush", "/service", "/settings", "/sign-in", "/sign-up",
+    "/start-council", "/study", "/tasks", "/welcome", "/whats-new",
+    "/withdraw",
+  ];
+  it("keeps every page the old app had (frozen at the flip)", () => {
+    expect(OLD_APP_PAGES).toHaveLength(44);
+    const mapped = new Set(ENTRIES.map(([route]) => route));
+    for (const route of OLD_APP_PAGES) {
+      if (route === "/") continue; // the proxy's own (`rootTarget`)
+      expect(
+        mapped.has(route) || served(route.replace(/\[(\w+)\]/g, "$1-1")),
+        `${route} has no map entry and no page of the new tree`,
+      ).toBe(true);
+    }
+  });
+
   // Two pages can't answer one address (`spec/ui/cutover.md` § The flip
   // PR, step 2): the old app's are gone.
   it("leaves no page of the old app's groups", () => {
@@ -310,6 +338,10 @@ describe("every old web address lands on a page of the new tree", () => {
     [
       "/preferences?section=apps&discord=pending&handshake=h",
       "/settings/linked-apps?section=apps&discord=pending&handshake=h",
+    ],
+    [
+      "/preferences?section=calendar&gcal=confirm&gcal_code=c&gcal_state=s",
+      "/settings/linked-apps?section=calendar&gcal=confirm&gcal_code=c&gcal_state=s",
     ],
     [
       "/preferences?section=account&linking=google",

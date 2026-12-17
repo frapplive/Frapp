@@ -191,6 +191,9 @@ export const WEB_FLIP_MAP = Object.freeze({
   "/preferences": redirect("/settings", {
     by: {
       "section=apps": PREFERENCES_RETURNS.apps,
+      // Settings → Calendar folded into Linked apps (#6032); a Google
+      // Calendar sign-in still names it on its way back.
+      "section=calendar": PREFERENCES_RETURNS.apps,
       "section=account": PREFERENCES_RETURNS.account,
     },
   }),
