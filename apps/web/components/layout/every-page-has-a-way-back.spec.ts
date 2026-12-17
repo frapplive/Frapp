@@ -140,6 +140,8 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
   // forward by signing in, and the email code and password have their own
   // Back to the ways in.
   "/x/sign-in": "Sign-in, before the app, with no shell around it.",
+  "/x/desktop-sign-in":
+    "The desktop app's sign-in hand-off in the browser, with no shell around it.",
 };
 
 const NEW_TREE_DIR = path.resolve(__dirname, "../../app/(frapp)");
