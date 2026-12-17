@@ -69,7 +69,9 @@ import {
   MUTE_FOR_A_WHILE_LABEL,
   SIDE_PANE_WORDS,
   moreLabel,
+  COMPOSER_CARD_WORDS,
 } from "@repo/validation";
+import { forgetCreateDrafts } from "@repo/hooks/create-drafts";
 import { closeAddress, consumeAddressParam } from "@/lib/address/address";
 import { resetChatDensityForTests } from "@/lib/chat/chat-density";
 import {
@@ -221,6 +223,7 @@ const page = vi.hoisted(() => ({
   toggleGif: vi.fn(),
   modules: {} as Record<string, boolean>,
   sendPoll: vi.fn(async () => ({ ok: true as const })),
+  sendCard: vi.fn(async () => ({ ok: true as const })),
   dispatchSlash: vi.fn(async (): Promise<DispatchResult> => ({ ok: true })),
   channels: [] as unknown[],
   timeline: null as null | {
@@ -516,6 +519,7 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     flag: page.flag,
     removePreview: page.removePreview,
     sendPoll: page.sendPoll,
+    sendCard: page.sendCard,
     dispatchSlash: page.dispatchSlash,
     postEvent: vi.fn(async () => ({ ok: true })),
     postTask: vi.fn(async () => ({ ok: true })),
@@ -820,6 +824,8 @@ beforeEach(() => {
   page.eventPane = null;
   page.modules = {};
   page.sendPoll.mockClear();
+  page.sendCard.mockClear();
+  forgetCreateDrafts();
   page.params = new URLSearchParams();
   page.push = vi.fn();
   page.replace = vi.fn();
@@ -2255,7 +2261,7 @@ describe("the plus's forms and Close poll (#6450 step 3c, #6804)", () => {
     ]);
   });
 
-  it("opens a form from the plus in the pane beside, and posts there", async () => {
+  it("opens a form from the plus in the pane beside, whose poll waits in the box until Send (#8187)", async () => {
     const user = userEvent.setup();
     render(<Conversation channel={CHANNEL} />);
     const create = page.composer!.create as ComposerCreate;
@@ -2276,17 +2282,51 @@ describe("the plus's forms and Close poll (#6450 step 3c, #6804)", () => {
       "pizza",
     );
     await user.click(
-      within(form).getByRole("button", { name: CREATE_CARD_WORDS.createPoll }),
+      within(form).getByRole("button", {
+        name: COMPOSER_CARD_WORDS.addToMessage,
+      }),
     );
-    expect(page.sendPoll).toHaveBeenCalledWith(
-      "c1",
-      expect.objectContaining({ content: "wings or pizza" }),
-    );
+    // Nothing is made yet: the poll waits in the box as a card.
+    expect(page.sendPoll).not.toHaveBeenCalled();
     await waitFor(() =>
       expect(
         screen.queryByRole("region", { name: CREATE_CARD_WORDS.pollTitle }),
       ).toBeNull(),
     );
+    const waiting = page.composer!.target as {
+      kind: string;
+      card: { kind: string; face: { title: string } };
+    };
+    expect(waiting.kind).toBe("card");
+    expect(waiting.card.face.title).toBe("wings or pizza");
+
+    // Its pencil opens the same form again, filled in, as Edit poll.
+    const card = page.composer!.card as {
+      onEdit: () => void;
+      onSend: (note: string, picks: unknown[]) => Promise<void>;
+    };
+    act(() => card.onEdit());
+    const edit = await screen.findByRole("region", {
+      name: COMPOSER_CARD_WORDS.editTitle.poll,
+    });
+    expect(
+      within(edit).getByRole("textbox", { name: CREATE_CARD_WORDS.question }),
+    ).toHaveValue("wings or pizza");
+    expect((page.composer!.card as { editing: boolean }).editing).toBe(true);
+    // Update stays grey until something changes.
+    expect(
+      within(edit).getByRole("button", { name: COMPOSER_CARD_WORDS.update }),
+    ).toHaveAttribute("aria-disabled", "true");
+
+    // Send makes it, with the words as its note, and the box lets it go.
+    await act(async () => {
+      await (page.composer!.card as typeof card).onSend("Vote by Friday", []);
+    });
+    expect(page.sendCard).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "poll" }),
+      { content: "Vote by Friday", mentionPicks: [] },
+    );
+    expect(page.composer!.target).toBeNull();
   });
 });
 

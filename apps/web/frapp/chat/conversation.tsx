@@ -181,7 +181,15 @@ import {
   useChannelAskStore,
   useDismissChannelTurn,
 } from "../ask/ask-in-channel";
-import { keepCreateDraft, useKeptCreateKinds } from "@repo/hooks/create-drafts";
+import {
+  keepCreateDraft,
+  useKeptCreateKinds,
+  useWaitingCard,
+} from "@repo/hooks/create-drafts";
+import {
+  gifComposerCard,
+  type ComposerCard,
+} from "@repo/chat-core/composer-card";
 import { announcementsChannelOf } from "@repo/hooks/chapter-chat-model";
 import type { DispatchResult } from "@repo/chat-core/dispatch";
 import { rosterResolver } from "@repo/chat-core/match-member";
@@ -374,6 +382,13 @@ export function Conversation({
   const setAsked = setAsking;
   const popout = useMemberPopout();
   const remembers = !narrow && !direct;
+  // The card waiting in the box (#8187): kept with this conversation's
+  // words while the member is elsewhere, shown when no reply, edit or
+  // forward holds the box.
+  const [waitingCard, setWaitingCard] = useWaitingCard<ComposerCard>(
+    viewerId,
+    channelId,
+  );
   const side = sidePaneFor({
     threadId: params.get(CHAT_THREAD_PARAM),
     threads,
@@ -384,6 +399,12 @@ export function Conversation({
     schedule: scheduling,
     channel: !direct,
   });
+  // The waiting card's own form is open again (Edit poll): only its form
+  // can open while a card waits, since the plus greys the rest.
+  const cardFormOpen =
+    waitingCard !== null &&
+    waitingCard.made &&
+    side?.kind === waitingCard.kind;
   const membersOpen = side?.kind === "members";
   const setMembers = (shown: boolean) =>
     remembers ? setMembersShown(shown) : setMembersHere(shown);
@@ -503,6 +524,8 @@ export function Conversation({
   );
 
   const [target, setTarget] = useState<ComposerTarget | null>(null);
+  const composerTarget: ComposerTarget | null =
+    target ?? (waitingCard ? { kind: "card", card: waitingCard } : null);
 
   // `@Frapp` from this conversation's composer (#4713, #7370): the question
   // is asked, not sent, and its answer is drawn here for this member alone,
@@ -1410,10 +1433,12 @@ export function Conversation({
       side?.kind === "event" ||
       side?.kind === "task" ? (
       <CreatePane
-        key={`${channelId}:${side.kind}:${seeded}`}
+        key={`${channelId}:${side.kind}:${seeded}:${cardFormOpen ? "edit" : "new"}`}
         kind={side.kind}
         channelId={channelId}
         viewerId={viewerId}
+        stage={(card) => setWaitingCard(card)}
+        editing={cardFormOpen ? waitingCard?.draft : undefined}
         posts={{
           poll: (poll) => chat.sendPoll(channelId, poll),
           event: (input) => chat.postEvent(channelId, input),
@@ -1746,10 +1771,41 @@ export function Conversation({
             }
             draft={chat.draft}
             onDraftChange={chat.setDraft}
-            target={target}
+            target={composerTarget}
             onCancelTarget={() =>
               target?.kind === "ask" ? cancelAskPost() : setTarget(null)
             }
+            card={{
+              editing: cardFormOpen,
+              onEdit: () => {
+                const kind = waitingCard?.kind;
+                if (
+                  waitingCard?.made &&
+                  (kind === "poll" || kind === "event" || kind === "task")
+                ) {
+                  if (side?.kind === "thread") closeThread();
+                  setAsked(kind);
+                }
+              },
+              onRemove: () => {
+                if (cardFormOpen) setAsked(null);
+                setWaitingCard(null);
+              },
+              onSend: async (note, mentionPicks) => {
+                if (!waitingCard) return;
+                const answer = await chat.sendCard(waitingCard, {
+                  content: note,
+                  mentionPicks,
+                });
+                if (!answer.ok) throw new Error(answer.error);
+                if ("warning" in answer && answer.warning) {
+                  toast({ line: answer.warning, lasting: true });
+                }
+                setWaitingCard(null);
+              },
+              // A GIF from the plus waits as a card, to go with words.
+              onStageGif: (gif) => setWaitingCard(gifComposerCard(gif)),
+            }}
             ask={composerAsk}
             askPost={askPost}
             onTyping={chat.emitTyping}

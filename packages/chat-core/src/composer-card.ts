@@ -303,7 +303,7 @@ export async function sendComposerCard(
   channelId: string,
   card: ComposerCard,
   note: CardNote | null,
-  gifSend: (gif: OutgoingGif, caption: string) => Promise<void>,
+  gifSend: (gif: OutgoingGif, caption: string) => Promise<unknown>,
 ): Promise<Answer> {
   const words = note?.content.trim() ? note : undefined;
   const { send } = card;

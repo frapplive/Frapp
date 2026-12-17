@@ -978,8 +978,9 @@ export function Composer({
   const sendGif = (gif: Parameters<typeof gifToSend>[0]) => {
     const picked = gifToSend(gif, gifs.provider);
     // In a channel's own box a GIF waits as a card, to go with words.
-    if (card?.onStageGif && target === null) card.onStageGif(picked);
-    else onSendGif?.(picked);
+    if (card?.onStageGif && (target === null || cardWaiting?.kind === "gif")) {
+      card.onStageGif(picked);
+    } else onSendGif?.(picked);
     setSaid(null);
     requestAnimationFrame(() => field.current?.focus());
   };
@@ -1213,7 +1214,10 @@ export function Composer({
           editing={card?.editing ?? false}
           sending={saving}
           warn={card?.warn ?? null}
-          onEdit={() => card?.onEdit()}
+          onEdit={() =>
+            // Change GIF picks another in place of this one.
+            cardWaiting.kind === "gif" ? setPickingGif(true) : card?.onEdit()
+          }
           onRemove={() => {
             setCardFailed(null);
             card?.onRemove();
