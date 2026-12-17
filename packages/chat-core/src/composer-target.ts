@@ -1,3 +1,5 @@
+import { composerCardKey, type ComposerCard } from "./composer-card";
+
 /**
  * What waits above a composer's field in the new chat, on web and on the
  * phone alike (#6990), so the two can't drift: a message being replied to,
@@ -31,7 +33,13 @@ export type ComposerTarget =
    * the question, and the answer's one line. What not everyone here can
    * open is the post's to say (`useAskPostStage`), not the strip's.
    */
-  | { kind: "ask"; turnId: string; question: string; text: string };
+  | { kind: "ask"; turnId: string; question: string; text: string }
+  /**
+   * A card waiting inside the box until Send (#8187): a poll, task, event
+   * or GIF the plus made, or a task, event or document sent here from its
+   * own menu. Drawn inside the box, over the words, never as a strip above.
+   */
+  | { kind: "card"; card: ComposerCard };
 
 /**
  * What waits, as one key: a strip opening, or one waiting changing, is a new
@@ -45,6 +53,8 @@ export function composerTargetKey(target: ComposerTarget | null): string {
       return `minutes:${target.meetingId}`;
     case "ask":
       return `ask:${target.turnId}`;
+    case "card":
+      return `card:${composerCardKey(target.card)}`;
     default:
       return `${target.kind}:${target.messageId}`;
   }

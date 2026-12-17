@@ -242,6 +242,53 @@ export const CHAT_CARD_WORDS = {
   retry: "Try again",
 } as const;
 
+/**
+ * A card waiting inside the composer's box until Send (#8187): a poll, task,
+ * event or GIF the plus made, or a task, event, minutes or document sent
+ * here from its own menu. Its buttons name the thing (hover words, 2 to 4
+ * words); its form says Update once it is open again.
+ */
+export const COMPOSER_CARD_WORDS = {
+  /** What each card is called on its buttons: "Edit poll", "Remove GIF". */
+  thing: {
+    poll: "poll",
+    task: "task",
+    event: "event",
+    gif: "GIF",
+    document: "document",
+    minutes: "minutes",
+  },
+  edit: (thing: string) => `Edit ${thing}`,
+  remove: (thing: string) => `Remove ${thing}`,
+  open: (thing: string) => `Open ${thing}`,
+  /** A GIF's pencil picks another. */
+  changeGif: "Change GIF",
+  /** The field's placeholder while a card waits. */
+  placeholder: "Add a message",
+  /** The plus form's main button: it adds to the message, makes nothing yet. */
+  addToMessage: "Add to message",
+  /** The same form, opened again from the card. */
+  update: "Update",
+  editTitle: {
+    poll: "Edit poll",
+    task: "Edit task",
+    event: "Edit event",
+  },
+  /** Send, greyed while the card's form is open. */
+  stillEditing: "Still editing",
+  /** A shared document: how many here can't open it. */
+  cantOpen: (count: number, of: number) => `${count} of ${of} here can't open this`,
+  document: "Document",
+  minutes: "Minutes",
+  /** A document card for a reader who can't open it: no name, no folder. */
+  privateDocument: "Private document",
+  noAccess: "You don't have access",
+  /** The row beside Copy link on every Frapp item (#8187). */
+  sendInChat: "Send in chat",
+  /** A card that can't wait here (the member can't post in the chat picked). */
+  unavailable: "You can't send that here.",
+} as const;
+
 /** The emoji picker, for a reaction or the composer. */
 export const CHAT_PICKER_WORDS = {
   emoji: "Emoji",

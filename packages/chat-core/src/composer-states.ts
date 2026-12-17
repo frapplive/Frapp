@@ -6,7 +6,9 @@ import {
   type ComposerShape,
   type SendPress,
 } from "./composer-model";
+import type { ComposerCard } from "./composer-card";
 import type { ComposerTarget } from "./composer-target";
+import { buildPollMessage } from "./polls";
 
 /**
  * The composer's state contract (#7626, layer 1 of the drift check; Paul
@@ -63,6 +65,8 @@ export type ComposerState = {
     parts: readonly ComposerPart[];
     /** The photos waiting sit in a row at the top of the box. */
     uploads?: true;
+    /** A card waits inside the box, over the words. */
+    card?: true;
     /** The box's parts start to end on each surface (stacked: the field first). */
     box: Record<ComposerSurface, readonly ComposerBoxPart[]>;
     /** The phone's shape; web's is always one row. */
@@ -101,6 +105,9 @@ export const COMPOSER_STATE_WORDS = {
   askQuestion: "When is formal?",
   hold: "You're offline. This reply sends when you're back.",
   needs: "Recipient needed",
+  cardType: "Poll",
+  cardOptions: ["Friday", "Saturday"],
+  cardMeta: "Closes Friday at 5 PM",
 } as const;
 
 const W = COMPOSER_STATE_WORDS;
@@ -144,9 +151,36 @@ export function composerStateTarget(
         question: W.askQuestion,
         text: W.forwardLine,
       };
+    case "card":
+      return { kind: "card", card: composerStateCard() };
     case null:
       return null;
   }
+}
+
+/**
+ * The card a "card" state holds: a poll made from the plus menu, waiting
+ * in the box until Send. Built literally so both shells draw the same face.
+ */
+export function composerStateCard(): ComposerCard {
+  let id = 0;
+  const message = buildPollMessage(
+    { question: W.askQuestion, options: [...W.cardOptions], closesAt: null },
+    () => `o${++id}`,
+  );
+  return {
+    kind: "poll",
+    made: true,
+    recordId: null,
+    face: {
+      type: W.cardType,
+      title: W.askQuestion,
+      options: [...W.cardOptions],
+      multiple: false,
+      meta: W.cardMeta,
+    },
+    send: { via: "poll", message },
+  };
 }
 
 /**
@@ -155,7 +189,7 @@ export function composerStateTarget(
  */
 export function composerStateSends(
   kind: ComposerInput["target"],
-): "save" | "forward" | "minutes" | "post" | "send" {
+): "save" | "forward" | "minutes" | "post" | "card" | "send" {
   return kind === "edit"
     ? "save"
     : kind === "forward"
@@ -164,7 +198,9 @@ export function composerStateSends(
         ? "minutes"
         : kind === "ask"
           ? "post"
-          : "send";
+          : kind === "card"
+            ? "card"
+            : "send";
 }
 
 function state(
@@ -310,6 +346,55 @@ export const COMPOSER_STATES: readonly ComposerState[] = [
       shape: "stacked",
       send: "ready",
       press: "send",
+      glyph: "send",
+    },
+  ),
+  state(
+    "card waiting",
+    { target: "card" },
+    {
+      parts: ["box"],
+      card: true,
+      box: {
+        web: ["plus", "field", "send"],
+        phone: ["field", "plus", "mic", "send"],
+      },
+      shape: "stacked",
+      send: "ready",
+      press: "send",
+      glyph: "send",
+    },
+  ),
+  state(
+    "card waiting with a note",
+    { target: "card", text: W.typed },
+    {
+      parts: ["box"],
+      card: true,
+      box: {
+        web: ["plus", "field", "send"],
+        phone: ["field", "plus", "mic", "send"],
+      },
+      shape: "stacked",
+      send: "ready",
+      press: "send",
+      glyph: "send",
+    },
+  ),
+  // Its form is open again to change it: Send waits for Update.
+  state(
+    "card being edited",
+    { target: "card", text: W.typed, cardEditing: true },
+    {
+      parts: ["box"],
+      card: true,
+      box: {
+        web: ["plus", "field", "send"],
+        phone: ["field", "plus", "mic", "send"],
+      },
+      shape: "stacked",
+      send: "off",
+      press: "say",
       glyph: "send",
     },
   ),

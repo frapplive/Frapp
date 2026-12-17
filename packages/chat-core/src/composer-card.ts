@@ -1,0 +1,334 @@
+import { formatEndsLabel } from "@repo/formatting";
+import { CHAT_CARD_WORDS, COMPOSER_CARD_WORDS } from "@repo/validation";
+import { cardFacts, pollCardType, taskCardFacts } from "./card-lines";
+import {
+  postEvent,
+  postTask,
+  sendDocument,
+  shareEvent,
+  shareTask,
+  type CardNote,
+  type DispatchResult,
+  type EventInput,
+  type TaskInput,
+} from "./dispatch";
+import { postPoll } from "./dispatch";
+import type { ChatActionContext } from "./chat-client";
+import type { PollPayload } from "./polls";
+import type { OutgoingGif } from "./types";
+
+/**
+ * One card waiting inside the composer's box until Send (#8187,
+ * `spec/behavior/chat/README.md` § Cards in the composer): a poll, task,
+ * event or GIF the plus made, created only when Send goes, or an existing
+ * task, event or document sent here from its own menu. One per message:
+ * while one waits the plus adds nothing else, and the words go with it as
+ * its note. Removing it leaves nothing behind.
+ *
+ * Its face is what the shells draw, on web and the phone alike: the card's
+ * real face, not a one-line strip, so what will be posted is what waits.
+ */
+export type ComposerCardKind =
+  "poll" | "task" | "event" | "gif" | "document";
+
+/** What a waiting card shows. */
+export type ComposerCardFace = {
+  /** The type line: "Poll", "Poll · Pick any", "Event · Brotherhood", "Task". */
+  type: string;
+  /** The question, the name, the title; empty for a GIF. */
+  title: string;
+  /** Facts on one line: when, where, who, what it asks. */
+  meta: string;
+  /** An event's committee colour, on the card's edge. */
+  colour?: string | null;
+  /** A poll's options, each drawn with its mark. */
+  options?: readonly string[];
+  /** A poll that takes more than one pick draws square marks. */
+  multiple?: boolean;
+  /** A GIF's picture. */
+  picture?: { url: string; width: number; height: number; title: string };
+  /** A document's mark, in place of a type colour. */
+  mark?: "document";
+};
+
+/** How a waiting card goes out when Send is pressed. */
+export type ComposerCardSend =
+  | { via: "poll"; message: { content: string; payload: PollPayload } }
+  | { via: "task"; input: TaskInput }
+  | { via: "event"; input: EventInput }
+  | { via: "gif"; gif: OutgoingGif }
+  | { via: "shareTask"; taskId: string }
+  | { via: "shareEvent"; eventId: string }
+  | { via: "document"; documentId: string };
+
+export type ComposerCard = {
+  kind: ComposerCardKind;
+  /**
+   * Made on Send, from the plus's form: its pencil reopens that form,
+   * filled in. An existing thing sent from its own menu is opened instead.
+   */
+  made: boolean;
+  /** The record a shared card sends; `null` for one made on Send. */
+  recordId: string | null;
+  face: ComposerCardFace;
+  send: ComposerCardSend;
+};
+
+/** One key per waiting card: a new card, or an Update, is a new key. */
+export function composerCardKey(card: ComposerCard): string {
+  const { send } = card;
+  switch (send.via) {
+    case "poll":
+      return `poll:${JSON.stringify([
+        send.message.payload.question,
+        send.message.payload.options.map((option) => option.label),
+        send.message.payload.closes_at,
+        send.message.payload.choice_mode ?? "single",
+      ])}`;
+    case "task":
+      return `task:${send.input.title}:${send.input.assignee_id}`;
+    case "event":
+      return `event:${send.input.name}:${send.input.start_time}`;
+    case "gif":
+      return `gif:${send.gif.id}`;
+    case "shareTask":
+      return `shareTask:${send.taskId}`;
+    case "shareEvent":
+      return `shareEvent:${send.eventId}`;
+    case "document":
+      return `document:${send.documentId}`;
+  }
+}
+
+/** The thing's name on the card's buttons: "poll", "GIF". */
+export function composerCardThing(card: Pick<ComposerCard, "kind">): string {
+  return COMPOSER_CARD_WORDS.thing[card.kind];
+}
+
+/** The pencil's words: "Edit poll", "Change GIF", or Open for a shared card. */
+export function composerCardEditLabel(
+  card: Pick<ComposerCard, "kind" | "made">,
+): string {
+  if (card.kind === "gif") return COMPOSER_CARD_WORDS.changeGif;
+  const thing = composerCardThing(card);
+  return card.made
+    ? COMPOSER_CARD_WORDS.edit(thing)
+    : COMPOSER_CARD_WORDS.open(thing);
+}
+
+/** A poll the New poll form built, waiting to be posted. */
+export function pollComposerCard(
+  message: { content: string; payload: PollPayload },
+  now: Date,
+): ComposerCard {
+  const { payload } = message;
+  return {
+    kind: "poll",
+    made: true,
+    recordId: null,
+    face: {
+      type: pollCardType(payload, now.getTime()),
+      title: payload.question,
+      options: payload.options.map((option) => option.label),
+      multiple: payload.choice_mode === "multi",
+      meta: payload.closes_at
+        ? (formatEndsLabel("Closes", payload.closes_at, now) ??
+          CHAT_CARD_WORDS.noEndDate)
+        : CHAT_CARD_WORDS.noEndDate,
+    },
+    send: { via: "poll", message },
+  };
+}
+
+/** A task the New task form built, waiting to be given. */
+export function taskComposerCard(
+  input: TaskInput,
+  shown: {
+    /** "For Devin Okafor", from `CHAT_CARD_WORDS.assignedTo`. */
+    who: string;
+    /** The due line as the task's status words it, or `null`. */
+    due: string | null;
+  },
+): ComposerCard {
+  return {
+    kind: "task",
+    made: true,
+    recordId: null,
+    face: {
+      type: CHAT_CARD_WORDS.task,
+      title: input.title,
+      meta: cardFacts(
+        shown.who,
+        taskCardFacts({
+          due: shown.due,
+          proofKind: input.proof_kind ?? null,
+          points: input.point_reward ?? 0,
+        }),
+      ),
+    },
+    send: { via: "task", input },
+  };
+}
+
+/** An event the New event form built, waiting to be put on the calendar. */
+export function eventComposerCard(
+  input: EventInput,
+  shown: {
+    /** "Event · Brotherhood" (`eventCardType`). */
+    type: string;
+    /** When, where and points, as the event's card says them. */
+    facts: string;
+    colour: string | null;
+  },
+): ComposerCard {
+  return {
+    kind: "event",
+    made: true,
+    recordId: null,
+    face: {
+      type: shown.type,
+      title: input.name,
+      meta: shown.facts,
+      colour: shown.colour,
+    },
+    send: { via: "event", input },
+  };
+}
+
+/** A GIF picked from the plus, waiting like a photo. */
+export function gifComposerCard(gif: OutgoingGif): ComposerCard {
+  return {
+    kind: "gif",
+    made: true,
+    recordId: null,
+    face: {
+      type: "",
+      title: "",
+      meta: "",
+      picture: {
+        url: gif.url,
+        width: gif.width,
+        height: gif.height,
+        title: gif.title,
+      },
+    },
+    send: { via: "gif", gif },
+  };
+}
+
+/** An existing task, sent here from its own menu. */
+export function sharedTaskComposerCard(
+  taskId: string,
+  face: Omit<ComposerCardFace, "type">,
+): ComposerCard {
+  return {
+    kind: "task",
+    made: false,
+    recordId: taskId,
+    face: { ...face, type: CHAT_CARD_WORDS.task },
+    send: { via: "shareTask", taskId },
+  };
+}
+
+/** An existing event, sent here from its own menu. */
+export function sharedEventComposerCard(
+  eventId: string,
+  face: ComposerCardFace,
+): ComposerCard {
+  return {
+    kind: "event",
+    made: false,
+    recordId: eventId,
+    face,
+    send: { via: "shareEvent", eventId },
+  };
+}
+
+/** A document, sent here from its own menu. Access is never widened. */
+export function documentComposerCard(
+  documentId: string,
+  shown: { name: string; meta: string },
+): ComposerCard {
+  return {
+    kind: "document",
+    made: false,
+    recordId: documentId,
+    face: {
+      type: COMPOSER_CARD_WORDS.document,
+      title: shown.name,
+      meta: shown.meta,
+      mark: "document",
+    },
+    send: { via: "document", documentId },
+  };
+}
+
+/**
+ * A poll's message with the member's words as its note (#8187): the note
+ * goes in `content`, said by `content_is_label: false`, and the question
+ * stays in the payload. With no note the poll is posted as it always was.
+ */
+export function pollMessageWithNote(
+  message: { content: string; payload: PollPayload },
+  note: string,
+): { content: string; payload: PollPayload } {
+  const words = note.trim();
+  if (!words) return message;
+  return {
+    content: words,
+    payload: { ...message.payload, content_is_label: false } as PollPayload,
+  };
+}
+
+/** What a send through the outbox answers, read as a dispatch's answer. */
+type Answer = DispatchResult | { ok: true; warning?: string } | {
+  ok: false;
+  error: string;
+  cause?: unknown;
+};
+
+/**
+ * Sends a waiting card with the member's words (#8187): made on Send for a
+ * poll, task, event or GIF; posted as a card for what already exists. One
+ * write per kind, through the same writes the plus and the share routes
+ * use. Never rejects: read the answer as `createFormOutcome` reads a form's.
+ */
+export async function sendComposerCard(
+  ctx: ChatActionContext,
+  channelId: string,
+  card: ComposerCard,
+  note: CardNote | null,
+  gifSend: (gif: OutgoingGif, caption: string) => Promise<void>,
+): Promise<Answer> {
+  const words = note?.content.trim() ? note : undefined;
+  const { send } = card;
+  switch (send.via) {
+    case "poll":
+      return postPoll(
+        ctx,
+        channelId,
+        pollMessageWithNote(send.message, words?.content ?? ""),
+      );
+    case "task":
+      return postTask(ctx, channelId, send.input, words);
+    case "event":
+      return postEvent(ctx, channelId, send.input, words);
+    case "gif":
+      try {
+        await gifSend(send.gif, words?.content ?? "");
+        return { ok: true };
+      } catch (cause) {
+        return {
+          ok: false,
+          error: cause instanceof Error ? cause.message : "",
+          cause,
+        };
+      }
+    case "shareTask":
+      return shareTask(ctx, channelId, send.taskId, words);
+    case "shareEvent":
+      return shareEvent(ctx, channelId, send.eventId, words);
+    case "document":
+      return sendDocument(ctx, channelId, send.documentId, words);
+  }
+}

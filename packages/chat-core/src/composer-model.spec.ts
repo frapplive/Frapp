@@ -17,6 +17,7 @@ describe.each(["web", "phone"] as const satisfies readonly ComposerSurface[])(
         const model = composerModel(inputFor(s, surface));
         expect(model.parts).toEqual(s.expect.parts);
         expect(model.uploads).toBe(s.expect.uploads ?? false);
+        expect(model.card).toBe(s.expect.card ?? false);
         expect(model.box).toEqual(s.expect.box[surface]);
         expect(model.shape).toBe(surface === "web" ? "row" : s.expect.shape);
         expect(model.send.state).toBe(s.expect.send);
