@@ -67,4 +67,32 @@ describe("the phone WhoFinder's lines", () => {
     act(() => sam.props.onPress());
     expect(onToggle).toHaveBeenCalledWith(CHOICES[1], true);
   });
+
+  it("draws the Everyone line like the others, with the chapter's mark", () => {
+    const onToggle = vi.fn();
+    act(() => {
+      tree = create(
+        <WhoFinder
+          label="Who"
+          choices={CHOICES}
+          loading={false}
+          picked={() => false}
+          onToggle={() => undefined}
+          everyone={{ label: "Everyone invited", on: true, onToggle }}
+        />,
+      );
+    });
+    const everyone = tree!.root.find(
+      (node) =>
+        node.props.accessibilityRole === "checkbox" &&
+        typeof node.props.onPress === "function" &&
+        node.props.accessibilityLabel === "Everyone invited",
+    );
+    expect(everyone.props.accessibilityState).toEqual({ checked: true });
+    expect(
+      everyone.findAll((node) => node.props.symbol === "everyone").length,
+    ).toBeGreaterThan(0);
+    act(() => everyone.props.onPress());
+    expect(onToggle).toHaveBeenCalledWith(false);
+  });
 });

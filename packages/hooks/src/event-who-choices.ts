@@ -75,6 +75,31 @@ export type WhoChoice =
       look?: WhoLook;
     };
 
+/** A line's second line: a set's reach, or a person's title. */
+export function whoChoiceDetail(choice: WhoChoice): string | null {
+  return choice.kind === "role"
+    ? (choice.detail ?? null)
+    : (choice.look?.title ?? null);
+}
+
+/**
+ * The symbol a set's line leads with, on web and the phone alike: the
+ * chapter's (or Everyone invited's) mark, a tier's, or people for a role or
+ * a class.
+ */
+export function whoChoiceSymbol(
+  choice: Extract<WhoChoice, { kind: "role" }>,
+): "everyone" | "tier" | "people" {
+  switch (choice.mark ?? "role") {
+    case "chapter":
+      return "everyone";
+    case "tier":
+      return "tier";
+    default:
+      return "people";
+  }
+}
+
 /** The person lines with their looks (pure, for the specs). */
 export function withWhoLooks(
   choices: readonly WhoChoice[],
@@ -131,7 +156,14 @@ export function whoChoicesMatching(
 ): WhoChoice[] {
   const typed = query.trim();
   if (!typed) return [...choices];
-  return choices.filter((choice) => matchesWordStarts(choice.name, typed));
+  // A person is found by their title too ("treas"), since their line shows it.
+  return choices.filter(
+    (choice) =>
+      matchesWordStarts(choice.name, typed) ||
+      (choice.kind === "person" &&
+        !!choice.look?.title &&
+        matchesWordStarts(choice.look.title, typed)),
+  );
 }
 
 /** The finder's lines, from the reads (pure, for the specs). */

@@ -39,6 +39,7 @@ import {
 } from "./use-user";
 import { type MemberAvatarTint } from "./member-avatar-color";
 import { useMemberAvatarPaint } from "./member-avatar-paint";
+import { memberTitle } from "./dm-search";
 
 /**
  * One member row as `GET /v1/members` and `GET /v1/members/search` serve it.
@@ -379,7 +380,7 @@ export function useMemberDisplayNames(): MemberDisplayNames {
   const titleById = useMemo(
     () =>
       new Map(
-        (rows ?? []).map((row) => [row.user_id, row.title?.trim() || null]),
+        (rows ?? []).map((row) => [row.user_id, memberTitle(row)]),
       ),
     [rows],
   );

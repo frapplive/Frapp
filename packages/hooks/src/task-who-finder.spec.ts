@@ -20,7 +20,12 @@ import {
   type TaskPickedWho,
 } from "./task-who-finder";
 import { taskFormDraftFrom } from "@repo/chat-core/task-form";
-import { withWhoLooks } from "./event-who-choices";
+import {
+  whoChoiceDetail,
+  whoChoiceSymbol,
+  whoChoicesMatching,
+  withWhoLooks,
+} from "./event-who-choices";
 import { buildWhoDirectory, EVERYONE_IN_CHAPTER } from "./task-who-picker";
 
 /**
@@ -268,5 +273,33 @@ describe("withWhoLooks", () => {
     const sam = lines.find((line) => line.id === "u-sam");
     expect(sam).toMatchObject({ look: { color: "#EF4444", title: "Treasurer" } });
     expect(lines.find((line) => line.id === "rush")).not.toHaveProperty("look");
+  });
+});
+
+describe("a line's words and mark, and finding by title", () => {
+  const lines = withWhoLooks(taskWhoChoicesOf(directory), (userId) => ({
+    src: null,
+    tint: null,
+    color: null,
+    title: userId === "u-sam" ? "Treasurer" : null,
+  }));
+
+  it("reads a set's reach or a person's title, and a set's symbol", () => {
+    const of = (id: string) => lines.find((line) => line.id === id)!;
+    expect(whoChoiceDetail(of("u-sam"))).toBe("Treasurer");
+    expect(whoChoiceDetail(of("u-alex"))).toBeNull();
+    expect(whoChoiceDetail(of("rush"))).toBe("1 person");
+    const symbol = (id: string) =>
+      whoChoiceSymbol(of(id) as Extract<(typeof lines)[number], { kind: "role" }>);
+    expect(symbol("chapter")).toBe("everyone");
+    expect(symbol("tier:t-exec")).toBe("tier");
+    expect(symbol("rush")).toBe("people");
+    expect(symbol("group:g-fall")).toBe("people");
+    expect(whoChoiceSymbol(TASK_PICKED_INVITED as never)).toBe("everyone");
+  });
+
+  it("finds a person by their title as well as their name", () => {
+    const ids = whoChoicesMatching(lines, "treas").map((line) => line.id);
+    expect(ids).toEqual(["treasurer", "u-sam"]);
   });
 });

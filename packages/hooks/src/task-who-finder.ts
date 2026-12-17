@@ -393,6 +393,7 @@ export const TASK_PICKED_INVITED: WhoChoice = {
   kind: "role",
   id: ACTION_ITEM_INVITED_ID,
   name: MINUTES_DRAFT_COPY.everyoneInvited,
+  mark: "chapter",
 };
 
 /** What a line of the chip's finder picks: Everyone invited, a set, or a person. */

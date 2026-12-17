@@ -3,11 +3,12 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { selectionHaptic } from "@/lib/haptics";
 import {
   WHO_FINDER_WORDS,
+  whoChoiceDetail,
+  whoChoiceSymbol,
   whoChoicesMatching,
   type WhoChoice,
 } from "@repo/hooks/event-who-choices";
 import { color, opacity, radius, size, space, text } from "../theme";
-import { Checkbox } from "../ui/checkbox";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
 import { EmptyLine } from "../ui/states";
@@ -80,9 +81,16 @@ export function WhoFinder({
         onChange={setQuery}
       />
       {everyone && !query.trim() ? (
-        <Checkbox checked={everyone.on} onCheckedChange={everyone.onToggle}>
-          {everyone.label}
-        </Checkbox>
+        <WhoLine
+          choice={{
+            kind: "role",
+            id: "everyone",
+            name: everyone.label,
+            mark: "chapter",
+          }}
+          on={everyone.on}
+          onPress={everyone.onToggle}
+        />
       ) : null}
       {loading && choices.length === 0 ? (
         <EmptyLine line={WHO_FINDER_WORDS.loading} />
@@ -136,8 +144,7 @@ function WhoLine({
   onPress: (on: boolean) => void;
 }) {
   const look = choice.kind === "person" ? choice.look : undefined;
-  const detail = choice.kind === "role" ? choice.detail : look?.title;
-  const mark = choice.kind === "role" ? (choice.mark ?? "role") : null;
+  const detail = whoChoiceDetail(choice);
   return (
     <Pressable
       accessibilityRole="checkbox"
@@ -166,9 +173,7 @@ function WhoLine({
           name={choice.name}
           shape="thing"
           size="base"
-          symbol={
-            mark === "chapter" ? "everyone" : mark === "tier" ? "tier" : "people"
-          }
+          symbol={whoChoiceSymbol(choice)}
           // A role's own colour, as its chip and the `@` list wear it.
           symbolTint={choice.color ?? null}
         />

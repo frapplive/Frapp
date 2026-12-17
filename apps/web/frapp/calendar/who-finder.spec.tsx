@@ -61,9 +61,10 @@ describe("WhoFinder's lines", () => {
     render(<Harness />);
     const sam = screen.getByRole("checkbox", { name: /Sam Lee/ });
     expect(sam.textContent).toContain("Treasurer");
-    expect(
-      (sam.querySelector("span.fr\\:font-medium") as HTMLElement).style.color,
-    ).toBe("rgb(239, 68, 68)");
+    const name = Array.from(sam.querySelectorAll("span")).find(
+      (span) => span.textContent === "Sam Lee",
+    ) as HTMLElement;
+    expect(name.style.color).toBe("rgb(239, 68, 68)");
     expect(
       screen.getByRole("checkbox", { name: /Rush Chair/ }).textContent,
     ).toContain("3 people");
@@ -93,19 +94,33 @@ describe("WhoFinder's lines", () => {
     expect(document.querySelector("output")?.textContent).toBe("u-sam,u-maya");
   });
 
-  it("walks the lines with the arrows", async () => {
+  it("lights the line Enter will take, and moves the light with the arrows", async () => {
     render(<Harness />);
     const search = screen.getByRole("searchbox", { name: "Find a name or a role" });
-    await userEvent.click(search);
+    const lit = () =>
+      document.getElementById(search.getAttribute("aria-activedescendant") ?? "");
+    await userEvent.type(search, "s");
+    // The first match is lit before Enter takes it.
+    expect(lit()).toBe(screen.getByRole("checkbox", { name: /Sam Lee/ }));
+    await userEvent.clear(search);
+    expect(search.getAttribute("aria-activedescendant")).toBeNull();
     await userEvent.keyboard("{ArrowDown}");
-    expect(document.activeElement).toBe(
-      screen.getByRole("checkbox", { name: /Rush Chair/ }),
-    );
-    await userEvent.keyboard("{ArrowDown}");
-    expect(document.activeElement).toBe(
-      screen.getByRole("checkbox", { name: /Sam Lee/ }),
-    );
-    await userEvent.keyboard("{ArrowUp}{ArrowUp}");
+    expect(lit()).toBe(screen.getByRole("checkbox", { name: /Rush Chair/ }));
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
+    expect(lit()).toBe(screen.getByRole("checkbox", { name: /Maya Kim/ }));
+    await userEvent.keyboard("{ArrowUp}{Enter}");
+    expect(document.querySelector("output")?.textContent).toBe("u-sam");
+    // The focus never left the search.
     expect(document.activeElement).toBe(search);
+  });
+
+  it("finds a person by their title", async () => {
+    render(<Harness />);
+    await userEvent.type(
+      screen.getByRole("searchbox", { name: "Find a name or a role" }),
+      "treas",
+    );
+    expect(screen.getByRole("checkbox", { name: /Sam Lee/ })).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: /Maya Kim/ })).toBeNull();
   });
 });

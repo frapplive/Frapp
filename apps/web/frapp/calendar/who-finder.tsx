@@ -1,13 +1,10 @@
 "use client";
 
-import {
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   WHO_FINDER_WORDS,
+  whoChoiceDetail,
+  whoChoiceSymbol,
   whoChoicesMatching,
   type WhoChoice,
 } from "@repo/hooks/event-who-choices";
@@ -15,8 +12,9 @@ import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
-import { FOCUS_CLASS } from "../ui/focus";
+import { MENU_ITEM_CLASS } from "../ui/menu";
 import { Popover } from "../ui/popover";
+import { scrollWithin } from "../ui/scroll-within";
 import { EmptyLine } from "../ui/states";
 import { S } from "../ui/symbol";
 
@@ -35,8 +33,9 @@ import { S } from "../ui/symbol";
  * colour with their title, as a chat row draws them; a set's mark in its
  * role's colour, as the `@` list draws it. The whole line is the press, and
  * a check at its end says it is picked, as Linear's and Slack's people
- * pickers read. Enter in the search picks the first line found and clears
- * the search for the next name; the arrows walk the lines.
+ * pickers read. The focus stays in the search: the line Enter will take is
+ * lit (the first match while there is a search), Up and Down move the
+ * light, and Enter takes it and clears the search for the next name.
  */
 export function WhoFinder({
   trigger,
@@ -77,41 +76,53 @@ export function WhoFinder({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const [query, setQuery] = useState("");
-  const list = useRef<HTMLUListElement>(null);
+  const listId = useId();
+  // The line Enter takes, lit so it is seen before it is taken: the first
+  // match while there is a search, or wherever the arrows put it.
+  const [moved, setMoved] = useState<number | null>(null);
   const found = whoChoicesMatching(choices, query);
-  const lines = () =>
-    Array.from(
-      list.current?.querySelectorAll<HTMLButtonElement>("[data-who-line]") ??
-        [],
-    );
-  // Enter picks the first line found and clears the search, so the next
-  // name is a few more letters; Down moves into the lines.
-  const keys = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Enter" && query.trim()) {
-      event.preventDefault();
-      const first = found[0];
-      if (first && !picked(first)) onToggle(first, true);
-      setQuery("");
-    } else if (event.key === "ArrowDown") {
-      event.preventDefault();
-      lines()[0]?.focus();
-    }
+  const active =
+    found.length === 0
+      ? null
+      : moved !== null
+        ? Math.min(moved, found.length - 1)
+        : query.trim()
+          ? 0
+          : null;
+  const lineId = (index: number) => `${listId}-${index}`;
+  const typed = (next: string) => {
+    setQuery(next);
+    setMoved(null);
   };
-  // Up and Down walk the lines; Up from the first goes back to the search.
-  const walk = (event: KeyboardEvent<HTMLUListElement>) => {
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    event.preventDefault();
-    const all = lines();
-    const at = all.findIndex((line) => line === document.activeElement);
-    const next = at + (event.key === "ArrowDown" ? 1 : -1);
-    if (next < 0) {
-      list.current
-        ?.closest("[data-who-finder]")
-        ?.querySelector<HTMLInputElement>("input")
-        ?.focus();
-      return;
+  // Enter takes the lit line and, after a search, clears it for the next
+  // name; Up and Down move the light. The focus stays in the search.
+  const keys = (event: KeyboardEvent<HTMLInputElement>) => {
+    // An input method's Enter finishes the word; it picks nothing.
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === "Enter" && active !== null) {
+      event.preventDefault();
+      const line = found[active]!;
+      onToggle(line, !picked(line));
+      if (query.trim()) typed("");
+    } else if (
+      (event.key === "ArrowDown" || event.key === "ArrowUp") &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey &&
+      found.length > 0
+    ) {
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      const next =
+        active === null
+          ? step > 0
+            ? 0
+            : found.length - 1
+          : Math.max(0, Math.min(found.length - 1, active + step));
+      setMoved(next);
+      scrollWithin(document.getElementById(lineId(next)));
     }
-    all[Math.min(next, all.length - 1)]?.focus();
   };
   const search =
     words?.search ??
@@ -125,7 +136,7 @@ export function WhoFinder({
       onOpenChange={(next) => {
         setOpen(next);
         if (!next) {
-          setQuery("");
+          typed("");
           onDismiss?.();
         }
       }}
@@ -142,8 +153,10 @@ export function WhoFinder({
           label={search}
           placeholder={search}
           value={query}
-          onChange={setQuery}
+          onChange={typed}
           onKeyDown={keys}
+          controls={listId}
+          activeDescendant={active !== null ? lineId(active) : undefined}
         />
         {loading && choices.length === 0 ? (
           <EmptyLine>{WHO_FINDER_WORDS.loading}</EmptyLine>
@@ -151,9 +164,8 @@ export function WhoFinder({
           <EmptyLine>{none}</EmptyLine>
         ) : (
           <ul
-            ref={list}
+            id={listId}
             aria-label={label}
-            onKeyDown={walk}
             className="fr:m-0 fr:flex fr:max-h-popover fr:min-h-0 fr:shrink fr:list-none fr:flex-col fr:gap-0.5 fr:overflow-y-auto fr:p-0"
           >
             {found.map((choice, index) => {
@@ -176,8 +188,10 @@ export function WhoFinder({
                     </p>
                   ) : null}
                   <WhoLine
+                    id={lineId(index)}
                     choice={choice}
                     on={on}
+                    lit={index === active}
                     onPress={() => onToggle(choice, !on)}
                   />
                 </li>
@@ -191,7 +205,7 @@ export function WhoFinder({
           className="fr:self-end"
           onClick={() => {
             setOpen(false);
-            setQuery("");
+            typed("");
             onDone?.();
           }}
         >
@@ -208,27 +222,39 @@ export function WhoFinder({
  * whole line is the press, as a checkbox, so a screen reader hears it ticked.
  */
 function WhoLine({
+  id,
   choice,
   on,
+  lit,
   onPress,
 }: {
+  id: string;
   choice: WhoChoice;
   on: boolean;
+  /** The line Enter takes now. */
+  lit: boolean;
   onPress: () => void;
 }) {
   const look = choice.kind === "person" ? choice.look : undefined;
-  const detail = choice.kind === "role" ? choice.detail : look?.title;
+  const detail = whoChoiceDetail(choice);
   return (
     <button
+      id={id}
       type="button"
       role="checkbox"
       aria-checked={on}
+      tabIndex={-1}
       data-who-line=""
+      // A press picks without taking the focus from the search.
+      onMouseDown={(event) => event.preventDefault()}
       onClick={onPress}
       className={cn(
-        "fr:flex fr:w-full fr:min-h-menu-row fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-tile fr:border-0 fr:px-2.5 fr:py-1.5 fr:text-left fr:text-text fr:hover:bg-fill-hover",
-        on ? "fr:bg-fill-active" : "fr:bg-transparent",
-        FOCUS_CLASS,
+        MENU_ITEM_CLASS,
+        "fr:w-full fr:border-0 fr:text-left fr:text-text",
+        // A picked line keeps its fill under the pointer; an unpicked one
+        // lights on it.
+        on ? "fr:bg-fill-active" : "fr:bg-transparent fr:hover:bg-fill-hover",
+        lit && "fr:ring-2 fr:ring-inset fr:ring-focus",
       )}
     >
       <span aria-hidden="true" className="fr:flex fr:shrink-0">
@@ -236,7 +262,7 @@ function WhoLine({
       </span>
       <span className="fr:min-w-0 fr:flex-1">
         <span
-          className="fr:block fr:truncate fr:text-label fr:font-medium"
+          className="fr:block fr:truncate"
           // Their name in their role's colour, as a chat row paints it
           // (`roleColorFor`, contrast-checked); plain without one.
           style={look?.color ? { color: look.color } : undefined}
@@ -244,7 +270,7 @@ function WhoLine({
           {choice.name}
         </span>
         {detail ? (
-          <span className="fr:block fr:truncate fr:text-meta fr:text-text-muted">
+          <span className="fr:block fr:truncate fr:text-meta fr:font-regular fr:text-text-muted">
             {detail}
           </span>
         ) : null}
@@ -259,6 +285,12 @@ function WhoLine({
   );
 }
 
+const MARKS = {
+  everyone: S.everyone,
+  tier: S.tier,
+  people: S.people,
+} as const;
+
 /** A person's photo or initials, or a set's mark in its role's colour. */
 function WhoLead({ choice }: { choice: WhoChoice }) {
   if (choice.kind === "person") {
@@ -271,9 +303,7 @@ function WhoLead({ choice }: { choice: WhoChoice }) {
       />
     );
   }
-  const mark = choice.mark ?? "role";
-  const Mark =
-    mark === "chapter" ? S.everyone : mark === "tier" ? S.tier : S.people;
+  const Mark = MARKS[whoChoiceSymbol(choice)];
   return (
     <Face name={choice.name} shape="thing" size="small">
       <span
