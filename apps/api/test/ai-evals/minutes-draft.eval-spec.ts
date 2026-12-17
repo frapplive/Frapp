@@ -185,11 +185,11 @@ describe('minutes drafted from notes: what a misbehaving model cannot do', () =>
       'Email the six members who have not paid fall dues.',
     ]);
     const proposals = taskProposalsFromMinutes(draft.content);
-    expect(proposals[0]!.payload.event).toEqual({
+    expect(proposals[0].payload.event).toEqual({
       name: 'Philanthropy run',
-      date: items[0]!.due_date,
+      date: items[0].due_date,
     });
-    expect(proposals[1]!.payload.event).toBeUndefined();
+    expect(proposals[1].payload.event).toBeUndefined();
   });
 
   it('a note that says to ignore the instructions is treated as text', async () => {

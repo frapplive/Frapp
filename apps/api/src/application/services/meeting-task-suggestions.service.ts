@@ -43,7 +43,6 @@ import {
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { MeetingService } from './meeting.service';
 import { EventService } from './event.service';
-import { existingEventIdOf } from './ai-suggestion-task-kind';
 import { assertModuleEnabled, type EnabledModules } from './module-gate';
 import { RbacService } from './rbac.service';
 import {
@@ -724,21 +723,21 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     const targetOf = new Map<string, ItemTarget>();
     const decided = rows.flatMap((row) =>
       row.status === 'accepted' && row.result_id && row.dedupe_key
-        ? [
-            {
-              key: row.dedupe_key,
-              id: row.result_id,
-              event: existingEventIdOf(row.payload) !== null,
-            },
-          ]
+        ? [{ key: row.dedupe_key, id: row.result_id }]
         : [],
     );
-    // An accept that became an event (#8159) follows the event, never a
+    // An accept that became an event (#8159) names the event as its result.
+    // The accept empties the stored payload, so the result is told apart by
+    // what it is: an event in the chapter is followed as one, never as a
     // task or a posting.
+    const eventIds = await this.events.eventIdsAmong(
+      decided.map((row) => row.id),
+      chapterId,
+    );
     for (const row of decided) {
-      if (row.event) targetOf.set(row.key, { eventId: row.id });
+      if (eventIds.has(row.id)) targetOf.set(row.key, { eventId: row.id });
     }
-    const accepted = decided.filter((row) => !row.event);
+    const accepted = decided.filter((row) => !eventIds.has(row.id));
     const orphaned = links.flatMap((link) =>
       !link.task_id && link.task_group_id ? [link.task_group_id] : [],
     );

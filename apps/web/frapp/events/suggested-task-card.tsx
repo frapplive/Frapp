@@ -103,6 +103,7 @@ export function SuggestionFormPane({
   return (
     <NewEventPane
       seed={opening.seed}
+      seedIn="pane"
       back={back}
       onClose={onClose}
       onCreated={(eventId, name) => {

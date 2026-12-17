@@ -470,12 +470,8 @@ function existingTaskIdOf(payload: AiSuggestionPayload): string | null {
  * already had (Same event). Like `existing_task_id`, only an officer's
  * accept sets it, and nothing is made.
  */
-export function existingEventIdOf(
-  // A row read with only some columns (a test's, or a narrow select) has
-  // none: it names no event.
-  payload: AiSuggestionPayload | null | undefined,
-): string | null {
-  return uuidOrNull(payload?.existing_event_id);
+function existingEventIdOf(payload: AiSuggestionPayload): string | null {
+  return uuidOrNull(payload.existing_event_id);
 }
 
 /**

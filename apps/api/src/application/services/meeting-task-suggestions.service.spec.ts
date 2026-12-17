@@ -103,6 +103,9 @@ function build(switchOn = true) {
     ),
   };
   const events = {
+    eventIdsAmong: jest.fn(
+      async (_ids: string[], _chapterId: string) => new Set<string>(),
+    ),
     findVisibleByIds: jest.fn(
       async (_ids: string[], _chapterId: string, _viewerId: string) =>
         [] as { id: string; name: string; start_time: string }[],
@@ -293,11 +296,10 @@ describe("actionItemTasks: the minutes' checkboxes", () => {
     const EVENT = '77777777-7777-4777-8777-777777777777';
     const { service, repo, tasks, events, itemTasks } = build();
     repo.listKeyedForSource.mockResolvedValue([
-      {
-        ...accepted('Book the bus', EVENT),
-        payload: { title: 'Book the bus', existing_event_id: EVENT },
-      },
+      // The accept empties the payload: only the result names the event.
+      { ...accepted('Book the bus', EVENT), payload: {} },
     ]);
+    events.eventIdsAmong.mockResolvedValue(new Set([EVENT]));
     events.findVisibleByIds.mockResolvedValue([
       { id: EVENT, name: 'Bus day', start_time: '2026-11-14T15:00:00.000Z' },
     ]);
@@ -342,7 +344,7 @@ describe("actionItemTasks: the minutes' checkboxes", () => {
         MEETING,
         0,
         { text: 'Book the bus', assignee_ids: [JAKE] },
-        { meetings: true, tasks: true } as never,
+        { meetings: true, tasks: true },
       ),
     ).rejects.toMatchObject({
       response: expect.objectContaining({

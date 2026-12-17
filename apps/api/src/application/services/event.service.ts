@@ -364,6 +364,21 @@ export class EventService {
   }
 
   /**
+   * Which of `ids` are events in this chapter, whoever may read them: for a
+   * record that holds an id that may be an event's or a task's (an accepted
+   * suggested task, #8159), told apart before anyone is shown anything.
+   */
+  async eventIdsAmong(
+    ids: readonly string[],
+    chapterId: string,
+  ): Promise<Set<string>> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return new Set();
+    const events = await this.eventRepo.findByIds(unique, chapterId);
+    return new Set(events.map((event) => event.id));
+  }
+
+  /**
    * Of `ids`, the events every one of `viewers` may read, by the list's own
    * rule (`isEventVisibleWith`). An id that names no event in this chapter is
    * not in the answer. One read however many viewers: for a check made over
