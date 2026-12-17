@@ -200,7 +200,7 @@ function directory(overrides: Record<string, unknown> = {}) {
     classNameOf: (id: string | null) => (id ? "Fall 2024" : null),
     placeOf: () => 7,
     viewerId: "me",
-    counts: { actives: 47, alumni: 212, invited: 0 },
+    counts: { actives: 47, newMembers: 0, alumni: 212, all: 47, invited: 0 },
     can: { invite: false, giveRole: false, seesPhoneReach: false },
     modules: { points: true, service: true },
     roles: ROLES,
@@ -443,9 +443,7 @@ describe("a member's page on the phone", () => {
   it("goes down to your Profile tab when the page is yours (#7546)", async () => {
     state.dir = directory({ viewerId: "u1" });
     await draw();
-    expect(vi.mocked(useRouter)().dismissTo).toHaveBeenCalledWith(
-      "/profile",
-    );
+    expect(vi.mocked(useRouter)().dismissTo).toHaveBeenCalledWith("/profile");
     // Nothing about you is drawn as someone else's page meanwhile.
     expect(labels().some((label) => label.startsWith("More for"))).toBe(false);
     expect(labels()).not.toContain(WORDS.call);
@@ -676,7 +674,9 @@ describe("a member's page on the phone", () => {
       await draw();
       // Marks beside the name, each a symbol with its word on a tap.
       expect(text()).not.toContain("Muted in all channels");
-      expect(labels().some((label) => /^Timed out\. Until .* · Spam$/.test(label))).toBe(true);
+      expect(
+        labels().some((label) => /^Timed out\. Until .* · Spam$/.test(label)),
+      ).toBe(true);
       expect(labels()).toContain("Muted in all channels");
       expect(labels()).toContain("Muted in #general. Off topic");
       await press(/^More for/);
