@@ -28,6 +28,8 @@ import { goBackTo } from "@/lib/href";
  */
 export const SCREEN_TITLES = {
   index: "Chat",
+  // The new look's Chat tab, and the tab group's first route (`TAB_KEYS`).
+  chat: "Chat",
   activity: SECTION_NAMES.activity,
   // Tab 3 since #5310, where Calendar was; a pushed screen behind Chat
   // home's door until then.
