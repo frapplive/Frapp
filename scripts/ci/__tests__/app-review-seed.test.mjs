@@ -74,8 +74,8 @@ function run({ ref = PROD, env = {}, psql = 'exit 0', seed = "", args = [] } = {
         SUPABASE_URL: `https://${ref}.supabase.co`,
         SUPABASE_SERVICE_ROLE_KEY: "service",
         SUPABASE_ANON_KEY: "anon",
-        DEMO_EMAIL: "reviewer@example.test",
-        DEMO_PASSWORD: "a-long-enough-password",
+        APP_REVIEW_EMAIL: "reviewer@example.test",
+        APP_REVIEW_PASSWORD: "a-long-enough-password",
         ...env,
       },
     });
@@ -173,10 +173,10 @@ describe("app-review-seed.sh", () => {
   });
 
   it("names every missing value and does nothing", () => {
-    const { code, out, calls } = run({ env: { DEMO_PASSWORD: "", SUPABASE_ANON_KEY: "" } });
+    const { code, out, calls } = run({ env: { APP_REVIEW_PASSWORD: "", SUPABASE_ANON_KEY: "" } });
     assert.equal(code, 1);
-    assert.match(out, /Not set: SUPABASE_ANON_KEY DEMO_PASSWORD\./);
-    assert.match(out, /APP_REVIEW_PASSWORD are secrets of the GitHub `production` environment/);
+    assert.match(out, /Not set: SUPABASE_ANON_KEY APP_REVIEW_PASSWORD\./);
+    assert.match(out, /Each comes from Infisical `prod`/);
     assert.deepEqual(calls, []);
   });
 

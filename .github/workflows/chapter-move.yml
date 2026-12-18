@@ -266,13 +266,8 @@ jobs:
           STORAGE_MOVE_ALLOW_PRODUCTION=true node scripts/storage-backup-run.mjs move --from-prefix storage
 
       - name: Remove staging's App Review login, then seed production's
-        env:
-          DEMO_EMAIL: ${{ secrets.APP_REVIEW_EMAIL }}
-          DEMO_PASSWORD: ${{ secrets.APP_REVIEW_PASSWORD }}
         run: |
-          # seed-demo.mjs prints the address lowercased, which a mask of the
-          # stored value wouldn't match.
-          if [ -n "$DEMO_EMAIL" ]; then echo "::add-mask::$DEMO_EMAIL"; echo "::add-mask::${DEMO_EMAIL,,}"; fi
+          # The login comes from Infisical `prod` with the rest.
           bash scripts/ci/app-review-seed.sh --remove-copied-login
 
 

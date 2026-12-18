@@ -40,8 +40,9 @@
 #
 # Expects, from Infisical `prod`: SUPABASE_PROJECT_REF, SUPABASE_ACCESS_TOKEN,
 # SUPABASE_DB_PASSWORD, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
-# SUPABASE_ANON_KEY; and the login as DEMO_EMAIL and DEMO_PASSWORD (the
-# `production` environment's APP_REVIEW_EMAIL and APP_REVIEW_PASSWORD).
+# SUPABASE_ANON_KEY, APP_REVIEW_EMAIL and APP_REVIEW_PASSWORD (the login, set
+# in `prod` only), which it hands seed-demo.mjs as DEMO_EMAIL and
+# DEMO_PASSWORD.
 # `supabase` and `psql` on PATH. APP_REVIEW_API_URL overrides the API that
 # `verify` signs in through.
 #
@@ -74,13 +75,19 @@ SEED_DEMO="${SEED_DEMO:-$ROOT/scripts/demo/seed-demo.mjs}"
 
 missing=""
 for name in SUPABASE_PROJECT_REF SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_URL \
-  SUPABASE_SERVICE_ROLE_KEY SUPABASE_ANON_KEY DEMO_EMAIL DEMO_PASSWORD; do
+  SUPABASE_SERVICE_ROLE_KEY SUPABASE_ANON_KEY APP_REVIEW_EMAIL APP_REVIEW_PASSWORD; do
   [ -n "${!name:-}" ] || missing="$missing $name"
 done
 if [ -n "$missing" ]; then
-  echo "::error::Not set:$missing. APP_REVIEW_EMAIL and APP_REVIEW_PASSWORD are secrets of the GitHub \`production\` environment (docs/internal/environment/ENV_REFERENCE.md § GitHub Secrets); the rest come from Infisical \`prod\`." >&2
+  echo "::error::Not set:$missing. Each comes from Infisical \`prod\` (docs/internal/environment/ENV_REFERENCE.md § App Review login)." >&2
   exit 1
 fi
+export DEMO_EMAIL="$APP_REVIEW_EMAIL" DEMO_PASSWORD="$APP_REVIEW_PASSWORD"
+# Masked here as well as by the Infisical step, and lowercased too, the way
+# seed-demo.mjs prints the address.
+echo "::add-mask::$APP_REVIEW_EMAIL"
+echo "::add-mask::${APP_REVIEW_EMAIL,,}"
+echo "::add-mask::$APP_REVIEW_PASSWORD"
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
