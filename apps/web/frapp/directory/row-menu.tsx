@@ -72,15 +72,21 @@ export function useDirectoryRowMenu(dir: Directory) {
       },
     );
 
+  const canMessage = (userId: string) =>
+    messageRowState({
+      memberId: otherRealMemberId(userId, dir.viewerId),
+      blockList,
+    }).kind === "ready";
+
+  /** A row's Message, the button a wide row shows when pointed at, where one can be sent. */
+  const messageOf = (row: DirectoryRow): (() => void) | null =>
+    canMessage(row.member.user_id) ? () => message(row) : null;
+
   const entriesOf = (row: DirectoryRow): MenuEntry[] => {
     const userId = row.member.user_id;
     const actions = directoryRowMenu({
       self: userId === dir.viewerId,
-      canMessage:
-        messageRowState({
-          memberId: otherRealMemberId(userId, dir.viewerId),
-          blockList,
-        }).kind === "ready",
+      canMessage: canMessage(userId),
       // A cheap check per row; the Roles list itself applies the rank rules
       // and locks what the viewer can't change.
       canSetRoles: dir.can.giveRole && dir.givableRoles.length > 0,
@@ -151,7 +157,7 @@ export function useDirectoryRowMenu(dir: Directory) {
     </>
   );
 
-  return { entriesOf, dialogs };
+  return { entriesOf, messageOf, dialogs };
 }
 
 /** Unblock, asked first in today's words (`useUnblockAsk`), as the member's page asks. */

@@ -60,6 +60,7 @@ function Segments<T extends string>({
   label,
   size: step,
   stretch,
+  byWords = false,
   clearable = false,
 }: {
   role: "tablist" | "radiogroup";
@@ -70,6 +71,8 @@ function Segments<T extends string>({
   size: SegmentSize;
   /** Share the width of what holds it, instead of sizing to its words. */
   stretch: boolean;
+  /** Stretched, each segment starts from its words' width rather than an equal share. */
+  byWords?: boolean;
   /** A press on the held answer reaches `onChange` too, which clears it. */
   clearable?: boolean;
 }) {
@@ -116,6 +119,7 @@ function Segments<T extends string>({
               styles.segment,
               step === "base" && styles.segmentBase,
               stretch && styles.segmentStretch,
+              stretch && byWords && styles.segmentByWords,
               held && styles.held,
               held && tone === "ok" && styles.heldOk,
               held && tone === "warn" && styles.heldWarn,
@@ -165,12 +169,21 @@ export function ViewSwitch<T extends string>({
   value,
   onChange,
   label,
+  byWords = false,
 }: {
   views: readonly SegmentOption<T>[];
   value: T;
   onChange: (value: T) => void;
   /** What the views are of, for a screen reader: "Calendar views". */
   label: string;
+  /**
+   * Each view's share starts from its words' width, the room left shared
+   * out evenly, as iOS's segmented control does when its segments size to
+   * their content: for five views whose names differ in length (the
+   * Directory's "All" beside "New members"), which an equal share would cut
+   * off at a phone's width.
+   */
+  byWords?: boolean;
 }) {
   if (views.length < 2) return null;
   return (
@@ -182,6 +195,7 @@ export function ViewSwitch<T extends string>({
       label={label}
       size="large"
       stretch
+      byWords={byWords}
     />
   );
 }
@@ -284,6 +298,7 @@ const styles = StyleSheet.create({
   },
   segmentBase: { paddingHorizontal: space[3] },
   segmentStretch: { flex: 1, paddingHorizontal: space[1] },
+  segmentByWords: { flexGrow: 1, flexShrink: 1, flexBasis: "auto" },
   held: { backgroundColor: color.held },
   heldOk: { backgroundColor: color.okWash },
   heldWarn: { backgroundColor: color.warnWash },

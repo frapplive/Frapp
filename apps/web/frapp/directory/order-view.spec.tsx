@@ -60,6 +60,8 @@ function row(userId: string, name: string, rank: number | null): DirectoryRow {
     } as DirectoryRow["member"],
     name,
     line: null,
+    columns: { office: null, className: null, year: null },
+    missingBase: false,
     lineReady: true,
     pending: false,
     rank,

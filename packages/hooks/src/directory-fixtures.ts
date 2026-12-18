@@ -18,6 +18,8 @@ export function directoryRowFixture(
     member: { id: `m-${userId}`, user_id: userId } as DirectoryRow["member"],
     name,
     line: null,
+    columns: { office: null, className: null, year: null },
+    missingBase: false,
     lineReady: true,
     pending: false,
     rank: null,
@@ -38,11 +40,13 @@ export function directoryRowsFixture(
   return [
     directoryRowFixture("u1", "Aaron Blake", {
       line: "Spring 2025",
+      columns: { office: null, className: "Spring 2025", year: null },
       ...over[0],
     }),
     directoryRowFixture("u2", "Andre Whitfield", {
       pending: true,
       line: "New Member",
+      columns: { office: "New Member", className: null, year: null },
       ...over[1],
     }),
     directoryRowFixture("u3", "Ben Castillo", { lineReady: false, ...over[2] }),
@@ -76,7 +80,9 @@ export function directoryFixture(
     chapterName: "Northfield",
     classWord: "Pledge class",
     orderWord: "Fraternal order",
-    counts: { actives: 47, alumni: 212, invited: 3 },
+    split: false,
+    labels: { actives: "Actives", newMembers: "New members" },
+    counts: { actives: 47, newMembers: 0, alumni: 212, all: 47, invited: 3 },
     can: {
       invite: false,
       giveRole: false,
