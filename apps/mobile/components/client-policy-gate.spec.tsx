@@ -12,12 +12,17 @@ import {
 } from "react-native";
 import * as Linking from "expo-linking";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { APP_MOVED_WORDS } from "@repo/validation";
 import { FrappThemeProvider } from "@/lib/theme";
 import type { ClientPolicy } from "@/lib/client-policy";
 import { flatStyle } from "@/test/flat-style";
 
 const policy = vi.hoisted(() => ({
-  current: { updateRequired: false, updateUrl: null } as ClientPolicy,
+  current: {
+    updateRequired: false,
+    updateUrl: null,
+    moved: false,
+  } as ClientPolicy,
 }));
 vi.mock("@/lib/client-policy", () => ({
   useClientPolicy: () => policy.current,
@@ -74,7 +79,7 @@ function appWrapper(renderer: ReactTestRenderer) {
 describe("ClientPolicyGate", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    policy.current = { updateRequired: false, updateUrl: null };
+    policy.current = { updateRequired: false, updateUrl: null, moved: false };
   });
 
   it("renders the app untouched while the build is supported", () => {
@@ -86,7 +91,11 @@ describe("ClientPolicyGate", () => {
   });
 
   it("covers the app, and takes it out of touch and screen readers, below the minimum", () => {
-    policy.current = { updateRequired: true, updateUrl: "https://a.test/app" };
+    policy.current = {
+      updateRequired: true,
+      updateUrl: "https://a.test/app",
+      moved: false,
+    };
     const renderer = render();
 
     expect(texts(renderer)).toEqual([
@@ -102,8 +111,45 @@ describe("ClientPolicyGate", () => {
     expect(Keyboard.dismiss).toHaveBeenCalled();
   });
 
+  it("says Frapp has moved, and opens the store app, once the chapter moved", async () => {
+    policy.current = {
+      updateRequired: true,
+      updateUrl: "https://apps.apple.com/app/id6812025642",
+      moved: true,
+    };
+    const renderer = render();
+    expect(texts(renderer)).toEqual([
+      "the app",
+      APP_MOVED_WORDS.title,
+      APP_MOVED_WORDS.line,
+      APP_MOVED_WORDS.getApp,
+    ]);
+    expect(appWrapper(renderer).props.pointerEvents).toBe("none");
+    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(
+      APP_MOVED_WORDS.title,
+    );
+    const button = renderer.root.findByType(OnboardingPrimaryButton);
+    await act(async () => {
+      await button.props.onPress();
+    });
+    expect(Linking.openURL).toHaveBeenCalledWith(
+      "https://apps.apple.com/app/id6812025642",
+    );
+  });
+
+  it("names the app store when a moved notice has no link", () => {
+    policy.current = { updateRequired: true, updateUrl: null, moved: true };
+    const renderer = render();
+    expect(texts(renderer)).toContain(APP_MOVED_WORDS.noLink);
+    expect(texts(renderer)).not.toContain(UPDATE_REQUIRED_COPY.title);
+  });
+
   it("holds Android's back button so the hidden navigator can't pop", () => {
-    policy.current = { updateRequired: true, updateUrl: "https://a.test/app" };
+    policy.current = {
+      updateRequired: true,
+      updateUrl: "https://a.test/app",
+      moved: false,
+    };
     render();
     const [event, handler] = vi.mocked(BackHandler.addEventListener).mock
       .calls[0] as unknown as [string, () => boolean];
@@ -112,7 +158,11 @@ describe("ClientPolicyGate", () => {
   });
 
   it("opens the update link with the OS", async () => {
-    policy.current = { updateRequired: true, updateUrl: "https://a.test/app" };
+    policy.current = {
+      updateRequired: true,
+      updateUrl: "https://a.test/app",
+      moved: false,
+    };
     const renderer = render();
     await act(async () => {
       renderer.root.findByType(Pressable).props.onPress();
@@ -122,7 +172,11 @@ describe("ClientPolicyGate", () => {
   });
 
   it("says what to do when the link won't open", async () => {
-    policy.current = { updateRequired: true, updateUrl: "https://a.test/app" };
+    policy.current = {
+      updateRequired: true,
+      updateUrl: "https://a.test/app",
+      moved: false,
+    };
     vi.mocked(Linking.openURL).mockRejectedValueOnce(new Error("no handler"));
     const renderer = render();
     await act(async () => {
@@ -138,7 +192,11 @@ describe("ClientPolicyGate", () => {
   it("leaves the link failure to the live region on Android, so TalkBack says it once", async () => {
     const os = vi.spyOn(Platform, "OS", "get").mockReturnValue("android");
     onTestFinished(() => os.mockRestore());
-    policy.current = { updateRequired: true, updateUrl: "https://a.test/app" };
+    policy.current = {
+      updateRequired: true,
+      updateUrl: "https://a.test/app",
+      moved: false,
+    };
     vi.mocked(Linking.openURL).mockRejectedValueOnce(new Error("no handler"));
     const renderer = render();
     await act(async () => {
@@ -156,7 +214,11 @@ describe("ClientPolicyGate", () => {
   });
 
   it("presses as the onboarding primary: a ripple on Android, the held dim on iOS", () => {
-    policy.current = { updateRequired: true, updateUrl: "https://a.test/app" };
+    policy.current = {
+      updateRequired: true,
+      updateUrl: "https://a.test/app",
+      moved: false,
+    };
     const root = render().root;
     // The primary itself, not a copy of its paint (onboarding-primary-button
     // .spec pins how it looks and presses).
@@ -174,7 +236,7 @@ describe("ClientPolicyGate", () => {
   });
 
   it("still blocks, with instructions instead of a button, when there is no link", () => {
-    policy.current = { updateRequired: true, updateUrl: null };
+    policy.current = { updateRequired: true, updateUrl: null, moved: false };
     const renderer = render();
     expect(renderer.root.findAllByType(Pressable)).toHaveLength(0);
     expect(texts(renderer)).toContain(UPDATE_REQUIRED_COPY.noLink);
@@ -186,13 +248,13 @@ describe("ClientPolicyGate and the launch logo (#5449)", () => {
     const lift = vi.spyOn(launchGate, "lift").mockImplementation(() => {});
     onTestFinished(() => lift.mockRestore());
 
-    policy.current = { updateRequired: false, updateUrl: null };
+    policy.current = { updateRequired: false, updateUrl: null, moved: false };
     render();
     expect(lift).not.toHaveBeenCalled();
 
-    policy.current = { updateRequired: true, updateUrl: null };
+    policy.current = { updateRequired: true, updateUrl: null, moved: false };
     onTestFinished(() => {
-      policy.current = { updateRequired: false, updateUrl: null };
+      policy.current = { updateRequired: false, updateUrl: null, moved: false };
     });
     render();
     expect(lift).toHaveBeenCalledWith("now");

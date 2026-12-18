@@ -36,3 +36,34 @@ export function deploymentEnvironment(
   if (nodeEnv === 'staging') return 'staging';
   return 'local';
 }
+
+/** The switch {@link movedToProduction} reads. */
+export const MOVED_TO_PRODUCTION_ENV = 'MOVED_TO_PRODUCTION';
+
+/**
+ * Whether this deployment is staging after its chapter moved to production
+ * (#7334, `docs/ops/database/chapter-move.md` § Locking staging). One switch,
+ * `MOVED_TO_PRODUCTION=true` in staging's Infisical, does three things:
+ * Frapp Staging and the staging web and desktop show a full-screen "Frapp has
+ * moved" notice (`GET /v1/client-policy` answers `moved`), every scheduled
+ * job skips its tick (`ReportedCron`), and no push is sent
+ * (`ExpoPushProvider`).
+ *
+ * Only staging can be moved: the same value on production, a laptop or CI is
+ * ignored, so a copied setting can never lock members out of the real app.
+ * Only the exact string `true` counts. Read per call, but a running process
+ * sees only the environment it started with, so the API is redeployed after
+ * the switch changes.
+ */
+export function movedToProduction(
+  env: {
+    NODE_ENV?: string;
+    SUPABASE_URL?: string;
+    [MOVED_TO_PRODUCTION_ENV]?: string;
+  } = process.env,
+): boolean {
+  return (
+    deploymentEnvironment(env) === 'staging' &&
+    env[MOVED_TO_PRODUCTION_ENV]?.trim() === 'true'
+  );
+}

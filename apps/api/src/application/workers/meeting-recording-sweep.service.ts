@@ -23,7 +23,7 @@ export class MeetingRecordingSweepService {
    * bucket that no recording names any more (its minutes were posted or
    * deleted, or its uploader's account was).
    */
-  @ReportedCron(CronExpression.EVERY_30_MINUTES)
+  @ReportedCron(CronExpression.EVERY_30_MINUTES, { keepWhenMoved: true })
   async handleMeetingAudioSweep(): Promise<void> {
     const deleted = await this.recordings.sweepAudio();
     if (deleted > 0) {
@@ -32,7 +32,7 @@ export class MeetingRecordingSweepService {
   }
 
   /** Recordings and transcripts 30 days after upload, like the notes. */
-  @ReportedCron(CronExpression.EVERY_DAY_AT_4AM)
+  @ReportedCron(CronExpression.EVERY_DAY_AT_4AM, { keepWhenMoved: true })
   async handleMeetingRecordingRetentionSweep(): Promise<void> {
     const deleted = await this.recordings.deleteExpired();
     if (deleted > 0) {

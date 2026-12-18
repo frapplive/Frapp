@@ -8,7 +8,7 @@ const state = vi.hoisted(() => ({
     id: "u-jordan",
     display_name: "Jordan Reyes" as string | null,
     email: "jordan@example.com",
-    avatar_url: null,
+    avatar_url: null as string | null,
   },
   frontDoorPending: true as boolean | undefined,
   markSeen: vi.fn(),
@@ -84,6 +84,7 @@ import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 import { HOME_PATH } from "../../shell/places";
 import { motion, timing } from "../../theme";
+import { Face } from "../../ui/face";
 import { FrappUi } from "../../ui/provider";
 import { WelcomeFlow } from "./welcome-flow";
 import {
@@ -107,6 +108,7 @@ describe("the phone's welcome after joining", () => {
     vi.useFakeTimers();
     state.me.display_name = "Jordan Reyes";
     state.nicknames = undefined;
+    state.me.avatar_url = null;
     state.frontDoorPending = true;
     state.primer.showPrimer = true;
     state.primer.ready = true;
@@ -151,10 +153,25 @@ describe("the phone's welcome after joining", () => {
     expect(text()).not.toContain(JOIN_WORDS.continue);
   });
 
-  it("Your room: the name from the account in two boxes, the room's place, and Continue confirms it without finishing onboarding", async () => {
+  it("Your room fills the room with the photo at portrait size, the room changing it (Paul, 2026-12-18)", () => {
+    state.me.avatar_url = "https://example.com/jordan.jpg";
+    draw();
+    const room = tree!.root.find(
+      (node) =>
+        node.props.accessibilityLabel === JOIN_WORDS.changePhoto &&
+        typeof node.props.onPress === "function",
+    );
+    expect(room.findByType(Face).props.size).toBe("portrait");
+  });
+
+  it("Your room: the name from the account in two boxes, the name and class on the room, and Continue confirms it without finishing onboarding", async () => {
     const words = draw();
     expect(words).toContain(JOIN_WORDS.roomTitle);
-    expect(words).toContain(JOIN_WORDS.roomPlace("Fall 2026"));
+    // The room says whose it is, with no narration of where it is (Paul,
+    // 2026-12-18).
+    expect(words).toContain("Jordan Reyes");
+    expect(words).toContain("Fall 2026");
+    expect(words).not.toMatch(/ground floor/i);
     expect(box(REAL_NAME_COPY.firstLabel).props.value).toBe("Jordan");
     expect(box(REAL_NAME_COPY.lastLabel).props.value).toBe("Reyes");
     await leaveRoom();

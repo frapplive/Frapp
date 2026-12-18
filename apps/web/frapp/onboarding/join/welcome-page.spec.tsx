@@ -13,6 +13,13 @@ import {
  * once per person, then the chapter's channel. Your room is the web's last
  * question, so leaving it finishes onboarding (#5815).
  */
+const HOUSE = {
+  classes: [{ id: "f26", name: "Fall 2026" }],
+  members: [{ id: "m1", pledge_class_id: "f26" as string | null }],
+  viewer_member_id: "m1",
+  invited_pending: 0,
+};
+
 const state = vi.hoisted(() => ({
   me: {
     id: "u1",
@@ -20,12 +27,7 @@ const state = vi.hoisted(() => ({
     display_name: "Jordan Reyes",
     avatar_url: null,
   } as Record<string, unknown> | undefined,
-  house: {
-    classes: [{ id: "f26", name: "Fall 2026" }],
-    members: [{ id: "m1", pledge_class_id: "f26" }],
-    viewer_member_id: "m1",
-    invited_pending: 0,
-  } as unknown,
+  house: undefined as unknown,
   frontDoorPending: true as boolean | undefined,
   updateUser: vi.fn(async () => undefined),
   updateOnboarding: vi.fn(async () => undefined),
@@ -72,6 +74,7 @@ beforeEach(() => {
     display_name: "Jordan Reyes",
     avatar_url: null,
   };
+  state.house = HOUSE;
   state.frontDoorPending = true;
   state.only = null;
   state.nicknames = undefined;
@@ -95,12 +98,43 @@ describe("Your room", () => {
     expect(lastBox()).toHaveValue("Reyes");
     // No line on where the name came from (Paul, 2026-12-17).
     expect(screen.queryByText(/your Google account/)).toBeNull();
-    const klass = screen.getByRole("textbox", { name: JOIN_WORDS.classLabel });
-    expect(klass).toHaveValue("Fall 2026");
-    expect(klass).toHaveAttribute("readonly");
-    expect(
-      screen.getByText(JOIN_WORDS.roomPlace("Fall 2026")),
-    ).toBeInTheDocument();
+    // The room says whose it is: the name and the class written on it, and
+    // the class is no greyed box beside the names (Paul, 2026-12-18).
+    // Outside the photo's button, whose label would hide them from a screen
+    // reader.
+    for (const words of ["Jordan Reyes", "Fall 2026"]) {
+      expect(screen.getByText(words).closest("button")).toBeNull();
+    }
+    expect(screen.getAllByRole("textbox")).toHaveLength(2);
+    // No narration of where the room is (Paul, 2026-12-18).
+    expect(screen.queryByText(/ground floor/i)).toBeNull();
+  });
+
+  it("writes the name on the room as it is typed", async () => {
+    render(<WelcomePage />);
+    await userEvent.clear(firstBox());
+    await userEvent.type(firstBox(), "Jordy");
+    expect(screen.getByText("Jordy Reyes")).toBeInTheDocument();
+  });
+
+  it("says an officer sets the class until one has", () => {
+    state.house = { ...HOUSE, members: [{ id: "m1", pledge_class_id: null }] };
+    render(<WelcomePage />);
+    expect(screen.getByText(JOIN_WORDS.classSetBy)).toBeInTheDocument();
+  });
+
+  it("says nothing of the class while the house is still read", () => {
+    state.house = undefined;
+    render(<WelcomePage />);
+    expect(screen.queryByText(JOIN_WORDS.classSetBy)).toBeNull();
+  });
+
+  it("fills the room with the photo at portrait size, the room changing it", () => {
+    state.me = { ...state.me, avatar_url: "https://example.com/me.jpg" };
+    render(<WelcomePage />);
+    const room = screen.getByRole("button", { name: JOIN_WORDS.changePhoto });
+    expect(room.querySelector(".fr\\:size-face-portrait")).not.toBeNull();
+    expect(room.querySelector(".fr\\:size-face-large")).toBeNull();
   });
 
   it("adds a photo from the room", async () => {

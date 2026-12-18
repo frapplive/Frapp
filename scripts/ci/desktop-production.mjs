@@ -46,7 +46,7 @@ import { fingerprint as fingerprintOf } from "./desktop-fingerprint.mjs";
 import { OS_FEED, gcloudFor, heldWrapper, offeredWrapper, release } from "./desktop-publish.mjs";
 import { requireEnv } from "./lib/env.mjs";
 import { deployerAccessToken } from "./lib/gcp.mjs";
-import { ghRequest } from "./lib/github.mjs";
+import { runAttemptJobs } from "./lib/github.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { createClock, pollUntilTerminal } from "./lib/polling.mjs";
 import { OSES, commitCount, signedName } from "./plan-desktop-release.mjs";
@@ -76,14 +76,9 @@ export async function waitForJob({
     overallTimeoutMs,
     logger,
     fetchOne: async () => {
-      const { ok, data } = await ghRequest({
-        token,
-        fetchImpl,
-        path: `/repos/${repo}/actions/runs/${runId}/attempts/${attempt || 1}/jobs?per_page=100`,
-        retry: true,
-      });
-      if (!ok || !Array.isArray(data?.jobs)) return null;
-      return data.jobs.filter((job) => job?.name === jobName || String(job?.name ?? "").startsWith(`${jobName} / `));
+      const jobs = await runAttemptJobs({ token, repo, runId, attempt, fetchImpl });
+      if (!jobs) return null;
+      return jobs.filter((job) => job?.name === jobName || String(job?.name ?? "").startsWith(`${jobName} / `));
     },
     classify: (jobs) => {
       if (!jobs || jobs.length === 0 || jobs.some((job) => job.status !== "completed")) return null;

@@ -63,6 +63,20 @@ export function useRingProofAllowed(): boolean {
   });
 }
 
+/**
+ * Whether this account may open the preview's test screens (the gallery, the
+ * glass test, the ring switch test): a build for development, or the ring
+ * proof's tester (#7638), and never any other member (#8191). Null while the
+ * account is still loading, so a deep link isn't turned away before it is
+ * known.
+ */
+export function useTestScreensAllowed(): boolean | null {
+  const me = useCurrentUser();
+  const ringProof = useRingProofAllowed();
+  if (__DEV__ || ringProof) return true;
+  return me.data === undefined && me.isPending ? null : false;
+}
+
 /** What this launch runs, as the screen lists it and the evidence table records it. */
 export type RingProofFacts = {
   channel: string | null;

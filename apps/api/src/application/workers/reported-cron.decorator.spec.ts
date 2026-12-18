@@ -26,6 +26,12 @@ class Sweeps {
     this.ran += 1;
     return Promise.resolve('done');
   }
+
+  @ReportedCron(CronExpression.EVERY_DAY_AT_4AM, { keepWhenMoved: true })
+  async handleRetentionSweep(): Promise<string> {
+    this.ran += 1;
+    return Promise.resolve('purged');
+  }
 }
 
 /**
@@ -55,6 +61,61 @@ describe('ReportedCron', () => {
     await expect(sweeps.handleQuietSweep()).resolves.toBe('done');
     expect(sweeps.ran).toBe(1);
     expect(report).not.toHaveBeenCalled();
+  });
+
+  describe('on a staging whose chapter moved to production', () => {
+    const saved = { ...process.env };
+    afterEach(() => {
+      process.env = { ...saved };
+    });
+
+    it('skips every tick without running the handler', async () => {
+      process.env = {
+        ...saved,
+        NODE_ENV: 'staging',
+        SUPABASE_URL: 'https://hnoyzpidbmizhbqaiity.supabase.co',
+        MOVED_TO_PRODUCTION: 'true',
+      };
+      const sweeps = new Sweeps();
+      await expect(sweeps.handleQuietSweep()).resolves.toBeUndefined();
+      await expect(sweeps.handleNightlySweep()).resolves.toBeUndefined();
+      expect(sweeps.ran).toBe(0);
+      expect(report).not.toHaveBeenCalled();
+    });
+
+    // Staging still holds a full copy of members' data, and its retention
+    // dates are promises.
+    it('keeps running a sweep marked keepWhenMoved', async () => {
+      process.env = {
+        ...saved,
+        NODE_ENV: 'staging',
+        SUPABASE_URL: 'https://hnoyzpidbmizhbqaiity.supabase.co',
+        MOVED_TO_PRODUCTION: 'true',
+      };
+      const sweeps = new Sweeps();
+      await expect(sweeps.handleRetentionSweep()).resolves.toBe('purged');
+      expect(sweeps.ran).toBe(1);
+    });
+
+    it('never hands keepWhenMoved to the scheduler', () => {
+      const options: unknown = Reflect.getMetadata(
+        'SCHEDULE_CRON_OPTIONS',
+        Sweeps.prototype.handleRetentionSweep,
+      );
+      expect(options).not.toHaveProperty('keepWhenMoved');
+    });
+
+    it('still runs them when the switch is off', async () => {
+      process.env = {
+        ...saved,
+        NODE_ENV: 'staging',
+        SUPABASE_URL: 'https://hnoyzpidbmizhbqaiity.supabase.co',
+        MOVED_TO_PRODUCTION: 'false',
+      };
+      const sweeps = new Sweeps();
+      await expect(sweeps.handleQuietSweep()).resolves.toBe('done');
+      expect(sweeps.ran).toBe(1);
+    });
   });
 
   it('registers the wrapper, not the bare method, with the scheduler', () => {
