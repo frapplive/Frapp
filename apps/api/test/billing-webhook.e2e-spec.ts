@@ -145,9 +145,7 @@ describe('Billing webhook (e2e)', () => {
         .send({})
         .expect(401);
     }
-    const res = await request(app.getHttpServer())
-      .post(`${V1}/tasks`)
-      .send({});
+    const res = await request(app.getHttpServer()).post(`${V1}/tasks`).send({});
     expect(res.status).toBe(429);
     expect(res.headers['retry-after']).toBeDefined();
   });
