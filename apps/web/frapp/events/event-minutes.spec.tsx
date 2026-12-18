@@ -388,7 +388,11 @@ function posted(overrides: Partial<PostedMinutes> = {}): EventMinutes {
 function postedAnswer(overrides: Partial<PostedMinutes> = {}): EventMinutes {
   return {
     status: "posted",
-    meeting: { id: "m1", event_name: "Chapter" } as PostedMinutes["meeting"],
+    meeting: {
+      id: "m1",
+      event_name: "Chapter",
+      status: "posted",
+    } as PostedMinutes["meeting"],
     tabs: ["summary", "notes", "tasks", "people"],
     postedLine: "Minutes posted by Elias Brandt at 10:05 PM",
     canEdit: false,
@@ -634,7 +638,7 @@ describe("a meeting's minutes on its event page", () => {
     // Any reader may send them to a channel (#7285); only an editor edits.
     await userEvent.click(screen.getByRole("button", { name: /^More/ }));
     expect(
-      screen.getByRole("menuitem", { name: /Send to a channel/ }),
+      screen.getByRole("menuitem", { name: /Send minutes in chat/ }),
     ).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: /Edit minutes/ })).toBeNull();
     unmount();

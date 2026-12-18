@@ -41,10 +41,6 @@ import {
   stageForward,
   takeStagedForward,
 } from "@repo/chat-core/staged-forward";
-import {
-  takeStagedMinutes,
-  type StagedMinutes,
-} from "@repo/chat-core/staged-minutes";
 import { takeStagedCard } from "@repo/chat-core/staged-card";
 import { typingLabel } from "@repo/chat-core/typing-label";
 import {
@@ -112,9 +108,9 @@ import {
   documentWebHref,
   draftWithMention,
   eventWebHref,
+  minutesWebHref,
   MESSAGE_MENU_WORDS,
   mentionPickLabel,
-  MINUTES_CARD_WORDS,
   NO_DRAFT_PICKS,
   ONE_SHOT_ADDRESS_PARAMS,
   SIDE_PANE_WORDS,
@@ -870,34 +866,14 @@ export function Conversation({
     stageForward(destination.id, waiting);
     go(chatAddress(destination.id, destination.direct ? "direct" : "channels"));
   };
-  // A forward's and minutes' Send: one key each as written, the row into
-  // the timeline at once (`useChannelPass`).
+  // A forward's Send: one key as written, the row into the timeline at
+  // once (`useChannelPass`).
   const pass = useChannelPass(channelId);
 
-  // Posted minutes sent here from their event page (#7285): picked there,
-  // they wait above this composer as a forward does, taken as the
-  // conversation mounts (`staged-minutes`). Where the member can't post
-  // there is nowhere for them to wait, and it says so.
-  const waitToSendMinutes = (waiting: StagedMinutes) => {
-    if (!canPost) {
-      toast({ line: MINUTES_CARD_WORDS.unavailable });
-      return;
-    }
-    setTarget({ kind: "minutes", ...waiting });
-  };
-  const takeMinutes = useRef(waitToSendMinutes);
-  useEffect(() => {
-    takeMinutes.current = waitToSendMinutes;
-  });
-  useEffect(() => {
-    const waiting = takeStagedMinutes(channelId);
-    if (waiting) takeMinutes.current(waiting);
-  }, [channelId]);
-
-  // A task, event or document sent here from its own menu (#8187, Send in
-  // chat): picked there, it waits in this box as a card, taken as the
-  // conversation mounts (`staged-card`). Where the member can't post it
-  // says so, as minutes do.
+  // A task, event, document or posted minutes sent here from its own menu
+  // (#8187, Send in chat): picked there, it waits in this box as a card,
+  // taken as the conversation mounts (`staged-card`). Where the member
+  // can't post, it says so.
   const waitWithCard = (card: ComposerCard) => {
     if (!canPost) {
       toast({ line: COMPOSER_CARD_WORDS.unavailable });
@@ -920,6 +896,8 @@ export function Conversation({
     else if (card.kind === "event") router.push(eventWebHref(card.recordId));
     else if (card.kind === "document") {
       router.push(documentWebHref(card.recordId));
+    } else if (card.kind === "minutes") {
+      router.push(minutesWebHref(card.recordId));
     }
   };
   // A document's "2 of 30 here can't open this": sending it never changes
@@ -1901,20 +1879,14 @@ export function Conversation({
               await pass.forward(messageId, note, mentionPicks);
               toast({ line: FORWARD_DONE_ANNOUNCEMENT });
             }}
-            onSendMinutes={async (meetingId, note, mentionPicks) => {
-              await pass.sendMinutes(meetingId, note, mentionPicks);
-              toast({ line: MINUTES_CARD_WORDS.sent });
-            }}
-            // A forward, minutes, or a task, event or shared card have no
-            // outbox to wait in.
+            // A forward, or a task, event or shared card, has no outbox to
+            // wait in.
             hold={
               isOffline && target?.kind === "forward"
                 ? COMPOSER_WORDS.forwardOffline
-                : isOffline && target?.kind === "minutes"
-                  ? MINUTES_CARD_WORDS.offline
-                  : isOffline && !target && waitingCard
-                    ? composerCardOfflineHold(waitingCard)
-                    : null
+                : isOffline && !target && waitingCard
+                  ? composerCardOfflineHold(waitingCard)
+                  : null
             }
             create={create}
             mentions={mentions}

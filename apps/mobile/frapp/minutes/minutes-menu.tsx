@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { useRouter } from "expo-router";
+import { minutesComposerCard } from "@repo/chat-core/composer-card";
 import { useDeleteMeeting, useMyPermissions } from "@repo/hooks";
 import {
   MINUTES_MENU_WORDS,
@@ -7,6 +9,7 @@ import {
   type MinutesMenuView,
   type MinutesTypeValue,
 } from "@repo/hooks/minutes-menu";
+import type { MeetingMinutes } from "@repo/hooks/use-meetings";
 import {
   deleteMinutes,
   useMinutesMenuModel,
@@ -23,6 +26,7 @@ import {
   minutesPartPath,
   minutesPath,
 } from "../shell/places";
+import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { ConfirmStep } from "../tasks/task-sheets";
 import { copyText } from "../ui/copy";
 import type { MenuEntry } from "../ui/menu";
@@ -35,6 +39,7 @@ const SYMBOLS: Record<MinutesMenuKey, SymbolName> = {
   edit: "edit",
   attendance: "attendance",
   copyLink: "link",
+  sendInChat: "message",
   openEvent: "event",
   transcript: "document",
   delete: "delete",
@@ -48,7 +53,9 @@ const tell = (line: string) => toast({ line });
  * lists (`@repo/hooks/minutes-menu`), in its order and words. Edit details
  * opens its sheet, Edit minutes pushes the one-page editor, Mark who was
  * there pushes the event's Take attendance, Copy link copies the minutes'
- * web address, Open event and Transcript push those, and Delete minutes
+ * web address, Send in chat asks where and opens that conversation with the
+ * minutes waiting in its box as a card (#8187), Open event and Transcript
+ * push those, and Delete minutes
  * asks first. The minutes editor's header (`view: "editor"`) and the event
  * screen's ⋯ (`view: "event"`) open them; render `dialogs` once.
  */
@@ -71,6 +78,8 @@ export function useMinutesMenu({
 }) {
   const router = useRouter();
   const go = (path: string) => router.push(asRoute(path));
+  // Send in chat's picker, mounted only while it asks.
+  const [sharing, setSharing] = useState<MeetingMinutes | null>(null);
   const menu = useMinutesMenuModel<MenuEntry>({
     view,
     onDeleted,
@@ -91,6 +100,7 @@ export function useMinutesMenu({
           MINUTES_MENU_WORDS.linkCopied,
           MINUTES_MENU_WORDS.copyFailed,
         ),
+      sendInChat: (meeting) => setSharing(meeting),
       openEvent: (meeting) =>
         meeting.event_id && go(eventPath(meeting.event_id)),
       transcript: (meeting) =>
@@ -106,6 +116,12 @@ export function useMinutesMenu({
           saveType={saveType}
           eventFields={view !== "event"}
           onClose={menu.closeDetails}
+        />
+      ) : null}
+      {sharing ? (
+        <SendInChatPicker
+          card={() => minutesComposerCard(sharing)}
+          onClose={() => setSharing(null)}
         />
       ) : null}
       {menu.deleting ? (

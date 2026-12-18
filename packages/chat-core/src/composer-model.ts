@@ -34,8 +34,8 @@ export type ComposerInput = {
    */
   failed: number;
   /**
-   * What waits above the field: a reply, an edit, a forward, minutes, or a
-   * Frapp Intelligence answer to post here (#7370).
+   * What waits: a reply, an edit or a forward above the field, a Frapp
+   * Intelligence answer to post here (#7370), or a card in the box (#8187).
    */
   target: ComposerTarget["kind"] | null;
   /**
@@ -54,7 +54,7 @@ export type ComposerInput = {
   /** The send is on its way and the box waits for it, dimmed in place. */
   busy: boolean;
   /**
-   * What this composer sent is on its way: a forward (or minutes), whose
+   * What this composer sent is on its way: a forward, whose
    * note the field holds until the answer; a Frapp Intelligence answer
    * being posted (`post`, #7370), the same; or an edit. A forward's and a
    * post's lock the field.
@@ -162,7 +162,7 @@ export type ComposerShape = "row" | "stacked";
 export type SendPress = "send" | "needs" | "say" | "wait";
 
 export type ComposerModel = {
-  /** Photos, GIFs and forms join a new message or a reply, never an edit, forward or minutes. */
+  /** Photos, GIFs and forms join a new message or a reply, never an edit or a forward. */
   wordsOnly: boolean;
   /** The field takes no words: the box is busy, or a forward is out. */
   fieldLocked: boolean;
@@ -224,11 +224,7 @@ export type ComposerModel = {
 export function composerModel(input: ComposerInput): ComposerModel {
   const editing = input.target === "edit";
   const card = input.target === "card";
-  const carrying =
-    input.target === "forward" ||
-    input.target === "minutes" ||
-    input.target === "ask" ||
-    card;
+  const carrying = input.target === "forward" || input.target === "ask" || card;
   // A card takes words as its note but keeps the plus, its rows grey.
   const wordsOnly = editing || (carrying && !card);
   const files = wordsOnly ? 0 : input.files;
@@ -238,7 +234,7 @@ export function composerModel(input: ComposerInput): ComposerModel {
   // can still see in the box (#8179).
   const failed = wordsOnly ? 0 : input.failed;
   const unfinished = uploading || failed > 0;
-  // A forward, minutes or an answer go with or without a note.
+  // A forward, an answer or a card go with or without a note.
   const empty = !carrying && input.text.trim().length === 0 && files === 0;
   const dictating = input.dictation !== "idle";
   const blocked =
@@ -310,7 +306,7 @@ export function composerModel(input: ComposerInput): ComposerModel {
   const fieldLocked =
     input.busy || input.sending === "forward" || input.sending === "post";
   // The mic adds to what is written (an edit too, as today's app), never
-  // to the note carried with a forward, minutes or an answer being posted,
+  // to the note carried with a forward, a card or an answer being posted,
   // and only while the field has room.
   const mic =
     input.offers.mic &&
@@ -333,7 +329,7 @@ export function composerModel(input: ComposerInput): ComposerModel {
     "send",
   ];
   // Two rows while the member writes or dictates, or once the words run
-  // past one line, a reply, edit, forward or minutes over the field, or
+  // past one line, a reply, edit or forward over the field, or
   // photos waiting in the box; one row at rest. A line of status or a dictation notice
   // doesn't stack it, and neither does an empty field's placeholder. Focus,
   // not the keyboard: a hardware keyboard never raises the soft one.

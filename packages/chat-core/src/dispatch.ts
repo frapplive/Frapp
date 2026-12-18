@@ -1051,6 +1051,10 @@ export const EVENT_SHARE_UNCONFIRMED_WARNING =
 export const DOCUMENT_SEND_UNCONFIRMED_WARNING =
   "Couldn't confirm the document was sent. Check the channel before you send it again.";
 
+/** A minutes send whose answer was lost: a second send posts a second card. */
+export const MINUTES_SEND_UNCONFIRMED_WARNING =
+  "Couldn't confirm the minutes were sent. Check the channel before you send them again.";
+
 /**
  * The words a member typed above a card (#8187): sent with the card, and the
  * card message's `content` then, as the minutes card's note is (#7285). Picks
@@ -1240,6 +1244,38 @@ export function sendDocument(
     (clientMessageId) =>
       ctx.apiClient.POST("/v1/documents/{id}/send", {
         params: { path: { id: documentId } },
+        body: {
+          channel_id: channelId,
+          client_message_id: clientMessageId,
+          ...cardNoteBody(note),
+        },
+      }),
+  );
+}
+
+/**
+ * Send posted minutes into `channelId` (#7285, #8187,
+ * `POST /v1/meetings/{id}/send`): the server's minutes card, named by the
+ * meeting and its day, never the minutes' words, with the note as its
+ * `content`. Sent from the card waiting in the box, as a document is.
+ */
+export function sendMinutes(
+  ctx: ChatActionContext,
+  channelId: string,
+  meetingId: string,
+  note?: CardNote,
+): Promise<DispatchResult> {
+  return postExistingCard(
+    ctx,
+    channelId,
+    {
+      placeholder: note?.content.trim() ? note.content : "Sending minutes…",
+      unconfirmed: MINUTES_SEND_UNCONFIRMED_WARNING,
+      refused: "Couldn't send those minutes",
+    },
+    (clientMessageId) =>
+      ctx.apiClient.POST("/v1/meetings/{id}/send", {
+        params: { path: { id: meetingId } },
         body: {
           channel_id: channelId,
           client_message_id: clientMessageId,

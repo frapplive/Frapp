@@ -45,11 +45,6 @@ vi.mock("@repo/hooks", async () => {
     useMemberDisplayNames: () => ({ avatarTintFor: () => null }),
   };
 });
-vi.mock("@repo/chat-core/staged-minutes", () => ({
-  stageMinutes: vi.fn(),
-  stagedMinutesOf: vi.fn(),
-}));
-vi.mock("@/frapp/chat/forward-picker", () => ({ ForwardPicker: () => null }));
 vi.mock("@/frapp/minutes/minutes-menu", () => ({
   useMinutesMenu: () => ({
     entriesFor: () => ({ rows: [], last: [] }),

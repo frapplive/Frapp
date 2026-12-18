@@ -125,8 +125,8 @@ import { useComposerMentions } from "./composer-mentions";
 import { ScheduledLine } from "./scheduled";
 import { useConversationMenu } from "./conversation-menu";
 import { useForward } from "./use-forward";
+import { minutesArrivalRoute } from "../resources/open-file";
 import { ChannelAskStage, useChannelAsk } from "../ask/ask-in-channel";
-import { useSendMinutesHere } from "./use-send-minutes";
 import { useJumpRequests } from "./jump-request";
 import { useMessageActions } from "./message-actions";
 import { useRosterLookups } from "./roster-lookups";
@@ -153,8 +153,8 @@ import { SignedInCard } from "../onboarding/welcome-back/signed-in-card";
 import { JumpLine, Timeline } from "./timeline";
 
 /**
- * What this screen stages itself: a reply or an edit. A forward and minutes
- * are `useForward`'s.
+ * What this screen stages itself: a reply or an edit. A forward is
+ * `useForward`'s.
  */
 type StagedHere = Extract<ComposerTarget, { kind: "reply" | "edit" }>;
 
@@ -201,8 +201,8 @@ type StagedHere = Extract<ComposerTarget, { kind: "reply" | "edit" }>;
  *
  * Forward in a message's sheet asks only where (#7028), and the message
  * then waits above the composer of the conversation picked: this one, or
- * one pushed over it (`useForward`). Posted minutes sent here from the event
- * page wait in the same strip (#7285, `useSendMinutesHere`).
+ * one pushed over it (`useForward`). A task, event, document or posted
+ * minutes sent here with Send in chat waits in the box as a card (#8187).
  *
  * Reply and Edit in the sheet (#6990) stage the message above the composer,
  * as web's conversation does: a reply goes with the next send, and an edit
@@ -712,17 +712,6 @@ function Conversation({
       whileOut(forwardSend(messageId, note, mentionPicks)),
     [whileOut, forwardSend],
   );
-  // Minutes sent here from the event page (#7285) wait in the forward's
-  // strip, and go out the same way.
-  const minutesSend = useSendMinutesHere({
-    channelId: channel.id,
-    onLanded: followSend,
-  });
-  const sendMinutes = useCallback(
-    (meetingId: string, note: string, mentionPicks: MentionPick[]) =>
-      whileOut(minutesSend(meetingId, note, mentionPicks)),
-    [whileOut, minutesSend],
-  );
   // The same read the header's line makes (#7689), from the cache.
   const eventsOn = useChapterModules().isEnabled("events");
   const meeting = useChannelMeeting(channel.id, {
@@ -1109,7 +1098,7 @@ function Conversation({
           card={{
             // Pressing a made poll, task or event opens its form again,
             // filled, as "Edit poll" with Update (#8187).
-            // A sent task, event or document opens its own screen.
+            // A sent task, event, document or minutes opens its own screen.
             warn: cardWarn,
             onEdit: () => {
               if (!waitingCard) return;
@@ -1121,6 +1110,8 @@ function Conversation({
                   router.push(asRoute(eventPath(recordId)));
                 } else if (kind === "document") {
                   router.push(asRoute(resourceFilePath(recordId)));
+                } else if (kind === "minutes") {
+                  router.push(asRoute(minutesArrivalRoute(recordId)));
                 }
                 return;
               }
@@ -1152,7 +1143,6 @@ function Conversation({
             },
           }}
           onForward={sendForward}
-          onSendMinutes={sendMinutes}
           onSaveEdit={saveEdit}
           // A task, event or shared card has no outbox to wait in.
           hold={

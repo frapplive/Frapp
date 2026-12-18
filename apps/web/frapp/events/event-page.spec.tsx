@@ -2,7 +2,6 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { takeStagedCard } from "@repo/chat-core/staged-card";
-import { takeStagedMinutes } from "@repo/chat-core/staged-minutes";
 import type { EventPage as EventPageData } from "@repo/hooks/event-page";
 import { EventPage } from "./event-page";
 
@@ -66,7 +65,7 @@ vi.mock("@repo/hooks/minutes-not-yet", () => ({
   useMinutesNotYet: () => ({ status: "hidden" }),
 }));
 // Minutes are `event-minutes.spec.tsx`'s; these events have none, except
-// where Send to a channel (#7285) is checked, whose tabs are drawn by none.
+// where Send minutes in chat (#7285, #8187) is checked, whose tabs are drawn by none.
 vi.mock("@repo/hooks/event-minutes", () => ({
   useEventMinutes: () => state.minutes,
   useMinutesPeople: () => null,
@@ -241,7 +240,7 @@ beforeEach(() => {
   state.headSave.mockReset();
   state.headSave.mockResolvedValue(true);
   state.go.mockReset();
-  takeStagedMinutes("none");
+  takeStagedCard("none");
   for (const fn of [
     state.decide,
     state.send,
@@ -598,7 +597,7 @@ describe("the event page", () => {
   });
 });
 
-describe("Send to a channel on posted minutes (#7285)", () => {
+describe("Send minutes in chat on posted minutes (#7285, #8187)", () => {
   const MEETING = {
     id: "meeting-1",
     event_name: "Chapter",
@@ -608,7 +607,7 @@ describe("Send to a channel on posted minutes (#7285)", () => {
   };
   const posted = (canEdit: boolean) => ({
     status: "posted",
-    meeting: { ...MEETING, can_edit: canEdit },
+    meeting: { ...MEETING, status: "posted", can_edit: canEdit },
     tabs: [],
     postedLine: "Minutes posted by Elias Brandt at 10:05 PM",
     canEdit,
@@ -620,6 +619,7 @@ describe("Send to a channel on posted minutes (#7285)", () => {
       ...posted(true),
       meeting: {
         ...MEETING,
+        status: "posted",
         can_edit: true,
         can_delete: true,
         transcript: "Speaker 1: hello",
@@ -635,8 +635,8 @@ describe("Send to a channel on posted minutes (#7285)", () => {
     expect(rows).toContain("Copy minutes link");
     expect(rows).toContain("Transcript");
     expect(rows.at(-1)).toBe("Delete minutes");
-    expect(rows.indexOf("Edit minutes")).toBeGreaterThan(
-      rows.indexOf("Send to a channel"),
+    expect(rows.indexOf("Send minutes in chat")).toBe(
+      rows.indexOf("Copy minutes link") + 1,
     );
   });
 
@@ -647,17 +647,18 @@ describe("Send to a channel on posted minutes (#7285)", () => {
     await userEvent.click(screen.getByRole("button", { name: /^More/ }));
     expect(screen.queryByRole("menuitem", { name: /Edit minutes/ })).toBeNull();
     await userEvent.click(
-      screen.getByRole("menuitem", { name: /Send to a channel/ }),
+      screen.getByRole("menuitem", { name: /Send minutes in chat/ }),
     );
-    const picker = screen.getByRole("dialog", { name: "Send minutes to" });
+    const picker = screen.getByRole("dialog", { name: "Send to" });
     await userEvent.click(
       within(picker).getByRole("button", { name: "to brothers" }),
     );
     expect(state.go).toHaveBeenCalledWith("/chat?channel=c2");
-    expect(takeStagedMinutes("c2")).toEqual({
-      meetingId: "meeting-1",
-      name: "Chapter",
-      text: "Sunday, November 29 · Chapter meeting",
+    expect(takeStagedCard("c2")).toMatchObject({
+      kind: "minutes",
+      recordId: "meeting-1",
+      face: { title: "Chapter", mark: "minutes" },
+      send: { via: "minutes", meetingId: "meeting-1" },
     });
   });
 
@@ -667,7 +668,7 @@ describe("Send to a channel on posted minutes (#7285)", () => {
     render(<EventPage eventId="e1" />);
     await userEvent.click(screen.getByRole("button", { name: /^More/ }));
     expect(
-      screen.getByRole("menuitem", { name: /Send to a channel/ }),
+      screen.getByRole("menuitem", { name: /Send minutes in chat/ }),
     ).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /Edit minutes/ })).toBeTruthy();
   });
@@ -692,7 +693,7 @@ describe("Send to a channel on posted minutes (#7285)", () => {
     await userEvent.click(screen.getByRole("button", { name: /^More/ }));
     expect(screen.getByRole("menuitem", { name: /Edit event/ })).toBeTruthy();
     expect(
-      screen.queryByRole("menuitem", { name: /Send to a channel/ }),
+      screen.queryByRole("menuitem", { name: /Send minutes in chat/ }),
     ).toBeNull();
   });
 });

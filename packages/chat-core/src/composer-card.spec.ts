@@ -8,6 +8,7 @@ import {
   composerCardOfflineHold,
   markComposerCardLanded,
   documentComposerCard,
+  minutesComposerCard,
   gifComposerCard,
   pollComposerCard,
   pollMessageWithNote,
@@ -86,6 +87,54 @@ describe("a card waiting in the composer (#8187)", () => {
     });
     expect(card.face.mark).toBe("document");
     expect(card.send).toEqual({ via: "document", documentId: "d1" });
+  });
+
+  it("names posted minutes by their meeting, day and what they hold, and sends them as the server's card", async () => {
+    const card = minutesComposerCard(
+      {
+        id: "m1",
+        event_name: "Chapter",
+        event_start_time: "2026-12-13T23:00:00Z",
+        content: {
+          decisions: [{}, {}, {}, {}, {}, {}],
+          action_items: [{}, {}, {}, {}],
+        },
+      },
+      "UTC",
+    );
+    expect(card).toMatchObject({
+      kind: "minutes",
+      made: false,
+      recordId: "m1",
+      face: {
+        type: COMPOSER_CARD_WORDS.minutes,
+        title: "Chapter",
+        meta: "Sunday, December 13 · 6 decisions · 4 tasks",
+        mark: "minutes",
+      },
+    });
+    // Nothing counted is left out, never drawn as "0 tasks".
+    expect(
+      minutesComposerCard(
+        {
+          id: "m1",
+          event_name: "Chapter",
+          event_start_time: "2026-12-13T23:00:00Z",
+          content: null,
+        },
+        "UTC",
+      ).face.meta,
+    ).toBe("Sunday, December 13");
+    expect(composerCardEditLabel(card)).toBe(
+      COMPOSER_CARD_WORDS.open(COMPOSER_CARD_WORDS.thing.minutes),
+    );
+    const sent = vi
+      .spyOn(dispatch, "sendMinutes")
+      .mockResolvedValue({ ok: true });
+    const note = { content: "up now", mentionPicks: [] };
+    await sendComposerCard({} as ChatActionContext, "c1", card, note, vi.fn());
+    expect(sent).toHaveBeenCalledWith({}, "c1", "m1", note);
+    sent.mockRestore();
   });
 
   it("sends a GIF with its caption, and says so when it fails", async () => {

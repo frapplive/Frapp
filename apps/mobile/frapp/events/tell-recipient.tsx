@@ -18,7 +18,7 @@ import { PickerPill } from "../ui/picker";
  * `spec/behavior/meetings.md` § Messages sent at posting), web's
  * `apps/web/frapp/events/tell-recipient.tsx`: the member's name or
  * `#channel`, or "Pick who to tell" while the draft left it open. It opens
- * Forward's sheet (the one Send to a channel asks with), with the chapter's
+ * Forward's sheet (the one Send in chat asks with), with the chapter's
  * members in place of the one-to-one conversations, so a member nobody has
  * messaged yet can be picked as well as a channel.
  */

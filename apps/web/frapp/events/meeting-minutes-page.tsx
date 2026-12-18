@@ -13,7 +13,6 @@ import {
   type MinutesTaskRow,
 } from "@repo/hooks/event-minutes";
 import {
-  MINUTES_CARD_WORDS,
   MINUTES_PAGE_COPY,
   WEB_ADDRESS_PARAMS,
 } from "@repo/validation";
@@ -33,9 +32,7 @@ import {
   SkeletonLine,
   SkeletonRow,
 } from "../ui/states";
-import { S } from "../ui/symbol";
 import { minutesTabPanels } from "./minutes-tabs";
-import { SendMinutesPicker } from "./send-minutes-picker";
 import {
   SuggestedTaskCard,
   SuggestionFormPane,
@@ -66,7 +63,6 @@ export function MeetingMinutesPage({ meetingId }: { meetingId: string }) {
   const minutesMenu = useMinutesMenu({ view: "event" });
   const [changing, setChanging] = useState<SuggestionOpening | null>(null);
   const [making, setMaking] = useState<MinutesTaskRow | null>(null);
-  const [sending, setSending] = useState(false);
 
   // Minutes with somewhere else to open replace this page there, so Back
   // skips it.
@@ -106,11 +102,6 @@ export function MeetingMinutesPage({ meetingId }: { meetingId: string }) {
     : { rows: [], last: [] };
   const more: MenuEntry[] | undefined = posted
     ? [
-        {
-          label: MINUTES_CARD_WORDS.sendToChannel,
-          icon: <S.messages />,
-          onSelect: () => setSending(true),
-        },
         ...parts.rows,
         // Delete minutes sits under a line, as on an event's ⋯ (#7897).
         ...(parts.last.length > 0 ? ["separator" as const, ...parts.last] : []),
@@ -155,12 +146,6 @@ export function MeetingMinutesPage({ meetingId }: { meetingId: string }) {
           </Skeleton>
         )}
       </PaneBody>
-      {sending && posted ? (
-        <SendMinutesPicker
-          meeting={posted.meeting}
-          onClose={() => setSending(false)}
-        />
-      ) : null}
       {minutesMenu.dialogs}
     </Pane>
   );

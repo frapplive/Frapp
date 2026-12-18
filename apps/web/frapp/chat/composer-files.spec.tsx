@@ -777,7 +777,6 @@ describe("web's composer against the shared composer states", () => {
       onSend: vi.fn(),
       onSaveEdit: vi.fn(async () => undefined),
       onForward: vi.fn(async () => undefined),
-      onSendMinutes: vi.fn(async () => undefined),
       onCancelTarget: vi.fn(),
     };
     const post = vi.fn();
@@ -929,7 +928,6 @@ describe("web's composer against the shared composer states", () => {
         send: handlers.onSend,
         save: handlers.onSaveEdit,
         forward: handlers.onForward,
-        minutes: handlers.onSendMinutes,
         post: handlers.post,
         card: handlers.card,
       };

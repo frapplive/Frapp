@@ -48,11 +48,6 @@ export type ComposerTarget =
    */
   | { kind: "forward"; messageId: string; name: string | null; text: string }
   /**
-   * Posted minutes waiting to be sent here as a card (#7285): the meeting's
-   * name, and the card's line ("Sunday, November 29 · Chapter meeting").
-   */
-  | { kind: "minutes"; meetingId: string; name: string; text: string }
-  /**
    * A Frapp Intelligence answer drawn here for its asker alone, waiting to
    * be posted for everyone here (#7370): its turn in the Ask conversation,
    * the question, and the answer's one line. What not everyone here can
@@ -74,8 +69,6 @@ export type ComposerTarget =
 export function composerTargetKey(target: ComposerTarget | null): string {
   if (!target) return "";
   switch (target.kind) {
-    case "minutes":
-      return `minutes:${target.meetingId}`;
     case "ask":
       return `ask:${target.turnId}`;
     case "card":

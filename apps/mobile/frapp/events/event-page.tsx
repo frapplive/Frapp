@@ -1,7 +1,6 @@
 import { type ReactNode, useRef, useState } from "react";
 import { useRouter } from "expo-router";
-import { stageMinutes, stagedMinutesOf } from "@repo/chat-core/staged-minutes";
-import { useEventRecordingNow, useViewerUserId } from "@repo/hooks";
+import { useEventRecordingNow } from "@repo/hooks";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   useEventMinutes,
@@ -22,16 +21,13 @@ import {
 } from "@repo/hooks/meeting-capture";
 import type { MeetingMinutes } from "@repo/hooks/use-meetings";
 import {
-  MINUTES_CARD_WORDS,
   MINUTES_DRAFT_COPY,
   eventTypeColorKeyOrNull,
   type MinutesPart,
 } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { ForwardPicker } from "../chat/forward-picker";
 import {
   changeSuggestionPath,
-  channelPath,
   eventEditPath,
   minutesPartPath,
   minutesPath,
@@ -128,11 +124,10 @@ type RecorderParts = {
  * the ⋯ opens the one-page editor. A posted meeting's suggested-task card's
  * Change before creating opens the task form over this screen.
  *
- * Posted minutes add "Send to a channel" to the ⋯ for anyone who reads them
- * (#7285, `spec/behavior/meetings.md` § Sending minutes to a channel), as
- * web's: the forward picker asks where, and the conversation picked opens
- * with the minutes waiting above its composer (`stageMinutes`), as Forward
- * does. Nothing is sent until Send there.
+ * Posted minutes add Send in chat to the ⋯ for anyone who reads them
+ * (#7285, #8187), from the minutes' own rows (`minutes-menu.tsx`): the
+ * conversation picked opens with the minutes waiting in its box as a card.
+ * Nothing is sent until Send there.
  */
 export function EventScreen({
   eventId,
@@ -171,8 +166,6 @@ export function EventScreen({
   const openPeople = () => openTab("people");
   useMinutesFailureToast(draft?.editor ?? null);
   const [asking, setAsking] = useState(false);
-  const [sendingMinutes, setSendingMinutes] = useState(false);
-  const viewerId = useViewerUserId();
   const [notesUnsaved, setNotesUnsaved] = useState(false);
   const guard = useUnsavedGuard({ changed: notesUnsaved });
   const hold = usePaidWriteHold();
@@ -213,18 +206,7 @@ export function EventScreen({
           posting: draft?.editor.posting,
         })
       : { rows: [], last: [] };
-  const minutesMore: MenuEntry[] = [
-    ...(minutes.status === "posted"
-      ? [
-          {
-            label: MINUTES_CARD_WORDS.sendToChannel,
-            icon: "message" as const,
-            onSelect: () => setSendingMinutes(true),
-          },
-        ]
-      : []),
-    ...minutesParts.rows,
-  ];
+  const minutesMore: MenuEntry[] = minutesParts.rows;
 
   // Recording lives on the page (Paul, 2026-12-15): the recorder is its
   // bar, its notes the Notes tab (#8045).
@@ -468,18 +450,6 @@ export function EventScreen({
           editing={page.myExcuse.kind === "sent" ? page.myExcuse.reason : null}
           open={asking}
           onClose={() => setAsking(false)}
-        />
-      ) : null}
-      {minutes.status === "posted" ? (
-        <ForwardPicker
-          open={sendingMinutes}
-          viewerId={viewerId}
-          title={MINUTES_CARD_WORDS.pickerTitle}
-          onPick={(destination) => {
-            stageMinutes(destination.id, stagedMinutesOf(minutes.meeting));
-            router.push(channelPath(destination.id));
-          }}
-          onClose={() => setSendingMinutes(false)}
         />
       ) : null}
       {recorder.sheets}

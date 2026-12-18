@@ -62,7 +62,6 @@ import {
   COMPOSER_WORDS,
   ASK_POST_COPY,
   CREATE_CARD_WORDS,
-  MINUTES_CARD_WORDS,
   recordTokensAsLabels,
   tooLongRefusal,
   type AskAccess,
@@ -94,7 +93,6 @@ import {
   useMentionList,
   type ComposerMentions,
 } from "./mention-list";
-import { minutesSendFailureBody } from "@repo/hooks/minutes-send";
 import { S } from "../ui/symbol";
 import { ComposerUploads } from "./composer-uploads";
 import { WaitingCard } from "./composer-card";
@@ -125,9 +123,6 @@ import { useChannelAskAccess } from "../ask/ask-in-channel";
  * has (`@`, `+`, emoji), and Send forwards the two together; it can go with
  * no note at all. A forward carries no photos, GIF or card, so the plus
  * steps aside while one waits. Removing it, or Escape, forwards nothing.
- * Posted minutes sent here from their event page (#7285) wait the same way,
- * named by their meeting and day, and Send posts their card with the note
- * above it.
  *
  * The plus at the field's start (R6Composer, #6450 step 3b) adds a Photo or
  * a GIF. Photos, and a file pasted or dropped on the conversation, go up at
@@ -254,7 +249,6 @@ export function Composer({
   onSend,
   onSaveEdit,
   onForward,
-  onSendMinutes,
   ask = null,
   askPost = null,
   askElsewhere = "reply",
@@ -310,16 +304,6 @@ export function Composer({
    */
   onForward?: (
     messageId: string,
-    note: string,
-    mentionPicks: MentionPick[],
-  ) => Promise<void>;
-  /**
-   * Sends `target`'s minutes here as a card with the note written under
-   * it, which may be empty. Rejects to keep the minutes and the note
-   * waiting.
-   */
-  onSendMinutes?: (
-    meetingId: string,
     note: string,
     mentionPicks: MentionPick[],
   ) => Promise<void>;
@@ -440,11 +424,10 @@ export function Composer({
   if (!needs && needsSaid) setNeedsSaid(false);
   const editing = target?.kind === "edit" ? target : null;
   const forwarding = target?.kind === "forward" ? target : null;
-  const minutes = target?.kind === "minutes" ? target : null;
   const answer = target?.kind === "ask" ? target : null;
   const cardWaiting = target?.kind === "card" ? target.card : null;
-  // What Send carries with the note: a message to forward, or minutes.
-  const carrying = forwarding ?? minutes;
+  // What Send carries with the note: a message to forward.
+  const carrying = forwarding;
   // The words go as a note with what waits: never a command or a question.
   const noting = carrying !== null || cardWaiting !== null;
   // Why the card didn't go, in red over the box with Retry (#8187).
@@ -493,7 +476,7 @@ export function Composer({
     draftNow.current = draft;
   }, [draft]);
   const text = editing ? editText : draft;
-  // A forward (or minutes) on its way: the field and the strip wait for its
+  // A forward on its way: the field and the strip wait for its
   // answer, as today's Forward can't be closed while its request is out.
   // Otherwise a remove pressed then would look like a cancel the request
   // never heard, and words written meanwhile would be emptied with the note.
@@ -837,19 +820,7 @@ export function Composer({
       return;
     }
     if (carrying) {
-      const go =
-        carrying.kind === "forward"
-          ? onForward && {
-              id: carrying.messageId,
-              run: onForward,
-              failure: forwardFailureBody,
-            }
-          : onSendMinutes && {
-              id: carrying.meetingId,
-              run: onSendMinutes,
-              failure: minutesSendFailureBody,
-            };
-      if (!go) return;
+      if (!onForward) return;
       // Said here, in the API's own words for a field past its limit: its
       // refusal would read as the message itself being unforwardable.
       if (apiTextLength(sent) > CHAT_MESSAGE_CONTENT_MAX_LENGTH) {
@@ -860,8 +831,7 @@ export function Composer({
       }
       const of = targetKey;
       setSaving(true);
-      void go
-        .run(go.id, sent, mention.picksFor(words))
+      void onForward(carrying.messageId, sent, mention.picksFor(words))
         .then(() => {
           // The note went with it. The strip goes only if it still holds
           // what was sent, never one picked while this was on its way, as
@@ -872,8 +842,8 @@ export function Composer({
           if (waitingKey.current === of) onCancelTarget();
         })
         // Still waiting, with why it didn't go, in the words today's
-        // Forward (or Send to a channel) says it in.
-        .catch((error: unknown) => setHeld(go.failure(error)))
+        // Forward says it in.
+        .catch((error: unknown) => setHeld(forwardFailureBody(error)))
         .finally(() => setSaving(false));
       return;
     }
@@ -895,7 +865,7 @@ export function Composer({
   };
 
   // Send later, for a new message or a reply once there is something to
-  // send: never an edit, a forward, minutes or an answer to post.
+  // send: never an edit, a forward, a card or an answer to post.
   const laterShown =
     sendLater !== null &&
     model.send.state === "ready" &&
@@ -1372,14 +1342,6 @@ export function Composer({
                     {target.question}
                   </span>
                 </>
-              ) : target.kind === "minutes" ? (
-                <>
-                  {MINUTES_CARD_WORDS.type}
-                  {" · "}
-                  <span className="fr:font-semibold fr:text-text">
-                    <EmojiText text={target.name} />
-                  </span>
-                </>
               ) : target.name === null ? (
                 COMPOSER_WORDS.forwarding
               ) : (
@@ -1437,11 +1399,9 @@ export function Composer({
                 ? COMPOSER_WORDS.stopReplying
                 : target.kind === "forward"
                   ? COMPOSER_WORDS.stopForwarding
-                  : target.kind === "minutes"
-                    ? MINUTES_CARD_WORDS.dontSend
-                    : target.kind === "ask"
-                      ? ASK_POST_COPY.cancel
-                      : COMPOSER_WORDS.stopEditing
+                  : target.kind === "ask"
+                    ? ASK_POST_COPY.cancel
+                    : COMPOSER_WORDS.stopEditing
             }
             size="small"
             aria-disabled={forwardOut || undefined}
@@ -1502,8 +1462,8 @@ const NO_NAMES: readonly string[] = [];
  * since the channel would see them as a message.
  *
  * `asks` says this composer asks a question itself (a channel's, which reads
- * it first); elsewhere (`where`: a thread's reply, a forward's or minutes'
- * note, New message) there is nowhere to draw the answer, so a member with
+ * it first); elsewhere (`where`: a thread's reply, a forward's or a
+ * card's note, New message) there is nowhere to draw the answer, so a member with
  * Ask, or one not known yet, is told where to ask instead
  * (`askElsewhereRefusal`).
  */

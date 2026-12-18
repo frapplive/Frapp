@@ -1,10 +1,16 @@
 import { formatEndsLabel } from "@repo/formatting";
-import { CHAT_CARD_WORDS, COMPOSER_CARD_WORDS } from "@repo/validation";
+import {
+  CHAT_CARD_WORDS,
+  COMPOSER_CARD_WORDS,
+  MINUTES_CARD_WORDS,
+  minutesCardDay,
+} from "@repo/validation";
 import { cardFacts, pollCardType, taskCardFacts } from "./card-lines";
 import {
   postEvent,
   postTask,
   sendDocument,
+  sendMinutes,
   shareEvent,
   shareTask,
   type CardNote,
@@ -34,7 +40,8 @@ import { PLUS_MENU_RECONNECT } from "./plus-menu";
  * Its face is what the shells draw, on web and the phone alike: the card's
  * real face, not a one-line strip, so what will be posted is what waits.
  */
-export type ComposerCardKind = "poll" | "task" | "event" | "gif" | "document";
+export type ComposerCardKind =
+  "poll" | "task" | "event" | "gif" | "document" | "minutes";
 
 /** What a waiting card shows. */
 export type ComposerCardFace = {
@@ -52,8 +59,8 @@ export type ComposerCardFace = {
   multiple?: boolean;
   /** A GIF's picture. */
   picture?: { url: string; width: number; height: number; title: string };
-  /** A document's mark, in place of a type colour. */
-  mark?: "document";
+  /** A document's or minutes' mark, in place of a type colour. */
+  mark?: "document" | "minutes";
 };
 
 /** How a waiting card goes out when Send is pressed. */
@@ -69,7 +76,8 @@ export type ComposerCardSend =
   | { via: "gif"; gif: OutgoingGif }
   | { via: "shareTask"; taskId: string }
   | { via: "shareEvent"; eventId: string }
-  | { via: "document"; documentId: string };
+  | { via: "document"; documentId: string }
+  | { via: "minutes"; meetingId: string };
 
 export type ComposerCard = {
   kind: ComposerCardKind;
@@ -112,6 +120,8 @@ export function composerCardKey(card: ComposerCard): string {
       return `shareEvent:${send.eventId}`;
     case "document":
       return `document:${send.documentId}`;
+    case "minutes":
+      return `minutes:${send.meetingId}`;
   }
 }
 
@@ -268,6 +278,48 @@ export function sharedEventComposerCard(
   };
 }
 
+/** Posted minutes, as Send in chat on their own page finds them. */
+export interface SharedMinutesRecord {
+  id: string;
+  event_name: string;
+  event_start_time: string;
+  /** What they hold; `null` where the reader was given no content. */
+  content?: {
+    decisions: readonly unknown[];
+    action_items: readonly unknown[];
+  } | null;
+}
+
+/**
+ * Posted minutes, sent here from their own page (#7285, #8187): the
+ * meeting's name, then its day and what the minutes hold ("Sunday,
+ * December 13 · 6 decisions · 4 tasks"). The card the channel gets is the
+ * server's, named by the meeting and its day, never the minutes' words.
+ */
+export function minutesComposerCard(
+  minutes: SharedMinutesRecord,
+  timeZone?: string,
+): ComposerCard {
+  const decisions = minutes.content?.decisions.length ?? 0;
+  const tasks = minutes.content?.action_items.length ?? 0;
+  return {
+    kind: "minutes",
+    made: false,
+    recordId: minutes.id,
+    face: {
+      type: COMPOSER_CARD_WORDS.minutes,
+      title: minutes.event_name,
+      meta: cardFacts(
+        minutesCardDay(minutes.event_start_time, timeZone),
+        decisions > 0 ? MINUTES_CARD_WORDS.decisions(decisions) : null,
+        tasks > 0 ? MINUTES_CARD_WORDS.tasks(tasks) : null,
+      ),
+      mark: "minutes",
+    },
+    send: { via: "minutes", meetingId: minutes.id },
+  };
+}
+
 /** A document, sent here from its own menu. Access is never widened. */
 export function documentComposerCard(
   documentId: string,
@@ -413,5 +465,7 @@ export async function sendComposerCard(
       return shareEvent(ctx, channelId, send.eventId, words);
     case "document":
       return sendDocument(ctx, channelId, send.documentId, words);
+    case "minutes":
+      return sendMinutes(ctx, channelId, send.meetingId, words);
   }
 }

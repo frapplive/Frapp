@@ -45,7 +45,6 @@ import {
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   COMPOSER_WORDS,
   CREATE_CARD_WORDS,
-  MINUTES_CARD_WORDS,
   recordTokensAsLabels,
   tooLongRefusal,
   type AskAccess,
@@ -94,7 +93,6 @@ import {
 } from "./composer-dictation";
 import { GifPicker } from "./gif-picker";
 import { MentionList } from "./mention-list";
-import { minutesSendFailureBody } from "@repo/hooks/minutes-send";
 import { SendLaterSheets, type SendLaterStep } from "./send-later";
 import { ComposerUploads } from "./composer-uploads";
 import { WaitingCard } from "./composer-card";
@@ -195,12 +193,6 @@ export type ComposerSend = {
  * its way the field and the remove wait for the answer; one that fails
  * stays, with why under the strip.
  *
- * Posted minutes sent here from the event page (#7285) wait in the same
- * strip, named "Minutes", the meeting's name and the card's line, and go as
- * a forward does: with or without a note, words only, the field and the
- * remove waiting while they are on their way, and why under the strip if
- * they don't go.
- *
  * A reply or an edit picked from a message's sheet (#6990) waits in the
  * same strip, in web's words. A reply's Send carries it. An edit fills the
  * field with the message's words, each `+` link shown as its label, while
@@ -220,8 +212,8 @@ export type ComposerSend = {
  * One row at rest, two while writing (#7627, Paul's shape C of
  * 2026-12-10, after Slack's phone composer): the field on top and, under
  * it, the plus at the start and the camera, the mic and Send at the end.
- * The model decides the shape (focus, more than one line, a reply, edit,
- * forward or minutes over the field, or photos waiting in the box); the
+ * The model decides the shape (focus, more than one line, a reply, edit or
+ * forward over the field, or photos or a card waiting in the box); the
  * field keeps its place in one keyed row that wraps, so it never remounts and keeps its focus as the box changes. The
  * change animates unless the member asked their phone for less motion; the
  * timeline is inverted, so a taller box lifts it from the foot and the
@@ -282,7 +274,6 @@ export function Composer({
   target = null,
   onCancelTarget,
   onForward,
-  onSendMinutes,
   onSaveEdit,
   dictation = null,
   ask = null,
@@ -335,15 +326,6 @@ export function Composer({
     mentionPicks: MentionPick[],
   ) => Promise<void>;
   /**
-   * Sends `target`'s minutes here as a card with the note written under
-   * them, which may be empty. A rejection keeps both waiting, with why.
-   */
-  onSendMinutes?: (
-    meetingId: string,
-    note: string,
-    mentionPicks: MentionPick[],
-  ) => Promise<void>;
-  /**
    * Saves the change to `target`'s message, with the people picked while
    * editing. A rejection keeps the edit open, with why.
    */
@@ -370,9 +352,8 @@ export function Composer({
 }) {
   const field = useRef<TextInput>(null);
   const forwarding = target?.kind === "forward" ? target : null;
-  const minutes = target?.kind === "minutes" ? target : null;
-  // A forward and minutes go the same way: a note, or none, and no outbox.
-  const passing = forwarding ?? minutes;
+  // A forward goes with a note, or none, and no outbox.
+  const passing = forwarding;
   const editing = target?.kind === "edit" ? target : null;
   const answer = target?.kind === "ask" ? target : null;
   const cardWaiting = target?.kind === "card" ? target.card : null;
@@ -409,7 +390,6 @@ export function Composer({
   // aren't emptied with the note. The field waits even if a reply or an
   // edit takes the strip meanwhile: the words in it are the note.
   const [sending, setSending] = useState<"forward" | "edit" | null>(null);
-  // Minutes on their way count as a forward's: the note goes with them.
   const forwardOut =
     sending === "forward" || Boolean(answer && askPost?.posting);
   // What waits now, for an answer to read: another message can be picked
@@ -713,7 +693,7 @@ export function Composer({
         }
       } else {
         // Nowhere to draw an answer: a thread's reply, New message, or the
-        // note carried with a forward or minutes, which everyone sees.
+        // note carried with a forward or a card, which everyone sees.
         const refusal = askElsewhereRefusal(
           text,
           askNames,
@@ -755,20 +735,8 @@ export function Composer({
       return;
     }
     if (passing) {
-      const go =
-        passing.kind === "forward"
-          ? onForward && {
-              id: passing.messageId,
-              run: onForward,
-              failure: forwardFailureBody,
-            }
-          : onSendMinutes && {
-              id: passing.meetingId,
-              run: onSendMinutes,
-              failure: minutesSendFailureBody,
-            };
-      if (!go) return;
-      const { id } = go;
+      if (!onForward) return;
+      const id = passing.messageId;
       const of = `${passing.kind}:${id}`;
       const note = list.bodyFor(shown);
       // Said here, in the API's own words for a field past its limit: its
@@ -782,8 +750,7 @@ export function Composer({
       }
       setHeld(null);
       setSending("forward");
-      void go
-        .run(id, note, list.picksFor(shown))
+      void onForward(id, note, list.picksFor(shown))
         .then(() => {
           refreshTaskMentions(note);
           // The note went with it. The strip goes only if it still holds
@@ -793,7 +760,9 @@ export function Composer({
           if (waitingId.current === of) onCancelTarget?.();
         })
         // Still waiting, with why it didn't go, in the picker's own words.
-        .catch((error: unknown) => setHeld({ of, line: go.failure(error) }))
+        .catch((error: unknown) =>
+          setHeld({ of, line: forwardFailureBody(error) }),
+        )
         .finally(() => setSending(null));
       return;
     }
@@ -825,7 +794,7 @@ export function Composer({
   }, [phase]);
 
   // Send later, for a new message or a reply once there is something to
-  // send: never an edit, a forward, minutes or an answer to post.
+  // send: never an edit, a forward, a card or an answer to post.
   const laterShown =
     sendLater !== null &&
     !dictating &&
@@ -1298,13 +1267,6 @@ export function Composer({
                     {`${ASK_MENTION_NAME} · `}
                     <Text style={styles.targetName}>{target.question}</Text>
                   </>
-                ) : target.kind === "minutes" ? (
-                  <>
-                    {`${MINUTES_CARD_WORDS.type} · `}
-                    <Text style={styles.targetName}>
-                      {emojiText(target.name, "meta")}
-                    </Text>
-                  </>
                 ) : target.name === null ? (
                   COMPOSER_WORDS.forwarding
                 ) : (
@@ -1351,11 +1313,9 @@ export function Composer({
                   ? COMPOSER_WORDS.stopReplying
                   : target.kind === "edit"
                     ? COMPOSER_WORDS.stopEditing
-                    : target.kind === "minutes"
-                      ? MINUTES_CARD_WORDS.dontSend
-                      : target.kind === "ask"
-                        ? ASK_POST_COPY.cancel
-                        : COMPOSER_WORDS.stopForwarding
+                    : target.kind === "ask"
+                      ? ASK_POST_COPY.cancel
+                      : COMPOSER_WORDS.stopForwarding
               }
               onPress={() => {
                 if (stripWaits) return;

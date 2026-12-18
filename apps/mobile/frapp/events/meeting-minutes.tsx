@@ -1,22 +1,16 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
-import { stageMinutes, stagedMinutesOf } from "@repo/chat-core/staged-minutes";
-import { minutesOpening, useViewerUserId } from "@repo/hooks";
+import { minutesOpening } from "@repo/hooks";
 import { useMeetingMinutes } from "@repo/hooks/event-minutes";
 import type { EventPageTab } from "@repo/hooks/event-page-tabs";
 import { eventPageTabFromAddress } from "@repo/hooks/event-page-tabs";
-import { MINUTES_CARD_WORDS, MINUTES_PAGE_COPY } from "@repo/validation";
+import { MINUTES_PAGE_COPY } from "@repo/validation";
 import { asRoute } from "@/lib/href";
-import { ForwardPicker } from "../chat/forward-picker";
 import { useMinutesMenu } from "../minutes/minutes-menu";
 import { MinutesReadersChip } from "../minutes/minutes-readers";
 import { minutesOpeningRoute } from "../resources/open-file";
-import {
-  changeSuggestionPath,
-  channelPath,
-  meetingMinutesPartPath,
-} from "../shell/places";
+import { changeSuggestionPath, meetingMinutesPartPath } from "../shell/places";
 import { color, size, space, text } from "../theme";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
@@ -49,11 +43,9 @@ import { handSuggestionChange } from "./suggestion-change";
  */
 export function MeetingMinutesScreen({ meetingId }: { meetingId: string }) {
   const router = useRouter();
-  const viewerId = useViewerUserId();
   const minutes = useMeetingMinutes(meetingId);
   const minutesMenu = useMinutesMenu({ view: "event" });
   const [tab, setTab] = useState<EventPageTab | null>(null);
-  const [sending, setSending] = useState(false);
 
   const elsewhere = minutes.status === "elsewhere" ? minutes.meeting : null;
   useEffect(() => {
@@ -69,11 +61,6 @@ export function MeetingMinutesScreen({ meetingId }: { meetingId: string }) {
     : { rows: [], last: [] };
   const more: MenuEntry[] | undefined = posted
     ? [
-        {
-          label: MINUTES_CARD_WORDS.sendToChannel,
-          icon: "message" as const,
-          onSelect: () => setSending(true),
-        },
         ...parts.rows,
         // Delete minutes sits under a line, as on an event's ⋯ (#7897).
         ...(parts.last.length > 0 ? ["separator" as const, ...parts.last] : []),
@@ -148,18 +135,6 @@ export function MeetingMinutesScreen({ meetingId }: { meetingId: string }) {
           </Skeleton>
         )}
       </View>
-      {posted ? (
-        <ForwardPicker
-          open={sending}
-          viewerId={viewerId}
-          title={MINUTES_CARD_WORDS.pickerTitle}
-          onPick={(destination) => {
-            stageMinutes(destination.id, stagedMinutesOf(posted.meeting));
-            router.push(asRoute(channelPath(destination.id)));
-          }}
-          onClose={() => setSending(false)}
-        />
-      ) : null}
       {minutesMenu.dialogs}
     </Screen>
   );

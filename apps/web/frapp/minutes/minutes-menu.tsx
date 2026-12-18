@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { minutesComposerCard } from "@repo/chat-core/composer-card";
 import { useDeleteMeeting, useMyPermissions } from "@repo/hooks";
 import {
   MINUTES_MENU_WORDS,
@@ -10,6 +11,7 @@ import {
   type MinutesMenuView,
   type MinutesTypeValue,
 } from "@repo/hooks/minutes-menu";
+import type { MeetingMinutes } from "@repo/hooks/use-meetings";
 import {
   deleteMinutes,
   useMinutesMenuModel,
@@ -23,6 +25,7 @@ import {
 } from "@repo/validation";
 import { pushAddress } from "@/lib/address/address";
 import { openMinutesEditor } from "../events/minutes-not-yet";
+import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { copyText } from "../ui/copy";
 import type { MenuEntry } from "../ui/menu";
@@ -35,6 +38,7 @@ const ICONS: Record<MinutesMenuKey, ReactNode> = {
   edit: <S.edit />,
   attendance: <S.attendance />,
   copyLink: <S.link />,
+  sendInChat: <S.message />,
   openEvent: <S.calendar />,
   transcript: <S.document />,
   delete: <S.delete />,
@@ -47,7 +51,9 @@ const tell = (line: string) => toast({ line });
  * (`@repo/hooks/minutes-menu`), each doing today's job
  * (`components/meetings/minutes-page.tsx`). Edit details opens its form,
  * Edit minutes the one-page editor, Mark who was there the event's Take
- * attendance, Copy link copies the minutes' address, Open event and
+ * attendance, Copy link copies the minutes' address, Send in chat asks
+ * where and opens that conversation with the minutes waiting in its box as
+ * a card (#8187), Open event and
  * Transcript open those, and Delete minutes asks first. The one-page
  * editor's header (`view: "editor"`) and the event page's ⋯ (`view:
  * "event"`) draw them; render `dialogs` once. The phone's twin is
@@ -77,6 +83,8 @@ export function useMinutesMenu({
   beforeDelete?: () => void;
 }) {
   const router = useRouter();
+  // Send in chat's picker, mounted only while it asks.
+  const [sharing, setSharing] = useState<MeetingMinutes | null>(null);
   // Open event and Mark who was there replace the page (the editor is in
   // Calendar's place), so they go through its guard.
   const away = (path: string) => {
@@ -106,6 +114,7 @@ export function useMinutesMenu({
           MINUTES_MENU_WORDS.linkCopied,
           MINUTES_MENU_WORDS.copyFailed,
         ),
+      sendInChat: (meeting) => setSharing(meeting),
       openEvent: (meeting) =>
         meeting.event_id && away(eventWebHref(meeting.event_id)),
       // On the event page: its transcript part, pushed over it (3B4).
@@ -122,6 +131,12 @@ export function useMinutesMenu({
           saveType={saveType}
           eventFields={view !== "event"}
           onClose={menu.closeDetails}
+        />
+      ) : null}
+      {sharing ? (
+        <SendInChatPicker
+          card={() => minutesComposerCard(sharing)}
+          onClose={() => setSharing(null)}
         />
       ) : null}
       {menu.deleting ? (

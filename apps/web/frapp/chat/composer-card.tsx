@@ -197,6 +197,8 @@ function CardFace({
     );
   }
   const striped = card.kind === "event";
+  // A document's or minutes' own mark stands where a type's colour would.
+  const Mark = face.mark === "minutes" ? S.minutes : S.document;
   return (
     <div
       className={cn("fr:relative fr:py-3", striped ? "fr:pl-6" : "fr:pl-3.5")}
@@ -211,8 +213,8 @@ function CardFace({
         />
       ) : null}
       <div className="fr:flex fr:items-start fr:gap-2.5">
-        {face.mark === "document" ? (
-          <S.document
+        {face.mark ? (
+          <Mark
             aria-hidden="true"
             className="fr:mt-0.5 fr:size-icon fr:shrink-0 fr:text-text-muted"
           />

@@ -101,7 +101,6 @@ export const COMPOSER_STATE_WORDS = {
   replyName: "Alex",
   forwardName: "Sam",
   forwardLine: "The house meeting moved to Sunday.",
-  minutesName: "Chapter meeting",
   askQuestion: "When is formal?",
   hold: "You're offline. This reply sends when you're back.",
   needs: "Recipient needed",
@@ -135,13 +134,6 @@ export function composerStateTarget(
         kind: "reply",
         messageId: "m3",
         name: W.replyName,
-        text: W.forwardLine,
-      };
-    case "minutes":
-      return {
-        kind: "minutes",
-        meetingId: "e1",
-        name: W.minutesName,
         text: W.forwardLine,
       };
     case "ask":
@@ -185,22 +177,20 @@ export function composerStateCard(): ComposerCard {
 
 /**
  * Which handler a ready Send calls in a state: Save for an edit, Forward
- * (or Send to a channel) for what is carried, Send otherwise.
+ * for what is carried, Send otherwise.
  */
 export function composerStateSends(
   kind: ComposerInput["target"],
-): "save" | "forward" | "minutes" | "post" | "card" | "send" {
+): "save" | "forward" | "post" | "card" | "send" {
   return kind === "edit"
     ? "save"
     : kind === "forward"
       ? "forward"
-      : kind === "minutes"
-        ? "minutes"
-        : kind === "ask"
-          ? "post"
-          : kind === "card"
-            ? "card"
-            : "send";
+      : kind === "ask"
+        ? "post"
+        : kind === "card"
+          ? "card"
+          : "send";
 }
 
 function state(

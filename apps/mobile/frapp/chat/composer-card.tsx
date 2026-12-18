@@ -172,8 +172,8 @@ export function WaitingCard({
           />
         ) : (
           <View style={styles.face}>
-            {face.mark === "document" ? (
-              <Symbol name="document" tint={color.textMuted} />
+            {face.mark ? (
+              <Symbol name={face.mark} tint={color.textMuted} />
             ) : null}
             <View style={styles.words}>
               {face.type ? <Text style={styles.type}>{face.type}</Text> : null}

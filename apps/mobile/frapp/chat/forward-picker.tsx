@@ -32,8 +32,8 @@ import { Symbol } from "../ui/symbol";
  * not the picker primitive's word-starts, so the same letters leave the
  * same conversations here and on web, in the same order.
  *
- * Send to a channel on posted minutes (#7285) asks where the same way, with
- * its own title.
+ * Send in chat on a task, event, document or posted minutes (#8187) asks
+ * where the same way, with its own title.
  */
 export function ForwardPicker({
   open,

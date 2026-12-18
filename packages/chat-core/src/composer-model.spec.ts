@@ -72,10 +72,10 @@ describe("the composer's shape and its tools (#7627)", () => {
     expect(phone({ hold: "h" }).box).not.toContain("camera");
   });
 
-  it("offers the mic to an edit but not a forward, minutes, or a full field", () => {
+  it("offers the mic to an edit but not a forward, an answer to post, or a full field", () => {
     expect(phone({ target: "edit", text: "x" }).box).toContain("mic");
     expect(phone({ target: "forward" }).box).not.toContain("mic");
-    expect(phone({ target: "minutes" }).box).not.toContain("mic");
+    expect(phone({ target: "ask" }).box).not.toContain("mic");
     expect(phone({ roomLeft: 0 }).box).not.toContain("mic");
     expect(phone({ canSend: false }).box).not.toContain("mic");
     // Nothing lands in a field that waits: busy, or an edit or forward out.
