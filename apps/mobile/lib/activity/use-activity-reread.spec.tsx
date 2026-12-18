@@ -5,11 +5,7 @@ import { create, type ReactTestRenderer } from "react-test-renderer";
 import * as expoRouter from "expo-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  ACTIVITY_KEPT_MS,
-  activityArchiveKeys,
-  activityKeys,
-} from "@repo/hooks";
+import { ACTIVITY_KEPT_MS, activityKeys } from "@repo/hooks";
 
 /**
  * The re-read More and the Activity screen share (#3897): a tab is never
@@ -70,21 +66,16 @@ describe("useActivityReread (#3897)", () => {
   it("reads again each time the screen comes back into focus", () => {
     act(() => refocus());
     act(() => refocus());
-    // The page and the Archive (#5127), each time.
-    expect(invalidate).toHaveBeenCalledTimes(4);
-    expect(invalidate).toHaveBeenCalledWith({
-      queryKey: activityKeys.chapter("chapter-1"),
-      exact: true,
-    });
+    expect(invalidate).toHaveBeenCalledTimes(2);
     expect(invalidate).toHaveBeenLastCalledWith({
-      queryKey: activityArchiveKeys.chapter("chapter-1"),
+      queryKey: activityKeys.chapter("chapter-1"),
       exact: true,
     });
   });
 
   it("hands back the re-read for a screen's own actions", () => {
     act(() => hook.reread());
-    expect(invalidate).toHaveBeenCalledTimes(2);
+    expect(invalidate).toHaveBeenCalledTimes(1);
   });
 
   it("reads nothing without a chapter", () => {

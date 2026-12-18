@@ -1474,16 +1474,6 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     },
   },
   {
-    // The Activity card's switch is phone only: web's Activity has no nudge card.
-    id: "nudges",
-    label: "Nudges on Activity",
-    area: "personal",
-    section: "Notifications",
-    home: { page: "notifications" },
-    keywords: ["nudges", "reminders", "activity card"],
-    phone: { screen: "/preferences", page: "notifications", anchor: "nudges" },
-  },
-  {
     id: "chat-density",
     label: "Chat density",
     area: "personal",

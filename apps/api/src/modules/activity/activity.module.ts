@@ -1,14 +1,10 @@
 import { Module } from '@nestjs/common';
 import { ScheduledWorkModule } from '../scheduled-work/scheduled-work.module';
-import { ActivityCardService } from '../../application/services/activity-card.service';
 import { ActivityCardController } from '../../interface/controllers/activity-card.controller';
-import { ActivityLayoutService } from '../../application/services/activity-layout.service';
+import { MemberNudgeController } from '../../interface/controllers/member-nudge.controller';
 import { ActivityLayoutController } from '../../interface/controllers/activity-layout.controller';
-import { SupabaseActivityLayoutRepository } from '../../infrastructure/supabase/repositories/supabase-activity-layout.repository';
-import { ACTIVITY_LAYOUT_REPOSITORY } from '#domain/repositories/activity-layout.repository.interface';
 import { MeetingModule } from '../meeting/meeting.module';
 import { ActivityMinutesService } from '../../application/services/activity-minutes.service';
-import { MemberNudgeModule } from '../member-nudge/member-nudge.module';
 import { ActivityService } from '../../application/services/activity.service';
 import { ActivityGivenService } from '../../application/services/activity-given.service';
 import { ActivityLinkService } from '../../application/services/activity-link.service';
@@ -82,16 +78,17 @@ import { TaskModule } from '../task/task.module';
     // Each member's goal on points, service and study (#1062).
     GoalsModule,
     NotificationModule,
-    // The card at the top of the page (#5464): new minutes, and the nudge
-    // records and words.
+    // To do's minutes rows (#5949).
     MeetingModule,
-    MemberNudgeModule,
   ],
   controllers: [
     ActivityController,
     ChatReminderController,
+    // Retired routes, kept only for the mobile builds already in the stores:
+    // each answers empty and keeps nothing (Paul, 2026-12-18).
     ActivityCardController,
     ActivityLayoutController,
+    MemberNudgeController,
   ],
   providers: [
     ActivityService,
@@ -100,7 +97,6 @@ import { TaskModule } from '../task/task.module';
     // To do's minutes rows (#5949), read through `MeetingService` in one
     // round trip (#6061 step 2).
     ActivityMinutesService,
-    ActivityCardService,
     ActivityLinkService,
     ActivityStandingService,
     // Last week's recap (`GET /v1/activity/recap`, #4983).
@@ -164,13 +160,6 @@ import { TaskModule } from '../task/task.module';
     {
       provide: EVENT_EXCUSE_REPOSITORY,
       useClass: SupabaseEventExcuseRepository,
-    },
-    // How each member ordered and hid their cards (#5520). This module is the
-    // table's only reader and writer.
-    ActivityLayoutService,
-    {
-      provide: ACTIVITY_LAYOUT_REPOSITORY,
-      useClass: SupabaseActivityLayoutRepository,
     },
   ],
   // For Frapp Intelligence's standing tools (#4901), which read the standing as `GET

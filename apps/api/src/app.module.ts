@@ -19,7 +19,6 @@ import { MemberDeviceModule } from './modules/member-device/member-device.module
 import { BootstrapModule } from './modules/bootstrap/bootstrap.module';
 import { ChapterModule } from './modules/chapter/chapter.module';
 import { MemberModule } from './modules/member/member.module';
-import { MemberNudgeModule } from './modules/member-nudge/member-nudge.module';
 import { RbacModule } from './modules/rbac/rbac.module';
 import { InviteModule } from './modules/invite/invite.module';
 import { InviteCardModule } from './modules/invite-card/invite-card.module';
@@ -184,7 +183,6 @@ import { validateEnv } from './config/env.validation';
     ActModule,
     ChatCatchUpModule,
     BackworkFillModule,
-    MemberNudgeModule,
     AiReportModule,
     CalendarFeedModule,
     GoogleCalendarModule,

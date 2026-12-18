@@ -165,8 +165,8 @@ describe('AiConsentService', () => {
       }
     });
 
-    it('lets a nudge through with no switch ever set, but only after the member said yes (2026-11-17)', async () => {
-      const nudge = call({ task: 'nudges.write', family: 'nudges' });
+    it('lets a call in the nudges family through with no switch ever set, but only after the member said yes (2026-11-17)', async () => {
+      const nudge = call({ task: 'tasks.extension-reason', family: 'nudges' });
       await expect(service.check(nudge)).resolves.toEqual({
         allowed: false,
         reason: 'member_declined',
@@ -524,7 +524,9 @@ describe('AiConsentService', () => {
       );
       await sayYes(MEMBER);
       await expect(
-        service.check(call({ task: 'nudges.write', family: 'nudges' })),
+        service.check(
+          call({ task: 'tasks.extension-reason', family: 'nudges' }),
+        ),
       ).resolves.toEqual({ allowed: false, reason: 'chapter_off' });
     });
 

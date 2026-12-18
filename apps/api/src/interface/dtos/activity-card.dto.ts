@@ -1,6 +1,16 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsIn, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
-import { MEMBER_NUDGE_KINDS, type MemberNudgeKind } from '@repo/validation';
+import {
+  MEMBER_NUDGE_KINDS,
+  type MemberNudgeKind,
+} from '#domain/entities/member-nudge.entity';
+
+/**
+ * The shapes `/v1/activity/card/*` used before the Activity card, a member
+ * nudge, was taken out. Kept so the retired routes (`ActivityCardController`)
+ * still match the contract the shipped mobile builds were made against; no
+ * card is ever served.
+ */
 
 const TARGET_TYPES = [
   'task',

@@ -9,7 +9,6 @@ import {
   NotificationService,
   type NotifyPayload,
 } from '../services/notification.service';
-import { ChapterWorkflowsService } from '../services/chapter-workflows.service';
 import { PollService } from '../services/poll.service';
 import { ChatReportService } from '../services/chat-report.service';
 import { TaskService } from '../services/task.service';
@@ -23,7 +22,6 @@ import {
   SCHEDULED_JOBS_REPOSITORY,
   type IScheduledJobsRepository,
   type SilentLiveRecordingRow,
-  type SweepInvoiceRow,
   type SweepTaskRow,
   type SweepPollRow,
   type SweepUpcomingEventRow,
@@ -115,8 +113,7 @@ const POLL_EXPIRY_LOOKBACK_HOURS = 24;
 const EVENT_REMINDER_LEAD_MINUTES = 30;
 
 /**
- * Reminder lead time. `spec/behavior/tasks.md` fixes this at 1 day for tasks;
- * invoices follow the same convention (`spec/behavior/billing.md`).
+ * Reminder lead time. `spec/behavior/tasks.md` fixes this at 1 day for tasks.
  *
  * `morning_work_pending` (`20261202204747_wake_api_for_morning_reminders.sql`) copies it, and
  * {@link OVERDUE_LOOKBACK_DAYS}, to wake a sleeping staging API before the
@@ -146,24 +143,15 @@ const TIMED_TASK_DUE_SOON_LEAD_MINUTES = 60;
  * notification.
  *
  * Without this bound the first sweep after deploy would notify every member
- * holding any historically overdue invoice or task — the dispatch log makes
+ * holding any historically overdue task — the dispatch log makes
  * that a one-time blast rather than a loop, but a one-time blast is still the
  * wrong first impression of the feature.
  */
 const OVERDUE_LOOKBACK_DAYS = 7;
 
 /**
- * Upper bound on a chapter's configurable dues grace (mirrors
- * `MAX_GRACE_DAYS` in `ChapterWorkflowsService`). Used only to size the
- * invoice query window; the per-chapter grace is applied exactly, in code.
- * Raising the clamp there without raising this would narrow the window below
- * what long-grace chapters need, so the two must move together.
- */
-const MAX_DUES_GRACE_DAYS = 365;
-
-/**
- * The hours of a member's own morning in which their day-granular task and
- * invoice reminders go out (#4788): from 9 AM up to noon, in the zone their
+ * The hours of a member's own morning in which their day-granular task
+ * reminders go out (#4788): from 9 AM up to noon, in the zone their
  * pushes use (`user_settings.time_zone`, then `quiet_hours_tz`, then
  * {@link DEFAULT_PUSH_TIME_ZONE}). The sweeps run hourly and the dispatch
  * claim keeps each reminder to one push, so the first tick inside the window
@@ -245,10 +233,6 @@ function addDays(date: Date, days: number): Date {
   return new Date(date.getTime() + days * MS_PER_DAY);
 }
 
-function formatUsd(cents: number): string {
-  return `$${(cents / 100).toFixed(2)}`;
-}
-
 /** The most silent recordings told in one minute's sweep. */
 const SILENT_RECORDINGS_PER_SWEEP = 200;
 /**
@@ -286,8 +270,8 @@ export function recordingSilentNotification(
 
 /**
  * Scheduled workers for the time-based behavior the spec requires but that no
- * user action triggers: attendance auto-absent, invoice due/overdue reminders,
- * and task due/overdue reminders. Also the stale-palette sweep, which no user
+ * user action triggers: attendance auto-absent and task due/overdue
+ * reminders. Also the stale-palette sweep, which no user
  * action triggers either: it carries an accent-engine change to the chapters
  * already stored (#1165).
  *
@@ -316,7 +300,6 @@ export class ScheduledJobsService {
     private readonly repository: IScheduledJobsRepository,
     private readonly attendanceService: AttendanceService,
     private readonly notificationService: NotificationService,
-    private readonly workflows: ChapterWorkflowsService,
     private readonly reportRetention: ReportRetentionService,
     private readonly pollService: PollService,
     @Inject(MEMBER_REPOSITORY)
@@ -363,17 +346,12 @@ export class ScheduledJobsService {
    * and members span zones, so every hour is someone's 9 AM.
    */
   @ReportedCron(CronExpression.EVERY_HOUR)
-  async handleInvoiceReminderSweep(): Promise<void> {
-    await this.sweepInvoiceReminders(new Date());
-  }
-
-  @ReportedCron(CronExpression.EVERY_HOUR)
   async handleTaskReminderSweep(): Promise<void> {
     await this.sweepTaskReminders(new Date());
   }
 
   /**
-   * Hourly, like the task and invoice reminders: a recruitment follow-up and
+   * Hourly, like the task reminders: a recruitment follow-up and
    * the stale alert go out in their member's morning (#5934).
    */
   @ReportedCron(CronExpression.EVERY_HOUR)
@@ -799,7 +777,7 @@ export class ScheduledJobsService {
 
   private async notifyPollExpired(poll: SweepPollRow): Promise<boolean> {
     // `expires_at` is a fixed instant per poll, so its date key is a stable
-    // claim key across ticks — unlike `due_date`, which the invoice/task
+    // claim key across ticks — unlike `due_date`, which the task
     // sweeps read straight off the row, this is derived, but the same
     // stability requirement applies: every tick that sees this poll before
     // it's claimed must compute the same key.
@@ -1015,87 +993,10 @@ export class ScheduledJobsService {
   }
 
   /**
-   * Notify members about invoices coming due and invoices that have just
-   * become overdue.
-   *
-   * Overdue is strictly past `due_date` + the chapter's dues grace
-   * (`wf_dues_grace`), matching `SupabaseFinancialInvoiceRepository.findOverdue`
-   * — a reminder must never contradict what the member sees in their invoice
-   * list. The threshold is per chapter and can only be applied after the rows
-   * are known, so the query window is widened by the maximum configurable
-   * grace and narrowed exactly, in code.
-   *
-   * Sends nothing while dues is a beta-off module (`BETA_OFF_MODULES`): a
-   * reminder would deep-link to a Dues screen no client shows. The open
-   * invoices stay as they are. Reminders are skipped, not queued: once dues
-   * returns, only an invoice whose due date or overdue day still falls in the
-   * windows below gets one.
-   *
-   * "Today" is the member's own date, read only while their clock is inside
-   * the morning window ({@link reminderDayKey}); a member outside it is left
-   * for a later hourly tick. The query is widened by a day on each side so it
-   * holds every member's today whatever their zone, and narrowed per member.
-   */
-  async sweepInvoiceReminders(now: Date): Promise<{ sent: number }> {
-    if (isBetaOffModule('dues')) return { sent: 0 };
-    const invoices = await this.repository.findOpenInvoicesDueBetween(
-      toDateKey(
-        addDays(now, -(OVERDUE_LOOKBACK_DAYS + MAX_DUES_GRACE_DAYS + 1)),
-      ),
-      toDateKey(addDays(now, DUE_SOON_LEAD_DAYS + 1)),
-    );
-    if (invoices.length === 0) return { sent: 0 };
-    const zones = await this.notificationService.timeZonesFor(
-      invoices.map((invoice) => invoice.user_id),
-    );
-
-    const graceByChapter = new Map<string, number>();
-    let sent = 0;
-
-    for (const invoice of invoices) {
-      try {
-        const todayKey = reminderDayKey(
-          now,
-          zones.get(invoice.user_id) ?? null,
-        );
-        if (todayKey === null) continue;
-        if (invoice.due_date > shiftDate(todayKey, DUE_SOON_LEAD_DAYS)) {
-          continue;
-        }
-        if (invoice.due_date >= todayKey) {
-          if (await this.notifyInvoiceDueSoon(invoice, todayKey)) sent += 1;
-          continue;
-        }
-
-        let graceDays = graceByChapter.get(invoice.chapter_id);
-        if (graceDays === undefined) {
-          graceDays = await this.workflows.getDuesGraceDays(invoice.chapter_id);
-          graceByChapter.set(invoice.chapter_id, graceDays);
-        }
-
-        if (this.isNewlyOverdue(invoice.due_date, graceDays, todayKey)) {
-          if (await this.notifyInvoiceOverdue(invoice)) sent += 1;
-        }
-      } catch (error) {
-        reportCaughtFailure(this.logger, {
-          level: 'warning',
-          site: 'invoice-sweep-invoice',
-          message: `invoice sweep: invoice ${invoice.id} failed`,
-          error,
-        });
-      }
-    }
-
-    if (sent > 0) this.logger.log(`invoice sweep: sent ${sent} reminders`);
-    return { sent };
-  }
-
-  /**
    * Notify assignees about tasks coming due, and assignee plus assigner about
    * tasks that have just gone overdue (`spec/behavior/tasks.md`).
    *
-   * Timed by the assignee's zone, as the invoice sweep is by the member's
-   * (#4788): "today" is their date, and the push goes out in their morning.
+   * Timed by the assignee's zone (#4788): "today" is their date, and the push goes out in their morning.
    * The assigner of an overdue task hears at the same moment; one task is one
    * claim, so it cannot wait for a second zone's morning.
    */
@@ -1496,27 +1397,6 @@ export class ScheduledJobsService {
   }
 
   /**
-   * True when `due_date` + grace fell strictly before today, and no earlier
-   * than the lookback window.
-   *
-   * Strict on the upper bound: an invoice is overdue the day *after*
-   * `due_date` + grace (`spec/behavior/billing.md`), so `<=` here would push
-   * "past due" while the invoice list still showed it as current. The lower
-   * bound keeps the sweep from resurrecting old debt.
-   */
-  private isNewlyOverdue(
-    dueDate: string,
-    graceDays: number,
-    todayKey: string,
-  ): boolean {
-    const overdueKey = shiftDate(dueDate, graceDays);
-    return (
-      overdueKey < todayKey &&
-      overdueKey >= shiftDate(todayKey, -OVERDUE_LOOKBACK_DAYS)
-    );
-  }
-
-  /**
    * "tomorrow" for the normal lead time, "today" when a missed tick pushed the
    * reminder to the due date itself. The due-soon window spans both days so a
    * skipped sweep degrades to a late nudge instead of silence — but the copy
@@ -1524,37 +1404,6 @@ export class ScheduledJobsService {
    */
   private dueSoonPhrase(dueDate: string, todayKey: string): string {
     return dueDate === todayKey ? 'today' : 'tomorrow';
-  }
-
-  private notifyInvoiceDueSoon(invoice: SweepInvoiceRow, todayKey: string) {
-    const when = this.dueSoonPhrase(invoice.due_date, todayKey);
-    return this.claimAndNotify({
-      chapterId: invoice.chapter_id,
-      entityType: 'INVOICE',
-      entityId: invoice.id,
-      threshold: 'DUE_SOON',
-      dueDate: invoice.due_date,
-      recipients: [invoice.user_id],
-      title: `Payment due ${when}`,
-      body: `${invoice.title} (${formatUsd(invoice.amount)}) is due ${when}.`,
-      category: 'billing',
-      target: { screen: 'billing' },
-    });
-  }
-
-  private notifyInvoiceOverdue(invoice: SweepInvoiceRow) {
-    return this.claimAndNotify({
-      chapterId: invoice.chapter_id,
-      entityType: 'INVOICE',
-      entityId: invoice.id,
-      threshold: 'OVERDUE',
-      dueDate: invoice.due_date,
-      recipients: [invoice.user_id],
-      title: 'Payment overdue',
-      body: `${invoice.title} (${formatUsd(invoice.amount)}) is past due.`,
-      category: 'billing',
-      target: { screen: 'billing' },
-    });
   }
 
   private notifyTaskDueSoon(task: SweepTaskRow, todayKey: string) {
@@ -1668,7 +1517,7 @@ export class ScheduledJobsService {
    * the spec requires both the assignee and the assigner to hear about it.
    *
    * `recipients` may be a **thunk**, resolved only once the claim is won. The
-   * invoice sweeps and the task due-soon sweeps already hold their recipient
+   * task due-soon sweeps already hold their recipient
    * ids on the row, so they pass an array; a sweep whose audience costs a
    * query — the pre-event reminder reads the whole chapter roster, the
    * overdue-task push reads the assigner's membership — passes a function

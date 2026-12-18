@@ -4065,61 +4065,6 @@ describe('TaskService', () => {
       });
     });
 
-    it("withGroupSummaries: every task's group from one read, null for one-person tasks", async () => {
-      mockTaskRepo.findGroups.mockResolvedValue([
-        {
-          id: 'group-1',
-          chapter_id: 'ch-1',
-          created_by: 'admin-1',
-          audience: 'everyone',
-          target_id: null,
-          target_name: null,
-          created_at: '2026-11-01T00:00:00.000Z',
-        },
-      ]);
-      mockTaskRepo.findGroupCopyStates.mockResolvedValue([
-        {
-          id: 'copy-1',
-          group_id: 'group-1',
-          assignee_id: 'user-1',
-          status: TaskStatus.COMPLETED,
-          points_awarded: true,
-          due_date: '2026-11-20',
-          due_at: null,
-        },
-        {
-          id: 'copy-2',
-          group_id: 'group-1',
-          assignee_id: 'user-2',
-          status: TaskStatus.TODO,
-          points_awarded: false,
-          due_date: '2026-11-20',
-          due_at: null,
-        },
-      ]);
-      const copy = asView({ ...baseTask, id: 'copy-1', group_id: 'group-1' });
-      const twin = asView({ ...baseTask, id: 'copy-2', group_id: 'group-1' });
-
-      const result = await service.withGroupSummaries('ch-1', [
-        copy,
-        asView(baseTask),
-        twin,
-      ]);
-
-      expect(result.map((task) => task.group)).toEqual([
-        expect.objectContaining({
-          id: 'group-1',
-          total: 2,
-          done: 1,
-          confirmed: 1,
-        }),
-        null,
-        expect.objectContaining({ id: 'group-1', total: 2 }),
-      ]);
-      expect(mockTaskRepo.findGroups).toHaveBeenCalledTimes(1);
-      expect(mockTaskRepo.findGroupCopyStates).toHaveBeenCalledTimes(1);
-    });
-
     it("groupsWithCopies: each group's progress and every copy's state, confirmed ones too, from one read", async () => {
       mockTaskRepo.findGroups.mockResolvedValue([
         {

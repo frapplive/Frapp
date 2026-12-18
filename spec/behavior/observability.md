@@ -841,14 +841,6 @@ Properties are listed without `feature`, which every event carries. "Counts requ
 | `poll-created` | A poll card (`kind: 'poll'`) is sent in chat: web's `/poll`, web's New poll dialog (#3865) or mobile's New poll sheet (#3701). `choice_mode` is `multi` when a form's **Allow more than one choice** is on (#3793), otherwise `single`; `has_expiry` is `false` for a poll either form posted with **Doesn't close** (#3896)                                                                               | `choice_mode`, `option_count`, `has_expiry` |
 | `poll-voted`   | A member votes, on the chat card (`surface: card`) or the REST vote route (`page`). No client calls that route since web's `/polls` page was retired (#3871), so `page` should read zero until #3887 removes it. On the card a second vote replaces the first and sets `is_revote`, even for the same option; the REST route can't tell, so it counts requests. Clearing a multi-choice vote is not a vote | `surface`, `selected_count`, `is_revote`    |
 
-**Dues (`dues`)**
-
-| Event                     | Recorded when                                                                      | Properties |
-| ------------------------- | ---------------------------------------------------------------------------------- | ---------- |
-| `invoice-created`         | A treasurer creates an invoice                                                     | —          |
-| `invoice-status-changed`  | A treasurer marks an invoice open, paid or void                                    | `status`   |
-| `invoice-payment-started` | A member opens the payment sheet. Reopening it reuses the payment and counts again | —          |
-
 **Points (`points`)**
 
 | Event             | Recorded when                                                                                                                                                                            | Properties                                |
@@ -942,6 +934,7 @@ Every module in `MODULE_CATALOG` has an event above or a row here.
 | `networking`   | No API routes yet                                                                                                                                                                              |
 | `standards`    | No API routes yet                                                                                                                                                                              |
 | `serviceFirst` | No API routes yet; service hours are `hours`                                                                                                                                                   |
+| `dues`         | Member dues and invoices were taken out (2026-12-18); the `/v1/invoices` routes left for the shipped phone builds do nothing                                                                   |
 
 ### Reading them
 

@@ -38,10 +38,6 @@ export const NOTIFICATION_PAGE_WORDS = {
   conversationsLoadFailed: "Your conversations didn't load",
   chatLevelLoadFailed: "Chat messages didn't load",
   conversationFailed: "Couldn't change that conversation. Try again.",
-  /** Today's words for the Activity card's switch; the card is no AI's. */
-  nudges: "Nudges on Activity",
-  nudgesLine: "The card at the top of Activity, about what is waiting on you.",
-  nudgesFailed: "Couldn't change nudges. Try again.",
   pickChapter: "Pick a chapter to set its notifications.",
   offline: "You're offline. Reconnect to change this.",
   quietHoursFailed: "Couldn't save quiet hours. Try again.",
