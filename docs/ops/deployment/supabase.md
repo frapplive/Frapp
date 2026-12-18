@@ -173,6 +173,7 @@ personal token that can write; no stored CI token can.
 | Token verifications (`rate_limit_verify`, per 5 min per IP) | **150** (owner dashboard 2026-11-06, raised from the default 30, #925) | unread |
 | Token refreshes (`rate_limit_token_refresh`, per 5 min per IP) | **300** (owner dashboard 2026-11-06, raised from the default 150, #925) | unread |
 | Password minimum length | 6 | 6 |
+| Emailed code length ("Email OTP Length", Authentication → Sign In / Providers → Email; `mailer_otp_length`) | **must be 6**, the length the apps' code boxes take. It was **8** on 2026-12-18: the owner's first sign-up on a store build got an 8-digit code the app could not take, so no emailed code worked on production. Asserted daily as `auth-email-code` from that day | 6 (emailed codes sign members in there; asserted daily as `auth-email-code`) |
 | Leaked password protection ("Prevent use of leaked passwords", Authentication → Sign In / Providers → Email; Pro plan and up) | **on** (owner 2026-09-29; security advisor clear at 21:14Z; asserted daily as `auth-leaked-password`) | **on** (owner 2026-09-29; security advisor clear at 21:31Z; asserted daily as `auth-leaked-password`) |
 | Custom access-token hook | `public.custom_access_token_hook` (enabled) | same |
 
@@ -237,9 +238,11 @@ Signet sender, or the burned apex From cannot sit green. It also asserts the two
 emails daily (`auth-email-code`, `checkAuthEmailCode`): the Magic Link template (Supabase's
 name for the sign-in code email) and Confirm signup must each print the 6-digit code
 (`{{ .Token }}`) and make no link, so a dashboard reset to `{{ .ConfirmationURL }}` cannot
-sit green; their subjects must be `Sign in to Frapp` and `Confirm your Frapp account`; and
+sit green; their subjects must be `Sign in to Frapp` and `Confirm your Frapp account`;
 no `mailer_subjects_*` or body may say Signet
-([§ Auth email templates](#auth-email-templates-a-6-digit-code-no-link-6134)).
+([§ Auth email templates](#auth-email-templates-a-6-digit-code-no-link-6134)); and the code
+must have 6 digits (`mailer_otp_length`, since [#8275](https://github.com/frapplive/Frapp/issues/8275):
+production sent 8 while the apps' boxes took 6).
 
 Production SMTP is on, so the 07:45 `production-auth-conformance.yml` watchdog
 fails an empty host, as staging does. It requires `Frapp <no-reply@mail.frapp.live>`
