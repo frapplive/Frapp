@@ -42,7 +42,7 @@ import {
 import { chatToolAccess } from "@repo/hooks/chapter-chat-model";
 import {
   CHANNEL_SETTINGS_COPY,
-  MORE_PANE_WORDS,
+  LINKS_PANE_WORDS,
   SIDE_PANE_WORDS,
   categoryAccessStatus,
   channelAlbumLine,
@@ -131,7 +131,7 @@ export function DetailsPane({
   canSetBackground?: boolean;
   /** Opens Members in this pane's place. */
   onSeeMembers: () => void;
-  /** Opens this channel's Links in its place (#7590); Saved and Threads are the rail's (#7899). */
+  /** Opens this channel's Links in its place (#7590). */
   onSeeList?: (list: "links") => void;
   onClose: () => void;
   /** In a narrow window, back to the conversation. */
@@ -238,7 +238,13 @@ export function DetailsPane({
         back={back}
         onClose={back ? undefined : onClose}
       />
-      <div data-scroll-gutter className={cn("fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:pb-4", edgeClass)}>
+      <div
+        data-scroll-gutter
+        className={cn(
+          "fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:pb-4",
+          edgeClass,
+        )}
+      >
         <div className="fr:flex fr:flex-col fr:gap-3">
           {editing ? (
             <div className="fr:flex fr:flex-col fr:gap-2">
@@ -279,7 +285,7 @@ export function DetailsPane({
                   lead={
                     <S.link aria-hidden="true" className={NAV_ICON_CLASS} />
                   }
-                  title={MORE_PANE_WORDS.links}
+                  title={LINKS_PANE_WORDS.links}
                   trailing={<Opens />}
                   onOpen={links}
                 />

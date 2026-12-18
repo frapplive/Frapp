@@ -89,8 +89,6 @@ export type ThreadTools = {
   /** And post in the channel, which an edit of the first message needs. */
   canPost: boolean;
   isAuditLog: boolean;
-  saved: ReadonlySet<string>;
-  toggleSaved: (messageId: string) => void;
   /**
    * The channel's row writes (`useChatChannel`): `null` for the first
    * message, which is a channel message, and the thread for a reply, whose
@@ -312,8 +310,6 @@ export function ThreadPane({
     remind,
     remindPick,
     report,
-    toggleSaved,
-    saved,
     isMember,
     canManage,
     canReply,
@@ -346,7 +342,6 @@ export function ThreadPane({
           canManageChannel: canManage,
           inAuditLog: isAuditLog,
           blockState,
-          saved: saved.has(message.id),
           threads: false,
           forwardIn: "rare",
         },
@@ -393,7 +388,6 @@ export function ThreadPane({
               text: message.content,
             }),
           copyText: () => copy(copyText ?? "", MESSAGE_MENU_WORDS.copied),
-          toggleSaved: () => toggleSaved(message.id),
           togglePinned: () =>
             void setPinned(message.id, !message.is_pinned).catch(
               () => undefined,
@@ -425,12 +419,10 @@ export function ThreadPane({
       isAuditLog,
       blockState,
       act,
-      saved,
       copy,
       copyLink,
       remind,
       remindPick,
-      toggleSaved,
       setPinned,
       report,
     ],
@@ -608,7 +600,12 @@ export function ThreadPane({
   let body: ReactNode;
   if (!root && thread.metaError) {
     body = (
-      <div className={cn("fr:flex fr:flex-1 fr:items-center fr:justify-center", edgeClass)}>
+      <div
+        className={cn(
+          "fr:flex fr:flex-1 fr:items-center fr:justify-center",
+          edgeClass,
+        )}
+      >
         <ErrorCard
           title={SIDE_PANE_WORDS.threadFailed}
           error={thread.metaError}

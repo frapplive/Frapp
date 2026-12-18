@@ -114,9 +114,6 @@ vi.mock("@repo/hooks", async () => {
     // The press-and-hold sheet a thread gained (#7590), and the reads its
     // rows and closed forms make.
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
-    useBookmarkedMessageIds: () => new Set<string>(),
-    useBookmarkMessage: () => ({ mutateAsync: vi.fn() }),
-    useUnbookmarkMessage: () => ({ mutateAsync: vi.fn() }),
     useReportMessage: () => ({ mutate: vi.fn(), isPending: false }),
     CHAT_REPORT_DETAILS_MAX_LENGTH: 500,
     useToggleMessageGifFavorite: () => ({ mutate: vi.fn() }),

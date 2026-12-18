@@ -52,6 +52,7 @@ const page = vi.hoisted(() => ({
   unread: [] as { channel_id: string; unread_count: number }[],
   permissions: [] as string[],
   leave: vi.fn(),
+  threads: [] as unknown[],
   markRead: vi.fn(),
   askPane: vi.fn(),
 }));
@@ -88,27 +89,46 @@ vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   usePermissionList: () => page.permissions,
 }));
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
-  useChannels: () => ({
-    data: page.channels,
-    isSuccess: true,
-    isPending: false,
-    isError: false,
-    refetch: vi.fn(async () => undefined),
-  }),
-  useChannelLatestMessages: () => ({ data: page.latest }),
-  useChannelUnreadCounts: () => ({ data: page.unread, isError: false }),
-  useLeaveChannel: () => ({ mutate: page.leave }),
-  useSidebarPreferences: () => ({ pinnedIds: new Set<string>() }),
-  useActiveChapterId: () => "chapter",
-  useMemberDisplayNames: () => ({
-    byId: { me: "Elias Brandt", sam: "Sam Whitlock", ravi: "Ravi Shah" },
-    nameFor: (id: string) => id,
-    avatarFor: () => null,
-    avatarTintFor: () => null,
-  }),
-}));
+vi.mock("@repo/hooks", async (importOriginal) => {
+  // The threads as the shared rule picks them (#5277), one answer per list
+  // as TanStack Query keeps one.
+  const { sidebarThreadsByChannel } = await import("@repo/chat-core/threads");
+  let seen: {
+    threads: unknown[];
+    map: ReturnType<typeof sidebarThreadsByChannel>;
+  } | null = null;
+  const sidebarThreads = (threads: unknown[]) => {
+    if (seen?.threads !== threads)
+      seen = {
+        threads,
+        map: sidebarThreadsByChannel(threads as never, Date.now()),
+      };
+    return seen.map;
+  };
+  return {
+    ...(await importOriginal<typeof import("@repo/hooks")>()),
+    useChannels: () => ({
+      data: page.channels,
+      isSuccess: true,
+      isPending: false,
+      isError: false,
+      refetch: vi.fn(async () => undefined),
+    }),
+    useChannelLatestMessages: () => ({ data: page.latest }),
+    useChannelUnreadCounts: () => ({ data: page.unread, isError: false }),
+    useLeaveChannel: () => ({ mutate: page.leave }),
+    useSidebarPreferences: () => ({ pinnedIds: new Set<string>() }),
+    useActiveChapterId: () => "chapter",
+    // The threads under each group (#5300), read as of now.
+    useSidebarThreads: () => sidebarThreads(page.threads),
+    useMemberDisplayNames: () => ({
+      byId: { me: "Elias Brandt", sam: "Sam Whitlock", ravi: "Ravi Shah" },
+      nameFor: (id: string) => id,
+      avatarFor: () => null,
+      avatarTintFor: () => null,
+    }),
+  };
+});
 vi.mock("@/lib/chat/viewer-id", () => ({ useChatViewerId: () => "me" }));
 vi.mock("@/lib/realtime/supabase-realtime", () => ({
   getRealtimeClient: () => null,
@@ -211,6 +231,7 @@ beforeEach(() => {
   page.leave = vi.fn();
   page.markRead = vi.fn();
   page.askPane = vi.fn();
+  page.threads = [];
   keepNewMessageDraft("me", "chapter", { to: [], text: "" });
 });
 afterEach(cleanup);
@@ -572,5 +593,51 @@ describe("conversation prefetching on Messages", () => {
       });
       expect(urls).toEqual([`/v1/channels/${DM_SAM.id}/open`]);
     });
+  });
+});
+
+/** A group's threads under it, as Discord's sidebar lists them (#5300, #8210). */
+describe("threads on Messages", () => {
+  const GROUP = {
+    id: "group-social",
+    name: "Social",
+    type: "GROUP_DM",
+    member_ids: ["me", "sam", "ravi"],
+  };
+  const THREAD = {
+    thread_root_id: "t1",
+    channel_id: "group-social",
+    unread_count: 1,
+    state: "following",
+    last_reply_at: new Date().toISOString(),
+    root: {
+      id: "t1",
+      channel_id: "group-social",
+      sender_id: "sam",
+      content: "who has the cooler",
+      kind: "text",
+      created_at: new Date().toISOString(),
+    },
+  };
+
+  it("lists a group's threads under it, and opens one beside it", async () => {
+    page.channels = [GROUP];
+    page.threads = [THREAD];
+    render(<MessagesPage />);
+    const row = screen.getByRole("button", {
+      name: "Thread: who has the cooler, in Social, 1 new",
+    });
+    await userEvent.setup().click(row);
+    expect(page.push).toHaveBeenCalledWith(
+      "/messages?channel=group-social&thread=t1",
+    );
+  });
+
+  it("lists no threads under search results", async () => {
+    page.channels = [GROUP];
+    page.threads = [THREAD];
+    render(<MessagesPage />);
+    await userEvent.setup().type(screen.getByRole("searchbox"), "Soc");
+    expect(screen.queryByRole("button", { name: /^Thread:/ })).toBeNull();
   });
 });

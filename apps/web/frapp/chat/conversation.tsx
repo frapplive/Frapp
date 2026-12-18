@@ -60,8 +60,6 @@ import {
   otherMemberId,
   resolveAuthorLabel,
   useHouse,
-  useBookmarkedMessageIds,
-  useBookmarkMessage,
   useChannelMembers,
   reminderSetDescription,
   useChannels,
@@ -69,7 +67,6 @@ import {
   useMemberDisplayNames,
   useMyPermissions,
   useSetMessageReminder,
-  useUnbookmarkMessage,
   useViewerUserId,
   useImportantMessages,
   canSetChannelBackground,
@@ -202,7 +199,7 @@ import { BlockListLine } from "./block-list-line";
 import { ImportantLine } from "./important-line";
 import { SignedInCard } from "../onboarding/welcome-back/signed-in-card";
 import { MembersPane } from "./members-pane";
-import { LinksPane, SavedPane, ThreadsPane } from "./more-panes";
+import { LinksPane } from "./links-pane";
 import { OverBackgroundContext } from "./over-background";
 import { JumpLine } from "./jump-line";
 import { useMessageJump } from "./message-jump";
@@ -409,8 +406,8 @@ export function Conversation({
     } else setAsked(side?.kind === kind ? null : kind);
   };
   // The sidebar asked for one of this conversation's panes (#7833, #7899):
-  // its right click's Channel details or Pinned messages, or the rail's
-  // Saved and Threads. Open it here, over a thread as the header would.
+  // its right click's Channel details or Pinned messages. Open it here, over
+  // a thread as the header would.
   const { paneAsked, paneOpened } = useOpenChannel();
   const paneHere =
     paneAsked?.channelId === channel.id &&
@@ -505,17 +502,6 @@ export function Conversation({
   const byId = useMemo(
     () => new Map(chat.messages.map((message) => [message.id, message])),
     [chat.messages],
-  );
-
-  const saved = useBookmarkedMessageIds();
-  const save = useBookmarkMessage().mutate;
-  const unsave = useUnbookmarkMessage().mutate;
-  const toggleSaved = useCallback(
-    (messageId: string) =>
-      (saved.has(messageId) ? unsave : save)(messageId, {
-        onError: (error) => toast({ line: errorCopy(error) }),
-      }),
-    [saved, save, unsave],
   );
 
   const [target, setTarget] = useState<ComposerTarget | null>(null);
@@ -887,7 +873,6 @@ export function Conversation({
           canManageChannel: canManage,
           inAuditLog: isAuditLog,
           blockState,
-          saved: saved.has(message.id),
           threads,
           forwardIn: "rare",
         },
@@ -937,7 +922,6 @@ export function Conversation({
               text: message.content,
             }),
           copyText: () => copyWords(copyText ?? "", MESSAGE_MENU_WORDS.copied),
-          toggleSaved: () => toggleSaved(message.id),
           togglePinned: () =>
             void setPinned(message.id, !message.is_pinned).catch(
               () => undefined,
@@ -971,8 +955,6 @@ export function Conversation({
       isAuditLog,
       blockState,
       takesAnswers,
-      saved,
-      toggleSaved,
       setPinned,
       markUnread,
       channelId,
@@ -1235,8 +1217,6 @@ export function Conversation({
       canReply: canReplyInThread,
       canPost,
       isAuditLog,
-      saved,
-      toggleSaved,
       react,
       unreact,
       edit: (id, text, root, picks, roles) =>
@@ -1276,8 +1256,6 @@ export function Conversation({
       canReplyInThread,
       canPost,
       isAuditLog,
-      saved,
-      toggleSaved,
       react,
       unreact,
       editRow,
@@ -1376,10 +1354,6 @@ export function Conversation({
         onClose={() => setAsked(null)}
         back={backToConversation}
       />
-    ) : side?.kind === "saved" ? (
-      <SavedPane onClose={() => setAsked(null)} back={backToConversation} />
-    ) : side?.kind === "threads" ? (
-      <ThreadsPane onClose={() => setAsked(null)} back={backToConversation} />
     ) : side?.kind === "links" ? (
       <LinksPane
         channelId={channelId}

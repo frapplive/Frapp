@@ -51,8 +51,6 @@ export type MessageMenuRowId =
   | "replyInThread"
   | "copyText"
   | "savePhotos"
-  | "save"
-  | "unsave"
   | "closePoll"
   | "closeSignup"
   | "closeForm"
@@ -91,7 +89,6 @@ export type MessageMenuRowsInput = {
    * (#7567). Absent: no such row.
    */
   canSavePhotos?: boolean;
-  saved: boolean;
   /** Pin or unpin: `channels:manage` (`canChangeMessagePin`). */
   canPin: boolean;
   pinned: boolean;
@@ -153,8 +150,6 @@ export type MessageMenuRowsInput = {
 export type MessageMenuContext = MessageActionsContext & {
   /** The viewer's block list, which masks a forward's copy (#4864). */
   blockState: BlockState;
-  /** The viewer has saved the message. */
-  saved: boolean;
   /** The conversation offers threads and the app can open one. */
   threads: boolean;
   /** Where Forward sits in this app ({@link MessageMenuRowsInput.forwardIn}). */
@@ -205,7 +200,6 @@ export function messageMenuInputFor(
       own: isOwnMessage(message, viewerId),
       actions,
       canCopyText: !!copyText,
-      saved: context.saved,
       canPin: canChangeMessagePin(
         message,
         context.canManageChannel,
@@ -269,7 +263,6 @@ export function messageMenuRows(input: MessageMenuRowsInput): {
   // Where WhatsApp, Messenger and Slack put Save or Download on a photo:
   // straight after copying (#7567).
   if (input.canSavePhotos) main.push("savePhotos");
-  main.push(input.saved ? "unsave" : "save");
 
   const rare: MessageMenuRowId[] = [];
   if (input.canClosePoll) rare.push("closePoll");
@@ -303,8 +296,6 @@ export const MESSAGE_MENU_ROW_LABELS: Record<MessageMenuRowId, string> = {
   replyInThread: MESSAGE_MENU_WORDS.replyInThread,
   copyText: MESSAGE_MENU_WORDS.copyText,
   savePhotos: MESSAGE_MENU_WORDS.downloadPhotos(1),
-  save: MESSAGE_MENU_WORDS.save,
-  unsave: MESSAGE_MENU_WORDS.saved,
   closePoll: CLOSE_POLL_LABEL,
   closeSignup: CLOSE_SIGNUP_LABEL,
   closeForm: CLOSE_FORM_LABEL,

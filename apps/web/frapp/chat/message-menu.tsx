@@ -42,7 +42,6 @@ export type MessageMenuInput = {
    * downloaded photo that records none of its own (#7567).
    */
   sentAt?: string;
-  saved: boolean;
   /** Pin or unpin: `channels:manage` (`canChangeMessagePin`). */
   canPin: boolean;
   pinned: boolean;
@@ -86,7 +85,6 @@ export type MessageMenuInput = {
     thread: () => void;
     edit: () => void;
     copyText: () => void;
-    toggleSaved: () => void;
     togglePinned: () => void;
     markUnread: () => void;
     copyLink: () => void;
@@ -186,10 +184,6 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
           icon: <S.download />,
           onSelect: () => downloadPhotos(photos, input.sentAt ?? null),
         };
-      case "save":
-        return { label, icon: <S.save />, onSelect: on.toggleSaved };
-      case "unsave":
-        return { label, icon: <S.unsave />, onSelect: on.toggleSaved };
       // R6Cards draws no control on the card, so closing a poll sits with
       // the rest in More (R6Menu), first, as the one thing done to the card.
       case "closePoll":

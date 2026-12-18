@@ -52,7 +52,9 @@ import {
   UNREAD_ONLY_LABEL,
 } from "@repo/hooks";
 import { CHANNEL_LIST_WORDS, showAllLabel } from "@repo/validation";
+import { useRouter } from "expo-router";
 import { ChannelList } from "@/frapp/chat/channel-list";
+import { channelPath, threadPath } from "@/frapp/shell/places";
 import { IconButton } from "@/frapp/ui/button";
 import { emojiImageUrl } from "@/frapp/ui/emoji";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -383,6 +385,78 @@ describe("the phone's channel list", () => {
     expect(labels()).not.toContain("Chapter");
     await press(showAllLabel(9));
     expect(chatList.setFilter).toHaveBeenCalledWith({ unread_only: false });
+  });
+
+  /** Threads under their channel, as Discord lists them (#5277, #8210). */
+  const thread = (
+    channelId: string,
+    words: string,
+    extra: Record<string, unknown> = {},
+  ) => ({
+    thread_root_id: `t-${channelId}`,
+    channel_id: channelId,
+    unread_count: 0,
+    state: "following",
+    last_reply_at: new Date().toISOString(),
+    root: {
+      id: `t-${channelId}`,
+      channel_id: channelId,
+      sender_id: "u1",
+      content: words,
+      kind: "text",
+      created_at: new Date().toISOString(),
+    },
+    ...extra,
+  });
+
+  it("lists a channel's threads under it, and opens one over its channel", async () => {
+    chatList.threads = [
+      thread("b", "who's driving", { unread_count: 2 }),
+      thread("a", "dues are due", { state: "muted" }),
+    ];
+    await draw();
+    expect(labels().slice(2)).toEqual([
+      "general",
+      "Thread: dues are due, in #general, muted",
+      "rides",
+      "Thread: who's driving, in #rides, 2 new",
+    ]);
+    const router = vi.mocked(useRouter)();
+    await press("Thread: who's driving, in #rides, 2 new");
+    expect(vi.mocked(router.push).mock.calls).toEqual([
+      [channelPath("b")],
+      [threadPath("b", "t-b")],
+    ]);
+  });
+
+  it("points the unread pills at a channel whose only news is a thread's", async () => {
+    chatList.threads = [thread("b", "who's driving", { unread_count: 1 })];
+    const onTargets = vi.fn();
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <ChannelList
+            onOpen={onOpen}
+            unreadJump={{
+              onTargets,
+              refFor: () => () => undefined,
+              litKey: null,
+            }}
+          />
+        </FrappUi>,
+      );
+    });
+    expect(onTargets).toHaveBeenLastCalledWith([
+      { key: "row:b", addressed: false },
+    ]);
+  });
+
+  it("keeps a channel whose thread has new replies on Unread only", async () => {
+    chatList.filters = { unreadOnly: true, hideMuted: false };
+    chatList.threads = [thread("b", "who's driving", { unread_count: 1 })];
+    await draw();
+    expect(labels()).toContain("rides");
+    expect(labels()).not.toContain("general");
   });
 
   it("says so when the channels didn't load, with a way to try again", async () => {

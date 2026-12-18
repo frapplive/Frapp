@@ -89,7 +89,7 @@ describe("sidePaneFor", () => {
     expect(sidePaneFor({ ...direct, asked: "details" })).toBeNull();
   });
 
-  it("opens the member's Saved and Threads anywhere, and Links only in a channel (#7590)", () => {
+  it("opens Links only in a channel (#7590)", () => {
     const direct = {
       threads: false,
       hasMembers: false,
@@ -97,12 +97,6 @@ describe("sidePaneFor", () => {
       membersShown: false,
       channel: false,
     };
-    expect(sidePaneFor({ ...direct, asked: "saved" })).toEqual({
-      kind: "saved",
-    });
-    expect(sidePaneFor({ ...direct, asked: "threads" })).toEqual({
-      kind: "threads",
-    });
     expect(sidePaneFor({ ...direct, asked: "links" })).toBeNull();
     expect(sidePaneFor({ ...direct, channel: true, asked: "links" })).toEqual({
       kind: "links",

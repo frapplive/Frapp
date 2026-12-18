@@ -99,8 +99,6 @@ export const SYMBOLS = {
   unpin: "pin-off",
   pinToTop: "list-start",
   unpinFromTop: "list-x",
-  save: "bookmark",
-  unsave: "bookmark-minus",
   markUnread: "mail",
   mention: "at-sign",
   react: "face-slightly-smiling-plus",
