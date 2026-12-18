@@ -22,6 +22,7 @@ const STATE_NOTES: Record<HouseState, string> = {
   lit: "Lit: 30 of 47 are home",
   arriving: "Arriving: your room, a ring and a ripple",
   greyed: "Greyed: an expired invite",
+  lightsOn: "Lights on: the sign-in screen's gold house, no one in it yet",
   outline: "Outline: Frapp speaking, before it knows you",
   newFaces: "New faces: back after time away, ringed",
 };

@@ -6,8 +6,7 @@ import { color, radius, size, space, text } from "../../theme";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
 import { House } from "../house";
-import { JoinHeading } from "../join/join-frame";
-import { FoundFrame } from "./found-frame";
+import { JoinFrame, JoinHeading } from "../join/join-frame";
 
 /**
  * They are moving in, on the phone (`mf4`): the live house, each brother
@@ -49,7 +48,7 @@ export function MovingStep({
     ? house?.members.find((member) => member.id === someone.memberId)
     : undefined;
   return (
-    <FoundFrame
+    <JoinFrame
       label={FOUND_WORDS.movingTitle}
       heading={
         <JoinHeading
@@ -62,7 +61,7 @@ export function MovingStep({
           }
         />
       }
-      house={(width) => (
+      house={(width, height) => (
         <House
           input={house ? houseInputFrom(house, { seenAt: openedAt }) : null}
           state={
@@ -72,7 +71,7 @@ export function MovingStep({
                 ? "newFaces"
                 : "lit"
           }
-          width={width}
+          width={width} height={height}
           chapter={{ ...mark, logoUrl }}
         />
       )}
@@ -95,7 +94,7 @@ export function MovingStep({
           </View>
         ) : null
       }
-      foot={
+      panel={
         <>
           <Button
             wide

@@ -26,9 +26,8 @@ import { Group, Row } from "../../ui/row";
 import { LinkButton } from "../../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../../ui/states";
 import { House } from "../house";
-import { JoinHeading, PanelLine } from "../join/join-frame";
+import { JoinFrame, JoinHeading, PanelLine } from "../join/join-frame";
 import { OtherLinkForm } from "../join/other-link-form";
-import { FoundFrame } from "./found-frame";
 
 const KINDS = Object.values(ARCHETYPES).map((archetype) => ({
   value: archetype.key as ArchetypeKey,
@@ -79,7 +78,7 @@ export function FindStep({
     return <OnFrappPanel row={onFrapp} onBack={() => setOnFrapp(null)} />;
   }
   return (
-    <FoundFrame
+    <JoinFrame
       label={FOUND_WORDS.findTitle}
       heading={
         <JoinHeading
@@ -88,7 +87,7 @@ export function FindStep({
           title={FOUND_WORDS.findTitle}
         />
       }
-      house={(width) => <House state="blueprint" width={width} />}
+      house={(width, height) => <House state="blueprint" width={width} height={height} />}
       body={
         <>
           {notice ? <PanelLine tone="bad">{notice}</PanelLine> : null}
@@ -113,7 +112,7 @@ export function FindStep({
           </View>
         </>
       }
-      foot={null}
+      panel={null}
     />
   );
 }
@@ -201,7 +200,7 @@ function OnFrappPanel({
   const [pasting, setPasting] = useState(false);
   const name = directoryRowName(row);
   return (
-    <FoundFrame
+    <JoinFrame
       label={FOUND_WORDS.onFrappTitle(name)}
       heading={
         <JoinHeading
@@ -210,7 +209,7 @@ function OnFrappPanel({
           title={FOUND_WORDS.findTitle}
         />
       }
-      house={(width) => <House state="blueprint" width={width} />}
+      house={(width, height) => <House state="blueprint" width={width} height={height} />}
       body={
         <View style={styles.panel}>
           <View style={styles.panelHead}>
@@ -222,7 +221,7 @@ function OnFrappPanel({
           <Text style={styles.panelLine}>{FOUND_WORDS.onFrappLine}</Text>
         </View>
       }
-      foot={
+      panel={
         <>
           {pasting ? (
             <OtherLinkForm autoFocus />
@@ -267,7 +266,7 @@ function ByHand({
   });
   const complete = kind !== null && foundingChoiceIsComplete(choice);
   return (
-    <FoundFrame
+    <JoinFrame
       label={FOUND_WORDS.byHandTitle}
       heading={
         <JoinHeading
@@ -277,7 +276,7 @@ function ByHand({
           line={FOUND_WORDS.byHandLine}
         />
       }
-      house={(width) => <House state="blueprint" width={width} />}
+      house={(width, height) => <House state="blueprint" width={width} height={height} />}
       body={
         <>
           <Field label={FOUND_WORDS.orgLabel}>
@@ -316,7 +315,7 @@ function ByHand({
           </Field>
         </>
       }
-      foot={
+      panel={
         <>
           <Button
             wide

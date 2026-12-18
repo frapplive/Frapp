@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import {
+  backworkCourseCode,
   backworkCourseNumber,
   canAny,
   isModuleEnabled,
@@ -88,14 +89,16 @@ export const BACKWORK_WORDS = {
   upload: "Upload",
   /**
    * An admin's clean-up list (`?view=backwork&panel=cleanup`, #7713): every
-   * department and professor, each with rename and merge, and Delete for
-   * one no file uses (§ Taxonomy Admin).
+   * named course, with rename and Delete; every department and professor,
+   * each with rename and merge, and Delete for one no file uses
+   * (§ Course Names, § Taxonomy Admin).
    */
-  cleanUp: "Clean up professors and departments",
+  cleanUp: "Clean up courses, professors and departments",
   cleanUpTitle: "Clean up",
   cleanUpLine:
-    "Rename, merge or delete the departments and professors uploads made. One a file still uses can only be merged into another.",
+    "Rename or delete course names, and rename, merge or delete the departments and professors uploads made. A department or professor a file still uses can only be merged into another.",
   backToBackwork: "Backwork",
+  courses: "Courses",
   departments: "Departments",
   professors: "Professors",
   noneYet: "None yet",
@@ -109,7 +112,17 @@ export const BACKWORK_WORDS = {
   mergeEntry: "Merge into another",
   deleteEntry: (label: string) => `Delete ${label}?`,
   deleteEntryLine: "No file uses it. This can't be undone.",
+  /**
+   * Deleting a course takes only its name and nicknames: its files keep
+   * their department and number (§ Course Names).
+   */
+  deleteCourseLine: (label: string, files: number) =>
+    files === 0
+      ? "Its name and nicknames go. This can't be undone."
+      : `Its name and nicknames go. Its ${files === 1 ? "file stays" : `${files.toLocaleString("en-US")} files stay`} under ${label}.`,
   deletedEntry: (label: string) => `Deleted ${label}`,
+  /** A course's Delete takes its name and nicknames, not its files. */
+  deletedCourseName: (label: string) => `Took the name off ${label}`,
   /** The menu's answers. */
   cantDownload: "Couldn't download the file",
   deleteFile: (title: string) => `Delete ${title}?`,
@@ -172,34 +185,44 @@ export const BACKWORK_WORDS = {
   showMore: (count: number) => `Show all ${count.toLocaleString("en-US")}`,
 } as const;
 
-/** One department or professor on the clean-up list. */
+/** One course, department or professor on the clean-up list. */
 export type BackworkCleanupRow = {
-  entity: "department" | "professor";
+  entity: "course" | "department" | "professor";
   id: string;
-  /** A department's code, or a professor's name. */
+  /** A course's code ("MATH 1010"), a department's code, or a professor's name. */
   label: string;
-  /** A department's full name under its code; null for a professor. */
+  /** A course's or department's name under its code; null for a professor. */
   fullName: string | null;
-  /** What Rename starts from: a professor's name, a department's full name. */
+  /** What Rename starts from: a professor's name, a department's full name, a course's name. */
   current: string;
   /** How many of the library's files are filed under it. */
   files: number;
+  /** A course's department and number, for the course dialog; null otherwise. */
+  course: { departmentId: string; courseNumber: string } | null;
 };
 
 /**
- * The clean-up list (§ Taxonomy Admin): the chapter's departments by code
- * and professors by name, each with how many files use it, so Delete is
- * offered only for one none does. The server refuses a delete while any
- * file (a draft too, which the library doesn't hold) still uses it, and
- * that refusal is shown as its own words.
+ * The clean-up list (§ Course Names, § Taxonomy Admin): the chapter's named
+ * courses by code, departments by code and professors by name, each with how
+ * many files use it. A department or professor gets Delete only when none
+ * does; the server refuses a delete while any file (a draft too, which the
+ * library doesn't hold) still uses one, and that refusal is shown as its own
+ * words. A course's Delete takes only its name and nicknames, so it is
+ * offered whatever its count.
  */
 export function backworkCleanupRows(library: {
   rows: readonly LibraryRow[] | null;
   departments: readonly BackworkDepartment[];
   professors: readonly BackworkProfessor[];
-}): { departments: BackworkCleanupRow[]; professors: BackworkCleanupRow[] } {
+  courses?: readonly BackworkCourse[];
+}): {
+  courses: BackworkCleanupRow[];
+  departments: BackworkCleanupRow[];
+  professors: BackworkCleanupRow[];
+} {
   const byDepartment = new Map<string, number>();
   const byProfessor = new Map<string, number>();
+  const byCourse = new Map<string, number>();
   for (const row of library.rows ?? []) {
     if (row.department) {
       byDepartment.set(row.department.id, (byDepartment.get(row.department.id) ?? 0) + 1);
@@ -207,10 +230,38 @@ export function backworkCleanupRows(library: {
     if (row.professor) {
       byProfessor.set(row.professor.id, (byProfessor.get(row.professor.id) ?? 0) + 1);
     }
+    if (row.courseEntry) {
+      byCourse.set(row.courseEntry.id, (byCourse.get(row.courseEntry.id) ?? 0) + 1);
+    }
   }
+  const departmentById = new Map(library.departments.map((d) => [d.id, d]));
   const byLabel = (a: BackworkCleanupRow, b: BackworkCleanupRow) =>
     a.label.localeCompare(b.label, "en-US", { sensitivity: "base" });
+  // "MATH 210" before "MATH 1010".
+  const byCode = (a: BackworkCleanupRow, b: BackworkCleanupRow) =>
+    a.label.localeCompare(b.label, "en-US", { sensitivity: "base", numeric: true });
+  const courses: BackworkCleanupRow[] = [];
+  for (const entry of library.courses ?? []) {
+    const department = departmentById.get(entry.department_id);
+    const code = department
+      ? backworkCourseCode(department.code, entry.course_number)
+      : null;
+    if (!department || !code) continue;
+    courses.push({
+      entity: "course",
+      id: entry.id,
+      label: code,
+      fullName: entry.name ?? (entry.nicknames.length ? entry.nicknames.join(", ") : null),
+      current: entry.name ?? "",
+      files: byCourse.get(entry.id) ?? 0,
+      course: {
+        departmentId: department.id,
+        courseNumber: backworkCourseNumber(department.code, entry.course_number),
+      },
+    });
+  }
   return {
+    courses: courses.sort(byCode),
     departments: library.departments
       .map((department) => ({
         entity: "department" as const,
@@ -219,6 +270,7 @@ export function backworkCleanupRows(library: {
         fullName: department.name,
         current: department.name ?? "",
         files: byDepartment.get(department.id) ?? 0,
+        course: null,
       }))
       .sort(byLabel),
     professors: library.professors
@@ -229,6 +281,7 @@ export function backworkCleanupRows(library: {
         fullName: null,
         current: professor.name,
         files: byProfessor.get(professor.id) ?? 0,
+        course: null,
       }))
       .sort(byLabel),
   };

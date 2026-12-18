@@ -16,6 +16,8 @@ import {
   blueprintHouseInput,
   houseBuildDuration,
   houseFarthestReach,
+  houseDrawnWidth,
+  houseIsEmpty,
   houseIsOutline,
   houseReach,
   houseRoomDelay,
@@ -49,6 +51,7 @@ export function House({
   state,
   chapter,
   width,
+  height,
   tintFor,
 }: {
   input?: HouseInput | null;
@@ -60,20 +63,30 @@ export function House({
   } | null;
   /** The width to draw it at; its own size when left out. */
   width?: number;
+  /**
+   * The most height it may take: drawn smaller than `width` asks when the
+   * space left on a screen is short, so the screen never has to scroll.
+   */
+  height?: number;
   tintFor?: (userId: string) => { fill: string; text: string } | null;
 }) {
   const outline = houseIsOutline(state);
+  const empty = houseIsEmpty(state);
   const layout = useMemo(
-    // The outlines are the house before anyone is known: always the empty one.
-    () => layoutHouse(input && !outline ? input : blueprintHouseInput(), house),
-    [input, outline],
+    // Before anyone is known the house is always the empty one.
+    () => layoutHouse(input && !empty ? input : blueprintHouseInput(), house),
+    [input, empty],
   );
   // Reanimated's answer is there on the first frame; the provider's arrives
   // a moment later. Either one asks for the still house.
   const systemReduce = useReducedMotion();
   const reduceMotion = useUi().reduceMotion || systemReduce;
   const accent = useAccent();
-  const scale = width ? width / layout.width : 1;
+  const drawn = houseDrawnWidth(layout, state);
+  const scale = Math.min(
+    width ? width / drawn : 1,
+    height ? height / layout.height : Infinity,
+  );
   const words = houseWords(layout.home, layout.total);
 
   const span = runLength(layout, state);
@@ -121,9 +134,15 @@ export function House({
     <View
       accessible
       accessibilityRole="image"
-      accessibilityLabel={outline ? words.outline : words.home}
+      accessibilityLabel={
+        state === "lightsOn"
+          ? words.lightsOn
+          : outline
+            ? words.outline
+            : words.home
+      }
       testID={`house-${state}`}
-      style={{ width: layout.width * scale, height: layout.height * scale }}
+      style={{ width: drawn * scale, height: layout.height * scale }}
     >
       <View
         style={[
@@ -142,11 +161,11 @@ export function House({
         <HouseFrame
           layout={layout}
           outline={outline}
-          gold={state === "outline"}
+          gold={state === "outline" || state === "lightsOn"}
           clock={clock}
           state={state}
         >
-          {outline ? null : (
+          {empty ? null : (
             <View
               style={[
                 styles.gable,
@@ -183,7 +202,7 @@ export function House({
             }
           />
         ))}
-        {outline
+        {empty
           ? null
           : layout.floors.map((floor) =>
               floor.label ? (
@@ -211,7 +230,7 @@ export function House({
 
 /** How long a state's motion runs, in ms; 0 for a state that holds still. */
 function runLength(layout: HouseLayout, state: HouseState): number {
-  if (state === "building") {
+  if (state === "building" || state === "lightsOn") {
     return motion.context.duration + houseBuildDuration(layout, house);
   }
   if (state === "arriving") {
@@ -272,6 +291,7 @@ function HouseFrame({
         <Path
           d={`M${roof.left} ${roof.eave} L${roof.ridgeX} ${roof.top} L${roof.right} ${roof.eave}Z`}
           fill={outline ? "none" : color.pane}
+          strokeLinejoin="round"
           stroke={line}
           strokeDasharray={dash}
         />
@@ -286,7 +306,9 @@ function HouseFrame({
       <View
         style={[
           styles.body,
-          outline ? [styles.dashed, { borderColor: line }] : styles.bodySolid,
+          outline
+            ? [styles.dashed, { borderColor: line }]
+            : [styles.bodySolid, gold && styles.bodyGold],
           { left: body.x, top: body.y, width: body.width, height: body.height },
         ]}
       />
@@ -326,7 +348,8 @@ function Room({
   // #6561): dashed and empty, as web draws it.
   const waiting = room.resident?.waiting === true;
   const ringed = room.ringed && state === "newFaces";
-  const lights = state === "building" && room.kind !== "dark";
+  const lights =
+    (state === "building" || state === "lightsOn") && room.kind !== "dark";
   const arriving = state === "arriving";
   const isMine = room.kind === "mine";
   const delay = motion.context.duration + houseRoomDelay(room, house.stagger);
@@ -417,7 +440,11 @@ function Room({
                 isMine && { borderColor: accentEdge },
                 ringed && [styles.ringed, { borderColor: accentEdge }],
               ];
-  const shown = !outline && !waiting && room.resident && room.kind !== "dark";
+  const shown =
+    !houseIsEmpty(state) &&
+    !waiting &&
+    room.resident &&
+    room.kind !== "dark";
   return (
     <Animated.View
       testID={waiting ? "room-waiting" : `room-${room.kind}`}
@@ -471,6 +498,7 @@ const styles = StyleSheet.create({
     ...elevation("doorGlow"),
   },
   dashed: { borderStyle: "dashed", borderWidth: 1 },
+  bodyGold: { borderColor: color.houseGoldLine },
   room: {
     position: "absolute",
     width: house.room,

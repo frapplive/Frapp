@@ -127,6 +127,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     title: "New in this update",
     changes: [
       "Setting up your profile when you join shows your photo full size, with your name and class on it.",
+      "Sign in is redrawn: Apple and Google logos, no scrolling, and the keyboard never hides your email.",
     ],
   },
   {

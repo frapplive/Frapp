@@ -67,7 +67,7 @@ const base: WelcomeBackData = {
   name: "Jordan Reyes",
   chapter: { name: "Northfield", university: "State University" },
   houseInput: null,
-  chips: ["profile", "channels"],
+  cameWithYou: ["profile", "channels"],
   away: null,
   rows: [],
   announcementsId: "ch-announce",
