@@ -14,7 +14,7 @@ import { errorCopy, shouldMeetFrappAi, useFrappAiChoice } from "@repo/hooks";
 import { useAiConsentPrompt } from "@repo/hooks/ai-consent-prompt";
 import { SignetTokens } from "@repo/theme/signet";
 import { FRAPP_AI_COPY, joinNames, type FrappAiPoint } from "@repo/validation";
-import { ChatGlyph, TasksGlyph } from "@/components/tab-glyphs";
+import { ChatGlyph } from "@/components/tab-glyphs";
 import { Frame, paint } from "@/components/glyph-recipe";
 import { OnboardingPrimaryButton } from "@/components/onboarding/onboarding-primary-button";
 import { OnboardingQuietButton } from "@/components/onboarding/onboarding-quiet-button";
@@ -62,10 +62,9 @@ const POINT_GLYPHS: Record<FrappAiPoint["key"], (color: string) => ReactNode> =
   {
     ask: (color) => <SparkGlyph color={color} />,
     catch_up: (color) => <ChatGlyph focused accent={color} muted={color} />,
-    nudge: (color) => <TasksGlyph focused accent={color} muted={color} />,
   };
 
-/** The screen's body: the three lines, and the one that names the companies. */
+/** The screen's body: the two lines, and the one that names the companies. */
 export function MeetFrappAiBody({
   providers,
   error,

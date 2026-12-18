@@ -6,7 +6,7 @@ import { AI_MINIMUM_AGE } from "./legal";
  * The member meets Frapp Intelligence on one screen, "Meet Frapp Intelligence" (#4790, Paul
  * 2026-11-13): during onboarding, once on next open for an account that
  * never answered, and at an AI entry point for a member who chose Not now.
- * It says what Frapp Intelligence does in three lines, names the companies it works
+ * It says what Frapp Intelligence does in two lines, names the companies it works
  * with in one, and links the privacy policy, which carries the detail.
  * Continue is the member's Yes; Not now is a No they can change in
  * Settings. Paul's rule for the wording: say no more about the process than
@@ -37,7 +37,10 @@ export interface AiSwitchCopy {
 /**
  * In the order the settings page draws them: the beta feature first, then
  * Ask and the switch that lets Ask and summaries read channel messages, then
- * nudges, the one that starts on (Paul, 2026-11-17).
+ * the one over a member's own tasks. That last is still keyed `nudges`, as
+ * the API and the database name it; since the Activity nudge cards went
+ * (#8258, 2026-12-18) all it covers is judging the reason a member gives
+ * when they ask for more time on a task.
  */
 export const AI_SWITCHES: readonly AiSwitchCopy[] = [
   {
@@ -61,9 +64,9 @@ export const AI_SWITCHES: readonly AiSwitchCopy[] = [
   },
   {
     key: "nudges",
-    label: "Nudges on Activity",
+    label: "More time on tasks",
     short:
-      "A short card on a member's Activity when one of their tasks could use a word.",
+      "Judges a member's reason when they ask for more time on a task. Off, an officer decides every request.",
   },
 ];
 
@@ -158,7 +161,7 @@ export function aiSettingsFootnote(
 
 /** One line of what Frapp Intelligence does, on the Meet Frapp Intelligence screen. */
 export interface FrappAiPoint {
-  key: "ask" | "catch_up" | "nudge";
+  key: "ask" | "catch_up";
   text: string;
 }
 
@@ -170,10 +173,6 @@ export const FRAPP_AI_COPY = {
       text: "Ask anything about your chapter and get an answer with its sources.",
     },
     { key: "catch_up", text: "Catch up on a busy channel in a few lines." },
-    {
-      key: "nudge",
-      text: "Get a nudge when something needs you, with a place to start.",
-    },
   ] as readonly FrappAiPoint[],
   /**
    * The one line that makes Continue an explicit yes (Apple 5.1.2(i)): who
@@ -207,8 +206,7 @@ export const FRAPP_AI_COPY = {
    * Frapp Intelligence, which turning the switch on opens, and in the privacy policy
    * (Paul, 2026-11-17).
    */
-  settingsCaption:
-    "Ask questions, catch up on channels, draft minutes and get nudges.",
+  settingsCaption: "Ask questions, catch up on channels and draft minutes.",
   /** The line under the Frapp Intelligence page's group; `privacyLink` is the linked words. */
   settingsFootnote:
     "What Frapp Intelligence reads and who it works with is in the",

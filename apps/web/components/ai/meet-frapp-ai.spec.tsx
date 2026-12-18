@@ -90,14 +90,14 @@ describe("Meet Frapp Intelligence at an AI entry point", () => {
     await waitFor(() => expect(onResult).toHaveBeenCalledWith(false));
   });
 
-  it("says what it does in three lines and names the companies in one", async () => {
+  it("says what it does in two lines and names the companies in one", async () => {
     const user = userEvent.setup();
     state.consent = consent({ answer: "no" });
     render(<Entry onResult={vi.fn()} />);
     await user.click(screen.getByRole("button", { name: "Ask" }));
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent("Meet Frapp Intelligence");
-    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
     expect(dialog).toHaveTextContent(
       "Frapp Intelligence works with Anthropic and Google. Continuing confirms you're 18 or older and turns it on for your account.",
     );

@@ -79,7 +79,7 @@ beforeEach(() => {
 });
 
 describe("MeetFrappAiSheet", () => {
-  it("says what it does in three lines and names the companies in one", () => {
+  it("says what it does in two lines and names the companies in one", () => {
     const tree = render(<MeetFrappAiSheet />);
     const text = screenText(tree);
     expect(text).toContain(FRAPP_AI_COPY.title);
