@@ -23,7 +23,7 @@ import {
   type ChannelCache,
 } from "@repo/chat-core/types";
 import { emptyCache, selectMessages } from "@repo/chat-core/cache";
-import type { ChatChannel } from "@/components/chat/channel-list";
+import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import type { FirstChunk } from "./first-chunk-cache";
 

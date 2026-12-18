@@ -38,7 +38,7 @@ import {
   writeViewerId,
   type FirstChunkScope,
 } from "./first-chunk-cache";
-import type { ChatChannel } from "@/components/chat/channel-list";
+import type { ChatChannel } from "@/lib/chat/chat-channel";
 
 const ALICE: FirstChunkScope = { userId: "auth-alice", chapterId: "chapter-1" };
 const RAIL: ChatChannel[] = [{ id: "chan-1", name: "general", type: "PUBLIC" }];

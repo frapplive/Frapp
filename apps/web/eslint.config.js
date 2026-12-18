@@ -157,43 +157,6 @@ export default [
       ],
     },
   })),
-  // Files that predate a rule, grandfathered from that rule alone until the
-  // issue beside them lands; every other UI rule still applies. This list only
-  // shrinks: never add a file to pass lint.
-  ...Object.entries(
-    groupByFile({
-      // Not grandfathered: the emoji picker's own data is members' content.
-      emoji: ["lib/chat/drawable-emoji.ts"],
-      // Not grandfathered: the home of the one action menu (RowMenu,
-      // ActionMenuButton) draws its own ⋯ and context menu.
-      moreMenu: [
-        "components/shared/row-menu.tsx",
-        // Not a list of actions: the header's ⋯ is one popover whose content
-        // swaps to Search, Pinned, Saved and Notifications panels in place.
-        "components/chat/channel-menu.tsx",
-        // The rail row's right-click menu holds a Notifications submenu of
-        // radio levels, and the owner took the row's own controls away
-        // (2026-11-06), so it has no ⋯ for RowMenu to draw.
-        "components/chat/channel-row-menu.tsx",
-        // The chat message exception, as on the phone: this ⋯ is one button
-        // of the message's hover action bar, beside its quick reactions,
-        // Reply and Start thread, styled and non-modal like the emoji picker
-        // beside it; its menu holds Save, Remind me and Flag as submenus and
-        // rows (#6637), which RowMenu's flat entries cannot draw.
-        "components/chat/message-item.tsx",
-      ],
-      // #5682: native date and time inputs onto DateField / TimeField.
-      nativeDateTime: [
-        "components/meetings/minutes-details-dialog.tsx",
-        "components/meetings/minutes-page.tsx",
-      ],
-    }),
-  ).map(([file, except]) => ({
-    files: [file],
-    rules: {
-      "no-restricted-syntax": ["error", ...webUiSyntaxExcept(except)],
-    },
-  })),
 ];
 
 /**

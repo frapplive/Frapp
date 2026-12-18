@@ -109,8 +109,6 @@ const MOBILE_DIR = "apps/mobile";
 const RECORDER_DEVICE = "apps/mobile/lib/minutes/recorder/device.ts";
 /** Where Ask's dictation asks for the microphone and speech recognition. */
 const DICTATION_SPEECH = "apps/mobile/lib/dictation/speech.ts";
-/** Where s18's Scan code asks for the camera. */
-const CHECK_IN_SCANNER = "apps/mobile/components/check-in/check-in-scanner.tsx";
 /** Where Take photo asks for the camera, for chat and albums (#6464). */
 const CAMERA_PHOTO = { file: "apps/mobile/lib/chat/attachment-upload.ts", call: "requestCameraPermissionsAsync(" };
 
@@ -163,13 +161,11 @@ export const IOS_PURPOSE_STRINGS = new Map([
     // expo-image-picker's `requestCameraPermissionsAsync` in
     // `apps/mobile/lib/chat/attachment-upload.ts` (#6464). The new look has
     // no Scan code (#7005), so since #8191 (2026-12-18) the text names only
-    // photos. The legacy scanner (s18, 0.13.0) still calls
-    // `useCameraPermissions` until the legacy sweep deletes it.
+    // photos. The legacy scanner that also asked went with the legacy UI.
     "NSCameraUsageDescription",
     {
       text: "Frapp uses the camera when you choose to take a photo: to send it in chat, add it to an album, or use it as your profile photo.",
-      requestedBy: { file: CHECK_IN_SCANNER, call: "useCameraPermissions(" },
-      alsoRequestedBy: [CAMERA_PHOTO],
+      requestedBy: CAMERA_PHOTO,
     },
   ],
   [
@@ -270,7 +266,7 @@ export const ANDROID_RUNTIME_PERMISSIONS = new Map([
   ["android.permission.POST_NOTIFICATIONS", { file: RECORDER_DEVICE, call: "requestNotificationPermissionsAsync(" }],
   ["android.permission.FOREGROUND_SERVICE", { file: RECORDER_DEVICE, call: "allowsBackgroundRecording" }],
   ["android.permission.FOREGROUND_SERVICE_MICROPHONE", { file: RECORDER_DEVICE, call: "allowsBackgroundRecording" }],
-  ["android.permission.CAMERA", { file: CHECK_IN_SCANNER, call: "useCameraPermissions(", alsoRequestedBy: [CAMERA_PHOTO] }],
+  ["android.permission.CAMERA", CAMERA_PHOTO],
   ["android.permission.ACCESS_FINE_LOCATION", { file: "apps/mobile/lib/location.ts", call: "requestForegroundPermissionsAsync(" }],
   ["android.permission.ACCESS_COARSE_LOCATION", { file: "apps/mobile/lib/location.ts", call: "requestForegroundPermissionsAsync(" }],
 ]);

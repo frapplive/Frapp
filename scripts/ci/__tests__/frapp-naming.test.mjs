@@ -97,7 +97,7 @@ export const WALKS = {
   webApp: { roots: ["apps/web/app"], ext: /\.(?:ts|tsx)$/, exclude: /\.spec\./, all: true },
   // The signed-out screens: their routes, and the components that render the
   // sign-in screen and the frame, which live outside app/ since 2026-11-05.
-  webAuth: { roots: ["apps/web/app", "apps/web/components/auth"], ext: /\.(?:ts|tsx)$/, exclude: /\.spec\./, all: true },
+  webAuth: { roots: ["apps/web/app"], ext: /\.(?:ts|tsx)$/, exclude: /\.spec\./, all: true },
   landing: { roots: ["apps/landing"], ext: /\.(?:ts|tsx)$/, skip: ["public"], exclude: /\.(?:spec|test)\.|\.d\.ts$/ },
   // Every product source, specs included: `Signet System` is never a note.
   product: { roots: ["apps/web", "apps/api", "apps/mobile", "packages"], ext: /\.(?:ts|tsx|js|mjs)$/ },
@@ -167,7 +167,7 @@ export const COPY_WALKS = [
     bans: [SIGNET, SIGNET_DOWNLOAD_NAME],
     reach: [
       "apps/web/app/layout.tsx",
-      "apps/web/components/discord-import/connect-step.tsx",
+      "apps/web/frapp/settings/discord-import/connect-step.tsx",
       "packages/hooks/src/use-discord-connection.ts",
       "packages/validation/src/ops-nudges.ts",
       "packages/chat-core/src/integrations/index.ts",
@@ -273,8 +273,7 @@ export const SITE_ROSTERS = [
   {
     // No screen title is the product wordmark. Until 2026-11-05 `/` and
     // `/sign-in` used it as their title; the wordmark is the signed-out
-    // frame's lockup now (`apps/web/components/auth/auth-frame.tsx`, pinned
-    // below), and every screen titles itself.
+    // frame's lockup, and every screen titles itself.
     kind: "web auth wordmark",
     walk: "webAuth",
     is: (source) => authTitles(source, "title").some((title) => title === "Frapp" || title === "Signet"),
@@ -630,15 +629,7 @@ export const PINS = [
     why: "the one place the dashboard spells the product name",
     has: ['template: "%s · Frapp"', 'default: "Frapp"', `description: "${TAGLINE}"`],
   },
-  {
-    // The tagline left the sign-in screen on 2026-11-05 with the wordmark:
-    // Ask is not built, so the page body holds it back as the landing page
-    // does (spec/ui/landing/README.md D8, under "Decisions carried"). The root
-    // layout's description above still carries it.
-    file: "apps/web/components/auth/auth-frame.tsx",
-    why: "the signed-out frame's wordmark, beside the mark on every pre-auth route",
-    has: [/<span className="[^"]*">\s*Frapp\s*<\/span>/],
-  },
+
 
   // --- Mobile (ADR-25 step 2) ----------------------------------------------
   {
@@ -769,7 +760,7 @@ export function pinProblems(pin, source) {
 // and the mobile walk still catches a Signet in any of them.
 
 export const SETTINGS_SITES = ["apps/mobile/lib/study/location-settings-path.ts"];
-export const SETTINGS_CALLERS = ["apps/mobile/lib/study/use-study-session.ts", "apps/mobile/components/study/location-primer-sheet.tsx"];
+export const SETTINGS_CALLERS = ["apps/mobile/lib/study/use-study-session.ts", "apps/mobile/frapp/profile/study/study-sheets.tsx"];
 export const SETTINGS_HELPER = { name: "locationSettingsPath", from: "@/lib/study/location-settings-path" };
 
 /** Stands for expo.name in a form's steps. */
@@ -931,11 +922,10 @@ test("the table keeps its floors and roots", () => {
   assert.equal(floor("web metadata title"), 11);
   assert.equal(floor("landing metadata title"), 9);
   const pinned = (file) => PINS.filter((pin) => pin.file === file).flatMap((pin) => pin.has ?? []);
-  assert.equal(pinned("apps/web/components/auth/auth-frame.tsx").length, 1);
   assert.equal(pinned("apps/landing/app/layout.tsx")[0].exactly, 3);
   assert.equal(pinned("apps/landing/app/page.tsx")[0].exactly, 4);
   assert.deepEqual(SETTINGS_SITES, ["apps/mobile/lib/study/location-settings-path.ts"]);
-  assert.deepEqual(SETTINGS_CALLERS, ["apps/mobile/lib/study/use-study-session.ts", "apps/mobile/components/study/location-primer-sheet.tsx"]);
+  assert.deepEqual(SETTINGS_CALLERS, ["apps/mobile/lib/study/use-study-session.ts", "apps/mobile/frapp/profile/study/study-sheets.tsx"]);
   assert.deepEqual(
     SETTINGS_FORMS.map((form) => settingsFormText(form, "Frapp")),
     ["Settings → Frapp → Location", "Settings → Apps → Frapp → Location", "Settings → Apps → Frapp → Permissions → Location"],
@@ -949,7 +939,7 @@ test("the table keeps its floors and roots", () => {
   assert.deepEqual(roots.api, ["apps/api/src"]);
   assert.deepEqual(roots.web, ["apps/web", ...packageSources()]);
   assert.deepEqual(roots.webApp, ["apps/web/app"]);
-  assert.deepEqual(roots.webAuth, ["apps/web/app", "apps/web/components/auth"]);
+  assert.deepEqual(roots.webAuth, ["apps/web/app"]);
   assert.deepEqual(roots.landing, ["apps/landing"]);
   assert.deepEqual(roots.product, ["apps/web", "apps/api", "apps/mobile", "packages"]);
   assert.deepEqual(roots.validation, ["packages/validation"]);

@@ -1,7 +1,7 @@
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { size } from "@repo/theme/tokens";
-import { dashboardRoutes } from "@/components/layout/dashboard-routes";
+import { dashboardRoutes } from "@/frapp/shell/route-pages";
 import {
   NOTIFICATION_PLACE,
   type NotificationKind,

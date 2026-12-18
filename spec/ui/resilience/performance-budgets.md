@@ -108,7 +108,7 @@ by gzipping the emitted chunk. PostHog's SDK (360 KB raw, 119 KB gzipped) now lo
 page's `load` event, on an idle callback ([`lib/posthog/client.ts`](../../../apps/web/lib/posthog/client.ts)).
 The chat shell's + card forms, event editor, profile sheet and thread panel are out of the first
 download too, and are fetched on the same idle callback
-([`deferred-panels.tsx`](../../../apps/web/components/chat/deferred-panels.tsx)), so every member
+(`deferred-panels.tsx`), so every member
 still downloads them, after the page has drawn rather than before.
 
 What that moved, on a cold open of `/chat` (compressed bytes, from the browser's own network log
@@ -130,7 +130,7 @@ measured the same way on one tree either side of the change (the "before" is the
 
 The composer (`composer.tsx`, its Tiptap and ProseMirror, and the pickers, + card and schedule
 controls only it imports) and a message's in-place edit box now load from
-[`deferred-panels.tsx`](../../../apps/web/components/chat/deferred-panels.tsx). That is more than
+`deferred-panels.tsx`. That is more than
 the ~320 KB of `@tiptap` and `prosemirror-*` alone, because everything only the composer imported
 went with it. No dashboard route's `entryJSFiles` holds either library now. The chat shell starts
 the composer's chunk as it mounts (it mounts only where chat is on screen), and `ComposerShell`
@@ -154,7 +154,7 @@ Earlier rows, for the trend: as of [#2175](https://github.com/pdcarlson/Frapp/is
 was 909 KB / 247 KB and `/chat` 1,733 KB / 501 KB; as of
 [#2145](https://github.com/pdcarlson/Frapp/issues/2145) the floor was 898 KB / 242 KB. #2175 put the
 segment error boundary and its surface on the shell path, which is where those 11 KB went, and
-[`chapter-wizard-gate.tsx`](../../../apps/web/components/onboarding/chapter-wizard-gate.tsx) carries
+`chapter-wizard-gate.tsx` carries
 the breakdown and the cheaper alternative that was measured and not taken. They are kept because the
 instruction below is to compare before and after, which needs a before — but compare them only to
 each other, not to the table above: those are different trees, and the 2026-09-14 pair is its own
@@ -185,7 +185,7 @@ computes is the failure mode this page is a correction of.
 ## Cold-load instrumentation
 
 Two milestones in the table above are application facts that no RUM can infer, so
-[`apps/web/lib/chat/cold-load-marks.ts`](../../../apps/web/lib/chat/cold-load-marks.ts) emits them as
+`apps/web/lib/chat/cold-load-marks.ts` emits them as
 `performance.mark` + `performance.measure`, once per document. A third is not a board clause and is
 there to keep a number the second one stopped carrying:
 
@@ -214,7 +214,7 @@ Three things the split makes true, none of them visible from the number alone:
 - **It is emitted later than it happened.** The decision to emit belongs to `resolvedCanPost`, which
   is not known until the channel is, so `onCreate` emits and the entry is back-dated to the shell.
   Why that guard cannot move, and what the back-dating costs, is in `markComposerFocusable` in
-  [`cold-load-marks.ts`](../../../apps/web/lib/chat/cold-load-marks.ts) — one home, and it is the
+  `cold-load-marks.ts` — one home, and it is the
   file whose edit would falsify it.
 - **It under-reports the worst loads.** If the channel list never resolves, nothing emits, even
   though the shell was focusable the whole time. The alternative is the false-success case above.
@@ -338,7 +338,7 @@ being a placeholder rather than when pixels landed.
 **Correction (2026-09-14, later the same day, [#2243](https://github.com/pdcarlson/Frapp/issues/2243)):
 every number in this section predates a change in what the mark measures, and the `1s` clause below
 is no longer fully served.** `readable` in
-[`message-timeline.tsx`](../../../apps/web/components/chat/message-timeline.tsx) now also requires a
+`message-timeline.tsx` now also requires a
 resolved viewer id, so the mark waits on `GET /v1/users/me`. Two consequences, in the order they
 matter:
 
