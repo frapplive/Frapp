@@ -169,7 +169,7 @@ them up as backlog. What agents may do with one is under [Escalation](#escalatio
 
 `scripts/ci/lib/alert-issue.mjs` is the one place the label and the assignee are set, and every watchdog derives its lookup label from it. The label is part of each alert's lookup key, like the title, so changing it orphans an open alert the same way a title rename does. `scripts/ci/__tests__/alert-identity.test.mjs` checks that every watchdog agrees on it. Changing it takes three steps, because code on `main` keeps looking up the old label until the change merges:
 
-1. Before merge, add the new label (and, on an open one, the assignee) to every issue that is an alert: an issue under the old label whose title is in the roster below. Keep the old label; a repo-wide rename would also move issues that aren't alerts.
+1. Before merge, add the new label (and, on an open one, the assignee) to every issue that is an alert: an issue under the old label whose title one of the `defineAlert({ title })` calls under `scripts/ci/` declares (the code is the complete list; the roster below can lag it). Keep the old label; a repo-wide rename would also move issues that aren't alerts.
 2. Merge the change to the lib.
 3. Sweep again for alert-titled issues that carry only the old label, which `main` may have filed in between, add the new label to them, then remove the old label from every alert issue.
 

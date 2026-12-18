@@ -164,6 +164,31 @@ describe("the schedule", () => {
     assert.equal(dueFire(beta, NOW), Date.parse("2026-11-18T12:07:00Z"));
   });
 
+  it("mirrors routines.md § Settings: each CRON_TZ schedule as its EDT-time UTC", () => {
+    const doc = readFileSync(ROUTINES_DOC, "utf8");
+    const row = doc.split("\n").find((line) => line.startsWith("| Schedule |"));
+    assert.ok(row, "routines.md § Settings has a Schedule row");
+    for (const routine of ROUTINES) {
+      const match = row.match(
+        new RegExp(
+          `${routine.name} \`CRON_TZ=America/New_York (\\d+) (\\d+) \\* \\* (\\*|\\d)\``,
+        ),
+      );
+      assert.ok(match, `${routine.name} has a CRON_TZ schedule in routines.md`);
+      const [, minute, hour, weekday] = match;
+      // EDT is UTC-4: add four hours, and a day when that crosses midnight.
+      const utcHour = Number(hour) + 4;
+      const nextDay = utcHour >= 24;
+      assert.equal(routine.minute, Number(minute), routine.slug);
+      assert.equal(routine.hour, utcHour % 24, routine.slug);
+      assert.equal(
+        routine.weekday,
+        weekday === "*" ? undefined : (Number(weekday) + (nextDay ? 1 : 0)) % 7,
+        routine.slug,
+      );
+    }
+  });
+
   it("pins the routines' schedules as EDT-time UTC", () => {
     const cron = ({ minute, hour, weekday }) =>
       `${minute} ${hour} * * ${weekday ?? "*"}`;
