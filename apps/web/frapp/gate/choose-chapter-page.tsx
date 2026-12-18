@@ -66,6 +66,7 @@ export function ChooseChapterPage({
   return (
     <JoinFrame
       label={CHAPTER_STREET_WORDS.eyebrow}
+      keepHouse
       heading={
         <JoinHeading
           eyebrow={CHAPTER_STREET_WORDS.eyebrow}

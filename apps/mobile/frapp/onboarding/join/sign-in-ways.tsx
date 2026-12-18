@@ -162,6 +162,7 @@ export function SignInWays({
           wide
           variant={index === 0 ? "main" : "quiet"}
           label={PROVIDER_WORDS[provider]}
+          brand={provider}
           pending={held}
           onPress={() => void start(provider)}
         />
@@ -170,6 +171,7 @@ export function SignInWays({
         wide
         variant="quiet"
         label={JOIN_WORDS.email}
+        symbol="email"
         pending={held}
         onPress={() => {
           setError(null);
@@ -182,6 +184,7 @@ export function SignInWays({
           wide
           variant="quiet"
           label={PROVIDER_WORDS[tucked]}
+          brand={tucked}
           pending={held}
           onPress={() => void start(tucked)}
         />
@@ -191,6 +194,7 @@ export function SignInWays({
           {tucked && !moreOpen ? (
             <Button
               size="base"
+              variant="plain"
               label={SIGN_IN_WORDS.otherWays}
               pending={held}
               onPress={() => setMoreOpen(true)}
@@ -198,6 +202,7 @@ export function SignInWays({
           ) : null}
           <Button
             size="base"
+            variant="plain"
             label={SIGN_IN_WORDS.havePassword}
             pending={held}
             onPress={() => {

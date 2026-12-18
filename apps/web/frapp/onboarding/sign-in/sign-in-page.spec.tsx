@@ -12,11 +12,12 @@ import {
   OAUTH_MEMBERSHIP_HINT,
 } from "@repo/hooks/auth-error-copy";
 import { SIGN_IN_WORDS } from "@repo/hooks/sign-in";
-import { JOIN_WORDS } from "@repo/validation";
+import { INVITE_PASTE_COPY, JOIN_WORDS } from "@repo/validation";
 
 /**
- * Sign-in in the new Frapp (Cutover 4.6, #6564; `M-Phone` 1 at web size,
- * `N-PhoneStates` 1): Frapp's gold, the outline, and the ways in.
+ * Sign-in in the new Frapp (Cutover 4.6, #6564; redrawn for Paul, 2026-12-18):
+ * Frapp's crest over a gold house with its lights on, and the ways in, each
+ * with its own mark. No paste row and no university note.
  */
 const state = vi.hoisted(() => ({
   params: new URLSearchParams(),
@@ -72,22 +73,21 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("SignInPage", () => {
-  it("speaks in Frapp's gold over the outline, with the ways in and no old-phone code", async () => {
+  it("shows Frapp's crest over the lit house, with the ways in and nothing else", async () => {
     render(<SignInPage />);
     expect(
       await screen.findByRole("heading", { name: SIGN_IN_WORDS.title.browser }),
     ).toBeInTheDocument();
-    expect(screen.getByText(SIGN_IN_WORDS.eyebrow).className).toContain(
-      "fr:text-house-gold",
-    );
     expect(
-      document.querySelector('[data-house-state="outline"]'),
+      screen.getByRole("img", { name: SIGN_IN_WORDS.eyebrow }),
+    ).toBeInTheDocument();
+    expect(
+      document.querySelector('[data-house-state="lightsOn"]'),
     ).not.toBeNull();
     const names = screen
       .getAllByRole("button")
       .map((button) => button.textContent);
     expect(names).toEqual([
-      SIGN_IN_WORDS.paste,
       JOIN_WORDS.apple,
       JOIN_WORDS.google,
       JOIN_WORDS.email,
@@ -95,8 +95,10 @@ describe("SignInPage", () => {
     ]);
     // Password sign-up is gone (Paul, 2026-12-17, #6460).
     expect(screen.queryByText(/with a password/i)).toBeNull();
-    expect(screen.getByText(OAUTH_MEMBERSHIP_HINT)).toBeInTheDocument();
-    expect(screen.getByText(SIGN_IN_WORDS.joining)).toBeInTheDocument();
+    // No paste row and no university note (Paul, 2026-12-18).
+    expect(screen.queryByText(OAUTH_MEMBERSHIP_HINT)).toBeNull();
+    expect(screen.queryByText(INVITE_PASTE_COPY.title)).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.getByRole("link", { name: "Terms" })).toBeInTheDocument();
     expect(screen.queryByText(/old phone/i)).toBeNull();
     expect(state.clearShellCache).toHaveBeenCalled();
@@ -162,7 +164,6 @@ describe("SignInPage", () => {
     expect(
       screen.getAllByText(SIGN_IN_WORDS.codeLine("j•••@state.edu")),
     ).toHaveLength(1);
-    expect(screen.queryByText(SIGN_IN_WORDS.joining)).toBeNull();
     fireEvent.paste(
       screen.getByLabelText(`${EMAIL_CODE_COPY.codeLabel}, digit 1 of 6`),
       { clipboardData: { getData: () => "482913" } },
@@ -170,21 +171,6 @@ describe("SignInPage", () => {
     await waitFor(() =>
       expect(assign).toHaveBeenCalledWith("/check-in?event=e1"),
     );
-  });
-
-  it("opens a pasted invite from Joining a chapter?", async () => {
-    render(<SignInPage />);
-    await userEvent.click(
-      await screen.findByRole("button", { name: SIGN_IN_WORDS.paste }),
-    );
-    await userEvent.type(
-      screen.getByRole("textbox", { name: JOIN_WORDS.pasteLabel }),
-      "https://app.frapp.live/join?token=abc123",
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: JOIN_WORDS.pasteOpen }),
-    );
-    expect(state.replace).toHaveBeenCalledWith("/join?token=abc123");
   });
 
   it("says once that the session ended elsewhere", async () => {

@@ -77,7 +77,7 @@ describe("Welcome back on the phone (#6564)", () => {
             chapter={{ name: "Northfield", university: "State University" }}
             name="Jordan Reyes"
             houseInput={houseInputFrom(house)}
-            chips={["profile", "channels", "settings"]}
+            cameWithYou={["profile", "channels", "settings"]}
             away={null}
             rows={[]}
             {...handlers}
@@ -102,19 +102,19 @@ describe("Welcome back on the phone (#6564)", () => {
     const words = draw();
     expect(words).toContain("Northfield · State University");
     expect(words).toContain("Welcome back, Jordan.");
-    expect(words).toContain(WELCOME_BACK_WORDS.chip.profile);
-    expect(words).toContain(WELCOME_BACK_WORDS.chip.channels);
-    expect(words).toContain(WELCOME_BACK_WORDS.chip.settings);
+    expect(words).toContain(
+      "Your name and photo, your channels and your settings came with you.",
+    );
     // Never a front door.
     expect(words).not.toContain("Go inside");
     await press.press(WELCOME_BACK_WORDS.next);
     expect(handlers.onContinue).toHaveBeenCalledTimes(1);
   });
 
-  it("draws only the chips it is given", () => {
-    const words = draw({ chips: ["photo-less-profile"] });
-    expect(words).toContain(WELCOME_BACK_WORDS.chip["photo-less-profile"]);
-    expect(words).not.toContain(WELCOME_BACK_WORDS.chip.channels);
+  it("says only what came with the member, in one line and never as chips", () => {
+    const words = draw({ cameWithYou: ["photo-less-profile"] });
+    expect(words).toContain("Your name came with you.");
+    expect(words).not.toContain("channels");
   });
 
   it("lights the rooms, then your room last with its ring", () => {
@@ -141,7 +141,7 @@ describe("Welcome back on the phone (#6564)", () => {
     expect(words).toContain("Chapter · Sunday");
     expect(words).toContain("task for you");
     expect(words).toContain("Due Friday");
-    expect(words).not.toContain(WELCOME_BACK_WORDS.chip.profile);
+    expect(words).not.toContain("came with you");
     act(() => {
       vi.advanceTimersByTime(60_000);
     });

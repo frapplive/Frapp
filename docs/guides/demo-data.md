@@ -126,8 +126,8 @@ for production is `prod`.
 
 **The usual way is a workflow.** Deploy production seeds the chapter by itself
 on a run that makes an iPhone store build (its `app-review-seed` job, once
-the app plan says the iPhone build will run). At any other time, such as after the chapter
-move or before a resubmission with no new build, run **Actions → App Review
+the app plan says the iPhone build will run). At any other time, such as before a resubmission
+with no new build, run **Actions → App Review
 seed → Run workflow** on `main`. Either way the owner approves the `production`
 environment, and the run does every step below in order, ending with `verify`.
 Both read the login from the `production` environment's `APP_REVIEW_EMAIL` and
