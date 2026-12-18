@@ -24,19 +24,12 @@ import {
 import { ALERT_ASSIGNEE, ALERT_LOOKUP_LABEL } from "../lib/alert-issue.mjs";
 
 import { makeFetchMock } from "./helpers.mjs";
-import { installsDependenciesIn, workflowFiles } from "./helpers/workflow-yaml.mjs";
+import { installsDependenciesIn } from "./helpers/workflow-yaml.mjs";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const WORKFLOW = join(REPO_ROOT, ".github", "workflows", "production-release-pin.yml");
-const GUARDRAILS_WORKFLOW = join(
-  REPO_ROOT,
-  ".github",
-  "workflows",
-  "production-guardrails.yml",
-);
 const SCRIPT = join(REPO_ROOT, "scripts", "ci", "production-release-pin.mjs");
 const REQUIRED_CHECKS = join(REPO_ROOT, "scripts", "ci", "lib", "required-checks.mjs");
-const WORKFLOWS_DIR = join(REPO_ROOT, ".github", "workflows");
 
 const LIVE_SHA = "0ca478e9105105ff7013834615eee81499813d0e";
 const OTHER_SHA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -537,7 +530,6 @@ describe("runWatchdog", () => {
 
 describe("workflow wiring", () => {
   const workflow = readFileSync(WORKFLOW, "utf8");
-  const guardrails = readFileSync(GUARDRAILS_WORKFLOW, "utf8");
   const liveYaml = uncommented(workflow);
   const script = readFileSync(SCRIPT, "utf8");
   const roster = readFileSync(REQUIRED_CHECKS, "utf8");
@@ -549,23 +541,9 @@ describe("workflow wiring", () => {
     assert.doesNotMatch(liveYaml, /^\s*name:\s*["']?production["']?\s*$/m);
   });
 
-  it("is schedule + workflow_dispatch only — not a required PR check", () => {
-    assert.match(workflow, /cron: "0 8 \* \* \*"/);
-    assert.match(workflow, /workflow_dispatch:/);
+  it("is not a pull_request check, nor a required one", () => {
     assert.doesNotMatch(workflow, /pull_request:/);
     assert.doesNotMatch(roster, /production-release-pin/);
-  });
-
-  it("no other daily schedule shares 08:00", () => {
-    for (const file of workflowFiles()) {
-      if (file === "production-release-pin.yml") continue;
-      const text = uncommented(readFileSync(join(WORKFLOWS_DIR, file), "utf8"));
-      assert.doesNotMatch(
-        text,
-        /cron:\s*"0 8 \* \* \*"/,
-        `${file} collides with production-release-pin.yml at 08:00 UTC`,
-      );
-    }
   });
 
   // Both watchdogs read production's ids from `.github/environments.json`

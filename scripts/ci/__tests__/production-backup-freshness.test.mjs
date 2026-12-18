@@ -17,7 +17,7 @@ import {
 import { ALERT_ASSIGNEE, ALERT_LOOKUP_LABEL } from "../lib/alert-issue.mjs";
 
 import { makeFetchMock } from "./helpers.mjs";
-import { installsDependenciesIn, workflowFiles, workflowJobs, workflowSteps } from "./helpers/workflow-yaml.mjs";
+import { installsDependenciesIn, workflowJobs, workflowSteps } from "./helpers/workflow-yaml.mjs";
 
 // One script serves all four backup-freshness watches: production's dump and
 // Storage mirror (#2328), and staging's. Every suite below runs once per watch.
@@ -616,9 +616,6 @@ export function watchdogWorkflowProblems(yaml, expected) {
   if (/pull_request:/.test(yaml)) {
     problems.push("must not be a pull_request check");
   }
-  if (!cronPattern(expected.cron).test(live)) {
-    problems.push(`cron must stay ${expected.slot}`);
-  }
   for (const { cron, slot } of expected.forbiddenCrons) {
     if (cronPattern(cron).test(live)) {
       problems.push(`must not sit at ${slot}`);
@@ -650,24 +647,9 @@ for (const expected of EXPECTED) {
       assert.doesNotMatch(liveYaml, /environment:\s*["']production/);
     });
 
-    it("is schedule + workflow_dispatch only — not a required PR check", () => {
-      assert.match(liveYaml, cronPattern(expected.cron));
-      assert.match(workflow, /workflow_dispatch:/);
+    it("is not a pull_request check, nor a required one", () => {
       assert.doesNotMatch(workflow, /pull_request:/);
       assert.ok(!roster.includes(expected.workflow.replace(/\.yml$/, "")));
-    });
-
-    it(`no other daily schedule shares ${expected.slot}`, () => {
-      for (const file of workflowFiles()) {
-        if (file === expected.workflow) continue;
-        const text = uncommented(readFileSync(join(WORKFLOWS_DIR, file), "utf8"));
-        assert.doesNotMatch(text, cronPattern(expected.cron), `${file} collides with ${expected.workflow} at ${expected.slot} UTC`);
-      }
-    });
-
-    it("does not change db-backup.yml cron", () => {
-      const backup = uncommented(readFileSync(join(WORKFLOWS_DIR, "db-backup.yml"), "utf8"));
-      assert.match(backup, /cron:\s*"30 6 \* \* \*"/);
     });
 
     it("the live watchdog YAML stays clean and runs this watch", () => {

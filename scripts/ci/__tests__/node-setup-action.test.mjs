@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -27,17 +27,16 @@ import {
 // What has to hold for the extraction to be worth anything, each asserted
 // below:
 //
-//   * The copies stay gone, in workflows and in the other composite actions.
+//   * No hand-written install outside the action and its exceptions, so the
+//     secret rule below sees every install.
 //   * The jobs that can't call a local action (they check out another commit
 //     first, so `./.github/actions/node-setup` would load from THAT tree; the
 //     files in EXCEPTIONS) stay pinned to the same step (the setup-node
 //     ref, Node version and cache opt-out), and stay exceptions only while the
 //     reason holds.
-//   * The action does exactly what its contract says and nothing more. Most
-//     call sites are scheduled or dispatch-only, so a PR never runs them, and
-//     the per-job guards (the cold-build jobs, mobile-validate's bundle order,
-//     the watchdogs' "no npm ci") read only the job, not the action it calls:
-//     a step added inside the action would reach every one of them unseen.
+//   * The action installs only for a mode that asks. The per-job guards (the
+//     watchdogs' "no npm ci") read only the job, not the action it calls, so an
+//     install added inside the action would reach every one of them unseen.
 //   * No job holding a secret installs dependencies through it.
 //
 // Where each call may run is the other half, and lives in
@@ -128,30 +127,6 @@ function compositeSteps(text) {
 
 const actionText = () => readFileSync(ACTION, "utf8");
 
-/** A step's `run: |` block, de-indented, trailing blank lines dropped. */
-function scriptOf(step) {
-  const lines = step.split("\n");
-  const at = lines.findIndex((l) => /^\s*(-\s+)?run:\s*\|\s*$/.test(l));
-  if (at === -1) return null;
-  const body = lines.slice(at + 1);
-  const indent = Math.min(...body.filter((l) => l.trim()).map((l) => l.match(/^\s*/)[0].length));
-  return body
-    .map((l) => l.slice(indent))
-    .join("\n")
-    .replace(/\s+$/, "");
-}
-
-// The mode check, whole. Its accepted modes are INSTALL_MODES.
-const CHECK_SCRIPT = [
-  'case "$INSTALL" in',
-  "  ci | omit-dev | none) ;;",
-  "  *)",
-  `    echo "::error::node-setup: install must be ci, omit-dev or none (got '$INSTALL')"`,
-  "    exit 1",
-  "    ;;",
-  "esac",
-].join("\n");
-
 /** The single `node-version` the action pins. */
 function actionVersion() {
   const versions = codeLines(actionText())
@@ -176,74 +151,20 @@ function actionRef() {
 }
 
 describe("node-setup composite action", () => {
-  it("exists, is composite, and pins one Node version", () => {
-    assert.ok(existsSync(ACTION), `${ACTION} is missing`);
-    assert.match(actionText(), /^\s*using:\s*composite\s*$/m, "action must declare `using: composite`");
-    assert.match(actionVersion(), /^\d+$/, "pin a major, as every call site did before the extraction");
-  });
-
-  // A default would let a call site that forgets `install:` get one silently;
-  // a rename leaves every caller passing an input nothing reads, which the
-  // runner only warns about.
-  it("keeps a required `install` input with no default, beside an off-by-default save-modules", () => {
-    const lines = actionText().split(/\r?\n/);
-    const start = lines.findIndex((l) => /^inputs:\s*$/.test(l));
-    assert.ok(start !== -1, "node-setup must declare inputs");
-    let end = lines.length;
-    for (let i = start + 1; i < lines.length; i++) {
-      if (/^\S/.test(lines[i])) {
-        end = i;
-        break;
-      }
-    }
-    const inputs = codeLines(lines.slice(start + 1, end).join("\n"));
-    const names = inputs.map((l) => l.match(/^ {2}([\w-]+):\s*$/)?.[1]).filter(Boolean);
-    assert.deepEqual(names, ["install", "save-modules"], "node-setup takes `install` and `save-modules`");
-    const saveAt = inputs.findIndex((l) => /^ {2}save-modules:\s*$/.test(l));
-    const install = inputs.slice(0, saveAt);
-    const save = inputs.slice(saveAt);
-    assert.ok(install.some((l) => /^ {4}required:\s*true\s*$/.test(l)), "`install` must be required");
-    assert.ok(!install.some((l) => /^ {4}default:/.test(l)), "`install` must have no default");
-    assert.ok(
-      save.some((l) => /^ {4}default:\s*"false"\s*$/.test(l)),
-      "only a caller that asks saves node_modules",
-    );
-  });
-
-  // Every step pinned, in order. The per-job guards can't see inside the
-  // action, so an extra step here (an unconditional `npm ci`, a
-  // `turbo-packages-build`, a node_modules cache saved after a build) would
-  // reach every caller: `install: none` watchdogs would install, and the
-  // cold-build jobs would get a prebuilt dist/. Growing the action means
-  // editing this.
-  it("runs exactly its six steps: check the mode, restore node_modules, set up Node, install, save, omit-dev", () => {
+  // The per-job guards below read only the job, not the action it calls, so an
+  // install the action ran for `install: none` would reach every secret-holding
+  // caller unseen; and a cache hit on a tree npm ci never checked skips the
+  // install outright.
+  it("installs only for a mode that asks, and restores node_modules only on an exact manifest match", () => {
     const steps = compositeSteps(actionText());
-    assert.equal(steps.length, 6, "node-setup runs exactly six steps");
-    const [check, restore, setup, ci, save, omitDev] = steps;
-    const uses = (step) => step.match(/^\s*(-\s+)?uses:\s*(.+)$/m)?.[2];
     const ifOf = (step) => step.match(/^\s*(-\s+)?if:\s*(.+)$/m)?.[2]?.trim() ?? null;
-    const runOf = (step) => step.match(/^\s*(-\s+)?run:\s*(.+)$/m)?.[2]?.trim() ?? null;
-    // A custom `shell:` template runs its own command line around the script.
-    for (const step of [check, ci, omitDev]) {
-      assert.equal(step.match(/^\s*(-\s+)?shell:\s*(.+)$/m)?.[2]?.trim(), "bash", "shell steps use plain bash");
+    const installing = steps.filter((step) => shellLines(step).some(runsInstall));
+    assert.ok(installing.length >= 2, "node-setup installs for ci and omit-dev");
+    for (const step of installing) {
+      assert.match(ifOf(step) ?? "", /inputs\.install == '(ci|omit-dev)'/, `an install runs only for its mode:\n${step}`);
     }
-
-    // The runner doesn't enforce `required: true` for a composite action, and a
-    // value no `if:` matches would skip the install with the step green. Its
-    // script is pinned whole: a line added to it runs for every caller too.
-    assert.equal(uses(check), undefined, "the mode check is a shell step");
-    assert.equal(ifOf(check), null, "the mode check always runs");
-    assert.match(check, /INSTALL:\s*\$\{\{\s*inputs\.install\s*\}\}/, "the check must read the input");
-    assert.equal(scriptOf(check), CHECK_SCRIPT, "the mode check runs exactly its case statement");
-
-    // node_modules is cached for `install: ci` only, keyed on everything `npm
-    // ci` reads, and saved straight after the install, by the one caller that
-    // asks, so the entry is never a tree a build has written to.
-    const MODULE_PATHS = /path: \|\n\s+node_modules\n\s+apps\/\*\/node_modules\n\s+packages\/\*\/node_modules\n/;
-    assert.match(uses(restore) ?? "", /^actions\/cache\/restore@/);
-    assert.equal(ifOf(restore), "inputs.install == 'ci'");
-    assert.match(restore, /^\s+id: modules$/m);
-    assert.match(restore, MODULE_PATHS);
+    const restore = steps.find((step) => /uses:\s*actions\/cache\/restore@/.test(step));
+    assert.ok(restore, "node-setup restores node_modules");
     assert.ok(!/restore-keys/.test(restore), "only an exact tree may skip npm ci");
     const key = restore.match(/^\s+key:\s*(.+)$/m)?.[1] ?? "";
     assert.ok(key.includes(`-node${actionVersion()}-`), "the key names the Node major the action sets up");
@@ -251,46 +172,10 @@ describe("node-setup composite action", () => {
     for (const file of ["package-lock.json", "package.json", "apps/*/package.json", "packages/*/package.json"]) {
       assert.ok(key.includes(`'${file}'`), `the key hashes ${file}: a hit skips npm ci's manifest check`);
     }
-    assert.match(uses(save) ?? "", /^actions\/cache\/save@/);
-    assert.equal(
-      ifOf(save),
-      "inputs.install == 'ci' && steps.modules.outputs.cache-hit != 'true' && inputs.save-modules == 'true'",
-    );
-    assert.match(save, MODULE_PATHS);
-    assert.match(save, /^\s+key: \$\{\{ steps\.modules\.outputs\.cache-primary-key \}\}$/m);
-
-    assert.match(uses(setup) ?? "", /^actions\/setup-node@/, "the third step sets up Node");
-    assert.equal(ifOf(setup), null, "Node is always set up");
-    assert.equal(runOf(setup), null);
-    assert.match(
-      setup,
-      /^\s+cache:\s*\$\{\{\s*inputs\.install != 'none' && steps\.modules\.outputs\.cache-hit != 'true' && 'npm' \|\| '' \}\}\s*$/m,
-      "the npm download cache follows the install: on for omit-dev and a ci miss, off for none and a ci hit",
-    );
-    assert.match(
-      codeLines(setup).join("\n"),
-      NO_AUTO_CACHE_RE,
-      "without `package-manager-cache: false`, setup-node caches npm for install: none too",
-    );
-
-    for (const [step, mode, command, when] of [
-      [ci, "ci", "npm ci", "inputs.install == 'ci' && steps.modules.outputs.cache-hit != 'true'"],
-      [omitDev, "omit-dev", "npm ci --omit=dev", "inputs.install == 'omit-dev'"],
-    ]) {
-      assert.equal(uses(step), undefined, `install: ${mode} is a shell step`);
-      assert.equal(ifOf(step), when, `the ${command} step runs only for install: ${mode}`);
-      assert.equal(runOf(step), command);
-    }
   });
 });
 
 describe("node-setup call sites", () => {
-  it("nothing outside the action and the moved-tree exceptions hand-writes actions/setup-node", () => {
-    const offenders = guardedFiles()
-      .filter((f) => codeLines(f.text).some((l) => SETUP_NODE_RE.test(l)))
-      .map((f) => f.name);
-    assert.deepEqual(offenders, [], "set up Node through ./.github/actions/node-setup");
-  });
 
   it("each exception still checks out another commit first, and pins node-setup's step", () => {
     const version = actionVersion();

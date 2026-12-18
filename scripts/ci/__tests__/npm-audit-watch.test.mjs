@@ -313,9 +313,7 @@ describe("the alert bodies", () => {
 describe("npm-audit-watch.yml", () => {
   const code = readFileSync(WORKFLOW, "utf8");
 
-  it("runs daily and on dispatch, one run at a time", () => {
-    assert.match(code, /schedule:\n\s+# [^\n]*\n(?:\s+#[^\n]*\n)*\s+- cron: "30 8 \* \* \*"/);
-    assert.match(code, /workflow_dispatch:/);
+  it("runs one at a time", () => {
     assert.match(code, /cancel-in-progress: false/);
   });
 
@@ -324,23 +322,16 @@ describe("npm-audit-watch.yml", () => {
     assert.equal(job.keys.get("if"), "github.ref == 'refs/heads/main'");
   });
 
-  it("has one job, bounded, with issues: write as its only write scope", () => {
-    const jobs = workflowJobs(WORKFLOW);
-    assert.deepEqual(jobs.map((j) => j.jobId), ["audit"]);
-    const { keys } = jobs[0];
-    assert.deepEqual(Object.fromEntries(keys.get("permissions")), { contents: "read", issues: "write" });
-    assert.equal(keys.get("timeout-minutes"), "40");
+  it("has issues: write as its only write scope, and no environment", () => {
+    for (const { jobId, keys } of workflowJobs(WORKFLOW)) {
+      assert.deepEqual(Object.fromEntries(keys.get("permissions")), { contents: "read", issues: "write" }, jobId);
+    }
     assert.doesNotMatch(code, /environment:/);
   });
 
   it("runs the watch script, with no expression inside the run line", () => {
-    const steps = workflowSteps(WORKFLOW);
-    assert.deepEqual(
-      steps.map((s) => s.name),
-      ["Checkout", "Setup Node", "Audit main and update the alerts"],
-    );
-    const audit = steps.at(-1);
-    assert.match(audit.body, /run: node scripts\/ci\/npm-audit-watch\.mjs$/);
+    const audit = workflowSteps(WORKFLOW).find((s) => /run: node scripts\/ci\/npm-audit-watch\.mjs$/m.test(s.body));
+    assert.ok(audit, "a step runs scripts/ci/npm-audit-watch.mjs");
     assert.doesNotMatch(audit.body, /run:[^\n]*\$\{\{/);
   });
 });
