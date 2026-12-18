@@ -282,6 +282,13 @@
       "build": "25",
       "sha": "204eacc99ff5385c709c61c57287b3f192a4268a",
       "recorded": "2026-12-16"
+    },
+    {
+      "platform": "ios",
+      "version": "0.19.0",
+      "build": "33",
+      "sha": "2b0cf29e2a0d184dc2969b945a7a074be4789325",
+      "recorded": "2026-12-18"
     }
   ],
   "dropped": [
