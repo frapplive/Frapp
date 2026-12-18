@@ -50,9 +50,11 @@ import {
 } from "@repo/hooks";
 import { type CreateKind, useWaitingCard } from "@repo/hooks/create-drafts";
 import {
+  composerCardOfflineHold,
   gifComposerCard,
   type ComposerCard,
 } from "@repo/chat-core/composer-card";
+import * as Sentry from "@sentry/react-native";
 import {
   CHANNEL_MEETING_WORDS,
   channelMeetingTitleLine,
@@ -1097,7 +1099,16 @@ function Conversation({
                 content: note,
                 mentionPicks,
               });
-              if (!answer.ok) throw new Error(answer.error);
+              if (!answer.ok) {
+                // An outbox refusal's cause goes to error reporting, as the
+                // poll form's did.
+                if ("cause" in answer && answer.cause) {
+                  Sentry.captureException(answer.cause, {
+                    tags: { chat_send: "composer_card" },
+                  });
+                }
+                throw new Error(answer.error);
+              }
               if ("warning" in answer && answer.warning) {
                 toast({ line: answer.warning, lasting: true });
               }
@@ -1107,7 +1118,13 @@ function Conversation({
           onForward={sendForward}
           onSendMinutes={sendMinutes}
           onSaveEdit={saveEdit}
-          hold={forward.hold}
+          // A task, event or shared card has no outbox to wait in.
+          hold={
+            forward.hold ??
+            (isOffline && !target && waitingCard
+              ? composerCardOfflineHold(waitingCard)
+              : null)
+          }
           // Tidied only where Frapp Intelligence may read the words: never
           // a direct conversation's (#5826).
           dictation={{ key: channel.id, tidy: !direct }}

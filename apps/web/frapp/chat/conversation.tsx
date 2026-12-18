@@ -187,6 +187,7 @@ import {
   useWaitingCard,
 } from "@repo/hooks/create-drafts";
 import {
+  composerCardOfflineHold,
   gifComposerCard,
   type ComposerCard,
 } from "@repo/chat-core/composer-card";
@@ -402,9 +403,7 @@ export function Conversation({
   // The waiting card's own form is open again (Edit poll): only its form
   // can open while a card waits, since the plus greys the rest.
   const cardFormOpen =
-    waitingCard !== null &&
-    waitingCard.made &&
-    side?.kind === waitingCard.kind;
+    waitingCard !== null && waitingCard.made && side?.kind === waitingCard.kind;
   const membersOpen = side?.kind === "members";
   const setMembers = (shown: boolean) =>
     remembers ? setMembersShown(shown) : setMembersHere(shown);
@@ -1797,7 +1796,16 @@ export function Conversation({
                   content: note,
                   mentionPicks,
                 });
-                if (!answer.ok) throw new Error(answer.error);
+                if (!answer.ok) {
+                  // An outbox refusal's cause goes to error reporting, as the
+                  // poll form's did.
+                  if ("cause" in answer && answer.cause) {
+                    Sentry.captureException(answer.cause, {
+                      tags: { chat_send: "composer_card" },
+                    });
+                  }
+                  throw new Error(answer.error);
+                }
                 if ("warning" in answer && answer.warning) {
                   toast({ line: answer.warning, lasting: true });
                 }
@@ -1842,13 +1850,16 @@ export function Conversation({
               await pass.sendMinutes(meetingId, note, mentionPicks);
               toast({ line: MINUTES_CARD_WORDS.sent });
             }}
-            // A forward, or minutes, have no outbox to wait in.
+            // A forward, minutes, or a task, event or shared card have no
+            // outbox to wait in.
             hold={
               isOffline && target?.kind === "forward"
                 ? COMPOSER_WORDS.forwardOffline
                 : isOffline && target?.kind === "minutes"
                   ? MINUTES_CARD_WORDS.offline
-                  : null
+                  : isOffline && !target && waitingCard
+                    ? composerCardOfflineHold(waitingCard)
+                    : null
             }
             create={create}
             mentions={mentions}

@@ -32,10 +32,8 @@ import {
   useWaitingCard,
   type CreateKind,
 } from "@repo/hooks/create-drafts";
-import {
-  pollComposerCard,
-  type ComposerCard,
-} from "@repo/chat-core/composer-card";
+import type { ComposerCard } from "@repo/chat-core/composer-card";
+import { pollFormComposerCard } from "@repo/hooks/composer-form-cards";
 import {
   COMPOSER_CARD_WORDS,
   CREATE_CARD_WORDS,
@@ -131,7 +129,7 @@ function StagedForm({
   const [editing] = useState(() =>
     waiting?.made && waiting.kind === kind ? waiting.draft : undefined,
   );
-  const stage = (card: ComposerCard) => setWaiting(card);
+  const stage = (card: ComposerCard | null) => setWaiting(card);
   if (kind === "poll") {
     return (
       <PollScreen
@@ -225,7 +223,7 @@ function PollScreen({
   editing: opened,
 }: {
   channelId: string;
-  stage?: (card: ComposerCard) => void;
+  stage?: (card: ComposerCard | null) => void;
   editing?: PollDraft;
 }) {
   const router = useRouter();
@@ -250,15 +248,14 @@ function PollScreen({
     if (!checked.ok || hold.loading || hold.refused) return;
     if (stage) {
       // Waits in the composer; the poll is made when that message is sent.
-      const now = new Date();
-      const card = pollComposerCard(
-        buildPollMessage({
+      const card = pollFormComposerCard(
+        {
           question: checked.question,
           options: checked.options,
-          closesAt: closesAtFor(closes, now),
+          closes,
           multiple: draft.multiple,
-        }),
-        now,
+        },
+        new Date(),
       );
       kept.stage((held) => stage({ ...card, draft: held }));
       return;
@@ -297,7 +294,9 @@ function PollScreen({
   return (
     <CreateFrame
       heading={
-        editing ? COMPOSER_CARD_WORDS.editTitle.poll : CREATE_CARD_WORDS.pollTitle
+        editing
+          ? COMPOSER_CARD_WORDS.editTitle.poll
+          : CREATE_CARD_WORDS.pollTitle
       }
       actionLabel={
         editing
@@ -310,8 +309,8 @@ function PollScreen({
       pending={kept.posting || hold.loading}
       onAction={submit}
       onClose={() => {
-        // Closing Edit poll leaves the waiting card as it was.
-        if (!editing) kept.drop();
+        // Closing Edit poll drops its changes; the waiting card stays as it was.
+        kept.drop();
         router.back();
       }}
       guard={guard}
@@ -412,7 +411,7 @@ function ChatFormScreen({
 }: {
   kind: "event" | "task";
   channelId: string;
-  stage: (card: ComposerCard) => void;
+  stage: (card: ComposerCard | null) => void;
   editing: unknown;
 }) {
   const router = useRouter();

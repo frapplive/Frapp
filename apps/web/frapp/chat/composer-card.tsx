@@ -3,7 +3,9 @@
 import { ChoiceMark } from "../ui/choice-mark";
 import {
   composerCardEditLabel,
+  composerCardLanded,
   composerCardThing,
+  markComposerCardLanded,
   type ComposerCard,
 } from "@repo/chat-core/composer-card";
 import { composerAnatomy, curve, motion } from "@repo/theme/tokens";
@@ -68,12 +70,18 @@ export function WaitingCard({
   useEffect(() => {
     const node = body.current;
     if (!node || typeof node.animate !== "function") return;
+    // Only its arrival pops: a card already waiting shows as it is.
+    if (composerCardLanded(card)) return;
+    const landed = window.setTimeout(() => markComposerCardLanded(card), 0);
     if (reduced) {
       const fade = node.animate([{ opacity: 0 }, { opacity: 1 }], {
         duration: motion.micro.duration,
         easing: OUT,
       });
-      return () => fade.cancel();
+      return () => {
+        window.clearTimeout(landed);
+        fade.cancel();
+      };
     }
     const pop = node.animate(
       [
@@ -90,10 +98,11 @@ export function WaitingCard({
       fill: "forwards",
     });
     return () => {
+      window.clearTimeout(landed);
       pop.cancel();
       glow?.cancel();
     };
-  }, [popKey, reduced]);
+  }, [card, popKey, reduced]);
 
   const thing = composerCardThing(card);
   const editLabel = composerCardEditLabel(card);

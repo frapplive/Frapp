@@ -1314,7 +1314,7 @@ Tenor, which most apps used, shut its API down on 2026-06-30; Discord moved to K
   Its text is empty, or the words the member sent with it, its caption ([#8187](https://github.com/frapplive/Frapp/issues/8187)).
   The server owns that key: a client's own `metadata.gif` is dropped, and clients draw one only from the provider's media host, so a row written another way never loads an image from elsewhere.
   A GIF can't carry attachments, can't be edited (deleting works as for any message), and can't be wider or taller than 8 to 1.
-  Push and reply quotes read "Sent a GIF" and "GIF".
+  Push and reply quotes read its caption when it has one, and "Sent a GIF" and "GIF" when it doesn't.
   A report of a GIF message keeps its title and URL as the reported content, under its caption when it has one.
 - **How it shows.**
   The animated WebP is hotlinked from the provider's media host, looping and silent, and holds its space before it loads, so the thread never jumps (`gifBoxSize` in `@repo/chat-core/types`).

@@ -27,10 +27,8 @@ import {
   POLL_OPTION_MAX_LENGTH,
   POLL_QUESTION_MAX_LENGTH,
 } from "@repo/validation";
-import {
-  pollComposerCard,
-  type ComposerCard,
-} from "@repo/chat-core/composer-card";
+import type { ComposerCard } from "@repo/chat-core/composer-card";
+import { pollFormComposerCard } from "@repo/hooks/composer-form-cards";
 import { NewEventPane, type EventFormChat } from "../events/event-form";
 import { S } from "../ui/symbol";
 import type { PostFindTime } from "./find-time-pane";
@@ -91,7 +89,7 @@ export function CreatePane({
    * Puts what the form holds in the composer as a card, made on Send there
    * (#8187), in place of posting it now.
    */
-  stage?: (card: ComposerCard) => void;
+  stage?: (card: ComposerCard | null) => void;
   /** The waiting card's own draft, opened again by its pencil. */
   editing?: unknown;
   onClose: () => void;
@@ -156,7 +154,7 @@ function PollForm({
   ...form
 }: FormProps & {
   post: CreatePosts["poll"];
-  stage?: (card: ComposerCard) => void;
+  stage?: (card: ComposerCard | null) => void;
   editing?: PollDraft;
 }) {
   const kept = useCreateDraft<PollDraft>(
@@ -178,15 +176,14 @@ function PollForm({
     if (!checked.ok) return;
     if (stage) {
       // Waits in the composer; the poll is made when that message is sent.
-      const now = new Date();
-      const card = pollComposerCard(
-        buildPollMessage({
+      const card = pollFormComposerCard(
+        {
           question: checked.question,
           options: checked.options,
-          closesAt: closesAtFor(closes, now),
+          closes,
           multiple: draft.multiple,
-        }),
-        now,
+        },
+        new Date(),
       );
       kept.stage((held) => stage({ ...card, draft: held }));
       return;
@@ -211,7 +208,9 @@ function PollForm({
   return (
     <FormPane
       heading={
-        editing ? COMPOSER_CARD_WORDS.editTitle.poll : CREATE_CARD_WORDS.pollTitle
+        editing
+          ? COMPOSER_CARD_WORDS.editTitle.poll
+          : CREATE_CARD_WORDS.pollTitle
       }
       actionLabel={
         editing
@@ -224,8 +223,8 @@ function PollForm({
       pending={kept.posting}
       onAction={submit}
       onClose={() => {
-        // Closing Edit poll leaves the waiting card as it was.
-        if (!editing) kept.drop();
+        // Closing Edit poll drops its changes; the waiting card stays as it was.
+        kept.drop();
         form.onClose();
       }}
       back={form.back}

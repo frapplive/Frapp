@@ -324,6 +324,29 @@ describe("New poll on the phone", () => {
     expect(state.post).not.toHaveBeenCalled();
   });
 
+  it("keeps Edit poll's changes when it is left, and drops them with its X", async () => {
+    await draw();
+    await fill();
+    await press(COMPOSER_CARD_WORDS.addToMessage);
+    act(() => tree?.unmount());
+    await draw();
+    await type(CREATE_CARD_WORDS.option(2), "tacos");
+    // Swiped back: the changes wait for the card's next press.
+    act(() => tree?.unmount());
+    await draw();
+    expect(field(CREATE_CARD_WORDS.option(2)).props.value).toBe("tacos");
+    expect(
+      button(COMPOSER_CARD_WORDS.update).props.accessibilityHint,
+    ).toBeUndefined();
+    // The new form's own draft is untouched by them.
+    expect(keptCreateDraft("u1", "c1", "poll")).toBeUndefined();
+    await press(`Close ${COMPOSER_CARD_WORDS.editTitle.poll}`);
+    await press(UNSAVED_CHANGES_WORDS.discard);
+    act(() => tree?.unmount());
+    await draw();
+    expect(field(CREATE_CARD_WORDS.option(2)).props.value).toBe("pizza");
+  });
+
   it("adds and removes options", async () => {
     await draw();
     expect(
@@ -612,6 +635,28 @@ describe("the plus's Task on the phone", () => {
     expect(card.send.via).toBe("task");
     expect(card.face.meta).toContain("Sam Ortiz");
     expect(useRouter().back).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives Edit task's second person a copy each at once, and takes the card out (#8187)", async () => {
+    await ui.draw();
+    await ui.type(TASK_FORM_LABELS.name, "Book the venue");
+    await ui.pressRow(TASK_FORM_LABELS.people);
+    await ui.press("Sam Ortiz");
+    await ui.press(COMPOSER_CARD_WORDS.addToMessage);
+    expect(keptWaitingCard("u1", "c1")).toBeDefined();
+    act(() => ui.box.tree?.unmount());
+    await ui.draw();
+    expect(screenText(ui.box.tree!)).toContain(
+      COMPOSER_CARD_WORDS.editTitle.task,
+    );
+    await ui.pressRow(TASK_FORM_LABELS.people);
+    await ui.press("Alex Rivera");
+    // No longer one person's card: the button says what it does now.
+    expect(() => ui.button(COMPOSER_CARD_WORDS.update)).toThrow();
+    await ui.press(TASK_FORM_LABELS.give);
+    expect(state.createTask).toHaveBeenCalledTimes(1);
+    // Nothing is left in the box to give Sam a second one on Send.
+    expect(keptWaitingCard("u1", "c1")).toBeUndefined();
   });
 
   it("gives several people a copy each, without a card, and says so", async () => {

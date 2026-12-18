@@ -268,9 +268,9 @@ export function composerModel(input: ComposerInput): ComposerModel {
       ? "say"
       : stopped
         ? "wait"
-      : input.needs
-        ? "needs"
-        : "say";
+        : input.needs
+          ? "needs"
+          : "say";
 
   const adds =
     input.canSend && !input.hold && !input.busy && !wordsOnly && !dictating;
@@ -298,7 +298,7 @@ export function composerModel(input: ComposerInput): ComposerModel {
   ];
 
   const parts: ComposerPart[] = [];
-  if (input.dragging && adds && input.adds.photos) parts.push("drop");
+  if (input.dragging && addsPhotos && input.adds.photos) parts.push("drop");
   if (input.error) parts.push("error");
   // A card waits inside the box, over the words, like photos (#8187):
   // never a strip of its own over it.

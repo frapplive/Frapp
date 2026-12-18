@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import { COMPOSER_CARD_WORDS } from "@repo/validation";
 import {
   composerCardEditLabel,
+  composerCardFailure,
   composerCardKey,
+  composerCardLanded,
+  composerCardOfflineHold,
+  markComposerCardLanded,
   documentComposerCard,
   gifComposerCard,
   pollComposerCard,
@@ -10,6 +14,8 @@ import {
   sendComposerCard,
   sharedTaskComposerCard,
 } from "./composer-card";
+import { PLUS_MENU_RECONNECT } from "./plus-menu";
+import * as dispatch from "./dispatch";
 import { COMPOSER_AT_REST, composerModel } from "./composer-model";
 import { buildPollMessage } from "./polls";
 import type { ChatActionContext } from "./chat-client";
@@ -86,13 +92,94 @@ describe("a card waiting in the composer (#8187)", () => {
     const ctx = {} as ChatActionContext;
     const sent = vi.fn().mockResolvedValue(undefined);
     await expect(
-      sendComposerCard(ctx, "c1", gifComposerCard(gif), { content: "Yes!" }, sent),
+      sendComposerCard(
+        ctx,
+        "c1",
+        gifComposerCard(gif),
+        { content: "Yes!" },
+        sent,
+      ),
     ).resolves.toEqual({ ok: true });
     expect(sent).toHaveBeenCalledWith(gif, "Yes!");
     const failed = vi.fn().mockRejectedValue(new Error("offline"));
     await expect(
       sendComposerCard(ctx, "c1", gifComposerCard(gif), null, failed),
     ).resolves.toMatchObject({ ok: false, error: "offline" });
+  });
+});
+
+describe("what the review of the waiting card caught (#8187)", () => {
+  it("closes a waiting poll as long after Send as picked, not after it was added", async () => {
+    const posted = vi
+      .spyOn(dispatch, "postPoll")
+      .mockResolvedValue({ ok: true });
+    const card = pollComposerCard(
+      buildPollMessage({
+        question: "Formal night?",
+        options: ["Friday", "Saturday"],
+        closesAt: new Date(now.getTime() + 3_600_000),
+        multiple: false,
+      }),
+      now,
+      "1h",
+    );
+    expect(card.face.meta).toBe(COMPOSER_CARD_WORDS.closesIn("1 hour"));
+    const sentAt = Date.now();
+    await sendComposerCard(
+      {} as ChatActionContext,
+      "c1",
+      card,
+      {
+        content: "@Devin Okafor which day?",
+        mentionPicks: [{ user_id: "u2", label: "Devin Okafor" }],
+      },
+      vi.fn(),
+    );
+    const [, , message, picks] = posted.mock.calls[0]!;
+    const closes = Date.parse(message.payload.closes_at!) - sentAt;
+    expect(Math.round(closes / 60_000)).toBe(60);
+    // The note's picked people go with it, as with every other card.
+    expect(picks).toEqual([{ user_id: "u2", label: "Devin Okafor" }]);
+    posted.mockRestore();
+  });
+
+  it("holds Send offline for a card with no outbox, never a poll or a GIF", () => {
+    expect(composerCardOfflineHold(pollComposerCard(poll(), now))).toBeNull();
+    expect(composerCardOfflineHold(gifComposerCard(gif))).toBeNull();
+    expect(
+      composerCardOfflineHold(
+        sharedTaskComposerCard("t1", { title: "Book the venue", meta: "" }),
+      ),
+    ).toBe(PLUS_MENU_RECONNECT);
+  });
+
+  it("says why a card didn't send when the write gave a reason", () => {
+    expect(composerCardFailure(new Error(""))).toBe(
+      COMPOSER_CARD_WORDS.couldntSend,
+    );
+    expect(
+      composerCardFailure(new Error("That member left the chapter.")),
+    ).toBe(`${COMPOSER_CARD_WORDS.couldntSend}. That member left the chapter.`);
+  });
+
+  it("pops a card once, as it lands: a kept one shows as it is", () => {
+    const card = pollComposerCard(poll(), now);
+    expect(composerCardLanded(card)).toBe(false);
+    markComposerCardLanded(card);
+    expect(composerCardLanded(card)).toBe(true);
+    // An Update is a new card, and lands again.
+    expect(composerCardLanded({ ...card })).toBe(false);
+  });
+
+  it("takes no dropped photos while a card waits", () => {
+    const model = composerModel({
+      ...COMPOSER_AT_REST,
+      adds: { photos: true, gif: true, forms: 3 },
+      roomLeft: 100,
+      target: "card",
+      dragging: true,
+    });
+    expect(model.parts).not.toContain("drop");
   });
 });
 

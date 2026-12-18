@@ -35,6 +35,7 @@ import {
   chatRecordKindForCommand,
   askChatHint,
   useFrappClient,
+  chatRecordKindForCard,
   withChatRecordRefresh,
 } from "@repo/hooks";
 import { getRealtimeClient } from "@/lib/realtime/supabase-realtime";
@@ -765,17 +766,24 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       if (!channelId) {
         return Promise.resolve({ ok: false as const, error: "" });
       }
-      return sendComposerCard(ctx, channelId, card, note, (gif, caption) =>
-        sendMessage(ctx, {
-          channelId,
-          content: caption,
-          gif,
-          keepDraft: true,
-          mentionPicks: note?.mentionPicks ?? null,
-        }),
+      // A task or event made on Send refreshes its page, as the plus's
+      // forms did (#3912, #7090).
+      return withChatRecordRefresh(
+        queryClient,
+        chatRecordKindForCard(card),
+        () =>
+          sendComposerCard(ctx, channelId, card, note, (gif, caption) =>
+            sendMessage(ctx, {
+              channelId,
+              content: caption,
+              gif,
+              keepDraft: true,
+              mentionPicks: note?.mentionPicks ?? null,
+            }),
+          ),
       );
     },
-    [channelId, ctx],
+    [channelId, ctx, queryClient],
   );
 
   const reactCb = useCallback(

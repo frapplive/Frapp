@@ -11,7 +11,9 @@ import Animated, {
 } from "react-native-reanimated";
 import {
   composerCardEditLabel,
+  composerCardLanded,
   composerCardThing,
+  markComposerCardLanded,
   type ComposerCard,
 } from "@repo/chat-core/composer-card";
 import { COMPOSER_CARD_WORDS, eventTypeColorKeyOrNull } from "@repo/validation";
@@ -59,12 +61,15 @@ export function WaitingCard({
   warn = null,
   onEdit,
   onRemove,
+  onLand,
 }: {
   card: ComposerCard;
   /** Changes with each new card or Update: the card pops again. */
   popKey: string;
   /** On its way with Send: dimmed in place. */
   sending: boolean;
+  /** Runs once as the card lands: the words field takes the focus. */
+  onLand?: () => void;
   /** A document's "2 of 30 here can't open this", in the warn colour. */
   warn?: string | null;
   onEdit: () => void;
@@ -76,7 +81,11 @@ export function WaitingCard({
   const shown = useSharedValue(1);
   const ring = useSharedValue(0);
   useEffect(() => {
+    // Only its arrival pops and taps: a card already waiting shows as it is.
+    if (composerCardLanded(card)) return;
+    markComposerCardLanded(card);
     selectionHaptic();
+    onLand?.();
     if (reduceMotion) {
       shown.set(0);
       shown.set(
@@ -100,7 +109,8 @@ export function WaitingCard({
     shown.set(step(1, 0.29));
     ring.set(1);
     ring.set(step(0, 1));
-  }, [popKey, reduceMotion, scale, shown, ring]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `onLand` is the host's inline callback; the arrival is keyed to the card.
+  }, [card, popKey, reduceMotion, scale, shown, ring]);
   const pop = useAnimatedStyle(() => ({
     opacity: shown.get(),
     transform: [{ scale: scale.get() }],

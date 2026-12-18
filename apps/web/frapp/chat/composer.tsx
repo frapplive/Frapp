@@ -99,6 +99,7 @@ import { ComposerUploads } from "./composer-uploads";
 import { WaitingCard } from "./composer-card";
 import {
   composerCardKey,
+  composerCardFailure,
   composerCardThing,
 } from "@repo/chat-core/composer-card";
 import { LinkButton } from "../ui/section-header";
@@ -559,6 +560,9 @@ export function Composer({
     dictated: false,
   });
   const takesPhotos = model.adds && Boolean(uploadTo);
+  // A paste or a drop adds photos only where the plus's Photo would: never
+  // beside a waiting card (#8187).
+  const takesDrops = model.addsPhotos && Boolean(uploadTo);
   const takesGif = model.adds && Boolean(onSendGif) && gifs.available;
   // A picker that closed because GIFs went away (a thread went offline)
   // doesn't come back on its own when they return.
@@ -827,7 +831,7 @@ export function Composer({
           mention.clearPicks();
         })
         // Both stay, with why, and nothing was made (#8187).
-        .catch(() => setCardFailed(COMPOSER_CARD_WORDS.couldntSend))
+        .catch((error: unknown) => setCardFailed(composerCardFailure(error)))
         .finally(() => setSaving(false));
       return;
     }
@@ -968,7 +972,7 @@ export function Composer({
   // A paste that carries files and no words of its own (a screenshot, a
   // copied image) adds them as a pick would; any other paste is words.
   const onPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
-    if (!takesPhotos) return;
+    if (!takesDrops) return;
     const pasted = filesFromClipboard(event.clipboardData);
     if (pasted.length === 0) return;
     event.preventDefault();
@@ -1051,7 +1055,7 @@ export function Composer({
   });
   useEffect(() => {
     const zone = dropZone?.current ?? root.current;
-    if (!zone || !takesPhotos) return;
+    if (!zone || !takesDrops) return;
     let depth = 0;
     const carriesFiles = (event: DragEvent) =>
       Array.from(event.dataTransfer?.types ?? []).includes("Files");
@@ -1089,8 +1093,10 @@ export function Composer({
       zone.removeEventListener("drop", drop);
       setDragging(false);
     };
-  }, [dropZone, takesPhotos]);
+  }, [dropZone, takesDrops]);
 
+  const gifAdds =
+    model.addsCards || (model.adds && cardWaiting?.kind === "gif");
   const addEntries: MenuEntry[] = [
     ...(takesPhotos
       ? [
@@ -1111,10 +1117,12 @@ export function Composer({
           {
             label: COMPOSER_WORDS.gif,
             icon: <GifSymbol />,
-            disabled: !model.addsCards,
-            detail: cardWaiting
-              ? COMPOSER_CARD_WORDS.sendFirst(composerCardThing(cardWaiting))
-              : undefined,
+            // Another GIF replaces a waiting GIF; any other card holds it.
+            disabled: !gifAdds,
+            detail:
+              cardWaiting && !gifAdds
+                ? COMPOSER_CARD_WORDS.sendFirst(composerCardThing(cardWaiting))
+                : undefined,
             // The menu keeps the focus off its button as it closes (below),
             // so the picker's search holds it.
             onSelect: () => {
@@ -1344,81 +1352,82 @@ export function Composer({
     ) : null,
     // Web has no mic (#5276; Paul, 2026-11-21), so nothing is dictated here.
     dictated: null,
-    target: target && target.kind !== "card" ? (
-      <div
-        key="target"
-        data-part="target"
-        className="fr:mb-composer-lines fr:flex fr:items-start fr:gap-2 fr:pl-4"
-      >
-        <div className="fr:min-w-0 fr:flex-1 fr:border-l-2 fr:border-line-strong fr:pl-2">
-          <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-            {target.kind === "edit" ? (
-              COMPOSER_WORDS.editing
-            ) : target.kind === "ask" ? (
-              <>
-                {ASK_MENTION_NAME}
-                {" · "}
-                <span className="fr:font-semibold fr:text-text">
-                  {target.question}
-                </span>
-              </>
-            ) : target.kind === "minutes" ? (
-              <>
-                {MINUTES_CARD_WORDS.type}
-                {" · "}
-                <span className="fr:font-semibold fr:text-text">
-                  <EmojiText text={target.name} />
-                </span>
-              </>
-            ) : target.name === null ? (
-              COMPOSER_WORDS.forwarding
-            ) : (
-              <>
-                {target.kind === "reply"
-                  ? COMPOSER_WORDS.replyingTo
-                  : COMPOSER_WORDS.forwardingFrom}{" "}
-                <span className="fr:font-semibold fr:text-text">
-                  <EmojiText text={target.name} />
-                </span>
-              </>
-            )}
-          </p>
-          {target.kind !== "edit" ? (
-            <p className="fr:m-0 fr:truncate fr:text-meta fr:text-text-faint">
-              <EmojiText text={target.text} />
-            </p>
-          ) : null}
-          {target.kind === "ask"
-            ? askPost?.lines.map((line) => (
-                <p
-                  key={line}
-                  className="fr:m-0 fr:mt-1 fr:text-meta fr:text-text"
-                >
-                  {line}
-                </p>
-              ))
-            : null}
-        </div>
-        <IconButton
-          label={
-            target.kind === "reply"
-              ? COMPOSER_WORDS.stopReplying
-              : target.kind === "forward"
-                ? COMPOSER_WORDS.stopForwarding
-                : target.kind === "minutes"
-                  ? MINUTES_CARD_WORDS.dontSend
-                  : target.kind === "ask"
-                    ? ASK_POST_COPY.cancel
-                    : COMPOSER_WORDS.stopEditing
-          }
-          size="small"
-          aria-disabled={forwardOut || undefined}
-          onClick={cancelTarget}
+    target:
+      target && target.kind !== "card" ? (
+        <div
+          key="target"
+          data-part="target"
+          className="fr:mb-composer-lines fr:flex fr:items-start fr:gap-2 fr:pl-4"
         >
-          <RemoveGlyph aria-hidden="true" />
-        </IconButton>
-      </div>
-    ) : null,
+          <div className="fr:min-w-0 fr:flex-1 fr:border-l-2 fr:border-line-strong fr:pl-2">
+            <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+              {target.kind === "edit" ? (
+                COMPOSER_WORDS.editing
+              ) : target.kind === "ask" ? (
+                <>
+                  {ASK_MENTION_NAME}
+                  {" · "}
+                  <span className="fr:font-semibold fr:text-text">
+                    {target.question}
+                  </span>
+                </>
+              ) : target.kind === "minutes" ? (
+                <>
+                  {MINUTES_CARD_WORDS.type}
+                  {" · "}
+                  <span className="fr:font-semibold fr:text-text">
+                    <EmojiText text={target.name} />
+                  </span>
+                </>
+              ) : target.name === null ? (
+                COMPOSER_WORDS.forwarding
+              ) : (
+                <>
+                  {target.kind === "reply"
+                    ? COMPOSER_WORDS.replyingTo
+                    : COMPOSER_WORDS.forwardingFrom}{" "}
+                  <span className="fr:font-semibold fr:text-text">
+                    <EmojiText text={target.name} />
+                  </span>
+                </>
+              )}
+            </p>
+            {target.kind !== "edit" ? (
+              <p className="fr:m-0 fr:truncate fr:text-meta fr:text-text-faint">
+                <EmojiText text={target.text} />
+              </p>
+            ) : null}
+            {target.kind === "ask"
+              ? askPost?.lines.map((line) => (
+                  <p
+                    key={line}
+                    className="fr:m-0 fr:mt-1 fr:text-meta fr:text-text"
+                  >
+                    {line}
+                  </p>
+                ))
+              : null}
+          </div>
+          <IconButton
+            label={
+              target.kind === "reply"
+                ? COMPOSER_WORDS.stopReplying
+                : target.kind === "forward"
+                  ? COMPOSER_WORDS.stopForwarding
+                  : target.kind === "minutes"
+                    ? MINUTES_CARD_WORDS.dontSend
+                    : target.kind === "ask"
+                      ? ASK_POST_COPY.cancel
+                      : COMPOSER_WORDS.stopEditing
+            }
+            size="small"
+            aria-disabled={forwardOut || undefined}
+            onClick={cancelTarget}
+          >
+            <RemoveGlyph aria-hidden="true" />
+          </IconButton>
+        </div>
+      ) : null,
     status: (
       <div
         key="status"

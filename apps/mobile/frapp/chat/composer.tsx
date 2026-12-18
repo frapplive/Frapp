@@ -98,6 +98,7 @@ import { ComposerUploads } from "./composer-uploads";
 import { WaitingCard } from "./composer-card";
 import {
   composerCardKey,
+  composerCardFailure,
   composerCardThing,
 } from "@repo/chat-core/composer-card";
 import { type ComposerMentions, useMentionList } from "./use-mention-list";
@@ -584,6 +585,8 @@ export function Composer({
   });
   const photos = model.wordsOnly ? [] : staged;
   const createRows = model.adds ? formRows : [];
+  const gifAdds =
+    model.addsCards || (model.adds && cardWaiting?.kind === "gif");
   // A picker that closed because GIFs went away doesn't come back on its
   // own when they return.
   if ((!model.adds || !gif) && pickingGif) setPickingGif(false);
@@ -745,7 +748,7 @@ export function Composer({
           list.clearPicks();
         })
         // Both stay, with why, and nothing was made (#8187).
-        .catch(() => setCardFailed(COMPOSER_CARD_WORDS.couldntSend))
+        .catch((error: unknown) => setCardFailed(composerCardFailure(error)))
         .finally(() => setSending(null));
       return;
     }
@@ -929,12 +932,14 @@ export function Composer({
                   icon: "gif" as const,
                   detail:
                     gif.off ??
-                    (cardWaiting
+                    (cardWaiting && !gifAdds
                       ? COMPOSER_CARD_WORDS.sendFirst(
                           composerCardThing(cardWaiting),
                         )
                       : undefined),
-                  disabled: gif.off !== null || !model.addsCards,
+                  // Another GIF replaces a waiting GIF; any other card
+                  // holds it.
+                  disabled: gif.off !== null || !gifAdds,
                   onSelect: () => setPickingGif(true),
                 },
               ]
@@ -1182,6 +1187,8 @@ export function Composer({
         card={cardWaiting}
         popKey={composerCardKey(cardWaiting)}
         sending={sending === "forward"}
+        // As on web, the words field is ready for its message.
+        onLand={() => field.current?.focus()}
         warn={card?.warn ?? null}
         onEdit={() =>
           // Change GIF picks another in place of this one.
@@ -1243,95 +1250,92 @@ export function Composer({
       >
         {error ?? cardFailed}
         {cardFailed && !error ? (
-          <Text
-            accessibilityRole="button"
-            onPress={send}
-            style={styles.retry}
-          >
+          <Text accessibilityRole="button" onPress={send} style={styles.retry}>
             {"  "}
             {COMPOSER_CARD_WORDS.retry}
           </Text>
         ) : null}
       </Text>
     ),
-    target: target && target.kind !== "card" ? (
-      <View key="target" style={styles.target} testID="composer-target">
-        <View style={styles.targetWords}>
-          <Text numberOfLines={1} style={styles.targetTitle}>
-            {target.kind === "edit" ? (
-              COMPOSER_WORDS.editing
-            ) : target.kind === "ask" ? (
-              <>
-                {`${ASK_MENTION_NAME} · `}
-                <Text style={styles.targetName}>{target.question}</Text>
-              </>
-            ) : target.kind === "minutes" ? (
-              <>
-                {`${MINUTES_CARD_WORDS.type} · `}
-                <Text style={styles.targetName}>
-                  {emojiText(target.name, "meta")}
-                </Text>
-              </>
-            ) : target.name === null ? (
-              COMPOSER_WORDS.forwarding
-            ) : (
-              <>
-                {target.kind === "reply"
-                  ? COMPOSER_WORDS.replyingTo
-                  : COMPOSER_WORDS.forwardingFrom}{" "}
-                <Text style={styles.targetName}>
-                  {emojiText(target.name, "meta")}
-                </Text>
-              </>
-            )}
-          </Text>
-          {target.kind !== "edit" ? (
-            <Text numberOfLines={1} style={styles.targetLine}>
-              {emojiText(target.text, "meta")}
+    target:
+      target && target.kind !== "card" ? (
+        <View key="target" style={styles.target} testID="composer-target">
+          <View style={styles.targetWords}>
+            <Text numberOfLines={1} style={styles.targetTitle}>
+              {target.kind === "edit" ? (
+                COMPOSER_WORDS.editing
+              ) : target.kind === "ask" ? (
+                <>
+                  {`${ASK_MENTION_NAME} · `}
+                  <Text style={styles.targetName}>{target.question}</Text>
+                </>
+              ) : target.kind === "minutes" ? (
+                <>
+                  {`${MINUTES_CARD_WORDS.type} · `}
+                  <Text style={styles.targetName}>
+                    {emojiText(target.name, "meta")}
+                  </Text>
+                </>
+              ) : target.name === null ? (
+                COMPOSER_WORDS.forwarding
+              ) : (
+                <>
+                  {target.kind === "reply"
+                    ? COMPOSER_WORDS.replyingTo
+                    : COMPOSER_WORDS.forwardingFrom}{" "}
+                  <Text style={styles.targetName}>
+                    {emojiText(target.name, "meta")}
+                  </Text>
+                </>
+              )}
             </Text>
-          ) : null}
-          {target.kind === "ask"
-            ? askPost?.lines.map((line) => (
-                <Text key={line} style={styles.targetAskLine}>
-                  {line}
-                </Text>
-              ))
-            : null}
-        </View>
-        {/* While a forward is on its way its remove waits: dimmed, out of
+            {target.kind !== "edit" ? (
+              <Text numberOfLines={1} style={styles.targetLine}>
+                {emojiText(target.text, "meta")}
+              </Text>
+            ) : null}
+            {target.kind === "ask"
+              ? askPost?.lines.map((line) => (
+                  <Text key={line} style={styles.targetAskLine}>
+                    {line}
+                  </Text>
+                ))
+              : null}
+          </View>
+          {/* While a forward is on its way its remove waits: dimmed, out of
               a touch's and a screen reader's reach, and deaf to a press
               that gets through anyway. */}
-        <View
-          style={stripWaits && styles.waiting}
-          pointerEvents={stripWaits ? "none" : "auto"}
-          accessibilityElementsHidden={stripWaits}
-          importantForAccessibility={
-            stripWaits ? "no-hide-descendants" : "auto"
-          }
-        >
-          <IconButton
-            symbol={anatomy.glyph.remove}
-            size="base"
-            label={
-              target.kind === "reply"
-                ? COMPOSER_WORDS.stopReplying
-                : target.kind === "edit"
-                  ? COMPOSER_WORDS.stopEditing
-                  : target.kind === "minutes"
-                    ? MINUTES_CARD_WORDS.dontSend
-                    : target.kind === "ask"
-                      ? ASK_POST_COPY.cancel
-                      : COMPOSER_WORDS.stopForwarding
+          <View
+            style={stripWaits && styles.waiting}
+            pointerEvents={stripWaits ? "none" : "auto"}
+            accessibilityElementsHidden={stripWaits}
+            importantForAccessibility={
+              stripWaits ? "no-hide-descendants" : "auto"
             }
-            onPress={() => {
-              if (stripWaits) return;
-              setHeld(null);
-              onCancelTarget?.();
-            }}
-          />
+          >
+            <IconButton
+              symbol={anatomy.glyph.remove}
+              size="base"
+              label={
+                target.kind === "reply"
+                  ? COMPOSER_WORDS.stopReplying
+                  : target.kind === "edit"
+                    ? COMPOSER_WORDS.stopEditing
+                    : target.kind === "minutes"
+                      ? MINUTES_CARD_WORDS.dontSend
+                      : target.kind === "ask"
+                        ? ASK_POST_COPY.cancel
+                        : COMPOSER_WORDS.stopForwarding
+              }
+              onPress={() => {
+                if (stripWaits) return;
+                setHeld(null);
+                onCancelTarget?.();
+              }}
+            />
+          </View>
         </View>
-      </View>
-    ) : null,
+      ) : null,
     dictated: (
       <DictationOver
         key="dictated"

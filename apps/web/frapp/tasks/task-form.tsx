@@ -53,11 +53,8 @@ import {
   suggestionEditsFromForm,
 } from "@repo/hooks/suggested-task-card";
 import { useCreateDraft } from "@repo/hooks/create-drafts";
-import { taskDueLine } from "@repo/hooks/task-card";
-import {
-  taskComposerCard,
-  type ComposerCard,
-} from "@repo/chat-core/composer-card";
+import { taskFormComposerCard } from "@repo/hooks/composer-form-cards";
+import type { ComposerCard } from "@repo/chat-core/composer-card";
 import type { MinutesTaskRow } from "@repo/hooks/event-minutes";
 import {
   actionItemFormSeed,
@@ -92,7 +89,6 @@ import {
   taskFirstDue,
   taskSeriesBody,
   type TaskProofKind,
-  CHAT_CARD_WORDS,
   COMPOSER_CARD_WORDS,
 } from "@repo/validation";
 import { calendarFormKey } from "@repo/chat-core/event-form";
@@ -133,7 +129,7 @@ export type TaskFormChat = {
    * (#8187): it is made when that message is sent. A task for several
    * people has no card, so it is still given at once.
    */
-  stage?: (card: ComposerCard) => void;
+  stage?: (card: ComposerCard | null) => void;
   /** The waiting card's draft, opened again by its pencil: Edit task. */
   editing?: TaskFormDraft;
 };
@@ -196,8 +192,20 @@ export function NewTaskPane({
   const [problem, setProblem] = useState<Problem>(null);
   const { nameFor } = useMemberDisplayNames();
   const editing = chat?.editing !== undefined;
-  // One person's task waits in the composer as a card (#8187).
-  const stages = Boolean(chat?.stage) && draft.assigneeIds.length <= 1;
+  // One person's task waits in the composer as a card (#8187); a task for
+  // several people, or a role, is given at once with no card.
+  const preview = chat?.stage
+    ? taskFormCreate({ ...draft, upForGrabs: false }, new Date())
+    : null;
+  const stages =
+    preview !== null &&
+    (!preview.ok ||
+      (preview.value.route !== "open-tasks" &&
+        Boolean(preview.value.body.assignee_id)));
+  // Made at once from Edit task, the card it was is taken out of the box.
+  const madeInstead = () => {
+    if (editing) chat?.stage?.(null);
+  };
 
   const submit = () => {
     const checked = taskFormCreate(
@@ -226,12 +234,11 @@ export function NewTaskPane({
     if (chat?.stage && body.assignee_id) {
       const stage = chat.stage;
       const input: TaskInput = { ...body, assignee_id: body.assignee_id };
-      const card = taskComposerCard(input, {
-        who: CHAT_CARD_WORDS.assignedTo(nameFor(body.assignee_id)),
-        due:
-          taskDueLine(input.due_at ?? input.due_date ?? null, null, new Date())
-            ?.text ?? null,
-      });
+      const card = taskFormComposerCard(
+        input,
+        nameFor(body.assignee_id),
+        new Date(),
+      );
       kept.stage((held) => stage({ ...card, draft: held }));
       return;
     }
@@ -255,6 +262,7 @@ export function NewTaskPane({
     void kept.send(async () => {
       try {
         await create.mutateAsync(body);
+        madeInstead();
         toast({
           line:
             chat && body.assignee_ids
@@ -274,11 +282,11 @@ export function NewTaskPane({
         editing ? COMPOSER_CARD_WORDS.editTitle.task : TASK_FORM_LABELS.newTitle
       }
       actionLabel={
-        editing
-          ? COMPOSER_CARD_WORDS.update
-          : stages
-            ? COMPOSER_CARD_WORDS.addToMessage
-            : TASK_FORM_LABELS.give
+        stages
+          ? editing
+            ? COMPOSER_CARD_WORDS.update
+            : COMPOSER_CARD_WORDS.addToMessage
+          : TASK_FORM_LABELS.give
       }
       draft={draft}
       // A task up for grabs posts no card, so a conversation's New task
@@ -296,8 +304,8 @@ export function NewTaskPane({
       pending={kept.posting || paid.loading}
       onAction={submit}
       onClose={() => {
-        // Closing Edit task leaves the waiting card as it was.
-        if (!editing) kept.drop();
+        // Closing Edit task drops its changes; the waiting card stays as it was.
+        kept.drop();
         onClose();
       }}
       back={back}

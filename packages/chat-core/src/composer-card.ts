@@ -15,11 +15,17 @@ import {
 import { postPoll } from "./dispatch";
 import type { ChatActionContext } from "./chat-client";
 import type { PollPayload } from "./polls";
+import {
+  closesAtFor,
+  POLL_CLOSE_CHOICES,
+  type PollCloseChoice,
+} from "./poll-draft";
 import type { OutgoingGif } from "./types";
+import { PLUS_MENU_RECONNECT } from "./plus-menu";
 
 /**
  * One card waiting inside the composer's box until Send (#8187,
- * `spec/behavior/chat/README.md` § Cards in the composer): a poll, task,
+ * `spec/behavior/chat/README.md`, "A card waits in the box until Send"): a poll, task,
  * event or GIF the plus made, created only when Send goes, or an existing
  * task, event or document sent here from its own menu. One per message:
  * while one waits the plus adds nothing else, and the words go with it as
@@ -28,8 +34,7 @@ import type { OutgoingGif } from "./types";
  * Its face is what the shells draw, on web and the phone alike: the card's
  * real face, not a one-line strip, so what will be posted is what waits.
  */
-export type ComposerCardKind =
-  "poll" | "task" | "event" | "gif" | "document";
+export type ComposerCardKind = "poll" | "task" | "event" | "gif" | "document";
 
 /** What a waiting card shows. */
 export type ComposerCardFace = {
@@ -53,7 +58,12 @@ export type ComposerCardFace = {
 
 /** How a waiting card goes out when Send is pressed. */
 export type ComposerCardSend =
-  | { via: "poll"; message: { content: string; payload: PollPayload } }
+  | {
+      via: "poll";
+      message: { content: string; payload: PollPayload };
+      /** Its close, counted from Send: `closes_at` is set as it posts. */
+      closes?: PollCloseChoice;
+    }
   | { via: "task"; input: TaskInput }
   | { via: "event"; input: EventInput }
   | { via: "gif"; gif: OutgoingGif }
@@ -125,8 +135,13 @@ export function composerCardEditLabel(
 export function pollComposerCard(
   message: { content: string; payload: PollPayload },
   now: Date,
+  /** The form's close choice: the card then closes that long after Send. */
+  closes?: PollCloseChoice,
 ): ComposerCard {
   const { payload } = message;
+  const choice = closes
+    ? POLL_CLOSE_CHOICES.find((each) => each.id === closes)
+    : undefined;
   return {
     kind: "poll",
     made: true,
@@ -136,12 +151,16 @@ export function pollComposerCard(
       title: payload.question,
       options: payload.options.map((option) => option.label),
       multiple: payload.choice_mode === "multi",
-      meta: payload.closes_at
-        ? (formatEndsLabel("Closes", payload.closes_at, now) ??
-          CHAT_CARD_WORDS.noEndDate)
-        : CHAT_CARD_WORDS.noEndDate,
+      meta: choice
+        ? choice.minutes === null
+          ? CHAT_CARD_WORDS.noEndDate
+          : COMPOSER_CARD_WORDS.closesIn(choice.label)
+        : payload.closes_at
+          ? (formatEndsLabel("Closes", payload.closes_at, now) ??
+            CHAT_CARD_WORDS.noEndDate)
+          : CHAT_CARD_WORDS.noEndDate,
     },
-    send: { via: "poll", message },
+    send: closes ? { via: "poll", message, closes } : { via: "poll", message },
   };
 }
 
@@ -285,12 +304,56 @@ export function pollMessageWithNote(
   };
 }
 
+/*
+  A card pops, rings and (on the phone) taps once, as it lands in the box
+  from its form or a pick: not again when the conversation opens on it
+  later, or when a reply staged over it goes. Held by the card itself, which
+  the kept-draft store keeps as one object until Update or a new card.
+*/
+const landedCards = new WeakSet<ComposerCard>();
+
+/** Whether this card already landed, so it shows without its arrival. */
+export function composerCardLanded(card: ComposerCard): boolean {
+  return landedCards.has(card);
+}
+
+/** Marks the card as landed once its arrival has started. */
+export function markComposerCardLanded(card: ComposerCard): void {
+  landedCards.add(card);
+}
+
+/**
+ * Why Send waits offline while this card waits (#8187): a poll or a GIF
+ * queues in the outbox like any message; a task, an event or a shared card
+ * is a write with no outbox, so it waits for the connection.
+ */
+export function composerCardOfflineHold(card: ComposerCard): string | null {
+  return card.send.via === "poll" || card.send.via === "gif"
+    ? null
+    : PLUS_MENU_RECONNECT;
+}
+
+/**
+ * The line over the box when a card's Send failed (#8187): "Couldn't send",
+ * with the reason the write gave when it gave one.
+ */
+export function composerCardFailure(error: unknown): string {
+  const reason =
+    error instanceof Error ? error.message.trim().replace(/\.$/, "") : "";
+  return reason
+    ? `${COMPOSER_CARD_WORDS.couldntSend}. ${reason}.`
+    : COMPOSER_CARD_WORDS.couldntSend;
+}
+
 /** What a send through the outbox answers, read as a dispatch's answer. */
-type Answer = DispatchResult | { ok: true; warning?: string } | {
-  ok: false;
-  error: string;
-  cause?: unknown;
-};
+type Answer =
+  | DispatchResult
+  | { ok: true; warning?: string }
+  | {
+      ok: false;
+      error: string;
+      cause?: unknown;
+    };
 
 /**
  * Sends a waiting card with the member's words (#8187): made on Send for a
@@ -308,12 +371,27 @@ export async function sendComposerCard(
   const words = note?.content.trim() ? note : undefined;
   const { send } = card;
   switch (send.via) {
-    case "poll":
+    case "poll": {
+      const message = pollMessageWithNote(send.message, words?.content ?? "");
+      // A poll that waited closes as long after Send as the member picked.
+      const closesAt = send.closes
+        ? closesAtFor(send.closes, new Date())
+        : undefined;
       return postPoll(
         ctx,
         channelId,
-        pollMessageWithNote(send.message, words?.content ?? ""),
+        closesAt === undefined
+          ? message
+          : {
+              ...message,
+              payload: {
+                ...message.payload,
+                closes_at: closesAt ? closesAt.toISOString() : null,
+              },
+            },
+        words?.mentionPicks,
       );
+    }
     case "task":
       return postTask(ctx, channelId, send.input, words);
     case "event":

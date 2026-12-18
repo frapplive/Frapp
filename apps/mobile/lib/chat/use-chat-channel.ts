@@ -154,6 +154,7 @@ import {
 import {
   askChatHint,
   useFrappClient,
+  chatRecordKindForCard,
   withChatRecordRefresh,
 } from "@repo/hooks";
 import { dismissDeletedMessagePushes } from "@/lib/notifications/push";
@@ -1308,17 +1309,24 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
           error: SIGNED_OUT_POST_COPY,
         });
       }
-      return sendComposerCard(ctx, channelId, card, note, (gif, caption) =>
-        sendMessage(ctx, {
-          channelId,
-          content: caption,
-          gif,
-          keepDraft: true,
-          mentionPicks: note?.mentionPicks ?? null,
-        }),
+      // A task or event made on Send refreshes its page, as the plus's
+      // forms did (#3912, #7090).
+      return withChatRecordRefresh(
+        queryClient,
+        chatRecordKindForCard(card),
+        () =>
+          sendComposerCard(ctx, channelId, card, note, (gif, caption) =>
+            sendMessage(ctx, {
+              channelId,
+              content: caption,
+              gif,
+              keepDraft: true,
+              mentionPicks: note?.mentionPicks ?? null,
+            }),
+          ),
       );
     },
-    [channelId, ctx],
+    [channelId, ctx, queryClient],
   );
 
   const sendGif = useCallback(

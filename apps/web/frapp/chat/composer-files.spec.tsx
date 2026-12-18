@@ -630,6 +630,28 @@ describe("a pasted or dropped file", () => {
     expect(screen.queryByText(COMPOSER_WORDS.dropHere)).not.toBeInTheDocument();
   });
 
+  it("adds no pasted or dropped photo beside a waiting card (#8187)", () => {
+    render(<Harness target={composerStateTarget("card")} />);
+    hooks.mint.mockClear();
+    const box = screen.getByRole("textbox");
+    const pasted = fireEvent.paste(box, {
+      clipboardData: {
+        files: [photo("shot.png")],
+        items: [],
+        types: ["Files"],
+        getData: () => "",
+      },
+    });
+    // Left to the browser, which pastes no file into a text field.
+    expect(pasted).toBe(true);
+    expect(hooks.mint).not.toHaveBeenCalled();
+    const zone = screen.getByTestId("zone");
+    fireEvent.dragEnter(zone, {
+      dataTransfer: { types: ["Files"], files: [photo("drop.png")] },
+    });
+    expect(screen.queryByText(COMPOSER_WORDS.dropHere)).not.toBeInTheDocument();
+  });
+
   it("takes no drop where nothing uploads: a thread's reply", () => {
     render(<Harness uploadTo={null} />);
     const zone = screen.getByTestId("zone");

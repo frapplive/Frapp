@@ -253,6 +253,8 @@ export function postPoll(
   ctx: ChatActionContext,
   channelId: string,
   poll: { content: string; payload: PollPayload },
+  /** People picked with `@` in a note sent with it (#8187). */
+  mentionPicks?: readonly MentionPick[],
 ): Promise<PostFormCardResult> {
   return postFormCard(
     ctx,
@@ -260,6 +262,7 @@ export function postPoll(
     "poll",
     poll,
     "Couldn't post that poll. Try again.",
+    mentionPicks,
   );
 }
 
@@ -297,6 +300,7 @@ async function postFormCard(
   kind: "poll" | "find_time",
   card: { content: string; payload: object },
   failureCopy: string,
+  mentionPicks?: readonly MentionPick[],
 ): Promise<PostFormCardResult> {
   if (!ctx.userId) {
     return { ok: false, error: SIGNED_OUT_POST_COPY };
@@ -308,6 +312,7 @@ async function postFormCard(
       kind,
       payload: card.payload as Record<string, unknown>,
       keepDraft: true,
+      ...(mentionPicks?.length ? { mentionPicks } : {}),
     });
     return sent.warning ? { ok: true, warning: sent.warning } : { ok: true };
   } catch (cause) {

@@ -50,11 +50,8 @@ import {
 import { useWhoChoices, type WhoChoice } from "@repo/hooks/event-who-choices";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { createEventFromForm } from "@repo/hooks/event-form-create";
-import {
-  eventComposerCard,
-  type ComposerCard,
-} from "@repo/chat-core/composer-card";
-import { eventCardFacts, eventCardType } from "@repo/chat-core/card-lines";
+import type { ComposerCard } from "@repo/chat-core/composer-card";
+import { eventFormComposerCard } from "@repo/hooks/composer-form-cards";
 import {
   ACT_COPY,
   can,
@@ -113,7 +110,7 @@ export type EventFormChat = {
    * it (#8187): it is made when that message is sent. One that can't carry
    * a card (dated, calendar-only) is still made at once.
    */
-  stage?: (card: ComposerCard) => void;
+  stage?: (card: ComposerCard | null) => void;
   /** The waiting card's draft, opened again by its pencil: Edit event. */
   editing?: EventFormDraft;
 };
@@ -243,25 +240,14 @@ export function NewEventPane({
       const type = typeId
         ? (types.data ?? []).find((entry) => entry.id === typeId)
         : undefined;
-      const waiting = eventComposerCard(input, {
-        type: eventCardType(type?.name, { required: input.is_mandatory }),
-        facts: eventCardFacts(
-          {
-            event_id: "",
-            name: input.name,
-            start_time: input.start_time,
-            end_time: input.end_time,
-            location: input.location ?? null,
-            point_value: input.point_value ?? 0,
-            is_mandatory: input.is_mandatory ?? false,
-            check_in_opens_minutes: 0,
-            created_at: new Date().toISOString(),
-          },
-          new Date(),
-          words,
-        ),
-        colour: type?.color_key ?? null,
-      });
+      const waiting = eventFormComposerCard(
+        input,
+        type
+          ? { name: type.name, color_key: type.color_key ?? null }
+          : undefined,
+        words,
+        new Date(),
+      );
       kept.stage((held) => stage({ ...waiting, draft: held }));
       return;
     }
@@ -296,6 +282,8 @@ export function NewEventPane({
         toast,
       });
       if (outcome.problem === null) {
+        // Made at once from Edit event: the card it was leaves the box.
+        if (editing) chat?.stage?.(null);
         createdId.current = outcome.eventId;
         createdName.current = body.name;
       }
@@ -328,13 +316,13 @@ export function NewEventPane({
         chat?.findTime && !editing ? () => setFinding(true) : undefined
       }
       actionLabel={
-        editing
-          ? COMPOSER_CARD_WORDS.update
-          : seed && seedIn === "card"
-            ? ACT_COPY.create_event
-            : stagesCard
-              ? COMPOSER_CARD_WORDS.addToMessage
-              : EVENT_FORM_LABELS.create
+        seed && seedIn === "card"
+          ? ACT_COPY.create_event
+          : stagesCard
+            ? editing
+              ? COMPOSER_CARD_WORDS.update
+              : COMPOSER_CARD_WORDS.addToMessage
+            : EVENT_FORM_LABELS.create
       }
       hold={editing && !kept.touched ? COMPOSER_CARD_WORDS.unchanged : null}
       draft={kept.draft}
@@ -347,8 +335,8 @@ export function NewEventPane({
       pending={kept.posting}
       onAction={submit}
       onClose={() => {
-        // Closing Edit event leaves the waiting card as it was.
-        if (!seed && !editing) kept.drop();
+        // Closing Edit event drops its changes; the waiting card stays.
+        if (!seed) kept.drop();
         onClose();
       }}
       back={back}

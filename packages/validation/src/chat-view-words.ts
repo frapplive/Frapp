@@ -281,13 +281,19 @@ export const COMPOSER_CARD_WORDS = {
     task: "Edit task",
     event: "Edit event",
   },
+  /**
+   * A waiting poll's close, counted from Send ("Closes in 1 hour"): its
+   * time is set when it posts, not when it was added.
+   */
+  closesIn: (choice: string) => `Closes in ${choice}`,
   /** Over the box when a card's Send failed: the card and words stay. */
   couldntSend: "Couldn't send",
   retry: "Retry",
   /** Send, greyed while the card's form is open. */
   stillEditing: "Still editing",
   /** A shared document: how many here can't open it. */
-  cantOpen: (count: number, of: number) => `${count} of ${of} here can't open this`,
+  cantOpen: (count: number, of: number) =>
+    `${count} of ${of} here can't open this`,
   document: "Document",
   minutes: "Minutes",
   /** A document card for a reader who can't open it: no name, no folder. */
