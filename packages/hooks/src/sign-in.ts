@@ -10,7 +10,10 @@ import { EMAIL_CODE_LENGTH, EMAIL_CODE_COPY } from "./auth-error-copy";
  * are `JOIN_WORDS`', shared with the invite.
  */
 export const SIGN_IN_WORDS = {
-  /** Frapp speaking, before it knows the chapter: the gold eyebrow. */
+  /**
+   * Frapp speaking, before it knows the chapter: the gold eyebrow, and the
+   * name its mark is read by on the first screen.
+   */
   eyebrow: "Frapp",
   /**
    * The title, by where the member is signing in (`M-Phone` 1; the desktop
@@ -22,9 +25,6 @@ export const SIGN_IN_WORDS = {
     computer: "Your chapter, on this computer.",
     browser: "Your chapter, in this browser.",
   },
-  /** The dashed row above the panel: an invite link copied before the app. */
-  joining: "Joining a chapter?",
-  paste: "Paste",
   /** Android: Apple, for an account made on an iPhone, tucked behind this. */
   otherWays: "Other ways to sign in",
   /** Today's password accounts, tucked under the ways in. */

@@ -1,5 +1,7 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
+  Image,
+  type LayoutChangeEvent,
   ScrollView,
   StyleSheet,
   Text,
@@ -7,85 +9,190 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SIGN_IN_WORDS } from "@repo/hooks/sign-in";
 import { JOIN_WORDS } from "@repo/validation";
-import { color, radius, size, space, text } from "../../theme";
+import { KeyboardAvoidingArea } from "@/lib/keyboard";
+import { useKeyboardUp } from "@/lib/use-keyboard-up";
+import { color, opacity, radius, size, space, text } from "../../theme";
+import { systemAvatar } from "../../chat/system-avatar";
 import { Skeleton, SkeletonLine } from "../../ui/states";
 import { Wash } from "../../ui/wash";
 import { House } from "../house";
 
 /**
- * What every join screen on the phone stands on (`M-Join`,
+ * Below this the house is too small to read as one, so it steps aside and
+ * leaves its space to the words and the buttons.
+ */
+const HOUSE_SMALLEST = 96;
+
+/**
+ * What every onboarding screen on the phone stands on (`M-Join`, `M-Found`,
  * `N-InviteStates`): the ground and Frapp's wash, the words at the top, the
- * house in the middle, and the panel at the foot with the count and the ways
- * in. Web's `apps/web/frapp/onboarding/join/join-frame.tsx` at a phone's
- * width, piece for piece. Nothing of the app is around it: no tab bar, no
- * header. It scrolls, so a small phone or a large text size still reaches
- * every button.
+ * house in the space left, what the screen asks under it, and the sheet at
+ * the foot with the ways in. Web's `apps/web/frapp/onboarding/join/join-frame.tsx`
+ * at a phone's width. Nothing of the app is around it: no tab bar, no header.
+ *
+ * It fits the screen (Paul, 2026-12-18: "I can LITERALLY SCROLL THE PAGE"):
+ * the house is drawn in whatever height the words, the body and the sheet
+ * leave, and steps aside when that is too little. Only when even that can't
+ * fit (a small phone at a large text size, a long list in the body) does the
+ * page scroll, so every button can still be reached.
+ *
+ * When the keyboard opens, the sheet rides up on it and the house steps aside,
+ * so the field being typed in stays in view (Paul, 2026-12-18: "I can't see
+ * what I'm typing").
+ *
+ * `dimmed` sinks the screen under a sheet (`mf3`: Bring them in slides up
+ * over the dimmed house); the sheet itself is drawn in the layer above.
  */
 export function JoinFrame({
   label,
   heading,
   house,
+  body,
   panel,
+  dimmed = false,
 }: {
   /** What this screen is, for a screen reader. */
   label: string;
-  /** The eyebrow, the title and the line under it. */
+  /** The mark, the eyebrow, the title and the line under it. */
   heading: ReactNode;
-  /** The house, drawn at the width the frame gives it. */
-  house: (width: number) => ReactNode;
-  /** The count and the buttons; null draws no panel. */
+  /** The house, drawn to fit the width and height the frame gives it. */
+  house: (width: number, height: number) => ReactNode;
+  /** What the screen asks between the house and the sheet (founding's search, its colours). */
+  body?: ReactNode;
+  /** The count and the buttons; null draws no sheet. */
   panel: ReactNode;
+  dimmed?: boolean;
 }) {
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height: windowHeight } = useWindowDimensions();
+  const keyboardUp = useKeyboardUp();
+  const [view, setView] = useState(0);
+  const [content, setContent] = useState(0);
+  const [parts, setParts] = useState({ heading: 0, body: 0, panel: 0 });
+  const measure =
+    (part: keyof typeof parts) =>
+    ({ nativeEvent }: LayoutChangeEvent) => {
+      const height = Math.round(nativeEvent.layout.height);
+      setParts((now) => (now[part] === height ? now : { ...now, [part]: height }));
+    };
+
+  const top = insets.top + space[6];
+  // The home indicator's inset is padded at the foot even with the keyboard
+  // up: the keyboard area lifts the screen by the keyboard less that inset.
+  const foot = panel ? 0 : insets.bottom + space[4];
+  // The heading, the house, the body and the sheet, a gap between each.
+  const gaps = space[6] * (1 + (body ? 1 : 0) + (panel ? 1 : 0));
+  // Until the parts are measured the house is drawn unseen, at the window's
+  // height, so it is in place (and its lights already coming on) by the
+  // first frame that shows it.
+  const measured = view > 0 && parts.heading > 0 && (!panel || parts.panel > 0);
+  const houseHeight = Math.floor(
+    (view || windowHeight) -
+      top -
+      foot -
+      gaps -
+      parts.heading -
+      parts.body -
+      parts.panel,
+  );
   const houseWidth = Math.max(0, width - size.screenInset * 2);
+  const drawHouse = !keyboardUp && houseHeight >= HOUSE_SMALLEST;
+  const overflows = content > view + 1;
+
   return (
-    <View style={styles.frame} accessibilityLabel={label}>
+    <View
+      style={styles.frame}
+      accessibilityLabel={label}
+      importantForAccessibility={dimmed ? "no-hide-descendants" : "auto"}
+      accessibilityElementsHidden={dimmed}
+    >
       <Wash />
-      <ScrollView
-        style={styles.fill}
-        contentContainerStyle={[
-          styles.content,
-          {
-            paddingTop: insets.top + space[6],
-            paddingBottom: insets.bottom + space[4],
-          },
-        ]}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.heading}>{heading}</View>
-        <View style={styles.house}>{house(houseWidth)}</View>
-        {panel ? <View style={styles.panel}>{panel}</View> : null}
-      </ScrollView>
+      <KeyboardAvoidingArea atScreenBottom style={styles.fill}>
+        <ScrollView
+          style={[styles.fill, dimmed && styles.dimmed]}
+          contentContainerStyle={[
+            styles.content,
+            { paddingTop: top, paddingBottom: foot },
+          ]}
+          onLayout={({ nativeEvent }) =>
+            setView(Math.round(nativeEvent.layout.height))
+          }
+          onContentSizeChange={(_, height) => setContent(Math.round(height))}
+          scrollEnabled={overflows && !dimmed}
+          bounces={overflows}
+          alwaysBounceVertical={false}
+          showsVerticalScrollIndicator={overflows}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.heading} onLayout={measure("heading")}>
+            {heading}
+          </View>
+          <View style={[styles.house, !measured && styles.unseen]}>
+            {drawHouse ? house(houseWidth, houseHeight) : null}
+          </View>
+          {body ? (
+            <View style={styles.body} onLayout={measure("body")}>
+              {body}
+            </View>
+          ) : null}
+          {panel ? (
+            <View
+              style={[styles.panel, { paddingBottom: insets.bottom + space[5] }]}
+              onLayout={measure("panel")}
+            >
+              {panel}
+            </View>
+          ) : null}
+        </ScrollView>
+      </KeyboardAvoidingArea>
     </View>
   );
 }
 
-/** The eyebrow, title and line every join screen opens with. */
+/**
+ * The words every onboarding screen opens with: the eyebrow, the title and
+ * the line under it. The first screens (sign-in and Welcome back) stand a
+ * mark over them, Frapp's or the chapter's, and centre the lot.
+ */
 export function JoinHeading({
   eyebrow,
   title,
   line,
   lead,
+  mark,
   gold = false,
 }: {
-  eyebrow: string;
+  eyebrow?: string | null;
   title: string;
   line?: string | null;
   /** The face or mark beside the line. */
   lead?: ReactNode;
+  /** A mark over the words, which centres them (`FrappMark`, `ChapterMark`). */
+  mark?: ReactNode;
   /** Frapp speaking, before it knows the chapter: the eyebrow is gold. */
   gold?: boolean;
 }) {
+  const centred = mark !== undefined;
   return (
     <>
-      <Text style={[styles.eyebrow, gold && styles.gold]}>{eyebrow}</Text>
-      <Text accessibilityRole="header" style={styles.title}>
+      {mark ? <View style={styles.mark}>{mark}</View> : null}
+      {eyebrow ? (
+        <Text
+          style={[styles.eyebrow, gold && styles.gold, centred && styles.centred]}
+        >
+          {eyebrow}
+        </Text>
+      ) : null}
+      <Text
+        accessibilityRole="header"
+        style={[styles.title, centred && styles.centred]}
+      >
         {title}
       </Text>
       {line ? (
-        <View style={styles.lineRow}>
+        <View style={[styles.lineRow, centred && styles.lineCentred]}>
           {lead}
           <Text style={styles.line} numberOfLines={1}>
             {line}
@@ -93,6 +200,21 @@ export function JoinHeading({
         </View>
       ) : null}
     </>
+  );
+}
+
+/**
+ * Frapp's mark, the crest gold on charcoal as the app icon draws it, over
+ * the first screen's words before Frapp knows the chapter. The mark keeps
+ * its own colours, never the chapter's (`spec/ui/brand-identity.md` § 2).
+ */
+export function FrappMark() {
+  return (
+    <Image
+      source={systemAvatar()}
+      accessibilityLabel={SIGN_IN_WORDS.eyebrow}
+      style={styles.frappMark}
+    />
   );
 }
 
@@ -134,7 +256,9 @@ export function JoinHolding() {
           </View>
         </Skeleton>
       }
-      house={(width) => <House state="outline" width={width} />}
+      house={(width, height) => (
+        <House state="outline" width={width} height={height} />
+      )}
       panel={
         <View
           testID="join-holding-panel"
@@ -161,22 +285,37 @@ const TONE = StyleSheet.create({
 const styles = StyleSheet.create({
   frame: { flex: 1, backgroundColor: color.ground },
   fill: { flex: 1 },
-  content: {
+  dimmed: { opacity: opacity.away },
+  unseen: { opacity: opacity.hidden },
+  content: { flexGrow: 1, gap: space[6] },
+  heading: { gap: space[2], paddingHorizontal: size.screenInset },
+  // The space the others leave; the house sits in its middle.
+  house: {
     flexGrow: 1,
-    gap: space[6],
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: size.screenInset,
   },
-  heading: { gap: space[2] },
-  house: { alignItems: "center" },
+  body: { gap: space[3], paddingHorizontal: size.screenInset },
+  // The sheet at the foot, edge to edge, as a phone sheet rises.
   panel: {
-    marginTop: "auto",
     gap: space[3],
-    padding: size.panePad,
-    borderRadius: radius.pane,
-    borderWidth: 1,
+    paddingTop: space[5],
+    paddingHorizontal: space[5],
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    borderTopWidth: 1,
     borderColor: color.line,
     backgroundColor: color.pane,
   },
+  mark: { alignItems: "center", marginBottom: space[2] },
+  frappMark: {
+    width: size.quickAction,
+    height: size.quickAction,
+    borderRadius: radius.group,
+  },
+  centred: { textAlign: "center" },
+  lineCentred: { justifyContent: "center" },
   eyebrow: { ...text("meta", "semibold"), color: color.textMuted },
   gold: { color: color.houseGold },
   title: { ...text("display", "bold"), color: color.text },

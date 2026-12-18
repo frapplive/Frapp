@@ -15,8 +15,7 @@ import { Button } from "../../ui/button";
 import { Chip } from "../../ui/chip";
 import { Symbol } from "../../ui/symbol";
 import { House } from "../house";
-import { JoinHeading } from "../join/join-frame";
-import { FoundFrame } from "./found-frame";
+import { JoinFrame, JoinHeading } from "../join/join-frame";
 
 /**
  * The chapter is open, on the phone (`mf2`): the house builds, the
@@ -51,7 +50,7 @@ export function OpenStep({
   const channels = useChannels();
   const { chips, more } = foundingChannelChips(foundingChannelNames(channels.data));
   return (
-    <FoundFrame
+    <JoinFrame
       dimmed={dimmed}
       label={FOUND_WORDS.openTitle(name)}
       heading={
@@ -61,12 +60,12 @@ export function OpenStep({
           line={FOUND_WORDS.openLine(house ? founderClassName(house) : null)}
         />
       }
-      house={(width) => (
+      house={(width, height) => (
         <House
           // Until the house is read, its outline: never a guessed room.
           input={house ? houseInputFrom(house) : null}
           state={house ? "arriving" : "blueprint"}
-          width={width}
+          width={width} height={height}
           chapter={{ ...mark, logoUrl }}
         />
       )}
@@ -84,7 +83,7 @@ export function OpenStep({
           </View>
         ) : null
       }
-      foot={
+      panel={
         <>
           <Button
             wide

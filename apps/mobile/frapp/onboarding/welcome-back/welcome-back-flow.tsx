@@ -91,7 +91,9 @@ export function WelcomeBackFlow() {
             <SkeletonLine width="long" />
           </Skeleton>
         }
-        house={(width) => <House state="blueprint" width={width * 0.8} />}
+        house={(width, height) => (
+          <House state="blueprint" width={width} height={height} />
+        )}
         panel={null}
       />
     );
@@ -102,7 +104,7 @@ export function WelcomeBackFlow() {
       chapter={data.chapter}
       name={data.name}
       houseInput={data.houseInput}
-      chips={data.chips}
+      cameWithYou={data.cameWithYou}
       away={data.away}
       rows={data.rows}
       onContinue={() =>

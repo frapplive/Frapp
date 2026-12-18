@@ -200,6 +200,8 @@ Each chapter is its initials on a neutral tile, its name, and its kind and schoo
 
 Route: `(auth)/sign-in.tsx`.
 
+The new look's sign-in (`apps/mobile/frapp/onboarding/sign-in/`) is [`onboarding.md` § Back on a new device](../../behavior/onboarding.md#back-on-a-new-device) ("The first screen", Paul, 2026-12-18): it has no `Joining a chapter?` strip and no membership hint. The rest of this section is the legacy screen.
+
 Live — the house-gold mark over the `Frapp` wordmark and the `Everything your chapter needs is already in chat.` tagline ([`../design-system/writing.md`](../design-system/writing.md#7-approved-state-microcopy) § 7, the Sign-in `Idle (mobile s01)` row, which says why it is not the brand tagline).
 The board's s01 still draws "Ask your chapter anything."; that line is superseded, not drift to restore from the board ([#2298](https://github.com/pdcarlson/Frapp/issues/2298)).
 One surface, no card (#3349): the mark, wordmark and tagline over a straight stack of three drawn product cards (`components/auth/sign-in-moments.tsx`, decorative; untilted on purpose, since a fanned stack read as staged), with the actions at the bottom.

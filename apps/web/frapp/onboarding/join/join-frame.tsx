@@ -1,6 +1,14 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import { SIGN_IN_WORDS } from "@repo/hooks/sign-in";
+import { SYSTEM_AVATAR_SRC } from "../../chat/row-people";
 import { useWindowForm } from "../../shell/use-window-form";
 import { cn } from "../../ui/cn";
 import { Window } from "../../ui/window";
@@ -10,8 +18,9 @@ import { Window } from "../../ui/window";
  * at a phone's width): the window with Frapp's wash, the house, and the
  * words and ways in. A laptop puts the house on the left and the words on
  * the right; a narrow window stacks them, the words over the house and the
- * panel under it, as the phone does. Nothing of the app is around it: no
- * sidebar, no shell.
+ * panel under it, as the phone does. Stacked, the house takes the height the
+ * words and the panel leave it (`HouseSlot`), so the screen never scrolls.
+ * Nothing of the app is around it: no sidebar, no shell.
  */
 export function JoinFrame({
   label,
@@ -50,8 +59,8 @@ export function JoinFrame({
         {stacked ? (
           <>
             <div className="fr:flex fr:flex-col fr:gap-2">{heading}</div>
-            <div className="fr:flex fr:justify-center">{house(300)}</div>
-            <div className="fr:mt-auto fr:flex fr:flex-col fr:gap-3 fr:rounded-pane fr:border fr:border-line fr:bg-pane fr:p-pane-pad">
+            <HouseSlot>{house(300)}</HouseSlot>
+            <div className="fr:flex fr:flex-col fr:gap-3 fr:rounded-pane fr:border fr:border-line fr:bg-pane fr:p-pane-pad">
               {panel}
             </div>
           </>
@@ -69,41 +78,126 @@ export function JoinFrame({
   );
 }
 
-/** The eyebrow, title and line every join screen opens with. */
+/**
+ * Below this the house is too small to read as one, so it steps aside and
+ * leaves its space to the words and the buttons, as on the phone.
+ */
+const HOUSE_SMALLEST = 96;
+
+/**
+ * The stacked house, shrunk to the height left between the words and the
+ * panel, never grown past the width it was drawn at. Paul, 2026-12-18: the
+ * first screen must not scroll.
+ */
+function HouseSlot({ children }: { children: ReactNode }) {
+  const slot = useRef<HTMLDivElement>(null);
+  const drawn = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState({ scale: 1, shown: true });
+  useEffect(() => {
+    const node = slot.current;
+    if (!node || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      // A scale leaves the layout height alone, so this is its own height.
+      const natural = drawn.current?.offsetHeight ?? 0;
+      if (!entry || natural === 0) return;
+      const scale = Math.min(1, entry.contentRect.height / natural);
+      setFit({ scale, shown: natural * scale >= HOUSE_SMALLEST });
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div
+      ref={slot}
+      className="fr:flex fr:min-h-0 fr:flex-1 fr:items-center fr:justify-center fr:overflow-hidden"
+    >
+      <div
+        ref={drawn}
+        className={cn("fr:origin-center", !fit.shown && "fr:invisible")}
+        style={{ scale: fit.scale }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The words every join screen opens with: the eyebrow, the title and the
+ * line under it. The first screens (sign-in and Welcome back) stand a mark
+ * over them, Frapp's or the chapter's.
+ */
 export function JoinHeading({
   eyebrow,
   title,
   line,
   lead,
+  mark,
   gold = false,
 }: {
-  eyebrow: string;
+  eyebrow?: string | null;
   title: string;
   line?: string | null;
   /** The face or mark beside the line. */
   lead?: ReactNode;
+  /** A mark over the words, which centres them (`FrappMark`, `ChapterMark`). */
+  mark?: ReactNode;
   /** Frapp speaking, before it knows the chapter: the eyebrow is gold. */
   gold?: boolean;
 }) {
+  const centred = mark !== undefined;
   return (
     <>
-      <p
+      {mark ? (
+        <div className="fr:mb-2 fr:flex fr:justify-center">{mark}</div>
+      ) : null}
+      {eyebrow ? (
+        <p
+          className={cn(
+            "fr:m-0 fr:text-meta fr:font-semibold",
+            gold ? "fr:text-house-gold" : "fr:text-text-muted",
+            centred && "fr:text-center",
+          )}
+        >
+          {eyebrow}
+        </p>
+      ) : null}
+      <h1
         className={cn(
-          "fr:m-0 fr:text-meta fr:font-semibold",
-          gold ? "fr:text-house-gold" : "fr:text-text-muted",
+          "fr:m-0 fr:text-display fr:font-bold fr:text-text",
+          centred && "fr:text-center",
         )}
       >
-        {eyebrow}
-      </p>
-      <h1 className="fr:m-0 fr:text-display fr:font-bold fr:text-text">
         {title}
       </h1>
       {line ? (
-        <p className="fr:m-0 fr:flex fr:items-center fr:gap-2 fr:text-meta fr:text-text-muted">
+        <p
+          className={cn(
+            "fr:m-0 fr:flex fr:items-center fr:gap-2 fr:text-meta fr:text-text-muted",
+            centred && "fr:justify-center",
+          )}
+        >
           {lead}
           <span className="fr:min-w-0 fr:truncate">{line}</span>
         </p>
       ) : null}
     </>
+  );
+}
+
+/**
+ * Frapp's mark, the crest gold on charcoal as the app icon draws it, over
+ * the first screen's words before Frapp knows the chapter. The mark keeps
+ * its own colours, never the chapter's (`spec/ui/brand-identity.md` § 2).
+ * The phone's `FrappMark` likewise.
+ */
+export function FrappMark() {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- a fixed 180px brand raster, as chat's system avatar draws it.
+    <img
+      src={SYSTEM_AVATAR_SRC}
+      alt={SIGN_IN_WORDS.eyebrow}
+      className="fr:size-face-large fr:rounded-tile"
+    />
   );
 }

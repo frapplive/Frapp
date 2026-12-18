@@ -13,10 +13,9 @@ import { Button } from "../../ui/button";
 import { AccentPreview, useAccent } from "../../ui/provider";
 import { Symbol } from "../../ui/symbol";
 import { House } from "../house";
-import { JoinHeading, PanelLine } from "../join/join-frame";
+import { JoinFrame, JoinHeading, PanelLine } from "../join/join-frame";
 import { TermsLine } from "../join/sign-in-ways";
 import { previewAccent } from "./found-accent";
-import { FoundFrame } from "./found-frame";
 
 /** The empty house the colour is tried on: dark rooms, nobody home yet. */
 const DARK_HOUSE = blueprintHouseInput();
@@ -66,7 +65,7 @@ export function ColourStep({
     swatch.hex.toLowerCase() === choice.identity.colorAccent.toLowerCase();
 
   return (
-    <FoundFrame
+    <JoinFrame
       label={FOUND_WORDS.colourTitle(name)}
       heading={
         <JoinHeading
@@ -75,12 +74,12 @@ export function ColourStep({
           title={FOUND_WORDS.colourTitle(name)}
         />
       }
-      house={(width) => (
+      house={(width, height) => (
         <AccentPreview accent={accent}>
           <House
             input={DARK_HOUSE}
             state="lit"
-            width={width}
+            width={width} height={height}
             chapter={{ ...mark, logoUrl: logoUri }}
           />
         </AccentPreview>
@@ -120,7 +119,7 @@ export function ColourStep({
           </View>
         </>
       }
-      foot={
+      panel={
         <>
           {error ? <PanelLine tone="bad">{error}</PanelLine> : null}
           <Button

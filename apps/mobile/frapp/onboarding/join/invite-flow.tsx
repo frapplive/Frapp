@@ -316,7 +316,7 @@ export function InviteFlow({ token }: { token: string }) {
               line={JOIN_WORDS.unknownLine}
             />
           }
-          house={(width) => <House state="outline" width={width} />}
+          house={(width, height) => <House state="outline" width={width} height={height} />}
           panel={<OtherLinkForm />}
         />
       );
@@ -325,7 +325,7 @@ export function InviteFlow({ token }: { token: string }) {
       <JoinFrame
         label={JOIN_WORDS.noChapterEyebrow}
         heading={null}
-        house={(width) => <House state="outline" width={width} />}
+        house={(width, height) => <House state="outline" width={width} height={height} />}
         panel={
           <ErrorCard
             error={details.error}
@@ -459,12 +459,12 @@ export function InviteFlow({ token }: { token: string }) {
           firstName={firstName}
         />
       }
-      house={(width) => (
+      house={(width, height) => (
         <House
           input={house.input}
           state={house.state}
           chapter={{ name: invite.mark_text ?? invite.chapter_name }}
-          width={width}
+          width={width} height={height}
         />
       )}
       panel={panel}

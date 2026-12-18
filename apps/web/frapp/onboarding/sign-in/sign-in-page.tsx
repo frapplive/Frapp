@@ -18,13 +18,10 @@ import {
   SESSION_ENDED_VALUE,
 } from "@/lib/auth/rejected-session";
 import { clearShellCache } from "@/lib/shell-cache/shell-cache-clear";
-import { Button } from "../../ui/button";
 import { toast } from "../../ui/toast";
 import { House } from "../house";
-import { JoinFrame, JoinHeading } from "../join/join-frame";
-import { OtherLinkForm } from "../join/other-link-form";
+import { FrappMark, JoinFrame, JoinHeading } from "../join/join-frame";
 import { SignInWays, type SignInStage } from "../join/sign-in-ways";
-import { OAUTH_MEMBERSHIP_HINT } from "@repo/hooks/auth-error-copy";
 
 /** Where the screen says the chapter will be: the desktop app, or a browser. */
 function signInPlace(): SignInPlace {
@@ -34,15 +31,18 @@ function signInPlace(): SignInPlace {
 /**
  * Sign-in in the new Frapp (Cutover 4.6, #6564; `M-Phone` 1 at web size,
  * the sign-in half of `N-WebDesktop`'s desktop first launch), served at
- * `/sign-in` to a browser previewing the new app. Frapp
- * doesn't know the chapter yet, so it is Frapp's gold: the house is the
- * dashed gold outline and the eyebrow is gold. The ways in are the invite's
+ * `/sign-in` to a browser previewing the new app. Frapp doesn't know the
+ * chapter yet, so it is Frapp's own: its mark over the title, and the house
+ * with gold edges, its lights coming on one by one (`lightsOn`; Paul,
+ * 2026-12-18: "Make this feel way more special"). The ways in are the invite's
  * (`SignInWays`), so Apple, Google and the email code sign in or create the
  * account alike; today's password accounts are a quiet "Have a password?".
  * Nothing makes a password account any more (Paul, 2026-12-17, #6460):
  * today's `/sign-up` comes here at the flip.
- * Joining a chapter? opens a pasted invite. The old phone's code (`M-Phone`,
- * `N-PhoneStates` 2 and 3) waits on #6565 and is not drawn.
+ * Nothing else stands on it (Paul, 2026-12-18): an invite link opens its own
+ * house, and an account with no chapter is offered the paste after sign-in
+ * (`no-chapter.tsx`). The old phone's code (`M-Phone`, `N-PhoneStates` 2 and
+ * 3) waits on #6565 and is not drawn.
  *
  * Today's sign-in's jobs, kept: `redirectTo` (open-redirect guarded, the
  * proxy's and a check-in link's return), the callback's `authError` and the
@@ -116,63 +116,23 @@ export function SignInFrame({
     <JoinFrame
       label={title}
       heading={
-        <JoinHeading
-          gold
-          eyebrow={SIGN_IN_WORDS.eyebrow}
-          title={title}
-          line={line}
+        <JoinHeading mark={<FrappMark />} title={title} line={line} />
+      }
+      house={(width) => <House state="lightsOn" width={width} />}
+      panel={
+        <SignInWays
+          returnTo={redirectTo ?? "/"}
+          disabled={redirectTo === null}
+          returning
+          screen="/sign-in"
+          onStart={() => undefined}
+          onSignedIn={() => {
+            // A whole page load, so the app starts with the session.
+            window.location.assign(redirectTo ?? "/");
+          }}
+          onStage={setStage}
         />
       }
-      house={(width) => <House state="outline" width={width} />}
-      panel={
-        <>
-          {stage.kind === "ways" ? <PasteRow /> : null}
-          <SignInWays
-            returnTo={redirectTo ?? "/"}
-            disabled={redirectTo === null}
-            returning
-            screen="/sign-in"
-            onStart={() => undefined}
-            onSignedIn={() => {
-              // A whole page load, so the app starts with the session.
-              window.location.assign(redirectTo ?? "/");
-            }}
-            onStage={setStage}
-          />
-          {/* Kept from today's sign-in: the App Review notes rely on it
-              (`OAUTH_MEMBERSHIP_HINT`, apps/mobile/store/README.md). */}
-          {stage.kind === "ways" ? (
-            <p className="fr:text-meta fr:text-text-muted">
-              {OAUTH_MEMBERSHIP_HINT}
-            </p>
-          ) : null}
-        </>
-      }
     />
-  );
-}
-
-/**
- * Joining a chapter? Paste (`M-Phone` 1): an invite link copied before
- * signing in opens its house, which signs in and joins in one press. The
- * dashed edge says it is a way on, not a way in.
- */
-export function PasteRow() {
-  const [open, setOpen] = useState(false);
-  if (open) return <OtherLinkForm autoFocus />;
-  return (
-    <div className="fr:flex fr:items-center fr:justify-between fr:gap-3 fr:rounded-group fr:border fr:border-dashed fr:border-line fr:py-1 fr:pr-1 fr:pl-3">
-      <span className="fr:text-meta fr:text-text-muted">
-        {SIGN_IN_WORDS.joining}
-      </span>
-      <Button
-        variant="quiet"
-        size="small"
-        className="fr:border-transparent fr:bg-transparent"
-        onClick={() => setOpen(true)}
-      >
-        {SIGN_IN_WORDS.paste}
-      </Button>
-    </div>
   );
 }

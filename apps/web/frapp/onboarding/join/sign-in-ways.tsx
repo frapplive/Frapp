@@ -29,9 +29,11 @@ import {
 import { reportAuthFailure } from "@/lib/sentry/auth-failures";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { PRIVACY_URL, TERMS_URL } from "../../legal-links";
+import { BrandMark } from "../../ui/brand-marks";
 import { Button } from "../../ui/button";
 import { CodeBoxes } from "../../ui/code-boxes";
 import { Field, TextField } from "../../ui/field";
+import { S } from "../../ui/symbol";
 import { toast } from "../../ui/toast";
 
 /**
@@ -147,6 +149,7 @@ export function SignInWays({
         pending={pending === "apple"}
         onClick={() => void start("apple")}
       >
+        <BrandMark name="apple" inButton />
         {JOIN_WORDS.apple}
       </Button>
       <Button
@@ -155,6 +158,7 @@ export function SignInWays({
         pending={pending === "google"}
         onClick={() => void start("google")}
       >
+        <BrandMark name="google" inButton />
         {JOIN_WORDS.google}
       </Button>
       <Button
@@ -166,6 +170,7 @@ export function SignInWays({
           setStage({ kind: "email" });
         }}
       >
+        <S.email aria-hidden="true" className="fr:size-icon" />
         {JOIN_WORDS.email}
       </Button>
       {returning ? (

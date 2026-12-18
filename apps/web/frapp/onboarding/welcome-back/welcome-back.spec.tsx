@@ -53,7 +53,7 @@ const base: WelcomeBackData = {
   name: "Jordan Reyes",
   chapter: { name: "Northfield", university: "State University" },
   houseInput: null,
-  chips: ["profile", "channels", "settings"],
+  cameWithYou: ["profile", "channels", "settings"],
   away: null,
   rows: [],
   announcementsId: "ch-announce",
@@ -92,9 +92,11 @@ describe("Welcome back on the web (#6564)", () => {
     expect(
       screen.getByRole("heading", { name: "Welcome back, Jordan." }),
     ).toBeInTheDocument();
-    for (const chip of ["profile", "channels", "settings"] as const) {
-      expect(screen.getByText(WELCOME_BACK_WORDS.chip[chip])).toBeInTheDocument();
-    }
+    expect(
+      screen.getByText(
+        "Your name and photo, your channels and your settings came with you.",
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Go inside")).toBeNull();
   });
 
