@@ -324,6 +324,10 @@ describe("Infisical call sites", () => {
       // `prod` second, each for its own project's token.
       ["chapter-move.yml", "plan", "staging"],
       ["chapter-move.yml", "plan", "prod"],
+      // The move itself, the same two in the same order: staging's into a
+      // file (its dump and the offsite bucket), then `prod`.
+      ["chapter-move.yml", "move", "staging"],
+      ["chapter-move.yml", "move", "prod"],
       // The App Review re-seed (#8243) writes the reviewer chapter into
       // production with production's own secrets, in the `production`
       // environment: by hand from its own workflow, and inside Deploy
@@ -366,7 +370,7 @@ describe("Infisical call sites", () => {
       "the Infisical call-site roster changed. Each entry is file / job / slug; " +
         "update this list deliberately if a site legitimately moved.",
     );
-    assert.equal(actual.length, 25);
+    assert.equal(actual.length, 27);
   });
 
   it("leaves no hand-written injection or preflight anywhere", () => {
@@ -516,11 +520,11 @@ describe("supabase-cli composite action", () => {
     }
   });
 
-  it("is called at all 10 sites", () => {
-    // Nine in workflows (the two web walks' local stacks joined in #7604 and
+  it("is called at all 11 sites", () => {
+    // Ten in workflows (the two web walks' local stacks joined in #7604 and
     // #8054, the phone's emulator proof in #8066, the move rehearsal and the
-    // chapter move's plan in #7334, the App Review re-seed and its run inside
-    // Deploy production in #8243); the tenth moved into the db-offsite-backup composite
+    // chapter move's plan and move in #7334, the App Review re-seed and its run
+    // inside Deploy production in #8243); the eleventh moved into the db-offsite-backup composite
     // when db-backup.yml's dump sequence was extracted (#1435), which is why the
     // sibling actions are counted here too — a call site that migrates into a
     // composite is still a call site. Production's deploy and staging's share
@@ -528,7 +532,7 @@ describe("supabase-cli composite action", () => {
     const total = [...workflows, ...otherActions]
       .filter(({ name }) => name !== "supabase-cli")
       .reduce((n, w) => n + countMatching(w.text, USES_SUPABASE), 0);
-    assert.equal(total, 10);
+    assert.equal(total, 11);
   });
 
   // The shell scripts that run the CLI outside CI keep their own copy of the version. Each is a

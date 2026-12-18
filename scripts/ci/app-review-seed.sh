@@ -38,10 +38,10 @@
 # `supabase` and `psql` on PATH. APP_REVIEW_API_URL overrides the API that
 # `verify` signs in through.
 #
-# The database is reached the way the chapter move reaches it: `supabase link`
-# resolves production's session pooler, scripts/ci/linked-db-url.mjs refuses
-# any address that isn't production's, and psql gets the password as
-# PGPASSWORD. Nothing here names a host. The SQL files carry the login's email,
+# The database is reached the way the chapter move reaches it
+# (scripts/ci/link-db-url.sh): `supabase link` resolves production's session
+# pooler, linked-db-url.mjs refuses any address that isn't production's, and
+# psql gets the password as PGPASSWORD. Nothing here names a host. The SQL files carry the login's email,
 # so they are written under a temporary directory removed on exit; psql's
 # output is discarded, and on a failure the lines where Postgres quotes a row
 # (DETAIL, CONTEXT) are held back, because this repository's logs are public.
@@ -68,18 +68,11 @@ if [ -n "$missing" ]; then
   exit 1
 fi
 
-# The project the injected ref names is the one .github/environments.json
-# calls production, before anything links it.
-bash "$HERE/db-offsite-backup.sh" ref production
-
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-cd "${LINK_ROOT:-$ROOT}"
-supabase link --project-ref "$SUPABASE_PROJECT_REF" > "$WORK/link.log" 2>&1 || { cat "$WORK/link.log" >&2; exit 1; }
-# Refuses unless the project just linked is production's.
-DB_URL="$(node "$HERE/linked-db-url.mjs" production --file supabase/.temp/pooler-url)"
-supabase unlink > /dev/null 2>&1 || true
+# Refuses unless the injected ref and the linked project are production's.
+DB_URL="$(bash "$HERE/link-db-url.sh" production)"
 
 export DEMO_ALLOW_PRODUCTION=true
 

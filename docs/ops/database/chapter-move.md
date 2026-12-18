@@ -88,27 +88,17 @@ Both end with the count check above, the stand-in production's own waitlist row 
 
 ## Running it for real
 
-Not run yet. Only the read-only half is a workflow: **Chapter move** ([`chapter-move.yml`](../../../.github/workflows/chapter-move.yml)), dispatched from `main`, whose one job, `plan`, waits for the owner's approval of the `production` environment. It dumps staging to the runner with three of staging's secrets handed to that one step from a file ([`run-with-env-file.sh`](../../../scripts/ci/run-with-env-file.sh)), so the rest of the job holds production's only, reads production through its session pooler ([`linked-db-url.mjs`](../../../scripts/ci/linked-db-url.mjs) checks the address `supabase link` resolved is production's, and psql gets the password as `PGPASSWORD`), and writes the plan and both projects' auth service versions to the run's summary. It holds no statement that writes. It was the first CI job to connect psql to a hosted database, so its first run also proves that route; that run has not happened yet (2026-12-18).
+Not run yet. Both halves are the **Chapter move** workflow ([`chapter-move.yml`](../../../.github/workflows/chapter-move.yml)), dispatched from `main`; every run waits for the owner's approval of the `production` environment.
 
-The move itself is the rehearsal's command, pointed at production, behind both of `db-restore.sh`'s fences:
+- **`plan`** (the default `action`) is read-only. It dumps staging to the runner with three of staging's secrets handed to that one step from a file ([`run-with-env-file.sh`](../../../scripts/ci/run-with-env-file.sh)), so the rest of the job holds production's only, reads production through its session pooler ([`link-db-url.sh`](../../../scripts/ci/link-db-url.sh): [`linked-db-url.mjs`](../../../scripts/ci/linked-db-url.mjs) checks the address `supabase link` resolved is production's, and psql gets the password as `PGPASSWORD`), and writes the plan and both projects' auth service versions to the run's summary. It was the first CI job to connect psql to a hosted database, so its first run also proves that route; that run has not happened yet (2026-12-18).
+- **`move`** needs `action: move` and `confirm` typed as `move staging into production`. In one job, each step stopping it on a failure: dump staging and keep the offsite destination ([`chapter-move-stage.sh`](../../../scripts/ci/chapter-move-stage.sh)); back production up to the offsite bucket, read back; plan again, refusing on any problem; load (`chapter-move-run.mjs move --force --private-data` with `DB_RESTORE_ALLOW_PRODUCTION=true`); copy the files (`storage-backup-run.mjs move --from-prefix storage` with `STORAGE_MOVE_ALLOW_PRODUCTION=true`); seed the App Review chapter again ([`app-review-seed.sh`](../../../scripts/ci/app-review-seed.sh)).
 
-```bash
-DB_RESTORE_ALLOW_PRODUCTION=true node scripts/chapter-move-run.mjs move \
-  --backup-dir <staging dump> --db-url <production database URL> --force --private-data
-```
-
-Then the files, into the same project:
-
-```bash
-STORAGE_MOVE_ALLOW_PRODUCTION=true node scripts/storage-backup-run.mjs move --from-prefix storage
-```
-
-Both run only on the owner's go that day: the load replaces production's data, and the files step writes every file staging holds into production's Storage. Before them:
+`move` runs only on the owner's go that day: the load replaces production's data, and the files step writes every file staging holds into production's Storage. Before it:
 
 - Production is deployed at the commit staging runs, so both have applied the same migrations. `plan` names the difference when they have not, and the load refuses.
 - The **Chapter move** workflow's `plan` has run against production and reports no problems. It is where a table or column that staging's auth service has and production's lacks shows. It does not see a difference in a column's type or an enum's labels ([What the load does](#what-the-load-does)), which is why it prints the two projects' auth versions beside the plan; a hosted project's auth version is Supabase's to set.
 - Merges are paused, so staging does not move ahead during the window.
-- Production has a fresh backup (the **Nightly Backup** workflow, dispatched). That backup is the way back.
+- `move` backs production up itself, first. That backup is the way back.
 - The staging dump is fresh and taken after members were told to stop using Frapp Staging, or what they write afterwards stays behind.
 - Staging's Storage mirror is fresh too: the **Nightly Backup** workflow's staging Storage job, dispatched after the same stop and green. A photo uploaded after that run has a row on production and no file.
 
@@ -121,10 +111,9 @@ Both run only on the owner's go that day: the load replaces production's data, a
 
 ## What this does not cover
 
-Tracked on [#7334](https://github.com/frapplive/Frapp/issues/7334); as of 2026-12-18 only the read-only half of the first is built:
+Tracked on [#7334](https://github.com/frapplive/Frapp/issues/7334):
 
-- **A job that runs the move against production.** The **Chapter move** workflow has only the read-only `plan`. The move job belongs beside it, taking a fresh production backup first and running only behind the owner's approval that day.
 - **Staging after the move.** Its app keeps working on the old copy, so it needs a notice that Frapp moved, and its reminders and scheduled jobs switched off, or members hear everything twice.
-- **Saved Ask history.** It is sealed with staging's `AI_STORED_TEXT_KEY`. It opens on production only if staging's key entry is added to production's key list in Infisical.
-- **The App Review chapter**, which the load removes. The **App Review seed** workflow seeds it again ([`demo-data.md` § Production (App Review)](../../guides/demo-data.md#production-app-review)); the move job should run the same script right after the load. Staging's own hand-made reviewer login (same email, not made by the seed) arrives with the load, and the seed refuses a login it did not make, so the move has to deal with it first.
+- **Saved Ask history.** It is sealed with staging's `AI_STORED_TEXT_KEY`, and the owner chose on 2026-12-18 not to add staging's key entry to production's key list, so it does not open on production: Ask history starts fresh there.
+- **Staging's hand-made App Review login.** `move` seeds the App Review chapter again after the load, but staging has its own reviewer login with the same email, made by hand and not by the seed, and the load brings it. The seed refuses a login it did not make, before it changes anything, so until this is decided `move` ends red at its last step with production's data already moved.
 - **Stripe, Discord and Drive connections** a chapter made on staging: not yet checked.
