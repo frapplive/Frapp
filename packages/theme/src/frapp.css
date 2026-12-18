@@ -22,9 +22,9 @@
   --color-scrim: rgba(5, 5, 6, 0.6);
   --color-line: rgba(255, 255, 255, 0.09);
   --color-line-strong: rgba(255, 255, 255, 0.16);
+  --color-card-waiting-edge: rgba(255, 255, 255, 0.22);
   --color-reply-line: rgba(255, 255, 255, 0.24);
   --color-reply-fill: rgba(255, 255, 255, 0.05);
-  --color-card-waiting-edge: rgba(255, 255, 255, 0.22);
   --color-field-edge: rgba(255, 255, 255, 0.36);
   --color-control-edge: rgba(255, 255, 255, 0.36);
   --color-sheet-grabber: rgba(255, 255, 255, 0.26);
