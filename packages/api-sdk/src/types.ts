@@ -3083,6 +3083,26 @@ export interface paths {
         patch: operations["EventController_update_v1"];
         trace?: never;
     };
+    "/v1/events/{id}/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post an existing event's card into a chat channel
+         * @description The chat composer's event card (#8187). Any member who can read the event may share it; the card is sent as them, and channel access is checked as for any message. An event that leaves anyone out, or an all-day, time-TBD or calendar-only one, is a 400, as on a create. With `content`, the member's note is the message's text and the card says `content_is_label: false`; without, the text is the card's own line and it says `content_is_label: true`. A retry with the same `client_message_id` posts nothing new.
+         */
+        post: operations["EventController_share_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/events/{id}/agenda-items": {
         parameters: {
             query?: never;
@@ -4451,7 +4471,7 @@ export interface paths {
         put?: never;
         /**
          * Post an existing task's card into a chat channel
-         * @description The chat + sheet's Task row (#5772). Any member who can read the task (its assignee, a `tasks:manage` holder, or a follower) may link it; the card is sent as them, and channel access is checked as for any message.
+         * @description The chat + sheet's Task row (#5772). Any member who can read the task (its assignee, a `tasks:manage` holder, or a follower) may link it; the card is sent as them, and channel access is checked as for any message. With `content`, the member's note is the message's text and the card says `content_is_label: false`; without, the text is the card's own line and it says `content_is_label: true` (#8187). A retry with the same `client_message_id` posts nothing new.
          */
         post: operations["TaskController_share_v1"];
         delete?: never;
@@ -6639,6 +6659,40 @@ export interface paths {
         head?: never;
         /** Rename a document, move it to another folder (not a copy from the Google Drive folder), or set the readers it adds past its folder (`also_seen_by`, #7890: its uploader or whoever manages its folder) */
         patch: operations["ChapterDocumentController_update_v1"];
+        trace?: never;
+    };
+    "/v1/documents/{id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a file to a channel or DM as a message: its link, then the sender’s note on its own line. Changes no one’s access to the file (idempotent on client_message_id) */
+        post: operations["ChapterDocumentController_send_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents/{id}/channel-reach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many read a channel, and how many of them can’t open this file, before it is sent there. 404 when the caller can’t see the file or read the channel */
+        get: operations["ChapterDocumentController_channelReach_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/documents/{id}/access": {
@@ -12626,6 +12680,10 @@ export interface components {
             channel_id?: string;
             /** @description Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Rejected with a 400 when the event keeps anyone out, even without `channel_id` — see that field. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the event, it answers with the event already made and writes nothing new, posting no chat card again (`card_posted` absent); on an event another member made it answers `409`. A retry after a lost answer must reuse it; a new event needs a new one. */
             client_message_id?: string;
+            /** @description The note the member typed to go with the event card (#8187), posted as the card message’s text with `content_is_label: false` in its payload. Empty or left out, the text is the card’s own line and the payload says `content_is_label: true`. Only with `channel_id`: sent without it is a 400. Its @mentions reach people as a message’s do. */
+            content?: string;
+            /** @description The members the `@` picker wrote into `content`. Only with `channel_id`: sent without it is a 400. */
+            mention_picks?: components["schemas"]["MentionPickDto"][];
         };
         CreateEventResponseDto: {
             /** Format: uuid */
@@ -12709,6 +12767,26 @@ export interface components {
             created_at: string;
             /** @description Whether the accompanying chat card was posted. Only an explicit `false` is actionable: the event row committed and the card did not, so no Realtime echo will arrive to reconcile the caller’s optimistic placeholder — drop it and warn, without implying the create failed. Absent means the server reported no outcome (a dashboard create, or a request that did not attempt a card) — leave the placeholder for the echo. Full contract: `spec/behavior/chat/integrations.md` § Slash command dispatch. */
             card_posted?: boolean;
+        };
+        ShareEventToChatDto: {
+            /** @description The sender’s own note, posted as the message’s text with the card. May be empty or left out, and the message’s text is then the card’s one line, for builds that can’t draw the card. Its @mentions reach people as a message’s do. */
+            content?: string;
+            /** @description The members the `@` picker wrote into `content`. Read only with a note. */
+            mention_picks?: components["schemas"]["MentionPickDto"][];
+            /**
+             * Format: uuid
+             * @description The channel to post the card in.
+             */
+            channel_id: string;
+            /**
+             * Format: uuid
+             * @description Client-generated idempotency key, reconciling the optimistic placeholder: a retry with the same key in the same channel posts nothing new.
+             */
+            client_message_id: string;
+        };
+        ShareEventToChatResponseDto: {
+            /** @description True once the card is in the channel. The route answers 4xx instead of `false` when it could not post. */
+            card_posted: boolean;
         };
         UpdateEventDto: {
             name?: string;
@@ -14001,6 +14079,10 @@ export interface components {
             channel_id?: string;
             /** @description Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the task, it answers with the task already made and writes nothing new, posting no chat card again (`card_posted` absent); on a task another member made it answers `409`. A retry after a lost answer must reuse it; a new task needs a new one. A task for everyone refuses it. */
             client_message_id?: string;
+            /** @description The note the member typed to go with the task card (#8187), posted as the card message’s text with `content_is_label: false` in its payload. Empty or left out, the text is the card’s own line and the payload says `content_is_label: true`. Only with `channel_id`: sent without it is a 400. Its @mentions reach people as a message’s do. */
+            content?: string;
+            /** @description The members the `@` picker wrote into `content`. Only with `channel_id`: sent without it is a 400. */
+            mention_picks?: components["schemas"]["MentionPickDto"][];
         };
         TaskPhotoDto: {
             /** Format: uuid */
@@ -14126,6 +14208,10 @@ export interface components {
             followed_by_name: string | null;
         };
         ShareTaskToChatDto: {
+            /** @description The sender’s own note, posted as the message’s text with the card. May be empty or left out, and the message’s text is then the card’s one line, for builds that can’t draw the card. Its @mentions reach people as a message’s do. */
+            content?: string;
+            /** @description The members the `@` picker wrote into `content`. Read only with a note. */
+            mention_picks?: components["schemas"]["MentionPickDto"][];
             /**
              * Format: uuid
              * @description The channel to post the card in.
@@ -16721,6 +16807,101 @@ export interface components {
             /** @description Folders inside it that had lists of their own and kept them (0 unless include_folders_inside was sent) */
             folders_inside_kept: number;
         };
+        SendDocumentDto: {
+            /** @description The sender’s own note, posted as the message’s text with the card. May be empty or left out, and the message’s text is then the card’s one line, for builds that can’t draw the card. Its @mentions reach people as a message’s do. */
+            content?: string;
+            /** @description The members the `@` picker wrote into `content`. Read only with a note. */
+            mention_picks?: components["schemas"]["MentionPickDto"][];
+            /**
+             * Format: uuid
+             * @description The channel or DM to send the file to.
+             */
+            channel_id: string;
+            /**
+             * Format: uuid
+             * @description Client-generated idempotency key, as on a send: a retry with the same key in the same channel answers the message already sent.
+             */
+            client_message_id: string;
+        };
+        SendDocumentResultDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            channel_id: string;
+            /**
+             * Format: uuid
+             * @description Null for an imported archive message, which names its author in author_name instead. Kept on a masked row: the blocker chose the block, so reading their own list back is not a disclosure — and without it a client cannot reconcile a server-masked row against the list it applies itself.
+             */
+            sender_id: string | null;
+            author_name?: string | null;
+            author_avatar_path?: string | null;
+            author_external_id?: string | null;
+            /** @description Reads the masking sentinel when `sender_blocked` is true, and “[message deleted]” once the message is deleted. **Never pattern-match either string** — the machine-readable signals are `sender_blocked` and `is_deleted`. */
+            content: string;
+            /** @enum {string} */
+            type: "TEXT" | "POLL";
+            /**
+             * @description Null on rows written before the column existed; read as 'text'.
+             * @enum {string|null}
+             */
+            kind?: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker" | "find_time" | "minutes" | "bid_accepted" | null;
+            /** @description Inline card payload for rich kinds. Null on a masked row — a points / task / event card is authored by the acting member and interpolates their free text — and on a deleted one, whose card data the delete removed (#1575). */
+            payload?: Record<string, never> | null;
+            client_message_id?: string | null;
+            /** Format: uuid */
+            reply_to_id: string | null;
+            /** @description Free-form annotations; carries `attachment_count`, and `attachment_photos` (one `{width, height, thumbhash}` per photo) so a reader can size each photo before the attachments read returns; a message with a video also has `attachment_videos`, one `{width, height, thumbhash, seconds}` per video, which is never an `attachment_photos` entry. `mention_picks` holds the members a picker wrote into `content`, one `{user_id, label}` each; `role_picks` holds the roles, tiers and groups the text reached, one `{kind, id, label}` each (`kind` is `role`, `tier` or `group`), so a renamed role is still found by id. A message sent before picks, or naming none, has neither, and its `@Name`s are matched by name. Empty on a masked row, which is what stops a masked message pulling the blocked member’s uploads. */
+            metadata: Record<string, never>;
+            is_pinned: boolean;
+            pinned_at: string | null;
+            /**
+             * Format: uuid
+             * @description Who pinned the message (#6449). Null when it is not pinned, on a pin made before pinners were recorded, and, on the reads that mask (the timeline, pins, search, a thread), when the viewer blocked the member who pinned it: the pin stays, the name is withheld. The answer to a pin, unpin or edit carries the raw id.
+             */
+            pinned_by?: string | null;
+            /**
+             * @description The flag a member added after the message was sent (#3921), or null. Null on a masked row: a tombstone draws no flag.
+             * @enum {string|null}
+             */
+            flag?: "important" | "funny" | "interesting" | "question" | "hype" | "fyi" | null;
+            /**
+             * Format: uuid
+             * @description Who added the flag. Null when there is no flag, and also when the viewer blocked the member who added it: the flag stays, the name is withheld.
+             */
+            flagged_by?: string | null;
+            flagged_at?: string | null;
+            edited_at: string | null;
+            is_deleted: boolean;
+            /** @description `users.id` of everyone mentioned, plus a reply's quoted author, resolved server-side at send time. Null on a masked row: a mention overrides a per-channel mute, so leaving it would let a blocked member keep poking the blocker through a masked row. */
+            mentions?: string[] | null;
+            /**
+             * Format: uuid
+             * @description The parent message when this row is a reply inside a message thread (#3785). Thread replies never appear in the channel timeline; a client that receives one over Realtime must keep it out of the timeline.
+             */
+            thread_root_id?: string | null;
+            /** @description On a thread parent: its reply count, kept by a trigger so the parent’s Realtime UPDATE echo carries it. 0 on every other row. */
+            thread_reply_count?: number;
+            thread_last_reply_at?: string | null;
+            /** @description On a thread parent: up to three recent repliers, newest first. */
+            thread_recent_sender_ids?: string[];
+            /** @description On a thread parent: its newest reply that isn’t deleted, for the thread card’s preview (#4297). Kept by a trigger, so the parent’s Realtime UPDATE echo carries it. Null on every other row and on a parent whose replies are all deleted. A read that masks withholds it when the viewer blocked that replier (`sender_blocked: true`). */
+            thread_last_reply?: components["schemas"]["ChatThreadLastReplyDto"] | null;
+            /** @description Set when this message is a forward (#4864): a copy of the original, built by the server. `content` is then the forwarder’s comment, and may be empty. Null on every other row, on a deleted forward, and on a masked row. A read that masks withholds the copy when the viewer blocked the original’s author (`sender_blocked: true` inside it). */
+            forwarded_from?: components["schemas"]["ForwardedMessageDto"] | null;
+            /** @description The card for the message’s first link (#4806), written by the API once it has read the page, so the row’s Realtime UPDATE echo carries it. Null while unread, when the page has nothing to show, after the sender removed it, on a deleted message and on a masked row: the link then shows plain. */
+            link_preview?: components["schemas"]["ChatLinkPreviewDto"] | null;
+            created_at: string;
+            /** @description Whether the server masked this row against the caller’s block list. Present on **every** row, not only the masked ones: an absent-means-false flag cannot distinguish “this server does not mask” from “this message is fine”. Not sufficient on its own — rows arriving over the Realtime `postgres_changes` echo carry no viewer, so a client must also apply the list from `GET /v1/chat/blocks`. */
+            sender_blocked: boolean;
+            /** @description True when a retry on the same `client_message_id` answered the message already sent, rather than sending another. */
+            deduplicated: boolean;
+        };
+        DocumentChannelReachDto: {
+            /** @description Everyone who reads the channel, the caller included. */
+            members: number;
+            /** @description How many of them can’t open the file: its own or its folder’s who can see leaves them out, or they can’t open Documents at all. */
+            cant_open: number;
+        };
         UpdateDocumentDto: {
             /** @description New title. Refused for a file added by its Google Drive link, which keeps Drive's name. */
             title?: string;
@@ -16781,6 +16962,8 @@ export interface components {
             date: string | null;
             /** @description Who sent the message. Null on every other kind. */
             author: string | null;
+            /** @description A document's folder, for its card in a conversation (#8187). Only on an `ok` document; absent on every other kind. */
+            folder?: string | null;
         };
         ResolveFrappLinksResponseDto: {
             links: components["schemas"]["FrappLinkResolvedDto"][];
@@ -26487,6 +26670,40 @@ export interface operations {
             };
         };
     };
+    EventController_share_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareEventToChatDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareEventToChatResponseDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     EventController_addAgendaItem_v1: {
         parameters: {
             query?: never;
@@ -34629,6 +34846,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChapterDocumentDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterDocumentController_send_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendDocumentDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SendDocumentResultDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterDocumentController_channelReach_v1: {
+        parameters: {
+            query: {
+                /** @description The channel or DM the file would be sent to. */
+                channel_id: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentChannelReachDto"];
                 };
             };
             /** @description Error */

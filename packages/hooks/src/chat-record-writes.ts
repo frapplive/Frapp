@@ -38,6 +38,19 @@ export function chatRecordKindForCommand(
 }
 
 /**
+ * The kind a card waiting in the composer makes when it is sent (#8187):
+ * a task or an event is made on Send, so its page refreshes as after the
+ * plus's form did; a shared or other card makes nothing new.
+ */
+export function chatRecordKindForCard(card: {
+  send: { via: string };
+}): ChatRecordKind | null {
+  return card.send.via === "task" || card.send.via === "event"
+    ? card.send.via
+    : null;
+}
+
+/**
  * Run a chat write and refresh the page it lands on. It refreshes on `ok`,
  * which includes `unconfirmed` (a lost answer may still have committed), and
  * when the write throws, since chat-core's bookkeeping can fail after the

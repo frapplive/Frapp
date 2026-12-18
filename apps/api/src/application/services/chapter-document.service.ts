@@ -416,6 +416,64 @@ export class ChapterDocumentService {
   }
 
   /**
+   * The file a member asked to send to a channel (#8187,
+   * `POST /documents/{id}/send`, and its reach read): one they see, a 404
+   * otherwise as a read answers. A row that files a meeting's minutes is a
+   * 400: minutes are sent as minutes (`POST /meetings/{id}/send`), whose
+   * card follows the meeting's own rule. Reads only: sending a file never
+   * changes who may open it.
+   */
+  async sendableDocument(
+    id: string,
+    chapterId: string,
+    userId: string,
+  ): Promise<ChapterDocumentFile> {
+    const document = await this.visibleDocument(id, chapterId, userId);
+    if (!isDocumentFile(document)) {
+      throw new BadRequestException(
+        'Only a file can be sent from Documents. Send minutes from their meeting.',
+      );
+    }
+    return document;
+  }
+
+  /**
+   * Of `viewers`, the user ids that see `file`, each by the rule a read of it
+   * asks (`canSeeDocument`): its uploader, or its folder's list and its own,
+   * or its added readers. The folder lists are read once however many
+   * viewers there are, and each viewer's entries are the ones the caller
+   * already resolved for the whole chapter at once
+   * (`RbacService.getChapterMemberAccess`), with their groups when either
+   * list names one. The per-member form of {@link visibleToAll}, for how
+   * many in a channel can open a file sent there (#8187).
+   */
+  async seersOf(
+    chapterId: string,
+    file: ChapterDocumentFile,
+    viewers: readonly {
+      user_id: string;
+      channel_access: ChannelAccessHolder;
+    }[],
+  ): Promise<Set<string>> {
+    if (viewers.length === 0) return new Set();
+    const lists = folderListsByName(
+      await this.folderRepo.findByChapter(chapterId),
+    );
+    return new Set(
+      viewers
+        .filter((viewer) =>
+          canSeeDocument(
+            file,
+            lists,
+            { userId: viewer.user_id, holder: viewer.channel_access },
+            NO_READABLE_MINUTES,
+          ),
+        )
+        .map((viewer) => viewer.user_id),
+    );
+  }
+
+  /**
    * Whether the member sees at least one file (`GET /documents/any`, #7112):
    * what the nav's not-set-up check and the setup checklist ask, which used
    * to read the whole list (`findByChapter`) only to count it. On a chapter

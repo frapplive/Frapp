@@ -125,6 +125,10 @@ import {
   type OutgoingGif,
 } from "@repo/chat-core/types";
 import { nextUploadProgress } from "@repo/chat-core/attachments";
+import {
+  sendComposerCard,
+  type ComposerCard,
+} from "@repo/chat-core/composer-card";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import type { PollPayload } from "@repo/chat-core/polls";
 import type { FindTimePayload } from "@repo/chat-core/find-times";
@@ -135,6 +139,7 @@ import {
   postTask,
   SIGNED_OUT_POST_COPY,
   trackEventCard,
+  type CardNote,
   type DispatchResult,
   type EventCardTrack,
   type TaskInput,
@@ -149,6 +154,7 @@ import {
 import {
   askChatHint,
   useFrappClient,
+  chatRecordKindForCard,
   withChatRecordRefresh,
 } from "@repo/hooks";
 import { dismissDeletedMessagePushes } from "@/lib/notifications/push";
@@ -369,6 +375,15 @@ export interface UseChatChannelResult {
     gif: OutgoingGif,
     opts?: { replyToId?: string | null },
   ) => Promise<{ ok: true } | { ok: false; error: string }>;
+  /**
+   * The card waiting in the composer (#8187), sent with the words typed
+   * under it: chat-core's `sendComposerCard`, the call web's makes. A GIF
+   * card goes through the outbox like `sendGif`, its words as the caption.
+   */
+  sendCard: (
+    card: ComposerCard,
+    note: CardNote | null,
+  ) => ReturnType<typeof sendComposerCard>;
   /**
    * The + sheet's New task form (#3865): chat-core's `postTask` into this
    * channel, the call web's `/task` makes, so the card gets the same
@@ -1286,6 +1301,34 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     [channelId, ctx],
   );
 
+  const sendCard = useCallback(
+    (card: ComposerCard, note: CardNote | null) => {
+      if (!channelId || !ctx) {
+        return Promise.resolve({
+          ok: false as const,
+          error: SIGNED_OUT_POST_COPY,
+        });
+      }
+      // A task or event made on Send refreshes its page, as the plus's
+      // forms did (#3912, #7090).
+      return withChatRecordRefresh(
+        queryClient,
+        chatRecordKindForCard(card),
+        () =>
+          sendComposerCard(ctx, channelId, card, note, (gif, caption) =>
+            sendMessage(ctx, {
+              channelId,
+              content: caption,
+              gif,
+              keepDraft: true,
+              mentionPicks: note?.mentionPicks ?? null,
+            }),
+          ),
+      );
+    },
+    [channelId, ctx, queryClient],
+  );
+
   const sendGif = useCallback(
     async (
       gif: OutgoingGif,
@@ -1702,6 +1745,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     sendPoll,
     sendFindTime,
     sendGif,
+    sendCard,
     postTask: postTaskHere,
     linkTask: linkTaskHere,
     trackEventCard: trackEventCardHere,

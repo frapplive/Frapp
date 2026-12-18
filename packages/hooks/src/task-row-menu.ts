@@ -46,6 +46,7 @@ export type TaskActionKey =
   | "release"
   | "duplicate"
   | "copyLink"
+  | "sendInChat"
   | "delete"
   | "deleteForEveryone";
 
@@ -87,6 +88,8 @@ export function taskRowMenuGroups(
   if (one && controls.release) rare.push("release");
   if (controls.duplicate) rare.push("duplicate");
   rare.push("copyLink");
+  // One task's card: a group row stands for many copies.
+  if (one) rare.push("sendInChat");
   const red: TaskActionKey[] = [];
   if (one && controls.delete) red.push("delete");
   if (controls.deleteForEveryone) red.push("deleteForEveryone");

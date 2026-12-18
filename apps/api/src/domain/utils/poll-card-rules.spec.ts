@@ -24,6 +24,18 @@ describe('normalizePollCard', () => {
     expect('card' in single && 'choice_mode' in single.card).toBe(false);
   });
 
+  it('keeps whether content is only the label, when said as a boolean (#8187)', () => {
+    expect(normalizePollCard(card({ content_is_label: false }), NOW)).toEqual({
+      card: card({ content_is_label: false }),
+    });
+    expect(normalizePollCard(card({ content_is_label: true }), NOW)).toEqual({
+      card: card({ content_is_label: true }),
+    });
+    expect(normalizePollCard(card({ content_is_label: 'false' }), NOW)).toEqual(
+      { card: card() },
+    );
+  });
+
   it('stores a poll with no deadline as `closes_at: null`', () => {
     expect(normalizePollCard(card({ closes_at: null }), NOW)).toMatchObject({
       card: { closes_at: null },

@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import { RETRIES_RATE_LIMIT_META } from "@repo/observability";
+import { readDocumentChannelReach } from "@repo/chat-core/dispatch";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import {
   selectChannelAccessOptions,
@@ -49,6 +50,28 @@ export function useDocuments(options?: {
     },
     staleTime: 60_000,
     enabled: options?.enabled ?? true,
+  });
+}
+
+/**
+ * How many members of a channel can't open a document (#8187,
+ * `GET /v1/documents/{id}/channel-reach`): what the composer says before a
+ * document is sent there, since sending it never changes who can open it.
+ * Off until both ids are set. Under `["documents", chapterId]`, so a document
+ * write's invalidation (an access change above all) re-reads it.
+ */
+export function useDocumentChannelReach(
+  documentId: string | null | undefined,
+  channelId: string | null | undefined,
+) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    queryKey: ["documents", chapterId, "channel-reach", documentId, channelId],
+    queryFn: ({ signal }) =>
+      readDocumentChannelReach(client, documentId!, channelId!, signal),
+    staleTime: 30_000,
+    enabled: Boolean(documentId && channelId),
   });
 }
 

@@ -1,5 +1,6 @@
 import { MODULE_CATALOG } from "@repo/org-archetypes";
 import {
+  COMPOSER_CARD_WORDS,
   LOCKED_WORDS,
   canAll,
   EVENT_CREATE_PERMISSIONS,
@@ -376,8 +377,20 @@ export type PlusCreateContext = Omit<
  */
 export function plusCreateRows(
   context: PlusCreateContext,
-  composer: { replying: boolean; photosStaged: number },
+  composer: {
+    replying: boolean;
+    photosStaged: number;
+    /**
+     * The card waiting in the box, by what it is called ("poll", "GIF"):
+     * one card per message, so every form row is greyed until it is sent
+     * or removed (#8187).
+     */
+    cardWaiting?: string | null;
+  },
 ): { kind: PlusCreateCommand; label: string; why: string | null }[] {
+  const waiting = composer.cardWaiting
+    ? COMPOSER_CARD_WORDS.sendFirst(composer.cardWaiting)
+    : null;
   return plusMenuModel({
     ...context,
     replying: composer.replying,
@@ -386,7 +399,13 @@ export function plusCreateRows(
     attachmentLimit: Number.MAX_SAFE_INTEGER,
   }).rows.flatMap((row) =>
     row.command === "poll" || row.command === "event" || row.command === "task"
-      ? [{ kind: row.command, label: row.label, why: row.disabledReason }]
+      ? [
+          {
+            kind: row.command,
+            label: row.label,
+            why: row.disabledReason ?? waiting,
+          },
+        ]
       : [],
   );
 }

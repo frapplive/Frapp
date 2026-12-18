@@ -630,6 +630,28 @@ describe("a pasted or dropped file", () => {
     expect(screen.queryByText(COMPOSER_WORDS.dropHere)).not.toBeInTheDocument();
   });
 
+  it("adds no pasted or dropped photo beside a waiting card (#8187)", () => {
+    render(<Harness target={composerStateTarget("card")} />);
+    hooks.mint.mockClear();
+    const box = screen.getByRole("textbox");
+    const pasted = fireEvent.paste(box, {
+      clipboardData: {
+        files: [photo("shot.png")],
+        items: [],
+        types: ["Files"],
+        getData: () => "",
+      },
+    });
+    // Left to the browser, which pastes no file into a text field.
+    expect(pasted).toBe(true);
+    expect(hooks.mint).not.toHaveBeenCalled();
+    const zone = screen.getByTestId("zone");
+    fireEvent.dragEnter(zone, {
+      dataTransfer: { types: ["Files"], files: [photo("drop.png")] },
+    });
+    expect(screen.queryByText(COMPOSER_WORDS.dropHere)).not.toBeInTheDocument();
+  });
+
   it("takes no drop where nothing uploads: a thread's reply", () => {
     render(<Harness uploadTo={null} />);
     const zone = screen.getByTestId("zone");
@@ -755,10 +777,10 @@ describe("web's composer against the shared composer states", () => {
       onSend: vi.fn(),
       onSaveEdit: vi.fn(async () => undefined),
       onForward: vi.fn(async () => undefined),
-      onSendMinutes: vi.fn(async () => undefined),
       onCancelTarget: vi.fn(),
     };
     const post = vi.fn();
+    const sendCard = vi.fn(async () => undefined);
     hooks.gifs = { available: input.adds.gif, provider: "KLIPY" };
     hooks.put.mockImplementation(() => new Promise<void>(() => undefined));
     const view = render(
@@ -776,6 +798,16 @@ describe("web's composer against the shared composer states", () => {
         askPost={
           input.target === "ask"
             ? { lines: [], warned: false, posting: false, post }
+            : null
+        }
+        card={
+          input.target === "card"
+            ? {
+                editing: input.cardEditing,
+                onEdit: vi.fn(),
+                onRemove: vi.fn(),
+                onSend: sendCard,
+              }
             : null
         }
         {...handlers}
@@ -800,7 +832,7 @@ describe("web's composer against the shared composer states", () => {
         name: COMPOSER_WORDS.uploading("p0.png"),
       });
     }
-    return { view, handlers: { ...handlers, post } };
+    return { view, handlers: { ...handlers, post, card: sendCard } };
   };
   /**
    * The size token a node's `fr:<prefix>-<token>` class draws it at, in
@@ -843,6 +875,11 @@ describe("web's composer against the shared composer states", () => {
           '[data-part="box"] [data-part="uploads"]',
         ) !== null,
       ).toBe(s.expect.uploads ?? false);
+      // A card waits inside the box too, never as a strip over it (#8187).
+      expect(
+        view.container.querySelector('[data-part="box"] [data-part="card"]') !==
+          null,
+      ).toBe(s.expect.card ?? false);
 
       const plus =
         screen.queryByRole("button", { name: COMPOSER_WORDS.add }) ??
@@ -891,8 +928,8 @@ describe("web's composer against the shared composer states", () => {
         send: handlers.onSend,
         save: handlers.onSaveEdit,
         forward: handlers.onForward,
-        minutes: handlers.onSendMinutes,
         post: handlers.post,
+        card: handlers.card,
       };
       const went = Object.values(calls).reduce(
         (sum, handler) => sum + handler.mock.calls.length,

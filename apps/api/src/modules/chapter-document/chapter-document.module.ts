@@ -20,6 +20,9 @@ import { MinutesDocumentSweepService } from '../../application/workers/minutes-d
 import { ChapterModule } from '../chapter/chapter.module';
 import { MeetingModule } from '../meeting/meeting.module';
 import { RbacModule } from '../rbac/rbac.module';
+import { ChatModule } from '../chat/chat.module';
+import { ChannelAccessModule } from '../channel-access/channel-access.module';
+import { DocumentChannelService } from '../../application/services/document-channel.service';
 import {
   RESOURCES_ONE_TRIP_READER,
   type IResourcesOneTripReader,
@@ -40,11 +43,21 @@ import { resourcesReadPath } from '../../infrastructure/resources/resources-read
   // MeetingModule → MeetingService: a row that files a meeting's minutes
   // (#5949) is seen by the meeting's own rule, and filed when they post.
   // MeetingModule imports nothing of Documents, so there is no cycle.
-  imports: [ChapterModule, RbacModule, MeetingModule],
+  // ChatModule → ChatService and ChannelAccessModule → ChannelAccessService:
+  // a file is sent to a channel as a message, and its reach counts the
+  // channel's readers (#8187). Neither imports anything of Documents.
+  imports: [
+    ChapterModule,
+    RbacModule,
+    MeetingModule,
+    ChatModule,
+    ChannelAccessModule,
+  ],
   controllers: [ChapterDocumentController],
   providers: [
     ChapterDocumentService,
     ChapterDocumentTypeService,
+    DocumentChannelService,
     MinutesDocumentService,
     MinutesDocumentSweepService,
     {

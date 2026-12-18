@@ -1,5 +1,6 @@
 import {
   canAll,
+  COMPOSER_CARD_WORDS,
   deleteOffersSeriesChoice,
   DELETE_EVENT_PERMISSIONS,
   EDIT_EVENT_PERMISSIONS,
@@ -14,18 +15,21 @@ import {
  * An event's ⋯ in the new look (#7897), on its page and on Calendar's rows
  * (right click on web, a long press on the phone), as today's event menu
  * offers it (`apps/mobile/lib/events/use-event-menu.tsx`, web's event
- * sheet): Edit, Duplicate, Copy link, then after a line Delete. Web
+ * sheet): Edit, Duplicate, Copy link, Send in chat (#8187), then after a
+ * line Delete. Web
  * (`apps/web/frapp/events/event-menu.tsx`) and the phone
  * (`apps/mobile/frapp/events/event-menu.tsx`) draw these rows, in this
  * order and these words, so they can't drift. A page folds its minutes'
  * rows in before the line.
  */
-export type EventMenuKey = "edit" | "duplicate" | "copyLink" | "delete";
+export type EventMenuKey =
+  "edit" | "duplicate" | "copyLink" | "sendInChat" | "delete";
 
 export const EVENT_MENU_WORDS = {
   edit: "Edit event",
   duplicate: "Duplicate",
   copyLink: "Copy link",
+  sendInChat: COMPOSER_CARD_WORDS.sendInChat,
   linkCopied: "Link copied",
   copyFailed: "Couldn't copy the link. Copy it from the address bar.",
   delete: "Delete event",
@@ -111,8 +115,9 @@ export function eventGrantsFor(
 }
 
 /**
- * The menu's rows for this viewer, in order. Copy link is everyone's: the
- * event is one they can see. `withEdit` false leaves Edit out where the
+ * The menu's rows for this viewer, in order. Copy link and Send in chat are
+ * everyone's: the event is one they can see, and sending it there changes
+ * nobody's access. `withEdit` false leaves Edit out where the
  * page already draws it as its header's button.
  */
 export function eventMenuKeys(
@@ -122,7 +127,7 @@ export function eventMenuKeys(
   const keys: EventMenuKey[] = [];
   if (grants.edit && options.withEdit !== false) keys.push("edit");
   if (grants.create) keys.push("duplicate");
-  keys.push("copyLink");
+  keys.push("copyLink", "sendInChat");
   if (grants.delete) keys.push("delete");
   return keys;
 }

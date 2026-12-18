@@ -68,3 +68,46 @@ describe('EventController.getOne', () => {
     expect(checkInNeedsCode).not.toHaveBeenCalled();
   });
 });
+
+// #8187: the composer's event card, shared as the member.
+describe('EventController.share', () => {
+  it('shares the event with the note, and answers card_posted', async () => {
+    const shareToChat = jest.fn().mockResolvedValue(undefined);
+    const controller = new EventController(
+      { shareToChat } as unknown as EventService,
+      CHANNELS,
+    );
+    const picks = [{ user_id: 'user-3', label: 'Sam Lee' }];
+
+    await expect(
+      controller.share('ch-1', 'user-1', 'evt-1', {
+        channel_id: 'chan-1',
+        client_message_id: 'cmid-1',
+        content: 'Who is in, @Sam Lee?',
+        mention_picks: picks,
+      }),
+    ).resolves.toEqual({ card_posted: true });
+    expect(shareToChat).toHaveBeenCalledWith('evt-1', 'ch-1', 'user-1', {
+      channel_id: 'chan-1',
+      client_message_id: 'cmid-1',
+      content: 'Who is in, @Sam Lee?',
+      mention_picks: picks,
+    });
+  });
+
+  it('posts nothing when the service refuses', async () => {
+    const shareToChat = jest
+      .fn()
+      .mockRejectedValue(new Error('Event not found'));
+    const controller = new EventController(
+      { shareToChat } as unknown as EventService,
+      CHANNELS,
+    );
+    await expect(
+      controller.share('ch-1', 'user-1', 'evt-1', {
+        channel_id: 'chan-1',
+        client_message_id: 'cmid-1',
+      }),
+    ).rejects.toThrow('Event not found');
+  });
+});

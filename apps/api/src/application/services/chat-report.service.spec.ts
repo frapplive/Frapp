@@ -2002,6 +2002,16 @@ describe('reportedContentSnapshot', () => {
         metadata: { gif: { ...gif, title: '' } },
       }),
     ).toBe('GIF: https://static.klipy.com/ii/a/dance.webp');
+    // A caption sent with it (#8187) is kept above it.
+    expect(
+      reportedContentSnapshot({
+        ...text,
+        content: 'look at you',
+        metadata: { gif },
+      }),
+    ).toBe(
+      'look at you\nGIF: Happy dance\nhttps://static.klipy.com/ii/a/dance.webp',
+    );
   });
 
   it("keeps a forward's copy after its comment, unless the original was deleted (#4864)", () => {

@@ -185,6 +185,14 @@ export class FrappLinkResolvedDto implements FrappLinkResolved {
     description: 'Who sent the message. Null on every other kind.',
   })
   author: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      "A document's folder, for its card in a conversation (#8187). Only on an `ok` document; absent on every other kind.",
+  })
+  folder?: string | null;
 }
 
 export class ResolveFrappLinksResponseDto {

@@ -1,15 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import type { ReactNode } from "react";
-import {
-  useDeleteEvent,
-  useMyPermissions,
-  useViewerUserId,
-} from "@repo/hooks";
+import { useState, type ReactNode } from "react";
+import { useDeleteEvent, useMyPermissions, useViewerUserId } from "@repo/hooks";
+import { sharedEventCard } from "@repo/hooks/composer-form-cards";
 import {
   EVENT_DELETE_SERIES_WORDS,
   useEventMenuModel,
+  type EventMenuEvent,
 } from "@repo/hooks/event-menu-model";
 import {
   EVENT_MENU_WORDS,
@@ -19,6 +17,7 @@ import {
 } from "@repo/hooks/event-menu";
 import { eventWebHref, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { SeriesQuestion } from "../calendar/series-question";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { duplicateEventPath } from "../tasks/task-paths";
@@ -46,6 +45,7 @@ const ICONS: Record<EventMenuKey, ReactNode> = {
   edit: <S.edit />,
   duplicate: <S.duplicate />,
   copyLink: <S.link />,
+  sendInChat: <S.message />,
   delete: <S.delete />,
 };
 
@@ -53,7 +53,8 @@ const ICONS: Record<EventMenuKey, ReactNode> = {
  * An event's ⋯ on web (#7897): the rows `eventMenuKeys` lists
  * (`@repo/hooks/event-menu`), each doing today's job. Edit opens its form,
  * Duplicate opens New event filled in from it, Copy link copies its page's
- * whole address, and Delete asks first, a repeating one which events to
+ * whole address, Send in chat asks which conversation and opens it with the
+ * event's card waiting in the box (#8187), and Delete asks first, a repeating one which events to
  * delete (today's `SERIES_SCOPE_COPY`). The event page's header and
  * Calendar's rows (right click) draw the same rows; render `dialogs` once.
  * The phone's twin is `apps/mobile/frapp/events/event-menu.tsx`.
@@ -68,6 +69,7 @@ export function useEventMenu({
   full?: boolean;
 } = {}) {
   const router = useRouter();
+  const [sending, setSending] = useState<EventMenuEvent | null>(null);
   const menu = useEventMenuModel<MenuEntry>({
     grants: eventMenuGrantsOf(
       useMyPermissions().data?.permissions as readonly string[] | undefined,
@@ -92,12 +94,19 @@ export function useEventMenu({
           EVENT_MENU_WORDS.linkCopied,
           EVENT_MENU_WORDS.copyFailed,
         ),
+      sendInChat: setSending,
     },
   });
   const deleting = menu.deleting;
 
   const dialogs = (
     <>
+      {sending ? (
+        <SendInChatPicker
+          card={() => sharedEventCard(sending, new Date())}
+          onClose={() => setSending(null)}
+        />
+      ) : null}
       <ConfirmDialog
         open={deleting !== null && !deleting.series}
         onOpenChange={(next) => (next ? null : menu.close())}

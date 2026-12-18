@@ -1,4 +1,4 @@
-import { BadRequestException, Logger } from '@nestjs/common';
+import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import { Event } from '#domain/entities/event.entity';
 import { eventChangeOf } from './event-announcement.service';
@@ -758,6 +758,139 @@ describe('EventAnnouncementService', () => {
         expect(mockChatService.sendMessage).not.toHaveBeenCalled();
       });
     });
+
+    describe('the note sent with the card (#8187)', () => {
+      const picks = [{ user_id: 'user-2', label: 'Sam Lee' }];
+
+      beforeEach(() => {
+        mockEventRepo.create.mockResolvedValue(baseEvent);
+        mockUserRepo.findByIds.mockResolvedValue([
+          { id: 'user-1', display_name: 'Alice' },
+        ]);
+      });
+
+      it('posts the note as the text, with content_is_label false and its picks', async () => {
+        await service.create({
+          ...chatInput,
+          content: 'Bring a plus one, @Sam Lee',
+          mention_picks: picks,
+        });
+        const arg = mockChatService.sendMessage.mock.calls[0][0];
+        expect(arg).toMatchObject({
+          kind: 'event',
+          content: 'Bring a plus one, @Sam Lee',
+          mention_picks: picks,
+        });
+        expect(arg.payload).toMatchObject({
+          event_id: 'evt-1',
+          content_is_label: false,
+        });
+      });
+
+      it('keeps the card’s line, marked as the label, with no note', async () => {
+        await service.create({
+          ...chatInput,
+          content: '',
+          mention_picks: picks,
+        });
+        const arg = mockChatService.sendMessage.mock.calls[0][0];
+        expect(arg.content).toMatch(/^Alice scheduled "Chapter Meeting"/);
+        expect(arg.mention_picks).toBeNull();
+        expect(arg.payload).toMatchObject({ content_is_label: true });
+      });
+
+      it.each([
+        ['content', { content: 'hi' }],
+        ['mention_picks', { mention_picks: picks }],
+      ])('refuses %s with no channel, writing nothing', async (_l, extra) => {
+        await expect(
+          service.create({
+            created_by: OFFICER,
+            chapter_id: 'ch-1',
+            name: 'Chapter Meeting',
+            start_time: baseEvent.start_time,
+            end_time: baseEvent.end_time,
+            ...extra,
+          }),
+        ).rejects.toThrow('content and mention_picks go with channel_id');
+        expect(mockEventRepo.create).not.toHaveBeenCalled();
+      });
+    });
+  });
+
+  describe('shareToChat (#8187)', () => {
+    const card = { channel_id: 'chan-1', client_message_id: 'cmid-7' };
+
+    beforeEach(() => {
+      mockEventRepo.findById.mockResolvedValue(baseEvent);
+      mockUserRepo.findByIds.mockResolvedValue([
+        { id: 'user-1', display_name: 'Alice' },
+      ]);
+    });
+
+    it('posts the event’s card as the sharer, its line naming no scheduler', async () => {
+      await service.shareToChat('evt-1', 'ch-1', 'user-1', card);
+      const arg = mockChatService.sendMessage.mock.calls[0][0];
+      expect(arg).toMatchObject({
+        chapter_id: 'ch-1',
+        channel_id: 'chan-1',
+        sender_id: 'user-1',
+        kind: 'event',
+        client_message_id: 'cmid-7',
+        system_originated: true,
+        mention_picks: null,
+      });
+      expect(arg.content).toMatch(/^"Chapter Meeting" — /);
+      expect(arg.payload).toMatchObject({
+        event_id: 'evt-1',
+        content_is_label: true,
+      });
+    });
+
+    it('sends the sharer’s note as the text', async () => {
+      const picks = [{ user_id: 'user-2', label: 'Sam Lee' }];
+      await service.shareToChat('evt-1', 'ch-1', 'user-1', {
+        ...card,
+        content: 'See you there @Sam Lee',
+        mention_picks: picks,
+      });
+      const arg = mockChatService.sendMessage.mock.calls[0][0];
+      expect(arg).toMatchObject({
+        content: 'See you there @Sam Lee',
+        mention_picks: picks,
+      });
+      expect(arg.payload).toMatchObject({ content_is_label: false });
+    });
+
+    it('is a 404 for an event the sender can’t read, posting nothing', async () => {
+      mockEventRepo.findById.mockResolvedValue(null);
+      await expect(
+        service.shareToChat('evt-1', 'ch-1', 'user-1', card),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockChatService.sendMessage).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        'leaves a role out',
+        { others_invited: false, required_role_ids: ['r'] },
+      ],
+      ['excludes a role', { excluded_role_ids: ['r'] }],
+      ['excludes a person', { excluded_user_ids: ['user-3'] }],
+      ['is all day', { timing: 'all_day', start_date: '2026-12-01' }],
+      ['is on the calendar only', { calendar_only: true }],
+    ] as Array<[string, Partial<Event>]>)(
+      'refuses an event that %s',
+      async (_label, fields) => {
+        mockEventRepo.findById.mockResolvedValue({ ...baseEvent, ...fields });
+        // An officer reads every event, so the refusal is the card's own rule.
+        mockRbacService.memberHasAnyPermission.mockResolvedValue(true);
+        await expect(
+          service.shareToChat('evt-1', 'ch-1', 'user-1', card),
+        ).rejects.toThrow(BadRequestException);
+        expect(mockChatService.sendMessage).not.toHaveBeenCalled();
+      },
+    );
   });
 });
 

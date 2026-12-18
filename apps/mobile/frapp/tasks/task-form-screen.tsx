@@ -41,10 +41,13 @@ import {
   useViewerUserId,
   useActiveChapterId,
   type OpenTask,
+  useMemberDisplayNames,
 } from "@repo/hooks";
 import { claimLost } from "@repo/hooks/open-task-lines";
 import { POSTING_PAGE_WORDS, usePostingPage } from "@repo/hooks/posting-page";
 import { useCreateDraft } from "@repo/hooks/create-drafts";
+import { taskFormComposerCard } from "@repo/hooks/composer-form-cards";
+import type { ComposerCard } from "@repo/chat-core/composer-card";
 import type { MinutesTaskRow } from "@repo/hooks/event-minutes";
 import {
   actionItemFormSeed,
@@ -89,6 +92,7 @@ import {
   taskFirstDue,
   taskSeriesBody,
   type TaskProofKind,
+  COMPOSER_CARD_WORDS,
 } from "@repo/validation";
 import {
   ChoiceRow,
@@ -126,6 +130,14 @@ export type TaskFormChat = {
   post: (input: TaskInput) => Promise<DispatchResult>;
   /** The plus's own rules: a role, a module, the connection. */
   hold?: { refused: string | null; loading: boolean };
+  /**
+   * Puts one person's task in the composer as a card instead of giving it
+   * (#8187): it is made when that message is sent. A task for several
+   * people has no card, so it is still given at once.
+   */
+  stage?: (card: ComposerCard | null) => void;
+  /** The waiting card's draft, opened again by its pencil: Edit task. */
+  editing?: TaskFormDraft;
 };
 
 /**
@@ -165,6 +177,7 @@ export function NewTaskScreen({
         ? `duplicate:${duplicate.taskId}`
         : (chat?.channelId ?? calendarFormKey(chapterId)),
       onDone: onClose,
+      editing: chat?.editing,
     },
     "task",
     () =>
@@ -173,6 +186,22 @@ export function NewTaskScreen({
   // A draft kept by an older build lacks the newer rows' fields.
   const draft = withTaskFormDefaults(kept.draft);
   const [problem, setProblem] = useState<Problem>(null);
+  const { nameFor } = useMemberDisplayNames();
+  const editing = chat?.editing !== undefined;
+  // One person's task waits in the composer as a card (#8187); a task for
+  // several people, or a role, is given at once with no card.
+  const preview = chat?.stage
+    ? taskFormCreate({ ...draft, upForGrabs: false }, new Date())
+    : null;
+  const stages =
+    preview !== null &&
+    (!preview.ok ||
+      (preview.value.route !== "open-tasks" &&
+        Boolean(preview.value.body.assignee_id)));
+  // Made at once from Edit task, the card it was is taken out of the box.
+  const madeInstead = () => {
+    if (editing) chat?.stage?.(null);
+  };
 
   const submit = (sent: TaskFormDraft = draft) => {
     const checked = taskFormCreate(
@@ -198,6 +227,17 @@ export function NewTaskScreen({
       return;
     }
     const body = checked.value.body;
+    if (chat?.stage && body.assignee_id) {
+      const stage = chat.stage;
+      const input: TaskInput = { ...body, assignee_id: body.assignee_id };
+      const card = taskFormComposerCard(
+        input,
+        nameFor(body.assignee_id),
+        new Date(),
+      );
+      kept.stage((held) => stage({ ...card, draft: held }));
+      return;
+    }
     if (chat && body.assignee_id) {
       const input: TaskInput = { ...body, assignee_id: body.assignee_id };
       void kept.send(() =>
@@ -218,6 +258,7 @@ export function NewTaskScreen({
     void kept.send(async () => {
       try {
         await create.mutateAsync(body);
+        madeInstead();
         toast({
           line:
             chat && body.assignee_ids
@@ -233,8 +274,16 @@ export function NewTaskScreen({
 
   return (
     <TaskFormFrame
-      heading={TASK_FORM_LABELS.newTitle}
-      actionLabel={TASK_FORM_LABELS.give}
+      heading={
+        editing ? COMPOSER_CARD_WORDS.editTitle.task : TASK_FORM_LABELS.newTitle
+      }
+      actionLabel={
+        stages
+          ? editing
+            ? COMPOSER_CARD_WORDS.update
+            : COMPOSER_CARD_WORDS.addToMessage
+          : TASK_FORM_LABELS.give
+      }
       draft={draft}
       // A task up for grabs posts no card, so a conversation's New task
       // gives to people only.
@@ -244,10 +293,15 @@ export function NewTaskScreen({
         kept.update(next);
       }}
       problem={problem}
-      hold={chat?.hold?.refused ?? paid.hold}
+      hold={
+        chat?.hold?.refused ??
+        paid.hold ??
+        (editing && !kept.touched ? COMPOSER_CARD_WORDS.unchanged : null)
+      }
       pending={kept.posting || paid.loading || (chat?.hold?.loading ?? false)}
       onAction={submit}
       onClose={() => {
+        // Closing Edit task drops its changes; the waiting card stays as it was.
         kept.drop();
         onClose();
       }}

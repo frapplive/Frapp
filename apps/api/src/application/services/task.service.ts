@@ -58,7 +58,12 @@ import {
   readFrappLinks,
   sameFrappLinks,
   memberLabel,
+  type MentionPick,
 } from '@repo/validation';
+import {
+  assertCardNoteHasChannel,
+  typedCardNote,
+} from '#domain/utils/card-note';
 import {
   normalizeFrappLinks,
   type FrappLinkInput,
@@ -496,6 +501,12 @@ export interface CreateTaskInput {
    */
   channel_id?: string;
   client_message_id?: string;
+  /**
+   * The note sent with the card (#8187), and the members its `@` picker
+   * wrote into it. Only with `channel_id`.
+   */
+  content?: string;
+  mention_picks?: readonly MentionPick[];
 }
 
 /** An officer's edit (#4296). Omitted fields stay as they are. */
@@ -1610,6 +1621,7 @@ export class TaskService {
   }
 
   async create(input: CreateTaskInput): Promise<CreateTaskResult> {
+    assertCardNoteHasChannel(input);
     const people = [...new Set(input.assignee_ids ?? [])];
     const answers = [
       !!input.assignee_id,
@@ -2626,6 +2638,8 @@ export class TaskService {
       client_message_id: input.client_message_id!,
       assigner_id: input.created_by,
       status: 'TODO',
+      content: input.content,
+      mention_picks: input.mention_picks,
     });
   }
 
@@ -2635,7 +2649,8 @@ export class TaskService {
    * `/task` posts, so it reads the task's live status the same way; it is
    * sent as the member who linked it, and names the task's own creator as
    * the assigner. The caller has checked the member may read the task;
-   * channel access is re-checked by `ChatService.sendMessage`.
+   * channel access is re-checked by `ChatService.sendMessage`. A note sent
+   * with it (#8187) is the message's text, as on a create.
    */
   async shareToChat(
     task: TaskView,
@@ -2644,6 +2659,8 @@ export class TaskService {
       channel_id: string;
       sender_id: string;
       client_message_id: string;
+      content?: string | null;
+      mention_picks?: readonly MentionPick[] | null;
     },
   ): Promise<void> {
     await this.sendTaskCard(task, {
@@ -2668,6 +2685,9 @@ export class TaskService {
        * names the task without saying the sender assigned it.
        */
       linked?: boolean;
+      /** The member's note (#8187); blank or absent sends the card's line. */
+      content?: string | null;
+      mention_picks?: readonly MentionPick[] | null;
     },
   ): Promise<void> {
     const users = await this.userRepo.findByIds([
@@ -2695,18 +2715,22 @@ export class TaskService {
 
     // A task with no due date (#5761) names no day.
     const due = task.due_date === null ? '' : ` (due ${task.due_date})`;
-    const content = card.linked
+    const label = card.linked
       ? `"${task.title}" for ${assigneeName}${due}`
       : `Assigned "${task.title}" to ${assigneeName}${due}`;
+    // The note, when one was typed, is the text (#8187); otherwise the line
+    // above, which a reader that draws the card knows not to show.
+    const note = typedCardNote(card.content);
 
     await this.chatService.sendMessage({
       chapter_id: card.chapter_id,
       channel_id: card.channel_id,
       sender_id: card.sender_id,
-      content,
+      content: note ?? label,
       kind: 'task',
-      payload,
+      payload: { ...payload, content_is_label: note === null },
       client_message_id: card.client_message_id,
+      mention_picks: note === null ? null : (card.mention_picks ?? null),
       system_originated: true,
     });
   }

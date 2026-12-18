@@ -29,7 +29,11 @@ import {
   MEETING_TYPES,
   type MeetingType,
 } from '@repo/validation';
-import { ChannelAccessOptionDto } from './chat.dto';
+import {
+  ChannelAccessOptionDto,
+  ChatCardNoteDto,
+  ChatMessageDto,
+} from './chat.dto';
 
 /**
  * An entry that can hold Can edit or Can manage on a folder (#6449): a tier
@@ -774,4 +778,70 @@ export class DocumentConfirmResultsDto {
     description: 'One result per upload, in the order sent',
   })
   results: DocumentConfirmResultDto[];
+}
+
+/**
+ * `POST /v1/documents/{id}/send` (#8187): send a file to a channel or DM as
+ * the member's own message, its link followed by their note. Sending never
+ * changes who may open the file.
+ */
+export class SendDocumentDto extends ChatCardNoteDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'The channel or DM to send the file to.',
+  })
+  @IsUUID()
+  channel_id: string;
+
+  @ApiProperty({
+    format: 'uuid',
+    description:
+      'Client-generated idempotency key, as on a send: a retry with the same key in the same channel answers the message already sent.',
+  })
+  @IsUUID()
+  client_message_id: string;
+}
+
+/**
+ * What `POST /v1/documents/{id}/send` answers (#8187): the new message as a
+ * read would serve it, and whether a retry answered it.
+ */
+export class SendDocumentResultDto extends ChatMessageDto {
+  @ApiProperty({
+    type: Boolean,
+    description:
+      'True when a retry on the same `client_message_id` answered the message already sent, rather than sending another.',
+  })
+  deduplicated: boolean;
+}
+
+/** `GET /v1/documents/{id}/channel-reach`'s query (#8187). */
+export class DocumentChannelReachQueryDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'The channel or DM the file would be sent to.',
+  })
+  @IsUUID()
+  channel_id: string;
+}
+
+/**
+ * Who in a channel could open a file sent there (#8187), so the composer can
+ * say before Send that some can't. Sending changes no one's access.
+ */
+export class DocumentChannelReachDto {
+  @ApiProperty({
+    type: Number,
+    minimum: 0,
+    description: 'Everyone who reads the channel, the caller included.',
+  })
+  members: number;
+
+  @ApiProperty({
+    type: Number,
+    minimum: 0,
+    description:
+      'How many of them can’t open the file: its own or its folder’s who can see leaves them out, or they can’t open Documents at all.',
+  })
+  cant_open: number;
 }

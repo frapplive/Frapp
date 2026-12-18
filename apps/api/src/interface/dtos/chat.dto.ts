@@ -722,6 +722,38 @@ export class MentionPickDto {
   label: string;
 }
 
+/**
+ * The note a member types to go with a card or record they send to a channel
+ * (#8187): a task, an event or a document, the way minutes are sent (#7285).
+ * With a note, the message's text is the note and its card says
+ * `content_is_label: false`; with none, the text is the server's one line
+ * about the card and the card says `content_is_label: true`.
+ */
+export class ChatCardNoteDto {
+  @ApiPropertyOptional({
+    minLength: 0,
+    maxLength: CHAT_MESSAGE_CONTENT_MAX_LENGTH,
+    description:
+      'The sender’s own note, posted as the message’s text with the card. May be empty or left out, and the message’s text is then the card’s one line, for builds that can’t draw the card. Its @mentions reach people as a message’s do.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(CHAT_MESSAGE_CONTENT_MAX_LENGTH)
+  content?: string;
+
+  @ApiPropertyOptional({
+    type: [MentionPickDto],
+    description:
+      'The members the `@` picker wrote into `content`. Read only with a note.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_MENTION_PICKS)
+  @ValidateNested({ each: true })
+  @Type(() => MentionPickDto)
+  mention_picks?: MentionPickDto[];
+}
+
 export class SendMessageDto {
   /**
    * Client-generated idempotency key. The server dedupes on
@@ -774,8 +806,9 @@ export class SendMessageDto {
   kind?: (typeof CHAT_MESSAGE_KINDS)[number];
 
   /**
-   * A GIF from the GIF picker (#4631). The message is the GIF: `content` is
-   * empty, and it carries no attachments. Only on a plain text message.
+   * A GIF from the GIF picker (#4631). It carries no attachments, and goes
+   * only on a plain text message. `content` may be empty, or the words sent
+   * with it, its caption (#8187).
    */
   @ApiPropertyOptional({ type: MessageGifDto })
   @IsOptional()

@@ -50,7 +50,13 @@ import {
   useComposerSendLater,
   useImportantMessages,
 } from "@repo/hooks";
-import type { CreateKind } from "@repo/hooks/create-drafts";
+import { type CreateKind, useWaitingCard } from "@repo/hooks/create-drafts";
+import {
+  composerCardOfflineHold,
+  gifComposerCard,
+  type ComposerCard,
+} from "@repo/chat-core/composer-card";
+import * as Sentry from "@sentry/react-native";
 import {
   CHANNEL_MEETING_WORDS,
   channelMeetingTitleLine,
@@ -64,6 +70,7 @@ import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
 import {
   CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
+  COMPOSER_CARD_WORDS,
   COMPOSER_WORDS,
   can,
   draftWithMention,
@@ -84,7 +91,10 @@ import { PickReactionContext } from "@/lib/chat/pick-reaction";
 import { SeeReactionsContext } from "@/lib/chat/see-reactions";
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { blockListNotice } from "@repo/chat-core/block-copy";
+import { takeStagedCard } from "@repo/chat-core/staged-card";
+import { useDocumentChannelReach } from "@repo/hooks/use-documents";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
+import { asRoute } from "@/lib/href";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import {
   albumPath,
@@ -93,6 +103,8 @@ import {
   createPath,
   eventPath,
   channelDetailsPath,
+  resourceFilePath,
+  taskPath,
   threadPath,
   type TabKey,
 } from "../shell/places";
@@ -113,8 +125,8 @@ import { useComposerMentions } from "./composer-mentions";
 import { ScheduledLine } from "./scheduled";
 import { useConversationMenu } from "./conversation-menu";
 import { useForward } from "./use-forward";
+import { minutesArrivalRoute } from "../resources/open-file";
 import { ChannelAskStage, useChannelAsk } from "../ask/ask-in-channel";
-import { useSendMinutesHere } from "./use-send-minutes";
 import { useJumpRequests } from "./jump-request";
 import { useMessageActions } from "./message-actions";
 import { useRosterLookups } from "./roster-lookups";
@@ -141,8 +153,8 @@ import { SignedInCard } from "../onboarding/welcome-back/signed-in-card";
 import { JumpLine, Timeline } from "./timeline";
 
 /**
- * What this screen stages itself: a reply or an edit. A forward and minutes
- * are `useForward`'s.
+ * What this screen stages itself: a reply or an edit. A forward is
+ * `useForward`'s.
  */
 type StagedHere = Extract<ComposerTarget, { kind: "reply" | "edit" }>;
 
@@ -189,8 +201,8 @@ type StagedHere = Extract<ComposerTarget, { kind: "reply" | "edit" }>;
  *
  * Forward in a message's sheet asks only where (#7028), and the message
  * then waits above the composer of the conversation picked: this one, or
- * one pushed over it (`useForward`). Posted minutes sent here from the event
- * page wait in the same strip (#7285, `useSendMinutesHere`).
+ * one pushed over it (`useForward`). A task, event, document or posted
+ * minutes sent here with Send in chat waits in the box as a card (#8187).
  *
  * Reply and Edit in the sheet (#6990) stage the message above the composer,
  * as web's conversation does: a reply goes with the next send, and an edit
@@ -612,6 +624,56 @@ function Conversation({
     );
   if (stagedGone) setStaged(null);
   const target = askTarget ?? forward.target ?? staged;
+  // The card from the plus waits in the box until Send (#8187), kept per
+  // conversation like a draft. A reply, edit or forward stages over it.
+  const [waitingCard, setWaitingCard] = useWaitingCard<ComposerCard>(
+    viewerId,
+    channel.id,
+  );
+  // A task, event or document sent here from its own menu (#8187, Send in
+  // chat): picked there, it waits in this box as a card, taken as this
+  // conversation comes to the front (`staged-card`), as a forward is.
+  // Where the member can't post it says so.
+  const waitWithCard = (card: ComposerCard) => {
+    if (!canPost) {
+      toast({ line: COMPOSER_CARD_WORDS.unavailable });
+      return;
+    }
+    setWaitingCard(card);
+  };
+  const takeCard = useRef(waitWithCard);
+  useEffect(() => {
+    takeCard.current = waitWithCard;
+  });
+  useEffect(() => {
+    if (!focused) return;
+    const card = takeStagedCard(channel.id);
+    if (card) takeCard.current(card);
+  }, [channel.id, focused]);
+  // A document's "2 of 30 here can't open this": sending it never changes
+  // who can, so the box says so before Send.
+  const reach = useDocumentChannelReach(
+    waitingCard?.kind === "document" ? waitingCard.recordId : null,
+    channel.id,
+  ).data;
+  const cardWarn =
+    reach && reach.cant_open > 0
+      ? COMPOSER_CARD_WORDS.cantOpen(reach.cant_open, reach.members)
+      : null;
+  const composerTarget: ComposerTarget | null =
+    target ?? (waitingCard ? { kind: "card", card: waitingCard } : null);
+  const targetRef = useRef(target);
+  useEffect(() => {
+    targetRef.current = target;
+  }, [target]);
+  const stageGif = useCallback(
+    (gif: Parameters<typeof gifComposerCard>[0]) => {
+      if (targetRef.current) return false;
+      setWaitingCard(gifComposerCard(gif));
+      return true;
+    },
+    [setWaitingCard],
+  );
   // The reply a send carries, which is the message the member answered
   // (#8205), and the strip it closes.
   const stagedRef = useRef(staged);
@@ -649,17 +711,6 @@ function Conversation({
     (messageId: string, note: string, mentionPicks: MentionPick[]) =>
       whileOut(forwardSend(messageId, note, mentionPicks)),
     [whileOut, forwardSend],
-  );
-  // Minutes sent here from the event page (#7285) wait in the forward's
-  // strip, and go out the same way.
-  const minutesSend = useSendMinutesHere({
-    channelId: channel.id,
-    onLanded: followSend,
-  });
-  const sendMinutes = useCallback(
-    (meetingId: string, note: string, mentionPicks: MentionPick[]) =>
-      whileOut(minutesSend(meetingId, note, mentionPicks)),
-    [whileOut, minutesSend],
   );
   // The same read the header's line makes (#7689), from the cache.
   const eventsOn = useChapterModules().isEnabled("events");
@@ -931,6 +982,7 @@ function Conversation({
     followSend,
     takeGifReply,
     openCreate,
+    stageGif,
   );
 
   if (chat.unavailable) {
@@ -1041,12 +1093,64 @@ function Conversation({
           draftPicks={chat.draftPicks}
           onDraftPicksChange={chat.setDraftPicks}
           attach={attach}
-          target={target}
+          target={composerTarget}
           onCancelTarget={cancelTarget}
+          card={{
+            // Pressing a made poll, task or event opens its form again,
+            // filled, as "Edit poll" with Update (#8187).
+            // A sent task, event, document or minutes opens its own screen.
+            warn: cardWarn,
+            onEdit: () => {
+              if (!waitingCard) return;
+              const { kind, recordId } = waitingCard;
+              if (!waitingCard.made) {
+                if (!recordId) return;
+                if (kind === "task") router.push(asRoute(taskPath(recordId)));
+                else if (kind === "event") {
+                  router.push(asRoute(eventPath(recordId)));
+                } else if (kind === "document") {
+                  router.push(asRoute(resourceFilePath(recordId)));
+                } else if (kind === "minutes") {
+                  router.push(asRoute(minutesArrivalRoute(recordId)));
+                }
+                return;
+              }
+              if (kind === "poll" || kind === "event" || kind === "task") {
+                openCreate(kind);
+              }
+            },
+            onRemove: () => setWaitingCard(null),
+            onSend: async (note, mentionPicks) => {
+              if (!waitingCard) return;
+              const answer = await chat.sendCard(waitingCard, {
+                content: note,
+                mentionPicks,
+              });
+              if (!answer.ok) {
+                // An outbox refusal's cause goes to error reporting, as the
+                // poll form's did.
+                if ("cause" in answer && answer.cause) {
+                  Sentry.captureException(answer.cause, {
+                    tags: { chat_send: "composer_card" },
+                  });
+                }
+                throw new Error(answer.error);
+              }
+              if ("warning" in answer && answer.warning) {
+                toast({ line: answer.warning, lasting: true });
+              }
+              setWaitingCard(null);
+            },
+          }}
           onForward={sendForward}
-          onSendMinutes={sendMinutes}
           onSaveEdit={saveEdit}
-          hold={forward.hold}
+          // A task, event or shared card has no outbox to wait in.
+          hold={
+            forward.hold ??
+            (isOffline && !target && waitingCard
+              ? composerCardOfflineHold(waitingCard)
+              : null)
+          }
           // Tidied only where Frapp Intelligence may read the words: never
           // a direct conversation's (#5826).
           dictation={{ key: channel.id, tidy: !direct }}

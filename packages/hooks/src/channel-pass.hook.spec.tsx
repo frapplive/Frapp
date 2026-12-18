@@ -1,7 +1,6 @@
 /**
- * `useChannelPass`, the one Send web and the phone share for a forward and
- * for minutes waiting above a composer (#6524, #7285): which request each
- * makes, the idempotency key it is made under, and the row joining the
+ * `useChannelPass`, the one Send web and the phone share for a forward
+ * waiting above a composer (#6524): which request it makes, the idempotency key it is made under, and the row joining the
  * conversation's timeline as it lands.
  */
 import { act, renderHook } from "@testing-library/react";
@@ -13,7 +12,6 @@ import { useChannelPass } from "./channel-pass";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 const FORWARD = "/v1/channels/messages/{messageId}/forward";
-const MINUTES = "/v1/meetings/{id}/send";
 
 const row = (id: string) => ({
   id,
@@ -34,8 +32,8 @@ describe("useChannelPass (#6524, #7285)", () => {
 
   beforeEach(() => {
     queryClient = createTestQueryClient();
-    post = vi.fn<Post>(async (path) => ({
-      data: row(path === MINUTES ? "card-1" : "f1"),
+    post = vi.fn<Post>(async () => ({
+      data: row("f1"),
       error: undefined,
       response: { ok: true, status: 201 },
     }));
@@ -67,16 +65,6 @@ describe("useChannelPass (#6524, #7285)", () => {
     });
   });
 
-  test("minutes post the minutes' send, never a forward", async () => {
-    const pass = render();
-    await act(() => pass.current.sendMinutes("meeting-1", "", []));
-    expect(post).toHaveBeenCalledTimes(1);
-    expect(post).toHaveBeenCalledWith(MINUTES, {
-      params: { path: { id: "meeting-1" } },
-      body: { channel_id: "c1", client_message_id: expect.any(String) },
-    });
-  });
-
   test("the row that lands joins the conversation's timeline, and is what the send answers", async () => {
     queryClient.setQueryData<ChannelCache>(chatMessagesKey("c1"), emptyCache());
     const pass = render();
@@ -85,12 +73,8 @@ describe("useChannelPass (#6524, #7285)", () => {
       landed = await pass.current.forward("m1", "fyi", []);
     });
     expect(landed).toMatchObject({ id: "f1" });
-    await act(async () => {
-      landed = await pass.current.sendMinutes("meeting-1", "", []);
-    });
-    expect(landed).toMatchObject({ id: "card-1" });
     const cache = queryClient.getQueryData<ChannelCache>(chatMessagesKey("c1"));
-    expect(cache?.order).toEqual(expect.arrayContaining(["f1", "card-1"]));
+    expect(cache?.order).toEqual(expect.arrayContaining(["f1"]));
     expect(cache?.byId.f1).toMatchObject({ id: "f1", channel_id: "c1" });
   });
 
@@ -121,25 +105,5 @@ describe("useChannelPass (#6524, #7285)", () => {
     expect(again).toBe(lost);
     expect(landedAgain).not.toBe(lost);
     expect(changed).not.toBe(lostAgain);
-  });
-
-  test("minutes keep a key of their own, apart from a forward's", async () => {
-    post.mockImplementation(async () => {
-      throw new Error("no answer");
-    });
-    const pass = render();
-    await expect(
-      act(() => pass.current.forward("x", "fyi", [])),
-    ).rejects.toThrow();
-    await expect(
-      act(() => pass.current.sendMinutes("x", "fyi", [])),
-    ).rejects.toThrow();
-    await expect(
-      act(() => pass.current.sendMinutes("x", "fyi", [])),
-    ).rejects.toThrow();
-    const [forwardKey] = keys(FORWARD);
-    const [minutesKey, minutesAgain] = keys(MINUTES);
-    expect(minutesAgain).toBe(minutesKey);
-    expect(minutesKey).not.toBe(forwardKey);
   });
 });

@@ -8,6 +8,7 @@ import {
   useReleaseTask,
   useUpdateTask,
 } from "@repo/hooks";
+import { sharedTaskCard } from "@repo/hooks/composer-form-cards";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
   markDoneLabel,
@@ -32,6 +33,7 @@ import {
   useNudgeTask,
 } from "@repo/hooks/use-task-nudges";
 import {
+  COMPOSER_CARD_WORDS,
   memberLabel,
   recordMentionAddress,
   TASK_NUDGE_WORDS,
@@ -39,6 +41,7 @@ import {
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { asRoute } from "@/lib/href";
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { duplicateTaskPath, taskEditPath, taskPath } from "../shell/places";
 import { copyText } from "../ui/copy";
 import { MenuSheet, type MenuEntry } from "../ui/menu";
@@ -60,6 +63,7 @@ const SYMBOLS: Record<TaskActionKey, SymbolName> = {
   release: "reply",
   duplicate: "copy",
   copyLink: "link",
+  sendInChat: "message",
   delete: "delete",
   deleteForEveryone: "delete",
 };
@@ -89,6 +93,7 @@ type Open =
   | { kind: "delete"; task: TaskRowModel; everyone: boolean }
   | { kind: "askMore"; task: TaskRowModel }
   | { kind: "due"; task: TaskRowModel }
+  | { kind: "sendInChat"; task: TaskRowModel }
   | null;
 
 /**
@@ -242,6 +247,14 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
               TASK_PAGE_WORDS.copyFailed,
             ),
         };
+      // Asks which conversation; it opens with the task's card waiting
+      // in its box (#8187).
+      case "sendInChat":
+        return {
+          label: COMPOSER_CARD_WORDS.sendInChat,
+          icon,
+          onSelect: () => setOpen({ kind: "sendInChat", task }),
+        };
       case "delete":
         return {
           label: TASK_PAGE_WORDS.delete,
@@ -263,8 +276,21 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
   };
 
   const deleting = open?.kind === "delete" ? open : null;
+  const sending = open?.kind === "sendInChat" ? open.task : null;
   const sheets = (
     <>
+      {sending ? (
+        <SendInChatPicker
+          card={() =>
+            sharedTaskCard(
+              sending,
+              sending.assigneeId ? (nameFor(sending.assigneeId) ?? null) : null,
+              new Date(),
+            )
+          }
+          onClose={close}
+        />
+      ) : null}
       <MenuSheet
         open={open?.kind === "due"}
         onClose={close}

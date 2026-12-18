@@ -324,7 +324,13 @@ describe("the phone's Calendar", () => {
     const row = named("Power Point Night");
     expect(
       row?.props.accessibilityActions.map((a: { label: string }) => a.label),
-    ).toEqual(["Edit event", "Duplicate", "Copy link", "Delete event"]);
+    ).toEqual([
+      "Edit event",
+      "Duplicate",
+      "Copy link",
+      "Send in chat",
+      "Delete event",
+    ]);
   });
 
   it("opens an event's page", async () => {
@@ -446,6 +452,7 @@ describe("the phone's Calendar", () => {
       "Start",
       "More time",
       "Copy link",
+      "Send in chat",
     ]);
     await act(async () =>
       row?.props.onAccessibilityAction({

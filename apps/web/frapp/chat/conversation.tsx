@@ -41,10 +41,7 @@ import {
   stageForward,
   takeStagedForward,
 } from "@repo/chat-core/staged-forward";
-import {
-  takeStagedMinutes,
-  type StagedMinutes,
-} from "@repo/chat-core/staged-minutes";
+import { takeStagedCard } from "@repo/chat-core/staged-card";
 import { typingLabel } from "@repo/chat-core/typing-label";
 import {
   chatMessagesKey,
@@ -102,12 +99,15 @@ import {
   isDirectChannel,
   CHANNEL_VIEW_WORDS,
   CHAT_DETAILS_PANE,
+  COMPOSER_CARD_WORDS,
   COMPOSER_WORDS,
   CONVERSATION_MENU_WORDS,
+  documentWebHref,
   draftWithMention,
+  eventWebHref,
+  minutesWebHref,
   MESSAGE_MENU_WORDS,
   mentionPickLabel,
-  MINUTES_CARD_WORDS,
   NO_DRAFT_PICKS,
   ONE_SHOT_ADDRESS_PARAMS,
   SIDE_PANE_WORDS,
@@ -180,8 +180,19 @@ import {
   useChannelAskStore,
   useDismissChannelTurn,
 } from "../ask/ask-in-channel";
-import { keepCreateDraft, useKeptCreateKinds } from "@repo/hooks/create-drafts";
+import {
+  keepCreateDraft,
+  useKeptCreateKinds,
+  useWaitingCard,
+} from "@repo/hooks/create-drafts";
+import {
+  composerCardOfflineHold,
+  gifComposerCard,
+  type ComposerCard,
+} from "@repo/chat-core/composer-card";
 import { announcementsChannelOf } from "@repo/hooks/chapter-chat-model";
+import { useDocumentChannelReach } from "@repo/hooks/use-documents";
+import { taskPagePath } from "../tasks/task-paths";
 import type { DispatchResult } from "@repo/chat-core/dispatch";
 import { rosterResolver } from "@repo/chat-core/match-member";
 import { slashRunOutcome } from "@repo/chat-core/slash-step";
@@ -373,6 +384,13 @@ export function Conversation({
   const setAsked = setAsking;
   const popout = useMemberPopout();
   const remembers = !narrow && !direct;
+  // The card waiting in the box (#8187): kept with this conversation's
+  // words while the member is elsewhere, shown when no reply, edit or
+  // forward holds the box.
+  const [waitingCard, setWaitingCard] = useWaitingCard<ComposerCard>(
+    viewerId,
+    channelId,
+  );
   const side = sidePaneFor({
     threadId: params.get(CHAT_THREAD_PARAM),
     threads,
@@ -383,6 +401,10 @@ export function Conversation({
     schedule: scheduling,
     channel: !direct,
   });
+  // The waiting card's own form is open again (Edit poll): only its form
+  // can open while a card waits, since the plus greys the rest.
+  const cardFormOpen =
+    waitingCard !== null && waitingCard.made && side?.kind === waitingCard.kind;
   const membersOpen = side?.kind === "members";
   const setMembers = (shown: boolean) =>
     remembers ? setMembersShown(shown) : setMembersHere(shown);
@@ -505,6 +527,8 @@ export function Conversation({
   );
 
   const [target, setTarget] = useState<ComposerTarget | null>(null);
+  const composerTarget: ComposerTarget | null =
+    target ?? (waitingCard ? { kind: "card", card: waitingCard } : null);
 
   // `@Frapp` from this conversation's composer (#4713, #7370): the question
   // is asked, not sent, and its answer is drawn here for this member alone,
@@ -828,29 +852,50 @@ export function Conversation({
     stageForward(destination.id, waiting);
     go(chatAddress(destination.id, destination.direct ? "direct" : "channels"));
   };
-  // A forward's and minutes' Send: one key each as written, the row into
-  // the timeline at once (`useChannelPass`).
+  // A forward's Send: one key as written, the row into the timeline at
+  // once (`useChannelPass`).
   const pass = useChannelPass(channelId);
 
-  // Posted minutes sent here from their event page (#7285): picked there,
-  // they wait above this composer as a forward does, taken as the
-  // conversation mounts (`staged-minutes`). Where the member can't post
-  // there is nowhere for them to wait, and it says so.
-  const waitToSendMinutes = (waiting: StagedMinutes) => {
+  // A task, event, document or posted minutes sent here from its own menu
+  // (#8187, Send in chat): picked there, it waits in this box as a card,
+  // taken as the conversation mounts (`staged-card`). Where the member
+  // can't post, it says so.
+  const waitWithCard = (card: ComposerCard) => {
     if (!canPost) {
-      toast({ line: MINUTES_CARD_WORDS.unavailable });
+      toast({ line: COMPOSER_CARD_WORDS.unavailable });
       return;
     }
-    setTarget({ kind: "minutes", ...waiting });
+    setWaitingCard(card);
   };
-  const takeMinutes = useRef(waitToSendMinutes);
+  const takeCard = useRef(waitWithCard);
   useEffect(() => {
-    takeMinutes.current = waitToSendMinutes;
+    takeCard.current = waitWithCard;
   });
   useEffect(() => {
-    const waiting = takeStagedMinutes(channelId);
-    if (waiting) takeMinutes.current(waiting);
+    const card = takeStagedCard(channelId);
+    if (card) takeCard.current(card);
   }, [channelId]);
+  // What a sent item's Open goes to: its own page, which already exists.
+  const openSentItem = (card: ComposerCard) => {
+    if (!card.recordId) return;
+    if (card.kind === "task") router.push(taskPagePath(card.recordId));
+    else if (card.kind === "event") router.push(eventWebHref(card.recordId));
+    else if (card.kind === "document") {
+      router.push(documentWebHref(card.recordId));
+    } else if (card.kind === "minutes") {
+      router.push(minutesWebHref(card.recordId));
+    }
+  };
+  // A document's "2 of 30 here can't open this": sending it never changes
+  // who can, so the box says so before Send.
+  const reach = useDocumentChannelReach(
+    waitingCard?.kind === "document" ? waitingCard.recordId : null,
+    channelId,
+  ).data;
+  const cardWarn =
+    reach && reach.cant_open > 0
+      ? COMPOSER_CARD_WORDS.cantOpen(reach.cant_open, reach.members)
+      : null;
 
   const startReply = useCallback(
     (message: ChatMessage) =>
@@ -1392,10 +1437,12 @@ export function Conversation({
       side?.kind === "event" ||
       side?.kind === "task" ? (
       <CreatePane
-        key={`${channelId}:${side.kind}:${seeded}`}
+        key={`${channelId}:${side.kind}:${seeded}:${cardFormOpen ? "edit" : "new"}`}
         kind={side.kind}
         channelId={channelId}
         viewerId={viewerId}
+        stage={(card) => setWaitingCard(card)}
+        editing={cardFormOpen ? waitingCard?.draft : undefined}
         posts={{
           poll: (poll) => chat.sendPoll(channelId, poll),
           event: (input) => chat.postEvent(channelId, input),
@@ -1727,10 +1774,53 @@ export function Conversation({
             }
             draft={chat.draft}
             onDraftChange={chat.setDraft}
-            target={target}
+            target={composerTarget}
             onCancelTarget={() =>
               target?.kind === "ask" ? cancelAskPost() : setTarget(null)
             }
+            card={{
+              editing: cardFormOpen,
+              warn: cardWarn,
+              onEdit: () => {
+                if (!waitingCard) return;
+                const kind = waitingCard.kind;
+                if (!waitingCard.made) {
+                  openSentItem(waitingCard);
+                  return;
+                }
+                if (kind === "poll" || kind === "event" || kind === "task") {
+                  if (side?.kind === "thread") closeThread();
+                  setAsked(kind);
+                }
+              },
+              onRemove: () => {
+                if (cardFormOpen) setAsked(null);
+                setWaitingCard(null);
+              },
+              onSend: async (note, mentionPicks) => {
+                if (!waitingCard) return;
+                const answer = await chat.sendCard(waitingCard, {
+                  content: note,
+                  mentionPicks,
+                });
+                if (!answer.ok) {
+                  // An outbox refusal's cause goes to error reporting, as the
+                  // poll form's did.
+                  if ("cause" in answer && answer.cause) {
+                    Sentry.captureException(answer.cause, {
+                      tags: { chat_send: "composer_card" },
+                    });
+                  }
+                  throw new Error(answer.error);
+                }
+                if ("warning" in answer && answer.warning) {
+                  toast({ line: answer.warning, lasting: true });
+                }
+                setWaitingCard(null);
+              },
+              // A GIF from the plus waits as a card, to go with words.
+              onStageGif: (gif) => setWaitingCard(gifComposerCard(gif)),
+            }}
             ask={composerAsk}
             askPost={askPost}
             onTyping={chat.emitTyping}
@@ -1763,16 +1853,13 @@ export function Conversation({
               await pass.forward(messageId, note, mentionPicks);
               toast({ line: FORWARD_DONE_ANNOUNCEMENT });
             }}
-            onSendMinutes={async (meetingId, note, mentionPicks) => {
-              await pass.sendMinutes(meetingId, note, mentionPicks);
-              toast({ line: MINUTES_CARD_WORDS.sent });
-            }}
-            // A forward, or minutes, have no outbox to wait in.
+            // A forward, or a task, event or shared card, has no outbox to
+            // wait in.
             hold={
               isOffline && target?.kind === "forward"
                 ? COMPOSER_WORDS.forwardOffline
-                : isOffline && target?.kind === "minutes"
-                  ? MINUTES_CARD_WORDS.offline
+                : isOffline && !target && waitingCard
+                  ? composerCardOfflineHold(waitingCard)
                   : null
             }
             create={create}

@@ -62,7 +62,6 @@ import {
   COMPOSER_WORDS,
   ASK_POST_COPY,
   CREATE_CARD_WORDS,
-  MINUTES_CARD_WORDS,
   recordTokensAsLabels,
   tooLongRefusal,
   type AskAccess,
@@ -70,6 +69,7 @@ import {
   type MentionPick,
   type MentionRolePick,
   type RecordMentionPick,
+  COMPOSER_CARD_WORDS,
 } from "@repo/validation";
 import { composerAnatomy } from "@repo/theme/tokens";
 import { COMPOSER_SURFACES } from "@repo/chat-core/composer-states";
@@ -93,9 +93,15 @@ import {
   useMentionList,
   type ComposerMentions,
 } from "./mention-list";
-import { minutesSendFailureBody } from "@repo/hooks/minutes-send";
 import { S } from "../ui/symbol";
 import { ComposerUploads } from "./composer-uploads";
+import { WaitingCard } from "./composer-card";
+import {
+  composerCardKey,
+  composerCardFailure,
+  composerCardThing,
+} from "@repo/chat-core/composer-card";
+import { LinkButton } from "../ui/section-header";
 import { useStagedFiles, type StagedFile } from "./staged-files";
 import { ownOrigins } from "./own-link";
 import { SendLater } from "./send-later";
@@ -117,9 +123,6 @@ import { useChannelAskAccess } from "../ask/ask-in-channel";
  * has (`@`, `+`, emoji), and Send forwards the two together; it can go with
  * no note at all. A forward carries no photos, GIF or card, so the plus
  * steps aside while one waits. Removing it, or Escape, forwards nothing.
- * Posted minutes sent here from their event page (#7285) wait the same way,
- * named by their meeting and day, and Send posts their card with the note
- * above it.
  *
  * The plus at the field's start (R6Composer, #6450 step 3b) adds a Photo or
  * a GIF. Photos, and a file pasted or dropped on the conversation, go up at
@@ -223,6 +226,20 @@ export type ComposerSlash = {
   run: (command: SlashCommand, args: string) => Promise<string | null>;
 };
 
+/** What the box needs for the card waiting in it (#8187). */
+export type ComposerCardControls = {
+  /** Its form is open again: Send waits for Update. */
+  editing: boolean;
+  /** A document's "2 of 30 here can't open this". */
+  warn?: string | null;
+  onEdit: () => void;
+  onRemove: () => void;
+  /** Sends the card with the words as its note. Rejects to keep both. */
+  onSend: (note: string, mentionPicks: MentionPick[]) => Promise<void>;
+  /** A GIF picked from the plus waits as a card instead of sending. */
+  onStageGif?: (gif: GifToSend) => void;
+};
+
 export function Composer({
   placeholder,
   draft,
@@ -232,7 +249,6 @@ export function Composer({
   onSend,
   onSaveEdit,
   onForward,
-  onSendMinutes,
   ask = null,
   askPost = null,
   askElsewhere = "reply",
@@ -251,6 +267,7 @@ export function Composer({
   onDraftPicksChange,
   sendLater = null,
   slash = null,
+  card = null,
 }: {
   placeholder: string;
   draft: string;
@@ -287,16 +304,6 @@ export function Composer({
    */
   onForward?: (
     messageId: string,
-    note: string,
-    mentionPicks: MentionPick[],
-  ) => Promise<void>;
-  /**
-   * Sends `target`'s minutes here as a card with the note written under
-   * it, which may be empty. Rejects to keep the minutes and the note
-   * waiting.
-   */
-  onSendMinutes?: (
-    meetingId: string,
     note: string,
     mentionPicks: MentionPick[],
   ) => Promise<void>;
@@ -373,6 +380,12 @@ export function Composer({
    * field, and a typed one runs or opens its form. Elsewhere one is held.
    */
   slash?: ComposerSlash | null;
+  /**
+   * The card waiting in the box (`target` "card", #8187): its form open
+   * again, a document's reach line, the pencil and the X, and its Send,
+   * which rejects to keep the card and the words.
+   */
+  card?: ComposerCardControls | null;
 }) {
   const field = useRef<HTMLTextAreaElement | null>(null);
   const root = useRef<HTMLDivElement | null>(null);
@@ -411,10 +424,15 @@ export function Composer({
   if (!needs && needsSaid) setNeedsSaid(false);
   const editing = target?.kind === "edit" ? target : null;
   const forwarding = target?.kind === "forward" ? target : null;
-  const minutes = target?.kind === "minutes" ? target : null;
   const answer = target?.kind === "ask" ? target : null;
-  // What Send carries with the note: a message to forward, or minutes.
-  const carrying = forwarding ?? minutes;
+  const cardWaiting = target?.kind === "card" ? target.card : null;
+  // What Send carries with the note: a message to forward.
+  const carrying = forwarding;
+  // The words go as a note with what waits: never a command or a question.
+  const noting = carrying !== null || cardWaiting !== null;
+  // Why the card didn't go, in red over the box with Retry (#8187).
+  const [cardFailed, setCardFailed] = useState<string | null>(null);
+  if (!cardWaiting && cardFailed) setCardFailed(null);
   const askAccess = useChannelAskAccess();
   const askNames = mentions?.spacedNames ?? NO_NAMES;
   // While editing, the field holds the message being changed; the draft
@@ -458,7 +476,7 @@ export function Composer({
     draftNow.current = draft;
   }, [draft]);
   const text = editing ? editText : draft;
-  // A forward (or minutes) on its way: the field and the strip wait for its
+  // A forward on its way: the field and the strip wait for its
   // answer, as today's Forward can't be closed while its request is out.
   // Otherwise a remove pressed then would look like a cancel the request
   // never heard, and words written meanwhile would be emptied with the note.
@@ -476,6 +494,7 @@ export function Composer({
     ? plusCreateRows(create.context, {
         replying: target?.kind === "reply",
         photosStaged: staged.files.length,
+        cardWaiting: cardWaiting ? composerCardThing(cardWaiting) : null,
       })
     : [];
   // What shows, in what order, and what Send does: the shared model
@@ -487,6 +506,7 @@ export function Composer({
     // A file that didn't upload leaves the box with a toast.
     failed: 0,
     target: target?.kind ?? null,
+    cardEditing: card?.editing ?? false,
     hold,
     needs,
     needsSaid,
@@ -496,7 +516,7 @@ export function Composer({
       answer && askPost?.posting
         ? "post"
         : saving
-          ? carrying
+          ? noting
             ? "forward"
             : "edit"
           : null,
@@ -507,7 +527,7 @@ export function Composer({
     warned: Boolean(answer && askPost?.warned),
     held,
     said,
-    error: null,
+    error: cardFailed,
     dragging,
     adds: {
       photos: Boolean(uploadTo),
@@ -524,6 +544,9 @@ export function Composer({
     dictated: false,
   });
   const takesPhotos = model.adds && Boolean(uploadTo);
+  // A paste or a drop adds photos only where the plus's Photo would: never
+  // beside a waiting card (#8187).
+  const takesDrops = model.addsPhotos && Boolean(uploadTo);
   const takesGif = model.adds && Boolean(onSendGif) && gifs.available;
   // A picker that closed because GIFs went away (a thread went offline)
   // doesn't come back on its own when they return.
@@ -672,7 +695,7 @@ export function Composer({
     }
     const shown = text.trim();
     // A lone `/` is no message, and a bare `/title` has nothing to title.
-    const bare = carrying || answer ? null : slashBareStep(shown);
+    const bare = noting || answer ? null : slashBareStep(shown);
     if (bare?.kind === "held") {
       setHeld(bare.line);
       return;
@@ -704,7 +727,7 @@ export function Composer({
       askPost.post(sent, mention.picksFor(words));
       return;
     }
-    if (ask && !carrying) {
+    if (ask && !noting) {
       // A question for Frapp, asked and never posted (#4713). Each refusal
       // keeps the words and says what to change; while it isn't known
       // whether this member has Ask, it is held the same way, since posting
@@ -732,7 +755,7 @@ export function Composer({
       }
     }
     // A channel's own box runs its commands, or opens their forms (#7873).
-    if (slash && !carrying) {
+    if (slash && !noting) {
       const step = slashStep({
         text: shown,
         gate: slash.gate,
@@ -765,27 +788,39 @@ export function Composer({
       text,
       askAccess,
       askNames,
-      ask !== null && !carrying,
-      carrying ? "note" : askElsewhere,
+      ask !== null && !noting,
+      noting ? "note" : askElsewhere,
     );
     if (why) {
       setHeld(why);
       return;
     }
+    if (cardWaiting) {
+      if (!card) return;
+      if (apiTextLength(sent) > CHAT_MESSAGE_CONTENT_MAX_LENGTH) {
+        setHeld(
+          tooLongRefusal("your message", CHAT_MESSAGE_CONTENT_MAX_LENGTH),
+        );
+        return;
+      }
+      setSaving(true);
+      setHeld(null);
+      setCardFailed(null);
+      void card
+        .onSend(sent, mention.picksFor(words))
+        .then(() => {
+          // The card and its note went together; the host lets the card go.
+          refreshTaskMentions(sent);
+          onDraftChange("");
+          mention.clearPicks();
+        })
+        // Both stay, with why, and nothing was made (#8187).
+        .catch((error: unknown) => setCardFailed(composerCardFailure(error)))
+        .finally(() => setSaving(false));
+      return;
+    }
     if (carrying) {
-      const go =
-        carrying.kind === "forward"
-          ? onForward && {
-              id: carrying.messageId,
-              run: onForward,
-              failure: forwardFailureBody,
-            }
-          : onSendMinutes && {
-              id: carrying.meetingId,
-              run: onSendMinutes,
-              failure: minutesSendFailureBody,
-            };
-      if (!go) return;
+      if (!onForward) return;
       // Said here, in the API's own words for a field past its limit: its
       // refusal would read as the message itself being unforwardable.
       if (apiTextLength(sent) > CHAT_MESSAGE_CONTENT_MAX_LENGTH) {
@@ -796,8 +831,7 @@ export function Composer({
       }
       const of = targetKey;
       setSaving(true);
-      void go
-        .run(go.id, sent, mention.picksFor(words))
+      void onForward(carrying.messageId, sent, mention.picksFor(words))
         .then(() => {
           // The note went with it. The strip goes only if it still holds
           // what was sent, never one picked while this was on its way, as
@@ -808,8 +842,8 @@ export function Composer({
           if (waitingKey.current === of) onCancelTarget();
         })
         // Still waiting, with why it didn't go, in the words today's
-        // Forward (or Send to a channel) says it in.
-        .catch((error: unknown) => setHeld(go.failure(error)))
+        // Forward says it in.
+        .catch((error: unknown) => setHeld(forwardFailureBody(error)))
         .finally(() => setSaving(false));
       return;
     }
@@ -831,7 +865,7 @@ export function Composer({
   };
 
   // Send later, for a new message or a reply once there is something to
-  // send: never an edit, a forward, minutes or an answer to post.
+  // send: never an edit, a forward, a card or an answer to post.
   const laterShown =
     sendLater !== null &&
     model.send.state === "ready" &&
@@ -909,7 +943,7 @@ export function Composer({
   // A paste that carries files and no words of its own (a screenshot, a
   // copied image) adds them as a pick would; any other paste is words.
   const onPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
-    if (!takesPhotos) return;
+    if (!takesDrops) return;
     const pasted = filesFromClipboard(event.clipboardData);
     if (pasted.length === 0) return;
     event.preventDefault();
@@ -917,7 +951,11 @@ export function Composer({
   };
 
   const sendGif = (gif: Parameters<typeof gifToSend>[0]) => {
-    onSendGif?.(gifToSend(gif, gifs.provider));
+    const picked = gifToSend(gif, gifs.provider);
+    // In a channel's own box a GIF waits as a card, to go with words.
+    if (card?.onStageGif && (target === null || cardWaiting?.kind === "gif")) {
+      card.onStageGif(picked);
+    } else onSendGif?.(picked);
     setSaid(null);
     requestAnimationFrame(() => field.current?.focus());
   };
@@ -962,7 +1000,7 @@ export function Composer({
     ) {
       event.preventDefault();
       submit();
-    } else if (event.key === "Escape" && target) {
+    } else if (event.key === "Escape" && target && !cardWaiting) {
       event.preventDefault();
       cancelTarget();
     }
@@ -988,7 +1026,7 @@ export function Composer({
   });
   useEffect(() => {
     const zone = dropZone?.current ?? root.current;
-    if (!zone || !takesPhotos) return;
+    if (!zone || !takesDrops) return;
     let depth = 0;
     const carriesFiles = (event: DragEvent) =>
       Array.from(event.dataTransfer?.types ?? []).includes("Files");
@@ -1026,14 +1064,21 @@ export function Composer({
       zone.removeEventListener("drop", drop);
       setDragging(false);
     };
-  }, [dropZone, takesPhotos]);
+  }, [dropZone, takesDrops]);
 
+  const gifAdds =
+    model.addsCards || (model.adds && cardWaiting?.kind === "gif");
   const addEntries: MenuEntry[] = [
     ...(takesPhotos
       ? [
           {
             label: COMPOSER_WORDS.photo,
             icon: <S.photo />,
+            // One card per message, and never photos with it (#8187).
+            disabled: !model.addsPhotos,
+            detail: cardWaiting
+              ? COMPOSER_CARD_WORDS.sendFirst(composerCardThing(cardWaiting))
+              : undefined,
             onSelect: () => filePicker.current?.click(),
           },
         ]
@@ -1043,6 +1088,12 @@ export function Composer({
           {
             label: COMPOSER_WORDS.gif,
             icon: <GifSymbol />,
+            // Another GIF replaces a waiting GIF; any other card holds it.
+            disabled: !gifAdds,
+            detail:
+              cardWaiting && !gifAdds
+                ? COMPOSER_CARD_WORDS.sendFirst(composerCardThing(cardWaiting))
+                : undefined,
             // The menu keeps the focus off its button as it closes (below),
             // so the picker's search holds it.
             onSelect: () => {
@@ -1135,6 +1186,24 @@ export function Composer({
           onPick={mention.pick}
         />
       ) : null}
+      {model.card && cardWaiting ? (
+        <WaitingCard
+          card={cardWaiting}
+          popKey={composerCardKey(cardWaiting)}
+          editing={card?.editing ?? false}
+          sending={saving}
+          warn={card?.warn ?? null}
+          onEdit={() =>
+            // Change GIF picks another in place of this one.
+            cardWaiting.kind === "gif" ? setPickingGif(true) : card?.onEdit()
+          }
+          onRemove={() => {
+            setCardFailed(null);
+            card?.onRemove();
+            field.current?.focus();
+          }}
+        />
+      ) : null}
       {model.uploads ? (
         <ComposerUploads
           files={files}
@@ -1171,7 +1240,9 @@ export function Composer({
           readOnly={model.fieldLocked}
           aria-busy={model.fieldLocked || undefined}
           aria-label={placeholder}
-          placeholder={placeholder}
+          placeholder={
+            cardWaiting ? COMPOSER_CARD_WORDS.placeholder : placeholder
+          }
           onChange={(event: ChangeEvent<HTMLTextAreaElement>) => {
             mention.typed(event.target.value, event.target.selectionEnd);
             write(event.target.value);
@@ -1239,106 +1310,107 @@ export function Composer({
         {COMPOSER_WORDS.dropHere}
       </p>
     ),
-    error: null,
+    error: cardFailed ? (
+      <p
+        key="error"
+        data-part="error"
+        role="alert"
+        className="fr:m-0 fr:mb-composer-lines fr:flex fr:items-baseline fr:gap-2 fr:pl-5 fr:text-meta fr:text-bad"
+      >
+        {cardFailed}
+        <LinkButton onClick={submit}>{COMPOSER_CARD_WORDS.retry}</LinkButton>
+      </p>
+    ) : null,
     // Web has no mic (#5276; Paul, 2026-11-21), so nothing is dictated here.
     dictated: null,
-    target: target ? (
-      <div
-        key="target"
-        data-part="target"
-        className="fr:mb-composer-lines fr:flex fr:items-start fr:gap-2 fr:pl-4"
-      >
-        <div className="fr:min-w-0 fr:flex-1 fr:border-l-2 fr:border-line-strong fr:pl-2">
-          <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-            {target.kind === "edit" ? (
-              COMPOSER_WORDS.editing
-            ) : target.kind === "ask" ? (
-              <>
-                {ASK_MENTION_NAME}
-                {" · "}
-                <span className="fr:font-semibold fr:text-text">
-                  {target.question}
-                </span>
-              </>
-            ) : target.kind === "minutes" ? (
-              <>
-                {MINUTES_CARD_WORDS.type}
-                {" · "}
-                <span className="fr:font-semibold fr:text-text">
-                  <EmojiText text={target.name} />
-                </span>
-              </>
-            ) : target.name === null ? (
-              COMPOSER_WORDS.forwarding
-            ) : (
-              <>
-                {target.kind === "reply"
-                  ? COMPOSER_WORDS.replyingTo
-                  : COMPOSER_WORDS.forwardingFrom}{" "}
-                {/* A reply's author as its quote will draw them (#8205). */}
-                {target.kind === "reply" && target.author ? (
-                  <span className="fr:mr-reply-gap fr:inline-block fr:align-middle">
-                    <Face
-                      size="tiny"
-                      name={target.name}
-                      src={
-                        typeof target.author.src === "string"
-                          ? target.author.src
-                          : null
-                      }
-                      tint={target.author.tint}
-                    />
+    target:
+      target && target.kind !== "card" ? (
+        <div
+          key="target"
+          data-part="target"
+          className="fr:mb-composer-lines fr:flex fr:items-start fr:gap-2 fr:pl-4"
+        >
+          <div className="fr:min-w-0 fr:flex-1 fr:border-l-2 fr:border-line-strong fr:pl-2">
+            <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+              {target.kind === "edit" ? (
+                COMPOSER_WORDS.editing
+              ) : target.kind === "ask" ? (
+                <>
+                  {ASK_MENTION_NAME}
+                  {" · "}
+                  <span className="fr:font-semibold fr:text-text">
+                    {target.question}
                   </span>
-                ) : null}
-                <span
-                  className="fr:font-semibold fr:text-text"
-                  style={
-                    target.kind === "reply" && target.author?.roleColor
-                      ? { color: target.author.roleColor }
-                      : undefined
-                  }
-                >
-                  <EmojiText text={target.name} />
-                </span>
-              </>
-            )}
-          </p>
-          {target.kind !== "edit" ? (
-            <p className="fr:m-0 fr:truncate fr:text-meta fr:text-text-faint">
-              <EmojiText text={target.text} />
+                </>
+              ) : target.name === null ? (
+                COMPOSER_WORDS.forwarding
+              ) : (
+                <>
+                  {target.kind === "reply"
+                    ? COMPOSER_WORDS.replyingTo
+                    : COMPOSER_WORDS.forwardingFrom}{" "}
+                  {/* A reply's author as its quote will draw them (#8205). */}
+                  {target.kind === "reply" && target.author ? (
+                    <span className="fr:mr-reply-gap fr:inline-block fr:align-middle">
+                      <Face
+                        size="tiny"
+                        name={target.name}
+                        src={
+                          typeof target.author.src === "string"
+                            ? target.author.src
+                            : null
+                        }
+                        tint={target.author.tint}
+                      />
+                    </span>
+                  ) : null}
+                  <span
+                    className="fr:font-semibold fr:text-text"
+                    style={
+                      target.kind === "reply" && target.author?.roleColor
+                        ? { color: target.author.roleColor }
+                        : undefined
+                    }
+                  >
+                    <EmojiText text={target.name} />
+                  </span>
+                </>
+              )}
             </p>
-          ) : null}
-          {target.kind === "ask"
-            ? askPost?.lines.map((line) => (
-                <p
-                  key={line}
-                  className="fr:m-0 fr:mt-1 fr:text-meta fr:text-text"
-                >
-                  {line}
-                </p>
-              ))
-            : null}
-        </div>
-        <IconButton
-          label={
-            target.kind === "reply"
-              ? COMPOSER_WORDS.stopReplying
-              : target.kind === "forward"
-                ? COMPOSER_WORDS.stopForwarding
-                : target.kind === "minutes"
-                  ? MINUTES_CARD_WORDS.dontSend
+            {target.kind !== "edit" ? (
+              <p className="fr:m-0 fr:truncate fr:text-meta fr:text-text-faint">
+                <EmojiText text={target.text} />
+              </p>
+            ) : null}
+            {target.kind === "ask"
+              ? askPost?.lines.map((line) => (
+                  <p
+                    key={line}
+                    className="fr:m-0 fr:mt-1 fr:text-meta fr:text-text"
+                  >
+                    {line}
+                  </p>
+                ))
+              : null}
+          </div>
+          <IconButton
+            label={
+              target.kind === "reply"
+                ? COMPOSER_WORDS.stopReplying
+                : target.kind === "forward"
+                  ? COMPOSER_WORDS.stopForwarding
                   : target.kind === "ask"
                     ? ASK_POST_COPY.cancel
                     : COMPOSER_WORDS.stopEditing
-          }
-          size="small"
-          aria-disabled={forwardOut || undefined}
-          onClick={cancelTarget}
-        >
-          <RemoveGlyph aria-hidden="true" />
-        </IconButton>
-      </div>
-    ) : null,
+            }
+            size="small"
+            aria-disabled={forwardOut || undefined}
+            onClick={cancelTarget}
+          >
+            <RemoveGlyph aria-hidden="true" />
+          </IconButton>
+        </div>
+      ) : null,
     status: (
       <div
         key="status"
@@ -1390,8 +1462,8 @@ const NO_NAMES: readonly string[] = [];
  * since the channel would see them as a message.
  *
  * `asks` says this composer asks a question itself (a channel's, which reads
- * it first); elsewhere (`where`: a thread's reply, a forward's or minutes'
- * note, New message) there is nowhere to draw the answer, so a member with
+ * it first); elsewhere (`where`: a thread's reply, a forward's or a
+ * card's note, New message) there is nowhere to draw the answer, so a member with
  * Ask, or one not known yet, is told where to ask instead
  * (`askElsewhereRefusal`).
  */

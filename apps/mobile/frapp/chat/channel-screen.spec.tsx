@@ -1,3 +1,7 @@
+import { sharedDocumentCard } from "@repo/hooks/composer-form-cards";
+import { stageCard, takeStagedCard } from "@repo/chat-core/staged-card";
+import { minutesComposerCard } from "@repo/chat-core/composer-card";
+import { minutesArrivalRoute } from "../resources/open-file";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHANNEL_MEETING_WORDS } from "@repo/hooks/channel-meeting";
@@ -85,8 +89,6 @@ const state = vi.hoisted(() => ({
   levels: [] as Record<string, unknown>[],
   /** Forward (#7028): the request, the cache it merges into, the link. */
   forwardSend: vi.fn<(input: Record<string, unknown>) => Promise<unknown>>(),
-  /** Send to a channel's card (#7285), as Forward's request. */
-  minutesSend: vi.fn<(input: Record<string, unknown>) => Promise<unknown>>(),
   merged: [] as unknown[],
   /** What the merge made of a loaded cache, and of none. */
   mergedInto: [] as unknown[],
@@ -129,10 +131,9 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
     mutate: state.rename,
     isPending: false,
   }),
-  // A forward's and minutes' Send go through `useChannelPass`
+  // A forward's Send goes through `useChannelPass`
   // (`@repo/hooks/channel-pass`), which reads these from this module.
   useForwardMessage: () => ({ mutateAsync: state.forwardSend }),
-  useSendMinutes: () => ({ mutateAsync: state.minutesSend }),
   // A conversation's header More reads and writes these in the shared menu
   // model (`@repo/hooks/channel-row-menu`, #7899).
   useChannelNotificationPreferences: () => ({ data: state.levels }),
@@ -215,6 +216,16 @@ const askWire = vi.hoisted(() => ({
   cancel: vi.fn(),
 }));
 // The background's reads (`@repo/hooks/conversation-background`).
+// A document card's reach line (#8187) reads the API; set per test.
+const reach = vi.hoisted(() => ({
+  value: undefined as { members: number; cant_open: number } | undefined,
+}));
+vi.mock("@repo/hooks/use-documents", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-documents")>()),
+  useDocumentChannelReach: (documentId: string | null) => ({
+    data: documentId ? reach.value : undefined,
+  }),
+}));
 vi.mock("@repo/hooks/use-chat-background", async () => ({
   ...(await vi.importActual<typeof import("@repo/hooks/use-chat-background")>(
     "@repo/hooks/use-chat-background",
@@ -590,6 +601,7 @@ import {
   CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
   CHAT_PICKER_WORDS,
+  COMPOSER_CARD_WORDS,
   COMPOSER_WORDS,
   CONTROL_WORDS,
   ASK_POST_COPY,
@@ -600,7 +612,6 @@ import {
   MUTE_FOR_A_WHILE_LABEL,
   FIRST_MESSAGE_WORDS,
   MESSAGES_PAGE_WORDS,
-  MINUTES_CARD_WORDS,
   moreLabel,
   REACTORS_WORDS,
   REMINDER_WORDS,
@@ -654,10 +665,6 @@ import {
   stageForward,
   takeStagedForward,
 } from "@repo/chat-core/staged-forward";
-import {
-  stageMinutes,
-  takeStagedMinutes,
-} from "@repo/chat-core/staged-minutes";
 import {
   CLOSE_SIGNUP_CONFIRM_BODY,
   CLOSE_SIGNUP_CONFIRM_LABEL,
@@ -784,8 +791,7 @@ describe("a channel on the phone", () => {
     state.mergedInto = [];
     state.offline = false;
     takeStagedForward("nowhere");
-    state.minutesSend = vi.fn(async () => ({ id: "card-1" }));
-    takeStagedMinutes("nowhere");
+    takeStagedCard("nowhere");
     state.setReminder.mockReset();
     state.background = {};
     state.chapterDefault = undefined;
@@ -2606,87 +2612,74 @@ describe("a channel on the phone", () => {
   });
 
   /**
-   * #7285: posted minutes sent here from the event page wait in the strip a
-   * forward uses, and go through their own request.
+   * #8187: a task, event or document sent here from its own menu waits in
+   * the box as a card, already made: Open goes to it, never a form.
    */
-  describe("minutes sent from the event page", () => {
-    const MINUTES = {
-      meetingId: "meeting-1",
-      name: "Chapter",
-      text: "Sunday, November 29 · Chapter meeting",
-    };
-    const strip = () =>
-      pressables().filter(
-        (node) => node.props.accessibilityLabel === MINUTES_CARD_WORDS.dontSend,
+  describe("an item sent here with Send in chat", () => {
+    const BYLAWS = () =>
+      sharedDocumentCard({ id: "doc-1", name: "Bylaws", folder: "Exec" });
+
+    it("waits in the box of the conversation it was sent to", async () => {
+      stageCard("ch1", BYLAWS());
+      await draw();
+      const said = screenText(tree!);
+      expect(said).toContain("Bylaws");
+      expect(said).toContain(COMPOSER_CARD_WORDS.placeholder);
+    });
+
+    it("is let go by any other conversation opening", async () => {
+      stageCard("ch2", BYLAWS());
+      await draw();
+      expect(screenText(tree!)).not.toContain("Bylaws");
+      expect(takeStagedCard("ch2")).toBeNull();
+    });
+
+    it("says how many here can't open a document", async () => {
+      reach.value = { members: 30, cant_open: 2 };
+      stageCard("ch1", BYLAWS());
+      await draw();
+      expect(screenText(tree!)).toContain(COMPOSER_CARD_WORDS.cantOpen(2, 30));
+      reach.value = undefined;
+    });
+
+    it("opens the document's own screen from its card", async () => {
+      stageCard("ch1", BYLAWS());
+      await draw();
+      await press(COMPOSER_CARD_WORDS.open(COMPOSER_CARD_WORDS.thing.document));
+      expect(expoRouter.useRouter().push).toHaveBeenCalledWith(
+        "/resource-file?id=doc-1",
+      );
+    });
+  });
+
+  describe("minutes sent here with Send in chat (#7285, #8187)", () => {
+    const MINUTES = () =>
+      minutesComposerCard(
+        {
+          id: "meeting-1",
+          event_name: "Chapter",
+          event_start_time: "2026-11-29T23:00:00Z",
+          content: { decisions: [{}, {}], action_items: [{}] },
+        },
+        "UTC",
       );
 
-    it("takes the staged minutes as it opens, and sends them with the note", async () => {
-      state.chat = { ...state.chat, draft: "minutes are up" };
-      stageMinutes("ch1", MINUTES);
+    it("wait in the box as a card with their day and what they hold", async () => {
+      stageCard("ch1", MINUTES());
       await draw();
-      expect(strip()).toHaveLength(1);
-      expect(screenText(tree!)).toContain(MINUTES.text);
-      // Taken once.
-      expect(takeStagedMinutes("ch1")).toBeNull();
-      await press(COMPOSER_WORDS.send);
-      expect(state.minutesSend).toHaveBeenCalledTimes(1);
-      expect(state.minutesSend.mock.calls[0]![0]).toMatchObject({
-        meetingId: "meeting-1",
-        channelId: "ch1",
-        content: "minutes are up",
-        mentionPicks: [],
-      });
-      expect(state.minutesSend.mock.calls[0]![0].clientMessageId).toBeTruthy();
-      // Never the outbox, nor a forward.
-      expect(state.chat.send).not.toHaveBeenCalled();
-      expect(state.forwardSend).not.toHaveBeenCalled();
-      expect(state.merged).toEqual([chatMessagesKey("ch1")]);
-      expect(state.mergedInto[0]).toEqual({
-        cache: { loaded: true },
-        row: { id: "card-1" },
-      });
-      expect(state.toasts).toContain(MINUTES_CARD_WORDS.sent);
-      expect(strip()).toHaveLength(0);
+      const said = screenText(tree!);
+      expect(said).toContain("Chapter");
+      expect(said).toContain("Sunday, November 29 · 2 decisions · 1 task");
+      expect(takeStagedCard("ch1")).toBeNull();
     });
 
-    it("keeps one key per minutes and note when Send is pressed again", async () => {
-      state.minutesSend = vi.fn(async () => {
-        throw Object.assign(new Error("down"), { status: 503 });
-      });
-      stageMinutes("ch1", MINUTES);
+    it("open the minutes from their card", async () => {
+      stageCard("ch1", MINUTES());
       await draw();
-      await press(COMPOSER_WORDS.send);
-      await press(COMPOSER_WORDS.send);
-      expect(strip()).toHaveLength(1);
-      const keys = state.minutesSend.mock.calls.map(
-        ([input]) => input.clientMessageId,
+      await press(COMPOSER_CARD_WORDS.open(COMPOSER_CARD_WORDS.thing.minutes));
+      expect(expoRouter.useRouter().push).toHaveBeenCalledWith(
+        minutesArrivalRoute("meeting-1"),
       );
-      expect(keys[0]).toBeTruthy();
-      expect(keys[1]).toBe(keys[0]);
-    });
-
-    it("lets minutes staged for another conversation go", async () => {
-      stageMinutes("ch2", MINUTES);
-      await draw();
-      expect(strip()).toHaveLength(0);
-      expect(takeStagedMinutes("ch2")).toBeNull();
-    });
-
-    it("is held offline with its own line", async () => {
-      state.offline = true;
-      stageMinutes("ch1", MINUTES);
-      await draw();
-      expect(screenText(tree!)).toContain(MINUTES_CARD_WORDS.offline);
-    });
-
-    it("says so where the conversation can't post", async () => {
-      state.channels = [
-        { id: "ch1", name: "general", type: "TEXT", can_post: false },
-      ];
-      stageMinutes("ch1", MINUTES);
-      await draw();
-      expect(state.toasts).toContain(MINUTES_CARD_WORDS.unavailable);
-      expect(strip()).toHaveLength(0);
     });
   });
 

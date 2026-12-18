@@ -56,6 +56,8 @@ vi.mock("@repo/hooks", () => ({
   useCreateOpenTask: () => ({ mutateAsync: state.createOpenTask }),
   useUpdateTask: () => ({ mutateAsync: state.updateTask }),
   useUpdateOpenTask: () => ({ mutateAsync: state.updateOpenTask }),
+  // The card a conversation's New task puts in the box names its person.
+  useMemberDisplayNames: () => ({ nameFor: () => "" }),
 }));
 vi.mock("@repo/hooks/posting-page", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/posting-page")>()),
@@ -254,9 +256,7 @@ describe("New task and Edit on the phone", () => {
       await draw(<NewTaskScreen onClose={onClose} />);
       await pressRow(TASK_FORM_LABELS.due);
       expect(sheets()).toHaveLength(0);
-      const due = tree!.root.find(
-        (node) => node.type === WhenRow,
-      );
+      const due = tree!.root.find((node) => node.type === WhenRow);
       await act(async () => due.props.onDay("2026-12-18"));
       expect(screenText(tree!)).toContain(TASK_FORM_LABELS.clearDue);
     });

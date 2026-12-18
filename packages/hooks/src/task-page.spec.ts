@@ -1150,6 +1150,7 @@ describe("a task page's ⋯ (#7897)", () => {
     expect(taskPageMenuKeys({ ...none, markDoneForThem: true })).toEqual([
       "markDoneForThem",
       "copyLink",
+      "sendInChat",
     ]);
   });
 
@@ -1157,8 +1158,9 @@ describe("a task page's ⋯ (#7897)", () => {
     expect(taskPageMenuKeys({ ...none, start: true })).toEqual([
       "start",
       "copyLink",
+      "sendInChat",
     ]);
-    expect(taskPageMenuKeys(none)).toEqual(["copyLink"]);
+    expect(taskPageMenuKeys(none)).toEqual(["copyLink", "sendInChat"]);
   });
 
   it("gives an officer Duplicate and Copy link, then the deletes after a line", () => {
@@ -1171,12 +1173,14 @@ describe("a task page's ⋯ (#7897)", () => {
     expect(keys).toEqual([
       "duplicate",
       "copyLink",
+      "sendInChat",
       "delete",
       "deleteForEveryone",
     ]);
     expect(taskPageMenuEntries(keys, (key) => key)).toEqual([
       "duplicate",
       "copyLink",
+      "sendInChat",
       "separator",
       "delete",
       "deleteForEveryone",

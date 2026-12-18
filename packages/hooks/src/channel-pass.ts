@@ -10,7 +10,7 @@ import {
   type RawChatMessage,
 } from "@repo/chat-core/types";
 import type { MentionPick } from "@repo/validation";
-import { useForwardMessage, useSendMinutes } from "./use-chat";
+import { useForwardMessage } from "./use-chat";
 
 /** Sends one thing waiting above a composer, with its note. */
 export type ChannelPassSend = (
@@ -22,12 +22,12 @@ export type ChannelPassSend = (
 /**
  * Send for what waits above one conversation's composer and goes without
  * an outbox: a forwarded message (#6524, #7028;
- * `spec/behavior/chat/README.md` § Forward) or posted minutes (#7285,
- * `spec/behavior/meetings.md` § Sending minutes to a channel). One for web
- * and the phone; each app keeps only its own toast and what follows.
+ * `spec/behavior/chat/README.md` § Forward). Posted minutes go as a card
+ * waiting in the box instead (#8187, `sendComposerCard`). One for web and
+ * the phone; each app keeps only its own toast and what follows.
  *
- * Each send is made under one idempotency key per (message or minutes,
- * note) as written (`forwardSendKey`), so Send again after a lost answer
+ * Each send is made under one idempotency key per (message, note) as
+ * written (`forwardSendKey`), so Send again after a lost answer
  * finds the one already made rather than posting a second; the key is let
  * go once it lands, so the same thing sent again is a new one. The row the
  * server answers joins the conversation's timeline at once (the Realtime
@@ -36,13 +36,10 @@ export type ChannelPassSend = (
  */
 export function useChannelPass(channelId: string): {
   forward: ChannelPassSend;
-  sendMinutes: ChannelPassSend;
 } {
   const queryClient = useQueryClient();
   const forwardSend = useForwardMessage().mutateAsync;
-  const minutesSend = useSendMinutes().mutateAsync;
   const forwardKey = useRef<ForwardSendKey | null>(null);
-  const minutesKey = useRef<ForwardSendKey | null>(null);
 
   const land = useCallback(
     (row: RawChatMessage) => {
@@ -71,21 +68,5 @@ export function useChannelPass(channelId: string): {
     [forwardSend, channelId, land],
   );
 
-  const sendMinutes = useCallback<ChannelPassSend>(
-    async (meetingId, note, mentionPicks) => {
-      minutesKey.current = forwardSendKey(minutesKey.current, meetingId, note);
-      const row = await minutesSend({
-        meetingId,
-        channelId,
-        content: note,
-        mentionPicks,
-        clientMessageId: minutesKey.current.key,
-      });
-      minutesKey.current = null;
-      return land(row as unknown as RawChatMessage);
-    },
-    [minutesSend, channelId, land],
-  );
-
-  return { forward, sendMinutes };
+  return { forward };
 }

@@ -35,6 +35,7 @@ import {
   chatRecordKindForCommand,
   askChatHint,
   useFrappClient,
+  chatRecordKindForCard,
   withChatRecordRefresh,
 } from "@repo/hooks";
 import { getRealtimeClient } from "@/lib/realtime/supabase-realtime";
@@ -100,6 +101,10 @@ import {
 } from "@repo/chat-core/adapters";
 import type { OutgoingGif, ReplayRequest } from "@repo/chat-core/types";
 import {
+  sendComposerCard,
+  type ComposerCard,
+} from "@repo/chat-core/composer-card";
+import {
   dispatchSlashCommand,
   postHours,
   postEvent,
@@ -115,6 +120,7 @@ import {
   type EventInput,
   type HoursInput,
   type PointsAdjustmentInput,
+  type CardNote,
   type ResolveMember,
   type TaskInput,
 } from "@repo/chat-core/dispatch";
@@ -176,6 +182,15 @@ export interface UseChatChannelResult {
       onQueued?: () => void;
     },
   ) => Promise<void>;
+  /**
+   * The card waiting in the composer, with the words as its note (#8187):
+   * made now if the plus made it, posted if it already exists. Never
+   * rejects; read the answer as a form reads its post's.
+   */
+  sendCard: (
+    card: ComposerCard,
+    note: CardNote | null,
+  ) => ReturnType<typeof sendComposerCard>;
   /** A GIF from the picker, as its own message (#4631). */
   sendGif: (
     gif: OutgoingGif,
@@ -746,6 +761,31 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     [channelId, ctx],
   );
 
+  const sendCard = useCallback(
+    (card: ComposerCard, note: CardNote | null) => {
+      if (!channelId) {
+        return Promise.resolve({ ok: false as const, error: "" });
+      }
+      // A task or event made on Send refreshes its page, as the plus's
+      // forms did (#3912, #7090).
+      return withChatRecordRefresh(
+        queryClient,
+        chatRecordKindForCard(card),
+        () =>
+          sendComposerCard(ctx, channelId, card, note, (gif, caption) =>
+            sendMessage(ctx, {
+              channelId,
+              content: caption,
+              gif,
+              keepDraft: true,
+              mentionPicks: note?.mentionPicks ?? null,
+            }),
+          ),
+      );
+    },
+    [channelId, ctx, queryClient],
+  );
+
   const reactCb = useCallback(
     async (messageId: string, emoji: string, threadRootId?: string | null) => {
       if (!channelId) return;
@@ -1077,6 +1117,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     retryUnconfirmed,
     dispatchSlash,
     sendPoll,
+    sendCard,
     sendFindTime,
     scheduleFindTime: scheduleFindTimeCb,
     trackEventCard: trackEventCardCb,

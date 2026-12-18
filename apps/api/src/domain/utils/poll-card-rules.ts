@@ -37,6 +37,13 @@ export interface PollCard {
   closes_at: string | null;
   /** Present only on a poll that takes several choices. */
   choice_mode?: 'multi';
+  /**
+   * Whether the message's `content` is only the card's own line (#8187):
+   * `false` on a poll sent with the member's note, whose `content` is that
+   * note, not the question. Absent on a poll built before notes, whose
+   * `content` is its question (`cardNote` in `@repo/chat-core`).
+   */
+  content_is_label?: boolean;
 }
 
 /** The card as it is stored, or the reason it can't be. Text is trimmed. */
@@ -107,6 +114,11 @@ export function normalizePollCard(
       closes_at: closing.closesAt ?? null,
       // Only on a multi-choice card, as `buildPollMessage` builds it.
       ...(multi ? { choice_mode: 'multi' as const } : {}),
+      // Kept when the client said, so a reader can tell a note from the
+      // question; `content` itself is never compared with the question.
+      ...(typeof raw.content_is_label === 'boolean'
+        ? { content_is_label: raw.content_is_label }
+        : {}),
     },
   };
 }

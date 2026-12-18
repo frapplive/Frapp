@@ -18,6 +18,9 @@ export interface EventMenuEvent {
   id: string;
   name: string;
   start_time: string;
+  /** What Send in chat's card shows, where the caller has it (#8187). */
+  end_time?: string | null;
+  location?: string | null;
   parent_event_id?: string | null;
   recurrence_rule?: string | null;
   /** Who made it: they edit and delete it too (`eventGrantsFor`). */
@@ -42,7 +45,7 @@ export const EVENT_DELETE_SERIES_WORDS = {
  * An event's ⋯ as both apps hold it (#7897): the viewer's rows for this
  * event by `eventMenuKeys` (its maker gets Edit and Delete too,
  * `eventGrantsFor`), each made by the app's `make` with its symbol, Edit,
- * Duplicate and Copy link handed to the app's `moves`, and Delete asked
+ * Duplicate, Copy link and Send in chat handed to the app's `moves`, and Delete asked
  * first, a repeating event not yet begun which events
  * (`eventDeleteAsksWhich`). Web (`apps/web/frapp/events/event-menu.tsx`)
  * and the phone (`apps/mobile/frapp/events/event-menu.tsx`) draw the
@@ -69,7 +72,10 @@ export function useEventMenuModel<E>({
       onSelect: () => void;
     },
   ) => E;
-  moves: Record<"edit" | "duplicate" | "copyLink", (id: string) => void>;
+  moves: Record<"edit" | "duplicate" | "copyLink", (id: string) => void> & {
+    /** Send in chat: the app asks where, as Forward does (#8187). */
+    sendInChat: (event: EventMenuEvent) => void;
+  };
   remove: {
     isPending: boolean;
     mutate: (
@@ -96,7 +102,9 @@ export function useEventMenuModel<E>({
               event,
               series: eventDeleteAsksWhich(event, new Date()),
             })
-          : moves[key](event.id),
+          : key === "sendInChat"
+            ? moves.sendInChat(event)
+            : moves[key](event.id),
     });
 
   return {

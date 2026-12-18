@@ -137,7 +137,14 @@ export class FrappLinkService {
       const row = byId.get(id);
       if (!row) return removed(key);
       if (!visible.has(id)) return hidden(key);
-      return { key, state: 'ok', title: row.title, date: null, author: null };
+      return {
+        key,
+        state: 'ok',
+        title: row.title,
+        date: null,
+        author: null,
+        folder: row.folder,
+      };
     });
   }
 

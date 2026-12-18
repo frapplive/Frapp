@@ -382,7 +382,13 @@ describe("Schedule", () => {
     });
     expect(
       screen.getAllByRole("menuitem").map((row) => row.textContent?.trim()),
-    ).toEqual(["Edit event", "Duplicate", "Copy link", "Delete event"]);
+    ).toEqual([
+      "Edit event",
+      "Duplicate",
+      "Copy link",
+      "Send in chat",
+      "Delete event",
+    ]);
   });
 
   it("goes to Tasks from the overdue row", async () => {
@@ -516,7 +522,13 @@ describe("Month", () => {
     });
     expect(
       screen.getAllByRole("menuitem").map((row) => row.textContent?.trim()),
-    ).toEqual(["Edit event", "Duplicate", "Copy link", "Delete event"]);
+    ).toEqual([
+      "Edit event",
+      "Duplicate",
+      "Copy link",
+      "Send in chat",
+      "Delete event",
+    ]);
   });
 });
 
@@ -676,7 +688,7 @@ describe("Tasks (#7004)", () => {
     await userEvent.pointer({ keys: "[MouseRight]", target: link });
     expect(
       screen.getAllByRole("menuitem").map((row) => row.textContent?.trim()),
-    ).toEqual(["Mark done", "Start", "More time", "Copy link"]);
+    ).toEqual(["Mark done", "Start", "More time", "Copy link", "Send in chat"]);
     state.toasts = [];
     await userEvent.click(screen.getByRole("menuitem", { name: "Mark done" }));
     expect(state.markDone).toHaveBeenCalledWith(

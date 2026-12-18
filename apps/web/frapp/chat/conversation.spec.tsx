@@ -28,10 +28,6 @@ import {
   takeStagedForward,
 } from "@repo/chat-core/staged-forward";
 import {
-  stageMinutes,
-  takeStagedMinutes,
-} from "@repo/chat-core/staged-minutes";
-import {
   chatMessagesKey,
   normalizeRow,
   type ChatMessage,
@@ -64,11 +60,24 @@ import {
   FIRST_MESSAGE_WORDS,
   SLASH_WORDS,
   MESSAGE_MENU_WORDS,
-  MINUTES_CARD_WORDS,
+  minutesWebHref,
   MUTE_FOR_A_WHILE_LABEL,
   SIDE_PANE_WORDS,
   moreLabel,
+  COMPOSER_CARD_WORDS,
 } from "@repo/validation";
+import { forgetCreateDrafts } from "@repo/hooks/create-drafts";
+import {
+  sharedDocumentCard,
+  sharedTaskCard,
+} from "@repo/hooks/composer-form-cards";
+import { stageCard, takeStagedCard } from "@repo/chat-core/staged-card";
+import {
+  minutesComposerCard,
+  type ComposerCard,
+} from "@repo/chat-core/composer-card";
+import { PLUS_MENU_RECONNECT } from "@repo/chat-core/plus-menu";
+import { taskPagePath } from "../tasks/task-paths";
 import { closeAddress, consumeAddressParam } from "@/lib/address/address";
 import { resetChatDensityForTests } from "@/lib/chat/chat-density";
 import {
@@ -220,6 +229,7 @@ const page = vi.hoisted(() => ({
   toggleGif: vi.fn(),
   modules: {} as Record<string, boolean>,
   sendPoll: vi.fn(async () => ({ ok: true as const })),
+  sendCard: vi.fn(async () => ({ ok: true as const })),
   dispatchSlash: vi.fn(async (): Promise<DispatchResult> => ({ ok: true })),
   channels: [] as unknown[],
   timeline: null as null | {
@@ -238,9 +248,6 @@ const page = vi.hoisted(() => ({
     } | null;
   },
   forward: vi.fn<(input: Record<string, unknown>) => Promise<unknown>>(
-    async () => ({}),
-  ),
-  sendMinutes: vi.fn<(input: Record<string, unknown>) => Promise<unknown>>(
     async () => ({}),
   ),
   offline: false,
@@ -291,7 +298,6 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   // A forward's and minutes' Send go through `useChannelPass`
   // (`@repo/hooks/channel-pass`), which reads these from this module.
   useForwardMessage: () => ({ mutateAsync: page.forward }),
-  useSendMinutes: () => ({ mutateAsync: page.sendMinutes }),
   // The header's ⋯ is the row menu (`useChannelRowMenus`, #7899), whose
   // model and category rows read and write these inside `@repo/hooks`.
   useMarkChannelRead: () => ({ mutate: page.markRead }),
@@ -340,6 +346,16 @@ vi.mock("@repo/hooks/use-chat-background", async (importOriginal) => ({
   // A loading conversation's chapter default: not read here.
   useChapterChatBackgroundWhile: () => ({ data: undefined }),
   useChatBackground: () => ({ data: page.background }),
+}));
+// A document card's reach line (#8187) reads the API; set per test.
+const reach = vi.hoisted(() => ({
+  value: undefined as { members: number; cant_open: number } | undefined,
+}));
+vi.mock("@repo/hooks/use-documents", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-documents")>()),
+  useDocumentChannelReach: (documentId: string | null) => ({
+    data: documentId ? reach.value : undefined,
+  }),
 }));
 vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chapters")>()),
@@ -512,6 +528,7 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     flag: page.flag,
     removePreview: page.removePreview,
     sendPoll: page.sendPoll,
+    sendCard: page.sendCard,
     dispatchSlash: page.dispatchSlash,
     postEvent: vi.fn(async () => ({ ok: true })),
     postTask: vi.fn(async () => ({ ok: true })),
@@ -814,6 +831,8 @@ beforeEach(() => {
   page.eventPane = null;
   page.modules = {};
   page.sendPoll.mockClear();
+  page.sendCard.mockClear();
+  forgetCreateDrafts();
   page.params = new URLSearchParams();
   page.push = vi.fn();
   page.replace = vi.fn();
@@ -846,12 +865,11 @@ beforeEach(() => {
   }));
   page.channels = [];
   page.forward = vi.fn(async () => ({}));
-  page.sendMinutes = vi.fn(async () => ({}));
   page.offline = false;
   page.setQueryData = vi.fn();
   // Nothing waits from the spec before.
   takeStagedForward("none");
-  takeStagedMinutes("none");
+  takeStagedCard("none");
   document.cookie = "frapp_chat_members_hidden=0; Path=/";
   presence.isReady = true;
   presence.status = "online";
@@ -2229,7 +2247,7 @@ describe("the plus's forms and Close poll (#6450 step 3c, #6804)", () => {
     ]);
   });
 
-  it("opens a form from the plus in the pane beside, and posts there", async () => {
+  it("opens a form from the plus in the pane beside, whose poll waits in the box until Send (#8187)", async () => {
     const user = userEvent.setup();
     render(<Conversation channel={CHANNEL} />);
     const create = page.composer!.create as ComposerCreate;
@@ -2250,17 +2268,51 @@ describe("the plus's forms and Close poll (#6450 step 3c, #6804)", () => {
       "pizza",
     );
     await user.click(
-      within(form).getByRole("button", { name: CREATE_CARD_WORDS.createPoll }),
+      within(form).getByRole("button", {
+        name: COMPOSER_CARD_WORDS.addToMessage,
+      }),
     );
-    expect(page.sendPoll).toHaveBeenCalledWith(
-      "c1",
-      expect.objectContaining({ content: "wings or pizza" }),
-    );
+    // Nothing is made yet: the poll waits in the box as a card.
+    expect(page.sendPoll).not.toHaveBeenCalled();
     await waitFor(() =>
       expect(
         screen.queryByRole("region", { name: CREATE_CARD_WORDS.pollTitle }),
       ).toBeNull(),
     );
+    const waiting = page.composer!.target as {
+      kind: string;
+      card: { kind: string; face: { title: string } };
+    };
+    expect(waiting.kind).toBe("card");
+    expect(waiting.card.face.title).toBe("wings or pizza");
+
+    // Its pencil opens the same form again, filled in, as Edit poll.
+    const card = page.composer!.card as {
+      onEdit: () => void;
+      onSend: (note: string, picks: unknown[]) => Promise<void>;
+    };
+    act(() => card.onEdit());
+    const edit = await screen.findByRole("region", {
+      name: COMPOSER_CARD_WORDS.editTitle.poll,
+    });
+    expect(
+      within(edit).getByRole("textbox", { name: CREATE_CARD_WORDS.question }),
+    ).toHaveValue("wings or pizza");
+    expect((page.composer!.card as { editing: boolean }).editing).toBe(true);
+    // Update stays grey until something changes.
+    expect(
+      within(edit).getByRole("button", { name: COMPOSER_CARD_WORDS.update }),
+    ).toHaveAttribute("aria-disabled", "true");
+
+    // Send makes it, with the words as its note, and the box lets it go.
+    await act(async () => {
+      await (page.composer!.card as typeof card).onSend("Vote by Friday", []);
+    });
+    expect(page.sendCard).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "poll" }),
+      { content: "Vote by Friday", mentionPicks: [] },
+    );
+    expect(page.composer!.target).toBeNull();
   });
 });
 
@@ -2556,88 +2608,129 @@ describe("Forward is pick, then go (#6524)", () => {
   });
 });
 
-describe("minutes sent here from their event page (#7285)", () => {
-  const MINUTES = {
-    meetingId: "meeting-1",
-    name: "Chapter",
-    text: "Sunday, November 29 · Chapter meeting",
-  };
-  const target = () => page.composer!.target as Record<string, unknown> | null;
-  const send = (note: string, picks: unknown[] = []) =>
-    (
-      page.composer!.onSendMinutes as (
-        id: string,
-        note: string,
-        picks: unknown[],
-      ) => Promise<void>
-    )("meeting-1", note, picks);
+describe("a task, event or document sent here from its own menu (#8187)", () => {
+  const card = () =>
+    (page.composer!.target as { kind: string; card: ComposerCard } | null)
+      ?.card ?? null;
+  const controls = () =>
+    page.composer!.card as { warn: string | null; onEdit: () => void };
 
-  it("wait above the composer of the conversation they were sent to", () => {
-    stageMinutes("c1", MINUTES);
+  it("waits in the box of the conversation it was sent to, made already", () => {
+    stageCard(
+      "c1",
+      sharedDocumentCard({ id: "doc-1", name: "Bylaws", folder: "Exec" }),
+    );
     render(<Conversation channel={CHANNEL} />);
-    expect(target()).toEqual({ kind: "minutes", ...MINUTES });
-    expect(page.sendMinutes).not.toHaveBeenCalled();
+    expect(card()).toMatchObject({
+      kind: "document",
+      made: false,
+      recordId: "doc-1",
+      face: { title: "Bylaws", meta: "Exec" },
+    });
   });
 
-  it("are let go by any other conversation opening", () => {
-    stageMinutes("c2", MINUTES);
+  it("is let go by any other conversation opening", () => {
+    stageCard(
+      "c2",
+      sharedDocumentCard({ id: "doc-1", name: "Bylaws", folder: null }),
+    );
     render(<Conversation channel={CHANNEL} />);
-    expect(target()).toBeNull();
-    expect(takeStagedMinutes("c2")).toBeNull();
+    expect(card()).toBeNull();
+    expect(takeStagedCard("c2")).toBeNull();
   });
 
-  it("say so where the conversation that opens has no composer", () => {
-    stageMinutes("c1", MINUTES);
+  it("says so where the conversation that opens has no composer", () => {
+    stageCard(
+      "c1",
+      sharedDocumentCard({ id: "doc-1", name: "Bylaws", folder: null }),
+    );
     render(<Conversation channel={{ ...CHANNEL, is_read_only: true }} />);
     expect(page.toast).toHaveBeenCalledWith({
-      line: MINUTES_CARD_WORDS.unavailable,
+      line: COMPOSER_CARD_WORDS.unavailable,
     });
   });
 
-  it("Send posts the card here with the note and the people picked in it", async () => {
-    const row = { id: "n1", channel_id: "c1" };
-    page.sendMinutes = vi.fn(async () => row);
-    stageMinutes("c1", MINUTES);
-    render(<Conversation channel={CHANNEL} />);
-    const pick = { user_id: "u2", label: "Maya Kim" };
-    await send("minutes are up @Maya Kim", [pick]);
-    expect(page.sendMinutes).toHaveBeenCalledWith({
-      meetingId: "meeting-1",
-      channelId: "c1",
-      content: "minutes are up @Maya Kim",
-      mentionPicks: [pick],
-      clientMessageId: expect.any(String),
-    });
-    expect(page.setQueryData).toHaveBeenCalledWith(
-      chatMessagesKey("c1"),
-      expect.any(Function),
+  it("says how many here can't open a document, and nothing when all can", () => {
+    reach.value = { members: 30, cant_open: 2 };
+    stageCard(
+      "c1",
+      sharedDocumentCard({ id: "doc-1", name: "Bylaws", folder: null }),
     );
-    expect(page.toast).toHaveBeenCalledWith({
-      line: MINUTES_CARD_WORDS.sent,
-    });
-  });
-
-  it("sends again under one key after a lost answer, and a changed note under a new one", async () => {
-    page.sendMinutes = vi.fn(async () => {
-      throw new Error("no answer");
-    });
-    stageMinutes("c1", MINUTES);
+    const { unmount } = render(<Conversation channel={CHANNEL} />);
+    expect(controls().warn).toBe(COMPOSER_CARD_WORDS.cantOpen(2, 30));
+    unmount();
+    reach.value = { members: 30, cant_open: 0 };
     render(<Conversation channel={CHANNEL} />);
-    await expect(send("up")).rejects.toThrow();
-    await expect(send("up")).rejects.toThrow();
-    await expect(send("up now")).rejects.toThrow();
-    const keys = page.sendMinutes.mock.calls.map(
-      ([input]) => input.clientMessageId,
-    );
-    expect(keys[1]).toBe(keys[0]);
-    expect(keys[2]).not.toBe(keys[0]);
+    expect(controls().warn).toBeNull();
+    reach.value = undefined;
   });
 
-  it("are held while offline, with no outbox to wait in", () => {
+  it("opens the item's own page from its card, never a form", () => {
+    stageCard(
+      "c1",
+      sharedTaskCard(
+        {
+          id: "task-9",
+          title: "Sweep the porch",
+          dueAt: null,
+          dueDay: null,
+          proofKind: "none",
+          pointReward: 0,
+        },
+        null,
+        new Date(),
+      ),
+    );
+    render(<Conversation channel={CHANNEL} />);
+    act(() => controls().onEdit());
+    expect(page.push).toHaveBeenCalledWith(taskPagePath("task-9"));
+    expect(
+      screen.queryByRole("region", {
+        name: COMPOSER_CARD_WORDS.editTitle.task,
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("minutes sent here with Send in chat (#7285, #8187)", () => {
+  const MINUTES = {
+    id: "meeting-1",
+    event_name: "Chapter",
+    event_start_time: "2026-11-29T23:00:00Z",
+    content: { decisions: [{}, {}], action_items: [{}] },
+  };
+  const card = () =>
+    (page.composer!.target as { kind: string; card: ComposerCard } | null)
+      ?.card ?? null;
+
+  it("wait in the box as a card with their day and what they hold, not a strip", () => {
+    stageCard("c1", minutesComposerCard(MINUTES, "UTC"));
+    render(<Conversation channel={CHANNEL} />);
+    expect(card()).toMatchObject({
+      kind: "minutes",
+      made: false,
+      recordId: "meeting-1",
+      face: {
+        title: "Chapter",
+        meta: "Sunday, November 29 · 2 decisions · 1 task",
+        mark: "minutes",
+      },
+      send: { via: "minutes", meetingId: "meeting-1" },
+    });
+  });
+
+  it("open the minutes from their card", () => {
+    stageCard("c1", minutesComposerCard(MINUTES, "UTC"));
+    render(<Conversation channel={CHANNEL} />);
+    act(() => (page.composer!.card as { onEdit: () => void }).onEdit());
+    expect(page.push).toHaveBeenCalledWith(minutesWebHref("meeting-1"));
+  });
+
+  it("are held while offline, as any card that has no outbox", () => {
     page.offline = true;
-    stageMinutes("c1", MINUTES);
+    stageCard("c1", minutesComposerCard(MINUTES, "UTC"));
     render(<Conversation channel={CHANNEL} />);
-    expect(page.composer!.hold).toBe(MINUTES_CARD_WORDS.offline);
+    expect(page.composer!.hold).toBe(PLUS_MENU_RECONNECT);
   });
 });
 

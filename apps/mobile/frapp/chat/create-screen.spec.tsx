@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * The plus's New poll, New event and New task on the phone (#7037, #7090,
  * #7008): web's `CreatePane` (`apps/web/frapp/chat/create-pane.spec.tsx`)
  * as a pushed screen, in web's words. The poll commits in the floating
- * action bar; Event and Task are Calendar's forms.
+ * action bar; Event and Task are Calendar's forms. What a form makes waits
+ * in the conversation's box as a card until Send (#8187), and opens here
+ * again, filled, to change it.
  */
 const state = vi.hoisted(() => ({
   permissions: ["polls:create"] as string[],
@@ -73,6 +75,7 @@ vi.mock("@repo/hooks", () => ({
   useMemberDisplayNames: () => ({
     // Not in name order, so a list that skipped its sort would show it.
     byId: { u2: "Sam Ortiz", u1: "Alex Rivera" },
+    nameFor: (id: string) => ({ u2: "Sam Ortiz", u1: "Alex Rivera" })[id] ?? "",
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
@@ -152,19 +155,24 @@ vi.mock("@/frapp/ui/toast", async () => ({
 }));
 
 import { useRouter } from "expo-router";
-import { SIGNED_OUT_POST_COPY } from "@repo/chat-core/dispatch";
 import {
   forgetCreateDrafts,
   keepCreateDraft,
   keptCreateDraft,
+  keptWaitingCard,
 } from "@repo/hooks/create-drafts";
+import type { ComposerCard } from "@repo/chat-core/composer-card";
 import {
   EVENT_FORM_LABELS,
   EVENT_FORM_WORDS,
   eventFormNoCardLine,
 } from "@repo/chat-core/event-form";
 import { TASK_FORM_LABELS, TASK_FORM_WORDS } from "@repo/chat-core/task-form";
-import { CREATE_CARD_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
+import {
+  COMPOSER_CARD_WORDS,
+  CREATE_CARD_WORDS,
+  UNSAVED_CHANGES_WORDS,
+} from "@repo/validation";
 import { CreateScreen } from "@/frapp/chat/create-screen";
 import { channelPath } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -233,7 +241,7 @@ describe("New poll on the phone", () => {
     await type(CREATE_CARD_WORDS.option(1), "wings");
     await type(CREATE_CARD_WORDS.option(2), "pizza");
   };
-  const create_ = () => button(CREATE_CARD_WORDS.createPoll);
+  const create_ = () => button(COMPOSER_CARD_WORDS.addToMessage);
 
   it("opens on web's title, question and rows, in web's order", async () => {
     await draw();
@@ -261,11 +269,11 @@ describe("New poll on the phone", () => {
     expect(create_().props.accessibilityHint).toBe(
       CREATE_CARD_WORDS.needsOptions,
     );
-    await press(CREATE_CARD_WORDS.createPoll);
+    await press(COMPOSER_CARD_WORDS.addToMessage);
     expect(state.post).not.toHaveBeenCalled();
   });
 
-  it("posts the poll card web's form posts, and goes back to the conversation", async () => {
+  it("puts the poll in the box as a card and goes back: it posts on Send (#8187)", async () => {
     await draw();
     await fill();
     const toggle = tree!.root.find(
@@ -275,60 +283,68 @@ describe("New poll on the phone", () => {
     );
     await act(async () => toggle.props.onValueChange(true));
     expect(create_().props.accessibilityHint).toBeUndefined();
-    await press(CREATE_CARD_WORDS.createPoll);
-    expect(state.post).toHaveBeenCalledTimes(1);
-    const [ctx, channelId, sent] = state.post.mock.calls[0]!;
-    expect(ctx).toBe(state.ctx);
-    expect(channelId).toBe("c1");
-    expect(sent.content).toBe("wings or pizza");
-    expect(
-      sent.payload.options.map((option: { label: string }) => option.label),
-    ).toEqual(["wings", "pizza"]);
-    expect(sent.payload.choice_mode).toBe("multi");
-    // A day by default, as `/poll` closes.
-    const closes = new Date(sent.payload.closes_at).getTime() - Date.now();
-    expect(Math.round(closes / 3_600_000)).toBe(24);
+    await press(COMPOSER_CARD_WORDS.addToMessage);
+    // Nothing is made until Send: removing the card leaves nothing behind.
+    expect(state.post).not.toHaveBeenCalled();
+    const card = keptWaitingCard<ComposerCard>("u1", "c1")!;
+    expect(card.kind).toBe("poll");
+    expect(card.made).toBe(true);
+    expect(card.face.title).toBe("wings or pizza");
+    expect(card.face.options).toEqual(["wings", "pizza"]);
+    expect(card.face.multiple).toBe(true);
+    expect(card.send.via).toBe("poll");
     expect(useRouter().back).toHaveBeenCalledTimes(1);
+    // The card holds the draft now; the form keeps none of its own.
     expect(keptCreateDraft("u1", "c1", "poll")).toBeUndefined();
   });
 
-  it("says a posted poll this phone couldn't save until it is closed", async () => {
-    state.post.mockImplementation(async () => ({
-      ok: true,
-      warning: "Posted, but not saved on this phone.",
-    }));
+  it("opens a waiting poll as Edit poll, filled, with Update grey until a change", async () => {
     await draw();
     await fill();
-    await press(CREATE_CARD_WORDS.createPoll);
-    expect(state.toasts).toEqual([
-      { line: "Posted, but not saved on this phone.", lasting: true },
-    ]);
-  });
-
-  it("says why a poll didn't post and keeps it", async () => {
-    const cause = new Error("disk full");
-    state.post.mockImplementation(async () => ({
-      ok: false,
-      error: "Offline queue is full",
-      cause,
-    }));
+    await press(COMPOSER_CARD_WORDS.addToMessage);
+    act(() => tree?.unmount());
+    vi.mocked(useRouter().back).mockClear();
     await draw();
-    await fill();
-    await press(CREATE_CARD_WORDS.createPoll);
-    expect(screenText(tree!)).toContain("Offline queue is full");
-    // The cause goes to error reporting, as web's form sends it.
-    expect(state.captured).toEqual([cause]);
+    expect(screenText(tree!)).toContain(COMPOSER_CARD_WORDS.editTitle.poll);
+    expect(field(CREATE_CARD_WORDS.question).props.value).toBe(
+      "wings or pizza",
+    );
+    const update = () => button(COMPOSER_CARD_WORDS.update);
+    expect(update().props.accessibilityHint).toBe(
+      COMPOSER_CARD_WORDS.unchanged,
+    );
+    await press(COMPOSER_CARD_WORDS.update);
     expect(useRouter().back).not.toHaveBeenCalled();
-    expect(keptCreateDraft("u1", "c1", "poll")).toBeDefined();
+    await type(CREATE_CARD_WORDS.option(2), "tacos");
+    expect(update().props.accessibilityHint).toBeUndefined();
+    await press(COMPOSER_CARD_WORDS.update);
+    expect(useRouter().back).toHaveBeenCalledTimes(1);
+    const card = keptWaitingCard<ComposerCard>("u1", "c1")!;
+    expect(card.face.options).toEqual(["wings", "tacos"]);
+    expect(state.post).not.toHaveBeenCalled();
   });
 
-  it("says so when nobody is signed in to post it", async () => {
-    state.ctx = null;
+  it("keeps Edit poll's changes when it is left, and drops them with its X", async () => {
     await draw();
     await fill();
-    await press(CREATE_CARD_WORDS.createPoll);
-    expect(state.post).not.toHaveBeenCalled();
-    expect(screenText(tree!)).toContain(SIGNED_OUT_POST_COPY);
+    await press(COMPOSER_CARD_WORDS.addToMessage);
+    act(() => tree?.unmount());
+    await draw();
+    await type(CREATE_CARD_WORDS.option(2), "tacos");
+    // Swiped back: the changes wait for the card's next press.
+    act(() => tree?.unmount());
+    await draw();
+    expect(field(CREATE_CARD_WORDS.option(2)).props.value).toBe("tacos");
+    expect(
+      button(COMPOSER_CARD_WORDS.update).props.accessibilityHint,
+    ).toBeUndefined();
+    // The new form's own draft is untouched by them.
+    expect(keptCreateDraft("u1", "c1", "poll")).toBeUndefined();
+    await press(`Close ${COMPOSER_CARD_WORDS.editTitle.poll}`);
+    await press(UNSAVED_CHANGES_WORDS.discard);
+    act(() => tree?.unmount());
+    await draw();
+    expect(field(CREATE_CARD_WORDS.option(2)).props.value).toBe("pizza");
   });
 
   it("adds and removes options", async () => {
@@ -425,21 +441,6 @@ describe("New poll on the phone", () => {
     );
   });
 
-  it("doesn't go back when a post answers after the member left the form", async () => {
-    let answer: (value: { ok: true }) => void = () => undefined;
-    state.post.mockImplementation(
-      () => new Promise((resolve) => (answer = resolve)),
-    );
-    await draw();
-    await fill();
-    await press(CREATE_CARD_WORDS.createPoll);
-    // A swipe back while it is on its way: nothing is offered twice.
-    act(() => tree?.unmount());
-    expect(keptCreateDraft("u1", "c1", "poll")).toBeUndefined();
-    await act(async () => answer({ ok: true }));
-    expect(useRouter().back).not.toHaveBeenCalled();
-  });
-
   it("opens the conversation instead when a link reaches it with nothing under it", async () => {
     vi.mocked(useRouter().canGoBack).mockReturnValue(false);
     await draw();
@@ -452,7 +453,7 @@ describe("New poll on the phone", () => {
     await draw();
     await fill();
     expect(create_().props.accessibilityHint).toBe("Locked for your role");
-    await press(CREATE_CARD_WORDS.createPoll);
+    await press(COMPOSER_CARD_WORDS.addToMessage);
     expect(state.post).not.toHaveBeenCalled();
 
     act(() => tree?.unmount());
@@ -543,9 +544,9 @@ describe("the plus's Event on the phone", () => {
     act(() => ui.box.tree?.unmount());
     ui.box.tree = undefined;
   });
-  const create_ = () => ui.button(EVENT_FORM_LABELS.create);
+  const create_ = () => ui.button(COMPOSER_CARD_WORDS.addToMessage);
 
-  it("opens Calendar's New event, with Cancel and Create on top", async () => {
+  it("opens Calendar's New event, with Cancel and Add to message on top", async () => {
     await ui.draw();
     const text = screenText(ui.box.tree!);
     expect(text).toContain(EVENT_FORM_LABELS.newTitle);
@@ -553,22 +554,17 @@ describe("the plus's Event on the phone", () => {
     expect(create_().props.accessibilityHint).toBe(EVENT_FORM_WORDS.nameNeeded);
   });
 
-  it("posts its card through the conversation, and goes back to it", async () => {
+  it("puts its card in the box and goes back: it is made on Send (#8187)", async () => {
     await ui.draw();
     await ui.type(EVENT_FORM_LABELS.name, "Chapter dinner");
     expect(create_().props.accessibilityHint).toBeUndefined();
-    await ui.press(EVENT_FORM_LABELS.create);
-    expect(state.postEvent).toHaveBeenCalledTimes(1);
-    const [ctx, channelId, input] = state.postEvent.mock.calls[0]!;
-    expect(ctx).toBe(state.ctx);
-    expect(channelId).toBe("c1");
-    expect(input.name).toBe("Chapter dinner");
-    const length =
-      new Date(input.end_time).getTime() - new Date(input.start_time).getTime();
-    expect(length).toBe(3_600_000);
+    await ui.press(COMPOSER_CARD_WORDS.addToMessage);
+    expect(state.postEvent).not.toHaveBeenCalled();
     expect(state.createEvent).not.toHaveBeenCalled();
-    // The phone's calendar has no Realtime listener: the write refreshes it.
-    expect(state.refreshed).toEqual(["event"]);
+    const card = keptWaitingCard<ComposerCard>("u1", "c1")!;
+    expect(card.kind).toBe("event");
+    expect(card.face.title).toBe("Chapter dinner");
+    expect(card.send.via).toBe("event");
     expect(useRouter().back).toHaveBeenCalledTimes(1);
     expect(keptCreateDraft("u1", "c1", "event")).toBeUndefined();
   });
@@ -587,41 +583,12 @@ describe("the plus's Event on the phone", () => {
     expect(useRouter().back).toHaveBeenCalledTimes(1);
   });
 
-  it("closes and says so when the event was made but its answer was lost", async () => {
-    const lost = new Error("cache bookkeeping");
-    state.postEvent.mockImplementation(async () => {
-      throw lost;
-    });
-    await ui.draw();
-    await ui.type(EVENT_FORM_LABELS.name, "Chapter dinner");
-    await ui.press(EVENT_FORM_LABELS.create);
-    expect(useRouter().back).toHaveBeenCalledTimes(1);
-    // It stays until closed: missed, the event gets made twice.
-    expect(state.toasts).toEqual([
-      { line: CREATE_CARD_WORDS.eventUnconfirmed, lasting: true },
-    ]);
-    expect(state.captured).toEqual([lost]);
-  });
-
-  it("says why an event wasn't made and keeps it", async () => {
-    state.postEvent.mockImplementation(async () => ({
-      ok: false,
-      error: "Events are turned off",
-    }));
-    await ui.draw();
-    await ui.type(EVENT_FORM_LABELS.name, "Chapter dinner");
-    await ui.press(EVENT_FORM_LABELS.create);
-    expect(screenText(ui.box.tree!)).toContain("Events are turned off");
-    expect(useRouter().back).not.toHaveBeenCalled();
-    expect(keptCreateDraft("u1", "c1", "event")).toBeDefined();
-  });
-
   it("is held by the plan, the connection and the role, as the plus is", async () => {
     state.paidHold = "Payment past due";
     await ui.draw();
     await ui.type(EVENT_FORM_LABELS.name, "Chapter dinner");
     expect(create_().props.accessibilityHint).toBe("Payment past due");
-    await ui.press(EVENT_FORM_LABELS.create);
+    await ui.press(COMPOSER_CARD_WORDS.addToMessage);
     expect(state.postEvent).not.toHaveBeenCalled();
 
     act(() => ui.box.tree?.unmount());
@@ -649,25 +616,47 @@ describe("the plus's Task on the phone", () => {
     act(() => ui.box.tree?.unmount());
     ui.box.tree = undefined;
   });
-  const give = () => ui.button(TASK_FORM_LABELS.give);
 
-  it("needs a name and someone it's for, then posts one person's card", async () => {
+  it("needs a name and someone it's for, then puts one person's card in the box", async () => {
     await ui.draw();
     expect(screenText(ui.box.tree!)).toContain(TASK_FORM_LABELS.newTitle);
-    expect(give().props.accessibilityHint).toBe(TASK_FORM_WORDS.needsTitle);
+    const add = () => ui.button(COMPOSER_CARD_WORDS.addToMessage);
+    expect(add().props.accessibilityHint).toBe(TASK_FORM_WORDS.needsTitle);
     await ui.type(TASK_FORM_LABELS.name, "Book the venue");
-    expect(give().props.accessibilityHint).toBe(TASK_FORM_WORDS.needsPeople);
+    expect(add().props.accessibilityHint).toBe(TASK_FORM_WORDS.needsPeople);
     await ui.pressRow(TASK_FORM_LABELS.people);
     await ui.press("Sam Ortiz");
-    expect(give().props.accessibilityHint).toBeUndefined();
-    await ui.press(TASK_FORM_LABELS.give);
-    expect(state.postTask).toHaveBeenCalledWith(state.ctx, "c1", {
-      title: "Book the venue",
-      assignee_id: "u2",
-    });
-    // As web posts it: the task board is refreshed too.
-    expect(state.refreshed).toEqual(["task"]);
+    expect(add().props.accessibilityHint).toBeUndefined();
+    await ui.press(COMPOSER_CARD_WORDS.addToMessage);
+    expect(state.postTask).not.toHaveBeenCalled();
+    const card = keptWaitingCard<ComposerCard>("u1", "c1")!;
+    expect(card.kind).toBe("task");
+    expect(card.face.title).toBe("Book the venue");
+    expect(card.send.via).toBe("task");
+    expect(card.face.meta).toContain("Sam Ortiz");
     expect(useRouter().back).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives Edit task's second person a copy each at once, and takes the card out (#8187)", async () => {
+    await ui.draw();
+    await ui.type(TASK_FORM_LABELS.name, "Book the venue");
+    await ui.pressRow(TASK_FORM_LABELS.people);
+    await ui.press("Sam Ortiz");
+    await ui.press(COMPOSER_CARD_WORDS.addToMessage);
+    expect(keptWaitingCard("u1", "c1")).toBeDefined();
+    act(() => ui.box.tree?.unmount());
+    await ui.draw();
+    expect(screenText(ui.box.tree!)).toContain(
+      COMPOSER_CARD_WORDS.editTitle.task,
+    );
+    await ui.pressRow(TASK_FORM_LABELS.people);
+    await ui.press("Alex Rivera");
+    // No longer one person's card: the button says what it does now.
+    expect(() => ui.button(COMPOSER_CARD_WORDS.update)).toThrow();
+    await ui.press(TASK_FORM_LABELS.give);
+    expect(state.createTask).toHaveBeenCalledTimes(1);
+    // Nothing is left in the box to give Sam a second one on Send.
+    expect(keptWaitingCard("u1", "c1")).toBeUndefined();
   });
 
   it("gives several people a copy each, without a card, and says so", async () => {
@@ -689,22 +678,8 @@ describe("the plus's Task on the phone", () => {
     state.offline = true;
     await ui.draw();
     await ui.type(TASK_FORM_LABELS.name, "Book the venue");
-    expect(give().props.accessibilityHint).toBe("Reconnect first");
-  });
-
-  it("closes and says so when the task's answer was lost", async () => {
-    state.postTask.mockImplementation(async () => ({
-      ok: true,
-      unconfirmed: true,
-    }));
-    await ui.draw();
-    await ui.type(TASK_FORM_LABELS.name, "Book the venue");
-    await ui.pressRow(TASK_FORM_LABELS.people);
-    await ui.press("Alex Rivera");
-    await ui.press(TASK_FORM_LABELS.give);
-    expect(state.toasts).toEqual([
-      { line: CREATE_CARD_WORDS.taskUnconfirmed, lasting: true },
-    ]);
-    expect(useRouter().back).toHaveBeenCalledTimes(1);
+    expect(
+      ui.button(COMPOSER_CARD_WORDS.addToMessage).props.accessibilityHint,
+    ).toBe("Reconnect first");
   });
 });

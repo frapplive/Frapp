@@ -16,6 +16,7 @@ import {
   ValidateNested,
   IsNotEmpty,
 } from 'class-validator';
+import { ChatCardNoteDto, MentionPickDto } from './chat.dto';
 import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -45,6 +46,8 @@ import {
   type EventAttendancePicks,
   EVENT_TIMINGS,
   type EventTiming,
+  CHAT_MESSAGE_CONTENT_MAX_LENGTH,
+  MAX_MENTION_PICKS,
 } from '@repo/validation';
 import { IsRepeatRule } from '../decorators/is-repeat-rule.decorator';
 import type { Event } from '#domain/entities/event.entity';
@@ -545,6 +548,29 @@ export class CreateEventDto {
   @IsOptional()
   @IsUUID()
   client_message_id?: string;
+
+  @ApiPropertyOptional({
+    minLength: 0,
+    maxLength: CHAT_MESSAGE_CONTENT_MAX_LENGTH,
+    description:
+      'The note the member typed to go with the event card (#8187), posted as the card message’s text with `content_is_label: false` in its payload. Empty or left out, the text is the card’s own line and the payload says `content_is_label: true`. Only with `channel_id`: sent without it is a 400. Its @mentions reach people as a message’s do.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(CHAT_MESSAGE_CONTENT_MAX_LENGTH)
+  content?: string;
+
+  @ApiPropertyOptional({
+    type: [MentionPickDto],
+    description:
+      'The members the `@` picker wrote into `content`. Only with `channel_id`: sent without it is a 400.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_MENTION_PICKS)
+  @ValidateNested({ each: true })
+  @Type(() => MentionPickDto)
+  mention_picks?: MentionPickDto[];
 }
 
 /** `Event.attendance_picks`: Who's coming as picked, tiers included. */
@@ -1203,4 +1229,35 @@ export class ChannelMeetingDto {
       "The earliest event that hasn't ended, among those that show in the channel and that the caller can read.",
   })
   event: EventResponseDto;
+}
+
+/**
+ * Post an existing event's card into a chat channel (#8187): the composer's
+ * card for an event the member can already read, as a task's share
+ * (`ShareTaskToChatDto`).
+ */
+export class ShareEventToChatDto extends ChatCardNoteDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'The channel to post the card in.',
+  })
+  @IsUUID()
+  channel_id: string;
+
+  @ApiProperty({
+    format: 'uuid',
+    description:
+      'Client-generated idempotency key, reconciling the optimistic placeholder: a retry with the same key in the same channel posts nothing new.',
+  })
+  @IsUUID()
+  client_message_id: string;
+}
+
+/** Whether the shared event's card posted. */
+export class ShareEventToChatResponseDto {
+  @ApiProperty({
+    description:
+      'True once the card is in the channel. The route answers 4xx instead of `false` when it could not post.',
+  })
+  card_posted: boolean;
 }

@@ -94,6 +94,24 @@ describe("minutesMenuKeys (#7897 row 11)", () => {
     ).toEqual(["copyLink"]);
   });
 
+  it("puts Send in chat beside Copy link on posted minutes only (#8187)", () => {
+    const reader = { ...PAST, can_edit: false, can_delete: false };
+    const options = { view: "event" as const, canEditEvents: false, now: NOW };
+    expect(minutesMenuKeys({ ...reader, status: "posted" }, options)).toEqual([
+      "copyLink",
+      "sendInChat",
+      "transcript",
+    ]);
+    expect(minutesMenuKeys({ ...reader, status: "draft" }, options)).toEqual([
+      "copyLink",
+      "transcript",
+    ]);
+    expect(minutesMenuLabel("sendInChat", "editor")).toBe("Send in chat");
+    expect(minutesMenuLabel("sendInChat", "event")).toBe(
+      "Send minutes in chat",
+    );
+  });
+
   it("names the minutes' link beside the event's on the event page", () => {
     expect(minutesMenuLabel("copyLink", "event")).toBe("Copy minutes link");
     expect(minutesMenuLabel("copyLink", "editor")).toBe("Copy link");

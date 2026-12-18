@@ -3197,6 +3197,70 @@ describe('TaskService', () => {
         expect(mockChatService.sendMessage).not.toHaveBeenCalled();
       });
 
+      describe('the note sent with the card (#8187)', () => {
+        const named = () => {
+          mockMemberRepo.findByUserAndChapter.mockResolvedValue(baseMember);
+          mockTaskRepo.create.mockResolvedValue(baseTask);
+          mockUserRepo.findByIds.mockResolvedValue([
+            { id: 'admin-1', display_name: 'Admin Alice' } as User,
+            { id: 'user-1', display_name: 'Member Bob' } as User,
+          ]);
+        };
+        const picks = [{ user_id: 'user-1', label: 'Member Bob' }];
+
+        it('posts the note as the text, with content_is_label false and its picks', async () => {
+          named();
+          await service.create({
+            ...chatInput,
+            content: '@Member Bob this one is yours',
+            mention_picks: picks,
+          });
+          expect(mockChatService.sendMessage).toHaveBeenCalledWith(
+            expect.objectContaining({
+              kind: 'task',
+              content: '@Member Bob this one is yours',
+              mention_picks: picks,
+              payload: expect.objectContaining({
+                task_id: 'task-1',
+                content_is_label: false,
+              }),
+            }),
+          );
+        });
+
+        it('keeps the card’s line, marked as the label, with no note (and drops stray picks)', async () => {
+          named();
+          await service.create({
+            ...chatInput,
+            content: '  ',
+            mention_picks: picks,
+          });
+          expect(mockChatService.sendMessage).toHaveBeenCalledWith(
+            expect.objectContaining({
+              content: 'Assigned "Test Task" to Member Bob (due 2099-03-15)',
+              mention_picks: null,
+              payload: expect.objectContaining({ content_is_label: true }),
+            }),
+          );
+        });
+
+        it('refuses a note with no channel, before anything is written', async () => {
+          for (const extra of [{ content: 'hi' }, { mention_picks: picks }]) {
+            await expect(
+              service.create({
+                chapter_id: 'ch-1',
+                title: 'Test Task',
+                assignee_id: 'user-1',
+                created_by: 'admin-1',
+                due_date: '2099-03-15',
+                ...extra,
+              }),
+            ).rejects.toThrow('content and mention_picks go with channel_id');
+          }
+          expect(mockTaskRepo.create).not.toHaveBeenCalled();
+        });
+      });
+
       it('omits card_posted when only one half of the chat context is given', async () => {
         mockMemberRepo.findByUserAndChapter.mockResolvedValue(baseMember);
         mockTaskRepo.create.mockResolvedValue(baseTask);
@@ -3244,7 +3308,34 @@ describe('TaskService', () => {
             assigner_name: 'Admin Alice',
             assignee_name: 'Member Bob',
             status: 'COMPLETED',
+            content_is_label: true,
           }),
+        }),
+      );
+    });
+
+    it('sends the linker’s note as the text, with content_is_label false (#8187)', async () => {
+      mockUserRepo.findByIds.mockResolvedValue([
+        { id: 'admin-1', display_name: 'Admin Alice' } as User,
+        { id: 'user-1', display_name: 'Member Bob' } as User,
+      ]);
+      const picks = [{ user_id: 'user-1', label: 'Member Bob' }];
+
+      await service.shareToChat(baseTask as never, {
+        chapter_id: 'ch-1',
+        channel_id: 'channel-1',
+        sender_id: 'user-9',
+        client_message_id: 'cmid-9',
+        content: 'Still open, @Member Bob?',
+        mention_picks: picks,
+      });
+
+      expect(mockChatService.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          content: 'Still open, @Member Bob?',
+          mention_picks: picks,
+          client_message_id: 'cmid-9',
+          payload: expect.objectContaining({ content_is_label: false }),
         }),
       );
     });

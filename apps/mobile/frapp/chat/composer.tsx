@@ -45,7 +45,6 @@ import {
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   COMPOSER_WORDS,
   CREATE_CARD_WORDS,
-  MINUTES_CARD_WORDS,
   recordTokensAsLabels,
   tooLongRefusal,
   type AskAccess,
@@ -53,6 +52,7 @@ import {
   type MentionPick,
   type MentionRolePick,
   type RecordMentionPick,
+  COMPOSER_CARD_WORDS,
 } from "@repo/validation";
 import {
   color,
@@ -93,9 +93,14 @@ import {
 } from "./composer-dictation";
 import { GifPicker } from "./gif-picker";
 import { MentionList } from "./mention-list";
-import { minutesSendFailureBody } from "@repo/hooks/minutes-send";
 import { SendLaterSheets, type SendLaterStep } from "./send-later";
 import { ComposerUploads } from "./composer-uploads";
+import { WaitingCard } from "./composer-card";
+import {
+  composerCardKey,
+  composerCardFailure,
+  composerCardThing,
+} from "@repo/chat-core/composer-card";
 import { type ComposerMentions, useMentionList } from "./use-mention-list";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 
@@ -188,12 +193,6 @@ export type ComposerSend = {
  * its way the field and the remove wait for the answer; one that fails
  * stays, with why under the strip.
  *
- * Posted minutes sent here from the event page (#7285) wait in the same
- * strip, named "Minutes", the meeting's name and the card's line, and go as
- * a forward does: with or without a note, words only, the field and the
- * remove waiting while they are on their way, and why under the strip if
- * they don't go.
- *
  * A reply or an edit picked from a message's sheet (#6990) waits in the
  * same strip, in web's words. A reply's Send carries it. An edit fills the
  * field with the message's words, each `+` link shown as its label, while
@@ -213,8 +212,8 @@ export type ComposerSend = {
  * One row at rest, two while writing (#7627, Paul's shape C of
  * 2026-12-10, after Slack's phone composer): the field on top and, under
  * it, the plus at the start and the camera, the mic and Send at the end.
- * The model decides the shape (focus, more than one line, a reply, edit,
- * forward or minutes over the field, or photos waiting in the box); the
+ * The model decides the shape (focus, more than one line, a reply, edit or
+ * forward over the field, or photos or a card waiting in the box); the
  * field keeps its place in one keyed row that wraps, so it never remounts and keeps its focus as the box changes. The
  * change animates unless the member asked their phone for less motion; the
  * timeline is inverted, so a taller box lifts it from the foot and the
@@ -247,6 +246,16 @@ export type ComposerSend = {
  * A role picked from the `@` list is held by its saved id (#7614) and goes
  * with the send, the edit and a scheduled message as a role pick.
  */
+/** What the box needs for the card waiting in it (#8187). */
+export type ComposerCardControls = {
+  /** A document's "2 of 30 here can't open this". */
+  warn?: string | null;
+  onEdit: () => void;
+  onRemove: () => void;
+  /** Sends the card with the words as its note. Rejects to keep both. */
+  onSend: (note: string, mentionPicks: MentionPick[]) => Promise<void>;
+};
+
 export function Composer({
   placeholder,
   draft,
@@ -265,12 +274,12 @@ export function Composer({
   target = null,
   onCancelTarget,
   onForward,
-  onSendMinutes,
   onSaveEdit,
   dictation = null,
   ask = null,
   askPost = null,
   sendLater = null,
+  card = null,
 }: {
   /** "Message # Brothers". */
   placeholder: string;
@@ -317,15 +326,6 @@ export function Composer({
     mentionPicks: MentionPick[],
   ) => Promise<void>;
   /**
-   * Sends `target`'s minutes here as a card with the note written under
-   * them, which may be empty. A rejection keeps both waiting, with why.
-   */
-  onSendMinutes?: (
-    meetingId: string,
-    note: string,
-    mentionPicks: MentionPick[],
-  ) => Promise<void>;
-  /**
    * Saves the change to `target`'s message, with the people picked while
    * editing. A rejection keeps the edit open, with why.
    */
@@ -343,14 +343,25 @@ export function Composer({
   askPost?: AskPostInComposer | null;
   /** Send later, where the member may schedule here. */
   sendLater?: ComposerSendLater | null;
+  /**
+   * The card waiting in the box (`target` "card", #8187): the pencil, the
+   * X, a document's reach line, and its Send, which rejects to keep the
+   * card and the words.
+   */
+  card?: ComposerCardControls | null;
 }) {
   const field = useRef<TextInput>(null);
   const forwarding = target?.kind === "forward" ? target : null;
-  const minutes = target?.kind === "minutes" ? target : null;
-  // A forward and minutes go the same way: a note, or none, and no outbox.
-  const passing = forwarding ?? minutes;
+  // A forward goes with a note, or none, and no outbox.
+  const passing = forwarding;
   const editing = target?.kind === "edit" ? target : null;
   const answer = target?.kind === "ask" ? target : null;
+  const cardWaiting = target?.kind === "card" ? target.card : null;
+  // The words go as a note with what waits: never a question for Frapp.
+  const noting = passing !== null || cardWaiting !== null;
+  // Why the card didn't go, in red over the box with Retry (#8187).
+  const [cardFailed, setCardFailed] = useState<string | null>(null);
+  if (!cardWaiting && cardFailed) setCardFailed(null);
   const askNames = mentions?.spacedNames ?? NO_NAMES;
   // Why a forward didn't go or an edit didn't save, said until the words
   // change or it is given up; kept with the message it is about, so the
@@ -379,7 +390,6 @@ export function Composer({
   // aren't emptied with the note. The field waits even if a reply or an
   // edit takes the strip meanwhile: the words in it are the note.
   const [sending, setSending] = useState<"forward" | "edit" | null>(null);
-  // Minutes on their way count as a forward's: the note goes with them.
   const forwardOut =
     sending === "forward" || Boolean(answer && askPost?.posting);
   // What waits now, for an answer to read: another message can be picked
@@ -505,6 +515,7 @@ export function Composer({
     ? plusCreateRows(create.context, {
         replying: target?.kind === "reply",
         photosStaged: staged.length,
+        cardWaiting: cardWaiting ? composerCardThing(cardWaiting) : null,
       })
     : [];
   const gif = attach?.gif ?? null;
@@ -514,6 +525,9 @@ export function Composer({
     uploading: staged.some((photo) => photo.status === "uploading"),
     failed: staged.filter((photo) => photo.status === "failed").length,
     target: target?.kind ?? null,
+    // The phone's form is a screen over the conversation, so the box is
+    // never seen while its card is being edited.
+    cardEditing: false,
     hold,
     needs,
     needsSaid,
@@ -528,7 +542,7 @@ export function Composer({
     warned: Boolean(answer && askPost?.warned),
     held: heldLine,
     said,
-    error,
+    error: error ?? cardFailed,
     dragging: false,
     adds: {
       photos: Boolean(attach?.pickPhotos),
@@ -553,6 +567,8 @@ export function Composer({
   });
   const photos = model.wordsOnly ? [] : staged;
   const createRows = model.adds ? formRows : [];
+  const gifAdds =
+    model.addsCards || (model.adds && cardWaiting?.kind === "gif");
   // A picker that closed because GIFs went away doesn't come back on its
   // own when they return.
   if ((!model.adds || !gif) && pickingGif) setPickingGif(false);
@@ -653,7 +669,7 @@ export function Composer({
       // held with where to ask from a thread's reply. Each refusal keeps the
       // words and says what to change.
       const of = targetKey ?? "";
-      if (ask.send && !passing) {
+      if (ask.send && !noting) {
         const reading = readChannelAsk({
           text,
           names: askNames,
@@ -677,12 +693,12 @@ export function Composer({
         }
       } else {
         // Nowhere to draw an answer: a thread's reply, New message, or the
-        // note carried with a forward or minutes, which everyone sees.
+        // note carried with a forward or a card, which everyone sees.
         const refusal = askElsewhereRefusal(
           text,
           askNames,
           ask.access,
-          passing ? "note" : (ask.where ?? "reply"),
+          noting ? "note" : (ask.where ?? "reply"),
         );
         if (refusal) {
           setHeld({ of, line: refusal });
@@ -690,21 +706,37 @@ export function Composer({
         }
       }
     }
+    if (cardWaiting) {
+      if (!card) return;
+      const of = composerTargetKey({ kind: "card", card: cardWaiting });
+      const note = list.bodyFor(shown);
+      if (apiTextLength(note) > CHAT_MESSAGE_CONTENT_MAX_LENGTH) {
+        setHeld({
+          of,
+          line: tooLongRefusal("your message", CHAT_MESSAGE_CONTENT_MAX_LENGTH),
+        });
+        return;
+      }
+      setHeld(null);
+      setSaid(null);
+      setCardFailed(null);
+      setSending("forward");
+      void card
+        .onSend(note, list.picksFor(shown))
+        .then(() => {
+          // The card and its note went together; the host lets the card go.
+          refreshTaskMentions(note);
+          onDraft("");
+          list.clearPicks();
+        })
+        // Both stay, with why, and nothing was made (#8187).
+        .catch((error: unknown) => setCardFailed(composerCardFailure(error)))
+        .finally(() => setSending(null));
+      return;
+    }
     if (passing) {
-      const go =
-        passing.kind === "forward"
-          ? onForward && {
-              id: passing.messageId,
-              run: onForward,
-              failure: forwardFailureBody,
-            }
-          : onSendMinutes && {
-              id: passing.meetingId,
-              run: onSendMinutes,
-              failure: minutesSendFailureBody,
-            };
-      if (!go) return;
-      const { id } = go;
+      if (!onForward) return;
+      const id = passing.messageId;
       const of = `${passing.kind}:${id}`;
       const note = list.bodyFor(shown);
       // Said here, in the API's own words for a field past its limit: its
@@ -718,8 +750,7 @@ export function Composer({
       }
       setHeld(null);
       setSending("forward");
-      void go
-        .run(id, note, list.picksFor(shown))
+      void onForward(id, note, list.picksFor(shown))
         .then(() => {
           refreshTaskMentions(note);
           // The note went with it. The strip goes only if it still holds
@@ -729,7 +760,9 @@ export function Composer({
           if (waitingId.current === of) onCancelTarget?.();
         })
         // Still waiting, with why it didn't go, in the picker's own words.
-        .catch((error: unknown) => setHeld({ of, line: go.failure(error) }))
+        .catch((error: unknown) =>
+          setHeld({ of, line: forwardFailureBody(error) }),
+        )
         .finally(() => setSending(null));
       return;
     }
@@ -761,7 +794,7 @@ export function Composer({
   }, [phase]);
 
   // Send later, for a new message or a reply once there is something to
-  // send: never an edit, a forward, minutes or an answer to post.
+  // send: never an edit, a forward, a card or an answer to post.
   const laterShown =
     sendLater !== null &&
     !dictating &&
@@ -850,8 +883,15 @@ export function Composer({
                 {
                   label: COMPOSER_WORDS.photo,
                   icon: "photo" as const,
-                  detail: attach.photoOff ?? undefined,
-                  disabled: attach.photoOff !== null,
+                  // One card per message, never with photos (#8187).
+                  detail:
+                    attach.photoOff ??
+                    (cardWaiting
+                      ? COMPOSER_CARD_WORDS.sendFirst(
+                          composerCardThing(cardWaiting),
+                        )
+                      : undefined),
+                  disabled: attach.photoOff !== null || !model.addsPhotos,
                   onSelect: pickPhotos,
                 },
               ]
@@ -861,8 +901,16 @@ export function Composer({
                 {
                   label: COMPOSER_WORDS.gif,
                   icon: "gif" as const,
-                  detail: gif.off ?? undefined,
-                  disabled: gif.off !== null,
+                  detail:
+                    gif.off ??
+                    (cardWaiting && !gifAdds
+                      ? COMPOSER_CARD_WORDS.sendFirst(
+                          composerCardThing(cardWaiting),
+                        )
+                      : undefined),
+                  // Another GIF replaces a waiting GIF; any other card
+                  // holds it.
+                  disabled: gif.off !== null || !gifAdds,
                   onSelect: () => setPickingGif(true),
                 },
               ]
@@ -974,7 +1022,7 @@ export function Composer({
               model.shape === "stacked" && styles.fieldStacked,
             ]}
           >
-            {placeholder}
+            {cardWaiting ? COMPOSER_CARD_WORDS.placeholder : placeholder}
           </Text>
         ) : null}
         <TextInput
@@ -1103,6 +1151,26 @@ export function Composer({
   // The photos waiting sit at the top of the box, over the words (#8179),
   // in their own keyed row, so the words row never remounts as they come
   // and go.
+  const waitingCard =
+    model.card && cardWaiting ? (
+      <WaitingCard
+        key="card"
+        card={cardWaiting}
+        popKey={composerCardKey(cardWaiting)}
+        sending={sending === "forward"}
+        // As on web, the words field is ready for its message.
+        onLand={() => field.current?.focus()}
+        warn={card?.warn ?? null}
+        onEdit={() =>
+          // Change GIF picks another in place of this one.
+          cardWaiting.kind === "gif" ? setPickingGif(true) : card?.onEdit()
+        }
+        onRemove={() => {
+          setCardFailed(null);
+          card?.onRemove();
+        }}
+      />
+    ) : null;
   const uploads =
     model.uploads && attach ? (
       <ComposerUploads
@@ -1116,6 +1184,7 @@ export function Composer({
     // Always a list, so the top row is the same element in both shapes.
     if (model.rows === null) {
       return [
+        waitingCard,
         uploads,
         <View key="top" style={styles.row} testID="composer-row">
           {model.box.map((part) => boxParts[part])}
@@ -1126,6 +1195,7 @@ export function Composer({
     const lead = tools[0] === "plus" || tools[0] === "cancel" ? 1 : 0;
     const level = tools.includes("level");
     return [
+      waitingCard,
       uploads,
       <View key="top" style={styles.row} testID="composer-row">
         {model.rows.words.map((part) => boxParts[part])}
@@ -1149,115 +1219,113 @@ export function Composer({
         accessibilityRole="alert"
         style={styles.error}
       >
-        {error}
+        {error ?? cardFailed}
+        {cardFailed && !error ? (
+          <Text accessibilityRole="button" onPress={send} style={styles.retry}>
+            {"  "}
+            {COMPOSER_CARD_WORDS.retry}
+          </Text>
+        ) : null}
       </Text>
     ),
-    target: target ? (
-      <View key="target" style={styles.target} testID="composer-target">
-        <View style={styles.targetWords}>
-          {/* A reply's author as its quote will draw them (#8205): their
+    target:
+      target && target.kind !== "card" ? (
+        <View key="target" style={styles.target} testID="composer-target">
+          <View style={styles.targetWords}>
+            {/* A reply's author as its quote will draw them (#8205): their
               small face, and their name in their role's colour. */}
-          {target.kind === "reply" && target.author ? (
-            <View style={styles.targetAuthor}>
-              <Text style={styles.targetTitle}>
-                {COMPOSER_WORDS.replyingTo}
-              </Text>
-              <Face
-                size="tiny"
-                name={target.name}
-                src={target.author.src}
-                tint={target.author.tint}
-              />
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.targetName,
-                  styles.targetAuthorName,
-                  target.author.roleColor
-                    ? { color: target.author.roleColor }
-                    : null,
-                ]}
-              >
-                {emojiText(target.name, "meta")}
-              </Text>
-            </View>
-          ) : (
-            <Text numberOfLines={1} style={styles.targetTitle}>
-              {target.kind === "edit" ? (
-                COMPOSER_WORDS.editing
-              ) : target.kind === "ask" ? (
-                <>
-                  {`${ASK_MENTION_NAME} · `}
-                  <Text style={styles.targetName}>{target.question}</Text>
-                </>
-              ) : target.kind === "minutes" ? (
-                <>
-                  {`${MINUTES_CARD_WORDS.type} · `}
-                  <Text style={styles.targetName}>
-                    {emojiText(target.name, "meta")}
-                  </Text>
-                </>
-              ) : target.name === null ? (
-                COMPOSER_WORDS.forwarding
-              ) : (
-                <>
-                  {target.kind === "reply"
-                    ? COMPOSER_WORDS.replyingTo
-                    : COMPOSER_WORDS.forwardingFrom}{" "}
-                  <Text style={styles.targetName}>
-                    {emojiText(target.name, "meta")}
-                  </Text>
-                </>
-              )}
-            </Text>
-          )}
-          {target.kind !== "edit" ? (
-            <Text numberOfLines={1} style={styles.targetLine}>
-              {emojiText(target.text, "meta")}
-            </Text>
-          ) : null}
-          {target.kind === "ask"
-            ? askPost?.lines.map((line) => (
-                <Text key={line} style={styles.targetAskLine}>
-                  {line}
+            {target.kind === "reply" && target.author ? (
+              <View style={styles.targetAuthor}>
+                <Text style={styles.targetTitle}>
+                  {COMPOSER_WORDS.replyingTo}
                 </Text>
-              ))
-            : null}
-        </View>
-        {/* While a forward is on its way its remove waits: dimmed, out of
+                <Face
+                  size="tiny"
+                  name={target.name}
+                  src={target.author.src}
+                  tint={target.author.tint}
+                />
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.targetName,
+                    styles.targetAuthorName,
+                    target.author.roleColor
+                      ? { color: target.author.roleColor }
+                      : null,
+                  ]}
+                >
+                  {emojiText(target.name, "meta")}
+                </Text>
+              </View>
+            ) : (
+              <Text numberOfLines={1} style={styles.targetTitle}>
+                {target.kind === "edit" ? (
+                  COMPOSER_WORDS.editing
+                ) : target.kind === "ask" ? (
+                  <>
+                    {`${ASK_MENTION_NAME} · `}
+                    <Text style={styles.targetName}>{target.question}</Text>
+                  </>
+                ) : target.name === null ? (
+                  COMPOSER_WORDS.forwarding
+                ) : (
+                  <>
+                    {target.kind === "reply"
+                      ? COMPOSER_WORDS.replyingTo
+                      : COMPOSER_WORDS.forwardingFrom}{" "}
+                    <Text style={styles.targetName}>
+                      {emojiText(target.name, "meta")}
+                    </Text>
+                  </>
+                )}
+              </Text>
+            )}
+            {target.kind !== "edit" ? (
+              <Text numberOfLines={1} style={styles.targetLine}>
+                {emojiText(target.text, "meta")}
+              </Text>
+            ) : null}
+            {target.kind === "ask"
+              ? askPost?.lines.map((line) => (
+                  <Text key={line} style={styles.targetAskLine}>
+                    {line}
+                  </Text>
+                ))
+              : null}
+          </View>
+          {/* While a forward is on its way its remove waits: dimmed, out of
               a touch's and a screen reader's reach, and deaf to a press
               that gets through anyway. */}
-        <View
-          style={stripWaits && styles.waiting}
-          pointerEvents={stripWaits ? "none" : "auto"}
-          accessibilityElementsHidden={stripWaits}
-          importantForAccessibility={
-            stripWaits ? "no-hide-descendants" : "auto"
-          }
-        >
-          <IconButton
-            symbol={anatomy.glyph.remove}
-            size="base"
-            label={
-              target.kind === "reply"
-                ? COMPOSER_WORDS.stopReplying
-                : target.kind === "edit"
-                  ? COMPOSER_WORDS.stopEditing
-                  : target.kind === "minutes"
-                    ? MINUTES_CARD_WORDS.dontSend
+          <View
+            style={stripWaits && styles.waiting}
+            pointerEvents={stripWaits ? "none" : "auto"}
+            accessibilityElementsHidden={stripWaits}
+            importantForAccessibility={
+              stripWaits ? "no-hide-descendants" : "auto"
+            }
+          >
+            <IconButton
+              symbol={anatomy.glyph.remove}
+              size="base"
+              label={
+                target.kind === "reply"
+                  ? COMPOSER_WORDS.stopReplying
+                  : target.kind === "edit"
+                    ? COMPOSER_WORDS.stopEditing
                     : target.kind === "ask"
                       ? ASK_POST_COPY.cancel
                       : COMPOSER_WORDS.stopForwarding
-            }
-            onPress={() => {
-              if (stripWaits) return;
-              setHeld(null);
-              onCancelTarget?.();
-            }}
-          />
+              }
+              onPress={() => {
+                if (stripWaits) return;
+                setHeld(null);
+                onCancelTarget?.();
+              }}
+            />
+          </View>
         </View>
-      </View>
-    ) : null,
+      ) : null,
     dictated: (
       <DictationOver
         key="dictated"
@@ -1392,6 +1460,7 @@ const styles = StyleSheet.create({
   },
   lines: { gap: anatomy.lines },
   error: { ...text("small"), color: color.bad },
+  retry: { ...text("small", "semibold"), color: color.text },
   hold: { ...text("small"), color: color.textMuted },
   // The waiting message: a line down its side, as a quote (web's strip).
   target: {

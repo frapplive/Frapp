@@ -1,4 +1,9 @@
-import { ASK_COPY, ASK_POST_COPY, COMPOSER_WORDS } from "@repo/validation";
+import {
+  ASK_COPY,
+  ASK_POST_COPY,
+  COMPOSER_CARD_WORDS,
+  COMPOSER_WORDS,
+} from "@repo/validation";
 import type { ComposerTarget } from "./composer-target";
 
 /**
@@ -29,10 +34,15 @@ export type ComposerInput = {
    */
   failed: number;
   /**
-   * What waits above the field: a reply, an edit, a forward, minutes, or a
-   * Frapp Intelligence answer to post here (#7370).
+   * What waits: a reply, an edit or a forward above the field, a Frapp
+   * Intelligence answer to post here (#7370), or a card in the box (#8187).
    */
   target: ComposerTarget["kind"] | null;
+  /**
+   * The waiting card's form is open again to change it (#8187): Send waits
+   * until Update or the form's close, so a half-made change never goes.
+   */
+  cardEditing: boolean;
   /** Why nothing can be sent right now (a thread's reply offline). */
   hold: string | null;
   /** What a send still needs that the member can give (someone to send it to). */
@@ -44,7 +54,7 @@ export type ComposerInput = {
   /** The send is on its way and the box waits for it, dimmed in place. */
   busy: boolean;
   /**
-   * What this composer sent is on its way: a forward (or minutes), whose
+   * What this composer sent is on its way: a forward, whose
    * note the field holds until the answer; a Frapp Intelligence answer
    * being posted (`post`, #7370), the same; or an edit. A forward's and a
    * post's lock the field.
@@ -152,12 +162,19 @@ export type ComposerShape = "row" | "stacked";
 export type SendPress = "send" | "needs" | "say" | "wait";
 
 export type ComposerModel = {
-  /** Photos, GIFs and forms join a new message or a reply, never an edit, forward or minutes. */
+  /** Photos, GIFs and forms join a new message or a reply, never an edit or a forward. */
   wordsOnly: boolean;
   /** The field takes no words: the box is busy, or a forward is out. */
   fieldLocked: boolean;
   /** Whether the plus may add anything now. */
   adds: boolean;
+  /**
+   * What the plus may still add (#8187): one card per message, so while a
+   * card waits its rows are grey, and while photos wait the rows that make
+   * a card (GIF, Poll, Event, Task) are. Photos never join a card.
+   */
+  addsPhotos: boolean;
+  addsCards: boolean;
   /** The plus: a menu, the GIF picker itself (a thread's reply), or none. */
   plus: "menu" | "gif" | null;
   /** Nothing to send: no words and no files, and nothing carried. */
@@ -184,6 +201,12 @@ export type ComposerModel = {
    * that fills as it goes up, and Send stays grey until every one is in.
    */
   uploads: boolean;
+  /**
+   * A card waits inside the box over the words (#8187): a poll, task,
+   * event or GIF made from the plus, or an item sent in chat. It goes
+   * with whatever is written as its note, and Send is ready without one.
+   */
+  card: boolean;
   shape: ComposerShape;
   /**
    * The box's parts start to end. Stacked, the field (or, dictating, the
@@ -200,11 +223,10 @@ export type ComposerModel = {
 
 export function composerModel(input: ComposerInput): ComposerModel {
   const editing = input.target === "edit";
-  const carrying =
-    input.target === "forward" ||
-    input.target === "minutes" ||
-    input.target === "ask";
-  const wordsOnly = editing || carrying;
+  const card = input.target === "card";
+  const carrying = input.target === "forward" || input.target === "ask" || card;
+  // A card takes words as its note but keeps the plus, its rows grey.
+  const wordsOnly = editing || (carrying && !card);
   const files = wordsOnly ? 0 : input.files;
   const uploading = !wordsOnly && input.uploading;
   // A photo that didn't upload holds Send like one still going up, and says
@@ -212,11 +234,12 @@ export function composerModel(input: ComposerInput): ComposerModel {
   // can still see in the box (#8179).
   const failed = wordsOnly ? 0 : input.failed;
   const unfinished = uploading || failed > 0;
-  // A forward, minutes or an answer go with or without a note.
+  // A forward, an answer or a card go with or without a note.
   const empty = !carrying && input.text.trim().length === 0 && files === 0;
   const dictating = input.dictation !== "idle";
   const blocked =
     Boolean(input.hold) ||
+    (card && input.cardEditing) ||
     input.busy ||
     input.sending !== null ||
     !input.canSend;
@@ -230,20 +253,25 @@ export function composerModel(input: ComposerInput): ComposerModel {
   const failedLine = failed > 0 ? COMPOSER_WORDS.photosFailed(failed) : null;
   const why =
     input.hold ??
+    (card && input.cardEditing ? COMPOSER_CARD_WORDS.stillEditing : null) ??
     input.needs ??
     (empty
       ? COMPOSER_WORDS.nothingToSend
       : (failedLine ?? (uploading ? COMPOSER_WORDS.stillUploading : null)));
   const press: SendPress = ready
     ? "send"
-    : stopped
-      ? "wait"
-      : input.needs
-        ? "needs"
-        : "say";
+    : card && input.cardEditing
+      ? "say"
+      : stopped
+        ? "wait"
+        : input.needs
+          ? "needs"
+          : "say";
 
   const adds =
     input.canSend && !input.hold && !input.busy && !wordsOnly && !dictating;
+  const addsPhotos = adds && !card;
+  const addsCards = adds && !card && files === 0;
   const plus: ComposerModel["plus"] = !adds
     ? null
     : input.adds.photos || input.adds.forms > 0
@@ -266,9 +294,11 @@ export function composerModel(input: ComposerInput): ComposerModel {
   ];
 
   const parts: ComposerPart[] = [];
-  if (input.dragging && adds && input.adds.photos) parts.push("drop");
+  if (input.dragging && addsPhotos && input.adds.photos) parts.push("drop");
   if (input.error) parts.push("error");
-  if (input.target) parts.push("target");
+  // A card waits inside the box, over the words, like photos (#8187):
+  // never a strip of its own over it.
+  if (input.target && !card) parts.push("target");
   if (status.length > 0) parts.push("status");
   if (input.dictated && !dictating) parts.push("dictated");
   parts.push("box");
@@ -276,12 +306,12 @@ export function composerModel(input: ComposerInput): ComposerModel {
   const fieldLocked =
     input.busy || input.sending === "forward" || input.sending === "post";
   // The mic adds to what is written (an edit too, as today's app), never
-  // to the note carried with a forward, minutes or an answer being posted,
+  // to the note carried with a forward, a card or an answer being posted,
   // and only while the field has room.
   const mic =
     input.offers.mic &&
     input.canSend &&
-    !carrying &&
+    (!carrying || card) &&
     !fieldLocked &&
     input.sending === null &&
     input.roomLeft > 0;
@@ -289,7 +319,7 @@ export function composerModel(input: ComposerInput): ComposerModel {
   // and only where the plus could add a photo.
   const camera =
     input.offers.camera &&
-    adds &&
+    addsPhotos &&
     input.adds.photos &&
     input.text.trim().length === 0;
   const plusPart: ComposerBoxPart[] = plus ? ["plus"] : [];
@@ -299,7 +329,7 @@ export function composerModel(input: ComposerInput): ComposerModel {
     "send",
   ];
   // Two rows while the member writes or dictates, or once the words run
-  // past one line, a reply, edit, forward or minutes over the field, or
+  // past one line, a reply, edit or forward over the field, or
   // photos waiting in the box; one row at rest. A line of status or a dictation notice
   // doesn't stack it, and neither does an empty field's placeholder. Focus,
   // not the keyboard: a hardware keyboard never raises the soft one.
@@ -325,6 +355,8 @@ export function composerModel(input: ComposerInput): ComposerModel {
     wordsOnly,
     fieldLocked,
     adds,
+    addsPhotos,
+    addsCards,
     plus,
     empty,
     send: {
@@ -345,6 +377,7 @@ export function composerModel(input: ComposerInput): ComposerModel {
     status,
     parts,
     uploads: files > 0,
+    card,
     shape: stacked ? "stacked" : "row",
     box,
     rows: stacked
@@ -363,6 +396,7 @@ export const COMPOSER_AT_REST: ComposerInput = {
   uploading: false,
   failed: 0,
   target: null,
+  cardEditing: false,
   hold: null,
   needs: null,
   needsSaid: false,

@@ -185,10 +185,10 @@ import {
   ASK_COPY,
   ASK_POST_COPY,
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
+  COMPOSER_CARD_WORDS,
   COMPOSER_WORDS,
   CREATE_CARD_WORDS,
   GIF_PICKER_WORDS,
-  MINUTES_CARD_WORDS,
   taskMentionToken,
   tooLongRefusal,
 } from "@repo/validation";
@@ -1197,133 +1197,6 @@ describe("a message waiting to be forwarded on the phone", () => {
 });
 
 /**
- * #7285: posted minutes sent here from the event page wait in the strip a
- * forward uses, and go as a forward does: with or without a note.
- */
-describe("minutes waiting to be sent on the phone", () => {
-  let tree: ReactTestRenderer | undefined;
-  afterEach(() => {
-    act(() => tree?.unmount());
-    tree = undefined;
-  });
-
-  const TARGET = {
-    kind: "minutes" as const,
-    meetingId: "meeting-1",
-    name: "Chapter",
-    text: "Sunday, November 29 · Chapter meeting",
-  };
-  const draw = async (props: Partial<Parameters<typeof Composer>[0]> = {}) => {
-    const ui = (
-      <FrappUi>
-        <Composer
-          placeholder="Message # Brothers"
-          draft=""
-          onDraft={vi.fn()}
-          onSend={vi.fn()}
-          canSend
-          error={null}
-          mentions={null}
-          target={TARGET}
-          onCancelTarget={vi.fn()}
-          onForward={vi.fn(async () => undefined)}
-          onSendMinutes={vi.fn(async () => undefined)}
-          {...props}
-        />
-      </FrappUi>
-    );
-    await act(async () => {
-      if (tree) tree.update(ui);
-      else tree = create(ui);
-    });
-  };
-  const byLabel = (label: string) =>
-    tree!.root.findAll(
-      (node) =>
-        typeof node.type === "string" &&
-        node.props.accessibilityLabel === label,
-    );
-  const press = async (label: string) => {
-    const [node] = byLabel(label);
-    expect(node, label).toBeDefined();
-    await act(async () => node!.props.onPress?.({ nativeEvent: {} }));
-  };
-  const sendButton = () => byLabel(COMPOSER_WORDS.send)[0]!;
-  const said = () => screenText(tree!);
-
-  it("names the minutes, the meeting and its day", async () => {
-    await draw();
-    expect(said()).toMatch(
-      new RegExp(`${MINUTES_CARD_WORDS.type} · \\s*Chapter`),
-    );
-    expect(said()).toContain("Sunday, November 29 · Chapter meeting");
-    expect(byLabel(MINUTES_CARD_WORDS.dontSend)).toHaveLength(1);
-  });
-
-  it("goes with no note at all, never as a forward or a message", async () => {
-    const onSendMinutes = vi.fn(async () => undefined);
-    const onForward = vi.fn(async () => undefined);
-    const onSend = vi.fn();
-    const onCancelTarget = vi.fn();
-    await draw({ onSendMinutes, onForward, onSend, onCancelTarget });
-    expect(sendButton().props.disabled).toBeFalsy();
-    await press(COMPOSER_WORDS.send);
-    expect(onSendMinutes).toHaveBeenCalledWith("meeting-1", "", []);
-    expect(onForward).not.toHaveBeenCalled();
-    expect(onSend).not.toHaveBeenCalled();
-    expect(onCancelTarget).toHaveBeenCalledOnce();
-  });
-
-  it("sends the draft as its note with the people picked in it", async () => {
-    const onSendMinutes = vi.fn(async () => undefined);
-    const onDraft = vi.fn();
-    const pick = { user_id: "u7", label: "Maya Kim" };
-    await draw({
-      draft: "minutes are up @Maya Kim",
-      draftPicks: { people: [pick], links: [] },
-      onDraftPicksChange: vi.fn(),
-      onSendMinutes,
-      onDraft,
-    });
-    await press(COMPOSER_WORDS.send);
-    expect(onSendMinutes).toHaveBeenCalledWith(
-      "meeting-1",
-      "minutes are up @Maya Kim",
-      [pick],
-    );
-    expect(onDraft).toHaveBeenCalledWith("");
-  });
-
-  it("is removed by its own button, and nothing is sent", async () => {
-    const onCancelTarget = vi.fn();
-    const onSendMinutes = vi.fn(async () => undefined);
-    await draw({ onCancelTarget, onSendMinutes });
-    await press(MINUTES_CARD_WORDS.dontSend);
-    expect(onCancelTarget).toHaveBeenCalledOnce();
-    expect(onSendMinutes).not.toHaveBeenCalled();
-  });
-
-  it("stays waiting with its note when it fails, and says why", async () => {
-    const onCancelTarget = vi.fn();
-    const onSendMinutes = vi.fn(async () => {
-      throw Object.assign(new Error("gone"), { status: 404 });
-    });
-    await draw({ draft: "minutes are up", onSendMinutes, onCancelTarget });
-    await press(COMPOSER_WORDS.send);
-    expect(said()).toContain(MINUTES_CARD_WORDS.unavailable);
-    expect(onCancelTarget).not.toHaveBeenCalled();
-    expect(byLabel(MINUTES_CARD_WORDS.dontSend)).toHaveLength(1);
-  });
-
-  it("waits offline with its own line", async () => {
-    await draw({ hold: MINUTES_CARD_WORDS.offline });
-    expect(said()).toContain(MINUTES_CARD_WORDS.offline);
-    expect(sendButton().props.disabled).toBe(true);
-    expect(byLabel(MINUTES_CARD_WORDS.dontSend)).toHaveLength(1);
-  });
-});
-
-/**
  * #6990: a reply or an edit picked from a message's sheet waits in the
  * strip Forward uses, in web's words.
  */
@@ -1635,10 +1508,10 @@ describe("the phone's composer against the shared composer states", () => {
       onSend: vi.fn(),
       onSaveEdit: vi.fn(async () => undefined),
       onForward: vi.fn(async () => undefined),
-      onSendMinutes: vi.fn(async () => undefined),
       onCancelTarget: vi.fn(),
       post: vi.fn(),
     };
+    const sendCard = vi.fn(async () => undefined);
     const attach = attachOf({
       photos: Array.from({ length: input.files }, (_, i) =>
         photo(
@@ -1678,6 +1551,7 @@ describe("the phone's composer against the shared composer states", () => {
               : null
           }
           dictation={{ key: "c1", tidy: true }}
+          card={{ onEdit: vi.fn(), onRemove: vi.fn(), onSend: sendCard }}
           {...handlers}
         />
       </FrappUi>
@@ -1700,7 +1574,7 @@ describe("the phone's composer against the shared composer states", () => {
     if (input.focused && input.dictation === "idle") {
       await act(async () => field().props.onFocus());
     }
-    return handlers;
+    return { ...handlers, card: sendCard };
   };
   const inOrder = (ids: readonly string[]) =>
     tree!.root
@@ -1744,6 +1618,10 @@ describe("the phone's composer against the shared composer states", () => {
         bar.findAll((node) => node.props.testID === "composer-uploads").length >
           0,
       ).toBe(s.expect.uploads ?? false);
+      // A card waits inside the box too, never as a strip over it (#8187).
+      expect(
+        bar.findAll((node) => node.props.testID === "composer-card").length > 0,
+      ).toBe(s.expect.card ?? false);
       const box = {
         plus: "composer-plus",
         field: "composer-field",
@@ -1836,8 +1714,8 @@ describe("the phone's composer against the shared composer states", () => {
         send: handlers.onSend,
         save: handlers.onSaveEdit,
         forward: handlers.onForward,
-        minutes: handlers.onSendMinutes,
         post: handlers.post,
+        card: handlers.card,
       };
       const went = Object.values(calls).reduce(
         (sum, handler) => sum + handler.mock.calls.length,
@@ -2603,5 +2481,130 @@ describe("Send later from the phone's composer (R15Messages)", () => {
     expect(schedule).toHaveBeenCalledOnce();
     expect(field().props.value).toBe("On my way");
     expect(screenText(tree!)).toContain(`${SCHEDULE_COPY.failed}.`);
+  });
+});
+
+/**
+ * The card waiting in the phone's box (#8187): its pencil and X, Send with
+ * the words as its note, and Couldn't send with Retry, keeping both.
+ */
+describe("the card waiting in the phone's box", () => {
+  let tree: ReactTestRenderer | undefined;
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+  const card = composerStateTarget("card");
+  const draw = async (
+    controls: {
+      onEdit?: () => void;
+      onRemove?: () => void;
+      onSend: (note: string) => Promise<void>;
+    },
+    words = "Rides at six?",
+  ) => {
+    function Host() {
+      const [draft, setDraft] = useState(words);
+      return (
+        <FrappUi>
+          <Composer
+            placeholder="Message # Brothers"
+            draft={draft}
+            onDraft={setDraft}
+            onSend={vi.fn()}
+            canSend
+            error={null}
+            mentions={null}
+            target={card}
+            card={{
+              onEdit: controls.onEdit ?? vi.fn(),
+              onRemove: controls.onRemove ?? vi.fn(),
+              onSend: controls.onSend,
+            }}
+          />
+        </FrappUi>
+      );
+    }
+    await act(async () => {
+      tree = create(<Host />);
+    });
+  };
+  const button = (label: string) => {
+    const node = tree!.root.find(
+      (each) =>
+        typeof each.type === "string" &&
+        each.props.accessibilityLabel === label &&
+        typeof each.props.onPress === "function",
+    );
+    return node;
+  };
+  const sendButton = () =>
+    tree!.root.find(
+      (node) =>
+        typeof node.type === "string" && node.props.testID === "send-button",
+    );
+  const field = () =>
+    tree!.root.find(
+      (node) =>
+        typeof node.type === "string" && node.props.testID === "composer-field",
+    );
+
+  it("says Add a message under the card, and its pencil and X are always there", async () => {
+    const onEdit = vi.fn();
+    const onRemove = vi.fn();
+    await draw({ onEdit, onRemove, onSend: vi.fn(async () => undefined) }, "");
+    const hint = tree!.root.find(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.testID === "composer-placeholder",
+    );
+    expect(hint.children).toContain(COMPOSER_CARD_WORDS.placeholder);
+    // The card itself and its pencil both open it to change it.
+    const edits = tree!.root.findAll(
+      (each) =>
+        typeof each.type === "string" &&
+        each.props.accessibilityLabel === COMPOSER_CARD_WORDS.edit("poll") &&
+        typeof each.props.onPress === "function",
+    );
+    expect(edits).toHaveLength(2);
+    for (const edit of edits) await act(async () => edit.props.onPress());
+    expect(onEdit).toHaveBeenCalledTimes(2);
+    await act(async () =>
+      button(COMPOSER_CARD_WORDS.remove("poll")).props.onPress(),
+    );
+    expect(onRemove).toHaveBeenCalledOnce();
+  });
+
+  it("sends the card with the words as its note, then clears the words", async () => {
+    const onSend = vi.fn<(note: string) => Promise<void>>(
+      async () => undefined,
+    );
+    await draw({ onSend });
+    await act(async () => sendButton().props.onPress());
+    expect(onSend.mock.calls[0]![0]).toBe("Rides at six?");
+    expect(field().props.value).toBe("");
+  });
+
+  it("says Couldn't send and keeps the card and the words; Retry sends again", async () => {
+    const onSend = vi
+      .fn<(note: string) => Promise<void>>()
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValueOnce(undefined);
+    await draw({ onSend });
+    await act(async () => sendButton().props.onPress());
+    expect(screenText(tree!)).toContain(COMPOSER_CARD_WORDS.couldntSend);
+    expect(field().props.value).toBe("Rides at six?");
+    const retry = tree!.root.find(
+      (node) =>
+        node.props.accessibilityRole === "button" &&
+        typeof node.props.onPress === "function" &&
+        node.findAll((each) =>
+          each.children.includes(COMPOSER_CARD_WORDS.retry),
+        ).length > 0,
+    );
+    await act(async () => retry.props.onPress());
+    expect(onSend).toHaveBeenCalledTimes(2);
+    expect(screenText(tree!)).not.toContain(COMPOSER_CARD_WORDS.couldntSend);
+    expect(field().props.value).toBe("");
   });
 });

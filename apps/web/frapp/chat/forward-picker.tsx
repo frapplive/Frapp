@@ -37,9 +37,9 @@ const LEAD_CLASS = "fr:size-icon-small fr:shrink-0 fr:text-text-muted";
  * postable only, no hidden direct conversations, no audit log, the
  * conversation the message is in included.
  *
- * Send to a channel on posted minutes (#7285) asks where with the same
- * picker under its own title ("Send minutes to"), and the conversation
- * picked opens with the minutes waiting the same way.
+ * Send in chat on a task, event, document or posted minutes (#8187) asks
+ * where with the same picker under its own title ("Send to"), and the
+ * conversation picked opens with the item waiting in its box as a card.
  */
 export function ForwardPicker({
   open,
@@ -72,7 +72,7 @@ export function ForwardPicker({
   /**
    * Give the focus back to what opened the picker after a pick too, for a
    * pick that stays on the same screen (a draft's To tell chip). Forward
-   * and Send to a channel hand it on to the composer instead.
+   * and Send in chat hand it on to the composer instead.
    */
   focusBackOnPick?: boolean;
 }) {

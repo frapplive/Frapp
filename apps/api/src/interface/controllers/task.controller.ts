@@ -338,6 +338,8 @@ export class TaskController {
       recurrence_rule: dto.recurrence_rule,
       channel_id: dto.channel_id,
       client_message_id: dto.client_message_id,
+      content: dto.content,
+      mention_picks: dto.mention_picks,
     });
   }
 
@@ -346,7 +348,7 @@ export class TaskController {
   @ApiOperation({
     summary: "Post an existing task's card into a chat channel",
     description:
-      "The chat + sheet's Task row (#5772). Any member who can read the task (its assignee, a `tasks:manage` holder, or a follower) may link it; the card is sent as them, and channel access is checked as for any message.",
+      "The chat + sheet's Task row (#5772). Any member who can read the task (its assignee, a `tasks:manage` holder, or a follower) may link it; the card is sent as them, and channel access is checked as for any message. With `content`, the member's note is the message's text and the card says `content_is_label: false`; without, the text is the card's own line and it says `content_is_label: true` (#8187). A retry with the same `client_message_id` posts nothing new.",
   })
   @ApiCreatedResponse({ type: ShareTaskToChatResponseDto })
   async share(
@@ -361,6 +363,8 @@ export class TaskController {
       channel_id: dto.channel_id,
       sender_id: userId,
       client_message_id: dto.client_message_id,
+      content: dto.content,
+      mention_picks: dto.mention_picks,
     });
     return { card_posted: true };
   }

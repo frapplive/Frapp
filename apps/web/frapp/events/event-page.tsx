@@ -25,7 +25,6 @@ import {
   EVENT_DESCRIPTION_MAX_LENGTH,
   EVENT_LOCATION_MAX_LENGTH,
   EVENT_NAME_MAX_LENGTH,
-  MINUTES_CARD_WORDS,
   MINUTES_DRAFT_COPY,
   WEB_ADDRESS_PARAMS,
   minutesTabAddressValue,
@@ -70,7 +69,6 @@ import { MinutesReadersChip } from "../minutes/minutes-readers";
 import type { MeetingMinutes } from "@repo/hooks/use-meetings";
 import { scrollWithin } from "../ui/scroll-within";
 import { S } from "../ui/symbol";
-import { SendMinutesPicker } from "./send-minutes-picker";
 import { EventPeople } from "./event-people";
 import { eventFullPagePath, loneEntry, useEventMenu } from "./event-menu";
 import { IconButton } from "../ui/icon-button";
@@ -122,9 +120,8 @@ function openPeople() {
  * edit them (R15: the event's Edit stays the event's), which opens the
  * one-page editor (`/events?minutes=<id>`, 3B6, #7288). Edit opens the
  * event's form (`&edit=1`, 3A9, #7008). Every reader of posted minutes
- * also gets "Send to a channel" in the ⋯ (#7285): it asks where with
- * Forward's picker, and the conversation picked opens with the minutes'
- * card waiting above its composer (`send-minutes-picker.tsx`).
+ * also gets Send in chat in the ⋯ (#7285, #8187), from the minutes' own
+ * rows (`minutes-menu.tsx`).
  *
  * The reader's own draft (3B7, #7289; R7Draft) takes the header: Edit opens
  * the one-page editor and Post minutes is the one main button, posting with
@@ -183,7 +180,6 @@ export function EventPage({
   const [changing, setChanging] = useState<SuggestionOpening | null>(null);
   // A Not tasks row's Make a task (#6062): New task's form on the item.
   const [making, setMaking] = useState<MinutesTaskRow | null>(null);
-  const [sending, setSending] = useState(false);
   const draft = minutes.status === "draft" ? minutes : null;
   const minutesMenu = useMinutesMenu({
     view: "event",
@@ -242,11 +238,10 @@ export function EventPage({
       />
     );
   }
-  // The minutes' rows fold into the event's ⋯ (#7897): Send to a channel
-  // on posted minutes, for anyone who reads them, then the minutes' own
+  // The minutes' rows fold into the event's ⋯ (#7897): the minutes' own
   // (`minutesMenuKeys`: Edit details, Edit minutes, Copy minutes link,
-  // Transcript), and Delete minutes last, after the event's Delete. A
-  // draft's Edit is the header's button.
+  // Send in chat on posted minutes, Transcript), and Delete minutes last,
+  // after the event's Delete. A draft's Edit is the header's button.
   const minutesMeeting =
     minutes.status === "posted" || minutes.status === "draft"
       ? minutes.meeting
@@ -257,18 +252,7 @@ export function EventPage({
         without: draft ? ["edit"] : [],
       })
     : { rows: [], last: [] };
-  const minutesRows: MenuEntry[] = [
-    ...(minutes.status === "posted"
-      ? [
-          {
-            label: MINUTES_CARD_WORDS.sendToChannel,
-            icon: <S.messages />,
-            onSelect: () => setSending(true),
-          },
-        ]
-      : []),
-    ...minutesParts.rows,
-  ];
+  const minutesRows: MenuEntry[] = minutesParts.rows;
   // The event's Edit, its whole form, is the ⋯'s first row: the name,
   // when, where and details change in place on the page itself (Paul,
   // 2026-12-16), so the rest is a rare action, never a loud button
@@ -394,12 +378,6 @@ export function EventPage({
           onMakeTask={setMaking}
         />
       </PaneBody>
-      {sending && minutes.status === "posted" ? (
-        <SendMinutesPicker
-          meeting={minutes.meeting}
-          onClose={() => setSending(false)}
-        />
-      ) : null}
       {menu.dialogs}
       {minutesMenu.dialogs}
       <SeriesQuestion

@@ -42,6 +42,8 @@ import {
   DeleteEventQueryDto,
   EventDetailResponseDto,
   EventResponseDto,
+  ShareEventToChatDto,
+  ShareEventToChatResponseDto,
   UpdateEventDto,
 } from '../dtos/event.dto';
 import { SystemPermissions } from '#domain/constants/permissions';
@@ -154,6 +156,29 @@ export class EventController {
       },
       timeZone,
     );
+  }
+
+  @Post(':id/share')
+  @ThrottleFanOutWrite()
+  @ApiOperation({
+    summary: "Post an existing event's card into a chat channel",
+    description:
+      "The chat composer's event card (#8187). Any member who can read the event may share it; the card is sent as them, and channel access is checked as for any message. An event that leaves anyone out, or an all-day, time-TBD or calendar-only one, is a 400, as on a create. With `content`, the member's note is the message's text and the card says `content_is_label: false`; without, the text is the card's own line and it says `content_is_label: true`. A retry with the same `client_message_id` posts nothing new.",
+  })
+  @ApiCreatedResponse({ type: ShareEventToChatResponseDto })
+  async share(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ShareEventToChatDto,
+  ): Promise<ShareEventToChatResponseDto> {
+    await this.eventService.shareToChat(id, chapterId, userId, {
+      channel_id: dto.channel_id,
+      client_message_id: dto.client_message_id,
+      content: dto.content,
+      mention_picks: dto.mention_picks,
+    });
+    return { card_posted: true };
   }
 
   // No `events:update` on the route: whoever made the event edits it too

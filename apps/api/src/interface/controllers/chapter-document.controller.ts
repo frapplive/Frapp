@@ -24,6 +24,8 @@ import {
 } from '@nestjs/swagger';
 import { ChapterDocumentService } from '../../application/services/chapter-document.service';
 import { ChapterDocumentTypeService } from '../../application/services/chapter-document-type.service';
+import { DocumentChannelService } from '../../application/services/document-channel.service';
+import { ChatService } from '../../application/services/chat.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
@@ -65,6 +67,10 @@ import {
   ReplaceDocumentFileDto,
   SetDocumentFolderAccessDto,
   DocumentFolderAccessSavedDto,
+  SendDocumentDto,
+  SendDocumentResultDto,
+  DocumentChannelReachQueryDto,
+  DocumentChannelReachDto,
 } from '../dtos/chapter-document.dto';
 
 @ApiTags('Documents')
@@ -77,6 +83,8 @@ export class ChapterDocumentController {
   constructor(
     private readonly chapterDocumentService: ChapterDocumentService,
     private readonly chapterDocumentTypeService: ChapterDocumentTypeService,
+    private readonly documentChannels: DocumentChannelService,
+    private readonly chat: ChatService,
   ) {}
 
   // Adding a file (#6449): `chapter_docs:upload`, or Can edit in the folder it
@@ -560,6 +568,58 @@ export class ChapterDocumentController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.chapterDocumentService.findById(id, chapterId, userId);
+  }
+
+  /**
+   * Send a file to a channel or DM (#8187): an ordinary message from the
+   * sender, the file's mention token and then their note on its own line.
+   * The file must be one the sender sees (404 otherwise) and a file, not
+   * minutes (400); the channel must be one they may post in, refused as a
+   * send is. It never changes who may open the file: readers who can't
+   * open it see a pill they can't open (`channel-reach` counts them first).
+   */
+  @Post(':id/send')
+  @ThrottleFanOutWrite()
+  @ApiOperation({
+    summary:
+      'Send a file to a channel or DM as a message: its link, then the sender’s note on its own line. Changes no one’s access to the file (idempotent on client_message_id)',
+  })
+  @ApiCreatedResponse({ type: SendDocumentResultDto })
+  async send(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SendDocumentDto,
+  ): Promise<SendDocumentResultDto> {
+    const file = await this.chapterDocumentService.sendableDocument(
+      id,
+      chapterId,
+      userId,
+    );
+    return this.chat.sendRecordMention({
+      record: { kind: 'document', id: file.id },
+      chapter_id: chapterId,
+      sender_id: userId,
+      channel_id: dto.channel_id,
+      content: dto.content,
+      client_message_id: dto.client_message_id,
+      mention_picks: dto.mention_picks,
+    });
+  }
+
+  @Get(':id/channel-reach')
+  @ApiOperation({
+    summary:
+      'How many read a channel, and how many of them can’t open this file, before it is sent there. 404 when the caller can’t see the file or read the channel',
+  })
+  @ApiOkResponse({ type: DocumentChannelReachDto })
+  async channelReach(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: DocumentChannelReachQueryDto,
+  ): Promise<DocumentChannelReachDto> {
+    return this.documentChannels.reach(chapterId, userId, id, query.channel_id);
   }
 
   // Deleting is Can edit in the file's folder (#6449); the service checks it.

@@ -1,5 +1,6 @@
 import { localClock, localIsoDate } from "@repo/formatting";
 import {
+  COMPOSER_CARD_WORDS,
   meetingHasEnded,
   MEETING_TYPES,
   MEETING_TYPE_LABELS,
@@ -12,7 +13,8 @@ import {
  * The minutes' ⋯ in the new look (#7897 row 11), as today's minutes page
  * offers it (`apps/web/components/meetings/minutes-page.tsx`, the phone's
  * minutes screen): Edit details, Edit minutes, Mark who was there, Copy
- * link, Open event, Transcript, then after a line Delete minutes. Web and
+ * link, Send in chat (posted minutes, #8187), Open event, Transcript, then
+ * after a line Delete minutes. Web and
  * the phone draw these rows, in this order and these words, in two places:
  * the one-page minutes editor's header (`view: "editor"`) and the event
  * page's ⋯, where they fold in after the event's own rows (`view:
@@ -23,6 +25,7 @@ export type MinutesMenuKey =
   | "edit"
   | "attendance"
   | "copyLink"
+  | "sendInChat"
   | "openEvent"
   | "transcript"
   | "delete";
@@ -37,6 +40,8 @@ export const MINUTES_MENU_WORDS = {
    * the minutes' row says whose link it copies.
    */
   copyMinutesLink: "Copy minutes link",
+  /** The same on the event page, beside the event's own Send in chat. */
+  sendMinutesInChat: "Send minutes in chat",
   linkCopied: MINUTES_READ_COPY.linkCopied,
   copyFailed: "Couldn't copy the link. Copy it from the address bar.",
   deleteTitle: "Delete these minutes?",
@@ -96,6 +101,9 @@ export function minutesMenuKeys(
     keys.push("attendance");
   }
   keys.push("copyLink");
+  // Beside Copy link, as on every Frapp item (#8187): only posted minutes,
+  // which are what a channel's card can name.
+  if (meeting.status === "posted") keys.push("sendInChat");
   if (view === "editor" && meeting.event_id) keys.push("openEvent");
   if (view === "event" && !!meeting.transcript?.trim()) {
     keys.push("transcript");
@@ -104,7 +112,10 @@ export function minutesMenuKeys(
   return keys;
 }
 
-/** The row's words: the minutes' Copy link names itself beside the event's. */
+/**
+ * The row's words: the minutes' Copy link and Send in chat name themselves
+ * beside the event's own.
+ */
 export function minutesMenuLabel(
   key: MinutesMenuKey,
   view: MinutesMenuView,
@@ -122,6 +133,10 @@ export function minutesMenuLabel(
       return view === "event"
         ? MINUTES_MENU_WORDS.copyMinutesLink
         : MINUTES_MENU_WORDS.copyLink;
+    case "sendInChat":
+      return view === "event"
+        ? MINUTES_MENU_WORDS.sendMinutesInChat
+        : COMPOSER_CARD_WORDS.sendInChat;
     case "openEvent":
       return MINUTES_MENU_WORDS.openEvent;
     case "transcript":

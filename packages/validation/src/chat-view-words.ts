@@ -249,6 +249,73 @@ export const CHAT_CARD_WORDS = {
   retry: "Try again",
 } as const;
 
+/**
+ * A card waiting inside the composer's box until Send (#8187): a poll, task,
+ * event or GIF the plus made, or a task, event, minutes or document sent
+ * here from its own menu. Its buttons name the thing (hover words, 2 to 4
+ * words); its form says Update once it is open again.
+ */
+export const COMPOSER_CARD_WORDS = {
+  /** What each card is called on its buttons: "Edit poll", "Remove GIF". */
+  thing: {
+    poll: "poll",
+    task: "task",
+    event: "event",
+    gif: "GIF",
+    document: "document",
+    minutes: "minutes",
+  },
+  edit: (thing: string) => `Edit ${thing}`,
+  remove: (thing: string) => `Remove ${thing}`,
+  open: (thing: string) => `Open ${thing}`,
+  /** A GIF's pencil picks another. */
+  changeGif: "Change GIF",
+  /**
+   * Beside a plus row greyed while a card waits: one card per message, as
+   * "Send the photo first" says for photos.
+   */
+  sendFirst: (thing: string) => `Send the ${thing} first`,
+  /** The field's placeholder while a card waits. */
+  placeholder: "Add a message",
+  /** The plus form's main button: it adds to the message, makes nothing yet. */
+  addToMessage: "Add to message",
+  /** The same form, opened again from the card. */
+  update: "Update",
+  /** Why Update is grey: the form is as the card already is. */
+  unchanged: "Nothing changed",
+  editTitle: {
+    poll: "Edit poll",
+    task: "Edit task",
+    event: "Edit event",
+  },
+  /**
+   * A waiting poll's close, counted from Send ("Closes in 1 hour"): its
+   * time is set when it posts, not when it was added.
+   */
+  closesIn: (choice: string) => `Closes in ${choice}`,
+  /** Over the box when a card's Send failed: the card and words stay. */
+  couldntSend: "Couldn't send",
+  retry: "Retry",
+  /** Send, greyed while the card's form is open. */
+  stillEditing: "Still editing",
+  /** A shared document: how many here can't open it. */
+  cantOpen: (count: number, of: number) =>
+    `${count} of ${of} here can't open this`,
+  document: "Document",
+  minutes: "Minutes",
+  /** A document card for a reader who can't open it: no name, no folder. */
+  privateDocument: "Private document",
+  /** A sent document card's link, for a reader who can open it. */
+  openDocument: "Open",
+  noAccess: "You don't have access",
+  /** The row beside Copy link on every Frapp item (#8187). */
+  sendInChat: "Send in chat",
+  /** What Send in chat's picker asks: only where, as Forward's does. */
+  pickerTitle: "Send to",
+  /** A card that can't wait here (the member can't post in the chat picked). */
+  unavailable: "You can't send that here.",
+} as const;
+
 /** The emoji picker, for a reaction or the composer. */
 export const CHAT_PICKER_WORDS = {
   emoji: "Emoji",

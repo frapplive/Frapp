@@ -33,6 +33,7 @@ export type ResourceMenuAction =
   | "open-in-drive"
   | "download"
   | "copy-link"
+  | "send-in-chat"
   | "details"
   | "new-version"
   | "new-folder"
@@ -96,6 +97,7 @@ export const RESOURCE_MENU_LABELS: Record<ResourceMenuAction, string> = {
   "open-in-drive": "Open in Google Drive",
   download: "Download",
   "copy-link": "Copy link",
+  "send-in-chat": "Send in chat",
   details: "Details",
   "new-version": "Upload a new version",
   "new-folder": "New folder",
@@ -129,6 +131,7 @@ export const RESOURCE_MENU_GROUP: Record<ResourceMenuAction, number> = {
   "open-in-drive": 0,
   download: 0,
   "copy-link": 0,
+  "send-in-chat": 0,
   details: 0,
   "new-version": 1,
   "new-folder": 1,
@@ -223,6 +226,9 @@ export function fileMenu(
     rows.push(phone ? row("download", PHONE_DOWNLOAD_LABEL) : row("download"));
   }
   rows.push(row("copy-link"));
+  // A document card, beside Copy link (#8187); minutes are sent from their
+  // own page, as minutes.
+  if (!minutes) rows.push(row("send-in-chat"));
   if (!minutes) rows.push(row("details"));
 
   if (

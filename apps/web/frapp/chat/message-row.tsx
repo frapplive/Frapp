@@ -13,7 +13,11 @@ import { viewerImages, type ViewerImage } from "@repo/chat-core/attachments";
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
 import { mentionsViewer } from "@repo/chat-core/mentions-viewer";
 import { readSystemAuditPayload, auditLineText } from "@repo/chat-core/cards";
-import { minutesCardNote, readDrawnCard } from "@repo/chat-core/card-lines";
+import {
+  cardNote,
+  minutesCardNote,
+  readDrawnCard,
+} from "@repo/chat-core/card-lines";
 import {
   messageFlagCaption,
   type MessageFlagView,
@@ -372,7 +376,14 @@ function SentMessageBody({
   // A yes to a bid (#6561): a card `readDrawnCard` doesn't know yet.
   const bidCard = card ? null : readBidAcceptedPayload(message);
   const note =
-    card?.kind === "minutes" ? minutesCardNote(message, card.payload) : null;
+    card?.kind === "minutes"
+      ? minutesCardNote(message, card.payload)
+      : card?.kind === "document"
+        ? card.payload.note
+        : // A poll, task or event sent with words over it (#8187).
+          card
+          ? cardNote(message)
+          : null;
   // The member's density here (`useChatDensity`): Compact leads with the
   // time and puts the name before the words, Bubbles sides the words in a
   // bubble (`components.md` §11).

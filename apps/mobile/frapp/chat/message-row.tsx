@@ -13,7 +13,11 @@ import {
   FORWARDED_LABEL,
   FORWARDED_ORIGINAL_DELETED,
 } from "@repo/chat-core/forwarded";
-import { minutesCardNote, readDrawnCard } from "@repo/chat-core/card-lines";
+import {
+  cardNote,
+  minutesCardNote,
+  readDrawnCard,
+} from "@repo/chat-core/card-lines";
 import {
   auditLineText,
   readSystemAuditPayload,
@@ -300,7 +304,14 @@ const SentRow = memo(function SentRow({
   // Minutes draw the sender's note above their card (#7285); with none, the
   // words are the server's line for older builds, which the card says.
   const note =
-    card?.kind === "minutes" ? minutesCardNote(message, card.payload) : null;
+    card?.kind === "minutes"
+      ? minutesCardNote(message, card.payload)
+      : card?.kind === "document"
+        ? card.payload.note
+        : // A poll, task or event sent with words over it (#8187).
+          card
+          ? cardNote(message)
+          : null;
   const edited = !quiet && showsEditedMarker(message);
   const chips = useMentionChips(message);
   const parsed = useMemo(

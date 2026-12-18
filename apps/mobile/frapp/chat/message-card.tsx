@@ -2,6 +2,7 @@ import type { DrawnCard } from "@repo/chat-core/card-lines";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { AnnouncementCard } from "./announcement-card";
 import { AskAnswerCard } from "./ask-answer-card";
+import { DocumentCard } from "./document-card";
 import { EventCard } from "./event-card";
 import { FindTimeCard } from "./find-time-card";
 import { FormCard } from "./form-card";
@@ -81,5 +82,7 @@ export function MessageCard({
           onChip={onChip}
         />
       );
+    case "document":
+      return <DocumentCard payload={card.payload} />;
   }
 }

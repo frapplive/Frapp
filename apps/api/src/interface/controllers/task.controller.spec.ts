@@ -212,6 +212,27 @@ describe('TaskController', () => {
       });
     });
 
+    it('passes the note and its picks through (#8187)', async () => {
+      const task = { id: 'task-1', assignee_id: 'user-1' } as any;
+      taskService.findById.mockResolvedValue(task);
+      rbacService.memberHasAnyPermission.mockResolvedValue(false);
+      const picks = [{ user_id: 'user-3', label: 'Sam Lee' }];
+
+      await controller.share('chapter-1', 'user-1', 'task-1', {
+        ...body,
+        content: 'Can you take this, @Sam Lee?',
+        mention_picks: picks,
+      });
+      expect(taskService.shareToChat).toHaveBeenCalledWith(task, {
+        chapter_id: 'chapter-1',
+        channel_id: body.channel_id,
+        sender_id: 'user-1',
+        client_message_id: body.client_message_id,
+        content: 'Can you take this, @Sam Lee?',
+        mention_picks: picks,
+      });
+    });
+
     it("refuses a task the member can't read, and posts nothing", async () => {
       taskService.findById.mockResolvedValue({
         id: 'task-1',

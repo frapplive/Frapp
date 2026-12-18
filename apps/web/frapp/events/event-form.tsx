@@ -50,6 +50,8 @@ import {
 import { useWhoChoices, type WhoChoice } from "@repo/hooks/event-who-choices";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { createEventFromForm } from "@repo/hooks/event-form-create";
+import type { ComposerCard } from "@repo/chat-core/composer-card";
+import { eventFormComposerCard } from "@repo/hooks/composer-form-cards";
 import {
   ACT_COPY,
   can,
@@ -63,6 +65,7 @@ import {
   saveRequestFor,
   type EventEditScope,
   type EventEditTarget,
+  COMPOSER_CARD_WORDS,
 } from "@repo/validation";
 import { RepeatPicker } from "../calendar/repeat-picker";
 import { EventWhenControls } from "./event-when";
@@ -102,6 +105,14 @@ export type EventFormChat = {
   post: (input: EventInput) => Promise<DispatchResult>;
   /** Find a time instead (Paul, 12-07), whose vote posts here too. */
   findTime?: PostFindTime;
+  /**
+   * Puts an event that carries a card in the composer instead of making
+   * it (#8187): it is made when that message is sent. One that can't carry
+   * a card (dated, calendar-only) is still made at once.
+   */
+  stage?: (card: ComposerCard | null) => void;
+  /** The waiting card's draft, opened again by its pencil: Edit event. */
+  editing?: EventFormDraft;
 };
 
 /** What the create posts first: a conversation's plus prefill, a day, a name. */
@@ -179,6 +190,7 @@ export function NewEventPane({
         onCreated
           ? onCreated(createdId.current, createdName.current)
           : onClose(),
+      editing: chat?.editing,
     },
     "event",
     () => seed?.draft ?? template?.draft ?? eventFormDraftFrom(prefill),
@@ -186,6 +198,21 @@ export function NewEventPane({
   const grants = useEventFormGrants();
   const [problem, setProblem] = useState<Problem>(null);
   const [finding, setFinding] = useState(false);
+  const editing = chat?.editing !== undefined;
+  const words = usePointWords();
+  const typeId = kept.draft.eventTypeId ?? null;
+  const types = useEventTypes({ enabled: Boolean(chat?.stage && typeId) });
+  // From a conversation an event that can carry a card waits in the
+  // composer; one that can't (dated, calendar-only, kept to some) is made.
+  const preview = chat?.stage
+    ? checkEventForm(kept.draft, {
+        now: new Date(),
+        setsRequirements: grants.setsRequirements,
+      })
+    : null;
+  const stagesCard =
+    preview !== null &&
+    (!preview.ok || eventFormCardFor(preview.value) === "card");
 
   const submit = () => {
     const checked = checkEventForm(kept.draft, {
@@ -202,6 +229,28 @@ export function NewEventPane({
     // time's Schedule came from.
     const cardIn = chat?.channelId ?? template?.channelId ?? null;
     const card = cardIn ? eventFormCardFor(body) : null;
+    if (chat?.stage && card === "card" && body.start_time && body.end_time) {
+      // Waits in the composer, drawn as its card will be (#8187).
+      const stage = chat.stage;
+      const input: EventInput = {
+        ...body,
+        start_time: body.start_time,
+        end_time: body.end_time,
+      };
+      const type = typeId
+        ? (types.data ?? []).find((entry) => entry.id === typeId)
+        : undefined;
+      const waiting = eventFormComposerCard(
+        input,
+        type
+          ? { name: type.name, color_key: type.color_key ?? null }
+          : undefined,
+        words,
+        new Date(),
+      );
+      kept.stage((held) => stage({ ...waiting, draft: held }));
+      return;
+    }
     if (chat && card === "card" && body.start_time && body.end_time) {
       void kept.send(() =>
         postFromForm(
@@ -233,6 +282,8 @@ export function NewEventPane({
         toast,
       });
       if (outcome.problem === null) {
+        // Made at once from Edit event: the card it was leaves the box.
+        if (editing) chat?.stage?.(null);
         createdId.current = outcome.eventId;
         createdName.current = body.name;
       }
@@ -255,14 +306,25 @@ export function NewEventPane({
   return (
     <EventFormFrame
       heading={
-        seed && seedIn === "card" ? ACT_COPY.editing : EVENT_FORM_LABELS.newTitle
+        editing
+          ? COMPOSER_CARD_WORDS.editTitle.event
+          : seed && seedIn === "card"
+            ? ACT_COPY.editing
+            : EVENT_FORM_LABELS.newTitle
       }
-      onFindTime={chat?.findTime ? () => setFinding(true) : undefined}
+      onFindTime={
+        chat?.findTime && !editing ? () => setFinding(true) : undefined
+      }
       actionLabel={
         seed && seedIn === "card"
           ? ACT_COPY.create_event
-          : EVENT_FORM_LABELS.create
+          : stagesCard
+            ? editing
+              ? COMPOSER_CARD_WORDS.update
+              : COMPOSER_CARD_WORDS.addToMessage
+            : EVENT_FORM_LABELS.create
       }
+      hold={editing && !kept.touched ? COMPOSER_CARD_WORDS.unchanged : null}
       draft={kept.draft}
       update={(next) => {
         setProblem(null);
@@ -273,6 +335,7 @@ export function NewEventPane({
       pending={kept.posting}
       onAction={submit}
       onClose={() => {
+        // Closing Edit event drops its changes; the waiting card stays.
         if (!seed) kept.drop();
         onClose();
       }}
@@ -513,6 +576,7 @@ function EventFormFrame({
   changed,
   onFindTime,
   inCard,
+  hold = null,
 }: {
   heading: string;
   actionLabel: string;
@@ -534,6 +598,8 @@ function EventFormFrame({
   onDiscard: () => void;
   failure: string | null;
   changed: boolean;
+  /** Why the main button waits beyond the form's own rows. */
+  hold?: string | null;
 }) {
   const words = usePointWords();
   const guard = useUnsavedGuard({ changed });
@@ -541,7 +607,7 @@ function EventFormFrame({
   const titleRef = useFocusFirst();
   const types = useEventTypes().data ?? [];
   const who = useWhoChoices();
-  const unmet = grants.hold ?? eventFormUnmet(draft);
+  const unmet = grants.hold ?? hold ?? eventFormUnmet(draft);
   // A refused points field says so in the chapter's word (#7551).
   const problemOf = (field: EventFormField) =>
     problem?.field === field ? formProblemText(problem, words) : null;

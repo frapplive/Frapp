@@ -19,7 +19,7 @@ import { PickerPill } from "../ui/picker";
  * Who a draft's To tell message goes to, as a chip (#7531;
  * `spec/behavior/meetings.md` § Messages sent at posting): the member's
  * name or `#channel`, or "Pick who to tell" while the draft left it open.
- * It opens Forward's picker (the one Send to a channel asks with), with the
+ * It opens Forward's picker (the one Send in chat asks with), with the
  * chapter's members in place of the one-to-one conversations, so a member
  * nobody has messaged yet can be picked as well as a channel. The phone's
  * twin is `apps/mobile/frapp/events/tell-recipient.tsx`.

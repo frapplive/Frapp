@@ -1,0 +1,72 @@
+"use client";
+
+import { sharedDocumentShown, useRecordMention } from "@repo/hooks";
+import type { SharedDocumentPayload } from "@repo/chat-core/card-lines";
+import { COMPOSER_CARD_WORDS, documentWebHref } from "@repo/validation";
+import { cn } from "../ui/cn";
+import {
+  CardLine,
+  CardLink,
+  CardShell,
+  CardTitle,
+  CardType,
+} from "../ui/message-card";
+import { S } from "../ui/symbol";
+
+/**
+ * A document sent with Send in chat (#8187; the Send in chat design, Paul
+ * 2026-12-17, board "The document card"). Each reader asks for its name
+ * (`useRecordMention`), so the card reads as that reader may see it: the
+ * name, its folder and Open to one who can open it; a lock and "Private
+ * document" to one who can't, who never learns the name; "Removed document"
+ * once it is gone. Sending it changed no one's access. The note the sender
+ * typed is the row's, drawn with the card as any card's note is.
+ */
+export function DocumentCard({ payload }: { payload: SharedDocumentPayload }) {
+  const read = useRecordMention({ kind: "document", id: payload.document_id });
+  const shown = sharedDocumentShown(read.data);
+  const ok = shown.state === "ok";
+  const Mark = shown.state === "hidden" ? S.lock : S.document;
+  return (
+    <CardShell>
+      <div
+        data-document-card={shown.state}
+        className="fr:flex fr:items-start fr:gap-2.5"
+      >
+        {/* The mark the waiting card wore (`WaitingCard`), a lock in its
+            place for a reader who can't open it. */}
+        <Mark
+          aria-hidden="true"
+          className="fr:mt-0.5 fr:size-icon fr:shrink-0 fr:text-text-muted"
+        />
+        <div className="fr:min-w-0 fr:flex-1">
+          {ok ? <CardType>{COMPOSER_CARD_WORDS.document}</CardType> : null}
+          {ok ? (
+            <CardTitle text={shown.title} />
+          ) : (
+            <p
+              className={cn(
+                "fr:m-0 fr:text-body fr:font-semibold",
+                shown.state === "loading"
+                  ? "fr:text-text-faint"
+                  : "fr:text-text-muted",
+              )}
+            >
+              {shown.title}
+            </p>
+          )}
+          {shown.line ? (
+            <CardLine className="fr:truncate">{shown.line}</CardLine>
+          ) : null}
+        </div>
+        {ok ? (
+          <div className="fr:self-center">
+            <CardLink href={documentWebHref(payload.document_id)}>
+              {COMPOSER_CARD_WORDS.openDocument}
+            </CardLink>
+          </div>
+        ) : null}
+      </div>
+    </CardShell>
+  );
+}

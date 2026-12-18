@@ -30,6 +30,7 @@ const NOT_A_PAGE: Record<string, string> = {
   "ask/ask-card.tsx": "an answer streaming in after the page is there",
   "ask/ask-sources.tsx": "an answer's sources, after the page is there",
   "chat/composer.tsx": "the composer sending or uploading",
+  "chat/composer-card.tsx": "a card in the composer dimming as it sends",
   "chat/composer-uploads.tsx":
     "a photo waiting in the composer while it goes up",
   "chat/gif-picker.tsx": "a picker's tiles, inside an open sheet",
