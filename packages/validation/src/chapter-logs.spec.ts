@@ -26,6 +26,14 @@ describe("chapter logs", () => {
     expect(chapterLogKindActions("nope")).toBeNull();
   });
 
+  it("names the AI switch keyed nudges as Settings does (#8271)", () => {
+    expect(
+      chapterLogChanges({ nudges: { from: true, to: false } }).map(
+        (change) => change.field,
+      ),
+    ).toEqual(["more time on tasks"]);
+  });
+
   it("reads an action as words, a new one included", () => {
     expect(chapterLogPhrase("role_created")).toBe("added a role");
     expect(chapterLogPhrase("member_name_changed")).toBe("member name changed");

@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ChatGlyph, TasksGlyph } from "@/components/layout/nav-glyphs";
+import { ChatGlyph } from "@/components/layout/nav-glyphs";
 import { QUIET_LINK } from "@/components/ui/quiet-link";
 import { PRIVACY_URL } from "@/lib/legal-links";
 
@@ -40,10 +40,9 @@ import { PRIVACY_URL } from "@/lib/legal-links";
 const POINT_GLYPHS: Record<FrappAiPoint["key"], ReactNode> = {
   ask: <Sparkles className="h-5 w-5 shrink-0" aria-hidden="true" />,
   catch_up: <ChatGlyph className="h-5 w-5 shrink-0" active />,
-  nudge: <TasksGlyph className="h-5 w-5 shrink-0" active />,
 };
 
-/** The screen's body: the three lines, and the one that names the companies. */
+/** The screen's body: the two lines, and the one that names the companies. */
 function MeetFrappAiBody({
   providers,
   error,
