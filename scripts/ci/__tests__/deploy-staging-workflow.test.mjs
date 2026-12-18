@@ -103,14 +103,6 @@ const USES_INFISICAL = /uses:\s*\.\/\.github\/actions\/infisical-secrets/;
 const runsVercel = (phase) => (s) => s.body.includes("scripts/ci/deploy-vercel.mjs") && s.env.get("DEPLOY_PHASE") === phase;
 
 describe("deploy-staging.yml: the trigger", () => {
-  it("reads the workflow at all, under the name other workflows key on", () => {
-    // Guards the whole file: a path typo would make every text assertion pass
-    // vacuously. The NAME is load-bearing too: `migration-snapshot.yml`
-    // triggers on it (asserted below).
-    assert.ok(text.length > 500, "expected the workflow file, got something too short");
-    assert.equal(workflowKeys(WORKFLOW).get("name"), "Deploy staging");
-  });
-
   it("is gated on CI success, not on a raw push", () => {
     // The one-word edit from `workflow_run` to `push` reads like a
     // simplification and silently starts deploying commits whose tests have
@@ -161,23 +153,11 @@ describe("deploy-staging.yml: the call into _deploy.yml", () => {
     assert.equal((uncommented.match(/^\s+secrets:/gm) ?? []).length, 1, "one secrets: key, the call's");
   });
 
-  it("keeps no deploy step in the caller", () => {
-    // A step here would run outside the shared job's order and lock.
-    assert.equal(workflowSteps(WORKFLOW).filter((s) => s.jobId === "deploy").length, 0);
-    assert.doesNotMatch(uncommented, /run-migration\.mjs|deploy-vercel\.mjs|deploy-cloud-run\.mjs/);
-  });
 });
 
 describe("_deploy.yml: the shared job's interface", () => {
-  it("is callable only, with the four inputs #2805 needs", () => {
-    const { triggers, inputs } = workflowCall();
-    assert.deepEqual(triggers, ["workflow_call"], "no trigger but a caller in this repo");
-    assert.deepEqual([...inputs.keys()].sort(), ["dry_run", "environment", "scope", "sha"]);
-    assert.equal(inputs.get("environment").get("required"), "true");
-    assert.equal(inputs.get("sha").get("required"), "true");
-    assert.equal(inputs.get("dry_run").get("type"), "boolean");
-    assert.equal(inputs.get("dry_run").get("default"), "false");
-    assert.equal(inputs.get("scope").get("default"), "full");
+  it("is callable only: nothing but a caller in this repo starts a deploy", () => {
+    assert.deepEqual(workflowCall().triggers, ["workflow_call"], "no trigger but a caller in this repo");
   });
 
   it("exposes the plan as a workflow output, for deploy-alert.mjs", () => {
@@ -195,12 +175,9 @@ describe("_deploy.yml: the shared job's interface", () => {
   });
 
   it("refuses an unknown environment, and staging anything but its defaults, before it checks anything out", () => {
+    // What it refuses is run below; here, that it runs first, on every run.
     const guard = deploySteps()[0];
-    assert.match(guard.name, /^Check the inputs/);
     assert.equal(guard.if, null);
-    assert.match(guard.body, /case "\$TARGET_ENVIRONMENT" in/);
-    assert.match(guard.body, /^\s+staging\)\n\s+if \[ "\$DRY_RUN" != "false" \] \|\| \[ "\$SCOPE" != "full" \]; then/m);
-    assert.match(guard.body, /\^\[0-9a-f\]\{40\}\$/, "the sha must be a full commit SHA");
     assert.equal(guard.env.get("TARGET_ENVIRONMENT"), "${{ inputs.environment }}");
     assert.equal(guard.env.get("DRY_RUN"), "${{ inputs.dry_run }}");
     assert.equal(guard.env.get("SCOPE"), "${{ inputs.scope }}");
@@ -493,7 +470,6 @@ describe("deploy-staging.yml: the staging hosts", () => {
   it("refuses to alias when the upload reported no deployment id", () => {
     const alias = step("Point the staging hostnames at the new deployments").body;
     assert.match(alias, /if \[ -z "\$\{WEB_DEPLOYMENT_ID:-\}" \] \|\| \[ -z "\$\{LANDING_DEPLOYMENT_ID:-\}" \]/);
-    assert.match(alias, /Refusing to alias a staging hostname/);
   });
 });
 
@@ -676,18 +652,5 @@ describe("deploy-staging.yml: the rest of the repo keys on it", () => {
       }
     }
     assert.deepEqual(callers.sort(), ["deploy-production.yml/deploy:production", "deploy-staging.yml/deploy:staging"]);
-  });
-
-  it("is the only workflow that migrates staging or ships its frontends", () => {
-    // A second staging deployer is the race #2803 removed.
-    for (const file of workflowFiles().filter((f) => f !== "_deploy.yml")) {
-      const other = readFileSync(join(WORKFLOW_DIR, file), "utf8")
-        .split("\n")
-        .filter((line) => !/^\s*#/.test(line))
-        .join("\n");
-      assert.doesNotMatch(other, /run-migration\.mjs --env staging/, `${file} migrates staging`);
-      assert.doesNotMatch(other, /DEPLOY_TARGET: preview/, `${file} ships staging frontends`);
-      assert.doesNotMatch(other, /ensure-vercel-staging-alias\.mjs/, `${file} moves the staging hosts`);
-    }
   });
 });

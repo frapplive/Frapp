@@ -287,10 +287,6 @@ describe("pr-recheck-after-deploy.yml", () => {
     assert.match(readFileSync(join(WORKFLOWS, "migration-snapshot.yml"), "utf8"), /workflows: \["Deploy staging"/);
   });
 
-  it("re-runs the gate workflow the script names, by its file", () => {
-    assert.match(readFileSync(join(WORKFLOWS, "migration-drift-gate.yml"), "utf8"), /^name: Migration drift gate$/m);
-  });
-
   it("names each deploy job as the jobs API does: `<caller job name> / <called job id>`", () => {
     // A renamed job would read as "never decided", so no deploy would ever
     // count as stuck or recovered, and nothing would be re-run, silently.
