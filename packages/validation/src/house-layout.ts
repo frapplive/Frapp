@@ -120,6 +120,13 @@ export function houseIsEmpty(state: HouseState): boolean {
 }
 
 /**
+ * The least height an onboarding frame draws its house at, in points (the
+ * phone) or CSS pixels (the web). Below it the house is too small to read as
+ * one, so it steps aside and leaves its space to the words and the buttons.
+ */
+export const HOUSE_SMALLEST = 96;
+
+/**
  * How wide the house is drawn. An empty house has no floor names, so it
  * stops at the roof's right eave; measuring it with the names' column would
  * leave a blank strip on its right and stand it off centre.

@@ -11,6 +11,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SIGN_IN_WORDS } from "@repo/hooks/sign-in";
 import { JOIN_WORDS } from "@repo/validation";
+import { HOUSE_SMALLEST } from "@repo/validation/house-layout";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { useKeyboardUp } from "@/lib/use-keyboard-up";
 import { color, opacity, radius, size, space, text } from "../../theme";
@@ -18,12 +19,6 @@ import { systemAvatar } from "../../chat/system-avatar";
 import { Skeleton, SkeletonLine } from "../../ui/states";
 import { Wash } from "../../ui/wash";
 import { House } from "../house";
-
-/**
- * Below this the house is too small to read as one, so it steps aside and
- * leaves its space to the words and the buttons.
- */
-const HOUSE_SMALLEST = 96;
 
 /**
  * What every onboarding screen on the phone stands on (`M-Join`, `M-Found`,
@@ -42,8 +37,13 @@ const HOUSE_SMALLEST = 96;
  * so the field being typed in stays in view (Paul, 2026-12-18: "I can't see
  * what I'm typing").
  *
+ * `keepHouse` is for a screen whose house slot is what it is about (the
+ * chapter street, the colour preview): it is always drawn, at full width, and
+ * the page scrolls when it can't fit.
+ *
  * `dimmed` sinks the screen under a sheet (`mf3`: Bring them in slides up
- * over the dimmed house); the sheet itself is drawn in the layer above.
+ * over the dimmed house); the sheet itself is drawn in the layer above, so
+ * its keyboard leaves the house alone.
  */
 export function JoinFrame({
   label,
@@ -51,6 +51,7 @@ export function JoinFrame({
   house,
   body,
   panel,
+  keepHouse = false,
   dimmed = false,
 }: {
   /** What this screen is, for a screen reader. */
@@ -63,6 +64,8 @@ export function JoinFrame({
   body?: ReactNode;
   /** The count and the buttons; null draws no sheet. */
   panel: ReactNode;
+  /** The house slot is the screen's content, not its picture: never fitted or set aside. */
+  keepHouse?: boolean;
   dimmed?: boolean;
 }) {
   const insets = useSafeAreaInsets();
@@ -87,18 +90,30 @@ export function JoinFrame({
   // Until the parts are measured the house is drawn unseen, at the window's
   // height, so it is in place (and its lights already coming on) by the
   // first frame that shows it.
-  const measured = view > 0 && parts.heading > 0 && (!panel || parts.panel > 0);
-  const houseHeight = Math.floor(
-    (view || windowHeight) -
-      top -
-      foot -
-      gaps -
-      parts.heading -
-      parts.body -
-      parts.panel,
-  );
+  // A part that is gone keeps its last measure, since nothing lays it out
+  // again, so only a part that is drawn counts.
+  const bodyHeight = body ? parts.body : 0;
+  const panelHeight = panel ? parts.panel : 0;
+  const measured =
+    keepHouse ||
+    (view > 0 &&
+      (heading === null || parts.heading > 0) &&
+      (!panel || parts.panel > 0));
+  const houseHeight = keepHouse
+    ? Infinity
+    : Math.floor(
+        (view || windowHeight) -
+          top -
+          foot -
+          gaps -
+          parts.heading -
+          bodyHeight -
+          panelHeight,
+      );
   const houseWidth = Math.max(0, width - size.screenInset * 2);
-  const drawHouse = !keyboardUp && houseHeight >= HOUSE_SMALLEST;
+  const drawHouse =
+    keepHouse ||
+    ((!keyboardUp || dimmed) && houseHeight >= HOUSE_SMALLEST);
   const overflows = content > view + 1;
 
   return (
@@ -129,7 +144,10 @@ export function JoinFrame({
           <View style={styles.heading} onLayout={measure("heading")}>
             {heading}
           </View>
-          <View style={[styles.house, !measured && styles.unseen]}>
+          <View
+            testID="join-frame-house"
+            style={[styles.house, !measured && styles.unseen]}
+          >
             {drawHouse ? house(houseWidth, houseHeight) : null}
           </View>
           {body ? (

@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { SIGN_IN_WORDS } from "@repo/hooks/sign-in";
+import { HOUSE_SMALLEST } from "@repo/validation/house-layout";
 import { SYSTEM_AVATAR_SRC } from "../../chat/row-people";
 import { useWindowForm } from "../../shell/use-window-form";
 import { cn } from "../../ui/cn";
@@ -20,13 +21,16 @@ import { Window } from "../../ui/window";
  * the right; a narrow window stacks them, the words over the house and the
  * panel under it, as the phone does. Stacked, the house takes the height the
  * words and the panel leave it (`HouseSlot`), so the screen never scrolls.
- * Nothing of the app is around it: no sidebar, no shell.
+ * `keepHouse` is for a screen whose house slot is what it is about (the
+ * chapter street): it is drawn whole and the page scrolls instead. Nothing of
+ * the app is around it: no sidebar, no shell.
  */
 export function JoinFrame({
   label,
   heading,
   house,
   panel,
+  keepHouse = false,
   accent,
 }: {
   /** What this screen is, for a screen reader. */
@@ -37,6 +41,8 @@ export function JoinFrame({
   house: (width: number) => ReactNode;
   /** The count and the buttons. */
   panel: ReactNode;
+  /** The house slot is the screen's content, not its picture: never fitted or set aside. */
+  keepHouse?: boolean;
   /**
    * The chapter's palette (`chapterAccentVars`), for a house in its colour:
    * the founder's, live as they pick it (Cutover 4.4, #6562).
@@ -59,7 +65,11 @@ export function JoinFrame({
         {stacked ? (
           <>
             <div className="fr:flex fr:flex-col fr:gap-2">{heading}</div>
-            <HouseSlot>{house(300)}</HouseSlot>
+            {keepHouse ? (
+              <div className="fr:flex fr:justify-center">{house(300)}</div>
+            ) : (
+              <HouseSlot>{house(300)}</HouseSlot>
+            )}
             <div className="fr:flex fr:flex-col fr:gap-3 fr:rounded-pane fr:border fr:border-line fr:bg-pane fr:p-pane-pad">
               {panel}
             </div>
@@ -79,12 +89,6 @@ export function JoinFrame({
 }
 
 /**
- * Below this the house is too small to read as one, so it steps aside and
- * leaves its space to the words and the buttons, as on the phone.
- */
-const HOUSE_SMALLEST = 96;
-
-/**
  * The stacked house, shrunk to the height left between the words and the
  * panel, never grown past the width it was drawn at. Paul, 2026-12-18: the
  * first screen must not scroll.
@@ -94,16 +98,20 @@ function HouseSlot({ children }: { children: ReactNode }) {
   const drawn = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState({ scale: 1, shown: true });
   useEffect(() => {
-    const node = slot.current;
-    if (!node || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => {
-      // A scale leaves the layout height alone, so this is its own height.
-      const natural = drawn.current?.offsetHeight ?? 0;
-      if (!entry || natural === 0) return;
-      const scale = Math.min(1, entry.contentRect.height / natural);
+    const room = slot.current;
+    const inner = drawn.current;
+    if (!room || !inner || typeof ResizeObserver === "undefined") return;
+    // Either can change: the window (the slot) or the house itself, as when
+    // the chapter's house replaces the blueprint drawn while it loaded. A
+    // scale leaves the layout height alone, so `offsetHeight` is its own.
+    const observer = new ResizeObserver(() => {
+      const natural = inner.offsetHeight;
+      if (natural === 0) return;
+      const scale = Math.min(1, room.clientHeight / natural);
       setFit({ scale, shown: natural * scale >= HOUSE_SMALLEST });
     });
-    observer.observe(node);
+    observer.observe(room);
+    observer.observe(inner);
     return () => observer.disconnect();
   }, []);
   return (

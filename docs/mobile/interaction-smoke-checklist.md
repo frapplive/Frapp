@@ -17,7 +17,7 @@ came with #2302 (PR #2611).
 | Screen | Control | Expected outcome |
 |---|---|---|
 | Sign in (`/(auth)/sign-in`) | First view | The phone's own account leads as the one filled button: Continue with Apple then Continue with Google on iOS; Continue with Google on Android, then Continue with email, then Other ways to sign in. No Apple button on Android until Other ways to sign in is tapped |
-| Sign in (`/(auth)/sign-in`) | Other ways to sign in (Android) | Reveals Continue with Apple and the Hide My Email hint; an account made with Apple on an iPhone signs in through Apple's web page |
+| Sign in (`/(auth)/sign-in`) | Other ways to sign in (Android) | Reveals Continue with Apple (no Hide My Email hint since 2026-12-18); an account made with Apple on an iPhone signs in through Apple's web page |
 | Sign in (`/(auth)/sign-in`) | Continue with email, then back | Opens the email form titled "Sign in with email"; the gold ‹ Back row, and on Android the system back button, return to the first view without leaving the app |
 | Sign in (`/(auth)/sign-in`) | Password / Email code mode chips (after Continue with email) | Toggles the gold selected-mode styling; password field shows in Password mode only |
 | Sign in (`/(auth)/sign-in`) | Sign in (Password mode) | Authenticates against Supabase; the auth gate then routes to join (zero memberships), the Terms prompt (a member who hasn't accepted the current Terms, which every seeded account is after a reseed), welcome (`has_completed_onboarding === false`), or `/` |
@@ -25,7 +25,7 @@ came with #2302 (PR #2611).
 | Sign in (`/(auth)/sign-in`) | Email me a code (Email code mode) | Opens "Check your email" with the code box; iOS offers the code from Mail above the keyboard; six digits sign in and the auth gate picks join / Terms / welcome / tabs. A wrong code reads "That code didn't work…" and clears; Send a new code counts down 60s |
 | Sign in (`/(auth)/sign-in`) | Sign in with the password of an account never confirmed | Opens "Confirm your email" with the code box and Send a new code; the code from the sign-up email signs in |
 | Settings → Account (`/(app)/preferences?page=account`) | Sign out | Clears the session + routes to sign-in; relaunching the app does not restore it |
-| Sign in (`/(auth)/sign-in`) | Fresh install after tapping Get Frapp on web `/join` (#5626) | "Joining a chapter?" strip above the ways in; one Paste tap (no "Allow Paste" prompt on iOS 16+) opens the invite card; a non-invite paste says "That isn't a Frapp invite" in the strip's line, nothing moves |
+| Sign in (`/(auth)/sign-in`) | Fresh install after tapping Get Frapp on web `/join` (#5626) | No paste row on sign-in (Paul, 2026-12-18): sign in, then Join's question offers Paste; one Paste tap (no "Allow Paste" prompt on iOS 16+) opens the invite card; a non-invite paste says "That isn't a Frapp invite" in the line, nothing moves |
 | Join (`/(auth)/join`) | First view | Asks "Joining a chapter?" with Paste pinned and "Starting a chapter? Create a chapter" under it; no invite field; `Signed in as <email> · Sign out` under the header, and no Delete account until Account is tapped |
 | Join (`/(auth)/join`) | Open an invite link while signed in with no chapter | Skips the question and the field: "Join <chapter>?" opens with the chapter's mark, name and school, who invited you and the role |
 | Join (`/(auth)/join`) | Account (top corner) | Shows the signed-in email and Delete account (Sign out is on the screen's face); tapping outside, or Android back, closes it |

@@ -67,6 +67,7 @@ export function ColourStep({
   return (
     <JoinFrame
       label={FOUND_WORDS.colourTitle(name)}
+      keepHouse
       heading={
         <JoinHeading
           gold
@@ -74,12 +75,12 @@ export function ColourStep({
           title={FOUND_WORDS.colourTitle(name)}
         />
       }
-      house={(width, height) => (
+      house={(width) => (
         <AccentPreview accent={accent}>
           <House
             input={DARK_HOUSE}
             state="lit"
-            width={width} height={height}
+            width={width}
             chapter={{ ...mark, logoUrl: logoUri }}
           />
         </AccentPreview>

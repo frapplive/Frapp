@@ -7,6 +7,7 @@
  * (`spec/ui/reference/onboarding/`).
  */
 
+import { joinNames } from "./ai-copy";
 import { firstNameOf } from "./name-parts";
 
 function plural(count: number, one: string, many: string): string {
@@ -44,11 +45,7 @@ export const WELCOME_BACK_WORDS = {
       index === 0 ? CAME[thing] : CAME[thing].replace(/^Your/, "your"),
     );
     if (parts.length === 0) return null;
-    const list =
-      parts.length === 1
-        ? parts[0]
-        : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
-    return `${list} came with you.`;
+    return `${joinNames(parts)} came with you.`;
   },
   /** Welcome back's one button: on to Notifications, or the channel. */
   next: "Continue",
