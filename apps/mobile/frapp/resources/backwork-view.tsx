@@ -181,7 +181,9 @@ function BackworkList({
     return (
       <EmptyLine
         line={BACKWORK_WORDS.noMatch}
-        action={<LinkButton label={BACKWORK_WORDS.clearAll} onPress={onClear} />}
+        action={
+          <LinkButton label={BACKWORK_WORDS.clearAll} onPress={onClear} />
+        }
       />
     );
   }
@@ -211,7 +213,14 @@ function BackworkList({
           return (
             <Row
               key={row.resource.id}
-              lead={<Face name={null} shape="thing" size="medium" symbol="document" />}
+              lead={
+                <Face
+                  name={null}
+                  shape="thing"
+                  size="medium"
+                  symbol="document"
+                />
+              }
               title={line.title}
               meta={meta || undefined}
               label={
@@ -253,7 +262,10 @@ function useBackworkMenu(
   const entries = (row: LibraryRow): MenuEntry[] => {
     const list: MenuEntry[] = [];
     let group: number | null = null;
-    for (const item of backworkMenu(row, viewer, { coursesReady, phone: true })) {
+    for (const item of backworkMenu(row, viewer, {
+      coursesReady,
+      phone: true,
+    })) {
       if (group !== null && item.group !== group) list.push("separator");
       group = item.group;
       list.push({
@@ -279,6 +291,7 @@ function useBackworkMenu(
         onClose={() => setDetails(null)}
         title={details?.title ?? BACKWORK_WORDS.details}
         height="fit"
+        info
       >
         <View style={styles.lines}>
           {lines.map((line) => (
@@ -319,7 +332,10 @@ function useBackworkMenu(
                   },
                   onError: (error) =>
                     toast({
-                      line: toastLine(BACKWORK_WORDS.cantDelete, errorCopy(error)),
+                      line: toastLine(
+                        BACKWORK_WORDS.cantDelete,
+                        errorCopy(error),
+                      ),
                     }),
                 });
               }}
@@ -354,5 +370,10 @@ const styles = StyleSheet.create({
   lines: { gap: space[3], paddingBottom: space[4] },
   detail: { flexDirection: "row", alignItems: "baseline", gap: space[5] },
   detailLabel: { ...text("body"), color: color.textMuted },
-  detailValue: { ...text("body"), color: color.text, flex: 1, textAlign: "right" },
+  detailValue: {
+    ...text("body"),
+    color: color.text,
+    flex: 1,
+    textAlign: "right",
+  },
 });

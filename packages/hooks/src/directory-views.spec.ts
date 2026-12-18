@@ -1,0 +1,66 @@
+/**
+ * The Directory's lists and its search words (Paul, 2026-12-17): Actives
+ * under the chapter's name, New members while there are any, Alumni, All,
+ * and Invited for someone who can invite.
+ */
+import { describe, expect, test } from "vitest";
+import { directorySearchWords, directoryViews } from "./directory-views";
+
+const dir = (over: Record<string, unknown> = {}) =>
+  ({
+    council: false,
+    split: true,
+    list: "actives",
+    labels: { actives: "Brothers", newMembers: "New Members" },
+    counts: { actives: 18, newMembers: 6, alumni: 3, all: 31, invited: 2 },
+    can: { invite: true },
+    ...over,
+  }) as never;
+
+describe("directoryViews", () => {
+  test("lists Brothers, New members, Alumni, All and Invited", () => {
+    expect(
+      directoryViews(dir()).map((v) => [v.value, v.label, v.count]),
+    ).toEqual([
+      ["actives", "Brothers", 18],
+      ["new", "New Members", 6],
+      ["alumni", "Alumni", 3],
+      ["all", "All", 31],
+      ["invited", "Invited", 2],
+    ]);
+  });
+
+  test("drops New members while there are none, unless it is open", () => {
+    const none = {
+      counts: { actives: 18, newMembers: 0, alumni: 3, all: 25, invited: 0 },
+    };
+    expect(directoryViews(dir(none)).map((v) => v.value)).not.toContain("new");
+    expect(
+      directoryViews(dir({ ...none, list: "new" })).map((v) => v.value),
+    ).toContain("new");
+  });
+
+  test("a chapter that doesn't split has Actives, Alumni and Invited", () => {
+    expect(
+      directoryViews(
+        dir({
+          split: false,
+          labels: { actives: "Actives", newMembers: "New members" },
+        }),
+      ).map((v) => v.value),
+    ).toEqual(["actives", "alumni", "invited"]);
+  });
+});
+
+describe("directorySearchWords", () => {
+  test("names the open list and its count", () => {
+    expect(directorySearchWords(dir())).toBe("Search 18 brothers");
+    expect(directorySearchWords(dir({ list: "all" }))).toBe("Search 31 people");
+    expect(directorySearchWords(dir({ list: "new" }))).toBe(
+      "Search 6 new members",
+    );
+    expect(directorySearchWords(dir({ list: "alumni" }))).toBe(
+      "Search 3 alumni",
+    );
+  });
+});

@@ -47,6 +47,8 @@ export {
   motion,
   opacity,
   float,
+  replyAnatomy,
+  replyElbow,
   scrollbar,
   space,
   timing,

@@ -233,6 +233,11 @@ These cause most of the iterations, so they come first.
   [`chat/README.md` § Sidebar arrangement](../../../spec/behavior/chat/README.md#sidebar-arrangement)).
   (11-25, #6053)
 - **Search results are dated**, and Find is a centred dialog on web. (11-05)
+- **A chat reply is linked to what it answers, Discord-style.** A line runs from the reply's face up into
+  its quote: the quoted author's small face, their name in their role's colour, and one line of their
+  words, which a click or tap jumps to (paging back for an earlier one). Bubbles draws the quote as a
+  faint bubble of its own just above the reply's. A reply to a reply quotes the reply it answers, and the timeline stays flat
+  ([`chat/README.md` § Reply threads](../../../spec/behavior/chat/README.md)). (12-17, #8205)
 - **A ranking shows a tie once and marks your own row.** Eleven members on 0 never read as eleven
   "#3"s: the first of the tied rows carries the place, the rest leave it blank, and each says the tie
   aloud; your own row wears the accent ([`points.md` § Standings](../../../spec/behavior/points.md#standings)).
@@ -491,6 +496,8 @@ These cause most of the iterations, so they come first.
   (`Sheet`'s `commit`), above the keyboard; a tap outside, a drag down or Back closes it and asks "Discard
   your changes?" first when work would be lost. Its title is in the sheet's head, in the one style, and
   everything in it starts at the sheet's 14 pt edge. (12-17, Paul's picks on the sheets concept, #8192)
+  A sheet that only shows something closes by a round glass X in its head, not Done, which is for
+  finishing a pick ("Instead of done on info sheets, just show a glass x", 12-17).
 - **Standard affordances everywhere:** right-click, long-press, share sheet, pull to refresh, drag a file
   onto chat. As obvious as Discord or iMessage on day one. (11-06, P7)
 

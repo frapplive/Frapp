@@ -1,13 +1,22 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useMemo } from "react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   dayDividerLabel,
   decorateThread,
   type DecoratedRow,
 } from "@repo/chat-core/grouping";
-import type { ThreadRow } from "@repo/chat-core/blocks";
+import type { BlockState, ThreadRow } from "@repo/chat-core/blocks";
+import { DELETED_MESSAGE_PLACEHOLDER } from "@repo/chat-core/reply-preview";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { NEW_MESSAGES_DIVIDER_LABEL, type NewMessagesMark } from "@repo/hooks";
+import { useReplyQuotes } from "@repo/hooks/reply-quotes";
 import {
   CHANNEL_VIEW_WORDS,
   JOIN_WORDS,
@@ -541,13 +550,52 @@ describe("a jump's landing (#6450)", () => {
 });
 
 describe("reply quotes", () => {
-  const quoteKit = (names: Record<string, string>): RowKit => ({
-    ...KIT,
-    quoteFor: (parent) => ({
-      name: (parent.sender_id && names[parent.sender_id]) || "Unknown",
-      text: parent.is_deleted ? "Message deleted" : parent.content,
-    }),
-  });
+  const READY: BlockState = {
+    status: "ready",
+    ids: new Set(),
+    unblocked: new Set(),
+    cleared: new Set(),
+  };
+
+  /** A conversation's timeline with its replies' quotes, as the pane reads them. */
+  function Quoted({
+    messages,
+    names,
+  }: {
+    messages: ChatMessage[];
+    names: Record<string, string>;
+  }) {
+    const authorOf = useMemo(
+      () => (entry: ChatMessage) => ({
+        name: (entry.sender_id && names[entry.sender_id]) || "Unknown",
+        src: null,
+        tint: null,
+      }),
+      [names],
+    );
+    const quotes = useReplyQuotes<string>({
+      messages,
+      blockState: READY,
+      viewerId: VIEWER,
+      authorOf,
+    });
+    return (
+      <Timeline
+        channelId="general"
+        name="general"
+        rows={rows(messages)}
+        heldCount={0}
+        kit={{ ...KIT, authorOf, quotes }}
+        mark={null}
+        onMarkRead={vi.fn()}
+        hasOlder={false}
+        olderMayHoldCursor={false}
+        isLoadingOlder={false}
+        olderError={false}
+        loadOlder={vi.fn()}
+      />
+    );
+  }
 
   it("shows the quote once the parent loads, updates on edit or delete, and shows a renamed parent author's new name", () => {
     const reply = {
@@ -562,23 +610,21 @@ describe("reply quotes", () => {
       content: "bring chairs to the hall",
     };
 
-    const { redraw } = draw([reply], {
-      mark: null,
-      byId: new Map([[reply.id, reply]]),
-      kit: quoteKit({ "member-2": "Maya Kim" }),
-    });
-    expect(screen.getByText("Original message not loaded")).toBeInTheDocument();
+    const view = render(
+      <Quoted messages={[reply]} names={{ "member-2": "Maya Kim" }} />,
+    );
+    // Further back than what is loaded: a press reads back for it.
+    expect(
+      screen.getByRole("button", {
+        name: new RegExp(MESSAGE_WORDS.earlierMessage),
+      }),
+    ).toBeInTheDocument();
 
     // Parent arrives via loadOlder
-    redraw({
-      rows: rows([parent, reply]),
-      byId: new Map([
-        [parent.id, parent],
-        [reply.id, reply],
-      ]),
-      kit: quoteKit({ "member-2": "Maya Kim" }),
-    });
-    expect(screen.queryByText("Original message not loaded")).toBeNull();
+    view.rerender(
+      <Quoted messages={[parent, reply]} names={{ "member-2": "Maya Kim" }} />,
+    );
+    expect(screen.queryByText(MESSAGE_WORDS.earlierMessage)).toBeNull();
     expect(
       screen.getByRole("button", {
         name: /Maya Kim.*bring chairs to the hall/,
@@ -586,14 +632,9 @@ describe("reply quotes", () => {
     ).toBeInTheDocument();
 
     // Parent author is renamed while message objects stay identical
-    redraw({
-      rows: rows([parent, reply]),
-      byId: new Map([
-        [parent.id, parent],
-        [reply.id, reply],
-      ]),
-      kit: quoteKit({ "member-2": "Maya Park" }),
-    });
+    view.rerender(
+      <Quoted messages={[parent, reply]} names={{ "member-2": "Maya Park" }} />,
+    );
     expect(
       screen.getByRole("button", {
         name: /Maya Park.*bring chairs to the hall/,
@@ -602,31 +643,24 @@ describe("reply quotes", () => {
 
     // Parent is edited
     const edited = { ...parent, content: "bring tables instead" };
-    redraw({
-      rows: rows([edited, reply]),
-      byId: new Map([
-        [edited.id, edited],
-        [reply.id, reply],
-      ]),
-      kit: quoteKit({ "member-2": "Maya Park" }),
-    });
+    view.rerender(
+      <Quoted messages={[edited, reply]} names={{ "member-2": "Maya Park" }} />,
+    );
     expect(
       screen.getByRole("button", { name: /Maya Park.*bring tables instead/ }),
     ).toBeInTheDocument();
 
-    // Parent is deleted
+    // Parent is deleted: named, said so, and nothing to go to.
     const deleted = { ...edited, is_deleted: true, content: "" };
-    redraw({
-      rows: rows([deleted, reply]),
-      byId: new Map([
-        [deleted.id, deleted],
-        [reply.id, reply],
-      ]),
-      kit: quoteKit({ "member-2": "Maya Park" }),
-    });
-    expect(
-      screen.getByRole("button", { name: /Maya Park.*Message deleted/ }),
-    ).toBeInTheDocument();
+    view.rerender(
+      <Quoted
+        messages={[deleted, reply]}
+        names={{ "member-2": "Maya Park" }}
+      />,
+    );
+    const quote = document.querySelector('[data-slot="reply-quote"]');
+    expect(quote).toHaveTextContent(`Maya Park${DELETED_MESSAGE_PLACEHOLDER}`);
+    expect(within(quote as HTMLElement).queryByRole("button")).toBeNull();
   });
 });
 
