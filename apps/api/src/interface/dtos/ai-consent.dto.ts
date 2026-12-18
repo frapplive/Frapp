@@ -124,7 +124,7 @@ export class AiChapterSettingsDto implements AiChapterSettingsView {
 
   @ApiProperty({
     description:
-      "Judging a member's reason when they ask for more time on a task (\"More time on tasks\" in Settings). On unless the president turned it off; off, an officer decides every request.",
+      'Judging a member\'s reason when they ask for more time on a task ("More time on tasks" in Settings). On unless the president turned it off; off, an officer decides every request.',
   })
   nudges: boolean;
 
