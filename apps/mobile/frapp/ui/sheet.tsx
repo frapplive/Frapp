@@ -21,10 +21,11 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { CONTROL_WORDS } from "@repo/validation";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { color, motion, radius, scrollbar, size, space, text } from "../theme";
 import type { MainAction } from "./action-bar";
-import { Button } from "./button";
+import { Button, IconButton } from "./button";
 import { EdgeTaken } from "./edge";
 import { Layer } from "./layer";
 import { useUi } from "./provider";
@@ -56,6 +57,12 @@ type SheetProps = {
   title?: string;
   /** One quiet line under the title: whose, or for what ("Due Friday"). */
   meta?: string;
+  /**
+   * A sheet that only shows something (a file's details, What's new, who
+   * reacted): its head closes with a round glass X, not Done, which is for
+   * finishing a pick (Paul, 2026-12-17).
+   */
+  info?: boolean;
   /** What the sheet is, for a screen reader, when it has no title: "New". */
   label?: string;
   /**
@@ -123,7 +130,8 @@ type SheetProps = {
  * - the foot: a form's commit, above the keyboard.
  *
  * It closes by a tap outside, a drag down on its head, Android's back
- * button, a screen reader's escape gesture, or Done on a pick sheet. A form
+ * button, a screen reader's escape gesture, Done on a pick sheet, or the
+ * glass X on one that only shows something (`info`). A form
  * passes `changed`, so a close that would lose what was typed asks first,
  * and carries no Cancel (Paul, 2026-12-17).
  */
@@ -132,6 +140,7 @@ export function Sheet({
   onClose,
   title,
   meta,
+  info = false,
   label,
   height = "fit",
   scrolls = true,
@@ -272,7 +281,14 @@ export function Sheet({
                         </Text>
                       ) : null}
                     </View>
-                    {isForm ? null : (
+                    {isForm ? null : info ? (
+                      <IconButton
+                        surface="glass"
+                        symbol="close"
+                        label={CONTROL_WORDS.close}
+                        onPress={close}
+                      />
+                    ) : (
                       <LinkButton label={PHONE_WORDS.done} onPress={close} />
                     )}
                   </View>

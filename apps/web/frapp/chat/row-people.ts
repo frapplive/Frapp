@@ -13,7 +13,6 @@ import {
   useMentionRoles,
 } from "@repo/hooks";
 import { SYSTEM_SENDER_ID } from "@repo/validation";
-import { replyQuote } from "@repo/hooks/chat-row-facts";
 import { chatRowPeople, mentionTargets } from "@repo/hooks/chat-row-people";
 import type { RowKit } from "./row-kit";
 
@@ -28,8 +27,8 @@ const systemAvatar = () => SYSTEM_AVATAR_SRC;
  * name, face, initials' tint and role colour (#7189), a person's face by id
  * (who answered a thread), whose profile the name and face open (#3726) and
  * who a chip names, and the Holiday season's flair (#6919), as the phone's
- * reads it. Web's own: a forwarded copy and a reply's quote read against
- * this conversation's block list.
+ * reads it. Web's own: a forwarded copy read against this conversation's
+ * block list.
  */
 export function useRowPeople(input: {
   channelId: string;
@@ -39,9 +38,7 @@ export function useRowPeople(input: {
 }): Pick<
   RowKit,
   "authorOf" | "nameOf" | "faceOf" | "mentionedIn" | "forwardOf" | "flair"
-> & {
-  quoteFor: NonNullable<RowKit["quoteFor"]>;
-} {
+> {
   const { channelId, messages, blockState, viewerId } = input;
   const {
     nameFor,
@@ -76,8 +73,6 @@ export function useRowPeople(input: {
       }),
       flair: { on: flairOn, candles },
       forwardOf: (message: ChatMessage) => forwardOf(message, blockState),
-      quoteFor: (parent: ChatMessage) =>
-        replyQuote(parent, nameFor, blockState, viewerId),
     };
   }, [
     nameFor,

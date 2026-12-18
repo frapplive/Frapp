@@ -1,5 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
-import type { BlockState } from "@repo/chat-core/blocks";
+import { useMemo } from "react";
 import { reactionActionType, type ChatMessage } from "@repo/chat-core/types";
 import {
   useAuthorAvatars,
@@ -10,12 +9,10 @@ import {
   useMemberDisplayNames,
   useMentionRoles,
 } from "@repo/hooks";
-import { replyQuote, type ReplyQuote } from "@repo/hooks/chat-row-facts";
 import { chatRowPeople, mentionTargets } from "@repo/hooks/chat-row-people";
 import { SYSTEM_SENDER_ID } from "@repo/validation";
 import { useOpenMember } from "../directory/member-sheet";
 import type { RowKit } from "./message-row";
-import type { ReplyQuotes } from "./row-kit";
 import { systemAvatar } from "./system-avatar";
 
 /** A person as a `Face` draws them: their name, photo and initials' tint. */
@@ -32,8 +29,8 @@ export type PersonFace = Pick<
  * reacted, #6627), whose profile sheet a tap on the name, the face or an
  * `@` chip opens (#3726; `member-sheet.tsx`), a forwarded copy's author and channel (#4864). The phone's
  * own: Frapp's bundled crest, the Holiday season's flair, and where a
- * profile opens. A reply's quote is `useReplyQuotes`, read by each row for
- * its own parent.
+ * profile opens. A reply's quote is `useReplyQuotes` (`@repo/hooks`), read
+ * by each row for its own parent.
  */
 export function useRowPeople(input: {
   channelId: string;
@@ -124,59 +121,4 @@ export function useMentionTargets() {
   const members = useChapterRoster().data;
   const roles = useMentionRoles().data;
   return useMemo(() => mentionTargets(members, roles), [members, roles]);
-}
-
-/**
- * A reply's quote of the message it answers (web's, today's phone chat's),
- * as the block list leaves it (`replyQuote`), held in a store each row reads
- * for its own parent (`useSyncExternalStore`), so a new message re-renders
- * only the rows whose quote it changed, never the whole list. A quote whose
- * words haven't changed is the same object, so a row's read holds still.
- */
-export function useReplyQuotes(input: {
-  messages: readonly ChatMessage[];
-  blockState: BlockState;
-  viewerId: string | null;
-}): ReplyQuotes {
-  const { messages, blockState, viewerId } = input;
-  const { nameFor } = useMemberDisplayNames();
-  const latest = useRef({ messages, blockState, viewerId, nameFor });
-  const store = useRef<{
-    byId: Map<string, ChatMessage> | null;
-    held: Map<string, ReplyQuote>;
-    listeners: Set<() => void>;
-  }>({ byId: null, held: new Map(), listeners: new Set() });
-  useLayoutEffect(() => {
-    latest.current = { messages, blockState, viewerId, nameFor };
-    store.current.byId = null;
-    for (const listener of store.current.listeners) listener();
-  }, [messages, blockState, viewerId, nameFor]);
-  return useMemo<ReplyQuotes>(
-    () => ({
-      get: (messageId) => {
-        const now = latest.current;
-        const box = store.current;
-        box.byId ??= new Map(now.messages.map((row) => [row.id, row]));
-        const parent = box.byId.get(messageId);
-        if (!parent) return null;
-        const next = replyQuote(
-          parent,
-          now.nameFor,
-          now.blockState,
-          now.viewerId,
-        );
-        const held = box.held.get(messageId);
-        if (held && held.name === next.name && held.text === next.text) {
-          return held;
-        }
-        box.held.set(messageId, next);
-        return next;
-      },
-      subscribe: (onChange) => {
-        store.current.listeners.add(onChange);
-        return () => store.current.listeners.delete(onChange);
-      },
-    }),
-    [],
-  );
 }

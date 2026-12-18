@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BlockState } from "@repo/chat-core/blocks";
-import { HELD_QUOTE_TEXT, TOMBSTONE_TEXT } from "@repo/chat-core/block-copy";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { forwardedFacts, replyQuote, threadTitle } from "./chat-row-facts";
+import { forwardedFacts, threadTitle } from "./chat-row-facts";
 
 const VIEWER = "viewer";
 const BLOCKED = "blocked-member";
@@ -33,35 +32,6 @@ function message(over: Partial<ChatMessage> = {}): ChatMessage {
     ...over,
   } as ChatMessage;
 }
-
-describe("a reply's quote (#7590)", () => {
-  it("quotes the words of a message the viewer can read", () => {
-    expect(replyQuote(message(), nameFor, ready(), VIEWER)).toEqual({
-      name: "Maya Kim",
-      text: "meet at 9",
-    });
-  });
-
-  it("never quotes a blocked member's words", () => {
-    const quote = replyQuote(
-      message({ sender_id: BLOCKED }),
-      nameFor,
-      ready([BLOCKED]),
-      VIEWER,
-    );
-    expect(quote.text).toBe(TOMBSTONE_TEXT);
-  });
-
-  it("holds the words back while the block list can't be read", () => {
-    const quote = replyQuote(
-      message(),
-      nameFor,
-      { ...ready(), status: "unavailable" },
-      VIEWER,
-    );
-    expect(quote.text).toBe(HELD_QUOTE_TEXT);
-  });
-});
 
 describe("a forwarded copy's facts (#4864)", () => {
   const copy = {

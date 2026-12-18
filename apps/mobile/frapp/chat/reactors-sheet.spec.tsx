@@ -262,15 +262,13 @@ describe("who reacted", () => {
     );
   });
 
-  it("closes from its Done", async () => {
+  it("closes from its round glass X, since it only shows who reacted", async () => {
     await draw({ messages: [reacted] });
     await open("m1", "reaction:👍");
-    const done = tree!.root.find(
-      (node) =>
-        (node.type as unknown) === "Pressable" &&
-        node.props.accessibilityLabel === "Done",
+    const x = tree!.root.find(
+      (node) => node.props.symbol === "close" && node.props.surface === "glass",
     );
-    await act(async () => done.props.onPress());
+    await act(async () => x.props.onPress());
     expect(isOpen()).toBe(false);
   });
 });

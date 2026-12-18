@@ -6,7 +6,7 @@ import { color, opacity, radius, size, space, text } from "../theme";
 import { Symbol, type SymbolName } from "./symbol";
 
 export type FaceSize =
-  "small" | "base" | "medium" | "large" | "card" | "portrait";
+  "tiny" | "small" | "base" | "medium" | "large" | "card" | "portrait";
 export type FaceShape = "person" | "thing" | "notice";
 
 type FaceProps = {
@@ -27,7 +27,8 @@ type FaceProps = {
    */
   shape?: FaceShape;
   /**
-   * 24, 28, 36 or 40, as web's; `card`, 80, is the face a member's profile
+   * 16, 24, 28, 36 or 40, as web's (`tiny`, in a reply's quote, draws the
+   * photo or the tint and no letters, #8205); `card`, 80, is the face a member's profile
    * card leads with, over its band (Paul, 2026-12-17); `portrait`, 128, is
    * the page's subject: your photo atop your own Profile when it has no
    * poster (Paul, 2026-12-14).
@@ -114,7 +115,7 @@ export function Face({
           size={step === "small" || step === "base" ? "small" : "regular"}
           tint={symbolTint ?? color.textMuted}
         />
-      ) : initials ? (
+      ) : initials && step !== "tiny" ? (
         <Text
           style={[LETTERS[step], painted && { color: tint.text }]}
           accessibilityElementsHidden
@@ -190,6 +191,7 @@ const styles = StyleSheet.create({
   badgeMark: { ...text("caption", "bold"), color: color.text },
   away: { opacity: opacity.away },
   photo: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
+  tiny: { width: size.faceTiny, height: size.faceTiny },
   small: { width: size.faceSmall, height: size.faceSmall },
   base: { width: size.face, height: size.face },
   medium: { width: size.faceMedium, height: size.faceMedium },
@@ -204,6 +206,7 @@ const styles = StyleSheet.create({
 });
 
 const SIZE = {
+  tiny: styles.tiny,
   small: styles.small,
   base: styles.base,
   medium: styles.medium,
@@ -213,6 +216,8 @@ const SIZE = {
 } as const;
 
 const LETTERS = {
+  // Never drawn: a tiny face shows its tint alone.
+  tiny: styles.lettersSmall,
   small: styles.lettersSmall,
   base: styles.lettersSmall,
   medium: styles.lettersMedium,

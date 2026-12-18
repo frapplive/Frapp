@@ -195,6 +195,7 @@ import {
 import { FORWARD_UNAVAILABLE_BODY } from "@repo/hooks/forward-destinations";
 import { forgetCreateDrafts, keepCreateDraft } from "@repo/hooks/create-drafts";
 import { screenText } from "@/test/screen-text";
+import { Face } from "@/frapp/ui/face";
 import { composerAnatomy, radius, sendCorner, size } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
 import type { ComposerSendLater } from "@repo/hooks/composer-send-later";
@@ -1394,6 +1395,31 @@ describe("a reply or an edit waiting above the field on the phone", () => {
     expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(1);
     await press(COMPOSER_WORDS.stopReplying);
     expect(onCancelTarget).toHaveBeenCalledOnce();
+  });
+
+  it("draws the replied-to author as their quote will: small face, role colour (#8205)", async () => {
+    await draw({
+      target: {
+        ...REPLY,
+        author: { src: null, tint: null, roleColor: "#f0739a" },
+      },
+    });
+    expect(said()).toContain(COMPOSER_WORDS.replyingTo);
+    const faces = tree!.root.findAll(
+      (node) => node.type === Face && node.props.size === "tiny",
+    );
+    expect(faces).toHaveLength(1);
+    expect(faces[0]!.props.name).toBe("Maya Kim");
+    const [name] = tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Text" &&
+        node.children.join("") === "Maya Kim",
+    );
+    const style = Object.assign(
+      {},
+      ...[name!.props.style].flat(Infinity).filter(Boolean),
+    ) as Record<string, unknown>;
+    expect(style.color).toBe("#f0739a");
   });
 
   it("sends the draft as an ordinary send, the screen carrying the reply", async () => {

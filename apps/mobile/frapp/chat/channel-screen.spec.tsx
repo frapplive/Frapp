@@ -2144,14 +2144,13 @@ describe("a channel on the phone", () => {
       };
     });
 
-    it("stages a reply, sends it at the thread's root, and closes the strip", async () => {
+    it("stages a reply to a reply, sends it to that reply, and closes the strip (#8205)", async () => {
       const messages = state.chat.messages as ChatMessage[];
-      // A reply to a reply goes to the message it answers.
-      messages.push(
-        message("u1", "Me too", "2026-12-04T18:06:00Z", {
-          reply_to_id: messages[0]!.id,
-        } as Partial<ChatMessage>),
-      );
+      // A reply to a reply quotes the reply it answers, not its thread's root.
+      const answered = message("u1", "Me too", "2026-12-04T18:06:00Z", {
+        reply_to_id: messages[0]!.id,
+      } as Partial<ChatMessage>);
+      messages.push(answered);
       await draw();
       await holdOn("Me too");
       await press(MESSAGE_MENU_WORDS.reply);
@@ -2159,7 +2158,7 @@ describe("a channel on the phone", () => {
       expect(screenText(tree!)).toContain("Jordan Ellis");
       await press(COMPOSER_WORDS.send);
       expect(state.chat.send).toHaveBeenCalledWith("On my way", {
-        replyToId: messages[0]!.id,
+        replyToId: answered.id,
         mentionPicks: null,
         rolePicks: null,
         restoreText: "On my way",
@@ -3547,6 +3546,27 @@ describe("a channel on the phone", () => {
         node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
       );
     };
+
+    it("goes to the message a reply's quote names, on a tap (#8205)", async () => {
+      const messages = state.chat.messages as ChatMessage[];
+      const answered = messages[0]!;
+      messages.push(
+        message("u1", "Me too", "2026-12-04T18:06:00Z", {
+          reply_to_id: answered.id,
+        } as Partial<ChatMessage>),
+      );
+      await draw();
+      const [quote] = tree!.root.findAll(
+        (node) =>
+          node.props.testID === "reply-quote-words" &&
+          typeof node.props.onPress === "function",
+      );
+      expect(quote).toBeDefined();
+      expect(quote!.props.disabled).toBe(false);
+      state.scrolledTo.length = 0;
+      await act(async () => quote!.props.onPress());
+      expect(state.scrolledTo).toContain(answered.id);
+    });
 
     it("pushes a search inside the channel from the first row of its More (Paul's pick, 2026-12-14)", async () => {
       await draw();
