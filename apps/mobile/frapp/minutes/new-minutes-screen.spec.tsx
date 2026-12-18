@@ -1,0 +1,128 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { router } from "expo-router";
+
+const state = vi.hoisted(() => ({
+  rows: null as unknown[] | null,
+  picked: "none",
+  pick: vi.fn(),
+  markTaken: vi.fn(),
+  start: vi.fn(),
+}));
+
+// New minutes' reads and pick are the shared hook's (its own spec); here,
+// what the phone screen draws from them and where Write minutes goes.
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useChapterAccent: () => null,
+  useNewMinutes: () => ({
+    rows: state.rows,
+    picked: state.picked,
+    pick: state.pick,
+    failed: false,
+    error: undefined,
+    retrying: false,
+    retry: vi.fn(),
+    markTaken: state.markTaken,
+  }),
+}));
+vi.mock("@repo/hooks/start-minutes", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/start-minutes")>()),
+  useStartMinutes: () => ({ start: state.start, isPending: false }),
+}));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/frapp/ui/toast")>()),
+  toast: vi.fn(),
+}));
+
+import { NEW_MINUTES_WORDS } from "@repo/hooks";
+import { MinutesStartError } from "@repo/hooks/start-minutes";
+import { NewMinutesScreen } from "@/frapp/minutes/new-minutes-screen";
+import { FrappUi } from "@/frapp/ui/provider";
+import { toast } from "@/frapp/ui/toast";
+import { pressByLabel } from "@/test/press-by-label";
+import { screenText } from "@/test/screen-text";
+
+const CHAPTER_MEETING = {
+  eventId: "e1",
+  name: "Chapter meeting",
+  when: "Sunday, December 13 at 6:48 PM",
+  opening: null,
+  mark: null,
+  taken: false,
+};
+
+let tree: ReactTestRenderer | undefined;
+const { press } = pressByLabel(() => tree!);
+const draw = async () => {
+  await act(async () => {
+    tree = create(
+      <FrappUi>
+        <NewMinutesScreen />
+      </FrappUi>,
+    );
+  });
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  state.rows = [CHAPTER_MEETING];
+  state.picked = "e1";
+});
+afterEach(() => {
+  act(() => tree?.unmount());
+  tree = undefined;
+});
+
+describe("New minutes on the phone (#8191)", () => {
+  it("lists the recent meetings and No meeting, under its title", async () => {
+    await draw();
+    const words = screenText(tree!);
+    expect(words).toContain(NEW_MINUTES_WORDS.heading);
+    expect(words).toContain("Chapter meeting");
+    expect(words).toContain(NEW_MINUTES_WORDS.noMeeting);
+  });
+
+  it("starts minutes on the picked meeting and opens the editor in its place", async () => {
+    state.start.mockResolvedValue({
+      id: "m1",
+      eventName: "Chapter meeting",
+      existing: false,
+    });
+    await draw();
+    await press(NEW_MINUTES_WORDS.write);
+    expect(state.start).toHaveBeenCalledWith({
+      kind: "event",
+      event: { id: "e1", name: "Chapter meeting" },
+    });
+    expect(router.replace).toHaveBeenCalledWith("/minutes?id=m1");
+  });
+
+  it("starts minutes with no meeting when No meeting is picked", async () => {
+    state.picked = "none";
+    state.start.mockResolvedValue({ id: "m2", eventName: "", existing: false });
+    await draw();
+    await press(NEW_MINUTES_WORDS.write);
+    expect(state.start).toHaveBeenCalledWith({ kind: "none" });
+  });
+
+  it("says so when someone started them meanwhile, and marks the row", async () => {
+    state.start.mockRejectedValue(
+      new MinutesStartError("Someone already started these minutes.", true),
+    );
+    await draw();
+    await press(NEW_MINUTES_WORDS.write);
+    expect(state.markTaken).toHaveBeenCalledWith("e1");
+    expect(toast).toHaveBeenCalledWith({
+      line: "Someone already started these minutes.",
+    });
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it("waits to write while the meetings load", async () => {
+    state.rows = null;
+    await draw();
+    await press(NEW_MINUTES_WORDS.write);
+    expect(state.start).not.toHaveBeenCalled();
+  });
+});

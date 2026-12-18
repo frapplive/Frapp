@@ -104,7 +104,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Frapp uses the camera to scan an event's check-in code when you tap Scan code, and to take a photo to send in chat or add to an album.",
+          "cameraPermission": "Frapp uses the camera when you choose to take a photo: to send it in chat, add it to an album, or use it as your profile photo.",
           "recordAudioAndroid": false,
           "microphonePermission": "Frapp uses the microphone when you tap the mic to dictate a message or a question to Frapp Intelligence, and when an officer records a chapter meeting to write its minutes. It listens only after you tap."
         }
@@ -113,7 +113,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Frapp uses your photo library so you can set your profile photo, add your chapter's logo, send photos in chapter chat, add photos to albums, documents and tasks, and attach photo proof to service hours.",
-          "cameraPermission": "Frapp uses the camera to scan an event's check-in code when you tap Scan code, and to take a photo to send in chat or add to an album.",
+          "cameraPermission": "Frapp uses the camera when you choose to take a photo: to send it in chat, add it to an album, or use it as your profile photo.",
           "microphonePermission": "Frapp uses the microphone when you tap the mic to dictate a message or a question to Frapp Intelligence, and when an officer records a chapter meeting to write its minutes. It listens only after you tap."
         }
       ],
@@ -152,7 +152,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Frapp confirms you are inside a chapter study zone while you track study hours and that you are at the event when you scan a check-in code. When you show a check-in code, Frapp uses your location so members near you can check in.",
+          "locationWhenInUsePermission": "Frapp uses your location only while you track study hours, to confirm you are inside one of your chapter's study zones.",
           "isIosBackgroundLocationEnabled": false,
           "isAndroidBackgroundLocationEnabled": false,
           "locationAlwaysAndWhenInUsePermission": false,

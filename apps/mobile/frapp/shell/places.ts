@@ -15,7 +15,6 @@ import {
   CHAT_LINK_MESSAGE_PARAM,
   DOCUMENTS_TYPE_PARAM,
   MINUTES_TYPE_PARAM_VALUE,
-  NEW_ACTION_LABELS,
   ONE_SHOT_ADDRESS_PARAMS,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
@@ -166,8 +165,8 @@ export const SHELL_PATHS = {
   /** Recruitment's sign-up codes at the table, pushed over its list (3G10, #7502). */
   recruitmentSignups: "/recruitment-signups",
   whatsNew: "/whats-new",
-  /** What a tile of the plus sheet opens until its family builds it. */
-  newThing: "/new",
+  /** New minutes: pick the meeting, then Write minutes (#8191): `SHELL_PATHS.minutesNew`. */
+  minutesNew: "/minutes-new",
   gallery: "/gallery",
   glassTest: "/glass-test",
   /** The ring proof (#7638): one tester's channel switch, deleted with its proof. */
@@ -346,6 +345,13 @@ export function directoryPath(list?: "invited"): string {
     ? `${PLACE_PATHS.directory}?${DIRECTORY_LIST_PARAM}=${list}`
     : PLACE_PATHS.directory;
 }
+
+/**
+ * The Directory with its Invite sheet open once (#8191), where New's Invite
+ * opens it: `/directory?new=1`, as web's New opens a page's own form by
+ * the same one-shot mark.
+ */
+export const DIRECTORY_INVITE_PATH = `${PLACE_PATHS.directory}?${ONE_SHOT_ADDRESS_PARAMS.new}=1`;
 
 /** Resources' name for the place it stands in (3C3, #7295). */
 export const RESOURCES_FOLDER_PARAM = "folder";
@@ -774,17 +780,6 @@ export const NEW_ACTION_SYMBOLS: Record<NewActionKey, SymbolName> = {
 };
 
 /**
- * The title of the page a plus-sheet tile opens, from the `?action=` its
- * link carries. Only the list's own keys count (`in` would also answer yes
- * to `constructor`); anything else is the plain "New".
- */
-export function newThingTitle(action: string | undefined): string {
-  return action && Object.hasOwn(NEW_ACTION_LABELS, action)
-    ? NEW_ACTION_LABELS[action as NewActionKey]
-    : SHELL_WORDS.new;
-}
-
-/**
  * The New list's actions the new Frapp offers: all but Host check-in. There
  * are no codes in the new Frapp (Paul, 2026-12-06, #7005): attendance is the
  * officer's Take attendance on the event's screen. Today's app keeps Host
@@ -792,9 +787,14 @@ export function newThingTitle(action: string | undefined): string {
  */
 export function plusSheetActions<T extends string>(
   available: readonly T[],
-): T[] {
-  return available.filter((key) => key !== "hostCheckIn");
+): Exclude<T, "hostCheckIn">[] {
+  return available.filter(
+    (key): key is Exclude<T, "hostCheckIn"> => key !== "hostCheckIn",
+  );
 }
+
+/** What the new Frapp's New offers: every action but Host check-in. */
+export type PlusSheetActionKey = Exclude<NewActionKey, "hostCheckIn">;
 
 /**
  * Points and hours' Waiting for review (#7897 row 12), where an approver's

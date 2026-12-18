@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { NEW_ACTION_ORDER } from "@repo/validation";
 import { newActionPath } from "./new-actions";
-import { SHELL_PATHS, TABS, isTabPath } from "./places";
+import {
+  PLACE_PATHS,
+  SHELL_PATHS,
+  TABS,
+  isTabPath,
+  plusSheetActions,
+} from "./places";
 
 /**
  * Where each of New's actions opens, for the plus sheet and the Ask page
@@ -23,11 +29,15 @@ describe("newActionPath", () => {
     expect(isTabPath(newActionPath("logHours"))).toBe(true);
   });
 
-  it("opens every other action's placeholder, named by its key", () => {
-    const own = ["search", "message", "newEvent", "newTask", "logHours", "study"];
-    for (const key of NEW_ACTION_ORDER) {
-      if (own.includes(key)) continue;
-      expect(newActionPath(key)).toBe(`${SHELL_PATHS.newThing}?action=${key}`);
-    }
+  it("opens New minutes, Invite and Upload on real screens (#8191)", () => {
+    expect(newActionPath("newMinutes")).toBe(SHELL_PATHS.minutesNew);
+    expect(newActionPath("invite")).toBe(`${PLACE_PATHS.directory}?new=1`);
+    expect(newActionPath("upload")).toBe(SHELL_PATHS.resourceUpload);
+  });
+
+  it("gives every action New offers an address of its own", () => {
+    const paths = plusSheetActions(NEW_ACTION_ORDER).map(newActionPath);
+    expect(new Set(paths).size).toBe(paths.length);
+    for (const path of paths) expect(path.startsWith("/")).toBe(true);
   });
 });
