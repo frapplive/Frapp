@@ -223,8 +223,9 @@ export function SearchScreen() {
     } else if (target.type === "channel" || target.type === "message") {
       openChat();
     } else if (target.type === "member") {
-      // The member's page (3D3, #7435), taking Search's place; yours is
-      // your Profile tab (#7546), gone down to instead.
+      // The member's card over the Directory (`memberPath`), taking
+      // Search's place; yours is your Profile tab (#7546), gone down to
+      // instead.
       const path = target.userId
         ? personPath(target.userId, userId)
         : PLACE_PATHS.directory;

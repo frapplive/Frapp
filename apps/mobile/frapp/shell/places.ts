@@ -710,7 +710,7 @@ export function notificationPath(
 
 /**
  * The path a notice's target opens (3D7, #7439), as web's `targetAddress`:
- * a new member's page, your Profile on its Points or Hours tab, or else the
+ * a new member's card (`memberPath`), your Profile on its Points or Hours tab, or else the
  * place's own path; `null` where this member's shell lacks the place.
  */
 export function notificationTargetPath(

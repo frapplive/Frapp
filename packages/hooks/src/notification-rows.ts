@@ -706,7 +706,7 @@ export const NOTIFICATION_PLACE: Record<
 /**
  * Where a notification leads, finer than its place (3D7, #7439): the place,
  * and the thing in it the notice is about, which each app turns into its
- * own address, from the row itself. A new member's notice opens that member's page
+ * own address, from the row itself. A new member's notice opens that member's card
  * (`data.memberUserId`) when the roster holds them; the Directory when it
  * names no one, or someone who isn't a member (the API's "tried to join
  * with your invite" and "asked for a new invite" name the person asking),

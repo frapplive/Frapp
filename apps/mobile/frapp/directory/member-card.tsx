@@ -14,7 +14,9 @@ import { directoryModulesOn } from "@repo/hooks/directory-views";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import {
+  memberContactCopy,
   memberFactCopy,
+  memberHistoryAsked,
   memberRoles,
   useEditMemberName,
   useMemberBody,
@@ -224,7 +226,9 @@ export function MemberCard({
             memberId={profile.id}
             name={name}
             chapterName={dir.chapterName ?? WORDS.title}
-            onRemoved={onLeave}
+            // The member is gone; what opened the card (who reacted) comes
+            // back, as a put-away card gives it back.
+            onRemoved={onClose}
           />
           <TimeOutSheet target={askedFor("timeOut")} onClose={closeAsk} />
           <AskFirst
@@ -285,25 +289,14 @@ export const MEMBER_SAY: MemberPageSay = {
 function useContactCopy(
   member: { phone?: string | null; email?: string | null } | undefined,
 ): MemberPlainActions["copy"] | null {
-  const phone = member?.phone?.trim() || null;
-  const email = member?.email?.trim() || null;
-  const value = phone ?? email;
-  if (!value) return null;
-  const words = phone
-    ? {
-        label: MEMBER_CONTACT_COPY.copyPhone,
-        failed: MEMBER_CONTACT_COPY.copyPhoneFailed,
-      }
-    : {
-        label: MEMBER_CONTACT_COPY.copyEmail,
-        failed: MEMBER_CONTACT_COPY.copyEmailFailed,
-      };
+  const contact = memberContactCopy(member);
+  if (!contact) return null;
   return {
-    label: words.label,
+    label: contact.label,
     onSelect: () => {
-      Clipboard.setStringAsync(value).then(
+      Clipboard.setStringAsync(contact.value).then(
         () => toast({ line: MEMBER_CONTACT_COPY.copied }),
-        () => toast({ line: words.failed }),
+        () => toast({ line: contact.failed }),
       );
     },
   };
@@ -334,11 +327,11 @@ function MemberBody({
   const userId = member.user_id;
   const presence = usePresenceOf(userId);
   const body = useMemberBody(member, dir);
-  const { alumnus, line, titleRole, cut, missingBase } = body;
+  const { line, titleRole, cut, missingBase } = body;
   // An officer who reads the ledger opens their points history in the card.
   const history = useMemberPointsHistory(
     userId,
-    dir.modules.points && !alumnus && userId !== dir.viewerId,
+    memberHistoryAsked(member, dir),
   );
   const [showsHistory, setShowsHistory] = useState(false);
   const surface = color.raised;

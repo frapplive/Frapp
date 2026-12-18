@@ -36,7 +36,8 @@ import { useScreenChannel } from "./screen-channel";
  * Presence only fades an away face; it never moves a row, so the list holds
  * still as it arrives. A row opens that member's profile as a sheet over
  * the list (Paul, 2026-12-17: "NOT ITS OWN SCREEN"; `member-sheet.tsx`), as
- * Discord's member list does; its Full profile is their page (3D3, #7435).
+ * Discord's member list does, and the card is all of them there is (Paul,
+ * 2026-12-17: one card, no full profile).
  * An officer's title wears their top role's colour.
  */
 export function MembersScreen({ channelId }: { channelId: string }) {

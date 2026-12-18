@@ -48,6 +48,7 @@ export function OfficeList({
             {rows.map((row) => (
               <Row
                 key={row.role.id}
+                member={row.one?.member.user_id}
                 lead={
                   <span
                     aria-hidden="true"

@@ -543,6 +543,27 @@ describe("DirectoryPage", () => {
     expect(rows[2]).toHaveTextContent(/^3/);
   });
 
+  it("hangs a linked card from that member's row, not your own ranked one", () => {
+    state.params = new URLSearchParams("member=u3");
+    state.dir = directory({
+      sort: "points:desc",
+      standing: { isLoading: false, isError: false, retry: vi.fn() },
+      rows: [
+        row("u2", "Finn Gallagher", {
+          rank: 1,
+          tied: 1,
+          figure: "212 points",
+          own: true,
+        }),
+        row("u3", "Adrian Soto", { rank: 2, tied: 1, figure: "164 points" }),
+      ],
+    });
+    render(<DirectoryPage />);
+    const card = screen.getByRole("dialog", { name: "Card u3" });
+    expect(card).toHaveTextContent("Adrian Soto");
+    expect(card).not.toHaveTextContent("Finn Gallagher");
+  });
+
   // #6529: the Actives in the chapter's order are the order view, with its
   // grips and class tools (`order-view.spec.tsx`); the Alumni by class year
   // stay plain sections.

@@ -65,7 +65,39 @@ function Harness() {
 
 afterEach(cleanup);
 
+/** The Directory's way in: the card hangs from a row, which takes no focus. */
+function RowHarness() {
+  const popout = useMemberPopout();
+  return (
+    <>
+      <div role="listitem">
+        <button
+          type="button"
+          onClick={(event) =>
+            popout.open({
+              userId: "u1",
+              anchor: event.currentTarget.parentElement as HTMLElement,
+              side: "bottom",
+            })
+          }
+        >
+          Winston Hewitt
+        </button>
+      </div>
+      <MemberPopout target={popout.target} onClose={popout.close} />
+    </>
+  );
+}
+
 describe("a member's card", () => {
+  it("gives focus back to a row's own button when it hangs from the row", async () => {
+    render(<RowHarness />);
+    const row = screen.getByRole("button", { name: "Winston Hewitt" });
+    await userEvent.click(row);
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await vi.waitFor(() => expect(row).toHaveFocus());
+  });
+
   it("opens beside the name, named for the member, and the same press closes it", async () => {
     render(<Harness />);
     const name = screen.getByRole("button", { name: "Winston" });

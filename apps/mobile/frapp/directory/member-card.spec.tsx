@@ -481,6 +481,13 @@ describe("a member's card on the phone", () => {
     expect(state.remove).not.toHaveBeenCalled();
     await press(WORDS.remove);
     expect(state.remove).toHaveBeenCalledWith("m-u1", expect.anything());
+    // Once they are gone the card puts itself away, giving back what
+    // opened it (who reacted), as a put-away card does.
+    const removed = state.remove.mock.calls[0]![1] as {
+      onSuccess?: () => void;
+    };
+    await act(async () => removed.onSuccess?.());
+    expect(state.close).toHaveBeenCalled();
   });
 
   it("shows an officer a member with no base role yet, with Add role", async () => {

@@ -127,6 +127,7 @@ export function MemberRow({
   );
   return (
     <Row
+      member={userId}
       current={openId === userId || (ranked && row.own)}
       lead={
         mode ? (

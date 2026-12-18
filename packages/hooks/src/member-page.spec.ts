@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   memberCardFacts,
+  memberContactCopy,
+  memberHistoryAsked,
   memberDetails,
   memberJoinFacts,
   memberMarks,
@@ -332,5 +334,30 @@ describe("memberCardFacts (Paul, 2026-12-17: one card, shorter)", () => {
     expect(
       memberCardFacts([fact("class", "Pledge class", "Fall 2024")]),
     ).toEqual([fact("class", "Pledge class", "Fall 2024")]);
+  });
+});
+
+describe("memberContactCopy and memberHistoryAsked, one home for both apps", () => {
+  it("copies the number first, else the email, else nothing", () => {
+    expect(
+      memberContactCopy({ phone: " +15185550142 ", email: "a@b.edu" })?.value,
+    ).toBe("+15185550142");
+    expect(memberContactCopy({ phone: " ", email: "a@b.edu" })?.value).toBe(
+      "a@b.edu",
+    );
+    expect(memberContactCopy({ phone: null, email: null })).toBeNull();
+  });
+
+  it("asks for an active's history in a chapter that keeps points, never your own", () => {
+    const dir = { modules: { points: true }, viewerId: "me" } as never;
+    expect(memberHistoryAsked({ user_id: "u1", is_alumni: false }, dir)).toBe(
+      true,
+    );
+    expect(memberHistoryAsked({ user_id: "u1", is_alumni: true }, dir)).toBe(
+      false,
+    );
+    expect(memberHistoryAsked({ user_id: "me", is_alumni: false }, dir)).toBe(
+      false,
+    );
   });
 });

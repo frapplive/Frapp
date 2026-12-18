@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   DIRECTORY_WORDS as WORDS,
@@ -10,7 +10,9 @@ import {
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
+  memberContactCopy,
   memberFactCopy,
+  memberHistoryAsked,
   useEditMemberName,
   useMemberBody,
   useMemberMessage,
@@ -123,35 +125,22 @@ export function MemberCard({
     openChannel: (channelId) => router.push(chatAddress(channelId, "direct")),
     say: SAY,
   });
-  const phone = (read?.phone ?? known?.phone ?? "").trim();
-  const email = (read?.email ?? known?.email ?? "").trim();
+  const contact = memberContactCopy({ ...known, ...read });
   const plain: MemberPlainActions = {
     ...(messaging.state.kind === "ready" ? { message: messaging.message } : {}),
-    ...(phone
+    ...(contact
       ? {
           copy: {
-            label: MEMBER_CONTACT_COPY.copyPhone,
+            label: contact.label,
             onSelect: () =>
               copyText(
-                phone,
+                contact.value,
                 MEMBER_CONTACT_COPY.copied,
-                MEMBER_CONTACT_COPY.copyPhoneFailed,
+                contact.failed,
               ),
           },
         }
-      : email
-        ? {
-            copy: {
-              label: MEMBER_CONTACT_COPY.copyEmail,
-              onSelect: () =>
-                copyText(
-                  email,
-                  MEMBER_CONTACT_COPY.copied,
-                  MEMBER_CONTACT_COPY.copyEmailFailed,
-                ),
-            },
-          }
-        : {}),
+      : {}),
   };
   const page = useMemberPage(userId, dir, MENU_ICONS, {
     tasksOn: modules.status === "ready" && modules.isEnabled("tasks"),
@@ -334,13 +323,30 @@ function MemberBody({
   const presence = useChapterPresenceContext();
   const userId = member.user_id;
   const body = useMemberBody(member, dir);
-  const { alumnus, line, titleRole, cut, missingBase } = body;
+  const { line, titleRole, cut, missingBase } = body;
   // An officer who reads the ledger opens their points history in the card.
   const history = useMemberPointsHistory(
     userId,
-    dir.modules.points && !alumnus && userId !== dir.viewerId,
+    memberHistoryAsked(member, dir),
   );
   const [showsHistory, setShowsHistory] = useState(false);
+  // Swapping the card's view takes the focused control away, so focus
+  // moves to the control that swaps back (Back, then Points), keeping it
+  // inside the card, where the next Tab would otherwise close it.
+  const focusAfterSwap = useRef<"back" | "points" | null>(null);
+  const swapTo = (history: boolean) => {
+    focusAfterSwap.current = history ? "back" : "points";
+    setShowsHistory(history);
+  };
+  useEffect(() => {
+    const next = focusAfterSwap.current;
+    focusAfterSwap.current = null;
+    if (next) {
+      document
+        .querySelector<HTMLElement>(`[data-card-focus="${next}"]`)
+        ?.focus();
+    }
+  }, [showsHistory]);
   const custom = presence.lineOf(userId);
   const { state: messageState, pending: messagePending, message } = messaging;
 
@@ -362,7 +368,8 @@ function MemberBody({
             <IconButton
               label={CONTROL_WORDS.back}
               size="small"
-              onClick={() => setShowsHistory(false)}
+              data-card-focus="back"
+              onClick={() => swapTo(false)}
             >
               <S.back aria-hidden="true" />
             </IconButton>
@@ -476,6 +483,14 @@ function MemberBody({
                 value={fact.value}
                 copy={memberFactCopy(fact, false)}
                 raw={fact.raw}
+                // An email opens a draft, as it does on a computer; a
+                // number only copies here, since a phone link has nowhere
+                // to go on one (Paul, 2026-12-17).
+                href={
+                  fact.key === "email"
+                    ? `mailto:${fact.raw ?? fact.value}`
+                    : undefined
+                }
               />
             ))}
             {body.details.map((detail) => (
@@ -492,9 +507,7 @@ function MemberBody({
                   <PointsTotal
                     total={body.points.total}
                     place={body.points.place}
-                    onOpen={
-                      history.shown ? () => setShowsHistory(true) : undefined
-                    }
+                    onOpen={history.shown ? () => swapTo(true) : undefined}
                   />
                 }
               />
@@ -560,6 +573,7 @@ function PointsTotal({
   const figure = onOpen ? (
     <button
       type="button"
+      data-card-focus="points"
       onClick={onOpen}
       className={cn(
         "fr:inline-flex fr:cursor-pointer fr:items-center fr:gap-1 fr:rounded-control fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:text-label fr:text-text fr:tabular-nums fr:underline fr:decoration-line-strong fr:underline-offset-4 fr:hover:decoration-text",
@@ -670,12 +684,15 @@ function FactRow({
   value,
   raw,
   copy = null,
+  href,
 }: {
   label: string;
   value: ReactNode;
   /** What Copy takes, where it differs from what shows. */
   raw?: string;
   copy?: { label: string; failed: string } | null;
+  /** The value as a link: an email's `mailto:`. */
+  href?: string;
 }) {
   return (
     <div
@@ -685,9 +702,21 @@ function FactRow({
       <span className="fr:w-1/3 fr:shrink-0 fr:truncate fr:text-label fr:text-text-muted">
         {label}
       </span>
-      <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-label fr:text-text">
-        {value}
-      </span>
+      {href ? (
+        <a
+          href={href}
+          className={cn(
+            "fr:min-w-0 fr:flex-1 fr:truncate fr:rounded-control fr:text-label fr:text-text fr:underline fr:decoration-line-strong fr:underline-offset-4 fr:hover:decoration-text",
+            FOCUS_CLASS,
+          )}
+        >
+          {value}
+        </a>
+      ) : (
+        <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-label fr:text-text">
+          {value}
+        </span>
+      )}
       {copy && typeof value === "string" ? (
         <CopyButton
           value={raw ?? value}

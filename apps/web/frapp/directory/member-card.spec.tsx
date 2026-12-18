@@ -303,6 +303,12 @@ describe("MemberCard", () => {
     expect(
       screen.getByRole("button", { name: "Copy phone number" }),
     ).toBeInTheDocument();
+    // The email opens a draft; the number only copies on a computer.
+    expect(within(facts).getAllByRole("link")).toHaveLength(1);
+    expect(within(facts).getByRole("link")).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^mailto:/),
+    );
     // Three roles, then the rest behind "3 more".
     expect(screen.getByText("Role rec")).toBeInTheDocument();
     expect(screen.queryByText("Role a")).toBeNull();
@@ -937,6 +943,9 @@ describe("MemberCard", () => {
       open();
       expect(screen.queryByRole("list", { name: "History" })).toBeNull();
       await userEvent.click(screen.getByRole("button", { name: /^212/ }));
+      // Focus stays in the card, on the way back, so the next Tab can't
+      // leave it and close it.
+      expect(screen.getByRole("button", { name: "Back" })).toHaveFocus();
       const history = screen.getByRole("list", { name: "History" });
       const rows = within(history).getAllByRole("listitem");
       expect(rows).toHaveLength(2);
@@ -947,6 +956,7 @@ describe("MemberCard", () => {
       expect(screen.queryByRole("button", { name: /^Adjust/ })).toBeNull();
       await userEvent.click(screen.getByRole("button", { name: "Back" }));
       expect(screen.queryByRole("list", { name: "History" })).toBeNull();
+      expect(screen.getByRole("button", { name: /^212/ })).toHaveFocus();
       expect(
         screen.getByRole("button", { name: "Message" }),
       ).toBeInTheDocument();

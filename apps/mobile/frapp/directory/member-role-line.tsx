@@ -12,7 +12,7 @@ import { LinkButton } from "../ui/section-header";
  * the user's top title"): their title first as a filled chip, then the rest
  * outlined, folded behind "N more". A role with no colour is a plain chip
  * with a hollow dot. Web's `frapp/directory/member-role-line.tsx`; the
- * profile sheet and the member's page both draw it.
+ * member's card draws it (`member-card.tsx`).
  */
 export function MemberRoleLine({
   titleRole,

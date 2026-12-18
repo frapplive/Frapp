@@ -626,6 +626,49 @@ export function memberCardFacts(facts: readonly MemberFact[]): MemberFact[] {
   );
 }
 
+/**
+ * "..."'s Copy for a viewer with nothing rarer to do: their number, else
+ * their email, with its words; `null` when the card shows neither. Each
+ * app puts the value on its own clipboard.
+ */
+export function memberContactCopy(
+  member: { phone?: string | null; email?: string | null } | undefined,
+): { value: string; label: string; failed: string } | null {
+  const phone = member?.phone?.trim();
+  if (phone) {
+    return {
+      value: phone,
+      label: MEMBER_CONTACT_COPY.copyPhone,
+      failed: MEMBER_CONTACT_COPY.copyPhoneFailed,
+    };
+  }
+  const email = member?.email?.trim();
+  if (email) {
+    return {
+      value: email,
+      label: MEMBER_CONTACT_COPY.copyEmail,
+      failed: MEMBER_CONTACT_COPY.copyEmailFailed,
+    };
+  }
+  return null;
+}
+
+/**
+ * Whether a member's card offers their points history from Points: an
+ * active's, in a chapter that keeps points, never your own (yours is your
+ * Profile's). `useMemberPointsHistory` then shows it only to a ledger reader.
+ */
+export function memberHistoryAsked(
+  member: Pick<MemberPageMember, "user_id" | "is_alumni">,
+  dir: Pick<Directory, "modules" | "viewerId">,
+): boolean {
+  return (
+    dir.modules.points &&
+    member.is_alumni !== true &&
+    member.user_id !== dir.viewerId
+  );
+}
+
 /** A fact's Copy (an email or a number only), or `null` for none. */
 export function memberFactCopy(
   fact: Pick<MemberFact, "key">,

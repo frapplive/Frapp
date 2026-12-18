@@ -115,7 +115,7 @@ export function MemberPopout({
         const outside = pressedOutside.current;
         pressedOutside.current = false;
         if (!outside && target.anchor.isConnected)
-          target.anchor.focus({ preventScroll: true });
+          focusable(target.anchor)?.focus({ preventScroll: true });
       }}
     >
       {dir ? (
@@ -154,4 +154,18 @@ function ChatMemberCard({
   return (
     <MemberCard userId={userId} dir={dir} gone={false} onClose={onClose} />
   );
+}
+
+const FOCUSABLE =
+  'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * What takes focus back when the card closes: the anchor itself when it can
+ * (a name, a face, a chip), else the first control inside it (a Directory
+ * row's own button, or the search over the list).
+ */
+function focusable(anchor: HTMLElement): HTMLElement | null {
+  return anchor.matches(FOCUSABLE)
+    ? anchor
+    : anchor.querySelector<HTMLElement>(FOCUSABLE);
 }

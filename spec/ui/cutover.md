@@ -719,7 +719,7 @@ Known limits until Stage 1:
   list), and `view` since #7713 (today's Follow up, `view=follow-up`, turns on Recruitment's Follow-up
   filter; New's mark, `new`, which nothing read or minted, lands on Recruitment).
   `tab`, `member` and `sort` on `/members` since 3D2 to 3D4 (#7434 to #7436: the Directory's
-  Actives, Alumni or Invited list, a member open beside it, and its sort), and New's mark (`new`)
+  Actives, Alumni or Invited list, a member's card open over it (beside it until 2026-12-17), and its sort), and New's mark (`new`)
   since 3D7 (#7439), which opens nothing on either Directory and nothing mints there.
   `open` and `new` on `/profile` since 3D7 (#7439): your Profile opens on Points
   (`open=points`), or on Hours' Service or Study view (`open=service|study`), with Log hours
@@ -732,7 +732,7 @@ Known limits until Stage 1:
   which since that slice opens its conversation at the message it is about, and a minutes notice
   that names its event, which since 3B12 (#7290) opens that event's page (`/events?event=<id>`), where
   the posted minutes are. Since 3D7 (#7439), on both apps (`notificationTarget` in
-  `@repo/hooks`), a new member's notice opens their page when the roster holds them (the
+  `@repo/hooks`), a new member's notice opens their card over the Directory when the roster holds them (the
   Directory for one who only asked to join, or where the roster isn't read, as in the desktop
   app's system notices), and a points or service hours notice opens your Profile on Points or
   Hours. Its search opened the

@@ -180,30 +180,47 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
   const lone = head.lone ? headItem(head.lone) : null;
 
   // The card floats from the row that was pressed; a link, the bell or
-  // Find has none, so it finds the open member's row, else the search.
+  // Find has none, so it hangs from the member's own row, else the search.
+  // Once chosen it stays put while the list draws again, until the card is
+  // for someone else or its row leaves the list.
   const [listEl, setListEl] = useState<HTMLDivElement | null>(null);
   const pressed = useRef<HTMLElement | null>(null);
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [anchor, setAnchor] = useState<{
+    userId: string;
+    node: HTMLElement;
+  } | null>(null);
   const cardFor =
     !own && openId && openId !== dir.viewerId && dir.status === "ready"
       ? openId
       : null;
   useLayoutEffect(() => {
+    const press = pressed.current;
+    pressed.current = null;
     const root = listEl;
     if (!cardFor || !root) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- the anchor is a node of the list, found once it has drawn
       setAnchor(null);
       return;
     }
-    const row = pressed.current?.closest<HTMLElement>('[role="listitem"]');
-    pressed.current = null;
-    setAnchor(
-      (row && root.contains(row) ? row : null) ??
+    const row = press?.closest<HTMLElement>('[role="listitem"]');
+    // A press counts only on the opened member's own row: one in give-role
+    // mode, or on a row that toggled rather than opened, names no card.
+    if (
+      row &&
+      root.contains(row) &&
+      (row.dataset.member ?? cardFor) === cardFor
+    ) {
+      setAnchor({ userId: cardFor, node: row });
+      return;
+    }
+    setAnchor((held) => {
+      if (held?.userId === cardFor && root.contains(held.node)) return held;
+      const node =
         root.querySelector<HTMLElement>(
-          '[role="listitem"][aria-current="true"]',
-        ) ??
-        root.querySelector<HTMLElement>('[data-testid="directory-tools"]'),
-    );
+          `[role="listitem"][data-member="${CSS.escape(cardFor)}"]`,
+        ) ?? root.querySelector<HTMLElement>('[data-testid="directory-tools"]');
+      return node ? { userId: cardFor, node } : null;
+    });
   }, [cardFor, listEl, dir.rows, dir.search.on]);
 
   const member =
@@ -224,7 +241,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
   const card =
     cardFor && anchor ? (
       <MemberPopout
-        target={{ userId: cardFor, anchor, side: "bottom" }}
+        target={{ userId: cardFor, anchor: anchor.node, side: "bottom" }}
         onClose={closeMember}
         dir={dir}
         gone={gone}
