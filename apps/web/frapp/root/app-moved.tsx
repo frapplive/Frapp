@@ -1,13 +1,13 @@
 "use client";
 
 import { Fragment, useEffect, useState, type ReactNode } from "react";
-import { normalizeApiBaseUrl } from "@repo/api-sdk";
 import {
   APP_MOVED_WORDS,
   PRODUCTION_API_ORIGIN,
   PRODUCTION_APP_ORIGIN,
   STORE_LISTING_URLS,
 } from "@repo/validation";
+import { frappApiBaseUrl } from "../api-base";
 import { GateFrame, GateLink } from "../gate/gate-frame";
 import { Button } from "../ui/button";
 
@@ -40,9 +40,7 @@ export function useAppMoved(): boolean {
   const [moved, setMoved] = useState(false);
   useEffect(() => {
     if (window.location.origin === PRODUCTION_APP_ORIGIN) return;
-    const api = normalizeApiBaseUrl(
-      process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001",
-    );
+    const api = frappApiBaseUrl();
     let live = true;
     const ask = () => {
       fetch(`${api}/v1/client-policy`, { cache: "no-store" })
@@ -81,13 +79,25 @@ const MOVED_INSTALLS = [
 /**
  * The staging web and desktop once the chapter moved to production (#7334):
  * the notice stands in place of every page, signed in or not, with the
- * production dashboard as its one action and the real app's installers
+ * same page on production as its one action and the real app's installers
  * beside it. The phone shows the same words over Frapp Staging
  * (`apps/mobile/components/client-policy-gate.tsx`).
  */
 export function AppMoved({ children }: { children: ReactNode }) {
   const moved = useAppMoved();
   return moved ? <AppMovedNotice /> : <>{children}</>;
+}
+
+/**
+ * The same page on production: a link a member or prospect was sent before
+ * the move (a withdraw link, a bid, an invite, a form's QR code) keeps its
+ * path and token, which the move copied, so it still works there.
+ */
+export function productionAddress(location: {
+  pathname: string;
+  search: string;
+}): string {
+  return `${PRODUCTION_APP_ORIGIN}${location.pathname}${location.search}`;
 }
 
 export function AppMovedNotice() {
@@ -116,7 +126,9 @@ export function AppMovedNotice() {
       </p>
       <div className="fr:flex fr:items-center fr:justify-end">
         <Button asChild variant="main">
-          <a href={PRODUCTION_APP_ORIGIN}>{APP_MOVED_WORDS.openWeb}</a>
+          <a href={productionAddress(window.location)}>
+            {APP_MOVED_WORDS.openWeb}
+          </a>
         </Button>
       </div>
     </GateFrame>

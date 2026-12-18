@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { APP_MOVED_WORDS, STORE_LISTING_URLS } from "@repo/validation";
-import { AppMoved, readMoved } from "./app-moved";
+import { AppMoved, productionAddress, readMoved } from "./app-moved";
 
 function answer(body: unknown, ok = true): Response {
   return { ok, json: () => Promise.resolve(body) } as Response;
@@ -34,6 +34,15 @@ describe("AppMoved", () => {
       configurable: true,
       value: originalLocation,
     });
+  });
+
+  it("keeps the page and its token on the way to production", () => {
+    expect(
+      productionAddress({ pathname: "/withdraw", search: "?token=abc" }),
+    ).toBe("https://app.frapp.live/withdraw?token=abc");
+    expect(productionAddress({ pathname: "/", search: "" })).toBe(
+      "https://app.frapp.live/",
+    );
   });
 
   it("reads moved only as a literal true", () => {

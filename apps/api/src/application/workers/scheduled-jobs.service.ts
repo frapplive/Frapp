@@ -457,7 +457,7 @@ export class ScheduledJobsService {
    * what failed: the failure reports under this sweep's own site, with a log
    * line that says the tick was skipped and why.
    */
-  @ReportedCron(CronExpression.EVERY_HOUR)
+  @ReportedCron(CronExpression.EVERY_HOUR, { keepWhenMoved: true })
   async handleReportRetentionSweep(): Promise<void> {
     try {
       await this.sweepExpiredReports(new Date());
@@ -484,7 +484,7 @@ export class ScheduledJobsService {
    * release is caught inside the service. Safe on every replica: a release
    * deletes only what nothing holds, and deleting a gone object succeeds.
    */
-  @ReportedCron(CronExpression.EVERY_HOUR)
+  @ReportedCron(CronExpression.EVERY_HOUR, { keepWhenMoved: true })
   async handleChatReportEvidenceSweep(): Promise<void> {
     try {
       const released = await this.chatReports.sweepPendingEvidenceReleases(

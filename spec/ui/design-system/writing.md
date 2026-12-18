@@ -1393,7 +1393,7 @@ On a staging whose chapter moved to production (#7334, `MOVED_TO_PRODUCTION`): f
 | Phone primary | — | `Get Frapp`, to the store app's listing |
 | Phone, no usable link | — | `Search for Frapp in your app store.` |
 | Phone, the link didn't open | — | `Couldn't open the link. Search for Frapp in your app store.` |
-| Web primary | — | `Open Frapp`, to the production dashboard |
+| Web primary | — | `Open Frapp`, to the same page on production, so a link sent before the move (an invite, a bid, a withdraw link) still works |
 | Web install links | — | `Or get the app for iPhone, Android, Windows or Mac.`, each a link to the store app's listing or the production installer |
 
 ### No access (pre-auth)
