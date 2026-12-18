@@ -14,7 +14,11 @@ import type { ClientPolicy } from "@/lib/client-policy";
 import { type FocusReturn, useBackToClose } from "@/lib/overlay";
 
 const policy = vi.hoisted(() => ({
-  current: { updateRequired: false, updateUrl: null } as ClientPolicy,
+  current: {
+    updateRequired: false,
+    updateUrl: null,
+    moved: false,
+  } as ClientPolicy,
 }));
 vi.mock("@/lib/client-policy", () => ({
   useClientPolicy: () => policy.current,
@@ -144,7 +148,7 @@ const addListener = () => vi.mocked(BackHandler.addEventListener);
 
 beforeEach(() => {
   addListener().mockClear();
-  policy.current = { updateRequired: false, updateUrl: null };
+  policy.current = { updateRequired: false, updateUrl: null, moved: false };
 });
 
 describe("GlassMenu in the overlay layer", () => {
@@ -215,7 +219,11 @@ describe("GlassMenu in the overlay layer", () => {
   });
 
   it("stays under the update gate, which covers it and takes its touches", () => {
-    policy.current = { updateRequired: true, updateUrl: "https://a.test/app" };
+    policy.current = {
+      updateRequired: true,
+      updateUrl: "https://a.test/app",
+      moved: false,
+    };
     const tree = render(
       <ClientPolicyGate>
         <App visible onClose={vi.fn()} />

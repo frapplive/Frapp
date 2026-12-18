@@ -18,7 +18,8 @@ import { ClientPolicyDto } from '../dtos/client-policy.dto';
 import {
   type DeploymentEnvironment,
   deploymentEnvironment,
-} from '../http/deployment-environment';
+  movedToProduction,
+} from '#domain/utils/deployment-environment';
 
 /**
  * The app this deployment serves: Frapp Staging is built to talk only to
@@ -96,13 +97,26 @@ export class ClientPolicyController {
     @Headers(CLIENT_APP_HEADER) clientApp?: string,
   ): Promise<ClientPolicyDto> {
     const app = servedNativeApp();
-    const floor = appliesStagingFloor(app, clientApp)
-      ? await this.stagingFloor.forHeader(clientVersion)
-      : null;
-    const policy = this.clientPolicy.resolve(clientVersion, app, floor);
+    const moved = movedToProduction();
+    const stagingApp = appliesStagingFloor(app, clientApp);
+    // Once moved, Frapp Staging is sent to the store app at any version, so
+    // its floor is never read. A store-identity test build talking to staging
+    // (the emulator proof's) keeps working.
+    const movedTo = moved && stagingApp ? PRODUCTION_NATIVE_APP : null;
+    const floor =
+      stagingApp && movedTo === null
+        ? await this.stagingFloor.forHeader(clientVersion)
+        : null;
+    const policy = this.clientPolicy.resolve(
+      clientVersion,
+      app,
+      floor,
+      movedTo,
+    );
     return {
       update_required: policy.updateRequired,
       update_url: policy.updateUrl,
+      moved,
     };
   }
 }

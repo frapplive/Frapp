@@ -15,7 +15,7 @@ import { ReportedCron } from './reported-cron.decorator';
 export class AskTraceSweepService {
   constructor(private readonly traces: AskTraceService) {}
 
-  @ReportedCron(CronExpression.EVERY_HOUR)
+  @ReportedCron(CronExpression.EVERY_HOUR, { keepWhenMoved: true })
   async handleAskTraceSweep(): Promise<void> {
     await this.sweep(new Date());
   }

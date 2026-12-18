@@ -1,5 +1,8 @@
 import { PRODUCTION_SUPABASE_PROJECT_REF } from '@repo/validation';
-import { deploymentEnvironment } from './deployment-environment';
+import {
+  deploymentEnvironment,
+  movedToProduction,
+} from './deployment-environment';
 
 const PRODUCTION_SUPABASE_URL = `https://${PRODUCTION_SUPABASE_PROJECT_REF}.supabase.co`;
 const STAGING_SUPABASE_URL = 'https://hnoyzpidbmizhbqaiity.supabase.co';
@@ -51,5 +54,55 @@ describe('deploymentEnvironment', () => {
   it('reads this process when given nothing', () => {
     // Jest runs with NODE_ENV=test and no production database.
     expect(deploymentEnvironment()).toBe('local');
+  });
+});
+
+describe('movedToProduction', () => {
+  const staging = { NODE_ENV: 'staging', SUPABASE_URL: STAGING_SUPABASE_URL };
+
+  it('is on for staging with MOVED_TO_PRODUCTION=true', () => {
+    expect(movedToProduction({ ...staging, MOVED_TO_PRODUCTION: 'true' })).toBe(
+      true,
+    );
+    expect(
+      movedToProduction({ ...staging, MOVED_TO_PRODUCTION: ' true ' }),
+    ).toBe(true);
+  });
+
+  it.each([undefined, '', 'false', 'TRUE', '1', 'yes'])(
+    'is off for staging with MOVED_TO_PRODUCTION=%p',
+    (value) => {
+      expect(
+        movedToProduction({ ...staging, MOVED_TO_PRODUCTION: value }),
+      ).toBe(false);
+    },
+  );
+
+  // A copied setting must never lock members out of the real app.
+  it('is never on for production, even when set', () => {
+    expect(
+      movedToProduction({
+        NODE_ENV: 'production',
+        SUPABASE_URL: PRODUCTION_SUPABASE_URL,
+        MOVED_TO_PRODUCTION: 'true',
+      }),
+    ).toBe(false);
+    expect(
+      movedToProduction({
+        NODE_ENV: 'staging',
+        SUPABASE_URL: PRODUCTION_SUPABASE_URL,
+        MOVED_TO_PRODUCTION: 'true',
+      }),
+    ).toBe(false);
+  });
+
+  it('is never on for a laptop or CI', () => {
+    expect(
+      movedToProduction({
+        NODE_ENV: 'development',
+        SUPABASE_URL: 'http://127.0.0.1:54321',
+        MOVED_TO_PRODUCTION: 'true',
+      }),
+    ).toBe(false);
   });
 });

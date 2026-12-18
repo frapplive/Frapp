@@ -103,18 +103,29 @@ Not run yet. Both halves are the **Chapter move** workflow ([`chapter-move.yml`]
 - The staging dump is fresh and taken after members were told to stop using Frapp Staging, or what they write afterwards stays behind.
 - Staging's Storage mirror is fresh too: the **Nightly Backup** workflow's staging Storage job, dispatched after the same stop and green. A photo uploaded after that run has a row on production and no file.
 
+## Locking staging
+
+Once members are told to stop, one staging setting locks the old copy: `MOVED_TO_PRODUCTION` set to `true` in staging's Infisical, then a redeploy of staging's API (**Deploy staging**), because a running API only reads its settings at start. It is the order of the move evening: tell members, lock staging, then dispatch `move`.
+
+- **Frapp Staging** answers its launch check (`GET /v1/client-policy`) with `moved` and the store app's listing, so every build shows "Frapp has moved" full screen with Get Frapp as its one button. A build from before this notice still sends the member to the store app, under its own update screen's words, because `update_required` is set for every version.
+- **The staging web and the Frapp Staging desktop app** ask the same route on every page and show the same notice in place of every page, signed in or not. Its Open Frapp goes to the same page on production with its query, so a link sent before the move (an invite, a bid, a withdraw link, a form's QR code) still works there, and it links the production installers ([`app-moved.tsx`](../../../apps/web/frapp/root/app-moved.tsx)).
+- **Every scheduled job skips its tick** (`ReportedCron`), so no reminder, sweep or worker runs, and **no push is sent** (`ExpoPushProvider`). The sweeps that only delete data past its retention date keep running (`keepWhenMoved`), because staging still holds a full copy of members' and prospects' data.
+- **The database stops waking staging's API**: its address in `api_wake` is cleared at boot, so due reminders nobody claims no longer keep it running.
+- **The deploy walk, the API smoke and the emulator proof keep working**: the API still answers, and a store-identity test build talking to staging is never blocked.
+
+Production ignores the setting ([`movedToProduction`](../../../apps/api/src/domain/utils/deployment-environment.ts)), so a copied value can never lock the real app. To undo it, set it to `false` or delete it and redeploy staging's API. The API refuses no request while locked: an open tab that has not asked again yet can still write until it does, which is at the next return to the tab or within five minutes, so take the staging dump after that.
+
 ## The way back
 
 - **The load failed:** nothing to undo. It is one transaction.
 - **The files step failed part way:** dispatch **Chapter move** again with `action: files`. What it copied stays, and nothing was removed.
 - **The load finished and the result is wrong:** load production's own backup from just before, the same way and without the move's two flags: `db-restore.sh --data-only --force` with `DB_RESTORE_ALLOW_PRODUCTION=true` ([`db-rollback-playbook.md` § Restoring from an offsite dump](../db-rollback-playbook.md#restoring-from-an-offsite-dump)).
-- **Either way staging is untouched.** The move only reads it. Members keep using Frapp Staging until the move is called good.
+- **Either way staging's data is untouched.** The move only reads it. If the move is abandoned, unlock staging ([Locking staging](#locking-staging)) and members carry on there.
 
 ## What this does not cover
 
 Tracked on [#7334](https://github.com/frapplive/Frapp/issues/7334):
 
-- **Staging after the move.** Its app keeps working on the old copy, so it needs a notice that Frapp moved, and its reminders and scheduled jobs switched off, or members hear everything twice.
 - **Saved Ask history.** It is sealed with staging's `AI_STORED_TEXT_KEY`, and the owner chose on 2026-12-18 not to add staging's key entry to production's key list, so it does not open on production: Ask history starts fresh there.
 - **Staging's hand-made App Review login.** `move` seeds the App Review chapter again after the load, but staging has its own reviewer login with the same email, made by hand and not by the seed, and the load brings it. The seed refuses a login it did not make, before it changes anything, so until this is decided `move` ends red at its last step with production's data already moved.
 - **Connections made on staging that the load copies but production can't use** (read from the code on 2026-12-18, not run). Each needs the owner, on the move evening or before:

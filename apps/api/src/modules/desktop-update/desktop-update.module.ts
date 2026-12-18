@@ -4,7 +4,7 @@ import { DesktopDownloadController } from '../../interface/controllers/desktop-d
 import { DesktopUpdateController } from '../../interface/controllers/desktop-update.controller';
 import { GcsSignedUrlClient } from '../../infrastructure/google/gcs-signed-url.client';
 import { desktopReleasesBucket } from '#domain/constants/desktop-updates';
-import { deploymentEnvironment } from '../../interface/http/deployment-environment';
+import { deploymentEnvironment } from '#domain/utils/deployment-environment';
 import { DESKTOP_RELEASE_STORE } from '#domain/adapters/desktop-release-store.interface';
 
 /** The store for the bucket this deployment serves, and no other. */
