@@ -22,7 +22,7 @@
 #   6. upload its files                     (seed-demo storage)
 #   7. sign in as the reviewer and check    (seed-demo verify --reviewer)
 #
-# Steps 3 and 4 are no-ops when there is no chapter, as after the chapter move.
+# Steps 3 and 4 are no-ops when there is no chapter.
 # Each step stops the run when it fails. Step 1 sets the login's password to
 # DEMO_PASSWORD every time, so that secret must hold App Store Connect's value.
 #
