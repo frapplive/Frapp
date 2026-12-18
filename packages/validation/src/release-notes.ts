@@ -140,6 +140,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Your profile now has your real first and last name, set once at setup; officers can fix it after.",
       "Threads now sit under their channel or group chat, and the Threads and Saved lists are gone.",
       "A poll, task, event or GIF from chat's plus now waits in the box until Send, so a message can go with it.",
+      "Members can pick a nickname for your chapter, shown in chat and on their card; officers can turn it off.",
     ],
     web: [
       "On a narrow window, the Directory's search keeps its own line, with sort and Filter under it.",
