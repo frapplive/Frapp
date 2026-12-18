@@ -9,13 +9,14 @@ import {
   CLEARED_TABLES,
   KEPT_TABLES,
   compareCounts,
-  compareLedgers,
   dumpSchemas,
+  ledgerProblems,
   loadArgs,
   orphanQueries,
   quoteTable,
   safeLoadLines,
 } from "../../chapter-move.mjs";
+import { compareLedgers } from "../../lib/dump-ledger.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
@@ -118,27 +119,28 @@ test("compareCounts refuses a list that names a table the target lacks, or a kep
   assert.match(problems.join("\n"), /public\.waitlist_signups is kept, but its count before the load was never taken/);
 });
 
-test("compareLedgers passes two sides at the same migrations and counts them", () => {
-  assert.deepEqual(compareLedgers(["2", "1", "1"], ["1", "2"]), { problems: [], matched: 2 });
+test("ledgerProblems says nothing for a match and names what each side is missing", () => {
+  assert.deepEqual(ledgerProblems(compareLedgers(["2", "1"], ["1", "2"])), []);
+
+  const [behind] = ledgerProblems(compareLedgers(["1", "2", "3"], ["1"]));
+  assert.match(behind, /has not applied 2 that the dump was taken under \(2, 3\)/);
+  assert.match(behind, /Deploy the target/);
+
+  const [both] = ledgerProblems(compareLedgers(["1", "2"], ["2", "9"]));
+  assert.match(both, /has not applied 1 .*\(1\); the target has applied 1 that the dump was not taken under \(9\)/);
+
+  const [many] = ledgerProblems(compareLedgers(["1", "2", "3", "4", "5", "6", "7"], []));
+  assert.match(many, /\(1, 2, 3, 4, 5 and 2 more\)/);
+
+  assert.match(ledgerProblems(compareLedgers([], ["1"]))[0], /no applied-migration rows/);
 });
 
-test("compareLedgers names what each side is missing, and how to fix it", () => {
-  const behind = compareLedgers(["1", "2", "3"], ["1"]);
-  assert.equal(behind.matched, 1);
-  assert.equal(behind.problems.length, 1);
-  assert.match(behind.problems[0], /has not applied 2 that the dump was taken under \(2, 3\)/);
-  assert.match(behind.problems[0], /Deploy the target/);
-
-  const both = compareLedgers(["1", "2"], ["2", "9"]);
-  assert.match(both.problems[0], /has not applied 1 .*\(1\); the target has applied 1 that the dump was not taken under \(9\)/);
-
-  const many = compareLedgers(["1", "2", "3", "4", "5", "6", "7"], []);
-  assert.match(many.problems[0], /\(1, 2, 3, 4, 5 and 2 more\)/);
-});
-
-test("compareLedgers refuses a dump with no applied-migration rows", () => {
-  const { problems } = compareLedgers([], ["1"]);
-  assert.match(problems[0], /no applied-migration rows/);
+test("ledgerProblems shows a version only when it is all digits", () => {
+  const [problem] = ledgerProblems(compareLedgers(["1", "someone@example.com"], []));
+  assert.match(problem, /has not applied 2 .*\(1 and 1 more\)/);
+  assert.doesNotMatch(problem, /someone/);
+  const [none] = ledgerProblems(compareLedgers(["someone@example.com"], ["1"]));
+  assert.match(none, /\(1 not shown\)/);
 });
 
 test("orphanQueries checks every column of a key and skips rows with a null", () => {

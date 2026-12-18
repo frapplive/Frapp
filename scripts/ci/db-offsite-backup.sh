@@ -14,13 +14,16 @@
 #
 # Usage:
 #   db-offsite-backup.sh preflight <staging|production>
+#   db-offsite-backup.sh ref <staging|production>
 #   db-offsite-backup.sh dump <staging|production> <label>
 #
 # `preflight` runs before `supabase link`: an unconfigured destination fails in
 # seconds rather than after the dump, and a project ref that isn't this
 # environment's (.github/environments.json) is refused before anything links,
 # because a dump labelled as one database while holding another is worse than
-# none. `dump` expects the project linked, and runs preflight again first.
+# none. `ref` is the second half alone, for a dump that stays on the runner and
+# has no destination to check (dump-staging-to-runner.sh). `dump` expects the
+# project linked, and runs preflight again first.
 #
 # Reads from the environment: SUPABASE_PROJECT_REF (and what `supabase link`
 # needs), BACKUP_S3_ENDPOINT, BACKUP_S3_BUCKET, BACKUP_S3_ACCESS_KEY_ID,
@@ -43,7 +46,7 @@ case "$ENVIRONMENT" in
   *) echo "::error::db-offsite-backup.sh needs staging or production; got '$ENVIRONMENT'." >&2; exit 2 ;;
 esac
 
-preflight() {
+check_destination() {
   local missing=""
   [ -n "${BACKUP_S3_ENDPOINT:-}" ]          || missing="$missing BACKUP_S3_ENDPOINT"
   [ -n "${BACKUP_S3_BUCKET:-}" ]            || missing="$missing BACKUP_S3_BUCKET"
@@ -70,7 +73,9 @@ preflight() {
     echo "::error::Offsite backup secrets missing from the job env (missing:$missing). Provisioned 2026-08-27 (#1287) — check Infisical, do not re-provision."
     exit 1
   fi
+}
 
+check_ref() {
   local expected
   expected="$(BACKUP_ENVIRONMENT="$ENVIRONMENT" node --input-type=module -e "
     const { getEnvironment } = await import('$HERE/lib/environments.mjs');
@@ -88,9 +93,17 @@ preflight() {
   echo "Project ref matches .github/environments.json for ${ENVIRONMENT}."
 }
 
+preflight() {
+  check_destination
+  check_ref
+}
+
 case "$MODE" in
   preflight)
     preflight
+    ;;
+  ref)
+    check_ref
     ;;
   dump)
     LABEL="${3:-}"
@@ -128,7 +141,7 @@ case "$MODE" in
     echo "label=$LABEL"
     ;;
   *)
-    echo "::error::db-offsite-backup.sh: mode must be preflight or dump; got '$MODE'." >&2
+    echo "::error::db-offsite-backup.sh: mode must be preflight, ref or dump; got '$MODE'." >&2
     exit 2
     ;;
 esac

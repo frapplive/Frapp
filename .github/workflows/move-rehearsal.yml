@@ -30,7 +30,7 @@ name: Move rehearsal
 # `staging` environment, and no step names production or connects to it. One
 # of staging's secrets does reach production's data: the offsite backup token
 # (`BACKUP_S3_*`), whose bucket holds both environments' dumps and mirrors
-# until production has its own (`db-backup.yml`'s header). The dump step
+# until production has its own (`db-backup.yml`'s header). The preflight step
 # checks those four names are set. Step 4 is the only use of the token, and it
 # reads staging's Storage mirror (the `storage/` prefix) and writes nothing
 # there.
@@ -53,7 +53,11 @@ jobs:
     # what would run with staging's secrets.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment: staging
+    # No deployment record: the console's Health page reads staging's newest
+    # record as the commit staging runs, and this job ships nothing.
+    environment:
+      name: staging
+      deployment: false
     timeout-minutes: 30
 
     steps:
@@ -77,8 +81,13 @@ jobs:
           client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
           client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
 
-      # Checks the project is staging, dumps it, and leaves the checkout
-      # unlinked. The stack started below reads `supabase/.temp/gotrue-version`
+      # The same assertion the nightly backup makes before it links: the
+      # project the injected ref names is the one .github/environments.json
+      # calls staging, and the offsite destination the files step reads is set.
+      - name: Check the project is staging
+        run: bash scripts/ci/db-offsite-backup.sh preflight staging
+
+      # Dumps staging and leaves the checkout unlinked. The stack started below reads `supabase/.temp/gotrue-version`
       # for its auth image, so writing staging's version there gives the
       # rehearsal the `auth` tables staging's dump was taken from. The first
       # run did not and stopped on a table the pinned CLI's auth did not have

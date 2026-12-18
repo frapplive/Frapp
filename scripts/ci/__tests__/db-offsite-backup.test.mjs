@@ -75,6 +75,17 @@ describe("db-offsite-backup.sh", () => {
     assert.deepEqual(calls, []);
   });
 
+  it("ref checks the project alone: no destination needed, a wrong project still refused", () => {
+    const ok = run(["ref", "staging"], { SUPABASE_PROJECT_REF: refOf("staging") });
+    assert.equal(ok.code, 0, ok.out);
+    assert.match(ok.out, /Project ref matches/);
+    assert.deepEqual(ok.calls, []);
+    const wrong = run(["ref", "staging"], { SUPABASE_PROJECT_REF: refOf("production") });
+    assert.equal(wrong.code, 1);
+    assert.match(wrong.out, /is not the staging project/);
+    assert.equal(run(["ref", "staging"]).code, 1);
+  });
+
   it("refuses a project ref that isn't the environment's", () => {
     const { code, out } = run(["preflight", "production"], { ...DESTINATION, SUPABASE_PROJECT_REF: refOf("staging") });
     assert.equal(code, 1);

@@ -14,15 +14,8 @@ import { fileURLToPath } from "node:url";
 import { getEnvironment } from "../lib/environments.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "dump-staging-to-runner.sh");
-const DESTINATION = {
-  BACKUP_S3_ENDPOINT: "https://r2.example",
-  BACKUP_S3_BUCKET: "frapp-backups",
-  BACKUP_S3_ACCESS_KEY_ID: "id",
-  BACKUP_S3_SECRET_ACCESS_KEY: "secret",
-};
-
 /** Run the script against a scratch checkout with a stub `supabase` and db-backup.sh. */
-function run({ ref = getEnvironment("staging").supabaseProjectRef, authVersion = "v2.200.0", dump = 'echo "dump $*" >> "$CALLS"' } = {}) {
+function run({ ref = getEnvironment("staging").supabaseProjectRef, authVersion = "v2.200.0", dump = 'echo "dump $*" >> "$CALLS"', outArg = null } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "dump-staging-"));
   try {
     const bin = join(dir, "bin");
@@ -44,16 +37,17 @@ function run({ ref = getEnvironment("staging").supabaseProjectRef, authVersion =
     const backup = join(dir, "db-backup.sh");
     writeFileSync(backup, `#!/bin/bash\n${dump}\n`);
     const out = join(dir, "out");
-    const result = spawnSync("/bin/bash", [SCRIPT, out], {
+    const result = spawnSync("/bin/bash", [SCRIPT, outArg ?? out], {
       encoding: "utf8",
+      cwd: dir,
       env: {
         PATH: `${bin}:${process.env.PATH}`,
         CALLS: calls,
         AUTH_VERSION: authVersion,
         DB_BACKUP_SH: backup,
         LINK_ROOT: checkout,
+        // No offsite destination: the dump stays on the runner.
         SUPABASE_PROJECT_REF: ref,
-        ...DESTINATION,
       },
     });
     return {
@@ -78,6 +72,16 @@ describe("dump-staging-to-runner.sh", () => {
     assert.equal(calls[2], "supabase unlink");
     assert.equal(authVersion, "v2.200.0");
     assert.equal(linked, false);
+  });
+
+  it("puts a relative out-dir where it was asked for, never inside the checkout", () => {
+    const { code, calls, authVersion, out } = run({ outArg: "out" });
+    assert.equal(code, 0, out);
+    // The dump is told an absolute path under the caller's directory, and the
+    // auth version is read back from that same place.
+    assert.match(calls[1], /^dump --linked --out-dir \/\S+\/out --label staging$/);
+    assert.doesNotMatch(calls[1], /checkout/);
+    assert.equal(authVersion, "v2.200.0");
   });
 
   it("leaves an empty auth-version file when the link wrote none", () => {

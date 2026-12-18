@@ -18,8 +18,8 @@
 # <out-dir> when it is done: this repository is public and the dump is a real
 # chapter's, so it is never an artifact.
 #
-# Expects staging's secrets in the environment (the `infisical-secrets` action)
-# and `supabase` on PATH (the `supabase-cli` action). Prints names and counts,
+# Expects staging's SUPABASE_PROJECT_REF, SUPABASE_ACCESS_TOKEN and
+# SUPABASE_DB_PASSWORD in the environment, and `supabase` on PATH (the `supabase-cli` action). Prints names and counts,
 # never a row: pg_dump's own output is held back unless the dump fails, and
 # then shown without the lines where Postgres quotes a row.
 #
@@ -31,14 +31,17 @@ set -euo pipefail
 
 OUT_DIR="${1:-}"
 [ -n "$OUT_DIR" ] || { echo "Usage: $0 <out-dir>" >&2; exit 2; }
+# Made absolute here: the link below runs from the checkout's root, and a
+# relative <out-dir> would otherwise put a real chapter's dump inside it.
+mkdir -p "$OUT_DIR"
+OUT_DIR="$(cd "$OUT_DIR" && pwd)"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 
 # The assertion the nightly backup makes before it links: the project the
 # injected ref names is the one .github/environments.json calls staging.
-bash "$HERE/db-offsite-backup.sh" preflight staging
+bash "$HERE/db-offsite-backup.sh" ref staging
 
-mkdir -p "$OUT_DIR"
 cd "${LINK_ROOT:-$ROOT}"
 supabase link --project-ref "$SUPABASE_PROJECT_REF"
 

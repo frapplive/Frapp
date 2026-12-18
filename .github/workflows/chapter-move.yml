@@ -31,13 +31,21 @@ name: Chapter move
 # password; psql gets the password as PGPASSWORD from SUPABASE_DB_PASSWORD
 # (Infisical `prod`). Nothing here names a host or a project ref.
 #
-# ── Why it injects two Infisical environments ────────────────────────────────
-# Each environment's Supabase token reads only its own project, so staging is
-# injected first, dumped and unlinked, and `prod` second, so every shared name
-# then resolves to production's value. That ordering is not what keeps the
-# plan off the wrong database: linked-db-url.mjs refuses any linked project
-# but the one .github/environments.json calls production, whatever the job's
-# variables say, and it is the only source of the address psql is given.
+# ── Two Infisical environments, and only one in the job ──────────────────────
+# Each environment's Supabase token reads only its own project, so the dump
+# needs staging's and the plan needs production's. Staging's store never
+# reaches this job's variables: `export-file` writes it to a file, and
+# scripts/ci/run-with-env-file.sh gives the dump step the three names it needs
+# and deletes the file. `prod` is then injected the usual way. What keeps the
+# plan off the wrong database is not that ordering: linked-db-url.mjs refuses
+# any linked project but the one .github/environments.json calls production,
+# and it is the only source of the address psql is given.
+#
+# ── No deployment record ─────────────────────────────────────────────────────
+# `deployment: false` keeps the owner's approval and the environment's secrets
+# and writes no deployment. The console's Health page reads production's newest
+# successful deployment record as the commit production runs, and this job
+# ships nothing.
 #
 # ── What reaches the log ─────────────────────────────────────────────────────
 # This repository's Actions logs are public and staging's data is a real
@@ -61,7 +69,9 @@ jobs:
     # what would run with production's secrets.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment: production
+    environment:
+      name: production
+      deployment: false
     timeout-minutes: 30
 
     steps:
@@ -78,15 +88,19 @@ jobs:
       - name: Setup Supabase CLI
         uses: ./.github/actions/supabase-cli
 
-      - name: Inject staging secrets from Infisical
+      - name: Read staging's secrets from Infisical into a file
         uses: ./.github/actions/infisical-secrets
         with:
           env-slug: "staging"
           client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
           client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          export-file: "/.staging-for-dump.env"
 
       - name: Dump staging
-        run: bash scripts/ci/dump-staging-to-runner.sh "$RUNNER_TEMP/dump"
+        run: |
+          bash scripts/ci/run-with-env-file.sh "$GITHUB_WORKSPACE/.staging-for-dump.env" \
+            SUPABASE_PROJECT_REF,SUPABASE_ACCESS_TOKEN,SUPABASE_DB_PASSWORD \
+            -- bash scripts/ci/dump-staging-to-runner.sh "$RUNNER_TEMP/dump"
 
       - name: Inject production secrets from Infisical
         uses: ./.github/actions/infisical-secrets
@@ -109,13 +123,18 @@ jobs:
             echo "## Chapter move: production, read-only"
             echo
             echo "Auth service version: staging \`${staging_auth:-not reported}\`, production \`${production_auth:-not reported}\`."
-            if [ "$staging_auth" != "$production_auth" ]; then
+            if [ -z "$staging_auth" ] || [ -z "$production_auth" ]; then
+              echo
+              echo "Linking wrote no version for at least one of them, so the two were **not compared**. The plan below still names any table or column of the dump that production lacks; it compares names, not column types."
+            elif [ "$staging_auth" != "$production_auth" ]; then
               echo
               echo "They differ, so the two projects' \`auth\` tables can differ. The plan below names any table or column of the dump that production lacks; it compares names, not column types."
             fi
             echo
           } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$staging_auth" != "$production_auth" ]; then
+          if [ -z "$staging_auth" ] || [ -z "$production_auth" ]; then
+            echo "::warning::The auth service versions could not be compared: linking wrote none for at least one project."
+          elif [ "$staging_auth" != "$production_auth" ]; then
             echo "::warning::Staging and production run different auth service versions; read the plan's notes."
           fi
 
@@ -124,4 +143,4 @@ jobs:
 
       - name: Remove the dump
         if: always()
-        run: rm -rf "$RUNNER_TEMP/dump"
+        run: rm -rf "$RUNNER_TEMP/dump" "$GITHUB_WORKSPACE/.staging-for-dump.env"

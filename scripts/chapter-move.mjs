@@ -243,33 +243,29 @@ export function dumpSchemas(dumped) {
 }
 
 /**
- * Whether the target has applied exactly the migrations the dump was taken
- * under. `db-restore.sh --data-only` refuses when it has not, because rows go
- * only into the schema they were dumped from; `plan` says so first, read-only,
- * which is how move day learns that production still has to be deployed to
- * staging's commit.
+ * `plan`'s line for two sides at different migrations, from
+ * `compareLedgers` (scripts/lib/dump-ledger.mjs), which is also what makes
+ * `db-restore.sh --data-only` refuse. A version is shown only when it is all
+ * digits, as every migration's is: the summary this lands in is public.
  *
- * @param {Iterable<string>} dumpVersions the dump's ledger (scripts/lib/dump-ledger-versions.awk)
- * @param {Iterable<string>} targetVersions the target's supabase_migrations.schema_migrations
- * @returns {{ problems: string[], matched: number }}
+ * @param {{ same: boolean, dumpEmpty: boolean, onlyDump: string[], onlyTarget: string[] }} ledgers
+ * @returns {string[]} no entry when the two sides match
  */
-export function compareLedgers(dumpVersions, targetVersions) {
-  const dump = new Set(dumpVersions);
-  const target = new Set(targetVersions);
-  if (dump.size === 0) {
-    return { problems: ["the dump carries no applied-migration rows, so the schema it was taken from cannot be checked against the target."], matched: 0 };
+export function ledgerProblems(ledgers) {
+  if (ledgers.same) return [];
+  if (ledgers.dumpEmpty) {
+    return ["the dump carries no applied-migration rows, so the schema it was taken from cannot be checked against the target."];
   }
-  const some = (versions) => (versions.length <= 5 ? versions.join(", ") : `${versions.slice(0, 5).join(", ")} and ${versions.length - 5} more`);
-  const onlyDump = [...dump].filter((version) => !target.has(version)).sort();
-  const onlyTarget = [...target].filter((version) => !dump.has(version)).sort();
-  const parts = [];
-  if (onlyDump.length > 0) parts.push(`the target has not applied ${onlyDump.length} that the dump was taken under (${some(onlyDump)})`);
-  if (onlyTarget.length > 0) parts.push(`the target has applied ${onlyTarget.length} that the dump was not taken under (${some(onlyTarget)})`);
-  if (parts.length === 0) return { problems: [], matched: dump.size };
-  return {
-    problems: [`the two sides are at different migrations: ${parts.join("; ")}. Deploy the target to the commit the dump's database runs, then plan again; the load refuses until they match.`],
-    matched: dump.size - onlyDump.length,
+  const some = (versions) => {
+    const digits = versions.filter((version) => /^\d+$/.test(version));
+    const shown = digits.slice(0, 5).join(", ");
+    const more = versions.length - Math.min(digits.length, 5);
+    return more === 0 ? shown : shown === "" ? `${more} not shown` : `${shown} and ${more} more`;
   };
+  const parts = [];
+  if (ledgers.onlyDump.length > 0) parts.push(`the target has not applied ${ledgers.onlyDump.length} that the dump was taken under (${some(ledgers.onlyDump)})`);
+  if (ledgers.onlyTarget.length > 0) parts.push(`the target has applied ${ledgers.onlyTarget.length} that the dump was not taken under (${some(ledgers.onlyTarget)})`);
+  return [`the two sides are at different migrations: ${parts.join("; ")}. Deploy the target to the commit the dump's database runs, then plan again; the load refuses until they match.`];
 }
 
 /**
