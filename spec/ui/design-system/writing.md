@@ -173,7 +173,7 @@ That rule was how the web Service hours history came to print `APPROVED` while m
 The words above are still the only terms; only the casing changed.
 
 **Badge colour stays per app.**
-The mapping from state to badge kind is the design system's, so it stays in each app: on legacy web, [`apps/web/components/billing/subscription-status.ts`](../../../apps/web/components/billing/subscription-status.ts) for the subscription (member invoices had a mapper there too until #7928), and one module per domain vocabulary for the rest (attendance, service review, study-session close, study-zone enablement).
+The mapping from state to badge kind is the design system's, so it stays in each app: on legacy web, `apps/web/components/billing/subscription-status.ts` for the subscription (member invoices had a mapper there too until #7928), and one module per domain vocabulary for the rest (attendance, service review, study-session close, study-zone enablement).
 `DRAFT` is the one state that takes the Hairline kind rather than a semantic one, because it is the absence of a status rather than a status.
 
 **The new look draws a status as a symbol (corrected 2026-12-16, #3423).**
@@ -476,7 +476,7 @@ It is drawn only for `points:view_all`, so it has no denied or permission-check 
 | Delete tier confirmation | `Delete <name>?` | `It has no roles left, so nobody loses anything. The other tiers keep their order.` · confirm `Delete tier`, in the chapter's word for a tier (`deleteTierConfirm`) |
 | Transfer presidency confirmation | `Transfer presidency to Jordan Reyes?` | `You lose the President role when they get it. Only the new President can move it again.` · confirm `Transfer presidency` (#6029: it names who gets it, on web and the phone, `transferPresidencyConfirm`) |
 
-The confirmation rows below and under Roles & Permissions are what is left of the five `window.confirm` strings the Settings & Roles slice converted (the custom-role delete went with #4075) to [`confirm-dialog.tsx`](../../../apps/web/components/shared/confirm-dialog.tsx).
+The confirmation rows below and under Roles & Permissions are what is left of the five `window.confirm` strings the Settings & Roles slice converted (the custom-role delete went with #4075) to `confirm-dialog.tsx`.
 A browser dialog's text was never in this table because it was never the product's; an in-product one is, and `writing.md` §2's verb-plus-object CTA rule governs the button.
 The rollover is the one that is **not** destructive-toned — it archives rather than deletes, and a red button would state a loss the API does not perform.
 
@@ -508,7 +508,7 @@ It doesn't say what the saved accent paints, which the engine derives (the row's
 The **Accent hex needed** example, `#5AA9E6`, passes it.
 *(Until 2026-11-12 an **Accent label illegible** row stood beside it, for text unreadable* on *the accent: `Label text on this preview reads at <n>:1, under the 4.5:1 minimum. Saving picks a label color that clears it.`
 Since the 2026-11-12 surface ladder no color the preview keeps can reach it, so the warning and its row were deleted in [#4388](https://github.com/pdcarlson/Frapp/issues/4388);
-[`settings-contrast.spec.ts`](../../../apps/web/components/settings/settings-contrast.spec.ts) fails if a ladder change reopens that band.)*
+`settings-contrast.spec.ts` fails if a ladder change reopens that band.)*
 
 The **Accent server contrast disclosure** row is independent of every row above it.
 Those are client-side checks of the *unsaved draft*: its format, and its contrast as text on the card.
@@ -1520,7 +1520,7 @@ Neither page uses an em dash, per [`../web-dashboard/README.md` § No em dashes 
 
 The fourth boundary, added by [#2175](https://github.com/pdcarlson/Frapp/issues/2175) once `#2145`'s `next/dynamic` splits gave the dashboard a way to fail one region at a time.
 It renders [components.md](components.md) §10's Error card, not `crest-page.tsx`: the shell above it is still working, so this is a region that failed rather than a page that is gone.
-All three rows are implemented by [`apps/web/components/shared/segment-error.tsx`](../../../apps/web/components/shared/segment-error.tsx), which the route boundary and the chapter wizard gate's own boundary both render.
+All three rows are implemented by `apps/web/components/shared/segment-error.tsx`, which the route boundary and the chapter wizard gate's own boundary both render.
 
 | State | Title | Description | Action |
 |---|---|---|---|

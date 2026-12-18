@@ -1,0 +1,150 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { routePages } from "@/frapp/shell/route-pages";
+import { CHAT_PATH, SHELL_PAGES } from "@/frapp/shell/pages";
+
+/**
+ * Every page has a way back and the sidebar says where you are (rulebook
+ * § 8, Paul 2026-11-20: a meeting's minutes opened with no X, no back and
+ * nothing lit in the sidebar). The app's pages (`app/(frapp)`, since the
+ * flip, #6460) are walked against the shell's own table, `SHELL_PAGES` (`frapp/shell/pages.ts`, Stage
+ * 1.4, #6447): the current shell's title table and nav config are not
+ * theirs to lean on (`spec/ui/cutover.md` § The fence). Every new page is
+ * in that table with its name, the sidebar row it lights and whether it
+ * closes, and the page's file must draw through the table, so a page can't
+ * land unseen, the way the meeting's minutes page did.
+ *
+ * A page that is not a page of the app is named here instead, with why.
+ */
+const NEW_TREE_OWES: Readonly<Record<string, string>> = {
+  "/gallery":
+    "Stage 1's component gallery (#6445), at /gallery. It is the design " +
+    "system's workbench, kept past the flip, not a member's page: nothing " +
+    "in the app leads to it, so it has no close to draw and lights no " +
+    "sidebar row.",
+  // The minutes addresses (3B12, #7290): each reads the minutes and
+  // replaces itself with their meeting's page in Calendar (which lights its
+  // row and closes), the editor for a draft, or Resources' Minutes view. It
+  // draws a skeleton for that moment and is never a page a member stays on.
+  "/meetings/[id]":
+    "Resolves /meetings/<id> to the minutes' event page, then replaces itself.",
+  "/meetings/[id]/notes":
+    "Resolves /meetings/<id>/notes to the event page, then replaces itself.",
+  "/meetings/[id]/transcript":
+    "Resolves /meetings/<id>/transcript to the transcript's page, then replaces itself.",
+  // Recruitment's public pages (3G9, #7422): a prospect's, with no account,
+  // so they sit outside the shell (`app/(frapp)/(public)/layout.tsx`) and
+  // have no sidebar to light or app to close back to.
+  "/f/[slug]":
+    "A chapter's interest form, opened from a QR code with no account.",
+  "/withdraw":
+    "The withdraw link's page, opened from an email with no account.",
+  "/recruitment/confirm":
+    "The bid confirmation, opened from an email with no account.",
+  // `/billing` (#7918): no page of its own. It reads the viewer's
+  // permissions and replaces itself with Plan and billing or chat, drawing
+  // a loading shape for that moment, as today's `/billing` does.
+  "/billing":
+    "Sends /billing on to Plan and billing or chat by role, then replaces itself.",
+  // The new tree's catch-all (3H, #7693): it only calls `notFound()`, so the
+  // shell draws `(shell)/not-found.tsx`, which has its own header and the one way
+  // on to Messages; the sidebar beside it is the way anywhere else.
+  "/[...missing]":
+    "Any address no page answers: the not-found page, inside the shell.",
+  // Start a council (3H step 3, #7695): outside the shell, since a founder
+  // may have no chapter yet (`app/(frapp)/(standalone)/layout.tsx`). Its
+  // own pane's X goes back to Messages, or to joining with no space.
+  "/start-council":
+    "Start a council, a short form outside the shell with its own close.",
+  // Joining (Cutover 4.2, #6560): before the app, outside the shell. The
+  // invite's house goes forward by signing in, Open <chapter> or a pasted
+  // link; with no chapter there is nowhere back to.
+  "/join": "Joining from an invite, before the app, with no shell around it.",
+  // The steps after a join: each goes forward to the chapter's channel.
+  "/welcome": "Your room and the front door, which lead into the chapter.",
+  // Founding a chapter (Cutover 4.4, #6562): before the app, outside the
+  // shell. Find your chapter goes back to joining (Paste a link); the
+  // colour step goes Back to Find; once the chapter is open every step
+  // leads into it.
+  "/found":
+    "Founding a chapter, before the app, with Back on each step until it opens.",
+  // A bid (Cutover 4.3, #6561): a prospect's, before the app, served to
+  // every browser (`app/(frapp)/(open)/layout.tsx`); it goes
+  // forward by signing in, the yes or Say no, then the welcome's steps.
+  "/bid": "A bid, before the app, with no shell around it.",
+  // Bid night: the projector page, full screen, with nothing to go back to.
+  "/bid-night": "Bid night on the projector, full screen with no chrome.",
+  // Sign-in (Cutover 4.6, #6564): before the app, outside the shell; it goes
+  // forward by signing in, and the email code and password have their own
+  // Back to the ways in.
+  "/sign-in": "Sign-in, before the app, with no shell around it.",
+  "/desktop-sign-in":
+    "The desktop app's sign-in hand-off in the browser, with no shell around it.",
+};
+
+const NEW_TREE = routePages();
+const NEW_TREE_ROUTES = NEW_TREE.map((page) => page.route);
+const NEW_TREE_PAGES = NEW_TREE_ROUTES.filter(
+  (route) => !(route in NEW_TREE_OWES),
+);
+
+/** The source of a new-tree page's `page.tsx`. */
+function newTreePageSource(route: string): string {
+  const page = NEW_TREE.find((entry) => entry.route === route);
+  return readFileSync(page!.file, "utf8");
+}
+
+describe("every new-tree page is in the new shell's table", () => {
+  it("finds the new tree's pages", () => {
+    expect(NEW_TREE_ROUTES.length).toBeGreaterThan(0);
+  });
+
+  it.each(NEW_TREE_PAGES)("%s has a name in the shell's table", (route) => {
+    const page = SHELL_PAGES.find((entry) => entry.path === route);
+    expect(
+      page,
+      `${route} is a new-tree page the shell's table doesn't name. Add it to ` +
+        "SHELL_PAGES (frapp/shell/pages.ts) with its title, the sidebar row " +
+        "it lights and whether it closes.",
+    ).toBeDefined();
+    expect(page?.title.trim()).not.toBe("");
+  });
+
+  it.each(NEW_TREE_PAGES)(
+    "%s closes, lights a sidebar row, or is the shell's own first page",
+    (route) => {
+      const page = SHELL_PAGES.find(
+        (entry) => entry.path === route,
+      );
+      // A page a member can't close and that lights nothing gives no sign
+      // of where they are or how to leave. Chat is the one exception: it is
+      // what every close goes back to, and its own channel is lit.
+      expect(
+        Boolean(page?.closes) || Boolean(page?.row) || page?.path === CHAT_PATH,
+      ).toBe(true);
+    },
+  );
+
+  it.each(NEW_TREE_PAGES)(
+    "%s draws its header from the table, by its own address",
+    (route) => {
+      // The header (the title, and the close where the page closes) is
+      // drawn from the table by the page's own header, by its address: the
+      // file names the address it is served at and reads the table.
+      const source = newTreePageSource(route);
+      expect(source).toContain(`"${route}"`);
+      expect(source).toMatch(/shellPage\(/);
+    },
+  );
+
+  it.each(SHELL_PAGES.map((page) => page.path))(
+    "%s in the shell's table is a page",
+    (address) => {
+      expect(NEW_TREE_ROUTES).toContain(address);
+    },
+  );
+
+  it.each(Object.keys(NEW_TREE_OWES))("%s is still a page", (route) => {
+    expect(NEW_TREE_ROUTES).toContain(route);
+  });
+});

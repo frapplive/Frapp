@@ -62,8 +62,6 @@ export * from "./event-roster";
 export * from "./event-series";
 export * from "./event-types-settings";
 export * from "./event-who-choices";
-export * from "./everyones-tasks";
-export * from "./field-reveal";
 export * from "./find-results";
 export * from "./form-page";
 export * from "./fraternal-order";
@@ -98,7 +96,6 @@ export * from "./permission-preview";
 export * from "./pledge-class-roster";
 // Claiming a vacant presidency from either app's shell (#7517).
 export * from "./presidency-claim";
-export * from "./profile-stats";
 export * from "./put-signed-upload";
 export * from "./read-cursor";
 export * from "./read-receipts";
@@ -125,12 +122,9 @@ export * from "./rush-move";
 export * from "./rush-pipeline";
 export * from "./rush-work";
 export * from "./scheduled-message-times";
-export * from "./search-analytics";
 export * from "./semester-draft";
 export * from "./service-entry-card";
 // What Approve will award at the chapter's rate, for both apps' review (#5950).
-export * from "./service-points-preview";
-export * from "./service-totals";
 // The new Settings' Chapter profile page (3F4, #7446).
 export * from "./settings-chapter-profile";
 // The new Settings' feature pages: tabs, switch, Who can (3F7, #7449).
@@ -142,7 +136,6 @@ export * from "./settings-page-reads";
 export * from "./settings-pages";
 export * from "./settings-search";
 export * from "./settings-user-pages";
-export * from "./setup-checklist";
 export * from "./sign-in";
 export * from "./similar-tasks";
 // Standings: the chapter ranked by points or service hours, in the Directory
@@ -150,7 +143,6 @@ export * from "./similar-tasks";
 export * from "./standings";
 export * from "./start-minutes";
 export * from "./task-card";
-export * from "./task-link-choices";
 // Mentioning a task in chat with `+` (#6485).
 export * from "./task-mentions";
 export * from "./task-review";
@@ -162,7 +154,6 @@ export * from "./use-act";
 export * from "./use-activity";
 export * from "./use-activity-links";
 export * from "./use-activity-snooze";
-export * from "./use-activity-unread";
 export * from "./use-agenda-suggestions";
 export * from "./use-ai";
 export * from "./use-ai-report";
@@ -191,7 +182,6 @@ export * from "./use-chapter-role-colors";
 export * from "./use-chapters";
 export * from "./use-chat";
 export * from "./use-chat-background";
-export * from "./use-chat-catch-up";
 export * from "./use-chat-reports";
 export * from "./use-chat-safety";
 // `useChatSidebar` and its query keys stay module-private: every surface reads
@@ -260,7 +250,6 @@ export * from "./use-pledge-classes";
 export * from "./use-point-words";
 export * from "./use-points";
 export * from "./use-query-online";
-export * from "./use-render-window";
 export * from "./use-reopen-conversation";
 export * from "./use-reports";
 export * from "./use-role-tiers";
@@ -279,7 +268,6 @@ export * from "./use-study";
 // Asking for more time on a task (#6096).
 export * from "./use-task-extensions";
 export * from "./use-tasks";
-export * from "./use-type-editor";
 export * from "./use-user";
 export * from "./use-warm-settings-pages";
 export * from "./use-welcome-back";

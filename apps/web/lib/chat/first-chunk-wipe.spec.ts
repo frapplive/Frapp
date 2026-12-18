@@ -16,7 +16,7 @@ import {
 } from "./first-chunk-cache";
 import { FIRST_CHUNK_DB_NAME, wipeFirstChunkCache } from "./first-chunk-wipe";
 import { loadDraft, saveDraft } from "./offline-queue";
-import type { ChatChannel } from "@/components/chat/channel-list";
+import type { ChatChannel } from "@/lib/chat/chat-channel";
 
 const ALICE: FirstChunkScope = { userId: "auth-alice", chapterId: "chapter-1" };
 const GENERAL: ChatChannel = { id: "chan-1", name: "general", type: "PUBLIC" };

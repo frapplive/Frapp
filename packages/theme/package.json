@@ -12,10 +12,8 @@
     "./member-avatar-tint": "./src/member-avatar-tint.ts",
     "./glass": "./src/glass.ts",
     "./nav-glyphs": "./src/nav-glyphs.ts",
-    "./signature": "./src/signature.ts",
     "./chat-backgrounds": "./src/chat-backgrounds.ts",
     "./crest": "./src/crest.ts",
-    "./event-form-glyphs": "./src/event-form-glyphs.ts",
     "./symbols": "./src/symbols.ts",
     "./role-tint": "./src/role-tint.ts"
   },

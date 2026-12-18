@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -33,13 +33,15 @@ describe("mobile observability wiring", () => {
   it("sends no question, answer or source text from Ask to PostHog or Sentry", () => {
     // `00-rules`: no prompt or answer text in any log or event. The Ask
     // surfaces report nothing of their own; the API owns Ask's telemetry.
+    const surfaces = ["frapp/ask", "frapp/minutes"].flatMap((dir) =>
+      readdirSync(join(process.cwd(), dir))
+        .filter((name) => /\.tsx?$/.test(name) && !/\.spec\./.test(name))
+        .map((name) => `${dir}/${name}`),
+    );
+    expect(surfaces.length).toBeGreaterThan(10);
     for (const file of [
-      "components/ask/ask-sheet.tsx",
-      "components/ask/ask-turn.tsx",
-      "components/ask/ask-proposal.tsx",
+      ...surfaces,
       "lib/ask/source-route.ts",
-      "components/minutes/notes-panel.tsx",
-      "components/minutes/transcript-lines.tsx",
       "lib/minutes/playback/use-playback.ts",
     ]) {
       const text = source(file);

@@ -11,7 +11,7 @@
 All Signet-reskinned surfaces draw icons with the duotone recipe locked in the
 design-system reference (retired board, deleted 2026-12-01 by #6441) and rendered
 throughout the Canvas screens (retired board, deleted 2026-12-01 by #6441). On web the
-recipe is one module — [`apps/web/components/ui/duotone.tsx`](../../../apps/web/components/ui/duotone.tsx)
+recipe is one module — `apps/web/components/ui/duotone.tsx`
 — which every stroke-recipe glyph composes, so a surface cannot drift off it
 while looking like it complies. On mobile it is
 [`apps/mobile/components/glyph-recipe.tsx`](../../../apps/mobile/components/glyph-recipe.tsx)
@@ -417,7 +417,7 @@ One pick worth pinning meanwhile:
 
 Since the #920 chat slice the chat family draws the duotone recipe (§1). The
 glyphs live in
-[`apps/web/components/chat/chat-glyphs.tsx`](../../../apps/web/components/chat/chat-glyphs.tsx),
+`apps/web/components/chat/chat-glyphs.tsx`,
 which composes the shared recipe module and re-exports the seven silhouettes the
 shell already draws rather than redrawing them. Rendered at 20px in headers and
 composer controls, 16px in card eyebrows and inline metadata (§2).
@@ -478,8 +478,8 @@ Three things this table deliberately does not contain:
 Since the #920 Directory & Finance slice these four families draw Signet
 glyphs: the nav set (§1.1) for the re-exports and `InviteGlyph`, the §1 stroke
 recipe for the points glyphs and search. The glyphs live in
-[`apps/web/components/members/directory-glyphs.tsx`](../../../apps/web/components/members/directory-glyphs.tsx)
-and [`apps/web/components/points/points-glyphs.tsx`](../../../apps/web/components/points/points-glyphs.tsx),
+`apps/web/components/members/directory-glyphs.tsx`
+and `apps/web/components/points/points-glyphs.tsx`,
 both re-exporting the shell's silhouettes rather than redrawing them. Rendered at 20px in card titles,
 16px in table cells, and 14–16px as a badge companion (§2). Never before the title of a dialog, panel
 or sheet as decoration that repeats the button just pressed ([`components.md`](components.md#chrome-weight)
@@ -492,7 +492,7 @@ Alumni draws from the Directory file rather than one of its own: `/members`
 hosts both tabs, so they are one screen with one set of intents. It no longer
 contributes an intent of its own — see the note below the table. Billing has no
 file at all — its single in-screen intent is already the shell's Billing nav
-intent, so [`plan-panel.tsx`](../../../apps/web/components/billing/plan-panel.tsx)
+intent, so `plan-panel.tsx`
 imports `BillingGlyph` directly. §1 rule 1 is about not redrawing, not about
 where an import points.
 
@@ -519,7 +519,7 @@ four and is corrected here rather than left drifting):
   reason. The button now carries no glyph: its label already names its verb.
 - **The §10 state family's own glyphs.** `AlertTriangle` (error), `FolderOpen`
   (empty) and `WifiOff` (offline) are drawn from Lucide by
-  [`async-states.tsx`](../../../apps/web/components/shared/async-states.tsx) and
+  `async-states.tsx` and
   its nested counterpart on *every* surface, reskinned or not, and
   `AlertCircle` names the same "needs attention" state on the billing overdue
   card. They are listed here rather than left implicit because §6.3 requires
@@ -549,7 +549,7 @@ four and is corrected here rather than left drifting):
 
 Since the #920 Chapter Ops slice these families draw Signet glyphs, all from
 the nav set (§1.1) except the stroke-recipe search glyph. The glyphs live in
-[`apps/web/components/events/chapter-ops-glyphs.tsx`](../../../apps/web/components/events/chapter-ops-glyphs.tsx),
+`apps/web/components/events/chapter-ops-glyphs.tsx`,
 one file for the events and study hours screens rather than one each, because
 they share their intents rather than partitioning them. Study zones drew from
 it too until #6031 (2026-11-27), when its rows became settings rows with
@@ -568,7 +568,7 @@ before their dialog titles, which went in 2026-11-05 (§ Chrome weight in
 | Search, in the events toolbar | `SearchGlyph` (re-export) |
 
 Five of the six are re-exports from
-[`apps/web/components/layout/nav-glyphs.tsx`](../../../apps/web/components/layout/nav-glyphs.tsx),
+`apps/web/components/layout/nav-glyphs.tsx`,
 which is the rule §1 rule 1 already sets and the Directory family already
 follows: a second copy of the same path data is the drift the rule exists to
 stop. Only `ScheduleGlyph` is not a re-export, because no nav intent covers
@@ -593,7 +593,7 @@ points — and the events table drew its role-targeting and recurrence markers a
 Since the #920 Resources & Reporting slice these families draw Signet
 glyphs (`/polls` was one until #3871 retired it), from the nav set (§1.1) except Google Drive's trademark `DriveGlyph` (§1 rule 4, #6055), the stroke-recipe search glyph, `PinGlyph` (chat's, re-exported) and the drawn `StarGlyph` (both #3934, solid while on since #4289). The
 glyphs live in
-[`apps/web/components/documents/resources-glyphs.tsx`](../../../apps/web/components/documents/resources-glyphs.tsx),
+`apps/web/components/documents/resources-glyphs.tsx`,
 one file for three screens rather than three files, for the reason §6.2.4 gives:
 the three share their intents rather than partitioning them. The document
 silhouette marks a file row on `/documents`, an unfiled document's folder
@@ -612,7 +612,7 @@ button, and the PDF a report exports to.
 **Backwork's copy markers are Lucide, on purpose (2026-11-05).** A backwork row marks which copy a file is with one icon per copy type, from one set and in the row's muted text tone (Paul: "with the copy, keep the icons consistent"): `FileCheck` a student copy, `File` a blank copy, `KeyRound` an answer key, and `Lock` beside any of them for a redacted file (`apps/web/components/backwork/backwork-row-parts.tsx`). They are small inline markers beside a text label, not domain glyphs that stand for a screen, so they stay in the control-furniture set rather than the duotone family; a later pass that draws them in the Signet set changes this paragraph and that file together.
 
 Three of the seven are re-exports from
-[`apps/web/components/layout/nav-glyphs.tsx`](../../../apps/web/components/layout/nav-glyphs.tsx),
+`apps/web/components/layout/nav-glyphs.tsx`,
 which is §1 rule 1's rule and the two preceding families' practice, and a
 fourth, `PinGlyph`, re-exports chat's (#4292).
 `FolderGlyph` is not a re-export, because no nav intent covers a folder (the
@@ -653,7 +653,7 @@ Two of the swaps were corrections rather than a pack change, in §6.2.4's sense:
   `Upload`, `Download` and `RefreshCw`. This family has fewer of the second
   kind than Chapter Ops — every one of these is a verb on a button or a
   spinner, not the thing a row is *about*. Note `FolderOpen` survives in
-  [`apps/web/components/shared/nested-states.tsx`](../../../apps/web/components/shared/nested-states.tsx)
+  `apps/web/components/shared/nested-states.tsx`
   and is deliberately **not** this family's to move: §6.2.3 already records
   that the state family's glyphs migrate with a pass over
   `components/shared/**`, not with a screen family.
@@ -664,10 +664,10 @@ Since #4173 (2026-11-11) every `/activity` row leads with a 40px tile
 holding its kind's glyph at 20px (neutral, in `--muted-foreground`, until
 #5311; since then an event, task, poll, sign-up or form tile wears its kind's
 hue, `activityRowHue`, and the glyph that hue)
-([`apps/web/components/activity/activity-row-lead.tsx`](../../../apps/web/components/activity/activity-row-lead.tsx)),
+(`apps/web/components/activity/activity-row-lead.tsx`),
 or, for an event, its month and day in place of a glyph. The phone's Activity
 rows draw the same lead at the same sizes in `text.mutedForeground`
-([`apps/mobile/components/activity/activity-row.tsx`](../../../apps/mobile/components/activity/activity-row.tsx),
+(`apps/mobile/components/activity/activity-row.tsx`,
 #4173 step 2). Since #4766 an event listed under a day's heading leads with
 the events glyph on both clients, the heading having said the day; the month
 and day stay where a row stands apart from a day (the week card, Now, Later,
@@ -703,8 +703,8 @@ face and a small badge on its lower corner naming the kind, as Slack's and
 Teams' Activity draw the actor. Since
 [#4476](https://github.com/pdcarlson/Frapp/issues/4476) (2026-11-14) one
 component per platform draws both:
-[`apps/web/components/shared/face-with-badge.tsx`](../../../apps/web/components/shared/face-with-badge.tsx)
-and [`apps/mobile/components/face-with-badge.tsx`](../../../apps/mobile/components/face-with-badge.tsx).
+`apps/web/components/shared/face-with-badge.tsx`
+and `apps/mobile/components/face-with-badge.tsx`.
 Each surface keeps its own face size (notifications 36, Activity 40); the
 badge is measured from it, by `@repo/hooks/face-badge`, which both clients read:
 
@@ -737,7 +737,7 @@ reader does not file it as an omission.
 
 | Semantic intent | Glyph |
 |---|---|
-| The presidency transfer, and any card that is *about* a role rather than about editing one | `RolesGlyph`, imported from [`nav-glyphs.tsx`](../../../apps/web/components/layout/nav-glyphs.tsx) |
+| The presidency transfer, and any card that is *about* a role rather than about editing one | `RolesGlyph`, imported from `nav-glyphs.tsx` |
 | The Stripe portal the danger-zone card opens | `BillingGlyph`, same source |
 
 Two intents, and both were already drawn. A module holding nothing but two
@@ -757,14 +757,14 @@ be new design rather than a repaint — the Canvas reference draws Settings
 Everything else in the family is control furniture and stays Lucide per
 §6.2.2: `Loader2`, `Trash2`, `Plus`, `X`, `ChevronDown`, `ChevronRight`,
 `Lock`. So is `AlertTriangle` on the danger-zone card — it is the danger marker
-[`async-states.tsx`](../../../apps/web/components/shared/async-states.tsx)
+`async-states.tsx`
 draws for the same tone, not a domain intent.
 
 ### 6.2.7 Profile & pre-auth (Signet duotone)
 
 The #920 Profile & pre-auth slice — the onboarding wizard and the routes
 outside `(dashboard)`. Family file:
-[`apps/web/components/profile/profile-glyphs.tsx`](../../../apps/web/components/profile/profile-glyphs.tsx);
+`apps/web/components/profile/profile-glyphs.tsx`;
 §6.2.3's rule applies, so importing across a directory is fine and redrawing
 is not. `ProfileGlyph` and the tutorial slides' nav re-exports went with the
 slideshow that was their one consumer; the first-run tour that replaced it
@@ -773,8 +773,8 @@ slideshow that was their one consumer; the first-run tour that replaced it
 | Semantic intent | Glyph |
 |---|---|
 | An invite link (s02's hint card on `/join`) | `LinkGlyph`, **drawn here** |
-| Directory search (the wizard's no-results state) | `SearchGlyph`, re-exported from [`nav-glyphs.tsx`](../../../apps/web/components/layout/nav-glyphs.tsx) |
-| Locked out of the chapter (`/no-access`) | `LockGlyph`, re-exported from [`chat-glyphs.tsx`](../../../apps/web/components/chat/chat-glyphs.tsx) |
+| Directory search (the wizard's no-results state) | `SearchGlyph`, re-exported from `nav-glyphs.tsx` |
+| Locked out of the chapter (`/no-access`) | `LockGlyph`, re-exported from `chat-glyphs.tsx` |
 
 **One defined here, and it was genuinely undrawn.** `LinkGlyph` is transcribed from the s02 hint card, which draws a chain
 link — reusing `InviteGlyph` there would contradict the drawing, and
@@ -793,7 +793,7 @@ a lens-shaped wedge across the break that makes the two halves read as links.
   its label already names the intent, which is how the points adjustment
   dialog resolved the same question (§6.2.3).
 - **`SignetMark`.** Locked emblem B (gold crest on charcoal)
-  ([`components/auth/signet-mark.tsx`](../../../apps/web/components/auth/signet-mark.tsx))
+  (`components/auth/signet-mark.tsx`)
   is a brand composition governed by [`../brand-identity.md`](../brand-identity.md)
   §2, not an icon drawn to §1's duotone recipe — the same carve-out §6.2.2
   makes for the ✦ text glyph and s04's `#` channel sigil. It ships two sizes,

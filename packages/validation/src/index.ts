@@ -82,7 +82,6 @@ export * from "./chat-view-words";
 // The check-in QR as a link the phone camera opens. See ./check-in-link.
 export * from "./check-in-link";
 export * from "./check-in-window";
-export * from "./check-in-zone-copy";
 // The request headers the SDK sets and the API reads (time zone, client version).
 export * from "./choose-chapter-words";
 export * from "./client-headers";
@@ -284,7 +283,6 @@ export * from "./notification-inbox";
 // Discord import, Reports and Study zones in the settings-rows shape (#6031).
 export * from "./officer-tools-copy";
 // The "You" screen after joining, web and phone (#5627).
-export * from "./onboarding-about";
 export * from "./onboarding-you";
 // ── Ops-setup nudges (issue #492) ────────────────────────────────────────────
 // Shared for the same reason as the categories above: each `key` is written
@@ -296,7 +294,6 @@ export * from "./onboarding-you";
 // than presentation, so it is shared too rather than re-derived per surface.
 export * from "./ops-nudges";
 // s02's "Already in a chapter?" line, shared by web `/join` and the phone.
-export * from "./other-account";
 // The People settings pages' words, web and the phone (#6029).
 export * from "./people-settings-copy";
 // What each system permission is called and which module it belongs to. The
@@ -424,7 +421,6 @@ export * from "./task-mention";
 export * from "./task-nudge";
 // A task's proof kind, its refusal codes and sign-off rules (#4565, #4635).
 export * from "./task-proof";
-export * from "./task-row-facts";
 // Who a suggested task names, guessed from its own words (Paul, 2026-11-18).
 export * from "./task-suggestion-guess";
 // Tenant kinds and URL slugs (ADR-27 decision 5, #5918).

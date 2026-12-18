@@ -107,20 +107,6 @@ test("web: a spec may hold members' emoji and quoted bare-variable classes, and 
   );
 });
 
-test("web: a grandfathered file is excused from its one rule only", async () => {
-  const file = "components/meetings/minutes-page.tsx";
-  assert.deepEqual(
-    await uiHits("web", file, 'export const A = () => <input type="date" />;'),
-    [],
-  );
-  assert.ok(
-    has(
-      await uiHits("web", file, "export const A = () => <p>Hi 🎉</p>;"),
-      "No emoji",
-    ),
-  );
-});
-
 test("mobile: emoji fires in screens and the keyboard module, not in specs", async () => {
   const code = 'export const label = "Live \u{26A1}";';
   assert.ok(has(await uiHits("mobile", MOBILE_FILE, code), "No emoji"));
@@ -139,17 +125,6 @@ test("mobile: the native-module guard still fires beside the UI rules", async ()
       file,
     );
   }
-});
-
-test("web: the action menu's home draws its own ⋯", async () => {
-  assert.deepEqual(
-    await uiHits(
-      "web",
-      "components/shared/row-menu.tsx",
-      "export const A = () => <MoreHorizontal />;",
-    ),
-    [],
-  );
 });
 
 test("web: a page's views are never a boxed switch in its header", async () => {

@@ -6,7 +6,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { SignetTokens } from "@repo/theme/signet";
 import { FrappThemeProvider, useFrappTheme } from "@/lib/theme";
 import { OnboardingPrimaryButton } from "@/components/onboarding/onboarding-primary-button";
-import { OnboardingSecondaryButton } from "@/components/onboarding/onboarding-secondary-button";
 import { flatStyle } from "@/test/flat-style";
 
 /**
@@ -78,34 +77,5 @@ describe("OnboardingPrimaryButton", () => {
     // The disabled dim, not the pressed one.
     expect(flatStyle(pressable.props.style, true).opacity).toBe(0.55);
     expect(pressable.props.android_ripple).toBeUndefined();
-  });
-});
-
-describe("OnboardingSecondaryButton", () => {
-  it("is components.md's Secondary: a card fill under the control edge, never gold", () => {
-    const { pressable, tokens } = renderButton({}, OnboardingSecondaryButton);
-    const style = flatStyle(pressable.props.style);
-    expect(style.backgroundColor).toBe(tokens.color.surface.card);
-    expect(style.borderColor).toBe(tokens.color.border.control);
-    const label = pressable.findByType("Text" as never) as Node;
-    expect(flatStyle(label.props.style).color).toBe(
-      tokens.color.text.foreground,
-    );
-  });
-
-  it("lifts its fill one rung while held", () => {
-    const { pressable, tokens } = renderButton({}, OnboardingSecondaryButton);
-    expect(flatStyle(pressable.props.style, true).backgroundColor).toBe(
-      tokens.color.surface.popover,
-    );
-  });
-
-  it("swaps its label for a spinner while busy, and keeps the label for a screen reader", () => {
-    const { pressable } = renderButton(
-      { disabled: true, busy: true },
-      OnboardingSecondaryButton,
-    );
-    expect(pressable.findAllByType("Text" as never)).toHaveLength(0);
-    expect(pressable.props.accessibilityLabel).toBe("Join chapter");
   });
 });
