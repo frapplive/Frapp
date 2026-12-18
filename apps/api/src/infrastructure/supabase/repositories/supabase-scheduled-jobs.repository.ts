@@ -26,7 +26,6 @@ import type {
   SilentLiveRecordingRow,
   StalePaletteRow,
   SweepEventRow,
-  SweepInvoiceRow,
   SweepPollRow,
   SweepRushFollowUpRow,
   SweepRushOwnedRow,
@@ -55,7 +54,6 @@ const SWEEP_PAGE_SIZE = 500;
 type SweepName =
   | 'auto-absent'
   | 'event-reminder'
-  | 'invoice'
   | 'task'
   | 'poll-expiry'
   | 'palette'
@@ -217,34 +215,6 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
       .maybeSingle();
     if (error) throw new SupabaseQueryError(error);
     return data?.start_time ?? null;
-  }
-
-  /**
-   * OPEN invoices with a `due_date` inside the window. Callers pass dates as
-   * `YYYY-MM-DD` because `financial_invoices.due_date` is a `date`, not a
-   * timestamp — comparing it against an ISO instant would drag the caller's
-   * timezone into the boundary.
-   */
-  async findOpenInvoicesDueBetween(
-    dueOnOrAfter: string,
-    dueOnOrBefore: string,
-  ): Promise<SweepInvoiceRow[]> {
-    return this.fetchAllPages<SweepInvoiceRow>(
-      'invoice',
-      'invoice sweep: lookup failed',
-      (from, to, withCount) =>
-        this.supabase
-          .from('financial_invoices')
-          .select(
-            'id, chapter_id, user_id, title, amount, due_date',
-            withCount ? { count: 'exact' } : undefined,
-          )
-          .eq('status', 'OPEN')
-          .gte('due_date', dueOnOrAfter)
-          .lte('due_date', dueOnOrBefore)
-          .order('id', { ascending: true })
-          .range(from, to),
-    );
   }
 
   async findRushFollowUpsDueBetween(
@@ -464,8 +434,7 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
           .gte('due_date', dueOnOrAfter)
           .lte('due_date', dueOnOrBefore)
           // A task with a time is reminded by the five-minute sweep instead
-          // (#4003). Until #4788 this filter sat on the invoice query, which
-          // has no `due_at`, so timed tasks got the daily reminder too.
+          // (#4003).
           .is('due_at', null)
           .order('id', { ascending: true })
           .range(from, to),

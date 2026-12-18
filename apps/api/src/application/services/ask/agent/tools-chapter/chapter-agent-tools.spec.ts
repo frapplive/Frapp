@@ -36,7 +36,6 @@ const GATES: Record<string, { permission: string; module: string | null }> = {
   points_standings: { permission: 'members:view', module: 'points' },
   my_hours: { permission: 'members:view', module: 'hours' },
   service_hours: { permission: 'members:view', module: 'hours' },
-  my_dues: { permission: 'members:view', module: 'dues' },
   // Any of `backwork:upload` or `backwork:admin`, like `BackworkController`.
   find_backwork: { permission: 'backwork:upload', module: 'backwork' },
 };
@@ -182,7 +181,6 @@ const READS = new Set([
   'excuses.getMine',
   'excuses.pendingEventIdsOf',
   'groups.list',
-  'invoices.findByUser',
   'members.findByUserAndChapter',
   'members.findProfilesByChapter',
   'members.findRosterByChapter',

@@ -4,7 +4,6 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { PointsService } from '../src/application/services/points.service';
 import { EventService } from '../src/application/services/event.service';
-import { FinancialInvoiceService } from '../src/application/services/financial-invoice.service';
 import { SupabaseAuthGuard } from '../src/interface/guards/supabase-auth.guard';
 import { ChapterGuard } from '../src/interface/guards/chapter.guard';
 import { PermissionsGuard } from '../src/interface/guards/permissions.guard';
@@ -81,11 +80,6 @@ describe('Mass assignment — privileged fields never come from the client (e2e)
     findByChapter: jest.fn().mockResolvedValue([]),
   };
 
-  const invoiceServiceMock = {
-    create: jest.fn().mockResolvedValue({ id: 'inv-1' }),
-    findByChapter: jest.fn().mockResolvedValue([]),
-  };
-
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -96,8 +90,6 @@ describe('Mass assignment — privileged fields never come from the client (e2e)
       .useValue(pointsServiceMock)
       .overrideProvider(EventService)
       .useValue(eventServiceMock)
-      .overrideProvider(FinancialInvoiceService)
-      .useValue(invoiceServiceMock)
       .overrideGuard(SupabaseAuthGuard)
       .useClass(AuthGuardStub)
       .overrideGuard(ChapterGuard)
@@ -144,25 +136,6 @@ describe('Mass assignment — privileged fields never come from the client (e2e)
       expect(pointsServiceMock.adjustPoints).not.toHaveBeenCalled();
     });
 
-    it('rejects an invoice create carrying a client-supplied status', async () => {
-      const res = await request(app.getHttpServer())
-        .post(`${V1}/invoices`)
-        .set('authorization', 'Bearer token')
-        .set('x-chapter-id', CLIENT_CHAPTER_HEADER)
-        .send({
-          user_id: TARGET_USER_ID,
-          title: 'Fall 2026 Dues',
-          amount: 15000,
-          due_date: '2026-09-01',
-          // the paid/void transition is a server decision behind its own route
-          status: 'PAID',
-        })
-        .expect(400);
-
-      expect(reasons(res.body)).toContain('status should not exist');
-      expect(invoiceServiceMock.create).not.toHaveBeenCalled();
-    });
-
     it('rejects an event create that tries to name its own chapter', async () => {
       const res = await request(app.getHttpServer())
         .post(`${V1}/events`)
@@ -205,24 +178,6 @@ describe('Mass assignment — privileged fields never come from the client (e2e)
         undefined,
       );
     });
-
-    it('scopes an invoice to the guard-resolved chapter, not the request header', async () => {
-      await request(app.getHttpServer())
-        .post(`${V1}/invoices`)
-        .set('authorization', 'Bearer token')
-        .set('x-chapter-id', CLIENT_CHAPTER_HEADER)
-        .send({
-          user_id: TARGET_USER_ID,
-          title: 'Fall 2026 Dues',
-          amount: 15000,
-          due_date: '2026-09-01',
-        })
-        .expect(201);
-
-      expect(invoiceServiceMock.create).toHaveBeenCalledWith(
-        expect.objectContaining({ chapter_id: GUARD_CHAPTER_ID }),
-      );
-    });
   });
 
   describe('value bounds hold at the edge', () => {
@@ -241,23 +196,6 @@ describe('Mass assignment — privileged fields never come from the client (e2e)
 
       expect(reasons(res.body)).toContain('amount must not be greater than');
       expect(pointsServiceMock.adjustPoints).not.toHaveBeenCalled();
-    });
-
-    it('rejects an invoice amount above the payable maximum', async () => {
-      const res = await request(app.getHttpServer())
-        .post(`${V1}/invoices`)
-        .set('authorization', 'Bearer token')
-        .set('x-chapter-id', CLIENT_CHAPTER_HEADER)
-        .send({
-          user_id: TARGET_USER_ID,
-          title: 'Fall 2026 Dues',
-          amount: 100_000_000,
-          due_date: '2026-09-01',
-        })
-        .expect(400);
-
-      expect(reasons(res.body)).toContain('amount must not be greater than');
-      expect(invoiceServiceMock.create).not.toHaveBeenCalled();
     });
 
     it('rejects a non-UUID points target instead of failing in Postgres', async () => {

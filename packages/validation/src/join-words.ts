@@ -146,13 +146,23 @@ export const JOIN_WORDS = {
   anotherTitle: "Join another chapter.",
   anotherLine: (chapter: string) => `You're in ${chapter}.`,
 
-  /** Your room (`M-Join` 2, `N-WebDesktop`'s Web first run). */
+  /**
+   * Your room (`M-Join` 2, `N-WebDesktop`'s Web first run). The room shows
+   * your photo with your name and class written under it, so it reads as
+   * yours (Paul, 2026-12-18: "how do I know this is my room?").
+   */
   roomTitle: "Your room",
-  roomLine: "How the house sees you.",
-  classLabel: "Class",
-  /** An invite carries no class: an officer sets it (`N-WebDesktop` note 2). */
-  noClass: "Not set",
-  classSetBy: "An officer sets your class.",
+  roomLine: "Your photo and name, as the chapter sees them.",
+  /**
+   * Under your name on the room until an officer sets your class: an invite
+   * carries none and a member can't set their own (`N-WebDesktop` note 2).
+   */
+  classSetBy: "An officer sets your class",
+  /**
+   * Where your room is in the house, under the drawn house of a yes to a
+   * bid (the phone's Welcome home). Your room itself carries no such line
+   * (Paul, 2026-12-18: "get rid of the narration").
+   */
   roomPlace: (className: string | null) =>
     className
       ? `${className} · ground floor, beside the door`

@@ -223,3 +223,15 @@ GET /v1/documents/previews api path removed without deprecation
 # unchanged. No shipped build calls POST /v1/google-drive-links: its first caller is the new
 # Resources (cutover 3C6, #7298), and `use-google-drive-links.ts` says the routes had none before.
 POST /v1/google-drive-links the 'folder' request property type/format changed from 'object'/'' to 'string'/''
+
+# 2026-12-18: member dues and invoices were taken out (Paul: "what we have is so old it will just
+# confuse us when time comes to integrate"). The routes a shipped binary calls stay as deprecated
+# stubs (GET /v1/invoices, GET /v1/invoices/overdue, GET /v1/invoices/{id},
+# POST /v1/invoices/{id}/status, POST /v1/invoices/{id}/payment-intent). These three had no caller:
+# at all 26 listed SHAs, `git grep -w useCreateInvoice <sha> -- apps/mobile packages` finds only
+# its definition in packages/hooks/src/use-invoices.ts, and
+# `git grep -E 'PATCH\("/v1/invoices/\{id\}"|"/v1/invoices/\{id\}/transactions"' <sha> -- apps/mobile packages`
+# finds nothing outside the generated packages/api-sdk/src/types.ts.
+POST /v1/invoices api removed without deprecation
+PATCH /v1/invoices/{id} api removed without deprecation
+GET /v1/invoices/{id}/transactions api path removed without deprecation

@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import * as Linking from "expo-linking";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { APP_MOVED_WORDS } from "@repo/validation";
 import { SignetTokens } from "@repo/theme/signet";
 import { useClientPolicy } from "@/lib/client-policy";
 import { launchGate } from "@/lib/launch/launch-gate";
@@ -27,6 +28,23 @@ export const UPDATE_REQUIRED_COPY = {
     "Couldn't open the update link. Open your app store and update Frapp from there.",
 } as const;
 
+/** The words the gate shows: the update prompt, or the moved notice (#7334). */
+type GateCopy = {
+  title: string;
+  body: string;
+  cta: string;
+  noLink: string;
+  linkFailed: string;
+};
+
+const MOVED_GATE_COPY: GateCopy = {
+  title: APP_MOVED_WORDS.title,
+  body: APP_MOVED_WORDS.line,
+  cta: APP_MOVED_WORDS.getApp,
+  noLink: APP_MOVED_WORDS.noLink,
+  linkFailed: APP_MOVED_WORDS.linkFailed,
+};
+
 /**
  * The minimum-version gate (#2526): when the API says this build is below the
  * deployment's minimum, a full-screen update prompt covers the whole app and
@@ -42,9 +60,12 @@ export const UPDATE_REQUIRED_COPY = {
  * The app's overlay layer (`overlay-layer.tsx`) is mounted here, inside what
  * the prompt covers, so no overlay drawn there can paint over the prompt or
  * take a touch it blocks (patterns.md § Overlays).
+ *
+ * On a staging whose chapter moved to production the same screen says so
+ * instead, and its button opens the store app (`moved`, #7334).
  */
 export function ClientPolicyGate({ children }: { children: ReactNode }) {
-  const { updateRequired, updateUrl } = useClientPolicy();
+  const { updateRequired, updateUrl, moved } = useClientPolicy();
 
   return (
     <View style={gateStyles.fill}>
@@ -61,12 +82,23 @@ export function ClientPolicyGate({ children }: { children: ReactNode }) {
       >
         <OverlayLayer>{children}</OverlayLayer>
       </View>
-      {updateRequired ? <UpdateRequiredScreen updateUrl={updateUrl} /> : null}
+      {updateRequired ? (
+        <UpdateRequiredScreen
+          updateUrl={updateUrl}
+          copy={moved ? MOVED_GATE_COPY : UPDATE_REQUIRED_COPY}
+        />
+      ) : null}
     </View>
   );
 }
 
-function UpdateRequiredScreen({ updateUrl }: { updateUrl: string | null }) {
+function UpdateRequiredScreen({
+  updateUrl,
+  copy,
+}: {
+  updateUrl: string | null;
+  copy: GateCopy;
+}) {
   const { tokens } = useFrappTheme();
   const insets = useSafeAreaInsets();
   const styles = createStyles(tokens);
@@ -78,14 +110,14 @@ function UpdateRequiredScreen({ updateUrl }: { updateUrl: string | null }) {
     launchGate.lift("now");
     // A keyboard open underneath would otherwise stay up over the prompt.
     Keyboard.dismiss();
-    AccessibilityInfo.announceForAccessibility(UPDATE_REQUIRED_COPY.title);
+    AccessibilityInfo.announceForAccessibility(copy.title);
     // Android's back button would pop the navigator hidden underneath.
     const subscription = BackHandler.addEventListener(
       "hardwareBackPress",
       () => true,
     );
     return () => subscription.remove();
-  }, []);
+  }, [copy.title]);
 
   async function openUpdate(url: string) {
     setLinkFailed(false);
@@ -97,9 +129,7 @@ function UpdateRequiredScreen({ updateUrl }: { updateUrl: string | null }) {
       // The line below speaks through its live region on Android. VoiceOver
       // has no live regions and focus stays on the button, so say it on iOS.
       if (Platform.OS === "ios") {
-        AccessibilityInfo.announceForAccessibility(
-          UPDATE_REQUIRED_COPY.linkFailed,
-        );
+        AccessibilityInfo.announceForAccessibility(copy.linkFailed);
       }
     }
   }
@@ -116,9 +146,9 @@ function UpdateRequiredScreen({ updateUrl }: { updateUrl: string | null }) {
       ]}
     >
       <Text accessibilityRole="header" style={styles.title}>
-        {UPDATE_REQUIRED_COPY.title}
+        {copy.title}
       </Text>
-      <Text style={styles.body}>{UPDATE_REQUIRED_COPY.body}</Text>
+      <Text style={styles.body}>{copy.body}</Text>
 
       {updateUrl ? (
         // The onboarding primary itself, so the gate's one button can't drift
@@ -126,19 +156,19 @@ function UpdateRequiredScreen({ updateUrl }: { updateUrl: string | null }) {
         // gate covers the whole app, chapter or none.
         <View style={styles.primarySlot}>
           <OnboardingPrimaryButton
-            label={UPDATE_REQUIRED_COPY.cta}
+            label={copy.cta}
             onPress={() => {
               void openUpdate(updateUrl);
             }}
           />
         </View>
       ) : (
-        <Text style={styles.body}>{UPDATE_REQUIRED_COPY.noLink}</Text>
+        <Text style={styles.body}>{copy.noLink}</Text>
       )}
 
       {linkFailed ? (
         <Text accessibilityLiveRegion="polite" style={styles.errorText}>
-          {UPDATE_REQUIRED_COPY.linkFailed}
+          {copy.linkFailed}
         </Text>
       ) : null}
     </View>

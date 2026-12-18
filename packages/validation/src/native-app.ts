@@ -233,3 +233,31 @@ export function openAppUrl(
  */
 export const OPENED_FROM_APP_KEY = "from";
 export const OPENED_FROM_APP_VALUE = "app";
+
+/**
+ * The notice a staging whose chapter moved to production shows (#7334), in
+ * the same words on Frapp Staging (`client-policy-gate.tsx`) and the staging
+ * web and desktop (`apps/web/frapp/root/app-moved.tsx`). The API says when:
+ * `moved` on `GET /v1/client-policy`, set by one staging switch
+ * (`docs/ops/database/chapter-move.md` § Locking staging). Each app draws it
+ * full screen with no way past it, because a member who kept using the old
+ * app would be posting into a copy nobody reads.
+ */
+export const APP_MOVED_WORDS = {
+  title: "Frapp has moved",
+  line: "Your chapter is on the real Frapp app now. Get it and sign in with the same account you use here.",
+  /** The phone's one button, to the store app's listing. */
+  getApp: "Get Frapp",
+  /** The web's main link, to the production dashboard. */
+  openWeb: "Open Frapp",
+  /** Before the web's install links, which are `places`, in that order. */
+  orGet: "Or get the app for",
+  places: {
+    ios: "iPhone",
+    android: "Android",
+    windows: "Windows",
+    mac: "Mac",
+  },
+  noLink: "Search for Frapp in your app store.",
+  linkFailed: "Couldn't open the link. Search for Frapp in your app store.",
+} as const;

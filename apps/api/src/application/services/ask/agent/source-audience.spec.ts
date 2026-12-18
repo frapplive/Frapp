@@ -25,7 +25,6 @@ const AUDIENCES: Record<string, string[]> = {
   'tools-chapter/events.tool.ts': ['events'],
   // The asker's own records.
   'tools-chapter/my-attendance.tool.ts': ['asker'],
-  'tools-chapter/my-dues.tool.ts': ['asker'],
   'tools-chapter/my-hours.tool.ts': ['asker'],
   'tools-chapter/my-points.tool.ts': ['asker'],
   'tools-chapter/my-standing.tool.ts': ['asker'],

@@ -3,7 +3,6 @@ import { Logger } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import { AttendanceService } from '../services/attendance.service';
 import { NotificationService } from '../services/notification.service';
-import { ChapterWorkflowsService } from '../services/chapter-workflows.service';
 import { ReportRetentionService } from '../services/report-retention.service';
 import { PollService } from '../services/poll.service';
 import { ChatReportService } from '../services/chat-report.service';
@@ -16,8 +15,8 @@ import { SCHEDULED_JOBS_REPOSITORY } from '#domain/repositories/scheduled-jobs.r
 import { CHAPTER_PALETTE_ENGINE_VERSION } from '@repo/chapter-theme';
 import { buildChapterPalette } from '../services/chapter-palette';
 
-// The beta list, controllable per test: the sweep's own rules are pinned with
-// dues on, and the beta's case (dues off, nothing sent) sets `mockBetaOff.keys`.
+// The beta list, held empty so each sweep's own rules are pinned whatever
+// modules the beta turns off.
 const mockBetaOff: { keys: string[] } = { keys: [] };
 jest.mock('@repo/validation', () => ({
   ...jest.requireActual<typeof import('@repo/validation')>('@repo/validation'),
@@ -57,12 +56,10 @@ describe('ScheduledJobsService', () => {
   let delivered: jest.Mock;
   let timeZonesFor: jest.Mock;
   let sweepPushReceipts: jest.Mock;
-  let getDuesGraceDays: jest.Mock;
   let claimDispatch: jest.Mock;
   let releaseDispatch: jest.Mock;
   let findByUserAndChapter: jest.Mock;
   let findEventsPendingAutoAbsent: jest.Mock;
-  let findOpenInvoicesDueBetween: jest.Mock;
   let findIncompleteTasksDueBetween: jest.Mock;
   let findIncompleteTimedTasksDueBetween: jest.Mock;
   let sweepExpiredReports: jest.Mock;
@@ -84,15 +81,6 @@ describe('ScheduledJobsService', () => {
   let expireRushBids: jest.Mock;
   let findRushChapters: jest.Mock;
   let memberHasAnyPermission: jest.Mock;
-
-  const INVOICE = {
-    id: 'inv-1',
-    chapter_id: 'chap-1',
-    user_id: 'user-1',
-    title: 'Fall Dues',
-    amount: 25_000,
-    due_date: TOMORROW,
-  };
 
   const TASK = {
     id: 'task-1',
@@ -132,14 +120,12 @@ describe('ScheduledJobsService', () => {
     timeZonesFor = jest.fn((ids: string[]) =>
       Promise.resolve(new Map(ids.map((id) => [id, 'UTC']))),
     );
-    getDuesGraceDays = jest.fn().mockResolvedValue(0);
     // Default: the claim succeeds, i.e. this is the first sweep to see it.
     claimDispatch = jest.fn().mockResolvedValue(true);
     releaseDispatch = jest.fn().mockResolvedValue(undefined);
     // Default: the assigner is still a member of the chapter.
     findByUserAndChapter = jest.fn().mockResolvedValue({ id: 'mem-1' });
     findEventsPendingAutoAbsent = jest.fn().mockResolvedValue([]);
-    findOpenInvoicesDueBetween = jest.fn().mockResolvedValue([]);
     findIncompleteTasksDueBetween = jest.fn().mockResolvedValue([]);
     findIncompleteTimedTasksDueBetween = jest.fn().mockResolvedValue([]);
     sweepExpiredReports = jest
@@ -194,7 +180,6 @@ describe('ScheduledJobsService', () => {
           provide: SCHEDULED_JOBS_REPOSITORY,
           useValue: {
             findEventsPendingAutoAbsent,
-            findOpenInvoicesDueBetween,
             findIncompleteTasksDueBetween,
             findIncompleteTimedTasksDueBetween,
             findExpiredPollsPendingNotice,
@@ -226,7 +211,6 @@ describe('ScheduledJobsService', () => {
             sweepPushReceipts,
           },
         },
-        { provide: ChapterWorkflowsService, useValue: { getDuesGraceDays } },
         { provide: ReportRetentionService, useValue: { sweepExpiredReports } },
         { provide: PollService, useValue: { announceExpiry } },
         { provide: MEMBER_REPOSITORY, useValue: { findByUserAndChapter } },
@@ -821,209 +805,6 @@ describe('ScheduledJobsService', () => {
       await expect(service.sweepEventReminders(NOW)).resolves.toEqual({
         sent: 1,
       });
-    });
-  });
-
-  describe('sweepInvoiceReminders', () => {
-    afterEach(() => {
-      mockBetaOff.keys = [];
-    });
-
-    it('sends nothing, and reads no invoices, while dues is beta-off', async () => {
-      mockBetaOff.keys = ['dues'];
-      findOpenInvoicesDueBetween.mockResolvedValue([INVOICE]);
-
-      await expect(service.sweepInvoiceReminders(MORNING)).resolves.toEqual({
-        sent: 0,
-      });
-      expect(findOpenInvoicesDueBetween).not.toHaveBeenCalled();
-    });
-
-    it('notifies the member about an invoice due tomorrow', async () => {
-      findOpenInvoicesDueBetween.mockResolvedValue([INVOICE]);
-
-      const result = await service.sweepInvoiceReminders(MORNING);
-
-      expect(result).toEqual({ sent: 1 });
-      expect(claimDispatch).toHaveBeenCalledWith(
-        'chap-1',
-        'INVOICE',
-        'inv-1',
-        'DUE_SOON',
-        TOMORROW,
-      );
-      expect(delivered).toHaveBeenCalledWith(
-        'user-1',
-        'chap-1',
-        expect.objectContaining({
-          title: 'Payment due tomorrow',
-          body: 'Fall Dues ($250.00) is due tomorrow.',
-          category: 'billing',
-          data: { target: { screen: 'billing' } },
-        }),
-      );
-    });
-
-    // Regression: `isNewlyOverdue` used `<=`, which called an invoice overdue
-    // on the morning it was due — contradicting GET /invoices/overdue, which
-    // uses `due_date < today - grace`.
-    it('does not call an invoice overdue on its own due date', async () => {
-      findOpenInvoicesDueBetween.mockResolvedValue([
-        { ...INVOICE, due_date: TODAY },
-      ]);
-
-      const result = await service.sweepInvoiceReminders(MORNING);
-
-      expect(result).toEqual({ sent: 1 });
-      expect(delivered).toHaveBeenCalledWith(
-        'user-1',
-        'chap-1',
-        expect.objectContaining({
-          title: 'Payment due today',
-          body: 'Fall Dues ($250.00) is due today.',
-        }),
-      );
-      expect(claimDispatch).toHaveBeenCalledWith(
-        'chap-1',
-        'INVOICE',
-        'inv-1',
-        'DUE_SOON',
-        TODAY,
-      );
-    });
-
-    it('does not call an invoice overdue on the last day of its grace', async () => {
-      // due 07-29 + 7 days grace lands exactly on today; overdue starts the
-      // day after.
-      findOpenInvoicesDueBetween.mockResolvedValue([
-        { ...INVOICE, due_date: '2026-07-29' },
-      ]);
-      getDuesGraceDays.mockResolvedValue(7);
-
-      const result = await service.sweepInvoiceReminders(MORNING);
-
-      expect(result).toEqual({ sent: 0 });
-      expect(delivered).not.toHaveBeenCalled();
-    });
-
-    it('notifies once an invoice passes due_date plus the chapter dues grace', async () => {
-      findOpenInvoicesDueBetween.mockResolvedValue([
-        { ...INVOICE, due_date: '2026-07-28' },
-      ]);
-      getDuesGraceDays.mockResolvedValue(7);
-
-      const result = await service.sweepInvoiceReminders(MORNING);
-
-      expect(result).toEqual({ sent: 1 });
-      expect(claimDispatch).toHaveBeenCalledWith(
-        'chap-1',
-        'INVOICE',
-        'inv-1',
-        'OVERDUE',
-        '2026-07-28',
-      );
-      expect(delivered).toHaveBeenCalledWith(
-        'user-1',
-        'chap-1',
-        expect.objectContaining({ title: 'Payment overdue' }),
-      );
-    });
-
-    it('does not notify when the dispatch claim is already held', async () => {
-      findOpenInvoicesDueBetween.mockResolvedValue([INVOICE]);
-      claimDispatch.mockResolvedValue(false);
-
-      const result = await service.sweepInvoiceReminders(MORNING);
-
-      expect(result).toEqual({ sent: 0 });
-      expect(delivered).not.toHaveBeenCalled();
-    });
-
-    it('ignores debt that went overdue before the lookback window', async () => {
-      findOpenInvoicesDueBetween.mockResolvedValue([
-        { ...INVOICE, due_date: '2026-06-01' },
-      ]);
-
-      const result = await service.sweepInvoiceReminders(MORNING);
-
-      expect(result).toEqual({ sent: 0 });
-      expect(delivered).not.toHaveBeenCalled();
-    });
-
-    it('resolves the dues grace once per chapter, not once per invoice', async () => {
-      findOpenInvoicesDueBetween.mockResolvedValue([
-        { ...INVOICE, id: 'inv-1', due_date: '2026-07-28' },
-        { ...INVOICE, id: 'inv-2', due_date: '2026-07-27' },
-      ]);
-
-      await service.sweepInvoiceReminders(MORNING);
-
-      expect(getDuesGraceDays).toHaveBeenCalledTimes(1);
-    });
-
-    it("judges due and overdue by the member's own date (#4788)", async () => {
-      timeZonesFor.mockResolvedValue(
-        new Map([['user-1', 'America/Los_Angeles']]),
-      );
-      findOpenInvoicesDueBetween.mockResolvedValue([
-        { ...INVOICE, id: 'inv-today', due_date: TODAY },
-        { ...INVOICE, id: 'inv-late', due_date: '2026-08-04' },
-      ]);
-
-      // 16:00 UTC is 9 AM Aug 5 in Los Angeles.
-      const result = await service.sweepInvoiceReminders(
-        new Date('2026-08-05T16:00:00Z'),
-      );
-
-      expect(result).toEqual({ sent: 2 });
-      expect(delivered).toHaveBeenCalledWith(
-        'user-1',
-        'chap-1',
-        expect.objectContaining({ title: 'Payment due today' }),
-      );
-      expect(delivered).toHaveBeenCalledWith(
-        'user-1',
-        'chap-1',
-        expect.objectContaining({ title: 'Payment overdue' }),
-      );
-    });
-
-    it('leaves an invoice due after tomorrow for a later morning', async () => {
-      findOpenInvoicesDueBetween.mockResolvedValue([
-        { ...INVOICE, due_date: '2026-08-07' },
-      ]);
-
-      const result = await service.sweepInvoiceReminders(MORNING);
-
-      expect(result).toEqual({ sent: 0 });
-      expect(claimDispatch).not.toHaveBeenCalled();
-    });
-
-    it("waits for the member's morning", async () => {
-      findOpenInvoicesDueBetween.mockResolvedValue([INVOICE]);
-
-      await expect(service.sweepInvoiceReminders(NOW)).resolves.toEqual({
-        sent: 0,
-      });
-      expect(claimDispatch).not.toHaveBeenCalled();
-    });
-
-    // Regression: the claim is taken before the send, so a send that fails
-    // must give the claim back or the reminder is lost forever.
-    it('releases the claim when delivery fails entirely', async () => {
-      findOpenInvoicesDueBetween.mockResolvedValue([INVOICE]);
-      notifyMembers.mockRejectedValue(new Error('supabase down'));
-
-      const result = await service.sweepInvoiceReminders(MORNING);
-
-      expect(result).toEqual({ sent: 0 });
-      expect(releaseDispatch).toHaveBeenCalledWith(
-        'chap-1',
-        'INVOICE',
-        'inv-1',
-        'DUE_SOON',
-        TOMORROW,
-      );
     });
   });
 

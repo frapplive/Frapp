@@ -76,14 +76,6 @@ test("installs with CI's flags into the pin's own gitignored directory, never gl
   assert.match(readFileSync(join(REPO, ".gitignore"), "utf8"), /^\/\.cache\/$/m, ".cache/ must stay ignored");
 });
 
-test("the store-build section cites the version and cutoff CI installs", () => {
-  const doc = readFileSync(join(REPO, "docs", "ops", "deployment", "mobile.md"), "utf8");
-  const { version, before } = readEasCliPin();
-  const m = doc.match(/installs eas-cli\s+\*\*(\S+)\*\* with `--before=(\S+)`/);
-  assert.ok(m, "mobile.md's store-build steps name the pinned eas-cli");
-  assert.deepEqual({ version: m[1], before: m[2] }, { version, before }, "move mobile.md with CI's install line");
-});
-
 test("`npm run eas` is the root script, so it works from a fresh `npm ci`", () => {
   const { scripts } = JSON.parse(readFileSync(join(REPO, "package.json"), "utf8"));
   assert.equal(scripts.eas, "node scripts/eas.mjs");

@@ -1247,7 +1247,7 @@ What needs stating is where the board describes a product this codebase does not
 - **One title template.**
   The root layout's `title.template` is `"%s · Frapp"` and its default `"Frapp"`, so no route spells the product name.
   A `"use client"` page cannot export `metadata`, so it gets a `layout.tsx` whose only job is the title (none does since `/points` became a redirect, #5950).
-  `scripts/ci/__tests__/frapp-naming.test.mjs` pins the template, the default, and that no route title says the retired name.
+  `scripts/ci/__tests__/frapp-naming.test.mjs` fails a route title that says the retired name.
 
 ### Get the app (phones)
 

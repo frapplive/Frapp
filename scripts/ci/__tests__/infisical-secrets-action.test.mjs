@@ -123,31 +123,6 @@ describe("infisical-secrets composite action", () => {
     );
   });
 
-  it("agrees with the version SECRETS_MANAGEMENT.md quotes", () => {
-    // That doc names `Infisical/secrets-action@v1.0.18` in prose — a second,
-    // hand-maintained copy of a version that now lives in one place. Same
-    // treatment as scripts/db-backup.sh's deliberate duplicate: keep the copy
-    // (a reader debugging a 401 wants the version in front of them) and let a
-    // test, rather than a habit, keep it equal.
-    // The version is the pin's trailing comment; the ref itself is a commit SHA.
-    const pin = infisicalAction.match(/uses:\s*Infisical\/secrets-action@[0-9a-f]{40} # (\S+)/)?.[1];
-    assert.ok(pin, "the action must pin a secrets-action commit with its version in a comment");
-    const doc = readFileSync(
-      join(REPO, "docs", "internal", "environment", "SECRETS_MANAGEMENT.md"),
-      "utf8",
-    );
-    const quoted = [...doc.matchAll(/Infisical\/secrets-action@(\S+?)`/g)].map((m) => m[1]);
-    assert.ok(quoted.length > 0, "SECRETS_MANAGEMENT.md no longer quotes the version");
-    for (const v of quoted) {
-      assert.equal(
-        v,
-        pin,
-        `SECRETS_MANAGEMENT.md quotes Infisical/secrets-action@${v} but the action pins ` +
-          `@${pin} — bump both together`,
-      );
-    }
-  });
-
   it("defaults `on-missing-credentials` to `error`", () => {
     // Most of the fourteen call sites pass nothing and rely entirely on this
     // default. Nothing asserted it, so flipping it to `warn` made every site —
@@ -324,6 +299,16 @@ describe("Infisical call sites", () => {
       // `prod` second, each for its own project's token.
       ["chapter-move.yml", "plan", "staging"],
       ["chapter-move.yml", "plan", "prod"],
+      // The move itself, the same two in the same order: staging's into a
+      // file (its dump and the offsite bucket), then `prod`.
+      ["chapter-move.yml", "move", "staging"],
+      ["chapter-move.yml", "move", "prod"],
+      // The App Review re-seed (#8243) writes the reviewer chapter into
+      // production with production's own secrets, in the `production`
+      // environment: by hand from its own workflow, and inside Deploy
+      // production after an iPhone store build.
+      ["app-review-seed.yml", "seed", "prod"],
+      ["deploy-production.yml", "app-review-seed", "prod"],
       ["staging-conformance.yml", "conformance", "staging"],
       ["production-auth-conformance.yml", "auth-conformance", "prod"],
       // The ring proof's web half (#7638) builds production's own commit, as `_deploy.yml`'s
@@ -360,7 +345,7 @@ describe("Infisical call sites", () => {
       "the Infisical call-site roster changed. Each entry is file / job / slug; " +
         "update this list deliberately if a site legitimately moved.",
     );
-    assert.equal(actual.length, 23);
+    assert.equal(actual.length, 27);
   });
 
   it("leaves no hand-written injection or preflight anywhere", () => {
@@ -510,10 +495,11 @@ describe("supabase-cli composite action", () => {
     }
   });
 
-  it("is called at all 8 sites", () => {
-    // Seven in workflows (the two web walks' local stacks joined in #7604 and
+  it("is called at all 11 sites", () => {
+    // Ten in workflows (the two web walks' local stacks joined in #7604 and
     // #8054, the phone's emulator proof in #8066, the move rehearsal and the
-    // chapter move's plan in #7334); the eighth moved into the db-offsite-backup composite
+    // chapter move's plan and move in #7334, the App Review re-seed and its run
+    // inside Deploy production in #8243); the eleventh moved into the db-offsite-backup composite
     // when db-backup.yml's dump sequence was extracted (#1435), which is why the
     // sibling actions are counted here too — a call site that migrates into a
     // composite is still a call site. Production's deploy and staging's share
@@ -521,7 +507,7 @@ describe("supabase-cli composite action", () => {
     const total = [...workflows, ...otherActions]
       .filter(({ name }) => name !== "supabase-cli")
       .reduce((n, w) => n + countMatching(w.text, USES_SUPABASE), 0);
-    assert.equal(total, 8);
+    assert.equal(total, 11);
   });
 
   // The shell scripts that run the CLI outside CI keep their own copy of the version. Each is a

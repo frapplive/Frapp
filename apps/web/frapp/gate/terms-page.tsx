@@ -11,11 +11,9 @@ import {
 import { PRIVACY_URL, TERMS_URL } from "../legal-links";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
-import { FOCUS_CLASS } from "../ui/focus";
 import { MoreMenu } from "../ui/menu";
-import { cn } from "../ui/cn";
 import { S } from "../ui/symbol";
-import { GateFrame } from "./gate-frame";
+import { GateFrame, GateLink } from "./gate-frame";
 import { useLeaveAccount } from "./use-leave-account";
 
 const TERMS = "Terms of Service";
@@ -40,22 +38,6 @@ export function splitAcceptanceLabel(
   ];
 }
 
-const DOCUMENT_LINK_CLASS =
-  "fr:rounded-mark fr:font-semibold fr:text-accent-text fr:underline-offset-2 fr:hover:underline";
-
-function DocumentLink({ href, children }: { href: string; children: string }) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={cn(DOCUMENT_LINK_CLASS, FOCUS_CLASS)}
-    >
-      {children}
-    </a>
-  );
-}
-
 /**
  * The Terms checkbox's words: the owner-approved sentence with its two
  * documents as links. Every create that asks for the Terms draws it (the
@@ -66,9 +48,9 @@ export function AcceptanceLabel() {
   return parts ? (
     <>
       {parts[0]}
-      <DocumentLink href={TERMS_URL}>{TERMS}</DocumentLink>
+      <GateLink href={TERMS_URL}>{TERMS}</GateLink>
       {parts[1]}
-      <DocumentLink href={PRIVACY_URL}>{PRIVACY}</DocumentLink>
+      <GateLink href={PRIVACY_URL}>{PRIVACY}</GateLink>
       {parts[2]}
     </>
   ) : (

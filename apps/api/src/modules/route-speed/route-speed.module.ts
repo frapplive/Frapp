@@ -5,7 +5,7 @@ import {
   RouteSpeedReporter,
   type RouteSpeedEnv,
 } from '../../infrastructure/observability/route-speed/route-speed-reporter';
-import { deploymentEnvironment } from '../../interface/http/deployment-environment';
+import { deploymentEnvironment } from '#domain/utils/deployment-environment';
 
 /** A deployed API on Cloud Run reports; a laptop, CI and the e2e suite don't. */
 export function routeSpeedEnv(

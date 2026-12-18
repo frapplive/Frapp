@@ -23,13 +23,37 @@ describe("readClientPolicy", () => {
     ).toEqual({
       updateRequired: true,
       updateUrl: "https://apps.apple.com/app/id6812025642",
+      moved: false,
     });
+  });
+
+  it("reads moved only as a literal true, alongside a block", () => {
+    expect(
+      readClientPolicy({
+        update_required: true,
+        update_url: "https://apps.apple.com/app/id6812025642",
+        moved: true,
+      }),
+    ).toEqual({
+      updateRequired: true,
+      updateUrl: "https://apps.apple.com/app/id6812025642",
+      moved: true,
+    });
+    for (const moved of ["true", 1, null, undefined]) {
+      expect(
+        readClientPolicy({ update_required: true, update_url: null, moved }),
+      ).toEqual({ updateRequired: true, updateUrl: null, moved: false });
+    }
+    // Moved with no block is the web's answer; a phone keeps working.
+    expect(
+      readClientPolicy({ update_required: false, update_url: null, moved: true }),
+    ).toEqual({ updateRequired: false, updateUrl: null, moved: false });
   });
 
   it("reads false as supported", () => {
     expect(
       readClientPolicy({ update_required: false, update_url: "https://example.com" }),
-    ).toEqual({ updateRequired: false, updateUrl: null });
+    ).toEqual({ updateRequired: false, updateUrl: null, moved: false });
   });
 
   // Not answers: the caller treats them as failures, which keeps whatever
@@ -50,7 +74,7 @@ describe("readClientPolicy", () => {
     for (const url of ["http://example.com", "javascript:alert(1)", 42, null]) {
       expect(
         readClientPolicy({ update_required: true, update_url: url }),
-      ).toEqual({ updateRequired: true, updateUrl: null });
+      ).toEqual({ updateRequired: true, updateUrl: null, moved: false });
     }
   });
 });
@@ -124,7 +148,7 @@ describe("useClientPolicy", () => {
     const { result, GET, settle } = setup([reply as Reply]);
     await waitFor(() => expect(GET).toHaveBeenCalled());
     await settle();
-    expect(result.current).toEqual({ updateRequired: false, updateUrl: null });
+    expect(result.current).toEqual({ updateRequired: false, updateUrl: null, moved: false });
   });
 
   // What a Sentry report groups by and joins on (`lib/sentry/query-errors.ts`).
@@ -233,12 +257,14 @@ describe("clientPolicyQueryClient", () => {
     clientPolicyQueryClient.setQueryData(CLIENT_POLICY_QUERY_KEY, {
       updateRequired: true,
       updateUrl: "https://a.test",
+      moved: false,
     });
     clearProductQueryCache();
     queryClient.clear();
     expect(clientPolicyQueryClient.getQueryData(CLIENT_POLICY_QUERY_KEY)).toEqual({
       updateRequired: true,
       updateUrl: "https://a.test",
+      moved: false,
     });
     clientPolicyQueryClient.clear();
   });

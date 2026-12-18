@@ -198,6 +198,12 @@ These cause most of the iterations, so they come first.
 - **Big things are big.** A surface that scrolls, holds a growing list or shows a whole record is a
   `Panel`, not a cramped dialog. The image viewer is bare and full size, with no card, filename title or
   worded Download. (11-05)
+- **A screen that fits never scrolls, and the keyboard never covers what is being typed.** On the
+  sign-in screen Paul could drag the page ("I can LITERALLY SCROLL THE PAGE") and the keyboard hid the
+  email field ("the classic I can't see what I'm typing"). A screen made of a picture, words and a few
+  buttons sizes its picture to the height left over and scrolls only when its content truly can't fit;
+  a field sits in `KeyboardAvoidingArea` and anything decorative steps aside while the keyboard is up.
+  The onboarding frames do both (`join-frame.tsx` on each app). (12-18)
 
 ## 3. Lists and rows
 
@@ -448,6 +454,12 @@ These cause most of the iterations, so they come first.
 - **Simplicity to a degree.** A moment that matters (joining, a bid, the first day) gets real art,
   motion and care, drawn in full detail; a bare screen with a gradient and a button is "past that
   degree". (11-30, principle 28)
+- **The first screen is the brand's best moment, not a form.** Frapp's crest over the words, a house
+  whose lights come on, and only the ways in: no paste row, no fine-print hint, nothing a newcomer has
+  to read twice ("This is NOT what the first impression of Frapp should be"). A sign-in button for
+  Apple or Google carries that company's own mark. (12-18)
+- **A list of things that came along is a sentence, not chips.** Chips read as buttons; three that do
+  nothing are the "3 lil pills" Paul called out on Welcome back. Say it in one line. (12-18)
 
 ## 8. Navigation and gestures
 

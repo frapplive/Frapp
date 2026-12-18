@@ -12256,6 +12256,7 @@
     },
     "/v1/invoices": {
       "get": {
+        "deprecated": true,
         "operationId": "FinancialInvoiceController_list_v1",
         "parameters": [
           {
@@ -12289,45 +12290,7 @@
             "bearer": []
           }
         ],
-        "summary": "List invoices (billing: all, member: own)",
-        "tags": [
-          "Financial Invoices"
-        ]
-      },
-      "post": {
-        "operationId": "FinancialInvoiceController_create_v1",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateFinancialInvoiceDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Create a member invoice",
+        "summary": "Deprecated: always empty (member dues were taken out)",
         "tags": [
           "Financial Invoices"
         ]
@@ -12335,6 +12298,7 @@
     },
     "/v1/invoices/overdue": {
       "get": {
+        "deprecated": true,
         "operationId": "FinancialInvoiceController_listOverdue_v1",
         "parameters": [],
         "responses": {
@@ -12357,7 +12321,7 @@
             "bearer": []
           }
         ],
-        "summary": "List overdue invoices (OPEN past due_date plus the dues grace period when wf_dues_grace is enabled)",
+        "summary": "Deprecated: always empty (member dues were taken out)",
         "tags": [
           "Financial Invoices"
         ]
@@ -12365,6 +12329,7 @@
     },
     "/v1/invoices/{id}": {
       "get": {
+        "deprecated": true,
         "operationId": "FinancialInvoiceController_getOne_v1",
         "parameters": [
           {
@@ -12396,54 +12361,7 @@
             "bearer": []
           }
         ],
-        "summary": "Get invoice by ID",
-        "tags": [
-          "Financial Invoices"
-        ]
-      },
-      "patch": {
-        "operationId": "FinancialInvoiceController_update_v1",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateFinancialInvoiceDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Update a draft invoice",
+        "summary": "Deprecated: always 404 (member dues were taken out)",
         "tags": [
           "Financial Invoices"
         ]
@@ -12451,6 +12369,7 @@
     },
     "/v1/invoices/{id}/status": {
       "post": {
+        "deprecated": true,
         "operationId": "FinancialInvoiceController_transitionStatus_v1",
         "parameters": [
           {
@@ -12492,7 +12411,7 @@
             "bearer": []
           }
         ],
-        "summary": "Transition invoice status (OPEN, PAID, VOID)",
+        "summary": "Deprecated: always 404 (member dues were taken out)",
         "tags": [
           "Financial Invoices"
         ]
@@ -12500,6 +12419,7 @@
     },
     "/v1/invoices/{id}/payment-intent": {
       "post": {
+        "deprecated": true,
         "operationId": "FinancialInvoiceController_createPaymentIntent_v1",
         "parameters": [
           {
@@ -12531,46 +12451,7 @@
             "bearer": []
           }
         ],
-        "summary": "Create or reuse a Stripe PaymentIntent for paying your own OPEN invoice",
-        "tags": [
-          "Financial Invoices"
-        ]
-      }
-    },
-    "/v1/invoices/{id}/transactions": {
-      "get": {
-        "operationId": "FinancialInvoiceController_getInvoiceTransactions_v1",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Get transactions for an invoice",
+        "summary": "Deprecated: always 404 (member dues were taken out)",
         "tags": [
           "Financial Invoices"
         ]
@@ -23891,7 +23772,7 @@
     },
     "/v1/activity": {
       "get": {
-        "description": "The Activity page’s read (`spec/behavior/activity.md`). `week`: how much of the caller’s week is done, by kind, counted from `week_start`; a `week_start` more than eight days back or a day ahead is not refused but ignored, and `week.start` says which week was counted. `needs_you`: the caller’s open tasks, finished tasks they can confirm, service entries they can approve, open polls they can read and haven’t voted on, and open sign-up sheets, headcounts and forms from others that they haven’t answered (`cards`). `coming_up`: their upcoming events, with whether check-in is open. `made_by_you`: their poll cards, the events they made that invite them and have not closed, and the tasks they assigned (`task_items` counts a task for everyone once; `tasks` is each copy, for older builds); a current client lists the closed polls and confirmed tasks from `GET /v1/activity/archive` instead. `links`: sign-up links (forms, sheets, booking pages) posted in the last 30 days in channels they can read that an officer has not left out of Activity, minus their own, blocked members’, removed ones and ones they marked Done or Hidden. A read-only aggregation: every row comes from its own module under that module’s rule for who may see it, a module the chapter has off contributes nothing, and a poll is listed only from a channel the caller can read in chat.",
+        "description": "The Activity page’s read (`spec/behavior/activity.md`). `week`: how much of the caller’s week is done, by kind, counted from `week_start`; a `week_start` more than eight days back or a day ahead is not refused but ignored, and `week.start` says which week was counted. `needs_you`: the caller’s open tasks, finished tasks they can confirm, service entries they can approve, open polls they can read and haven’t voted on, and open sign-up sheets, headcounts and forms from others that they haven’t answered (`cards`). `coming_up`: their upcoming events, with whether check-in is open. `made_by_you`: their poll cards, the events they made that invite them and have not closed, and the tasks they assigned (`task_items` counts a task for everyone once; `tasks` is each copy, for older builds). `links`: sign-up links (forms, sheets, booking pages) posted in the last 30 days in channels they can read that an officer has not left out of Activity, minus their own, blocked members’, removed ones and ones they marked Done or Hidden. A read-only aggregation: every row comes from its own module under that module’s rule for who may see it, a module the chapter has off contributes nothing, and a poll is listed only from a channel the caller can read in chat.",
         "operationId": "ActivityController_getActivity_v1",
         "parameters": [
           {
@@ -24005,7 +23886,7 @@
     },
     "/v1/activity/archive": {
       "get": {
-        "description": "The Activity Archive (`spec/behavior/activity.md` § Archive): what has left the caller’s Activity because it is over. `events`: events that invited them whose check-in has closed, in the last 30 days. `tasks`: their own tasks marked done in the last 30 days, and the confirmed tasks they assigned while they hold `tasks:manage`. `events` leaves out any that started before they joined. `polls`: closed polls they posted or voted in. Each section reads through its module under that module’s rule for who may see it; a module the chapter has off contributes nothing, and a section that fails is served empty and named in `unavailable`. Its own read, apart from `GET /v1/activity`, made only when the Archive is opened.",
+        "deprecated": true,
         "operationId": "ActivityController_getArchive_v1",
         "parameters": [],
         "responses": {
@@ -24035,7 +23916,7 @@
             "bearer": []
           }
         ],
-        "summary": "Get what the caller has finished",
+        "summary": "Deprecated: always empty (the Archive was taken out)",
         "tags": [
           "Activity"
         ]
@@ -24748,7 +24629,7 @@
     },
     "/v1/activity/card": {
       "post": {
-        "description": "The one most useful thing waiting on the caller (an event today or tomorrow they haven't checked in to, an unread @mention, a task of theirs, an open sign-up, an unread announcement, an officer's queue, new minutes, a study goal behind), and up to three more for the tray. A POST because it may raise a new card, which may cost a model call. `line` is null whenever AI is off for the caller or the server: the card shows either way. Times are written in the `X-Time-Zone` zone.",
+        "deprecated": true,
         "operationId": "ActivityCardController_card_v1",
         "parameters": [],
         "responses": {
@@ -24778,7 +24659,7 @@
             "bearer": []
           }
         ],
-        "summary": "The caller's card for Activity, and its tray",
+        "summary": "Deprecated: never a card (member nudges were taken out)",
         "tags": [
           "Activity"
         ]
@@ -24786,6 +24667,7 @@
     },
     "/v1/activity/card/seen": {
       "post": {
+        "deprecated": true,
         "operationId": "ActivityCardController_seen_v1",
         "parameters": [],
         "requestBody": {
@@ -24818,7 +24700,7 @@
             "bearer": []
           }
         ],
-        "summary": "Record that the card was on screen",
+        "summary": "Deprecated: does nothing (member nudges were taken out)",
         "tags": [
           "Activity"
         ]
@@ -24826,7 +24708,7 @@
     },
     "/v1/activity/card/dismiss": {
       "post": {
-        "description": "The caller does not want this one: it is not raised again. A mention or announcement comes back only when something new is posted in its channel. Answers 204 whether or not there was anything to close.",
+        "deprecated": true,
         "operationId": "ActivityCardController_dismiss_v1",
         "parameters": [],
         "requestBody": {
@@ -24859,7 +24741,7 @@
             "bearer": []
           }
         ],
-        "summary": "Wave a card or tray item off",
+        "summary": "Deprecated: does nothing (member nudges were taken out)",
         "tags": [
           "Activity"
         ]
@@ -24867,7 +24749,7 @@
     },
     "/v1/activity/card/settings": {
       "get": {
-        "description": "The same switch as `GET /v1/nudges/settings`, without its AI gate: the card shows without AI, so every member can turn it off.",
+        "deprecated": true,
         "operationId": "ActivityCardController_settings_v1",
         "parameters": [],
         "responses": {
@@ -24897,13 +24779,13 @@
             "bearer": []
           }
         ],
-        "summary": "The caller's own switch for the card",
+        "summary": "Deprecated: always off (member nudges were taken out)",
         "tags": [
           "Activity"
         ]
       },
       "put": {
-        "description": "Off also closes the card that is showing.",
+        "deprecated": true,
         "operationId": "ActivityCardController_updateSettings_v1",
         "parameters": [],
         "requestBody": {
@@ -24943,7 +24825,7 @@
             "bearer": []
           }
         ],
-        "summary": "Turn the card on or off for the caller",
+        "summary": "Deprecated: stays off (member nudges were taken out)",
         "tags": [
           "Activity"
         ]
@@ -24951,7 +24833,7 @@
     },
     "/v1/activity/layout": {
       "get": {
-        "description": "Which cards the caller shows, in order, and which they hid, in this chapter. When they have never saved one, both lists are empty and `saved` is false: show the default for their role.",
+        "deprecated": true,
         "operationId": "ActivityLayoutController_get_v1",
         "parameters": [],
         "responses": {
@@ -24981,13 +24863,13 @@
             "bearer": []
           }
         ],
-        "summary": "The caller's own order of their Activity cards",
+        "summary": "Deprecated: always the default (card layouts were taken out)",
         "tags": [
           "Activity"
         ]
       },
       "put": {
-        "description": "Replaces the whole arrangement: send both lists every time. A card may be named only once, in one list or the other. Any well-formed key is kept, including one this server does not know. Follows the caller to their other devices.",
+        "deprecated": true,
         "operationId": "ActivityLayoutController_save_v1",
         "parameters": [],
         "requestBody": {
@@ -25027,13 +24909,13 @@
             "bearer": []
           }
         ],
-        "summary": "Save the order of the caller's Activity cards",
+        "summary": "Deprecated: saves nothing (card layouts were taken out)",
         "tags": [
           "Activity"
         ]
       },
       "delete": {
-        "description": "Forgets the caller's saved order, so Activity shows the default for their role again. Answers 204 whether or not anything was saved.",
+        "deprecated": true,
         "operationId": "ActivityLayoutController_reset_v1",
         "parameters": [],
         "responses": {
@@ -25056,9 +24938,221 @@
             "bearer": []
           }
         ],
-        "summary": "Put the caller's Activity cards back to the default",
+        "summary": "Deprecated: does nothing (card layouts were taken out)",
         "tags": [
           "Activity"
+        ]
+      }
+    },
+    "/v1/nudges/current": {
+      "post": {
+        "deprecated": true,
+        "operationId": "MemberNudgeController_current_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberNudgeCurrentDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Deprecated: always null (member nudges were taken out)",
+        "tags": [
+          "AI"
+        ]
+      }
+    },
+    "/v1/nudges/{id}/seen": {
+      "post": {
+        "deprecated": true,
+        "operationId": "MemberNudgeController_seen_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Deprecated: does nothing (member nudges were taken out)",
+        "tags": [
+          "AI"
+        ]
+      }
+    },
+    "/v1/nudges/{id}/dismiss": {
+      "post": {
+        "deprecated": true,
+        "operationId": "MemberNudgeController_dismiss_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DismissMemberNudgeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Deprecated: does nothing (member nudges were taken out)",
+        "tags": [
+          "AI"
+        ]
+      }
+    },
+    "/v1/nudges/settings": {
+      "get": {
+        "deprecated": true,
+        "operationId": "MemberNudgeController_settings_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberNudgeSettingsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Deprecated: always off (member nudges were taken out)",
+        "tags": [
+          "AI"
+        ]
+      },
+      "put": {
+        "deprecated": true,
+        "operationId": "MemberNudgeController_updateSettings_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMemberNudgeSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberNudgeSettingsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Deprecated: stays off (member nudges were taken out)",
+        "tags": [
+          "AI"
         ]
       }
     },
@@ -25197,222 +25291,6 @@
         "summary": "Replace one measure's goals",
         "tags": [
           "Goals"
-        ]
-      }
-    },
-    "/v1/nudges/current": {
-      "post": {
-        "description": "Returns the one card to show, or null. A POST because it may write a new card, which costs a model call, so it must never be cached or prefetched. A card already showing is returned as it is, after checking it against the task as it stands. Answers null, never an error, when AI is off for the chapter or the member has not said yes: a card is an extra, and its absence needs no explaining.",
-        "operationId": "MemberNudgeController_current_v1",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MemberNudgeCurrentDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "AI is off on this server (`ai.not_available`)."
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "The caller's card for Activity, if one is due",
-        "tags": [
-          "AI"
-        ]
-      }
-    },
-    "/v1/nudges/{id}/seen": {
-      "post": {
-        "operationId": "MemberNudgeController_seen_v1",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": ""
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Record that the card was on screen",
-        "tags": [
-          "AI"
-        ]
-      }
-    },
-    "/v1/nudges/{id}/dismiss": {
-      "post": {
-        "description": "Closes the caller's showing card and deletes its words. The same task is not raised again for the same reason.",
-        "operationId": "MemberNudgeController_dismiss_v1",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DismissMemberNudgeDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": ""
-          },
-          "404": {
-            "description": "No such card is showing for the caller."
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Close the card",
-        "tags": [
-          "AI"
-        ]
-      }
-    },
-    "/v1/nudges/settings": {
-      "get": {
-        "operationId": "MemberNudgeController_settings_v1",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MemberNudgeSettingsDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "The caller's own switch for these cards",
-        "tags": [
-          "AI"
-        ]
-      },
-      "put": {
-        "description": "Off also closes the card that is showing.",
-        "operationId": "MemberNudgeController_updateSettings_v1",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateMemberNudgeSettingsDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MemberNudgeSettingsDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Turn the cards on or off for the caller",
-        "tags": [
-          "AI"
         ]
       }
     },
@@ -42374,62 +42252,6 @@
           "return_url"
         ]
       },
-      "CreateFinancialInvoiceDto": {
-        "type": "object",
-        "properties": {
-          "user_id": {
-            "type": "string",
-            "description": "Member user ID to invoice"
-          },
-          "title": {
-            "type": "string",
-            "description": "Invoice title (e.g. \"Fall 2026 Dues\")",
-            "maxLength": 255
-          },
-          "description": {
-            "type": "string",
-            "maxLength": 2000
-          },
-          "amount": {
-            "type": "number",
-            "description": "Amount in cents (e.g. 15000 = $150.00)",
-            "minimum": 1,
-            "maximum": 99999999
-          },
-          "due_date": {
-            "type": "string",
-            "description": "Due date (ISO date string)"
-          }
-        },
-        "required": [
-          "user_id",
-          "title",
-          "amount",
-          "due_date"
-        ]
-      },
-      "UpdateFinancialInvoiceDto": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "type": "string",
-            "maxLength": 255
-          },
-          "description": {
-            "type": "string",
-            "maxLength": 2000
-          },
-          "amount": {
-            "type": "number",
-            "description": "Amount in cents",
-            "minimum": 1,
-            "maximum": 99999999
-          },
-          "due_date": {
-            "type": "string"
-          }
-        }
-      },
       "TransitionInvoiceStatusDto": {
         "type": "object",
         "properties": {
@@ -54906,6 +54728,96 @@
           "hidden_cards"
         ]
       },
+      "MemberNudgeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "description": "Why the card exists. One of task_due_soon, task_overdue, task_sent_back, task_praise, event_soon, mention_unread, announcement_unread, signup_open, officer_queue, minutes_new, study_behind today; a client shows a kind it does not know as a plain card.",
+            "example": "task_due_soon"
+          },
+          "title": {
+            "type": "string",
+            "description": "A few words, plain text."
+          },
+          "body": {
+            "type": "string",
+            "description": "One or two sentences, plain text."
+          },
+          "start_here": {
+            "type": "string",
+            "nullable": true,
+            "description": "A suggested place to start: one sentence, or null when the card has none."
+          },
+          "task_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The task the card is about."
+          },
+          "task_title": {
+            "type": "string",
+            "description": "The task's own title."
+          },
+          "seen": {
+            "type": "boolean",
+            "description": "False until the member has had the card on screen."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "body",
+          "start_here",
+          "task_id",
+          "task_title",
+          "seen",
+          "created_at"
+        ]
+      },
+      "MemberNudgeCurrentDto": {
+        "type": "object",
+        "properties": {
+          "nudge": {
+            "nullable": true,
+            "description": "The one card to show, or null: nothing is worth a card right now, the member turned cards off, or AI is off for them.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MemberNudgeDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "nudge"
+        ]
+      },
+      "DismissMemberNudgeDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "not_now",
+              "fewer",
+              "thanks"
+            ],
+            "description": "`not_now` closes the card. `fewer` also keeps new cards away for two weeks. `thanks` closes a word of thanks."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
       "RoleGoalDto": {
         "type": "object",
         "properties": {
@@ -55002,96 +54914,6 @@
           "points",
           "service",
           "study"
-        ]
-      },
-      "MemberNudgeDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "kind": {
-            "type": "string",
-            "description": "Why the card exists. One of task_due_soon, task_overdue, task_sent_back, task_praise, event_soon, mention_unread, announcement_unread, signup_open, officer_queue, minutes_new, study_behind today; a client shows a kind it does not know as a plain card.",
-            "example": "task_due_soon"
-          },
-          "title": {
-            "type": "string",
-            "description": "A few words, plain text."
-          },
-          "body": {
-            "type": "string",
-            "description": "One or two sentences, plain text."
-          },
-          "start_here": {
-            "type": "string",
-            "nullable": true,
-            "description": "A suggested place to start: one sentence, or null when the card has none."
-          },
-          "task_id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The task the card is about."
-          },
-          "task_title": {
-            "type": "string",
-            "description": "The task's own title."
-          },
-          "seen": {
-            "type": "boolean",
-            "description": "False until the member has had the card on screen."
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "title",
-          "body",
-          "start_here",
-          "task_id",
-          "task_title",
-          "seen",
-          "created_at"
-        ]
-      },
-      "MemberNudgeCurrentDto": {
-        "type": "object",
-        "properties": {
-          "nudge": {
-            "nullable": true,
-            "description": "The one card to show, or null: nothing is worth a card right now, the member turned cards off, or AI is off for them.",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/MemberNudgeDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "nudge"
-        ]
-      },
-      "DismissMemberNudgeDto": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string",
-            "enum": [
-              "not_now",
-              "fewer",
-              "thanks"
-            ],
-            "description": "`not_now` closes the card. `fewer` also keeps new cards away for two weeks. `thanks` closes a word of thanks."
-          }
-        },
-        "required": [
-          "reason"
         ]
       },
       "CreateDiscordImportDto": {
@@ -55995,11 +55817,16 @@
             "nullable": true,
             "description": "Where the update screen sends the member: the store listing, or a per-platform override such as a TestFlight link. Null when the header does not name a known platform, or when the app has no link for it (Frapp Staging with its staging setting unset); update_required is then false.",
             "example": "https://apps.apple.com/app/id6812025642"
+          },
+          "moved": {
+            "type": "boolean",
+            "description": "True on a staging whose chapter moved to production (#7334). Frapp Staging is then always told to update (update_required, with update_url the store app's link) and shows a 'Frapp has moved' notice instead of its update screen; the staging web and desktop, which send no version header, read this alone and show the same notice. Always false on production."
           }
         },
         "required": [
           "update_required",
-          "update_url"
+          "update_url",
+          "moved"
         ]
       },
       "DevLogItemDto": {

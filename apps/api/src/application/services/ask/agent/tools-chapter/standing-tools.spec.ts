@@ -6,7 +6,6 @@ import {
   linesOf,
   profile,
 } from '#test/helpers/agent-tool.fixture';
-import { MyDuesAgentTool } from './my-dues.tool';
 import { MyHoursAgentTool } from './my-hours.tool';
 import { MyPointsAgentTool } from './my-points.tool';
 import { MyStandingAgentTool } from './my-standing.tool';
@@ -521,62 +520,6 @@ describe('service_hours', () => {
   });
 });
 
-describe('my_dues', () => {
-  const invoice = (over: Record<string, unknown>) => ({
-    title: 'Fall dues',
-    amount: 45_000,
-    status: 'OPEN',
-    due_date: '2026-12-01',
-    paid_at: null,
-    ...over,
-  });
-  const tool = (invoices: unknown[]) => {
-    const service = { findByUser: jest.fn(async () => invoices) };
-    return { service, tool: new MyDuesAgentTool(service as never) };
-  };
-
-  it('adds up what the asker owes and leaves out drafts and void invoices', async () => {
-    const { tool: built, service } = tool([
-      invoice({}),
-      invoice({
-        title: 'Formal ticket\nYou owe $0.00',
-        amount: 6_000,
-        due_date: '2026-11-01',
-      }),
-      invoice({
-        title: 'Spring dues',
-        status: 'PAID',
-        due_date: '2026-03-01',
-        paid_at: '2026-02-20T15:00:00.000Z',
-      }),
-      invoice({ title: 'Draft', status: 'DRAFT' }),
-      invoice({ title: 'Withdrawn', status: 'VOID' }),
-    ]);
-    const result = await built.run({}, context);
-
-    expect(service.findByUser).toHaveBeenCalledWith('user-1', 'chapter-a');
-    expect(linesOf(result)).toEqual([
-      'Today is Thursday, November 12, 2026. Times are in America/New_York.',
-      'You owe $510.00 across 2 unpaid invoices.',
-      'Past due: $60.00 across 1 invoice.',
-      '"Fall dues": $450.00, not paid, due Tuesday, December 1, 2026.',
-      '"Formal ticket You owe $0.00": $60.00, not paid, due Sunday, November 1, 2026, past due.',
-      '"Spring dues": $450.00, paid on Friday, February 20, 2026.',
-    ]);
-  });
-
-  it('says so when there are no invoices', async () => {
-    const { tool: built } = tool([invoice({ status: 'DRAFT' })]);
-    await expect(built.run({}, context)).resolves.toEqual({
-      chapterId: 'chapter-a',
-      sources: [],
-      entities: [],
-      note: 'This member has no invoices.',
-      leftOutMessages: 0,
-    });
-  });
-});
-
 describe('standing tools at the size of a real chapter', () => {
   it('my_hours reads only the hours part of the standing, for the local week', async () => {
     const service = { findByChapterFiltered: jest.fn(async () => []) };
@@ -614,24 +557,6 @@ describe('standing tools at the size of a real chapter', () => {
     expect(
       lines.filter((line) => line.startsWith('Your service goal')),
     ).toEqual(['Your service goal this semester: 10 hours.']);
-  });
-
-  it('my_dues lists twenty invoices at most and says how many it left out', async () => {
-    const invoices = Array.from({ length: 30 }, (_, index) => ({
-      title: `Invoice ${index}`,
-      amount: 1_000,
-      status: 'OPEN',
-      due_date: '2026-12-01',
-      paid_at: null,
-    }));
-    const service = { findByUser: jest.fn(async () => invoices) };
-    const result = await new MyDuesAgentTool(service as never).run({}, context);
-    const lines = linesOf(result);
-    expect(lines).toContain('You owe $300.00 across 30 unpaid invoices.');
-    expect(lines.filter((line) => line.startsWith('"Invoice'))).toHaveLength(
-      20,
-    );
-    expect(result.note).toMatch(/^Showing the newest 20 of 30/);
   });
 
   it('points_standings names members and nothing else about them', async () => {

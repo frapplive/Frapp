@@ -781,7 +781,6 @@ export const ASK_COPY = {
     events: "the events calendar",
     my_points: "your points",
     points_leaderboard: "the points standings",
-    my_dues: "your dues",
     my_tasks: "your tasks",
   } as Record<string, string>,
   not_found:

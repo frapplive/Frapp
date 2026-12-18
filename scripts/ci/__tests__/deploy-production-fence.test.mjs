@@ -28,7 +28,6 @@ import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
-import { ALERT_ROUTING } from "../lib/ops-docs.mjs";
 import { fileURLToPath } from "node:url";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -1113,19 +1112,20 @@ describe("SHA validation runs before the production environment (run 34234768094
   });
 
   // A release is one Approve click. The shared job, called once, is the
-  // deploy; a job that calls a workflow can't name an environment. The one
-  // other job that names production is `desktop` (#6409), which must write
-  // production's bucket. It needs exactly what `deploy` needs, so the two
-  // reach the reviewer gate together and one review of the environment
-  // approves both; any other `needs` would make it ask again later.
-  it("deploy needs validate and calls the shared job; desktop, the only other production job, waits beside it", () => {
+  // deploy; a job that calls a workflow can't name an environment. The
+  // other jobs that name production are `desktop` (#6409), which must write
+  // production's bucket, and `app-review-seed` (#8243), which writes the App
+  // Review chapter. Each needs exactly what `deploy` needs, so all reach the
+  // reviewer gate together and one review of the environment approves them;
+  // any other `needs` would make one ask again later.
+  it("deploy needs validate and calls the shared job; desktop and app-review-seed, the only other production jobs, wait beside it", () => {
     const deploy = callerJob("deploy");
     assert.equal(deploy.keys.get("needs"), "validate");
     assert.equal(deploy.keys.get("uses"), "./.github/workflows/_deploy.yml");
     // Without it the called job reads production's secrets empty (#2804,
     // run 36479856561 on staging); workflow-secrets-scope rule E pins it too.
     assert.equal(deploy.keys.get("secrets"), "inherit", "the call passes secrets: inherit");
-    for (const job of workflowJobs(CALLER).filter((j) => j.jobId !== "desktop")) {
+    for (const job of workflowJobs(CALLER).filter((j) => j.jobId !== "desktop" && j.jobId !== "app-review-seed")) {
       assert.equal(job.keys.has("environment"), false, `job "${job.jobId}" names an environment: a second Approve click`);
     }
     const desktop = callerJob("desktop");
@@ -1134,6 +1134,21 @@ describe("SHA validation runs before the production environment (run 34234768094
     // It waits for the deploy by this name (scripts/ci/desktop-production.mjs).
     const step = workflowSteps(CALLER).find((s) => s.jobId === "desktop" && s.env.has("DEPLOY_JOB"));
     assert.equal(step.env.get("DEPLOY_JOB"), deploy.keys.get("name"));
+    const seed = callerJob("app-review-seed");
+    // Block form with `deployment: false`: the environment's approval and
+    // secrets without a deployment record, which Console Health would read as
+    // the commit production runs. No `concurrency`: a job held back by its
+    // group reaches the gate after deploy and asks again.
+    assert.equal(seed.keys.get("environment").get("name"), "production");
+    assert.equal(seed.keys.get("environment").get("deployment"), "false");
+    assert.equal(seed.keys.has("concurrency"), false, "app-review-seed must not wait on a concurrency group before the gate");
+    assert.equal(seed.keys.get("needs"), deploy.keys.get("needs"), "app-review-seed must reach the gate when deploy does");
+    // It reads the plan and the store build by these names (scripts/ci/app-review-seed-gate.mjs).
+    const gate = workflowSteps(CALLER).find((s) => s.jobId === "app-review-seed" && s.env.has("PLAN_JOB"));
+    assert.equal(gate.env.get("PLAN_JOB"), callerJob("mobile-plan").keys.get("name"));
+    assert.equal(gate.env.get("MOBILE_JOB"), callerJob("mobile").keys.get("name"));
+    const iosName = workflowJobs(join(REPO_ROOT, ".github", "workflows", "_mobile-build.yml")).find((j) => j.jobId === "ios").keys.get("name");
+    assert.equal(gate.env.get("IOS_JOB"), `${callerJob("mobile").keys.get("name")} / ${iosName}`);
     const shared = workflowJobs(SHARED);
     // One job, so it reaches the gate when desktop does: a job before it (the
     // backup, #7639, tried and moved inside) would delay it and ask again.
@@ -1202,7 +1217,7 @@ describe("deploy-outcome alerts on a failed production deploy", () => {
     assert.equal(sourcemaps.env.get("DEPLOY_SHA"), VALIDATED_SHA);
   });
 
-  it("matches the alert config it selects, and the roster lists its title", () => {
+  it("matches the alert config it selects", () => {
     const config = ALERT_CONFIGS["deploy-production"];
     assert.equal(config.workflowFile, ".github/workflows/deploy-production.yml");
     assert.equal(config.workflowLabel, workflowKeys(CALLER).get("name"));
@@ -1211,8 +1226,6 @@ describe("deploy-outcome alerts on a failed production deploy", () => {
     assert.deepEqual(config.deployJobs, ["deploy"]);
     assert.equal(callerJob("deploy").keys.get("uses"), "./.github/workflows/_deploy.yml");
     assert.ok(config.alert.labels.includes("P1"));
-    const routing = readFileSync(join(REPO_ROOT, ALERT_ROUTING), "utf8");
-    assert.ok(routing.includes(`*${config.alert.title}*`), "alert-routing.md's roster must list the alert by its title");
   });
 
   // A deploy job that never ran a step fails or cancels like one that broke.

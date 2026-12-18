@@ -24,10 +24,10 @@ describe('AI_MODEL_CATALOG', () => {
     }
   });
 
-  it('books nudge cards under their own family, not Ask (2026-11-17)', () => {
-    // The family picks the chapter switch (`AI_FAMILY_SWITCH`): back under
-    // `ask`, a chapter with Ask off would get no cards again.
-    expect(aiCatalogEntry('nudges.write').family).toBe('nudges');
+  it('books task extension reasons under the nudges family, not Ask (2026-11-17)', () => {
+    // The family picks the chapter switch (`AI_FAMILY_SWITCH`): under `ask`,
+    // a chapter with Ask off would send every request to an officer.
+    expect(aiCatalogEntry('tasks.extension-reason').family).toBe('nudges');
   });
 
   it('books dictation cleanup under Ask, as a structured call (#5276)', () => {

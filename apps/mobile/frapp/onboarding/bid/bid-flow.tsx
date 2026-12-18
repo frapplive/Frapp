@@ -175,7 +175,7 @@ function MyBidsScreen() {
             title={BID_WORDS.openBid}
           />
         }
-        house={(width) => <House state="outline" width={width} />}
+        house={(width, height) => <House state="outline" width={width} height={height} />}
         panel={
           <>
             <PanelLine>{BID_WORDS.signInWith(null)}</PanelLine>
@@ -212,7 +212,7 @@ function MyBidsScreen() {
             line={BID_WORDS.noneLine(null)}
           />
         }
-        house={(width) => <House state="outline" width={width} />}
+        house={(width, height) => <House state="outline" width={width} height={height} />}
         panel={null}
       />
     );
@@ -253,7 +253,7 @@ function BidReadFailed({
             line={BID_WORDS.goneLine}
           />
         }
-        house={(width) => <House state="greyed" width={width} />}
+        house={(width, height) => <House state="greyed" width={width} height={height} />}
         panel={null}
       />
     );
@@ -262,7 +262,7 @@ function BidReadFailed({
     <JoinFrame
       label={JOIN_WORDS.noChapterEyebrow}
       heading={null}
-      house={(width) => <House state="outline" width={width} />}
+      house={(width, height) => <House state="outline" width={width} height={height} />}
       panel={<ErrorCard error={error} retrying={retrying} onRetry={onRetry} />}
     />
   );
@@ -606,12 +606,12 @@ function BidFlow({
       <JoinFrame
         label={chapter}
         heading={heading}
-        house={(width) => (
+        house={(width, height) => (
           <House
             input={house.input}
             state={house.state}
             chapter={{ name: chapter }}
-            width={width}
+            width={width} height={height}
           />
         )}
         panel={panel}

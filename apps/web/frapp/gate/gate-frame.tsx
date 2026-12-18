@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { cn } from "../ui/cn";
+import { FOCUS_CLASS } from "../ui/focus";
 import { Pane } from "../ui/pane";
 import { Window } from "../ui/window";
 
@@ -26,5 +28,31 @@ export function GateFrame({
         {children}
       </Pane>
     </Window>
+  );
+}
+
+const GATE_LINK_CLASS =
+  "fr:rounded-mark fr:font-semibold fr:text-accent-text fr:underline-offset-2 fr:hover:underline";
+
+/**
+ * A link in a gate's words that leaves the app, in a new tab: the Terms'
+ * two documents, the moved notice's installers.
+ */
+export function GateLink({
+  href,
+  children,
+}: {
+  href: string;
+  children: string;
+}) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={cn(GATE_LINK_CLASS, FOCUS_CLASS)}
+    >
+      {children}
+    </a>
   );
 }

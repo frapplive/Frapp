@@ -89,7 +89,6 @@ const TOOL_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
   ],
   my_points: ['points'],
   points_leaderboard: ['leaderboard', 'standings', 'most', 'ranking', 'top'],
-  my_dues: ['dues', 'owe', 'invoice', 'paid', 'pay'],
   my_tasks: ['task', 'tasks', 'todo', 'to-do'],
 };
 

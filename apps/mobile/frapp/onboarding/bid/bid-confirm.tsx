@@ -42,7 +42,7 @@ export function BidConfirmScreen() {
             line={BID_WORDS.goneLine}
           />
         }
-        house={(width) => <House state="greyed" width={width} />}
+        house={(width, height) => <House state="greyed" width={width} height={height} />}
         panel={null}
       />
     );
@@ -152,7 +152,7 @@ export function BidConfirm({ token }: { token: string }) {
               line={BID_WORDS.goneLine}
             />
           }
-          house={(width) => <House state="greyed" width={width} />}
+          house={(width, height) => <House state="greyed" width={width} height={height} />}
           panel={null}
         />
       );
@@ -161,7 +161,7 @@ export function BidConfirm({ token }: { token: string }) {
       <JoinFrame
         label={JOIN_WORDS.noChapterEyebrow}
         heading={null}
-        house={(width) => <House state="outline" width={width} />}
+        house={(width, height) => <House state="outline" width={width} height={height} />}
         panel={
           <ErrorCard
             error={preview.error}
@@ -254,7 +254,7 @@ export function BidConfirm({ token }: { token: string }) {
     <JoinFrame
       label={chapter}
       heading={<JoinHeading eyebrow={chapter} title={title} line={line} />}
-      house={(width) =>
+      house={(width, height) =>
         card?.house && houseState !== "outline" ? (
           <House
             input={bidHouseInput({
@@ -268,10 +268,10 @@ export function BidConfirm({ token }: { token: string }) {
             })}
             state={houseState}
             chapter={{ name: chapter }}
-            width={width}
+            width={width} height={height}
           />
         ) : (
-          <House state={houseState} width={width} />
+          <House state={houseState} width={width} height={height} />
         )
       }
       panel={panel}

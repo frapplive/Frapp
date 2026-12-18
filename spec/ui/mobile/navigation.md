@@ -558,8 +558,8 @@ prompt floor from two to three with this slice, which is exactly what that file'
 the floor going three to two (#2296) and back to three (#2464) said the raise was for.
 _2026-09-30 (#2343):_ the floor is gone. The introspected gate pins which prompts exist,
 and the copy lock asserts only that they name Frapp. _2026-10-07 (#3225):_ that copy lock is
-now a row in `scripts/ci/__tests__/frapp-naming.test.mjs`, which replaced the thirteen per-surface
-rename locks.
+now part of `scripts/ci/__tests__/frapp-naming.test.mjs`, which replaced the thirteen per-surface
+rename locks (and since 2026-12-18 only fails phone copy that says Signet, #8253).
 
 **`app.json` also gained `ios.privacyManifests`** (#2294, same PR as the removal above) —
 the iOS privacy manifest, without which App Store Connect returns an automated

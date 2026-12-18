@@ -5,13 +5,11 @@ import {
   conversationsChangedSummary,
   notificationCategoryRows,
   quietHoursValue,
-  useActivityNudgeSettings,
   useChangedConversations,
   useChapterChatLevel,
   useCurrentChapter,
   useNotificationLevel,
   usePermissionList,
-  useSetActivityNudgesEnabled,
   useSetChapterChatLevel,
   type ChangedConversation,
 } from "@repo/hooks";
@@ -39,7 +37,6 @@ import { usePushState } from "@/lib/notifications/use-push-state";
 import {
   COUNCIL_NOTIFICATION_CATEGORIES,
   useIsCouncil,
-  useServesChapterFeatures,
 } from "@/lib/tenant-kind";
 import { useLatestTrack } from "@/lib/use-latest-track";
 import {
@@ -80,7 +77,6 @@ const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
 export function NotificationsScreen() {
   const open = useShellNav();
   const council = useIsCouncil();
-  const chapterFeatures = useServesChapterFeatures();
   const permissions = usePermissionList();
   const words = usePointWords();
   const chapterName = useCurrentChapter().data?.name ?? "";
@@ -89,9 +85,6 @@ export function NotificationsScreen() {
   const setLevel = useSetChapterChatLevel();
   const [levelSheet, setLevelSheet] = useState(false);
   const conversations = useChangedConversations();
-  // A council has no Activity card and only the "someone joins" alert.
-  const nudges = useActivityNudgeSettings({ enabled: chapterFeatures });
-  const setNudges = useSetActivityNudgesEnabled();
 
   const rows = notificationCategoryRows(permissions, {
     only: council
@@ -269,30 +262,6 @@ export function NotificationsScreen() {
             </Text>
           ) : null}
         </View>
-
-        {nudges.data ? (
-          <Group>
-            <Row
-              setting="nudges"
-              title={NOTIFICATION_PAGE_WORDS.nudges}
-              meta={NOTIFICATION_PAGE_WORDS.nudgesLine}
-              trailing={
-                <Switch
-                  label={NOTIFICATION_PAGE_WORDS.nudges}
-                  checked={nudges.data.enabled}
-                  // One save at a time, so two taps can't land out of order.
-                  disabled={setNudges.isPending}
-                  onCheckedChange={(on) =>
-                    setNudges.mutate(on, {
-                      onError: () =>
-                        toast({ line: NOTIFICATION_PAGE_WORDS.nudgesFailed }),
-                    })
-                  }
-                />
-              }
-            />
-          </Group>
-        ) : null}
       </View>
       <MenuSheet
         open={levelSheet}

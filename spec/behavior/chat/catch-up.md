@@ -29,15 +29,14 @@ the wrong side of a distinction that spec already maintains. `pulse` is unambigu
 
 ## Signals
 
-Five signals, all derived from data that exists today.
+Four signals, all derived from data that exists today. A fifth, dues invoices past due, was dropped when member dues were removed (2026-12-18, [#8258](https://github.com/frapplive/Frapp/issues/8258)).
 
 The **permission gate** is *who may be shown the figure*, not how the server obtains it. The sweep
 runs server-side under `service_role` and can read anything; the gate is the disclosure rule, and it
 is derived from what that viewer could obtain for themselves through the API. That distinction
 matters because **two** of these endpoints — tasks and service entries — narrow their results
 *inside the handler*, below a `members:view` decorator, so reading the decorator alone gives the
-wrong answer. (`/invoices/overdue` is the honest case: it declares `billing:view` on the route, and
-`PermissionsGuard` merges route- and class-level lists.)
+wrong answer.
 
 Where that `members:view` is declared differs per controller and is worth knowing before you go
 looking for it: `TaskController` carries it at the **class** level, while `ServiceEntryController`
@@ -67,7 +66,6 @@ declared-but-unassigned role has no holders and so cannot suppress a signal.
 | Members who joined since the last pulse | `GET /v1/members` | `members:view` | — (always on) |
 | Open tasks past their due date, chapter-wide | `GET /v1/tasks` | **`tasks:manage`** | `tasks` |
 | Service-hour entries awaiting approval, chapter-wide | `GET /v1/service-entries` | **`service:approve`** | **`hours`** |
-| Dues invoices past due | `GET /v1/invoices/overdue` | `billing:view` | `dues` |
 
 The three bolded gates are the non-obvious ones, and each is load-bearing:
 
@@ -106,17 +104,17 @@ it is deliberately the same sentence as the principle above rather than a shortc
 Do **not** try to decide this by inspecting `required_permissions` alone. `canAccessChannel`
 resolves a `ROLE_GATED` read as `required.some((permission) => permissions.includes(permission))` —
 **any-of** — so the audience is bounded by the list's *broadest* entry, not its narrowest, and the
-obvious `required_permissions.includes('billing:view')` check is exactly backwards. A channel
-declared `['billing:view', 'members:view']` must **not** receive the dues signal: every seeded role
+obvious `required_permissions.includes('tasks:manage')` check is exactly backwards. A channel
+declared `['tasks:manage', 'members:view']` must **not** receive the tasks signal: every seeded role
 holds `members:view`, so it is readable chapter-wide.
 
 Nor is the inverse — "every entry in `required_permissions` must equal `P`" — usable. Permissions
 are exact strings with no implicit grant (`memberHasAnyPermission` is set membership plus `*`), so
 that test admits only `[P]` or `['*']`, and would disqualify a sensible officers channel declared
-`['tasks:manage','service:approve','billing:view']` from carrying *any* of those three signals. The
+`['tasks:manage','service:approve']` from carrying *either* of those signals. The
 audience test handles that channel correctly: if the only members who can read it are officers
-holding all three, all three signals qualify; if a treasurer holding only `billing:view` can read
-it, the tasks and service sections drop for that channel and the dues section stays.
+holding both, both signals qualify; if a chair holding only `service:approve` can read
+it, the tasks section drops for that channel and the service section stays.
 
 Resolving the audience composes two queries the API already has: the roster
 (`MemberService.findByChapter`) and per-member permissions
@@ -148,7 +146,7 @@ chapter — and by the any-of rule above its audience is every member holding `m
 former members in the Alumni role. It must never carry the officer signals.
 
 The consequence is the central open question below, not something an implementation should
-improvise around: **in a chapter that has created no role-gated officers channel, three of the five
+improvise around: **in a chapter that has created no role-gated officers channel, two of the four
 signals have nowhere to go**, and the pulse in `#general` is at most a two-signal card (events, new
 members) — fewer if the chapter has a custom role without `members:view`, per the note above. The
 officer signals are omitted, never downgraded into a public channel.
@@ -179,7 +177,7 @@ produces no section — and the two must not be conflated in the other direction
 is logged as a failure, while a zero is not.
 
 The two rules deliberately share one *rendering* — the section is absent either way, and the reader
-is never shown "0 invoices overdue" or an "Invoices unavailable" row. They must not share an
+is never shown "0 tasks overdue" or a "Tasks unavailable" row. They must not share an
 **operational** signal: a failed read logs a warning naming the signal, a zero logs nothing. The
 observability side is where "quiet week" and "broken query" are told apart, and it is the only place
 they can be. This is the posture the report-retention sweep takes in
@@ -240,7 +238,6 @@ into paid ops modules" this artifact exists to create:
 | Events this week | View schedule | `/events` |
 | Overdue tasks | Open tasks | `/activity` on web and the phone (the Tasks page and the phone's task board folded into Activity in #5948) |
 | Awaiting approval | Review queue | `/activity` (the one place hours are reviewed; `/service` until #5950 made it a redirect to the member's own log) |
-| Overdue dues | Review invoices | `/billing` |
 | New members | View directory | `/members` |
 
 Because a section is only ever shown to viewers entitled to its figure, a CTA always leads somewhere
@@ -289,11 +286,11 @@ it lands with the surface it measures, not before.
 
 ## Open questions for the owner
 
-1. **Officer channel — the one that gates the artifact's value.** Three of the five signals
-   (tasks, service, dues) are officer-gated, and no seeded channel can carry them, so the `#general`
+1. **Officer channel — the one that gates the artifact's value.** Two of the four signals
+   (tasks, service) are officer-gated, and no seeded channel can carry them, so the `#general`
    pulse is at most a two-signal card. Options: seed a `ROLE_GATED` officers channel at onboarding
    (the audience test above then decides per signal, so a channel readable only by members holding
-   all three carries all three); DM the officer sections to permission-holders; or accept a
+   both carries both); DM the officer sections to permission-holders; or accept a
    two-signal pulse. This decision should be made before #821 is promoted.
 2. **Cadence.** Weekly is proposed. Daily is too noisy for a digest; monthly is too slow to act on.
 3. **Surface parity.** The mobile chat surface exists — `(app)/chat-thread.tsx` is a live thread over

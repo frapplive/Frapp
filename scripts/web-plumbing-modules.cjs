@@ -156,10 +156,12 @@ const WEB_PLUMBING_MODULES = [
   // record, one implementation mounted by both shells; with what it reads:
   // the shell's platform and its one-time setting (and the dismissal store
   // that module keeps), the notices it plans, the update problem it reports,
-  // where a notification opens and the addresses that names, and the API's
-  // lists read defensively.
+  // where a notification opens and the addresses that names, the API's
+  // lists read defensively, and the restart of a read parked while the
+  // window is put away (#8252).
   "desktop/desktop-runtime",
   "desktop/use-desktop-runtime",
+  "desktop/parked-reads",
   "desktop/get-the-desktop-app",
   "dismissed-suggestion",
   "desktop/notices",

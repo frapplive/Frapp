@@ -25,7 +25,6 @@ const TOOLS = [
   tool('roster', null),
   tool('events', 'events'),
   tool('my_points', 'points'),
-  tool('my_dues', 'dues'),
   tool('my_tasks', 'tasks'),
 ];
 
@@ -59,7 +58,6 @@ interface Account {
   permissions?: string[];
   events?: unknown[];
   tasks?: unknown[];
-  invoices?: unknown[];
   transactions?: unknown[];
   meetings?: unknown[];
   indexed?: string[];
@@ -76,9 +74,6 @@ function setup(account: Account = {}) {
   };
   const events = { findByChapter: jest.fn(async () => account.events ?? []) };
   const tasks = { list: jest.fn(async () => account.tasks ?? []) };
-  const invoices = {
-    findByUser: jest.fn(async () => account.invoices ?? []),
-  };
   const points = {
     getUserSummary: jest.fn(async () => ({
       balance: 0,
@@ -103,7 +98,6 @@ function setup(account: Account = {}) {
     rbac as never,
     events as never,
     tasks as never,
-    invoices as never,
     points as never,
     meetings as never,
     corpus as never,
@@ -126,7 +120,6 @@ function setup(account: Account = {}) {
     rbac,
     events,
     tasks,
-    invoices,
     points,
     meetings,
     corpus,
@@ -142,10 +135,6 @@ describe('AskSuggestionsService', () => {
 
   it('builds each question from the member’s own records, read as the member', async () => {
     const kit = setup({
-      // Never read while dues are off for the beta.
-      invoices: [
-        { title: 'Fall dues', status: 'OPEN', due_date: '2026-12-01' },
-      ],
       events: [event()],
       tasks: [task()],
       transactions: [{ amount: 5 }],
@@ -185,7 +174,6 @@ describe('AskSuggestionsService', () => {
       'user-1',
       'semester',
     );
-    expect(kit.invoices.findByUser).not.toHaveBeenCalled();
   });
 
   it('counts several open tasks, and leaves out the ones already marked done', async () => {
@@ -205,20 +193,8 @@ describe('AskSuggestionsService', () => {
     ]);
   });
 
-  it('shows at most three questions, what the member owes or has to do first', async () => {
+  it('shows at most three questions, what the member has to do first', async () => {
     const { suggest } = setup({
-      // Dues are off for every chapter during the beta, so the tool is
-      // given here as it will be when they come back.
-      tools: [
-        ...TOOLS.filter((item) => item.name !== 'my_dues'),
-        tool('my_dues', null),
-      ],
-      invoices: [
-        { title: 'Spring dues', status: 'OPEN', due_date: '2027-03-01' },
-        { title: 'Fall dues', status: 'OPEN', due_date: '2026-12-01' },
-        { title: 'Old dues', status: 'PAID', due_date: '2026-03-01' },
-        { title: 'Draft', status: 'DRAFT', due_date: '2026-11-13' },
-      ],
       tasks: [task()],
       events: [event()],
       meetings: [meeting()],
@@ -226,27 +202,23 @@ describe('AskSuggestionsService', () => {
       transactions: [{ amount: 5 }],
     });
     expect((await suggest()).map((item) => item.text)).toEqual([
-      'How much do I owe for Fall dues?',
       'When is my task "Book the hall" due?',
       'When and where is Chapter meeting on Sunday?',
+      'What was decided at Chapter meeting on November 8?',
     ]);
   });
 
   describe('a question is offered only when Frapp could answer it', () => {
     it('reads nothing for a module that is off', async () => {
       const kit = setup({
-        modules: { dues: false, tasks: false, events: false, points: false },
+        modules: { tasks: false, events: false, points: false },
         events: [event()],
         tasks: [task()],
-        invoices: [
-          { title: 'Fall dues', status: 'OPEN', due_date: '2026-12-01' },
-        ],
         transactions: [{ amount: 5 }],
       });
       await expect(kit.suggest()).resolves.toEqual([]);
       expect(kit.events.findByChapter).not.toHaveBeenCalled();
       expect(kit.tasks.list).not.toHaveBeenCalled();
-      expect(kit.invoices.findByUser).not.toHaveBeenCalled();
       expect(kit.points.getUserSummary).not.toHaveBeenCalled();
     });
 
@@ -314,28 +286,6 @@ describe('AskSuggestionsService', () => {
         indexed: ['meeting-1'],
       });
       expect((await suggest()).map((item) => item.kind)).toEqual(['minutes']);
-    });
-
-    it('asks about dues only for an invoice the dues tool will read', async () => {
-      const { suggest } = setup({
-        tools: [
-          ...TOOLS.filter((item) => item.name !== 'my_dues'),
-          tool('my_dues', null),
-        ],
-        invoices: [
-          // The oldest unpaid one is the twenty-first, which the tool cuts.
-          { title: 'Fall 2024 dues', status: 'OPEN', due_date: '2024-09-01' },
-          { title: 'Fall dues', status: 'OPEN', due_date: '2026-09-01' },
-          ...Array.from({ length: 19 }, (_, index) => ({
-            title: `Fine ${index}`,
-            status: 'PAID',
-            due_date: `2026-10-${String(index + 1).padStart(2, '0')}`,
-          })),
-        ],
-      });
-      expect((await suggest()).map((item) => item.text)).toEqual([
-        'How much do I owe for Fall dues?',
-      ]);
     });
 
     it('asks about points only when the member’s points have moved this semester', async () => {
@@ -454,14 +404,6 @@ describe('AskSuggestionsService', () => {
       expect((await suggest()).map((item) => item.text)).toEqual([
         'What was decided at Chapter meeting on November 8?',
       ]);
-    });
-
-    it('is never put in a row when it is too long for one: an invoice', async () => {
-      const { suggest } = setup({
-        tools: [tool('my_dues', null)],
-        invoices: [{ title: long, status: 'OPEN', due_date: '2026-12-01' }],
-      });
-      await expect(suggest()).resolves.toEqual([]);
     });
   });
 

@@ -936,8 +936,10 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     calls: 2,
     entries: [MEMBER_TEXT],
   },
+  // Only the Stripe webhook's paid and declined pushes are left (member
+  // dues were taken out), each naming the invoice title an officer wrote.
   'application/services/financial-invoice.service.ts': {
-    calls: 3,
+    calls: 2,
     entries: [MEMBER_TEXT],
   },
   // "Minutes posted" names the meeting's event (#4312): the event's name an
@@ -1051,7 +1053,9 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     // +1 for a recording that went silent (#8045): "Recording may have
     // stopped" to the member recording, naming the meeting's event as an
     // officer named it. No chat text.
-    calls: 22,
+    // -4 for the invoice due-soon and overdue pushes, taken out with member
+    // dues.
+    calls: 18,
     entries: [MEMBER_TEXT],
   },
   'application/workers/discord-import-worker.service.ts': {

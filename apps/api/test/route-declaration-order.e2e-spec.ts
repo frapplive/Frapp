@@ -10,7 +10,6 @@ import { MemberService } from '../src/application/services/member.service';
 import { MemberPhoneReachService } from '../src/application/services/member-phone-reach.service';
 import { ServiceEntryService } from '../src/application/services/service-entry.service';
 import { ChapterDocumentService } from '../src/application/services/chapter-document.service';
-import { FinancialInvoiceService } from '../src/application/services/financial-invoice.service';
 import { BackworkService } from '../src/application/services/backwork.service';
 import { SupabaseAuthGuard } from '../src/interface/guards/supabase-auth.guard';
 import { ChapterGuard } from '../src/interface/guards/chapter.guard';
@@ -100,13 +99,6 @@ describe('Route declaration order — a literal route must not be swallowed by :
     findById: jest.fn().mockResolvedValue({ id: 'wrong-handler' }),
   };
 
-  const financialInvoiceServiceMock = {
-    findOverdue: jest.fn().mockResolvedValue([]),
-    findById: jest
-      .fn()
-      .mockResolvedValue({ id: 'wrong-handler', user_id: 'member-1' }),
-  };
-
   const backworkServiceMock = {
     getDepartments: jest.fn().mockResolvedValue([]),
     getProfessors: jest.fn().mockResolvedValue([]),
@@ -137,8 +129,6 @@ describe('Route declaration order — a literal route must not be swallowed by :
       .useValue(serviceEntryServiceMock)
       .overrideProvider(ChapterDocumentService)
       .useValue(chapterDocumentServiceMock)
-      .overrideProvider(FinancialInvoiceService)
-      .useValue(financialInvoiceServiceMock)
       .overrideProvider(BackworkService)
       .useValue(backworkServiceMock)
       .overrideGuard(SupabaseAuthGuard)
@@ -398,19 +388,17 @@ describe('Route declaration order — a literal route must not be swallowed by :
   });
 
   // ── financial-invoice.controller.ts (`/invoices`) ──
-  // Undocumented until now: `overdue` had no "MUST stay above" comment at all.
+  // `overdue` is a retired stub now, but `:id` would still swallow it.
 
-  it('GET /v1/invoices/overdue reaches findOverdue, not getOne', async () => {
+  it('GET /v1/invoices/overdue reaches listOverdue, not getOne', async () => {
+    // `getOne` would refuse `overdue` as a malformed id (400); the retired
+    // list answers 200 with nothing in it.
     await request(app.getHttpServer())
       .get(`${V1}/invoices/overdue`)
       .set('authorization', 'Bearer token')
       .set('x-chapter-id', CHAPTER_ID)
-      .expect(200);
-
-    expect(financialInvoiceServiceMock.findOverdue).toHaveBeenCalledWith(
-      CHAPTER_ID,
-    );
-    expect(financialInvoiceServiceMock.findById).not.toHaveBeenCalled();
+      .expect(200)
+      .expect([]);
   });
 
   // ── backwork.controller.ts (`/backwork`) — also undocumented until now ──

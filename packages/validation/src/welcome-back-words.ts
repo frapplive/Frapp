@@ -7,11 +7,26 @@
  * (`spec/ui/reference/onboarding/`).
  */
 
+import { joinNames } from "./ai-copy";
 import { firstNameOf } from "./name-parts";
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
+
+/** What came with the member to the new phone or browser. */
+export type CameWithYou =
+  | "profile"
+  | "photo-less-profile"
+  | "channels"
+  | "settings";
+
+const CAME: Record<CameWithYou, string> = {
+  profile: "Your name and photo",
+  "photo-less-profile": "Your name",
+  channels: "Your channels",
+  settings: "Your settings",
+};
 
 export const WELCOME_BACK_WORDS = {
   /** "Welcome back, Jordan." */
@@ -19,14 +34,18 @@ export const WELCOME_BACK_WORDS = {
     const first = firstNameOf(name);
     return first ? `Welcome back, ${first}.` : "Welcome back.";
   },
-  /** For a screen reader: what the chips are. */
-  cameWithYou: "What came with you",
-  /** The chips, `welcomeBackChips` in `@repo/hooks`. */
-  chip: {
-    profile: "Your name and photo",
-    "photo-less-profile": "Your name",
-    channels: "Your channels",
-    settings: "Your settings",
+  /**
+   * What came with the member, as one sentence over Continue (`whatCameWithYou`
+   * in `@repo/hooks`): "Your name and photo, your channels and your settings
+   * came with you." They were three chips until Paul, 2026-12-18 ("Why are
+   * there 3 lil pills at the bottom"): they read as buttons that did nothing.
+   */
+  cameWithYou: (came: readonly CameWithYou[]) => {
+    const parts = came.map((thing, index) =>
+      index === 0 ? CAME[thing] : CAME[thing].replace(/^Your/, "your"),
+    );
+    if (parts.length === 0) return null;
+    return `${joinNames(parts)} came with you.`;
   },
   /** Welcome back's one button: on to Notifications, or the channel. */
   next: "Continue",

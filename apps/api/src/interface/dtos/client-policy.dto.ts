@@ -22,4 +22,10 @@ export class ClientPolicyDto {
     example: 'https://apps.apple.com/app/id6812025642',
   })
   update_url: string | null;
+
+  @ApiProperty({
+    description:
+      "True on a staging whose chapter moved to production (#7334). Frapp Staging is then always told to update (update_required, with update_url the store app's link) and shows a 'Frapp has moved' notice instead of its update screen; the staging web and desktop, which send no version header, read this alone and show the same notice. Always false on production.",
+  })
+  moved: boolean;
 }

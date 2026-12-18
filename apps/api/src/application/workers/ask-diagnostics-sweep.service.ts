@@ -17,7 +17,7 @@ import { ReportedCron } from './reported-cron.decorator';
 export class AskDiagnosticsSweepService {
   constructor(private readonly diagnostics: AskDiagnosticsService) {}
 
-  @ReportedCron(CronExpression.EVERY_10_MINUTES)
+  @ReportedCron(CronExpression.EVERY_10_MINUTES, { keepWhenMoved: true })
   async handleAskDiagnosticsSweep(): Promise<void> {
     await this.sweep(new Date());
   }

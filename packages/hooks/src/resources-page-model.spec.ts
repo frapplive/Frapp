@@ -101,10 +101,10 @@ describe("Resources' page model", () => {
         "New folder",
         "New minutes",
         "separator",
-        "Clean up professors and departments",
+        "Clean up courses, professors and departments",
       ]);
       expect(resourcesHeaderEntries(["clean-up"], (_a, label) => label)).toEqual([
-        "Clean up professors and departments",
+        "Clean up courses, professors and departments",
       ]);
     });
   });

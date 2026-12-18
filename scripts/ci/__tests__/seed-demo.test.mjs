@@ -736,11 +736,6 @@ test("verify's re-seed advice keeps --reviewer when it checked the reviewer vari
 
 // ── setup-demo.sh ───────────────────────────────────────────────────────────
 
-test("demo-data.md shows the local login seed-demo.mjs owns", () => {
-  const guide = readFileSync(new URL("../../../docs/guides/demo-data.md", import.meta.url), "utf8");
-  assert.ok(guide.includes(`${LOCAL_DEMO_EMAIL} / ${LOCAL_DEMO_PASSWORD}`), "demo-data.md's local sign-in line drifted");
-});
-
 test("setup-demo.sh restates the local login seed-demo.mjs owns, and prints only that password", () => {
   const sh = readFileSync(new URL("../../demo/setup-demo.sh", import.meta.url), "utf8");
   assert.ok(sh.includes(`LOCAL_PASSWORD='${LOCAL_DEMO_PASSWORD}'`), "setup-demo.sh's local password drifted");

@@ -89,7 +89,7 @@ import {
  * switches maps this array; nothing hand-writes a second list of keys. Both
  * draw each as a switch with its label and `description` (the phone drew the
  * label only until #6032 gave Notifications a page of its own:
- * `apps/mobile/components/settings/personal/notifications-page.tsx`).
+ * `apps/mobile/frapp/settings/notifications-screen.tsx`).
  */
 
 /** One member-facing category: a switch's key, label and hint. */

@@ -22,7 +22,7 @@ import {
   readFrappLinks,
   sameFrappLinks,
 } from '@repo/validation';
-import { taskDueInstant } from '#domain/utils/member-nudge';
+import { taskDueInstant } from '#domain/utils/task-read';
 import { TaskService, type UpdateTaskInput } from './task.service';
 import {
   copyDueInstant,

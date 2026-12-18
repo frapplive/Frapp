@@ -1,7 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as Clipboard from "expo-clipboard";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { StyleSheet } from "react-native";
 
 const state = vi.hoisted(() => ({
@@ -22,10 +21,15 @@ vi.mock("@repo/hooks", async () => ({
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => state,
 }));
+// The crest is a bundled PNG, which only Metro can load.
+vi.mock("../../chat/system-avatar", () => ({ systemAvatar: () => 1 }));
 
-import { EMAIL_CODE_COPY } from "@repo/hooks/auth-error-copy";
+import {
+  EMAIL_CODE_COPY,
+  OAUTH_MEMBERSHIP_HINT,
+} from "@repo/hooks/auth-error-copy";
 import { SIGN_IN_WORDS } from "@repo/hooks/sign-in";
-import { INVITE_PASTE_COPY, JOIN_WORDS } from "@repo/validation";
+import { JOIN_WORDS } from "@repo/validation";
 import {
   rememberInviteToken,
   resetRememberedInviteForTests,
@@ -42,7 +46,6 @@ import { SignInScreen } from "./sign-in-screen";
  * `N-PhoneStates` 1). People are made up.
  */
 describe("the phone's sign-in in the house", () => {
-  const router = vi.mocked(useRouter)();
   let tree: ReactTestRenderer | undefined;
   const press = pressByLabel(() => tree!);
 
@@ -87,19 +90,19 @@ describe("the phone's sign-in in the house", () => {
     await press.press(EMAIL_CODE_COPY.sendLabel);
   }
 
-  it("speaks in Frapp's gold, with Paste above the ways in and no old-phone code", () => {
+  it("opens on Frapp's mark, the house lighting up and the ways in, with nothing else (Paul, 2026-12-18)", () => {
     const words = draw();
-    expect(words).toContain(SIGN_IN_WORDS.eyebrow);
     expect(words).toContain(SIGN_IN_WORDS.title.phone);
-    expect(words).toContain(SIGN_IN_WORDS.joining);
-    const eyebrow = tree!.root.find(
+    const mark = tree!.root.find(
       (node) =>
-        (node.type as unknown) === "Text" &&
-        node.props.children === SIGN_IN_WORDS.eyebrow,
+        (node.type as unknown) === "Image" &&
+        node.props.accessibilityLabel === SIGN_IN_WORDS.eyebrow,
     );
-    expect(StyleSheet.flatten(eyebrow.props.style).color).toBe(color.houseGold);
+    expect(mark).toBeTruthy();
+    expect(
+      tree!.root.findAll((node) => node.props.testID === "house-lightsOn"),
+    ).not.toHaveLength(0);
     for (const way of [
-      SIGN_IN_WORDS.paste,
       JOIN_WORDS.apple,
       JOIN_WORDS.google,
       JOIN_WORDS.email,
@@ -108,7 +111,21 @@ describe("the phone's sign-in in the house", () => {
       expect(press.find(way), way).toHaveLength(1);
     }
     expect(words).toContain(JOIN_WORDS.terms.terms);
+    // The paste row and the university note are gone.
+    expect(words).not.toMatch(/joining a chapter|paste/i);
+    expect(words).not.toContain(OAUTH_MEMBERSHIP_HINT);
     expect(words).not.toMatch(/old phone/i);
+  });
+
+  it("puts Apple's and Google's marks on their buttons", () => {
+    draw();
+    const marks = tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Svg" &&
+        node.props.viewBox !== undefined &&
+        node.props.accessibilityElementsHidden === true,
+    );
+    expect(marks.length).toBeGreaterThanOrEqual(2);
   });
 
   it("starts Apple first on an iPhone", async () => {
@@ -127,7 +144,6 @@ describe("the phone's sign-in in the house", () => {
     expect(words).toContain(SIGN_IN_WORDS.codeTitle);
     expect(words).toContain(SIGN_IN_WORDS.codeLine("j•••@state.edu"));
     expect(words).toContain("Send again in 1:00");
-    expect(words).not.toContain(SIGN_IN_WORDS.joining);
 
     const code = field(EMAIL_CODE_COPY.codeLabel);
     expect(code.props.textContentType).toBe("oneTimeCode");
@@ -194,26 +210,6 @@ describe("the phone's sign-in in the house", () => {
       (node) => (node.type as unknown) === "Redirect",
     );
     expect(redirect[0]?.props.href).toBe("/join?token=tok-north");
-  });
-
-  it("opens a copied invite from Paste", async () => {
-    vi.mocked(Clipboard.getStringAsync).mockResolvedValueOnce(
-      "https://app.frapp.live/join?token=0b9b6c0e-3f4a-4c55-9a51-2d3c4b5a6f70", // gitleaks:allow (a made-up invite token)
-    );
-    draw();
-    await press.press(SIGN_IN_WORDS.paste);
-    expect(router.push).toHaveBeenCalledWith(
-      "/join?token=0b9b6c0e-3f4a-4c55-9a51-2d3c4b5a6f70", // gitleaks:allow (a made-up invite token)
-    );
-  });
-
-  it("opens the field to paste into when the clipboard holds no invite", async () => {
-    vi.mocked(Clipboard.getStringAsync).mockResolvedValueOnce("hello");
-    draw();
-    await press.press(SIGN_IN_WORDS.paste);
-    const words = screenText(tree!);
-    expect(words).toContain(INVITE_PASTE_COPY.notInvite);
-    expect(field(JOIN_WORDS.pasteLabel)).toBeTruthy();
   });
 
   it("says why a dead email link failed", () => {

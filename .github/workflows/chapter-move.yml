@@ -4,26 +4,21 @@ name: Chapter move
 # `main`, in the `production` environment, so every run waits for the owner's
 # approval. Procedure: docs/ops/database/chapter-move.md.
 #
-# Today it has one job, and that job writes nothing:
+# Two jobs, chosen by the `action` input:
 #
-#   plan   Dumps staging to the runner, reads production, and says what the
-#          move would do to it: whether production has applied the migrations
-#          staging's dump was taken under, which tables keep production's own
-#          rows, which are emptied, which are replaced and with how many rows,
-#          and any table or column of the dump that production does not have.
-#          It also prints both projects' auth service versions, since no repo
-#          migration owns `auth`'s tables (the first rehearsal failed on that).
-#
-# The job that runs the move is added here once this one has shown that a job
-# can reach production's database at all: no CI job connected psql to a hosted
-# database before this (backups go through `supabase db dump`, deploys through
-# `supabase db push`).
-#
-# ── What it touches ──────────────────────────────────────────────────────────
-# Staging: one dump, the way the nightly backup takes it. A read.
-# Production: SELECTs on the catalog, the migration ledger and a row count per
-# table. A read. Nothing in this job holds a statement that writes, and it
-# passes no `--force` and no DB_RESTORE_ALLOW_PRODUCTION.
+#   plan   (the default) Dumps staging to the runner, reads production, and
+#          says what the move would do to it: whether production has applied
+#          the migrations staging's dump was taken under, which tables keep
+#          production's own rows, which are emptied, which are replaced and
+#          with how many rows, and any table or column of the dump that
+#          production does not have. It also prints both projects' auth
+#          service versions, since no repo migration owns `auth`'s tables (the
+#          first rehearsal failed on that). It writes nothing: SELECTs on the
+#          catalog, the migration ledger and a row count per table.
+#   move   The move itself, with `confirm` typed: backs production up, plans
+#          again, loads staging's data and copies the files. Its own comment
+#          below lists the steps. The same job with `action: files` copies the
+#          files only, the safe retry after a move whose files step failed.
 #
 # ── Where the address and the password come from ─────────────────────────────
 # `supabase link` resolves production's session pooler; scripts/ci/
@@ -36,7 +31,11 @@ name: Chapter move
 # needs staging's and the plan needs production's. Staging's store never
 # reaches this job's variables: `export-file` writes it to a file, and
 # scripts/ci/run-with-env-file.sh gives the dump step the three names it needs
-# and deletes the file. `prod` is then injected the usual way. What keeps the
+# and deletes the file. `move` also takes staging's four BACKUP_S3_* names,
+# the offsite bucket, which its backup and files steps need and which live only
+# in Infisical `staging`: scripts/ci/chapter-move-stage.sh keeps those four in
+# a runner file, as _deploy.yml's pre-migration backup does. `prod` is then
+# injected the usual way. What keeps the
 # plan off the wrong database is not that ordering: linked-db-url.mjs refuses
 # any linked project but the one .github/environments.json calls production,
 # and it is the only source of the address psql is given.
@@ -54,6 +53,16 @@ name: Chapter move
 
 on:
   workflow_dispatch:
+    inputs:
+      action:
+        description: "plan reads production and writes nothing. move replaces production's data with staging's. files only copies the files again (after a move whose files step failed)."
+        type: choice
+        options: [plan, move, files]
+        default: plan
+      confirm:
+        description: "For move only: type   move staging into production"
+        type: string
+        default: ""
 
 concurrency:
   group: chapter-move
@@ -67,7 +76,7 @@ jobs:
     name: Plan the move against production (writes nothing)
     # A dispatch can name any branch, and the branch's copy of this file is
     # what would run with production's secrets.
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && inputs.action == 'plan'
     runs-on: ubuntu-latest
     environment:
       name: production
@@ -112,11 +121,9 @@ jobs:
       - name: Plan the move
         run: |
           set -euo pipefail
-          supabase link --project-ref "$SUPABASE_PROJECT_REF"
-          # Refuses unless the project just linked is production's.
-          DB_URL="$(node scripts/ci/linked-db-url.mjs production)"
-          production_auth="$(cat supabase/.temp/gotrue-version 2>/dev/null || true)"
-          supabase unlink
+          # Refuses unless the injected ref and the linked project are production's.
+          DB_URL="$(bash scripts/ci/link-db-url.sh production --auth-version-file "$RUNNER_TEMP/production-auth-version")"
+          production_auth="$(cat "$RUNNER_TEMP/production-auth-version")"
 
           staging_auth="$(cat "$RUNNER_TEMP/dump/auth-version")"
           {
@@ -144,3 +151,119 @@ jobs:
       - name: Remove the dump
         if: always()
         run: rm -rf "$RUNNER_TEMP/dump" "$GITHUB_WORKSPACE/.staging-for-dump.env"
+
+  # The move itself. Runs only from `main`, only when `action` is `move` and
+  # `confirm` is typed exactly, and only once the owner approves the
+  # `production` environment on the run: three separate yeses on the day.
+  # Procedure and the checklist before it: docs/ops/database/chapter-move.md
+  # § Running it for real. In order, and each step stops the job when it fails:
+  #
+  #   1. dump staging (the plan's dump), and keep the offsite destination;
+  #   2. back up production to the offsite bucket, read back: the way back;
+  #   3. plan against production, refusing on any problem, then load staging's
+  #      data in one transaction (`move --force --private-data`);
+  #   4. copy the files from staging's offsite mirror (only adds).
+  #
+  # It seeds no App Review chapter: the load brings staging's, and the owner
+  # chose (2026-12-18) to seed again only when a review needs it.
+  #
+  # A failure before 3's load changes nothing; one in 3 leaves production as
+  # it was (one transaction). One in 4 is fixed by dispatching again with
+  # `action: files`, which runs 4 alone and never loads: never re-run this
+  # job's failed attempt, which would load staging over production again.
+  move:
+    name: Move staging's data into production (with files, only the files)
+    if: github.ref == 'refs/heads/main' && ((inputs.action == 'move' && inputs.confirm == 'move staging into production') || inputs.action == 'files')
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      deployment: false
+    # The dump, the backup, the load and every file.
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: ./.github/actions/node-setup
+        with:
+          install: none
+
+      - name: Setup Supabase CLI
+        uses: ./.github/actions/supabase-cli
+
+      - name: Read staging's secrets from Infisical into a file
+        uses: ./.github/actions/infisical-secrets
+        with:
+          env-slug: "staging"
+          client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
+          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          export-file: "/.staging-for-move.env"
+
+      - name: Dump staging, and keep the offsite destination
+        env:
+          # `files` takes no dump: it never loads.
+          DUMP_DIR: ${{ inputs.action == 'move' && format('{0}/dump', runner.temp) || '-' }}
+        run: |
+          bash scripts/ci/run-with-env-file.sh "$GITHUB_WORKSPACE/.staging-for-move.env" \
+            SUPABASE_PROJECT_REF,SUPABASE_ACCESS_TOKEN,SUPABASE_DB_PASSWORD,BACKUP_S3_ENDPOINT,BACKUP_S3_BUCKET,BACKUP_S3_ACCESS_KEY_ID,BACKUP_S3_SECRET_ACCESS_KEY \
+            -- bash scripts/ci/chapter-move-stage.sh "$DUMP_DIR" "$RUNNER_TEMP/offsite-destination.env"
+
+      - name: Inject production secrets from Infisical
+        uses: ./.github/actions/infisical-secrets
+        with:
+          env-slug: "prod"
+          client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
+          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+
+      # The way back. Same sequence, bucket and prefix as the nightly backup,
+      # named by the time, so the restore playbook finds it as the newest.
+      - name: Back up production
+        if: ${{ inputs.action == 'move' }}
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          set -a
+          # shellcheck disable=SC1091
+          . "$RUNNER_TEMP/offsite-destination.env"
+          set +a
+          bash scripts/ci/db-offsite-backup.sh ref production
+          supabase link --project-ref "$SUPABASE_PROJECT_REF"
+          LABEL="$(date -u +%Y-%m-%dT%H-%M-%SZ)"
+          bash scripts/ci/db-offsite-backup.sh dump production "$LABEL"
+          supabase unlink
+          echo "### Production backed up before the move: \`production/$LABEL/\` in the offsite bucket, read back. Restore: docs/ops/db-rollback-playbook.md." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Plan, then load staging's data into production
+        if: ${{ inputs.action == 'move' }}
+        run: |
+          set -euo pipefail
+          # Refuses unless the injected ref and the linked project are production's.
+          DB_URL="$(bash scripts/ci/link-db-url.sh production)"
+          export PGPASSWORD="$SUPABASE_DB_PASSWORD" PGSSLMODE=require PGCONNECT_TIMEOUT=20
+          # Exits 1 on any problem (migrations differ, a table or column the
+          # dump has and production lacks), before anything is written.
+          node scripts/chapter-move-run.mjs plan --backup-dir "$RUNNER_TEMP/dump/staging" --db-url "$DB_URL"
+          DB_RESTORE_ALLOW_PRODUCTION=true \
+            node scripts/chapter-move-run.mjs move --backup-dir "$RUNNER_TEMP/dump/staging" --db-url "$DB_URL" --force --private-data
+
+      - name: Copy the files from staging's offsite mirror
+        run: |
+          set -euo pipefail
+          set -a
+          # shellcheck disable=SC1091
+          . "$RUNNER_TEMP/offsite-destination.env"
+          set +a
+          # The aws CLI storage-backup-run.mjs calls reads these names.
+          export AWS_ACCESS_KEY_ID="$BACKUP_S3_ACCESS_KEY_ID"
+          export AWS_SECRET_ACCESS_KEY="$BACKUP_S3_SECRET_ACCESS_KEY"
+          export AWS_DEFAULT_REGION="${BACKUP_S3_REGION:-auto}"
+          STORAGE_MOVE_ALLOW_PRODUCTION=true node scripts/storage-backup-run.mjs move --from-prefix storage
+
+
+      - name: Remove the dump and the destination file
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/dump" "$RUNNER_TEMP/backups" "$RUNNER_TEMP/offsite-destination.env" "$GITHUB_WORKSPACE/.staging-for-move.env"

@@ -97,18 +97,12 @@ substitute for the missing one does not work.**
   free-tier carve-out (`packages/validation/src/subscription.ts`). So members
   cannot write `chat_messages`, `point_transactions`, `events`, `attendance` or uploads once
   cancellation lands, and those timestamps stop moving for reasons that have nothing to do with whether
-  anyone is still there. **One narrow exception, and it matters:** `ChapterGuard.enforceSubscription`
-  checks `@SubscriptionExempt` *before* the `canceled` branch, and the dues-payment route
-  (`apps/api/src/interface/controllers/financial-invoice.controller.ts`) is exempt precisely so it
-  "must stay reachable when the chapter subscription is past_due/canceled". A canceled chapter still
-  settling invoices therefore does emit timestamped writes — evidence that someone is *paying*, which
-  is not the same question as whether the chapter is alive.
+  anyone is still there.
 
 That is the crux rather than a detail: **cancellation removes almost every trace a living chapter would
 otherwise leave, so a login record is the only general signal that could separate a dormant chapter
 from one being read every week — and it is not recorded in a usable form.** Until it is, an eligibility
-rule is inferring abandonment from the absence of activity the product itself forbids, with only the
-exempt billing path as a partial and badly-aimed counter-signal.
+rule is inferring abandonment from the absence of activity the product itself forbids.
 
 One further wrinkle for whoever writes the rule: `mapStripeStatus` folds `incomplete_expired` into
 `canceled` ([`billing.md`](billing.md)), so a chapter that abandoned checkout and a former paying

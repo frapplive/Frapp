@@ -5,6 +5,9 @@ export const API_WAKE_REPOSITORY = 'API_WAKE_REPOSITORY';
  * that wakes a sleeping API when a chat message arrives (`wake_api()`).
  */
 export interface IApiWakeRepository {
-  /** Record the API's public origin. Throws on a failed write. */
-  setUrl(url: string): Promise<void>;
+  /**
+   * Record the API's public origin, or null for none (a moved staging), which
+   * `wake_api()` reads as nothing to wake. Throws on a failed write.
+   */
+  setUrl(url: string | null): Promise<void>;
 }

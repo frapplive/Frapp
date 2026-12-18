@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { userAgentFromString } from "next/server";
-import { normalizeApiBaseUrl } from "@repo/api-sdk";
 import type { components } from "@repo/api-sdk/types";
 import { normalizeHex } from "@repo/color";
 import {
@@ -8,6 +7,7 @@ import {
   extractInviteTokenFromQuery,
   FOUND_WORDS,
 } from "@repo/validation";
+import { frappApiBaseUrl } from "../../api-base";
 
 /**
  * A join link's preview (Cutover 4.4, #6562; board `mf3` in
@@ -41,13 +41,6 @@ export const INVITE_PREVIEW_TIMEOUT_MS = 2500;
 /** The title for a link that doesn't work, or one the API couldn't read. */
 export const PLAIN_PREVIEW_TITLE = "There is a seat for you";
 
-/** The same API as the browser client (`lib/providers/frapp-client-provider.tsx`). */
-function apiBaseUrl(): string {
-  return normalizeApiBaseUrl(
-    process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001",
-  );
-}
-
 /**
  * The preview for a token, or null when there is none to draw: an unknown
  * token, the API down or slow, or an answer that isn't a card. Never throws,
@@ -59,18 +52,21 @@ export async function fetchInvitePreview(
 ): Promise<InvitePreview | null> {
   const fetchImpl = options.fetchImpl ?? fetch;
   try {
-    const response = await fetchImpl(`${apiBaseUrl()}/v1/invites/details`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
+    const response = await fetchImpl(
+      `${frappApiBaseUrl()}/v1/invites/details`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ token }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(
+          options.timeoutMs ?? INVITE_PREVIEW_TIMEOUT_MS,
+        ),
       },
-      body: JSON.stringify({ token }),
-      cache: "no-store",
-      signal: AbortSignal.timeout(
-        options.timeoutMs ?? INVITE_PREVIEW_TIMEOUT_MS,
-      ),
-    });
+    );
     if (!response.ok) return null;
     return previewFrom((await response.json()) as InviteDetails);
   } catch {

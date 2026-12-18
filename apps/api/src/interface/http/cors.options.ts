@@ -4,7 +4,7 @@ import {
   REQUEST_ID_HEADER,
   SENTRY_TRACE_HEADER,
 } from './correlation-headers';
-import type { DeploymentEnvironment } from './deployment-environment';
+import type { DeploymentEnvironment } from '#domain/utils/deployment-environment';
 
 /**
  * The CORS contract the dashboard and Expo-web origins actually hit.

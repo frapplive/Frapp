@@ -29,8 +29,11 @@ import type {
   TaskView,
 } from '#domain/entities/task.entity';
 import { TaskStatus } from '#domain/entities/task.entity';
-import { taskDueInstant } from '#domain/utils/member-nudge';
-import { mayReadTask, taskDisplayStatus } from '#domain/utils/task-read';
+import {
+  mayReadTask,
+  taskDisplayStatus,
+  taskDueInstant,
+} from '#domain/utils/task-read';
 import {
   normalizeProofLink,
   proofLinkOpens,
@@ -1255,7 +1258,7 @@ export class TaskService {
    * (inline, {@link TASK_PHOTO_LINK_SECONDS}), and only inside the chapter's
    * prefix. Called by the task list and one-task routes on the views as the
    * reader sees them (`asReadBy`), so a follower's read signs no proof photo;
-   * the service's other readers (the calendar feed, Ask, nudges) never sign.
+   * the service's other readers (the calendar feed, Ask) never sign.
    * A failure costs the links, never the read: the client falls back to the
    * per-photo route.
    */
@@ -1502,9 +1505,8 @@ export class TaskService {
   /**
    * {@link list}'s tasks as bare rows (#5746), where `list` also reads each
    * task's subtasks, photos, series, group and the open task it was claimed
-   * from. For a reader that draws
-   * only the task's own columns, such as the Archive; add
-   * {@link withGroupSummaries} for `group`. The same rule as `list`: without
+   * from. For a reader that draws only the task's own columns, such as
+   * Given by you. The same rule as `list`: without
    * `tasks:manage`, only the caller's own tasks.
    */
   async listRows(
@@ -1520,22 +1522,6 @@ export class TaskService {
       ...(isAdmin ? {} : { assigneeId: userId }),
     });
     return toDisplayStatusList(tasks);
-  }
-
-  /**
-   * Each task with its group's progress as `group` (null for a one-person
-   * task), as {@link list} gives it, from one read of the groups and their
-   * copies for every task passed, whichever list it came from (#5746).
-   */
-  async withGroupSummaries(
-    chapterId: string,
-    tasks: TaskView[],
-  ): Promise<TaskView[]> {
-    const groups = await this.groupSummaries(chapterId, tasks);
-    return tasks.map((task) => ({
-      ...task,
-      group: task.group_id ? (groups.get(task.group_id) ?? null) : null,
-    }));
   }
 
   /** How many tasks {@link list} would return with no `limit`, counted in SQL. */

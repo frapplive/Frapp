@@ -21,7 +21,7 @@
 import type { SignedInDevice } from "./signed-in-devices";
 import { formatDayWord, formatDueDate, selectNextTask } from "./up-next";
 import { records } from "./narrow";
-import { WELCOME_BACK_WORDS } from "@repo/validation";
+import { WELCOME_BACK_WORDS, type CameWithYou } from "@repo/validation";
 
 /** How recent this device's sign-in must be for Welcome back to show. */
 export const WELCOME_BACK_FRESH_MS = 24 * 60 * 60 * 1000;
@@ -210,12 +210,12 @@ export function newFacesSince(
   }).length;
 }
 
-/** What came with the member, one chip each (`M-Phone` 3). */
-export type WelcomeBackChip =
-  "profile" | "photo-less-profile" | "channels" | "settings";
-
-/** The chips, in the board's order, each only when there is something in it. */
-export function welcomeBackChips({
+/**
+ * What came with the member (`M-Phone` 3), in the board's order, each only
+ * when there is something in it. Said as one sentence
+ * (`WELCOME_BACK_WORDS.cameWithYou`).
+ */
+export function whatCameWithYou({
   name,
   photo,
   channelCount,
@@ -225,12 +225,12 @@ export function welcomeBackChips({
   photo: string | null | undefined;
   channelCount: number;
   hasSettings: boolean;
-}): WelcomeBackChip[] {
-  const chips: WelcomeBackChip[] = [];
-  if (name?.trim()) chips.push(photo ? "profile" : "photo-less-profile");
-  if (channelCount > 0) chips.push("channels");
-  if (hasSettings) chips.push("settings");
-  return chips;
+}): CameWithYou[] {
+  const came: CameWithYou[] = [];
+  if (name?.trim()) came.push(photo ? "profile" : "photo-less-profile");
+  if (channelCount > 0) came.push("channels");
+  if (hasSettings) came.push("settings");
+  return came;
 }
 
 /** One row of the long-away card. */

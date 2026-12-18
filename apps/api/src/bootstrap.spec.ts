@@ -18,7 +18,7 @@ import {
 } from './bootstrap';
 import { enqueueSanitizedLog } from './infrastructure/analytics/posthog-runtime';
 import { getRequestId } from './infrastructure/observability/request-als';
-import type { DeploymentEnvironment } from './interface/http/deployment-environment';
+import type { DeploymentEnvironment } from '#domain/utils/deployment-environment';
 import { CORS_ALLOWED_ORIGINS } from './interface/http/cors.options';
 import { createProxyChainTripwire } from './interface/middleware/proxy-chain-tripwire.middleware';
 
