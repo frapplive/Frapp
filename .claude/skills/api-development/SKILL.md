@@ -202,16 +202,15 @@ All live in `interface/decorators/`.
 ## Database changes
 
 1. `npm run migration:new -- my_change_name` creates
-   `supabase/migrations/{version}_{snake_case}.sql` and its ledger page, with a version after both
+   `supabase/migrations/{version}_{snake_case}.sql`, with a version after both
    the clock and everything on `main`. If `migration-order` or a duplicate version fails after main
    moves, `npm run migration:renumber` fixes it
    ([`docs/ops/database/migrations/`](../../../docs/ops/database/migrations/README.md)).
 2. Enable RLS on every new table: `ALTER TABLE my_table ENABLE ROW LEVEL SECURITY;`.
 3. Apply locally with `npm run supabase -- db push --local`.
-4. Fill in the migration's ledger page (`## Promotion` and `## Rollback`). Don't add entries to
-   the shared `promotion-log.md` or `db-rollback-playbook.md`: every PR prepending there conflicted
-   with every other. `check:migration-safety` fails on a migration with no page (see the
-   [`testing`](../testing/SKILL.md) skill for reading its failures).
+4. Fill in the migration's opening comment: what it changes, how to promote it, how to undo it.
+   Don't add entries to the shared `promotion-log.md` or `db-rollback-playbook.md`: every PR
+   prepending there conflicted with every other.
 5. Update `database.types.ts` by hand, as described next.
 
 More: [`docs/guides/database.md`](../../../docs/guides/database.md).

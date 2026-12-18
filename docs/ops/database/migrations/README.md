@@ -1,29 +1,18 @@
 # Migration ledger pages
 
-Each migration created since 2026-11-12 has one page here, named after it:
-`supabase/migrations/20261113093000_add_polls.sql` is ledgered in
-`20261113093000_add_polls.md`. The page holds what used to be two entries, one
-at the top of [`promotion-log.md`](../promotion-log.md) and one at the top of
-[`db-rollback-playbook.md`](../../db-rollback-playbook.md). Every migration PR
-prepended to those two shared files, so each merge conflicted every other open
-migration PR. A page per migration can't conflict.
+Migrations created from 2026-11-12 to 2026-12-18 have one page here, named
+after the migration (`20261113093000_add_polls.sql` is
+`20261113093000_add_polls.md`), with its promotion checks and rollback recipe.
+They stay as history.
 
-## Writing one
-
-`npm run migration:new -- add_polls` creates the SQL file and its page from the
-template, with a version after both the clock and everything on `main`. Fill in:
-
-- `## Promotion`: **Purpose**, **Checks** (queries to run after `db push`) and
-  **Promoter notes** (deploy order against the API, data writes, hand steps).
-- `## Rollback`: when reverting is worth it and how, as a forward-migration
-  `sql` block, or "not reversible, restore from backup" with the steps. Link
-  shared procedure in the playbook ([§ Decision matrix](../../db-rollback-playbook.md#decision-matrix),
-  [§ 3) Undo one migration](../../db-rollback-playbook.md#3-undo-one-migration)) rather than copying it.
-
-`check:migration-safety` reads the two heading lines `## Promotion` and
-`## Rollback`, and refuses a page that still has the template's
-`TODO(migration:new)` text; either problem is reported by the page's name. The two shared docs
-still count for older migrations and for a PR opened before this page existed.
+**New migrations have no page** (Paul, 2026-12-18, #8253 item 3). What a
+promoter needs goes in the opening comment of the SQL itself, which
+`npm run migration:new -- add_polls` writes as a template: what it changes and
+the issue, deploy order against the API, data writes or hand steps, a query
+that shows it worked, and how to undo it (a later forward migration's
+statements, or "restore from backup" per the
+[playbook](../../db-rollback-playbook.md#decision-matrix)).
+`check:migration-safety` checks only that a new migration opens with a comment.
 
 ## When `main` moves past your migration
 
@@ -45,7 +34,7 @@ npm run merge:main          # merges origin/main, then runs the renumber below
 npm run migration:renumber  # on its own, after a merge you made by hand
 ```
 
-It moves the branch's own migrations and their pages to fresh versions (keeping
+It moves the branch's own migrations (and any page one has) to fresh versions (keeping
 their order) and rewrites references in the files the branch changed. A bare
 version left in a file the branch only edited (an anchor in a shared doc) is
 listed for you to check, because it may be `main`'s migration of the same

@@ -868,8 +868,8 @@ jobs:
         run: npm run check:migration-safety -- --base "${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}" --head "${{ github.sha }}"
 
       # No range on push: the applied-migration edit check (#2751) and the
-      # promotion-docs check are PR-time gates. Filename checks (#980) and the
-      # ledger-coverage ratchet still run here.
+      # new-migration comment check are PR-time gates. Filename checks (#980)
+      # still run here.
       - name: Check migration safety (push)
         if: github.event_name == 'push'
         run: npm run check:migration-safety

@@ -1,45 +1,19 @@
 # DB Rollback Playbook
 
-**A migration created since 2026-11-12 has its rollback recipe on its own page** in
-[`database/migrations/`](database/migrations/README.md), named after the migration. The recipes
-below are for older migrations, and the procedure sections (decision matrix, backups, undo one
-migration) apply to all of them.
+**A migration created since 2026-12-18 carries its rollback recipe in its SQL's opening
+comment**; one from 2026-11-12 to 2026-12-18 has it on its own page in
+[`database/migrations/`](database/migrations/README.md). The recipes below are for older
+migrations, and the procedure sections (decision matrix, backups, undo one migration) apply to
+all of them.
 
-## Every migration owes a recipe here
+## Recipes for older migrations
 
-For a migration created before 2026-11-12, `check:migration-safety` asserts
-**per-migration** coverage in this file *and* in
-[`database/promotion-log.md`](database/promotion-log.md) (both, not either), unless
-the migration has a ledger page. It
-reads the entry **shape**, so naming a migration in prose does not satisfy it.
-Any of these counts, anywhere in the file:
-
-```
-* **Migration**: `<migration>.sql`
-## Rollback <what> (<migration>.sql)
-## Rollback <what> (<14-digit version>)
-## Rollback <what> (<version-prefix>*)
-```
-
-The bullet is the usual form and conventionally opens a `## Rollback <what>`
-recipe, but neither the heading nor the position is required — the line shape
-alone is what is read. The list marker may be `*` or `-`, and a heading may
-carry a trailing issue ref after the parenthetical.
-
-A recipe heading may name its subject by bare version rather than filename
-(`## Rollback account deletion (20260803140000)`), and the glob form covers a
-chunk applied together (`## Rollback Chunk 02 migrations (20260523*)`). Both
-are real entries — reading only the filename form once put **eleven** fully
-documented migrations on the allowlist as debt they had already paid.
-
-A migration with no reversible DDL still
-gets a recipe — say so in an `* **Action**:` bullet; "not reversible, restore
-from backup" is a legitimate recipe and the honest one.
-
-Migrations that predate the gate are grandfathered in `UNLEDGERED` in
-[`scripts/check-migration-safety.mjs`](../../scripts/check-migration-safety.mjs).
-That list is **shrink-only** and enforced by a version ceiling, so a migration
-created after the gate cannot be added to it.
+The recipes below are for migrations created before 2026-11-12. Until
+2026-12-18 `check:migration-safety` required one here (or on a ledger page) for
+every migration, by entry shape, with a grandfather list for the oldest; that
+paperwork gate is gone (#8253 item 3), and the recipes stay as history. A
+migration with no reversible DDL says so: "not reversible, restore from
+backup" is a legitimate recipe and the honest one.
 
 ## Automated Migration Context
 
@@ -68,7 +42,7 @@ Use when:
 - service can stay online.
 
 Action:
-1. Create new migration: `npm run migration:new -- <hotfix_name>` (the SQL file and its ledger page)
+1. Create new migration: `npm run migration:new -- <hotfix_name>`
 2. Apply to staging first.
 3. Deploy that commit to production once verified (**Deploy production**, with the SHA).
 
@@ -165,8 +139,7 @@ The revert's SHA also ships everything else on `main` up to it.
 
 **The schema comes off in a later run, as a new forward migration.** Write the
 recipe's SQL as a new migration (`npm run migration:new -- rollback_<what>`),
-and fill in its own [ledger page](database/migrations/README.md)
-(`check:migration-safety` requires it). Make every statement idempotent, so the migration also applies
+and fill in its opening comment. Make every statement idempotent, so the migration also applies
 where someone already ran it by hand (below): `if exists` where Postgres has it,
 and a guarded `do` block where it doesn't. `alter publication … drop table` has
 no `if exists`, so check `pg_publication_tables` first, as the original
@@ -257,11 +230,10 @@ in order, once the forward revert is live:
 3. Actions → **Migration snapshot** → Run workflow on `main`, so the PR checks
    read the repaired ledgers
    ([`database/drift-and-ordering.md` § What catches drift, and what catches bad ordering](database/drift-and-ordering.md#what-catches-drift-and-what-catches-bad-ordering)).
-4. Merge a PR that deletes the migration file, its entry in this playbook, and
-   its line in `UNLEDGERED` in `scripts/check-migration-safety.mjs` if it has one.
-   Keep its `database/promotion-log.md` entry: that file is a historical ledger
-   whose entries may outlive their files (`HISTORICAL_LEDGERS` in the same
-   script). Until the PR merges, any merge to `main` re-applies the version on
+4. Merge a PR that deletes the migration file, with an `EDITED_MIGRATION_EXCEPTIONS`
+   entry (`removed: true`) in `scripts/check-migration-safety.mjs` saying why.
+   Keep its `database/promotion-log.md` entry and its recipe here: they are
+   history. Until the PR merges, any merge to `main` re-applies the version on
    staging or halts staging's deploy on it.
 
 Expect the daily migration drift watchdog
