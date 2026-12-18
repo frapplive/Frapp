@@ -121,6 +121,8 @@ export const BACKWORK_WORDS = {
       ? "Its name and nicknames go. This can't be undone."
       : `Its name and nicknames go. Its ${files === 1 ? "file stays" : `${files.toLocaleString("en-US")} files stay`} under ${label}.`,
   deletedEntry: (label: string) => `Deleted ${label}`,
+  /** A course's Delete takes its name and nicknames, not its files. */
+  deletedCourseName: (label: string) => `Took the name off ${label}`,
   /** The menu's answers. */
   cantDownload: "Couldn't download the file",
   deleteFile: (title: string) => `Delete ${title}?`,

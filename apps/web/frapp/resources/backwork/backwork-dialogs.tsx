@@ -517,7 +517,12 @@ export function TaxonomyDeleteDialog({
     if (!target || hold) return;
     const done = {
       onSuccess: () => {
-        toast({ line: BACKWORK_WORDS.deletedEntry(target.label) });
+        toast({
+          line:
+            target.entity === "course"
+              ? BACKWORK_WORDS.deletedCourseName(target.label)
+              : BACKWORK_WORDS.deletedEntry(target.label),
+        });
         onClose();
       },
       onError: (error: unknown) =>
