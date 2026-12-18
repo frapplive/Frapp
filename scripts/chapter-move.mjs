@@ -164,42 +164,6 @@ export function cleanupSql(cleared = CLEARED_TABLES) {
 }
 
 /**
- * Rows per table in a `supabase db dump --data-only --use-copy` file, read a
- * line at a time. A table the dump names with no rows counts 0, so "the dump
- * has this table and it is empty" differs from "the dump has no such table".
- *
- * @param {AsyncIterable<string> | Iterable<string>} lines
- * @returns {Promise<Map<string, number>>}
- */
-export async function copyCounts(lines) {
-  const counts = new Map();
-  let current = null;
-  for await (const line of lines) {
-    if (current === null) {
-      const match = /^COPY "([a-z_]+)"\."([a-z0-9_]+)" /.exec(line);
-      if (match) {
-        current = `${match[1]}.${match[2]}`;
-        counts.set(current, counts.get(current) ?? 0);
-      }
-      continue;
-    }
-    // COPY's end-of-data marker. A row whose text is a backslash and a dot is
-    // written `\\.` by COPY, so this line can only be the marker.
-    if (line === "\\.") {
-      current = null;
-      continue;
-    }
-    counts.set(current, counts.get(current) + 1);
-  }
-  if (current !== null) {
-    throw new Error(
-      `The dump ends inside the rows of ${current}: it is cut short.`,
-    );
-  }
-  return counts;
-}
-
-/**
  * What every table should hold after the move, against what it holds.
  *
  * @param {Map<string, number>} dumped   rows per table in staging's dump
@@ -265,7 +229,11 @@ export function compareCounts(
       continue;
     }
     if (now === null) {
-      problems.push(`${table} is in staging's dump but not in the target.`);
+      // The target's services can lack a table the source's have (auth keeps
+      // its own). With no rows in the dump there was nothing to move, and
+      // `db-restore.sh` left the table out (scripts/lib/dump-fit.mjs).
+      if (inDump === 0) notes.push(`${table} is in staging's dump with no rows and is not a table in the target: nothing to move.`);
+      else problems.push(`${table} is in staging's dump with ${inDump} rows but not in the target.`);
     } else if (now !== inDump) {
       problems.push(
         `${table}: the dump has ${inDump} rows, the target has ${now}.`,

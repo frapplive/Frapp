@@ -51,6 +51,14 @@
 # refuses on any difference rather than loading rows into a schema they were
 # not dumped from.
 #
+# That ledger covers the schemas the repo's migrations own. `auth`'s tables
+# belong to Supabase's auth service, which creates and alters them itself, so
+# the dump is also checked against the target's actual tables and columns
+# before anything is emptied (scripts/lib/dump-fit.mjs). A dumped table the
+# target lacks, or one whose columns differ, is a refusal when the dump holds
+# rows for it; with no rows it is left out, or emptied and not loaded, and the
+# output says which.
+#
 # ── `--keep-table` and `--after-load`: one environment's dump into another ───
 # Both belong to `--data-only` and exist for the chapter move (#7334), where
 # staging's dump is loaded into production (`scripts/chapter-move-run.mjs`,
@@ -256,6 +264,31 @@ if [ "$DATA_ONLY" -eq 1 ]; then
     echo "    keeping the target's own $kept"
   done
 
+  # The ledger covers the schemas the repo's migrations own. `auth` is not one:
+  # Supabase's auth service creates and alters its own tables, so two databases
+  # at the same ledger can still differ there (scripts/lib/dump-fit.mjs). With
+  # no rows in the dump for it, a table the target lacks is left out (`skip`),
+  # and a table whose columns differ is emptied and not loaded (`empty`). Rows
+  # for either is a refusal here, before anything is emptied.
+  psql --dbname "$DB_URL" -tA --file "$SCRIPT_DIR/lib/table-columns.sql" > "$WORK/target-columns.txt"
+  node "$SCRIPT_DIR/lib/dump-fit.mjs" "$WORK/data-only.sql" "$WORK/target-columns.txt" > "$WORK/unfit-tables.txt" || exit 1
+  : > "$WORK/empty-only-tables.txt"
+  while read -r verdict unfit; do
+    [ -n "$unfit" ] || continue
+    awk -v schema="${unfit%%.*}" -v table="${unfit#*.}" '
+      index($0, "COPY \"" schema "\".\"" table "\" ") == 1 { skip = 1 }
+      skip && /^\\\.$/ { skip = 0; next }
+      !skip
+    ' "$WORK/data-only.sql" > "$WORK/data-only.next.sql"
+    mv "$WORK/data-only.next.sql" "$WORK/data-only.sql"
+    if [ "$verdict" = "empty" ]; then
+      echo "$unfit" >> "$WORK/empty-only-tables.txt"
+      echo "    emptying $unfit without loading it: its columns differ in the target, and the dump holds no rows for it"
+    else
+      echo "    leaving out $unfit: the target has no such table, and the dump holds no rows for it"
+    fi
+  done < "$WORK/unfit-tables.txt"
+
   # Empty every table the file is about to COPY into, in the same transaction
   # as the load. A freshly pushed schema is not empty: migrations seed rows —
   # today `public.users` carries the system sender (`00000000-…-000000000000`)
@@ -270,9 +303,11 @@ if [ "$DATA_ONLY" -eq 1 ]; then
   # 2026-12-17 this read letters and underscores only, so such a table was
   # loaded without being emptied first, and a target whose migrations had
   # already filled it stopped the whole restore on a duplicate key.
-  grep -oE '^COPY "[a-z_]+"\."[a-z0-9_]+"' "$WORK/data-only.sql" \
-    | sed -E 's/^COPY "([a-z_]+)"\."([a-z0-9_]+)"/\1.\2/' \
-    | sort -u > "$WORK/data-tables.txt"
+  {
+    grep -oE '^COPY "[a-z_]+"\."[a-z0-9_]+"' "$WORK/data-only.sql" \
+      | sed -E 's/^COPY "([a-z_]+)"\."([a-z0-9_]+)"/\1.\2/'
+    cat "$WORK/empty-only-tables.txt"
+  } | sort -u > "$WORK/data-tables.txt"
   {
     echo 'SET session_replication_role = replica;'
     # The cascade NOTICEs are one line per FK and say nothing an operator needs.

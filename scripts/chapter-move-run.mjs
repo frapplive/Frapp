@@ -48,13 +48,13 @@ import {
   KEPT_TABLES,
   cleanupSql,
   compareCounts,
-  copyCounts,
   dumpSchemas,
   keepTableArgs,
   orphanQueries,
   quoteTable,
   safeLoadLines,
 } from "./chapter-move.mjs";
+import { FIT_HELP, copyShapes, fitDump, targetColumns } from "./lib/dump-fit.mjs";
 
 const SCRIPTS = dirname(fileURLToPath(import.meta.url));
 
@@ -174,13 +174,31 @@ function orphans(dbUrl, schemas) {
   return { checked: checks.length, found };
 }
 
-async function dumpCounts(backupDir) {
+async function dumpShapes(backupDir) {
   const lines = createInterface({
     input: createReadStream(join(backupDir, "data.sql.gz")).pipe(createGunzip()),
     crlfDelay: Infinity,
   });
-  return copyCounts(lines);
+  return copyShapes(lines);
 }
+
+const rowsOf = (shapes) => new Map([...shapes].map(([table, shape]) => [table, shape.rows]));
+
+/**
+ * Whether the dump fits this target, as `db-restore.sh` will judge it: the
+ * same check, run here so `plan` says it and `move` stops before the load.
+ * The kept tables and the ledger are not loaded, so they are not judged.
+ */
+function fit(dbUrl, shapes) {
+  const kept = new Set(KEPT_TABLES.map((entry) => entry.table));
+  const loaded = new Map([...shapes].filter(([table]) => !kept.has(table) && !table.startsWith("supabase_migrations.")));
+  return fitDump(loaded, targetColumns(psql(dbUrl, ["--file", join(SCRIPTS, "lib", "table-columns.sql")])));
+}
+
+const fitNotes = ({ skip, empty }) => [
+  ...skip.map((table) => `${table} is left out of the load: the target has no such table, and the dump holds no rows for it.`),
+  ...empty.map((table) => `${table} is emptied and not loaded: its columns differ in the target, and the dump holds no rows for it.`),
+];
 
 function report(title, rows, problems, extra = [], notes = []) {
   const cell = (value) => (value === null || value === undefined ? "—" : String(value));
@@ -222,22 +240,28 @@ function listProblems(actual) {
 }
 
 async function plan(opts) {
-  const dumped = await dumpCounts(opts.backupDir);
+  const shapes = await dumpShapes(opts.backupDir);
+  const dumped = rowsOf(shapes);
   const actual = tableCounts(opts.dbUrl, dumpSchemas(dumped));
   const { rows } = compareCounts(dumped, actual, actual);
-  const problems = listProblems(actual);
-  report("Chapter move: the plan", rows, problems, [
-    "Nothing was written. The last column is the target as it is now.",
-    "",
-  ]);
+  const fitted = fit(opts.dbUrl, shapes);
+  const problems = [...listProblems(actual), ...fitted.problems];
+  report(
+    "Chapter move: the plan",
+    rows,
+    problems,
+    ["Nothing was written. The last column is the target as it is now.", ""],
+    [...fitNotes(fitted), ...(fitted.problems.length > 0 ? [FIT_HELP] : [])],
+  );
   process.exit(problems.length === 0 ? 0 : 1);
 }
 
 async function move(opts) {
-  const dumped = await dumpCounts(opts.backupDir);
+  const shapes = await dumpShapes(opts.backupDir);
+  const dumped = rowsOf(shapes);
   const schemas = dumpSchemas(dumped);
   const before = tableCounts(opts.dbUrl, schemas);
-  const early = listProblems(before);
+  const early = [...listProblems(before), ...fit(opts.dbUrl, shapes).problems];
   if (early.length > 0) {
     for (const problem of early) console.error(`Error: ${problem}`);
     fail("nothing was written.");

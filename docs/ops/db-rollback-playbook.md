@@ -406,7 +406,10 @@ supabase db push --include-all
 # 3. Load the data. Refuses unless the target's migration ledger and the dump's
 #    name the same migrations; empties each table it is about to fill (a fresh
 #    push seeds `public.users` with the system sender, which the dump also
-#    carries) and skips the dump's copy of the ledger.
+#    carries) and skips the dump's copy of the ledger. It also refuses, before
+#    emptying anything, if the dump holds rows for a table or column the
+#    target lacks: a new project can run another version of Supabase's auth
+#    service, whose tables the ledger does not cover.
 scripts/db-restore.sh --backup-dir ./restore --db-url "<target-url>" --force --data-only
 ```
 

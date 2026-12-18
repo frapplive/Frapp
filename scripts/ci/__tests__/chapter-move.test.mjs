@@ -10,7 +10,6 @@ import {
   KEPT_TABLES,
   cleanupSql,
   compareCounts,
-  copyCounts,
   dumpSchemas,
   keepTableArgs,
   orphanQueries,
@@ -19,50 +18,6 @@ import {
 } from "../../chapter-move.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-
-const DUMP = [
-  "SET statement_timeout = 0;",
-  'COPY "public"."chapters" ("id", "name") FROM stdin;',
-  "a\tOne",
-  "b\tTwo",
-  "\\.",
-  "",
-  'COPY "public"."documents_closed_20261214" ("id") FROM stdin;',
-  "\\.",
-  'COPY "auth"."sessions" ("id") FROM stdin;',
-  "s1",
-  "\\.",
-  "SELECT pg_catalog.setval('\"auth\".\"refresh_tokens_id_seq\"', 7, true);",
-  // Every pg_dump data file ends this way, which is why db-restore.sh sets
-  // `replica` again before the cleanup.
-  "RESET ALL;",
-];
-
-test("copyCounts counts rows per table and keeps a table the dump names with none", async () => {
-  const counts = await copyCounts(DUMP);
-  assert.deepEqual(Object.fromEntries(counts), {
-    "public.chapters": 2,
-    "public.documents_closed_20261214": 0,
-    "auth.sessions": 1,
-  });
-});
-
-test("copyCounts does not take a row that looks like SQL for a new table", async () => {
-  const counts = await copyCounts([
-    'COPY "public"."chat_messages" ("body") FROM stdin;',
-    'COPY "public"."users" ("id") FROM stdin;',
-    "\\\\.",
-    "\\.",
-  ]);
-  assert.deepEqual(Object.fromEntries(counts), { "public.chat_messages": 2 });
-});
-
-test("copyCounts refuses a dump that stops inside a table", async () => {
-  await assert.rejects(
-    copyCounts(['COPY "public"."users" ("id") FROM stdin;', "u1"]),
-    /cut short/,
-  );
-});
 
 test("cleanupSql deletes every cleared table, a table before the one it points at", () => {
   const sql = cleanupSql();
@@ -171,10 +126,21 @@ test("compareCounts names each way a move can be wrong", () => {
   );
   assert.equal(problems.length, 5);
   assert.match(problems.join("\n"), /public\.chapters: the dump has 2 rows, the target has 1/);
-  assert.match(problems.join("\n"), /public\.gone is in staging's dump but not in the target/);
+  assert.match(problems.join("\n"), /public\.gone is in staging's dump with 1 rows but not in the target/);
   assert.match(problems.join("\n"), /auth\.sessions should be empty after the move, but has 2/);
   assert.match(problems.join("\n"), /public\.waitlist_signups is kept and had 40 rows before the load, but has 3 now/);
   assert.match(problems.join("\n"), /public\.left_behind is not in staging's dump, and the target still holds 4 rows/);
+});
+
+test("compareCounts notes, and does not fail, an empty dumped table the target lacks", () => {
+  const { problems, notes } = compareCounts(
+    m({ "public.chapters": 2, "auth.mfa_recovery_code_sets": 0 }),
+    m({ "public.chapters": 2 }),
+    m({}),
+    { kept: [], cleared: [] },
+  );
+  assert.deepEqual(problems, []);
+  assert.match(notes.join("\n"), /auth\.mfa_recovery_code_sets is in staging's dump with no rows and is not a table in the target/);
 });
 
 test("compareCounts refuses a list that names a table the target lacks, or a kept table nobody counted", () => {
