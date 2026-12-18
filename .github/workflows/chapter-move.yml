@@ -1,0 +1,127 @@
+name: Chapter move
+
+# The chapter move against production (#7334, epic #7333). Dispatch only, from
+# `main`, in the `production` environment, so every run waits for the owner's
+# approval. Procedure: docs/ops/database/chapter-move.md.
+#
+# Today it has one job, and that job writes nothing:
+#
+#   plan   Dumps staging to the runner, reads production, and says what the
+#          move would do to it: whether production has applied the migrations
+#          staging's dump was taken under, which tables keep production's own
+#          rows, which are emptied, which are replaced and with how many rows,
+#          and any table or column of the dump that production does not have.
+#          It also prints both projects' auth service versions, since no repo
+#          migration owns `auth`'s tables (the first rehearsal failed on that).
+#
+# The job that runs the move is added here once this one has shown that a job
+# can reach production's database at all: no CI job connected psql to a hosted
+# database before this (backups go through `supabase db dump`, deploys through
+# `supabase db push`).
+#
+# ── What it touches ──────────────────────────────────────────────────────────
+# Staging: one dump, the way the nightly backup takes it. A read.
+# Production: SELECTs on the catalog, the migration ledger and a row count per
+# table. A read. Nothing in this job holds a statement that writes, and it
+# passes no `--force` and no DB_RESTORE_ALLOW_PRODUCTION.
+#
+# ── Where the address and the password come from ─────────────────────────────
+# `supabase link` resolves production's session pooler; scripts/ci/
+# linked-db-url.mjs checks that address is production's and carries no
+# password; psql gets the password as PGPASSWORD from SUPABASE_DB_PASSWORD
+# (Infisical `prod`). Nothing here names a host or a project ref.
+#
+# ── Why it injects two Infisical environments ────────────────────────────────
+# Each environment's Supabase token reads only its own project, so staging is
+# injected first, dumped and unlinked, and `prod` second, so every shared name
+# then resolves to production's value. That ordering is not what keeps the
+# plan off the wrong database: linked-db-url.mjs refuses any linked project
+# but the one .github/environments.json calls production, whatever the job's
+# variables say, and it is the only source of the address psql is given.
+#
+# ── What reaches the log ─────────────────────────────────────────────────────
+# This repository's Actions logs are public and staging's data is a real
+# chapter's. The job prints table names, counts and migration versions, never a
+# row, and the dump stays on the runner and is removed at the end.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: chapter-move
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Plan the move against production (writes nothing)
+    # A dispatch can name any branch, and the branch's copy of this file is
+    # what would run with production's secrets.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: ./.github/actions/node-setup
+        with:
+          install: none
+
+      - name: Setup Supabase CLI
+        uses: ./.github/actions/supabase-cli
+
+      - name: Inject staging secrets from Infisical
+        uses: ./.github/actions/infisical-secrets
+        with:
+          env-slug: "staging"
+          client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
+          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+
+      - name: Dump staging
+        run: bash scripts/ci/dump-staging-to-runner.sh "$RUNNER_TEMP/dump"
+
+      - name: Inject production secrets from Infisical
+        uses: ./.github/actions/infisical-secrets
+        with:
+          env-slug: "prod"
+          client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
+          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+
+      - name: Plan the move
+        run: |
+          set -euo pipefail
+          supabase link --project-ref "$SUPABASE_PROJECT_REF"
+          # Refuses unless the project just linked is production's.
+          DB_URL="$(node scripts/ci/linked-db-url.mjs production)"
+          production_auth="$(cat supabase/.temp/gotrue-version 2>/dev/null || true)"
+          supabase unlink
+
+          staging_auth="$(cat "$RUNNER_TEMP/dump/auth-version")"
+          {
+            echo "## Chapter move: production, read-only"
+            echo
+            echo "Auth service version: staging \`${staging_auth:-not reported}\`, production \`${production_auth:-not reported}\`."
+            if [ "$staging_auth" != "$production_auth" ]; then
+              echo
+              echo "They differ, so the two projects' \`auth\` tables can differ. The plan below names any table or column of the dump that production lacks; it compares names, not column types."
+            fi
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$staging_auth" != "$production_auth" ]; then
+            echo "::warning::Staging and production run different auth service versions; read the plan's notes."
+          fi
+
+          PGPASSWORD="$SUPABASE_DB_PASSWORD" PGSSLMODE=require PGCONNECT_TIMEOUT=20 \
+            node scripts/chapter-move-run.mjs plan --backup-dir "$RUNNER_TEMP/dump/staging" --db-url "$DB_URL"
+
+      - name: Remove the dump
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/dump"

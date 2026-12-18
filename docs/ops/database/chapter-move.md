@@ -32,7 +32,7 @@ Read off `CLEARED_TABLES`, not observed on a real phone yet:
 
 ## What the load does
 
-[`scripts/chapter-move-run.mjs`](../../../scripts/chapter-move-run.mjs) is the command. `plan` is read-only. `move` does this:
+[`scripts/chapter-move-run.mjs`](../../../scripts/chapter-move-run.mjs) is the command. `plan` is read-only: it says whether the target has applied the migrations the dump was taken under, and what the load would keep, empty, replace and leave out. `move` does this:
 
 1. Counts the kept tables in the target.
 2. Runs `db-restore.sh --data-only` with one `--keep-table` per kept table and one `--empty-table` per cleared table.
@@ -88,7 +88,9 @@ Both end with the count check above, the stand-in production's own waitlist row 
 
 ## Running it for real
 
-Not run yet. The command is the rehearsal's, pointed at production, behind both of `db-restore.sh`'s fences:
+Not run yet. Only the read-only half is a workflow: **Chapter move** ([`chapter-move.yml`](../../../.github/workflows/chapter-move.yml)), dispatched from `main`, whose one job, `plan`, waits for the owner's approval of the `production` environment. It dumps staging to the runner, reads production through its session pooler ([`linked-db-url.mjs`](../../../scripts/ci/linked-db-url.mjs) checks the address `supabase link` resolved is production's, and psql gets the password as `PGPASSWORD`), and writes the plan and both projects' auth service versions to the run's summary. It holds no statement that writes. It was the first CI job to connect psql to a hosted database, so its first run also proves that route; that run has not happened yet (2026-12-18).
+
+The move itself is the rehearsal's command, pointed at production, behind both of `db-restore.sh`'s fences:
 
 ```bash
 DB_RESTORE_ALLOW_PRODUCTION=true node scripts/chapter-move-run.mjs move \
@@ -103,8 +105,8 @@ STORAGE_MOVE_ALLOW_PRODUCTION=true node scripts/storage-backup-run.mjs move --fr
 
 Both run only on the owner's go that day: the load replaces production's data, and the files step writes every file staging holds into production's Storage. Before them:
 
-- Production is deployed at the commit staging runs, so both have applied the same migrations. The load refuses otherwise and names the difference.
-- `plan` has been run against production and reports no problems. It is read-only, and it is where a table or column that staging's auth service has and production's lacks shows. It does not see a difference in a column's type or an enum's labels ([What the load does](#what-the-load-does)); nothing here has compared the two projects' auth versions yet (2026-12-18), and a hosted project's auth version is Supabase's to set.
+- Production is deployed at the commit staging runs, so both have applied the same migrations. `plan` names the difference when they have not, and the load refuses.
+- The **Chapter move** workflow's `plan` has run against production and reports no problems. It is where a table or column that staging's auth service has and production's lacks shows. It does not see a difference in a column's type or an enum's labels ([What the load does](#what-the-load-does)), which is why it prints the two projects' auth versions beside the plan; a hosted project's auth version is Supabase's to set.
 - Merges are paused, so staging does not move ahead during the window.
 - Production has a fresh backup (the **Nightly Backup** workflow, dispatched). That backup is the way back.
 - The staging dump is fresh and taken after members were told to stop using Frapp Staging, or what they write afterwards stays behind.
@@ -119,9 +121,9 @@ Both run only on the owner's go that day: the load replaces production's data, a
 
 ## What this does not cover
 
-Tracked on [#7334](https://github.com/frapplive/Frapp/issues/7334); none of it is built as of 2026-12-17:
+Tracked on [#7334](https://github.com/frapplive/Frapp/issues/7334); as of 2026-12-18 only the read-only half of the first is built:
 
-- **A workflow that runs the move against production.** Only the rehearsal is a workflow. It should print both projects' auth service versions before the load (`supabase link` writes each to `supabase/.temp/gotrue-version`), because the fit check compares names and not types.
+- **A job that runs the move against production.** The **Chapter move** workflow has only the read-only `plan`. The move job belongs beside it, taking a fresh production backup first and running only behind the owner's approval that day.
 - **Staging after the move.** Its app keeps working on the old copy, so it needs a notice that Frapp moved, and its reminders and scheduled jobs switched off, or members hear everything twice.
 - **Saved Ask history.** It is sealed with staging's `AI_STORED_TEXT_KEY`. It opens on production only if staging's key entry is added to production's key list in Infisical.
 - **The App Review chapter**, which the load removes and `scripts/demo/seed-demo.mjs --reviewer` seeds again ([`demo-data.md`](../../guides/demo-data.md)).

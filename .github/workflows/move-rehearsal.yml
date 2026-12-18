@@ -30,7 +30,7 @@ name: Move rehearsal
 # `staging` environment, and no step names production or connects to it. One
 # of staging's secrets does reach production's data: the offsite backup token
 # (`BACKUP_S3_*`), whose bucket holds both environments' dumps and mirrors
-# until production has its own (`db-backup.yml`'s header). The preflight step
+# until production has its own (`db-backup.yml`'s header). The dump step
 # checks those four names are set. Step 4 is the only use of the token, and it
 # reads staging's Storage mirror (the `storage/` prefix) and writes nothing
 # there.
@@ -77,41 +77,23 @@ jobs:
           client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
           client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
 
-      # The same assertion the nightly backup makes before it links: the
-      # project the injected ref names is the one .github/environments.json
-      # calls staging.
-      - name: Check the project is staging
-        run: bash scripts/ci/db-offsite-backup.sh preflight staging
-
+      # Checks the project is staging, dumps it, and leaves the checkout
+      # unlinked. The stack started below reads `supabase/.temp/gotrue-version`
+      # for its auth image, so writing staging's version there gives the
+      # rehearsal the `auth` tables staging's dump was taken from. The first
+      # run did not and stopped on a table the pinned CLI's auth did not have
+      # (2026-12-17, docs/ops/database/chapter-move.md).
       - name: Dump staging
         run: |
           set -euo pipefail
-          supabase link --project-ref "$SUPABASE_PROJECT_REF"
-          # pg_dump's warnings name tables, never rows; they are kept out of
-          # the log anyway unless the dump fails.
-          if ! bash scripts/db-backup.sh --linked --out-dir "$RUNNER_TEMP/dump" --label staging > "$RUNNER_TEMP/dump.log" 2>&1; then
-            grep -vE '^(DETAIL|CONTEXT):' "$RUNNER_TEMP/dump.log" >&2 || true
-            exit 1
-          fi
-          # `link` wrote staging's auth service version beside the project
-          # ref, and `unlink` removes both. The stack started below reads that
-          # file for its auth image, so keeping it gives the rehearsal the
-          # `auth` tables staging's dump was taken from. The first run did not
-          # and stopped on a table the pinned CLI's auth did not have
-          # (2026-12-17, docs/ops/database/chapter-move.md).
-          auth_version=""
-          if [ -s supabase/.temp/gotrue-version ]; then
-            auth_version="$(cat supabase/.temp/gotrue-version)"
-          fi
-          supabase unlink
-          if [ -n "$auth_version" ]; then
+          bash scripts/ci/dump-staging-to-runner.sh "$RUNNER_TEMP/dump"
+          if [ -s "$RUNNER_TEMP/dump/auth-version" ]; then
             mkdir -p supabase/.temp
-            printf '%s' "$auth_version" > supabase/.temp/gotrue-version
-            echo "The practice stack will run staging's auth service version: $auth_version"
+            cp "$RUNNER_TEMP/dump/auth-version" supabase/.temp/gotrue-version
+            echo "The practice stack will run staging's auth service version."
           else
             echo "::warning::Linking to staging wrote no auth service version, so the practice stack runs the pinned CLI's. The move's fit check still names any table or column that differs."
           fi
-          echo "Dumped staging to the runner."
 
       - name: Match the stack's migrations to the dump
         run: bash scripts/ci/prune-migrations-to-dump.sh "$RUNNER_TEMP/dump/staging"
@@ -124,4 +106,4 @@ jobs:
 
       - name: Remove the dump
         if: always()
-        run: rm -rf "$RUNNER_TEMP/dump" "$RUNNER_TEMP/dump.log"
+        run: rm -rf "$RUNNER_TEMP/dump"
