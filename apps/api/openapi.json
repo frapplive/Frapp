@@ -30900,12 +30900,12 @@
           },
           "first_name": {
             "type": "string",
-            "description": "First name (2026-12-07). Trimmed; it may not be blank. Sent with or without `last_name`, it sets `display_name` to the two joined with a space, which a chapter's name lock judges like any rename.",
+            "description": "First name (2026-12-07). Trimmed; it may not be blank. A real name (#8209): letters from any language with spaces, hyphens, apostrophes and periods, no digits, emoji or symbols. Sent with or without `last_name`, it sets `display_name` to the two joined with a space, which the name lock judges like any rename. Sent with a last name while the account has never confirmed its name (`name_confirmed_at` null), it confirms it, and from then on only an officer holding roles:manage changes it.",
             "maxLength": 100
           },
           "last_name": {
             "type": "string",
-            "description": "Last name (2026-12-07). Trimmed; null or an empty string clears it. Sets `display_name` as `first_name` does.",
+            "description": "Last name (2026-12-07). Trimmed; null or an empty string clears it, except while confirming the name (`first_name`), which needs one. Held to the same real-name rule as `first_name`. Sets `display_name` as `first_name` does.",
             "nullable": true,
             "maxLength": 100
           },
@@ -32039,7 +32039,8 @@
           },
           "members_can_change_name": {
             "type": "boolean",
-            "description": "Whether settled members (finished the welcome screen, or joined over a day ago) may change their own name (#5801). False, the default, locks it: PATCH /v1/users/me refuses a changed display_name unless the member holds roles:manage here. Officers fix names through PATCH /v1/members/{id}/profile; a member of two or more chapters is never locked, since that route refuses them."
+            "deprecated": true,
+            "description": "Ignored since #8209: once a member confirms their real first and last name at setup, only an officer holding roles:manage changes it, in every chapter. Still accepted so shipped builds that send it are not refused."
           }
         }
       },

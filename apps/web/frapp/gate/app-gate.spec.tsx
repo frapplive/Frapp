@@ -27,6 +27,7 @@ const state = vi.hoisted(() => ({
   legal: undefined as unknown,
   permissions: undefined as unknown,
   current: undefined as unknown,
+  me: undefined as unknown,
   selectChapter: vi.fn<(id: string) => Promise<boolean>>(async () => true),
   routerReplace: vi.fn(),
   welcomeBack: "not-due" as "deciding" | "due" | "not-due",
@@ -41,8 +42,14 @@ vi.mock("@repo/hooks", async () => {
   const gate = await vi.importActual<typeof import("@repo/hooks/app-gate")>(
     "@repo/hooks/app-gate",
   );
+  const steps = await vi.importActual<typeof import("@repo/hooks/join-steps")>(
+    "@repo/hooks/join-steps",
+  );
   return {
     ...gate,
+    NAME_ONLY_PARAM: steps.NAME_ONLY_PARAM,
+    NAME_ONLY_VALUE: steps.NAME_ONLY_VALUE,
+    useCurrentUser: () => state.me,
     useAccessibleChapters: () => state.chapters,
     useLegalAcceptance: () => state.legal,
     useMyPermissions: () => state.permissions,
@@ -115,6 +122,7 @@ function settle() {
   state.legal = read({ required: false });
   state.permissions = read({ permissions: ["members:view"] });
   state.current = read({ kind: "chapter" });
+  state.me = read({ id: "u1", name_confirmed_at: "2026-12-17T12:00:00Z" });
   state.welcomeBack = "not-due";
   state.createdAt = [];
 }
@@ -204,6 +212,22 @@ describe("AppGate", () => {
     drawGate();
     expect(pageShows()).toBe(false);
     expect(replace).toHaveBeenCalledWith("/welcome");
+  });
+
+  it("sends a set-up member who never confirmed their real name to Your room alone (#8209)", () => {
+    state.me = read({ id: "u1", name_confirmed_at: null });
+    drawGate();
+    expect(pageShows()).toBe(false);
+    expect(replace).toHaveBeenCalledWith("/welcome?only=name");
+  });
+
+  it("draws nothing until the account read answers, and lets a failed one through (#8209)", () => {
+    state.me = read(undefined);
+    expect(drawGate().container.textContent).toBe("");
+    state.me = read(undefined, true);
+    drawGate();
+    expect(pageShows()).toBe(true);
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it("leaves Settings alone while the welcome is owed, as today", () => {

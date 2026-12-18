@@ -432,9 +432,16 @@ export class PatchChapterConfigDto {
   @IsUUID()
   birthday_channel_id?: string | null;
 
+  /**
+   * Accepted and ignored: the per-chapter rename switch went with #8209,
+   * when a confirmed real name became officers-only in every chapter.
+   * Shipped phone builds still send it from their settings, and the
+   * whitelist would refuse their whole save without it.
+   */
   @ApiPropertyOptional({
+    deprecated: true,
     description:
-      'Whether settled members (finished the welcome screen, or joined over a day ago) may change their own name (#5801). False, the default, locks it: PATCH /v1/users/me refuses a changed display_name unless the member holds roles:manage here. Officers fix names through PATCH /v1/members/{id}/profile; a member of two or more chapters is never locked, since that route refuses them.',
+      'Ignored since #8209: once a member confirms their real first and last name at setup, only an officer holding roles:manage changes it, in every chapter. Still accepted so shipped builds that send it are not refused.',
   })
   @ValidateIf((_object, value) => value !== undefined)
   @IsStrictBoolean()

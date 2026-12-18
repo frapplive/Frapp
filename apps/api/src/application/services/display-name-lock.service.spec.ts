@@ -1,80 +1,73 @@
 import { DisplayNameLockService } from './display-name-lock.service';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
-import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
 import type { RbacService } from './rbac.service';
 import type { ChapterAuditLogService } from './chapter-audit-log.service';
 
-describe('DisplayNameLockService (#5801)', () => {
+describe('DisplayNameLockService (#5801, #8209)', () => {
   const findByUser = jest.fn();
-  const findByIds = jest.fn();
   const getEffectivePermissions = jest.fn();
   const record = jest.fn();
   const service = new DisplayNameLockService(
     { findByUser } as unknown as IMemberRepository,
-    { findByIds } as unknown as IChapterRepository,
     { getEffectivePermissions } as unknown as RbacService,
     { record } as unknown as ChapterAuditLogService,
   );
 
-  const NOW = new Date('2026-11-21T12:00:00Z');
-  const membership = (
-    chapter_id: string,
-    has_completed_onboarding = true,
-    created_at = '2026-11-01T00:00:00Z',
-  ) => ({
+  const membership = (chapter_id: string, has_completed_onboarding = true) => ({
     id: `m-${chapter_id}`,
     user_id: 'u-1',
     chapter_id,
     has_completed_onboarding,
-    created_at,
+    created_at: '2026-11-01T00:00:00Z',
   });
+  const confirmed = {
+    id: 'u-1',
+    name_confirmed_at: '2026-12-17T12:00:00Z',
+  };
 
   beforeEach(() => {
     jest.clearAllMocks();
     getEffectivePermissions.mockResolvedValue([]);
   });
 
-  it('locks a settled member of a chapter that keeps names locked', async () => {
+  it('locks a member once they confirmed their real name', async () => {
     findByUser.mockResolvedValue([membership('ch-1')]);
-    findByIds.mockResolvedValue([{ id: 'ch-1' }]);
-    await expect(service.isLocked('u-1', NOW)).resolves.toBe(true);
+    await expect(service.isLocked(confirmed)).resolves.toBe(true);
   });
 
-  it('leaves it open where the chapter lets members rename', async () => {
-    findByUser.mockResolvedValue([membership('ch-1')]);
-    findByIds.mockResolvedValue([
-      { id: 'ch-1', members_can_change_name: true },
+  it('leaves a new, unconfirmed member open while they name themselves', async () => {
+    const now = new Date('2026-12-18T00:00:00Z');
+    findByUser.mockResolvedValue([
+      { ...membership('ch-1', false), created_at: '2026-12-17T12:00:00Z' },
     ]);
-    await expect(service.isLocked('u-1', NOW)).resolves.toBe(false);
-    expect(getEffectivePermissions).not.toHaveBeenCalled();
+    await expect(
+      service.isLocked({ id: 'u-1', name_confirmed_at: null }, now),
+    ).resolves.toBe(false);
+  });
+
+  it('locks a settled member who has not confirmed yet', async () => {
+    const now = new Date('2026-12-18T00:00:00Z');
+    findByUser.mockResolvedValue([membership('ch-1')]);
+    await expect(service.isLocked({ id: 'u-1' }, now)).resolves.toBe(true);
+    // Never finished the welcome, but joined over a day ago.
+    findByUser.mockResolvedValue([membership('ch-1', false)]);
+    await expect(
+      service.isLocked({ id: 'u-1', name_confirmed_at: null }, now),
+    ).resolves.toBe(true);
   });
 
   it('exempts a member holding roles:manage there, the wildcard included', async () => {
     findByUser.mockResolvedValue([membership('ch-1')]);
-    findByIds.mockResolvedValue([{ id: 'ch-1' }]);
     getEffectivePermissions.mockResolvedValue(['roles:manage']);
-    await expect(service.isLocked('u-1', NOW)).resolves.toBe(false);
+    await expect(service.isLocked(confirmed)).resolves.toBe(false);
     getEffectivePermissions.mockResolvedValue(['*']);
-    await expect(service.isLocked('u-1', NOW)).resolves.toBe(false);
-  });
-
-  it('lets a member on the welcome screen name themselves for a day', async () => {
-    findByIds.mockResolvedValue([{ id: 'ch-1' }]);
-    findByUser.mockResolvedValue([
-      membership('ch-1', false, '2026-11-21T08:00:00Z'),
-    ]);
-    await expect(service.isLocked('u-1', NOW)).resolves.toBe(false);
-    // One who never finished the welcome screen is settled after a day.
-    findByUser.mockResolvedValue([
-      membership('ch-1', false, '2026-11-19T08:00:00Z'),
-    ]);
-    await expect(service.isLocked('u-1', NOW)).resolves.toBe(true);
+    await expect(service.isLocked(confirmed)).resolves.toBe(false);
   });
 
   it('never locks a member of two chapters, whom no officer may correct', async () => {
     findByUser.mockResolvedValue([membership('ch-1'), membership('ch-2')]);
-    await expect(service.isLocked('u-1', NOW)).resolves.toBe(false);
-    expect(findByIds).not.toHaveBeenCalled();
+    await expect(service.isLocked(confirmed)).resolves.toBe(false);
+    expect(getEffectivePermissions).not.toHaveBeenCalled();
   });
 
   it('records a rename in every chapter the member is in', async () => {

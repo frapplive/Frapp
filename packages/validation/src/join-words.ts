@@ -149,13 +149,6 @@ export const JOIN_WORDS = {
   /** Your room (`M-Join` 2, `N-WebDesktop`'s Web first run). */
   roomTitle: "Your room",
   roomLine: "How the house sees you.",
-  nameLabel: "Name",
-  nameFrom: (provider: "apple" | "google" | null) =>
-    provider === "apple"
-      ? "From your Apple account"
-      : provider === "google"
-        ? "From your Google account"
-        : null,
   classLabel: "Class",
   /** An invite carries no class: an officer sets it (`N-WebDesktop` note 2). */
   noClass: "Not set",

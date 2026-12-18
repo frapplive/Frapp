@@ -81,7 +81,6 @@ const chapter = (id: string): Row => ({
   logo_path: null,
   chat_background: null,
   chat_background_message_id: null,
-  members_can_change_name: true,
   subscription_status: 'active',
   created_at: NOW,
 });

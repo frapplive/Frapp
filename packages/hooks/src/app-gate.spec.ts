@@ -133,6 +133,34 @@ describe("resolveAppGate", () => {
     ).toBe("no-access");
   });
 
+  it("asks a set-up member for their real name once, after joining's welcome (#8209)", () => {
+    const owes = { data: true, failed: false };
+    expect(resolveAppGate(settled({ realNameOwed: owes }))).toBe("real-name");
+    expect(
+      resolveAppGate(settled({ realNameOwed: { data: false, failed: false } })),
+    ).toBe("open");
+    // Holds for the read, and lets a failed one through.
+    expect(resolveAppGate(settled({ realNameOwed: unanswered }))).toBe("hold");
+    expect(resolveAppGate(settled({ realNameOwed: failedCold }))).toBe("open");
+    // Left out, it never asks; Settings stays reachable.
+    expect(resolveAppGate(settled())).toBe("open");
+    expect(
+      resolveAppGate(settled({ realNameOwed: owes, welcomeQuiet: true })),
+    ).toBe("open");
+    // Joining's welcome asks it already.
+    expect(
+      resolveAppGate(
+        settled({
+          realNameOwed: owes,
+          memberships: {
+            data: [{ chapter_id: "c1", has_completed_onboarding: false }],
+            failed: false,
+          },
+        }),
+      ),
+    ).toBe("welcome");
+  });
+
   it("turns a page away from a space that does not serve it, last", () => {
     expect(resolveAppGate(settled({ outsideSpace: true }))).toBe("elsewhere");
     expect(

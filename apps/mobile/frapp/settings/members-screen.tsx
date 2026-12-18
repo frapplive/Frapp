@@ -22,7 +22,6 @@ import {
 import {
   defaultRolePicker,
   joinLinkControls,
-  saveMembersCanChangeName,
   type MembersConfigRead,
 } from "@repo/hooks/members-page-model";
 import { can } from "@repo/validation";
@@ -100,11 +99,11 @@ export function MembersScreen({
   straight?: boolean;
 }) {
   const open = useShellNav();
-  const read = useOrgConfig({ enabled: rows.defaultRole || rows.names });
+  const read = useOrgConfig({ enabled: rows.defaultRole });
   const config = read.data as MembersConfigRead | undefined;
   const configFailed = !config && read.isError;
   const invites = rows.invited || rows.joinLink || rows.defaultRole;
-  const members = rows.fields || rows.classes || rows.names;
+  const members = rows.fields || rows.classes;
   return (
     <Screen
       header={
@@ -164,19 +163,10 @@ export function MembersScreen({
                   }
                 />
               ) : null}
-              {rows.names ? (
-                config ? (
-                  <NamesRow enabled={config.members_can_change_name === true} />
-                ) : configFailed ? null : (
-                  <Skeleton label={WORDS.names}>
-                    <SkeletonRow lead="none" size="compact" />
-                  </Skeleton>
-                )
-              ) : null}
             </Group>
           </View>
         ) : null}
-        {(rows.defaultRole || rows.names) && configFailed ? (
+        {rows.defaultRole && configFailed ? (
           <ErrorCard
             title={WORDS.configFailed}
             error={read.error}
@@ -344,28 +334,6 @@ function ClassRow({ onOpen }: { onOpen: () => void }) {
       meta={classes.data ? (newest?.name ?? WORDS.noClass) : undefined}
       trailing={opens}
       onOpen={onOpen}
-    />
-  );
-}
-
-/** Members can change their own name (#5801): off locks names to officers. */
-function NamesRow({ enabled }: { enabled: boolean }) {
-  const patch = usePatchOrgConfig();
-  const pending = usePendingConfigKeys().has("members_can_change_name");
-  const { isOffline } = useConnection();
-  return (
-    <Row
-      size="compact"
-      setting="member-names"
-      title={WORDS.names}
-      trailing={
-        <Switch
-          label={WORDS.names}
-          checked={enabled}
-          disabled={pending || isOffline}
-          onCheckedChange={saveMembersCanChangeName(patch, say)}
-        />
-      }
     />
   );
 }

@@ -1,7 +1,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ONBOARDING_YOU_COPY, JOIN_WORDS } from "@repo/validation";
+import { JOIN_WORDS, NAME_LOCK_COPY, REAL_NAME_COPY } from "@repo/validation";
 
 /**
  * After a join on web (Cutover 4.2, #6560): Your room, then the front door
@@ -27,10 +27,13 @@ const state = vi.hoisted(() => ({
   markSeen: vi.fn(),
   replace: vi.fn(),
   pick: vi.fn(),
+  only: null as string | null,
 }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: state.replace }),
+  useSearchParams: () =>
+    new URLSearchParams(state.only ? `only=${state.only}` : ""),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -44,7 +47,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 }));
 vi.mock("./join-session", () => ({
   useJoinSession: () => ({ state: "signed-in", user: null, recheck: vi.fn() }),
-  signInProviderOf: () => "google",
 }));
 vi.mock("../../profile/photo-change", () => ({
   usePhotoChange: () => ({ busy: false, pick: state.pick, input: null }),
@@ -61,20 +63,27 @@ beforeEach(() => {
     avatar_url: null,
   };
   state.frontDoorPending = true;
+  state.only = null;
 });
 afterEach(cleanup);
 
-const nameField = () =>
-  screen.getByRole("textbox", { name: JOIN_WORDS.nameLabel });
+const firstBox = () =>
+  screen.getByRole("textbox", { name: REAL_NAME_COPY.firstLabel });
+const lastBox = () =>
+  screen.getByRole("textbox", { name: REAL_NAME_COPY.lastLabel });
+const leave = () =>
+  userEvent.click(screen.getByRole("button", { name: JOIN_WORDS.continue }));
 
 describe("Your room", () => {
-  it("fills the name from the account, says where from, and shows the class an officer set", () => {
+  it("fills the first and last name from the account, and shows the class an officer set", () => {
     render(<WelcomePage />);
     expect(
       screen.getByRole("heading", { name: JOIN_WORDS.roomTitle }),
     ).toBeInTheDocument();
-    expect(nameField()).toHaveValue("Jordan Reyes");
-    expect(screen.getByText("From your Google account")).toBeInTheDocument();
+    expect(firstBox()).toHaveValue("Jordan");
+    expect(lastBox()).toHaveValue("Reyes");
+    // No line on where the name came from (Paul, 2026-12-17).
+    expect(screen.queryByText(/your Google account/)).toBeNull();
     const klass = screen.getByRole("textbox", { name: JOIN_WORDS.classLabel });
     expect(klass).toHaveValue("Fall 2026");
     expect(klass).toHaveAttribute("readonly");
@@ -91,27 +100,29 @@ describe("Your room", () => {
     expect(state.pick).toHaveBeenCalled();
   });
 
-  it("asks for a name before going on", async () => {
+  it("holds Continue until both boxes hold a name", async () => {
+    state.me = { ...state.me, display_name: "jordan", email: "jordan@x.edu" };
     render(<WelcomePage />);
-    await userEvent.clear(nameField());
-    await userEvent.click(
-      screen.getByRole("button", { name: JOIN_WORDS.continue }),
-    );
-    expect(
-      screen.getByText(ONBOARDING_YOU_COPY.nameRequired),
-    ).toBeInTheDocument();
+    expect(firstBox()).toHaveValue("");
+    await userEvent.type(firstBox(), "Jordan");
+    await leave();
+    expect(state.updateUser).not.toHaveBeenCalled();
+    await userEvent.type(lastBox(), "Reyes2");
+    await userEvent.tab();
+    expect(screen.getByText(REAL_NAME_COPY.notAName)).toBeInTheDocument();
+    await leave();
+    expect(state.updateUser).not.toHaveBeenCalled();
     expect(state.updateOnboarding).not.toHaveBeenCalled();
   });
 
-  it("saves a changed name and finishes onboarding, then opens the front door", async () => {
+  it("saves the first and last name and finishes onboarding, then opens the front door", async () => {
     render(<WelcomePage />);
-    await userEvent.clear(nameField());
-    await userEvent.type(nameField(), "Jordan R. Reyes");
-    await userEvent.click(
-      screen.getByRole("button", { name: JOIN_WORDS.continue }),
-    );
+    await userEvent.clear(lastBox());
+    await userEvent.type(lastBox(), "O'Neil-Reyes");
+    await leave();
     expect(state.updateUser).toHaveBeenCalledWith({
-      display_name: "Jordan R. Reyes",
+      first_name: "Jordan",
+      last_name: "O'Neil-Reyes",
     });
     expect(state.updateOnboarding).toHaveBeenCalledWith({
       has_completed_onboarding: true,
@@ -122,6 +133,21 @@ describe("Your room", () => {
     expect(state.replace).not.toHaveBeenCalled();
   });
 
+  it("shows a locked name read-only and saves nothing", async () => {
+    state.me = {
+      ...state.me,
+      first_name: "Jordan",
+      last_name: "Reyes",
+      name_confirmed_at: "2026-12-17T00:00:00.000Z",
+      display_name_locked: true,
+    };
+    render(<WelcomePage />);
+    expect(firstBox()).toHaveAttribute("readonly");
+    expect(screen.getByText(NAME_LOCK_COPY.lockedLine)).toBeInTheDocument();
+    await leave();
+    expect(state.updateUser).not.toHaveBeenCalled();
+  });
+
   it("goes straight to the chapter for someone who has walked through the door before", async () => {
     state.frontDoorPending = false;
     render(<WelcomePage />);
@@ -129,8 +155,21 @@ describe("Your room", () => {
       screen.getByRole("button", { name: JOIN_WORDS.continue }),
     );
     await waitFor(() => expect(state.replace).toHaveBeenCalledWith("/chat"));
-    expect(state.updateUser).not.toHaveBeenCalled();
+    // Sent unchanged too: it is what confirms the name (#8209).
+    expect(state.updateUser).toHaveBeenCalledWith({
+      first_name: "Jordan",
+      last_name: "Reyes",
+    });
     expect(state.updateOnboarding).toHaveBeenCalledTimes(1);
+  });
+
+  it("a member back only for their name sees Your room alone, finishing nothing", async () => {
+    state.only = "name";
+    render(<WelcomePage />);
+    await leave();
+    await waitFor(() => expect(state.replace).toHaveBeenCalledWith("/chat"));
+    expect(state.updateUser).toHaveBeenCalled();
+    expect(state.updateOnboarding).not.toHaveBeenCalled();
   });
 
   it("waits on the account before drawing a step", () => {
@@ -171,22 +210,25 @@ describe("the steps after a yes to a bid", () => {
     render(
       <WelcomeSteps
         finishPath="/chat?channel=spring"
-        prefillName="Leo Park"
+        prefill={{ first: "Leo", last: "Park" }}
       />,
     );
-    expect(nameField()).toHaveValue("Leo Park");
-    await userEvent.click(
-      screen.getByRole("button", { name: JOIN_WORDS.continue }),
-    );
-    expect(state.updateUser).toHaveBeenCalledWith({ display_name: "Leo Park" });
+    expect(firstBox()).toHaveValue("Leo");
+    expect(lastBox()).toHaveValue("Park");
+    await leave();
+    expect(state.updateUser).toHaveBeenCalledWith({
+      first_name: "Leo",
+      last_name: "Park",
+    });
     await waitFor(() =>
       expect(state.replace).toHaveBeenCalledWith("/chat?channel=spring"),
     );
   });
 
   it("keeps the account's own name over the rush sign-up's", () => {
-    render(<WelcomeSteps prefillName="Leo Park" />);
-    expect(nameField()).toHaveValue("Jordan Reyes");
+    render(<WelcomeSteps prefill={{ first: "Leo", last: "Park" }} />);
+    expect(firstBox()).toHaveValue("Jordan");
+    expect(lastBox()).toHaveValue("Reyes");
   });
 
   it("goes through the front door before the class's channel", async () => {
@@ -208,5 +250,13 @@ describe("Welcome back after joining (#6564)", () => {
     expect(window.localStorage.getItem("frapp.web.accounts-held")).toContain(
       "u1",
     );
+  });
+
+  it("a name-only visit leaves Welcome back to come on a new browser (#8209)", () => {
+    window.localStorage.removeItem("frapp.web.accounts-held");
+    render(<WelcomeSteps nameOnly />);
+    expect(
+      window.localStorage.getItem("frapp.web.accounts-held") ?? "",
+    ).not.toContain("u1");
   });
 });

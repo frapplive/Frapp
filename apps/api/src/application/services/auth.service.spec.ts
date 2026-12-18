@@ -280,6 +280,58 @@ describe('AuthService', () => {
     });
   });
 
+  // Apple's first and last, which the phone writes beside the full name
+  // (#8209), are kept as the parts, so Your room starts with them as Apple
+  // sent them, not a guess at the split.
+  it('stores the first and last name sign-in sent', async () => {
+    mockRepo.findBySupabaseAuthId.mockResolvedValue(null);
+    mockRepo.create.mockResolvedValue(userFixture({ id: 'user-12' }));
+
+    await service.syncUser('auth-apple', 'abc@privaterelay.appleid.com', {
+      full_name: 'Mary Kate Olsen',
+      given_name: 'Mary Kate',
+      family_name: 'Olsen',
+    });
+
+    expect(mockRepo.create).toHaveBeenCalledWith({
+      supabase_auth_id: 'auth-apple',
+      email: 'abc@privaterelay.appleid.com',
+      display_name: 'Mary Kate Olsen',
+      first_name: 'Mary Kate',
+      last_name: 'Olsen',
+    });
+  });
+
+  it('fills the parts with the Member stand-in they replace', async () => {
+    mockRepo.findBySupabaseAuthId.mockResolvedValue(
+      userFixture({ id: 'user-13', display_name: 'Member' }),
+    );
+
+    await service.syncUser('auth-apple', 'abc@privaterelay.appleid.com', {
+      full_name: 'Grace Hopper',
+      given_name: 'Grace',
+      family_name: 'Hopper',
+    });
+
+    expect(mockRepo.update).toHaveBeenCalledWith('user-13', {
+      display_name: 'Grace Hopper',
+      first_name: 'Grace',
+      last_name: 'Hopper',
+    });
+  });
+
+  it('stores no parts from half a name', async () => {
+    mockRepo.findBySupabaseAuthId.mockResolvedValue(null);
+    mockRepo.create.mockResolvedValue(userFixture({ id: 'user-14' }));
+
+    await service.syncUser('auth-g', 'cher@example.com', {
+      full_name: 'Cher',
+      given_name: 'Cher',
+    });
+
+    expect(mockRepo.create.mock.calls[0][0]).not.toHaveProperty('first_name');
+  });
+
   it('keeps Member while there is still no name, and never replaces a real one', async () => {
     mockRepo.findBySupabaseAuthId.mockResolvedValueOnce(
       userFixture({

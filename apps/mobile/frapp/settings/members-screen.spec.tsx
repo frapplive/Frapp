@@ -132,7 +132,6 @@ describe("the phone's Members and invites", () => {
     state.offline = false;
     state.permissions = OFFICER;
     state.config = {
-      members_can_change_name: true,
       default_invite_role_id: null,
     };
     state.configFailed = false;
@@ -202,7 +201,6 @@ describe("the phone's Members and invites", () => {
       "2",
       "Pledge class",
       "Fall 2026",
-      "Members can change their own name",
     ].map((word) => said.indexOf(word));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -283,28 +281,6 @@ describe("the phone's Members and invites", () => {
     await press("Member fields");
     expect(router.push).toHaveBeenCalledWith(
       "/settings-page?page=members&view=fields",
-    );
-  });
-
-  it("saves the name switch at once, and says a failed save", async () => {
-    state.patch.mockRejectedValueOnce(new Error("nope"));
-    await draw(<MembersPageScreen />);
-    await act(async () =>
-      toggle("Members can change their own name").props.onValueChange(false),
-    );
-    expect(state.patch).toHaveBeenCalledWith({
-      members_can_change_name: false,
-    });
-    expect(toast).toHaveBeenCalledWith({
-      line: "Couldn't save that. Try again.",
-    });
-  });
-
-  it("holds the switch while offline", async () => {
-    state.offline = true;
-    await draw(<MembersPageScreen />);
-    expect(toggle("Members can change their own name").props.disabled).toBe(
-      true,
     );
   });
 
