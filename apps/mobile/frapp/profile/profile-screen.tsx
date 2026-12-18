@@ -30,7 +30,7 @@ import { formatPhone } from "@repo/formatting";
 import { PREVIEW_WORDS, SHELL_WORDS, pointsTitle } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { useChapterModules } from "../chat/chapter-modules";
-import { useRingProofAllowed } from "../dev/ring-proof";
+import { useTestScreensAllowed } from "../dev/ring-proof";
 import { MemberRolesSheet } from "../directory/member-roles-sheet";
 import {
   SHELL_PATHS,
@@ -103,7 +103,6 @@ export function ProfileScreen({
   const router = useRouter();
   const open = useShellNav();
   const { signOut } = useAuthSession();
-  const ringProof = useRingProofAllowed();
   const me = useCurrentUser();
   const profile = ownProfileOf(me.data);
   const member = useMemberByUserId(profile?.id ?? "").data;
@@ -187,7 +186,7 @@ export function ProfileScreen({
   const [givingSelf, setGivingSelf] = useState(false);
   // The preview's test screens, on a build for development or the tester's
   // account the ring proof names (#7638), never anyone else's.
-  const tests = __DEV__ || ringProof;
+  const tests = useTestScreensAllowed() === true;
 
   const settingsMenu: MenuEntry[] = [
     { label: WORDS.editProfile, icon: "edit", onSelect: () => edit() },
