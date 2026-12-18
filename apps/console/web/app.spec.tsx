@@ -355,15 +355,22 @@ describe("a page whose read is slow (#7665)", () => {
     vi.stubGlobal("navigator", { ...navigator, sendBeacon: (_url: string, body: URLSearchParams) => (sent.push(body), true) });
     answer(READS);
     liveStream();
+    const opens = () => sent.flatMap((body) => JSON.parse(body.get("opens") ?? "[]") as { route: string; kind: string }[]).map((one) => `${one.route}/${one.kind}`);
     const { router } = drawApp("/find?q=sign-in");
     await screen.findByRole("link", { name: /Sign-in page/ });
+    // The shell measures an open in an effect after its content is drawn, which can run after the row is found: wait
+    // for the load's measure before the next open, or the click replaces the load before it is measured (#8201).
+    await waitFor(() => {
+      send();
+      expect(opens()).toEqual(["find/load"]);
+    });
     await act(async () => {
       void router.navigate("/find?q=nothing");
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
     await waitFor(() => {
       send();
-      expect(sent.flatMap((body) => JSON.parse(body.get("opens") ?? "[]") as { route: string; kind: string }[]).map((one) => `${one.route}/${one.kind}`)).toEqual(["find/load", "find/first"]);
+      expect(opens()).toEqual(["find/load", "find/first"]);
     });
     expect(sent[0]?.get("opens")).not.toContain("sign-in");
   });
