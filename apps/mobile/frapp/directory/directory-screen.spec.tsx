@@ -126,6 +126,7 @@ vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
 import { useRouter } from "expo-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DIRECTORY_WORDS as WORDS, FrappClientProvider } from "@repo/hooks";
+import { directoryRowFacts } from "@repo/hooks/directory-views";
 import { DirectoryScreen } from "@/frapp/directory/directory-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -368,7 +369,12 @@ describe("the Directory on the phone", () => {
         on: true,
         words: ["co"],
         actives: [row("u4", "Cole Hartman")],
-        alumni: [row("u5", "Colin Baird", { line: "Class of 2024 · Denver" })],
+        alumni: [
+          row("u5", "Colin Baird", {
+            member: { id: "m-u5", user_id: "u5", is_alumni: true } as never,
+            line: "Class of 2024 · Denver",
+          }),
+        ],
       },
     });
     await draw();
@@ -376,6 +382,48 @@ describe("the Directory on the phone", () => {
     expect(shown.indexOf(WORDS.actives)).toBeLessThan(shown.indexOf("Hartman"));
     expect(shown.indexOf("Hartman")).toBeLessThan(shown.indexOf("Baird"));
     expect(shown).toContain("Class of 2024 · Denver");
+  });
+});
+
+// Paul, 2026-12-17: the phone's rows are two lines, the office at the end
+// of the name's line and the class and year under it; an officer sees a
+// yellow mark, not words, on a member missing a base role; the lists' tabs
+// carry no counts.
+describe("the Directory's rows and lists on the phone (12-17)", () => {
+  it("draws the office at the row's end and the class and year under the name", async () => {
+    state.dir = directory({
+      rows: [
+        row("u1", "Eli Foster", {
+          member: { id: "m-u1", user_id: "u1", is_alumni: false } as never,
+          columns: { office: "Treasurer", className: "Fall 2023", year: 2027 },
+        }),
+      ],
+    });
+    await draw();
+    expect(text()).toContain("Treasurer");
+    expect(text()).toContain("Fall 2023 · Graduates 2027");
+  });
+
+  it("marks a member missing a base role, without words in the line", async () => {
+    state.dir = directory({
+      rows: [row("u1", "Aaron Blake", { missingBase: true })],
+    });
+    await draw();
+    expect(labels()).toContain(WORDS.needsBaseRole);
+    expect(text()).not.toContain("No base role");
+  });
+
+  it("names the lists without counts, Actives under the chapter's name", async () => {
+    state.dir = directory({
+      split: true,
+      labels: { actives: "Brothers", newMembers: "New Members" },
+      counts: { actives: 18, newMembers: 6, alumni: 3, all: 31, invited: 0 },
+    });
+    await draw();
+    const tabs = tree!.root
+      .findAll((node) => node.props.accessibilityRole === "tab")
+      .map((node) => node.props.accessibilityLabel);
+    expect(tabs).toEqual(["Brothers", "New Members", WORDS.alumni, WORDS.all]);
   });
 });
 
@@ -624,7 +672,7 @@ describe("the Directory's fraternal order on the phone", () => {
         const lines = tree!.root.findAll(
           (node) =>
             (node.type as unknown) === "Text" &&
-            node.props.children === each.line,
+            node.props.children === directoryRowFacts(each),
         );
         expect(lines.length).toBeGreaterThan(0);
         for (const line of lines) expect(line.props.numberOfLines).toBe(1);
@@ -656,7 +704,8 @@ describe("the Directory's header, by web's rule (#7898 row 13)", () => {
       can: { invite: true, giveRole: true, seesPhoneReach: false },
     });
     await draw();
-    await press(`${WORDS.alumni}, 212`);
+    // The phone's tabs carry no counts (12-17): the count is in the search.
+    await press(WORDS.alumni);
     expect(labels()).not.toContain(WORDS.invite);
     await press(/^More for/);
     const rows = menuRows();
@@ -668,7 +717,8 @@ describe("the Directory's header, by web's rule (#7898 row 13)", () => {
       can: { invite: true, giveRole: false, seesPhoneReach: false },
     });
     await draw();
-    await press(`${WORDS.alumni}, 212`);
+    // The phone's tabs carry no counts (12-17): the count is in the search.
+    await press(WORDS.alumni);
     expect(labels()).toContain(WORDS.invite);
     expect(labels().some((label) => label.startsWith("More for"))).toBe(false);
   });

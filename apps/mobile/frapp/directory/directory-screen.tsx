@@ -13,11 +13,14 @@ import {
 import {
   directoryLookedThrough,
   directoryModulesOn,
+  directoryRowFacts,
   directoryRowMarks,
+  directorySearchWords,
   directoryViews,
 } from "@repo/hooks/directory-views";
 import {
   directoryHeader,
+  isCurrentList,
   type DirectoryHeaderItem,
 } from "@repo/hooks/directory-page";
 import { filterValueLabel, filtersOn } from "@repo/hooks/filter-rows";
@@ -173,7 +176,7 @@ export function DirectoryScreen({
       const entry = headerEntries[item];
       return entry ? [entry] : [];
     }),
-    ...(noClasses && list === "actives"
+    ...(noClasses && isCurrentList(list)
       ? [
           {
             label: addPledgeClassLabel(dir.classWord),
@@ -214,9 +217,12 @@ export function DirectoryScreen({
             ordering || mode.on || views.length < 2 ? undefined : (
               <ViewSwitch
                 label={WORDS.lists}
-                views={views}
+                // Five lists fit a phone's width without their counts
+                // (12-17); a list's count is in its search box.
+                views={views.map(({ value, label }) => ({ value, label }))}
                 value={list}
                 onChange={setList}
+                byWords
               />
             )
           }
@@ -317,7 +323,6 @@ function ListBody({
   onInvite?: () => void;
   menuFor?: (row: DirectoryRow) => MenuEntry[];
 }) {
-  const count = list === "alumni" ? dir.counts.alumni : dir.counts.actives;
   const on = filtersOn(dir.filters);
   const says =
     dir.sortOptions.find((option) => option.value === dir.sort)?.says ?? null;
@@ -326,11 +331,7 @@ function ListBody({
       <SearchField
         value={dir.search.query}
         onChange={dir.search.setQuery}
-        placeholder={
-          list === "alumni"
-            ? WORDS.searchAlumni(count)
-            : WORDS.searchActives(count)
-        }
+        placeholder={directorySearchWords(dir)}
       />
       {!dir.search.on &&
       (dir.sortOptions.length > 1 || dir.filters.length > 0) ? (
@@ -398,9 +399,15 @@ function ListBody({
   } else if (dir.total === 0) {
     body = (
       <EmptyLine
-        line={list === "alumni" ? WORDS.noAlumni : WORDS.noActives}
+        line={
+          list === "alumni"
+            ? WORDS.noAlumni
+            : list === "new"
+              ? WORDS.noNewMembers
+              : WORDS.noActives
+        }
         action={
-          onInvite && list === "actives" ? (
+          onInvite && (list === "actives" || list === "all") ? (
             <Button
               size="base"
               variant="quiet"
@@ -443,8 +450,9 @@ function ListBody({
         <MemberRows
           rows={section.rows}
           onOpen={onOpen}
-          ranked={list === "actives"}
+          ranked={isCurrentList(list)}
           menuFor={menuFor}
+          laid={list === "alumni"}
         />
       </View>
     ));
@@ -455,6 +463,7 @@ function ListBody({
         onOpen={onOpen}
         ranked={dir.standing !== null}
         menuFor={menuFor}
+        laid
       />
     );
   }
@@ -682,7 +691,7 @@ function SearchResults({
       {search.actives.length > 0 ? (
         <View>
           <SectionHeader
-            title={dir.council ? WORDS.members : WORDS.actives}
+            title={dir.split || dir.council ? WORDS.members : WORDS.actives}
             count={search.actives.length}
           />
           <MemberRows
@@ -690,6 +699,7 @@ function SearchResults({
             onOpen={onOpen}
             words={search.words}
             menuFor={menuFor}
+            laid
           />
         </View>
       ) : null}
@@ -701,6 +711,7 @@ function SearchResults({
             onOpen={onOpen}
             words={search.words}
             menuFor={menuFor}
+            laid
           />
         </View>
       ) : null}
@@ -720,6 +731,10 @@ function SearchResults({
  * A line waits for the roles and the tiers (note 275); until then the row
  * draws the name alone, at the row's own height, rather than an office that
  * would change.
+ *
+ * `laid` is a plain list's two lines (12-17, web's narrow rows): the office
+ * at the end of the name's line, the class and the year they graduate
+ * under it, and an officer's yellow mark on a member missing a base role.
  */
 export function MemberRows({
   rows,
@@ -728,6 +743,7 @@ export function MemberRows({
   words = [],
   mode,
   menuFor,
+  laid = false,
 }: {
   rows: readonly DirectoryRow[];
   onOpen: (userId: string) => void;
@@ -736,8 +752,11 @@ export function MemberRows({
   mode?: GiveRoleMode;
   /** A row's long-press menu (`useDirectoryRowActions`). */
   menuFor?: (row: DirectoryRow) => MenuEntry[];
+  /** A plain list: the office at the row's end, the class and year under the name. */
+  laid?: boolean;
 }) {
   const faces = useMemberDisplayNames();
+  const twoLines = laid && !ranked && !mode;
   return (
     <Group>
       {rows.map((row, index) => {
@@ -756,9 +775,17 @@ export function MemberRows({
         );
         const meta = result
           ? result.line
-          : row.lineReady
-            ? (row.line ?? undefined)
-            : undefined;
+          : !row.lineReady
+            ? undefined
+            : twoLines
+              ? (directoryRowFacts(row) ?? undefined)
+              : (row.line ?? undefined);
+        const office = twoLines && row.lineReady ? row.columns.office : null;
+        const mark = row.missingBase ? (
+          <StatusSymbol status="waiting" word={WORDS.needsBaseRole} />
+        ) : row.pending ? (
+          <StatusSymbol status="waiting" word={WORDS.pending} />
+        ) : null;
         return (
           <Row
             key={userId}
@@ -786,11 +813,25 @@ export function MemberRows({
             lit={words}
             meta={meta}
             label={
-              [row.name, spoken, meta].filter(Boolean).join(", ") || undefined
+              [row.name, office, spoken, meta].filter(Boolean).join(", ") ||
+              undefined
             }
             trailing={
-              row.pending ? (
-                <StatusSymbol status="waiting" word={WORDS.pending} />
+              twoLines && (office || mark) ? (
+                <View style={styles.end}>
+                  {office ? (
+                    <Text
+                      numberOfLines={1}
+                      style={styles.office}
+                      importantForAccessibility="no"
+                    >
+                      {office}
+                    </Text>
+                  ) : null}
+                  {mark}
+                </View>
+              ) : mark ? (
+                mark
               ) : ranked && row.figure ? (
                 <Text style={styles.figure}>
                   {tie ? `${tie} · ` : ""}
@@ -854,4 +895,12 @@ const styles = StyleSheet.create({
     color: color.textMuted,
   },
   figure: { ...text("meta"), color: color.textMuted },
+  end: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  // The office at a row's end takes at most a class column's width, so the
+  // name keeps the rest of a phone's row.
+  office: {
+    ...text("meta"),
+    color: color.textMuted,
+    maxWidth: size.classColumn,
+  },
 });

@@ -19,6 +19,7 @@ import {
   scaleName,
   scaleRows,
 } from "@repo/hooks/directory-scale-fixtures";
+import { directoryRowFacts } from "@repo/hooks/directory-views";
 import { DirectoryPage } from "./directory-page";
 
 /**
@@ -348,6 +349,80 @@ describe("DirectoryPage", () => {
     ).not.toBeNull();
   });
 
+  // Paul picked columns on a wide list (2026-12-17): the headings sit on
+  // the rows' grid, the office is plain words, and a narrow list keeps two
+  // lines with the office at the end.
+  it("lays a wide list out in columns under their headings", () => {
+    state.width = 900;
+    state.dir = directory({
+      rows: [
+        row("u1", "Eli Foster", {
+          member: { id: "m-u1", user_id: "u1", is_alumni: false } as never,
+          columns: { office: "Treasurer", className: "Fall 2023", year: 2027 },
+        }),
+      ],
+    });
+    render(<DirectoryPage />);
+    expect(screen.getByTestId("directory-columns")).toHaveTextContent(
+      ["Name", "Office", "Pledge class", "Graduates"].join(""),
+    );
+    const first = within(
+      screen.getByRole("list", { name: "Directory" }),
+    ).getAllByRole("listitem")[0]!;
+    expect(first).toHaveTextContent("TreasurerFall 20232027");
+    expect(within(first).queryByText(/·/)).toBeNull();
+  });
+
+  it("calls the second column Role on All", () => {
+    state.width = 900;
+    state.params = new URLSearchParams("tab=all");
+    state.dir = directory({ list: "all", split: true });
+    render(<DirectoryPage />);
+    expect(screen.getByTestId("directory-columns")).toHaveTextContent("Role");
+  });
+
+  it("keeps two lines on a narrow list, the office at the end", () => {
+    state.width = 500;
+    state.dir = directory({
+      rows: [
+        row("u1", "Eli Foster", {
+          member: { id: "m-u1", user_id: "u1", is_alumni: false } as never,
+          columns: { office: "Treasurer", className: "Fall 2023", year: 2027 },
+        }),
+      ],
+    });
+    render(<DirectoryPage />);
+    expect(screen.queryByTestId("directory-columns")).toBeNull();
+    const first = within(
+      screen.getByRole("list", { name: "Directory" }),
+    ).getAllByRole("listitem")[0]!;
+    expect(first).toHaveTextContent("Fall 2023 · Graduates 2027");
+    expect(within(first).getByText("Treasurer")).toBeInTheDocument();
+  });
+
+  it("marks a member missing a base role with the yellow mark, not words", () => {
+    state.dir = directory({
+      rows: [row("u1", "Aaron Blake", { missingBase: true, pending: true })],
+    });
+    render(<DirectoryPage />);
+    expect(
+      screen.getByRole("button", { name: WORDS.needsBaseRole }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("No base role")).toBeNull();
+  });
+
+  it("offers Message on a row, which starts the conversation", async () => {
+    state.width = 900;
+    render(<DirectoryPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: WORDS.messageMember("Aaron Blake") }),
+    );
+    expect(state.dm).toHaveBeenCalledWith(
+      { member_id: "u1" },
+      expect.anything(),
+    );
+  });
+
   it("opens a member as a card in the address, and replaces one already open", async () => {
     render(<DirectoryPage />);
     await userEvent.click(screen.getByRole("button", { name: "Aaron Blake" }));
@@ -491,7 +566,7 @@ describe("DirectoryPage", () => {
     render(<DirectoryPage />);
     expect(screen.getByText("Nobody named zach")).toBeInTheDocument();
     expect(
-      screen.getByText("Looked through 47 actives and 212 alumni"),
+      screen.getByText("Looked through 47 members and 212 alumni"),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Invite someone" }),
@@ -619,7 +694,9 @@ describe("DirectoryPage", () => {
           (list === "actives" ? 0 : DIRECTORY_SCALE.actives) + count - 1,
         ),
       );
-      const line = within(last).getByText(rows.at(-1)!.line!);
+      // A narrow list's second line (jsdom measures no width): the class and
+      // year, or an alumnus's class year and city.
+      const line = within(last).getByText(directoryRowFacts(rows.at(-1)!)!);
       expect(line.closest(".fr\\:truncate")).not.toBeNull();
     },
   );

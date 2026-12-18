@@ -76,6 +76,7 @@ import { COMPOSER_SURFACES } from "@repo/chat-core/composer-states";
 import { filesFromClipboard } from "@/lib/chat/clipboard-files";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
+import { Face } from "../ui/face";
 import { growField } from "../ui/grow-field";
 import { toast } from "../ui/toast";
 import { IconButton } from "../ui/icon-button";
@@ -1274,7 +1275,29 @@ export function Composer({
                 {target.kind === "reply"
                   ? COMPOSER_WORDS.replyingTo
                   : COMPOSER_WORDS.forwardingFrom}{" "}
-                <span className="fr:font-semibold fr:text-text">
+                {/* A reply's author as its quote will draw them (#8205). */}
+                {target.kind === "reply" && target.author ? (
+                  <span className="fr:mr-reply-gap fr:inline-block fr:align-middle">
+                    <Face
+                      size="tiny"
+                      name={target.name}
+                      src={
+                        typeof target.author.src === "string"
+                          ? target.author.src
+                          : null
+                      }
+                      tint={target.author.tint}
+                    />
+                  </span>
+                ) : null}
+                <span
+                  className="fr:font-semibold fr:text-text"
+                  style={
+                    target.kind === "reply" && target.author?.roleColor
+                      ? { color: target.author.roleColor }
+                      : undefined
+                  }
+                >
                   <EmojiText text={target.name} />
                 </span>
               </>

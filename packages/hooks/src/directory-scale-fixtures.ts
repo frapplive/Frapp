@@ -154,12 +154,24 @@ export function scaleRows(list: "actives" | "alumni"): DirectoryRow[] {
     directoryRowFixture(
       `${list === "actives" ? "a" : "l"}${i + 1}`,
       scaleName(offset + i),
-      {
-        line:
-          list === "actives"
-            ? `${OFFICES[i % OFFICES.length]} · Fall 2024`
-            : `Class of ${1990 + (i % 35)} · San Francisco Bay Area, California`,
-      },
+      list === "actives"
+        ? {
+            line: `${OFFICES[i % OFFICES.length]} · Fall 2024`,
+            columns: {
+              office: OFFICES[i % OFFICES.length]!,
+              className: "Fall 2024",
+              year: 2027,
+            },
+          }
+        : {
+            member: {
+              id: `m-l${i + 1}`,
+              user_id: `l${i + 1}`,
+              is_alumni: true,
+            } as DirectoryRow["member"],
+            line: `Class of ${1990 + (i % 35)} · San Francisco Bay Area, California`,
+            columns: { office: null, className: null, year: 1990 + (i % 35) },
+          },
     ),
   );
 }

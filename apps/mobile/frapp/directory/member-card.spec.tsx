@@ -204,7 +204,7 @@ function directory(overrides: Record<string, unknown> = {}) {
     classNameOf: (id: string | null) => (id ? "Fall 2024" : null),
     placeOf: () => 7,
     viewerId: "me",
-    counts: { actives: 47, alumni: 212, invited: 0 },
+    counts: { actives: 47, newMembers: 0, alumni: 212, all: 47, invited: 0 },
     can: { invite: false, giveRole: false, seesPhoneReach: false },
     modules: { points: true, service: true },
     roles: ROLES,

@@ -141,6 +141,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     ],
     phone: [
       "The You tab is now Profile, with your points, service hours and study hours on it.",
+      "Opening a chat with a few new messages now starts at the newest one, not with it hidden under the message box.",
+      "Chat now blurs messages that scroll under the message box, as it does under the header.",
+      "Sheets now line up the same way everywhere, with their Save at the bottom and no Cancel; swipe down to close.",
     ],
   },
   {

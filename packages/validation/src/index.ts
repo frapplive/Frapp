@@ -165,6 +165,7 @@ export {
   isEveryoneRole,
   mentionRoleHint,
   needsBaseRole,
+  NEW_MEMBER_ROLE_SYSTEM_KEY,
   reservedMentionName,
   reservedRoleName,
   reservedRoleNameReason,

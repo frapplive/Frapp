@@ -726,12 +726,16 @@ Both renderers apply it, from `packages/chat-core/src/markdown-parse-budget.ts`.
   The reply carries a quote of the message it answers.
 - This is Discord-style reply-with-quote, not Slack-style nested threads.
   All replies appear in the main channel timeline.
-- Replying to a reply references the root message (no deep nesting).
+- Replying to a reply quotes the reply it answers, so a back-and-forth reads in order (Paul, 2026-12-17, #8205).
+  The timeline stays flat: a reply is never indented under the message it quotes.
 - A reply mentions the author it quotes (#3844, § Mentions).
 - Reply is offered where the viewer can post (`can_post`): a quote reply is a post (§ Announcements).
-  Both clients decide it with `channelAllowsReplies`, and root-normalize with `replyTargetId`, in `packages/chat-core/src/message-actions.ts`.
+  Both clients decide it with `channelAllowsReplies` in `packages/chat-core/src/message-actions.ts`.
   On both apps a member starts a reply from the message, sees which message they are replying to while writing, and can cancel it (#2775).
-  Tapping a quote goes to the message it quotes when that message is loaded.
+- The quote sits above the reply, joined to it by a line that runs from the reply's face to the quoted author's small face, name and one line of their words, as Discord draws it (Paul, 2026-12-17, #8205).
+  Compact draws the same line from the reply's left edge; Bubbles draws the quote as a faint bubble of its own, under the byline and just above the reply's bubble.
+  Both apps decide what a quote says in `packages/hooks/src/reply-quotes.ts`, and draw the four states in `reply-quote-states.ts`: words, a deleted message, a hidden one (blocked or removed), and one that isn't loaded yet ("Earlier message").
+  Tapping a quote goes to the message it quotes, paging back for one that isn't loaded; a deleted or hidden one has nowhere to go and doesn't tap.
 
 **Message threads (#3785):**
 

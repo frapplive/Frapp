@@ -1,6 +1,6 @@
 import type { BlockState } from "@repo/chat-core/blocks";
 import type { ForwardedFacts } from "./forwarded-card";
-import type { ReplyQuote } from "@repo/hooks/chat-row-facts";
+import type { ReplyQuotes } from "@repo/hooks/reply-quotes";
 import type { ChatDensity } from "@repo/chat-core/density";
 import type { ChatMessage } from "@repo/chat-core/types";
 import type { Flair } from "./flair";
@@ -42,10 +42,16 @@ export type RowKit = {
     blockState: BlockState,
   ) => ForwardedFacts | null;
   /**
-   * The quotes of the messages replies answer (`useReplyQuotes`); a thread
-   * holds none, so it has none.
+   * The quotes of the messages replies answer (`useReplyQuotes`, #8205),
+   * each row reading its own; a thread holds none, so it has none.
    */
-  quotes?: ReplyQuotes;
+  quotes?: ReplyQuotes<string | number>;
+  /**
+   * Goes to a message of this conversation, reading back for one that isn't
+   * loaded: a reply's quote (#8205), as web's. Left out where the screen
+   * can't (a thread).
+   */
+  jumpTo?: (messageId: string) => void;
   /** The Holiday season's flair, read once for the conversation. */
   flair: Flair;
   /**
@@ -107,11 +113,4 @@ export type RowKit = {
    * `null` while that isn't known.
    */
   memberCount: number | null;
-};
-
-/** Where each row reads the quote of the message it answers. */
-export type ReplyQuotes = {
-  /** The quote, or `null` while the message it answers isn't loaded. */
-  get: (messageId: string) => ReplyQuote | null;
-  subscribe: (onChange: () => void) => () => void;
 };

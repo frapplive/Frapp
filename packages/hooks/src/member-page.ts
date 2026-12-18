@@ -749,8 +749,7 @@ export function useMemberBody(member: MemberPageMember, dir: Directory) {
     /** The rest of their roles after the title, folded behind "N more". */
     cut: roleLine.cut,
     setRolesOpen,
-    // Asked of the roles themselves, not the row's line, which may lead with
-    // an office ("Secretary · No base role yet").
+    // Asked of the roles themselves, as the Directory row's mark is.
     missingBase:
       dir.can.giveRole &&
       !alumnus &&
@@ -764,7 +763,8 @@ export function useMemberBody(member: MemberPageMember, dir: Directory) {
         ? {
             total: standings.figure(standings.totalOf(userId)),
             place:
-              rank !== null ? WORDS.placeOf(rank, dir.counts.actives) : null,
+              // Of everyone who isn't an alumnus, whom the standings rank.
+              rank !== null ? WORDS.placeOf(rank, dir.counts.all) : null,
           }
         : null,
   };
