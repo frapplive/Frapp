@@ -184,9 +184,11 @@ between stores, so both sets carry the same screens and captions.
 
 The set is seven screens, chosen to match what the listing's Description claims
 ([`apps/mobile/store/README.md`](../../../apps/mobile/store/README.md) § Description), in this
-order: Chat home, Events, Host check-in (the rotating QR), a chat thread, Tasks (points and house
-rank), Study hours and the Directory. The first three carry the daily loop, because most visitors
-judge a listing by them. The list is `STORE_SCREENS` in
+order: Chat (the channel list and Up next), Calendar, Attendance (a past meeting's People tab), a
+chat thread, Resources, Profile (points and service hours) and the Directory, all in the new look
+the app runs since the flip (rebuilt 2026-12-18, [#8191](https://github.com/frapplive/Frapp/issues/8191);
+the earlier set shot the old look's Events, Host check-in, Tasks and Study screens). The first
+three carry the daily loop, because most visitors judge a listing by them. The list is `STORE_SCREENS` in
 [`scripts/demo/capture-mobile.mjs`](../../../scripts/demo/capture-mobile.mjs). **No Ask shot:**
 the store binary has no Ask ([#2259](https://github.com/pdcarlson/Frapp/issues/2259)), and
 Guideline 2.3.3 wants the screenshots to show the app as it ships. **No Dues shot:** dues and
@@ -209,22 +211,25 @@ Supabase):
 1. Have `apps/mobile/.env.local` per
    [`docs/guides/demo-data.md` § Mobile setup](../../guides/demo-data.md#mobile-setup) (a cloud
    sandbox's bring-up writes it; on a machine, write it), and leave
-   the API's `AI_ENABLED` off (the default). With AI on, the Tasks shot can carry a suggested-tasks row, and the run stops
-   rather than write a set containing it. (From #4702 until #5983 the Frapp Intelligence bar was also on every tab, so with AI on the run stopped at the first tab shot; since #5983 the entry lives in the + panel, which no shot opens.) The same section's `EVENT_CHECK_IN_TOKEN_SECRET` must be
-   in `apps/api/.env.local` before the API starts (the cloud sandbox's bring-up writes a local
-   one since 2026-11-24; on a machine, add it): without it the Host check-in screen shows "Code unavailable" instead of a QR, and that
-   shot times out.
+   the API's `AI_ENABLED` off (the default). With AI on, a shot can carry an AI surface, and the run stops
+   rather than write a set containing it. (From #4702 until #5983 the Frapp Intelligence bar was also on every tab, so with AI on the run stopped at the first tab shot; since #5983 the entry lives in the + panel, which no shot opens.)
 2. After 13:00 UTC, re-seed, so every unread badge and the demo data are fresh (opening a channel
-   marks it read): `bash scripts/demo/setup-demo.sh`, then shoot the same UTC day. Chat and study
+   marks it read): `bash scripts/demo/setup-demo.sh`, then shoot the same UTC day. Then, in the
+   local database only, rename the demo chapter and turn off the season's flair, because the
+   seed's chapter name is in Greek letters, which the store set doesn't show (the owner's rule), and
+   December's Santa hats would date the set:
+   `update public.chapters set name = 'Westfield Chapter', chat_background_holiday = false where id = 'c0ffee00-0000-4000-8000-000000000001';`
+   (`psql` on the `DB_URL` from `npm run -s supabase -- status -o env`). A re-seed restores both. Chat and study
    times are minutes before the seed ran and render in UTC, so a seed in the small hours stamps the
    thread "3:00 AM". The run warns when it starts before 13:00 UTC, but it can't see when the seed
-   ran, so seeding late is on you.
+   ran, so seeding late is on you. Seeding in the evening instead, set `STORE_TZ=America/New_York`
+   on the run in step 4, so chat times read as the evening they are.
 3. From `apps/mobile`, start Expo web on the port the API's CORS list allows, clearing Metro's
    cache so no earlier flag value is inlined: `npx expo start --web --port 3002 --clear`. Wait for
    `http://localhost:3002` to answer 200.
 4. From the repo root: `node scripts/demo/capture-mobile.mjs --store`
    (sandbox Chromium: prefix `CHROMIUM_PATH=/opt/pw-browsers/chromium`).
-   It signs in as the demo president — Host check-in needs an officer — captures the seven screens
+   It signs in as the demo president (the Attendance shot is an officer's view), captures the seven screens
    to `screenshots/store-raw/`, and frames them into `screenshots/app-store/` and
    `screenshots/google-play/`, `01-chat-home.png` … `07-directory.png` in each.
 

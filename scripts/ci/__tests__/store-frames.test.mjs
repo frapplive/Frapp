@@ -104,7 +104,7 @@ test("every lifted card lands inside its frame, and a card moved up to fit leave
         );
     }
   }
-  // The Play frame is short enough that the check-in card must move up, so the
+  // The Play frame is short enough that the attendance card must move up, so the
   // hole path is live there and not only on paper.
   const play = FRAME_LAYOUTS.find((l) => l.preset === GOOGLE_PLAY_PRESET);
   assert.ok(stripHtml(play, "/tmp/raw").includes('class="hole"'));

@@ -46,7 +46,7 @@
  * `docs/ops/deployment/mobile.md` § 6.4 and § 6.5.
  *
  * Env: MOBILE_URL (default http://localhost:3002), OUT_ROOT, CHROMIUM_PATH,
- *      DEMO_EMAIL, DEMO_PASSWORD, EVENT_ID, STORE=1
+ *      DEMO_EMAIL, DEMO_PASSWORD, EVENT_ID, STORE=1, STORE_TZ
  */
 import { chromium } from "playwright";
 import { mkdir, rm, readFile } from "node:fs/promises";
@@ -71,8 +71,14 @@ for (const [retired, env] of [["--app-store", "APP_STORE"], ["--google-play", "G
 const EMAIL = process.env.DEMO_EMAIL ?? LOCAL_DEMO_EMAIL;
 const PASSWORD = process.env.DEMO_PASSWORD ?? LOCAL_DEMO_PASSWORD;
 
-/** The zoned Chapter Meeting the demo seed marks up for check-in. */
-const EVENT_ID = process.env.EVENT_ID ?? `${demoIds(TEMPLATE_NAMESPACE).prefix}3000000000e1`;
+/**
+ * The demo seed's last posted Chapter Meeting (Sunday a week back), whose
+ * People tab has attendance marked: the officer's view the store set shows.
+ */
+const EVENT_ID = process.env.EVENT_ID ?? `${demoIds(TEMPLATE_NAMESPACE).prefix}3000000000f1`;
+
+/** The demo chapter's #general. */
+const GENERAL_ID = `${demoIds(TEMPLATE_NAMESPACE).prefix}4000000000b2`;
 
 
 /** iPhone 16 Pro logical size, in points. */
@@ -132,29 +138,49 @@ async function waitFor(page, label, read, timeoutMs = 30_000, arg) {
 const bodyText = () => document.body.innerText;
 
 /**
- * Chat home's channel list has loaded: the #general row, not a section header.
- * Which headers draw depends on how the seed files its channels (CHANNELS is
- * only the unfiled ones, #1684), while every chapter always has #general.
- * Runs in the page, so it is self-contained; the two waits that combine this
- * check with others restate the selector inline, because a function handed to
- * the page can't call this one.
+ * Chat's channel list has loaded: the #general row, not a section header.
+ * Which headers draw depends on how the seed files its channels, while every
+ * chapter always has #general. The new look labels a row with the channel's
+ * bare name, and an unread one as "name, N unread messages". Runs in the
+ * page, so it is self-contained; the waits that combine this check with
+ * others restate the selector inline.
  */
 const GENERAL_ROW_SHOWN = () =>
-  Boolean(document.querySelector('[aria-label^="#general"]'));
+  Boolean(document.querySelector('[aria-label="Channels"]')) &&
+  Boolean(document.querySelector('[aria-label="general"], [aria-label^="general, "]'));
 
 /**
- * The #general thread has drawn. Two things this must not be phrased as. Not
- * "the channel list has gone": React Navigation keeps the tab's index screen
- * mounted under the pushed thread, so the list stays in the DOM throughout.
- * And not `innerText.includes("Message")` for the composer: a placeholder is an
- * attribute, so it never appears in `innerText` and the wait could only time
- * out. The thread's own `#general` heading is drawn by this route alone (the
- * tab navigator's "Thread" header it used to wait for is gone, #2485).
+ * The #general thread has drawn: its message list, which only this route
+ * draws, holding at least one message row ("Name, time, text").
  */
 const GENERAL_THREAD_SHOWN = () =>
-  [...document.querySelectorAll('[role="heading"], h1')].some(
-    (heading) => heading.textContent === "#general",
-  ) && Boolean(document.querySelector('[placeholder^="Message"]'));
+  Boolean(document.querySelector('[aria-label="Messages in general"]')) &&
+  document.querySelectorAll('[aria-label*=" AM, "], [aria-label*=" PM, "]').length > 3;
+
+/**
+ * Chat opens the member's last channel over the list on launch (#7153), so
+ * a shot of the list itself steps back from it first.
+ */
+async function backToChannels(page) {
+  await page.waitForTimeout(1500);
+  const back = page.locator('[aria-label="Back to Channels"]').first();
+  if (await back.isVisible().catch(() => false)) {
+    await back.click();
+    await page.waitForTimeout(2000);
+  }
+}
+
+/**
+ * The "Signed in on this ..." card a fresh sign-in leaves in the first
+ * channel is the operator's session, not the product: dismiss it if shown.
+ */
+async function dismissSignedInCard(page) {
+  const dismiss = page.locator('[aria-label="Dismiss"]').first();
+  if (await dismiss.isVisible().catch(() => false)) {
+    await dismiss.click();
+    await page.waitForTimeout(800);
+  }
+}
 
 /**
  * The signed-in screens, in capture order.
@@ -167,52 +193,36 @@ const GENERAL_THREAD_SHOWN = () =>
 const APP_SCREENS = [
   {
     slug: "01-home-chat",
-    route: "/",
-    label: "s04 — Chat home (chapter channels, UP NEXT)",
+    route: "/chat",
+    label: "Chat — the chapter's channels and Up next",
+    act: backToChannels,
     ready: GENERAL_ROW_SHOWN,
   },
-  // There is no `02-ask-answer` shot since 2026-11-12. It photographed Ask
-  // answering from a hand-written table behind a build flag, both deleted when
-  // Ask got its real API. The seeded demo stack runs with AI off, so it has no
-  // Ask to shoot; the later slugs keep their numbers so existing sets line up.
+  // There is no `02-ask-answer` shot since 2026-11-12: the seeded demo stack
+  // runs with AI off, so it has no Ask to shoot. The later slugs keep their
+  // numbers so existing sets line up.
   {
     slug: "03-chat-thread",
-    route: "/",
-    label: "s05 — Chat thread, #general",
-    async act(page) {
-      await page.getByText("general", { exact: true }).first().click();
-      await page.waitForTimeout(2000);
-    },
+    route: `/channel?channel=${GENERAL_ID}`,
+    label: "Chat thread, #general",
+    act: dismissSignedInCard,
     ready: GENERAL_THREAD_SHOWN,
-    expectRoute: "/chat-thread",
-  },
-  {
-    slug: "04-host-check-in",
-    route: `/host-check-in?eventId=${EVENT_ID}`,
-    label: "s22 — Host check-in, rotating QR + manual override",
-    // "Rotates in 0:00" is the clamped floor of an expiring window, not a
-    // stopped clock: the token query polls every 10s and `formatCountdown`
-    // floors at zero in between. Hold out for ten seconds or more left on the
-    // clock — merely non-zero lands "0:02" about as often as not, which reads
-    // as a code caught mid-expiry rather than one an officer is projecting.
-    // The check asks for twelve: the shot is taken a second or so after it
-    // passes, and a check at "0:10" was saved as "0:09" (2026-09-22).
-    ready: () => /Rotates in 0:(1[2-9]|2\d)/.test(document.body.innerText),
   },
 ];
 
 /**
  * The store set: what the listing sells (`apps/mobile/store/README.md`
- * § Description), in the order a browser of the listing should meet it. Most
- * visitors judge a listing by its first three frames, so those carry the daily
- * loop: talk (Chat home), plan (Events), show up (Host check-in, the thing a
- * group chat can't do). The rest of the member's week follows. The slugs are
- * the framed files' names too, and `store-frames.mjs` keys its captions on
- * them. Every screen here ships in the store binary; there
- * is deliberately no Ask shot, because that binary has no Ask (#2259).
+ * § Description), in the order a browser of the listing should meet it, in
+ * the new look the app runs since the flip (#6460, 2026-12-17). Most visitors
+ * judge a listing by its first three frames, so those carry the daily loop:
+ * talk (Chat), plan (Calendar), show up (attendance at the meeting). The rest
+ * of the member's week follows. The slugs are the framed files' names too,
+ * and `store-frames.mjs` keys its captions on them. Every screen here ships
+ * in the store binary; there is deliberately no Ask shot, because production
+ * runs with AI off (#2259).
  *
- * No Dues shot either: dues and invoices were removed from the app on
- * 2026-12-14 (#7928).
+ * Rebuilt 2026-12-18 (#8191): the earlier set shot the old look's Events,
+ * Host check-in, Tasks and Study screens, which the new look doesn't have.
  *
  * Same shape as `APP_SCREENS`. `ready` gates on content that only arrives
  * once the screen's queries have landed, so no shot is of a skeleton or an
@@ -221,71 +231,60 @@ const APP_SCREENS = [
 const STORE_SCREENS = [
   {
     slug: "01-chat-home",
-    route: "/",
-    label: "Chat home — chapter channels, unread counts, UP NEXT",
-    // The #general row alone is the channels query (`GENERAL_ROW_SHOWN` says
-    // why not a section header); UP NEXT and the unread state come from
-    // separate queries (events/tasks, unread counts), so wait for both. An
-    // unread row draws no number since #4220 (white name and a pip), so the
-    // count is read from the row's spoken label ("#exec, 4 unread").
+    route: "/chat",
+    label: "Chat — channels, unread marks, Up next",
+    act: backToChannels,
+    // The channel rows are one query, Up next another, the unread marks a
+    // third: wait for all three.
     ready: () =>
-      Boolean(document.querySelector('[aria-label^="#general"]')) &&
-      document.body.innerText.includes("UP NEXT") &&
-      Boolean(document.querySelector('[aria-label$=" unread"]')),
+      Boolean(document.querySelector('[aria-label="Channels"]')) &&
+      Boolean(document.querySelector('[aria-label="Up next"]')) &&
+      Boolean(document.querySelector('[aria-label$=" unread messages"], [aria-label$=" unread message"]')),
   },
   {
-    slug: "02-events",
-    route: "/events",
-    label: "Events — upcoming, with points and the mandatory meeting",
+    slug: "02-calendar",
+    route: "/calendar",
+    label: "Calendar — the schedule, with tasks due",
     ready: () =>
       document.body.innerText.includes("Chapter Meeting") &&
-      document.body.innerText.includes("pts"),
+      document.body.innerText.includes("Due "),
   },
   {
-    slug: "03-host-check-in",
-    route: `/host-check-in?eventId=${EVENT_ID}`,
-    label: "Host check-in — rotating QR at the door (officer)",
-    // Same clock rule as the marketing shot: twelve seconds or more left,
-    // for the reason given there.
-    ready: () => /Rotates in 0:(1[2-9]|2\d)/.test(document.body.innerText),
+    slug: "03-attendance",
+    route: `/event?id=${EVENT_ID}&tab=people`,
+    label: "Attendance — the meeting's People tab (officer)",
+    ready: () =>
+      /\d+ here · \d+ excused/.test(document.body.innerText) &&
+      document.body.innerText.includes("Marked here"),
   },
   {
     slug: "04-chat-thread",
-    route: "/",
+    route: `/channel?channel=${GENERAL_ID}`,
     label: "Chat thread — #general",
-    async act(page) {
-      await page.getByText("general", { exact: true }).first().click();
-      await page.waitForTimeout(2000);
-    },
+    act: dismissSignedInCard,
     ready: GENERAL_THREAD_SHOWN,
-    expectRoute: "/chat-thread",
   },
   {
-    slug: "05-tasks",
-    route: "/tasks",
-    label: "Tasks — assigned tasks, semester points and house rank",
-    // A task row as well as the points card: the card lands on its own, and
-    // without a row the shot is the "You're all clear" empty state. The demo
-    // seed assigns roster #1, the account this signs in as, two open tasks.
-    // A row is read by its points pill: since rows open their task they are
-    // buttons on web, with no checkbox role or aria-checked (`task-row.tsx`).
+    slug: "05-resources",
+    route: "/resources",
+    label: "Resources — minutes and the chapter's documents",
     ready: () =>
-      /House rank\s*#\d+[\s\S]*\+\d+ pts/.test(document.body.innerText),
+      document.body.innerText.includes("Changed lately") &&
+      document.body.innerText.includes("Meeting Minutes"),
   },
   {
-    slug: "06-study",
-    route: "/study",
-    label: "Study hours — zones, this week, recent sessions",
-    ready: () => document.body.innerText.includes("RECENT SESSIONS"),
+    slug: "06-profile",
+    route: "/profile",
+    label: "Profile — points and service hours",
+    ready: () =>
+      document.body.innerText.includes("Points") &&
+      document.body.innerText.includes("Service hours"),
   },
   {
     slug: "07-directory",
     route: "/directory",
-    // Not "actives and alumni": the Actives chip lists every member, alumni
-    // included, so the screen does not yet make the split its chips name.
     label: "Directory — the chapter's members, searchable by name",
-    ready: () =>
-      Boolean(document.querySelector('[aria-label^="View "][role="button"]')),
+    ready: () => document.body.innerText.includes("Graduates"),
   },
 ];
 
@@ -325,13 +324,14 @@ async function signIn(page) {
     waitUntil: "domcontentloaded",
     timeout: 120_000,
   });
-  // s01 keeps the password form behind "Continue with email" (#3349).
+  // The new look keeps the password form behind "Have a password?"
+  // (`SIGN_IN_WORDS`, `frapp/onboarding/join/sign-in-ways.tsx`).
   await waitFor(page, "sign-in screen", () =>
-    document.body.innerText.includes("Continue with email"),
-  );
-  await page.getByText("Continue with email", { exact: true }).click();
+    document.body.innerText.includes("Have a password?"),
+  60_000);
+  await page.getByText("Have a password?", { exact: true }).first().click();
   await waitFor(page, "sign-in form", () =>
-    document.body.innerText.includes("Sign in with email"),
+    Boolean(document.querySelector('input[type="password"]')),
   );
 
   await page
@@ -341,26 +341,32 @@ async function signIn(page) {
   await page.locator('input[type="password"]').first().fill(PASSWORD);
   await page.getByText("Sign in", { exact: true }).last().click();
 
-  // A loaded channel row is the first thing that proves the whole chain
-  // worked: session persisted, token mirrored, API accepted the Bearer.
   // A seeded login has accepted no Terms (#2302), so the auth gate may ask
-  // first, on /terms; agree for it and carry on to the home the shots are of.
+  // first; a returning account is shown Welcome back once. Both are passed
+  // through to the chapter, which is what the shots are of.
+  const atChapter = () =>
+    location.pathname === "/welcome-back" ||
+    Boolean(document.querySelector('[aria-label="Channels"]'));
   await waitFor(
     page,
-    "signed-in home or the Terms prompt (is EXPO_PUBLIC_WEB_SECURE_STORE=1 set?)",
-    (prompt) =>
-      Boolean(document.querySelector('[aria-label^="#general"]')) ||
-      document.body.innerText.includes(prompt),
+    "signed-in app or the Terms prompt (is EXPO_PUBLIC_WEB_SECURE_STORE=1 set?)",
+    (prompt) => {
+      const chapter =
+        location.pathname === "/welcome-back" ||
+        Boolean(document.querySelector('[aria-label="Channels"]'));
+      return chapter || document.body.innerText.includes(prompt);
+    },
     60_000,
     TERMS_PROMPT_TITLE,
   );
   await agreeToTermsIfAsked(page);
-  await waitFor(
-    page,
-    "signed-in home",
-    GENERAL_ROW_SHOWN,
-    60_000,
-  );
+  await waitFor(page, "signed-in app", atChapter, 60_000);
+  if (new URL(page.url()).pathname === "/welcome-back") {
+    await page.getByText("Continue", { exact: true }).last().click();
+  }
+  await waitFor(page, "chapter's channels", () =>
+    Boolean(document.querySelector('[aria-label="Channels"]')),
+  60_000);
 }
 
 /**
@@ -474,8 +480,10 @@ async function captureRunningApp(
  * Chat and study times are minutes before the seed ran, so a seed in the small
  * hours stamps the thread "3:00 AM". Seed and shoot after this UTC hour, on
  * the same UTC day. The run can only see its own clock, not the seed's.
+ * `STORE_TZ` renders in another zone instead (for a seed made in the
+ * evening, America/New_York); the events then read at that zone's hour.
  */
-const STORE_TIMEZONE = "UTC";
+const STORE_TIMEZONE = process.env.STORE_TZ ?? "UTC";
 const STORE_FROM_HOUR_UTC = 13;
 
 async function captureStoreSet(browser) {
