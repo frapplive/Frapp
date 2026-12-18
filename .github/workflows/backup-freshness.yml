@@ -1,0 +1,73 @@
+name: Backup freshness
+
+# Daily watch: each of Nightly Backup's (`db-backup.yml`) four jobs must keep
+# succeeding. Those jobs are the only copies of `frapp-prod` and
+# `frapp-staging` (Postgres and Storage) outside Supabase, and nothing inside
+# that workflow fails closed if a job stops, skips, hangs or ages out.
+# `frapp-staging` holds the owner's real chapter, so its watches are P1 like
+# production's.
+#
+# One job per backup job, each with its own alert issue, so a recovered
+# staging backup never closes production's alert. What each watch judges and
+# says lives in `scripts/ci/production-backup-freshness.mjs` (`WATCHES`), with
+# the rules in `scripts/ci/lib/backup-job-freshness.mjs`. Do not change
+# `db-backup.yml` to make this green.
+#
+# 14:15 UTC: Google Cloud Scheduler starts the backup at 06:30
+# (scripts/gcp/backup-trigger.sh), so this normally judges that night's run.
+# On a night it lands first it judges the previous one, and a missed night
+# still alerts the next day, once the last success passes 36 hours.
+#
+# Names no GitHub environment: a schedule job naming `production` suspends on
+# ADR-19's reviewer gate (#1435), and `staging` would hand it secrets it never
+# uses. GITHUB_TOKEN only; a PAT here could only be a repository secret
+# (#2518). Not a required PR check.
+
+on:
+  schedule:
+    # GitHub disables scheduled triggers after 60 days with no repository
+    # activity, which would read like a healthy backup. Re-enable from the
+    # Actions tab. docs/ci-cd/agent-infra.md § Scheduled conformance.
+    - cron: "15 14 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-freshness
+  cancel-in-progress: false
+
+jobs:
+  freshness:
+    name: freshness (${{ matrix.watch }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        watch: [dump, storage, staging-dump, staging-storage]
+    permissions:
+      contents: read
+      # List Nightly Backup runs and jobs.
+      actions: read
+      # The alert issue.
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: ./.github/actions/node-setup
+        with:
+          install: none
+
+      - name: Assert the backup job is fresh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          BACKUP_WATCH: ${{ matrix.watch }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/ci/production-backup-freshness.mjs
