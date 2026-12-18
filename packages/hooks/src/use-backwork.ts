@@ -705,6 +705,30 @@ export function useDeleteProfessor() {
   });
 }
 
+/**
+ * Deletes a course's entry: its name and nicknames (`DELETE
+ * /v1/backwork/courses/{id}`, `backwork:admin`). Its files keep their
+ * department and number, so the course still lists them, unnamed.
+ */
+export function useDeleteBackworkCourse() {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: ["backwork", "delete-course"],
+    mutationFn: async (id: string) => {
+      const { data, error } = await client.DELETE(
+        "/v1/backwork/courses/{id}",
+        { params: { path: { id } } },
+      );
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["backwork", "courses"] });
+    },
+  });
+}
+
 /** Reassigns every resource tagged `id` to `targetId`, then deletes `id`. */
 export function useMergeProfessors() {
   const client = useFrappClient();
