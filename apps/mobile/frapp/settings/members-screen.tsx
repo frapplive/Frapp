@@ -215,7 +215,12 @@ function JoinLinkRow() {
         trailing={opens}
         onOpen={() => setOpen(true)}
       />
-      <Sheet open={open} onClose={() => setOpen(false)} title={WORDS.joinLink}>
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title={WORDS.joinLink}
+        info
+      >
         {link.on === null ? (
           link.read.isError ? (
             <ErrorCard

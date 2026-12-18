@@ -89,8 +89,11 @@ export const MESSAGE_WORDS = {
   notSent: "Not sent",
   retry: "Retry",
   discard: "Delete",
-  /** A reply whose message isn't in what is loaded. */
-  originalNotLoaded: "Original message not loaded",
+  /**
+   * A reply's quote of a message further back than what is loaded (#8205):
+   * a press reads back for it, so it names the message, never the load.
+   */
+  earlierMessage: "Earlier message",
   /** The reply count under a message that started a thread (R6Chat). */
   replies: (count: number) => (count === 1 ? "1 reply" : `${count} replies`),
   /** "Last reply at 7:31 PM", beside the count. */
@@ -106,8 +109,14 @@ export const MESSAGE_WORDS = {
     `${count} reacted with ${emoji} in the imported archive`,
   /** After a message's words, where it is pinned (#2872). */
   pinned: "Pinned",
-  /** A reply's quote, for a screen reader: "Replying to Sam: see you at 7". */
-  replyingTo: (name: string, words: string) => `Replying to ${name}: ${words}`,
+  /**
+   * A reply's quote, for a screen reader: "Replying to Sam: see you at 7",
+   * or "Replying to: Earlier message" where it names no one.
+   */
+  replyingTo: (name: string | null, words: string) =>
+    name ? `Replying to ${name}: ${words}` : `Replying to: ${words}`,
+  /** A reply's quote as a control (#8205): it goes to the message it answers. */
+  goToOriginal: "Go to the original message",
   /** The row's action that opens its sender's page (#3726). */
   openProfileAction: "Open profile",
   /** A sender's face, which opens their profile (#3726). */

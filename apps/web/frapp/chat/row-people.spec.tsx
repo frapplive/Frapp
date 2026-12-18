@@ -91,7 +91,7 @@ describe("a row's people on web", () => {
     expect(people().authorOf(row({ sender_id: "gone" })).profileId).toBeNull();
   });
 
-  it("shows a renamed parent author's new name in quoteFor", () => {
+  it("names a renamed author anew, as a reply's quote of them reads it (#8205)", () => {
     const parent = row({ sender_id: "u1", content: "bring chairs" });
     const hook = renderHook(() =>
       useRowPeople({
@@ -101,17 +101,11 @@ describe("a row's people on web", () => {
         viewerId: "u2",
       }),
     );
-    expect(hook.result.current.quoteFor(parent)).toEqual({
-      name: "Maya Kim",
-      text: "bring chairs",
-    });
+    expect(hook.result.current.authorOf(parent).name).toBe("Maya Kim");
 
     displayNames.nameFor = (id: string) => (id === "u1" ? "Maya Park" : null);
     hook.rerender();
-    expect(hook.result.current.quoteFor(parent)).toEqual({
-      name: "Maya Park",
-      text: "bring chairs",
-    });
+    expect(hook.result.current.authorOf(parent).name).toBe("Maya Park");
     displayNames.nameFor = (id: string) => (id === "u1" ? "Maya Kim" : null);
   });
 });

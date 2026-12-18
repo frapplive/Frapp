@@ -333,6 +333,9 @@ const LAYOUT_SIZES = new Set([
   "toast",
   "listPane",
   "boardColumn",
+  "officeColumn",
+  "classColumn",
+  "yearColumn",
   "sidePane",
   "pickerList",
 ]);

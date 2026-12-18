@@ -751,6 +751,31 @@ describe("the composer", () => {
     expect(onCancelTarget).toHaveBeenCalledOnce();
   });
 
+  it("a reply's strip draws its author as their quote will: small face, role colour (#8205)", () => {
+    render(
+      <Harness
+        target={{
+          kind: "reply",
+          messageId: "m1",
+          name: "Elias Brandt",
+          text: "bring chairs",
+          author: {
+            src: null,
+            tint: { fill: "#4a1f2e", text: "#f0739a" },
+            roleColor: "#f0739a",
+          },
+        }}
+      />,
+    );
+    const line = screen.getByText(COMPOSER_WORDS.replyingTo, { exact: false });
+    expect(line.querySelector('[class~="fr:size-face-tiny"]')).not.toBeNull();
+    expect(screen.getByText("Elias Brandt").closest("span[style]")).toHaveStyle(
+      {
+        color: "#f0739a",
+      },
+    );
+  });
+
   it("editing fills the box with the message, saves with the check, and leaves the draft alone", async () => {
     const user = userEvent.setup();
     const onSaveEdit = vi.fn(async () => undefined);

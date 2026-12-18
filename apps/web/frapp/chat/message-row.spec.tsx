@@ -18,6 +18,8 @@ import {
   type ChannelMeetingEvent,
 } from "@repo/hooks/channel-meeting";
 import { resetChatHintsForTest, seedChatHintForTest } from "@repo/hooks";
+import { REPLY_QUOTE_STATES } from "@repo/hooks/reply-quote-states";
+import type { ReplyQuote, ReplyQuotes } from "@repo/hooks/reply-quotes";
 import { CHAT_PICKER_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { resetEmojiChoicesForTests } from "./emoji-choices";
 import { MessageRow, type RowKit } from "./message-row";
@@ -97,13 +99,17 @@ function message(overrides: Partial<ChatMessage> = {}): ChatMessage {
   } as ChatMessage;
 }
 
+/** One quote for every reply the rows draw (`useReplyQuotes`' store). */
+function quotesOf(quote: ReplyQuote): ReplyQuotes {
+  return { get: () => quote, subscribe: () => () => undefined };
+}
+
 function draw(
   entry: ChatMessage,
   overrides: Partial<RowKit> = {},
   rowProps: Partial<
     Pick<
       ComponentProps<typeof MessageRow>,
-      | "replyParent"
       | "receipt"
       | "albumOffer"
       | "agendaPending"
@@ -348,13 +354,14 @@ describe("emoji in people's names (#6796)", () => {
   });
 
   it("draw the name in a reply's quote line in Noto", () => {
-    draw(
-      message({ reply_to_id: "m0" }),
-      {
-        quoteFor: () => ({ name: SAM, text: "see you there" }),
-      },
-      { replyParent: message({ id: "m0" }) },
-    );
+    draw(message({ reply_to_id: "m0" }), {
+      quotes: quotesOf({
+        author: { name: SAM, src: null, tint: null, roleColor: null },
+        text: "see you there",
+        quiet: false,
+        opens: true,
+      }),
+    });
     const quote = screen.getByRole("button", { name: /see you there/ });
     expect(quote).toHaveTextContent(SAM);
     expect(emojiSources(quote)).toEqual([notoPath("🏈")]);
@@ -1323,5 +1330,79 @@ describe("old cached rows and lazy menus", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("a reply's quote, in every state both apps draw (#8205)", () => {
+  const quoteOf = () =>
+    document.querySelector<HTMLElement>('[data-slot="reply-quote"]');
+
+  for (const density of ["cozy", "compact", "bubbles"] as const) {
+    for (const state of REPLY_QUOTE_STATES) {
+      it(`${density}: ${state.name}`, async () => {
+        const jumpTo = vi.fn();
+        draw(message({ id: "m1", reply_to_id: "m0" }), {
+          density,
+          jumpTo,
+          quotes: quotesOf(state.quote),
+        });
+        const quote = quoteOf();
+        expect(quote).not.toBeNull();
+        expect(quote).toHaveTextContent(state.shows.text);
+        const name = quote?.querySelector('[data-slot="quote-name"]');
+        expect(name?.textContent ?? null).toBe(state.shows.name);
+        // Named: their role's colour and their small face; unnamed: neither.
+        expect((name as HTMLElement | null)?.style.color ?? null).toBe(
+          state.quote.author?.roleColor ? "rgb(240, 115, 154)" : null,
+        );
+        expect(!!quote?.querySelector(`[class~="fr:size-face-tiny"]`)).toBe(
+          state.shows.name !== null,
+        );
+        const words = quote?.querySelector('[data-slot="quote-words"]');
+        expect(words?.className.includes("fr:italic")).toBe(state.quiet);
+        // Cozy and Compact join the quote to the row with a line; Bubbles
+        // draws it as a bubble of its own.
+        expect(!!quote?.querySelector('[data-slot="reply-line"]')).toBe(
+          density !== "bubbles",
+        );
+        const button = within(quote!).queryByRole("button");
+        if (state.opens) {
+          expect(button).toHaveAccessibleName(
+            `${MESSAGE_WORDS.replyingTo(state.shows.name, state.shows.text)}. ${MESSAGE_WORDS.goToOriginal}`,
+          );
+          await userEvent.click(button!);
+          expect(jumpTo).toHaveBeenCalledWith("m0");
+        } else {
+          expect(button).toBeNull();
+        }
+      });
+    }
+  }
+
+  it("sits over the face in Cozy, its line rising from the face's centre", () => {
+    draw(message({ reply_to_id: "m0" }), {
+      quotes: quotesOf(REPLY_QUOTE_STATES[0]!.quote),
+    });
+    const quote = quoteOf()!;
+    const face = document.querySelector('[data-slot="row-face"]')!;
+    // The quote comes first, then the row with the face under it.
+    expect(
+      quote.compareDocumentPosition(face) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const line = quote.querySelector<HTMLElement>('[data-slot="reply-line"]')!;
+    expect(line.style.left).toBe("19px");
+    expect(quote.style.paddingLeft).toBe("54px");
+  });
+
+  it("draws no quote over a deleted reply", () => {
+    draw(message({ reply_to_id: "m0", is_deleted: true }), {
+      quotes: quotesOf(REPLY_QUOTE_STATES[0]!.quote),
+    });
+    expect(quoteOf()).toBeNull();
+  });
+
+  it("draws no quote where the list holds none, as a thread's replies", () => {
+    draw(message({ reply_to_id: "m0" }));
+    expect(quoteOf()).toBeNull();
   });
 });

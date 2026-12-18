@@ -20,29 +20,6 @@ import { resolveAuthorLabel } from "./display-names";
 
 type NameFor = (userId: string) => string | null;
 
-/** A reply's quote: who wrote the message it answers, and its words. */
-export type ReplyQuote = { name: string; text: string };
-
-/**
- * A reply's quote of the message it answers: who wrote it, and its words as
- * the block list leaves them (`hiddenQuoteText`; a forwarded copy inside it
- * is masked as its own card is, `withForwardedMasked`), so a quote never
- * shows what the original's row hides.
- */
-export function replyQuote(
-  parent: ChatMessage,
-  nameFor: NameFor,
-  blockState: BlockState,
-  viewerId: string | null,
-): ReplyQuote {
-  return {
-    name: resolveAuthorLabel(parent, nameFor, null),
-    text:
-      hiddenQuoteText(parent, blockState, viewerId) ??
-      replyPreviewText(withForwardedMasked(parent, blockState, viewerId)),
-  };
-}
-
 /** What a forwarded copy's card names beyond the copy itself (#4864). */
 export type ForwardedFacts = {
   /**

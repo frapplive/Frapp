@@ -15,6 +15,7 @@ import {
   motion,
   opacity,
   radius,
+  replyAnatomy,
   scrollbar,
   shadow,
   size,
@@ -71,7 +72,10 @@ function section(title: string, lines: readonly Line[]): string {
 }
 
 /** Every theme variable, in the order the file lists them. */
-export function frappThemeVars(): readonly (readonly [string, readonly Line[]])[] {
+export function frappThemeVars(): readonly (readonly [
+  string,
+  readonly Line[],
+])[] {
   return [
     [
       "Colour",
@@ -135,7 +139,9 @@ export function frappThemeVars(): readonly (readonly [string, readonly Line[]])[
       "Space: the closed scale",
       Object.entries(space)
         .sort(([a], [b]) => Number(a) - Number(b))
-        .map(([key, value]) => [`--spacing-${tokenName(key)}`, px(value)] as const),
+        .map(
+          ([key, value]) => [`--spacing-${tokenName(key)}`, px(value)] as const,
+        ),
     ],
     [
       "Sizes with a job",
@@ -188,6 +194,13 @@ export function frappThemeVars(): readonly (readonly [string, readonly Line[]])[
       ),
     ],
     [
+      "A reply's quote (#8205): the phone reads the same values",
+      (["gap", "line", "below", "reach", "bubbleX", "bubbleY"] as const).map(
+        (key) =>
+          [`--spacing-reply-${tokenName(key)}`, px(replyAnatomy[key])] as const,
+      ),
+    ],
+    [
       "Radius",
       Object.entries(radius).map(
         ([key, value]) => [`--radius-${tokenName(key)}`, px(value)] as const,
@@ -208,7 +221,8 @@ export function frappThemeVars(): readonly (readonly [string, readonly Line[]])[
         ] as const,
         ["--font-mono", monoFontFamily] as const,
         ...Object.entries(fontWeight).map(
-          ([key, value]) => [`--font-weight-${tokenName(key)}`, String(value)] as const,
+          ([key, value]) =>
+            [`--font-weight-${tokenName(key)}`, String(value)] as const,
         ),
         ...Object.entries(type).flatMap(([key, role]) => {
           const name = `--text-${tokenName(key)}`;
@@ -234,13 +248,15 @@ export function frappThemeVars(): readonly (readonly [string, readonly Line[]])[
     [
       "Layers",
       Object.entries(layer).map(
-        ([key, value]) => [`--z-index-${tokenName(key)}`, String(value)] as const,
+        ([key, value]) =>
+          [`--z-index-${tokenName(key)}`, String(value)] as const,
       ),
     ],
     [
       "Opacity",
       Object.entries(opacity).map(
-        ([key, value]) => [`--opacity-${tokenName(key)}`, String(value)] as const,
+        ([key, value]) =>
+          [`--opacity-${tokenName(key)}`, String(value)] as const,
       ),
     ],
     [
@@ -248,13 +264,22 @@ export function frappThemeVars(): readonly (readonly [string, readonly Line[]])[
       [
         ...Object.entries(motion).map(
           ([key, value]) =>
-            [`--transition-duration-${tokenName(key)}`, `${value.duration}ms`] as const,
+            [
+              `--transition-duration-${tokenName(key)}`,
+              `${value.duration}ms`,
+            ] as const,
         ),
         ...Object.entries(curve).map(
           ([key, value]) =>
-            [`--ease-${tokenName(key)}`, `cubic-bezier(${value.join(", ")})`] as const,
+            [
+              `--ease-${tokenName(key)}`,
+              `cubic-bezier(${value.join(", ")})`,
+            ] as const,
         ),
-        ["--default-transition-duration", `${motion.micro.duration}ms`] as const,
+        [
+          "--default-transition-duration",
+          `${motion.micro.duration}ms`,
+        ] as const,
         [
           "--default-transition-timing-function",
           `cubic-bezier(${curve[motion.micro.curve].join(", ")})`,
@@ -294,7 +319,10 @@ export function renderFrappBase(): string {
     "  /* The page is dark: what the browser draws itself (a check, a picker's\n" +
       "   * popup, autofill, a spinner, a scroll bar it still owns) draws dark.\n" +
       "   * A tap on the phone's browser lights nothing; the control answers. */",
-    rule(":root", ["color-scheme: dark", "-webkit-tap-highlight-color: transparent"]),
+    rule(":root", [
+      "color-scheme: dark",
+      "-webkit-tap-highlight-color: transparent",
+    ]),
     "  /* The window doesn't bounce or glow past its top and bottom (macOS,\n" +
       "   * Android, the desktop app). Only the vertical axis: the trackpad's\n" +
       "   * sideways swipe still goes back and forward. */",
@@ -331,7 +359,10 @@ export function renderFrappBase(): string {
     ),
     "  /* A number field has no spinner and a search field no cancel cross:\n" +
       "   * the new tree's SearchField draws its own X. */",
-    rule('input[type="number"]', ["-moz-appearance: textfield", "appearance: textfield"]),
+    rule('input[type="number"]', [
+      "-moz-appearance: textfield",
+      "appearance: textfield",
+    ]),
     rule(
       'input[type="number"]::-webkit-inner-spin-button,\n  input[type="number"]::-webkit-outer-spin-button,\n  input[type="search"]::-webkit-search-cancel-button,\n  input[type="search"]::-webkit-search-decoration',
       ["-webkit-appearance: none", "appearance: none", "margin: 0"],
@@ -379,11 +410,14 @@ export function renderFrappBase(): string {
       `height: ${px(scrollbar.width)}`,
       "background-color: transparent",
     ]),
-    rule(
-      "*::-webkit-scrollbar-track,\n  *::-webkit-scrollbar-corner",
-      ["background-color: transparent"],
-    ),
-    rule("*::-webkit-scrollbar-button", ["display: none", "width: 0", "height: 0"]),
+    rule("*::-webkit-scrollbar-track,\n  *::-webkit-scrollbar-corner", [
+      "background-color: transparent",
+    ]),
+    rule("*::-webkit-scrollbar-button", [
+      "display: none",
+      "width: 0",
+      "height: 0",
+    ]),
     rule("*::-webkit-scrollbar-thumb", [
       "background-color: transparent",
       "background-clip: padding-box",

@@ -35,6 +35,7 @@ export function ResourceDetails({
       onClose={onClose}
       title={doc?.title ?? RESOURCES_WORDS.details}
       height="fit"
+      info
     >
       <View style={styles.lines}>
         {lines.map((line) => (

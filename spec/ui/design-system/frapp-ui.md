@@ -212,6 +212,7 @@ The badge is decorative: the row says the kind in words.
 The boards draw every tile neutral, so the legacy hues in `NOTIFICATION_TILE_HUE` are not drawn.
 It draws a photo, else the person's initials on their own tint, else a thing's symbol.
 With neither a name nor a picture it draws the bare shape, never a made-up identity (P2.4).
+At `tiny` (16, `faceTiny`), the size a reply's quote and the composer's reply strip draw beside a name (#8205), it draws the photo or the tint without initials, which can't be read that small; the name beside it says who.
 A person who is not around is away (#6680): `away` takes the shared word (`awayWordFor`: Idle, Do Not Disturb, Invisible or Offline; Online and presence not yet loaded are not away).
 Their fill and photo fade at `opacity.away`, their initials stay at full strength so they still read at 4.5:1 on every surface a face sits on (the contrast list measures each), and the word joins the name a screen reader hears ("Maya Kim, Idle").
 No board draws another member's away face, so the fade is ours. Your own row at the foot of the sidebar keeps a full-strength face with your status in a word under your name, as R10MenuB and R9bStatus draw it (away, the word comes before your own line: "Idle · At practice"); only the collapsed rail, which has no room for the word, dims your face. Both forms put the word in the button's name ("Jordan Hale, Idle, your menu"), since a button's name replaces what is inside it.
@@ -542,7 +543,7 @@ It fits what is in it, up to 85% of the screen. `height="short"` stands it at 37
 
 `Sheet` draws the three parts every sheet shares, so no sheet lays them out by hand (#8192, the concept "Phone sheets: before and after"):
 
-- **The head**: the centred grabber and the `title`, in the one title style, with an optional `meta` line under it. A drag anywhere on the head pulls the sheet, and a drag that closes it lets it go from where the finger left it. A sheet that is not a form (a pick, a thing's details, What's new) has Done beside the title, as a way out that needs no drag; a form has none. A sheet headed by its own thing (a member, a file, the plus) passes `label` for a screen reader instead.
+- **The head**: the centred grabber and the `title`, in the one title style, with an optional `meta` line under it. A drag anywhere on the head pulls the sheet, and a drag that closes it lets it go from where the finger left it. A pick sheet has Done beside the title. A sheet that only shows something (a thing's details, What's new, who reacted) has a round glass X there instead (`info`; Paul, 2026-12-17: "Instead of done on info sheets, just show a glass x"). A form has neither. A sheet headed by its own thing (a member, a file, the plus) passes `label` for a screen reader instead.
 - **The body**, which scrolls, at the sheet's one 14 pt edge: a field, a line of words, a `Group`, a `SectionHeader` and an `ErrorCard` all start under the title, the last three adding no inset of their own inside it. `edge="flush"` is for rows that reach the sheet's sides and carry the inset inside themselves (a menu's, a picker's, a grid).
 - **The foot**: a form's `commit`, one centred main pill with its quiet `options` beside it, as the action bar draws a screen's. It stays outside the scroll and above the keyboard.
 

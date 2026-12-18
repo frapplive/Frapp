@@ -57,6 +57,14 @@ export const color = {
   /** The edge of a floating layer or a picture. */
   lineStrong: "rgba(255, 255, 255, 0.16)",
   /**
+   * The line from a reply's face up to the quote of what it answers
+   * (`replyAnatomy`, #8205): a step over `lineStrong`, so it still reads over
+   * a conversation's background.
+   */
+  replyLine: "rgba(255, 255, 255, 0.24)",
+  /** The faint bubble a reply's quote sits in, in Bubbles (#8205). */
+  replyFill: "rgba(255, 255, 255, 0.05)",
+  /**
    * The resting edge of a text field, a search field, a picker or the
    * composer. Brighter than the boards' `.fld` (white at .18) so a field at
    * rest clears 3:1 against every surface it sits on (#6684).
@@ -553,6 +561,8 @@ export const size = {
   iconLarge: 24,
 
   /** A face (a person's or a thing's picture), from a stack to a message. */
+  /** In a reply's quote, before the name (#8205): the photo or tint, no letters. */
+  faceTiny: 16,
   faceSmall: 24,
   face: 28,
   faceMedium: 36,
@@ -636,6 +646,14 @@ export const size = {
    */
   dayColumn: 176,
   timeColumn: 72,
+  /**
+   * The Directory's columns on a wide list (Paul picked columns, 12-17):
+   * the office, the pledge class (an alumnus's city), and the graduation
+   * year. The name takes what's left.
+   */
+  officeColumn: 208,
+  classColumn: 144,
+  yearColumn: 96,
   /** The event type's colour down an event row's edge, and a month chip's. */
   rail: 3,
   /** One day of web's Month (R2Month), at its shortest. */
@@ -1027,6 +1045,52 @@ export const composerAnatomy = {
   sendCorner: keyof typeof radius;
   send: Record<string, ColorToken>;
 };
+
+/**
+ * A reply's quote of the message it answers (#8205; Paul, 2026-12-17, after
+ * Discord's and Frapp's own before the new look): one line over the reply,
+ * the original author's tiny face, their name and the words, with a line
+ * from the reply's face (Compact: from the words' edge) up into it. In
+ * Bubbles the quote is a faint bubble of its own over the reply's. Web's and
+ * the phone's rows read these, and `replyElbow` places the line.
+ */
+export const replyAnatomy = {
+  /** The original author's face, before their name. */
+  face: size.faceTiny,
+  /** Between the face, the name and the words. */
+  gap: space[1.5],
+  /** The quote's line, as tall as an `icon` so the face sits centred in it. */
+  line: size.icon,
+  /** From the quote's line to the row it sits over. */
+  below: space[0.5],
+  /** The line's stroke, and its one rounded corner. */
+  stroke: 2,
+  corner: radius.mark,
+  /** Between the line's end and the quote's face. */
+  reach: space[1],
+  /** Compact's run from the words' edge, where the line drops, to the quote. */
+  run: space[4],
+  /** Bubbles' quote bubble: its corner and its inset across and down. */
+  bubbleCorner: radius.group,
+  bubbleX: space[2.5],
+  bubbleY: space[0.5],
+} as const;
+
+/**
+ * Where a reply's line sits (`replyAnatomy`), from `from`, the x its upright
+ * drops from (the centre of the face, or the words' edge in Compact), to
+ * `to`, the x the quote starts at, both measured from the row's content.
+ * The upright runs from the quote's middle down to the row under it.
+ */
+export function replyElbow(from: number, to: number) {
+  const left = from - replyAnatomy.stroke / 2;
+  return {
+    left,
+    top: replyAnatomy.line / 2,
+    width: to - replyAnatomy.reach - left,
+    height: replyAnatomy.line / 2 + replyAnatomy.below,
+  };
+}
 
 /* -------------------------------------------------------------------------- */
 /* Elevation, layers, opacity                                                  */
