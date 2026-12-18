@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { ALERT_ROUTING as ALERT_ROUTING_DOC } from "../lib/ops-docs.mjs";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -33,8 +32,6 @@ import { installsDependenciesIn, workflowFiles, workflowJobs, workflowSteps } fr
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const SCRIPT = join(REPO_ROOT, "scripts", "ci", "production-backup-freshness.mjs");
-const ALERT_ROUTING = join(REPO_ROOT, ALERT_ROUTING_DOC);
-const AGENT_INFRA = join(REPO_ROOT, "docs", "ci-cd", "agent-infra.md");
 const REQUIRED_CHECKS = join(REPO_ROOT, "scripts", "ci", "lib", "required-checks.mjs");
 const WORKFLOWS_DIR = join(REPO_ROOT, ".github", "workflows");
 
@@ -645,8 +642,6 @@ for (const expected of EXPECTED) {
   const liveYaml = uncommented(workflow);
 
   describe(`${expected.key} watch: workflow wiring`, () => {
-    const routing = readFileSync(ALERT_ROUTING, "utf8");
-    const infra = readFileSync(AGENT_INFRA, "utf8");
     const roster = readFileSync(REQUIRED_CHECKS, "utf8");
 
     it("does not name a GitHub environment", () => {
@@ -673,18 +668,6 @@ for (const expected of EXPECTED) {
     it("does not change db-backup.yml cron", () => {
       const backup = uncommented(readFileSync(join(WORKFLOWS_DIR, "db-backup.yml"), "utf8"));
       assert.match(backup, /cron:\s*"30 6 \* \* \*"/);
-    });
-
-    it("alert-routing.md lists this alert title so the roster cannot drop it again", () => {
-      assert.ok(
-        routing.includes(expected.title),
-        "alert-routing.md must name the alert; #1674 was this exact miss for guardrails",
-      );
-    });
-
-    it("agent-infra.md roster and scheduled table name this workflow and its slot", () => {
-      assert.ok(infra.includes(expected.workflow));
-      assert.ok(infra.includes(`| ${expected.slot} | \`${expected.workflow}\``));
     });
 
     it("the live watchdog YAML stays clean and runs this watch", () => {

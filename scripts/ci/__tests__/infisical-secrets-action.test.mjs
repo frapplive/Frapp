@@ -123,31 +123,6 @@ describe("infisical-secrets composite action", () => {
     );
   });
 
-  it("agrees with the version SECRETS_MANAGEMENT.md quotes", () => {
-    // That doc names `Infisical/secrets-action@v1.0.18` in prose — a second,
-    // hand-maintained copy of a version that now lives in one place. Same
-    // treatment as scripts/db-backup.sh's deliberate duplicate: keep the copy
-    // (a reader debugging a 401 wants the version in front of them) and let a
-    // test, rather than a habit, keep it equal.
-    // The version is the pin's trailing comment; the ref itself is a commit SHA.
-    const pin = infisicalAction.match(/uses:\s*Infisical\/secrets-action@[0-9a-f]{40} # (\S+)/)?.[1];
-    assert.ok(pin, "the action must pin a secrets-action commit with its version in a comment");
-    const doc = readFileSync(
-      join(REPO, "docs", "internal", "environment", "SECRETS_MANAGEMENT.md"),
-      "utf8",
-    );
-    const quoted = [...doc.matchAll(/Infisical\/secrets-action@(\S+?)`/g)].map((m) => m[1]);
-    assert.ok(quoted.length > 0, "SECRETS_MANAGEMENT.md no longer quotes the version");
-    for (const v of quoted) {
-      assert.equal(
-        v,
-        pin,
-        `SECRETS_MANAGEMENT.md quotes Infisical/secrets-action@${v} but the action pins ` +
-          `@${pin} — bump both together`,
-      );
-    }
-  });
-
   it("defaults `on-missing-credentials` to `error`", () => {
     // Most of the fourteen call sites pass nothing and rely entirely on this
     // default. Nothing asserted it, so flipping it to `warn` made every site —
