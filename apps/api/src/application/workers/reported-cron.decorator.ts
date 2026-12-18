@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { Cron, type CronOptions } from '@nestjs/schedule';
+import { movedToProduction } from '#domain/utils/deployment-environment';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 
 /**
@@ -21,6 +22,11 @@ import { reportCaughtFailure } from '../../infrastructure/observability/report-c
  * then resolves, so the scheduler logs nothing more. A handler's own catches
  * still come first: this is the seam for what they miss, and for the next
  * handler that has none.
+ *
+ * On a staging whose chapter moved to production (`movedToProduction`), every
+ * tick is skipped before the handler runs: reminders, sweeps and workers
+ * would otherwise keep writing to, and messaging members from, the copy they
+ * no longer use. Checked per tick, so the switch needs no second home.
  */
 export function ReportedCron(
   cronTime: Parameters<typeof Cron>[0],
@@ -40,6 +46,7 @@ export function ReportedCron(
     const logger = new Logger(owner);
 
     const reported = async function (this: unknown, ...args: unknown[]) {
+      if (movedToProduction()) return undefined;
       try {
         return await (original as (...a: unknown[]) => unknown).apply(
           this,

@@ -106,15 +106,29 @@ export function validateClientPolicyEnv(env: Env): string[] {
  * unknown platform, an unset or (past boot, impossible) malformed minimum. A
  * wrong "update required" strands a member on a screen they cannot leave;
  * a wrong "supported" costs one more session on an old build.
+ *
+ * `movedTo` is the app a moved staging sends its members to (the store app),
+ * or null; see `movedToProduction`.
  */
 export function resolveClientPolicy(
   header: string | string[] | undefined,
   env: Env,
   app: NativeApp = PRODUCTION_NATIVE_APP,
   floor: VersionWithBuild | null = null,
+  movedTo: NativeApp | null = null,
 ): ClientPolicy {
   const client = parseClientVersionHeader(header);
   if (!client) return { updateRequired: false, updateUrl: null };
+
+  // A staging whose chapter moved to production (#7334) blocks every build of
+  // the app it served, whatever its version, and sends the member to the app
+  // the chapter moved to. A build that predates `moved` still reads this as
+  // its own update screen, so even a phone that never took the over-the-air
+  // update is sent to the real app.
+  if (movedTo !== null) {
+    const movedUrl = movedTo.installUrls[client.platform];
+    if (movedUrl !== null) return { updateRequired: true, updateUrl: movedUrl };
+  }
 
   const configuredUrl = envValue(env, UPDATE_URL_ENV[client.platform]);
   const updateUrl =
@@ -149,7 +163,8 @@ export class ClientPolicyService {
     header: string | string[] | undefined,
     app: NativeApp = PRODUCTION_NATIVE_APP,
     floor: VersionWithBuild | null = null,
+    movedTo: NativeApp | null = null,
   ): ClientPolicy {
-    return resolveClientPolicy(header, process.env, app, floor);
+    return resolveClientPolicy(header, process.env, app, floor, movedTo);
   }
 }

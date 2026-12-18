@@ -78,7 +78,7 @@ const STAGING_CAP_DEFAULTS_USD: Partial<Record<CapVariable, number>> = {
 
 /**
  * Whether this process is staging, by the rule `deploymentEnvironment`
- * keeps (`interface/http/deployment-environment.ts`): `NODE_ENV=staging`,
+ * keeps (`domain/utils/deployment-environment.ts`): `NODE_ENV=staging`,
  * and not the production database. It fails closed: production, a laptop,
  * CI and an unset `NODE_ENV` all keep the sold defaults, so a misread can
  * only ever tighten a cap.

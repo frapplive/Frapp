@@ -1383,6 +1383,19 @@ Implemented in `apps/mobile/components/client-policy-gate.tsx` (`UPDATE_REQUIRED
 | No usable link | — | `Open your app store and update Frapp from there.` in place of the button |
 | The link didn't open | — | `Couldn't open the update link. Open your app store and update Frapp from there.` |
 
+### Frapp has moved (staging, global)
+
+On a staging whose chapter moved to production (#7334, `MOVED_TO_PRODUCTION`): full screen over everything, signed in or not, on Frapp Staging (the update prompt's screen, above) and on the staging web and desktop (`apps/web/frapp/root/app-moved.tsx`). One home for the words: `APP_MOVED_WORDS` in `@repo/validation`.
+
+| State | Title | Description |
+|---|---|---|
+| Moved | `Frapp has moved` | `Your chapter is on the real Frapp app now. Get it and sign in with the same account you use here.` |
+| Phone primary | — | `Get Frapp`, to the store app's listing |
+| Phone, no usable link | — | `Search for Frapp in your app store.` |
+| Phone, the link didn't open | — | `Couldn't open the link. Search for Frapp in your app store.` |
+| Web primary | — | `Open Frapp`, to the production dashboard |
+| Web install links | — | `Or get the app for iPhone, Android, Windows or Mac.`, each a link to the store app's listing or the production installer |
+
 ### No access (pre-auth)
 
 | State | Title | Description |

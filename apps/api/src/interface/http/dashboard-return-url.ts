@@ -3,7 +3,7 @@ import { DASHBOARD_ORIGINS } from './cors.options';
 import {
   deploymentEnvironment,
   type DeploymentEnvironment,
-} from './deployment-environment';
+} from '#domain/utils/deployment-environment';
 
 /**
  * A return address the API hands to a third party (Stripe Checkout's success

@@ -57,6 +57,39 @@ describe('ReportedCron', () => {
     expect(report).not.toHaveBeenCalled();
   });
 
+  describe('on a staging whose chapter moved to production', () => {
+    const saved = { ...process.env };
+    afterEach(() => {
+      process.env = { ...saved };
+    });
+
+    it('skips every tick without running the handler', async () => {
+      process.env = {
+        ...saved,
+        NODE_ENV: 'staging',
+        SUPABASE_URL: 'https://hnoyzpidbmizhbqaiity.supabase.co',
+        MOVED_TO_PRODUCTION: 'true',
+      };
+      const sweeps = new Sweeps();
+      await expect(sweeps.handleQuietSweep()).resolves.toBeUndefined();
+      await expect(sweeps.handleNightlySweep()).resolves.toBeUndefined();
+      expect(sweeps.ran).toBe(0);
+      expect(report).not.toHaveBeenCalled();
+    });
+
+    it('still runs them when the switch is off', async () => {
+      process.env = {
+        ...saved,
+        NODE_ENV: 'staging',
+        SUPABASE_URL: 'https://hnoyzpidbmizhbqaiity.supabase.co',
+        MOVED_TO_PRODUCTION: 'false',
+      };
+      const sweeps = new Sweeps();
+      await expect(sweeps.handleQuietSweep()).resolves.toBe('done');
+      expect(sweeps.ran).toBe(1);
+    });
+  });
+
   it('registers the wrapper, not the bare method, with the scheduler', () => {
     // `@nestjs/schedule` reads its metadata off the function it will call.
     const handler = Sweeps.prototype.handleQuietSweep;
