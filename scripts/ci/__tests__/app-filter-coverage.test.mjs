@@ -47,10 +47,6 @@ const APPS = {
 // A file that reads another area through a helper: the helper's name and the
 // directory it joins each argument onto.
 const VIA_HELPER = {
-  "apps/mobile/lib/events/check-in-outcome.spec.ts": {
-    helper: "apiSource",
-    base: "apps/api/src",
-  },
 };
 
 /** Every repo path a file names by a quoted `../` literal or through its helper. */
