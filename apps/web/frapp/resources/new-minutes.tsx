@@ -6,11 +6,11 @@ import {
   NEW_MINUTES_WORDS as WORDS,
   NO_MEETING,
   minutesOpeningWebHref,
+  newMinutesRowMeta,
   shownNewMinutesRows,
   useNewMinutes,
+  useNewMinutesActions,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
-import { MinutesStartError, useStartMinutes } from "@repo/hooks/start-minutes";
 import { minutesEditorWebHref } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Pane, PaneBody } from "../ui/pane";
@@ -38,49 +38,12 @@ import { toast } from "../ui/toast";
 export function NewMinutesPane({ onBack }: { onBack: () => void }) {
   const router = useRouter();
   const choices = useNewMinutes();
-  const minutes = useStartMinutes();
   const [older, setOlder] = useState(false);
-  const [starting, setStarting] = useState(false);
-
-  const write = async () => {
-    if (starting || !choices.rows) return;
-    const picked = choices.picked;
-    const row =
-      picked === NO_MEETING
-        ? null
-        : choices.rows.find((one) => one.eventId === picked);
-    if (picked !== NO_MEETING && !row) return;
-    setStarting(true);
-    try {
-      const started = await minutes.start(
-        row
-          ? { kind: "event", event: { id: row.eventId, name: row.name } }
-          : { kind: "none" },
-      );
-      router.replace(minutesEditorWebHref(started.id));
-    } catch (error) {
-      // Someone started them meanwhile: the row says Has minutes now.
-      if (error instanceof MinutesStartError && error.alreadyStarted && row) {
-        choices.markTaken(row.eventId);
-      }
-      toast({
-        line:
-          error instanceof MinutesStartError ? error.message : errorCopy(error),
-      });
-      setStarting(false);
-    }
-  };
-
-  const pick = (value: string) => {
-    const row = choices.rows?.find((one) => one.eventId === value);
-    // Minutes already open to this member are what they came for.
-    if (row?.opening) {
-      router.replace(minutesOpeningWebHref(row.opening));
-      return;
-    }
-    if (row?.taken) return;
-    choices.pick(value);
-  };
+  const actions = useNewMinutesActions(choices, {
+    onStarted: (id) => router.replace(minutesEditorWebHref(id)),
+    onOpen: (opening) => router.replace(minutesOpeningWebHref(opening)),
+    onFailed: (line) => toast({ line }),
+  });
 
   let body;
   if (choices.failed) {
@@ -115,13 +78,13 @@ export function NewMinutesPane({ onBack }: { onBack: () => void }) {
             ) : undefined
           }
         />
-        <RadioGroup label={WORDS.pick} value={choices.picked} onChange={pick}>
+        <RadioGroup label={WORDS.pick} value={choices.picked} onChange={actions.pick}>
           {shown.map((row) => (
             <RadioRow
               key={row.eventId}
               value={row.eventId}
               title={row.name}
-              meta={row.mark ? `${row.when} · ${row.mark}` : row.when}
+              meta={newMinutesRowMeta(row)}
             />
           ))}
           <RadioRow
@@ -144,9 +107,9 @@ export function NewMinutesPane({ onBack }: { onBack: () => void }) {
           <Button
             variant="main"
             size="small"
-            pending={starting}
-            unmet={choices.rows ? null : WORDS.loading}
-            onClick={() => void write()}
+            pending={actions.starting}
+            unmet={actions.unmet}
+            onClick={() => void actions.write()}
           >
             {WORDS.write}
           </Button>

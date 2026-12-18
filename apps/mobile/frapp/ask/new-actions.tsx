@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
-import { NEW_ACTION_LABELS, type NewActionKey } from "@repo/validation";
+import { NEW_ACTION_LABELS } from "@repo/validation";
 import { newActionPath, useNewActionKeys } from "../shell/new-actions";
-import { NEW_ACTION_SYMBOLS } from "../shell/places";
+import { NEW_ACTION_SYMBOLS, type PlusSheetActionKey } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { space } from "../theme";
 import { Button } from "../ui/button";
@@ -13,7 +13,7 @@ import { Button } from "../ui/button";
  * drift. Search is left out, as web's New leaves it out: it is a place of
  * its own, not something new (`WEB_NEW_ACTIONS`).
  */
-export function useAskNewActions(): NewActionKey[] {
+export function useAskNewActions(): PlusSheetActionKey[] {
   return useNewActionKeys().filter((key) => key !== "search");
 }
 

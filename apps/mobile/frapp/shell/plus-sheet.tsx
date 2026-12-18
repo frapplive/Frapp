@@ -1,12 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useCurrentUser } from "@repo/hooks";
-import {
-  NEW_ACTION_LABELS,
-  PLUS_SHEET_WORDS,
-  can,
-  type NewActionKey,
-} from "@repo/validation";
+import { NEW_ACTION_LABELS, PLUS_SHEET_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import {
   readSavedQuickActions,
@@ -15,8 +10,13 @@ import {
 import { color, opacity, radius, size, space, text } from "../theme";
 import { QuickActions, Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
+import { useMayAsk } from "../ask/ask-access";
 import { newActionPath, useNewActionKeys } from "./new-actions";
-import { NEW_ACTION_SYMBOLS, SHELL_PATHS } from "./places";
+import {
+  NEW_ACTION_SYMBOLS,
+  SHELL_PATHS,
+  type PlusSheetActionKey,
+} from "./places";
 import { useShellAccess } from "./use-shell-access";
 
 /**
@@ -30,7 +30,10 @@ import { useShellAccess } from "./use-shell-access";
  *
  * The ask line is a door, not a field: it opens Frapp Intelligence's page
  * (`/ask`, 3E5), which takes the words, so nothing is typed here
- * (principle 21). It is drawn only for someone who may ask.
+ * (principle 21). It is drawn only for someone who has Frapp Intelligence,
+ * by the Ask page's own answer (`useMayAsk`: the server has AI, the chapter
+ * has it on, the role may use it), so with AI off it never opens a page
+ * that has no field.
  *
  * Where each tile opens is `newActionPath`. Not built: arranging the set
  * (press and hold in the current app), which is the plus's own piece of a
@@ -46,7 +49,8 @@ export function PlusSheet({
   /** Opens a path, by the shell's rule (`useShellNav`). */
   onOpen: (path: string) => void;
 }) {
-  const { permissions, council } = useShellAccess();
+  const { council } = useShellAccess();
+  const askAccess = useMayAsk();
   const { chapterId } = useAuthSession();
   const userId = (useCurrentUser().data as { id?: string } | undefined)?.id;
 
@@ -64,13 +68,13 @@ export function PlusSheet({
 
   const available = useNewActionKeys();
   const shown = resolveQuickActions(saved, available);
-  const mayAsk = !council && can("ai:use", permissions);
+  const mayAsk = !council && askAccess === "yes";
 
   const go = (path: string) => {
     onClose();
     onOpen(path);
   };
-  const openAction = (key: NewActionKey) => go(newActionPath(key));
+  const openAction = (key: PlusSheetActionKey) => go(newActionPath(key));
 
   return (
     // The grid pads itself to the sheet's edge, so the sheet adds none; the

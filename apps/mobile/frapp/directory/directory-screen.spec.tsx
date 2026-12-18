@@ -712,6 +712,22 @@ describe("the Directory's header, by web's rule (#7898 row 13)", () => {
     expect(rows).toEqual([WORDS.giveRoleToSeveral, WORDS.invite]);
   });
 
+  it("opens Invite once when New's Invite opens the Directory (#8191)", async () => {
+    const { router } = await import("expo-router");
+    state.dir = directory({
+      can: { invite: true, giveRole: false, seesPhoneReach: false },
+    });
+    await draw(<DirectoryScreen inviteOnArrival />);
+    expect(JSON.stringify(tree!.toJSON())).toContain("invite stand-in");
+    // The one-shot mark is taken off, so coming back doesn't open it again.
+    expect(router.setParams).toHaveBeenCalledWith({ new: undefined });
+  });
+
+  it("opens no Invite for someone who can't invite, whatever the address asks", async () => {
+    await draw(<DirectoryScreen inviteOnArrival />);
+    expect(JSON.stringify(tree!.toJSON())).not.toContain("invite stand-in");
+  });
+
   it("draws a lone Invite off Actives as its own button", async () => {
     state.dir = directory({
       can: { invite: true, giveRole: false, seesPhoneReach: false },

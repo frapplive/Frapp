@@ -97,12 +97,12 @@ export function availableQuickActions(
  * arrangement, that arrangement minus anything the member can no longer use,
  * so a permission lost later just hides its action.
  */
-export function resolveQuickActions(
+export function resolveQuickActions<K extends QuickActionKey>(
   saved: readonly string[] | null,
-  available: readonly QuickActionKey[],
-): QuickActionKey[] {
+  available: readonly K[],
+): K[] {
   if (!saved) return available.slice(0, QUICK_ACTION_START);
-  const seen = new Set<QuickActionKey>();
+  const seen = new Set<K>();
   for (const key of saved) {
     const action = available.find((candidate) => candidate === key);
     if (action && !seen.has(action)) seen.add(action);
