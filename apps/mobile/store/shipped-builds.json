@@ -289,6 +289,20 @@
       "build": "33",
       "sha": "2b0cf29e2a0d184dc2969b945a7a074be4789325",
       "recorded": "2026-12-18"
+    },
+    {
+      "platform": "ios",
+      "version": "0.20.0",
+      "build": "34",
+      "sha": "1a3082e305b1b92e9986eb99c72abd4e12a13eea",
+      "recorded": "2026-12-18"
+    },
+    {
+      "platform": "android",
+      "version": "0.20.0",
+      "build": "26",
+      "sha": "1a3082e305b1b92e9986eb99c72abd4e12a13eea",
+      "recorded": "2026-12-18"
     }
   ],
   "dropped": [
