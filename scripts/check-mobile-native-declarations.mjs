@@ -158,16 +158,16 @@ const CAMERA_PHOTO = { file: "apps/mobile/lib/chat/attachment-upload.ts", call: 
  */
 export const IOS_PURPOSE_STRINGS = new Map([
   [
-    // The in-app scanner on s18 (Scan code, 0.13.0). The phone's own camera
-    // app reads the same code as a link (#4762); the scanner is for a member
-    // already in the app. Since #6464 the camera also takes a photo for chat
-    // (the camera in the composer's field) and for an album's Add photos,
-    // through expo-image-picker's `requestCameraPermissionsAsync` in
-    // `apps/mobile/lib/chat/attachment-upload.ts`; the text names both, as
-    // Paul approved on #6463.
+    // The camera takes a photo for chat (the camera in the composer's
+    // field), an album's Add photos and the profile photo, through
+    // expo-image-picker's `requestCameraPermissionsAsync` in
+    // `apps/mobile/lib/chat/attachment-upload.ts` (#6464). The new look has
+    // no Scan code (#7005), so since #8191 (2026-12-18) the text names only
+    // photos. The legacy scanner (s18, 0.13.0) still calls
+    // `useCameraPermissions` until the legacy sweep deletes it.
     "NSCameraUsageDescription",
     {
-      text: "Frapp uses the camera to scan an event's check-in code when you tap Scan code, and to take a photo to send in chat or add to an album.",
+      text: "Frapp uses the camera when you choose to take a photo: to send it in chat, add it to an album, or use it as your profile photo.",
       requestedBy: { file: CHECK_IN_SCANNER, call: "useCameraPermissions(" },
       alsoRequestedBy: [CAMERA_PHOTO],
     },
@@ -175,7 +175,9 @@ export const IOS_PURPOSE_STRINGS = new Map([
   [
     "NSLocationWhenInUseUsageDescription",
     {
-      text: "Frapp confirms you are inside a chapter study zone while you track study hours and that you are at the event when you scan a check-in code. When you show a check-in code, Frapp uses your location so members near you can check in.",
+      // Study zones only since #8191 (2026-12-18): the new look has no
+      // member check-in and no host code (#7005).
+      text: "Frapp uses your location only while you track study hours, to confirm you are inside one of your chapter's study zones.",
       requestedBy: { file: "apps/mobile/lib/location.ts", call: "requestForegroundPermissionsAsync(" },
     },
   ],

@@ -4,11 +4,11 @@ import { StyleSheet, View } from "react-native";
 import {
   NEW_MINUTES_WORDS as WORDS,
   NO_MEETING,
+  newMinutesRowMeta,
   shownNewMinutesRows,
   useNewMinutes,
+  useNewMinutesActions,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
-import { MinutesStartError, useStartMinutes } from "@repo/hooks/start-minutes";
 import { asRoute } from "@/lib/href";
 import { minutesOpeningRoute } from "../resources/open-file";
 import { minutesPath } from "../shell/places";
@@ -28,55 +28,18 @@ import { toast } from "../ui/toast";
  * calendar's recent meetings and No meeting (Link one later), the likely
  * meeting already picked (`@repo/hooks` `useNewMinutes`, which web reads
  * too), as Granola and Otter attach a note to the event it was taken in.
- * Write minutes starts them (`useStartMinutes`) and opens the one-page
- * editor in this screen's place; a meeting whose minutes this member can
- * already read opens them instead.
+ * Write minutes starts them and opens the one-page editor in this screen's
+ * place; a meeting whose minutes this member can already read opens them
+ * instead. What a press does is web's too (`useNewMinutesActions`).
  */
 export function NewMinutesScreen() {
   const choices = useNewMinutes();
-  const minutes = useStartMinutes();
   const [older, setOlder] = useState(false);
-  const [starting, setStarting] = useState(false);
-
-  const write = async () => {
-    if (starting || !choices.rows) return;
-    const picked = choices.picked;
-    const row =
-      picked === NO_MEETING
-        ? null
-        : choices.rows.find((one) => one.eventId === picked);
-    if (picked !== NO_MEETING && !row) return;
-    setStarting(true);
-    try {
-      const started = await minutes.start(
-        row
-          ? { kind: "event", event: { id: row.eventId, name: row.name } }
-          : { kind: "none" },
-      );
-      router.replace(asRoute(minutesPath(started.id)));
-    } catch (error) {
-      // Someone started them meanwhile: the row says Has minutes now.
-      if (error instanceof MinutesStartError && error.alreadyStarted && row) {
-        choices.markTaken(row.eventId);
-      }
-      toast({
-        line:
-          error instanceof MinutesStartError ? error.message : errorCopy(error),
-      });
-      setStarting(false);
-    }
-  };
-
-  const pick = (value: string) => {
-    const row = choices.rows?.find((one) => one.eventId === value);
-    // Minutes already open to this member are what they came for.
-    if (row?.opening) {
-      router.replace(asRoute(minutesOpeningRoute(row.opening)));
-      return;
-    }
-    if (row?.taken) return;
-    choices.pick(value);
-  };
+  const actions = useNewMinutesActions(choices, {
+    onStarted: (id) => router.replace(asRoute(minutesPath(id))),
+    onOpen: (opening) => router.replace(asRoute(minutesOpeningRoute(opening))),
+    onFailed: (line) => toast({ line }),
+  });
 
   let body;
   if (choices.failed) {
@@ -109,13 +72,13 @@ export function NewMinutesScreen() {
             ) : undefined
           }
         />
-        <RadioGroup label={WORDS.pick} value={choices.picked} onChange={pick}>
+        <RadioGroup label={WORDS.pick} value={choices.picked} onChange={actions.pick}>
           {shown.map((row) => (
             <RadioRow
               key={row.eventId}
               value={row.eventId}
               title={row.name}
-              meta={row.mark ? `${row.when} · ${row.mark}` : row.when}
+              meta={newMinutesRowMeta(row)}
             />
           ))}
           <RadioRow
@@ -139,9 +102,9 @@ export function NewMinutesScreen() {
               variant="main"
               size="base"
               label={WORDS.write}
-              pending={starting}
-              unmet={choices.rows ? null : WORDS.loading}
-              onPress={() => void write()}
+              pending={actions.starting}
+              unmet={actions.unmet}
+              onPress={() => void actions.write()}
             />
           }
         />

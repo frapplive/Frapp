@@ -18,7 +18,7 @@ export const STUDY_WORDS = {
   loading: "Loading your study sessions",
   sessionsFailed: "Your study sessions didn't load",
   zonesFailed: "The study zones didn't load",
-  noZonesOfficer: "No study zones yet.",
+  noZonesOfficer: "No study zones yet. Add one from Frapp on the web.",
   noZonesMember: "No study zones yet. An officer adds them.",
   insideZone: "Inside the zone",
   paused: "Paused",

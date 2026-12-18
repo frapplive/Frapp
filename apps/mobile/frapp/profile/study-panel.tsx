@@ -151,8 +151,7 @@ export function StudyPanel({ study }: { study: StudySession }) {
       );
     }
     if (!session && zones.length === 0) {
-      // An officer draws zones in Settings' Points and hours, on the phone
-      // too (#8191), so the line no longer sends them to web.
+      // Zones are drawn on a map, which only web has.
       return (
         <>
           <StudyLines inset notice={notice} failure={failure} />

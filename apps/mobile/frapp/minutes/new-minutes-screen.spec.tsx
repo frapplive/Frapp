@@ -5,6 +5,7 @@ import { router } from "expo-router";
 const state = vi.hoisted(() => ({
   rows: null as unknown[] | null,
   picked: "none",
+  failed: false,
   pick: vi.fn(),
   markTaken: vi.fn(),
   start: vi.fn(),
@@ -19,7 +20,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     rows: state.rows,
     picked: state.picked,
     pick: state.pick,
-    failed: false,
+    failed: state.failed,
     error: undefined,
     retrying: false,
     retry: vi.fn(),
@@ -68,6 +69,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.rows = [CHAPTER_MEETING];
   state.picked = "e1";
+  state.failed = false;
 });
 afterEach(() => {
   act(() => tree?.unmount());
@@ -124,5 +126,16 @@ describe("New minutes on the phone (#8191)", () => {
     await draw();
     await press(NEW_MINUTES_WORDS.write);
     expect(state.start).not.toHaveBeenCalled();
+  });
+
+  it("still writes minutes with no meeting when the meetings didn't load", async () => {
+    state.rows = null;
+    state.failed = true;
+    state.picked = "none";
+    state.start.mockResolvedValue({ id: "m3", eventName: "", existing: false });
+    await draw();
+    await press(NEW_MINUTES_WORDS.write);
+    expect(state.start).toHaveBeenCalledWith({ kind: "none" });
+    expect(router.replace).toHaveBeenCalledWith("/minutes?id=m3");
   });
 });

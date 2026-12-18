@@ -337,7 +337,8 @@ Notifications are yours to control, with quiet hours built in.
 > attendance on the event's People tab, `frapp/events/take-attendance.tsx`), and "roles,
 > service hour approvals, channels and points are handled on the web dashboard" (all are on
 > the phone now: `frapp/directory/member-roles-sheet.tsx`, Settings' Points and hours with
-> its Waiting for review and study zones, `app/(app)/channel-create.tsx`). New claims, each
+> its Waiting for review, `app/(app)/channel-create.tsx`; drawing a new study zone is still
+> web-only, and the listing doesn't claim it). New claims, each
 > with its home: the calendar (Calendar tab), minutes (Resources' Minutes folder and an
 > event's Minutes; New minutes, `frapp/minutes/new-minutes-screen.tsx`), documents
 > (Resources), photo albums (Photos, on the chapter's page), inviting (the Directory's
@@ -502,7 +503,7 @@ states what a reviewer will actually be shown.
 | The notes say | Do before submitting |
 | --- | --- |
 | A reviewer account that can sign in | The App Review login already exists in `frapp-prod`, carries the seed's namespace marker, and has the password entered in App Store Connect (#2309, done 2026-09-24), so don't run `seed-demo.mjs auth` again unless `verify` rejects that password. On the day of submission, seed: the seed makes that login, and only a login `auth` created or marked, the president of the demo chapter (namespace `a9900000`), and `verify` proves the sign-in lands there. Give App Review its email and password. Do not plan on an invite: 24h hardcoded, single-use, no override. The seed sets `subscription_status` `active`, without which paid-ops **writes** are refused (#2297) — reads are exempt (`chapter.guard.ts` returns early for `GET`/`HEAD`/`OPTIONS`), so every screen still loads |
-| Location confirms "inside a chapter study zone" | Seeded: the chapter carries study zones at fixed coordinates on its campus in Akron, Ohio, and the reviewer has past sessions in them (the required `pglite-migrations` CI check asserts both). A reviewer anywhere else is told the device is outside a zone when starting one, which is the check working; § Review notes says so, so it does not read as broken. *2026-12-18:* zones can now be drawn on the phone too (Settings, Points and hours), and the reviewer, as president, can open them there; don't ask App Review to make one |
+| Location confirms "inside a chapter study zone" | Seeded: the chapter carries study zones at fixed coordinates on its campus in Akron, Ohio, and the reviewer has past sessions in them (the required `pglite-migrations` CI check asserts both). A reviewer anywhere else is told the device is outside a zone when starting one, which is the check working; § Review notes says so, so it does not read as broken. Zones are drawn on the web dashboard only (the phone's Settings › Points and hours lists and edits them but has no map, 2026-12-18), so one cannot be made from the app being reviewed |
 | "direct messages" (was "direct messages your chapter has started" until 2026-11-05) | Seeded by `--reviewer`: one DM from the chapter's treasurer into the reviewer's account, which the new look lists in its own **Messages** tab (2026-12-18; before the flip it was the Chat list's DIRECT section, hidden when empty). Starting a new DM from the directory's Message action needs another real member in the roster, which the seeded chapter has |
 | "Long-press any message from another member to report it or block them" | Seeded: #general and the chapter's other public channels carry ordinary text messages from other members, and `--reviewer` adds the treasurer's in the reviewer's DM, so a press and hold in #general offers **Report** and **Block <name>** (the new look's message sheet, `frapp/chat/message-sheet.tsx`, 2026-12-18). The required `pglite-migrations` CI check goes red, blocking the merge, if #general has no such message left. A reseed or a hand edit must keep at least one such message, **from another real member of the seeded chapter**, in a channel the reviewer can read. The system actor's posts — the welcome post, the audit bridge — offer Report only, never Block (it is unblockable by design), and the reviewer's own messages offer nothing, so a chapter whose only chat is system posts cannot show Guideline 1.2's block control at all. Any real member's message offers Block, including one from a member who joined after the app loaded its roster; the only other member it is withheld for is one a block attempt already proved has left the chapter. It inverts the `chat_messages` count in § Identity |
 | *(nothing — dues are not in the app)* | **Leave the reviewer with no invoices**, which `--reviewer` does and `verify` checks. A build from `main` after [#7928](https://github.com/frapplive/Frapp/issues/7928) (2026-12-14) has no dues, invoice or payment screen, but the API still sends a "New Invoice" notification when an invoice opens, and the phone lists it (tapping it opens You). An invoice-free reviewer never sees one. **Do not void or delete the 2 OPEN invoices in § Identity's production reading** — they belong to the two pre-existing auth users and are live beta-chapter billing |
@@ -523,8 +524,8 @@ Worth trying:
 - Chat: the chapter's channels, and #announcements, where the president can post. Tap the chapter's name at the top of Chat for the Directory and Resources (documents and meeting minutes).
 - Calendar: upcoming events, a month view and tasks. Officers mark attendance on an event's People tab.
 - Messages: a direct message from the chapter's treasurer.
-- Profile: points and hours. Study hours lists past sessions; a new session starts only inside one of the demo chapter's study zones, which are on its campus in Ohio, so anywhere else the app says the device is outside a zone. The gear on Profile opens Settings.
-- The + in the tab bar starts something new: an event, a task, minutes, an invite, an upload or a message.
+- Profile: points and hours. Study hours lists past sessions; a new session starts only inside one of the demo chapter's study zones, which are on its campus in Ohio, so anywhere else the app says the device is outside a zone. Settings is in the menu under the gear on Profile.
+- The + in the tab bar starts something new: minutes, an event, a task, an invite or a message.
 
 Safety (Guideline 1.2): press and hold any message from another member and choose Report or Block. Settings, then Chat, then Blocked members lists blocked members and unblocks them. Everyone agrees to Terms with zero tolerance for objectionable content and abusive users before they reach anything else. Chapter officers see reports and can remove the reported message.
 
@@ -540,7 +541,10 @@ The app has no in-app purchases and takes no payment of any kind.
 > Profile (`frapp/shell/places.ts` `TAB_KEYS`); the Directory and Resources are on the
 > chapter's page, opened by the chapter's name atop Chat; points and hours are Profile's
 > tabs; the sign-in screen offers Continue with Apple, Continue with Google, Email me a code
-> and "Have a password?" (`frapp/onboarding/join/sign-in-ways.tsx`, `SIGN_IN_WORDS`); a
+> and "Have a password?" (`frapp/onboarding/join/sign-in-ways.tsx`, `SIGN_IN_WORDS`); the +
+> shows a president with no saved arrangement its first six actions (`QUICK_ACTION_START`:
+> New minutes, Search, New event, New task, Invite, New message), so the paste names no
+> Upload; a
 > message's press-and-hold sheet offers Report and Block <name>
 > (`frapp/chat/message-sheet.tsx`), Report opens "Report message" with Send report, and Blocked
 > members is a row of Settings' Chat page (`frapp/settings/chat-screen.tsx`). The Terms age is
