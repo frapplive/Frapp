@@ -32,7 +32,7 @@ describe("useChannelPass (#6524, #7285)", () => {
 
   beforeEach(() => {
     queryClient = createTestQueryClient();
-    post = vi.fn<Post>(async (path) => ({
+    post = vi.fn<Post>(async () => ({
       data: row("f1"),
       error: undefined,
       response: { ok: true, status: 201 },
