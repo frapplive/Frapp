@@ -9,7 +9,7 @@ export interface ChapterAiSettings {
   ask_enabled: boolean;
   meeting_notes_enabled: boolean;
   chat_source_enabled: boolean;
-  /** Nudge cards on Activity (Paul, 2026-11-17: on by default). */
+  /** The `nudges` switch: since #8258, only judging a reason for more time on a task. On by default (Paul, 2026-11-17). */
   nudges_enabled: boolean;
   updated_by: string | null;
   /** Null until a president changes a switch (#5294). */

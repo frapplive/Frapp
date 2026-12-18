@@ -108,9 +108,18 @@ export const CHAPTER_LOG_SELF_ACTIONS: readonly string[] = [
   "member_custom_fields_updated",
 ];
 
+/**
+ * Keys whose words are not the key's own. The chapter AI switch keyed
+ * `nudges` governs only asking for more time on a task since the nudge cards
+ * went (#8258), so its audit lines name it as Settings does.
+ */
+const KEY_WORDS: Readonly<Record<string, string>> = {
+  nudges: "more time on tasks",
+};
+
 /** `accent_color` → `accent color`: a key as words, never as a key. */
 export function keyAsWords(key: string): string {
-  return key.replace(/[_-]+/g, " ").trim();
+  return KEY_WORDS[key] ?? key.replace(/[_-]+/g, " ").trim();
 }
 
 /**
