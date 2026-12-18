@@ -23,7 +23,7 @@ function isParked(query: Query): boolean {
  * page that has to keep working while nobody looks at it: the desktop app put
  * away in the tray or the Dock (#4842, #8252). Launched hidden at sign-in, its
  * first read of the notifications can fail before the network is up, and the
- * icon then showed nothing until the window was opened (Paul, 2026-12-18).
+ * icon then showed nothing until the window was opened.
  *
  * Resolves once they are started, not once they answer: a read that fails
  * again parks again, and its answer would never come while the page is hidden.

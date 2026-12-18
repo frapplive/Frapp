@@ -4,9 +4,8 @@
  * notifications keep arriving with no window open (#4842).
  *
  * A put-away window's page is a hidden page. Without these, Chromium treats it
- * as a background tab, and the page only noticed new activity once the window
- * came back (Paul, 2026-12-18: "only after opening the app do notification
- * bubbles or numbers show"):
+ * as a background tab, and until 2026-12-18 the icon's marks and notifications
+ * showed only once the window was opened again (#8252):
  *
  * - `disable-renderer-backgrounding`: Chromium drops a renderer with no
  *   visible page to its lowest priority. On macOS that also turns on the
