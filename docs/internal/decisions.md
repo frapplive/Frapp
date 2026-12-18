@@ -77,7 +77,7 @@ Short form: [AGENTS.md § Claude Code web sandbox](../../AGENTS.md#claude-code-w
 
 ## Pull requests from Stitch Loop
 
-Short form: [AGENTS.md § Pull requests from Stitch Loop](../../AGENTS.md#pull-requests-from-stitch-loop).
+Short form: [`stitch-loop.md` § Rules for sessions](../ci-cd/stitch-loop.md#rules-for-sessions).
 
 Since 2026-12-11 Paul is trying Google's Stitch Loop, a hosted agent that opens pull requests from `google-labs-stitch[bot]` on `stitch/…` branches when he presses Start on one of its suggestions. It is not a session: it reads no issue, runs no `/diff-review`, and follows only the rules pasted into its own workspace. Lanes by path and the console review workflow live in [`stitch-review.md`](../ci-cd/stitch-review.md); how its rules are kept, its pace and what is known about how it behaves live in [`stitch-loop.md`](../ci-cd/stitch-loop.md).
 

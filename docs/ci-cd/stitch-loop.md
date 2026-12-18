@@ -1,6 +1,13 @@
 # Stitch Loop: how its pull requests reach `main`
 
-Facts and rules for the pull requests Google's Stitch Loop opens on this repo. The short rule is in [`AGENTS.md` § Pull requests from Stitch Loop](../../AGENTS.md#pull-requests-from-stitch-loop). The trial started 2026-12-11 (Paul); the product is labelled an experiment, so re-check a fact here against Stitch's own docs before relying on it.
+Facts and rules for the pull requests Google's Stitch Loop opens on this repo. The rules a session follows are [§ Rules for sessions](#rules-for-sessions). The trial started 2026-12-11 (Paul); the product is labelled an experiment, so re-check a fact here against Stitch's own docs before relying on it.
+
+## Rules for sessions
+
+- Google's Stitch Loop opens pull requests from `google-labs-stitch[bot]` on `stitch/…` branches. It is not a session and follows only the rules in its own workspace. Lanes and the console review: [`stitch-review.md`](stitch-review.md).
+- Never push to a `stitch/…` branch. Ask for a change in a comment on its pull request; it answers a commenter who has write access with a fix commit.
+- Only the session Paul asks to look after Stitch's pull requests queues one: once the console's review is `clean` at its head, or that review asked for changes and the session has read that the later pushes make only those changes (a push that does more gets a new console review); its checks are green; and it carries no `parked` label. Review before queueing.
+- A Stitch change that alters who may do what (a guard, a role check, a cache on either) is not merged from Stitch whatever its lane. Pass its finding to the issue that owns the area ([`stitch-review.md` § The lanes](stitch-review.md#the-lanes)).
 
 ## What Stitch Loop is here
 
@@ -62,4 +69,4 @@ At most four Stitch pull requests are open at once, one per area (an area is the
 
 ## Review
 
-Console reviews run from the Work page's Stitch section ([#7758](https://github.com/frapplive/Frapp/issues/7758)): [`stitch-review.md` § How it runs: the Stitch section of Work](stitch-review.md#how-it-runs-the-stitch-section-of-work) owns the review workflow and the console's current Hold flow ([#7789](https://github.com/frapplive/Frapp/issues/7789)), and [`AGENTS.md` § Pull requests from Stitch Loop](../../AGENTS.md#pull-requests-from-stitch-loop) owns who queues a cleared pull request (the review session itself never queues or merges; the session Paul asks to look after Stitch's pull requests queues it once cleared, or Paul merges it from the Work page). Review before queueing: Stitch cannot push to a queued branch, and taking a pull request out of the queue (by closing and reopening it, per the facts table above) happens only on the owner's word. When `main` itself is red, Stitch tends to fix the unrelated failure inside each open pull request with different wording, causing conflicts once the first merges; the workspace skill tells it to open one separate pull request instead.
+Console reviews run from the Work page's Stitch section ([#7758](https://github.com/frapplive/Frapp/issues/7758)): [`stitch-review.md` § How it runs: the Stitch section of Work](stitch-review.md#how-it-runs-the-stitch-section-of-work) owns the review workflow and the console's current Hold flow ([#7789](https://github.com/frapplive/Frapp/issues/7789)), and [§ Rules for sessions](#rules-for-sessions) owns who queues a cleared pull request (the review session itself never queues or merges; the session Paul asks to look after Stitch's pull requests queues it once cleared, or Paul merges it from the Work page). Review before queueing: Stitch cannot push to a queued branch, and taking a pull request out of the queue (by closing and reopening it, per the facts table above) happens only on the owner's word. When `main` itself is red, Stitch tends to fix the unrelated failure inside each open pull request with different wording, causing conflicts once the first merges; the workspace skill tells it to open one separate pull request instead.
