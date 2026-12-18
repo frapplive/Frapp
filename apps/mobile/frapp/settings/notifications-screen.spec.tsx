@@ -208,6 +208,8 @@ describe("the phone's Notifications", () => {
     expect(switchNamed("Push notifications on this phone").props.value).toBe(
       true,
     );
+    // Member nudges were taken out (#8258): no switch for them.
+    expect(said).not.toContain("Nudges on Activity");
   });
 
   it("reads Off and hides the times while quiet hours are off", async () => {

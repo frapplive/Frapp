@@ -75,8 +75,8 @@ warnings don't fail CI, so count them as debt rather than as passing.
    `analytics`). A new exception needs a stated reason.
 2. Every endpoint that reads or writes protected user or chapter data, GET and list included, also
    needs `PermissionsGuard` with `@RequirePermissions()` or `@RequireAnyOfPermissions()`. See
-   `member.controller.ts` (`MEMBERS_VIEW` on reads) and `financial-invoice.controller.ts` (own
-   invoices for members, `billing:view` for everyone else's). Route-level permissions are merged
+   `member.controller.ts` (`MEMBERS_VIEW` on reads) and `service-entry.controller.ts` (own
+   entries for members, `service:approve` for everyone else's). Route-level permissions are merged
    with the class-level list, so both apply.
 3. Check each method's permission against the enum in
    `apps/api/src/domain/constants/permissions.ts`.

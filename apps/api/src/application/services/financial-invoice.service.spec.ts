@@ -347,10 +347,10 @@ describe('FinancialInvoiceService', () => {
         'ch-1',
         {
           title: 'Payment declined',
-          body: 'Your payment for "Fall 2026 Dues" was declined: Your card was declined. You can try again.',
+          body: 'Your payment for "Fall 2026 Dues" was declined: Your card was declined. Ask your treasurer how to pay.',
           priority: 'NORMAL',
           category: 'billing',
-          data: { target: { screen: 'billing', invoiceId: 'inv-1' } },
+          data: { target: { screen: 'billing' } },
         },
       );
     });
@@ -385,7 +385,7 @@ describe('FinancialInvoiceService', () => {
         'user-1',
         'ch-1',
         expect.objectContaining({
-          body: 'Your payment for "Fall 2026 Dues" was declined. You can try again.',
+          body: 'Your payment for "Fall 2026 Dues" was declined. Ask your treasurer how to pay.',
         }),
       );
     });

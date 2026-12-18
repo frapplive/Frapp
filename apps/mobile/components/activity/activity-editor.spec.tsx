@@ -3,7 +3,7 @@ import { act } from "react";
 import { BackHandler, Platform } from "react-native";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { arrangeActivityCards } from "@repo/hooks";
+import type { ActivityCardArrangement } from "@repo/hooks";
 import { FrappThemeProvider } from "@/lib/theme";
 import { ActivityEditor } from "./activity-editor";
 
@@ -11,7 +11,11 @@ vi.mock("@/lib/chapter-branding", () => ({
   useChapterBranding: () => ({ accent: "#EFB63B" }),
 }));
 
-const START = arrangeActivityCards(undefined, "member");
+// The member default the removed `arrangeActivityCards` returned (#8258).
+const START: ActivityCardArrangement = {
+  shown: ["nudge", "todo", "running"],
+  hidden: [],
+};
 
 function render(props: Partial<React.ComponentProps<typeof ActivityEditor>>) {
   const onDone = vi.fn();

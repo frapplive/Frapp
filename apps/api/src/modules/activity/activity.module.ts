@@ -26,6 +26,10 @@ import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.inte
 import { SupabaseChatMessageReminderRepository } from '../../infrastructure/supabase/repositories/supabase-chat-message-reminder.repository';
 import { CHAT_MESSAGE_REMINDER_REPOSITORY } from '#domain/repositories/chat-message-reminder.repository.interface';
 import { NotificationModule } from '../notification/notification.module';
+import { AiConsentModule } from '../ai-consent/ai-consent.module';
+import { MemberNudgeRetentionService } from '../../application/workers/member-nudge-retention.service';
+import { SupabaseMemberNudgeRepository } from '../../infrastructure/supabase/repositories/supabase-member-nudge.repository';
+import { MEMBER_NUDGE_REPOSITORY } from '#domain/repositories/member-nudge.repository.interface';
 import { LinkTitleSweepService } from '../../application/workers/link-title-sweep.service';
 import { HttpsLinkTitleFetcher } from '../../infrastructure/link-title/https-link-title.fetcher';
 import { LINK_TITLE_FETCHER } from '#domain/adapters/link-title.interface';
@@ -80,6 +84,8 @@ import { TaskModule } from '../task/task.module';
     NotificationModule,
     // To do's minutes rows (#5949).
     MeetingModule,
+    // A No on the AI sheet clears the words left on old nudge cards.
+    AiConsentModule,
   ],
   controllers: [
     ActivityController,
@@ -109,6 +115,14 @@ import { TaskModule } from '../task/task.module';
       useClass: SupabaseActivityRecapPushRepository,
     },
     { provide: CHAPTER_REPOSITORY, useClass: SupabaseChapterRepository },
+    // Member nudges are out (2026-12-18), but the words the AI wrote on cards
+    // that were showing are still cleared: hourly, and on a No on the AI
+    // sheet (`spec/behavior/ai.md` § Nudges).
+    MemberNudgeRetentionService,
+    {
+      provide: MEMBER_NUDGE_REPOSITORY,
+      useClass: SupabaseMemberNudgeRepository,
+    },
     // Links on Activity (#3897): this module is the table's only reader. The
     // database's triggers on `chat_messages` write its rows; the title sweep
     // below writes only their page titles.

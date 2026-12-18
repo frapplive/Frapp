@@ -22,16 +22,21 @@ export interface NotifyStripePaymentFailureInput {
   declineReason: string | null;
 }
 
-/** Stripe's cardholder message usually already ends with a period. */
+/**
+ * No screen pays an invoice any more, so the notice promises no retry and
+ * sends the member to their treasurer. Stripe's cardholder message usually
+ * already ends with a period.
+ */
 function declineNotificationBody(
   title: string,
   declineReason: string | null,
 ): string {
+  const ask = 'Ask your treasurer how to pay.';
   if (!declineReason) {
-    return `Your payment for "${title}" was declined. You can try again.`;
+    return `Your payment for "${title}" was declined. ${ask}`;
   }
   const reason = declineReason.replace(/\.+$/, '');
-  return `Your payment for "${title}" was declined: ${reason}. You can try again.`;
+  return `Your payment for "${title}" was declined: ${reason}. ${ask}`;
 }
 
 /**
@@ -129,7 +134,7 @@ export class FinancialInvoiceService {
 
   /**
    * Member dues payment declined (#717). Does not change invoice status — OPEN
-   * is already correct, and the pay endpoint reuses a confirmable intent.
+   * is already correct.
    *
    * It records the failure on the invoice (#3460) so the invoice reads tell a
    * dues screen holding "confirmation pending" that the attempt didn't go
@@ -185,7 +190,8 @@ export class FinancialInvoiceService {
         body,
         priority: 'NORMAL',
         category: 'billing',
-        data: { target: { screen: 'billing', invoiceId: invoice.id } },
+        // No screen opens an invoice any more, so the notice names none.
+        data: { target: { screen: 'billing' } },
       },
     );
   }
