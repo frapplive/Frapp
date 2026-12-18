@@ -1136,13 +1136,20 @@ describe("SHA validation runs before the production environment (run 34234768094
     const step = workflowSteps(CALLER).find((s) => s.jobId === "desktop" && s.env.has("DEPLOY_JOB"));
     assert.equal(step.env.get("DEPLOY_JOB"), deploy.keys.get("name"));
     const seed = callerJob("app-review-seed");
-    assert.equal(seed.keys.get("environment"), "production");
+    // Block form with `deployment: false`: the environment's approval and
+    // secrets without a deployment record, which Console Health would read as
+    // the commit production runs. No `concurrency`: a job held back by its
+    // group reaches the gate after deploy and asks again.
+    assert.equal(seed.keys.get("environment").get("name"), "production");
+    assert.equal(seed.keys.get("environment").get("deployment"), "false");
+    assert.equal(seed.keys.has("concurrency"), false, "app-review-seed must not wait on a concurrency group before the gate");
     assert.equal(seed.keys.get("needs"), deploy.keys.get("needs"), "app-review-seed must reach the gate when deploy does");
     // It reads the plan and the store build by these names (scripts/ci/app-review-seed-gate.mjs).
     const gate = workflowSteps(CALLER).find((s) => s.jobId === "app-review-seed" && s.env.has("PLAN_JOB"));
     assert.equal(gate.env.get("PLAN_JOB"), callerJob("mobile-plan").keys.get("name"));
     assert.equal(gate.env.get("MOBILE_JOB"), callerJob("mobile").keys.get("name"));
-    assert.equal(gate.env.get("IOS_JOB"), `${callerJob("mobile").keys.get("name")} / Build iOS on GitHub's runner, then upload it to TestFlight`);
+    const iosName = workflowJobs(join(REPO_ROOT, ".github", "workflows", "_mobile-build.yml")).find((j) => j.jobId === "ios").keys.get("name");
+    assert.equal(gate.env.get("IOS_JOB"), `${callerJob("mobile").keys.get("name")} / ${iosName}`);
     const shared = workflowJobs(SHARED);
     // One job, so it reaches the gate when desktop does: a job before it (the
     // backup, #7639, tried and moved inside) would delay it and ask again.

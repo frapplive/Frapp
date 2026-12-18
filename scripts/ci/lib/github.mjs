@@ -173,3 +173,19 @@ export function ghCaller({ token, fetchImpl = fetch }) {
     return res.data;
   };
 }
+
+/**
+ * One run attempt's jobs (`actions: read`), or null when GitHub didn't
+ * answer. A called workflow's jobs are named `<caller> / <job>`. For a job
+ * that waits on a sibling it can't `needs` (Deploy production's `desktop` and
+ * `app-review-seed`, which would ask for a second approval if they did).
+ */
+export async function runAttemptJobs({ token, repo, runId, attempt, fetchImpl = fetch }) {
+  const { ok, data } = await ghRequest({
+    token,
+    fetchImpl,
+    path: `/repos/${repo}/actions/runs/${runId}/attempts/${attempt || 1}/jobs?per_page=100`,
+    retry: true,
+  });
+  return ok && Array.isArray(data?.jobs) ? data.jobs : null;
+}

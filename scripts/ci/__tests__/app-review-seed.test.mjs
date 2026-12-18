@@ -1,6 +1,6 @@
 // app-review-seed.sh: the App Review chapter re-seed on production (#8243).
 // `supabase`, `psql` and seed-demo.mjs are stubbed; what matters is the order
-// of the six steps, the refusals, and what a failed step may print, because
+// of the seven steps, the refusals, and what a failed step may print, because
 // this repository's logs are public.
 
 import { describe, it } from "node:test";
@@ -40,7 +40,7 @@ function run({ ref = PROD, env = {}, psql = 'exit 0', seed = "" } = {}) {
         "#!/bin/bash",
         // The file psql is given: what it would run.
         'f=""; while [ $# -gt 0 ]; do [ "$1" = "-f" ] && f="$2"; [ "$1" = "-d" ] && d="$2"; shift; done',
-        'echo "psql $d $(head -c 40 "$f" | tr -d "\\n") pw=${PGPASSWORD:+set}" >> "$CALLS"',
+        'echo "psql $d $(tr "\\n" " " < "$f")pw=${PGPASSWORD:+set}" >> "$CALLS"',
         psql,
         "",
       ].join("\n"),
@@ -54,7 +54,7 @@ function run({ ref = PROD, env = {}, psql = 'exit 0', seed = "" } = {}) {
         'import { appendFileSync } from "node:fs";',
         'const args = process.argv.slice(2);',
         'appendFileSync(process.env.CALLS, `seed ${args.join(" ")} allow=${process.env.DEMO_ALLOW_PRODUCTION}\\n`);',
-        'if (args[0] === "sql") process.stdout.write(`-- sql ${args.slice(3).join(" ") || "seed"}\\nSELECT 1;\\n`);',
+        'if (args[0] === "sql") process.stdout.write(`-- sql ${args.slice(3).join(" ")}\\nBEGIN;\\nSELECT 1;\\nCOMMIT;\\n`);',
         seed,
         "",
       ].join("\n"),
@@ -91,24 +91,49 @@ function run({ ref = PROD, env = {}, psql = 'exit 0', seed = "" } = {}) {
 }
 
 describe("app-review-seed.sh", () => {
-  it("runs the six steps in order against production's pooler, then leaves the checkout unlinked", () => {
+  it("runs the seven steps in order against production's pooler, then leaves the checkout unlinked", () => {
     const { code, out, calls, linked } = run();
     assert.equal(code, 0, out);
     const url = `postgresql://postgres.${PROD}@aws-0-us-east-1.pooler.supabase.com:5432/postgres`;
     assert.deepEqual(calls, [
       `supabase link --project-ref ${PROD}`,
       "supabase unlink",
-      "seed sql --namespace a9900000 --remove allow=true",
-      `psql ${url} -- sql --removeSELECT 1; pw=set`,
-      "seed storage --namespace a9900000 --remove allow=true",
       "seed auth --namespace a9900000 allow=true",
+      "seed sql --namespace a9900000 --remove allow=true",
       "seed sql --namespace a9900000 --reviewer allow=true",
-      `psql ${url} -- sql --reviewerSELECT 1; pw=set`,
+      // The dry run: one transaction, rolled back.
+      `psql ${url} -- sql --remove BEGIN; SELECT 1; -- sql --reviewer SELECT 1; ROLLBACK; pw=set`,
+      "seed sql --namespace a9900000 --remove allow=true",
+      `psql ${url} -- sql --remove BEGIN; SELECT 1; COMMIT; pw=set`,
+      "seed storage --namespace a9900000 --remove allow=true",
+      "seed sql --namespace a9900000 --reviewer allow=true",
+      `psql ${url} -- sql --reviewer BEGIN; SELECT 1; COMMIT; pw=set`,
       "seed storage --namespace a9900000 allow=true",
       "seed verify --namespace a9900000 --reviewer --api-url https://api.frapp.live allow=true",
     ]);
     assert.equal(linked, false);
-    assert.match(out, /6\/6 Signing in as the reviewer/);
+    assert.match(out, /7\/7 Signing in as the reviewer/);
+  });
+
+  it("stops at a login it didn't make before touching the database", () => {
+    const { code, out, calls } = run({ seed: 'if (process.argv[2] === "auth") { console.error("an auth user with that email already exists and this script did not create it"); process.exit(1); }' });
+    assert.equal(code, 1);
+    assert.match(out, /did not create it/);
+    assert.equal(calls.some((c) => c.startsWith("psql ") || c.startsWith("seed storage")), false);
+  });
+
+  it("stops at a failed dry run before removing anything", () => {
+    const { code, calls } = run({ psql: 'grep -q ROLLBACK "$f" && exit 3; exit 0' });
+    assert.notEqual(code, 0);
+    assert.equal(calls.filter((c) => c.startsWith("psql ")).length, 1, "only the dry run reached the database");
+    assert.equal(calls.some((c) => c.startsWith("seed storage")), false);
+  });
+
+  it("refuses a seed that isn't one transaction, so the dry run can't commit", () => {
+    const { code, out, calls } = run({ seed: 'if (args[0] === "sql" && args.includes("--reviewer")) { process.stdout.write("COMMIT;\\n"); }' });
+    assert.notEqual(code, 0);
+    assert.match(out, /The seed isn't one BEGIN; \.\.\. COMMIT; transaction/);
+    assert.equal(calls.some((c) => c.startsWith("psql ")), false);
   });
 
   it("refuses a project that isn't production's before it links anything", () => {
@@ -125,7 +150,7 @@ describe("app-review-seed.sh", () => {
     assert.deepEqual(calls, []);
   });
 
-  it("stops at a refused removal, and holds back the lines where Postgres quotes a row", () => {
+  it("stops at a refused dry run, and holds back the lines where Postgres quotes a row", () => {
     const { code, out, calls } = run({
       psql: [
         'echo "ERROR:  a demo account is still referenced from public.events.created_by" >&2',
@@ -137,7 +162,8 @@ describe("app-review-seed.sh", () => {
     assert.notEqual(code, 0);
     assert.match(out, /still referenced from public\.events\.created_by/);
     assert.doesNotMatch(out, /someone@example\.test|PL\/pgSQL/);
-    assert.equal(calls.filter((c) => c.startsWith("seed ")).length, 1, "nothing after the removal ran");
+    assert.equal(calls.filter((c) => c.startsWith("psql ")).length, 1, "nothing after the dry run ran");
+    assert.equal(calls.some((c) => c.startsWith("seed storage")), false);
   });
 
   it("stops when verify fails, with its line", () => {

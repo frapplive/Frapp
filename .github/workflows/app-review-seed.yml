@@ -28,7 +28,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # One writer of the demo chapter at a time, here or in Deploy production.
+  # Two of these never overlap. Deploy production's seed job takes no group
+  # (it would ask for a second approval), so don't dispatch this while a
+  # store-build deploy is running.
   group: app-review-seed
   cancel-in-progress: false
 
@@ -73,5 +75,7 @@ jobs:
           DEMO_EMAIL: ${{ secrets.APP_REVIEW_EMAIL }}
           DEMO_PASSWORD: ${{ secrets.APP_REVIEW_PASSWORD }}
         run: |
-          [ -n "$DEMO_EMAIL" ] && echo "::add-mask::$DEMO_EMAIL"
+          # seed-demo.mjs prints the address lowercased, which a mask of the
+          # stored value wouldn't match.
+          if [ -n "$DEMO_EMAIL" ]; then echo "::add-mask::$DEMO_EMAIL"; echo "::add-mask::${DEMO_EMAIL,,}"; fi
           bash scripts/ci/app-review-seed.sh

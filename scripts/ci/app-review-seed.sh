@@ -6,19 +6,25 @@
 #
 #   scripts/ci/app-review-seed.sh
 #
-# The six hand steps of docs/guides/demo-data.md § Production (App Review),
-# in their order, as one command:
+# The hand steps of docs/guides/demo-data.md § Production (App Review) as one
+# command, with everything that can refuse first, so a refusal leaves the
+# chapter a review may be signed in to as it was:
 #
-#   1. remove the old chapter's rows        (seed-demo sql --remove, through psql)
-#   2. remove its files                     (seed-demo storage --remove)
-#   3. create the login, or set its password (seed-demo auth)
-#   4. seed the chapter                     (seed-demo sql --reviewer, through psql)
-#   5. upload its files                     (seed-demo storage)
-#   6. sign in as the reviewer and check    (seed-demo verify --reviewer)
+#   1. create the login, or set its password (seed-demo auth). Refuses a login
+#      it didn't make, such as one made by hand, before changing anything.
+#   2. dry run: the removal and the seed in one transaction that is rolled
+#      back. Refuses when the removal would (anything outside the demo chapter
+#      pointing at a demo account) or when the seed doesn't fit production's
+#      schema (a seed from a newer `main` than production runs).
+#   3. remove the old chapter's rows        (seed-demo sql --remove, through psql)
+#   4. remove its files                     (seed-demo storage --remove)
+#   5. seed the chapter                     (seed-demo sql --reviewer, through psql)
+#   6. upload its files                     (seed-demo storage)
+#   7. sign in as the reviewer and check    (seed-demo verify --reviewer)
 #
-# Steps 1 and 2 are no-ops when there is no chapter, as after the chapter move.
-# Each step stops the run when it fails; step 1 is the one that can refuse, and
-# then nothing has changed.
+# Steps 3 and 4 are no-ops when there is no chapter, as after the chapter move.
+# Each step stops the run when it fails. Step 1 sets the login's password to
+# DEMO_PASSWORD every time, so that secret must hold App Store Connect's value.
 #
 # Who calls it: the "App Review seed" workflow (dispatch), and Deploy
 # production's `app-review-seed` job on a run that makes an iPhone store
@@ -79,27 +85,53 @@ export DEMO_ALLOW_PRODUCTION=true
 
 seed() { node "$SEED_DEMO" "$1" --namespace "$NAMESPACE" "${@:2}"; }
 
-apply_sql() {
-  local file="$WORK/step.sql"
-  seed sql "$@" > "$file"
+# Runs a SQL file with psql. Output is discarded; on a failure the lines where
+# Postgres quotes a row are held back.
+run_psql() {
   if ! PGPASSWORD="$SUPABASE_DB_PASSWORD" PGSSLMODE=require PGCONNECT_TIMEOUT=20 PSQLRC=/dev/null \
-    psql -X -q -v ON_ERROR_STOP=1 -d "$DB_URL" -f "$file" -o /dev/null 2> "$WORK/psql.log"; then
+    psql -X -q -v ON_ERROR_STOP=1 -d "$DB_URL" -f "$1" -o /dev/null 2> "$WORK/psql.log"; then
     grep -vE '^(DETAIL|CONTEXT|LINE [0-9]+):' "$WORK/psql.log" | grep -vE '^\s*\^?\s*$' >&2 || true
-    rm -f "$file"
+    rm -f "$1"
     return 1
   fi
-  rm -f "$file"
+  rm -f "$1"
 }
 
-echo "1/6 Removing the old App Review chapter's rows"
-apply_sql --remove
-echo "2/6 Removing its files"
-seed storage --remove
-echo "3/6 Creating the login, or setting its password"
+apply_sql() {
+  seed sql "$@" > "$WORK/step.sql"
+  run_psql "$WORK/step.sql"
+}
+
+# Each file seed-demo writes is one transaction: exactly one `BEGIN;` line and
+# one `COMMIT;` line. The dry run joins the two into one and ends it with
+# ROLLBACK, so it must find exactly those.
+one_transaction() {
+  [ "$(grep -cx 'BEGIN;' "$1")" = 1 ] && [ "$(grep -cx 'COMMIT;' "$1")" = 1 ] || {
+    echo "::error::$2 isn't one BEGIN; ... COMMIT; transaction, so the dry run can't roll it back. Nothing was changed." >&2
+    return 1
+  }
+}
+
+echo "1/7 Creating the login, or setting its password"
 seed auth
-echo "4/6 Seeding the chapter"
+echo "2/7 Dry run of the removal and the seed, rolled back"
+seed sql --remove > "$WORK/remove.sql"
+seed sql --reviewer > "$WORK/seed.sql"
+one_transaction "$WORK/remove.sql" "The removal"
+one_transaction "$WORK/seed.sql" "The seed"
+{
+  grep -vx 'COMMIT;' "$WORK/remove.sql"
+  grep -vx 'BEGIN;' "$WORK/seed.sql" | sed 's/^COMMIT;$/ROLLBACK;/'
+} > "$WORK/dry-run.sql"
+rm -f "$WORK/remove.sql" "$WORK/seed.sql"
+run_psql "$WORK/dry-run.sql"
+echo "3/7 Removing the old App Review chapter's rows"
+apply_sql --remove
+echo "4/7 Removing its files"
+seed storage --remove
+echo "5/7 Seeding the chapter"
 apply_sql --reviewer
-echo "5/6 Uploading its files"
+echo "6/7 Uploading its files"
 seed storage
-echo "6/6 Signing in as the reviewer"
+echo "7/7 Signing in as the reviewer"
 seed verify --reviewer --api-url "$API_URL"

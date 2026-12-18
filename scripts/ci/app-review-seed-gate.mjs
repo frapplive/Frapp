@@ -33,21 +33,13 @@
 import { appendFileSync } from "node:fs";
 
 import { requireEnv } from "./lib/env.mjs";
-import { ghRequest } from "./lib/github.mjs";
+import { runAttemptJobs } from "./lib/github.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { createClock, pollUntilTerminal } from "./lib/polling.mjs";
 
 /** This run attempt's jobs, or null when GitHub didn't answer. */
 export function jobsReader({ token, repo, runId, attempt, fetchImpl = fetch }) {
-  return async () => {
-    const { ok, data } = await ghRequest({
-      token,
-      fetchImpl,
-      path: `/repos/${repo}/actions/runs/${runId}/attempts/${attempt || 1}/jobs?per_page=100`,
-      retry: true,
-    });
-    return ok && Array.isArray(data?.jobs) ? data.jobs : null;
-  };
+  return () => runAttemptJobs({ token, repo, runId, attempt, fetchImpl });
 }
 
 /**

@@ -660,13 +660,16 @@ jobs:
     needs: validate
     if: ${{ !inputs.dry_run_only && inputs.scope != 'migrations-only' && inputs.mobile_build != 'none' && inputs.mobile_build != 'android' }}
     runs-on: ubuntu-latest
-    environment: production
+    # `deployment: false`: the approval and the secrets, but no deployment
+    # record, which Console Health would read as the commit production runs.
+    # No `concurrency` group: a job held back by one would reach the gate
+    # after deploy and ask for a second approval. Don't dispatch App Review
+    # seed while this runs.
+    environment:
+      name: production
+      deployment: false
     # The deploy job's limit (160 minutes), its queue, the plan, then the seed.
     timeout-minutes: 230
-    concurrency:
-      # One writer of the demo chapter at a time, here or in App Review seed.
-      group: app-review-seed
-      cancel-in-progress: false
     permissions:
       contents: read
       # This run's jobs: the plan, and whether the store build has an iPhone job.
@@ -711,7 +714,9 @@ jobs:
           DEMO_EMAIL: ${{ secrets.APP_REVIEW_EMAIL }}
           DEMO_PASSWORD: ${{ secrets.APP_REVIEW_PASSWORD }}
         run: |
-          [ -n "$DEMO_EMAIL" ] && echo "::add-mask::$DEMO_EMAIL"
+          # seed-demo.mjs prints the address lowercased, which a mask of the
+          # stored value wouldn't match.
+          if [ -n "$DEMO_EMAIL" ]; then echo "::add-mask::$DEMO_EMAIL"; echo "::add-mask::${DEMO_EMAIL,,}"; fi
           bash scripts/ci/app-review-seed.sh
 
   # Emails the owner when `desktop` fails, as `mobile-outcome` does for the
