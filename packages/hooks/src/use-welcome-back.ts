@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { announcementsChannelOf } from "./chapter-chat-model";
 import type { HouseInput } from "@repo/validation/house-layout";
+import type { CameWithYou } from "@repo/validation";
 import { houseInputFrom, useHouse } from "./use-house";
 import { useCurrentChapter } from "./use-chapters";
 import {
@@ -23,9 +24,8 @@ import {
   daysAway,
   isLongAway,
   newFacesSince,
-  welcomeBackChips,
+  whatCameWithYou,
   type CatchUpRow,
-  type WelcomeBackChip,
 } from "./welcome-back";
 
 /** The first line of a message, short enough for "Latest: …". */
@@ -46,7 +46,8 @@ export type WelcomeBackData = {
     branding?: Record<string, unknown> | null;
   };
   houseInput: HouseInput | null;
-  chips: WelcomeBackChip[];
+  /** What came with the member, said as one sentence. */
+  cameWithYou: CameWithYou[];
   away: { days: number; newFaces: number } | null;
   rows: CatchUpRow[];
   /** The announcements channel, for Catch me up; null when there is none. */
@@ -139,7 +140,7 @@ export function useWelcomeBackData(now: Date = new Date()): WelcomeBackData {
       branding: chapterRow?.branding ?? null,
     },
     houseInput,
-    chips: welcomeBackChips({
+    cameWithYou: whatCameWithYou({
       name: user?.display_name,
       photo: user?.avatar_url,
       channelCount: channelList.length,

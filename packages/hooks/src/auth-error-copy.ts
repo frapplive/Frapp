@@ -318,12 +318,13 @@ export function authFallbackCopy(
 }
 
 /**
- * Shown beside every Continue with Apple button (web's sign-in and sign-up,
- * the phone's s01): an invited
- * member who signs in with Apple's Hide My Email can still redeem an invite
- * sent to a university address, because redeem binds the signed-in user, not
- * the invite's email (`spec/behavior/onboarding.md`). The store's App Review
- * notes rely on this line (`apps/mobile/store/README.md`).
+ * Today's legacy sign-in buttons' note (`apps/web/components/auth/oauth-buttons.tsx`)
+ * that an invited member who signs in with Apple's Hide My Email can still
+ * redeem an invite sent to a university address, because redeem binds the
+ * signed-in user, not the invite's email (`spec/behavior/onboarding.md`). The
+ * new sign-in on both apps dropped it (Paul, 2026-12-18: "Get rid of the
+ * university yap at the bottom"), and the App Review notes no longer cite it.
+ * Its one consumer goes with the legacy sweep (#8248); delete it then.
  */
 export const OAUTH_MEMBERSHIP_HINT =
   "Invited at a university address? Open that link after you sign in. Membership follows this account, including Apple Hide My Email.";

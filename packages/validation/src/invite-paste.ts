@@ -43,10 +43,10 @@ export function pastedInviteToken(
   return null;
 }
 
-/** The phone's Paste, on sign-in and on the join question. */
+/** The phone's Paste, on the join question. Sign-in has none since Paul, 2026-12-18. */
 export const INVITE_PASTE_COPY = {
   title: "Joining a chapter?",
-  /** The line on the join question and the sign-in strip, before a paste. */
+  /** The line on the join question, before a paste. */
   lede: "If you tapped an invite link before installing Frapp, paste it here.",
   /** On the join question when an emailed invite is offered above it. */
   ledeWithOffers: "Have a different invite link? Paste it here.",

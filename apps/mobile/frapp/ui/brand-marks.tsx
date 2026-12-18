@@ -6,14 +6,17 @@ import { color, size } from "../theme";
  * An outside account's mark (Google, Apple, Discord) on the phone: the
  * artwork `BRAND_MARKS` holds for both apps, drawn in its owner's colours,
  * never theme tokens (`iconography.md` §1). Apple's has no colour of its
- * own and takes the text's. Decorative: the row it leads names the account.
+ * own and takes the text's, or `tint`: the ink of the button it sits in.
+ * Decorative: the row or button it leads names the account.
  */
 export function BrandMark({
   name,
   size: step = "regular",
+  tint = color.text,
 }: {
   name: BrandMarkName;
   size?: "small" | "regular";
+  tint?: string;
 }) {
   const mark = BRAND_MARKS[name];
   const side = step === "small" ? size.iconSmall : size.icon;
@@ -26,7 +29,7 @@ export function BrandMark({
       importantForAccessibility="no"
     >
       {mark.paths.map((path) => (
-        <Path key={path.d} d={path.d} fill={path.fill ?? color.text} />
+        <Path key={path.d} d={path.d} fill={path.fill ?? tint} />
       ))}
     </Svg>
   );

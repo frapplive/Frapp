@@ -88,6 +88,7 @@ Paul's later decisions, each never to be re-asked. Where one disagrees with a bo
 - The desktop app's first launch leads with the phone code, sign-in beside it (4:27 PM).
 - A yes to a bid goes straight to the seat, with no second invite email (4:48 PM).
 - On a new phone, sign-in comes first and the old phone's code sits below it (4:55 PM).
+- The first screen is redrawn (Paul, 2026-12-18, on the shipped sign-in: "This is NOT what the first impression of Frapp should be"): Frapp's crest over the words, a gold house lighting up, Apple's and Google's own marks on their buttons, no paste row, no Hide My Email note, and it never scrolls. Welcome back says what came with the member in one line, not chips, under the chapter's mark. Picked as drawn on the concept https://claude.ai/artifact/YHEL9S4sufJuKksgZGkjFE; `M-Phone` 1 and `N-PhoneStates` 1 are superseded where they differ.
 - Screens are drawn in full detail, both sides of every code; bare screens are "past that degree" of simplicity (4:28 PM).
 - The house of rooms carries across every onboarding screen and the officer checklist (5:25 PM). Each flow was called good on the canvas: joining 6:54 PM, founding 6:58 PM, a bid 7:06 PM, a new phone 7:08 PM, the officer checklist 7:15 PM and the invite cases 7:22 PM, all on 2026-11-30. The new phone, bid, web and desktop cases and the walkthrough were accepted with the rest when the concept was called done (below).
 - Alumni move out of the house; graduates stay in Directory (7:06 PM, 2026-11-30).

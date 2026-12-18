@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef } from "react";
 import {
   blueprintHouseInput,
   houseBuildDuration,
+  houseDrawnWidth,
+  houseIsEmpty,
   houseIsOutline,
   houseReach,
   houseRoomDelay,
@@ -68,26 +70,34 @@ export function House({
   className?: string;
 }) {
   const outline = houseIsOutline(state);
+  const empty = houseIsEmpty(state);
   const layout = useMemo(
-    // The outlines are the house before anyone is known: always the empty one.
-    () => layoutHouse(input && !outline ? input : blueprintHouseInput(), house),
-    [input, outline],
+    // Before anyone is known the house is always the empty one.
+    () => layoutHouse(input && !empty ? input : blueprintHouseInput(), house),
+    [input, empty],
   );
   const reduced = usePrefersReducedMotion();
   const frame = useRef<HTMLDivElement>(null);
   useHouseMotion(frame, layout, state, reduced, flicker);
 
   const mine = layout.rooms.find((room) => room.kind === "mine") ?? null;
-  const scale = width ? width / layout.width : 1;
+  const drawn = houseDrawnWidth(layout, state);
+  const scale = width ? width / drawn : 1;
   const words = houseWords(layout.home, layout.total);
-  const gold = state === "outline";
+  const gold = state === "outline" || state === "lightsOn";
   return (
     <div
       role="img"
-      aria-label={outline ? words.outline : words.home}
+      aria-label={
+        state === "lightsOn"
+          ? words.lightsOn
+          : outline
+            ? words.outline
+            : words.home
+      }
       data-house-state={state}
       className={cn("fr:relative fr:shrink-0 fr:font-sans", className)}
-      style={{ width: layout.width * scale, height: layout.height * scale }}
+      style={{ width: drawn * scale, height: layout.height * scale }}
     >
       <div
         ref={frame}
@@ -96,7 +106,7 @@ export function House({
         style={{ width: layout.width, height: layout.height, scale }}
       >
         <HouseFrame layout={layout} outline={outline} gold={gold} />
-        {outline ? null : (
+        {empty ? null : (
           <div
             data-house-part=""
             className="fr:absolute fr:grid fr:place-items-center"
@@ -132,7 +142,7 @@ export function House({
             }
           />
         ))}
-        {outline
+        {empty
           ? null
           : layout.floors.map((floor) =>
               floor.label ? (
@@ -207,7 +217,10 @@ function HouseFrame({
                 "fr:border-dashed",
                 gold ? "fr:border-house-gold" : "fr:border-house-blueprint",
               )
-            : "fr:border-house-edge fr:bg-pane",
+            : cn(
+                "fr:bg-pane",
+                gold ? "fr:border-house-gold-line" : "fr:border-house-edge",
+              ),
         )}
         style={{
           left: body.x,
@@ -292,9 +305,12 @@ function Room({
   waiting: boolean;
   faceless: boolean;
 }) {
-  const outline = houseIsOutline(state);
   const shown =
-    !outline && !waiting && !faceless && room.resident && room.kind !== "dark";
+    !houseIsEmpty(state) &&
+    !waiting &&
+    !faceless &&
+    room.resident &&
+    room.kind !== "dark";
   return (
     <div
       data-room={waiting ? "waiting" : room.kind}
@@ -369,6 +385,7 @@ function useHouseMotion(
       Number(element.dataset.roomOrder ?? 0);
 
     if (state === "building") {
+      // The house rises into place as it is built; `lightsOn` stands still.
       for (const part of root.querySelectorAll("[data-house-part]")) {
         play(
           part,
@@ -383,6 +400,9 @@ function useHouseMotion(
           },
         );
       }
+    }
+
+    if (state === "building" || state === "lightsOn") {
       for (const element of rooms) {
         if (element.dataset.room === "dark") continue;
         // The light comes on with a flicker, as a bulb does: up, nearly out, then on.

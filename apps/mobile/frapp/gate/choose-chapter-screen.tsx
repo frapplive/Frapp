@@ -125,6 +125,7 @@ export function ChooseChapterScreen() {
   return (
     <JoinFrame
       label={CHAPTER_STREET_WORDS.eyebrow}
+      keepHouse
       heading={<JoinHeading eyebrow={CHAPTER_STREET_WORDS.eyebrow} title={title} />}
       house={(width) =>
         chapters.isError ? (

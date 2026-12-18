@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   blueprintHouseInput,
   houseBuildDuration,
+  houseDrawnWidth,
+  houseIsEmpty,
   houseIsOutline,
   HOUSE_FLOOR_ROOMS_MAX,
   layoutHouse,
@@ -282,6 +284,22 @@ describe("the blueprint", () => {
     expect(houseIsOutline("blueprint")).toBe(true);
     expect(houseIsOutline("outline")).toBe(true);
     expect(houseIsOutline("lit")).toBe(false);
+  });
+
+  it("is the house the sign-in lights up: empty, but not lines only", () => {
+    expect(houseIsOutline("lightsOn")).toBe(false);
+    expect(houseIsEmpty("lightsOn")).toBe(true);
+    expect(houseIsEmpty("outline")).toBe(true);
+    expect(houseIsEmpty("blueprint")).toBe(true);
+    expect(houseIsEmpty("lit")).toBe(false);
+  });
+
+  it("is drawn to its roof's edge with no floor names, so it stands centred", () => {
+    const layout = layoutHouse(blueprintHouseInput(), GEOMETRY);
+    expect(layout.width).toBeGreaterThan(layout.roof.right);
+    expect(houseDrawnWidth(layout, "lightsOn")).toBe(layout.roof.right);
+    expect(houseDrawnWidth(layout, "outline")).toBe(layout.roof.right);
+    expect(houseDrawnWidth(layout, "lit")).toBe(layout.width);
   });
 });
 

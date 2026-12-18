@@ -109,7 +109,7 @@ export function NoChapter() {
       <JoinFrame
         label={JOIN_WORDS.noChapterEyebrow}
         heading={null}
-        house={(width) => <House state="outline" width={width} />}
+        house={(width, height) => <House state="outline" width={width} height={height} />}
         panel={
           <ErrorCard
             error={chapters.error}
@@ -172,7 +172,7 @@ export function NoChapter() {
             line={SIGN_IN_WORDS.signedInAs(email ?? "")}
           />
         }
-        house={(width) => <House state="outline" width={width} />}
+        house={(width, height) => <House state="outline" width={width} height={height} />}
         panel={
           <>
             <View
@@ -225,7 +225,7 @@ export function NoChapter() {
           line={current ? JOIN_WORDS.anotherLine(current) : null}
         />
       }
-      house={(width) => <House state="outline" width={width} />}
+      house={(width, height) => <House state="outline" width={width} height={height} />}
       panel={
         <>
           {waiting.length > 0 ? (
