@@ -54,6 +54,9 @@ vi.mock("@repo/hooks", async () => {
     useFrontDoorPending: () => state.frontDoorPending,
     useMarkFrontDoorSeen: () => ({ mutate: state.markSeen }),
     useUpdateUser: () => ({ mutateAsync: state.updateUser }),
+    // Nicknames read as off: Your room offers none here (#8231).
+    useOwnNickname: () => ({ data: undefined }),
+    useSetOwnNickname: () => ({ mutateAsync: vi.fn() }),
     useUpdateOnboarding: () => ({ mutateAsync: state.updateOnboarding }),
     useCurrentChapter: () => ({ data: { name: "Northfield" } }),
     useHouse: () => ({ data: undefined }),

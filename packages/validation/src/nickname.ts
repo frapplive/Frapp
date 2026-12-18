@@ -48,10 +48,10 @@ export const NICKNAME_COPY = {
   lineBreak: "One line",
   /** The API's 400 for a nickname the rule refuses. */
   refusal: `A nickname is one line of at most ${NICKNAME_MAX_LENGTH} characters, with no links.`,
-  /** The API's 403, and Profile's line, while the chapter has them off. */
+  /** The API's 403 while the chapter has them off. */
   off: "Your chapter has nicknames turned off.",
-  saveFailed:
-    "Couldn't save your nickname. Check your connection and try again.",
+  saved: "Nickname saved",
+  saveFailed: "Couldn't save your nickname",
   /** Your room's offer to keep an old name a member chose. */
   keepOld: (name: string) => `Keep “${name}” as your nickname`,
 } as const;
@@ -82,7 +82,8 @@ export function shownName(
  * confirm a different real name (Paul's pick 2026-12-17): a member who went
  * by "Big Mike" or "jreyes2027" types "Michael Smith" and may keep the old
  * one. Only a name that isn't the sign-in stand-in (`needsName`), differs
- * from the real name typed, and passes the nickname rule is offered.
+ * from the real name typed (and isn't just a part of it), and passes the
+ * nickname rule is offered.
  */
 export function offeredNickname(
   me: { display_name?: string | null; email?: string | null },
@@ -90,8 +91,22 @@ export function offeredNickname(
 ): string | null {
   const old = tidyNickname(me.display_name);
   if (!old || needsName(old, me.email ?? null)) return null;
-  const real = [typed.first, typed.last].map(tidyNamePart).join(" ").trim();
-  if (!real || old.toLowerCase() === real.toLowerCase()) return null;
+  const first = tidyNamePart(typed.first);
+  const last = tidyNamePart(typed.last);
+  const real = [first, last].join(" ").trim();
+  if (!real) return null;
+  // Their own name, or a part of it, is no nickname: "Jordan" beside Jordan
+  // Reyes, or "Reyes, Jordan".
+  const plain = (value: string) =>
+    value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  const ownNames = new Set(
+    [real, first, last, `${last} ${first}`].map(plain).filter(Boolean),
+  );
+  if (ownNames.has(plain(old))) return null;
+  // Nor an older form of it: "Jordan Reyes" for someone who now types
+  // Jordan O'Neil-Reyes starts with the first name they typed.
+  const oldFirst = old.split(" ")[0] ?? "";
+  if (first && plain(oldFirst) === plain(first)) return null;
   return nicknameProblem(old) === null ? old : null;
 }
 

@@ -13,10 +13,13 @@ import {
 import { errorCopy } from "@repo/hooks/error-copy";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { usePermissionList } from "@repo/hooks/use-user";
+import { useOwnNicknameRow } from "@repo/hooks/use-nickname";
 import { formatCustomFieldValue } from "@repo/formatting";
 import {
   can,
   CUSTOM_FIELD_AUDIENCE_LINE,
+  NICKNAME_COPY,
+  NICKNAME_MAX_LENGTH,
   customFieldTextMaxLength,
   OWN_CUSTOM_FIELDS_COPY as COPY,
   ownCustomFieldRule,
@@ -115,7 +118,81 @@ export function useOwnDetailRows(): {
         ) : null}
       </Dialog>
     ) : null;
-  return { rows, editors };
+  // Your nickname in this chapter (#8231) leads, while the chapter shows them.
+  const nickname = useOwnNicknameRow();
+  const [naming, setNaming] = useState(false);
+  if (!nickname.shown) return { rows, editors };
+  return {
+    rows: [
+      <EditableFact
+        key="nickname"
+        label={nickname.label}
+        value={nickname.value}
+        onEdit={() => setNaming(true)}
+      />,
+      ...rows,
+    ],
+    editors: (
+      <>
+        {editors}
+        <Dialog open={naming} onOpenChange={setNaming} title={nickname.label}>
+          {naming ? (
+            <NicknameForm row={nickname} onClose={() => setNaming(false)} />
+          ) : null}
+        </Dialog>
+      </>
+    ),
+  };
+}
+
+/** Your nickname's short dialog: its box, then Cancel and Save. Blank clears it. */
+function NicknameForm({
+  row,
+  onClose,
+}: {
+  row: ReturnType<typeof useOwnNicknameRow>;
+  onClose: () => void;
+}) {
+  const [value, setValue] = useState(row.value ?? "");
+  const [problem, setProblem] = useState<string | null>(null);
+  return (
+    <form
+      noValidate
+      className="fr:flex fr:flex-col fr:gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void row.save(value).then(({ problem: refused, saved }) => {
+          if (refused) {
+            setProblem(refused);
+            return;
+          }
+          if (saved) toast({ line: NICKNAME_COPY.saved });
+          onClose();
+        });
+      }}
+    >
+      <Field label={row.label} error={problem}>
+        <TextField
+          value={value}
+          disabled={row.pending}
+          autoFocus
+          maxLength={NICKNAME_MAX_LENGTH + 8}
+          onChange={(event) => {
+            setProblem(null);
+            setValue(event.target.value);
+          }}
+        />
+      </Field>
+      <div className="fr:flex fr:flex-wrap fr:justify-end fr:gap-2">
+        <Button size="small" onClick={onClose}>
+          {WORDS.cancel}
+        </Button>
+        <Button size="small" variant="main" type="submit" pending={row.pending}>
+          {WORDS.save}
+        </Button>
+      </div>
+    </form>
+  );
 }
 
 /** A pick or a yes-or-no, changed in its own row and saved at once. */

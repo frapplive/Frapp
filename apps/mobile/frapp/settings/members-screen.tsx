@@ -11,6 +11,7 @@ import {
   useInviteRoleChoices,
   useInvitedList,
   useJoinLink,
+  useNicknamesSetting,
   useOrgConfig,
   usePatchOrgConfig,
   usePendingConfigKeys,
@@ -103,7 +104,7 @@ export function MembersScreen({
   const config = read.data as MembersConfigRead | undefined;
   const configFailed = !config && read.isError;
   const invites = rows.invited || rows.joinLink || rows.defaultRole;
-  const members = rows.fields || rows.classes;
+  const members = rows.fields || rows.classes || rows.nicknames;
   return (
     <Screen
       header={
@@ -145,6 +146,7 @@ export function MembersScreen({
           <View style={styles.section}>
             <SectionHeader title={WORDS.members} />
             <Group>
+              {rows.nicknames ? <NicknamesRow /> : null}
               {rows.fields ? (
                 <FieldsRow
                   onOpen={() =>
@@ -302,6 +304,32 @@ function DefaultRoleRow({
           options={picker.options}
           disabled={picker.disabled}
           onChange={picker.onChange}
+        />
+      }
+    />
+  );
+}
+
+/** "Members can pick nicknames" (#8231): one switch, saved as it flips. */
+function NicknamesRow() {
+  const { isOffline } = useConnection();
+  const nicknames = useNicknamesSetting({ enabled: true, tell: say });
+  if (nicknames.status === "loading") {
+    return <SkeletonRow lead="none" size="compact" />;
+  }
+  return (
+    <Row
+      size="compact"
+      setting="nicknames"
+      title={WORDS.nicknames}
+      trailing={
+        <Switch
+          label={WORDS.nicknames}
+          checked={nicknames.on}
+          disabled={
+            nicknames.status === "error" || nicknames.pending || isOffline
+          }
+          onCheckedChange={(on) => void nicknames.set(on)}
         />
       }
     />

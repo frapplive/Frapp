@@ -55,6 +55,21 @@ describe("nicknames (#8231)", () => {
     ).toBeNull();
   });
 
+  it("offers no part or reordering of the real name", () => {
+    const typed = { first: "Jordan", last: "Reyes" };
+    for (const old of ["Jordan", "reyes", "Reyes, Jordan", "jordan-reyes"]) {
+      expect(offeredNickname({ display_name: old }, typed)).toBeNull();
+    }
+    expect(offeredNickname({ display_name: "J-Rey" }, typed)).toBe("J-Rey");
+    // An older form of the name, kept after a last-name change, isn't one.
+    expect(
+      offeredNickname(
+        { display_name: "Jordan Reyes" },
+        { first: "Jordan", last: "O'Neil-Reyes" },
+      ),
+    ).toBeNull();
+  });
+
   it("never offers the sign-in stand-in or a name the rule refuses", () => {
     const typed = { first: "Jordan", last: "Reyes" };
     expect(offeredNickname({ display_name: "Member" }, typed)).toBeNull();

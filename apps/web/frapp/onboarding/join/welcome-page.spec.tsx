@@ -1,7 +1,12 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { JOIN_WORDS, NAME_LOCK_COPY, REAL_NAME_COPY } from "@repo/validation";
+import {
+  JOIN_WORDS,
+  NAME_LOCK_COPY,
+  NICKNAME_COPY,
+  REAL_NAME_COPY,
+} from "@repo/validation";
 
 /**
  * After a join on web (Cutover 4.2, #6560): Your room, then the front door
@@ -28,6 +33,9 @@ const state = vi.hoisted(() => ({
   replace: vi.fn(),
   pick: vi.fn(),
   only: null as string | null,
+  nicknames: undefined as
+    { enabled: boolean; nickname: string | null } | undefined,
+  setNickname: vi.fn(async () => undefined),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -40,6 +48,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useCurrentUser: () => ({ data: state.me, isError: false }),
   useHouse: () => ({ data: state.house }),
   useUpdateUser: () => ({ mutateAsync: state.updateUser }),
+  useOwnNickname: () => ({ data: state.nicknames }),
+  useSetOwnNickname: () => ({ mutateAsync: state.setNickname }),
   useUpdateOnboarding: () => ({ mutateAsync: state.updateOnboarding }),
   useFrontDoorPending: () => state.frontDoorPending,
   useMarkFrontDoorSeen: () => ({ mutate: state.markSeen }),
@@ -64,6 +74,7 @@ beforeEach(() => {
   };
   state.frontDoorPending = true;
   state.only = null;
+  state.nicknames = undefined;
 });
 afterEach(cleanup);
 
@@ -170,6 +181,51 @@ describe("Your room", () => {
     await waitFor(() => expect(state.replace).toHaveBeenCalledWith("/chat"));
     expect(state.updateUser).toHaveBeenCalled();
     expect(state.updateOnboarding).not.toHaveBeenCalled();
+  });
+
+  it("offers to keep an old name as the nickname, ticked, and saves it after the name (#8231)", async () => {
+    state.only = "name";
+    state.me = { ...state.me, display_name: "Big Mike" };
+    state.nicknames = { enabled: true, nickname: null };
+    render(<WelcomePage />);
+    await userEvent.clear(firstBox());
+    await userEvent.type(firstBox(), "Michael");
+    await userEvent.clear(lastBox());
+    await userEvent.type(lastBox(), "Smith");
+    const keep = screen.getByRole("checkbox", {
+      name: NICKNAME_COPY.keepOld("Big Mike"),
+    });
+    expect(keep).toBeChecked();
+    await leave();
+    await waitFor(() =>
+      expect(state.setNickname).toHaveBeenCalledWith("Big Mike"),
+    );
+    expect(state.updateUser).toHaveBeenCalledWith({
+      first_name: "Michael",
+      last_name: "Smith",
+    });
+  });
+
+  it("keeps no nickname when the offer is unticked, or where the chapter shows none", async () => {
+    state.only = "name";
+    state.me = { ...state.me, display_name: "Big Mike" };
+    state.nicknames = { enabled: true, nickname: null };
+    const { unmount } = render(<WelcomePage />);
+    await userEvent.clear(firstBox());
+    await userEvent.type(firstBox(), "Michael");
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: NICKNAME_COPY.keepOld("Big Mike") }),
+    );
+    await leave();
+    await waitFor(() => expect(state.replace).toHaveBeenCalled());
+    expect(state.setNickname).not.toHaveBeenCalled();
+    unmount();
+
+    state.nicknames = { enabled: false, nickname: null };
+    render(<WelcomePage />);
+    await userEvent.clear(firstBox());
+    await userEvent.type(firstBox(), "Michael");
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
   it("waits on the account before drawing a step", () => {

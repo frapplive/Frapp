@@ -4,6 +4,8 @@ import { useState, type FormEvent } from "react";
 import {
   useCurrentUser,
   useHouse,
+  useOwnNickname,
+  useSetOwnNickname,
   useUpdateOnboarding,
   useUpdateUser,
   useYourRoomName,
@@ -19,6 +21,7 @@ import {
 } from "@repo/validation";
 import { usePhotoChange } from "../../profile/photo-change";
 import { Button } from "../../ui/button";
+import { Checkbox } from "../../ui/checkbox";
 import { Face } from "../../ui/face";
 import { Field, TextField } from "../../ui/field";
 import { ErrorCard } from "../../ui/states";
@@ -61,7 +64,9 @@ export function YourRoom({
   const photo = usePhotoChange();
   const [leaving, setLeaving] = useState(false);
   const me = userQuery.data as YourRoomAccount | undefined;
-  const room = useYourRoomName(me, prefill);
+  const nicknames = useOwnNickname({ enabled: !!me }).data;
+  const keepNickname = useSetOwnNickname();
+  const room = useYourRoomName(me, prefill, nicknames);
   const house = useHouse();
   const updateUser = useUpdateUser();
   const className = yourRoomClass(house.data);
@@ -82,7 +87,7 @@ export function YourRoom({
     event.preventDefault();
     if (leaving || !ready) return;
     setLeaving(true);
-    if (!(await room.save(updateUser.mutateAsync))) {
+    if (!(await room.save(updateUser.mutateAsync, keepNickname.mutateAsync))) {
       setLeaving(false);
       return;
     }
@@ -168,6 +173,15 @@ export function YourRoom({
             {saveError ?? NAME_LOCK_COPY.lockedLine}
           </p>
         ) : null}
+        {room.keepOld ? (
+          <Checkbox
+            checked={room.keepOld.checked}
+            onCheckedChange={room.keepOld.set}
+            disabled={leaving}
+          >
+            {room.keepOld.label}
+          </Checkbox>
+        ) : null}
         <Field label={JOIN_WORDS.classLabel}>
           <TextField
             value={className ?? JOIN_WORDS.noClass}
@@ -216,11 +230,7 @@ function NamePart({
   onLeave: () => void;
 }) {
   return (
-    <Field
-      label={label}
-      error={line}
-      className="fr:flex-1"
-    >
+    <Field label={label} error={line} className="fr:flex-1">
       <TextField
         value={value}
         readOnly={locked}

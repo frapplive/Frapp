@@ -13,9 +13,12 @@ import {
   type OwnCustomField,
 } from "@repo/hooks/own-custom-fields";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
+import { useOwnNicknameRow } from "@repo/hooks/use-nickname";
 import {
   can,
   CUSTOM_FIELD_AUDIENCE_LINE,
+  NICKNAME_COPY,
+  NICKNAME_MAX_LENGTH,
   customFieldTextMaxLength,
   OWN_CUSTOM_FIELDS_COPY,
   ownCustomFieldRule,
@@ -53,79 +56,182 @@ export function useOwnDetailRows(): {
   const read = useOwnCustomFields({ enabled: canView });
   const update = useUpdateOwnCustomFields();
   const [editing, setEditing] = useState<OwnCustomField | null>(null);
-  const fields = read.data;
-  if (!canView || !fields || fields.length === 0) {
-    return { rows: [], editors: null };
-  }
+  // Your nickname in this chapter (#8231) leads, while the chapter shows them.
+  const nickname = useOwnNicknameRow();
+  const [naming, setNaming] = useState(false);
+  // The chapter's own fields, under the nickname.
+  const customRows = (): { rows: ReactElement[]; editors: ReactNode } => {
+    const fields = read.data;
+    if (!canView || !fields || fields.length === 0) {
+      return { rows: [], editors: null };
+    }
 
-  const save = (fieldId: string, value: string | null) =>
-    update.mutate([{ field_id: fieldId, value }], {
-      onSuccess: () => toast({ line: OWN_CUSTOM_FIELDS_COPY.saved }),
-      onError: (error) =>
-        toast({
-          line: toastLine(OWN_CUSTOM_FIELDS_COPY.saveFailed, errorCopy(error)),
-        }),
-    });
+    const save = (fieldId: string, value: string | null) =>
+      update.mutate([{ field_id: fieldId, value }], {
+        onSuccess: () => toast({ line: OWN_CUSTOM_FIELDS_COPY.saved }),
+        onError: (error) =>
+          toast({
+            line: toastLine(
+              OWN_CUSTOM_FIELDS_COPY.saveFailed,
+              errorCopy(error),
+            ),
+          }),
+      });
 
-  return {
-    rows: fields.map((field) =>
-      field.type === "boolean" ? (
-        <View key={field.field_id} style={styles.switchRow}>
-          <Text style={styles.label} numberOfLines={2}>
-            {field.label}
-          </Text>
-          <Switch
+    return {
+      rows: fields.map((field) =>
+        field.type === "boolean" ? (
+          <View key={field.field_id} style={styles.switchRow}>
+            <Text style={styles.label} numberOfLines={2}>
+              {field.label}
+            </Text>
+            <Switch
+              label={field.label}
+              checked={field.value === "true"}
+              disabled={update.isPending}
+              onCheckedChange={(on) =>
+                save(field.field_id, on ? "true" : "false")
+              }
+            />
+          </View>
+        ) : (
+          <OwnFactRow
+            key={field.field_id}
             label={field.label}
-            checked={field.value === "true"}
-            disabled={update.isPending}
-            onCheckedChange={(on) =>
-              save(field.field_id, on ? "true" : "false")
+            value={formatCustomFieldValue(field.type, field.value) ?? null}
+            // Who else sees it, when that isn't the whole chapter, as web
+            // marks it (`CUSTOM_FIELD_AUDIENCE_LINE`).
+            mark={
+              field.visibility === "chapter"
+                ? undefined
+                : {
+                    symbol: "hidden",
+                    word: CUSTOM_FIELD_AUDIENCE_LINE[field.visibility],
+                  }
             }
+            onEdit={() => setEditing(field)}
           />
-        </View>
-      ) : (
-        <OwnFactRow
-          key={field.field_id}
-          label={field.label}
-          value={formatCustomFieldValue(field.type, field.value) ?? null}
-          // Who else sees it, when that isn't the whole chapter, as web
-          // marks it (`CUSTOM_FIELD_AUDIENCE_LINE`).
-          mark={
-            field.visibility === "chapter"
-              ? undefined
-              : {
-                  symbol: "hidden",
-                  word: CUSTOM_FIELD_AUDIENCE_LINE[field.visibility],
-                }
-          }
-          onEdit={() => setEditing(field)}
-        />
+        ),
       ),
-    ),
+      editors: (
+        <>
+          <PickSheet
+            field={editing?.type === "select" ? editing : null}
+            onClose={() => setEditing(null)}
+            onPick={(value) => {
+              const field = editing;
+              setEditing(null);
+              if (field && value !== (field.value ?? "")) {
+                save(field.field_id, value === "" ? null : value);
+              }
+            }}
+          />
+          <TypeDialog
+            field={
+              editing && editing.type !== "select" && editing.type !== "boolean"
+                ? editing
+                : null
+            }
+            onClose={() => setEditing(null)}
+          />
+        </>
+      ),
+    };
+  };
+  const custom = customRows();
+  if (!nickname.shown) return custom;
+  return {
+    rows: [
+      <OwnFactRow
+        key="nickname"
+        label={nickname.label}
+        value={nickname.value}
+        onEdit={() => setNaming(true)}
+      />,
+      ...custom.rows,
+    ],
     editors: (
       <>
-        <PickSheet
-          field={editing?.type === "select" ? editing : null}
-          onClose={() => setEditing(null)}
-          onPick={(value) => {
-            const field = editing;
-            setEditing(null);
-            if (field && value !== (field.value ?? "")) {
-              save(field.field_id, value === "" ? null : value);
-            }
-          }}
-        />
-        <TypeDialog
-          field={
-            editing && editing.type !== "select" && editing.type !== "boolean"
-              ? editing
-              : null
-          }
-          onClose={() => setEditing(null)}
+        {custom.editors}
+        <NicknameDialog
+          row={nickname}
+          open={naming}
+          onClose={() => setNaming(false)}
         />
       </>
     ),
   };
+}
+
+/** Your nickname's dialog: its box, then Cancel and Save. Blank clears it. */
+function NicknameDialog({
+  row,
+  open,
+  onClose,
+}: {
+  row: ReturnType<typeof useOwnNicknameRow>;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const [wasOpen, setWasOpen] = useState(false);
+  // Opened again: start from what is saved.
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setDraft(row.value ?? "");
+      setProblem(null);
+    }
+  }
+  const commit = () => {
+    void row.save(draft).then(({ problem: refused, saved }) => {
+      if (refused) {
+        setProblem(refused);
+        return;
+      }
+      if (saved) toast({ line: NICKNAME_COPY.saved });
+      onClose();
+    });
+  };
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={row.label}
+      actions={
+        <>
+          <Button
+            size="base"
+            variant="quiet"
+            label={WORDS.cancel}
+            onPress={onClose}
+          />
+          <Button
+            variant="main"
+            size="base"
+            label={WORDS.save}
+            pending={row.pending}
+            onPress={commit}
+          />
+        </>
+      }
+    >
+      <Field label={row.label} error={problem}>
+        <TextField
+          size="base"
+          autoFocus
+          value={draft}
+          maxLength={NICKNAME_MAX_LENGTH + 8}
+          onChangeText={(next) => {
+            setProblem(null);
+            setDraft(next);
+          }}
+          onSubmitEditing={commit}
+        />
+      </Field>
+    </Dialog>
+  );
 }
 
 /** A select field's choices, "Not set" first where it may go back to empty. */

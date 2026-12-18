@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import {
   MEMBER_FIELDS_COPY,
+  NICKNAME_COPY,
   PEOPLE_SETTINGS_COPY,
   canAll,
   memberFieldSortPatches,
@@ -26,6 +27,11 @@ import {
   usePledgeClasses,
   type PledgeClass,
 } from "./use-pledge-classes";
+import {
+  useOrgConfig,
+  usePatchOrgConfig,
+  usePendingConfigKeys,
+} from "./use-org-config";
 import { useRoles } from "./use-roles";
 
 /**
@@ -47,6 +53,9 @@ export const MEMBERS_PAGE_WORDS = {
   members: "Members",
   invited: "Invited",
   joinLink: "Join link",
+  nicknames: NICKNAME_COPY.switchLabel,
+  nicknamesOnFailed: "Couldn't turn nicknames on",
+  nicknamesOffFailed: "Couldn't turn nicknames off",
   on: "On",
   off: "Off",
   /** The join link's one line in its control, under the switch. */
@@ -107,6 +116,8 @@ export type MembersPageRows = {
   fields: boolean;
   /** "Pledge class" (`pledge-class`). */
   classes: boolean;
+  /** "Members can pick nicknames" (`nicknames`, #8231). */
+  nicknames: boolean;
 };
 
 /**
@@ -127,6 +138,7 @@ export function membersPageRows(ctx: SettingsPagesContext): MembersPageRows {
     defaultRole: listed.has("default-invite-role"),
     fields: listed.has("member-fields"),
     classes: listed.has("pledge-class"),
+    nicknames: listed.has("nicknames"),
   };
 }
 
@@ -343,5 +355,45 @@ export function usePledgeClassOrder(
     classes,
     saving: pending !== null,
     move: (from: number, to: number) => void save(movedList(classes, from, to)),
+  };
+}
+
+/**
+ * "Members can pick nicknames" (#8231), saved the moment it flips through
+ * the audited config PATCH. Off hides every nickname without clearing one,
+ * so turning it back on brings them back.
+ */
+export function useNicknamesSetting({
+  enabled,
+  tell,
+}: {
+  enabled: boolean;
+  tell: (line: string) => void;
+}) {
+  const config = useOrgConfig({ enabled });
+  const patch = usePatchOrgConfig();
+  const pending = usePendingConfigKeys().has("nicknames_enabled");
+  return {
+    status:
+      config.data === undefined
+        ? config.isError
+          ? ("error" as const)
+          : ("loading" as const)
+        : ("ready" as const),
+    on: config.data?.nicknames_enabled !== false,
+    pending,
+    set: async (on: boolean): Promise<boolean> => {
+      try {
+        await patch.mutateAsync({ nicknames_enabled: on });
+        return true;
+      } catch {
+        tell(
+          on
+            ? MEMBERS_PAGE_WORDS.nicknamesOnFailed
+            : MEMBERS_PAGE_WORDS.nicknamesOffFailed,
+        );
+        return false;
+      }
+    },
   };
 }

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import {
   isDisplayNameLocked,
+  NICKNAME_COPY,
+  offeredNickname,
   realNamePartLine,
   realNamePartProblem,
   realNameReady,
@@ -35,6 +37,12 @@ export type YourRoomAccount = {
 export function useYourRoomName(
   me: YourRoomAccount | undefined,
   offered: NameParts | null,
+  /**
+   * The chapter's nicknames as `useOwnNickname` reads them (#8231): whether
+   * they show, and the member's own. Absent until read, when nothing is
+   * offered.
+   */
+  nicknames?: { enabled: boolean; nickname: string | null },
 ) {
   const [draft, setDraft] = useState<NameParts | null>(null);
   const [left, setLeft] = useState<Record<keyof NameParts, boolean>>({
@@ -42,11 +50,18 @@ export function useYourRoomName(
     last: false,
   });
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [keep, setKeep] = useState(true);
 
   const locked = isDisplayNameLocked(me);
   const start = realNameStart(me ?? {}, offered);
   const name = locked ? start : (draft ?? start);
   const ready = locked || realNameReady(name);
+  // The old name a member chose, offered as their nickname (Paul's pick
+  // 2026-12-17), once, where the chapter shows nicknames and they have none.
+  const keepable =
+    !locked && nicknames?.enabled === true && !nicknames.nickname
+      ? offeredNickname(me ?? {}, name)
+      : null;
 
   return {
     locked,
@@ -56,6 +71,17 @@ export function useYourRoomName(
     /** The name as the room's face reads it. */
     shown: [name.first, name.last].map(tidyNamePart).join(" ").trim(),
     saveError,
+    /**
+     * The offer to keep the old name as a nickname, ticked to start; `null`
+     * when there is nothing to offer.
+     */
+    keepOld: keepable
+      ? {
+          label: NICKNAME_COPY.keepOld(keepable),
+          checked: keep,
+          set: setKeep,
+        }
+      : null,
     type(part: keyof NameParts, value: string) {
       setDraft({ ...name, [part]: value });
       setSaveError(null);
@@ -68,9 +94,18 @@ export function useYourRoomName(
       if (locked || !left[part]) return null;
       return realNamePartLine(realNamePartProblem(name[part]));
     },
-    /** Saves the name; false, with `saveError` set, when the save failed. */
+    /**
+     * Saves the name; false, with `saveError` set, when the save failed.
+     * Then, when the member kept the offer, saves the old name as their
+     * nickname through `keepAs`; that one is a nicety, so a failure leaves
+     * them to set it on Profile rather than holding them here.
+     */
     async save(
-      send: (body: { first_name: string; last_name: string }) => Promise<unknown>,
+      send: (body: {
+        first_name: string;
+        last_name: string;
+      }) => Promise<unknown>,
+      keepAs?: (nickname: string) => Promise<unknown>,
     ): Promise<boolean> {
       if (locked) return true;
       try {
@@ -78,11 +113,14 @@ export function useYourRoomName(
           first_name: tidyNamePart(name.first),
           last_name: tidyNamePart(name.last),
         });
-        return true;
       } catch {
         setSaveError(REAL_NAME_COPY.saveFailed);
         return false;
       }
+      if (keepable && keep && keepAs) {
+        await keepAs(keepable).catch(() => undefined);
+      }
+      return true;
     },
   };
 }

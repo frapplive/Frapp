@@ -899,6 +899,18 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     web: { page: "roles", anchor: "default-invite-role" },
   },
   {
+    // Per-chapter nicknames (#8231): on unless an officer turns them off.
+    id: "nicknames",
+    label: "Members can pick nicknames",
+    area: "chapter",
+    section: "Members",
+    home: { page: "members" },
+    keywords: ["nickname", "display name", "chat name", "goes by"],
+    requires: CONFIG,
+    newSettingsOnly: true,
+    web: { page: "members", anchor: "settings-members" },
+  },
+  {
     id: "transfer-presidency",
     label: "Transfer presidency",
     area: "chapter",

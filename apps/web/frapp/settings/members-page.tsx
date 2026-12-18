@@ -11,6 +11,7 @@ import {
   useInviteRoleChoices,
   useInvitedList,
   useJoinLink,
+  useNicknamesSetting,
   useOrgConfig,
   usePatchOrgConfig,
   usePendingConfigKeys,
@@ -317,15 +318,42 @@ function Members({
   onOpenFields: () => void;
   onOpenClasses: () => void;
 }) {
-  if (!rows.fields && !rows.classes) return null;
+  if (!rows.fields && !rows.classes && !rows.nicknames) return null;
   return (
     <section id="settings-members" className="fr:flex fr:flex-col fr:gap-1">
       <SectionHeader title={WORDS.members} />
       <Group>
+        {rows.nicknames ? <NicknamesRow /> : null}
         {rows.fields ? <FieldsRow onOpen={onOpenFields} /> : null}
         {rows.classes ? <ClassRow onOpen={onOpenClasses} /> : null}
       </Group>
     </section>
+  );
+}
+
+/** "Members can pick nicknames" (#8231): one switch, saved as it flips. */
+function NicknamesRow() {
+  const { isOffline } = useNetwork();
+  const nicknames = useNicknamesSetting({ enabled: true, tell: say });
+  if (nicknames.status === "loading") {
+    return <SkeletonRow lead="none" size="compact" />;
+  }
+  return (
+    <Row
+      size="compact"
+      setting="nicknames"
+      title={WORDS.nicknames}
+      trailing={
+        <Switch
+          label={WORDS.nicknames}
+          checked={nicknames.on}
+          disabled={
+            nicknames.status === "error" || nicknames.pending || isOffline
+          }
+          onCheckedChange={(on) => void nicknames.set(on)}
+        />
+      }
+    />
   );
 }
 
