@@ -35,6 +35,7 @@ import {
   useReopenConversation,
   useSidebarPreferences,
   type ChapterCategoryRow,
+  useSidebarThreads,
 } from "@repo/hooks";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { useWaitingBackground } from "@repo/hooks/kept-chat-backgrounds";
@@ -64,7 +65,7 @@ import {
   useOpenChannel,
 } from "../shell/open-channel";
 import { useChannelRowMenus } from "../shell/channel-menu";
-import { ThreadRows, useSidebarThreads } from "../shell/thread-rows";
+import { listsThread, ThreadRows } from "../shell/thread-rows";
 import { UnreadDot } from "../shell/count";
 import { useWindowForm } from "../shell/use-window-form";
 import { cn } from "../ui/cn";
@@ -237,7 +238,7 @@ export function MessagesPage() {
   );
   const open = state.kind === "open" ? state.channel : null;
   const go = useGoToConversation();
-  const { askPane } = useOpenChannel();
+  const { askPane, threadId: openThreadId } = useOpenChannel();
   // A conversation's own menu on a right click (#7899): the rows and order
   // of its header's ⋯ and of a channel's in the sidebar.
   const menus = useChannelRowMenus({
@@ -293,7 +294,15 @@ export function MessagesPage() {
     const status = kept
       ? null
       : conversationReadStatus(latestById.get(channel.id), viewerId);
-    const current = !writing && open?.id === channel.id;
+    // Its threads, listed under it except while hidden or searching (#5300).
+    const threads =
+      kept || search.trim() ? undefined : threadsByChannel.get(channel.id);
+    // An open thread listed under it is the current row instead, as in
+    // Discord.
+    const current =
+      !writing &&
+      open?.id === channel.id &&
+      !listsThread(threads, openThreadId);
     // Named here: the token lint reads a word inside `cn` as a class.
     const look = current ? "current" : "rest";
     const weight = isUnread ? "unread" : "read";
@@ -349,14 +358,12 @@ export function MessagesPage() {
             {button}
           </ContextMenu>
         )}
-        {kept || search.trim() ? null : (
-          <ThreadRows
-            threads={threadsByChannel.get(channel.id)}
-            channelLabel={title}
-            view="direct"
-            lead="face"
-          />
-        )}
+        <ThreadRows
+          threads={threads}
+          channelLabel={title}
+          view="direct"
+          lead="face"
+        />
       </li>
     );
   };

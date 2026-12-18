@@ -36,7 +36,6 @@ const state = vi.hoisted(() => ({
   menuOmits: [] as { id: string; omit?: readonly string[] }[],
   /** `GET /v1/threads`, for the rows under each group (#5300). */
   threads: [] as unknown[],
-  threadsAt: 0,
 }));
 
 vi.mock("@/frapp/face-paint", () => ({
@@ -46,6 +45,21 @@ vi.mock("@/lib/chat/last-channel", () => ({
   readLastChannel: vi.fn(async () => state.stored),
 }));
 vi.mock("@repo/hooks", async () => {
+  // The threads as the shared rule picks them (#5277), one answer per list
+  // as TanStack Query keeps one.
+  const { sidebarThreadsByChannel } = await import("@repo/chat-core/threads");
+  let seen: {
+    threads: unknown[];
+    map: ReturnType<typeof sidebarThreadsByChannel>;
+  } | null = null;
+  const sidebarThreads = (threads: unknown[]) => {
+    if (seen?.threads !== threads)
+      seen = {
+        threads,
+        map: sidebarThreadsByChannel(threads as never, Date.now()),
+      };
+    return seen.map;
+  };
   const landing = await vi.importActual<
     typeof import("@repo/hooks/landing-channel")
   >("@repo/hooks/landing-channel");
@@ -95,10 +109,7 @@ vi.mock("@repo/hooks", async () => {
     useChannelLatestMessages: () => ({ data: state.latest }),
     useChannelUnreadCounts: () => ({ data: state.unread, isError: false }),
     useSidebarPreferences: () => ({ pinnedIds: state.pinnedIds }),
-    useMemberThreads: () => ({
-      data: state.threads,
-      dataUpdatedAt: state.threadsAt,
-    }),
+    useSidebarThreads: () => sidebarThreads(state.threads),
     useReopenConversation: reopen.useReopenConversation,
   };
 });
@@ -186,7 +197,6 @@ describe("the phone's Messages", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.threads = [];
-    state.threadsAt = Date.now();
     state.channels = [
       dm("old", "u1"),
       dm("new", "u2"),

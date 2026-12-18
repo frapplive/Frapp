@@ -44,6 +44,7 @@ import {
   type ArrangeChannelInput,
   type ChannelListFilterKind,
   type ChapterCategoryRow,
+  useSidebarThreads,
 } from "@repo/hooks";
 import {
   CHANNEL_LIST_WORDS,
@@ -65,7 +66,7 @@ import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { useChannelRowMenus } from "./channel-menu";
 import { useOpenChannel } from "./open-channel";
-import { ThreadRows, useSidebarThreads } from "./thread-rows";
+import { listsThread, ThreadRows } from "./thread-rows";
 import { Count, UnreadDot } from "./count";
 import {
   RAIL_LEAD_UNDER_GRIP_CLASS,
@@ -236,7 +237,7 @@ export function ChannelList({
     const counts = unread?.get(channelId);
     return counts ? countsLookUnread(false, counts, quiets(channelId)) : false;
   };
-  const { askPane } = useOpenChannel();
+  const { askPane, threadId: openThreadId } = useOpenChannel();
   const menus = useChannelRowMenus({
     onOpen,
     categories: (categoriesQuery.data ?? []) as ChapterCategoryRow[],
@@ -416,7 +417,11 @@ export function ChannelList({
         ? countsLookUnread(false, counts, quiets(channel.id))
         : false;
       const addressed = counts ? addressedCount(false, counts) : 0;
-      const current = channel.id === openChannelId;
+      const threads = threadsByChannel.get(channel.id);
+      // An open thread listed under its channel is the current row, as in
+      // Discord; the channel is only while none of its rows is.
+      const current =
+        channel.id === openChannelId && !listsThread(threads, openThreadId);
       const state = current ? "current" : looksUnread ? "unread" : "read";
       const index = railIndex++;
       rows.push(
@@ -424,51 +429,47 @@ export function ChannelList({
           index,
           `${section.key}-${channel.id}`,
           channel.name,
-          <>
-            <ContextMenu
-              entries={() => menus.entriesFor(channel)}
-              label={channel.name}
+          <ContextMenu
+            entries={() => menus.entriesFor(channel)}
+            label={channel.name}
+          >
+            <button
+              type="button"
+              aria-current={current ? "page" : undefined}
+              data-unread={looksUnread && !current ? "true" : undefined}
+              onClick={() => onOpen(channel.id)}
+              className={cn(
+                CHANNEL_ROW_BASE_CLASS,
+                CHANNEL_ROW_CLASSES[state],
+                FOCUS_CLASS,
+              )}
             >
-              <button
-                type="button"
-                aria-current={current ? "page" : undefined}
-                data-unread={looksUnread && !current ? "true" : undefined}
-                onClick={() => onOpen(channel.id)}
+              <S.channel
+                aria-hidden="true"
                 className={cn(
-                  CHANNEL_ROW_BASE_CLASS,
-                  CHANNEL_ROW_CLASSES[state],
-                  FOCUS_CLASS,
+                  "fr:size-icon-small fr:shrink-0",
+                  current ? "fr:text-accent-text" : "fr:text-text-faint",
+                  drag.grips(index) && RAIL_LEAD_UNDER_GRIP_CLASS,
                 )}
-              >
-                <S.channel
-                  aria-hidden="true"
-                  className={cn(
-                    "fr:size-icon-small fr:shrink-0",
-                    current ? "fr:text-accent-text" : "fr:text-text-faint",
-                    drag.grips(index) && RAIL_LEAD_UNDER_GRIP_CLASS,
-                  )}
-                />
-                <span className="fr:min-w-0 fr:flex-1 fr:truncate">
-                  <EmojiText text={channel.name} />
-                </span>
-                {counts && looksUnread ? (
-                  <span className="fr:sr-only">
-                    {unreadAnnouncement(counts)}
-                  </span>
-                ) : null}
-                {addressed > 0 ? (
-                  <Count count={addressed} size="small" />
-                ) : looksUnread ? (
-                  <UnreadDot className="fr:mr-1.5" />
-                ) : null}
-              </button>
-            </ContextMenu>
-            <ThreadRows
-              threads={threadsByChannel.get(channel.id)}
-              channelLabel={`#${channel.name}`}
-              view="channels"
-            />
-          </>,
+              />
+              <span className="fr:min-w-0 fr:flex-1 fr:truncate">
+                <EmojiText text={channel.name} />
+              </span>
+              {counts && looksUnread ? (
+                <span className="fr:sr-only">{unreadAnnouncement(counts)}</span>
+              ) : null}
+              {addressed > 0 ? (
+                <Count count={addressed} size="small" />
+              ) : looksUnread ? (
+                <UnreadDot className="fr:mr-1.5" />
+              ) : null}
+            </button>
+          </ContextMenu>,
+          <ThreadRows
+            threads={threads}
+            channelLabel={`#${channel.name}`}
+            view="channels"
+          />,
         ),
       );
     }

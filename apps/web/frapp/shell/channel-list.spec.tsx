@@ -38,10 +38,21 @@ const state = vi.hoisted(() => ({
   reorder: vi.fn(),
   threads: [] as unknown[],
   push: vi.fn(),
+  /** The thread open beside the conversation, from the address. */
+  threadId: null as string | null,
 }));
 const toast = vi.hoisted(() => vi.fn());
 
 vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("./open-channel", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./open-channel")>()),
+  useOpenChannel: () => ({
+    channelId: null,
+    threadId: state.threadId,
+    show: vi.fn(),
+    askPane: vi.fn(),
+  }),
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push, replace: vi.fn() }),
 }));
@@ -98,6 +109,21 @@ vi.mock("@repo/hooks/channel-notification-level", async (importOriginal) => ({
 vi.mock("@repo/hooks", async () => {
   const actual =
     await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
+  // The threads as the shared rule picks them (#5277), one answer per list
+  // as TanStack Query keeps one.
+  const { sidebarThreadsByChannel } = await import("@repo/chat-core/threads");
+  let seen: {
+    threads: unknown[];
+    map: ReturnType<typeof sidebarThreadsByChannel>;
+  } | null = null;
+  const sidebarThreads = (threads: unknown[]) => {
+    if (seen?.threads !== threads)
+      seen = {
+        threads,
+        map: sidebarThreadsByChannel(threads as never, Date.now()),
+      };
+    return seen.map;
+  };
   return {
     ...actual,
     useChannels: () => ({
@@ -109,10 +135,7 @@ vi.mock("@repo/hooks", async () => {
     }),
     useCategories: () => ({ data: state.categories }),
     // The threads under each channel (#5277), read as of now.
-    useMemberThreads: () => ({
-      data: state.threads,
-      dataUpdatedAt: Date.now(),
-    }),
+    useSidebarThreads: () => sidebarThreads(state.threads),
     useChannelUnreadCounts: () => ({ data: state.unread, isError: false }),
     useChannelNotificationPreferences: () => ({
       data: state.levels,
@@ -235,6 +258,7 @@ describe("the channel list", () => {
     toast.mockReset();
     state.threads = [];
     state.push.mockReset();
+    state.threadId = null;
   });
 
   it("puts a chapter's first two channels under one heading on day one", () => {
@@ -836,6 +860,34 @@ describe("the channel list", () => {
           name: CHANNEL_LIST_WORDS.threadsIn("#announcements"),
         }),
       ).toBeNull();
+    });
+
+    it("makes an open thread the current row in its channel's place, as Discord does", () => {
+      state.channels = [channel("b", "everyone")];
+      state.threads = [
+        thread("t1", "b", "grill is in my garage", { unread_count: 1 }),
+      ];
+      const { rerender } = render(
+        <ChannelList openChannelId="b" onOpen={vi.fn()} />,
+      );
+      const row = screen.getByRole("button", { name: /^Thread: grill/ });
+      // Not open: the channel is current, and the thread's news is unread.
+      expect(screen.getByRole("button", { name: "everyone" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+      expect(row).toHaveAttribute("data-unread", "true");
+      state.threadId = "t1";
+      rerender(<ChannelList openChannelId="b" onOpen={vi.fn()} />);
+      expect(
+        screen.getByRole("button", { name: "everyone" }),
+      ).not.toHaveAttribute("aria-current");
+      expect(
+        screen.getByRole("button", { name: /^Thread: grill/ }),
+      ).toHaveAttribute("aria-current", "page");
+      expect(
+        screen.getByRole("button", { name: /^Thread: grill/ }),
+      ).not.toHaveAttribute("data-unread");
     });
 
     it("opens the thread beside its channel", async () => {

@@ -11,8 +11,10 @@
  * is read in this app (`use-message-thread.ts` invalidates
  * `memberThreadKeys.all`), and on the phone's pull to refresh.
  */
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
+import { sidebarThreadsByChannel } from "@repo/chat-core/threads";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
@@ -36,6 +38,20 @@ export function useMemberThreads() {
     enabled: !!chapterId,
     refetchInterval: MEMBER_THREADS_SETTLE_MS,
   });
+}
+
+/**
+ * The member's active threads by conversation, for the rows both apps draw
+ * under each channel and group chat (`sidebarThreadsByChannel`, #5277). The
+ * quiet window is measured from when the list was read, which its
+ * minute-by-minute re-read keeps current.
+ */
+export function useSidebarThreads(): ReadonlyMap<string, MemberThread[]> {
+  const query = useMemberThreads();
+  return useMemo(
+    () => sidebarThreadsByChannel(query.data, query.dataUpdatedAt),
+    [query.data, query.dataUpdatedAt],
+  );
 }
 
 /**

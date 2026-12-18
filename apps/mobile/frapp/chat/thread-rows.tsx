@@ -1,11 +1,9 @@
-import { useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { useMemberThreads, type MemberThread } from "@repo/hooks";
+import type { MemberThread } from "@repo/hooks";
 import {
   sidebarThreadRowLabel,
   sidebarThreadTitle,
-  sidebarThreadsByChannel,
 } from "@repo/chat-core/threads";
 import type { RawChatMessage } from "@repo/chat-core/types";
 import { CHANNEL_LIST_WORDS } from "@repo/validation";
@@ -15,20 +13,6 @@ import { color, radius, size, space, text } from "../theme";
 import { emojiText } from "../ui/emoji";
 import { channelPath, threadPath } from "../shell/places";
 import { UnreadDot } from "./unread-marks";
-
-/**
- * The member's active threads by conversation, for the rows under each one
- * (`sidebarThreadsByChannel`, #5277), the rule web's rail reads. The quiet
- * window is measured from when the list was read, which its
- * minute-by-minute re-read keeps current.
- */
-export function useSidebarThreads(): ReadonlyMap<string, MemberThread[]> {
-  const query = useMemberThreads();
-  return useMemo(
-    () => sidebarThreadsByChannel(query.data, query.dataUpdatedAt),
-    [query.data, query.dataUpdatedAt],
-  );
-}
 
 /**
  * A conversation's active threads, indented under its row on chat home and

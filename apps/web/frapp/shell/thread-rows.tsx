@@ -1,11 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
-import { useMemberThreads, type MemberThread } from "@repo/hooks";
+import type { MemberThread } from "@repo/hooks";
 import {
   sidebarThreadRowLabel,
   sidebarThreadTitle,
-  sidebarThreadsByChannel,
 } from "@repo/chat-core/threads";
 import type { RawChatMessage } from "@repo/chat-core/types";
 import { CHANNEL_LIST_WORDS } from "@repo/validation";
@@ -22,15 +20,16 @@ import {
 } from "./open-channel";
 
 /**
- * The member's active threads by conversation, for the rows under each one
- * (`sidebarThreadsByChannel`, #5277). The quiet window is measured from when
- * the list was read, which its minute-by-minute re-read keeps current.
+ * Whether the open thread is one of these rows, which then is the current
+ * row in its conversation's place (Discord highlights only the thread).
  */
-export function useSidebarThreads(): ReadonlyMap<string, MemberThread[]> {
-  const query = useMemberThreads();
-  return useMemo(
-    () => sidebarThreadsByChannel(query.data, query.dataUpdatedAt),
-    [query.data, query.dataUpdatedAt],
+export function listsThread(
+  threads: readonly MemberThread[] | undefined,
+  threadId: string | null | undefined,
+): boolean {
+  return (
+    !!threadId &&
+    (threads ?? []).some((thread) => thread.thread_root_id === threadId)
   );
 }
 
@@ -93,6 +92,9 @@ function ThreadList({
     <ul
       aria-label={CHANNEL_LIST_WORDS.threadsIn(channelLabel)}
       className="fr:flex fr:flex-col"
+      // A thread has no menu of its own yet: a right click here isn't the
+      // whole list's (its filters), so it stops at the rows.
+      onContextMenu={(event) => event.stopPropagation()}
     >
       {threads.map((thread, index) => {
         const title = sidebarThreadTitle(
@@ -131,6 +133,8 @@ function ThreadList({
             <button
               type="button"
               aria-current={current ? "page" : undefined}
+              // New replies out of sight bring the list's unread pills.
+              data-unread={unread && !current ? "true" : undefined}
               aria-label={sidebarThreadRowLabel({
                 rootText: title,
                 channelLabel,

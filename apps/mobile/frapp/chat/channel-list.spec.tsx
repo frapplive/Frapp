@@ -429,6 +429,28 @@ describe("the phone's channel list", () => {
     ]);
   });
 
+  it("points the unread pills at a channel whose only news is a thread's", async () => {
+    chatList.threads = [thread("b", "who's driving", { unread_count: 1 })];
+    const onTargets = vi.fn();
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <ChannelList
+            onOpen={onOpen}
+            unreadJump={{
+              onTargets,
+              refFor: () => () => undefined,
+              litKey: null,
+            }}
+          />
+        </FrappUi>,
+      );
+    });
+    expect(onTargets).toHaveBeenLastCalledWith([
+      { key: "row:b", addressed: false },
+    ]);
+  });
+
   it("keeps a channel whose thread has new replies on Unread only", async () => {
     chatList.filters = { unreadOnly: true, hideMuted: false };
     chatList.threads = [thread("b", "who's driving", { unread_count: 1 })];

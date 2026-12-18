@@ -36,6 +36,7 @@ import {
   useReopenConversation,
   useSidebarPreferences,
   useViewerUserId,
+  useSidebarThreads,
 } from "@repo/hooks";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import {
@@ -64,7 +65,7 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { useChannelRowMenus } from "./channel-row-menu";
 import { useConversationActions } from "./conversation-menu";
 import { ReadCheck } from "./read-check";
-import { ThreadRows, useSidebarThreads } from "./thread-rows";
+import { ThreadRows } from "./thread-rows";
 import { useSwipeToLast } from "./swipe-to-last";
 import { UnreadDot } from "./unread-marks";
 

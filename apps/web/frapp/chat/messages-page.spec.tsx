@@ -89,29 +89,46 @@ vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   usePermissionList: () => page.permissions,
 }));
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
-  useChannels: () => ({
-    data: page.channels,
-    isSuccess: true,
-    isPending: false,
-    isError: false,
-    refetch: vi.fn(async () => undefined),
-  }),
-  useChannelLatestMessages: () => ({ data: page.latest }),
-  useChannelUnreadCounts: () => ({ data: page.unread, isError: false }),
-  useLeaveChannel: () => ({ mutate: page.leave }),
-  useSidebarPreferences: () => ({ pinnedIds: new Set<string>() }),
-  useActiveChapterId: () => "chapter",
-  // The threads under each group (#5300), read as of now.
-  useMemberThreads: () => ({ data: page.threads, dataUpdatedAt: Date.now() }),
-  useMemberDisplayNames: () => ({
-    byId: { me: "Elias Brandt", sam: "Sam Whitlock", ravi: "Ravi Shah" },
-    nameFor: (id: string) => id,
-    avatarFor: () => null,
-    avatarTintFor: () => null,
-  }),
-}));
+vi.mock("@repo/hooks", async (importOriginal) => {
+  // The threads as the shared rule picks them (#5277), one answer per list
+  // as TanStack Query keeps one.
+  const { sidebarThreadsByChannel } = await import("@repo/chat-core/threads");
+  let seen: {
+    threads: unknown[];
+    map: ReturnType<typeof sidebarThreadsByChannel>;
+  } | null = null;
+  const sidebarThreads = (threads: unknown[]) => {
+    if (seen?.threads !== threads)
+      seen = {
+        threads,
+        map: sidebarThreadsByChannel(threads as never, Date.now()),
+      };
+    return seen.map;
+  };
+  return {
+    ...(await importOriginal<typeof import("@repo/hooks")>()),
+    useChannels: () => ({
+      data: page.channels,
+      isSuccess: true,
+      isPending: false,
+      isError: false,
+      refetch: vi.fn(async () => undefined),
+    }),
+    useChannelLatestMessages: () => ({ data: page.latest }),
+    useChannelUnreadCounts: () => ({ data: page.unread, isError: false }),
+    useLeaveChannel: () => ({ mutate: page.leave }),
+    useSidebarPreferences: () => ({ pinnedIds: new Set<string>() }),
+    useActiveChapterId: () => "chapter",
+    // The threads under each group (#5300), read as of now.
+    useSidebarThreads: () => sidebarThreads(page.threads),
+    useMemberDisplayNames: () => ({
+      byId: { me: "Elias Brandt", sam: "Sam Whitlock", ravi: "Ravi Shah" },
+      nameFor: (id: string) => id,
+      avatarFor: () => null,
+      avatarTintFor: () => null,
+    }),
+  };
+});
 vi.mock("@/lib/chat/viewer-id", () => ({ useChatViewerId: () => "me" }));
 vi.mock("@/lib/realtime/supabase-realtime", () => ({
   getRealtimeClient: () => null,

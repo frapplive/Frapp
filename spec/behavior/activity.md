@@ -251,7 +251,7 @@ place that owns it:
 | Reminders | Rows in To do, on their day ([§ Reminders](#reminders)) |
 | Calendar card | A "Calendar" link in To do's header |
 | This semester and Last week | You (web: the profile), beside Points ([§ Standing](#standing), [§ Recap](#recap)) |
-| Links | The channel's own menu, beside Pinned and Saved ([§ Links](#links)) |
+| Links | The channel's details ([§ Links](#links)) |
 
 - **The cards** are named by key (`ACTIVITY_CARD_KEYS` in `@repo/validation`): the Frapp card
   (`nudge`), To do (`todo`) and Running (`running`). Now ([§ Now](#now)) is not one: it is always
