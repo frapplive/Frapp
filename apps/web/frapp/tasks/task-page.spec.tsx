@@ -221,19 +221,21 @@ describe("Nudge (#8003)", () => {
 });
 
 describe("a member's task", () => {
-  it("draws a lone Copy link as its own button, never a ⋯ of one (#7897)", () => {
+  it("gives a done task Copy link and Send in chat in More (#8187)", async () => {
     state.task = taskRead({
       status: "COMPLETED",
       stored_status: "COMPLETED",
       completed_at: new Date().toISOString(),
     });
     draw();
-    expect(screen.getByRole("button", { name: "Copy link" })).toBeTruthy();
-    expect(
-      screen.queryByRole("button", {
+    await userEvent.click(
+      screen.getByRole("button", {
         name: "More for Submit your spring housing form",
       }),
-    ).toBeNull();
+    );
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual(["Copy link", "Send in chat"]);
   });
 
   it("draws its head: Task, the name, the due, and who gave it", () => {
@@ -671,7 +673,7 @@ describe("an officer's task given to many", () => {
     expect(state.push).toHaveBeenLastCalledWith("/events?view=tasks");
   });
 
-  it("puts Duplicate and Copy link first in More, the deletes after (#7897)", async () => {
+  it("puts Duplicate, Copy link and Send in chat first in More, the deletes after (#7897)", async () => {
     draw();
     await userEvent.click(
       screen.getByRole("button", {
@@ -680,7 +682,13 @@ describe("an officer's task given to many", () => {
     );
     expect(
       screen.getAllByRole("menuitem").map((item) => item.textContent),
-    ).toEqual(["Duplicate", "Copy link", "Delete task", "Delete for everyone"]);
+    ).toEqual([
+      "Duplicate",
+      "Copy link",
+      "Send in chat",
+      "Delete task",
+      "Delete for everyone",
+    ]);
     await userEvent.click(screen.getByRole("menuitem", { name: "Duplicate" }));
     expect(state.push).toHaveBeenCalledWith("/events?new=task&duplicate=t-1");
   });

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, type ReactNode } from "react";
+import { sharedDocumentCard } from "@repo/hooks/composer-form-cards";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
   RESOURCES_WORDS,
@@ -38,6 +39,7 @@ import {
   useResourceMenuState,
 } from "@repo/hooks/use-resource-menu";
 import { acceptAttribute, documentWebHref } from "@repo/validation";
+import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import type { MenuEntry } from "../ui/menu";
 import { toastLine } from "../root/toast-bridge";
 import { copyText } from "../ui/copy";
@@ -63,6 +65,7 @@ const ICONS: Record<ResourceMenuAction, ReactNode> = {
   "open-in-drive": <S.drive />,
   download: <S.download />,
   "copy-link": <S.link />,
+  "send-in-chat": <S.message />,
   details: <S.details />,
   "new-version": <S.upload />,
   "new-folder": <S.newFolder />,
@@ -267,6 +270,7 @@ export function useResourceMenu(
       }),
   );
 
+  const sending = menu.shown.sendInChat;
   const dialogs = (
     <>
       <input
@@ -318,6 +322,18 @@ export function useResourceMenu(
           }
         }}
       />
+      {sending ? (
+        <SendInChatPicker
+          card={() =>
+            sharedDocumentCard({
+              id: sending.id,
+              name: sending.title,
+              folder: sending.folder,
+            })
+          }
+          onClose={menu.close}
+        />
+      ) : null}
       <ResourceDetails
         doc={menu.shown.details}
         index={data.index}

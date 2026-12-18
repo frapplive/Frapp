@@ -310,6 +310,8 @@ export const COMPOSER_CARD_WORDS = {
   noAccess: "You don't have access",
   /** The row beside Copy link on every Frapp item (#8187). */
   sendInChat: "Send in chat",
+  /** What Send in chat's picker asks: only where, as Forward's does. */
+  pickerTitle: "Send to",
   /** A card that can't wait here (the member can't post in the chat picked). */
   unavailable: "You can't send that here.",
 } as const;

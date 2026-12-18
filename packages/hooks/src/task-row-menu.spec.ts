@@ -34,7 +34,10 @@ describe("taskRowMenuGroups (#8003)", () => {
       canManage: false,
       toggleRefused: false,
     });
-    expect(taskRowMenuGroups(giver)).toEqual([["nudge"], ["copyLink"]]);
+    expect(taskRowMenuGroups(giver)).toEqual([
+      ["nudge"],
+      ["copyLink", "sendInChat"],
+    ]);
     const someone = taskScreenControls({
       row: row({ created_by: "officer" }),
       viewerId: "me",
@@ -71,7 +74,7 @@ describe("taskRowMenuGroups (#8003)", () => {
     });
     expect(taskRowMenuGroups(controls)).toEqual([
       ["markDone", "start", "askForMoreTime"],
-      ["copyLink"],
+      ["copyLink", "sendInChat"],
     ]);
   });
 
@@ -86,7 +89,15 @@ describe("taskRowMenuGroups (#8003)", () => {
     // and never more than three groups (R4Menus).
     expect(taskRowMenuGroups(controls)).toEqual([
       ["nudge"],
-      ["dueDate", "reassign", "edit", "markDoneForThem", "duplicate", "copyLink"],
+      [
+        "dueDate",
+        "reassign",
+        "edit",
+        "markDoneForThem",
+        "duplicate",
+        "copyLink",
+        "sendInChat",
+      ],
       ["delete"],
     ]);
   });

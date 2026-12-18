@@ -72,6 +72,13 @@ import {
   COMPOSER_CARD_WORDS,
 } from "@repo/validation";
 import { forgetCreateDrafts } from "@repo/hooks/create-drafts";
+import {
+  sharedDocumentCard,
+  sharedTaskCard,
+} from "@repo/hooks/composer-form-cards";
+import { stageCard, takeStagedCard } from "@repo/chat-core/staged-card";
+import type { ComposerCard } from "@repo/chat-core/composer-card";
+import { taskPagePath } from "../tasks/task-paths";
 import { closeAddress, consumeAddressParam } from "@/lib/address/address";
 import { resetChatDensityForTests } from "@/lib/chat/chat-density";
 import {
@@ -344,6 +351,16 @@ vi.mock("@repo/hooks/use-chat-background", async (importOriginal) => ({
   // A loading conversation's chapter default: not read here.
   useChapterChatBackgroundWhile: () => ({ data: undefined }),
   useChatBackground: () => ({ data: page.background }),
+}));
+// A document card's reach line (#8187) reads the API; set per test.
+const reach = vi.hoisted(() => ({
+  value: undefined as { members: number; cant_open: number } | undefined,
+}));
+vi.mock("@repo/hooks/use-documents", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-documents")>()),
+  useDocumentChannelReach: (documentId: string | null) => ({
+    data: documentId ? reach.value : undefined,
+  }),
 }));
 vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chapters")>()),
@@ -2619,6 +2636,90 @@ describe("Forward is pick, then go (#6524)", () => {
       CHAT_MESSAGE_PARAM,
     ]);
     expect(target()).toMatchObject({ kind: "forward", messageId: "m2" });
+  });
+});
+
+describe("a task, event or document sent here from its own menu (#8187)", () => {
+  const card = () =>
+    (page.composer!.target as { kind: string; card: ComposerCard } | null)
+      ?.card ?? null;
+  const controls = () =>
+    page.composer!.card as { warn: string | null; onEdit: () => void };
+
+  it("waits in the box of the conversation it was sent to, made already", () => {
+    stageCard(
+      "c1",
+      sharedDocumentCard({ id: "doc-1", name: "Bylaws", folder: "Exec" }),
+    );
+    render(<Conversation channel={CHANNEL} />);
+    expect(card()).toMatchObject({
+      kind: "document",
+      made: false,
+      recordId: "doc-1",
+      face: { title: "Bylaws", meta: "Exec" },
+    });
+  });
+
+  it("is let go by any other conversation opening", () => {
+    stageCard(
+      "c2",
+      sharedDocumentCard({ id: "doc-1", name: "Bylaws", folder: null }),
+    );
+    render(<Conversation channel={CHANNEL} />);
+    expect(card()).toBeNull();
+    expect(takeStagedCard("c2")).toBeNull();
+  });
+
+  it("says so where the conversation that opens has no composer", () => {
+    stageCard(
+      "c1",
+      sharedDocumentCard({ id: "doc-1", name: "Bylaws", folder: null }),
+    );
+    render(<Conversation channel={{ ...CHANNEL, is_read_only: true }} />);
+    expect(page.toast).toHaveBeenCalledWith({
+      line: COMPOSER_CARD_WORDS.unavailable,
+    });
+  });
+
+  it("says how many here can't open a document, and nothing when all can", () => {
+    reach.value = { members: 30, cant_open: 2 };
+    stageCard(
+      "c1",
+      sharedDocumentCard({ id: "doc-1", name: "Bylaws", folder: null }),
+    );
+    const { unmount } = render(<Conversation channel={CHANNEL} />);
+    expect(controls().warn).toBe(COMPOSER_CARD_WORDS.cantOpen(2, 30));
+    unmount();
+    reach.value = { members: 30, cant_open: 0 };
+    render(<Conversation channel={CHANNEL} />);
+    expect(controls().warn).toBeNull();
+    reach.value = undefined;
+  });
+
+  it("opens the item's own page from its card, never a form", () => {
+    stageCard(
+      "c1",
+      sharedTaskCard(
+        {
+          id: "task-9",
+          title: "Sweep the porch",
+          dueAt: null,
+          dueDay: null,
+          proofKind: "none",
+          pointReward: 0,
+        },
+        null,
+        new Date(),
+      ),
+    );
+    render(<Conversation channel={CHANNEL} />);
+    act(() => controls().onEdit());
+    expect(page.push).toHaveBeenCalledWith(taskPagePath("task-9"));
+    expect(
+      screen.queryByRole("region", {
+        name: COMPOSER_CARD_WORDS.editTitle.task,
+      }),
+    ).toBeNull();
   });
 });
 

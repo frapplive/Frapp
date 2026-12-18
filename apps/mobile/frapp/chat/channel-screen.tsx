@@ -70,6 +70,7 @@ import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
 import {
   CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
+  COMPOSER_CARD_WORDS,
   COMPOSER_WORDS,
   can,
   draftWithMention,
@@ -90,7 +91,10 @@ import { PickReactionContext } from "@/lib/chat/pick-reaction";
 import { SeeReactionsContext } from "@/lib/chat/see-reactions";
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { blockListNotice } from "@repo/chat-core/block-copy";
+import { takeStagedCard } from "@repo/chat-core/staged-card";
+import { useDocumentChannelReach } from "@repo/hooks/use-documents";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
+import { asRoute } from "@/lib/href";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import {
   albumPath,
@@ -99,6 +103,8 @@ import {
   createPath,
   eventPath,
   channelDetailsPath,
+  resourceFilePath,
+  taskPath,
   threadPath,
   type TabKey,
 } from "../shell/places";
@@ -624,6 +630,36 @@ function Conversation({
     viewerId,
     channel.id,
   );
+  // A task, event or document sent here from its own menu (#8187, Send in
+  // chat): picked there, it waits in this box as a card, taken as this
+  // conversation comes to the front (`staged-card`), as a forward is.
+  // Where the member can't post it says so.
+  const waitWithCard = (card: ComposerCard) => {
+    if (!canPost) {
+      toast({ line: COMPOSER_CARD_WORDS.unavailable });
+      return;
+    }
+    setWaitingCard(card);
+  };
+  const takeCard = useRef(waitWithCard);
+  useEffect(() => {
+    takeCard.current = waitWithCard;
+  });
+  useEffect(() => {
+    if (!focused) return;
+    const card = takeStagedCard(channel.id);
+    if (card) takeCard.current(card);
+  }, [channel.id, focused]);
+  // A document's "2 of 30 here can't open this": sending it never changes
+  // who can, so the box says so before Send.
+  const reach = useDocumentChannelReach(
+    waitingCard?.kind === "document" ? waitingCard.recordId : null,
+    channel.id,
+  ).data;
+  const cardWarn =
+    reach && reach.cant_open > 0
+      ? COMPOSER_CARD_WORDS.cantOpen(reach.cant_open, reach.members)
+      : null;
   const composerTarget: ComposerTarget | null =
     target ?? (waitingCard ? { kind: "card", card: waitingCard } : null);
   const targetRef = useRef(target);
@@ -1073,12 +1109,22 @@ function Conversation({
           card={{
             // Pressing a made poll, task or event opens its form again,
             // filled, as "Edit poll" with Update (#8187).
+            // A sent task, event or document opens its own screen.
+            warn: cardWarn,
             onEdit: () => {
-              const kind = waitingCard?.kind;
-              if (
-                waitingCard?.made &&
-                (kind === "poll" || kind === "event" || kind === "task")
-              ) {
+              if (!waitingCard) return;
+              const { kind, recordId } = waitingCard;
+              if (!waitingCard.made) {
+                if (!recordId) return;
+                if (kind === "task") router.push(asRoute(taskPath(recordId)));
+                else if (kind === "event") {
+                  router.push(asRoute(eventPath(recordId)));
+                } else if (kind === "document") {
+                  router.push(asRoute(resourceFilePath(recordId)));
+                }
+                return;
+              }
+              if (kind === "poll" || kind === "event" || kind === "task") {
                 openCreate(kind);
               }
             },

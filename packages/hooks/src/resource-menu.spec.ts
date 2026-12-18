@@ -51,6 +51,7 @@ describe("fileMenu, as R4Menus draws each one", () => {
       "Open in Google Drive",
       "Download",
       "Copy link",
+      "Send in chat",
       "Details",
       "Rename in Google Drive",
       "Pin for the chapter",
@@ -70,6 +71,7 @@ describe("fileMenu, as R4Menus draws each one", () => {
       "Open",
       "Download",
       "Copy link",
+      "Send in chat",
       "Details",
       "Upload a new version",
       "Rename",
@@ -97,6 +99,7 @@ describe("fileMenu, as R4Menus draws each one", () => {
       "Open in Google Drive",
       "Download",
       "Copy link",
+      "Send in chat",
       "Details",
       "Rename in Google Drive",
     ]);
@@ -106,7 +109,7 @@ describe("fileMenu, as R4Menus draws each one", () => {
       labels(
         fileMenu(upload, { folder: rush, folders: [rush], viewer: MEMBER }),
       ),
-    ).toEqual(["Open", "Download", "Copy link", "Details"]);
+    ).toEqual(["Open", "Download", "Copy link", "Send in chat", "Details"]);
   });
 });
 
@@ -124,6 +127,7 @@ describe("fileMenu, by level (R4Levels)", () => {
       "Open",
       "Download",
       "Copy link",
+      "Send in chat",
       "Details",
       "Upload a new version",
       "Rename",
@@ -140,6 +144,7 @@ describe("fileMenu, by level (R4Levels)", () => {
       "Open",
       "Download",
       "Copy link",
+      "Send in chat",
       "Details",
       "Upload a new version",
       "Rename",
@@ -175,13 +180,14 @@ describe("fileMenu, by level (R4Levels)", () => {
     const top = documentRow("Chapter bylaws", { uploaded_by: "user-other" });
     expect(
       labels(fileMenu(top, { folder: null, folders: [], viewer: MEMBER })),
-    ).toEqual(["Open", "Download", "Copy link", "Details"]);
+    ).toEqual(["Open", "Download", "Copy link", "Send in chat", "Details"]);
     expect(
       labels(fileMenu(top, { folder: null, folders: [], viewer: OFFICER })),
     ).toEqual([
       "Open",
       "Download",
       "Copy link",
+      "Send in chat",
       "Details",
       "Upload a new version",
       "Rename",
@@ -229,6 +235,7 @@ describe("fileMenu, by level (R4Levels)", () => {
       "Open in Google Drive",
       "Download",
       "Copy link",
+      "Send in chat",
       "Details",
       "Rename in Google Drive",
       "Move",
@@ -356,8 +363,22 @@ describe("Star and Rename in Google Drive (#7900, as today's Documents has them)
       });
     }
     expect(
-      labels(fileMenu(doc, { folder, folders: [folder], viewer: MEMBER, starred: true })),
-    ).toEqual(["Open", "Download", "Copy link", "Details", "Unstar"]);
+      labels(
+        fileMenu(doc, {
+          folder,
+          folders: [folder],
+          viewer: MEMBER,
+          starred: true,
+        }),
+      ),
+    ).toEqual([
+      "Open",
+      "Download",
+      "Copy link",
+      "Send in chat",
+      "Details",
+      "Unstar",
+    ]);
     expect(labels(folderMenu(folder, { starred: false }))).toEqual([
       "Open",
       "Copy link",

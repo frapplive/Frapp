@@ -45,6 +45,7 @@ import {
   takeStagedMinutes,
   type StagedMinutes,
 } from "@repo/chat-core/staged-minutes";
+import { takeStagedCard } from "@repo/chat-core/staged-card";
 import { typingLabel } from "@repo/chat-core/typing-label";
 import {
   chatMessagesKey,
@@ -105,9 +106,12 @@ import {
   isDirectChannel,
   CHANNEL_VIEW_WORDS,
   CHAT_DETAILS_PANE,
+  COMPOSER_CARD_WORDS,
   COMPOSER_WORDS,
   CONVERSATION_MENU_WORDS,
+  documentWebHref,
   draftWithMention,
+  eventWebHref,
   MESSAGE_MENU_WORDS,
   mentionPickLabel,
   MINUTES_CARD_WORDS,
@@ -194,6 +198,8 @@ import {
   type ComposerCard,
 } from "@repo/chat-core/composer-card";
 import { announcementsChannelOf } from "@repo/hooks/chapter-chat-model";
+import { useDocumentChannelReach } from "@repo/hooks/use-documents";
+import { taskPagePath } from "../tasks/task-paths";
 import type { DispatchResult } from "@repo/chat-core/dispatch";
 import { rosterResolver } from "@repo/chat-core/match-member";
 import { slashRunOutcome } from "@repo/chat-core/slash-step";
@@ -887,6 +893,45 @@ export function Conversation({
     const waiting = takeStagedMinutes(channelId);
     if (waiting) takeMinutes.current(waiting);
   }, [channelId]);
+
+  // A task, event or document sent here from its own menu (#8187, Send in
+  // chat): picked there, it waits in this box as a card, taken as the
+  // conversation mounts (`staged-card`). Where the member can't post it
+  // says so, as minutes do.
+  const waitWithCard = (card: ComposerCard) => {
+    if (!canPost) {
+      toast({ line: COMPOSER_CARD_WORDS.unavailable });
+      return;
+    }
+    setWaitingCard(card);
+  };
+  const takeCard = useRef(waitWithCard);
+  useEffect(() => {
+    takeCard.current = waitWithCard;
+  });
+  useEffect(() => {
+    const card = takeStagedCard(channelId);
+    if (card) takeCard.current(card);
+  }, [channelId]);
+  // What a sent item's Open goes to: its own page, which already exists.
+  const openSentItem = (card: ComposerCard) => {
+    if (!card.recordId) return;
+    if (card.kind === "task") router.push(taskPagePath(card.recordId));
+    else if (card.kind === "event") router.push(eventWebHref(card.recordId));
+    else if (card.kind === "document") {
+      router.push(documentWebHref(card.recordId));
+    }
+  };
+  // A document's "2 of 30 here can't open this": sending it never changes
+  // who can, so the box says so before Send.
+  const reach = useDocumentChannelReach(
+    waitingCard?.kind === "document" ? waitingCard.recordId : null,
+    channelId,
+  ).data;
+  const cardWarn =
+    reach && reach.cant_open > 0
+      ? COMPOSER_CARD_WORDS.cantOpen(reach.cant_open, reach.members)
+      : null;
 
   const startReply = useCallback(
     (message: ChatMessage) =>
@@ -1783,12 +1828,15 @@ export function Conversation({
             }
             card={{
               editing: cardFormOpen,
+              warn: cardWarn,
               onEdit: () => {
-                const kind = waitingCard?.kind;
-                if (
-                  waitingCard?.made &&
-                  (kind === "poll" || kind === "event" || kind === "task")
-                ) {
+                if (!waitingCard) return;
+                const kind = waitingCard.kind;
+                if (!waitingCard.made) {
+                  openSentItem(waitingCard);
+                  return;
+                }
+                if (kind === "poll" || kind === "event" || kind === "task") {
                   if (side?.kind === "thread") closeThread();
                   setAsked(kind);
                 }

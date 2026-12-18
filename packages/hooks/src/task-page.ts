@@ -625,6 +625,7 @@ export type TaskPageMenuKey =
   | "release"
   | "duplicate"
   | "copyLink"
+  | "sendInChat"
   | "delete"
   | "deleteForEveryone";
 
@@ -632,8 +633,9 @@ export type TaskPageMenuKey =
  * Which rows a task page's ⋯ draws (#7897), on web
  * (`apps/web/frapp/tasks/task-page.tsx`) and the phone
  * (`apps/mobile/frapp/tasks/task-screen.tsx`): an officer's Mark done for
- * them on someone else's task, Start and Give it back for the assignee, Duplicate for whoever may create, Copy link for anyone who
- * can see it, then after a line the deletes. Edit is the header's button,
+ * them on someone else's task, Start and Give it back for the assignee,
+ * Duplicate for whoever may create, Copy link and Send in chat (#8187) for
+ * anyone who can see it, then after a line the deletes. Edit is the header's button,
  * Mark done, Confirm and More time the page's own. Copy link is always
  * there; where it is the only row, the page draws it as its own icon
  * button (`loneMenuRow`), never a ⋯ of one.
@@ -646,7 +648,7 @@ export function taskPageMenuKeys(
   if (controls.start) keys.push("start");
   if (controls.release) keys.push("release");
   if (controls.duplicate) keys.push("duplicate");
-  keys.push("copyLink");
+  keys.push("copyLink", "sendInChat");
   if (controls.delete) keys.push("delete");
   if (controls.deleteForEveryone) keys.push("deleteForEveryone");
   return keys;

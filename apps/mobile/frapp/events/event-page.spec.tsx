@@ -312,6 +312,7 @@ vi.mock("@repo/hooks", async () => {
 });
 
 import { handedEventFormName } from "@repo/chat-core/event-form";
+import { takeStagedCard } from "@repo/chat-core/staged-card";
 import { takeStagedMinutes } from "@repo/chat-core/staged-minutes";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import { WHO_FINDER_WORDS } from "@repo/hooks/event-who-choices";
@@ -324,6 +325,7 @@ import {
   AI_SUGGESTION_COPY,
   EMPTY_MEETING_CONTENT,
   MEETING_TRANSCRIPT_COPY,
+  COMPOSER_CARD_WORDS,
   MINUTES_CARD_WORDS,
   MINUTES_DRAFT_COPY,
   MINUTES_PAGE_COPY,
@@ -649,6 +651,21 @@ function person(id: string, came = false, excused = false) {
 
 describe("an event's screen on the phone", () => {
   let tree: ReactTestRenderer | undefined;
+
+  /**
+   * The menus a page draws besides its header's ⋯ (Copy link and Send in
+   * chat for a member, #8187): the minutes bar's.
+   */
+  function barMenus() {
+    return tree!.root.findAll(
+      (node) =>
+        Array.isArray(node.props.entries) &&
+        !(node.props.entries as ({ label?: string } | string)[]).some(
+          (entry) =>
+            typeof entry === "object" && entry?.label === "Send in chat",
+        ),
+    );
+  }
   beforeEach(() => {
     vi.clearAllMocks();
     state.page = { status: "loading" };
@@ -1110,14 +1127,16 @@ describe("an event's screen on the phone", () => {
     }
   });
 
-  it("gives a member Copy link as its own button, and an exec Duplicate and Delete after a line (#7897)", async () => {
+  it("gives a member Copy link and Send in chat, and an exec Duplicate and Delete after a line (#7897)", async () => {
     state.permissions = ["members:view"];
     state.page = ready({
       event: { ...EVENT, start_time: "2030-12-06T23:48:00Z" } as Ready["event"],
     });
     await draw();
-    // One row is its own icon button, never a ⋯ of one (#7897).
+    // Copy link and Send in chat (#8187), and nothing an officer gets.
+    await openMore();
     expect(labelled("Copy link").length).toBeGreaterThan(0);
+    expect(labelled("Send in chat").length).toBeGreaterThan(0);
     expect(labelled("Duplicate")).toHaveLength(0);
     act(() => tree!.unmount());
     state.permissions = ["*"];
@@ -1129,6 +1148,23 @@ describe("an event's screen on the phone", () => {
     await press("Delete event");
     expect(screenText(tree!)).toContain("Delete this event?");
     state.permissions = [];
+  });
+
+  it("asks where with Send in chat, and that conversation opens with the event's card waiting (#8187)", async () => {
+    state.page = ready({
+      event: { ...EVENT, start_time: "2030-12-06T23:48:00Z" } as Ready["event"],
+    });
+    await draw();
+    await openMore();
+    await press("Send in chat");
+    expect(screenText(tree!)).toContain(COMPOSER_CARD_WORDS.pickerTitle);
+    await press("#brothers");
+    expect(takeStagedCard("ch2")).toMatchObject({
+      kind: "event",
+      made: false,
+      recordId: "e1",
+      send: { via: "shareEvent", eventId: "e1" },
+    });
   });
 
   it("offers Send to a channel on posted minutes to a member who can't edit them (#7285)", async () => {
@@ -1723,7 +1759,7 @@ describe("an event's screen on the phone", () => {
     await draw();
     const bar = tree!.root.find((node) => node.props.main !== undefined);
     expect(bar.props.main.label).toBe(MINUTES_BAR_WORDS.open);
-    const [menu] = tree!.root.findAll((node) => Array.isArray(node.props.entries));
+    const [menu] = barMenus();
     expect(
       (menu!.props.entries as { label: string }[]).map((entry) => entry.label),
     ).toContain(MINUTES_BAR_WORDS.record);
@@ -1784,7 +1820,7 @@ describe("an event's screen on the phone", () => {
     expect(bar.props.options.props.variant).toBeUndefined();
     // Behind it, Paul's three ways (2026-12-15): Record with "Add your own
     // notes" under it, Own notes only, Upload a meeting transcript.
-    const [menu] = tree!.root.findAll((node) => Array.isArray(node.props.entries));
+    const [menu] = barMenus();
     expect(
       (menu!.props.entries as { label: string; detail?: string }[]).map(
         ({ label, detail }) => [label, detail ?? null],
@@ -1800,27 +1836,38 @@ describe("an event's screen on the phone", () => {
   it("starts the minutes for a picked transcript and hands its words on to be drafted (#8045)", async () => {
     state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
     state.minutesBar = { line: null, draftId: null };
-    state.startMinutes.mockResolvedValue({ id: "m9", eventName: "Chapter", existing: false });
+    state.startMinutes.mockResolvedValue({
+      id: "m9",
+      eventName: "Chapter",
+      existing: false,
+    });
     state.sendTranscript.mockResolvedValue({ ok: true });
     state.picked = { ok: true, text: "Tess: Call to order" };
     await draw();
-    const [menu] = tree!.root.findAll((node) => Array.isArray(node.props.entries));
-    const upload = (menu!.props.entries as { label: string; onSelect: () => void }[]).find(
-      (entry) => entry.label === MINUTES_BAR_WORDS.uploadTranscript,
-    )!;
+    const [menu] = barMenus();
+    const upload = (
+      menu!.props.entries as { label: string; onSelect: () => void }[]
+    ).find((entry) => entry.label === MINUTES_BAR_WORDS.uploadTranscript)!;
     await act(async () => upload.onSelect());
     expect(state.startMinutes).toHaveBeenCalled();
     expect(state.sendTranscript).toHaveBeenCalledWith(
-      expect.objectContaining({ meetingId: "m9", transcript: "Tess: Call to order" }),
+      expect.objectContaining({
+        meetingId: "m9",
+        transcript: "Tess: Call to order",
+      }),
     );
-    expect(state.toast).toHaveBeenCalledWith({ line: MEETING_TRANSCRIPT_COPY.sent });
+    expect(state.toast).toHaveBeenCalledWith({
+      line: MEETING_TRANSCRIPT_COPY.sent,
+    });
 
     // A file it can't read is said, and nothing is started or sent.
     state.startMinutes.mockClear();
     state.sendTranscript.mockClear();
     state.picked = { ok: false, problem: MEETING_TRANSCRIPT_COPY.wrongType };
     await act(async () => upload.onSelect());
-    expect(state.toast).toHaveBeenCalledWith({ line: MEETING_TRANSCRIPT_COPY.wrongType });
+    expect(state.toast).toHaveBeenCalledWith({
+      line: MEETING_TRANSCRIPT_COPY.wrongType,
+    });
     expect(state.startMinutes).not.toHaveBeenCalled();
     expect(state.sendTranscript).not.toHaveBeenCalled();
     state.minutesBar = null;
@@ -1831,7 +1878,7 @@ describe("an event's screen on the phone", () => {
     state.minutesBar = { line: null, draftId: null };
     state.meetingNotes = false;
     await draw();
-    const [menu] = tree!.root.findAll((node) => Array.isArray(node.props.entries));
+    const [menu] = barMenus();
     expect(
       (menu!.props.entries as { label: string }[]).map((entry) => entry.label),
     ).toEqual([MINUTES_BAR_WORDS.record, MINUTES_BAR_WORDS.ownNotes]);
@@ -1952,7 +1999,7 @@ describe("an event's screen on the phone", () => {
     // No microphone on it, and no Record behind it: Own notes only and
     // Upload a meeting transcript stay (Paul, 2026-12-15).
     expect(bar.props.main.symbol).toBeUndefined();
-    const [menu] = tree!.root.findAll((node) => Array.isArray(node.props.entries));
+    const [menu] = barMenus();
     expect(
       (menu!.props.entries as { label: string }[]).map((entry) => entry.label),
     ).toEqual([MINUTES_BAR_WORDS.ownNotes, MINUTES_BAR_WORDS.uploadTranscript]);

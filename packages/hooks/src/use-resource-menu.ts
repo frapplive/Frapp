@@ -45,8 +45,12 @@ import type {
 /** The dialog the menu has open, if any. */
 export type ResourceMenuDialog =
   | { kind: "rename" | "delete"; target: ResourceTarget }
-  | { kind: "details"; doc: ResourceDocumentRow }
-  | { kind: "move"; files: readonly ResourceDocumentRow[]; onMoved?: () => void }
+  | { kind: "details" | "send-in-chat"; doc: ResourceDocumentRow }
+  | {
+      kind: "move";
+      files: readonly ResourceDocumentRow[];
+      onMoved?: () => void;
+    }
   | { kind: "new-folder"; target: NewFolderTarget }
   | null;
 
@@ -186,7 +190,8 @@ export function useResourceMenuState({
         );
         return;
       case "details":
-        setDialog({ kind: "details", doc });
+      case "send-in-chat":
+        setDialog({ kind: action, doc });
         return;
       case "pin":
       case "unpin":
@@ -274,6 +279,8 @@ export function useResourceMenuState({
       rename: dialog?.kind === "rename" ? dialog.target : null,
       delete: dialog?.kind === "delete" ? dialog.target : null,
       details: dialog?.kind === "details" ? dialog.doc : null,
+      /** Send in chat's picker is asking where this file goes (#8187). */
+      sendInChat: dialog?.kind === "send-in-chat" ? dialog.doc : null,
     },
     close: () => setDialog(null),
     minutesOf,

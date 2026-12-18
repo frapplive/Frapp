@@ -21,6 +21,7 @@ import {
   taskFormSeriesLine,
   TASK_FORM_LABELS,
 } from "@repo/chat-core/task-form";
+import { sharedTaskCard } from "@repo/hooks/composer-form-cards";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
   markDoneLabel,
@@ -46,6 +47,7 @@ import {
 } from "@repo/hooks/use-task-nudges";
 import { TASK_PAGE_WORDS, useTaskStatusMoves } from "@repo/hooks/use-task-page";
 import {
+  COMPOSER_CARD_WORDS,
   memberLabel,
   moreLabel,
   recordMentionAddress,
@@ -54,6 +56,7 @@ import {
 } from "@repo/validation";
 import { SeriesQuestion } from "../calendar/series-question";
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { copyText } from "../ui/copy";
 import { type MenuEntry } from "../ui/menu";
 import { S } from "../ui/symbol";
@@ -79,6 +82,7 @@ type Open =
   | { kind: "delete"; task: TaskRowModel; everyone: boolean }
   | { kind: "askMore"; task: TaskRowModel }
   | { kind: "series"; task: TaskRowModel; day: string }
+  | { kind: "sendInChat"; task: TaskRowModel }
   | null;
 
 /**
@@ -259,6 +263,14 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
               TASK_PAGE_WORDS.copyFailed,
             ),
         };
+      // Asks which conversation; it opens with the task's card waiting
+      // in its box (#8187).
+      case "sendInChat":
+        return {
+          label: COMPOSER_CARD_WORDS.sendInChat,
+          icon: <S.message />,
+          onSelect: () => setOpen({ kind: "sendInChat", task }),
+        };
       case "delete":
         return {
           label: TASK_PAGE_WORDS.delete,
@@ -280,8 +292,21 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
   };
 
   const deleting = open?.kind === "delete" ? open : null;
+  const sending = open?.kind === "sendInChat" ? open.task : null;
   const dialogs = (
     <>
+      {sending ? (
+        <SendInChatPicker
+          card={() =>
+            sharedTaskCard(
+              sending,
+              sending.assigneeId ? (nameFor(sending.assigneeId) ?? null) : null,
+              new Date(),
+            )
+          }
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
       {open?.kind === "askMore" ? (
         <AskMoreTimeDialog
           task={open.task}

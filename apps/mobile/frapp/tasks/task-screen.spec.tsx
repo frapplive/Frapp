@@ -125,7 +125,11 @@ vi.mock("@repo/hooks", async () => {
 
 import { taskScreenControls, toTaskRow } from "@repo/hooks/task-page";
 import { TASK_PAGE_WORDS, taskPageMeta } from "@repo/hooks/use-task-page";
-import { ASK_COPY as ASK_ROW_COPY, TASK_NUDGE_WORDS } from "@repo/validation";
+import {
+  ASK_COPY as ASK_ROW_COPY,
+  COMPOSER_CARD_WORDS,
+  TASK_NUDGE_WORDS,
+} from "@repo/validation";
 import { askAboutPath } from "@/frapp/shell/places";
 import { TaskScreen } from "@/frapp/tasks/task-screen";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -487,8 +491,8 @@ describe("a task's screen on the phone", () => {
     const header = tree!.root.find(
       (node) => Array.isArray(node.props.more) && node.props.lead === "back",
     );
-    // The ⋯ (#7897): Mark done for them, Duplicate and Copy link, a line,
-    // then the deletes.
+    // The ⋯ (#7897): Mark done for them, Duplicate, Copy link and Send in
+    // chat (#8187), a line, then the deletes.
     expect(
       header.props.more.map((entry: string | { label?: string }) =>
         typeof entry === "string" ? entry : entry.label,
@@ -497,6 +501,7 @@ describe("a task's screen on the phone", () => {
       TASK_PAGE_WORDS.markDoneForThem,
       TASK_PAGE_WORDS.duplicate,
       TASK_PAGE_WORDS.copyLink,
+      COMPOSER_CARD_WORDS.sendInChat,
       "separator",
       TASK_PAGE_WORDS.delete,
       TASK_PAGE_WORDS.deleteForEveryone,
@@ -513,14 +518,15 @@ describe("a task's screen on the phone", () => {
     expect(state.markDone).toHaveBeenCalled();
   });
 
-  it("draws a member's lone Copy link as its own button, not a ⋯ of one (#7897)", async () => {
+  it("gives a member's done task Copy link and Send in chat in its ⋯ (#8187)", async () => {
     state.page = ready({ status: "COMPLETED", stored_status: "COMPLETED" });
     await draw();
     const header = tree!.root.find(
-      (node) => node.props.lead === "back" && "more" in node.props,
+      (node) => Array.isArray(node.props.more) && node.props.lead === "back",
     );
-    expect(header.props.more).toBeUndefined();
-    expect(labelled(TASK_PAGE_WORDS.copyLink).length).toBeGreaterThan(0);
+    expect(
+      header.props.more.map((entry: { label?: string }) => entry.label),
+    ).toEqual([TASK_PAGE_WORDS.copyLink, COMPOSER_CARD_WORDS.sendInChat]);
   });
 
   it("opens Ask with the task attached, last before the deletes (#7997)", async () => {
@@ -539,6 +545,7 @@ describe("a task's screen on the phone", () => {
       ).toEqual([
         TASK_PAGE_WORDS.start,
         TASK_PAGE_WORDS.copyLink,
+        COMPOSER_CARD_WORDS.sendInChat,
         ASK_ROW_COPY.ask_here,
       ]);
       const ask = rows.find(
@@ -552,7 +559,7 @@ describe("a task's screen on the phone", () => {
     }
   });
 
-  it("gives a member Copy link beside Start, never a one-row menu (#7897)", async () => {
+  it("gives a member Copy link and Send in chat beside Start (#7897, #8187)", async () => {
     state.page = ready({ status: "TODO", stored_status: "TODO" });
     await draw();
     const header = tree!.root.find(
@@ -560,7 +567,11 @@ describe("a task's screen on the phone", () => {
     );
     expect(
       header.props.more.map((entry: { label?: string }) => entry.label),
-    ).toEqual([TASK_PAGE_WORDS.start, TASK_PAGE_WORDS.copyLink]);
+    ).toEqual([
+      TASK_PAGE_WORDS.start,
+      TASK_PAGE_WORDS.copyLink,
+      COMPOSER_CARD_WORDS.sendInChat,
+    ]);
   });
 
   it("gives whoever may change the task Edit, which pushes its form (#7008)", async () => {

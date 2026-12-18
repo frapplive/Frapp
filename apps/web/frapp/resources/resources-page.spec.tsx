@@ -583,6 +583,7 @@ describe("the one menu (R4Menus)", () => {
       "Open in Google Drive",
       "Download",
       "Copy link",
+      "Send in chat",
       "Details",
       "Rename in Google Drive",
       "Star",

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
+import { sharedDocumentCard } from "@repo/hooks/composer-form-cards";
 import {
   RESOURCES_WORDS,
   UPLOAD_WORDS,
@@ -55,6 +56,7 @@ import {
   RenameResourceDialog,
 } from "./resource-dialogs";
 import { MoveResourceSheet } from "./resource-move";
+import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { useShareOneSheet } from "./share-one-sheet";
 
 /** Each row's symbol (R4Phones2). */
@@ -63,6 +65,7 @@ const SYMBOLS: Record<ResourceMenuAction, SymbolName> = {
   "open-in-drive": "drive",
   download: "share",
   "copy-link": "link",
+  "send-in-chat": "message",
   details: "details",
   "new-version": "upload",
   "new-folder": "newFolder",
@@ -229,6 +232,7 @@ export function useResourceMenu(
       }),
   );
 
+  const sending = menu.shown.sendInChat;
   const dialogs: ReactNode = (
     <>
       <MoveResourceSheet
@@ -249,6 +253,18 @@ export function useResourceMenu(
           else router.replace(asRoute(resourcesPath(place.parent?.key ?? null)));
         }}
       />
+      {sending ? (
+        <SendInChatPicker
+          card={() =>
+            sharedDocumentCard({
+              id: sending.id,
+              name: sending.title,
+              folder: sending.folder,
+            })
+          }
+          onClose={menu.close}
+        />
+      ) : null}
       <ResourceDetails
         doc={menu.shown.details}
         index={data.index}

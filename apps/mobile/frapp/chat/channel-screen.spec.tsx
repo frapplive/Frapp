@@ -1,3 +1,5 @@
+import { sharedDocumentCard } from "@repo/hooks/composer-form-cards";
+import { stageCard, takeStagedCard } from "@repo/chat-core/staged-card";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHANNEL_MEETING_WORDS } from "@repo/hooks/channel-meeting";
@@ -218,6 +220,16 @@ const askWire = vi.hoisted(() => ({
   cancel: vi.fn(),
 }));
 // The background's reads (`@repo/hooks/conversation-background`).
+// A document card's reach line (#8187) reads the API; set per test.
+const reach = vi.hoisted(() => ({
+  value: undefined as { members: number; cant_open: number } | undefined,
+}));
+vi.mock("@repo/hooks/use-documents", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-documents")>()),
+  useDocumentChannelReach: (documentId: string | null) => ({
+    data: documentId ? reach.value : undefined,
+  }),
+}));
 vi.mock("@repo/hooks/use-chat-background", async () => ({
   ...(await vi.importActual<typeof import("@repo/hooks/use-chat-background")>(
     "@repo/hooks/use-chat-background",
@@ -596,6 +608,7 @@ import {
   CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
   CHAT_PICKER_WORDS,
+  COMPOSER_CARD_WORDS,
   COMPOSER_WORDS,
   CONTROL_WORDS,
   ASK_POST_COPY,
@@ -2616,6 +2629,47 @@ describe("a channel on the phone", () => {
       await draw();
       expect(state.toasts).toContain(FORWARD_UNAVAILABLE_BODY);
       expect(strip()).toHaveLength(0);
+    });
+  });
+
+  /**
+   * #8187: a task, event or document sent here from its own menu waits in
+   * the box as a card, already made: Open goes to it, never a form.
+   */
+  describe("an item sent here with Send in chat", () => {
+    const BYLAWS = () =>
+      sharedDocumentCard({ id: "doc-1", name: "Bylaws", folder: "Exec" });
+
+    it("waits in the box of the conversation it was sent to", async () => {
+      stageCard("ch1", BYLAWS());
+      await draw();
+      const said = screenText(tree!);
+      expect(said).toContain("Bylaws");
+      expect(said).toContain(COMPOSER_CARD_WORDS.placeholder);
+    });
+
+    it("is let go by any other conversation opening", async () => {
+      stageCard("ch2", BYLAWS());
+      await draw();
+      expect(screenText(tree!)).not.toContain("Bylaws");
+      expect(takeStagedCard("ch2")).toBeNull();
+    });
+
+    it("says how many here can't open a document", async () => {
+      reach.value = { members: 30, cant_open: 2 };
+      stageCard("ch1", BYLAWS());
+      await draw();
+      expect(screenText(tree!)).toContain(COMPOSER_CARD_WORDS.cantOpen(2, 30));
+      reach.value = undefined;
+    });
+
+    it("opens the document's own screen from its card", async () => {
+      stageCard("ch1", BYLAWS());
+      await draw();
+      await press(COMPOSER_CARD_WORDS.open(COMPOSER_CARD_WORDS.thing.document));
+      expect(expoRouter.useRouter().push).toHaveBeenCalledWith(
+        "/resource-file?id=doc-1",
+      );
     });
   });
 

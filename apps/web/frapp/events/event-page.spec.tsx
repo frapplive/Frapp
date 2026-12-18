@@ -1,6 +1,7 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { takeStagedCard } from "@repo/chat-core/staged-card";
 import { takeStagedMinutes } from "@repo/chat-core/staged-minutes";
 import type { EventPage as EventPageData } from "@repo/hooks/event-page";
 import { EventPage } from "./event-page";
@@ -737,7 +738,7 @@ describe("the event's ⋯ (#7897)", () => {
   const rowsOf = () =>
     screen.getAllByRole("menuitem").map((row) => row.textContent?.trim());
 
-  it("gives a member Copy link as its own icon button, never a ⋯ of one row", () => {
+  it("gives a member Copy link and Send in chat in its ⋯ (#8187)", async () => {
     state.page = ready({
       event: {
         id: "e1",
@@ -746,8 +747,35 @@ describe("the event's ⋯ (#7897)", () => {
       } as Ready["event"],
     });
     render(<EventPage eventId="e1" />);
-    expect(screen.getByRole("button", { name: "Copy link" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^More/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /^More/ }));
+    expect(rowsOf()).toEqual(["Copy link", "Send in chat"]);
+  });
+
+  it("asks where with Send in chat, and that conversation opens with the event's card waiting (#8187)", async () => {
+    state.page = ready({
+      event: {
+        id: "e1",
+        name: "Chapter",
+        start_time: "2026-12-06T23:48:00Z",
+      } as Ready["event"],
+    });
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(screen.getByRole("button", { name: /^More/ }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Send in chat" }),
+    );
+    const picker = screen.getByRole("dialog", { name: "Send to" });
+    await userEvent.click(
+      within(picker).getByRole("button", { name: "to brothers" }),
+    );
+    expect(state.go).toHaveBeenCalledWith("/chat?channel=c2");
+    expect(takeStagedCard("c2")).toMatchObject({
+      kind: "event",
+      made: false,
+      recordId: "e1",
+      face: { title: "Chapter" },
+      send: { via: "shareEvent", eventId: "e1" },
+    });
   });
 
   it("gives an exec Edit, Duplicate, Copy link, then Delete last, with no Edit button in the header (Paul, 2026-12-16)", async () => {
@@ -767,6 +795,7 @@ describe("the event's ⋯ (#7897)", () => {
       "Edit event",
       "Duplicate",
       "Copy link",
+      "Send in chat",
       "Delete event",
     ]);
     await userEvent.click(screen.getByRole("menuitem", { name: "Duplicate" }));
