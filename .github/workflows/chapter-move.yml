@@ -16,9 +16,11 @@ name: Chapter move
 #          first rehearsal failed on that). It writes nothing: SELECTs on the
 #          catalog, the migration ledger and a row count per table.
 #   move   The move itself, with `confirm` typed: backs production up, plans
-#          again, loads staging's data and copies the files. Its own comment
-#          below lists the steps. The same job with `action: files` copies the
-#          files only, the safe retry after a move whose files step failed.
+#          again, loads staging's data, copies the files, removes the App
+#          Review login the load copied from staging and seeds production's
+#          own. Its own comment below lists the steps. The same job with
+#          `action: files` does only the last two, the safe retry after a move
+#          whose files or seed step failed.
 #
 # ── Where the address and the password come from ─────────────────────────────
 # `supabase link` resolves production's session pooler; scripts/ci/
@@ -55,7 +57,7 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "plan reads production and writes nothing. move replaces production's data with staging's. files only copies the files again (after a move whose files step failed)."
+        description: "plan reads production and writes nothing. move replaces production's data with staging's. files only copies the files again and seeds App Review (after a move whose files or seed step failed)."
         type: choice
         options: [plan, move, files]
         default: plan
@@ -162,23 +164,23 @@ jobs:
   #   2. back up production to the offsite bucket, read back: the way back;
   #   3. plan against production, refusing on any problem, then load staging's
   #      data in one transaction (`move --force --private-data`);
-  #   4. copy the files from staging's offsite mirror (only adds).
-  #
-  # It seeds no App Review chapter: the load brings staging's, and the owner
-  # chose (2026-12-18) to seed again only when a review needs it.
+  #   4. copy the files from staging's offsite mirror (only adds);
+  #   5. remove the App Review login the load copied from staging (made by
+  #      hand there, so the seed refuses it) with its "App Review" chapter,
+  #      then seed production's own (#8243). The owner's call, 2026-12-18.
   #
   # A failure before 3's load changes nothing; one in 3 leaves production as
-  # it was (one transaction). One in 4 is fixed by dispatching again with
-  # `action: files`, which runs 4 alone and never loads: never re-run this
-  # job's failed attempt, which would load staging over production again.
+  # it was (one transaction). One in 4 or 5 is fixed by dispatching again with
+  # `action: files`, which runs 4 and 5 alone and never loads: never re-run
+  # this job's failed attempt, which would load staging over production again.
   move:
-    name: Move staging's data into production (with files, only the files)
+    name: Move staging's data into production (with files, only the files and the App Review seed)
     if: github.ref == 'refs/heads/main' && ((inputs.action == 'move' && inputs.confirm == 'move staging into production') || inputs.action == 'files')
     runs-on: ubuntu-latest
     environment:
       name: production
       deployment: false
-    # The dump, the backup, the load and every file.
+    # The dump, the backup, the load, every file and the seed.
     timeout-minutes: 120
 
     steps:
@@ -262,6 +264,16 @@ jobs:
           export AWS_SECRET_ACCESS_KEY="$BACKUP_S3_SECRET_ACCESS_KEY"
           export AWS_DEFAULT_REGION="${BACKUP_S3_REGION:-auto}"
           STORAGE_MOVE_ALLOW_PRODUCTION=true node scripts/storage-backup-run.mjs move --from-prefix storage
+
+      - name: Remove staging's App Review login, then seed production's
+        env:
+          DEMO_EMAIL: ${{ secrets.APP_REVIEW_EMAIL }}
+          DEMO_PASSWORD: ${{ secrets.APP_REVIEW_PASSWORD }}
+        run: |
+          # seed-demo.mjs prints the address lowercased, which a mask of the
+          # stored value wouldn't match.
+          if [ -n "$DEMO_EMAIL" ]; then echo "::add-mask::$DEMO_EMAIL"; echo "::add-mask::${DEMO_EMAIL,,}"; fi
+          bash scripts/ci/app-review-seed.sh --remove-copied-login
 
 
       - name: Remove the dump and the destination file

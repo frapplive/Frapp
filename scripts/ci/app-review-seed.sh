@@ -4,7 +4,7 @@
 # chapter Apple's reviewer signs in to, in namespace a9900000, with the login
 # App Store Connect hands them.
 #
-#   scripts/ci/app-review-seed.sh
+#   scripts/ci/app-review-seed.sh [--remove-copied-login]
 #
 # The hand steps of docs/guides/demo-data.md § Production (App Review) as one
 # command, with everything that can refuse first, so a refusal leaves the
@@ -23,6 +23,13 @@
 #   7. sign in as the reviewer and check    (seed-demo verify --reviewer)
 #
 # Steps 3 and 4 are no-ops when there is no chapter.
+#
+# --remove-copied-login, which only the chapter move's `move` job passes
+# (#7334), first removes a login with the App Review address that step 1
+# didn't make, with its "App Review" chapter (seed-demo sql --copied-login,
+# whose comment says what it refuses): the move copies staging's hand-made one
+# into production, and the owner chose on 2026-12-18 to remove it so
+# production seeds its own. A no-op when there is no such login.
 # Each step stops the run when it fails. Step 1 sets the login's password to
 # DEMO_PASSWORD every time, so that secret must hold App Store Connect's value.
 #
@@ -51,6 +58,13 @@
 # LINK_ROOT; nothing else sets either.
 
 set -euo pipefail
+
+REMOVE_COPIED_LOGIN=false
+case "${1:-}" in
+  "") ;;
+  --remove-copied-login) REMOVE_COPIED_LOGIN=true ;;
+  *) echo "::error::usage: app-review-seed.sh [--remove-copied-login]" >&2; exit 1 ;;
+esac
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
@@ -105,6 +119,10 @@ one_transaction() {
   }
 }
 
+if [ "$REMOVE_COPIED_LOGIN" = true ]; then
+  echo "0/7 Removing a copied App Review login the seed didn't make, with its App Review chapter"
+  apply_sql --copied-login
+fi
 echo "1/7 Creating the login, or setting its password"
 seed auth
 echo "2/7 Dry run of the removal and the seed, rolled back"

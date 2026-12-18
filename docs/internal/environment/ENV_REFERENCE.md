@@ -758,7 +758,7 @@ action with the pair above, so none of them needs a GitHub copy.
 
 ### App Review login
 
-The login App Store Connect hands Apple's reviewer, which the **App Review seed** workflow and Deploy production's `app-review-seed` job set on production ([`demo-data.md` § Production (App Review)](../../guides/demo-data.md#production-app-review), #8243):
+The login App Store Connect hands Apple's reviewer, which the **App Review seed** workflow, Deploy production's `app-review-seed` job and the **Chapter move** workflow's `move` job set on production ([`demo-data.md` § Production (App Review)](../../guides/demo-data.md#production-app-review), #8243):
 
 | Name                  | Where                                                                                | What                                                                                                                       |
 | --------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
