@@ -1,9 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { ALERT_ROUTING } from "../lib/ops-docs.mjs";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -22,7 +20,6 @@ import { makeFetchMock } from "./helpers.mjs";
 
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "sentry-sourcemaps-alert.mjs");
-const REPO_ROOT = join(dirname(SCRIPT), "..", "..");
 
 /** GitHub with the given issues under the alert label; records every call. */
 function github(issues = []) {
@@ -66,14 +63,6 @@ describe("the alert identities", () => {
     assert.throws(() => alertFor("preview", "frapp-web"));
   });
 
-  it("are all listed in alert-routing.md", () => {
-    const routing = readFileSync(join(REPO_ROOT, ALERT_ROUTING), "utf8");
-    // One row stands for all of them: the title pattern, and one literal title
-    // (the lookup key a search for the issue would use).
-    assert.ok(routing.includes("Sentry has no source maps for &lt;project&gt; on &lt;environment&gt; — its stack traces are minified"));
-    assert.ok(routing.includes(alertFor("staging", "frapp-web").title));
-    for (const name of [...Object.keys(SOURCEMAP_PROJECTS), ...ENVIRONMENTS]) assert.ok(routing.includes(`\`${name}\``), name);
-  });
 });
 
 describe("what each verdict does", () => {

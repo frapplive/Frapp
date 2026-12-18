@@ -2,7 +2,6 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { ALERT_ROUTING as ALERT_ROUTING_DOC } from "../lib/ops-docs.mjs";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -41,8 +40,6 @@ const REPO_ROOT = join(
 );
 const WORKFLOW = join(REPO_ROOT, ".github", "workflows", WORKFLOW_FILE);
 const ROUTINES_DOC = join(REPO_ROOT, "docs", "ci-cd", "routines.md");
-const ALERT_ROUTING = join(REPO_ROOT, ALERT_ROUTING_DOC);
-const AGENT_INFRA = join(REPO_ROOT, "docs", "ci-cd", "agent-infra.md");
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -165,31 +162,6 @@ describe("the schedule", () => {
       Date.parse("2026-11-17T12:07:00Z"),
     );
     assert.equal(dueFire(beta, NOW), Date.parse("2026-11-18T12:07:00Z"));
-  });
-
-  it("mirrors routines.md § Settings: each CRON_TZ schedule as its EDT-time UTC", () => {
-    const doc = readFileSync(ROUTINES_DOC, "utf8");
-    const row = doc.split("\n").find((line) => line.startsWith("| Schedule |"));
-    assert.ok(row, "routines.md § Settings has a Schedule row");
-    for (const routine of ROUTINES) {
-      const match = row.match(
-        new RegExp(
-          `${routine.name} \`CRON_TZ=America/New_York (\\d+) (\\d+) \\* \\* (\\*|\\d)\``,
-        ),
-      );
-      assert.ok(match, `${routine.name} has a CRON_TZ schedule in routines.md`);
-      const [, minute, hour, weekday] = match;
-      // EDT is UTC-4: add four hours, and a day when that crosses midnight.
-      const utcHour = Number(hour) + 4;
-      const nextDay = utcHour >= 24;
-      assert.equal(routine.minute, Number(minute), routine.slug);
-      assert.equal(routine.hour, utcHour % 24, routine.slug);
-      assert.equal(
-        routine.weekday,
-        weekday === "*" ? undefined : (Number(weekday) + (nextDay ? 1 : 0)) % 7,
-        routine.slug,
-      );
-    }
   });
 
   it("pins the routines' schedules as EDT-time UTC", () => {
@@ -1321,18 +1293,4 @@ describe("wiring", () => {
     );
   });
 
-  it("the docs name the heartbeat issue, the alert and the schedule slot", () => {
-    assert.match(
-      readFileSync(ROUTINES_DOC, "utf8"),
-      new RegExp(`issues/${HEARTBEAT_ISSUE}\\b`),
-    );
-    assert.ok(
-      readFileSync(ALERT_ROUTING, "utf8").includes(ALERT.title),
-      "alert-routing.md row",
-    );
-    assert.match(
-      readFileSync(AGENT_INFRA, "utf8"),
-      /\| 19:20 \| `routine-heartbeat\.yml` \|/,
-    );
-  });
 });

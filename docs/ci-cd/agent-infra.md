@@ -443,8 +443,8 @@ The scripts below are written against a small shared layer rather than each carr
 Reach for these before writing a new helper; adding a fifteenth private `requireEnv` is the shape of
 drift this layer exists to stop (stage 4 of the CI/CD redesign, [#1382](https://github.com/pdcarlson/Frapp/issues/1382)).
 
-The table lists every module in `scripts/ci/lib/`, with all of its exports, and
-`ci-lib-table.test.mjs` fails when a module or an export is missing from it. The first group is for
+The table lists the modules in `scripts/ci/lib/` and what each is for; a module's own exports are the
+complete list, so read the module when a row and the code disagree. The first group is for
 any script. The second serves one family of scripts, and is listed so a new member of that family
 finds it rather than writing a second copy. A module's header owns its reasoning; a row says only
 what to use it for.
