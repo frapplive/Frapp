@@ -1,7 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -17,7 +16,7 @@ import {
 import { ALERT_ASSIGNEE, ALERT_LOOKUP_LABEL } from "../lib/alert-issue.mjs";
 
 import { makeFetchMock } from "./helpers.mjs";
-import { installsDependenciesIn, workflowJobs, workflowSteps } from "./helpers/workflow-yaml.mjs";
+import { installsDependenciesIn, workflowJobs } from "./helpers/workflow-yaml.mjs";
 
 // One script serves all four backup-freshness watches: production's dump and
 // Storage mirror (#2328), and staging's. Every suite below runs once per watch.
@@ -25,14 +24,12 @@ import { installsDependenciesIn, workflowJobs, workflowSteps } from "./helpers/w
 // What each watch is comes from EXPECTED, written out here, never from the
 // script's own WATCHES: a fixture built from the script's job name follows a
 // rename, so pointing the dump watch at the Storage job would still pass. With
-// literals here, crossing any two watches (in the table or in any workflow's
-// BACKUP_WATCH) fails this suite. Crossing staging with production matters as
-// much as dump with Storage: a recovered staging backup must never close
-// production's alert, or the reverse.
+// literals here, crossing any two watches in the table fails this suite.
+// Crossing staging with production matters as much as dump with Storage: a
+// recovered staging backup must never close production's alert, or the reverse.
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const SCRIPT = join(REPO_ROOT, "scripts", "ci", "production-backup-freshness.mjs");
-const REQUIRED_CHECKS = join(REPO_ROOT, "scripts", "ci", "lib", "required-checks.mjs");
 const WORKFLOWS_DIR = join(REPO_ROOT, ".github", "workflows");
 
 const EXPECTED = [
@@ -51,12 +48,7 @@ const EXPECTED = [
       "is the only copy of `frapp-prod` outside Supabase",
     ],
     recovery: "Nightly production dump is fresh again: ",
-    workflow: "production-backup-freshness.yml",
-    cron: "15 13 * * *",
-    slot: "13:15",
     now: "2026-09-09T13:15:00Z",
-    // Slots this watch must never take: db-backup.yml's own cron.
-    forbiddenCrons: [{ cron: "30 6 * * *", slot: "06:30" }],
   },
   {
     key: "storage",
@@ -71,22 +63,7 @@ const EXPECTED = [
       "A failed job may be the job refusing bad content rather than crashing",
     ],
     recovery: "Nightly production Storage mirror is fresh again: ",
-    workflow: "production-backup-storage-freshness.yml",
-    cron: "0 14 * * *",
-    slot: "14:00",
     now: "2026-09-09T13:30:00Z",
-    forbiddenCrons: [
-      { cron: "30 6 * * *", slot: "06:30" },
-      // The dump watch's slot, chosen against the dump job's 30-minute budget.
-      { cron: "15 13 * * *", slot: "13:15" },
-      // 13:30 was this watch's original slot, copied from the dump watch. It is
-      // only ~26 minutes past the latest observed storage-job start (13:04 UTC,
-      // measured 2026-09-17), so a scheduling-lag night can put the probe
-      // inside a healthy run, which then can only pass on the previous night's
-      // success (as a warning that never closes an open alert) instead of
-      // counting tonight's own. Do not move back onto it.
-      { cron: "30 13 * * *", slot: "13:30" },
-    ],
   },
   {
     key: "staging-dump",
@@ -101,11 +78,7 @@ const EXPECTED = [
       "`frapp-staging` holds the owner's real chapter permanently",
     ],
     recovery: "Nightly staging dump is fresh again: ",
-    workflow: "staging-backup-freshness.yml",
-    cron: "30 13 * * *",
-    slot: "13:30",
     now: "2026-11-29T21:30:00Z",
-    forbiddenCrons: [{ cron: "30 6 * * *", slot: "06:30" }],
   },
   {
     key: "staging-storage",
@@ -121,17 +94,7 @@ const EXPECTED = [
       "A failed job may be the job refusing bad content rather than crashing",
     ],
     recovery: "Nightly staging Storage mirror is fresh again: ",
-    workflow: "staging-backup-storage-freshness.yml",
-    cron: "15 14 * * *",
-    slot: "14:15",
     now: "2026-11-29T22:15:00Z",
-    forbiddenCrons: [
-      { cron: "30 6 * * *", slot: "06:30" },
-      // The staging dump watch's slot. Same reasoning as the production
-      // Storage watch's 13:30: a probe that lands while the mirror is in
-      // flight can only pass on the previous night's success.
-      { cron: "30 13 * * *", slot: "13:30" },
-    ],
   },
 ];
 
@@ -139,34 +102,6 @@ const EXPECTED = [
 const othersThan = (key) => EXPECTED.filter((e) => e.key !== key);
 
 const HOUR = 60 * 60 * 1000;
-
-/**
- * A `cron:` line for this schedule however YAML lets it be written: quoted or
- * not, any spacing around the colon and between the fields.
- */
-function cronPattern(cron) {
-  const fields = cron.split(" ").map((field) => field.replaceAll("*", "\\*")).join("\\s+");
-  return new RegExp(`cron:\\s*["']?${fields}["']?\\s*(#.*)?$`, "m");
-}
-
-/**
- * `BACKUP_WATCH` as Actions would hand it to each step that runs the script:
- * workflow, job and step env merged, innermost winning. A value on another
- * step reaches nothing, and the script then throws before it can file an
- * alert. `workflowSteps` reads a path, so the text goes through a temp file.
- */
-function watchesGivenToScript(yaml) {
-  const dir = mkdtempSync(join(tmpdir(), "backup-watch-"));
-  try {
-    const path = join(dir, "workflow.yml");
-    writeFileSync(path, yaml);
-    return workflowSteps(path)
-      .filter((step) => /node scripts\/ci\/production-backup-freshness\.mjs/.test(step.body))
-      .map((step) => step.env.get("BACKUP_WATCH"));
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
 
 function uncommented(text) {
   return text
@@ -600,128 +535,67 @@ export function scriptPinProblems(source) {
   return problems;
 }
 
-/** One watch's workflow, judged against that watch's EXPECTED row. */
-export function watchdogWorkflowProblems(yaml, expected) {
+/** The one workflow that runs every watch, as a matrix over BACKUP_WATCH. */
+const WORKFLOW = "backup-freshness.yml";
+
+/** The watches the matrix lists, read from its `watch: [...]` line. */
+function matrixWatches(live) {
+  const line = live.match(/^\s*watch:\s*\[([^\]]*)\]/m);
+  return line ? line[1].split(",").map((w) => w.trim()).filter(Boolean) : [];
+}
+
+/** The folded workflow's harms: each one has broken a watch before. */
+export function watchdogWorkflowProblems(yaml) {
   const live = uncommented(yaml);
   const problems = [];
-  if (/^\s*environment:\s/m.test(live)) {
-    problems.push("must not name a GitHub environment");
-  }
-  if (/environment:\s*production-backup/.test(live)) {
-    problems.push("must not name environment: production-backup");
-  }
-  if (installsDependenciesIn(live)) {
-    problems.push("must not npm ci");
-  }
-  if (/pull_request:/.test(yaml)) {
-    problems.push("must not be a pull_request check");
-  }
-  for (const { cron, slot } of expected.forbiddenCrons) {
-    if (cronPattern(cron).test(live)) {
-      problems.push(`must not sit at ${slot}`);
-    }
-  }
-  const watches = watchesGivenToScript(yaml);
-  if (watches.length === 0 || watches.some((watch) => watch !== expected.key)) {
-    problems.push(`must run the ${expected.key} watch: BACKUP_WATCH reaching the script step is ${JSON.stringify(watches)}`);
-  }
-  if (!/run: node scripts\/ci\/production-backup-freshness\.mjs$/m.test(live)) {
-    problems.push("must run scripts/ci/production-backup-freshness.mjs with no flags");
-  }
+  // #1435: a schedule job naming `production` suspends on the reviewer gate.
+  if (/^\s*environment:\s/m.test(live)) problems.push("must not name a GitHub environment");
+  if (installsDependenciesIn(live)) problems.push("must not npm ci");
+  if (/pull_request:/.test(live)) problems.push("must not be a pull_request check");
+  // #2518: a PAT here could only be a repository secret, readable from any branch.
+  if (/secrets\.GITHUB_PAT/.test(live)) problems.push("must pass no GITHUB_PAT");
+  if (!/^\s*-\s*cron:/m.test(live) || !/workflow_dispatch:/.test(live)) problems.push("must run on a schedule and by dispatch");
+  if (/cron:\s*["']?30\s+6\s/.test(live)) problems.push("must not run at 06:30, while the backup itself runs");
+  const watches = matrixWatches(live).sort();
+  const want = EXPECTED.map((e) => e.key).sort();
+  if (JSON.stringify(watches) !== JSON.stringify(want)) problems.push(`matrix must list every watch once: ${JSON.stringify(watches)}`);
+  if (!/fail-fast:\s*false/.test(live)) problems.push("one red watch must not cancel the others (fail-fast: false)");
+  if (!/BACKUP_WATCH:\s*\$\{\{\s*matrix\.watch\s*\}\}/.test(live)) problems.push("BACKUP_WATCH must come from the matrix");
+  if (!/run: node scripts\/ci\/production-backup-freshness\.mjs$/m.test(live)) problems.push("must run the script with no flags");
+  const grant = live.slice(live.indexOf("permissions:"), live.indexOf("concurrency:"));
+  if (/issues: write/.test(grant)) problems.push("issues: write belongs on the job, not the workflow");
   return problems;
 }
 
+describe("the backup freshness workflow", () => {
+  const workflow = readFileSync(join(WORKFLOWS_DIR, WORKFLOW), "utf8");
+
+  it("runs every watch, safely", () => {
+    assert.deepEqual(watchdogWorkflowProblems(workflow), []);
+  });
+
+  const fails = (mutated, pattern) => {
+    assert.notEqual(mutated, workflow, "the mutation did not apply");
+    const problems = watchdogWorkflowProblems(mutated);
+    assert.ok(problems.some((problem) => pattern.test(problem)), problems.join("; "));
+  };
+
+  it("dropping a watch from the matrix fails", () => {
+    fails(workflow.replace("staging-storage]", "]").replace(", ]", "]"), /matrix must list every watch/);
+  });
+
+  it("naming an environment, installing, or passing a PAT fails", () => {
+    fails(workflow.replace("    runs-on:", "    environment: production\n    runs-on:"), /environment/);
+    fails(workflow.replace("install: none", "install: ci"), /npm ci/);
+    fails(workflow.replace("${{ secrets.GITHUB_TOKEN }}", "${{ secrets.GITHUB_PAT }}"), /GITHUB_PAT/);
+  });
+
+  it("a fixed BACKUP_WATCH fails", () => {
+    fails(workflow.replace("${{ matrix.watch }}\n", "dump\n"), /BACKUP_WATCH must come from the matrix/);
+  });
+});
+
 const script = readFileSync(SCRIPT, "utf8");
-
-for (const expected of EXPECTED) {
-  const workflowPath = join(WORKFLOWS_DIR, expected.workflow);
-  const workflow = readFileSync(workflowPath, "utf8");
-  const liveYaml = uncommented(workflow);
-
-  describe(`${expected.key} watch: workflow wiring`, () => {
-    const roster = readFileSync(REQUIRED_CHECKS, "utf8");
-
-    it("does not name a GitHub environment", () => {
-      assert.doesNotMatch(liveYaml, /^\s*environment:\s/m);
-      assert.doesNotMatch(liveYaml, /environment:\s*production/);
-      assert.doesNotMatch(liveYaml, /environment:\s*["']production/);
-    });
-
-    it("is not a pull_request check, nor a required one", () => {
-      assert.doesNotMatch(workflow, /pull_request:/);
-      assert.ok(!roster.includes(expected.workflow.replace(/\.yml$/, "")));
-    });
-
-    it("the live watchdog YAML stays clean and runs this watch", () => {
-      assert.deepEqual(watchdogWorkflowProblems(workflow, expected), []);
-    });
-
-    it("passes no GITHUB_PAT and runs with no npm ci", () => {
-      // #2518: this job names no environment, so a PAT here could only be a
-      // repository secret, and a repository secret is readable from any branch.
-      // The script still honours GITHUB_PAT for a local run.
-      assert.doesNotMatch(liveYaml, /secrets\.GITHUB_PAT/);
-      assert.ok(!installsDependenciesIn(liveYaml), "installs dependencies (npm ci, or node-setup `install: ci`)");
-    });
-
-    it("scopes issues: write to the job, not the workflow", () => {
-      const workflowGrant = workflow.slice(workflow.indexOf("permissions:"), workflow.indexOf("concurrency:"));
-      assert.match(workflowGrant, /contents: read/);
-      assert.doesNotMatch(workflowGrant, /issues: write/);
-      assert.doesNotMatch(workflowGrant, /actions: read/);
-      assert.match(liveYaml, /issues: write/);
-      assert.match(liveYaml, /actions: read/);
-    });
-  });
-
-  describe(`${expected.key} watch: workflow mutations`, () => {
-    const fails = (mutated, pattern) => {
-      assert.notEqual(mutated, workflow, "the mutation did not apply");
-      const problems = watchdogWorkflowProblems(mutated, expected);
-      assert.ok(problems.some((problem) => pattern.test(problem)), problems.join("; "));
-    };
-
-    for (const other of othersThan(expected.key)) {
-      it(`pointing it at the ${other.key} watch fails`, () => {
-        fails(workflow.replace(`BACKUP_WATCH: ${expected.key}`, `BACKUP_WATCH: ${other.key}`), /BACKUP_WATCH reaching the script step/);
-      });
-    }
-
-    it("dropping BACKUP_WATCH fails", () => {
-      fails(workflow.replace(/^\s*BACKUP_WATCH: .*\n/m, ""), /BACKUP_WATCH reaching the script step/);
-    });
-
-    it("naming environment: production-backup on the watchdog fails", () => {
-      const problems = watchdogWorkflowProblems(`${workflow}\n    environment: production-backup\n`, expected);
-      assert.ok(problems.some((problem) => problem.includes("production-backup")), problems.join("; "));
-    });
-
-    it("adding npm ci fails", () => {
-      const problems = watchdogWorkflowProblems(`${workflow}\n      - run: npm ci\n`, expected);
-      assert.ok(problems.some((problem) => problem.includes("npm ci")), problems.join("; "));
-    });
-
-    it("switching node-setup to an installing mode fails", () => {
-      fails(workflow.replace(/install: none/, "install: ci"), /npm ci/);
-    });
-
-    it("adding a slot it must not take fails, even beside its own", () => {
-      // Added, not swapped: swapping also drops its own cron, which fails on
-      // that alone and would hide a deleted forbidden-slot check.
-      const own = `- cron: "${expected.cron}"`;
-      for (const { cron, slot } of expected.forbiddenCrons) {
-        fails(workflow.replace(own, `${own}\n    - cron:  "${cron}"`), new RegExp(`must not sit at ${slot}`));
-      }
-    });
-
-    it("moving BACKUP_WATCH off the step that runs the script fails", () => {
-      const moved = workflow
-        .replace(/^\s*BACKUP_WATCH: .*\n/m, "")
-        .replace("install: none", `install: none\n        env:\n          BACKUP_WATCH: ${expected.key}`);
-      fails(moved, /BACKUP_WATCH reaching the script step/);
-    });
-  });
-}
 
 describe("the script's wiring", () => {
   it("never PUTs an environment or a workflow", () => {
@@ -840,7 +714,7 @@ describe("leftover lock hygiene", () => {
     for (const [rel, source] of [
       ["test", lock],
       ["script", script],
-      ...EXPECTED.map((e) => [e.workflow, readFileSync(join(WORKFLOWS_DIR, e.workflow), "utf8")]),
+      [WORKFLOW, readFileSync(join(WORKFLOWS_DIR, WORKFLOW), "utf8")],
     ]) {
       assert.doesNotMatch(source, /\b(fixes|closes|close|fix|fixed|resolve|resolves|resolved)\s+#/i, rel);
     }

@@ -19,14 +19,10 @@
 //
 // One script, four watches (#2328 for the first two). `WATCHES` below holds
 // what differs between them: the job, its timeout, the environment its copy
-// names, its alert and the alert's copy. Each workflow names its watch in
-// `BACKUP_WATCH`, and an unknown or missing name throws, so a mis-wired
-// workflow is loud rather than silently watching another job:
-//   production-backup-freshness.yml          BACKUP_WATCH=dump
-//   production-backup-storage-freshness.yml  BACKUP_WATCH=storage
-//   staging-backup-freshness.yml             BACKUP_WATCH=staging-dump
-//   staging-backup-storage-freshness.yml     BACKUP_WATCH=staging-storage
-// When each runs: docs/ci-cd/agent-infra.md § Scheduled conformance.
+// names, its alert and the alert's copy. `backup-freshness.yml` runs it once
+// per watch, naming each in `BACKUP_WATCH`; an unknown or missing name throws,
+// so a mis-wired run is loud rather than silently watching another job.
+// When it runs: docs/ci-cd/agent-infra.md § Scheduled conformance.
 //
 // This script GETs recent `db-backup.yml` runs and their jobs and judges the
 // watch's job by the rules in `lib/backup-job-freshness.mjs`. That header is

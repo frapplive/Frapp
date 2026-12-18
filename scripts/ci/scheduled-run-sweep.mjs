@@ -78,6 +78,7 @@ import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
  * holds.
  */
 export const WATCHED_WORKFLOWS = [
+  "backup-freshness.yml",
   "check-migration-drift.yml",
   "clock-ahead-tests.yml",
   "db-backup.yml",
@@ -85,14 +86,10 @@ export const WATCHED_WORKFLOWS = [
   "npm-audit-watch.yml",
   "production-auth-conformance.yml",
   "production-backup-env.yml",
-  "production-backup-freshness.yml",
-  "production-backup-storage-freshness.yml",
   "production-guardrails.yml",
   "production-release-pin.yml",
   "production-uptime.yml",
   "routine-heartbeat.yml",
-  "staging-backup-freshness.yml",
-  "staging-backup-storage-freshness.yml",
   "staging-conformance.yml",
   "supabase-quota.yml",
 ];
