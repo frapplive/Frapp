@@ -6,8 +6,9 @@ name: App Review seed
 #
 # Deploy production runs the same script by itself on a run that makes an
 # iPhone store build (its `app-review-seed` job). This dispatch is for the
-# other times: after the chapter move (#7334), which replaces production's
-# data and with it this chapter, and before a resubmission with no new build.
+# other times, such as before a resubmission with no new build. The chapter
+# move (#7334) does not call it: the owner chose to seed only when a review
+# needs it.
 #
 # What it does: scripts/ci/app-review-seed.sh, whose header lists the six
 # steps. What it writes: the demo chapter's rows and files under namespace
