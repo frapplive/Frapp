@@ -754,6 +754,17 @@ pins `project-slug: frapp-live-ej-ls`), and its repository copy was deleted on 2
 through the shared [`infisical-secrets`](../../../.github/actions/infisical-secrets/action.yml)
 action with the pair above, so none of them needs a GitHub copy.
 
+### App Review login
+
+The login App Store Connect hands Apple's reviewer, which the **App Review seed** workflow, Deploy production's `app-review-seed` job and the **Chapter move** workflow's `move` job set on production ([`demo-data.md` § Production (App Review)](../../guides/demo-data.md#production-app-review), #8243):
+
+| Name                  | Where                                                                                | What                                                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `APP_REVIEW_EMAIL`    | GitHub `production` environment secret. Not in Infisical: no app reads it             | The login's email, the one in App Store Connect → App Review Information → Sign-In Required                                 |
+| `APP_REVIEW_PASSWORD` | GitHub `production` environment secret                                               | Its password, the same value as App Store Connect's. Each seed sets the login's password to it, so change both together |
+
+Unset, the seed stops before touching production and names the missing one; on a Deploy production run that makes an iPhone store build, that job fails, so the run shows red, but nothing else in the run waits on it.
+
 ### Dev log channel
 
 The team's Dev log channel ([`chat/integrations.md` § The team's Dev log channel](../../../spec/behavior/chat/integrations.md#the-teams-dev-log-channel)) has one credential, split so that no store holds both halves:

@@ -265,7 +265,9 @@ describe("the app jobs run only after a live, tagged full ship, for a value name
 describe("unticked, a run is what it was", () => {
   it("nothing else in the dispatch reads the input", () => {
     // `mobile-outcome` is the app release's alert: it runs only when `mobile-plan` did.
-    for (const j of workflowJobs(CALLER).filter((x) => !["mobile-plan", "mobile", "ota", "mobile-outcome"].includes(x.jobId))) {
+    // `app-review-seed` re-seeds the App Review chapter only after an iPhone
+    // store build (#8243): unticked, its `if` skips it, so the run is what it was.
+    for (const j of workflowJobs(CALLER).filter((x) => !["mobile-plan", "mobile", "ota", "mobile-outcome", "app-review-seed"].includes(x.jobId))) {
       assert.doesNotMatch(String(j.if ?? ""), /mobile/, `${j.jobId}'s if: reads the mobile input`);
     }
     const text = readFileSync(CALLER, "utf8")
@@ -273,8 +275,8 @@ describe("unticked, a run is what it was", () => {
       .filter((l) => !/^\s*#/.test(l));
     const reads = text.filter((l) => /inputs\.mobile_build|needs\.mobile\b(?!-)/.test(l)).map((l) => l.trim());
     // The plan's own reads, the update's `auto` clause, the app release
-    // alert's (only an `auto` run can close it), and the summary's,
-    // for one message on a failed tag, run below.
+    // alert's (only an `auto` run can close it), the App Review re-seed's
+    // skip, and the summary's, for one message on a failed tag, run below.
     assert.deepEqual(reads, [
       `if: ${jobOf(CALLER, "mobile-plan").if}`,
       "if: ${{ inputs.mobile_build == 'auto' }}",
@@ -282,6 +284,7 @@ describe("unticked, a run is what it was", () => {
       "MOBILE_BUILD: ${{ inputs.mobile_build }}",
       `if: ${jobOf(CALLER, "ota").if}`,
       "BUILD: ${{ inputs.mobile_build }}",
+      `if: ${jobOf(CALLER, "app-review-seed").if}`,
       "MOBILE_BUILD: ${{ inputs.mobile_build }}",
     ]);
   });
@@ -341,9 +344,10 @@ describe("unticked, a run is what it was", () => {
   // `automation`, which has no reviewers (agent-infra.md § GitHub
   // environments and bootstrap secrets).
   it("adds no Approve click: the mobile jobs name automation, never production", () => {
-    // `desktop` is the one job here that names production (#6409); the fence
-    // test holds it to needing only `validate`, so it shares deploy's click.
-    for (const j of workflowJobs(CALLER).filter((job) => job.jobId !== "desktop")) {
+    // `desktop` (#6409) and `app-review-seed` (#8243) are the jobs here that
+    // name production; the fence test holds each to needing only `validate`,
+    // so they share deploy's click.
+    for (const j of workflowJobs(CALLER).filter((job) => !["desktop", "app-review-seed"].includes(job.jobId))) {
       assert.equal(j.keys.has("environment"), false, `deploy-production.yml job "${j.jobId}" names an environment`);
     }
     const jobs = workflowJobs(CALLED);
