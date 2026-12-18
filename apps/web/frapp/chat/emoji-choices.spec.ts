@@ -30,7 +30,11 @@ describe("the member's emoji choices on this browser", () => {
   it("start from the recents a browser already has", () => {
     localStorage.setItem(RECENT_EMOJI_STORAGE_KEY, `${PARTY} ${FIRE}`);
     const { result } = renderHook(() => useQuickReactions());
-    expect(result.current).toEqual([PARTY, FIRE, ...QUICK_REACTIONS.slice(0, 2)]);
+    expect(result.current).toEqual([
+      PARTY,
+      FIRE,
+      ...QUICK_REACTIONS.slice(0, 2),
+    ]);
   });
 
   it("count a use, and keep the current look's recents in step", () => {

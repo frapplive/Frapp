@@ -50,7 +50,8 @@ export const NICKNAME_COPY = {
   refusal: `A nickname is one line of at most ${NICKNAME_MAX_LENGTH} characters, with no links.`,
   /** The API's 403, and Profile's line, while the chapter has them off. */
   off: "Your chapter has nicknames turned off.",
-  saveFailed: "Couldn't save your nickname. Check your connection and try again.",
+  saveFailed:
+    "Couldn't save your nickname. Check your connection and try again.",
   /** Your room's offer to keep an old name a member chose. */
   keepOld: (name: string) => `Keep “${name}” as your nickname`,
 } as const;
@@ -116,4 +117,16 @@ export function withNicknameAliases<
       aliases.push({ ...candidate, display_name: nickname });
   }
   return [...candidates, ...aliases];
+}
+
+/** `user_id` → nickname for the rows that carry one, for {@link withNicknameAliases} and a chat name. */
+export function nicknamesOf(
+  rows: readonly { user_id: string; nickname?: string | null }[],
+): Map<string, string> {
+  return new Map(
+    rows.flatMap((row) => {
+      const nickname = row.nickname?.trim();
+      return nickname ? [[row.user_id, nickname] as const] : [];
+    }),
+  );
 }

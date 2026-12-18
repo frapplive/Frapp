@@ -20,6 +20,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useMemberDisplayNames: () => ({
     nameFor: displayNames.nameFor,
+    chatNameFor: (id: string) => displayNames.nameFor(id),
     avatarFor: (id: string) => (id === "u1" ? "https://cdn.test/u1.png" : null),
     avatarTintFor: () => null,
     roleColorFor: (id: string) => (id === "u1" ? "rgb(1, 2, 3)" : null),

@@ -1,4 +1,10 @@
 import { useMemo } from "react";
+import {
+  nicknamesOf,
+  shownName,
+  spacedMentionNames,
+  withNicknameAliases,
+} from "@repo/validation";
 import { useChannelMembers } from "./use-chat";
 import { useChapterRoster } from "./use-members";
 import { useMentionRoles } from "./use-roles";
@@ -27,12 +33,34 @@ export function useMentionPickerSources(channelId: string | null | undefined) {
   const chapterRoles = useMentionRoles().data;
   const channelRoles = useMentionRoles(channelId).data;
   const members = useMemo(() => {
-    if (!roster || !channelId || !readers) return roster;
-    const ids = new Set(readers.map((reader) => reader.user_id));
-    return roster.filter((member) => ids.has(member.user_id));
+    if (!roster) return roster;
+    const ids =
+      channelId && readers
+        ? new Set(readers.map((reader) => reader.user_id))
+        : null;
+    // A member with a nickname is offered, and written, by it (#8231); the
+    // pick carries their id, so the send reaches them whatever it reads.
+    return roster
+      .filter((member) => !ids || ids.has(member.user_id))
+      .map((member) => ({
+        ...member,
+        display_name: shownName(member.display_name, member.nickname),
+      }));
   }, [roster, channelId, readers]);
+  // The names with a space in them stay chapter-wide, since a message's text
+  // is read chapter-wide: a pick inside "@Jane Doe" replaces all of it. A
+  // spaced nickname is one of them.
+  const spacedNames = useMemo(
+    () =>
+      spacedMentionNames(
+        withNicknameAliases(roster ?? [], nicknamesOf(roster ?? [])),
+        (chapterRoles ?? []).map((role) => role.name),
+      ),
+    [roster, chapterRoles],
+  );
   return {
     members,
     roles: (channelId ? channelRoles : undefined) ?? chapterRoles,
+    spacedNames,
   };
 }

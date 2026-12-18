@@ -6,6 +6,8 @@ import {
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
   SYSTEM_SENDER_ID,
+  nicknamesOf,
+  withNicknameAliases,
   type MentionCandidate,
   type MentionChipRole,
   type MentionChipTargets,
@@ -104,10 +106,20 @@ export function chatRowPeople<Src>(input: ChatRowPeopleInput<Src>) {
  * alone and every `@` word of a message that pinged anyone (#6794).
  */
 export function mentionTargets(
-  members: readonly MentionCandidate[] | undefined,
+  members:
+    readonly (MentionCandidate & { nickname?: string | null })[] | undefined,
   roles: readonly MentionChipRole[] | undefined,
 ): MentionChipTargets {
+  // A nickname names its member too (#8231), as the server resolves it, so
+  // `@Jordo` chips the member it pinged.
+  const named = members
+    ? withNicknameAliases(members, nicknamesOf(members))
+    : undefined;
   // `roles` by id too, so a message's saved role picks chip by the role's
   // name and colour now (#7614).
-  return { members, roleNames: roles?.map((role) => role.name), roles };
+  return {
+    members: named,
+    roleNames: roles?.map((role) => role.name),
+    roles,
+  };
 }

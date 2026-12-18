@@ -1,12 +1,9 @@
 import { useMemo } from "react";
 import {
   useChannelMembers,
-  useChapterRoster,
   useMemberDisplayNames,
   useMentionPickerSources,
-  useMentionRoles,
 } from "@repo/hooks";
-import { spacedMentionNames } from "@repo/validation";
 import type { ComposerMentions } from "./use-mention-list";
 
 /**
@@ -14,24 +11,12 @@ import type { ComposerMentions } from "./use-mention-list";
  * reads as web's `useComposerMentions`: its readers and the roles as it
  * counts them (`useMentionPickerSources`), each person's title from the
  * channel's member list, and their face from the roster.
- *
- * The names with a space in them stay chapter-wide, since a message's text
- * is read chapter-wide: a pick inside "@Jane Doe" replaces all of it.
+ * The names with a space in them come from the same hook.
  */
 export function useComposerMentions(channelId: string): ComposerMentions {
   const picker = useMentionPickerSources(channelId);
-  const roster = useChapterRoster().data;
-  const chapterRoles = useMentionRoles().data;
   const readers = useChannelMembers(channelId).data;
   const { avatarFor, avatarTintFor } = useMemberDisplayNames();
-  const spacedNames = useMemo(
-    () =>
-      spacedMentionNames(
-        roster ?? [],
-        (chapterRoles ?? []).map((role) => role.name),
-      ),
-    [roster, chapterRoles],
-  );
   const titles = useMemo(
     () =>
       new Map(
@@ -43,7 +28,7 @@ export function useComposerMentions(channelId: string): ComposerMentions {
     () => ({
       members: picker.members ?? [],
       roles: picker.roles ?? [],
-      spacedNames,
+      spacedNames: picker.spacedNames,
       titleOf: (userId: string) => titles.get(userId) ?? null,
       avatarFor,
       avatarTintFor,
@@ -51,7 +36,7 @@ export function useComposerMentions(channelId: string): ComposerMentions {
     [
       picker.members,
       picker.roles,
-      spacedNames,
+      picker.spacedNames,
       titles,
       avatarFor,
       avatarTintFor,

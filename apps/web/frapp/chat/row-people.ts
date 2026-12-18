@@ -41,7 +41,7 @@ export function useRowPeople(input: {
 > {
   const { channelId, messages, blockState, viewerId } = input;
   const {
-    nameFor,
+    chatNameFor,
     avatarFor,
     avatarTintFor,
     roleColorFor,
@@ -55,7 +55,8 @@ export function useRowPeople(input: {
   const channels = useChannels().data;
   return useMemo(() => {
     const { forwardOf, authorOf, ...people } = chatRowPeople({
-      nameFor,
+      // Chat names a member by their nickname when they have one (#8231).
+      nameFor: chatNameFor,
       avatarFor,
       avatarTintFor,
       roleColorFor,
@@ -75,7 +76,7 @@ export function useRowPeople(input: {
       forwardOf: (message: ChatMessage) => forwardOf(message, blockState),
     };
   }, [
-    nameFor,
+    chatNameFor,
     avatarFor,
     avatarTintFor,
     roleColorFor,

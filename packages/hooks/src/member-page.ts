@@ -60,6 +60,7 @@ import { useMyPermissions } from "./use-user";
 import {
   useCorrectMemberProfile,
   useMemberByUserId,
+  useMemberDisplayNames,
   useRemoveMember,
 } from "./use-members";
 
@@ -696,6 +697,7 @@ export function memberFactCopy(
 export function useMemberBody(member: MemberPageMember, dir: Directory) {
   const userId = member.user_id;
   const alumnus = member.is_alumni === true;
+  const nickname = useMemberNickname(member);
   const [rolesOpen, setRolesOpen] = useState(false);
 
   const joinFacts = memberJoinFacts(member, dir);
@@ -730,6 +732,11 @@ export function useMemberBody(member: MemberPageMember, dir: Directory) {
 
   return {
     alumnus,
+    /**
+     * Their nickname in this chapter, which the card shows as their name
+     * with the real name muted under it (#8231); `null` for none.
+     */
+    nickname,
     line,
     bio: member.bio?.trim() || null,
     /**
@@ -930,4 +937,17 @@ export function useMemberPointsHistory(userId: string, shows: boolean) {
     read,
     lines: pointsRecord(read.data, new Date(), words).lines,
   };
+}
+
+/**
+ * A member's shown nickname for their card (#8231): the profile read's once
+ * it has landed (it says `null` while the chapter has nicknames off), the
+ * roster's until then, so the card doesn't open on the real name and swap.
+ */
+function useMemberNickname(member: MemberPageMember): string | null {
+  const roster = useMemberDisplayNames();
+  const read = (member as { nickname?: string | null }).nickname;
+  const nickname =
+    read === undefined ? roster.nicknameFor(member.user_id) : read;
+  return nickname?.trim() || null;
 }

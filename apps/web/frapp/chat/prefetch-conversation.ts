@@ -24,7 +24,9 @@ import { getRealtimeClient } from "@/lib/realtime/supabase-realtime";
 export function isCandidateChannelId(
   value: string | null | undefined,
 ): value is string {
-  return typeof value === "string" && value.trim().length > 0 && !/\s/.test(value);
+  return (
+    typeof value === "string" && value.trim().length > 0 && !/\s/.test(value)
+  );
 }
 
 /**
@@ -65,12 +67,9 @@ export function prefetchConversationMessages(
           apiClient,
           getRealtimeClient(),
         );
-        result = await readNewestPage(
-          queryClient,
-          channelId,
-          fetchPage,
-          { opening: true },
-        );
+        result = await readNewestPage(queryClient, channelId, fetchPage, {
+          opening: true,
+        });
       } catch (error) {
         read.fail();
         throw error;
