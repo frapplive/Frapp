@@ -45,7 +45,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 }));
 vi.mock("../join/join-session", () => ({
   useJoinSession: () => ({ ...state.session, recheck: state.recheck }),
-  signInProviderOf: () => null,
 }));
 vi.mock("@/lib/auth/select-chapter", () => ({
   useSelectChapter: () => state.select,

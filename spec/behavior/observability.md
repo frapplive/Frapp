@@ -697,20 +697,22 @@ it (2026-11-07).
   session user's `app_metadata.provider` (`signInMethodOf`,
   `apps/api/src/interface/http/sign-in-method.ts`); `null` when the request
   carried no Supabase user. A closed set the server derives, never the email.
-- **`onboarding-profile-answered`** is sent once when the member leaves s03's
-  name and photo screen, which every member sees since #5627
-  (`onboardingProfileAnsweredProperties` in `@repo/validation`), through
-  `AnalyticsContext` `track`. `photo` is `had` (a photo before the screen),
-  `added` (chosen on it) or `none`; `name_step` is `added` (there was no real
-  name: empty, the `Member` stand-in or the email before the `@`), `edited` (a
-  real one was changed) or `kept`. Never the name itself. A save that fails
-  sends nothing, since the member stays on the screen. Web's `/welcome` sends
-  none: the web client captures no product events of its own (they are
-  recorded by the API), so web's step 2 is not counted.
+- **`onboarding-profile-answered`** is sent once when the member leaves the
+  phone's Your room while joining (`onboardingProfileAnsweredProperties` in
+  `@repo/validation`), through `AnalyticsContext` `track`. `photo` is `had`
+  (a photo before the screen), `added` (chosen on it) or `none`; `name_step`
+  is `added` (sign-in carried no real name: empty, the `Member` stand-in or
+  the email before the `@`), `edited` (the first or last name filled in was
+  changed) or `kept`. Never the name itself. A save that fails sends nothing,
+  since the member stays on the screen, and a member back only to confirm
+  their real name (`/welcome?only=name`, #8209) sends none. Web's `/welcome`
+  sends none: the web client captures no product events of its own (they are
+  recorded by the API), so web's step 2 is not counted. The new look's Your
+  room dropped the event at the cutover until #8209 put it back.
 - `onboarding-tour-finished` was sent when the phone's first-run tour ended;
   it went with the tour in #5627 (2026-11-19).
-- **Step 4** is the request that sets `has_completed_onboarding`: the end of
-  s03 on the phone, and leaving `/welcome` on web (#5627; the web tour's end
+- **Step 4** is the request that sets `has_completed_onboarding`: leaving
+  Notifications on the phone, and Your room on web (#5627; the web tour's end
   until then).
 - Steps 2 and 3 are optional, so the funnel in PostHog marks them optional.
   Break it down by `sign_in_method` (on step 1) and `app`.

@@ -1,43 +1,26 @@
 /**
- * The "You" screen: the first of the screens a member sees after joining
- * (#5627, epic #5624; Paul's pick 2026-11-19, "Two: name, then
- * notifications"; About you (#5284) and the optional school step (#5929,
- * `school-verification.ts`) joined since). The same screen on web and the phone (s03): the name,
- * pre-filled when sign-in carried a real one, and an optional photo.
+ * What sign-in leaves as a member's name, and the funnel event of the
+ * screen that asks for a real one: Your room (#5627, #8209;
+ * `real-name.ts`), the same on web and the phone.
  *
- * Every message a member sends carries their name and photo, so a member
- * with no real name looks like a stranger in every channel. "No real name"
- * is the API's `Member` stand-in, or the part of the email before the `@`,
- * which is what an email sign-up is stored as (`displayNameForSync` in the
- * API's `auth.service.ts`): `pdcarlson06` is not a name, so the field starts
- * empty instead.
+ * "No real name" is the API's `Member` stand-in, or the part of the email
+ * before the `@`, which is what an email sign-up is stored as
+ * (`displayNameForSync` in the API's `auth.service.ts`): an email's local
+ * part is not a name, so Your room's boxes start empty instead.
  */
 
 /**
- * The API's stand-in when sign-in carried no name at all
- * (`PLACEHOLDER_DISPLAY_NAME` in the API's `auth.service.ts`). One home in
- * this package: Ask's greeting reads it too.
+ * The API's stand-in when sign-in carried no name at all (`syncUser` in the
+ * API's `auth.service.ts` stores it). Its one home: the API and Ask's
+ * greeting read it from here.
  */
 export const PLACEHOLDER_DISPLAY_NAME = "Member";
-
-export const ONBOARDING_YOU_COPY = {
-  title: "How the chapter sees you",
-  lede: "Your photo and name go on every message you send.",
-  nameLabel: "Your name",
-  namePlaceholder: "First and last name",
-  nameRequired: "Add your name so the chapter knows who's talking.",
-  saveFailed: "Couldn't save your name. Check your connection and try again.",
-  /** When the school step or (phone only) the notifications screen follows. */
-  continue: "Continue",
-  /** When chat is next. */
-  goToChat: "Go to chat",
-} as const;
 
 /**
  * A stored name that isn't a real one: none at all, the API's `Member`, or
  * the email's local part the API stored for an email sign-up. For what sign-in
- * left behind only; what the member types is checked by `typedNameMissing`,
- * since "Evan" typed by evan@example.com is their name.
+ * left behind only; what the member types is checked by
+ * `realNamePartProblem`, since "Evan" typed by evan@example.com is their name.
  */
 export function needsName(
   displayName: string | null | undefined,
@@ -49,22 +32,8 @@ export function needsName(
   return local.length > 0 && trimmed.toLowerCase() === local.toLowerCase();
 }
 
-/** What the member typed is no name: empty, or the API's stand-in. */
-export function typedNameMissing(typed: string | null | undefined): boolean {
-  const trimmed = (typed ?? "").trim();
-  return trimmed.length === 0 || trimmed === PLACEHOLDER_DISPLAY_NAME;
-}
-
-/** The name field's first value: the real name, or empty. */
-export function initialNameField(
-  displayName: string | null | undefined,
-  email?: string | null,
-): string {
-  return needsName(displayName, email) ? "" : (displayName ?? "").trim();
-}
-
 /**
- * The screen's one client event (`spec/behavior/observability.md`
+ * Your room's one client event (`spec/behavior/observability.md`
  * § Member Onboarding Funnel), sent once when the member moves on from it.
  * Shape only: whether a photo and a name came out of it, never the name.
  */

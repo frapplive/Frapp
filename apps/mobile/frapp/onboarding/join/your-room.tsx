@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Pressable, StyleSheet, Text, View, type TextInput } from "react-native";
 import {
   useCurrentUser,
   useHouse,
@@ -7,15 +7,21 @@ import {
   useUpdateUser,
 } from "@repo/hooks";
 import {
-  DISPLAY_NAME_MAX_LENGTH,
-  initialNameField,
   isDisplayNameLocked,
   JOIN_WORDS,
   NAME_LOCK_COPY,
-  ONBOARDING_YOU_COPY,
-  typedNameMissing,
+  ONBOARDING_PROFILE_ANSWERED_EVENT,
+  onboardingProfileAnsweredProperties,
+  REAL_NAME_COPY,
+  DISPLAY_NAME_MAX_LENGTH,
+  realNamePartLine,
+  realNamePartProblem,
+  realNameReady,
+  realNameStart,
+  tidyNamePart,
+  type NameParts,
 } from "@repo/validation";
-import { getSupabaseClient } from "@/lib/supabase";
+import { useLatestTrack } from "@/lib/use-latest-track";
 import { usePhotoChange } from "../../profile/photo-change";
 import { color, elevation, radius, size, space, text } from "../../theme";
 import { Button } from "../../ui/button";
@@ -29,75 +35,78 @@ type Me = {
   id?: string;
   email?: string | null;
   display_name?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+  name_confirmed_at?: string | null;
   avatar_url?: string | null;
 };
 
 /**
- * Which provider gave the account its name, for "From your Apple account":
- * the session's own record, read once (web's `signInProviderOf`).
- */
-function useSignInProvider(): "apple" | "google" | null {
-  const [provider, setProvider] = useState<"apple" | "google" | null>(null);
-  useEffect(() => {
-    let live = true;
-    void getSupabaseClient()
-      ?.auth.getSession()
-      .then(({ data }) => {
-        const named = data.session?.user?.app_metadata?.provider;
-        if (live && (named === "apple" || named === "google")) {
-          setProvider(named);
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, []);
-  return provider;
-}
-
-/**
  * Your room (`M-Join` 2; the "Jordan joining" lane of `O-Paths`, 3): the
  * room, lit, with a dashed circle to add a photo; where it is in the house;
- * and the name, from the Apple or Google account when sign-in carried a
- * real one. Web's `your-room.tsx`, on the phone's own screen. A typed name
- * is required (`typedNameMissing`), since every message carries it; the
- * photo is optional and saves on its own, as on Profile.
+ * and the member's real first and last name (#8209), filled in from the
+ * Apple or Google account when sign-in carried one (`realNameStart`). Web's
+ * `your-room.tsx`, on the phone's own screen. Continue stays greyed until
+ * both boxes hold a name (`realNameReady`) and confirms it (`PATCH
+ * /v1/users/me` with both parts); after that only an officer changes it, so
+ * a member back here with a locked name sees it read-only. The photo is
+ * optional and saves on its own, as on Profile.
  *
  * The class is shown in the room's place, not typed: an invite carries none
  * and an officer sets it. The phone's board draws no class field, so the
  * line under the room says it.
  *
- * Continue saves a changed name and, when this is the last question
- * (`finishes`), marks onboarding done; on the phone Notifications is last,
- * so it usually doesn't (#5815).
+ * Continue marks onboarding done when this is the last question
+ * (`finishes`); on the phone Notifications is last, so it usually doesn't
+ * (#5815).
  *
- * After a yes to a bid (Cutover 4.3, #6561) the name starts from the rush
- * sign-up's (`prefillName`) when the account has none of its own.
+ * After a yes to a bid (Cutover 4.3, #6561) the boxes start from the rush
+ * sign-up's name (`prefill`) when sign-in carried none.
+ *
+ * Leaving it while joining sends the member funnel's step 2,
+ * `onboarding-profile-answered` (`spec/behavior/observability.md`
+ * § Member Onboarding Funnel): whether a photo and a name came out of it,
+ * never the name. A member back only to confirm their name sends none.
  */
 export function YourRoom({
   step,
   of,
   finishes,
   onDone,
-  prefillName = null,
+  prefill = null,
+  joining = true,
 }: {
   step: number;
   of: number;
   finishes: boolean;
   onDone: () => void;
-  prefillName?: string | null;
+  /** Part of joining, so the funnel counts it; false for a name-only visit. */
+  joining?: boolean;
+  /** A name from elsewhere (`offeredName`); the account's own name wins. */
+  prefill?: NameParts | null;
 }) {
   const userQuery = useCurrentUser();
   const house = useHouse();
   const updateUser = useUpdateUser();
   const updateOnboarding = useUpdateOnboarding();
   const photo = usePhotoChange();
-  const provider = useSignInProvider();
-  const [draft, setDraft] = useState<string | null>(null);
-  const [nameError, setNameError] = useState<string | null>(null);
+  const lastBox = useRef<TextInput>(null);
+  const [draft, setDraft] = useState<NameParts | null>(null);
+  const [left, setLeft] = useState<Record<keyof NameParts, boolean>>({
+    first: false,
+    last: false,
+  });
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
   const me = userQuery.data as Me | undefined;
+  const track = useLatestTrack();
+  // Whether the member came with a photo, for the funnel's `photo`.
+  const photoAtStart = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (me && photoAtStart.current === null) {
+      photoAtStart.current = Boolean(me.avatar_url);
+    }
+  }, [me]);
 
   if (!me) {
     return (
@@ -120,16 +129,22 @@ export function YourRoom({
     );
   }
 
-  const stored = (me.display_name ?? "").trim();
   const locked = isDisplayNameLocked(me);
-  const name = locked
-    ? stored
-    : (draft ??
-      (!stored && prefillName?.trim()
-        ? prefillName.trim()
-        : initialNameField(me.display_name, me.email ?? null)));
-  const fromLine =
-    draft === null && stored ? JOIN_WORDS.nameFrom(provider) : null;
+  const start = realNameStart(me, prefill);
+  const name = locked ? start : (draft ?? start);
+  const ready = locked || realNameReady(name);
+  const shown = [name.first, name.last].map(tidyNamePart).join(" ").trim();
+
+  function type(part: keyof NameParts, value: string) {
+    setDraft({ ...name, [part]: value });
+    setSaveError(null);
+  }
+
+  // A part's line shows once the member has left its box (P4.5).
+  function lineFor(part: keyof NameParts): string | null {
+    if (locked || !left[part]) return null;
+    return realNamePartLine(realNamePartProblem(name[part]));
+  }
 
   const mine = house.data?.viewer_member_id
     ? house.data.members.find(
@@ -141,21 +156,33 @@ export function YourRoom({
       ?.name ?? null;
 
   async function leave() {
-    if (leaving) return;
-    const typed = name.trim();
-    if (!locked && typedNameMissing(typed)) {
-      setNameError(ONBOARDING_YOU_COPY.nameRequired);
-      return;
-    }
+    if (leaving || !ready) return;
     setLeaving(true);
-    if (!locked && typed !== stored) {
+    if (!locked) {
       try {
-        await updateUser.mutateAsync({ display_name: typed });
+        // Sent every time, changed or not: it is what confirms the name.
+        await updateUser.mutateAsync({
+          first_name: tidyNamePart(name.first),
+          last_name: tidyNamePart(name.last),
+        });
       } catch {
-        setNameError(ONBOARDING_YOU_COPY.saveFailed);
+        setSaveError(REAL_NAME_COPY.saveFailed);
         setLeaving(false);
         return;
       }
+    }
+    if (joining) {
+      track(
+        ONBOARDING_PROFILE_ANSWERED_EVENT,
+        onboardingProfileAnsweredProperties({
+          hadPhoto: photoAtStart.current === true,
+          hasPhoto: Boolean(me?.avatar_url),
+          hadName: Boolean(start.first || start.last),
+          nameChanged:
+            tidyNamePart(name.first) !== tidyNamePart(start.first) ||
+            tidyNamePart(name.last) !== tidyNamePart(start.last),
+        }),
+      );
     }
     if (finishes) {
       try {
@@ -178,6 +205,7 @@ export function YourRoom({
           variant="main"
           label={JOIN_WORDS.continue}
           pending={leaving}
+          unmet={ready ? null : REAL_NAME_COPY.unmetWord}
           onPress={() => void leave()}
         />
       }
@@ -194,7 +222,7 @@ export function YourRoom({
           style={styles.room}
         >
           {me.avatar_url ? (
-            <Face name={name || null} src={me.avatar_url} size="large" />
+            <Face name={shown || null} src={me.avatar_url} size="large" />
           ) : (
             <View style={styles.empty}>
               <Symbol name="camera" tint={color.textMuted} />
@@ -203,28 +231,44 @@ export function YourRoom({
         </Pressable>
         <Text style={styles.placeLine}>{JOIN_WORDS.roomPlace(className)}</Text>
       </View>
-      <Field label={JOIN_WORDS.nameLabel} error={nameError}>
+      <Field label={REAL_NAME_COPY.firstLabel} error={lineFor("first")}>
         <TextField
-          value={name}
+          value={name.first}
           disabled={locked || leaving}
           maxLength={DISPLAY_NAME_MAX_LENGTH}
-          autoComplete="name"
+          autoComplete="given-name"
           autoCapitalize="words"
           autoCorrect={false}
-          textContentType="name"
-          placeholder={ONBOARDING_YOU_COPY.namePlaceholder}
+          textContentType="givenName"
+          returnKeyType="next"
+          submitBehavior="submit"
+          onChangeText={(next) => type("first", next)}
+          onBlur={() => setLeft((was) => ({ ...was, first: true }))}
+          onSubmitEditing={() => lastBox.current?.focus()}
+        />
+      </Field>
+      <Field label={REAL_NAME_COPY.lastLabel} error={lineFor("last")}>
+        <TextField
+          ref={lastBox}
+          value={name.last}
+          disabled={locked || leaving}
+          maxLength={DISPLAY_NAME_MAX_LENGTH}
+          autoComplete="family-name"
+          autoCapitalize="words"
+          autoCorrect={false}
+          textContentType="familyName"
           returnKeyType="done"
-          onChangeText={(next) => {
-            setDraft(next);
-            setNameError(null);
-          }}
+          onChangeText={(next) => type("last", next)}
+          onBlur={() => setLeft((was) => ({ ...was, last: true }))}
           onSubmitEditing={() => void leave()}
         />
       </Field>
-      {locked ? (
+      {saveError ? (
+        <Text accessibilityRole="alert" style={styles.failed}>
+          {saveError}
+        </Text>
+      ) : locked ? (
         <Text style={styles.under}>{NAME_LOCK_COPY.lockedLine}</Text>
-      ) : fromLine ? (
-        <Text style={styles.under}>{fromLine}</Text>
       ) : null}
     </StepFrame>
   );
@@ -256,4 +300,5 @@ const styles = StyleSheet.create({
   },
   placeLine: { ...text("meta"), color: color.textMuted, textAlign: "center" },
   under: { ...text("meta"), color: color.textMuted },
+  failed: { ...text("meta"), color: color.bad },
 });

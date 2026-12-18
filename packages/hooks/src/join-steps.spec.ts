@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   askForLinkHref,
   finishesOnboarding,
+  isNameOnlyVisit,
   joinFirstName,
   joinStepsFor,
   movedInArrivals,
@@ -28,6 +29,25 @@ describe("joinStepsFor", () => {
     const steps = joinStepsFor({ platform: "web", frontDoorPending: false });
     expect(steps).not.toContain("front-door");
     expect(nextJoinStep(steps, "your-room")).toBe("chapter");
+  });
+});
+
+describe("a name-only visit (#8209)", () => {
+  it("is Your room alone, and finishes nothing", () => {
+    const steps = joinStepsFor({
+      platform: "phone",
+      frontDoorPending: true,
+      nameOnly: true,
+    });
+    expect(steps).toEqual(["your-room", "chapter"]);
+    expect(finishesOnboarding(steps, "your-room")).toBe(false);
+  });
+
+  it("is read from `/welcome?only=name`", () => {
+    expect(isNameOnlyVisit("name")).toBe(true);
+    expect(isNameOnlyVisit(["name"])).toBe(true);
+    expect(isNameOnlyVisit(null)).toBe(false);
+    expect(isNameOnlyVisit("all")).toBe(false);
   });
 });
 

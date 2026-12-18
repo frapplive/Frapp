@@ -5,14 +5,17 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   isOutsideSpace,
   isUnderRoute,
+  NAME_ONLY_PARAM,
+  NAME_ONLY_VALUE,
   resolveAppGate,
   useAccessibleChapters,
   useCurrentChapter,
+  useCurrentUser,
   useLegalAcceptance,
   useMyPermissions,
   type AppGateVerdict,
 } from "@repo/hooks";
-import { APP_GATE_WORDS, isTenantKind } from "@repo/validation";
+import { APP_GATE_WORDS, isTenantKind, owesRealName } from "@repo/validation";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
@@ -42,6 +45,7 @@ import { TermsPage } from "./terms-page";
 const LEAVES_TO: Partial<Record<AppGateVerdict, string>> = {
   "no-chapter": JOIN_PATH,
   welcome: WELCOME_PATH,
+  "real-name": `${WELCOME_PATH}?${NAME_ONLY_PARAM}=${NAME_ONLY_VALUE}`,
 };
 
 /**
@@ -67,6 +71,7 @@ export function AppGate({ children }: { children: ReactNode }) {
   const legal = useLegalAcceptance();
   const permissions = useMyPermissions();
   const current = useCurrentChapter();
+  const me = useCurrentUser();
   const selectChapter = useSelectChapter();
 
   const memberships = Array.isArray(chapters.data) ? chapters.data : undefined;
@@ -124,6 +129,10 @@ export function AppGate({ children }: { children: ReactNode }) {
       councilOnlyRoutes: COUNCIL_ONLY_ROUTES,
     }),
     welcomeBack,
+    realNameOwed: {
+      data: me.data === undefined ? undefined : owesRealName(me.data),
+      failed: me.isError,
+    },
   });
 
   // Out to the current app by a full page load: it has its own root, and

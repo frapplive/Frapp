@@ -8,13 +8,17 @@ import {
   useUpdateUser,
 } from "@repo/hooks";
 import {
-  DISPLAY_NAME_MAX_LENGTH,
-  initialNameField,
   isDisplayNameLocked,
   JOIN_WORDS,
   NAME_LOCK_COPY,
-  ONBOARDING_YOU_COPY,
-  typedNameMissing,
+  REAL_NAME_COPY,
+  DISPLAY_NAME_MAX_LENGTH,
+  realNamePartLine,
+  realNamePartProblem,
+  realNameReady,
+  realNameStart,
+  tidyNamePart,
+  type NameParts,
 } from "@repo/validation";
 import { usePhotoChange } from "../../profile/photo-change";
 import { Button } from "../../ui/button";
@@ -27,38 +31,40 @@ type Me = {
   id?: string;
   email?: string | null;
   display_name?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+  name_confirmed_at?: string | null;
   avatar_url?: string | null;
 };
 
 /**
  * Your room (`M-Join` 2; on the web, `N-WebDesktop`'s "Web first run": one
  * wide dialog with the room on the left and name, class and Continue on the
- * right). The name comes from the Apple or Google account when sign-in
- * carried a real one, and a typed one is required (`typedNameMissing`),
- * since every message carries it. The photo is optional and saves on its
- * own, as on Profile: pressing the room adds it.
+ * right). It asks the member's real first and last name (#8209), filled in
+ * from the Apple or Google account when sign-in carried one
+ * (`realNameStart`), and Continue stays greyed until both boxes hold a name
+ * (`realNameReady`). Continue confirms the name (`PATCH /v1/users/me` with
+ * both parts), after which only an officer changes it; a member back here
+ * with a confirmed, locked name sees it read-only. The photo is optional and
+ * saves on its own, as on Profile: pressing the room adds it.
  *
  * The class is shown, not typed: an invite carries none and a member can't
  * set their own, so an officer sets it (the board's note 2 on
  * `N-WebDesktop`). Until then the room is on the ground floor by the door.
  *
- * Continue saves a changed name and, being the web's last question, marks
- * onboarding done (`finishesOnboarding`; #5815). Replaces today's `/welcome`
- * name-and-photo screen for a previewer.
+ * Continue, being the web's last question, marks onboarding done when
+ * `finishes` says so (`finishesOnboarding`; #5815).
  */
 export function YourRoom({
-  provider,
-  prefillName = null,
+  prefill = null,
   finishes,
   onDone,
 }: {
   /**
-   * A name from elsewhere, offered when the account has none (a bid's rush
-   * sign-up, #6561); the account's own name wins.
+   * A name from elsewhere, offered when sign-in carried none (a bid's rush
+   * sign-up, #6561; `offeredName`); the account's own name wins.
    */
-  prefillName?: string | null;
-  /** Where the name came from, for the line under it. */
-  provider: "apple" | "google" | null;
+  prefill?: NameParts | null;
   /** Whether leaving this step marks onboarding done. */
   finishes: boolean;
   onDone: () => void;
@@ -68,8 +74,12 @@ export function YourRoom({
   const updateUser = useUpdateUser();
   const updateOnboarding = useUpdateOnboarding();
   const photo = usePhotoChange();
-  const [draft, setDraft] = useState<string | null>(null);
-  const [nameError, setNameError] = useState<string | null>(null);
+  const [draft, setDraft] = useState<NameParts | null>(null);
+  const [left, setLeft] = useState<Record<keyof NameParts, boolean>>({
+    first: false,
+    last: false,
+  });
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
   const me = userQuery.data as Me | undefined;
 
@@ -83,14 +93,16 @@ export function YourRoom({
     ) : null;
   }
 
-  const stored = (me.display_name ?? "").trim();
   const locked = isDisplayNameLocked(me);
-  const offered = !stored && prefillName?.trim() ? prefillName.trim() : null;
-  const name = locked
-    ? stored
-    : (draft ?? offered ?? initialNameField(me.display_name, me.email ?? null));
-  const fromLine =
-    draft === null && stored ? JOIN_WORDS.nameFrom(provider) : null;
+  const start = realNameStart(me, prefill);
+  const name = locked ? start : (draft ?? start);
+  const ready = locked || realNameReady(name);
+  const shown = [name.first, name.last].map(tidyNamePart).join(" ").trim();
+
+  function type(part: keyof NameParts, value: string) {
+    setDraft({ ...name, [part]: value });
+    setSaveError(null);
+  }
 
   const mine = house.data?.viewer_member_id
     ? house.data.members.find(
@@ -103,18 +115,17 @@ export function YourRoom({
 
   async function leave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (leaving) return;
-    const typed = name.trim();
-    if (!locked && typedNameMissing(typed)) {
-      setNameError(ONBOARDING_YOU_COPY.nameRequired);
-      return;
-    }
+    if (leaving || !ready) return;
     setLeaving(true);
-    if (!locked && typed !== stored) {
+    if (!locked) {
       try {
-        await updateUser.mutateAsync({ display_name: typed });
+        // Sent every time, changed or not: it is what confirms the name.
+        await updateUser.mutateAsync({
+          first_name: tidyNamePart(name.first),
+          last_name: tidyNamePart(name.last),
+        });
       } catch {
-        setNameError(ONBOARDING_YOU_COPY.saveFailed);
+        setSaveError(REAL_NAME_COPY.saveFailed);
         setLeaving(false);
         return;
       }
@@ -142,7 +153,7 @@ export function YourRoom({
           className="fr:grid fr:size-qr-code fr:cursor-pointer fr:place-items-center fr:rounded-sheet fr:border fr:border-accent-primary fr:bg-radial fr:from-house-lit-core fr:to-house-lit fr:shadow-room-glow fr:disabled:cursor-default"
         >
           {me.avatar_url ? (
-            <Face name={name || null} src={me.avatar_url} size="large" />
+            <Face name={shown || null} src={me.avatar_url} size="large" />
           ) : (
             <span className="fr:grid fr:size-photo fr:place-items-center fr:rounded-full fr:border-2 fr:border-dashed fr:border-text-muted fr:text-text-muted">
               <S.camera aria-hidden="true" className="fr:size-icon-large" />
@@ -167,29 +178,38 @@ export function YourRoom({
             {JOIN_WORDS.roomLine}
           </p>
         </div>
-        <Field label={JOIN_WORDS.nameLabel} error={nameError}>
-          <TextField
-            value={name}
-            readOnly={locked}
+        <div className="fr:flex fr:gap-3">
+          <NamePart
+            label={REAL_NAME_COPY.firstLabel}
+            value={name.first}
+            locked={locked}
             disabled={leaving}
-            maxLength={DISPLAY_NAME_MAX_LENGTH}
-            autoComplete="name"
-            autoCapitalize="words"
-            spellCheck={false}
-            placeholder={ONBOARDING_YOU_COPY.namePlaceholder}
-            onChange={(event) => {
-              setDraft(event.target.value);
-              setNameError(null);
-            }}
+            autoComplete="given-name"
+            shown={left.first}
+            onType={(value) => type("first", value)}
+            onLeave={() => setLeft((was) => ({ ...was, first: true }))}
           />
-        </Field>
-        {locked ? (
-          <p className="fr:-mt-2 fr:mb-0 fr:text-meta fr:text-text-muted">
-            {NAME_LOCK_COPY.lockedLine}
-          </p>
-        ) : fromLine ? (
-          <p className="fr:-mt-2 fr:mb-0 fr:text-meta fr:text-text-muted">
-            {fromLine}
+          <NamePart
+            label={REAL_NAME_COPY.lastLabel}
+            value={name.last}
+            locked={locked}
+            disabled={leaving}
+            autoComplete="family-name"
+            shown={left.last}
+            onType={(value) => type("last", value)}
+            onLeave={() => setLeft((was) => ({ ...was, last: true }))}
+          />
+        </div>
+        {locked || saveError ? (
+          <p
+            role={saveError ? "alert" : undefined}
+            className={
+              saveError
+                ? "fr:-mt-2 fr:mb-0 fr:text-meta fr:text-bad"
+                : "fr:-mt-2 fr:mb-0 fr:text-meta fr:text-text-muted"
+            }
+          >
+            {saveError ?? NAME_LOCK_COPY.lockedLine}
           </p>
         ) : null}
         <Field label={JOIN_WORDS.classLabel}>
@@ -207,10 +227,60 @@ export function YourRoom({
           variant="main"
           className="fr:w-full"
           pending={leaving}
+          unmet={ready ? null : REAL_NAME_COPY.unmetWord}
         >
           {JOIN_WORDS.continue}
         </Button>
       </form>
     </div>
+  );
+}
+
+/**
+ * One of the two name boxes. Once the member has left it (`shown`), its
+ * line says what's wrong with the part (`realNamePartLine`); an empty box
+ * says nothing, since Continue's grey already does.
+ */
+function NamePart({
+  label,
+  value,
+  locked,
+  disabled,
+  shown,
+  autoComplete,
+  onType,
+  onLeave,
+}: {
+  label: string;
+  value: string;
+  locked: boolean;
+  disabled: boolean;
+  shown: boolean;
+  autoComplete: "given-name" | "family-name";
+  onType: (value: string) => void;
+  onLeave: () => void;
+}) {
+  return (
+    <Field
+      label={label}
+      error={
+        locked || !shown
+          ? null
+          : realNamePartLine(realNamePartProblem(value))
+      }
+      className="fr:flex-1"
+    >
+      <TextField
+        value={value}
+        readOnly={locked}
+        disabled={disabled}
+        maxLength={DISPLAY_NAME_MAX_LENGTH}
+        autoComplete={autoComplete}
+        autoCapitalize="words"
+        spellCheck={false}
+        onChange={(event) => onType(event.target.value)}
+        onBlur={onLeave}
+      />
+    </Field>
   );
 }

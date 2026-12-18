@@ -9529,9 +9529,9 @@ export interface components {
         UpdateUserDto: {
             /** @description The member's name as their chapters see it. Trimmed; it may not be blank. */
             display_name?: string;
-            /** @description First name (2026-12-07). Trimmed; it may not be blank. Sent with or without `last_name`, it sets `display_name` to the two joined with a space, which a chapter's name lock judges like any rename. */
+            /** @description First name (2026-12-07). Trimmed; it may not be blank. A real name (#8209): letters from any language with spaces, hyphens, apostrophes and periods, no digits, emoji or symbols. Sent with or without `last_name`, it sets `display_name` to the two joined with a space, which the name lock judges like any rename. Sent with a last name while the account has never confirmed its name (`name_confirmed_at` null), it confirms it, and from then on only an officer holding roles:manage changes it. */
             first_name?: string;
-            /** @description Last name (2026-12-07). Trimmed; null or an empty string clears it. Sets `display_name` as `first_name` does. */
+            /** @description Last name (2026-12-07). Trimmed; null or an empty string clears it, except while confirming the name (`first_name`), which needs one. Held to the same real-name rule as `first_name`. Sets `display_name` as `first_name` does. */
             last_name?: string | null;
             /** @description An empty string clears it. */
             bio?: string;
@@ -9975,7 +9975,10 @@ export interface components {
              * @description The channel Frapp posts a happy-birthday message in on each member's birthday, for members who share theirs with the chapter (#4959). Null, the default, turns the posts off. Must be one of this chapter's public channels that isn't archived or the audit log (400 otherwise).
              */
             birthday_channel_id?: string | null;
-            /** @description Whether settled members (finished the welcome screen, or joined over a day ago) may change their own name (#5801). False, the default, locks it: PATCH /v1/users/me refuses a changed display_name unless the member holds roles:manage here. Officers fix names through PATCH /v1/members/{id}/profile; a member of two or more chapters is never locked, since that route refuses them. */
+            /**
+             * @deprecated
+             * @description Ignored since #8209: once a member confirms their real first and last name at setup, only an officer holding roles:manage changes it, in every chapter. Still accepted so shipped builds that send it are not refused.
+             */
             members_can_change_name?: boolean;
         };
         CustomRoleDto: {

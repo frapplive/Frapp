@@ -12,7 +12,6 @@ const state = vi.hoisted(() => ({
   mayInvite: [] as boolean[],
   offline: false,
   config: {
-    members_can_change_name: false,
     default_invite_role_id: null as string | null,
   } as Record<string, unknown> | undefined,
   configFailed: false,
@@ -130,7 +129,6 @@ describe("Members and invites", () => {
   beforeEach(() => {
     state.offline = false;
     state.config = {
-      members_can_change_name: false,
       default_invite_role_id: null,
     };
     state.configFailed = false;
@@ -174,7 +172,6 @@ describe("Members and invites", () => {
       "Members",
       "Member fields",
       "Pledge class",
-      "Members can change their own name",
     ].map((word) => text.indexOf(word));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -187,9 +184,6 @@ describe("Members and invites", () => {
     expect(screen.getByText("2")).toBeInTheDocument();
     // The newest class: the list is oldest first.
     expect(screen.getByText("Fall 2026")).toBeInTheDocument();
-    expect(
-      screen.getByRole("switch", { name: "Members can change their own name" }),
-    ).toHaveAttribute("aria-checked", "false");
   });
 
   it("says an empty Invited list as 0 waiting", () => {
@@ -240,20 +234,6 @@ describe("Members and invites", () => {
     expect(state.mayInvite.every((asked) => asked === true)).toBe(true);
   });
 
-  it("saves the name switch at once, and says a failed save", async () => {
-    state.patch.mockRejectedValueOnce(new Error("nope"));
-    render(<MembersPage context={context()} />);
-    await userEvent.click(
-      screen.getByRole("switch", { name: "Members can change their own name" }),
-    );
-    expect(state.patch).toHaveBeenCalledWith({ members_can_change_name: true });
-    await vi.waitFor(() =>
-      expect(toast).toHaveBeenCalledWith({
-        line: "Couldn't save that. Try again.",
-      }),
-    );
-  });
-
   it("saves the role for new invites on the pick", async () => {
     render(<MembersPage context={context()} />);
     await userEvent.click(
@@ -265,14 +245,6 @@ describe("Members and invites", () => {
     expect(state.patch).toHaveBeenCalledWith({
       default_invite_role_id: "r-new",
     });
-  });
-
-  it("holds the switches while offline", () => {
-    state.offline = true;
-    render(<MembersPage context={context()} />);
-    expect(
-      screen.getByRole("switch", { name: "Members can change their own name" }),
-    ).toBeDisabled();
   });
 
   it("draws the config rows' shape while the config loads", () => {

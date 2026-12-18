@@ -4,54 +4,43 @@ import {
   MEMBER_REPOSITORY,
   type IMemberRepository,
 } from '#domain/repositories/member.repository.interface';
-import {
-  CHAPTER_REPOSITORY,
-  type IChapterRepository,
-} from '#domain/repositories/chapter.repository.interface';
-import type { Member } from '#domain/entities/member.entity';
 import { RbacService } from './rbac.service';
 import { ChapterAuditLogService } from './chapter-audit-log.service';
 
 /**
- * How long a new membership may still name itself before it counts as
- * settled, whether or not its welcome screen ever said it finished. The
- * welcome screen comes right after the join, so a day is far past it, and a
- * member who skips `PATCH /v1/members/me/onboarding` can't stay unlocked.
- */
-export const WELCOME_NAME_WINDOW_MS = 24 * 60 * 60 * 1000;
-
-/**
  * Whether a member may change their own name, and the record of each change
- * (#5801; `spec/behavior/members.md` § Profiles).
+ * (#5801, #8209; `spec/behavior/members.md` § Profiles).
  *
- * The name is one `users.display_name` shared by every chapter the member is
- * in. A member of one chapter is locked when that chapter has
- * `members_can_change_name` off, they have settled in it (finished the
- * welcome screen, or joined over a day ago) and they don't hold
- * `roles:manage` there. A member of two or more chapters is never locked:
- * the officer correction refuses them, since one chapter's officer must not
- * rename someone in another, so the lock would leave a name nobody can fix.
+ * Setup's Your room asks every member for a real first and last name and
+ * stamps `users.name_confirmed_at` when they confirm it. From then on the
+ * name is locked (Paul's pick 2026-12-17: "Officers only, every chapter"):
+ * an officer holding `roles:manage` corrects it
+ * (`PATCH /v1/members/{id}/profile`), and an officer may still change their
+ * own. A member of two or more chapters is never locked: the officer
+ * correction refuses them, since one chapter's officer must not rename
+ * someone in another, so the lock would leave a name nobody can fix. That
+ * one rule replaced the per-chapter `members_can_change_name` switch and
+ * its 24-hour welcome window.
  */
 @Injectable()
 export class DisplayNameLockService {
   constructor(
     @Inject(MEMBER_REPOSITORY) private readonly memberRepo: IMemberRepository,
-    @Inject(CHAPTER_REPOSITORY)
-    private readonly chapterRepo: IChapterRepository,
     private readonly rbacService: RbacService,
     private readonly auditLog: ChapterAuditLogService,
   ) {}
 
-  async isLocked(userId: string, now = new Date()): Promise<boolean> {
-    const memberships = await this.memberRepo.findByUser(userId);
+  async isLocked(user: {
+    id: string;
+    name_confirmed_at?: string | null;
+  }): Promise<boolean> {
+    if (!user.name_confirmed_at) return false;
+    const memberships = await this.memberRepo.findByUser(user.id);
     if (memberships.length !== 1) return false;
     const [member] = memberships;
-    if (!settled(member, now)) return false;
-    const [chapter] = await this.chapterRepo.findByIds([member.chapter_id]);
-    if (!chapter || chapter.members_can_change_name === true) return false;
     const permissions = await this.rbacService.getEffectivePermissions(
-      chapter.id,
-      userId,
+      member.chapter_id,
+      user.id,
     );
     return !can('roles:manage', permissions);
   }
@@ -83,12 +72,4 @@ export class DisplayNameLockService {
       });
     }
   }
-}
-
-function settled(member: Member, now: Date): boolean {
-  if (member.has_completed_onboarding) return true;
-  const joined = Date.parse(member.created_at);
-  return (
-    Number.isFinite(joined) && now.getTime() - joined > WELCOME_NAME_WINDOW_MS
-  );
 }

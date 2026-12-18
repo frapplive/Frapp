@@ -1,22 +1,17 @@
 /**
- * Whether a member may change their own name (#5801, Paul 2026-11-21: a member
- * kept renaming themselves to the president's name). A chapter setting,
- * `chapters.members_can_change_name`, off by default: once a member of that
- * chapter alone has settled in (finished the welcome screen or joined over a
- * day ago), only an officer holding `roles:manage` changes their name
- * (`PATCH /v1/members/{id}/profile`). `spec/behavior/members.md` § Profiles.
+ * Whether a member may change their own name (#5801, #8209; Paul
+ * 2026-11-21: a member kept renaming themselves to the president's name).
+ * Once a member confirms their real first and last name on setup's Your
+ * room, only an officer holding `roles:manage` changes it
+ * (`PATCH /v1/members/{id}/profile`); an officer may still change their own
+ * (Paul's pick 2026-12-17, "Officers only, every chapter").
+ * `spec/behavior/members.md` § Profiles.
  *
- * One copy of the words, so the API's refusal, both apps' Profile and both
- * apps' Chapter settings say the same thing.
+ * One copy of the words, so the API's refusal and both apps' Profile and
+ * Your room say the same thing.
  */
 export const NAME_LOCK_COPY = {
-  /** The Chapter settings switch, on web and the phone. */
-  settingLabel: "Members can change their own name",
-  /** The phone's row line when the switch's save failed (web toasts). */
-  saveFailed: "Couldn't save that. Try again.",
-  /** The switch's one muted line. */
-  settingLine: "When off, officers who manage roles change names.",
-  /** Under the member's own name on Profile while it is locked. */
+  /** Under the member's own name on Profile and Your room while it is locked. */
   lockedLine: "Your chapter's officers set names.",
   /** The API's 403 for a rename it refuses. */
   refusal: "Your chapter's officers set names, so ask one to change yours.",

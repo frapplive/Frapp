@@ -15,6 +15,8 @@ import {
   isLaterReleaseNoteVersion,
   isValidBirthday,
   NAME_LOCK_COPY,
+  REAL_NAME_COPY,
+  realNamePartProblem,
   tooLongRefusal,
 } from '@repo/validation';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
@@ -69,19 +71,24 @@ export class UserService {
   }
 
   /**
-   * The caller's own profile edit. A changed name is refused while a chapter
-   * locks it (#5801), and otherwise recorded in the audit log of each of the
-   * member's chapters, so officers see every rename.
+   * The caller's own profile edit. A changed name is refused once it is
+   * locked (#5801, #8209), and otherwise recorded in the audit log of each of
+   * the member's chapters, so officers see every rename. Both name parts
+   * sent while the account has never confirmed its name is setup's Your
+   * room confirming it: `name_confirmed_at` is stamped, and from then on
+   * only an officer changes it.
    */
   async update(id: string, data: Partial<User>): Promise<User> {
     const current = await this.requireLiveUser(id);
+    // Judged on what was sent, before the stored part fills the other.
+    const confirming = confirmsRealName(current, data);
     data = namePartsPatch(current, data);
-    const patch = birthdayPatch(current, data);
+    const patch: Partial<User> = birthdayPatch(current, data);
     const renamed =
       data.display_name !== undefined &&
       data.display_name !== current.display_name;
     if (renamed) {
-      if (await this.nameLock.isLocked(id)) {
+      if (await this.nameLock.isLocked(current)) {
         throw new ForbiddenException(NAME_LOCK_COPY.refusal);
       }
       // Recorded before it is saved: a failed audit write refuses the rename
@@ -92,6 +99,7 @@ export class UserService {
         data.display_name as string,
       );
     }
+    if (confirming) patch.name_confirmed_at = new Date().toISOString();
     return this.userRepo.update(id, patch);
   }
 
@@ -143,7 +151,7 @@ export class UserService {
   async ownProfile(user: User): Promise<OwnProfile> {
     const [signed, locked] = await Promise.all([
       this.photoUrls.signRow(user, user.id),
-      this.nameLockForDisplay(user.id),
+      this.nameLockForDisplay(user),
     ]);
     return { ...signed, display_name_locked: locked };
   }
@@ -153,14 +161,14 @@ export class UserService {
    * rather than failing a route whose write already landed; the rename
    * itself is still checked when it is sent.
    */
-  private async nameLockForDisplay(userId: string): Promise<boolean> {
+  private async nameLockForDisplay(user: User): Promise<boolean> {
     try {
-      return await this.nameLock.isLocked(userId);
+      return await this.nameLock.isLocked(user);
     } catch (error) {
       logThrowable(
         this.logger,
         'warn',
-        `Could not read the name lock for user ${userId}; showing the name editable`,
+        `Could not read the name lock for user ${user.id}; showing the name editable`,
         error,
       );
       return false;
@@ -374,6 +382,24 @@ function namePartsPatch(current: User, data: Partial<User>): Partial<User> {
     last_name: last || null,
     display_name: sameWords ? current.display_name : joined,
   };
+}
+
+/**
+ * Whether this save confirms the member's real name (#8209): the account has
+ * never confirmed one, and the save sends both parts, as setup's Your room
+ * always does (Profile's form does too). A confirmation needs a last name;
+ * the DTO has already held each part to the real-name rule
+ * (`REAL_NAME_PART_PATTERN`). A save sending one part confirms nothing.
+ */
+function confirmsRealName(current: User, data: Partial<User>): boolean {
+  if (current.name_confirmed_at) return false;
+  if (data.first_name === undefined || data.last_name === undefined) {
+    return false;
+  }
+  if (realNamePartProblem(data.last_name) !== null) {
+    throw new BadRequestException(REAL_NAME_COPY.lastNameRequired);
+  }
+  return realNamePartProblem(data.first_name) === null;
 }
 
 /**

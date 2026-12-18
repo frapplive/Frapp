@@ -4,7 +4,6 @@ import { useMemo, useRef, useState } from "react";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import {
   MEMBER_FIELDS_COPY,
-  NAME_LOCK_COPY,
   PEOPLE_SETTINGS_COPY,
   canAll,
   memberFieldSortPatches,
@@ -73,8 +72,6 @@ export const MEMBERS_PAGE_WORDS = {
   fields: MEMBER_FIELDS_COPY.pageTitle,
   /** Under the Pledge class row while the chapter has none. */
   noClass: PEOPLE_SETTINGS_COPY.noneYet,
-  names: NAME_LOCK_COPY.settingLabel,
-  namesFailed: NAME_LOCK_COPY.saveFailed,
   configFailed: "Couldn't load these settings",
   /** A change refused while offline. */
   offline: "You're offline. Reconnect to change this.",
@@ -110,12 +107,10 @@ export type MembersPageRows = {
   fields: boolean;
   /** "Pledge class" (`pledge-class`). */
   classes: boolean;
-  /** "Members can change their own name" (`member-names`). */
-  names: boolean;
 };
 
 /**
- * The page's rows for this viewer. The four settings are the search index's
+ * The page's rows for this viewer. The three settings are the search index's
  * entries homed on this page (`settings-search.ts`), each listed only for a
  * viewer who can change it; the two invite rows are the invite routes'
  * `members:invite` (`invite.controller.ts`), which the index has no entry
@@ -132,7 +127,6 @@ export function membersPageRows(ctx: SettingsPagesContext): MembersPageRows {
     defaultRole: listed.has("default-invite-role"),
     fields: listed.has("member-fields"),
     classes: listed.has("pledge-class"),
-    names: listed.has("member-names"),
   };
 }
 

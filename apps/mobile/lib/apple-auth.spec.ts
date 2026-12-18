@@ -64,7 +64,11 @@ describe("native Apple auth", () => {
       nonce: "raw-nonce",
     });
     expect(updateUser).toHaveBeenCalledWith({
-      data: { full_name: "Ada Lovelace" },
+      data: {
+        full_name: "Ada Lovelace",
+        given_name: "Ada",
+        family_name: "Lovelace",
+      },
     });
   });
 

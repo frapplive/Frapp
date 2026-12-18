@@ -3,8 +3,11 @@ import { StyleSheet, View } from "react-native";
 import { useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 import {
   isUnderRoute,
+  NAME_ONLY_PARAM,
+  NAME_ONLY_VALUE,
   resolveAppGate,
   useCurrentChapter,
+  useCurrentUser,
   useLegalAcceptance,
   useListChapters,
   useMyPermissions,
@@ -15,6 +18,7 @@ import {
   NO_ACCESS_WORDS,
   SHELL_WORDS,
   isTenantKind,
+  owesRealName,
 } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import {
@@ -46,6 +50,7 @@ const LEAVES_TO: Partial<Record<AppGateVerdict, string>> = {
   terms: "/terms",
   "choose-chapter": CHOOSE_CHAPTER_PATH,
   welcome: WELCOME_FLOW_PATH,
+  "real-name": `${WELCOME_FLOW_PATH}?${NAME_ONLY_PARAM}=${NAME_ONLY_VALUE}`,
 };
 
 /**
@@ -76,6 +81,7 @@ export function AppGate({ children }: { children: ReactNode }) {
   const legal = useLegalAcceptance();
   const permissions = useMyPermissions();
   const current = useCurrentChapter();
+  const me = useCurrentUser();
   // An officer viewing as a role that holds nothing is looking, not locked
   // out (web's gate passes the same).
   const previewingRole = useRolePreview() !== null;
@@ -114,6 +120,10 @@ export function AppGate({ children }: { children: ReactNode }) {
       CHAPTER_ONLY_PATHS.some((route) => isUnderRoute(pathname, route)),
     previewingRole,
     welcomeBack,
+    realNameOwed: {
+      data: me.data === undefined ? undefined : owesRealName(me.data),
+      failed: me.isError,
+    },
   });
 
   // Welcome back carries the route asked for, so Continue finishes there

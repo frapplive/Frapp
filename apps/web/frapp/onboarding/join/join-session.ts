@@ -53,9 +53,3 @@ export function useJoinSession() {
 
   return { state, user, recheck };
 }
-
-/** Which provider gave the account its name, for "From your Apple account". */
-export function signInProviderOf(user: User | null): "apple" | "google" | null {
-  const provider = user?.app_metadata?.provider;
-  return provider === "apple" || provider === "google" ? provider : null;
-}

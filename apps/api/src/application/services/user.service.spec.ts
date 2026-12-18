@@ -7,7 +7,7 @@ import {
   GoneException,
   ForbiddenException,
 } from '@nestjs/common';
-import { NAME_LOCK_COPY } from '@repo/validation';
+import { NAME_LOCK_COPY, REAL_NAME_COPY } from '@repo/validation';
 import { UserService } from './user.service';
 import { DisplayNameLockService } from './display-name-lock.service';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
@@ -210,6 +210,7 @@ describe('UserService', () => {
       display_name: 'Martin Van Buren',
       first_name: 'Martin Van',
       last_name: 'Buren',
+      name_confirmed_at: '2026-12-17T12:00:00Z',
     });
 
     beforeEach(() => {
@@ -262,6 +263,7 @@ describe('UserService', () => {
         display_name: 'Martin  Van Buren',
         first_name: 'Martin Van',
         last_name: 'Buren',
+        name_confirmed_at: '2026-12-17T12:00:00Z',
       });
       mockRepo.findById.mockResolvedValue(spaced);
       nameLock.isLocked.mockResolvedValue(true);
@@ -293,6 +295,69 @@ describe('UserService', () => {
         }),
       ).rejects.toThrow(BadRequestException);
       expect(mockRepo.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('confirming the real name at setup (#8209)', () => {
+    const unconfirmed = userFixture({
+      display_name: 'Jordan Reyes',
+      first_name: 'Jordan',
+      last_name: 'Reyes',
+      name_confirmed_at: null,
+    });
+
+    beforeEach(() => {
+      mockRepo.findById.mockResolvedValue(unconfirmed);
+      mockRepo.update.mockImplementation(async (_id, data) => ({
+        ...unconfirmed,
+        ...data,
+      }));
+    });
+
+    it('stamps the confirmation when both parts come, changed or not', async () => {
+      await service.update('user-1', {
+        first_name: 'Jordan',
+        last_name: 'Reyes',
+      });
+      expect(mockRepo.update).toHaveBeenCalledWith(
+        'user-1',
+        expect.objectContaining({
+          first_name: 'Jordan',
+          last_name: 'Reyes',
+          name_confirmed_at: expect.any(String),
+        }),
+      );
+      expect(nameLock.recordRename).not.toHaveBeenCalled();
+    });
+
+    it('confirms nothing on a save of one part', async () => {
+      await service.update('user-1', { first_name: 'Jordy' });
+      expect(mockRepo.update.mock.calls[0][1]).not.toHaveProperty(
+        'name_confirmed_at',
+      );
+    });
+
+    it('needs a last name to confirm', async () => {
+      await expect(
+        service.update('user-1', { first_name: 'Jordan', last_name: null }),
+      ).rejects.toThrow(
+        new BadRequestException(REAL_NAME_COPY.lastNameRequired),
+      );
+      expect(mockRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('stamps it once: a confirmed name is never confirmed again', async () => {
+      mockRepo.findById.mockResolvedValue({
+        ...unconfirmed,
+        name_confirmed_at: '2026-12-17T12:00:00Z',
+      });
+      await service.update('user-1', {
+        first_name: 'Jordan',
+        last_name: 'Reyes',
+      });
+      expect(mockRepo.update.mock.calls[0][1]).not.toHaveProperty(
+        'name_confirmed_at',
+      );
     });
   });
 

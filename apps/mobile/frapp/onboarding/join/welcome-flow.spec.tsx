@@ -70,10 +70,11 @@ vi.mock("@/lib/notifications/use-push-primer", () => ({
   usePushPrimer: () => state.primer,
 }));
 
-import { JOIN_WORDS, ONBOARDING_YOU_COPY } from "@repo/validation";
+import { JOIN_WORDS, REAL_NAME_COPY } from "@repo/validation";
 import { flatStyle } from "@/test/flat-style";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
+import { HOME_PATH } from "../../shell/places";
 import { motion, timing } from "../../theme";
 import { FrappUi } from "../../ui/provider";
 import { WelcomeFlow } from "./welcome-flow";
@@ -117,6 +118,15 @@ describe("the phone's welcome after joining", () => {
   };
   const text = () => screenText(tree!);
   const leaveRoom = () => press.press(JOIN_WORDS.continue);
+  // A box's name carries its error while one stands ("Last name, Letters
+  // only"), so it is found by the label it starts with.
+  const box = (label: string) =>
+    tree!.root.find(
+      (node) =>
+        typeof node.props.accessibilityLabel === "string" &&
+        node.props.accessibilityLabel.startsWith(label) &&
+        typeof node.props.onChangeText === "function",
+    );
 
   it("decides nothing while the account is read: the first question's still shape", () => {
     state.frontDoorPending = undefined;
@@ -129,37 +139,59 @@ describe("the phone's welcome after joining", () => {
     expect(text()).not.toContain(JOIN_WORDS.continue);
   });
 
-  it("Your room: the name from the account, the room's place, and Continue doesn't finish onboarding", async () => {
+  it("Your room: the name from the account in two boxes, the room's place, and Continue confirms it without finishing onboarding", async () => {
     const words = draw();
     expect(words).toContain(JOIN_WORDS.roomTitle);
     expect(words).toContain(JOIN_WORDS.roomPlace("Fall 2026"));
-    expect(
-      tree!.root.find(
-        (node) =>
-          node.props.accessibilityLabel === JOIN_WORDS.nameLabel &&
-          typeof node.props.onChangeText === "function",
-      ).props.value,
-    ).toBe("Jordan Reyes");
+    expect(box(REAL_NAME_COPY.firstLabel).props.value).toBe("Jordan");
+    expect(box(REAL_NAME_COPY.lastLabel).props.value).toBe("Reyes");
     await leaveRoom();
+    // Sent unchanged too: it is what confirms the name (#8209).
+    expect(state.updateUser).toHaveBeenCalledWith({
+      first_name: "Jordan",
+      last_name: "Reyes",
+    });
     expect(state.updateOnboarding).not.toHaveBeenCalled();
     expect(text()).toContain(JOIN_WORDS.notifyTitle("Northfield"));
   });
 
-  it("Your room asks for a name before going on", async () => {
+  it("Your room holds Continue until both boxes hold a name", async () => {
     state.me.display_name = null;
     draw();
+    expect(box(REAL_NAME_COPY.firstLabel).props.value).toBe("");
+    act(() => box(REAL_NAME_COPY.firstLabel).props.onChangeText("Jordan"));
+    await leaveRoom();
+    expect(state.updateUser).not.toHaveBeenCalled();
+    expect(text()).toContain(JOIN_WORDS.roomTitle);
+    act(() => box(REAL_NAME_COPY.lastLabel).props.onChangeText("Reyes2"));
+    act(() => box(REAL_NAME_COPY.lastLabel).props.onBlur());
+    expect(text()).toContain(REAL_NAME_COPY.notAName);
+    expect(box(REAL_NAME_COPY.lastLabel).props.accessibilityLabel).toBe(
+      `${REAL_NAME_COPY.lastLabel}, ${REAL_NAME_COPY.notAName}`,
+    );
+    await leaveRoom();
+    expect(state.updateUser).not.toHaveBeenCalled();
+    act(() => box(REAL_NAME_COPY.lastLabel).props.onChangeText(" Reyes "));
+    await leaveRoom();
+    expect(state.updateUser).toHaveBeenCalledWith({
+      first_name: "Jordan",
+      last_name: "Reyes",
+    });
+  });
+
+  it("a member back only for their name sees Your room alone, then home", async () => {
+    state.frontDoorPending = false;
     act(() => {
-      tree!.root
-        .find(
-          (node) =>
-            node.props.accessibilityLabel === JOIN_WORDS.nameLabel &&
-            typeof node.props.onChangeText === "function",
-        )
-        .props.onChangeText("  ");
+      tree = create(
+        <FrappUi>
+          <WelcomeFlow nameOnly />
+        </FrappUi>,
+      );
     });
     await leaveRoom();
-    expect(text()).toContain(ONBOARDING_YOU_COPY.nameRequired);
-    expect(state.updateUser).not.toHaveBeenCalled();
+    expect(state.updateUser).toHaveBeenCalled();
+    expect(state.updateOnboarding).not.toHaveBeenCalled();
+    expect(router.replace).toHaveBeenCalledWith(HOME_PATH);
   });
 
   it("Notifications asks the phone, then marks onboarding done and opens the front door", async () => {

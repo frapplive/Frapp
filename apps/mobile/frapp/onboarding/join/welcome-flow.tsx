@@ -13,7 +13,7 @@ import {
 import { currentUserIdOf } from "@repo/hooks/use-user";
 import { useAuthSession } from "@/lib/auth-session";
 import { HOME_PATH } from "../../shell/places";
-import { JOIN_WORDS } from "@repo/validation";
+import { JOIN_WORDS, type NameParts } from "@repo/validation";
 import { Skeleton, SkeletonLine } from "../../ui/states";
 import { FrontDoor } from "./front-door";
 import { NotificationsStep } from "./notifications-step";
@@ -41,15 +41,22 @@ function questionsOf(steps: readonly JoinStep[]): JoinStep[] {
  * halfway comes back here. Replaces today's `/welcome` for a previewer.
  *
  * A yes to a bid walks the same steps on its own route (Cutover 4.3,
- * #6561): it passes the name from the rush sign-up (`prefillName`) and ends
+ * #6561): it passes the name from the rush sign-up (`prefill`) and ends
  * in the class's channel instead of home (`onChapter`).
+ *
+ * A member already set up who owes only their real first and last name
+ * (#8209) is sent to `/welcome?only=name` (`nameOnly`): Your room alone,
+ * then home.
  */
 export function WelcomeFlow({
-  prefillName = null,
+  prefill = null,
+  nameOnly = false,
   onChapter,
 }: {
-  /** The name Your room starts from when the account has none. */
-  prefillName?: string | null;
+  /** The name Your room starts from when sign-in carried none. */
+  prefill?: NameParts | null;
+  /** Your room alone, for a member who owes only their real name. */
+  nameOnly?: boolean;
   /** Where the flow ends; home when left out. */
   onChapter?: () => void;
 } = {}) {
@@ -80,8 +87,8 @@ export function WelcomeFlow({
     () =>
       frontDoorPending === undefined
         ? null
-        : joinStepsFor({ platform: "phone", frontDoorPending }),
-    [frontDoorPending],
+        : joinStepsFor({ platform: "phone", frontDoorPending, nameOnly }),
+    [frontDoorPending, nameOnly],
   );
 
   const goTo = useCallback(
@@ -108,7 +115,7 @@ export function WelcomeFlow({
   // a guess at what follows it.
   if (!steps) {
     const first = questionsOf(
-      joinStepsFor({ platform: "phone", frontDoorPending: false }),
+      joinStepsFor({ platform: "phone", frontDoorPending: false, nameOnly }),
     );
     return (
       <StepFrame
@@ -157,7 +164,8 @@ export function WelcomeFlow({
       step={number("your-room")}
       of={questions.length}
       finishes={finishesOnboarding(steps, "your-room")}
-      prefillName={prefillName}
+      prefill={prefill}
+      joining={!nameOnly}
       onDone={() => goTo(nextJoinStep(steps, "your-room"))}
     />
   );

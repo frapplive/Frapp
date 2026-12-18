@@ -22,7 +22,6 @@ import {
 import {
   defaultRolePicker,
   joinLinkControls,
-  saveMembersCanChangeName,
   type MembersConfigRead,
 } from "@repo/hooks/members-page-model";
 import { WEB_ADDRESS_PARAMS, can, mintJoinUrl } from "@repo/validation";
@@ -115,11 +114,11 @@ export function MembersPage({
 }
 
 /**
- * The chapter config the page's two config rows read: asked only for a
- * viewer with one of them, since the read takes `chapter-config:view`.
+ * The chapter config the default-role row reads: asked only for a viewer
+ * who sees that row, since the read takes `chapter-config:view`.
  */
 function usePageConfig(rows: MembersPageRows) {
-  const read = useOrgConfig({ enabled: rows.defaultRole || rows.names });
+  const read = useOrgConfig({ enabled: rows.defaultRole });
   return {
     read,
     config: read.data as MembersConfigRead | undefined,
@@ -318,31 +317,14 @@ function Members({
   onOpenFields: () => void;
   onOpenClasses: () => void;
 }) {
-  const { read, config } = usePageConfig(rows);
-  if (!rows.fields && !rows.classes && !rows.names) return null;
+  if (!rows.fields && !rows.classes) return null;
   return (
     <section id="settings-members" className="fr:flex fr:flex-col fr:gap-1">
       <SectionHeader title={WORDS.members} />
       <Group>
         {rows.fields ? <FieldsRow onOpen={onOpenFields} /> : null}
         {rows.classes ? <ClassRow onOpen={onOpenClasses} /> : null}
-        {rows.names ? (
-          config ? (
-            <NamesRow enabled={config.members_can_change_name === true} />
-          ) : read.isError ? null : (
-            <SkeletonRow lead="none" size="compact" />
-          )
-        ) : null}
       </Group>
-      {rows.names && !rows.defaultRole && !config && read.isError ? (
-        // The Invites group says a failed read once when it has the
-        // config's other row; otherwise it is said here.
-        <ErrorCard
-          title={WORDS.configFailed}
-          error={read.error}
-          onRetry={() => void read.refetch()}
-        />
-      ) : null}
     </section>
   );
 }
@@ -382,28 +364,6 @@ function ClassRow({ onOpen }: { onOpen: () => void }) {
           ) : null}
           {opens}
         </>
-      }
-    />
-  );
-}
-
-/** Members can change their own name (#5801): off locks names to officers. */
-function NamesRow({ enabled }: { enabled: boolean }) {
-  const patch = usePatchOrgConfig();
-  const pending = usePendingConfigKeys().has("members_can_change_name");
-  const { isOffline } = useNetwork();
-  return (
-    <Row
-      size="compact"
-      setting="member-names"
-      title={WORDS.names}
-      trailing={
-        <Switch
-          label={WORDS.names}
-          checked={enabled}
-          disabled={pending || isOffline}
-          onCheckedChange={saveMembersCanChangeName(patch, say)}
-        />
       }
     />
   );

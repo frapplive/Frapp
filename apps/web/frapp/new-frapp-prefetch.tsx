@@ -50,6 +50,8 @@ function NewFrappPrefetchActive() {
     // User-scoped AppGate reads.
     void queryClient.prefetchQuery(accessibleChaptersQuery(client));
     void queryClient.prefetchQuery(legalAcceptanceQuery(client));
+    // The gate's real-name question (#8209), and the shell's `user` section.
+    void queryClient.prefetchQuery(currentUserQuery(client));
 
     // No chapter-scoped gate or shell prefetches without an active chapter.
     if (!activeChapterId) return;
@@ -63,7 +65,6 @@ function NewFrappPrefetchActive() {
     // FrappShell bootstrap sections (`user`, `whats_new`, `member_roster`,
     // `channels`, `channel_unread`, `notifications`), batched into the same
     // initial wave (shell layer + page layer in parallel).
-    void queryClient.prefetchQuery(currentUserQuery(client));
     void queryClient.prefetchQuery(whatsNewSeenQuery(client));
     void queryClient.prefetchQuery(chapterRosterQuery(client, activeChapterId));
     void queryClient.prefetchQuery(channelsQuery(client));
