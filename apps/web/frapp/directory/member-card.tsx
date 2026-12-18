@@ -324,6 +324,8 @@ function MemberBody({
   const userId = member.user_id;
   const body = useMemberBody(member, dir);
   const { line, titleRole, cut, missingBase } = body;
+  // A nickname is their name on the card, with the real name under it (#8231).
+  const shown = body.nickname ?? name;
   // An officer who reads the ledger opens their points history in the card.
   const history = useMemberPointsHistory(
     userId,
@@ -374,7 +376,7 @@ function MemberBody({
               <S.back aria-hidden="true" />
             </IconButton>
             <h2 className="fr:m-0 fr:min-w-0 fr:truncate fr:text-label fr:font-semibold fr:text-text">
-              {name}
+              {shown}
             </h2>
           </div>
           <PointsHistory history={history} />
@@ -401,7 +403,7 @@ function MemberBody({
           <div className="fr:flex fr:min-w-0 fr:flex-col fr:gap-2">
             <div className="fr:flex fr:min-w-0 fr:items-center fr:gap-1">
               <h2 className="fr:m-0 fr:min-w-0 fr:truncate fr:text-display-small">
-                {name}
+                {shown}
               </h2>
               {marks.map((mark) => (
                 <StatusSymbol
@@ -412,6 +414,11 @@ function MemberBody({
                 />
               ))}
             </div>
+            {body.nickname ? (
+              <p className="fr:m-0 fr:truncate fr:text-meta fr:text-text-muted">
+                {name}
+              </p>
+            ) : null}
             {/* The title chip says the office, except beside No base role
                 yet, where the roles stay folded and the line says it. */}
             {line && (!titleRole || missingBase) ? (

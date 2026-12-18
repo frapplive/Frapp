@@ -76,6 +76,8 @@ export interface OrgConfig {
   service?: ChapterServiceConfig;
   /** When true, this chapter has opted out of pseudonymous product analytics. */
   analytics_opt_out?: boolean;
+  /** Whether members' nicknames show (#8231); absent reads as on. */
+  nicknames_enabled?: boolean;
   /**
    * Role new invites default to (#422). `null` means no default is configured
    * and the API falls back to the seeded Member role. Typed explicitly rather

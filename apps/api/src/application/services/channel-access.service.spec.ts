@@ -164,6 +164,7 @@ describe('ChannelAccessService', () => {
       setRoleIds: jest.fn(),
       setSelfAssignedRole: jest.fn(),
       countByChapter: jest.fn(),
+      findShownNicknames: jest.fn().mockResolvedValue(new Map()),
     };
     mockRbac = {
       // Default: an active member holding nothing a list names.

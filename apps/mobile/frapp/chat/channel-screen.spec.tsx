@@ -370,6 +370,8 @@ vi.mock("@repo/hooks", async () => {
       byId: { u1: "Jordan Ellis", u2: "Sam Rivera", u3: "Ava Stone" },
       nameFor: (id: string) =>
         ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+      chatNameFor: (id: string) =>
+        ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
       avatarFor: () => null,
       avatarTintFor: () => null,
       roleColorFor: (id: string) => state.roleColors[id] ?? null,
@@ -387,6 +389,7 @@ vi.mock("@repo/hooks", async () => {
     useMentionPickerSources: () => ({
       members: state.pickerMembers,
       roles: [],
+      spacedNames: [],
     }),
     useRecordMentionsOn: () => ({
       tasks: false,

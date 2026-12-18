@@ -119,6 +119,7 @@ describe('NotificationService', () => {
       setRoleIds: jest.fn(),
       setSelfAssignedRole: jest.fn(),
       countByChapter: jest.fn(),
+      findShownNicknames: jest.fn().mockResolvedValue(new Map()),
     };
     mockReceiptTicketRepo = {
       insertMany: jest.fn().mockResolvedValue(undefined),

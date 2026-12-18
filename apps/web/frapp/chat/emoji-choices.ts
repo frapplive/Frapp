@@ -129,11 +129,7 @@ const NO_EMOJI: readonly string[] = [];
 
 /** Most used first; empty until the first use on this browser. */
 export function useFrequentEmoji(): readonly string[] {
-  return useSyncExternalStore(
-    uses.subscribe,
-    frequentSnapshot,
-    () => NO_EMOJI,
-  );
+  return useSyncExternalStore(uses.subscribe, frequentSnapshot, () => NO_EMOJI);
 }
 
 let quick: { from: readonly string[]; list: readonly string[] } | null = null;
@@ -148,7 +144,11 @@ const DEFAULT_QUICK = quickReactionsFrom([]);
 
 /** The toolbar's four quick reactions: the member's top four, else defaults. */
 export function useQuickReactions(): readonly string[] {
-  return useSyncExternalStore(uses.subscribe, quickSnapshot, () => DEFAULT_QUICK);
+  return useSyncExternalStore(
+    uses.subscribe,
+    quickSnapshot,
+    () => DEFAULT_QUICK,
+  );
 }
 
 /** Records an emoji the member just reacted with or wrote. */

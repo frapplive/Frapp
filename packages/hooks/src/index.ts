@@ -250,6 +250,8 @@ export * from "./use-message-reminders";
 export * from "./use-minutes-file";
 export * from "./use-minutes-request";
 export * from "./use-new-messages";
+// A member's nickname in one chapter (#8231).
+export * from "./use-nickname";
 export * from "./use-notifications";
 export * from "./use-now";
 export * from "./use-open-tasks";

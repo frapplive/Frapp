@@ -26,6 +26,11 @@ import {
   isReactionActionType,
   REACTION_ACTION_PREFIX,
 } from '#domain/utils/message-action-types';
+import {
+  MEMBER_REPOSITORY,
+  type IMemberRepository,
+} from '#domain/repositories/member.repository.interface';
+import { readShownNicknames } from './shown-nicknames';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { ChannelAccessService } from './channel-access.service';
 import { ChatBlockService } from './chat-block.service';
@@ -111,6 +116,9 @@ export class ChatReactionNotifyService {
     private readonly prefRepo: IChatNotificationPreferenceRepository,
     @Inject(USER_REPOSITORY)
     private readonly userRepo: IUserRepository,
+    /** Reactors' nicknames in the chapter (#8231), which the push names them by. */
+    @Inject(MEMBER_REPOSITORY)
+    private readonly memberRepo: IMemberRepository,
     private readonly channelAccess: ChannelAccessService,
     private readonly chatBlocks: ChatBlockService,
     private readonly notifications: NotificationService,
@@ -194,7 +202,7 @@ export class ChatReactionNotifyService {
     );
     // The reaction that woke this may already be gone again; keep the row.
     if (!reactors.includes(reactorId)) return;
-    const names = await this.namesOf(reactors.slice(0, 2));
+    const names = await this.namesOf(chapterId, reactors.slice(0, 2));
     const lone = reactors.length === 1;
     await this.notifications.foldIntoRow(
       claim.notificationId,
@@ -216,7 +224,7 @@ export class ChatReactionNotifyService {
     emoji: string | null,
     authorBlocks: readonly string[],
   ): Promise<void> {
-    const [reactorName] = await this.namesOf([reactorId]);
+    const [reactorName] = await this.namesOf(chapterId, [reactorId]);
     const target = message.thread_root_id
       ? {
           screen: 'chat',
@@ -316,15 +324,24 @@ export class ChatReactionNotifyService {
     return this.chatBlocks.filterOutBlockers(chapterId, authorId, reactors);
   }
 
-  /** Display names for `userIds`, in order; "Someone" where none is set. */
-  private async namesOf(userIds: string[]): Promise<string[]> {
-    const identities = await this.userRepo.findDisplayIdentitiesByIds(userIds);
+  /**
+   * Names for `userIds`, in order: their nickname in this chapter when it
+   * shows one (#8231), else their display name; "Someone" where neither is set.
+   */
+  private async namesOf(
+    chapterId: string,
+    userIds: string[],
+  ): Promise<string[]> {
+    const [identities, nicknames] = await Promise.all([
+      this.userRepo.findDisplayIdentitiesByIds(userIds),
+      readShownNicknames(this.memberRepo, this.logger, chapterId, userIds),
+    ]);
     const byId = new Map(
       identities.map((identity) => [
         identity.id,
         identity.display_name?.trim(),
       ]),
     );
-    return userIds.map((id) => byId.get(id) || 'Someone');
+    return userIds.map((id) => nicknames.get(id) || byId.get(id) || 'Someone');
   }
 }

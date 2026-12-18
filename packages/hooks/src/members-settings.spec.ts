@@ -32,6 +32,7 @@ describe("membersPageRows", () => {
       defaultRole: true,
       fields: true,
       classes: true,
+      nicknames: true,
     });
   });
 
@@ -42,6 +43,7 @@ describe("membersPageRows", () => {
       defaultRole: false,
       fields: false,
       classes: false,
+      nicknames: false,
     });
     // The classes take `members:order` (#6529) and the `members:view` their
     // reads do; `roles:manage` alone no longer opens them.
@@ -60,11 +62,11 @@ describe("membersPageRows", () => {
 
   it("lists nothing while the grants are unknown, and nothing for a council", () => {
     expect(Object.values(membersPageRows({ permissions: undefined }))).toEqual(
-      Array(5).fill(false),
+      Array(6).fill(false),
     );
     expect(
       Object.values(membersPageRows({ permissions: ["*"], council: true })),
-    ).toEqual(Array(5).fill(false));
+    ).toEqual(Array(6).fill(false));
   });
 });
 

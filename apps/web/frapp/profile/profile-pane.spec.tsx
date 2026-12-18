@@ -28,6 +28,8 @@ const state = vi.hoisted(() => ({
   pick: vi.fn(),
   fields: [] as Record<string, unknown>[],
   saveFields: vi.fn(),
+  nickname: { shown: false, value: null as string | null },
+  saveNickname: vi.fn(),
   setRoles: vi.fn(),
   give: vi.fn(),
 }));
@@ -84,13 +86,24 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 // which reads the write where it lives.
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
-  useUpdateMemberRoles: () => ({ mutateAsync: state.setRoles, isPending: false }),
+  useUpdateMemberRoles: () => ({
+    mutateAsync: state.setRoles,
+    isPending: false,
+  }),
   useGiveRole: () => ({ mutateAsync: state.give, isPending: false }),
 }));
 // Your More details (#7898 row 3).
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   usePermissionList: () => ["members:view"],
+}));
+vi.mock("@repo/hooks/use-nickname", () => ({
+  useOwnNicknameRow: () => ({
+    ...state.nickname,
+    label: "Nickname",
+    pending: false,
+    save: state.saveNickname,
+  }),
 }));
 vi.mock("@repo/hooks/own-custom-fields", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/own-custom-fields")>()),
@@ -182,6 +195,7 @@ beforeEach(() => {
   state.pickable = [];
   state.pick.mockReset().mockResolvedValue({});
   state.fields = [];
+  state.nickname = { shown: false, value: null };
   state.saveFields.mockReset().mockResolvedValue([]);
   state.setRoles.mockReset().mockResolvedValue({});
   dropAllKeptDrafts();
@@ -313,7 +327,9 @@ describe("your page", () => {
       custom_status_expires_at: ends.toISOString(),
     };
     open();
-    const chip = screen.getByRole("button", { name: /^Status: At practice, Until / });
+    const chip = screen.getByRole("button", {
+      name: /^Status: At practice, Until /,
+    });
     expect(chip).toHaveTextContent(/At practice· Until /);
   });
 
@@ -651,7 +667,6 @@ describe("Add role on yourself (#7898 row 2)", () => {
     expect(screen.getByRole("button", { name: "Add role" })).toBeTruthy();
   });
 
-
   it("opens the Roles list on your own member", async () => {
     const user = userEvent.setup();
     open({
@@ -733,6 +748,39 @@ describe("your More details (#7898 row 3)", () => {
     expect(state.saveFields).toHaveBeenLastCalledWith([
       { field_id: "f-allergy", value: "Peanuts" },
     ]);
+  });
+
+  it("sets your nickname from its row, while the chapter shows them (#8231)", async () => {
+    const user = userEvent.setup();
+    state.nickname = { shown: true, value: null };
+    state.saveNickname.mockResolvedValue({ problem: null, saved: true });
+    open();
+    const details = screen.getByRole("list", { name: "About" });
+    await user.click(
+      within(details).getByRole("button", { name: "Nickname: Add" }),
+    );
+    const dialog = screen.getByRole("dialog", { name: "Nickname" });
+    await user.type(within(dialog).getByLabelText("Nickname"), "Mayk");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(state.saveNickname).toHaveBeenCalledWith("Mayk");
+    expect(screen.queryByRole("dialog", { name: "Nickname" })).toBeNull();
+  });
+
+  it("keeps the dialog open with the line a refused nickname gets", async () => {
+    const user = userEvent.setup();
+    state.nickname = { shown: true, value: "Mayk" };
+    state.saveNickname.mockResolvedValue({ problem: "No links", saved: false });
+    open();
+    await user.click(screen.getByRole("button", { name: "Nickname: Mayk" }));
+    const dialog = screen.getByRole("dialog", { name: "Nickname" });
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(within(dialog).getByText("No links")).toBeTruthy();
+  });
+
+  it("has no nickname row while the chapter shows none", () => {
+    state.nickname = { shown: false, value: "Mayk" };
+    open();
+    expect(screen.queryByRole("button", { name: /^Nickname/ })).toBeNull();
   });
 
   it("draws nothing for a chapter with no fields", () => {

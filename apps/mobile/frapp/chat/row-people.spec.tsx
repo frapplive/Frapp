@@ -8,6 +8,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useChannels: () => ({ data: [] }),
   useMemberDisplayNames: () => ({
     nameFor: () => null,
+    chatNameFor: () => null,
     avatarFor: () => null,
     avatarTintFor: () => null,
     roleColorFor: () => null,

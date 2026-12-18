@@ -42,6 +42,7 @@ import {
   GiveRoleResponseDto,
   UpdateMemberRolesDto,
   UpdateOnboardingDto,
+  UpdateOwnNicknameDto,
   FrontDoorSeenDto,
 } from '../dtos/member.dto';
 import {
@@ -49,6 +50,7 @@ import {
   MemberPhoneReachListDto,
   MemberProfileDto,
   MemberRosterEntryDto,
+  OwnNicknameDto,
 } from '../dtos/member-profile.dto';
 import {
   OwnCustomFieldDto,
@@ -158,6 +160,39 @@ export class MemberController {
     @CurrentMember() member: { id: string },
   ) {
     return this.customFieldService.findOwnFields(chapterId, member.id);
+  }
+
+  /**
+   * Your own nickname in this chapter, and whether the chapter allows one
+   * (#8231). Own only, like `me/custom-fields`. MUST stay above
+   * `@Get(':id')`.
+   */
+  @Get('me/nickname')
+  @ApiOperation({ summary: 'Your own nickname in this chapter' })
+  @ApiOkResponse({ type: OwnNicknameDto })
+  async getOwnNickname(
+    @CurrentMember() member: { id: string; chapter_id: string },
+  ) {
+    return this.memberService.ownNickname(member);
+  }
+
+  /**
+   * Set or clear your own nickname in this chapter (#8231). Rides the
+   * class-level `members:view` like `me/custom-fields`: it writes only the
+   * caller's own membership, resolved by `ChapterGuard`.
+   */
+  @Patch('me/nickname')
+  @ApiOperation({
+    summary: 'Set or clear your own nickname in this chapter',
+    description:
+      'Chat, mentions, pushes and your member card show it in place of your real name; the Directory, attendance, minutes and records keep the real name. Refused with 403 while the chapter has nicknames off, and 400 for a nickname over 32 characters, on two lines, or holding a link.',
+  })
+  @ApiOkResponse({ type: OwnNicknameDto })
+  async updateOwnNickname(
+    @CurrentMember() member: { id: string; chapter_id: string },
+    @Body() dto: UpdateOwnNicknameDto,
+  ) {
+    return this.memberService.setOwnNickname(member, dto.nickname);
   }
 
   /**

@@ -16,6 +16,7 @@ import {
 } from "@tanstack/react-query";
 import { statusOf, type components } from "@repo/api-sdk";
 import {
+  nicknamesOf,
   roleColorOrNull,
   SYSTEM_SENDER_ID,
   type MemberDismissalKey,
@@ -106,8 +107,12 @@ export function rosterQueryKey(chapterId: string | null | undefined) {
  * the query cache.
  */
 type RosterRow = components["schemas"]["MemberRosterEntryDto"];
+/** A roster row as a device may have kept it: one saved before nicknames (#8231) has none. */
+type KeptRosterRow = Omit<RosterRow, "nickname"> & { nickname?: string | null };
 
-const CachedRosterContext = createContext<readonly RosterRow[] | null>(null);
+const CachedRosterContext = createContext<readonly KeptRosterRow[] | null>(
+  null,
+);
 
 /** Offers a kept roster to {@link useMemberDisplayNames}. */
 export const CachedRosterProvider = CachedRosterContext.Provider;
@@ -235,6 +240,15 @@ export interface MemberDisplayNames {
   /** Single-id resolver; `null` when unresolved so the caller picks its copy. */
   nameFor: (userId: string) => string | null;
   /**
+   * The name chat shows for a member (#8231): their nickname in this chapter
+   * when they set one and the chapter shows them, else {@link nameFor}. Only
+   * chat's own surfaces read it (a row's author, the typing line, the mention
+   * picker); lists and records keep the real name.
+   */
+  chatNameFor: (userId: string) => string | null;
+  /** Their nickname in this chapter, or `null` (none, or the chapter shows none). */
+  nicknameFor: (userId: string) => string | null;
+  /**
    * The typing line's name for a member (#4493, for `typingLabel`): their
    * name, or `Member 2f4a1c` when the roster holds them with no name set or
    * no roster read has landed, as the timeline names them then. `null` only
@@ -323,7 +337,7 @@ export function useMemberDisplayNames(): MemberDisplayNames {
   // "Member 2f4a1c", offline included. A failed or finished read never falls
   // back to it.
   const kept = useContext(CachedRosterContext);
-  const rows: readonly RosterRow[] | undefined =
+  const rows: readonly KeptRosterRow[] | undefined =
     query.data ?? (rosterLoading && kept ? kept : undefined);
 
   // No `unknown`-parsing here, unlike the channel selectors: this route ships a
@@ -341,15 +355,27 @@ export function useMemberDisplayNames(): MemberDisplayNames {
     [byId],
   );
 
+  // Rows kept from before nicknames (#8231) carry none.
+  const nicknameById = useMemo(() => nicknamesOf(rows ?? []), [rows]);
+  const nicknameFor = useCallback(
+    (userId: string) => nicknameById.get(userId) ?? null,
+    [nicknameById],
+  );
+  const chatNameFor = useCallback(
+    (userId: string) =>
+      nicknameById.get(userId) ?? resolveDisplayName(byId, userId),
+    [nicknameById, byId],
+  );
+
   const rosterLanded = query.data !== undefined;
   const typistLabelFor = useCallback(
     (userId: string) => {
-      const name = resolveDisplayName(byId, userId);
+      const name = chatNameFor(userId);
       if (name) return name;
       if (rosterLanded && !(userId in byId)) return null;
       return memberFallbackLabel(userId);
     },
-    [byId, rosterLanded],
+    [chatNameFor, byId, rosterLanded],
   );
 
   const avatarById = useMemo(
@@ -378,10 +404,7 @@ export function useMemberDisplayNames(): MemberDisplayNames {
   );
 
   const titleById = useMemo(
-    () =>
-      new Map(
-        (rows ?? []).map((row) => [row.user_id, memberTitle(row)]),
-      ),
+    () => new Map((rows ?? []).map((row) => [row.user_id, memberTitle(row)])),
     [rows],
   );
   const titleFor = useCallback(
@@ -409,6 +432,8 @@ export function useMemberDisplayNames(): MemberDisplayNames {
   return {
     byId,
     nameFor,
+    chatNameFor,
+    nicknameFor,
     typistLabelFor,
     avatarFor,
     roleColorFor,

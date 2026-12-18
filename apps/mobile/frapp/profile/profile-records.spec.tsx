@@ -71,6 +71,9 @@ vi.mock("@/frapp/profile/study-panel", async () => {
     }),
   };
 });
+vi.mock("@repo/hooks/use-nickname", () => ({
+  useOwnNicknameRow: () => ({ shown: false, value: null, pending: false }),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   ...(await import("@repo/hooks/profile-records-fixtures")).profileRecordsMocks(

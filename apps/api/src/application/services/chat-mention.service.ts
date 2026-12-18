@@ -1,4 +1,5 @@
 import { nameBasedUuid } from '#domain/utils/name-based-uuid';
+import { readShownNicknames } from './shown-nicknames';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   CLASS_STANDINGS,
@@ -14,6 +15,7 @@ import {
   chapterRoleHues,
   huesAfterRoles,
   sendMentionReading,
+  withNicknameAliases,
   type MentionPick,
   type MentionRole,
   type MentionRolePick,
@@ -358,7 +360,7 @@ export class ChatMentionService {
       // `findChapterMemberIdentities`. Roles in parallel, since a token can
       // name either. A failed roles read costs only the role mentions: member
       // mentions resolved before roles existed, and still do without them.
-      const [candidates, sets, roles] = await Promise.all([
+      const [candidates, sets, roles, nicknames] = await Promise.all([
         this.memberRepo.findChapterMemberIdentities(chapterId),
         this.readSets(chapterId),
         this.rbac.findByChapter(chapterId).catch((error: unknown) => {
@@ -372,10 +374,17 @@ export class ChatMentionService {
           });
           return [];
         }),
+        // A member's nickname names them too (#8231); a failed read costs
+        // only the nicknames.
+        readShownNicknames(this.memberRepo, this.logger, chapterId),
       ]);
       if (candidates.length === 0) return nothingResolved();
 
       const views = mentionRoleViews(roles, candidates, sets);
+      // Names to resolve tokens against: the roster plus each nickname as a
+      // second name for its member. Role membership and `@here` read the
+      // plain roster above.
+      const nameable = withNicknameAliases(candidates, nicknames);
       // The sender's permissions cost two more reads, so they are fetched only
       // when a token names a role that is switched off, the one case they decide.
       // Re-read as the resolver will (`sendMentionReading`), now that the
@@ -384,7 +393,7 @@ export class ChatMentionService {
       const named = new Set(
         extractMentionTokens(
           content,
-          sendMentionReading(candidates, views, picks),
+          sendMentionReading(nameable, views, picks),
         ).map(foldMentionName),
       );
       const needsOfficer = views.some(
@@ -420,12 +429,7 @@ export class ChatMentionService {
             : reachedByHere(here, candidates, allowed);
       }
 
-      const resolved = resolveMentionTargets(
-        content,
-        candidates,
-        allowed,
-        picks,
-      );
+      const resolved = resolveMentionTargets(content, nameable, allowed, picks);
       const pickIds = new Map(
         allowed.flatMap((view) =>
           view.pick_id ? [[view.role_id, view.pick_id] as const] : [],

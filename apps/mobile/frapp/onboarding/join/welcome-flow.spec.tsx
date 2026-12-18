@@ -14,6 +14,11 @@ const state = vi.hoisted(() => ({
   markSeen: vi.fn(),
   updateUser: vi.fn(async () => undefined),
   updateOnboarding: vi.fn(async () => undefined),
+  nicknames: undefined as
+    { enabled: boolean; nickname: string | null } | undefined,
+  setNickname: vi.fn<(nickname: string) => Promise<undefined>>(
+    async () => undefined,
+  ),
   primer: {
     showPrimer: true,
     ready: true,
@@ -34,6 +39,9 @@ vi.mock("@repo/hooks", async () => {
     useFrontDoorPending: () => state.frontDoorPending,
     useMarkFrontDoorSeen: () => ({ mutate: state.markSeen }),
     useUpdateUser: () => ({ mutateAsync: state.updateUser }),
+    // Nicknames read as off unless a test turns them on (#8231).
+    useOwnNickname: () => ({ data: state.nicknames }),
+    useSetOwnNickname: () => ({ mutateAsync: state.setNickname }),
     useUpdateOnboarding: () => ({ mutateAsync: state.updateOnboarding }),
     useCurrentChapter: () => ({ data: { name: "Northfield" } }),
     useHouse: () => ({
@@ -70,7 +78,7 @@ vi.mock("@/lib/notifications/use-push-primer", () => ({
   usePushPrimer: () => state.primer,
 }));
 
-import { JOIN_WORDS, REAL_NAME_COPY } from "@repo/validation";
+import { JOIN_WORDS, NICKNAME_COPY, REAL_NAME_COPY } from "@repo/validation";
 import { flatStyle } from "@/test/flat-style";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
@@ -98,6 +106,7 @@ describe("the phone's welcome after joining", () => {
     vi.clearAllMocks();
     vi.useFakeTimers();
     state.me.display_name = "Jordan Reyes";
+    state.nicknames = undefined;
     state.frontDoorPending = true;
     state.primer.showPrimer = true;
     state.primer.ready = true;
@@ -180,6 +189,35 @@ describe("the phone's welcome after joining", () => {
       first_name: "Jordan",
       last_name: "Reyes",
     });
+  });
+
+  it("offers to keep an old name as the nickname, ticked, saved after the name (#8231)", async () => {
+    state.me.display_name = "Big Mike";
+    state.nicknames = { enabled: true, nickname: null };
+    draw();
+    act(() => box(REAL_NAME_COPY.firstLabel).props.onChangeText("Michael"));
+    act(() => box(REAL_NAME_COPY.lastLabel).props.onChangeText("Smith"));
+    const keep = tree!.root.find(
+      (node) =>
+        node.props.accessibilityRole === "checkbox" &&
+        node.props.accessibilityLabel === NICKNAME_COPY.keepOld("Big Mike") &&
+        typeof node.props.onPress === "function",
+    );
+    expect(keep.props.accessibilityState.checked).toBe(true);
+    await leaveRoom();
+    expect(state.updateUser).toHaveBeenCalledWith({
+      first_name: "Michael",
+      last_name: "Smith",
+    });
+    expect(state.setNickname).toHaveBeenCalledWith("Big Mike");
+  });
+
+  it("offers no nickname where the chapter shows none", () => {
+    state.me.display_name = "Big Mike";
+    state.nicknames = { enabled: false, nickname: null };
+    draw();
+    act(() => box(REAL_NAME_COPY.firstLabel).props.onChangeText("Michael"));
+    expect(text()).not.toContain(NICKNAME_COPY.keepOld("Big Mike"));
   });
 
   it("a member back only for their name sees Your room alone, then home", async () => {

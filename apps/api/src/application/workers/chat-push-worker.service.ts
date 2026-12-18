@@ -16,6 +16,8 @@ import type {
 import { SUPABASE_CLIENT } from '../../infrastructure/supabase/supabase.provider';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
+import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
+import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import {
   NotificationService,
   type NotifyRecipientOverride,
@@ -38,6 +40,7 @@ import {
 import type { IChatChannelRepository } from '#domain/repositories/chat.repository.interface';
 import { decidePush } from '../services/push-rules';
 import { TaskMentionService } from '../services/task-mention.service';
+import { readShownNicknames } from '../services/shown-nicknames';
 import {
   CHAPTER_REPOSITORY,
   type IChapterRepository,
@@ -410,6 +413,9 @@ export class ChatPushWorkerService
     /** The chapter's module toggles, for a message that mentions a task. */
     @Inject(CHAPTER_REPOSITORY)
     private readonly chapters: IChapterRepository,
+    /** The sender's nickname in the channel's chapter (#8231), which a push shows in place of the real name. */
+    @Inject(MEMBER_REPOSITORY)
+    private readonly members: IMemberRepository,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -829,7 +835,10 @@ export class ChatPushWorkerService
 
     // Read once, and only once a recipient is actually getting a push: most
     // messages in a `mentions` channel push nobody.
-    const pushSender = await this.resolveSender(row.sender_id);
+    const pushSender = await this.resolveSender(
+      row.sender_id,
+      channel.chapter_id,
+    );
     const payload = this.buildPayload(
       channel,
       row.sender_id,
@@ -1199,10 +1208,13 @@ export class ChatPushWorkerService
    * name worth showing: no sender, a blank name, or a lookup that failed. A
    * failed lookup costs the name, never the push, so it is logged and
    * swallowed; a photo that fails to sign costs only the photo
-   * (`ProfilePhotoUrlService` serves `null` then).
+   * (`ProfilePhotoUrlService` serves `null` then). The name is the sender's
+   * nickname in this chapter when they set one and the chapter shows them
+   * (#8231); a failed nickname read falls back to the real name.
    */
   private async resolveSender(
     senderId: string | null,
+    chapterId: string,
   ): Promise<PushSender | null> {
     // The system actor ("Frapp System") posts the audit bridge, poll-expiry
     // notices and invite-accept DMs. #2771 kept their handling as it was, so
@@ -1212,8 +1224,9 @@ export class ChatPushWorkerService
       const [identity] = await this.userRepo.findDisplayIdentitiesByIds([
         senderId,
       ]);
-      const name = identity?.display_name?.trim();
-      if (!name) return null;
+      const realName = identity?.display_name?.trim();
+      if (!realName) return null;
+      const name = (await this.senderNickname(senderId, chapterId)) ?? realName;
       const [signed] = await this.profilePhotos.signRows(
         [{ avatar_url: identity.avatar_url }],
         () => senderId,
@@ -1228,6 +1241,20 @@ export class ChatPushWorkerService
       );
       return null;
     }
+  }
+
+  /** The sender's shown nickname, or `null` (none set, chapter has them off, or the read failed). */
+  private async senderNickname(
+    senderId: string,
+    chapterId: string,
+  ): Promise<string | null> {
+    const shown = await readShownNicknames(
+      this.members,
+      this.logger,
+      chapterId,
+      [senderId],
+    );
+    return shown.get(senderId) ?? null;
   }
 
   private buildPayload(

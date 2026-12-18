@@ -251,6 +251,8 @@ export interface PatchChapterConfigInput {
   points?: Partial<PointsConfig>;
   workflows?: ChapterWorkflowPatch[];
   analytics_opt_out?: boolean;
+  /** Whether members may pick a nickname (#8231). */
+  nicknames_enabled?: boolean;
   /** `null` clears the default rather than meaning "not supplied" (#422). */
   default_invite_role_id?: string | null;
   /** The birthday post channel (#4959); `null` turns the posts off. */
@@ -443,6 +445,7 @@ export class ChapterConfigService {
       theme_palette: chapter.theme_palette ?? {},
       beta_config: chapter.beta_config ?? {},
       analytics_opt_out: chapter.analytics_opt_out ?? false,
+      nicknames_enabled: chapter.nicknames_enabled !== false,
       // #422. `null` is meaningful here — "no default configured", which
       // InviteService reads as "fall back to the seeded Everyone role". A
       // deleted role clears this via `on delete set null`, so a client never
@@ -589,6 +592,18 @@ export class ChapterConfigService {
         to: dto.analytics_opt_out,
       };
       update['analytics_opt_out'] = dto.analytics_opt_out;
+    }
+    // #8231: whether members may pick a nickname; on unless set false.
+    const nicknamesWere = existing.nicknames_enabled !== false;
+    if (
+      dto.nicknames_enabled !== undefined &&
+      dto.nicknames_enabled !== nicknamesWere
+    ) {
+      diff['nicknames_enabled'] = {
+        from: nicknamesWere,
+        to: dto.nicknames_enabled,
+      };
+      update['nicknames_enabled'] = dto.nicknames_enabled;
     }
     // #422: the role new invites default to. Nullable scalar FK on the
     // chapters row. `null` is a real value here (clear the default), so this

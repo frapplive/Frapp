@@ -1100,6 +1100,41 @@ describe('ChapterConfigService — analytics opt-out', () => {
   });
 });
 
+describe('ChapterConfigService — nicknames (#8231)', () => {
+  it('reads nicknames as on for a chapter that never set the switch', async () => {
+    const service = await buildService(makeRepos([]));
+    const config = await service.getConfig(CHAPTER_ID);
+    expect(config.nicknames_enabled).toBe(true);
+  });
+
+  it('turns them off and audits the change', async () => {
+    const repos = makeRepos([]);
+    const service = await buildService(repos);
+
+    await service.patchConfig(CHAPTER_ID, 'user-1', {
+      nicknames_enabled: false,
+    });
+
+    expect(repos.chapterUpdate).toHaveBeenCalledWith(CHAPTER_ID, {
+      nicknames_enabled: false,
+    });
+    const auditRow = mockAuditLog.record.mock.calls[0][0];
+    expect((auditRow.diff as AuditDiff).nicknames_enabled).toEqual({
+      from: true,
+      to: false,
+    });
+  });
+
+  it('is a no-op when they are already on', async () => {
+    const repos = makeRepos([]);
+    const service = await buildService(repos);
+    await service.patchConfig(CHAPTER_ID, 'user-1', {
+      nicknames_enabled: true,
+    });
+    expect(repos.chapterUpdate).not.toHaveBeenCalled();
+  });
+});
+
 describe('ChapterConfigService — service hours', () => {
   describe('getConfig', () => {
     it('falls back to the 60 min/point default when the chapter has no row', async () => {

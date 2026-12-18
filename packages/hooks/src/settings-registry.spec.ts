@@ -43,6 +43,7 @@ const KEY_ENTRY: Readonly<Record<string, string>> = {
   analytics_opt_out: "analytics",
   default_invite_role_id: "default-invite-role",
   birthday_channel_id: "birthday-posts",
+  nicknames_enabled: "nicknames",
   // The service rules' "proof of hours" switch (`wf_hours_receipt`).
   workflows: "service-rules",
   "branding.greek_letters": "greek-letters",

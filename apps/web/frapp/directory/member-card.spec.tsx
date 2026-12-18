@@ -1006,6 +1006,15 @@ describe("MemberCard's head (Paul, 2026-12-17)", () => {
         })),
   };
 
+  it("shows a nickname as their name, the real name muted under it (#8231)", () => {
+    state.member = { ...COLE, nickname: "Hart" };
+    open(titled);
+    expect(screen.getByRole("heading", { name: "Hart" })).toBeInTheDocument();
+    expect(
+      screen.getByText("Cole Hartman", { selector: "p" }),
+    ).toBeInTheDocument();
+  });
+
   it("leads with their title as a chip in its colour, under the name", () => {
     open(titled);
     const title = screen.getByText("Role rec").closest("span[style]");

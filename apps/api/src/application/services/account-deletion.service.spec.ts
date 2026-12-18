@@ -1,3 +1,4 @@
+import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
 import * as Sentry from '@sentry/nestjs';
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadGatewayException, Logger, NotFoundException } from '@nestjs/common';
@@ -59,6 +60,11 @@ const membership = (chapterId: string, roleIds: string[] = []): Member =>
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
   });
+
+// Nicknames are on unless a test turns them off (#8231).
+const mockChapterRepo = {
+  findById: jest.fn().mockResolvedValue({ nicknames_enabled: true }),
+};
 
 describe('AccountDeletionService', () => {
   let service: AccountDeletionService;
@@ -153,6 +159,7 @@ describe('AccountDeletionService', () => {
         { provide: AnalyticsService, useValue: mockAnalytics },
         { provide: RbacService, useValue: mockRbacService },
         { provide: ChatAttachmentService, useValue: mockChatAttachments },
+        { provide: CHAPTER_REPOSITORY, useValue: mockChapterRepo },
         // The real service, not a mock: it shares `mockStorage`, so the
         // report sweep's prefixes and its position relative to the scrub are
         // asserted against the code that actually runs in production.

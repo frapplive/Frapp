@@ -80,6 +80,9 @@ function setup(claim: ChatReactionPushClaim = { outcome: 'push' }) {
       ),
     ),
   };
+  const memberRepo = {
+    findShownNicknames: jest.fn().mockResolvedValue(new Map<string, string>()),
+  };
   const channelAccess = { canRead: jest.fn().mockResolvedValue(true) };
   const chatBlocks = {
     listBlockedUserIds: jest.fn().mockResolvedValue([]),
@@ -97,12 +100,14 @@ function setup(claim: ChatReactionPushClaim = { outcome: 'push' }) {
     channelRepo as never,
     prefRepo as never,
     userRepo as never,
+    memberRepo as never,
     channelAccess as never,
     chatBlocks as never,
     notifications as never,
   );
   return {
     service,
+    memberRepo,
     claims,
     actionRepo,
     prefRepo,
@@ -131,6 +136,24 @@ describe('reactionTitle', () => {
 });
 
 describe('ChatReactionNotifyService', () => {
+  it('names the reactor by their nickname in this chapter (#8231)', async () => {
+    const t = setup();
+    t.memberRepo.findShownNicknames.mockResolvedValue(
+      new Map([[REACTOR, 'Sammy']]),
+    );
+
+    await t.service.onReaction(message, 'chapter-1', REACTOR, 'reaction:👍');
+
+    expect(t.memberRepo.findShownNicknames).toHaveBeenCalledWith('chapter-1', [
+      REACTOR,
+    ]);
+    expect(t.notifications.notifyUser).toHaveBeenCalledWith(
+      AUTHOR,
+      'chapter-1',
+      expect.objectContaining({ title: 'Sammy reacted 👍 to your message' }),
+    );
+  });
+
   it('pings the author on the first reaction, quoting their message', async () => {
     const t = setup();
 

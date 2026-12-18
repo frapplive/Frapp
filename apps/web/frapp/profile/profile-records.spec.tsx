@@ -73,6 +73,9 @@ vi.mock("@repo/hooks/use-self-assignable-roles", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   usePickableRoles: () => ({ roles: [], heldKnown: true }),
 }));
+vi.mock("@repo/hooks/use-nickname", () => ({
+  useOwnNicknameRow: () => ({ shown: false, value: null, pending: false }),
+}));
 vi.mock("@repo/hooks/own-custom-fields", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useOwnCustomFields: () => ({ data: [] }),
@@ -154,7 +157,9 @@ describe("a page from the address (3D7, #7439)", () => {
   const pane = (
     opening: ReturnType<typeof profileOpening>,
     more: Partial<Parameters<typeof ProfilePane>[0]> = {},
-  ) => <ProfilePane dir={dir()} onClose={vi.fn()} opening={opening} {...more} />;
+  ) => (
+    <ProfilePane dir={dir()} onClose={vi.fn()} opening={opening} {...more} />
+  );
 
   it("opens the page `?open=` names, Hours on the view it names", () => {
     const { unmount } = render(pane(profileOpening("points")));
@@ -189,9 +194,7 @@ describe("a page from the address (3D7, #7439)", () => {
 
   it("opens Log hours once for New's mark, and drops the mark", () => {
     const onLogOpened = vi.fn();
-    render(
-      pane(profileOpening("service", "1"), { onLogOpened: onLogOpened }),
-    );
+    render(pane(profileOpening("service", "1"), { onLogOpened: onLogOpened }));
     expect(
       screen.getByRole("dialog", { name: "Log service hours" }),
     ).toBeTruthy();
@@ -201,10 +204,10 @@ describe("a page from the address (3D7, #7439)", () => {
   it("opens no Log hours for a member who can't log", () => {
     state.permissions = [];
     const onLogOpened = vi.fn();
-    render(
-      pane(profileOpening("service", "1"), { onLogOpened: onLogOpened }),
-    );
-    expect(screen.queryByRole("dialog", { name: "Log service hours" })).toBeNull();
+    render(pane(profileOpening("service", "1"), { onLogOpened: onLogOpened }));
+    expect(
+      screen.queryByRole("dialog", { name: "Log service hours" }),
+    ).toBeNull();
     expect(onLogOpened).not.toHaveBeenCalled();
   });
 });

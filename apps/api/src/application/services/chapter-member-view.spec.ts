@@ -40,6 +40,7 @@ function fullChapterRow(): Chapter {
     legal_accepted_by: 'user-legal-signer',
     analytics_opt_out: false,
     needs_president: false,
+    nicknames_enabled: true,
   });
 }
 

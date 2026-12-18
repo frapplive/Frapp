@@ -186,6 +186,14 @@ describe("Members and invites", () => {
     expect(screen.getByText("Fall 2026")).toBeInTheDocument();
   });
 
+  it("turns nicknames off for the chapter from their switch (#8231)", async () => {
+    render(<MembersPage context={context()} />);
+    await userEvent.click(
+      screen.getByRole("switch", { name: "Members can pick nicknames" }),
+    );
+    expect(state.patch).toHaveBeenCalledWith({ nicknames_enabled: false });
+  });
+
   it("says an empty Invited list as 0 waiting", () => {
     state.invitedWaiting = 0;
     render(<MembersPage context={context()} />);

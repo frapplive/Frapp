@@ -390,6 +390,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     isPending: false,
     isError: false,
     nameFor: (id: string) => `Person ${id}`,
+    chatNameFor: (id: string) => `Person ${id}`,
     avatarFor: () => null,
     avatarTintFor: () => null,
     roleColorFor: () => null,
