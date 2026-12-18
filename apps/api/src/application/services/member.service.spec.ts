@@ -385,21 +385,23 @@ describe('MemberService', () => {
     });
 
     it('puts the shown nickname on a profile', async () => {
-      mockRepo.findByUserAndChapter.mockResolvedValue(
-        memberFixture({ chapter_id: 'chapter-1' }),
-      );
+      mockRepo.findByUserAndChapter.mockResolvedValue({
+        ...memberFixture({ chapter_id: 'chapter-1' }),
+        nickname: 'Jordo',
+      });
       mockUserRepo.findById.mockResolvedValue(
         userFixture({ display_name: 'Jordan Reyes' }),
       );
-      mockRepo.findShownNicknames.mockResolvedValue(
-        new Map([['user-1', 'Jordo']]),
-      );
       await expect(
         service.findProfileByUserId('user-1', 'chapter-1', 'viewer-1'),
-      ).resolves.toMatchObject({ nickname: 'Jordo' });
-      expect(mockRepo.findShownNicknames).toHaveBeenCalledWith('chapter-1', [
-        'user-1',
-      ]);
+      ).resolves.toMatchObject({
+        nickname: 'Jordo',
+        display_name: 'Jordan Reyes',
+      });
+      mockChapterRepo.findById.mockResolvedValue({ nicknames_enabled: false });
+      await expect(
+        service.findProfileByUserId('user-1', 'chapter-1', 'viewer-1'),
+      ).resolves.toMatchObject({ nickname: null });
     });
 
     it('saves a tidied nickname', async () => {
@@ -455,32 +457,36 @@ describe('MemberService', () => {
     it('carries shown nicknames on the roster', async () => {
       mockRoleRepo.findByChapter.mockResolvedValue([]);
       mockRepo.findByChapter.mockResolvedValue([
-        { id: 'm1', user_id: 'user-1', role_ids: [] },
+        { id: 'm1', user_id: 'user-1', role_ids: [], nickname: ' Jordo ' },
       ] as never);
       mockUserRepo.findDisplayIdentitiesByIds.mockResolvedValue([
         { id: 'user-1', display_name: 'Jordan Reyes', avatar_url: null },
       ]);
-      mockRepo.findShownNicknames.mockResolvedValue(
-        new Map([['user-1', 'Jordo']]),
-      );
       const [entry] = await service.findRosterByChapter('chapter-1');
       expect(entry).toMatchObject({
         display_name: 'Jordan Reyes',
         nickname: 'Jordo',
       });
+      // From the membership rows already read: no read of its own (#5755).
+      expect(mockRepo.findShownNicknames).not.toHaveBeenCalled();
     });
 
-    it('shows real names when the nickname read fails', async () => {
+    it('shows real names while the chapter has them off, or its read fails', async () => {
       mockRoleRepo.findByChapter.mockResolvedValue([]);
       mockRepo.findByChapter.mockResolvedValue([
-        { id: 'm1', user_id: 'user-1', role_ids: [] },
+        { id: 'm1', user_id: 'user-1', role_ids: [], nickname: 'Jordo' },
       ] as never);
       mockUserRepo.findDisplayIdentitiesByIds.mockResolvedValue([
         { id: 'user-1', display_name: 'Jordan Reyes', avatar_url: null },
       ]);
-      mockRepo.findShownNicknames.mockRejectedValue(new Error('db down'));
-      const [entry] = await service.findRosterByChapter('chapter-1');
-      expect(entry).toMatchObject({ nickname: null });
+      mockChapterRepo.findById.mockResolvedValue({ nicknames_enabled: false });
+      expect((await service.findRosterByChapter('chapter-1'))[0]).toMatchObject(
+        { nickname: null },
+      );
+      mockChapterRepo.findById.mockRejectedValue(new Error('db down'));
+      expect((await service.findRosterByChapter('chapter-1'))[0]).toMatchObject(
+        { nickname: null },
+      );
     });
   });
 

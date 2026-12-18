@@ -31,6 +31,7 @@ import {
   officeTitle,
   NICKNAME_COPY,
   nicknameProblem,
+  nicknamesOf,
   sameName,
   tidyNickname,
 } from '@repo/validation';
@@ -83,7 +84,6 @@ import {
   profileFolderPrefix,
 } from '#domain/constants/storage';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
-import { readShownNicknames } from './shown-nicknames';
 import { isRefusal, type Refusal } from '#domain/errors/domain-error';
 
 export interface AlumniFilter {
@@ -343,12 +343,17 @@ export class MemberService {
     }
   }
 
-  /** `readShownNicknames` for this chapter. */
-  private shownNicknames(
-    chapterId: string,
-    userIds?: readonly string[],
-  ): Promise<Map<string, string>> {
-    return readShownNicknames(this.memberRepo, this.logger, chapterId, userIds);
+  /**
+   * The nicknames to show from membership rows already read (`select('*')`
+   * carries `nickname`), none while the chapter has them off. The chapter
+   * row is the request's shared read, so a bootstrap pays no extra trip
+   * (#5755).
+   */
+  private shownNicknamesOf(
+    rows: readonly { user_id: string; nickname?: string | null }[],
+    on: boolean,
+  ): Map<string, string> {
+    return on ? nicknamesOf(rows) : new Map();
   }
 
   /**
@@ -463,7 +468,7 @@ export class MemberService {
     if (!members.length) return [];
 
     const userIds = [...new Set(members.map((member) => member.user_id))];
-    const [identities, roles, tiers] = await Promise.all([
+    const [identities, roles, tiers, nicknamesOn] = await Promise.all([
       this.userRepo.findDisplayIdentitiesByIds(userIds),
       // Role colors and titles only decorate names, so a failed roles read
       // paints every name plain and untitled rather than taking the whole
@@ -490,6 +495,7 @@ export class MemberService {
         );
         return [];
       }),
+      this.nicknamesOn(chapterId),
     ]);
     const positions = tierPositionsOf(tiers);
     const byId = new Map(identities.map((user) => [user.id, user]));
@@ -502,7 +508,7 @@ export class MemberService {
       roleIdsByUser.set(member.user_id, held);
     }
 
-    const nicknames = await this.shownNicknames(chapterId);
+    const nicknames = this.shownNicknamesOf(members, nicknamesOn);
     const roster: MemberRosterEntry[] = [];
     for (const userId of userIds) {
       const user = byId.get(userId);
@@ -1500,7 +1506,7 @@ export class MemberService {
     const timeout = seesTimeout ? chatTimeoutStateOf(member) : null;
 
     const nickname =
-      (await this.shownNicknames(chapterId, [member.user_id])).get(
+      this.shownNicknamesOf([member], await this.nicknamesOn(chapterId)).get(
         member.user_id,
       ) ?? null;
 
