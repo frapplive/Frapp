@@ -299,6 +299,15 @@ describe("the phone's Members and invites", () => {
     expect(state.turn).toHaveBeenCalledWith(false);
   });
 
+  it("turns nicknames off for the chapter from their switch (#8231)", async () => {
+    await draw(<MembersPageScreen />);
+    expect(screenText(tree!)).toContain("Members can pick nicknames");
+    await act(async () =>
+      toggle("Members can pick nicknames").props.onValueChange(false),
+    );
+    expect(state.patch).toHaveBeenCalledWith({ nicknames_enabled: false });
+  });
+
   it("lists the fields with their facts and opens one", async () => {
     await draw(<MembersPageScreen view="fields" />);
     expect(screenText(tree!)).toContain("Text · Whole chapter");

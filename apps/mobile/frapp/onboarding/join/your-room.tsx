@@ -9,6 +9,8 @@ import {
 import {
   useCurrentUser,
   useHouse,
+  useOwnNickname,
+  useSetOwnNickname,
   useUpdateOnboarding,
   useUpdateUser,
   useYourRoomName,
@@ -37,6 +39,7 @@ import {
   text,
 } from "../../theme";
 import { Button } from "../../ui/button";
+import { Checkbox } from "../../ui/checkbox";
 import { Face } from "../../ui/face";
 import { Field, TextField } from "../../ui/field";
 import { ErrorCard, Skeleton } from "../../ui/states";
@@ -97,7 +100,9 @@ export function YourRoom({
   const lastBox = useRef<TextInput>(null);
   const [leaving, setLeaving] = useState(false);
   const me = userQuery.data as YourRoomAccount | undefined;
-  const room = useYourRoomName(me, prefill);
+  const nicknames = useOwnNickname({ enabled: !!me }).data;
+  const keepNickname = useSetOwnNickname();
+  const room = useYourRoomName(me, prefill, nicknames);
   const house = useHouse();
   const updateUser = useUpdateUser();
   const classLine = yourRoomClassLine(house.data);
@@ -135,7 +140,7 @@ export function YourRoom({
   async function leave() {
     if (leaving || !ready) return;
     setLeaving(true);
-    if (!(await room.save(updateUser.mutateAsync))) {
+    if (!(await room.save(updateUser.mutateAsync, keepNickname.mutateAsync))) {
       setLeaving(false);
       return;
     }
@@ -251,6 +256,15 @@ export function YourRoom({
           onSubmitEditing={() => void leave()}
         />
       </Field>
+      {room.keepOld ? (
+        <Checkbox
+          checked={room.keepOld.checked}
+          onCheckedChange={room.keepOld.set}
+          disabled={leaving}
+        >
+          {room.keepOld.label}
+        </Checkbox>
+      ) : null}
       {saveError ? (
         <Text accessibilityRole="alert" style={styles.failed}>
           {saveError}

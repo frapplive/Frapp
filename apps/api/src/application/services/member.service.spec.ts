@@ -1,3 +1,4 @@
+import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ChannelAccessService } from './channel-access.service';
 import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
@@ -47,6 +48,11 @@ import {
   userFixture,
 } from '#test/helpers/entity-fixtures';
 
+// Nicknames are on unless a test turns them off (#8231).
+const mockChapterRepo = {
+  findById: jest.fn().mockResolvedValue({ nicknames_enabled: true }),
+};
+
 describe('MemberService', () => {
   let muteRows: { listForMember: jest.Mock };
   let channelReads: { canRead: jest.Mock };
@@ -95,6 +101,7 @@ describe('MemberService', () => {
       setRoleIds: jest.fn(),
       setSelfAssignedRole: jest.fn(),
       countByChapter: jest.fn(),
+      findShownNicknames: jest.fn().mockResolvedValue(new Map()),
       delete: jest.fn(),
       // One chapter each unless a test says otherwise (#4367).
       findByUser: jest.fn().mockResolvedValue([]),
@@ -203,6 +210,7 @@ describe('MemberService', () => {
         { provide: ChannelAccessService, useValue: channelReads },
         // The scheduled messages a removal's cascade takes (#5017).
         { provide: ChatAttachmentService, useValue: chatAttachments },
+        { provide: CHAPTER_REPOSITORY, useValue: mockChapterRepo },
       ],
     }).compile();
 
@@ -347,6 +355,141 @@ describe('MemberService', () => {
     });
   });
 
+  describe('nicknames (#8231)', () => {
+    const me = { id: 'member-1', chapter_id: 'chapter-1' };
+
+    beforeEach(() => {
+      mockRepo.findByChapter.mockResolvedValue([]);
+    });
+
+    afterEach(() => {
+      mockChapterRepo.findById.mockResolvedValue({ nicknames_enabled: true });
+    });
+
+    it("refuses another member's real name, not the caller's own", async () => {
+      mockRepo.findByChapter.mockResolvedValue([
+        { id: 'member-1', user_id: 'user-1' },
+        { id: 'member-2', user_id: 'user-2' },
+      ] as never);
+      mockUserRepo.findDisplayIdentitiesByIds.mockResolvedValue([
+        { id: 'user-2', display_name: 'Chris Lee', avatar_url: null },
+      ]);
+      await expect(service.setOwnNickname(me, 'chris-lee')).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(mockRepo.update).not.toHaveBeenCalled();
+      // Only the others are read: the caller's own name is theirs to use.
+      expect(mockUserRepo.findDisplayIdentitiesByIds).toHaveBeenCalledWith([
+        'user-2',
+      ]);
+    });
+
+    it('puts the shown nickname on a profile', async () => {
+      mockRepo.findByUserAndChapter.mockResolvedValue({
+        ...memberFixture({ chapter_id: 'chapter-1' }),
+        nickname: 'Jordo',
+      });
+      mockUserRepo.findById.mockResolvedValue(
+        userFixture({ display_name: 'Jordan Reyes' }),
+      );
+      await expect(
+        service.findProfileByUserId('user-1', 'chapter-1', 'viewer-1'),
+      ).resolves.toMatchObject({
+        nickname: 'Jordo',
+        display_name: 'Jordan Reyes',
+      });
+      mockChapterRepo.findById.mockResolvedValue({ nicknames_enabled: false });
+      await expect(
+        service.findProfileByUserId('user-1', 'chapter-1', 'viewer-1'),
+      ).resolves.toMatchObject({ nickname: null });
+    });
+
+    it('saves a tidied nickname', async () => {
+      mockRepo.update.mockResolvedValue({} as never);
+      await expect(service.setOwnNickname(me, '  Jordo  ')).resolves.toEqual({
+        nickname: 'Jordo',
+        enabled: true,
+      });
+      expect(mockRepo.update).toHaveBeenCalledWith('member-1', {
+        nickname: 'Jordo',
+      });
+    });
+
+    it('clears it for a blank or null nickname', async () => {
+      mockRepo.update.mockResolvedValue({} as never);
+      await expect(service.setOwnNickname(me, '   ')).resolves.toEqual({
+        nickname: null,
+        enabled: true,
+      });
+      await service.setOwnNickname(me, null);
+      expect(mockRepo.update).toHaveBeenLastCalledWith('member-1', {
+        nickname: null,
+      });
+    });
+
+    it('refuses a link or a nickname over the limit', async () => {
+      await expect(
+        service.setOwnNickname(me, 'see frapp.live'),
+      ).rejects.toThrow(BadRequestException);
+      await expect(service.setOwnNickname(me, 'x'.repeat(33))).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(mockRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses while the chapter has nicknames off', async () => {
+      mockChapterRepo.findById.mockResolvedValue({ nicknames_enabled: false });
+      await expect(service.setOwnNickname(me, 'Jordo')).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(mockRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('reads the saved nickname and the switch', async () => {
+      mockRepo.findById.mockResolvedValue({ nickname: 'Jordo' } as never);
+      mockChapterRepo.findById.mockResolvedValue({ nicknames_enabled: false });
+      await expect(service.ownNickname(me)).resolves.toEqual({
+        nickname: 'Jordo',
+        enabled: false,
+      });
+    });
+
+    it('carries shown nicknames on the roster', async () => {
+      mockRoleRepo.findByChapter.mockResolvedValue([]);
+      mockRepo.findByChapter.mockResolvedValue([
+        { id: 'm1', user_id: 'user-1', role_ids: [], nickname: ' Jordo ' },
+      ] as never);
+      mockUserRepo.findDisplayIdentitiesByIds.mockResolvedValue([
+        { id: 'user-1', display_name: 'Jordan Reyes', avatar_url: null },
+      ]);
+      const [entry] = await service.findRosterByChapter('chapter-1');
+      expect(entry).toMatchObject({
+        display_name: 'Jordan Reyes',
+        nickname: 'Jordo',
+      });
+      // From the membership rows already read: no read of its own (#5755).
+      expect(mockRepo.findShownNicknames).not.toHaveBeenCalled();
+    });
+
+    it('shows real names while the chapter has them off, or its read fails', async () => {
+      mockRoleRepo.findByChapter.mockResolvedValue([]);
+      mockRepo.findByChapter.mockResolvedValue([
+        { id: 'm1', user_id: 'user-1', role_ids: [], nickname: 'Jordo' },
+      ] as never);
+      mockUserRepo.findDisplayIdentitiesByIds.mockResolvedValue([
+        { id: 'user-1', display_name: 'Jordan Reyes', avatar_url: null },
+      ]);
+      mockChapterRepo.findById.mockResolvedValue({ nicknames_enabled: false });
+      expect((await service.findRosterByChapter('chapter-1'))[0]).toMatchObject(
+        { nickname: null },
+      );
+      mockChapterRepo.findById.mockRejectedValue(new Error('db down'));
+      expect((await service.findRosterByChapter('chapter-1'))[0]).toMatchObject(
+        { nickname: null },
+      );
+    });
+  });
+
   describe('findRosterByChapter', () => {
     const memberRow = (userId: string, id = `member-${userId}`) =>
       memberFixture({
@@ -381,6 +524,7 @@ describe('MemberService', () => {
         {
           user_id: 'user-1',
           display_name: 'Marcus Reid',
+          nickname: null,
           avatar_url: null,
           role_color: null,
           title: null,
@@ -388,6 +532,7 @@ describe('MemberService', () => {
         {
           user_id: 'user-2',
           display_name: 'Dana Lowe',
+          nickname: null,
           avatar_url: 'signed:chapters/chapter-1/profiles/user-2/a.png',
           role_color: null,
           title: null,
@@ -504,6 +649,7 @@ describe('MemberService', () => {
         {
           user_id: 'user-1',
           display_name: 'Marcus Reid',
+          nickname: null,
           avatar_url: null,
           role_color: null,
           title: null,
@@ -534,6 +680,7 @@ describe('MemberService', () => {
         {
           user_id: 'user-1',
           display_name: '',
+          nickname: null,
           avatar_url: null,
           role_color: null,
           title: null,
@@ -553,6 +700,7 @@ describe('MemberService', () => {
         {
           user_id: 'user-1',
           display_name: 'Marcus Reid',
+          nickname: null,
           avatar_url: null,
           role_color: null,
           title: null,

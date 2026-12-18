@@ -210,6 +210,46 @@ export class SupabaseMemberRepository implements IMemberRepository {
     return identities;
   }
 
+  async findShownNicknames(
+    chapterId: string,
+    userIds?: readonly string[],
+  ): Promise<Map<string, string>> {
+    const shown = new Map<string, string>();
+    if (userIds && userIds.length === 0) return shown;
+    let query = this.supabase
+      .from('members')
+      .select('user_id, nickname')
+      .eq('chapter_id', chapterId)
+      .not('nickname', 'is', null);
+    if (userIds) query = query.in('user_id', [...userIds]);
+    // Both reads at once: a chat push waits on this, so the switch and the
+    // names cost one round trip of latency, not two.
+    const [chapterRead, nicknameRead] = await Promise.all([
+      this.supabase
+        .from('chapters')
+        .select('nicknames_enabled')
+        .eq('id', chapterId)
+        .maybeSingle(),
+      query,
+    ]);
+    if (chapterRead.error) throw new SupabaseQueryError(chapterRead.error);
+    if (nicknameRead.error) throw new SupabaseQueryError(nicknameRead.error);
+    const enabled = (chapterRead.data as { nicknames_enabled?: boolean } | null)
+      ?.nicknames_enabled;
+    if (enabled === false) return shown;
+    const data = nicknameRead.data;
+    for (const row of (data ?? []) as {
+      user_id?: unknown;
+      nickname?: unknown;
+    }[]) {
+      if (typeof row.user_id !== 'string' || typeof row.nickname !== 'string')
+        continue;
+      const nickname = row.nickname.trim();
+      if (nickname) shown.set(row.user_id, nickname);
+    }
+    return shown;
+  }
+
   async create(memberData: TablesInsert<'members'>): Promise<Member> {
     const { data, error } = await this.supabase
       .from('members')

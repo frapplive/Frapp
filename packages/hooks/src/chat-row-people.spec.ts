@@ -49,6 +49,31 @@ describe("chatRowPeople", () => {
   });
 });
 
+describe("chatRowPeople with nicknames (#8231)", () => {
+  const nicknamed = chatRowPeople({
+    nameFor: (id) => (id === "u1" ? "Maya Kim" : null),
+    chatNameFor: (id) => (id === "u1" ? "Mayo" : null),
+    avatarFor: () => null,
+    avatarTintFor: () => TINT,
+    roleColorFor: () => null,
+    imported: undefined,
+    channels: [],
+    viewerId: "u1",
+    systemAvatar: () => "crest",
+  });
+
+  it("names the author by their nickname", () => {
+    expect(nicknamed.authorOf(row({ sender_id: "u1" })).name).toBe("Mayo");
+    expect(nicknamed.nameOf("u1")).toBe("Mayo");
+  });
+
+  it("opens the member from a chip spelling either name", () => {
+    const message = row({ mentions: ["u1"] } as Partial<ChatMessage>);
+    expect(nicknamed.mentionedIn(message, "@Mayo")).toBe("u1");
+    expect(nicknamed.mentionedIn(message, "@Maya Kim")).toBe("u1");
+  });
+});
+
 describe("mentionTargets", () => {
   const members = [
     { user_id: "u1", display_name: "Ann Lee" },

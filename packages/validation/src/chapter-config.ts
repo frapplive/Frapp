@@ -200,6 +200,8 @@ export const PatchChapterConfigSchema = z.object({
   workflows: z.array(ChapterWorkflowConfigSchema).optional(),
   // Per-chapter analytics opt-out (data-retention.md #analytics-events-pseudonymous).
   analytics_opt_out: z.boolean().optional(),
+  /** Whether members' nicknames show (#8231). */
+  nicknames_enabled: z.boolean().optional(),
   // #422: role new invites default to. `.nullable()` before `.optional()` is
   // load-bearing — null is a real value here (clear the default) and must
   // survive the parse, while absent means "don't touch it". The API rejects a

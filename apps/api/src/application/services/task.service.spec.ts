@@ -252,6 +252,7 @@ describe('TaskService', () => {
       setRoleIds: jest.fn(),
       setSelfAssignedRole: jest.fn(),
       countByChapter: jest.fn(),
+      findShownNicknames: jest.fn().mockResolvedValue(new Map()),
     };
 
     mockUserRepo = {

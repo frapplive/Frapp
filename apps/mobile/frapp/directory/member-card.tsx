@@ -328,6 +328,8 @@ function MemberBody({
   const presence = usePresenceOf(userId);
   const body = useMemberBody(member, dir);
   const { line, titleRole, cut, missingBase } = body;
+  // A nickname is their name on the card, with the real name under it (#8231).
+  const shown = body.nickname ?? name;
   // An officer who reads the ledger opens their points history in the card.
   const history = useMemberPointsHistory(
     userId,
@@ -366,7 +368,7 @@ function MemberBody({
             onPress={() => setShowsHistory(false)}
           />
           <Text style={styles.historyName} numberOfLines={1}>
-            {name}
+            {shown}
           </Text>
         </View>
         <PointsHistory history={history} />
@@ -394,7 +396,7 @@ function MemberBody({
               numberOfLines={2}
               accessibilityRole="header"
             >
-              {name}
+              {shown}
             </Text>
             {marks.length > 0 ? (
               <View style={styles.marks}>
@@ -409,6 +411,11 @@ function MemberBody({
               </View>
             ) : null}
           </View>
+          {body.nickname ? (
+            <Text style={styles.line} numberOfLines={1}>
+              {name}
+            </Text>
+          ) : null}
           {/* The title chip says the office, except beside No base role
               yet, where the roles stay folded and the line says it. */}
           {line && (!titleRole || missingBase) ? (

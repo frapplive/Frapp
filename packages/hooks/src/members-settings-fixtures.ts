@@ -105,6 +105,20 @@ export function membersHookMocks(
     }),
     usePatchOrgConfig: () => mutation(state.patch),
     usePendingConfigKeys: () => state.pendingKeys ?? new Set(),
+    // `useNicknamesSetting` over the same config and PATCH (#8231).
+    useNicknamesSetting: () => ({
+      status: state.configFailed
+        ? ("error" as const)
+        : state.config
+          ? ("ready" as const)
+          : ("loading" as const),
+      on: state.config?.nicknames_enabled !== false,
+      pending: state.pendingKeys?.has("nicknames_enabled") ?? false,
+      set: async (on: boolean) => {
+        await (state.patch as (body: unknown) => unknown)({ nicknames_enabled: on });
+        return true;
+      },
+    }),
     useJoinLink: () => ({
       read: { isError: false, refetch: fn() },
       links: state.joinLinks ?? [],

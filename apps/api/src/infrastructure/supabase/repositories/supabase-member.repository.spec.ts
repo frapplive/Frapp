@@ -363,3 +363,60 @@ describe('SupabaseMemberRepository roster reads past the 1,000-row cap (#4410)',
     await expect(repo.findByChapter(CHAPTER_B)).resolves.toHaveLength(2500);
   });
 });
+
+describe('SupabaseMemberRepository.findShownNicknames (#8231)', () => {
+  /** A chainable read that records its filters and answers `rows`. */
+  function read(rows: unknown) {
+    const filters: unknown[][] = [];
+    const builder: Record<string, unknown> = {};
+    for (const method of ['select', 'eq', 'not', 'in']) {
+      builder[method] = (...args: unknown[]) => {
+        filters.push([method, ...args]);
+        return builder;
+      };
+    }
+    builder.maybeSingle = () => Promise.resolve({ data: rows, error: null });
+    builder.then = (resolve: (value: unknown) => unknown) =>
+      resolve({ data: rows, error: null });
+    return { builder, filters };
+  }
+
+  function repoWith(enabled: boolean | undefined, rows: unknown[]) {
+    const chapter = read(
+      enabled === undefined ? null : { nicknames_enabled: enabled },
+    );
+    const members = read(rows);
+    const client = {
+      from: (table: string) =>
+        table === 'chapters' ? chapter.builder : members.builder,
+    };
+    return {
+      repo: new SupabaseMemberRepository(client as never),
+      memberFilters: members.filters,
+    };
+  }
+
+  const rows = [
+    { user_id: 'user-1', nickname: ' Jordo ' },
+    { user_id: 'user-2', nickname: '   ' },
+  ];
+
+  it("reads only this chapter's nicknames, trimmed, skipping blanks", async () => {
+    const { repo, memberFilters } = repoWith(true, rows);
+    const shown = await repo.findShownNicknames('chapter-1', ['user-1']);
+    expect([...shown]).toEqual([['user-1', 'Jordo']]);
+    expect(memberFilters).toContainEqual(['eq', 'chapter_id', 'chapter-1']);
+    expect(memberFilters).toContainEqual(['in', 'user_id', ['user-1']]);
+  });
+
+  it('shows none while the chapter has nicknames off', async () => {
+    const { repo } = repoWith(false, rows);
+    expect((await repo.findShownNicknames('chapter-1')).size).toBe(0);
+  });
+
+  it('reads nothing for an empty list of members', async () => {
+    const { repo, memberFilters } = repoWith(true, rows);
+    expect((await repo.findShownNicknames('chapter-1', [])).size).toBe(0);
+    expect(memberFilters).toEqual([]);
+  });
+});

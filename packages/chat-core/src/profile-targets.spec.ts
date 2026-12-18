@@ -40,4 +40,12 @@ describe("mentionedUserId", () => {
       mentionedUserId({ mentions: [CASEY, MORGAN] }, "@Brothers", nameFor),
     ).toBeNull();
   });
+
+  it("opens a member by either of their names once they have a nickname (#8231)", () => {
+    const both = (id: string) => (id === CASEY ? ["Casey Jones", "CJ"] : null);
+    const mentioned = { mentions: [CASEY] };
+    // An old message spelled the real name; a new one the nickname.
+    expect(mentionedUserId(mentioned, "@CaseyJones", both)).toBe(CASEY);
+    expect(mentionedUserId(mentioned, "@CJ", both)).toBe(CASEY);
+  });
 });

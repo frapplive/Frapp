@@ -267,6 +267,8 @@ export * from "./name-parts";
 // shared so web's invite hand-off (`AppHandoff`), the API's update-screen
 // default and the app-link files name one app. See ./native-app.
 export * from "./native-app";
+// A member's nickname in one chapter (#8231).
+export * from "./nickname";
 // ── Notification categories (issue #564; mobile half shipped in C4 of #937) ──
 // Shared because each `key` is written verbatim into
 // `notification_preferences.category` and nothing validates it — the column is

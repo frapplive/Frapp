@@ -33,6 +33,16 @@ export interface IMemberRepository {
   findChapterMemberIdentities(
     chapterId: string,
   ): Promise<ChapterMemberIdentity[]>;
+  /**
+   * The nicknames this chapter shows (#8231), by `users.id`: none while the
+   * chapter has nicknames off, and only members with one. `userIds` narrows
+   * it to those people; left out, the whole chapter. Chat, mentions, pushes
+   * and the member card read it; nothing else shows a nickname.
+   */
+  findShownNicknames(
+    chapterId: string,
+    userIds?: readonly string[],
+  ): Promise<Map<string, string>>;
   create(data: Partial<Member>): Promise<Member>;
   update(id: string, data: Partial<Member>): Promise<Member>;
   /**

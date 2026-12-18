@@ -49,6 +49,7 @@ export function useRowPeople(input: {
   const channels = useChannels().data;
   const {
     nameFor,
+    chatNameFor,
     avatarFor,
     avatarTintFor,
     roleColorFor,
@@ -61,6 +62,8 @@ export function useRowPeople(input: {
   return useMemo(() => {
     const { authorOf, ...people } = chatRowPeople({
       nameFor,
+      // Chat names a member by their nickname when they have one (#8231).
+      chatNameFor,
       avatarFor,
       avatarTintFor,
       roleColorFor,
@@ -81,6 +84,7 @@ export function useRowPeople(input: {
     };
   }, [
     nameFor,
+    chatNameFor,
     avatarFor,
     avatarTintFor,
     roleColorFor,

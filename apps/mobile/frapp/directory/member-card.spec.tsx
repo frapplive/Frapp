@@ -339,6 +339,15 @@ describe("a member's card on the phone", () => {
     expect(labels()).toContain(WORDS.placeOf(3, 47));
   });
 
+  it("shows a nickname as their name, the real name under it (#8231)", async () => {
+    state.profile = { ...COLE, nickname: "Hart" };
+    await draw();
+    const shown = text();
+    // The nickname leads, then the real name.
+    expect(shown.indexOf("Hart")).toBeLessThan(shown.indexOf("Cole Hartman"));
+    expect(shown).toMatch(/Hart(?!man)/);
+  });
+
   it("shows their bio, pronouns and since when, their custom status and More details (#7898 rows 3, 4)", async () => {
     state.profile = {
       ...COLE,
