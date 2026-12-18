@@ -136,6 +136,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Photos waiting to send in chat now sit inside the message box, grey with a ring until they finish uploading.",
       "The Directory now has separate lists for actives, new members and everyone else, sorted A to Z by last name.",
       "Replies in chat show a line to the message they answer, with its author's face; tap it to jump there.",
+      "A member's profile is now one short card, from the directory or a name in chat.",
+      "Your profile now has your real first and last name, set once at setup; officers can fix it after.",
+      "Threads now sit under their channel or group chat, and the Threads and Saved lists are gone.",
     ],
     web: [
       "On a narrow window, the Directory's search keeps its own line, with sort and Filter under it.",
@@ -146,6 +149,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Opening a chat with a few new messages now starts at the newest one, not with it hidden under the message box.",
       "Chat now blurs messages that scroll under the message box, as it does under the header.",
       "Sheets now line up the same way everywhere, with their Save at the bottom and no Cancel; swipe down to close.",
+      "On a member's profile card, tap their number to call, text or copy it.",
+      "New minutes, Invite and Upload on the + now open their own screens instead of a placeholder.",
     ],
   },
   {
