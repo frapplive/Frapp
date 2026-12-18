@@ -16,6 +16,12 @@
 #       names and counts only, because the data is a real chapter's and the
 #       Actions log is public.
 #
+#   ... --backup-dir <dir> --files-sample <n>
+#       Also copies the first <n> files of each bucket from staging's offsite
+#       Storage mirror into the stack (storage-backup-run.mjs move). It reads
+#       the mirror, so it needs BACKUP_S3_ENDPOINT, BACKUP_S3_BUCKET,
+#       BACKUP_S3_ACCESS_KEY_ID and BACKUP_S3_SECRET_ACCESS_KEY. Counts only.
+#
 # Both end the same way: the plan, the move, every table's count against the
 # dump, no row left pointing at nothing, the stand-in production's own waitlist
 # row still there, and one member signed in on the moved data.
@@ -26,13 +32,23 @@ set -euo pipefail
 
 DB_URL="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
 BACKUP_DIR=""
+FILES_SAMPLE=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --backup-dir) BACKUP_DIR="${2:-}"; shift 2 ;;
+    --files-sample) FILES_SAMPLE="${2:-}"; shift 2 ;;
     -h|--help)    sed -n '2,/^set -euo/p' "$0" | sed '$d;s/^# \?//'; exit 0 ;;
     *) echo "Error: unknown argument '$1'" >&2; exit 2 ;;
   esac
 done
+if [ -n "$FILES_SAMPLE" ]; then
+  # The self-test's stand-in staging has no mirror; only a real dump's files
+  # are worth sampling, and the token is checked before anything is replaced.
+  [ -n "$BACKUP_DIR" ] || { echo "Error: --files-sample goes with --backup-dir." >&2; exit 2; }
+  for name in BACKUP_S3_ENDPOINT BACKUP_S3_BUCKET BACKUP_S3_ACCESS_KEY_ID BACKUP_S3_SECRET_ACCESS_KEY; do
+    [ -n "${!name:-}" ] || { echo "Error: --files-sample reads the offsite mirror, and $name is not set." >&2; exit 2; }
+  done
+fi
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -152,5 +168,14 @@ fi
 
 echo "==> A member signs in on the moved data"
 node scripts/chapter-move-run.mjs signin --db-url "$DB_URL"
+
+if [ -n "$FILES_SAMPLE" ]; then
+  # SUPABASE_URL and the service role key are the stack's by now (set above),
+  # and `move` refuses any target but a local stack or production.
+  echo "==> A sample of the files, from staging's offsite mirror"
+  AWS_ACCESS_KEY_ID="$BACKUP_S3_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$BACKUP_S3_SECRET_ACCESS_KEY" \
+    AWS_DEFAULT_REGION="${BACKUP_S3_REGION:-auto}" \
+    node scripts/storage-backup-run.mjs move --from-prefix storage --sample "$FILES_SAMPLE"
+fi
 
 echo "==> Move rehearsal PASSED."
