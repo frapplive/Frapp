@@ -8,10 +8,9 @@ import { fileURLToPath } from "node:url";
 import {
   CLEARED_TABLES,
   KEPT_TABLES,
-  cleanupSql,
   compareCounts,
   dumpSchemas,
-  keepTableArgs,
+  loadArgs,
   orphanQueries,
   quoteTable,
   safeLoadLines,
@@ -19,40 +18,15 @@ import {
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
-test("cleanupSql deletes every cleared table, a table before the one it points at", () => {
-  const sql = cleanupSql();
-  const order = [...sql.matchAll(/^DELETE FROM "([a-z_]+)"\."([a-z0-9_]+)";$/gm)].map(
-    (match) => `${match[1]}.${match[2]}`,
-  );
-  assert.deepEqual(order, CLEARED_TABLES.map((entry) => entry.table));
-  const before = (child, parent) => order.indexOf(child) < order.indexOf(parent);
-  assert.ok(before("public.member_devices", "auth.sessions"));
-  assert.ok(before("auth.refresh_tokens", "auth.sessions"));
-  assert.ok(before("auth.mfa_amr_claims", "auth.sessions"));
-  assert.ok(before("public.push_receipt_tickets", "public.push_tokens"));
-  assert.ok(before("auth.saml_relay_states", "auth.flow_state"));
-  assert.doesNotMatch(sql, /TRUNCATE/);
-});
-
-test("cleanupSql refuses a session where a delete would cascade, before it deletes anything", () => {
-  const sql = cleanupSql();
-  const guard = sql.indexOf("current_setting('session_replication_role') <> 'replica'");
-  assert.ok(guard > 0, "the guard is there");
-  assert.match(sql, /RAISE EXCEPTION/);
-  assert.ok(guard < sql.indexOf("DELETE FROM"), "the guard comes before the first DELETE");
-});
-
-// The data file's own last line puts the session back to `origin`. If this
-// pair ever comes apart, cleanupSql's guard stops the move, and this test
-// says why before a rehearsal has to.
-test("db-restore.sh sets replica again right before the --after-load file", () => {
-  const script = readFileSync(join(ROOT, "scripts/db-restore.sh"), "utf8");
-  assert.match(
-    script,
-    /AFTER_ARGS=\(--command 'SET session_replication_role = replica' --file "\$AFTER_LOAD"\)/,
-  );
-  const call = script.slice(script.indexOf('--file "$WORK/data-only.sql"'));
-  assert.match(call, /^--file "\$WORK\/data-only\.sql" \\\n\s+\$\{AFTER_ARGS\[@\]\+"\$\{AFTER_ARGS\[@\]\}"\} \\\n\s+--dbname/);
+// The move's own lists reach the load only through these flags, so a cleared
+// table missing here would be loaded with staging's rows.
+test("loadArgs is one --keep-table per kept table and one --empty-table per cleared table", () => {
+  const args = loadArgs();
+  const named = (flag) => args.filter((_, i) => args[i - 1] === flag);
+  assert.deepEqual(named("--keep-table"), KEPT_TABLES.map((entry) => entry.table));
+  assert.deepEqual(named("--empty-table"), CLEARED_TABLES.map((entry) => entry.table));
+  assert.equal(args.length, 2 * (KEPT_TABLES.length + CLEARED_TABLES.length));
+  assert.throws(() => loadArgs({ kept: [{ table: "users; drop" }], cleared: [] }), /Not a schema\.table/);
 });
 
 test("no table is both kept and cleared, and each says why", () => {
@@ -69,12 +43,6 @@ test("quoteTable refuses anything that is not schema.table", () => {
   for (const bad of ["users", "public.users; drop table x", 'public."users"', "Public.Users", "a.b.c"]) {
     assert.throws(() => quoteTable(bad), /Not a schema\.table name/);
   }
-});
-
-test("keepTableArgs is one --keep-table per kept table", () => {
-  assert.deepEqual(keepTableArgs([{ table: "public.a" }, { table: "public.b" }]), [
-    "--keep-table", "public.a", "--keep-table", "public.b",
-  ]);
 });
 
 const lists = {
@@ -234,10 +202,16 @@ test("db-restore.sh accepts the flags the move passes and refuses them outside -
   };
   const base = ["--backup-dir", ROOT, "--db-url", "postgresql://postgres:postgres@127.0.0.1:1/postgres"];
   assert.match(run([...base, "--keep-table", "public.waitlist_signups"]).stderr, /need --data-only/);
-  assert.match(run([...base, "--after-load", "/nonexistent.sql"]).stderr, /need --data-only/);
+  assert.match(run([...base, "--empty-table", "auth.sessions"]).stderr, /need --data-only/);
   assert.match(run([...base, "--data-only", "--keep-table", "waitlist_signups"]).stderr, /takes schema\.table/);
   assert.match(run([...base, "--data-only", "--keep-table", "public.x; drop"]).stderr, /takes schema\.table/);
-  assert.match(run([...base, "--data-only", "--after-load", "/nonexistent.sql"]).stderr, /no such --after-load file/);
+  assert.match(run([...base, "--data-only", "--empty-table", "public.x; drop"]).stderr, /takes schema\.table/);
+  assert.match(
+    run([...base, "--data-only", "--keep-table", "auth.sessions", "--empty-table", "auth.sessions"]).stderr,
+    /named by both/,
+  );
+  // The flag the cleared tables used until 2026-12-18 is gone, not ignored.
+  assert.match(run([...base, "--data-only", "--after-load", "/nonexistent.sql"]).stderr, /unknown argument/);
 });
 
 // Node's error for a failed child process quotes the whole command line, and

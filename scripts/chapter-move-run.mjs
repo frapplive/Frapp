@@ -7,8 +7,8 @@
 //         the target's own rows, which are emptied, and for every other table
 //         the rows the dump brings against the rows the target holds now.
 //   move  take the kept tables' counts, load the dump with
-//         `db-restore.sh --data-only`, empty the staging-only tables in the
-//         same transaction, then prove the result: every table's count against
+//         `db-restore.sh --data-only`, which empties the staging-only tables
+//         and loads nothing into them, then prove the result: every table's count against
 //         the dump, and no row pointing at a row that is not there.
 //   signin prove a moved member can sign in: pick one member of exactly one
 //         chapter, sign in as them through the target's auth server, and read
@@ -36,8 +36,7 @@
 // DETAIL and CONTEXT lines that carry the row.
 
 import { spawnSync } from "node:child_process";
-import { appendFileSync, createReadStream, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { appendFileSync, createReadStream, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
@@ -46,15 +45,14 @@ import { createGunzip } from "node:zlib";
 import {
   CLEARED_TABLES,
   KEPT_TABLES,
-  cleanupSql,
   compareCounts,
   dumpSchemas,
-  keepTableArgs,
+  loadArgs,
   orphanQueries,
   quoteTable,
   safeLoadLines,
 } from "./chapter-move.mjs";
-import { FIT_HELP, copyShapes, fitDump, targetColumns } from "./lib/dump-fit.mjs";
+import { FIT_HELP, planLoad, readDump, readTarget } from "./lib/dump-fit.mjs";
 
 const SCRIPTS = dirname(fileURLToPath(import.meta.url));
 
@@ -174,31 +172,27 @@ function orphans(dbUrl, schemas) {
   return { checked: checks.length, found };
 }
 
-async function dumpShapes(backupDir) {
+async function dumpShape(backupDir) {
   const lines = createInterface({
     input: createReadStream(join(backupDir, "data.sql.gz")).pipe(createGunzip()),
     crlfDelay: Infinity,
   });
-  return copyShapes(lines);
+  return readDump(lines);
 }
 
-const rowsOf = (shapes) => new Map([...shapes].map(([table, shape]) => [table, shape.rows]));
+const rowsOf = (dump) => new Map([...dump.tables].map(([table, shape]) => [table, shape.rows]));
 
 /**
- * Whether the dump fits this target, as `db-restore.sh` will judge it: the
- * same check, run here so `plan` says it and `move` stops before the load.
- * The kept tables and the ledger are not loaded, so they are not judged.
+ * What `db-restore.sh` will do with this dump on this target, decided by the
+ * code the restore itself runs (scripts/lib/dump-fit.mjs), so `plan` cannot
+ * say one thing and the load do another.
  */
-function fit(dbUrl, shapes) {
-  const kept = new Set(KEPT_TABLES.map((entry) => entry.table));
-  const loaded = new Map([...shapes].filter(([table]) => !kept.has(table) && !table.startsWith("supabase_migrations.")));
-  return fitDump(loaded, targetColumns(psql(dbUrl, ["--file", join(SCRIPTS, "lib", "table-columns.sql")])));
+function loadPlan(dbUrl, dump) {
+  return planLoad(dump, readTarget(psql(dbUrl, ["--file", join(SCRIPTS, "lib", "target-shape.sql")])), {
+    keep: KEPT_TABLES.map((entry) => entry.table),
+    empty: CLEARED_TABLES.map((entry) => entry.table),
+  });
 }
-
-const fitNotes = ({ skip, empty }) => [
-  ...skip.map((table) => `${table} is left out of the load: the target has no such table, and the dump holds no rows for it.`),
-  ...empty.map((table) => `${table} is emptied and not loaded: its columns differ in the target, and the dump holds no rows for it.`),
-];
 
 function report(title, rows, problems, extra = [], notes = []) {
   const cell = (value) => (value === null || value === undefined ? "—" : String(value));
@@ -240,59 +234,55 @@ function listProblems(actual) {
 }
 
 async function plan(opts) {
-  const shapes = await dumpShapes(opts.backupDir);
-  const dumped = rowsOf(shapes);
+  const dump = await dumpShape(opts.backupDir);
+  const dumped = rowsOf(dump);
   const actual = tableCounts(opts.dbUrl, dumpSchemas(dumped));
   const { rows } = compareCounts(dumped, actual, actual);
-  const fitted = fit(opts.dbUrl, shapes);
+  const fitted = loadPlan(opts.dbUrl, dump);
   const problems = [...listProblems(actual), ...fitted.problems];
+  // The kept and the cleared tables are the table above; the notes worth
+  // reading here are the ones about a table or sequence the target lacks.
+  const notes = fitted.notes.filter((note) => !note.startsWith("keeping "));
   report(
     "Chapter move: the plan",
     rows,
     problems,
     ["Nothing was written. The last column is the target as it is now.", ""],
-    [...fitNotes(fitted), ...(fitted.problems.length > 0 ? [FIT_HELP] : [])],
+    [...notes, ...(fitted.problems.length > 0 ? [FIT_HELP] : [])],
   );
   process.exit(problems.length === 0 ? 0 : 1);
 }
 
 async function move(opts) {
-  const shapes = await dumpShapes(opts.backupDir);
-  const dumped = rowsOf(shapes);
+  const dumped = rowsOf(await dumpShape(opts.backupDir));
   const schemas = dumpSchemas(dumped);
   const before = tableCounts(opts.dbUrl, schemas);
-  const early = [...listProblems(before), ...fit(opts.dbUrl, shapes).problems];
+  const early = listProblems(before);
   if (early.length > 0) {
     for (const problem of early) console.error(`Error: ${problem}`);
     fail("nothing was written.");
   }
 
-  const work = mkdtempSync(join(tmpdir(), "chapter-move-"));
-  try {
-    const cleanup = join(work, "after-load.sql");
-    writeFileSync(cleanup, cleanupSql());
-    const args = [
-      join(SCRIPTS, "db-restore.sh"),
-      "--backup-dir", opts.backupDir,
-      "--db-url", opts.dbUrl,
-      "--data-only",
-      ...(opts.force ? ["--force"] : []),
-      ...keepTableArgs(),
-      "--after-load", cleanup,
-    ];
-    const load = opts.privateData
-      ? spawnSync("bash", args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] })
-      : spawnSync("bash", args, { stdio: "inherit" });
-    if (opts.privateData) {
-      const { shown, held } = safeLoadLines(`${load.stdout ?? ""}\n${load.stderr ?? ""}`);
-      for (const line of shown) console.log(line);
-      if (held > 0) console.log(`(${held} line(s) of the load's output are not shown, because they can quote a row.)`);
-    }
-    if (load.status !== 0) {
-      fail("the load did not finish. It runs in one transaction, so the target is as it was.");
-    }
-  } finally {
-    rmSync(work, { recursive: true, force: true });
+  // Whether the dump fits the target is `db-restore.sh`'s to refuse, which it
+  // does before it empties anything; `plan` shows the same judgement first.
+  const args = [
+    join(SCRIPTS, "db-restore.sh"),
+    "--backup-dir", opts.backupDir,
+    "--db-url", opts.dbUrl,
+    "--data-only",
+    ...(opts.force ? ["--force"] : []),
+    ...loadArgs(),
+  ];
+  const load = opts.privateData
+    ? spawnSync("bash", args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] })
+    : spawnSync("bash", args, { stdio: "inherit" });
+  if (opts.privateData) {
+    const { shown, held } = safeLoadLines(`${load.stdout ?? ""}\n${load.stderr ?? ""}`);
+    for (const line of shown) console.log(line);
+    if (held > 0) console.log(`(${held} line(s) of the load's output are not shown, because they can quote a row.)`);
+  }
+  if (load.status !== 0) {
+    fail("the load did not finish. It runs in one transaction, so the target is as it was.");
   }
 
   const actual = tableCounts(opts.dbUrl, schemas);
