@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveAppGate, type AppGateInput } from "./app-gate";
 import type { SignedInDevice } from "./signed-in-devices";
+import { WELCOME_BACK_WORDS } from "@repo/validation";
 import {
   awaySince,
   catchUpRows,
@@ -10,7 +11,7 @@ import {
   newFacesSince,
   otherSignedInPhone,
   readHeldAccounts,
-  welcomeBackChips,
+  whatCameWithYou,
   welcomeBackDecision,
   withHeldAccount,
 } from "./welcome-back";
@@ -219,9 +220,9 @@ describe("how long away (#6564)", () => {
 });
 
 describe("what came with you (#6564)", () => {
-  it("drops a chip that has nothing", () => {
+  it("leaves out what has nothing in it", () => {
     expect(
-      welcomeBackChips({
+      whatCameWithYou({
         name: "Jordan Reyes",
         photo: "p.jpg",
         channelCount: 12,
@@ -229,7 +230,7 @@ describe("what came with you (#6564)", () => {
       }),
     ).toEqual(["profile", "channels", "settings"]);
     expect(
-      welcomeBackChips({
+      whatCameWithYou({
         name: "Jordan",
         photo: null,
         channelCount: 0,
@@ -237,13 +238,23 @@ describe("what came with you (#6564)", () => {
       }),
     ).toEqual(["photo-less-profile"]);
     expect(
-      welcomeBackChips({
+      whatCameWithYou({
         name: " ",
         photo: null,
         channelCount: 0,
         hasSettings: false,
       }),
     ).toEqual([]);
+  });
+
+  it("is said as one sentence, not chips (Paul, 2026-12-18)", () => {
+    expect(
+      WELCOME_BACK_WORDS.cameWithYou(["profile", "channels", "settings"]),
+    ).toBe("Your name and photo, your channels and your settings came with you.");
+    expect(WELCOME_BACK_WORDS.cameWithYou(["photo-less-profile"])).toBe(
+      "Your name came with you.",
+    );
+    expect(WELCOME_BACK_WORDS.cameWithYou([])).toBeNull();
   });
 });
 

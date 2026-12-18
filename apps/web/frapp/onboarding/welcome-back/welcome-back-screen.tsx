@@ -2,14 +2,15 @@
 
 import type { CSSProperties } from "react";
 import { type HouseInput, type HouseState } from "@repo/validation/house-layout";
-import {
-  catchUpRowWords,
-  type CatchUpRow,
-  type WelcomeBackChip,
-} from "@repo/hooks/welcome-back";
+import { catchUpRowWords, type CatchUpRow } from "@repo/hooks/welcome-back";
 import { useWelcomeBackHouse } from "@repo/hooks/welcome-back-gate";
 import { house, motion } from "@repo/theme/tokens";
-import { JOIN_WORDS, WELCOME_BACK_WORDS } from "@repo/validation";
+import {
+  JOIN_WORDS,
+  WELCOME_BACK_WORDS,
+  type CameWithYou,
+} from "@repo/validation";
+import { ChapterMark } from "../../shell/chapter-mark";
 import { Button } from "../../ui/button";
 import { usePrefersReducedMotion } from "../../ui/reduced-motion";
 import { House } from "../house";
@@ -39,7 +40,8 @@ export function useLitHouse(
  * "Back after 41 days"): the phone's `welcome-back-screen.tsx` at desktop
  * size, in joining's frame. The chapter's eyebrow, "Welcome back, Jordan.",
  * the house in the chapter's colour with your room lighting last, then what
- * came with you as chips (`welcomeBackChips`) and Continue. The web asks no
+ * came with you as one sentence (`WELCOME_BACK_WORDS.cameWithYou`) and
+ * Continue. The web asks no
  * notifications question, as its join welcome never has.
  *
  * Away 30 days or more (`isLongAway`), it says how long and how many new
@@ -51,7 +53,7 @@ export function WelcomeBackScreen({
   chapter,
   name,
   houseInput,
-  chips,
+  cameWithYou,
   away,
   rows,
   accent,
@@ -67,7 +69,8 @@ export function WelcomeBackScreen({
   };
   name: string | null;
   houseInput: HouseInput | null;
-  chips: readonly WelcomeBackChip[];
+  /** What came with the member, said as one sentence over Continue. */
+  cameWithYou: readonly CameWithYou[];
   away: { days: number; newFaces: number } | null;
   rows: readonly CatchUpRow[];
   /** The chapter's palette (`chapterAccentVars`). */
@@ -79,12 +82,20 @@ export function WelcomeBackScreen({
 }) {
   const state = useLitHouse(houseInput, away !== null);
   const title = WELCOME_BACK_WORDS.title(name);
+  const came = WELCOME_BACK_WORDS.cameWithYou(cameWithYou);
   return (
     <JoinFrame
       label={title}
       accent={accent}
       heading={
         <JoinHeading
+          mark={
+            <ChapterMark
+              name={chapter.name}
+              branding={chapter.branding ?? null}
+              size="large"
+            />
+          }
           eyebrow={JOIN_WORDS.eyebrow(chapter.name, chapter.university)}
           title={title}
           line={
@@ -122,21 +133,10 @@ export function WelcomeBackScreen({
           </>
         ) : (
           <>
-            {chips.length > 0 ? (
-              <ul
-                aria-label={WELCOME_BACK_WORDS.cameWithYou}
-                className="fr:m-0 fr:flex fr:list-none fr:flex-wrap fr:justify-center fr:gap-2 fr:p-0"
-              >
-                {chips.map((chip) => (
-                  <li
-                    key={chip}
-                    data-chip={chip}
-                    className="fr:rounded-tile fr:border fr:border-line fr:bg-raised fr:px-3 fr:py-1.5 fr:text-meta fr:font-semibold fr:text-text-muted"
-                  >
-                    {WELCOME_BACK_WORDS.chip[chip]}
-                  </li>
-                ))}
-              </ul>
+            {came ? (
+              <p className="fr:m-0 fr:text-center fr:text-meta fr:text-text-muted">
+                {came}
+              </p>
             ) : null}
             <Button variant="main" pending={pending} onClick={onContinue}>
               {WELCOME_BACK_WORDS.next}

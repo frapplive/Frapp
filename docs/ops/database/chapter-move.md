@@ -55,7 +55,7 @@ Photos, documents and chat attachments live in Storage, which the database dump 
 node scripts/storage-backup-run.mjs move --from-prefix storage [--sample N] [--dry-run]
 ```
 
-`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` name the target; `BACKUP_S3_*` name the offsite bucket, as for a backup.
+`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` name the target; `BACKUP_S3_*` name the offsite bucket, as for a backup, and the `aws` CLI it calls needs them as `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_DEFAULT_REGION` (`auto` for R2), as `scripts/chapter-move-rehearsal.sh` sets them.
 
 - **It reads staging's offsite mirror, never staging's Storage.** It needs no staging credential and cannot change staging. What it copies is what the last **Nightly Backup** Storage run for staging wrote, so that run comes first and has to be green.
 - **It only adds.** A file already in the target with the mirror's size and etag is left alone, nothing is deleted, and a run that stopped is run again and carries on. So the files can be copied ahead of move day and topped up on the day: a file replaced on staging in between has another etag and is copied again. Where the two etags cannot be compared it copies again too, which costs a transfer and is never wrong.
@@ -88,43 +88,49 @@ Both end with the count check above, the stand-in production's own waitlist row 
 
 ## Running it for real
 
-Not run yet. Only the read-only half is a workflow: **Chapter move** ([`chapter-move.yml`](../../../.github/workflows/chapter-move.yml)), dispatched from `main`, whose one job, `plan`, waits for the owner's approval of the `production` environment. It dumps staging to the runner with three of staging's secrets handed to that one step from a file ([`run-with-env-file.sh`](../../../scripts/ci/run-with-env-file.sh)), so the rest of the job holds production's only, reads production through its session pooler ([`linked-db-url.mjs`](../../../scripts/ci/linked-db-url.mjs) checks the address `supabase link` resolved is production's, and psql gets the password as `PGPASSWORD`), and writes the plan and both projects' auth service versions to the run's summary. It holds no statement that writes. It was the first CI job to connect psql to a hosted database, so its first run also proves that route; that run has not happened yet (2026-12-18).
+Not run yet. Both halves are the **Chapter move** workflow ([`chapter-move.yml`](../../../.github/workflows/chapter-move.yml)), dispatched from `main`; every run waits for the owner's approval of the `production` environment.
 
-The move itself is the rehearsal's command, pointed at production, behind both of `db-restore.sh`'s fences:
+- **`plan`** (the default `action`) is read-only. It dumps staging to the runner with three of staging's secrets handed to that one step from a file ([`run-with-env-file.sh`](../../../scripts/ci/run-with-env-file.sh)), so the rest of the job holds production's only, reads production through its session pooler ([`link-db-url.sh`](../../../scripts/ci/link-db-url.sh): [`linked-db-url.mjs`](../../../scripts/ci/linked-db-url.mjs) checks the address `supabase link` resolved is production's, and psql gets the password as `PGPASSWORD`), and writes the plan and both projects' auth service versions to the run's summary. It was the first CI job to connect psql to a hosted database, so its first run also proves that route; that run has not happened yet (2026-12-18).
+- **`move`** needs `action: move` and `confirm` typed as `move staging into production`. In one job, each step stopping it on a failure: dump staging and keep the offsite destination ([`chapter-move-stage.sh`](../../../scripts/ci/chapter-move-stage.sh)); back production up to the offsite bucket, read back; plan again, refusing on any problem; load (`chapter-move-run.mjs move --force --private-data` with `DB_RESTORE_ALLOW_PRODUCTION=true`); copy the files (`storage-backup-run.mjs move --from-prefix storage` with `STORAGE_MOVE_ALLOW_PRODUCTION=true`); remove the App Review login the load copied from staging, with its App Review chapter, and seed production's own ([`app-review-seed.sh --remove-copied-login`](../../../scripts/ci/app-review-seed.sh), below).
+- **`files`** runs only the last two steps, copying the files and swapping the App Review login, with no dump, backup or load. It is the retry after a `move` whose files or seed step failed. Never use **Re-run failed jobs** on a `move` run: that runs the load again, over whatever members wrote since.
 
-```bash
-DB_RESTORE_ALLOW_PRODUCTION=true node scripts/chapter-move-run.mjs move \
-  --backup-dir <staging dump> --db-url <production database URL> --force --private-data
-```
-
-Then the files, into the same project:
-
-```bash
-STORAGE_MOVE_ALLOW_PRODUCTION=true node scripts/storage-backup-run.mjs move --from-prefix storage
-```
-
-Both run only on the owner's go that day: the load replaces production's data, and the files step writes every file staging holds into production's Storage. Before them:
+`move` runs only on the owner's go that day: the load replaces production's data, and the files step writes every file staging holds into production's Storage. Before it:
 
 - Production is deployed at the commit staging runs, so both have applied the same migrations. `plan` names the difference when they have not, and the load refuses.
 - The **Chapter move** workflow's `plan` has run against production and reports no problems. It is where a table or column that staging's auth service has and production's lacks shows. It does not see a difference in a column's type or an enum's labels ([What the load does](#what-the-load-does)), which is why it prints the two projects' auth versions beside the plan; a hosted project's auth version is Supabase's to set.
 - Merges are paused, so staging does not move ahead during the window.
-- Production has a fresh backup (the **Nightly Backup** workflow, dispatched). That backup is the way back.
+- `move` backs production up itself, first. That backup is the way back.
 - The staging dump is fresh and taken after members were told to stop using Frapp Staging, or what they write afterwards stays behind.
 - Staging's Storage mirror is fresh too: the **Nightly Backup** workflow's staging Storage job, dispatched after the same stop and green. A photo uploaded after that run has a row on production and no file.
+
+## Locking staging
+
+Once members are told to stop, one staging setting locks the old copy: `MOVED_TO_PRODUCTION` set to `true` in staging's Infisical, then a redeploy of staging's API (**Deploy staging**), because a running API only reads its settings at start. It is the order of the move evening: tell members, lock staging, then dispatch `move`.
+
+- **Frapp Staging** answers its launch check (`GET /v1/client-policy`) with `moved` and the store app's listing, so every build shows "Frapp has moved" full screen with Get Frapp as its one button. A build from before this notice still sends the member to the store app, under its own update screen's words, because `update_required` is set for every version.
+- **The staging web and the Frapp Staging desktop app** ask the same route on every page and show the same notice in place of every page, signed in or not. Its Open Frapp goes to the same page on production with its query, so a link sent before the move (an invite, a bid, a withdraw link, a form's QR code) still works there, and it links the production installers ([`app-moved.tsx`](../../../apps/web/frapp/root/app-moved.tsx)).
+- **Every scheduled job skips its tick** (`ReportedCron`), so no reminder, sweep or worker runs, and **no push is sent** (`ExpoPushProvider`). The sweeps that only delete data past its retention date keep running (`keepWhenMoved`), because staging still holds a full copy of members' and prospects' data.
+- **The database stops waking staging's API**: its address in `api_wake` is cleared at boot, so due reminders nobody claims no longer keep it running.
+- **The deploy walk, the API smoke and the emulator proof keep working**: the API still answers, and a store-identity test build talking to staging is never blocked.
+
+Production ignores the setting ([`movedToProduction`](../../../apps/api/src/domain/utils/deployment-environment.ts)), so a copied value can never lock the real app. To undo it, set it to `false` or delete it and redeploy staging's API. The API refuses no request while locked: an open tab that has not asked again yet can still write until it does, which is at the next return to the tab or within five minutes, so take the staging dump after that.
 
 ## The way back
 
 - **The load failed:** nothing to undo. It is one transaction.
-- **The files step failed part way:** run it again. What it copied stays, and nothing was removed.
+- **The files step failed part way:** dispatch **Chapter move** again with `action: files`. What it copied stays, and nothing was removed.
 - **The load finished and the result is wrong:** load production's own backup from just before, the same way and without the move's two flags: `db-restore.sh --data-only --force` with `DB_RESTORE_ALLOW_PRODUCTION=true` ([`db-rollback-playbook.md` § Restoring from an offsite dump](../db-rollback-playbook.md#restoring-from-an-offsite-dump)).
-- **Either way staging is untouched.** The move only reads it. Members keep using Frapp Staging until the move is called good.
+- **Either way staging's data is untouched.** The move only reads it. If the move is abandoned, unlock staging ([Locking staging](#locking-staging)) and members carry on there.
 
 ## What this does not cover
 
-Tracked on [#7334](https://github.com/frapplive/Frapp/issues/7334); as of 2026-12-18 only the read-only half of the first is built:
+Tracked on [#7334](https://github.com/frapplive/Frapp/issues/7334):
 
-- **A job that runs the move against production.** The **Chapter move** workflow has only the read-only `plan`. The move job belongs beside it, taking a fresh production backup first and running only behind the owner's approval that day.
-- **Staging after the move.** Its app keeps working on the old copy, so it needs a notice that Frapp moved, and its reminders and scheduled jobs switched off, or members hear everything twice.
-- **Saved Ask history.** It is sealed with staging's `AI_STORED_TEXT_KEY`. It opens on production only if staging's key entry is added to production's key list in Infisical.
-- **The App Review chapter**, which the load removes and `scripts/demo/seed-demo.mjs --reviewer` seeds again ([`demo-data.md`](../../guides/demo-data.md)).
-- **Stripe, Discord and Drive connections** a chapter made on staging: not yet checked.
+- **Saved Ask history.** It is sealed with staging's `AI_STORED_TEXT_KEY`, and the owner chose on 2026-12-18 not to add staging's key entry to production's key list, so it does not open on production: Ask history starts fresh there.
+- **Staging's App Review login.** The load brings staging's reviewer login, which has the App Review address but was made by hand, not by the seed, so the seed refuses it. The owner chose on 2026-12-18 to remove it and let production seed its own, so `move`'s last step first deletes that login and every chapter it is a member of (`seed-demo.mjs sql --copied-login`), then seeds. It refuses, deleting nothing, if the login is a member of any chapter not named exactly "App Review", or if anything outside those chapters still points at it. That chapter's files stay in Storage, unreferenced. Staging keeps its copy.
+- **Connections made on staging that the load copies but production can't use** (read from the code on 2026-12-18, not run). Each needs the owner, on the move evening or before:
+  - **Stripe.** `chapters.stripe_customer_id` and `subscription_id` are staging's test-mode ids, and production's keys are live, so no live webhook will ever change the chapter's `subscription_status` and the billing portal fails on the test customer. Harmless while dues are off for the beta; clear the ids before production bills anyone.
+  - **Google Drive folder sync.** `chapter_drive_connections` is copied, but the folder was shared with staging's Drive account, so production's sync marks it no access. Production's `GOOGLE_DRIVE_SERVICE_ACCOUNT` and `GOOGLE_DRIVE_PROOF_SECRET` have to be set ([`ENV_REFERENCE.md`](../../internal/environment/ENV_REFERENCE.md)), then officers share the folder with production's address. Single files shared only with staging's account (`chapter_drive_links`, proven) lose access the same way.
+  - **Production's own keys.** [`ENV_REFERENCE.md`](../../internal/environment/ENV_REFERENCE.md) records production's `AI_STORED_TEXT_KEY` and `CALENDAR_FEED_TOKEN_KEY` as not set: without the first, Ask history saves nothing new on production; without the second, a new calendar feed link fails. The Dev log channel's three `DEV_LOG_*` values are staging-only and the poster defaults to staging's API, so the channel goes quiet until they move to production.
+  - **Links already emailed.** A pending invite or rush bid points at staging's web address. Resend them from production.
+  - **Discord** keeps working as long as staging and production share one Discord application, as they did when last checked ([`integrations.md`](../../../spec/behavior/chat/integrations.md)); a separate production bot would need the server connected again.

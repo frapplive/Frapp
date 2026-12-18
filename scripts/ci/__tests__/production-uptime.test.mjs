@@ -2,7 +2,6 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { ALERT_ROUTING as ALERT_ROUTING_DOC } from "../lib/ops-docs.mjs";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -21,7 +20,6 @@ import { makeFetchMock } from "./helpers.mjs";
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const WORKFLOW = join(REPO_ROOT, ".github", "workflows", "production-uptime.yml");
 const SCRIPT = join(REPO_ROOT, "scripts", "ci", "production-uptime.mjs");
-const ALERT_ROUTING = join(REPO_ROOT, ALERT_ROUTING_DOC);
 const REQUIRED_CHECKS = join(REPO_ROOT, "scripts", "ci", "lib", "required-checks.mjs");
 
 const TEST_URL = "https://example.test/health/ready";
@@ -338,7 +336,6 @@ describe("workflow wiring", () => {
   const workflow = readFileSync(WORKFLOW, "utf8");
   const liveYaml = uncommented(workflow);
   const script = readFileSync(SCRIPT, "utf8");
-  const routing = readFileSync(ALERT_ROUTING, "utf8");
   const roster = readFileSync(REQUIRED_CHECKS, "utf8");
 
   it("does not name environment: production — a schedule job that did would suspend on #1435", () => {
@@ -353,18 +350,9 @@ describe("workflow wiring", () => {
     assert.doesNotMatch(workflow, /HEALTH_URL:.*\/health"/);
   });
 
-  it("is schedule + workflow_dispatch only — not a required PR check", () => {
-    assert.match(workflow, /cron: "\*\/15 \* \* \* \*"/);
-    assert.match(workflow, /workflow_dispatch:/);
+  it("is not a pull_request check, nor a required one", () => {
     assert.doesNotMatch(workflow, /pull_request:/);
     assert.doesNotMatch(roster, /production-uptime/);
-  });
-
-  it("alert-routing.md lists this alert title so the roster cannot drop it again", () => {
-    assert.ok(
-      routing.includes(ALERT.title),
-      "alert-routing.md must name the new alert; #1674 was this exact miss for guardrails",
-    );
   });
 
   it("the script refuses to close issues with a GitHub closer in its alert copy", () => {

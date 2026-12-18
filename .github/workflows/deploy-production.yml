@@ -639,6 +639,81 @@ jobs:
           DEPLOY_JOB: "Migrate, then ship Render + Vercel"
         run: node scripts/ci/desktop-production.mjs
 
+  # The App Review chapter (#8243): seeds it on production again when this
+  # run makes an iPhone store build, the build that goes to App Review, so the
+  # reviewer signs in to a fresh chapter. A run with no iPhone build leaves it
+  # alone, so a review in progress keeps the chapter it signed in to (the
+  # owner, 2026-12-17: "maybe this happens as part of prod deploy").
+  #
+  # Like `desktop`, it names `production` (it writes production's database
+  # and Storage) and needs only `validate`, so it waits at the reviewer gate
+  # with `deploy` and the same approval covers it. Give it no other `needs`:
+  # a job that reached the gate later would ask again. It reads this run's
+  # jobs instead (scripts/ci/app-review-seed-gate.mjs): the plan, then
+  # whether the store build has an iPhone job. It runs beside the build, so
+  # the chapter is fresh by the time the build reaches TestFlight.
+  #
+  # Red here never touches the ship; it means the chapter wasn't seeded, and
+  # the "App Review seed" workflow is the same script by hand.
+  app-review-seed:
+    name: Seed the App Review chapter if this run builds for the App Store
+    needs: validate
+    if: ${{ !inputs.dry_run_only && inputs.scope != 'migrations-only' && inputs.mobile_build != 'none' && inputs.mobile_build != 'android' }}
+    runs-on: ubuntu-latest
+    # `deployment: false`: the approval and the secrets, but no deployment
+    # record, which Console Health would read as the commit production runs.
+    # No `concurrency` group: a job held back by one would reach the gate
+    # after deploy and ask for a second approval. Don't dispatch App Review
+    # seed while this runs.
+    environment:
+      name: production
+      deployment: false
+    # The deploy job's limit (160 minutes), its queue, the plan, then the seed.
+    timeout-minutes: 230
+    permissions:
+      contents: read
+      # This run's jobs: the plan, and whether the store build has an iPhone job.
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: ./.github/actions/node-setup
+        with:
+          install: none
+
+      - name: Wait for the release plan
+        id: gate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          PLAN_JOB: "Decide the app release (OTA update or store build)"
+          MOBILE_JOB: "Build the live SHA for the stores (does not roll back a live ship)"
+          IOS_JOB: "Build the live SHA for the stores (does not roll back a live ship) / Build iOS on GitHub's runner, then upload it to TestFlight"
+        run: node scripts/ci/app-review-seed-gate.mjs
+
+      - name: Setup Supabase CLI
+        if: ${{ steps.gate.outputs.seed == 'true' }}
+        uses: ./.github/actions/supabase-cli
+
+      - name: Inject production secrets from Infisical
+        if: ${{ steps.gate.outputs.seed == 'true' }}
+        uses: ./.github/actions/infisical-secrets
+        with:
+          env-slug: "prod"
+          client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
+          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+
+      - name: Seed the App Review chapter
+        if: ${{ steps.gate.outputs.seed == 'true' }}
+        run: |
+          # The login comes from Infisical `prod` with the rest.
+          bash scripts/ci/app-review-seed.sh
+
   # Emails the owner when `desktop` fails, as `mobile-outcome` does for the
   # phone app (scripts/ci/mobile-release-alert.mjs, `production-desktop`).
   desktop-outcome:

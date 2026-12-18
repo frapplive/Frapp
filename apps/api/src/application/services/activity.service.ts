@@ -485,17 +485,6 @@ export interface ActivityTaskExtension {
   created_at: string;
 }
 
-/** The lists the Activity card picks from, as {@link ActivityService.cardSources} reads them. */
-export interface ActivityCardSources {
-  coming_up: ActivityEvent[];
-  cards: ActivityCard[];
-  task_confirmations: Pick<
-    ActivityTask,
-    'id' | 'completed_at' | 'created_at' | 'snoozed_until'
-  >[];
-  hours_approvals: ActivityHoursEntry[];
-}
-
 export interface ActivityView {
   needs_you: {
     /** Open tasks assigned to the caller, soonest due first. */
@@ -590,10 +579,6 @@ export interface ActivityView {
   unread_since: string | null;
 }
 
-/** The sections of the Archive's read (#5127), as `unavailable` names them. */
-export const ARCHIVE_SECTIONS = ['events', 'tasks', 'polls'] as const;
-export type ArchiveSection = (typeof ARCHIVE_SECTIONS)[number];
-
 /** `GET /v1/activity/now` (`spec/behavior/activity.md` § Now, #5777). */
 export interface ActivityNow {
   /**
@@ -603,27 +588,6 @@ export interface ActivityNow {
    * in to first, then the latest start.
    */
   events: ActivityEvent[];
-}
-
-/**
- * What the member has finished, apart from the Activity page that lists what
- * is still live (`spec/behavior/activity.md` § Archive, #5127).
- */
-export interface ActivityArchive {
-  /**
-   * Events that invited the caller whose check-in has closed, in the last 30
-   * days, newest first. `checked_in` says whether they checked in.
-   */
-  events: ActivityEvent[];
-  /**
-   * The caller's own tasks marked done, and the tasks they assigned that are
-   * confirmed, in the last 30 days, most recently done first.
-   */
-  tasks: ActivityTask[];
-  /** Closed polls the caller posted or voted in, most recently closed first. */
-  polls: ActivityPoll[];
-  /** Sections that could not be read this time and are served empty. */
-  unavailable: ArchiveSection[];
 }
 
 /** Rows each list carries. The count in `needs_you_count` is taken before it. */
@@ -664,14 +628,6 @@ const COMING_UP_LIMIT = 10;
 const MADE_EVENTS_SCAN_LIMIT = 200;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
-/** How far back the Archive's events and tasks reach (#5127). */
-const ARCHIVE_WINDOW_MS = 30 * DAY_MS;
-/**
- * Tasks each Archive read takes, newest made first, before the 25 most
- * recently done are kept: the database orders by when a task was made, not
- * when it was done.
- */
-const ARCHIVE_TASK_SCAN_LIMIT = 100;
 const WEEK_MS = 7 * DAY_MS;
 /**
  * How long an ended snooze still counts for `unread`: a row that came back
@@ -894,15 +850,6 @@ function pollRowsOf(
 }
 
 /**
- * When a closed poll stopped taking votes, for the Archive's newest-first
- * order: closed by hand, or its closing time; its posting as a last resort.
- */
-function pollClosedAtMs(poll: ActivityPoll): number {
-  const at = new Date(poll.closed_at ?? poll.closes_at ?? poll.created_at);
-  return Number.isNaN(at.getTime()) ? 0 : at.getTime();
-}
-
-/**
  * An event as an Activity row, with what it asks of this member. Progress is
  * set on the caller's own events (`withEventProgress`), and `unread` on
  * Coming up once the caller's reads are in (`withUnread`).
@@ -1078,7 +1025,7 @@ interface EventViewer {
  *   read, and never when the caller has blocked its author.
  * - **Events** come through `EventService.activityReads` (one call for every
  *   event list, #6061), narrowed with the viewer, so an event that leaves the
- *   member out contributes nothing. Now and the Archive read theirs through
+ *   member out contributes nothing. Now reads its own through
  *   `EventService.findByChapter`, by the same rule.
  * - **Links** are read by {@link ActivityLinkService}, under chat's channel
  *   list and the block list, as polls are.
@@ -1501,161 +1448,6 @@ export class ActivityService {
   }
 
   /**
-   * The four lists the card at the top of Activity picks from
-   * (`ActivityCardService`, #5464): Coming up, the chat cards waiting on the
-   * caller, and an officer's task confirmations and hours approvals, each as
-   * {@link getActivity} serves it, with the same snooze rule and caps. Only
-   * the readers those lists need run (#5483): no week, polls, links,
-   * reminders, Events you made, minutes, roster or progress, so the card no
-   * longer runs Activity's whole aggregation a second time on each open. One
-   * read is still wider than the card needs: an officer's confirmations come
-   * from `activity_task_reads`, which returns every task list Activity draws
-   * in one call (#7215).
-   *
-   * A list that fails is served empty, as `getActivity` serves a failed
-   * section; the card is an extra, so it never fails over one. `channels` and
-   * `permissions` are the caller's when the card has already read them, so a
-   * card request reads each once.
-   */
-  async cardSources(
-    chapterId: string,
-    userId: string,
-    enabledModules: EnabledModules,
-    options: {
-      now?: Date;
-      channels?: () => Promise<ChatChannelView[]>;
-      permissions?: Promise<string[]>;
-    } = {},
-  ): Promise<ActivityCardSources> {
-    const permissions = await (options.permissions ??
-      this.rbacService.getEffectivePermissions(chapterId, userId));
-    const on = (moduleKey: string) =>
-      isModuleEnabled(enabledModules, moduleKey);
-    const nowDate = options.now ?? new Date();
-    const now = nowDate.getTime();
-    const channels =
-      options.channels ??
-      (() => this.chatService.getChannels(chapterId, userId));
-
-    // Coming up's part of `getActivity`'s event read: the invited events from
-    // a day back (the check-in grace) to the end of its window.
-    let eventRead: Promise<ActivityEventReads> | null = null;
-    const eventReads = () =>
-      (eventRead ??= this.eventService.activityReads(chapterId, userId, {
-        invited: {
-          endsAfter: new Date(now - DAY_MS).toISOString(),
-          startsBefore: new Date(now + COMING_UP_WINDOW_MS).toISOString(),
-        },
-        made: null,
-        ended: null,
-      }));
-    const viewer = () =>
-      this.readViewer(chapterId, userId, () =>
-        eventReads().then((reads) => reads.alumni_role_id),
-      );
-
-    // Only the snoozes that still hold: no reminders, and no ended snoozes,
-    // which only the unread dots read.
-    const memberRead = this.readRepo.readMember(chapterId, userId, {
-      now: nowDate.toISOString(),
-      snoozesEndedAfter: nowDate.toISOString(),
-      reminderLimit: 0,
-    });
-    memberRead.catch(() => undefined);
-    const snoozesRead = this.readSnoozes(chapterId, memberRead, now);
-
-    const canManage = can(SystemPermissions.TASKS_MANAGE, permissions);
-    const [comingUp, cards, confirmations, approvals] = await Promise.all([
-      this.settle('coming_up', chapterId, () =>
-        on('events')
-          ? this.readComingUp(userId, now, viewer, eventReads)
-          : Promise.resolve([]),
-      ),
-      this.settle('cards', chapterId, () =>
-        this.readCards(
-          chapterId,
-          userId,
-          now,
-          () =>
-            Promise.all([
-              channels(),
-              this.chatBlocks.listBlockedUserIds(chapterId, userId),
-            ]).then(([list, blockedUserIds]) => ({
-              channels: list,
-              blockedUserIds,
-            })),
-          () =>
-            this.messageRepo.readActivityCards(chapterId, userId, {
-              limit: CARD_SCAN_LIMIT,
-              polls: false,
-              cards: true,
-            }),
-          defaultWeekStart(nowDate).getTime(),
-        ),
-      ),
-      // Waiting confirmations are an officer's alone (`activity_task_reads`
-      // reads them only for a `tasks:manage` holder).
-      this.settle('tasks', chapterId, () =>
-        on('tasks') && canManage
-          ? this.taskService
-              .activityLists(chapterId, userId, true, {
-                weekStart: defaultWeekStart(nowDate),
-                limit: LIST_LIMIT,
-                now: nowDate,
-              })
-              .then((lists) =>
-                lists.waiting.map((task) => ({
-                  id: task.id,
-                  completed_at: task.completed_at,
-                  created_at: task.created_at,
-                  snoozed_until: null,
-                })),
-              )
-          : Promise.resolve([]),
-      ),
-      this.settle('hours_approvals', chapterId, () =>
-        on('hours') && can(SystemPermissions.SERVICE_APPROVE, permissions)
-          ? this.readHoursApprovals(chapterId, userId)
-          : Promise.resolve([]),
-      ),
-    ]);
-
-    const snoozes = await snoozesRead;
-    const valueOf = <T>(result: Settled<T[]>): T[] =>
-      result.ok ? result.value : [];
-    const capped = <T extends { snoozed_until: string | null }>(
-      kind: ActivityItemKind,
-      rows: T[],
-      idOf: (row: T) => string,
-    ): T[] =>
-      awakeFirst(withSnooze(snoozes, () => kind, rows, idOf)).slice(
-        0,
-        LIST_LIMIT,
-      );
-
-    return {
-      coming_up: awakeFirst(
-        withSnooze(
-          snoozes,
-          () => 'event',
-          valueOf(comingUp),
-          (row) => row.id,
-        ),
-      ),
-      cards: awakeFirst(
-        withSnooze(
-          snoozes,
-          cardReadKind,
-          cards.ok ? cards.value.open : [],
-          (row) => row.message_id,
-        ),
-      ).slice(0, LIST_LIMIT),
-      task_confirmations: capped('task', valueOf(confirmations), (r) => r.id),
-      hours_approvals: capped('hours_entry', valueOf(approvals), (r) => r.id),
-    };
-  }
-
-  /**
    * Begins the caller's unread dots now, unless they already began. A client
    * that draws dots calls it when `unread_since` is null. Until then nothing
    * could have recorded the caller's opens, so every row they had already
@@ -2040,54 +1832,6 @@ export class ActivityService {
   }
 
   /**
-   * The Archive (`spec/behavior/activity.md` § Archive, #5127): what the
-   * member has finished, by the same rules the page uses to drop it. Its own
-   * read, made only when the member opens the Archive, so the page's read
-   * (made on every app open) carries none of it. Each section is read under
-   * its module's switch and rule for who may see it, and fails alone.
-   */
-  async getArchive(
-    chapterId: string,
-    userId: string,
-    enabledModules: EnabledModules,
-    options: { now?: Date } = {},
-  ): Promise<ActivityArchive> {
-    const on = (moduleKey: string) =>
-      isModuleEnabled(enabledModules, moduleKey);
-    const now = (options.now ?? new Date()).getTime();
-    const since = now - ARCHIVE_WINDOW_MS;
-    const [events, tasks, polls] = await Promise.all([
-      this.settle('archive_events', chapterId, () =>
-        on('events')
-          ? this.readArchivedEvents(chapterId, userId, now, since)
-          : Promise.resolve([]),
-      ),
-      this.settle('archive_tasks', chapterId, () =>
-        on('tasks')
-          ? this.readArchivedTasks(chapterId, userId, since)
-          : Promise.resolve([]),
-      ),
-      this.settle('archive_polls', chapterId, () =>
-        on('polls')
-          ? this.readArchivedPolls(chapterId, userId, now)
-          : Promise.resolve([]),
-      ),
-    ]);
-    const unavailable: ArchiveSection[] = [];
-    const valueOf = <T>(section: ArchiveSection, result: Settled<T[]>): T[] => {
-      if (result.ok) return result.value;
-      unavailable.push(section);
-      return [];
-    };
-    return {
-      events: valueOf('events', events),
-      tasks: valueOf('tasks', tasks),
-      polls: valueOf('polls', polls),
-      unavailable,
-    };
-  }
-
-  /**
    * What the event sections need to know about the caller: their roles,
    * whether they are an alumnus (as `RbacService.hasAlumniRole` decides it,
    * from the chapter's Alumni role), and when they joined.
@@ -2111,189 +1855,6 @@ export class ActivityService {
   }
 
   /**
-   * Events that invited the caller and are over: their check-in has closed
-   * (15 minutes after the end), the moment Coming up and Events you made let
-   * them go. Each meeting of a series is its own row, since each happened.
-   * Read as the caller, so an event that leaves them out is never here, and
-   * never one that started before they joined.
-   */
-  private async readArchivedEvents(
-    chapterId: string,
-    userId: string,
-    now: number,
-    since: number,
-  ): Promise<ActivityEvent[]> {
-    const [events, { roleIds, isAlumni, joinedAt }] = await Promise.all([
-      this.eventService.findByChapter(chapterId, userId, {
-        endsAfter: new Date(since).toISOString(),
-        startsBefore: new Date(now).toISOString(),
-      }),
-      this.readViewer(chapterId, userId, () =>
-        this.rbacService.getAlumniRoleId(chapterId),
-      ),
-    ]);
-    const kept = events
-      .map((event) => ({
-        event,
-        window: this.checkInWindowOf(event),
-        answer: attendanceFor(event, roleIds, userId),
-      }))
-      .filter(
-        ({ event, window, answer }) =>
-          answer.status !== 'not_invited' &&
-          // Nothing to have missed at one that takes no attendance (#6098).
-          eventTakesAttendance(event) &&
-          window !== null &&
-          window.closesAt <= now &&
-          // Not one from before they joined: it was never theirs, and with no
-          // Checked in it would read as one they missed.
-          (joinedAt === null ||
-            new Date(event.start_time).getTime() > joinedAt),
-      )
-      .sort(
-        (a, b) =>
-          new Date(b.event.start_time).getTime() -
-          new Date(a.event.start_time).getTime(),
-      )
-      .slice(0, LIST_LIMIT);
-    if (kept.length === 0) return [];
-    const attendance = await this.attendanceRepo.findByUserForEvents(
-      userId,
-      kept.map(({ event }) => event.id),
-    );
-    const attendanceOf = new Map(attendance.map((row) => [row.event_id, row]));
-    return kept.map(({ event, answer }) => {
-      const mine = attendanceOf.get(event.id);
-      const status = mine?.status;
-      return activityEventRow(event, {
-        attendance:
-          answer.status === 'required' && !(isAlumni && !answer.byRole)
-            ? 'required'
-            : 'optional',
-        checkInOpen: false,
-        needsCode: false,
-        checkedIn: status === 'PRESENT' || status === 'LATE',
-        checkedInAt:
-          status === 'PRESENT' || status === 'LATE'
-            ? (mine?.check_in_time ?? null)
-            : null,
-      });
-    });
-  }
-
-  /**
-   * The caller's own tasks marked done (confirmed or still waiting on an
-   * officer: their part is finished) and, while they hold `tasks:manage`,
-   * the tasks they assigned that are confirmed. A completion that waits on
-   * the caller's own confirm stays on the page, in To review. Most recently
-   * done first, of the 100 most recently made of each kind.
-   */
-  private async readArchivedTasks(
-    chapterId: string,
-    userId: string,
-    since: number,
-  ): Promise<ActivityTask[]> {
-    const permissions = await this.rbacService.getEffectivePermissions(
-      chapterId,
-      userId,
-    );
-    const completedSince = new Date(since).toISOString();
-    const none = Promise.resolve([] as TaskView[]);
-    const [own, assigned] = await Promise.all([
-      // Each read capped, newest made first, so a busy month never reads
-      // hundreds of rows to keep 25. The task's own columns only, as the
-      // page reads them (#5746).
-      this.taskService.listRows(chapterId, userId, false, {
-        status: TaskStatus.COMPLETED,
-        completedSince,
-        limit: ARCHIVE_TASK_SCAN_LIMIT,
-      }),
-      can(SystemPermissions.TASKS_MANAGE, permissions)
-        ? this.taskService.listRows(chapterId, userId, true, {
-            createdBy: userId,
-            status: TaskStatus.COMPLETED,
-            confirmed: true,
-            // Not by when it was done: one confirmed today that was done 40
-            // days ago leaves Tasks you assigned today, so it lands here.
-            limit: ARCHIVE_TASK_SCAN_LIMIT,
-          })
-        : none,
-    ]);
-    const byId = new Map<string, TaskView>();
-    for (const task of [...own, ...assigned]) {
-      byId.set(task.id, task);
-    }
-    // When it last finished: confirmed, or marked done.
-    const doneAt = (task: TaskView) =>
-      new Date(
-        latest(task.completed_at ?? task.created_at, task.confirmed_at),
-      ).getTime() || 0;
-    // Only the 25 kept get their groups read.
-    const finished = await this.taskService.withGroupSummaries(
-      chapterId,
-      [...byId.values()]
-        .sort((a, b) => doneAt(b) - doneAt(a))
-        .slice(0, LIST_LIMIT),
-    );
-    const names = await this.namesOf(
-      finished.flatMap((task) => [task.assignee_id, task.created_by]),
-    );
-    return finished.map((task) => activityTaskRow(task, names));
-  }
-
-  /**
-   * Closed polls the caller posted, and closed polls from other members they
-   * voted in, among the same cards the page scans (the chapter's 100 newest
-   * poll cards and the caller's own 100), under chat's channel list and
-   * block list as the page reads them. Most recently closed first.
-   */
-  private async readArchivedPolls(
-    chapterId: string,
-    userId: string,
-    now: number,
-  ): Promise<ActivityPoll[]> {
-    const nowDate = new Date(now);
-    const [channels, blockedUserIds, cards] = await Promise.all([
-      this.chatService.getChannels(chapterId, userId),
-      this.chatBlocks.listBlockedUserIds(chapterId, userId),
-      // The poll half only: the Archive lists no sign-ups or forms.
-      this.messageRepo.readActivityCards(chapterId, userId, {
-        limit: CARD_SCAN_LIMIT,
-        polls: true,
-        cards: false,
-      }),
-    ]);
-    const recent = cards.polls;
-    const own = cards.own_polls;
-    const channelById = new Map(
-      channels.map((channel) => [channel.id, channel]),
-    );
-    const blocked = new Set(blockedUserIds);
-    const closed = (message: ChatMessage) => {
-      const card = readPollCard(message);
-      return !!card && pollCardClosed(card, nowDate);
-    };
-    const mine = own.filter(
-      (message) => channelById.has(message.channel_id) && closed(message),
-    );
-    const others = othersPollsOf(recent, userId, channelById, blocked).filter(
-      closed,
-    );
-    const voted = new Set(
-      votesOn(cards.votes, [...mine, ...others]).map((row) => row.message_id),
-    );
-    return pollRowsOf(
-      [...mine, ...others.filter((message) => voted.has(message.id))],
-      channelById,
-      blocked,
-      voted,
-      nowDate,
-    )
-      .sort((a, b) => pollClosedAtMs(b) - pollClosedAtMs(a))
-      .slice(0, LIST_LIMIT);
-  }
-
-  /**
    * Run one section; a failure is logged and reported, never thrown.
    *
    * At `error` level: the member sees the section named in `unavailable`
@@ -2302,7 +1863,7 @@ export class ActivityService {
    * as a quiet gap on the page for as long as it stays broken (#4096).
    */
   private async settle<T>(
-    section: ActivitySection | 'week_events' | `archive_${ArchiveSection}`,
+    section: ActivitySection | 'week_events',
     chapterId: string,
     read: () => Promise<T>,
   ): Promise<Settled<T>> {

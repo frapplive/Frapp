@@ -14,7 +14,7 @@ import {
   useUpdateOnboarding,
   useUpdateUser,
   useYourRoomName,
-  yourRoomClass,
+  yourRoomClassLine,
   type YourRoomAccount,
 } from "@repo/hooks";
 import {
@@ -29,19 +29,27 @@ import {
 } from "@repo/validation";
 import { useLatestTrack } from "@/lib/use-latest-track";
 import { usePhotoChange } from "../../profile/photo-change";
-import { color, elevation, radius, size, space, text } from "../../theme";
+import {
+  color,
+  elevation,
+  opacity,
+  radius,
+  size,
+  space,
+  text,
+} from "../../theme";
 import { Button } from "../../ui/button";
 import { Checkbox } from "../../ui/checkbox";
 import { Face } from "../../ui/face";
 import { Field, TextField } from "../../ui/field";
-import { ErrorCard, Skeleton, SkeletonLine } from "../../ui/states";
+import { ErrorCard, Skeleton } from "../../ui/states";
 import { Symbol } from "../../ui/symbol";
 import { StepFrame } from "./step-frame";
 
 /**
  * Your room (`M-Join` 2; the "Jordan joining" lane of `O-Paths`, 3): the
- * room, lit, with a dashed circle to add a photo; where it is in the house;
- * and the member's real first and last name (#8209), filled in from the
+ * room, lit, with a dashed circle to add a photo, and the member's real
+ * first and last name (#8209), filled in from the
  * Apple or Google account when sign-in carried one (`realNameStart`). Web's
  * `your-room.tsx`, on the phone's own screen. Continue stays greyed until
  * both boxes hold a name (`realNameReady`) and confirms it (`PATCH
@@ -49,9 +57,13 @@ import { StepFrame } from "./step-frame";
  * a member back here with a locked name sees it read-only. The photo is
  * optional and saves on its own, as on Profile.
  *
- * The class is shown in the room's place, not typed: an invite carries none
- * and an officer sets it. The phone's board draws no class field, so the
- * line under the room says it.
+ * The room is plainly the member's own (Paul, 2026-12-18: "why is my
+ * profile so small and how do I know this is my room?"): the photo fills it
+ * at portrait size, the same circle as the dashed Add a photo, with a camera
+ * badge saying it changes it, and the name as typed and the class are
+ * written under it, outside the photo's button so a screen reader reads
+ * them, as on the web (`yourRoomClassLine`). The class is shown, not typed: an invite
+ * carries none and an officer sets it, and until then the room says so.
  *
  * Continue marks onboarding done when this is the last question
  * (`finishes`); on the phone Notifications is last, so it usually doesn't
@@ -93,7 +105,7 @@ export function YourRoom({
   const room = useYourRoomName(me, prefill, nicknames);
   const house = useHouse();
   const updateUser = useUpdateUser();
-  const className = yourRoomClass(house.data);
+  const classLine = yourRoomClassLine(house.data);
   const track = useLatestTrack();
   // Whether the member came with a photo, for the funnel's `photo`.
   const photoAtStart = useRef<boolean | null>(null);
@@ -116,7 +128,6 @@ export function YourRoom({
           <Skeleton label={JOIN_WORDS.roomTitle}>
             <View style={styles.holding}>
               <View style={styles.room} />
-              <SkeletonLine width="long" />
             </View>
           </Skeleton>
         )}
@@ -172,26 +183,46 @@ export function YourRoom({
         />
       }
     >
-      <View style={styles.place}>
+      <View style={styles.room}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={
             me.avatar_url ? JOIN_WORDS.changePhoto : JOIN_WORDS.addPhoto
           }
-          accessibilityState={{ disabled: photo.busy || leaving }}
+          accessibilityState={{
+            disabled: photo.busy || leaving,
+            busy: photo.busy,
+          }}
           disabled={photo.busy || leaving}
           onPress={() => photo.pick("library")}
-          style={styles.room}
+          style={photo.busy ? styles.inFlight : undefined}
         >
           {me.avatar_url ? (
-            <Face name={shown || null} src={me.avatar_url} size="large" />
+            <View>
+              <Face name={shown || null} src={me.avatar_url} size="portrait" />
+              <View
+                style={styles.badge}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                <Symbol name="camera" size="small" tint={color.onMainButton} />
+              </View>
+            </View>
           ) : (
             <View style={styles.empty}>
-              <Symbol name="camera" tint={color.textMuted} />
+              <Symbol name="camera" size="large" tint={color.textMuted} />
+              <Text style={styles.addPhoto}>{JOIN_WORDS.addPhoto}</Text>
             </View>
           )}
         </Pressable>
-        <Text style={styles.placeLine}>{JOIN_WORDS.roomPlace(className)}</Text>
+        <View style={styles.plate}>
+          {shown ? (
+            <Text numberOfLines={1} style={styles.name}>
+              {shown}
+            </Text>
+          ) : null}
+          {classLine ? <Text style={styles.placeLine}>{classLine}</Text> : null}
+        </View>
       </View>
       <Field label={REAL_NAME_COPY.firstLabel} error={lineFor("first")}>
         <TextField
@@ -247,12 +278,15 @@ export function YourRoom({
 
 const styles = StyleSheet.create({
   holding: { alignItems: "center", gap: space[3] },
-  place: { alignItems: "center", gap: space[3] },
   room: {
+    alignSelf: "center",
     width: size.qrCode,
-    height: size.qrCode,
+    minHeight: size.qrCode,
     alignItems: "center",
     justifyContent: "center",
+    gap: space[3],
+    paddingHorizontal: space[4],
+    paddingVertical: space[6],
     borderRadius: radius.sheet,
     borderWidth: 1,
     borderColor: color.houseLitEdge,
@@ -260,15 +294,33 @@ const styles = StyleSheet.create({
     ...elevation("roomGlow"),
   },
   empty: {
-    width: size.photo,
-    height: size.photo,
+    width: size.facePortrait,
+    height: size.facePortrait,
     alignItems: "center",
     justifyContent: "center",
+    gap: space[1],
     borderRadius: radius.full,
     borderWidth: 2,
     borderStyle: "dashed",
     borderColor: color.textMuted,
   },
+  addPhoto: { ...text("meta", "semibold"), color: color.textMuted },
+  inFlight: { opacity: opacity.inFlight },
+  badge: {
+    position: "absolute",
+    right: 0,
+    bottom: 0,
+    width: size.controlSmall,
+    height: size.controlSmall,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.full,
+    borderWidth: 2,
+    borderColor: color.houseLit,
+    backgroundColor: color.mainButton,
+  },
+  plate: { alignItems: "center", maxWidth: "100%" },
+  name: { ...text("title"), color: color.text },
   placeLine: { ...text("meta"), color: color.textMuted, textAlign: "center" },
   under: { ...text("meta"), color: color.textMuted },
   failed: { ...text("meta"), color: color.bad },

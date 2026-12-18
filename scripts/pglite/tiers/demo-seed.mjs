@@ -209,6 +209,43 @@ console.log("\n=== demo seed load (#2308) ===");
     const leftOwnerKept = await n(`select count(*)::int as n from point_transactions where user_id = '${inUse}'`);
     await db.exec(`delete from point_transactions where user_id = '${inUse}'; delete from users where id = '${inUse}';`);
 
+    // The chapter move copies staging's App Review login, made by hand and so unmarked,
+    // with its own "App Review" chapter; `sql --copied-login` removes both (#7334).
+    const COPIED_EMAIL = "copied-review@example.test";
+    const COPIED_AUTH_ID = "0a0a0a0a-0000-4000-8000-00000000a004";
+    const copiedChapter = "0a0a0a0a-0000-4000-8000-00000000c001";
+    const realChapter = "0a0a0a0a-0000-4000-8000-00000000c002";
+    const copiedSql = seedDemo.renderRemoveCopiedLoginSql({ namespace: seedDemo.REVIEWER_NAMESPACE, email: COPIED_EMAIL });
+    await db.exec(`insert into auth.users (id, email, raw_app_meta_data) values ('${COPIED_AUTH_ID}', '${COPIED_EMAIL}', '{}');`);
+    await db.exec(`insert into chapters (id, name, university) values ('${copiedChapter}', 'App Review', 'Test'), ('${realChapter}', 'Real Chapter', 'Test');`);
+    const copiedUser = (
+      await db.query(`insert into users (supabase_auth_id, email) values ('${COPIED_AUTH_ID}', '${COPIED_EMAIL}') returning id::text as id`)
+    ).rows[0].id;
+    const otherUser = (
+      await db.query(`insert into users (supabase_auth_id, email) values (gen_random_uuid(), 'other-member@example.test') returning id::text as id`)
+    ).rows[0].id;
+    await db.exec(`insert into members (user_id, chapter_id) values ('${copiedUser}', '${copiedChapter}'), ('${otherUser}', '${copiedChapter}'), ('${otherUser}', '${realChapter}');`);
+    const copiedState = async () => ({
+      auth: await n(`select count(*)::int as n from auth.users where id = '${COPIED_AUTH_ID}'`),
+      user: await n(`select count(*)::int as n from users where id = '${copiedUser}'`),
+      chapter: await n(`select count(*)::int as n from chapters where id = '${copiedChapter}'`),
+      real: await n(`select count(*)::int as n from members where chapter_id = '${realChapter}'`),
+      other: await n(`select count(*)::int as n from users where id = '${otherUser}'`),
+    });
+    // A membership in a chapter with any other name: refused, nothing deleted.
+    await db.exec(`insert into members (user_id, chapter_id) values ('${copiedUser}', '${realChapter}');`);
+    const refusedCopiedElsewhere = await refuses(copiedSql);
+    const afterCopiedRefusal = await copiedState();
+    await db.exec(`delete from members where user_id = '${copiedUser}' and chapter_id = '${realChapter}';`);
+    // The seed's own login is left alone.
+    const reviewerBeforeCopied = await snapshot(seedDemo.REVIEWER_NAMESPACE);
+    await db.exec(seedDemo.renderRemoveCopiedLoginSql({ namespace: seedDemo.REVIEWER_NAMESPACE, email: REVIEWER_EMAIL }));
+    const reviewerAfterCopied = await snapshot(seedDemo.REVIEWER_NAMESPACE);
+    await db.exec(copiedSql);
+    const afterCopied = await copiedState();
+    await db.exec(copiedSql); // nothing left to remove: a no-op
+    await db.exec(`delete from members where user_id = '${otherUser}'; delete from users where id = '${otherUser}'; delete from chapters where id = '${realChapter}';`);
+
     for (const namespace of namespaces) await db.exec(seedDemo.renderRemoveSql({ namespace }));
     const removed = await Promise.all(namespaces.map(snapshot));
 
@@ -237,6 +274,9 @@ console.log("\n=== demo seed load (#2308) ===");
       [adopted.loginAuthId === REVIEWER_AUTH_ID && shells === 1, `a chapterless row from an early sign-in is adopted (linked ${adopted.loginAuthId}, ${shells} row on the auth id)`],
       [refusedInUse && inUseKept === 1, "a row on the login's auth id that is a member of a chapter is refused, not taken over"],
       [refusedLeftOwner && leftOwnerKept === 1, "so is one with no membership but points in a chapter it has left"],
+      [refusedCopiedElsewhere && afterCopiedRefusal.auth === 1 && afterCopiedRefusal.chapter === 1 && afterCopiedRefusal.user === 1, "sql --copied-login refuses a login that is a member of a chapter not named App Review, and deletes nothing"],
+      [same(reviewerBeforeCopied, reviewerAfterCopied), "sql --copied-login leaves the seed's own marked login and chapter alone"],
+      [afterCopied.auth === 0 && afterCopied.user === 0 && afterCopied.chapter === 0 && afterCopied.real === 1 && afterCopied.other === 1, `sql --copied-login removes the unmarked login and its App Review chapter, and keeps the other member and their chapter (${JSON.stringify(afterCopied)})`],
       [removed.every((r) => r.chapters === 0 && r.members === 0 && r.users === 0 && r.documents === 0), "sql --remove clears both chapters and their people"],
     ];
     for (const [ok, name] of checks) {
@@ -255,6 +295,7 @@ console.log("\n=== demo seed load (#2308) ===");
     // Leave the schema as the migrations produced it, as every block here does.
     for (const namespace of namespaces) await db.exec(seedDemo.renderRemoveSql({ namespace })).catch(() => {});
     await db.exec(`delete from users where supabase_auth_id in ('${REVIEWER_AUTH_ID}', '${STRANGER_AUTH_ID}', '${OTHER_NS_AUTH_ID}');`).catch(() => {});
+    await db.exec(`delete from chapters where id::text like '0a0a0a0a-0000-4000-8000-00000000c00%'; delete from users where email in ('copied-review@example.test', 'other-member@example.test');`).catch(() => {});
     await db.exec("drop table if exists auth.users;");
   }
 }

@@ -11,7 +11,7 @@ import { corsOptionsFor } from './interface/http/cors.options';
 import {
   deploymentEnvironment,
   type DeploymentEnvironment,
-} from './interface/http/deployment-environment';
+} from '#domain/utils/deployment-environment';
 import { createProxyChainTripwire } from './interface/middleware/proxy-chain-tripwire.middleware';
 import { jsonCompression } from './interface/middleware/json-compression.middleware';
 import { bodyParserErrorMiddleware } from './interface/middleware/body-parser-errors.middleware';

@@ -58,20 +58,6 @@ describe('SupabaseFinancialTransactionRepository — tenant scope', () => {
     repo = new SupabaseFinancialTransactionRepository(harness.client);
   });
 
-  it('create writes the ledger row under the caller chapter', async () => {
-    const created = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.create({
-        id: '0b000000-0000-4000-8000-000000000052',
-        chapter_id: CHAPTER_B,
-        invoice_id: INVOICE_B,
-        amount: 1000,
-        type: 'REFUND',
-      }),
-    );
-
-    expect(created.chapter_id).toBe(CHAPTER_B);
-  });
-
   describe('deliberately unscoped surfaces', () => {
     it('findByInvoice filters by invoice id alone', async () => {
       await repo.findByInvoice(INVOICE_B);

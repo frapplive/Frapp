@@ -69,7 +69,6 @@ const STEP_KINDS: Readonly<Record<string, AskStepKind>> = {
   points_standings: "points",
   points_leaderboard: "points",
   my_standing: "points",
-  my_dues: "dues",
   my_hours: "hours",
   service_hours: "hours",
   find_backwork: "backwork",

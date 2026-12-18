@@ -8,7 +8,6 @@ import { AttendanceModule } from '../attendance/attendance.module';
 import { BackworkModule } from '../backwork/backwork.module';
 import { ChapterGroupModule } from '../chapter-group/chapter-group.module';
 import { EventModule } from '../event/event.module';
-import { FinancialInvoiceModule } from '../financial-invoice/financial-invoice.module';
 import { MemberModule } from '../member/member.module';
 import { PointsModule } from '../points/points.module';
 import { RbacModule } from '../rbac/rbac.module';
@@ -36,7 +35,6 @@ import { TaskModule } from '../task/task.module';
     PointsModule,
     ActivityModule,
     ServiceEntryModule,
-    FinancialInvoiceModule,
     BackworkModule,
     SearchModule,
   ],

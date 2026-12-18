@@ -73,7 +73,7 @@ export interface AiChapterSettingsView {
   ask: boolean;
   meeting_notes: boolean;
   chat_source: boolean;
-  /** Nudge cards on Activity. On unless the president turned them off. */
+  /** Judging a reason for more time on a task (the nudge cards went in #8258). On unless the president turned it off. */
   nudges: boolean;
   /** When a switch last changed, or null when none ever has. */
   updated_at: string | null;

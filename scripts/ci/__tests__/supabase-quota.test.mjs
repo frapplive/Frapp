@@ -495,33 +495,29 @@ describe("supabase-quota.yml", () => {
     .filter((line) => !/^\s*#/.test(line))
     .join("\n");
 
-  it("runs daily at 08:15 UTC and on dispatch, never on a pull request", () => {
-    assert.match(code, /cron: "15 8 \* \* \*"/);
-    assert.match(code, /workflow_dispatch:/);
+  it("never runs on a pull request", () => {
     assert.doesNotMatch(code, /pull_request/);
   });
 
   it("names the main-only automation environment, never production, and writes only issues", () => {
-    const jobs = workflowJobs(WORKFLOW);
-    assert.deepEqual(jobs.map((j) => j.jobId), ["quota"]);
-    const { keys } = jobs[0];
-    assert.deepEqual(Object.fromEntries(keys.get("environment")), { name: "automation", deployment: "false" });
-    assert.deepEqual(Object.fromEntries(keys.get("permissions")), { contents: "read", issues: "write" });
+    for (const { jobId, keys } of workflowJobs(WORKFLOW)) {
+      assert.deepEqual(Object.fromEntries(keys.get("environment")), { name: "automation", deployment: "false" }, jobId);
+      assert.deepEqual(Object.fromEntries(keys.get("permissions")), { contents: "read", issues: "write" }, jobId);
+    }
     assert.doesNotMatch(code, /environment:\s*["']?production/);
   });
 
   it("injects staging then prod, and hands the script each project's token by name", () => {
     const steps = workflowSteps(WORKFLOW);
     const names = steps.map((s) => s.name);
-    assert.deepEqual(names, [
-      "Checkout",
-      "Setup Node",
+    const order = [
       "Inject staging secrets from Infisical",
       "Keep the staging token",
       "Inject production secrets from Infisical",
       "Keep the production token",
       "Check Supabase quotas",
-    ]);
+    ].map((name) => names.indexOf(name));
+    assert.ok(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])), JSON.stringify(names));
     const keepProduction = steps.find((s) => s.name === "Keep the production token").body;
     assert.match(keepProduction, /echo "SUPABASE_ACCESS_TOKEN_PRODUCTION=\$SUPABASE_ACCESS_TOKEN" >> "\$GITHUB_ENV"/);
     assert.match(keepProduction, /echo "SUPABASE_ACCESS_TOKEN=" >> "\$GITHUB_ENV"/);

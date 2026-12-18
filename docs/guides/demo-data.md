@@ -124,8 +124,23 @@ for production is `prod`.
 
 ### Production (App Review)
 
-Writing this fictional chapter to `frapp-prod` is the owner's decision, and the
-steps below need production access that agent sessions do not have
+**The usual way is a workflow.** Deploy production seeds the chapter by itself
+on a run that makes an iPhone store build (its `app-review-seed` job, once
+the app plan says the iPhone build will run). The chapter move runs it too, after its load. At any other time, such as
+before a resubmission with no new build, run **Actions → App Review
+seed → Run workflow** on `main`. Either way the owner approves the `production`
+environment, and the run does every step below in order, ending with `verify`.
+Both read the login from Infisical `prod`'s `APP_REVIEW_EMAIL` and
+`APP_REVIEW_PASSWORD` ([`ENV_REFERENCE.md` § App Review login](../internal/environment/ENV_REFERENCE.md#app-review-login))
+and set the login's password to that value on every run, so it must match App
+Store Connect's. The run checks everything that can refuse (a login it didn't
+make, an account outside the chapter, a seed that doesn't fit production's
+schema) before it removes the old chapter, so a refusal leaves a chapter under
+review as it was.
+
+**By hand**, when the workflow can't run. Writing this fictional chapter to
+`frapp-prod` is the owner's decision, and the steps below need production
+access that agent sessions do not have
 ([#2309](https://github.com/pdcarlson/Frapp/issues/2309)). Set the login's two
 values first, keeping the password out of shell history, in a terminal you close
 when you are done: `setup-demo.sh` and the capture scripts read the same two
@@ -155,7 +170,9 @@ read -rs DEMO_PASSWORD && export DEMO_PASSWORD
 5. **Hand it over.** App Store Connect → App Review Information → Sign-In
    Required: the login's email and password.
 
-**Re-seed before every submission, the same day.** Events are dated relative to
+**Re-seed before every submission, the same day.** A store build's Deploy
+production run seeds when the build starts, so a submission on a later day
+needs the **App Review seed** workflow first. Events are dated relative to
 the day the seed runs, and the one with a check-in zone, the Chapter Meeting, is at
 19:00 UTC two days later, so `verify` fails 43 to 67 hours after a seed. App Review
 can take longer than that; the seed's last event is 12 days out. First tear the

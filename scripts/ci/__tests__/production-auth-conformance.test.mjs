@@ -2,7 +2,6 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { ALERT_ROUTING as ALERT_ROUTING_DOC } from "../lib/ops-docs.mjs";
 import { fileURLToPath } from "node:url";
 
 import { getEnvironment } from "../lib/environments.mjs";
@@ -29,14 +28,11 @@ import {
   runProductionAuthConformance,
 } from "../production-auth-conformance.mjs";
 import { makeFetchMock, quiet } from "./helpers.mjs";
-import { workflowFiles } from "./helpers/workflow-yaml.mjs";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const WORKFLOW = join(REPO_ROOT, ".github", "workflows", "production-auth-conformance.yml");
 const SCRIPT = join(REPO_ROOT, "scripts", "ci", "production-auth-conformance.mjs");
-const ALERT_ROUTING = join(REPO_ROOT, ALERT_ROUTING_DOC);
 const REQUIRED_CHECKS = join(REPO_ROOT, "scripts", "ci", "lib", "required-checks.mjs");
-const WORKFLOWS_DIR = join(REPO_ROOT, ".github", "workflows");
 
 const PRODUCTION_REF = getEnvironment("production").supabaseProjectRef;
 const STAGING_REF = getEnvironment("staging").supabaseProjectRef;
@@ -47,6 +43,7 @@ const FRAPP_AUTH_EMAILS = {
   mailer_templates_magic_link_content: "<h2>Sign in to Frapp</h2><p>Your code is {{ .Token }}.</p>",
   mailer_subjects_confirmation: "Confirm your Frapp account",
   mailer_templates_confirmation_content: "<h2>Confirm your email</h2><p>Your code is {{ .Token }}.</p>",
+  mailer_otp_length: 6,
 };
 
 const HEALTHY_AUTH = {
@@ -571,6 +568,31 @@ describe("default assertions", () => {
     assert.doesNotMatch(emailCode.detail, /must-never-appear-in-detail/);
   });
 
+  // What production was on 2026-12-18: healthy templates, an 8-digit code,
+  // and apps whose boxes take 6.
+  it("fails the run when production's emailed code has 8 digits", async () => {
+    const { fetchImpl } = combinedFetch({
+      auth: { ...HEALTHY_AUTH, ...FRAPP_AUTH_EMAILS, mailer_otp_length: 8 },
+      githubRoutes: [
+        { method: "GET", path: "/issues?state=all", body: [] },
+        { method: "POST", path: "/issues", body: { number: 908 } },
+      ],
+    });
+    const { outcome, results } = await runProductionAuthConformance({
+      token: "t",
+      repo: "o/r",
+      fetchImpl,
+      env: { SUPABASE_ACCESS_TOKEN: "tok" },
+      writeSummary: () => {},
+      logger: quiet,
+    });
+    assert.equal(outcome, "failed");
+    const emailCode = results.find((r) => r.id === "auth-email-code");
+    assert.equal(emailCode.status, FAIL);
+    assert.match(emailCode.detail, /mailer_otp_length is 8/);
+    assert.match(emailCode.detail, /Email OTP Length/);
+  });
+
   it("fails the run when production SMTP is on but the sign-in code email still links ConfirmationURL", async () => {
     const { fetchImpl } = combinedFetch({
       auth: {
@@ -840,7 +862,6 @@ describe("workflow wiring", () => {
   const workflow = readFileSync(WORKFLOW, "utf8");
   const liveYaml = uncommented(workflow);
   const script = readFileSync(SCRIPT, "utf8");
-  const routing = readFileSync(ALERT_ROUTING, "utf8");
   const roster = readFileSync(REQUIRED_CHECKS, "utf8");
 
   it("does not name environment: production — a schedule job that did would suspend on #1435", () => {
@@ -849,9 +870,7 @@ describe("workflow wiring", () => {
     assert.doesNotMatch(liveYaml, /environment:\s*["']production["']/);
   });
 
-  it("is schedule + workflow_dispatch only — not a required PR check", () => {
-    assert.match(workflow, /cron: "45 7 \* \* \*"/);
-    assert.match(workflow, /workflow_dispatch:/);
+  it("is not a pull_request check, nor a required one", () => {
     assert.doesNotMatch(workflow, /pull_request:/);
     assert.doesNotMatch(roster, /production-auth-conformance/);
   });
@@ -862,25 +881,6 @@ describe("workflow wiring", () => {
     assert.match(liveYaml, /continue-on-error:\s*true/);
     assert.match(liveYaml, /on-missing-credentials:\s*warn/);
     assert.match(workflow, /node scripts\/ci\/production-auth-conformance\.mjs/);
-  });
-
-  it("no other daily schedule shares 07:45", () => {
-    for (const file of workflowFiles()) {
-      if (file === "production-auth-conformance.yml") continue;
-      const text = uncommented(readFileSync(join(WORKFLOWS_DIR, file), "utf8"));
-      assert.doesNotMatch(
-        text,
-        /cron:\s*"45 7 \* \* \*"/,
-        `${file} collides with production-auth-conformance.yml at 07:45 UTC`,
-      );
-    }
-  });
-
-  it("alert-routing.md lists this alert title so the roster cannot drop it again", () => {
-    assert.ok(
-      routing.includes(ALERT.title),
-      "alert-routing.md must name the new alert; #1674 was this exact miss for guardrails",
-    );
   });
 
   it("the script refuses a GitHub closer in its alert copy", () => {

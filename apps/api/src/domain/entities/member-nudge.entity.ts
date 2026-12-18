@@ -1,7 +1,36 @@
-import type {
-  MemberNudgeDismissReason,
-  MemberNudgeKind,
-} from '@repo/validation';
+/**
+ * The rows of member nudges (#4781), whose feature was taken out (Paul,
+ * 2026-12-18: "get rid of nudges for now, keep it as an idea"; the epic
+ * #4777 holds it). The tables and their rows stay, so these types stay for
+ * `database.types.ts`, and the lists below are the ones the tables' checks
+ * hold and the retired routes' contract names
+ * (`MemberNudgeController`, `ActivityCardController`).
+ */
+
+/** Why a card exists. The same list as the `member_nudges.kind` check. */
+export const MEMBER_NUDGE_KINDS = [
+  'task_due_soon',
+  'task_overdue',
+  'task_sent_back',
+  'task_praise',
+  'event_soon',
+  'mention_unread',
+  'announcement_unread',
+  'signup_open',
+  'officer_queue',
+  'minutes_new',
+  'study_behind',
+] as const;
+export type MemberNudgeKind = (typeof MEMBER_NUDGE_KINDS)[number];
+
+/** How a member closed a card. `thanks` closed a praise card. */
+export const MEMBER_NUDGE_DISMISS_REASONS = [
+  'not_now',
+  'fewer',
+  'thanks',
+] as const;
+export type MemberNudgeDismissReason =
+  (typeof MEMBER_NUDGE_DISMISS_REASONS)[number];
 
 export type MemberNudgeStatus = 'showing' | 'dismissed' | 'done' | 'expired';
 
@@ -27,7 +56,7 @@ export interface MemberNudge {
   task_id: string | null;
   /**
    * What the card is about, for every kind: a task's or event's id, or a
-   * channel and its latest message (`member-nudge-items.ts`). A card is
+   * channel and its latest message. A card is
    * raised once per subject and kind.
    */
   subject_key: string;

@@ -10,8 +10,8 @@ import { SupabaseQueryError } from '../../infrastructure/supabase/supabase-query
 const CHAPTER_ID = 'ch-1';
 
 // Deterministic stand-in for WORKFLOWS_SEED, injected via ORG_WORKFLOWS_SEED.
-// We exercise the seed ⊕ override merge and the dues-grace rules only; the
-// real catalog lives in @repo/org-archetypes.
+// We exercise the seed ⊕ override merge only; the real catalog lives in
+// @repo/org-archetypes.
 const TEST_SEED = [
   {
     key: 'wf_dues_grace',
@@ -156,46 +156,6 @@ describe('ChapterWorkflowsService', () => {
         CHAPTER_ID,
         'wf_dues_grace',
       );
-    });
-  });
-
-  describe('getDuesGraceDays', () => {
-    it('returns 0 when wf_dues_grace is disabled for the chapter', async () => {
-      const service = await buildService(
-        makeConfigRepo({ enabled: false, threshold: 10 }),
-      );
-
-      await expect(service.getDuesGraceDays(CHAPTER_ID)).resolves.toBe(0);
-    });
-
-    it('returns the chapter workflow threshold when set', async () => {
-      const service = await buildService(
-        makeConfigRepo({ enabled: true, threshold: 10 }),
-      );
-
-      await expect(service.getDuesGraceDays(CHAPTER_ID)).resolves.toBe(10);
-    });
-
-    it('honors an explicit zero-day grace', async () => {
-      const service = await buildService(
-        makeConfigRepo({ enabled: true, threshold: 0 }),
-      );
-
-      await expect(service.getDuesGraceDays(CHAPTER_ID)).resolves.toBe(0);
-    });
-
-    it('falls back to the seed threshold when unconfigured', async () => {
-      const service = await buildService(makeConfigRepo(null));
-
-      await expect(service.getDuesGraceDays(CHAPTER_ID)).resolves.toBe(7);
-    });
-
-    it('clamps an absurd threshold instead of overflowing date arithmetic', async () => {
-      const service = await buildService(
-        makeConfigRepo({ enabled: true, threshold: 999_999_999_999 }),
-      );
-
-      await expect(service.getDuesGraceDays(CHAPTER_ID)).resolves.toBe(365);
     });
   });
 });

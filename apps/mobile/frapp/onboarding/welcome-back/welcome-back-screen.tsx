@@ -1,18 +1,19 @@
 import { StyleSheet, Text, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { type HouseInput, type HouseState } from "@repo/validation/house-layout";
-import {
-  catchUpRowWords,
-  type CatchUpRow,
-  type WelcomeBackChip,
-} from "@repo/hooks/welcome-back";
+import { catchUpRowWords, type CatchUpRow } from "@repo/hooks/welcome-back";
 import { useWelcomeBackHouse } from "@repo/hooks/welcome-back-gate";
-import { JOIN_WORDS, WELCOME_BACK_WORDS } from "@repo/validation";
+import {
+  JOIN_WORDS,
+  WELCOME_BACK_WORDS,
+  type CameWithYou,
+} from "@repo/validation";
 import { color, house, motion, radius, space, text } from "../../theme";
 import { Button } from "../../ui/button";
 import { useUi } from "../../ui/provider";
+import { ChapterMark } from "../../shell/chapter-mark";
 import { House } from "../house";
-import { JoinFrame, JoinHeading } from "../join/join-frame";
+import { JoinFrame, JoinHeading, PanelLine } from "../join/join-frame";
 
 /**
  * The house's two beats on Welcome back: the rooms light one by one, then
@@ -38,9 +39,10 @@ export function useLitHouse(
 /**
  * Welcome back, on the phone (Cutover 4.6, #6564; `M-Phone` 3,
  * `N-PhoneStates` "Back after 41 days"): web's `welcome-back-screen.tsx`.
- * The chapter's eyebrow, "Welcome back, Jordan.", and the house in the
- * chapter's colour, its rooms lighting and yours last with a ring. Then
- * what came with you, as chips (`welcomeBackChips`), and Continue.
+ * The chapter's mark over its eyebrow and "Welcome back, Jordan.", and the
+ * house in the chapter's colour filling the space between, its rooms
+ * lighting and yours last with a ring. Then what came with you, said as one
+ * sentence (`WELCOME_BACK_WORDS.cameWithYou`), and Continue.
  *
  * Away 30 days or more (`isLongAway`), it says how long and how many new
  * faces, the house rings them, and one card counts what was missed
@@ -51,7 +53,7 @@ export function WelcomeBackScreen({
   chapter,
   name,
   houseInput,
-  chips,
+  cameWithYou,
   away,
   rows,
   pending = false,
@@ -68,7 +70,8 @@ export function WelcomeBackScreen({
   name: string | null;
   /** The chapter's house, or null while it is read (or refused). */
   houseInput: HouseInput | null;
-  chips: readonly WelcomeBackChip[];
+  /** What came with the member, said as one sentence over Continue. */
+  cameWithYou: readonly CameWithYou[];
   /** Back after a long time: days away and the faces new since. */
   away: { days: number; newFaces: number } | null;
   /** The long-away card's rows; drawn only when `away` is set. */
@@ -80,11 +83,19 @@ export function WelcomeBackScreen({
 }) {
   const state = useLitHouse(houseInput, away !== null);
   const title = WELCOME_BACK_WORDS.title(name);
+  const came = WELCOME_BACK_WORDS.cameWithYou(cameWithYou);
   return (
     <JoinFrame
       label={title}
       heading={
         <JoinHeading
+          mark={
+            <ChapterMark
+              name={chapter.name}
+              branding={chapter.branding ?? null}
+              size="large"
+            />
+          }
           eyebrow={JOIN_WORDS.eyebrow(chapter.name, chapter.university)}
           title={title}
           line={
@@ -92,16 +103,22 @@ export function WelcomeBackScreen({
           }
         />
       }
-      house={(width) =>
+      house={(width, height) =>
         houseInput ? (
           <House
             input={houseInput}
             state={state}
             chapter={chapter}
-            width={width * 0.8}
+            width={width}
+            height={height}
           />
         ) : (
-          <House state="blueprint" chapter={chapter} width={width * 0.8} />
+          <House
+            state="blueprint"
+            chapter={chapter}
+            width={width}
+            height={height}
+          />
         )
       }
       panel={
@@ -135,20 +152,7 @@ export function WelcomeBackScreen({
           </>
         ) : (
           <>
-            {chips.length > 0 ? (
-              <View
-                accessibilityLabel={WELCOME_BACK_WORDS.cameWithYou}
-                style={styles.chips}
-              >
-                {chips.map((chip) => (
-                  <View key={chip} style={styles.chip} testID={`chip-${chip}`}>
-                    <Text style={styles.chipWords}>
-                      {WELCOME_BACK_WORDS.chip[chip]}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            ) : null}
+            {came ? <PanelLine>{came}</PanelLine> : null}
             <Button
               wide
               variant="main"
@@ -181,21 +185,6 @@ function MissedRow({ row }: { row: CatchUpRow }) {
 }
 
 const styles = StyleSheet.create({
-  chips: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    gap: space[2],
-  },
-  chip: {
-    paddingHorizontal: space[3],
-    paddingVertical: space[1.5],
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: color.line,
-    backgroundColor: color.raised,
-  },
-  chipWords: { ...text("meta", "semibold"), color: color.textMuted },
   card: {
     paddingHorizontal: space[3],
     paddingVertical: space[1],

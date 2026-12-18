@@ -1585,7 +1585,7 @@ describe('AskService', () => {
               ms: 1,
             },
             {
-              tool: 'my_dues',
+              tool: 'my_hours',
               outcome: 'failed',
               argBytes: 2,
               sources: 0,
@@ -1616,7 +1616,7 @@ describe('AskService', () => {
       const { service } = build({
         agentTools: [
           agentTool(),
-          agentTool({ name: 'my_dues' }),
+          agentTool({ name: 'my_hours' }),
           agentTool({ name: 'search_messages' }),
         ],
         loop: [
@@ -1736,7 +1736,7 @@ describe('AskService', () => {
 
       it('records what the turn did, with no text, and names it on the answer', async () => {
         const { service, trace } = build({
-          agentTools: [agentTool(), agentTool({ name: 'my_dues' })],
+          agentTools: [agentTool(), agentTool({ name: 'my_hours' })],
           loop: [{ type: 'end', outcome: outcome() }],
         });
         const { events, answer } = await run(service, {
@@ -1756,7 +1756,7 @@ describe('AskService', () => {
           promptVersion: ASK_AGENT_PROMPT_VERSION,
           isFollowUp: true,
           outcome: 'answered',
-          toolsOffered: ['roster', 'my_dues'],
+          toolsOffered: ['roster', 'my_hours'],
           sourcesRead: 1,
           citationsKept: 1,
           citationsDropped: 0,
@@ -1935,7 +1935,7 @@ describe('AskService', () => {
         asker: { display_name: 'Sam Ortiz', role_ids: [] },
         agentTools: [
           agentTool(),
-          agentTool({ name: 'my_dues', module: 'points' }),
+          agentTool({ name: 'my_hours', module: 'points' }),
           agentTool({ name: 'my_tasks', module: 'tasks' }),
           agentTool({ name: 'audit', permission: 'chapter:audit' }),
           agentTool({ name: 'pay', effect: 'propose' as never }),
@@ -1953,14 +1953,14 @@ describe('AskService', () => {
           {
             type: 'tool',
             call: 2,
-            name: 'my_dues',
-            reading: 'Reading your dues',
+            name: 'my_hours',
+            reading: 'Reading your hours',
             effect: 'read',
           },
           {
             type: 'read',
             call: 2,
-            name: 'my_dues',
+            name: 'my_hours',
             outcome: 'ok',
             sources: [],
           },
@@ -2008,7 +2008,7 @@ describe('AskService', () => {
       };
       expect(given.tools.map((offered) => offered.name)).toEqual([
         'roster',
-        'my_dues',
+        'my_hours',
       ]);
       expect(given.context).toEqual([
         expect.objectContaining({
@@ -2038,11 +2038,11 @@ describe('AskService', () => {
       ]);
       expect(events[3]).toEqual(
         expect.objectContaining({
-          reads: ['roster', 'my_dues'],
-          tool: 'my_dues',
-          label: 'Reading your dues',
+          reads: ['roster', 'my_hours'],
+          tool: 'my_hours',
+          label: 'Reading your hours',
           call: 2,
-          kind: 'dues',
+          kind: 'hours',
         }),
       );
       // How the read ended, by its number (#5427).
@@ -2050,8 +2050,8 @@ describe('AskService', () => {
         v: 1,
         type: 'step',
         call: 2,
-        tool: 'my_dues',
-        kind: 'dues',
+        tool: 'my_hours',
+        kind: 'hours',
         outcome: 'nothing',
         found: 0,
         names: [],

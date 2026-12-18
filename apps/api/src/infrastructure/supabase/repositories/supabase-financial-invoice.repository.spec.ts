@@ -73,52 +73,6 @@ describe('SupabaseFinancialInvoiceRepository — tenant scope', () => {
     expect(foreign).toBeNull();
   });
 
-  it('findByChapter returns only the caller chapter invoices', async () => {
-    const invoices = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.findByChapter(CHAPTER_B),
-    );
-
-    expect(invoices.map((i) => i.id)).toEqual([INVOICE_B]);
-  });
-
-  it('findByUser scopes a member billing history to the caller chapter', async () => {
-    const invoices = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.findByUser(USER_SHARED, CHAPTER_B),
-    );
-
-    expect(invoices.map((i) => i.id)).toEqual([INVOICE_B]);
-  });
-
-  it('findOverdue keeps the chapter predicate alongside the status and date filters', async () => {
-    const overdue = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.findOverdue(CHAPTER_B),
-    );
-
-    expect(overdue.map((i) => i.id)).toEqual([INVOICE_B]);
-  });
-
-  it('update leaves another chapter invoice untouched', async () => {
-    await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.update(INVOICE_B, CHAPTER_B, { status: 'PAID' }),
-    );
-
-    const rows = harness.rows('financial_invoices');
-    expect(rows.find((r) => r.id === INVOICE_B)?.status).toBe('PAID');
-    expect(rows.find((r) => r.id === INVOICE_A)?.status).toBe('OPEN');
-  });
-
-  it('setPaymentIntentIfOpen will not attach an intent to another chapter invoice', async () => {
-    const updated = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.setPaymentIntentIfOpen(INVOICE_A, CHAPTER_B, 'pi_123'),
-    );
-
-    expect(updated).toBeNull();
-    expect(
-      harness.rows('financial_invoices').find((r) => r.id === INVOICE_A)
-        ?.stripe_payment_intent_id,
-    ).toBeNull();
-  });
-
   it('applyPayment passes the chapter to the RPC', async () => {
     harness = createTenantHarness({
       tables: seed(),
@@ -143,27 +97,6 @@ describe('SupabaseFinancialInvoiceRepository — tenant scope', () => {
     });
   });
 
-  it('create issues the invoice under the caller chapter', async () => {
-    const created = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.create({
-        id: '0b000000-0000-4000-8000-000000000041',
-        chapter_id: CHAPTER_B,
-        user_id: USER_SHARED,
-        title: 'Spring dues',
-        amount: 20000,
-        status: 'OPEN',
-        due_date: '2026-06-01',
-      }),
-    );
-
-    expect(created.chapter_id).toBe(CHAPTER_B);
-    expect(
-      harness
-        .rows('financial_invoices')
-        .filter((r) => r.chapter_id === CHAPTER_A),
-    ).toHaveLength(1);
-  });
-
   describe('payment-attempt state (#3460)', () => {
     const invoiceA = () =>
       harness.rows('financial_invoices').find((r) => r.id === INVOICE_A)!;
@@ -180,24 +113,6 @@ describe('SupabaseFinancialInvoiceRepository — tenant scope', () => {
       });
       repo = new SupabaseFinancialInvoiceRepository(harness.client);
     };
-
-    it('setPaymentIntentIfOpen starts a new attempt and clears the last failure', async () => {
-      seedBoth({
-        stripe_payment_intent_id: 'pi_old',
-        last_payment_attempt_at: '2026-11-15T16:00:00.000Z',
-        last_payment_failed_at: '2026-11-15T16:01:00.000Z',
-        last_payment_failure_reason: 'Your card was declined.',
-      });
-
-      await repo.setPaymentIntentIfOpen(INVOICE_A, CHAPTER_A, 'pi_123');
-
-      expect(invoiceA().stripe_payment_intent_id).toBe('pi_123');
-      expect(invoiceA().last_payment_failed_at).toBeNull();
-      expect(invoiceA().last_payment_failure_reason).toBeNull();
-      expect(
-        Date.parse(String(invoiceA().last_payment_attempt_at)),
-      ).toBeGreaterThan(Date.parse('2026-11-15T16:00:00.000Z'));
-    });
 
     const withAttempt = (attemptAt: string | null) =>
       seedBoth({
@@ -286,89 +201,5 @@ describe('SupabaseFinancialInvoiceRepository — tenant scope', () => {
       expect(row).toBeNull();
       expect(invoiceA().last_payment_failed_at).toBeNull();
     });
-  });
-});
-
-describe('SupabaseFinancialInvoiceRepository — findByChapter across pages', () => {
-  it('reads every invoice past the server cap, newest first', async () => {
-    const harness = createTenantHarness({
-      tables: {
-        financial_invoices: pagedRows(
-          (n) => ({
-            user_id: USER_SHARED,
-            created_at: pagedAt(n),
-          }),
-          'descending',
-        ),
-      },
-      maxRows: 2,
-    });
-    const repo = new SupabaseFinancialInvoiceRepository(harness.client);
-
-    const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
-      repo.findByChapter(CHAPTER_A),
-    );
-
-    expect(rows.map((r) => r.id)).toEqual(pagedIds('descending'));
-  });
-});
-
-describe('SupabaseFinancialInvoiceRepository — member and overdue reads across pages', () => {
-  it("reads a member's whole billing history past the server cap, newest first", async () => {
-    const harness = createTenantHarness({
-      tables: {
-        financial_invoices: [
-          ...pagedRows(
-            (n) => ({
-              user_id: USER_SHARED,
-              created_at: pagedAt(n),
-            }),
-            'descending',
-          ),
-          // Another member's invoice in the same chapter stays out.
-          ...[inA, inB].map((inChapter, i) =>
-            inChapter({
-              id: `0${'ab'[i]}000000-0000-4000-8000-000000000041`,
-              user_id: '0d000000-0000-4000-8000-000000000041',
-              created_at: pagedAt(0),
-            }),
-          ),
-        ],
-      },
-      maxRows: 2,
-    });
-    const repo = new SupabaseFinancialInvoiceRepository(harness.client);
-
-    const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
-      repo.findByUser(USER_SHARED, CHAPTER_A),
-    );
-
-    expect(rows.map((r) => r.id)).toEqual(pagedIds('descending'));
-  });
-
-  it('reads every overdue invoice past the server cap, earliest due first', async () => {
-    // A dues run gives every member the same due date, so pairs tie on it
-    // and only the `id` tie-break orders them.
-    const harness = createTenantHarness({
-      tables: {
-        financial_invoices: pagedRows(
-          (n) => ({
-            user_id: USER_SHARED,
-            status: 'OPEN',
-            due_date: `2026-01-0${1 + Math.floor(n / 2)}`,
-            created_at: pagedAt(n),
-          }),
-          'ascending',
-        ),
-      },
-      maxRows: 2,
-    });
-    const repo = new SupabaseFinancialInvoiceRepository(harness.client);
-
-    const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
-      repo.findOverdue(CHAPTER_A),
-    );
-
-    expect(rows.map((r) => r.id)).toEqual(pagedIds('ascending'));
   });
 });

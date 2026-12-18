@@ -185,7 +185,7 @@ Three gates stand between Frapp's data and a model.
 Each governs a different thing.
 
 1. **The chapter has the feature on.**
-   The president switches each family separately: Ask, meeting notes, chat as a source, and nudges.
+   The president switches each family separately: Ask, meeting notes, chat as a source, and nudges (shown as "More time on tasks" since the nudge cards went, #8258: it now covers only [Asking for more time](#asking-for-more-time)).
    Each is on from the chapter's creation until the president turns it off (Paul, 2026-11-17, [#5294](https://github.com/pdcarlson/Frapp/issues/5294): "I would like more AI stuff on by default"; until then each was off until the president turned it on, except nudges, as below).
    With Ask on from the start, the chapter's records are indexed from the start; nothing a member wrote or asked is sent without their own yes (gate 2).
    _Changed 2026-11-17 by `pdcarlson` (Paul: "We should turn on nudges on activity by default"):_ nudges got their own switch, on by default. Until then a nudge stood behind Ask's switch, so a chapter whose president never turned Ask on got no cards. A nudge reads only the member's own tasks (including words others wrote on them: the description an officer gave it and the note an officer sent it back with) and counts of the chapter's earlier ones, never names, for that member, and still needs gate 2, so a member who hasn't said yes gets no card and nothing is sent for them.
@@ -195,7 +195,7 @@ Each governs a different thing.
    This gate governs what is the member's to share: their own use of AI, and their own messages.
    Since #4790 (Paul, 2026-11-13: "make it one of those screens", "it's not forced... it should be encouraged during the signup process") the member answers on one onboarding screen, not on a separate sheet at the first AI feature.
    _Changed in #5627 by `pdcarlson`, 2026-11-19 (Paul's pick):_ a member who joins a chapter meets it at their first use of AI (see "Where Meet Frapp AI appears" below); a founder's chapter setup keeps it as a step.
-   The screen says what Frapp Intelligence does in three short lines, names the companies it works with in one line that also says Continue confirms the member is 18 or older and turns it on (#5627: members may join at 17, `AI_MINIMUM_AGE`; Google Cloud's terms bar generative AI for people under 18, ADR-28), and links the privacy policy, which carries the kinds of data, what is kept, and what turning it off does ([`apps/landing/app/privacy/page.tsx`](../../apps/landing/app/privacy/page.tsx) § 4).
+   The screen says what Frapp Intelligence does in two short lines (three until the nudge line went with the nudge cards, #8258, 2026-12-18), names the companies it works with in one line that also says Continue confirms the member is 18 or older and turns it on (#5627: members may join at 17, `AI_MINIMUM_AGE`; Google Cloud's terms bar generative AI for people under 18, ADR-28), and links the privacy policy, which carries the kinds of data, what is kept, and what turning it off does ([`apps/landing/app/privacy/page.tsx`](../../apps/landing/app/privacy/page.tsx) § 4).
    A prominent **Continue** is the yes; a quiet underlined **Not now** is a no.
    Paul's rule for the words: say no more about the process than the member needs.
    - Adding a provider makes a new version, and every member is asked again.
@@ -1290,10 +1290,12 @@ So once a week Frapp compares the coming six weeks with the same six weeks a yea
 ## Asking for more time
 
 A member asking for more time on a task (#6096) has their reason judged by `tasks.extension-reason`: the task's title and the reason in, valid or invalid and a short note out, nothing else about the member.
-It is in the `nudges` family, so it stands behind the nudges switch (whose description in Settings says so) and the member's own yes, and the member's reason is one more thing that family sends besides their own tasks; with either off, or the call failing, the request goes to an officer, as it does when the reason is judged invalid.
+It is in the `nudges` family, so it stands behind the nudges switch ("More time on tasks" in Settings, whose line says so) and the member's own yes, and the member's reason is one more thing that family sends besides their own tasks; with either off, or the call failing, the request goes to an officer, as it does when the reason is judged invalid.
 A valid verdict approves at most one extension of a day; the rules are [`tasks.md` § Asking for more time](tasks.md#asking-for-more-time).
 
 ## Nudges
+
+> **Removed 2026-12-18 ([#8258](https://github.com/frapplive/Frapp/issues/8258); Paul: "get rid of nudges for now, keep it as an idea").** No card is drawn or written any more, and epic #4777 keeps the idea; the rest of this section is the design as it was built. The `/v1/nudges/*` and `/v1/activity/card*` routes stay only for store builds, answering no card. The words left on cards that were showing are still cleared: every showing card is closed and its words deleted hourly (`MemberNudgeRetentionService`), and answering No on the AI sheet deletes a member's AI-written cards at once.
 
 Half of an officer's job is nudging people, and a reminder alone ("Task due tomorrow") does not move anyone.
 So Frapp puts one short card on a member's Activity when something of theirs is worth a word: why it is worth doing now, and a small place to start.

@@ -184,11 +184,6 @@ export const FEATURE_EVENTS = {
     properties: ['surface', 'selected_count', 'is_revote'],
   },
 
-  // Dues
-  'invoice-created': { feature: 'dues', properties: [] },
-  'invoice-status-changed': { feature: 'dues', properties: ['status'] },
-  'invoice-payment-started': { feature: 'dues', properties: [] },
-
   // Points
   'points-adjusted': {
     feature: 'points',

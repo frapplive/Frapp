@@ -800,7 +800,8 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
       "assistant",
       "meeting notes",
       "transcription",
-      "nudges",
+      "more time",
+      "extension",
       "chat as a source",
     ],
     requires: "president",
@@ -1472,16 +1473,6 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
       page: "notifications",
       anchor: "chapter-alerts",
     },
-  },
-  {
-    // The Activity card's switch is phone only: web's Activity has no nudge card.
-    id: "nudges",
-    label: "Nudges on Activity",
-    area: "personal",
-    section: "Notifications",
-    home: { page: "notifications" },
-    keywords: ["nudges", "reminders", "activity card"],
-    phone: { screen: "/preferences", page: "notifications", anchor: "nudges" },
   },
   {
     id: "chat-density",

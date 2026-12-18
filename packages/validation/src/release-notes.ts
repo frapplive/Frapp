@@ -123,6 +123,19 @@ export function releaseNoteLineCount(note: ReleaseNote): number {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-12-18",
+    title: "New in this update",
+    changes: [
+      "Setting up your profile when you join shows your photo full size, with your name and class on it.",
+      "Sign in is redrawn: Apple and Google logos, no scrolling, and the keyboard never hides your email.",
+      "The chapter AI switch for tasks is now called More time on tasks, since that's all it covers.",
+    ],
+    web: [
+      "Backwork's Clean up list now shows named courses, so you can rename a course or delete its name.",
+      "The desktop app keeps its notification count and alerts current while it's closed to the tray or Dock.",
+    ],
+  },
+  {
     date: "2026-12-17",
     title: "New in this update",
     changes: [

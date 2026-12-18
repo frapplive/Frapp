@@ -20,6 +20,7 @@ import {
   checkAuthSignIn,
   checkAuthSmtp,
   AUTH_SMTP_SENDER_NAME,
+  AUTH_EMAIL_CODE_LENGTH,
   checkAuthEmailCode,
   leftoverSignetMailerSubjectKeys,
   SIGNET_PRODUCT_NAME,
@@ -400,6 +401,7 @@ const codeOnlyConfig = (overrides = {}) =>
     mailer_templates_magic_link_content: SIGN_IN_CODE_ONLY,
     mailer_subjects_confirmation: "Confirm your Frapp account",
     mailer_templates_confirmation_content: CONFIRMATION_CODE_ONLY,
+    mailer_otp_length: 6,
     smtp_pass: "must-never-appear-in-detail",
     ...overrides,
   });
@@ -606,6 +608,48 @@ test("a sign-in code email image whose alt or title says Signet fails; a style b
       }),
   });
   assert.equal(styled.status, PASS);
+});
+
+// Production sent 8-digit codes until 2026-12-18 while the apps' boxes took 6:
+// nobody could enter one, and the templates-only check stayed green.
+test("a code of any length but the apps' own fails, and names the dashboard setting", async () => {
+  for (const length of [8, 10, "6", null]) {
+    const result = await codeOnly({ mailer_otp_length: length });
+    assert.equal(result.status, FAIL, String(length));
+    assert.match(result.detail, /mailer_otp_length is /);
+    assert.match(result.detail, /Email OTP Length/);
+    assert.ok(!result.detail.includes("must-never-appear-in-detail"));
+  }
+});
+
+test("an auth config with no mailer_otp_length fails rather than passes", async () => {
+  const result = await checkAuthEmailCode({
+    accessToken: "t",
+    projectRef: "ref",
+    fetchImpl: async () =>
+      ok({
+        mailer_subjects_magic_link: "Sign in to Frapp",
+        mailer_templates_magic_link_content: SIGN_IN_CODE_ONLY,
+        mailer_subjects_confirmation: "Confirm your Frapp account",
+        mailer_templates_confirmation_content: CONFIRMATION_CODE_ONLY,
+      }),
+  });
+  assert.equal(result.status, FAIL);
+  assert.match(result.detail, /no mailer_otp_length field/);
+});
+
+test("the code's length has one value: the check's, the apps' boxes and the local stack's", () => {
+  const read = (path) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
+  const apps = /export const EMAIL_CODE_LENGTH = (\d+);/.exec(
+    read("packages/hooks/src/auth-error-copy.ts"),
+  );
+  assert.ok(apps, "EMAIL_CODE_LENGTH is no longer a literal in auth-error-copy.ts");
+  assert.equal(Number(apps[1]), AUTH_EMAIL_CODE_LENGTH);
+  const emailSection = /\[auth\.email\]\n([\s\S]*?)\n\[/.exec(read("supabase/config.toml"));
+  assert.ok(emailSection, "supabase/config.toml has no [auth.email] section");
+  const local = /^otp_length = (\d+)$/m.exec(emailSection[1]);
+  assert.ok(local, "[auth.email] in supabase/config.toml sets no otp_length");
+  assert.equal(Number(local[1]), AUTH_EMAIL_CODE_LENGTH);
 });
 
 test("hosted Magic Link subject (Supabase's default) fails", async () => {

@@ -85,7 +85,7 @@ export function WelcomeBackPage() {
       chapter={data.chapter}
       name={data.name}
       houseInput={data.houseInput}
-      chips={data.chips}
+      cameWithYou={data.cameWithYou}
       away={data.away}
       rows={data.rows}
       accent={style}

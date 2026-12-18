@@ -12,13 +12,12 @@ import { GALLERY_DEFAULT_SECTIONS } from "./gallery-defaults";
 import { GALLERY_FIELD_SECTIONS } from "./gallery-fields";
 import { PEOPLE } from "./gallery-kit";
 import { GALLERY_SECTIONS } from "./gallery-sections";
-import { Sheet, SheetIndex } from "./sheet/sheet";
 
 /**
  * The new Frapp's component gallery (cutover Stage 1.2, #6445): every web
  * component of the new tree in every state it has, in the window it will be
- * used in. Served at `/gallery`, since the flip (#6460) to any signed-in
- * member; #8191 closes it to members.
+ * used in. Served at `/gallery` on a development build only, never to a
+ * member (#8191, `app/(frapp)/(shell)/gallery/page.tsx`).
  *
  * Two widths, by the header's own view switch: the pane at the window's full
  * room (1440 is the boards' window), and the pane at 576 with a conversation
@@ -30,22 +29,11 @@ const SECTIONS = [
   ...GALLERY_FIELD_SECTIONS,
   ...GALLERY_SECTIONS.slice(10),
   ...GALLERY_DEFAULT_SECTIONS,
-  {
-    // Stage 3H's batch sheet (#7423): the screens no board draws, each
-    // opened whole at `?sheet=<screen>`.
-    name: "3H sheet",
-    body: <SheetIndex />,
-  },
 ];
 
 type Width = "full" | "beside";
 
-export function Gallery({ sheet }: { sheet?: string }) {
-  if (sheet !== undefined) return <Sheet screen={sheet} />;
-  return <Components />;
-}
-
-function Components() {
+export function Gallery() {
   const [width, setWidth] = useState<Width>("full");
   const [query, setQuery] = useState("");
   const wanted = query.trim().toLowerCase();
@@ -116,7 +104,9 @@ function Conversation() {
             <div key={line} className="fr:flex fr:items-start fr:gap-3">
               <Face name={person.name} size="medium" tint={person.tint} />
               <div className="fr:min-w-0">
-                <div className="fr:text-label fr:font-semibold">{person.name}</div>
+                <div className="fr:text-label fr:font-semibold">
+                  {person.name}
+                </div>
                 <div className="fr:text-body">{line}</div>
               </div>
             </div>

@@ -1,3 +1,6 @@
+/* eslint-disable @typescript-eslint/no-unused-vars -- The retired stubs keep
+   their parameters and bodies so the contract the phone builds in stores
+   were made against is unchanged; they read none of them. */
 import {
   Body,
   Controller,
@@ -15,11 +18,6 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { SystemPermissions } from '#domain/constants/permissions';
-import { ActivityLayoutService } from '../../application/services/activity-layout.service';
-import {
-  CurrentChapterId,
-  CurrentUser,
-} from '../decorators/current-user.decorator';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import {
   ActivityLayoutDto,
@@ -29,12 +27,21 @@ import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 
+/** Nothing saved: the app shows the default for the member's role. */
+const DEFAULT_LAYOUT: ActivityLayoutDto = {
+  card_order: [],
+  hidden_cards: [],
+  saved: false,
+};
+
 /**
- * How a member ordered and hid their Activity cards (#5520,
- * `spec/behavior/activity.md` § Cards), synced between phone and web.
- * Activity's own gate (`members:view`) is its gate, as on
- * `ActivityCardController`; no further permission, since every route acts on
- * the caller's own arrangement only.
+ * Kept only for the mobile builds already in the stores. A member's own
+ * order of their Activity cards (#5520) was the legacy Activity page's, and
+ * was taken out with it (Paul, 2026-12-18), so these routes keep nothing and
+ * always answer the default. The builds from 0.14.0 to 0.19.0 call them on
+ * Activity (`useActivityLayout`, `useSaveActivityLayout`,
+ * `useResetActivityLayout`); a 404 would fail the shipped-contract check.
+ * Delete them once production's minimum mobile version is above 0.19.0.
  */
 @ApiTags('Activity')
 @ApiBearerAuth()
@@ -42,52 +49,32 @@ import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 @RequirePermissions(SystemPermissions.MEMBERS_VIEW)
 @Controller('activity/layout')
 export class ActivityLayoutController {
-  constructor(private readonly layouts: ActivityLayoutService) {}
-
   @Get()
   @ApiOperation({
-    summary: "The caller's own order of their Activity cards",
-    description:
-      'Which cards the caller shows, in order, and which they hid, in this chapter. When they have never saved one, both lists are empty and `saved` is false: show the default for their role.',
+    summary: 'Deprecated: always the default (card layouts were taken out)',
+    deprecated: true,
   })
   @ApiOkResponse({ type: ActivityLayoutDto })
-  async get(
-    @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
-  ): Promise<ActivityLayoutDto> {
-    return this.layouts.get(chapterId, userId);
+  get(): ActivityLayoutDto {
+    return DEFAULT_LAYOUT;
   }
 
   @Put()
   @ApiOperation({
-    summary: "Save the order of the caller's Activity cards",
-    description:
-      'Replaces the whole arrangement: send both lists every time. A card may be named only once, in one list or the other. Any well-formed key is kept, including one this server does not know. Follows the caller to their other devices.',
+    summary: 'Deprecated: saves nothing (card layouts were taken out)',
+    deprecated: true,
   })
   @ApiOkResponse({ type: ActivityLayoutDto })
-  async save(
-    @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
-    @Body() dto: UpdateActivityLayoutDto,
-  ): Promise<ActivityLayoutDto> {
-    return this.layouts.save(chapterId, userId, {
-      card_order: dto.card_order,
-      hidden_cards: dto.hidden_cards,
-    });
+  save(@Body() _dto: UpdateActivityLayoutDto): ActivityLayoutDto {
+    return DEFAULT_LAYOUT;
   }
 
   @Delete()
   @HttpCode(204)
   @ApiOperation({
-    summary: "Put the caller's Activity cards back to the default",
-    description:
-      "Forgets the caller's saved order, so Activity shows the default for their role again. Answers 204 whether or not anything was saved.",
+    summary: 'Deprecated: does nothing (card layouts were taken out)',
+    deprecated: true,
   })
   @ApiNoContentResponse()
-  async reset(
-    @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
-  ): Promise<void> {
-    await this.layouts.reset(chapterId, userId);
-  }
+  reset(): void {}
 }

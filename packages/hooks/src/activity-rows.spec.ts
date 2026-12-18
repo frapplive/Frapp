@@ -8,7 +8,6 @@ import {
 } from "@repo/formatting";
 import {
   ACTIVITY_GLYPH_NAV,
-  activityArchiveGroups,
   activityBadgeIsAsk,
   channelLinkRows,
   activityGroups,
@@ -25,7 +24,6 @@ import {
   findActivityTaskRow,
   type Activity,
   type ChannelLink,
-  type ActivityArchive,
   type ActivityRow,
 } from "./activity-rows";
 import {
@@ -1205,26 +1203,11 @@ describe("faces and closing soon (#4402, item 4)", () => {
     expect(soonOf(61)).toBe("closes in 1 hour");
   });
 
-  it("leaves a poll further out, closed, or with no closing time as it was", () => {
+  it("leaves a poll further out, or with no closing time, as it was", () => {
     const soonOf = (overrides: Record<string, unknown>) =>
       rows(needsYou({ polls: [poll(overrides)] }))[0]!.soon;
     expect(soonOf({ closes_at: IN(24 * 60) })).toBeNull();
     expect(soonOf({ closes_at: null })).toBeNull();
-    // Closed by hand with time still on the clock: in the Archive, it
-    // says no countdown.
-    const archived = activityArchiveGroups(
-      {
-        events: [],
-        tasks: [],
-        polls: [poll({ is_closed: true, closes_at: IN(30) })],
-        unavailable: [],
-      } as unknown as ActivityArchive,
-      null,
-      NOW,
-    ).flatMap((group) => group.rows);
-    expect(archived).toHaveLength(1);
-    expect(archived[0]!.soon).toBeNull();
-    expect(archived[0]!.detail).toBe("#general");
   });
 
   it("says a timed task due within a day relatively; a bare date and overdue as before", () => {
@@ -1568,113 +1551,6 @@ describe("minutes (#5949)", () => {
       start_time: "2026-11-18T19:00:00",
       end_time: "2026-11-18T19:00:00",
     });
-  });
-});
-
-describe("activityArchiveGroups (#5127)", () => {
-  const NOW = new Date("2026-11-16T18:00:00.000Z");
-  const archive = (
-    overrides: Partial<Record<keyof ActivityArchive, unknown>> = {},
-  ) =>
-    ({
-      events: [],
-      tasks: [],
-      polls: [],
-      unavailable: [],
-      ...overrides,
-    }) as unknown as ActivityArchive;
-
-  it("draws Events, Tasks, then Polls, leaving out an empty one", () => {
-    const groups = activityArchiveGroups(
-      archive({
-        events: [event({ start_time: "2026-11-14T19:00:00.000Z" })],
-        polls: [poll({ is_closed: true })],
-      }),
-      "me",
-      NOW,
-    );
-    expect(groups.map((group) => group.label)).toEqual(["Events", "Polls"]);
-    expect(activityArchiveGroups(archive(), "me", NOW)).toEqual([]);
-  });
-
-  it("says Checked in on an event the member checked in to, and asks nothing of one they didn't", () => {
-    const [group] = activityArchiveGroups(
-      archive({
-        events: [
-          event({ id: "went", checked_in: true }),
-          event({ id: "missed", checked_in: false }),
-        ],
-      }),
-      "me",
-      NOW,
-    );
-    expect(group!.rows.map((row) => row.badge?.label ?? null)).toEqual([
-      "Checked in",
-      null,
-    ]);
-  });
-
-  it("names a task's state, and who it was for when the member assigned it", () => {
-    const [group] = activityArchiveGroups(
-      archive({
-        tasks: [
-          task({
-            id: "mine",
-            status: "COMPLETED",
-            stored_status: "COMPLETED",
-            point_reward: 5,
-            completed_at: "2026-11-15T00:00:00.000Z",
-          }),
-          task({
-            id: "assigned",
-            assignee_id: "sam",
-            assignee_name: "Sam",
-            created_by: "me",
-            status: "COMPLETED",
-            stored_status: "COMPLETED",
-            point_reward: 5,
-            completed_at: "2026-11-14T00:00:00.000Z",
-            confirmed_at: "2026-11-14T01:00:00.000Z",
-          }),
-        ],
-      }),
-      "me",
-      NOW,
-    );
-    expect(
-      group!.rows.map((row) => [row.title, row.detail, row.badge?.label]),
-    ).toEqual([
-      ["Book the venue", "from Olive", "Waiting on an officer"],
-      ["Book the venue", "Sam", "Confirmed"],
-    ]);
-    expect(group!.rows.every((row) => row.key.startsWith("archive:"))).toBe(
-      true,
-    );
-  });
-
-  it("marks a poll Closed, with the member's own leading with its glyph", () => {
-    const [group] = activityArchiveGroups(
-      archive({
-        polls: [
-          poll({ message_id: "theirs", is_closed: true, has_voted: true }),
-          poll({ message_id: "mine", sender_id: "me", is_closed: true }),
-        ],
-      }),
-      "me",
-      NOW,
-    );
-    expect(
-      group!.rows.map((row) => [row.badge?.label, row.faceId, row.progress]),
-    ).toEqual([
-      ["Closed", "officer", null],
-      ["Closed", null, null],
-    ]);
-  });
-
-  it("keeps a section that couldn't load, to say so", () => {
-    expect(
-      activityArchiveGroups(archive({ unavailable: ["tasks"] }), "me", NOW),
-    ).toEqual([{ id: "tasks", label: "Tasks", rows: [], unavailable: true }]);
   });
 });
 

@@ -94,7 +94,7 @@ describe("Chapter › Frapp Intelligence", () => {
       "Minutes from notes",
       "Questions and requests",
       "Include channel messages",
-      "Nudges on Activity",
+      "More time on tasks",
     ]);
     expect(switchFor("Minutes from notes")).toHaveAttribute(
       "aria-checked",
@@ -108,14 +108,14 @@ describe("Chapter › Frapp Intelligence", () => {
 
   it("saves a switch the moment it flips", async () => {
     render(<ChapterIntelligencePage />);
-    await userEvent.click(switchFor("Nudges on Activity"));
+    await userEvent.click(switchFor("More time on tasks"));
     expect(state.update).toHaveBeenCalledWith({ nudges: false });
   });
 
   it("says a failed save in a toast", async () => {
     state.update.mockRejectedValue(new TypeError("Failed to fetch"));
     render(<ChapterIntelligencePage />);
-    await userEvent.click(switchFor("Nudges on Activity"));
+    await userEvent.click(switchFor("More time on tasks"));
     expect(toast).toHaveBeenCalledWith({
       line: expect.stringMatching(/^Couldn't change the AI setting\. /),
     });

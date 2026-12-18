@@ -21,7 +21,8 @@ export type CaughtFailure = {
    * Stable, lowercase, hyphenated id of the catch (`poll-expiry-sweep-poll`).
    * It leads the Sentry fingerprint and the throttle key, and is the
    * `caught_at` tag, so a rename starts a new issue. A site shared by several
-   * callers adds the caller with a `:` (`scheduled-sweep-candidate-read:invoice`).
+   * callers adds the caller with a `:`
+   * (`scheduled-sweep-candidate-read:task-series`).
    */
   site: string;
   /**

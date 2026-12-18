@@ -4,7 +4,6 @@ import { SupabaseScheduledJobsRepository } from '../../infrastructure/supabase/r
 import { SCHEDULED_JOBS_REPOSITORY } from '#domain/repositories/scheduled-jobs.repository.interface';
 import { AttendanceModule } from '../attendance/attendance.module';
 import { NotificationModule } from '../notification/notification.module';
-import { ChapterConfigModule } from '../chapter-config/chapter-config.module';
 import { ChapterModule } from '../chapter/chapter.module';
 import { ReportRetentionModule } from '../report-retention/report-retention.module';
 import { PollModule } from '../poll/poll.module';
@@ -27,8 +26,7 @@ import { RbacModule } from '../rbac/rbac.module';
  *
  * Imports `AttendanceModule` to reuse `markAutoAbsent` rather than restate its
  * eligibility rules, `NotificationModule` for the preference- and
- * quiet-hours-aware fanout, `ChapterConfigModule` for the per-chapter dues
- * grace that defines "overdue", `ChapterModule` for `MEMBER_REPOSITORY`, used
+ * quiet-hours-aware fanout, `ChapterModule` for `MEMBER_REPOSITORY`, used
  * to confirm a task's assigner still belongs to the chapter, and
  * `ReportRetentionModule` for the generated-report reaper, `PollModule`
  * for the `system_audit` expiry announcement (#404), and `ChatModule` for
@@ -43,7 +41,6 @@ import { RbacModule } from '../rbac/rbac.module';
   imports: [
     AttendanceModule,
     NotificationModule,
-    ChapterConfigModule,
     ChapterModule,
     ReportRetentionModule,
     PollModule,

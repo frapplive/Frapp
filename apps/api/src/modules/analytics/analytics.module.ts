@@ -15,7 +15,7 @@ import {
   shutdownPosthogRuntime,
   type PosthogEnvironment,
 } from '../../infrastructure/analytics/posthog-runtime';
-import { deploymentEnvironment } from '../../interface/http/deployment-environment';
+import { deploymentEnvironment } from '#domain/utils/deployment-environment';
 import { AuthModule } from '../auth/auth.module';
 import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
 import { SupabaseChapterRepository } from '../../infrastructure/supabase/repositories/supabase-chapter.repository';

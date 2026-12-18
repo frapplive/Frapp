@@ -11,7 +11,7 @@ describe("Chapter › Frapp Intelligence's switches (3F9, #7451)", () => {
       "Minutes from notes",
       "Questions and requests",
       "Include channel messages",
-      "Nudges on Activity",
+      "More time on tasks",
     ]);
     expect(rows.map((row) => row.nested)).toEqual([false, false, true, false]);
     expect(rows[2]).toMatchObject({

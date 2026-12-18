@@ -5,6 +5,7 @@ import {
   BACKWORK_WORDS,
   backworkDetails,
   useBackworkCourseEdit,
+  useDeleteBackworkCourse,
   useDeleteBackworkResource,
   useDeleteDepartment,
   useDeleteProfessor,
@@ -34,7 +35,8 @@ import { toast } from "../../ui/toast";
 /**
  * The Backwork view's dialogs on web (3C12, #7304): Details, Delete, a
  * course's name and nicknames, and an admin's rename, merge and (from the
- * clean-up list, #7713) delete of a professor or a department. Each is the kit's short `Dialog`, as
+ * clean-up list, #7713) delete of a professor, a department or a course's
+ * name. Each is the kit's short `Dialog`, as
  * Resources' Rename and Delete are; the rules are today's
  * (`spec/behavior/backwork.md` § Course Names, § Taxonomy Admin).
  *
@@ -480,34 +482,54 @@ export function TaxonomyMergeDialog({
   );
 }
 
+/** What the clean-up list's Delete names: a course, department or professor. */
+export type DeleteTarget = {
+  entity: "course" | "department" | "professor";
+  id: string;
+  label: string;
+  /** How many of the library's files use it; a course's line says so. */
+  files: number;
+};
+
 /**
- * Delete a professor or a department no file uses (§ Taxonomy Admin), from
- * the clean-up list, which offers it only then. The server still refuses
- * one a draft uses, and its words are the toast.
+ * Delete from the clean-up list (§ Course Names, § Taxonomy Admin): a
+ * professor or a department no file uses, which the list offers only then
+ * (the server still refuses one a draft uses, and its words are the toast),
+ * or a course's name and nicknames, whose files keep their number.
  */
 export function TaxonomyDeleteDialog({
   target,
   hold,
   onClose,
 }: {
-  target: Omit<TaxonomyTarget, "current"> | null;
+  target: DeleteTarget | null;
   hold: string | null;
   onClose: () => void;
 }) {
   const deleteDepartment = useDeleteDepartment();
   const deleteProfessor = useDeleteProfessor();
-  const pending = deleteDepartment.isPending || deleteProfessor.isPending;
+  const deleteCourse = useDeleteBackworkCourse();
+  const pending =
+    deleteDepartment.isPending ||
+    deleteProfessor.isPending ||
+    deleteCourse.isPending;
   const remove = () => {
     if (!target || hold) return;
     const done = {
       onSuccess: () => {
-        toast({ line: BACKWORK_WORDS.deletedEntry(target.label) });
+        toast({
+          line:
+            target.entity === "course"
+              ? BACKWORK_WORDS.deletedCourseName(target.label)
+              : BACKWORK_WORDS.deletedEntry(target.label),
+        });
         onClose();
       },
       onError: (error: unknown) =>
         toast({ line: toastLine(BACKWORK_WORDS.cantDelete, errorCopy(error)) }),
     };
     if (target.entity === "department") deleteDepartment.mutate(target.id, done);
+    else if (target.entity === "course") deleteCourse.mutate(target.id, done);
     else deleteProfessor.mutate(target.id, done);
   };
   return (
@@ -515,7 +537,11 @@ export function TaxonomyDeleteDialog({
       open={target !== null}
       onOpenChange={(open) => (open ? undefined : onClose())}
       title={target ? BACKWORK_WORDS.deleteEntry(target.label) : ""}
-      line={BACKWORK_WORDS.deleteEntryLine}
+      line={
+        target?.entity === "course"
+          ? BACKWORK_WORDS.deleteCourseLine(target.label, target.files)
+          : BACKWORK_WORDS.deleteEntryLine
+      }
       actions={
         <>
           <Button size="small" onClick={onClose} disabled={pending}>

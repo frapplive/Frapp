@@ -5,10 +5,12 @@ import {
   Text,
   View,
 } from "react-native";
+import type { BrandMarkName } from "@repo/hooks";
 import { newThingLabel } from "@repo/validation";
 import { commitHaptic } from "@/lib/haptics";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { color, radius, size, space, text } from "../theme";
+import { BrandMark } from "./brand-marks";
 import type { ControlSize } from "./control-size";
 import { Glass } from "./glass";
 import { holdHoverWord, useHoverWord } from "./hover-word";
@@ -16,7 +18,13 @@ import { useAccent } from "./provider";
 import { Symbol, type SymbolName } from "./symbol";
 import { touchReach } from "./touch";
 
-type ButtonVariant = "main" | "quiet" | "danger" | "quietOn" | "quietDanger";
+type ButtonVariant =
+  | "main"
+  | "quiet"
+  | "danger"
+  | "quietOn"
+  | "quietDanger"
+  | "plain";
 
 export type ButtonProps = {
   /** The words: a verb and its thing ("Mark done", "New event"). */
@@ -33,6 +41,8 @@ export type ButtonProps = {
    *   (the Filter button with filters on).
    * - `quietDanger`: a quiet button in red words, for the press that throws
    *   work away beside the one that keeps it (Discard, R9bPhones).
+   * - `plain`: words with no edge, muted, for the quiet way on under a
+   *   stack of buttons (sign-in's Have a password?, web's the same).
    */
   variant?: ButtonVariant;
   /**
@@ -41,6 +51,11 @@ export type ButtonProps = {
    */
   size?: Extract<ControlSize, "base" | "large">;
   symbol?: SymbolName;
+  /**
+   * An outside account's mark before the words, in its owner's colours: the
+   * ways in's Continue with Apple and Continue with Google.
+   */
+  brand?: BrandMarkName;
   /** Shown after the words: how many filters are on. */
   count?: number;
   /** What a screen reader hears, when it is more than the words. */
@@ -71,6 +86,7 @@ const FILLED: Record<ButtonVariant, boolean> = {
   quiet: false,
   quietOn: false,
   quietDanger: false,
+  plain: false,
 };
 
 /**
@@ -88,6 +104,7 @@ export function Button({
   variant = "quiet",
   size: step = "large",
   symbol,
+  brand,
   count,
   accessibilityLabel,
   unmet = null,
@@ -110,6 +127,8 @@ export function Button({
         color.textFaint
     : variant === "quiet"
       ? color.text
+      : variant === "plain"
+        ? color.textMuted
       : variant === "quietDanger"
         ? color.bad
         : variant === "quietOn"
@@ -152,10 +171,13 @@ export function Button({
           styles.button,
           step === "base" && styles.buttonBase,
           !filled && styles.quiet,
+          variant === "plain" && styles.plain,
           held
             ? filled
               ? styles.filledHeld
-              : styles.quietHeld
+              : variant === "plain"
+                ? null
+                : styles.quietHeld
             : [
                 variant === "main" &&
                   (pressed ? styles.mainPressed : styles.main),
@@ -171,6 +193,7 @@ export function Button({
         ]}
       >
         {symbol ? <Symbol name={symbol} size="small" tint={ink} /> : null}
+        {brand ? <BrandMark name={brand} tint={ink} /> : null}
         <Text
           style={[
             step === "base" ? styles.labelBase : styles.label,
@@ -304,6 +327,7 @@ const styles = StyleSheet.create({
   dangerPressed: { backgroundColor: color.badPressed },
   quiet: { borderWidth: 1, borderColor: color.controlEdge },
   quietPressed: { backgroundColor: color.fillActive },
+  plain: { borderWidth: 0 },
   filledHeld: { backgroundColor: color.mainButtonOff },
   quietHeld: { borderColor: color.lineStrong },
   label: { ...text("body", "bold") },

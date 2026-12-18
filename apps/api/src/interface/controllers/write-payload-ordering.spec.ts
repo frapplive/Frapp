@@ -1,8 +1,6 @@
 import { EventController } from './event.controller';
-import { FinancialInvoiceController } from './financial-invoice.controller';
 import { BackworkController } from './backwork.controller';
 import type { EventService } from '../../application/services/event.service';
-import type { FinancialInvoiceService } from '../../application/services/financial-invoice.service';
 import type { BackworkService } from '../../application/services/backwork.service';
 import type { RbacService } from '../../application/services/rbac.service';
 import { EventChannelService } from '../../application/services/event-channel.service';
@@ -102,26 +100,6 @@ describe('Write payload ordering — server-decided keys survive a DTO collision
       USER_ID,
       { name: 'Renamed' },
       'series',
-    );
-  });
-
-  it('FinancialInvoiceController.create keeps the server chapter', async () => {
-    const create = jest.fn().mockResolvedValue({ id: 'inv-1' });
-    const controller = new FinancialInvoiceController(
-      { create } as unknown as FinancialInvoiceService,
-      {} as unknown as RbacService,
-    );
-
-    await controller.create(CHAPTER_ID, {
-      user_id: '33333333-3333-4333-8333-333333333333',
-      title: 'Fall 2026 Dues',
-      amount: 15000,
-      due_date: '2026-09-01',
-      chapter_id: HOSTILE_CHAPTER_ID,
-    } as never);
-
-    expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({ chapter_id: CHAPTER_ID }),
     );
   });
 

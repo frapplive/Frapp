@@ -99,6 +99,10 @@ These cause most of the iterations, so they come first.
   and main action. "Nothing stands out" is the failure.
 - **Big things are big.** A surface that scrolls, holds a growing list or shows a whole record is a
   pane, not a cramped dialog. The image viewer is bare and full size.
+- **A screen that fits never scrolls, and the keyboard never covers what is being typed.** A screen of a
+  picture, words and a few buttons sizes the picture to the height left and scrolls only when it truly
+  can't fit; a field sits in `KeyboardAvoidingArea` and decoration steps aside while the keyboard is up
+  (the onboarding frames, `join-frame.tsx`, do both). (12-18)
 
 ## 3. Lists and rows
 
@@ -216,6 +220,10 @@ These cause most of the iterations, so they come first.
   meaning never borrows another's icon (**lint** refuses an icon-set import elsewhere in the new tree).
 - **Simplicity to a degree.** A moment that matters (joining, a bid, the first day) gets real art,
   motion and care.
+- **The first screen is the brand's best moment, not a form:** the crest over the words, a house whose
+  lights come on, and only the ways in, with nothing a newcomer reads twice. A sign-in button for Apple
+  or Google carries that company's mark. (12-18)
+- **A list of things that came along is a sentence, not chips.** Chips read as buttons. (12-18)
 
 ## 8. Navigation and gestures
 

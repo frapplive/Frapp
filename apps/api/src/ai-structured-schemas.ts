@@ -20,8 +20,6 @@ import { TaskExtensionReasonOutputSchema } from './application/services/task-ext
 import { AgendaSuggestOutputSchema } from '#domain/utils/agenda-suggestions';
 import { BackworkFillOutputSchema } from '#domain/utils/backwork-fill';
 import { CatchUpOutputSchema } from '#domain/utils/chat-catch-up';
-import { NudgeLineSchema } from '#domain/utils/member-nudge-items';
-import { NudgeOutputSchema } from '#domain/utils/member-nudge';
 import { ReviewedMinutesSchema } from '#domain/utils/minutes-draft-review';
 import { MinutesNotesOutputSchema } from '#domain/utils/minutes-notes';
 import { toProviderSchema } from './infrastructure/ai/anthropic-language-model';
@@ -53,8 +51,6 @@ export const AI_STRUCTURED_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
   CatchUpOutputSchema,
   MeetingDraftOutputSchema,
   MinutesNotesOutputSchema,
-  NudgeLineSchema,
-  NudgeOutputSchema,
   ReviewedMinutesSchema,
   TaskExtensionReasonOutputSchema,
 };

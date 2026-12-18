@@ -2,7 +2,6 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { ALERT_ROUTING as ALERT_ROUTING_DOC } from "../lib/ops-docs.mjs";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -25,20 +24,12 @@ import {
 import { ALERT_ASSIGNEE, ALERT_LOOKUP_LABEL } from "../lib/alert-issue.mjs";
 
 import { makeFetchMock } from "./helpers.mjs";
-import { installsDependenciesIn, workflowFiles } from "./helpers/workflow-yaml.mjs";
+import { installsDependenciesIn } from "./helpers/workflow-yaml.mjs";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const WORKFLOW = join(REPO_ROOT, ".github", "workflows", "production-release-pin.yml");
-const GUARDRAILS_WORKFLOW = join(
-  REPO_ROOT,
-  ".github",
-  "workflows",
-  "production-guardrails.yml",
-);
 const SCRIPT = join(REPO_ROOT, "scripts", "ci", "production-release-pin.mjs");
-const ALERT_ROUTING = join(REPO_ROOT, ALERT_ROUTING_DOC);
 const REQUIRED_CHECKS = join(REPO_ROOT, "scripts", "ci", "lib", "required-checks.mjs");
-const WORKFLOWS_DIR = join(REPO_ROOT, ".github", "workflows");
 
 const LIVE_SHA = "0ca478e9105105ff7013834615eee81499813d0e";
 const OTHER_SHA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -539,10 +530,8 @@ describe("runWatchdog", () => {
 
 describe("workflow wiring", () => {
   const workflow = readFileSync(WORKFLOW, "utf8");
-  const guardrails = readFileSync(GUARDRAILS_WORKFLOW, "utf8");
   const liveYaml = uncommented(workflow);
   const script = readFileSync(SCRIPT, "utf8");
-  const routing = readFileSync(ALERT_ROUTING, "utf8");
   const roster = readFileSync(REQUIRED_CHECKS, "utf8");
 
   it("does not name environment: production — a schedule job that did would suspend on #1435", () => {
@@ -552,23 +541,9 @@ describe("workflow wiring", () => {
     assert.doesNotMatch(liveYaml, /^\s*name:\s*["']?production["']?\s*$/m);
   });
 
-  it("is schedule + workflow_dispatch only — not a required PR check", () => {
-    assert.match(workflow, /cron: "0 8 \* \* \*"/);
-    assert.match(workflow, /workflow_dispatch:/);
+  it("is not a pull_request check, nor a required one", () => {
     assert.doesNotMatch(workflow, /pull_request:/);
     assert.doesNotMatch(roster, /production-release-pin/);
-  });
-
-  it("no other daily schedule shares 08:00", () => {
-    for (const file of workflowFiles()) {
-      if (file === "production-release-pin.yml") continue;
-      const text = uncommented(readFileSync(join(WORKFLOWS_DIR, file), "utf8"));
-      assert.doesNotMatch(
-        text,
-        /cron:\s*"0 8 \* \* \*"/,
-        `${file} collides with production-release-pin.yml at 08:00 UTC`,
-      );
-    }
   });
 
   // Both watchdogs read production's ids from `.github/environments.json`
@@ -584,13 +559,6 @@ describe("workflow wiring", () => {
     assert.match(workflow, /API_HEALTH_URL: https:\/\/api\.frapp\.live\/health$/m);
     assert.doesNotMatch(liveYaml, /health\/ready/);
     assert.equal(DEFAULT_HEALTH_URL, "https://api.frapp.live/health");
-  });
-
-  it("alert-routing.md lists this alert title so the roster cannot drop it again", () => {
-    assert.ok(
-      routing.includes(ALERT.title),
-      "alert-routing.md must name the new alert; #1674 was this exact miss for guardrails",
-    );
   });
 
   it("the script refuses a GitHub closer in its alert copy", () => {

@@ -107,7 +107,6 @@ describe('ScheduledJobsService.sweepSilentRecordings', () => {
       { notifyUser } as never,
       {} as never,
       {} as never,
-      {} as never,
       { findByUserAndChapter } as never,
       {} as never,
       {} as never,

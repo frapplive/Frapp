@@ -163,9 +163,6 @@ describe('DTO constraint coverage (#849)', () => {
     ['AdjustPointsDto', 'amount', 'fine below the floor', -2_147_483_648],
     ['AdjustPointsDto', 'target_user_id', 'non-uuid target', 'not-a-uuid'],
     ['AdjustPointsDto', 'reason', 'unbounded reason', 'x'.repeat(501)],
-    ['CreateFinancialInvoiceDto', 'amount', 'unpayable amount', 100_000_000],
-    ['UpdateFinancialInvoiceDto', 'amount', 'unpayable amount', 100_000_000],
-    ['CreateFinancialInvoiceDto', 'title', 'oversized title', 'x'.repeat(256)],
     [
       'ListPointTransactionsQueryDto',
       'user_id',

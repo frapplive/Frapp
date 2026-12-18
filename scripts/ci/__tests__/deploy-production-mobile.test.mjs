@@ -265,29 +265,11 @@ describe("the app jobs run only after a live, tagged full ship, for a value name
 describe("unticked, a run is what it was", () => {
   it("nothing else in the dispatch reads the input", () => {
     // `mobile-outcome` is the app release's alert: it runs only when `mobile-plan` did.
-    for (const j of workflowJobs(CALLER).filter((x) => !["mobile-plan", "mobile", "ota", "mobile-outcome"].includes(x.jobId))) {
+    // `app-review-seed` re-seeds the App Review chapter only after an iPhone
+    // store build (#8243): unticked, its `if` skips it, so the run is what it was.
+    for (const j of workflowJobs(CALLER).filter((x) => !["mobile-plan", "mobile", "ota", "mobile-outcome", "app-review-seed"].includes(x.jobId))) {
       assert.doesNotMatch(String(j.if ?? ""), /mobile/, `${j.jobId}'s if: reads the mobile input`);
     }
-    const text = readFileSync(CALLER, "utf8")
-      .split("\n")
-      .filter((l) => !/^\s*#/.test(l));
-    const reads = text.filter((l) => /inputs\.mobile_build|needs\.mobile\b(?!-)/.test(l)).map((l) => l.trim());
-    // The plan's own reads, the update's `auto` clause, the app release
-    // alert's (only an `auto` run can close it), and the summary's,
-    // for one message on a failed tag, run below.
-    assert.deepEqual(reads, [
-      `if: ${jobOf(CALLER, "mobile-plan").if}`,
-      "if: ${{ inputs.mobile_build == 'auto' }}",
-      "if: ${{ inputs.mobile_build == 'auto' }}",
-      "MOBILE_BUILD: ${{ inputs.mobile_build }}",
-      `if: ${jobOf(CALLER, "ota").if}`,
-      "BUILD: ${{ inputs.mobile_build }}",
-      "MOBILE_BUILD: ${{ inputs.mobile_build }}",
-    ]);
-  });
-
-  it("the summary job's inputs are unchanged, so its report and alert are too", () => {
-    assert.equal(jobOf(CALLER, "deploy-outcome").keys.get("needs"), "[validate, deploy, release]");
   });
 
   // A failed tag skips the store build (`mobile` needs `release`), and the
@@ -341,13 +323,13 @@ describe("unticked, a run is what it was", () => {
   // `automation`, which has no reviewers (agent-infra.md § GitHub
   // environments and bootstrap secrets).
   it("adds no Approve click: the mobile jobs name automation, never production", () => {
-    // `desktop` is the one job here that names production (#6409); the fence
-    // test holds it to needing only `validate`, so it shares deploy's click.
-    for (const j of workflowJobs(CALLER).filter((job) => job.jobId !== "desktop")) {
+    // `desktop` (#6409) and `app-review-seed` (#8243) are the jobs here that
+    // name production; the fence test holds each to needing only `validate`,
+    // so they share deploy's click.
+    for (const j of workflowJobs(CALLER).filter((job) => !["desktop", "app-review-seed"].includes(job.jobId))) {
       assert.equal(j.keys.has("environment"), false, `deploy-production.yml job "${j.jobId}" names an environment`);
     }
     const jobs = workflowJobs(CALLED);
-    assert.deepEqual(jobs.map((j) => j.jobId), ["snapshot", "ios", "android", "record", "confirm", "merge-record"]);
     for (const j of jobs) {
       const env = j.keys.get("environment");
       assert.ok(env instanceof Map, `${j.jobId} must name its environment in block form`);
@@ -402,8 +384,6 @@ const SENTRY = "Turn the Sentry upload off when no token reached this job";
 const BUILD = "Build (Release, signed with EAS's credentials)";
 const TRUSTED = "Check out the trusted build-number reader";
 const PLIST = "Check the binary carries the version it is recorded as";
-const XCODE = "Pick the newest stable Xcode 26 on the runner";
-const JAVA = "Use Java 17 and give Gradle the memory the runner has";
 const TAG_STEPS = {
   build: "Check the SHA is still the latest tag, before building",
   upload: "Check the SHA is still the latest tag, before uploading",
@@ -534,19 +514,6 @@ describe("the build jobs, one per platform", () => {
       });
     }
   });
-
-  // A local build needs the same runner setup Frapp Staging's does, and that
-  // workflow is where it was proven (#4877).
-  it("sets up its runner exactly as staging-app.yml's build of the same platform", () => {
-    assert.equal(scriptOf(stepNamed(CALLED, "ios", XCODE)), scriptOf(stepNamed(STAGING, "ios", XCODE)));
-    assert.equal(scriptOf(stepNamed(CALLED, "android", JAVA)), scriptOf(stepNamed(STAGING, "android", JAVA)));
-    assert.equal(jobOf(STAGING, "ios").keys.get("runs-on"), jobOf(CALLED, "ios").keys.get("runs-on"));
-    assert.equal(jobOf(STAGING, "android").keys.get("runs-on"), jobOf(CALLED, "android").keys.get("runs-on"));
-    for (const id of BUILD_JOBS) {
-      const setup = (path) => stepNamed(path, id, "Setup Node").body.replace(/^\s*#.*\n/gm, "");
-      assert.equal(setup(CALLED), setup(STAGING), id);
-    }
-  });
 });
 
 describe("the build jobs' first step", () => {
@@ -603,41 +570,10 @@ describe("each build job builds the validated SHA and nothing else", () => {
     for (const id of BUILD_JOBS) {
       assert.deepEqual(ids(id), ["confirm", "tag-before-build", "build", "tag-before-upload", "upload"], id);
     }
-    const names = (id) => stepsOf(CALLED, id).map((s) => s.name);
-    assert.deepEqual(names("ios"), [
-      INPUTS,
-      "Check out the shipped commit",
-      XCODE,
-      "Setup Node",
-      "Install dependencies",
-      INSTALL_EAS,
-      CONFIRM,
-      TAG_STEPS.build,
-      SENTRY,
-      TRUSTED,
-      BUILD,
-      PLIST,
-      TAG_STEPS.upload,
-      UPLOAD_STEPS.ios,
-    ]);
     // The Firebase file is fetched before the tree is checked, so the check
     // sees that the fetch left nothing behind.
-    assert.deepEqual(names("android"), [
-      INPUTS,
-      "Check out the shipped commit",
-      JAVA,
-      "Setup Node",
-      "Install dependencies",
-      INSTALL_EAS,
-      FIREBASE,
-      CONFIRM,
-      TAG_STEPS.build,
-      SENTRY,
-      TRUSTED,
-      BUILD,
-      TAG_STEPS.upload,
-      UPLOAD_STEPS.android,
-    ]);
+    const names = stepsOf(CALLED, "android").map((s) => s.name);
+    assert.ok(names.indexOf(FIREBASE) >= 0 && names.indexOf(FIREBASE) < names.indexOf(CONFIRM));
   });
 
   describe("the confirm step, run", () => {

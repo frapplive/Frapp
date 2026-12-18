@@ -28,7 +28,6 @@ import type { ActivityGiven } from '../../application/services/activity-given.se
 import { ActivityLinkService } from '../../application/services/activity-link.service';
 import type { ChannelLink } from '../../application/services/activity-link.service';
 import type {
-  ActivityArchive,
   ActivityNow,
   ActivityView,
 } from '../../application/services/activity.service';
@@ -112,7 +111,7 @@ export class ActivityController {
   @ApiOperation({
     summary: 'Get what needs the caller and what they made',
     description:
-      'The Activity page’s read (`spec/behavior/activity.md`). `week`: how much of the caller’s week is done, by kind, counted from `week_start`; a `week_start` more than eight days back or a day ahead is not refused but ignored, and `week.start` says which week was counted. `needs_you`: the caller’s open tasks, finished tasks they can confirm, service entries they can approve, open polls they can read and haven’t voted on, and open sign-up sheets, headcounts and forms from others that they haven’t answered (`cards`). `coming_up`: their upcoming events, with whether check-in is open. `made_by_you`: their poll cards, the events they made that invite them and have not closed, and the tasks they assigned (`task_items` counts a task for everyone once; `tasks` is each copy, for older builds); a current client lists the closed polls and confirmed tasks from `GET /v1/activity/archive` instead. `links`: sign-up links (forms, sheets, booking pages) posted in the last 30 days in channels they can read that an officer has not left out of Activity, minus their own, blocked members’, removed ones and ones they marked Done or Hidden. A read-only aggregation: every row comes from its own module under that module’s rule for who may see it, a module the chapter has off contributes nothing, and a poll is listed only from a channel the caller can read in chat.',
+      'The Activity page’s read (`spec/behavior/activity.md`). `week`: how much of the caller’s week is done, by kind, counted from `week_start`; a `week_start` more than eight days back or a day ahead is not refused but ignored, and `week.start` says which week was counted. `needs_you`: the caller’s open tasks, finished tasks they can confirm, service entries they can approve, open polls they can read and haven’t voted on, and open sign-up sheets, headcounts and forms from others that they haven’t answered (`cards`). `coming_up`: their upcoming events, with whether check-in is open. `made_by_you`: their poll cards, the events they made that invite them and have not closed, and the tasks they assigned (`task_items` counts a task for everyone once; `tasks` is each copy, for older builds). `links`: sign-up links (forms, sheets, booking pages) posted in the last 30 days in channels they can read that an officer has not left out of Activity, minus their own, blocked members’, removed ones and ones they marked Done or Hidden. A read-only aggregation: every row comes from its own module under that module’s rule for who may see it, a module the chapter has off contributes nothing, and a poll is listed only from a channel the caller can read in chat.',
   })
   @ApiOkResponse({ type: ActivityDto })
   @ApiBadRequestResponse({
@@ -155,21 +154,22 @@ export class ActivityController {
     });
   }
 
+  /**
+   * Kept only for the mobile builds already in the stores. The Archive
+   * (#5127) was the legacy Activity page's, and was taken out with it (Paul,
+   * 2026-12-18), so this always answers empty. The builds from 0.13.0 to
+   * 0.19.0 open it from Activity (`useActivityArchive`); a 404 would fail
+   * the shipped-contract check. Delete it once production's minimum mobile
+   * version is above 0.19.0.
+   */
   @Get('archive')
   @ApiOperation({
-    summary: 'Get what the caller has finished',
-    description:
-      'The Activity Archive (`spec/behavior/activity.md` § Archive): what has left the caller’s Activity because it is over. `events`: events that invited them whose check-in has closed, in the last 30 days. `tasks`: their own tasks marked done in the last 30 days, and the confirmed tasks they assigned while they hold `tasks:manage`. `events` leaves out any that started before they joined. `polls`: closed polls they posted or voted in. Each section reads through its module under that module’s rule for who may see it; a module the chapter has off contributes nothing, and a section that fails is served empty and named in `unavailable`. Its own read, apart from `GET /v1/activity`, made only when the Archive is opened.',
+    summary: 'Deprecated: always empty (the Archive was taken out)',
+    deprecated: true,
   })
   @ApiOkResponse({ type: ActivityArchiveDto })
-  async getArchive(
-    @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
-    @CurrentEnabledModules() enabledModules: Record<string, boolean> | null,
-  ): Promise<ActivityArchive> {
-    return this.activityService.getArchive(chapterId, userId, enabledModules, {
-      now: new Date(),
-    });
+  getArchive(): ActivityArchiveDto {
+    return { events: [], tasks: [], polls: [], unavailable: [] };
   }
 
   @Get('given')

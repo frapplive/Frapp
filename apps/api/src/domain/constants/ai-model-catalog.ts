@@ -255,26 +255,11 @@ export const AI_MODEL_CATALOG = {
     effort: 'low',
   },
   /**
-   * Member nudges (#4781): a short list of facts about one of a member's
-   * tasks in, a card's title, line and starting point out, which the caller
-   * checks against the facts. Its own `nudges` family, behind its own
-   * chapter switch that starts on (Paul, 2026-11-17), and always behind the
-   * member's own yes. Until then it sat in the `ask` family, so a chapter
-   * without Ask switched on got no cards.
-   */
-  'nudges.write': {
-    ...CLAUDE_SONNET,
-    family: 'nudges',
-    kind: 'structured',
-    maxOutputTokens: 400,
-    effort: 'low',
-  },
-  /**
    * Asking for more time on a task (#6096): the task's title and the
    * member's reason in, whether the reason is a valid one for a day's
    * extension and a short note out. Nothing else about the member is sent.
    * In the `nudges` family, whose switch covers AI over a member's own
-   * tasks and starts on; a chapter with it off, or a member who said No,
+   * tasks and starts on (Paul, 2026-11-17); a chapter with it off, or a member who said No,
    * has every request go to an officer.
    */
   'tasks.extension-reason': {

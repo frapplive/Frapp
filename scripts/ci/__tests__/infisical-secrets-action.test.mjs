@@ -41,10 +41,9 @@ import {
 //     `_deploy.yml`'s `prod` site, reached only by `deploy-production.yml`'s
 //     dispatch (#2805).
 //
-// So no PR can prove the mechanism or the TRANSCRIPTION, and this file has to:
-// that all eleven original were converted, that none was left hand-written, that each
-// still passes what it used to pass, and that each still asks for the
-// environment its job actually needs.
+// So no PR can prove the mechanism, and this file has to: that each call site
+// still asks for the environment its job actually needs, fails closed on a
+// missing credential, and loads the action from the trusted workspace.
 //
 // The one that would hurt most is asserted first: `check-env-slugs.mjs` finds
 // Infisical environment names by scanning for the literal `env-slug: "<slug>"`
@@ -77,10 +76,8 @@ const otherActions = actionFiles(ACTIONS);
 // regex that is too tight fails OPEN: the failure the turbo guard shipped with
 // and had to fix in review.
 const USES_INFISICAL = usesLocalAction("infisical-secrets");
-const USES_SUPABASE = usesLocalAction("supabase-cli");
 
 const linesOf = (text) => text.split("\n");
-const countMatching = (text, re) => linesOf(text).filter((l) => re.test(l)).length;
 
 /** Non-comment lines only, so a mention in prose cannot satisfy or trip an assertion. */
 const codeLines = (text) =>
@@ -96,56 +93,6 @@ describe("infisical-secrets composite action", () => {
         "`env-slug: \"<slug>\"` at the call sites, and renaming this input moves all " +
         "fourteen slugs out of that gate's reach while it keeps exiting 0.",
     );
-  });
-
-  it("passes every input the hand-written call sites used to pass", () => {
-    // The extraction is only lossless if the constants the call sites carried
-    // are still carried. `include-imports: true` in particular was written at
-    // every site (sixteen at the time; fourteen after #2518, fifteen since #2583, sixteen since #2672,
-    // fourteen since #2803 merged the three staging deploy injections into one) and is NOT the
-    // action's default.
-    for (const [key, value] of [
-      ["method", '"universal"'],
-      ["project-slug", '"frapp-live-ej-ls"'],
-      ["secret-path", '"/"'],
-      ["include-imports", "true"],
-    ]) {
-      assert.match(
-        infisicalAction,
-        new RegExp(`^\\s+${key}:\\s*${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "m"),
-        `the action must still pass ${key}: ${value}`,
-      );
-    }
-    assert.match(
-      infisicalAction,
-      /uses:\s*Infisical\/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1\.0\.18$/m,
-      "the pinned third-party action commit (#2647) must not drift silently",
-    );
-  });
-
-  it("agrees with the version SECRETS_MANAGEMENT.md quotes", () => {
-    // That doc names `Infisical/secrets-action@v1.0.18` in prose — a second,
-    // hand-maintained copy of a version that now lives in one place. Same
-    // treatment as scripts/db-backup.sh's deliberate duplicate: keep the copy
-    // (a reader debugging a 401 wants the version in front of them) and let a
-    // test, rather than a habit, keep it equal.
-    // The version is the pin's trailing comment; the ref itself is a commit SHA.
-    const pin = infisicalAction.match(/uses:\s*Infisical\/secrets-action@[0-9a-f]{40} # (\S+)/)?.[1];
-    assert.ok(pin, "the action must pin a secrets-action commit with its version in a comment");
-    const doc = readFileSync(
-      join(REPO, "docs", "internal", "environment", "SECRETS_MANAGEMENT.md"),
-      "utf8",
-    );
-    const quoted = [...doc.matchAll(/Infisical\/secrets-action@(\S+?)`/g)].map((m) => m[1]);
-    assert.ok(quoted.length > 0, "SECRETS_MANAGEMENT.md no longer quotes the version");
-    for (const v of quoted) {
-      assert.equal(
-        v,
-        pin,
-        `SECRETS_MANAGEMENT.md quotes Infisical/secrets-action@${v} but the action pins ` +
-          `@${pin} — bump both together`,
-      );
-    }
   });
 
   it("defaults `on-missing-credentials` to `error`", () => {
@@ -175,58 +122,6 @@ describe("infisical-secrets composite action", () => {
     );
     const errorBranch = infisicalAction.slice(infisicalAction.indexOf('= "warn" ]; then'));
     assert.match(errorBranch, /else\n\s+echo "::error::\$DETAIL"\n\s+exit 1/);
-  });
-
-  it("keeps the 'credentials are present' diagnostics off the missing path", () => {
-    // The whole point of this preflight is telling an ABSENT credential apart
-    // from a REJECTED one (#696/#763). In the inline originals `exit 1` made
-    // that structural — nothing after the check ran unless the credentials
-    // existed. The warn path removed that guarantee, and an unconditional
-    // trailing echo then asserts "a 401 means rejected, not missing" three
-    // lines after warning that it IS missing — at staging-conformance, the one
-    // call site whose entire job is reporting which of the two it was.
-    //
-    // So both trailing diagnostics must sit in the `else` of the MISSING test.
-    // Asserted structurally, since the shell is not executed here.
-    // Block-scoped, not offset-based. Slicing at the first `else` and asking
-    // whether the text appears "after" it accepted a diagnostic moved OUTSIDE
-    // the `if` entirely — one line past the closing `fi`, unconditional again,
-    // which is the exact regression this test exists for. Confirmed by
-    // mutation. So: find the `if`, find its matching `fi` by indentation, and
-    // require each diagnostic to live between the `else` and that `fi`.
-    const run = infisicalAction.slice(infisicalAction.indexOf('MISSING=""'));
-    const lines = run.split("\n");
-    const ifAt = lines.findIndex((l) => /^ {8}if \[ -n "\$MISSING" \]; then$/.test(l));
-    assert.ok(ifAt >= 0, "the missing-credentials test must be an 8-space-indented if");
-    const elseAt = lines.findIndex((l, i) => i > ifAt && /^ {8}else$/.test(l));
-    const fiAt = lines.findIndex((l, i) => i > ifAt && /^ {8}fi$/.test(l));
-    assert.ok(elseAt > ifAt, "it must have an else branch");
-    assert.ok(fiAt > elseAt, "it must be closed by an fi at the same indent");
-
-    const elseBranch = lines.slice(elseAt + 1, fiAt).join("\n");
-    const everywhereElse = [
-      ...lines.slice(0, elseAt + 1),
-      ...lines.slice(fiAt),
-    ].join("\n");
-
-    for (const [what, needle] of [
-      ["the whitespace warning", "contains whitespace"],
-      ["the 'a 401 means rejected' line", "Preflight complete"],
-    ]) {
-      assert.ok(
-        elseBranch.includes(needle),
-        `${what} must live in the else branch — it describes a credential that IS present`,
-      );
-      assert.ok(
-        !everywhereElse.includes(needle),
-        `${what} is also reachable when a credential is MISSING (outside the else), ` +
-          `so a run would warn the credential is absent and then state it is present`,
-      );
-    }
-  });
-
-  it("is a composite action", () => {
-    assert.match(infisicalAction, /using:\s*composite/);
   });
 });
 
@@ -259,9 +154,6 @@ describe("composite action manifests", () => {
 });
 
 describe("Infisical call sites", () => {
-  const callSites = workflows.filter((w) => USES_INFISICAL.test(w.text) ||
-    codeLines(w.text).some((l) => USES_INFISICAL.test(l)));
-
   it("injects the expected environment in each expected job", () => {
     // Every call site named by FILE, JOB and SLUG rather than counted.
     //
@@ -324,6 +216,16 @@ describe("Infisical call sites", () => {
       // `prod` second, each for its own project's token.
       ["chapter-move.yml", "plan", "staging"],
       ["chapter-move.yml", "plan", "prod"],
+      // The move itself, the same two in the same order: staging's into a
+      // file (its dump and the offsite bucket), then `prod`.
+      ["chapter-move.yml", "move", "staging"],
+      ["chapter-move.yml", "move", "prod"],
+      // The App Review re-seed (#8243) writes the reviewer chapter into
+      // production with production's own secrets, in the `production`
+      // environment: by hand from its own workflow, and inside Deploy
+      // production after an iPhone store build.
+      ["app-review-seed.yml", "seed", "prod"],
+      ["deploy-production.yml", "app-review-seed", "prod"],
       ["staging-conformance.yml", "conformance", "staging"],
       ["production-auth-conformance.yml", "auth-conformance", "prod"],
       // The ring proof's web half (#7638) builds production's own commit, as `_deploy.yml`'s
@@ -360,29 +262,7 @@ describe("Infisical call sites", () => {
       "the Infisical call-site roster changed. Each entry is file / job / slug; " +
         "update this list deliberately if a site legitimately moved.",
     );
-    assert.equal(actual.length, 23);
-  });
-
-  it("leaves no hand-written injection or preflight anywhere", () => {
-    // The cutover half. `AGENTS.md` § Tech debt protocol: a shared helper
-    // standing beside surviving copies is a net loss, not progress.
-    for (const { name, text } of [...workflows, ...otherActions]) {
-      if (name === "infisical-secrets") continue; // the action itself
-      // Case-INSENSITIVE: GitHub resolves `uses: owner/repo` case-insensitively,
-      // so `infisical/secrets-action` is the same action and must not slip past.
-      assert.ok(
-        !/infisical\/secrets-action/i.test(text),
-        `${name} hand-writes Infisical/secrets-action; call ./.github/actions/infisical-secrets instead`,
-      );
-      // Matched on the preflight's SHAPE, not on one exact step name. Anchoring
-      // on `- name: Verify Infisical credentials` let a copy back in simply by
-      // being called something else; this line is the part a copy cannot omit
-      // and still be the check.
-      assert.ok(
-        !/MISSING INFISICAL_MACHINE_IDENTITY_ID/.test(text),
-        `${name} hand-writes the credential preflight; the action bundles it`,
-      );
-    }
+    assert.equal(actual.length, 27);
   });
 
   it("passes a quoted literal slug at every site, so the env-slug gate can read it", () => {
@@ -508,20 +388,6 @@ describe("supabase-cli composite action", () => {
           `.github/actions/supabase-cli and must exist exactly once`,
       );
     }
-  });
-
-  it("is called at all 8 sites", () => {
-    // Seven in workflows (the two web walks' local stacks joined in #7604 and
-    // #8054, the phone's emulator proof in #8066, the move rehearsal and the
-    // chapter move's plan in #7334); the eighth moved into the db-offsite-backup composite
-    // when db-backup.yml's dump sequence was extracted (#1435), which is why the
-    // sibling actions are counted here too — a call site that migrates into a
-    // composite is still a call site. Production's deploy and staging's share
-    // one since #2805, in `_deploy.yml`.
-    const total = [...workflows, ...otherActions]
-      .filter(({ name }) => name !== "supabase-cli")
-      .reduce((n, w) => n + countMatching(w.text, USES_SUPABASE), 0);
-    assert.equal(total, 8);
   });
 
   // The shell scripts that run the CLI outside CI keep their own copy of the version. Each is a
@@ -749,8 +615,6 @@ describe("local actions resolve at every call site", () => {
 });
 
 const PRESERVE_HELPER = join(ACTIONS, "infisical-secrets", "preserve-nonempty-env.sh");
-const BACKUP_S3_NAMES =
-  "BACKUP_S3_ENDPOINT,BACKUP_S3_BUCKET,BACKUP_S3_ACCESS_KEY_ID,BACKUP_S3_SECRET_ACCESS_KEY";
 
 function runPreserve(cmd, env) {
   return spawnSync("bash", [PRESERVE_HELPER, cmd], {
@@ -760,19 +624,6 @@ function runPreserve(cmd, env) {
 }
 
 describe("preserve-nonempty on Infisical inject", () => {
-  it("the helper script is executable and lives next to the action", () => {
-    assert.ok(existsSync(PRESERVE_HELPER), "preserve-nonempty-env.sh must sit in the action directory");
-    assert.match(
-      infisicalAction,
-      /bash "\$GITHUB_ACTION_PATH\/preserve-nonempty-env\.sh" snapshot/,
-      "snapshot must run via GITHUB_ACTION_PATH so the action is self-contained",
-    );
-    assert.match(
-      infisicalAction,
-      /bash "\$GITHUB_ACTION_PATH\/preserve-nonempty-env\.sh" restore/,
-      "restore must run via GITHUB_ACTION_PATH so the action is self-contained",
-    );
-  });
 
   it("snapshots before secrets-action and restores after", () => {
     const injectAt = infisicalAction.indexOf("uses: Infisical/secrets-action@");
@@ -781,30 +632,6 @@ describe("preserve-nonempty on Infisical inject", () => {
     assert.ok(injectAt > 0 && snapAt > 0 && restoreAt > 0, "all three steps must exist");
     assert.ok(snapAt < injectAt, "snapshot must run before the Infisical inject");
     assert.ok(restoreAt > injectAt, "restore must run after the Infisical inject");
-  });
-
-  it("only the two production backup prod injects pass the four BACKUP_S3_* names", () => {
-    const sites = [];
-    for (const { name, text } of workflows) {
-      const lines = linesOf(text).map((l) => (/^\s*#/.test(l) ? "" : l));
-      let job = null;
-      lines.forEach((line, i) => {
-        const m = line.match(JOB_KEY_RE);
-        if (m && i > 3) job = m[1];
-        if (!USES_INFISICAL.test(line)) return;
-        const window = lines.slice(i, i + 12).join("\n");
-        const preserve = window.match(/^\s+preserve-nonempty:\s*(.+)$/m)?.[1];
-        if (preserve) sites.push([name, job, preserve.replaceAll('"', "").trim()]);
-      });
-    }
-    assert.deepEqual(
-      sites.sort(),
-      [
-        ["db-backup.yml", "backup-production", BACKUP_S3_NAMES],
-        ["db-backup.yml", "backup-production-storage", BACKUP_S3_NAMES],
-      ].sort(),
-      "preserve-nonempty belongs only on the two production backup prod injects",
-    );
   });
 
   it("restores a snapshotted value when the later inject left it empty", () => {

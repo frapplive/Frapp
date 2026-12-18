@@ -80,6 +80,9 @@ export type HouseResident = {
  * - `greyed`: an expired invite: the lights go grey, your room loses its colour.
  * - `outline`: the gold outline, Frapp speaking before it knows who you are.
  * - `newFaces`: back after time away, the members who joined since ringed.
+ * - `lightsOn`: Frapp's own house on the sign-in screen, before it knows who
+ *   you are: the empty house with gold edges, its lights coming on one by one
+ *   from the door (Paul, 2026-12-18: the first screen should feel special).
  */
 export type HouseState =
   | "blueprint"
@@ -88,7 +91,8 @@ export type HouseState =
   | "arriving"
   | "greyed"
   | "outline"
-  | "newFaces";
+  | "newFaces"
+  | "lightsOn";
 
 export const HOUSE_STATES: readonly HouseState[] = [
   "blueprint",
@@ -98,11 +102,37 @@ export const HOUSE_STATES: readonly HouseState[] = [
   "greyed",
   "outline",
   "newFaces",
+  "lightsOn",
 ];
 
 /** Whether a state draws the house as lines only, with nobody in it. */
 export function houseIsOutline(state: HouseState): boolean {
   return state === "blueprint" || state === "outline";
+}
+
+/**
+ * Whether the house is drawn before anyone is known: the outlines and
+ * `lightsOn`. Such a house is the empty one (`blueprintHouseInput`), with no
+ * faces, no mark in the gable and no floor names.
+ */
+export function houseIsEmpty(state: HouseState): boolean {
+  return houseIsOutline(state) || state === "lightsOn";
+}
+
+/**
+ * The least height an onboarding frame draws its house at, in points (the
+ * phone) or CSS pixels (the web). Below it the house is too small to read as
+ * one, so it steps aside and leaves its space to the words and the buttons.
+ */
+export const HOUSE_SMALLEST = 96;
+
+/**
+ * How wide the house is drawn. An empty house has no floor names, so it
+ * stops at the roof's right eave; measuring it with the names' column would
+ * leave a blank strip on its right and stand it off centre.
+ */
+export function houseDrawnWidth(layout: HouseLayout, state: HouseState): number {
+  return houseIsEmpty(state) ? layout.roof.right : layout.width;
 }
 
 /**
