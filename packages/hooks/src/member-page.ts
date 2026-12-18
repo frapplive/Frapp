@@ -6,12 +6,19 @@ import {
   otherRealMemberId,
   startDmFailedTitle,
 } from "@repo/chat-core/message-member";
-import { CHAT_MUTE_COPY, namedMutes, type NamedChatMute } from "@repo/chat-core/chat-mute";
+import {
+  CHAT_MUTE_COPY,
+  namedMutes,
+  type NamedChatMute,
+} from "@repo/chat-core/chat-mute";
 import {
   CHAT_TIMEOUT_COPY,
   runningTimeoutLine,
 } from "@repo/chat-core/chat-timeout";
-import { blockActionLabel, unblockActionLabel } from "@repo/chat-core/block-copy";
+import {
+  blockActionLabel,
+  unblockActionLabel,
+} from "@repo/chat-core/block-copy";
 import { formatCustomFieldValue, formatWeekdayDay } from "@repo/formatting";
 import {
   can,
@@ -202,9 +209,11 @@ export function memberMenuActions<I>({
       ? [entry(WORDS.roles, icons.role, () => ask("role"))]
       : []),
     ...(canAdjust
-      ? [entry(POINTS_LEDGER_WORDS.adjust(dir.pointWords), icons.adjust, () =>
+      ? [
+          entry(POINTS_LEDGER_WORDS.adjust(dir.pointWords), icons.adjust, () =>
             ask("adjust"),
-          ),]
+          ),
+        ]
       : []),
     ...(canRestore
       ? [
@@ -492,7 +501,8 @@ export function memberLine(
   member: MemberPageMember,
   dir: Pick<Directory, "rowFor" | "titleOf">,
 ): string | null {
-  if (member.is_alumni === true) return dir.rowFor(member.user_id)?.line ?? null;
+  if (member.is_alumni === true)
+    return dir.rowFor(member.user_id)?.line ?? null;
   return dir.titleOf(member.role_ids ?? []);
 }
 
@@ -562,7 +572,8 @@ export function memberJoinFacts(
       ? WORDS.chapterLink
       : joined.invited_by_name.trim() || null
     : null;
-  if (by) facts.push({ key: "invitedBy", label: WORDS.invitedByLabel, value: by });
+  if (by)
+    facts.push({ key: "invitedBy", label: WORDS.invitedByLabel, value: by });
   return facts;
 }
 
@@ -671,8 +682,7 @@ export function useMemberBody(member: MemberPageMember, dir: Directory) {
     /** The rest of their roles after the title, folded behind "N more". */
     cut: roleLine.cut,
     setRolesOpen,
-    // Asked of the roles themselves, not the row's line, which may lead with
-    // an office ("Secretary · No base role yet").
+    // Asked of the roles themselves, as the Directory row's mark is.
     missingBase:
       dir.can.giveRole &&
       !alumnus &&
@@ -686,7 +696,8 @@ export function useMemberBody(member: MemberPageMember, dir: Directory) {
         ? {
             total: standings.figure(standings.totalOf(userId)),
             place:
-              rank !== null ? WORDS.placeOf(rank, dir.counts.actives) : null,
+              // Of everyone who isn't an alumnus, whom the standings rank.
+              rank !== null ? WORDS.placeOf(rank, dir.counts.all) : null,
           }
         : null,
   };

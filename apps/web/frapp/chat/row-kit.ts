@@ -4,6 +4,7 @@ import type { MessageFlagView } from "@repo/chat-core/flags";
 import type { FormPageView } from "@repo/chat-core/forms";
 import type { ChatMessage, ReactionState } from "@repo/chat-core/types";
 import type { ChannelMeetingEvent } from "@repo/hooks/channel-meeting";
+import type { ReplyQuotes } from "@repo/hooks/reply-quotes";
 import type { MenuEntry } from "../ui/menu";
 import type { Flair } from "./flair";
 import type { ForwardedFacts } from "./forwarded-card";
@@ -71,8 +72,11 @@ export type RowKit = {
    * (`visibleReactions`, #2632): what its chips count and name.
    */
   reactionsOf: (message: ChatMessage) => ReactionState;
-  /** Formats a reply's already-resolved parent message into its quote. */
-  quoteFor?: (parent: ChatMessage) => { name: string; text: string };
+  /**
+   * The quotes of the messages replies answer (`useReplyQuotes`, #8205),
+   * each row reading its own; a thread's replies answer none, so it has none.
+   */
+  quotes?: ReplyQuotes;
   /**
    * The message's menu: the five rows and More (`messageMenu`). `photos` are
    * the message's photos where its row has read them, for Download (#7567).
@@ -95,7 +99,10 @@ export type RowKit = {
    * conversation has threads; `null` inside a thread, which holds none.
    */
   openThread: ((message: ChatMessage) => void) | null;
-  /** Goes to a message of this conversation: a reply's quote. */
+  /**
+   * Goes to a message of this conversation, reading back for one that isn't
+   * loaded: a reply's quote.
+   */
   jumpTo: (messageId: string) => void;
   /**
    * The flag a member put on the message (#3921, `messageFlagView`), drawn

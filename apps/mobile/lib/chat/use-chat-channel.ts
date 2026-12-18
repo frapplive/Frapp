@@ -217,8 +217,8 @@ let photoKeySeq = 0;
 
 export interface SendOptions {
   /**
-   * The message this one replies to, already root-normalized
-   * (`replyTargetId` in `@repo/chat-core/message-actions`).
+   * The message this one replies to: the one the member answered, a reply
+   * included (#8205).
    */
   replyToId?: string | null;
   /**

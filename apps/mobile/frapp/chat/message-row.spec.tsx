@@ -41,6 +41,8 @@ vi.mock("@repo/hooks", async () => {
 
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import type { BlockState } from "@repo/chat-core/blocks";
+import { REPLY_QUOTE_STATES } from "@repo/hooks/reply-quote-states";
+import type { ReplyQuote, ReplyQuotes } from "@repo/hooks/reply-quotes";
 import { PickReactionContext } from "@/lib/chat/pick-reaction";
 import {
   SEE_WHO_REACTED_A11Y_LABEL,
@@ -1393,8 +1395,6 @@ describe("a message on the phone, in the new look", () => {
   });
 });
 
-const QUOTE = { name: "Sam Whitlock", text: "Who's driving?" };
-
 /** What today's chat draws around a row's words, ported (#7590). */
 describe("the hint under the viewer's own message (#7870)", () => {
   let tree: ReactTestRenderer | undefined;
@@ -1476,19 +1476,6 @@ describe("what today's phone chat draws on a row", () => {
   });
   const byTestId = (id: string) =>
     tree!.root.findAll((node) => node.props.testID === id);
-
-  it("quotes the message a reply answers, above its words", () => {
-    draw(message("see you there", { reply_to_id: "m0" }), {
-      quotes: {
-        // A store hands back the same quote until it changes.
-        get: () => QUOTE,
-        subscribe: () => () => undefined,
-      },
-    });
-    const [quote] = byTestId("reply-quote");
-    expect(drawnText(quote!)).toContain("Sam Whitlock");
-    expect(drawnText(quote!)).toContain("Who's driving?");
-  });
 
   it("draws a forwarded copy as its card", () => {
     draw(
@@ -1678,5 +1665,107 @@ describe("what today's phone chat draws on a row", () => {
     });
     const [face] = byTestId("row-face");
     expect(face!.props.onPress).toBeUndefined();
+  });
+});
+
+/** A store that always hands back `quote`, as `useReplyQuotes` would. */
+function quotesOf(
+  quote: ReplyQuote<string | number>,
+): ReplyQuotes<string | number> {
+  return { get: () => quote, subscribe: () => () => undefined };
+}
+
+describe("a reply's quote, in every state both apps draw (#8205)", () => {
+  let tree: ReactTestRenderer | undefined;
+  const draw = (row: ChatMessage, over: Partial<RowKit> = {}) => {
+    act(() => {
+      tree = create(
+        <MessageRow
+          message={row}
+          startsRun
+          endsRun
+          tombstone={false}
+          kit={kit(over)}
+        />,
+      );
+    });
+    return tree!;
+  };
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+  const byTestId = (id: string) =>
+    tree!.root.findAll((node) => node.props.testID === id);
+  const reply = message("see you there", { reply_to_id: "m0" });
+
+  for (const density of ["cozy", "compact", "bubbles"] as const) {
+    for (const state of REPLY_QUOTE_STATES) {
+      it(`${density}: ${state.name}`, () => {
+        const jumpTo = vi.fn();
+        draw(reply, { density, quotes: quotesOf(state.quote), jumpTo });
+        const [quote] = byTestId("reply-quote");
+        expect(quote).toBeDefined();
+        // Cozy and Compact join the quote to the row with a line; Bubbles
+        // draws it in a bubble of its own.
+        expect(byTestId("reply-line")).toHaveLength(
+          density === "bubbles" ? 0 : 1,
+        );
+        const name = byTestId("quote-name");
+        if (state.shows.name) {
+          expect(drawnText(name[0]!)).toBe(state.shows.name);
+          // Their role's colour, and their small face beside it.
+          const nameStyle = Object.assign(
+            {},
+            ...[name[0]!.props.style].flat(Infinity).filter(Boolean),
+          ) as Record<string, unknown>;
+          expect(nameStyle.color).toBe(state.quote.author?.roleColor);
+        } else {
+          expect(name).toHaveLength(0);
+        }
+        const [quoteNode] = byTestId("reply-quote");
+        expect(
+          quoteNode!.findAll(
+            (node) => node.type === Face && node.props.size === "tiny",
+          ),
+        ).toHaveLength(state.shows.name ? 1 : 0);
+        const [words] = byTestId("quote-words");
+        expect(drawnText(words!)).toBe(state.shows.text);
+        const style = Object.assign(
+          {},
+          ...[words!.props.style].flat(Infinity).filter(Boolean),
+        ) as Record<string, unknown>;
+        expect(style.fontFamily === italicFont.regular).toBe(state.quiet);
+        const [press] = byTestId("reply-quote-words");
+        expect(press!.props.disabled).toBe(!state.opens);
+        if (state.opens) {
+          act(() => press!.props.onPress());
+          expect(jumpTo).toHaveBeenCalledWith("m0");
+        }
+        // A screen reader hears the quote with the row, and gets the jump
+        // as a named action where the quote goes somewhere.
+        const said = MESSAGE_WORDS.replyingTo(
+          state.shows.name,
+          state.shows.text,
+        );
+        const [row] = tree!.root.findAll(
+          (node) =>
+            typeof node.props.accessibilityLabel === "string" &&
+            node.props.accessibilityLabel.includes(said),
+        );
+        expect(row).toBeDefined();
+        const names = (
+          (row!.props.accessibilityActions ?? []) as { name: string }[]
+        ).map((action) => action.name);
+        expect(names.includes("go-to-original")).toBe(state.opens);
+      });
+    }
+  }
+
+  it("draws no quote on a deleted reply", () => {
+    draw(message("", { reply_to_id: "m0", is_deleted: true }), {
+      quotes: quotesOf(REPLY_QUOTE_STATES[0]!.quote),
+    });
+    expect(byTestId("reply-quote")).toHaveLength(0);
   });
 });

@@ -224,13 +224,13 @@ export function ResourcesPlaceList({
   }
   if (place.folders.length === 0 && place.files.length === 0) {
     return (
-      <Group className="fr:shrink-0">
+      <Group>
         <EmptyLine>{RESOURCES_WORDS.emptyFolder}</EmptyLine>
       </Group>
     );
   }
   return (
-    <Group className="fr:shrink-0">
+    <Group>
       {place.folders.map((inside) => (
         <ResourceFolderRow
           key={inside.key}
@@ -289,7 +289,7 @@ function SelectedFiles({
         </Button>
         <LinkButton onClick={onDone}>{RESOURCES_WORDS.doneSelecting}</LinkButton>
       </div>
-      <Group className="fr:shrink-0">
+      <Group>
         {files.map((doc) => (
           <div key={doc.id} className="fr:border-t fr:border-line fr:first:border-t-0">
             <Row

@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { RadioGroup, RadioRow } from "./row";
+import { Group, RadioGroup, RadioRow } from "./row";
 
 type Which = "this" | "upcoming";
 
@@ -40,6 +40,23 @@ const checked = () =>
   screen
     .getAllByRole("radio")
     .map((radio) => radio.getAttribute("aria-checked"));
+
+/**
+ * A pane's body is a flex column that scrolls, and a group clips its rows to
+ * round its corners: a group that shrank was cut to the pane's height with
+ * nothing left to scroll (the Directory, 12-17). jsdom draws no layout, so
+ * this holds the class that stops it.
+ */
+describe("Group", () => {
+  it("never shrinks in a pane's scrolling column", () => {
+    render(
+      <Group>
+        <div>A row</div>
+      </Group>,
+    );
+    expect(screen.getByRole("list").className).toContain("fr:shrink-0");
+  });
+});
 
 /** The radio row (#6987): a row whose title is a radio, in a radio group. */
 describe("RadioGroup and RadioRow", () => {

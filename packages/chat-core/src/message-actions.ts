@@ -203,18 +203,12 @@ export function canChangeMessagePin(
 }
 
 /**
- * The id a reply to `message` should carry.
+ * The id a reply to `message` carried before #8205: its thread's root.
  *
- * "Replying to a reply references the root message (no deep nesting)." One
- * hop is enough, because every reply a client authors is already
- * root-normalized, so a parent's `reply_to_id` is itself a root. An imported
- * Discord chain deeper than that resolves to its own parent rather than its
- * true root: chasing it would need messages outside the loaded window.
- *
- * Client-side on purpose. The server validates only that `reply_to_id` names
- * a message in the same channel, because the Discord importer writes nested
- * reply targets and a server-side root rule would rewrite an imported
- * thread's real shape.
+ * Legacy UI only (`apps/web/components`, `apps/mobile/lib`), which nothing
+ * routes to; the sweep (#6461) deletes it with them. The new tree quotes the
+ * reply a member answers, `message.id` as it is (spec/behavior/chat § Reply
+ * threads).
  */
 export function replyTargetId(
   message: Pick<ChatMessage, "id" | "reply_to_id">,

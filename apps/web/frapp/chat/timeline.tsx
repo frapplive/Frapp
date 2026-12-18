@@ -14,7 +14,6 @@ import {
 import { dayDividerLabel, type DecoratedRow } from "@repo/chat-core/grouping";
 import type { ThreadRow } from "@repo/chat-core/blocks";
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
-import type { ChatMessage } from "@repo/chat-core/types";
 import {
   ASK_TURNS_ABOVE_ALL,
   arrivalDays,
@@ -65,7 +64,6 @@ export function Timeline({
   rows,
   heldCount,
   kit,
-  byId,
   receipt,
   albumOffer,
   addingAgendaId = null,
@@ -91,8 +89,6 @@ export function Timeline({
   /** Messages from blocked members held back from these rows. */
   heldCount: number;
   kit: RowKit;
-  /** Loaded messages by id, used to resolve reply parents at the row boundary. */
-  byId?: ReadonlyMap<string, ChatMessage>;
   /** Single-row read receipt for the viewer's last message in a DM. */
   receipt?: { messageId: string; status: ConversationReadStatus } | null;
   /** Single-row photo-burst album offer anchored to one message. */
@@ -529,11 +525,6 @@ export function Timeline({
           {rows.map((decorated, index) => {
             const { row } = decorated;
             const key = row.message.client_message_id;
-            const replyParent = byId
-              ? row.message.reply_to_id
-                ? (byId.get(row.message.reply_to_id) ?? null)
-                : null
-              : undefined;
             const rowReceipt =
               receipt !== undefined
                 ? row.message.id === receipt?.messageId
@@ -568,7 +559,6 @@ export function Timeline({
                     endsRun={decorated.endsRun || breaksAbove(index + 1)}
                     tombstone={row.visibility === "tombstone"}
                     lit={row.message.id === landingId}
-                    replyParent={replyParent}
                     receipt={rowReceipt}
                     albumOffer={rowAlbumOffer}
                     agendaPending={addingAgendaId === row.message.id}

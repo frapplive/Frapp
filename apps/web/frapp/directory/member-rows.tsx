@@ -6,13 +6,18 @@ import {
   useMemberDisplayNames,
   type DirectoryRow,
 } from "@repo/hooks";
-import { directoryRowMarks } from "@repo/hooks/directory-views";
+import {
+  directoryRowFacts,
+  directoryRowMarks,
+} from "@repo/hooks/directory-views";
 import { lit } from "../chat/search-pane";
 import { Face } from "../ui/face";
+import { IconButton } from "../ui/icon-button";
 import { ContextMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { SkeletonLine } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
+import { S } from "../ui/symbol";
 import type { GiveRoleMode } from "./give-role-mode";
 
 /** A member's answer in the give-a-role mode: given in green, refused or broken in red. */
@@ -22,6 +27,19 @@ const OUTCOME_CLASSES = {
   refused: "fr:text-bad",
   failed: "fr:text-bad",
 } as const;
+
+/**
+ * How a plain list lays its rows out (Paul picked columns, 2026-12-17): on
+ * a wide list, one line with the office, class and year in columns under
+ * their headings; on a narrow one, two lines with the office at the end.
+ */
+export type MemberColumns = {
+  wide: boolean;
+  /** The headings: `directoryColumnWords`. */
+  words: { name: string; office: string; className: string; year: string };
+  /** A row's Message, shown when it is pointed at: `null` where it can't be sent. */
+  messageOf?: (row: DirectoryRow) => (() => void) | null;
+};
 
 /**
  * A group of member rows (R8Dir): a face, the name and one line. A member
@@ -42,6 +60,7 @@ export function MemberRows({
   words = [],
   mode,
   menuOf,
+  columns,
 }: {
   rows: readonly DirectoryRow[];
   openId: string | null;
@@ -50,8 +69,11 @@ export function MemberRows({
   words?: readonly string[];
   mode?: GiveRoleMode;
   menuOf?: (row: DirectoryRow) => MenuEntry[];
+  /** The list's layout; left out, each row's one line (a ranking, the give-a-role mode). */
+  columns?: MemberColumns;
 }) {
-  return (
+  const laid = columns && !ranked && !mode ? columns : undefined;
+  const group = (
     <Group aria-label={WORDS.title}>
       {rows.map((row, index) => {
         const line = (
@@ -64,6 +86,7 @@ export function MemberRows({
             ranked={ranked}
             words={words}
             mode={mode}
+            columns={laid}
           />
         );
         const entries = menuOf && !mode ? menuOf(row) : [];
@@ -84,6 +107,86 @@ export function MemberRows({
       })}
     </Group>
   );
+  if (!laid?.wide) return group;
+  return (
+    <div className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1">
+      <ColumnHeadings words={laid.words} />
+      {group}
+    </div>
+  );
+}
+
+/**
+ * The wide list's headings, on the rows' own grid: the same inset, the
+ * face's width and gap, and each column's width, with a border's width of
+ * room on each side for the group's edge, so each heading sits over its
+ * column from the first row to the last. Hidden from a screen reader,
+ * which hears each row's cells in order.
+ */
+function ColumnHeadings({ words }: { words: MemberColumns["words"] }) {
+  return (
+    <div
+      aria-hidden="true"
+      data-testid="directory-columns"
+      className="fr:flex fr:items-center fr:gap-3.5 fr:border-x fr:border-transparent fr:px-control-inset fr:text-meta fr:text-text-muted"
+    >
+      <span className="fr:w-face fr:shrink-0" />
+      <span className="fr:min-w-0 fr:flex-1 fr:truncate">{words.name}</span>
+      <span className="fr:flex fr:shrink-0 fr:items-center fr:gap-2">
+        <span className="fr:w-office-column fr:truncate">{words.office}</span>
+        <span className="fr:w-class-column fr:truncate">{words.className}</span>
+        <span className="fr:w-year-column fr:truncate">{words.year}</span>
+        <span className="fr:w-control-small" />
+      </span>
+    </div>
+  );
+}
+
+/**
+ * The row's last place, always kept so nothing moves (12-17): an officer's
+ * yellow mark on a member still missing a base role, else the waiting
+ * symbol of a member still setting up; and the row's Message, which shows
+ * in its place while the row is pointed at or the button has the focus.
+ */
+function RowEnd({
+  row,
+  onMessage,
+}: {
+  row: DirectoryRow;
+  onMessage: (() => void) | null;
+}) {
+  const mark = row.missingBase ? (
+    <StatusSymbol status="waiting" word={WORDS.needsBaseRole} />
+  ) : row.pending ? (
+    <StatusSymbol status="waiting" word={WORDS.pending} />
+  ) : null;
+  return (
+    <span className="fr:relative fr:grid fr:w-control-small fr:shrink-0 fr:place-items-center">
+      {mark ? (
+        <span
+          className={
+            onMessage
+              ? "fr:transition-opacity fr:group-hover/member:opacity-hidden fr:group-has-[button[data-message]:focus-visible]/member:opacity-hidden"
+              : undefined
+          }
+        >
+          {mark}
+        </span>
+      ) : null}
+      {onMessage ? (
+        <IconButton
+          label={WORDS.messageMember(row.name)}
+          word={WORDS.message}
+          size="small"
+          data-message=""
+          onClick={onMessage}
+          className="fr:absolute fr:opacity-hidden fr:transition-opacity fr:group-hover/member:opacity-shown fr:focus-visible:opacity-shown"
+        >
+          <S.message aria-hidden="true" />
+        </IconButton>
+      ) : null}
+    </span>
+  );
 }
 
 /**
@@ -99,6 +202,7 @@ export function MemberRow({
   words = [],
   mode,
   grip,
+  columns,
 }: {
   row: DirectoryRow;
   /** The row above's place, so a shared place is drawn once. */
@@ -110,6 +214,8 @@ export function MemberRow({
   mode?: GiveRoleMode;
   /** The order view's six-dot grip, ahead of the number. */
   grip?: ReactNode;
+  /** The plain list's layout (`MemberRows`' `columns`). */
+  columns?: MemberColumns;
 }) {
   const faces = useMemberDisplayNames();
   const { userId, draws, spoken, tie, result } = directoryRowMarks(
@@ -159,17 +265,22 @@ export function MemberRow({
           {spoken ? <span className="fr:sr-only">, {spoken}</span> : null}
         </>
       }
+      className={columns ? "fr:group/member" : undefined}
       meta={
         result ? (
           <span className={OUTCOME_CLASSES[result.outcome]}>{result.line}</span>
-        ) : row.lineReady ? (
-          (row.line ?? undefined)
-        ) : (
+        ) : columns?.wide ? undefined : !row.lineReady ? (
           <SkeletonLine size="meta" width="short" />
+        ) : columns ? (
+          (directoryRowFacts(row) ?? undefined)
+        ) : (
+          (row.line ?? undefined)
         )
       }
       trailing={
-        row.pending ? (
+        columns ? (
+          <ColumnCells row={row} columns={columns} />
+        ) : row.pending ? (
           <StatusSymbol status="waiting" word={WORDS.pending} />
         ) : ranked && row.figure ? (
           <span className="fr:text-meta fr:text-text-muted fr:tabular-nums">
@@ -180,5 +291,51 @@ export function MemberRow({
       }
       onOpen={mode ? () => mode.toggle(row) : () => onOpen(userId)}
     />
+  );
+}
+
+/**
+ * A row's end in a laid-out list: on a wide list the office, class and year
+ * under their headings; on a narrow one the office alone, at the end of the
+ * name's line. Then the row's last place (`RowEnd`).
+ */
+function ColumnCells({
+  row,
+  columns,
+}: {
+  row: DirectoryRow;
+  columns: MemberColumns;
+}) {
+  const onMessage = columns.messageOf?.(row) ?? null;
+  const office = row.lineReady ? row.columns.office : null;
+  if (!columns.wide) {
+    return (
+      <>
+        {office ? (
+          <span className="fr:max-w-office-column fr:truncate fr:text-meta fr:text-text-muted">
+            {office}
+          </span>
+        ) : null}
+        <RowEnd row={row} onMessage={onMessage} />
+      </>
+    );
+  }
+  return (
+    <>
+      <span className="fr:w-office-column fr:truncate fr:text-meta fr:text-text">
+        {row.lineReady ? (
+          (office ?? "")
+        ) : (
+          <SkeletonLine size="meta" width="short" />
+        )}
+      </span>
+      <span className="fr:w-class-column fr:truncate fr:text-meta fr:text-text-muted">
+        {row.columns.className ?? ""}
+      </span>
+      <span className="fr:w-year-column fr:truncate fr:text-meta fr:text-text-muted fr:tabular-nums">
+        {row.columns.year ?? ""}
+      </span>
+      <RowEnd row={row} onMessage={onMessage} />
+    </>
   );
 }

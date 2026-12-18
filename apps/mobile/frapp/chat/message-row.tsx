@@ -1,11 +1,4 @@
-import {
-  memo,
-  useCallback,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react";
+import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
 import {
   Keyboard,
   Pressable,
@@ -42,6 +35,7 @@ import { emojiFromActionType, type ChatMessage } from "@repo/chat-core/types";
 import { formatClockShort } from "@repo/formatting";
 import type { MessageAttachment } from "@repo/hooks";
 import { useMentionChips } from "@repo/hooks/mention-chips";
+import { useReplyQuote } from "@repo/hooks/reply-quotes";
 import { MESSAGE_MENU_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { pressHaptic } from "@/lib/haptics";
 import { usePickReaction, type PickReaction } from "@/lib/chat/pick-reaction";
@@ -50,7 +44,15 @@ import {
   useSeeReactions,
   type SeeReactions,
 } from "@/lib/chat/see-reactions";
-import { color, opacity, radius, size, space, text } from "../theme";
+import {
+  color,
+  opacity,
+  radius,
+  replyAnatomy,
+  size,
+  space,
+  text,
+} from "../theme";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Emoji, emojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
@@ -72,6 +74,7 @@ import {
   type GifControl,
 } from "./message-files";
 import { PhotoViewer } from "./photo-viewer";
+import { ReplyBubble, ReplyLine } from "./reply-quote";
 import type { RowKit } from "./row-kit";
 import {
   AlbumOfferLine,
@@ -79,7 +82,6 @@ import {
   runAlbumOfferAction,
   type AlbumOfferKit,
 } from "./album-offer";
-import type { ReplyQuotes } from "./row-kit";
 import {
   MessageBody,
   linkActions,
@@ -89,18 +91,6 @@ import {
 } from "./message-body";
 
 export type { RowKit } from "./row-kit";
-
-const NO_QUOTES = () => () => undefined;
-
-/** The quote of the message a reply answers, read for this row alone. */
-function useReplyQuote(
-  quotes: ReplyQuotes | undefined,
-  parentId: string | null,
-) {
-  return useSyncExternalStore(quotes?.subscribe ?? NO_QUOTES, () =>
-    quotes && parentId ? quotes.get(parentId) : null,
-  );
-}
 
 /**
  * One message in a conversation on the phone (#6851, the phone's half of
@@ -380,8 +370,15 @@ const SentRow = memo(function SentRow({
   const pinged = !tombstone && mentionsViewer(message, kit.viewerId);
   // What today's chat draws around the words (#7590): the reply's quote, a
   // forwarded copy's card, the link's card, and Pinned after the words.
-  const quoting = tombstone ? null : message.reply_to_id;
+  // Not over a deleted reply, which no longer says anything (#8205).
+  const quoting = quiet ? null : message.reply_to_id;
   const quote = useReplyQuote(kit.quotes, quoting);
+  const { jumpTo } = kit;
+  const quoteOpens = !!quote?.opens;
+  const openQuote = useMemo(
+    () => (quoting && quoteOpens && jumpTo ? () => jumpTo(quoting) : undefined),
+    [quoting, quoteOpens, jumpTo],
+  );
   const forward =
     quiet || !message.forwarded_from
       ? null
@@ -414,6 +411,7 @@ const SentRow = memo(function SentRow({
   const rowActions = useMemo(() => {
     const all = [
       ...(opens ? [MESSAGE_ACTIONS_ACTION] : []),
+      ...(openQuote ? [GO_TO_ORIGINAL_ACTION] : []),
       ...(openAuthor ? [OPEN_PROFILE_ACTION] : []),
       ...(actions ?? []),
       ...(shownFiles ? fileActions(shownFiles) : []),
@@ -427,6 +425,7 @@ const SentRow = memo(function SentRow({
     return all.length ? all : undefined;
   }, [
     opens,
+    openQuote,
     openAuthor,
     actions,
     shownFiles,
@@ -650,18 +649,6 @@ const SentRow = memo(function SentRow({
       {flair ? <FaceHat /> : null}
     </View>
   );
-  const quoteNode = quote ? (
-    <View testID="reply-quote" style={[styles.quote, own && styles.quoteOwn]}>
-      <Text numberOfLines={1} style={styles.quoteWords}>
-        <Text style={styles.quoteName}>{quote.name} </Text>
-        {quote.text}
-      </Text>
-    </View>
-  ) : quoting && kit.quotes ? (
-    <Text style={[styles.quote, styles.quoteWords]}>
-      {MESSAGE_WORDS.originalNotLoaded}
-    </Text>
-  ) : null;
   const extras =
     forward || preview ? (
       <>
@@ -694,6 +681,10 @@ const SentRow = memo(function SentRow({
         }
         if (name === OPEN_PROFILE_ACTION.name) {
           openAuthor?.();
+          return;
+        }
+        if (name === GO_TO_ORIGINAL_ACTION.name) {
+          openQuote?.();
           return;
         }
         if (links?.length && runLinkAction(links, name)) return;
@@ -745,7 +736,9 @@ const SentRow = memo(function SentRow({
       : [
           author.name,
           time,
-          quote ? MESSAGE_WORDS.replyingTo(quote.name, quote.text) : null,
+          quote
+            ? MESSAGE_WORDS.replyingTo(quote.author?.name ?? null, quote.text)
+            : null,
           // What is drawn, not what was typed: no marks, no task's address.
           parsed ? parsed.spoken : words,
           hasFiles ? spokenFiles(message, shownFiles) : null,
@@ -808,7 +801,9 @@ const SentRow = memo(function SentRow({
         >
           {cardSpoken}
           {byline}
-          {quoteNode}
+          {quote ? (
+            <ReplyBubble quote={quote} onOpen={openQuote} onLongPress={hold} />
+          ) : null}
           {cardNode && !note ? null : drawn ? (
             <View
               testID={own ? "bubble-own" : "bubble-theirs"}
@@ -846,7 +841,6 @@ const SentRow = memo(function SentRow({
         <View style={styles.words}>
           {cardSpoken}
           {byline}
-          {quoteNode}
           {/* Compact's lead rides the words' first line; a card has none,
               unless minutes carry a note, whose first line it rides. */}
           {cardNode && !note ? lead : null}
@@ -864,6 +858,25 @@ const SentRow = memo(function SentRow({
         </View>
       </>
     );
+    if (quote) {
+      // The quote takes a line over the whole row, so its line can rise
+      // from the face (Compact: the words' edge) into it, as web's (#8205).
+      const anchor = compact
+        ? { from: 0, to: replyAnatomy.run }
+        : { from: size.face / 2, to: size.face + space[2.5] };
+      content = (
+        <View style={styles.quoted}>
+          <ReplyLine
+            quote={quote}
+            from={anchor.from}
+            to={anchor.to}
+            onOpen={openQuote}
+            onLongPress={hold}
+          />
+          <View style={styles.quotedRow}>{content}</View>
+        </View>
+      );
+    }
   }
 
   return (
@@ -920,6 +933,12 @@ const SentRow = memo(function SentRow({
     </Pressable>
   );
 });
+
+/** A reply's quote, as an action on the row (the quote's tap, #8205). */
+const GO_TO_ORIGINAL_ACTION = {
+  name: "go-to-original",
+  label: MESSAGE_WORDS.goToOriginal,
+} as const;
 
 /** The sender's page, as an action on the row (the name's tap, #3726). */
 const OPEN_PROFILE_ACTION = {
@@ -1325,18 +1344,9 @@ const styles = StyleSheet.create({
   body: text("body"),
   quiet: { color: CONVERSATION_QUIET_INK },
   edited: { ...text("small"), color: CONVERSATION_QUIET_INK },
-  // Web's quote over a reply: a rule down its side, one line.
-  quote: {
-    borderLeftWidth: 2,
-    borderLeftColor: color.lineStrong,
-    paddingLeft: space[2],
-    marginBottom: space[0.5],
-    maxWidth: "100%",
-  },
-  quoteOwn: { alignSelf: "flex-end" },
   pinnedOwn: { alignSelf: "flex-end" },
-  quoteWords: { ...text("meta"), color: color.textMuted },
-  quoteName: { ...text("meta", "semibold"), color: color.text },
+  quoted: { flex: 1, minWidth: 0 },
+  quotedRow: { flexDirection: "row", gap: space[2.5] },
   stack: { flex: 1, minWidth: 0, gap: space[0.5] },
   stackTheirs: { alignItems: "flex-start" },
   stackOwn: { alignItems: "flex-end" },

@@ -1,3 +1,6 @@
+import { replyPreviewText } from "./reply-preview";
+import type { ChatMessage } from "./types";
+
 import { composerCardKey, type ComposerCard } from "./composer-card";
 
 /**
@@ -8,13 +11,35 @@ import { composerCardKey, type ComposerCard } from "./composer-card";
  * (#7285), or a Frapp Intelligence answer waiting to be posted for everyone
  * here (#7370). Only one waits at a time.
  */
+/**
+ * How a reply draws who it answers (#8205): their face (a photo, else their
+ * tint) and their role's colour. The sent quote (`replyQuote` in
+ * `@repo/hooks/reply-quotes`) and the composer's strip both build it with
+ * `replyAuthorLook`, so the strip looks like the quote it becomes. `Src` is
+ * a photo's address, or the phone's bundled crest for Frapp's own post.
+ */
+export type ReplyAuthorLook<Src = string | number> = {
+  src: Src | null;
+  tint: { fill: string; text: string } | null;
+  /** Their highest coloured role's colour, already contrast-checked. */
+  roleColor: string | null;
+};
+
 export type ComposerTarget =
   /**
    * A reply: who wrote the message, and its one line (`replyPreviewText`).
-   * `messageId` is the message itself; the send normalizes it to its
-   * thread's root (`replyTargetId`) where that matters.
+   * `messageId` is the message itself, and the send carries it as it is:
+   * a reply to a reply quotes the reply it answers (#8205). `author` is how
+   * the sent reply's quote will draw them (#8205): their face and their
+   * role's colour, so the strip looks like the quote it becomes.
    */
-  | { kind: "reply"; messageId: string; name: string; text: string }
+  | {
+      kind: "reply";
+      messageId: string;
+      name: string;
+      text: string;
+      author?: ReplyAuthorLook | null;
+    }
   /** An edit: the message's words as they stand, tokens and all. */
   | { kind: "edit"; messageId: string; text: string }
   /**
@@ -67,4 +92,40 @@ export function composerTargetKey(target: ComposerTarget | null): string {
  */
 export function editUnchanged(opened: string, now: string): boolean {
   return opened.trim() === now.trim();
+}
+
+/**
+ * A reply's author look from what a row draws its author with (a row kit's
+ * `authorOf`): the face and the role's colour, nothing else.
+ */
+export function replyAuthorLook<Src>(author: {
+  src: Src | null;
+  tint: { fill: string; text: string } | null;
+  roleColor?: string | null;
+}): ReplyAuthorLook<Src> {
+  return {
+    src: author.src,
+    tint: author.tint,
+    roleColor: author.roleColor ?? null,
+  };
+}
+
+/**
+ * The reply a member starts from `message`, on both apps: the message
+ * itself, as it is, so a reply to a reply quotes the reply it answers
+ * (Paul, 2026-12-17, #8205), with its author's name and look and its one
+ * line.
+ */
+export function replyTarget(
+  message: ChatMessage,
+  name: string,
+  author: Parameters<typeof replyAuthorLook<string | number>>[0],
+): Extract<ComposerTarget, { kind: "reply" }> {
+  return {
+    kind: "reply",
+    messageId: message.id,
+    name,
+    text: replyPreviewText(message),
+    author: replyAuthorLook(author),
+  };
 }

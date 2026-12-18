@@ -41,6 +41,8 @@ import { emojiFromActionType, type ChatMessage } from "@repo/chat-core/types";
 import { formatClockShort, formatTimestampFull } from "@repo/formatting";
 import { useMessageAttachments } from "@repo/hooks";
 import { useMentionChips } from "@repo/hooks/mention-chips";
+import { useReplyQuote } from "@repo/hooks/reply-quotes";
+import { size, space, replyAnatomy } from "@repo/theme/tokens";
 import {
   CHAT_PICKER_WORDS,
   MESSAGE_MENU_WORDS,
@@ -75,6 +77,7 @@ import { MessageCard } from "./message-card";
 import { MessageFiles } from "./message-files";
 import { OnAccentContext } from "./on-accent";
 import { ReadLine } from "./read-check";
+import { ReplyBubble, ReplyLine } from "./reply-quote";
 import type { RowKit } from "./row-kit";
 
 /**
@@ -112,6 +115,19 @@ const LEAD_GAP_CLASS = {
   cozy: "fr:gap-3.5",
   compact: "fr:gap-2",
   bubbles: "fr:gap-2.5",
+} as const;
+/**
+ * Where a reply's line drops from and its quote starts, from the row's
+ * content (`ReplyLine`): in Cozy from the face's centre to the words' edge
+ * (the face, then `gap-3.5`); in Compact from the words' edge (the 56 gutter,
+ * then `gap-2`) to a run past it, as Compact has no face to draw from.
+ */
+const REPLY_ANCHOR = {
+  cozy: { from: size.faceLarge / 2, to: size.faceLarge + space[3.5] },
+  compact: {
+    from: space[14] + space[2],
+    to: space[14] + space[2] + replyAnatomy.run,
+  },
 } as const;
 /** Compact's lead: the time, in a 56 gutter, set to the words' edge. */
 const COMPACT_GUTTER_CLASS =
@@ -181,7 +197,6 @@ export const MessageRow = memo(function MessageRow({
   tombstone,
   stale,
   lit = false,
-  replyParent,
   receipt,
   albumOffer,
   agendaPending = false,
@@ -202,8 +217,6 @@ export const MessageRow = memo(function MessageRow({
   stale?: boolean;
   /** A jump just landed here: lit for a moment, so the eye finds it. */
   lit?: boolean;
-  /** Resolved parent message for a reply row, when supplied by the timeline. */
-  replyParent?: ChatMessage | null;
   /** Row-level read receipt, when supplied by the timeline. */
   receipt?: ConversationReadStatus | null;
   /** Row-level album offer, when supplied by the timeline. */
@@ -244,7 +257,6 @@ export const MessageRow = memo(function MessageRow({
       startsRun={startsRun}
       endsRun={endsRun}
       lit={lit}
-      replyParent={replyParent}
       receipt={receipt}
       albumOffer={albumOffer}
       agendaPending={agendaPending}
@@ -259,7 +271,6 @@ type SentMessageProps = {
   startsRun: boolean;
   endsRun: boolean;
   lit: boolean;
-  replyParent?: ChatMessage | null;
   receipt?: ConversationReadStatus | null;
   albumOffer?: AlbumOfferKit | null;
   agendaPending: boolean;
@@ -301,7 +312,6 @@ function SentMessageBody({
   startsRun,
   endsRun,
   lit,
-  replyParent = null,
   receipt = null,
   albumOffer = null,
   agendaPending,
@@ -345,10 +355,11 @@ function SentMessageBody({
     () => kit.menuOf(message, photos),
     [kit, message, photos],
   );
-  const quote =
-    message.reply_to_id && replyParent && kit.quoteFor
-      ? kit.quoteFor(replyParent)
-      : null;
+  // The quote of what it answers (#8205): not over a deleted reply, which
+  // no longer says anything to answer with.
+  const replyToId = message.is_deleted ? null : message.reply_to_id;
+  const quote = useReplyQuote(kit.quotes, replyToId);
+  const openQuote = replyToId ? () => kit.jumpTo(replyToId) : undefined;
   const failed = message._status === "failed";
   const flag = kit.flagOf?.(message) ?? null;
   const showAgendaOffer =
@@ -428,27 +439,6 @@ function SentMessageBody({
       </span>
     </ProfileOpener>
   );
-  const quoteNode = quote ? (
-    <button
-      type="button"
-      onClick={() => message.reply_to_id && kit.jumpTo(message.reply_to_id)}
-      className={cn(
-        "fr:flex fr:max-w-full fr:cursor-pointer fr:items-center fr:gap-2 fr:border-0 fr:border-l-2 fr:border-line-strong fr:bg-transparent fr:py-0 fr:pr-0 fr:pl-2 fr:text-left fr:text-meta fr:text-text-muted",
-        FOCUS_CLASS,
-      )}
-    >
-      <span className="fr:shrink-0 fr:font-semibold fr:text-text">
-        <EmojiText text={quote.name} />
-      </span>
-      <span className="fr:truncate">
-        <EmojiText text={quote.text} />
-      </span>
-    </button>
-  ) : message.reply_to_id ? (
-    <p className="fr:m-0 fr:border-l-2 fr:border-line-strong fr:pl-2 fr:text-meta fr:text-text-faint">
-      {MESSAGE_WORDS.originalNotLoaded}
-    </p>
-  ) : null;
   const timeNode = (
     <HoverWord word={fullTime} verbatim>
       <time
@@ -704,7 +694,7 @@ function SentMessageBody({
           )}
         >
           {startsRun ? byline : null}
-          {quoteNode ? <div className="fr:max-w-full">{quoteNode}</div> : null}
+          {quote ? <ReplyBubble quote={quote} onOpen={openQuote} /> : null}
           {bubble}
           {drawnCard ? (
             // A card frames itself, on the speaker's side; one still
@@ -765,7 +755,6 @@ function SentMessageBody({
           <span className="fr:w-face-large fr:shrink-0" />
         )}
         <div className="fr:min-w-0 fr:flex-1">
-          {quoteNode}
           {startsRun && compact && !nameLeadsWords ? (
             // A card, or a message of only files or a GIF: the name takes a
             // line of its own above it (§ Density).
@@ -838,6 +827,22 @@ function SentMessageBody({
         </div>
       </>
     );
+    if (quote) {
+      // The quote takes a line over the whole row, so its line can rise
+      // from the face (Compact: the words' edge) into it (`ReplyLine`).
+      const anchor = REPLY_ANCHOR[compact ? "compact" : "cozy"];
+      content = (
+        <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col">
+          <ReplyLine
+            quote={quote}
+            from={anchor.from}
+            to={anchor.to}
+            onOpen={openQuote}
+          />
+          <div className={cn("fr:flex", LEAD_GAP_CLASS[lead])}>{content}</div>
+        </div>
+      );
+    }
   }
 
   const row = (
