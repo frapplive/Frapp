@@ -782,8 +782,7 @@ export const NEW_ACTION_SYMBOLS: Record<NewActionKey, SymbolName> = {
 /**
  * The New list's actions the new Frapp offers: all but Host check-in. There
  * are no codes in the new Frapp (Paul, 2026-12-06, #7005): attendance is the
- * officer's Take attendance on the event's screen. Today's app keeps Host
- * check-in until the flip.
+ * officer's Take attendance on the event's screen.
  */
 export function plusSheetActions<T extends string>(
   available: readonly T[],
