@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   DISPLAY_NAME_MAX_LENGTH,
+  namePartsTooLong,
   PLACEHOLDER_DISPLAY_NAME,
 } from '@repo/validation';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
@@ -87,9 +88,7 @@ function namePartsFromMetadata(
   if (!given || !family) return null;
   const first = given.trim();
   const last = family.trim();
-  if (Array.from(`${first} ${last}`).length > DISPLAY_NAME_MAX_LENGTH) {
-    return null;
-  }
+  if (namePartsTooLong(first, last)) return null;
   return { first_name: first, last_name: last };
 }
 

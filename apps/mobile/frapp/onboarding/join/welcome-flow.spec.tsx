@@ -78,7 +78,10 @@ import { HOME_PATH } from "../../shell/places";
 import { motion, timing } from "../../theme";
 import { FrappUi } from "../../ui/provider";
 import { WelcomeFlow } from "./welcome-flow";
-import { useWelcomeBackMemory } from "../welcome-back/welcome-back-memory";
+import {
+  resetWelcomeBackMemoryForTests,
+  useWelcomeBackMemory,
+} from "../welcome-back/welcome-back-memory";
 
 /**
  * After joining, on the phone (Cutover 4.2, #6560): Your room, then
@@ -289,5 +292,23 @@ describe("the phone's welcome after joining", () => {
       );
     });
     expect(held).toContain("u-jordan");
+  });
+
+  it("a name-only visit leaves Welcome back to come on a new phone (#8209)", () => {
+    resetWelcomeBackMemoryForTests();
+    let held: readonly string[] | undefined;
+    function Peek() {
+      held = useWelcomeBackMemory().held;
+      return null;
+    }
+    act(() => {
+      tree = create(
+        <FrappUi>
+          <Peek />
+          <WelcomeFlow nameOnly />
+        </FrappUi>,
+      );
+    });
+    expect(held ?? []).not.toContain("u-jordan");
   });
 });

@@ -75,9 +75,11 @@ export function WelcomeSteps({
   // Joined in this browser: it holds the account now, so Welcome back
   // (#6564) never follows joining's own welcome.
   const userId = currentUserIdOf(me.data);
+  // A name-only visit is a member already set up, perhaps on a new device:
+  // Welcome back is still theirs to see, so this visit doesn't count.
   useEffect(() => {
-    if (userId) rememberHeldAccount(userId);
-  }, [userId]);
+    if (userId && !nameOnly) rememberHeldAccount(userId);
+  }, [userId, nameOnly]);
 
   // Decided once the account has answered; a door already walked through
   // is never shown again (on any device, in any chapter).

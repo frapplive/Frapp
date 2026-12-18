@@ -17,6 +17,7 @@ import {
   NAME_LOCK_COPY,
   REAL_NAME_COPY,
   realNamePartProblem,
+  tidyNamePart,
   tooLongRefusal,
 } from '@repo/validation';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
@@ -88,7 +89,9 @@ export class UserService {
       data.display_name !== undefined &&
       data.display_name !== current.display_name;
     if (renamed) {
-      if (await this.nameLock.isLocked(current)) {
+      // The save that confirms the name is setup's own, so it passes the
+      // lock an unconfirmed, settled member is under; nothing after it does.
+      if (!confirming && (await this.nameLock.isLocked(current))) {
         throw new ForbiddenException(NAME_LOCK_COPY.refusal);
       }
       // Recorded before it is saved: a failed audit write refuses the rename
@@ -157,11 +160,15 @@ export class UserService {
   }
 
   /**
-   * The lock as Profile shows it. A failed read shows the name editable
-   * rather than failing a route whose write already landed; the rename
-   * itself is still checked when it is sent.
+   * The lock as Profile and Your room show it. An unconfirmed name shows
+   * editable even where `isLocked` holds: its one allowed save is the one
+   * that confirms it, and a read-only box would leave Your room nothing to
+   * send. A failed read shows the name editable rather than failing a route
+   * whose write already landed; the rename itself is still checked when it
+   * is sent.
    */
   private async nameLockForDisplay(user: User): Promise<boolean> {
+    if (!user.name_confirmed_at) return false;
     try {
       return await this.nameLock.isLocked(user);
     } catch (error) {
@@ -362,10 +369,8 @@ function namePartsPatch(current: User, data: Partial<User>): Partial<User> {
     return data;
   }
   // Runs of spaces inside a part collapse to one, as the database's split does.
-  const tidy = (value: string | null | undefined) =>
-    (value ?? '').trim().split(/\s+/).join(' ');
-  const first = tidy(data.first_name ?? current.first_name);
-  const last = tidy(
+  const first = tidyNamePart(data.first_name ?? current.first_name);
+  const last = tidyNamePart(
     data.last_name !== undefined ? data.last_name : current.last_name,
   );
   if (!first) throw new BadRequestException(BLANK_NAME_REFUSAL);
@@ -375,7 +380,7 @@ function namePartsPatch(current: User, data: Partial<User>): Partial<User> {
       tooLongRefusal('your name', DISPLAY_NAME_MAX_LENGTH),
     );
   }
-  const sameWords = tidy(current.display_name) === joined;
+  const sameWords = tidyNamePart(current.display_name) === joined;
   return {
     ...data,
     first_name: first,

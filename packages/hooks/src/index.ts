@@ -77,6 +77,8 @@ export * from "./invite-role-choices";
 export * from "./join-errors";
 export * from "./join-invite";
 export * from "./join-steps";
+// Your room's real name and class, for the web and the phone (#8209).
+export * from "./your-room-name";
 export * from "./landing-channel";
 export * from "./legal-acceptance";
 export * from "./linked-apps";

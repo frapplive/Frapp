@@ -5,19 +5,17 @@ import {
   useHouse,
   useUpdateOnboarding,
   useUpdateUser,
+  useYourRoomName,
+  yourRoomClass,
+  type YourRoomAccount,
 } from "@repo/hooks";
 import {
-  isDisplayNameLocked,
   JOIN_WORDS,
   NAME_LOCK_COPY,
   ONBOARDING_PROFILE_ANSWERED_EVENT,
   onboardingProfileAnsweredProperties,
   REAL_NAME_COPY,
   DISPLAY_NAME_MAX_LENGTH,
-  realNamePartLine,
-  realNamePartProblem,
-  realNameReady,
-  realNameStart,
   tidyNamePart,
   type NameParts,
 } from "@repo/validation";
@@ -30,16 +28,6 @@ import { Field, TextField } from "../../ui/field";
 import { ErrorCard, Skeleton, SkeletonLine } from "../../ui/states";
 import { Symbol } from "../../ui/symbol";
 import { StepFrame } from "./step-frame";
-
-type Me = {
-  id?: string;
-  email?: string | null;
-  display_name?: string | null;
-  first_name?: string | null;
-  last_name?: string | null;
-  name_confirmed_at?: string | null;
-  avatar_url?: string | null;
-};
 
 /**
  * Your room (`M-Join` 2; the "Jordan joining" lane of `O-Paths`, 3): the
@@ -86,19 +74,15 @@ export function YourRoom({
   prefill?: NameParts | null;
 }) {
   const userQuery = useCurrentUser();
-  const house = useHouse();
-  const updateUser = useUpdateUser();
   const updateOnboarding = useUpdateOnboarding();
   const photo = usePhotoChange();
   const lastBox = useRef<TextInput>(null);
-  const [draft, setDraft] = useState<NameParts | null>(null);
-  const [left, setLeft] = useState<Record<keyof NameParts, boolean>>({
-    first: false,
-    last: false,
-  });
-  const [saveError, setSaveError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
-  const me = userQuery.data as Me | undefined;
+  const me = userQuery.data as YourRoomAccount | undefined;
+  const room = useYourRoomName(me, prefill);
+  const house = useHouse();
+  const updateUser = useUpdateUser();
+  const className = yourRoomClass(house.data);
   const track = useLatestTrack();
   // Whether the member came with a photo, for the funnel's `photo`.
   const photoAtStart = useRef<boolean | null>(null);
@@ -129,47 +113,15 @@ export function YourRoom({
     );
   }
 
-  const locked = isDisplayNameLocked(me);
-  const start = realNameStart(me, prefill);
-  const name = locked ? start : (draft ?? start);
-  const ready = locked || realNameReady(name);
-  const shown = [name.first, name.last].map(tidyNamePart).join(" ").trim();
-
-  function type(part: keyof NameParts, value: string) {
-    setDraft({ ...name, [part]: value });
-    setSaveError(null);
-  }
-
-  // A part's line shows once the member has left its box (P4.5).
-  function lineFor(part: keyof NameParts): string | null {
-    if (locked || !left[part]) return null;
-    return realNamePartLine(realNamePartProblem(name[part]));
-  }
-
-  const mine = house.data?.viewer_member_id
-    ? house.data.members.find(
-        (member) => member.id === house.data?.viewer_member_id,
-      )
-    : undefined;
-  const className =
-    house.data?.classes.find((klass) => klass.id === mine?.pledge_class_id)
-      ?.name ?? null;
+  const { locked, start, name, ready, shown, saveError, type, lineFor } =
+    room;
 
   async function leave() {
     if (leaving || !ready) return;
     setLeaving(true);
-    if (!locked) {
-      try {
-        // Sent every time, changed or not: it is what confirms the name.
-        await updateUser.mutateAsync({
-          first_name: tidyNamePart(name.first),
-          last_name: tidyNamePart(name.last),
-        });
-      } catch {
-        setSaveError(REAL_NAME_COPY.saveFailed);
-        setLeaving(false);
-        return;
-      }
+    if (!(await room.save(updateUser.mutateAsync))) {
+      setLeaving(false);
+      return;
     }
     if (joining) {
       track(
@@ -243,7 +195,7 @@ export function YourRoom({
           returnKeyType="next"
           submitBehavior="submit"
           onChangeText={(next) => type("first", next)}
-          onBlur={() => setLeft((was) => ({ ...was, first: true }))}
+          onBlur={() => room.leaveBox("first")}
           onSubmitEditing={() => lastBox.current?.focus()}
         />
       </Field>
@@ -259,7 +211,7 @@ export function YourRoom({
           textContentType="familyName"
           returnKeyType="done"
           onChangeText={(next) => type("last", next)}
-          onBlur={() => setLeft((was) => ({ ...was, last: true }))}
+          onBlur={() => room.leaveBox("last")}
           onSubmitEditing={() => void leave()}
         />
       </Field>

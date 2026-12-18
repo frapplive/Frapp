@@ -35,12 +35,25 @@ describe('DisplayNameLockService (#5801, #8209)', () => {
     await expect(service.isLocked(confirmed)).resolves.toBe(true);
   });
 
-  it('leaves it open until setup confirms the name', async () => {
+  it('leaves a new, unconfirmed member open while they name themselves', async () => {
+    const now = new Date('2026-12-18T00:00:00Z');
+    findByUser.mockResolvedValue([
+      { ...membership('ch-1', false), created_at: '2026-12-17T12:00:00Z' },
+    ]);
     await expect(
-      service.isLocked({ id: 'u-1', name_confirmed_at: null }),
+      service.isLocked({ id: 'u-1', name_confirmed_at: null }, now),
     ).resolves.toBe(false);
-    await expect(service.isLocked({ id: 'u-1' })).resolves.toBe(false);
-    expect(findByUser).not.toHaveBeenCalled();
+  });
+
+  it('locks a settled member who has not confirmed yet', async () => {
+    const now = new Date('2026-12-18T00:00:00Z');
+    findByUser.mockResolvedValue([membership('ch-1')]);
+    await expect(service.isLocked({ id: 'u-1' }, now)).resolves.toBe(true);
+    // Never finished the welcome, but joined over a day ago.
+    findByUser.mockResolvedValue([membership('ch-1', false)]);
+    await expect(
+      service.isLocked({ id: 'u-1', name_confirmed_at: null }, now),
+    ).resolves.toBe(true);
   });
 
   it('exempts a member holding roles:manage there, the wildcard included', async () => {

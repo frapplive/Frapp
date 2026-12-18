@@ -32,7 +32,8 @@ const state = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: state.replace }),
-  useSearchParams: () => new URLSearchParams(state.only ? `only=${state.only}` : ""),
+  useSearchParams: () =>
+    new URLSearchParams(state.only ? `only=${state.only}` : ""),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -249,5 +250,13 @@ describe("Welcome back after joining (#6564)", () => {
     expect(window.localStorage.getItem("frapp.web.accounts-held")).toContain(
       "u1",
     );
+  });
+
+  it("a name-only visit leaves Welcome back to come on a new browser (#8209)", () => {
+    window.localStorage.removeItem("frapp.web.accounts-held");
+    render(<WelcomeSteps nameOnly />);
+    expect(
+      window.localStorage.getItem("frapp.web.accounts-held") ?? "",
+    ).not.toContain("u1");
   });
 });

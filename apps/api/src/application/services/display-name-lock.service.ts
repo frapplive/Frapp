@@ -4,8 +4,18 @@ import {
   MEMBER_REPOSITORY,
   type IMemberRepository,
 } from '#domain/repositories/member.repository.interface';
+import type { Member } from '#domain/entities/member.entity';
 import { RbacService } from './rbac.service';
 import { ChapterAuditLogService } from './chapter-audit-log.service';
+
+/**
+ * How long a new membership may still name itself before it counts as
+ * settled, whether or not its welcome screen ever said it finished (#5801).
+ * It now matters only for an account that hasn't confirmed its real name:
+ * a new member on a shipped build, whose one-box welcome sends the name
+ * without confirming it.
+ */
+export const WELCOME_NAME_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Whether a member may change their own name, and the record of each change
@@ -19,8 +29,13 @@ import { ChapterAuditLogService } from './chapter-audit-log.service';
  * own. A member of two or more chapters is never locked: the officer
  * correction refuses them, since one chapter's officer must not rename
  * someone in another, so the lock would leave a name nobody can fix. That
- * one rule replaced the per-chapter `members_can_change_name` switch and
- * its 24-hour welcome window.
+ * one rule replaced the per-chapter `members_can_change_name` switch.
+ *
+ * A member who hasn't confirmed yet is locked too once settled in their
+ * chapter (finished the welcome, or joined over a day ago), so a member
+ * from before #8209 can't rename freely until they get round to it. The
+ * one save they may make is the one that confirms (`UserService.update`
+ * lets it through), and that is Your room's.
  */
 @Injectable()
 export class DisplayNameLockService {
@@ -30,14 +45,14 @@ export class DisplayNameLockService {
     private readonly auditLog: ChapterAuditLogService,
   ) {}
 
-  async isLocked(user: {
-    id: string;
-    name_confirmed_at?: string | null;
-  }): Promise<boolean> {
-    if (!user.name_confirmed_at) return false;
+  async isLocked(
+    user: { id: string; name_confirmed_at?: string | null },
+    now = new Date(),
+  ): Promise<boolean> {
     const memberships = await this.memberRepo.findByUser(user.id);
     if (memberships.length !== 1) return false;
     const [member] = memberships;
+    if (!user.name_confirmed_at && !settled(member, now)) return false;
     const permissions = await this.rbacService.getEffectivePermissions(
       member.chapter_id,
       user.id,
@@ -72,4 +87,12 @@ export class DisplayNameLockService {
       });
     }
   }
+}
+
+function settled(member: Member, now: Date): boolean {
+  if (member.has_completed_onboarding) return true;
+  const joined = Date.parse(member.created_at);
+  return (
+    Number.isFinite(joined) && now.getTime() - joined > WELCOME_NAME_WINDOW_MS
+  );
 }

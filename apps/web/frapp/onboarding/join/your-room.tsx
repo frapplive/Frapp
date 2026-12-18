@@ -6,18 +6,15 @@ import {
   useHouse,
   useUpdateOnboarding,
   useUpdateUser,
+  useYourRoomName,
+  yourRoomClass,
+  type YourRoomAccount,
 } from "@repo/hooks";
 import {
-  isDisplayNameLocked,
   JOIN_WORDS,
   NAME_LOCK_COPY,
   REAL_NAME_COPY,
   DISPLAY_NAME_MAX_LENGTH,
-  realNamePartLine,
-  realNamePartProblem,
-  realNameReady,
-  realNameStart,
-  tidyNamePart,
   type NameParts,
 } from "@repo/validation";
 import { usePhotoChange } from "../../profile/photo-change";
@@ -26,16 +23,6 @@ import { Face } from "../../ui/face";
 import { Field, TextField } from "../../ui/field";
 import { ErrorCard } from "../../ui/states";
 import { S } from "../../ui/symbol";
-
-type Me = {
-  id?: string;
-  email?: string | null;
-  display_name?: string | null;
-  first_name?: string | null;
-  last_name?: string | null;
-  name_confirmed_at?: string | null;
-  avatar_url?: string | null;
-};
 
 /**
  * Your room (`M-Join` 2; on the web, `N-WebDesktop`'s "Web first run": one
@@ -70,18 +57,14 @@ export function YourRoom({
   onDone: () => void;
 }) {
   const userQuery = useCurrentUser();
-  const house = useHouse();
-  const updateUser = useUpdateUser();
   const updateOnboarding = useUpdateOnboarding();
   const photo = usePhotoChange();
-  const [draft, setDraft] = useState<NameParts | null>(null);
-  const [left, setLeft] = useState<Record<keyof NameParts, boolean>>({
-    first: false,
-    last: false,
-  });
-  const [saveError, setSaveError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
-  const me = userQuery.data as Me | undefined;
+  const me = userQuery.data as YourRoomAccount | undefined;
+  const room = useYourRoomName(me, prefill);
+  const house = useHouse();
+  const updateUser = useUpdateUser();
+  const className = yourRoomClass(house.data);
 
   if (!me) {
     return userQuery.isError ? (
@@ -93,42 +76,15 @@ export function YourRoom({
     ) : null;
   }
 
-  const locked = isDisplayNameLocked(me);
-  const start = realNameStart(me, prefill);
-  const name = locked ? start : (draft ?? start);
-  const ready = locked || realNameReady(name);
-  const shown = [name.first, name.last].map(tidyNamePart).join(" ").trim();
-
-  function type(part: keyof NameParts, value: string) {
-    setDraft({ ...name, [part]: value });
-    setSaveError(null);
-  }
-
-  const mine = house.data?.viewer_member_id
-    ? house.data.members.find(
-        (member) => member.id === house.data?.viewer_member_id,
-      )
-    : undefined;
-  const className =
-    house.data?.classes.find((klass) => klass.id === mine?.pledge_class_id)
-      ?.name ?? null;
+  const { locked, name, ready, shown, saveError, type } = room;
 
   async function leave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (leaving || !ready) return;
     setLeaving(true);
-    if (!locked) {
-      try {
-        // Sent every time, changed or not: it is what confirms the name.
-        await updateUser.mutateAsync({
-          first_name: tidyNamePart(name.first),
-          last_name: tidyNamePart(name.last),
-        });
-      } catch {
-        setSaveError(REAL_NAME_COPY.saveFailed);
-        setLeaving(false);
-        return;
-      }
+    if (!(await room.save(updateUser.mutateAsync))) {
+      setLeaving(false);
+      return;
     }
     if (finishes) {
       try {
@@ -185,9 +141,9 @@ export function YourRoom({
             locked={locked}
             disabled={leaving}
             autoComplete="given-name"
-            shown={left.first}
+            line={room.lineFor("first")}
             onType={(value) => type("first", value)}
-            onLeave={() => setLeft((was) => ({ ...was, first: true }))}
+            onLeave={() => room.leaveBox("first")}
           />
           <NamePart
             label={REAL_NAME_COPY.lastLabel}
@@ -195,9 +151,9 @@ export function YourRoom({
             locked={locked}
             disabled={leaving}
             autoComplete="family-name"
-            shown={left.last}
+            line={room.lineFor("last")}
             onType={(value) => type("last", value)}
-            onLeave={() => setLeft((was) => ({ ...was, last: true }))}
+            onLeave={() => room.leaveBox("last")}
           />
         </div>
         {locked || saveError ? (
@@ -237,16 +193,15 @@ export function YourRoom({
 }
 
 /**
- * One of the two name boxes. Once the member has left it (`shown`), its
- * line says what's wrong with the part (`realNamePartLine`); an empty box
- * says nothing, since Continue's grey already does.
+ * One of the two name boxes, with its line (`useYourRoomName`'s
+ * `lineFor`): what's wrong with the part once the member has left it.
  */
 function NamePart({
   label,
   value,
   locked,
   disabled,
-  shown,
+  line,
   autoComplete,
   onType,
   onLeave,
@@ -255,7 +210,7 @@ function NamePart({
   value: string;
   locked: boolean;
   disabled: boolean;
-  shown: boolean;
+  line: string | null;
   autoComplete: "given-name" | "family-name";
   onType: (value: string) => void;
   onLeave: () => void;
@@ -263,11 +218,7 @@ function NamePart({
   return (
     <Field
       label={label}
-      error={
-        locked || !shown
-          ? null
-          : realNamePartLine(realNamePartProblem(value))
-      }
+      error={line}
       className="fr:flex-1"
     >
       <TextField

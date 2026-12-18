@@ -200,6 +200,9 @@ describe('UserService', () => {
 
     it('says on the own profile whether the name is locked', async () => {
       nameLock.isLocked.mockResolvedValue(true);
+      mockRepo.findById.mockResolvedValue(
+        userFixture({ name_confirmed_at: '2026-12-17T12:00:00Z' }),
+      );
       const profile = await service.findProfile('user-1');
       expect(profile.display_name_locked).toBe(true);
     });
@@ -328,6 +331,36 @@ describe('UserService', () => {
         }),
       );
       expect(nameLock.recordRename).not.toHaveBeenCalled();
+    });
+
+    it("lets the confirming save through a settled member's lock, once", async () => {
+      nameLock.isLocked.mockResolvedValue(true);
+      await service.update('user-1', {
+        first_name: 'Jordan',
+        last_name: 'Rivera',
+      });
+      expect(nameLock.isLocked).not.toHaveBeenCalled();
+      expect(mockRepo.update).toHaveBeenCalledWith(
+        'user-1',
+        expect.objectContaining({
+          display_name: 'Jordan Rivera',
+          name_confirmed_at: expect.any(String),
+        }),
+      );
+    });
+
+    it('shows an unconfirmed name editable, so Your room can confirm it', async () => {
+      nameLock.isLocked.mockResolvedValue(true);
+      const profile = await service.findProfile('user-1');
+      expect(profile.display_name_locked).toBe(false);
+    });
+
+    it('refuses a rename that confirms nothing when the member is locked', async () => {
+      nameLock.isLocked.mockResolvedValue(true);
+      await expect(
+        service.update('user-1', { display_name: 'Someone Else' }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockRepo.update).not.toHaveBeenCalled();
     });
 
     it('confirms nothing on a save of one part', async () => {
