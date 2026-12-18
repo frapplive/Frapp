@@ -34,6 +34,10 @@ enable_manual_linking = true
 enable_signup = true
 double_confirm_changes = false
 enable_confirmations = false
+# The digits in an emailed code. The apps' code boxes take exactly this many
+# (`EMAIL_CODE_LENGTH`, packages/hooks/src/auth-error-copy.ts), and the daily
+# conformance runs hold both hosted projects to it (`auth-email-code`).
+otp_length = 6
 
 # Every Auth email carries only the 6-digit code (#6134), as the hosted
 # templates do (docs/ops/deployment/supabase.md § Auth email templates: a

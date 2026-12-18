@@ -43,6 +43,7 @@ const FRAPP_AUTH_EMAILS = {
   mailer_templates_magic_link_content: "<h2>Sign in to Frapp</h2><p>Your code is {{ .Token }}.</p>",
   mailer_subjects_confirmation: "Confirm your Frapp account",
   mailer_templates_confirmation_content: "<h2>Confirm your email</h2><p>Your code is {{ .Token }}.</p>",
+  mailer_otp_length: 6,
 };
 
 const HEALTHY_AUTH = {
@@ -565,6 +566,31 @@ describe("default assertions", () => {
     assert.match(emailCode.detail, /Signet/);
     assert.doesNotMatch(emailCode.detail, /Join Signet/);
     assert.doesNotMatch(emailCode.detail, /must-never-appear-in-detail/);
+  });
+
+  // What production was on 2026-12-18: healthy templates, an 8-digit code,
+  // and apps whose boxes take 6.
+  it("fails the run when production's emailed code has 8 digits", async () => {
+    const { fetchImpl } = combinedFetch({
+      auth: { ...HEALTHY_AUTH, ...FRAPP_AUTH_EMAILS, mailer_otp_length: 8 },
+      githubRoutes: [
+        { method: "GET", path: "/issues?state=all", body: [] },
+        { method: "POST", path: "/issues", body: { number: 908 } },
+      ],
+    });
+    const { outcome, results } = await runProductionAuthConformance({
+      token: "t",
+      repo: "o/r",
+      fetchImpl,
+      env: { SUPABASE_ACCESS_TOKEN: "tok" },
+      writeSummary: () => {},
+      logger: quiet,
+    });
+    assert.equal(outcome, "failed");
+    const emailCode = results.find((r) => r.id === "auth-email-code");
+    assert.equal(emailCode.status, FAIL);
+    assert.match(emailCode.detail, /mailer_otp_length is 8/);
+    assert.match(emailCode.detail, /Email OTP Length/);
   });
 
   it("fails the run when production SMTP is on but the sign-in code email still links ConfirmationURL", async () => {

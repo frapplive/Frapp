@@ -519,6 +519,16 @@ export const AUTH_CONFIRMATION_SUBJECT = "Confirm your Frapp account";
 export const AUTH_EMAIL_CODE = /\{\{\s*\.Token\s*\}\}/;
 
 /**
+ * How many digits an emailed code has. The apps' code boxes take exactly this
+ * many (`EMAIL_CODE_LENGTH`, `packages/hooks/src/auth-error-copy.ts`) and the
+ * local stack sends this many (`otp_length`, `supabase/config.toml`); a test
+ * holds the three equal. A hosted project sets its own in the dashboard
+ * (Authentication → Sign In / Providers → Email → "Email OTP Length", 6 to
+ * 10), which is `mailer_otp_length` in the Management API's auth config.
+ */
+export const AUTH_EMAIL_CODE_LENGTH = 6;
+
+/**
  * Anything in a body that makes a link: the template variables that build an
  * auth link (GoTrue's own verify URL, the hashed token a server-side route
  * verifies, the redirect a link lands on, the Site URL), an `href`, or a URL.
@@ -553,6 +563,32 @@ function codeOnlyTemplateFault(field, content) {
   return null;
 }
 
+/**
+ * Judge the emailed code's length (`mailer_otp_length`). Returns a reason to
+ * fail, or null. A response without the field fails rather than passes: it
+ * means the API renamed it, and a check that quietly stopped asserting is the
+ * silence this file exists to prevent.
+ */
+function codeLengthFault(data) {
+  if (!data || typeof data !== "object" || !Object.hasOwn(data, "mailer_otp_length")) {
+    return (
+      "the Management API's auth config has no mailer_otp_length field, so this check can't " +
+      "tell how many digits the emailed code has. Find the field's new name in the " +
+      "config/auth response and update checkAuthEmailCode."
+    );
+  }
+  const length = data.mailer_otp_length;
+  if (length !== AUTH_EMAIL_CODE_LENGTH) {
+    return (
+      `mailer_otp_length is ${JSON.stringify(length)}, but the apps' code boxes take exactly ` +
+      `${AUTH_EMAIL_CODE_LENGTH} digits, so nobody can sign in or sign up with an emailed code. ` +
+      'Set Authentication → Sign In / Providers → Email → "Email OTP Length" to ' +
+      `${AUTH_EMAIL_CODE_LENGTH}.`
+    );
+  }
+  return null;
+}
+
 function templateContent(data, field) {
   return typeof data?.[field] === "string" ? data[field] : "";
 }
@@ -572,7 +608,9 @@ function templateSubject(data, field) {
  * ({@link SIGNET_PRODUCT_NAME}); the Magic Link subject is
  * {@link AUTH_SIGN_IN_CODE_SUBJECT} and the Confirm signup subject
  * {@link AUTH_CONFIRMATION_SUBJECT}. No `mailer_subjects_*` may say Signet
- * either. Invite, recovery and email change aren't sent by either app (no
+ * either. The code itself has {@link AUTH_EMAIL_CODE_LENGTH} digits
+ * (`mailer_otp_length`): production sent 8 until 2026-12-18 while the apps
+ * took 6, so no emailed code could be entered there, with every run green. Invite, recovery and email change aren't sent by either app (no
  * password reset or email change exists, `spec/behavior/observability.md`), so
  * they aren't judged.
  *
@@ -613,11 +651,13 @@ export async function checkAuthEmailCode({
   }
   const confirmFault = codeOnlyTemplateFault("mailer_templates_confirmation_content", confirmation);
   if (confirmFault) return fail(confirmFault);
+  const lengthFault = codeLengthFault(data);
+  if (lengthFault) return fail(lengthFault);
   return result(
     "auth-email-code",
     label,
     PASS,
-    `subjects=${subject} / ${confirmSubject}; code only`,
+    `subjects=${subject} / ${confirmSubject}; code only; ${AUTH_EMAIL_CODE_LENGTH} digits`,
   );
 }
 
