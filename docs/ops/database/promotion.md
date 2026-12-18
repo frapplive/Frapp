@@ -192,9 +192,9 @@ The hand reads taken from 2026-08-29 to 2026-09-07 are a dated entry in the
       (or the `migration-lock-safety` job's summary on your PR). **Advisory, not
       blocking** — see [`.squawk.toml`](../../../.squawk.toml) for the rules this
       repo excludes and why
-- [ ] PR includes migration SQL and its [ledger page](migrations/README.md)
-      (`## Promotion` and `## Rollback`), which `check:migration-safety`
-      requires. Older migrations are ledgered in the [promotion log](promotion-log.md)
+- [ ] PR includes migration SQL whose opening comment says what it changes,
+      how to promote it and how to undo it (`npm run migration:new` writes
+      the template; [`migrations/`](migrations/README.md)). Older migrations are ledgered in the [promotion log](promotion-log.md)
       and the rollback playbook instead
 - [ ] Query/index/policy changes reviewed by at least one backend reviewer
 - [ ] A migration that removes or rewrites data (drops a table or column,

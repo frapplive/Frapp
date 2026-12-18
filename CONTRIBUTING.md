@@ -303,14 +303,13 @@ was made from, such as removing a route it may call:
 
 When you change the database schema:
 
-1. Create a migration: `npm run migration:new -- my_change_name` (the SQL file and its ledger page)
-2. Write the SQL in the generated file under `supabase/migrations/`.
+1. Create a migration: `npm run migration:new -- my_change_name`
+2. Write the SQL in the generated file under `supabase/migrations/`, and fill in its opening comment: what it changes, how to promote it, and how to undo it.
 3. Apply locally: `npm run supabase -- db push --local`
 4. Test locally.
-5. Fill in its ledger page's `## Promotion` and `## Rollback` sections ([`docs/ops/database/migrations/`](docs/ops/database/migrations/README.md)).
-6. Commit the migration file and its page together. If `main` gets a newer migration first, `npm run migration:renumber`.
+5. Commit it. If `main` gets a newer migration first, `npm run migration:renumber`.
 
-CI validates migration filenames, and `check:migration-safety` fails a new migration with no ledger entry. Migrations are applied automatically in the deploy pipeline.
+CI validates migration filenames, refuses an edit to a migration already on `main`, and fails a new migration that doesn't open with a comment. Migrations are applied automatically in the deploy pipeline.
 
 ---
 

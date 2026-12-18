@@ -60,7 +60,6 @@ import { ChannelAccessModule } from '../channel-access/channel-access.module';
 import { ChapterAgentToolsModule } from './chapter-agent-tools.module';
 import { CorpusModule } from '../corpus/corpus.module';
 import { EventModule } from '../event/event.module';
-import { FinancialInvoiceModule } from '../financial-invoice/financial-invoice.module';
 import { MeetingModule } from '../meeting/meeting.module';
 import { MemberModule } from '../member/member.module';
 import { PointsModule } from '../points/points.module';
@@ -95,7 +94,6 @@ import { TaskModule } from '../task/task.module';
     MemberModule,
     EventModule,
     PointsModule,
-    FinancialInvoiceModule,
     TaskModule,
     MeetingModule,
     ActModule,

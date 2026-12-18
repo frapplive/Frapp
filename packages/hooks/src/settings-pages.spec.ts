@@ -207,7 +207,6 @@ describe("the new Settings' pages", () => {
     const ids = settingsOnPage("notifications", web).map((entry) => entry.id);
     expect(ids).toContain("quiet-hours");
     expect(ids).not.toContain("push");
-    expect(ids).not.toContain("nudges");
     expect(
       settingsOnPage("notifications", { ...web, platform: "phone" }).map(
         (entry) => entry.id,

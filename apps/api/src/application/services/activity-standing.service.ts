@@ -289,35 +289,6 @@ export class ActivityStandingService {
     };
   }
 
-  /**
-   * Study time this week and the caller's study goal, without reading points,
-   * required events, or service hours. Returns `null` when the chapter has
-   * Hours off.
-   */
-  async getStudyStanding(
-    chapterId: string,
-    userId: string,
-    enabledModules: EnabledModules,
-    options: { weekStart?: Date; now?: Date } = {},
-  ): Promise<StandingStudy | null> {
-    if (!isModuleEnabled(enabledModules, 'hours')) return null;
-    const now = options.now ?? new Date();
-    const weekStart = options.weekStart ?? defaultWeekStart(now);
-    const member = this.memberRepo.findByUserAndChapter(userId, chapterId);
-    const goals = this.readGoals(chapterId, member, true);
-    const settled = await this.settle('study', chapterId, async () => {
-      const [study, resolvedGoals] = await Promise.all([
-        this.readStudy(chapterId, userId, weekStart),
-        goals,
-      ]);
-      return {
-        ...study,
-        goal_minutes: resolvedGoals.study,
-      };
-    });
-    return settled.ok ? settled.value : null;
-  }
-
   private readGoals(
     chapterId: string,
     member: ReturnType<IMemberRepository['findByUserAndChapter']>,

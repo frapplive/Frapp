@@ -22,7 +22,6 @@ const TOOL_ROWS: Record<string, readonly Row[]> = {
   EventsAskTool: ['chapter_records'],
   MyPointsAskTool: ['roster'],
   PointsLeaderboardAskTool: ['roster'],
-  MyDuesAskTool: ['roster'],
   MyTasksAskTool: ['chapter_records'],
   // People, tasks, events and standing (`agent/tools-chapter`).
   FindMemberAgentTool: ['roster'],
@@ -43,7 +42,6 @@ const TOOL_ROWS: Record<string, readonly Row[]> = {
   PointsStandingsAgentTool: ['roster'],
   MyHoursAgentTool: ['roster'],
   ServiceHoursAgentTool: ['roster'],
-  MyDuesAgentTool: ['roster'],
   // The backwork catalog (#5209): a file's course, type, term and professor,
   // never its contents. Counted with the chapter's documents, as the
   // privacy policy's "your chapter's documents" reads.

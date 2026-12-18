@@ -1,38 +1,13 @@
 # Promotion log
 
-**New migrations are not ledgered here.** Since 2026-11-12 each migration has its own page in
-[`migrations/`](migrations/README.md), holding its promotion entry and rollback recipe, because
-every PR prepending to this file conflicted with every other open migration PR. This file is the
-record for older migrations, and still counts for them.
+**New migrations are not ledgered here.** Since 2026-12-18 a migration carries its promotion
+notes in its SQL's opening comment; from 2026-11-12 to 2026-12-18 each had its own page in
+[`migrations/`](migrations/README.md). This file is the record for older migrations, kept as
+history: no check reads it any more (#8253 item 3).
 
 Every migration below records what it does, how it was promoted, and anything a
 promoter must do by hand. How a migration gets promoted is
 [`promotion.md`](promotion.md).
-
-`check:migration-safety` asserts **per-migration** coverage here _and_ in
-[`db-rollback-playbook.md`](../db-rollback-playbook.md) — both, not either. It
-reads the entry **shape**, so a filename mentioned in prose does not count.
-Either of these counts, anywhere in the file:
-
-```
-### <migration>.sql
-```
-
-```
-* **Migration**: `<migration>.sql`
-```
-
-The bullet form conventionally sits under a dated heading
-(`## 2026-08-09: Activation funnel (#267)`), and that is the shape to copy for a
-new entry — but the gate reads the line, not its position. The list marker may
-be `*` or `-`.
-
-Migrations that predate the gate are grandfathered in `UNLEDGERED` in
-[`scripts/check-migration-safety.mjs`](../../../scripts/check-migration-safety.mjs).
-That list is **shrink-only** and enforced by a version ceiling: a migration
-created after the gate cannot be added to it, so new work needs a real entry.
-Backfilling an old one — deleting its line once you know the real promotion
-date — is welcome; inventing a date to turn the gate green is not.
 
 ## 2026-11-12: Study sessions finish and award once
 

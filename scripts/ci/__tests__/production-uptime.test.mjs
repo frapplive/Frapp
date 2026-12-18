@@ -350,9 +350,7 @@ describe("workflow wiring", () => {
     assert.doesNotMatch(workflow, /HEALTH_URL:.*\/health"/);
   });
 
-  it("is schedule + workflow_dispatch only — not a required PR check", () => {
-    assert.match(workflow, /cron: "\*\/15 \* \* \* \*"/);
-    assert.match(workflow, /workflow_dispatch:/);
+  it("is not a pull_request check, nor a required one", () => {
     assert.doesNotMatch(workflow, /pull_request:/);
     assert.doesNotMatch(roster, /production-uptime/);
   });

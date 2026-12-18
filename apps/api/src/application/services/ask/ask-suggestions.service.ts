@@ -15,13 +15,11 @@ import { reportCaughtFailure } from '../../../infrastructure/observability/repor
 import { ActService } from '../act/act.service';
 import { CorpusRetrievalService } from '../corpus/corpus-retrieval.service';
 import { EventService } from '../event.service';
-import { FinancialInvoiceService } from '../financial-invoice.service';
 import { MeetingService } from '../meeting.service';
 import { PointsService } from '../points.service';
 import { RbacService } from '../rbac.service';
 import { TaskService } from '../task.service';
 import { ASK_TOOLS, toolsMemberMayUse, type AskTool } from './ask-tool';
-import { duesInvoicesForAsk } from './ask-tools';
 
 /**
  * What Ask opens with (#4700): up to three questions and one request, each
@@ -63,9 +61,8 @@ const MINUTES_SOURCE_TYPE = 'meeting_minutes';
 
 /** Which Ask tool answers each kind of question. */
 const ANSWERED_BY: Readonly<
-  Record<Exclude<AskSuggestionKind, 'minutes' | 'request'>, string>
+  Record<Exclude<AskSuggestionKind, 'dues' | 'minutes' | 'request'>, string>
 > = {
-  dues: 'my_dues',
   tasks: 'my_tasks',
   event: 'events',
   points: 'my_points',
@@ -73,7 +70,6 @@ const ANSWERED_BY: Readonly<
 
 /** What comes first when there is more to ask about than fits. */
 const QUESTION_ORDER: readonly AskSuggestionKind[] = [
-  'dues',
   'tasks',
   'event',
   'minutes',
@@ -143,7 +139,6 @@ export class AskSuggestionsService {
     private readonly rbac: RbacService,
     private readonly events: EventService,
     private readonly tasks: TaskService,
-    private readonly invoices: FinancialInvoiceService,
     private readonly points: PointsService,
     private readonly meetings: MeetingService,
     private readonly corpus: CorpusRetrievalService,
@@ -168,29 +163,25 @@ export class AskSuggestionsService {
     const answers = (kind: keyof typeof ANSWERED_BY) =>
       offered.has(ANSWERED_BY[kind]);
 
-    const [dues, tasks, upcoming, minutes, points, actions] = await Promise.all(
-      [
-        answers('dues') ? this.read('dues', () => this.dues(input)) : null,
-        answers('tasks') ? this.read('tasks', () => this.myTasks(input)) : null,
-        answers('event')
-          ? this.read('event', () => this.upcoming(input, now))
-          : null,
-        // Minutes are answered from the search index, not a tool, so the
-        // check is the Minutes page's own (`MeetingController`).
-        (held.has(WILDCARD) || held.has(SystemPermissions.MEMBERS_VIEW)) &&
-        isModuleEnabled(input.enabledModules, 'meetings')
-          ? this.read('minutes', () => this.minutes(input, now))
-          : null,
-        answers('points')
-          ? this.read('points', () => this.hasPoints(input))
-          : null,
-        this.read('request', () => this.act.availableActions(input)),
-      ],
-    );
+    const [tasks, upcoming, minutes, points, actions] = await Promise.all([
+      answers('tasks') ? this.read('tasks', () => this.myTasks(input)) : null,
+      answers('event')
+        ? this.read('event', () => this.upcoming(input, now))
+        : null,
+      // Minutes are answered from the search index, not a tool, so the
+      // check is the Minutes page's own (`MeetingController`).
+      (held.has(WILDCARD) || held.has(SystemPermissions.MEMBERS_VIEW)) &&
+      isModuleEnabled(input.enabledModules, 'meetings')
+        ? this.read('minutes', () => this.minutes(input, now))
+        : null,
+      answers('points')
+        ? this.read('points', () => this.hasPoints(input))
+        : null,
+      this.read('request', () => this.act.availableActions(input)),
+    ]);
 
     const next = this.nextEvent(upcoming ?? [], now);
     const questions: Partial<Record<AskSuggestionKind, string>> = {
-      dues: dues ?? undefined,
       tasks: tasks ?? undefined,
       event: next
         ? askSuggestionText.event(
@@ -242,20 +233,6 @@ export class AskSuggestionsService {
       });
       return null;
     }
-  }
-
-  /**
-   * The unpaid invoice due soonest, among the ones the dues tool reads
-   * (`duesInvoicesForAsk`), so the answer always has it.
-   */
-  private async dues(input: AskSuggestionsInput): Promise<string | null> {
-    const open = duesInvoicesForAsk(
-      await this.invoices.findByUser(input.userId, input.chapterId),
-    )
-      .filter((invoice) => invoice.status === 'OPEN')
-      .sort((a, b) => a.due_date.localeCompare(b.due_date));
-    const title = askSuggestionName(open[0]?.title);
-    return title ? askSuggestionText.dues(title) : null;
   }
 
   /** The member's own unfinished tasks: one by name, several by count. */

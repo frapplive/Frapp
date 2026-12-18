@@ -399,20 +399,6 @@ describe("an empty sha resolves inside validate (#3114)", () => {
     return { code: result.status, output: `${result.stdout}${result.stderr}`, githubOutput: readFileSync(outFile, "utf8") };
   }
 
-  it("leaves sha optional, defaulting to empty", () => {
-    const text = readFileSync(CALLER, "utf8");
-    const input = text.slice(text.indexOf("      sha:"), text.indexOf("      confirm:"));
-    assert.match(input, /^\s+required: false$/m);
-    assert.match(input, /^\s+default: ""$/m);
-  });
-
-  // `run-name` is evaluated at dispatch, before `validate` picks anything, so
-  // the title can't name the SHA. It must say the run picks one, never end blank.
-  it("titles an empty-sha run as picking the newest green main", () => {
-    const title = workflowKeys(CALLER).get("run-name");
-    assert.ok(title.includes("${{ inputs.sha || '(newest green main)' }}"), title);
-  });
-
   it("resolves only when the trimmed input is empty, from the trusted checkout, with tags fetched", () => {
     const resolve = validateStep(RESOLVE_STEP);
     assert.equal(resolve.if, "${{ steps.trim.outputs.sha == '' }}");

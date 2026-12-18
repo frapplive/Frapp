@@ -278,7 +278,7 @@ describe("askStepsOn: the one-shot path", () => {
   it("says the search found nothing", () => {
     const [search] = play([
       status({ step: "searching" }),
-      status({ step: "reading", reads: ["my_dues"], found: 0 }),
+      status({ step: "reading", reads: ["my_tasks"], found: 0 }),
       DONE,
     ]);
     expect(search!.state).toBe("nothing");

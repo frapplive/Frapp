@@ -413,7 +413,6 @@ function load(permissions: string[]) {
   };
   return {
     harness,
-    archive: () => service.getArchive(CHAPTER_A, ME, enabled, { now: NOW }),
     run: () => service.getActivity(CHAPTER_A, ME, enabled, { now: NOW }),
     get taskRequests() {
       return harness.ops.length + harness.rpcCalls.length;
@@ -531,26 +530,5 @@ describe('ActivityService reads per load (#5746)', () => {
     expect(view.week.tasks).toEqual({ done: 2, total: 4 });
     expect(view.made_by_you.tasks).toEqual([]);
     expect(view.made_by_you.task_items).toEqual([]);
-  });
-
-  // Before #5746: 8 requests for this member's Archive tasks; 5 before the
-  // group copy-state read stopped asking for an empty last page (#5756).
-  it('the Archive draws a finished task for everyone with its group, in 4 requests', async () => {
-    const page = load([SystemPermissions.MEMBERS_VIEW]);
-
-    const archive = await page.harness.expectTenantScoped(CHAPTER_A, () =>
-      page.archive(),
-    );
-
-    expect(
-      archive.tasks.map((task) => [task.title, task.group?.total ?? null]),
-    ).toEqual([
-      ['Done', null],
-      ['Done, waiting', null],
-      ['Everyone, done early', 3],
-      ['Old', null],
-    ]);
-    // Their finished tasks, then the kept ones' groups (2).
-    expect(page.taskRequests).toBe(4);
   });
 });

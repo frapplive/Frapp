@@ -22,7 +22,6 @@ import {
 } from "../clock-ahead-tests.mjs";
 import { ALERT_LOOKUP_LABEL } from "../lib/alert-issue.mjs";
 import { makeFetchMock, quiet } from "./helpers.mjs";
-import { workflowJobs } from "./helpers/workflow-yaml.mjs";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const WORKFLOW = join(REPO_ROOT, ".github", "workflows", "clock-ahead-tests.yml");
@@ -300,21 +299,12 @@ describe("clock-ahead-tests: entry point", () => {
 
 describe("clock-ahead-tests.yml", () => {
   const text = readFileSync(WORKFLOW, "utf8");
-  const jobs = workflowJobs(WORKFLOW);
   // Each job's text: from its key to the next job's, or the end.
   const block = (name) => {
     const start = text.indexOf(`\n  ${name}:\n`);
     const next = text.slice(start + 1).search(/\n {2}[a-z-]+:\n/);
     return start === -1 ? "" : next === -1 ? text.slice(start) : text.slice(start, start + 1 + next);
   };
-
-  it("has the tests job and the alert job", () => {
-    assert.deepEqual(
-      jobs.map((job) => job.jobId),
-      ["tests", "alert"],
-    );
-    assert.ok(block("tests").length > 0 && !block("tests").includes("issues: write"));
-  });
 
   it("gives the job that runs test code no issue write", () => {
     assert.doesNotMatch(block("tests"), /issues:\s*write/);

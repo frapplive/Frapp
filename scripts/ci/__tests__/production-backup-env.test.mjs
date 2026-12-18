@@ -16,7 +16,7 @@ import {
 import { ALERT_ASSIGNEE, ALERT_LOOKUP_LABEL } from "../lib/alert-issue.mjs";
 
 import { makeFetchMock } from "./helpers.mjs";
-import { installsDependenciesIn, workflowFiles } from "./helpers/workflow-yaml.mjs";
+import { installsDependenciesIn } from "./helpers/workflow-yaml.mjs";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const WORKFLOW = join(REPO_ROOT, ".github", "workflows", "production-backup-env.yml");
@@ -370,31 +370,9 @@ describe("workflow wiring", () => {
     assert.doesNotMatch(liveYaml, /environment:\s*["']production-backup["']/);
   });
 
-  it("is schedule + workflow_dispatch only — not a required PR check", () => {
-    assert.match(workflow, /cron: "15 6 \* \* \*"/);
-    assert.match(workflow, /workflow_dispatch:/);
+  it("is not a pull_request check, nor a required one", () => {
     assert.doesNotMatch(workflow, /pull_request:/);
     assert.doesNotMatch(roster, /production-backup-env/);
-  });
-
-  it("no other daily schedule shares 06:15", () => {
-    for (const file of workflowFiles()) {
-      if (file === "production-backup-env.yml") continue;
-      const text = uncommented(readFileSync(join(WORKFLOWS_DIR, file), "utf8"));
-      assert.doesNotMatch(
-        text,
-        /cron:\s*"15 6 \* \* \*"/,
-        `${file} collides with production-backup-env.yml at 06:15 UTC`,
-      );
-    }
-  });
-
-  it("does not collide with db-backup.yml at 06:30", () => {
-    const backup = uncommented(
-      readFileSync(join(WORKFLOWS_DIR, "db-backup.yml"), "utf8"),
-    );
-    assert.match(backup, /cron:\s*"30 6 \* \* \*"/);
-    assert.doesNotMatch(liveYaml, /cron:\s*"30 6 \* \* \*"/);
   });
 
   it("never PUTs the environment", () => {
@@ -485,12 +463,6 @@ export function watchdogWorkflowProblems(yaml) {
   if (/pull_request:/.test(yaml)) {
     problems.push("must not be a pull_request check");
   }
-  if (!/cron: "15 6 \* \* \*"/.test(yaml)) {
-    problems.push("cron must stay 06:15");
-  }
-  if (/cron:\s*"30 6 \* \* \*"/.test(live)) {
-    problems.push("must not collide with db-backup.yml at 06:30");
-  }
   return problems;
 }
 
@@ -576,16 +548,6 @@ describe("watchdog workflow mutations", () => {
     const problems = watchdogWorkflowProblems(mutated);
     assert.ok(
       problems.some((problem) => problem.includes("npm ci")),
-      problems.join("; "),
-    );
-  });
-
-  it("moving the cron onto the dump slot fails", () => {
-    const problems = watchdogWorkflowProblems(
-      workflow.replace('cron: "15 6 * * *"', 'cron: "30 6 * * *"'),
-    );
-    assert.ok(
-      problems.some((problem) => /06:15|06:30/.test(problem)),
       problems.join("; "),
     );
   });

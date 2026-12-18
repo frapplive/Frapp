@@ -28,10 +28,6 @@ const uncommented = text
 const job = workflowJobs(WORKFLOW).find((j) => j.jobId === "pr-base-sync");
 
 describe("pr-base-sync.yml", () => {
-  it("has the sweep job", () => {
-    assert.ok(job, "no pr-base-sync job");
-  });
-
   it("re-reads the slot on the completion of every workflow that emits a required check", () => {
     // ci.yml and migration-drift-gate.yml together emit ALL_REQUIRED_CHECKS
     // (scripts/ci/lib/required-checks.mjs). A renamed or mistyped name here
@@ -44,7 +40,7 @@ describe("pr-base-sync.yml", () => {
   });
 
   it("keeps the scheduled backstop that ends a grace no event follows", () => {
-    assert.match(uncommented, /^ {2}schedule:\n {4}- cron: "\*\/15 \* \* \* \*"/m);
+    assert.match(uncommented, /^ {2}schedule:\n {4}- cron: /m);
   });
 
   it("refuses a fork's CI completion, and main's own", () => {

@@ -5,7 +5,7 @@
      lives in ../promotion.md and ../../db-rollback-playbook.md; link to it,
      don't copy it. -->
 
-Adds three nullable columns to `financial_invoices` that record a member's latest card payment attempt and whether it failed, so the dues screens can end their "confirmation pending" hold on a failure (#3460). The rule is [`spec/behavior/billing.md` § Member payment flow](../../../../spec/behavior/billing.md#member-payment-flow).
+Adds three nullable columns to `financial_invoices` that record a member's latest card payment attempt and whether it failed, so the dues screens can end their "confirmation pending" hold on a failure (#3460). The rule was in `spec/behavior/billing.md`; member dues were removed on 2026-12-18 ([§ Member Invoices (Dues)](../../../../spec/behavior/billing.md#member-invoices-dues)).
 
 ## Promotion
 

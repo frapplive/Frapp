@@ -5,5 +5,4 @@ export const FINANCIAL_TRANSACTION_REPOSITORY =
 
 export interface IFinancialTransactionRepository {
   findByInvoice(invoiceId: string): Promise<FinancialTransaction[]>;
-  create(data: Partial<FinancialTransaction>): Promise<FinancialTransaction>;
 }

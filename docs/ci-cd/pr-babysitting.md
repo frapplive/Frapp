@@ -425,7 +425,7 @@ busy twenty. Per PR, after bounded polling of GitHub's lazily-computed `mergeabl
   renames as `npm run migration:renumber`, with the same code
   ([`lib/migration-versions.mjs`](../../scripts/ci/lib/migration-versions.mjs)). With the app token
   minted it then pushes one two-parent merge commit (the PR head, then `main`) whose tree is
-  GitHub's test merge of the PR with the branch's migrations and ledger pages moved and the
+  GitHub's test merge of the PR with the branch's migrations (and any ledger page) moved and the
   references rewritten in the files the branch changed, never forced, and posts no comment
   (`scripts/ci/resolve-migration-order.mjs`). It is the merge plus the command the session would
   have run, so it brings the PR up to date too, and with the up-to-date rule on it takes the update

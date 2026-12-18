@@ -64,7 +64,7 @@ all 18 cases:
 - Its `match` returns the passages of the chapter it is asked for, as `match_corpus_chunks` does.
   That the SQL filters by chapter is proven by the migration gate
   (`scripts/pglite/tiers/ai-corpus.mjs`, `ai-corpus-chat.mjs`), not here. A case proves Ask asks for
-  the asker's chapter. Likewise, the task eval suites (`minutes-notes`, `member-nudge`,
+  the asker's chapter. Likewise, the task eval suites (`minutes-notes`,
   `backwork-fill`, `agenda-suggest`) use in-memory fakes that filter by `chapter_id`, so their
   chapter cases catch a service passing the wrong chapter id and nothing more.
 - Ranking is by shared words. It is not the product's ranking and is not graded.

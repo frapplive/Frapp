@@ -141,13 +141,11 @@ describe('Billing webhook (e2e)', () => {
     // by the write bucket with the canonical Retry-After header.
     for (let i = 0; i < 30; i++) {
       await request(app.getHttpServer())
-        .post(`${V1}/invoices`)
+        .post(`${V1}/tasks`)
         .send({})
         .expect(401);
     }
-    const res = await request(app.getHttpServer())
-      .post(`${V1}/invoices`)
-      .send({});
+    const res = await request(app.getHttpServer()).post(`${V1}/tasks`).send({});
     expect(res.status).toBe(429);
     expect(res.headers['retry-after']).toBeDefined();
   });

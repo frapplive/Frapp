@@ -564,11 +564,6 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       ],
     ],
   },
-  'FinancialInvoiceController.transitionStatus': {
-    'invoice-status-changed': [
-      ['paid', { body: { status: 'PAID' } }, { status: 'PAID' }],
-    ],
-  },
   'InviteController.create': {
     'invite-created': [['a link', {}, { invite_method: 'link', count: 1 }]],
   },

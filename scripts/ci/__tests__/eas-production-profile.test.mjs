@@ -7,8 +7,8 @@
 // binary would sign first users into the wrong API/DB.
 //
 // SCOPE. Production target + preview contrast so the two profiles cannot
-// be swapped unnoticed, and the iOS build image every profile pins. The home-screen name (`expo.name`) and the Settings
-// path are frapp-naming's (ADR-25 step 2); nothing locks the App Store
+// be swapped unnoticed, and the iOS build image every profile pins. The home-screen name (`expo.name`) is
+// frapp-naming's (ADR-25 step 2); nothing locks the App Store
 // listing name. The binary's permanent identifiers are
 // mobile-permanent-identifiers.test.mjs's, which lists them and says where
 // each one is decided. This lock doesn't assert extra.eas.projectId or an

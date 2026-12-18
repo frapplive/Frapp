@@ -14,8 +14,6 @@
     "CatchUpOutputSchema": "eda61384d8937b3b",
     "MeetingDraftOutputSchema": "e5e65a38a774348a",
     "MinutesNotesOutputSchema": "406c430f148f09e8",
-    "NudgeLineSchema": "b5d8b4f7200db51c",
-    "NudgeOutputSchema": "c2d033de775d9e26",
     "ReviewedMinutesSchema": "76216ff3c7ed3da4",
     "TaskExtensionReasonOutputSchema": "2cd85d39ded99cbc"
   }

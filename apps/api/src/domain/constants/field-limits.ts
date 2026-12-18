@@ -17,12 +17,6 @@
  */
 export const INVOICE_AMOUNT_MAX_CENTS = 99_999_999;
 
-/** Invoice title, shared by create and update so the two cannot diverge. */
-export const INVOICE_TITLE_MAX_LENGTH = 255;
-
-/** Free-text invoice description. */
-export const INVOICE_DESCRIPTION_MAX_LENGTH = 2_000;
-
 /**
  * The largest value a Postgres `int` (int4) column holds (#3045).
  *

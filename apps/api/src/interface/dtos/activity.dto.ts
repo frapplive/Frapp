@@ -47,7 +47,6 @@ import type { ChannelType } from '#domain/entities/chat.entity';
 import {
   ACTIVITY_SECTIONS,
   ACTIVITY_WEEK_PARTS,
-  ARCHIVE_SECTIONS,
 } from '../../application/services/activity.service';
 import type {
   ActivityGiven,
@@ -74,7 +73,6 @@ import type {
   StandingStudy,
 } from '../../application/services/activity-standing.service';
 import type {
-  ActivityArchive,
   ActivityNow,
   ActivityCard,
   ActivityEvent,
@@ -90,7 +88,6 @@ import type {
   ActivityWeek,
   ActivityWeekCount,
   ActivityWeekPart,
-  ArchiveSection,
 } from '../../application/services/activity.service';
 
 /**
@@ -1611,7 +1608,20 @@ export class ActivityNowDto implements ActivityNow {
   events: ActivityEventDto[];
 }
 
-export class ActivityArchiveDto implements ActivityArchive {
+/**
+ * The sections `unavailable` could name on `GET /v1/activity/archive`. The
+ * Archive was taken out (Paul, 2026-12-18); the list is kept as the retired
+ * route's contract names it.
+ */
+const ARCHIVE_SECTIONS = ['events', 'tasks', 'polls'] as const;
+type ArchiveSection = (typeof ARCHIVE_SECTIONS)[number];
+
+/**
+ * The shape `GET /v1/activity/archive` answered. Kept so the retired route
+ * still matches the contract the shipped mobile builds were made against;
+ * every list is now empty.
+ */
+export class ActivityArchiveDto {
   @ApiProperty({
     type: [ActivityEventDto],
     description:

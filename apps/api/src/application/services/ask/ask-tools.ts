@@ -3,7 +3,6 @@ import { eventAttendanceFor, eventLimitsAudience } from '@repo/validation';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { TaskStatus } from '#domain/entities/task.entity';
 import { EventService } from '../event.service';
-import { FinancialInvoiceService } from '../financial-invoice.service';
 import { MemberService } from '../member.service';
 import { PointsService } from '../points.service';
 import { RbacService } from '../rbac.service';
@@ -31,7 +30,6 @@ const ROSTER_LIMIT = 400;
 const EVENTS_BACK_DAYS = 30;
 const EVENTS_AHEAD_DAYS = 120;
 const EVENTS_LIMIT = 60;
-const DUES_LIMIT = 20;
 const TRANSACTIONS_LIMIT = 10;
 const LEADERBOARD_LIMIT = 25;
 /** How many of the asker's unconfirmed tasks are read, and how many shown. */
@@ -41,8 +39,8 @@ const MY_TASKS_LIMIT = 40;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
- * "December 1, 2026". A calendar date with no time (an invoice's due date)
- * is that day everywhere, so it is not moved into the asker's zone.
+ * "December 1, 2026". A calendar date with no time is that day everywhere,
+ * so it is not moved into the asker's zone.
  */
 function longDate(iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat('en-US', {
@@ -51,10 +49,6 @@ function longDate(iso: string, timeZone: string): string {
     year: 'numeric',
     timeZone: DATE_ONLY.test(iso) ? 'UTC' : timeZone,
   }).format(new Date(iso));
-}
-
-function dollars(cents: number): string {
-  return `$${(cents / 100).toFixed(2)}`;
 }
 
 function result(chapterId: string, lines: string[]): AskToolResult | null {
@@ -296,54 +290,6 @@ export class PointsLeaderboardAskTool implements AskTool {
   }
 }
 
-/** The asker's own dues: what is open, what is paid, and when each is due. */
-@Injectable()
-export class MyDuesAskTool implements AskTool {
-  readonly name = 'my_dues';
-  readonly description =
-    "The asking member's own dues and invoices: amounts, due dates and whether each is paid.";
-  readonly kind = 'dues' as const;
-  readonly title = 'Your dues';
-  readonly page = 'dues' as const;
-  readonly permission = SystemPermissions.MEMBERS_VIEW;
-  // Off for every chapter during the beta (`BETA_OFF_MODULES`), so this tool
-  // is not offered until dues come back.
-  readonly module = 'dues';
-  readonly reach = 'asker' as const;
-  readonly effect = 'read' as const;
-
-  constructor(private readonly invoices: FinancialInvoiceService) {}
-
-  async run({
-    chapterId,
-    userId,
-    timeZone,
-  }: AskToolContext): Promise<AskToolResult | null> {
-    const invoices = await this.invoices.findByUser(userId, chapterId);
-    const lines = duesInvoicesForAsk(invoices).map((invoice) =>
-      invoice.status === 'PAID'
-        ? `${oneLine(invoice.title)}: ${dollars(invoice.amount)}, paid${invoice.paid_at ? ` on ${longDate(invoice.paid_at, timeZone)}` : ''}.`
-        : `${oneLine(invoice.title)}: ${dollars(invoice.amount)}, not paid, due ${longDate(invoice.due_date, timeZone)}.`,
-    );
-    return result(chapterId, lines);
-  }
-}
-
-/**
- * The invoices Ask reads for a member: what their own Dues page shows, the
- * latest twenty. A draft is the treasurer's unfinished work, and a void one
- * was withdrawn; the page shows neither. The opening suggestion picks from
- * this same list, so it never names an invoice the answer cannot see.
- */
-export function duesInvoicesForAsk<
-  T extends { status: string; due_date: string },
->(invoices: readonly T[]): T[] {
-  return invoices
-    .filter((invoice) => invoice.status === 'OPEN' || invoice.status === 'PAID')
-    .sort((a, b) => b.due_date.localeCompare(a.due_date))
-    .slice(0, DUES_LIMIT);
-}
-
 /** The asker's own tasks that are not finished: what is open and when each is due. */
 @Injectable()
 export class MyTasksAskTool implements AskTool {
@@ -436,6 +382,5 @@ export const ASK_TOOL_CLASSES = [
   EventsAskTool,
   MyPointsAskTool,
   PointsLeaderboardAskTool,
-  MyDuesAskTool,
   MyTasksAskTool,
 ] as const;
