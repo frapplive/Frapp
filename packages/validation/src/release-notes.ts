@@ -123,6 +123,13 @@ export function releaseNoteLineCount(note: ReleaseNote): number {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-12-18",
+    title: "New in this update",
+    changes: [
+      "Setting up your profile when you join shows your photo full size, with your name and class on it.",
+    ],
+  },
+  {
     date: "2026-12-17",
     title: "New in this update",
     changes: [
