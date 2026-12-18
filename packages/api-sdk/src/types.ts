@@ -3825,11 +3825,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List invoices (billing: all, member: own) */
+        /**
+         * Deprecated: always empty (member dues were taken out)
+         * @deprecated
+         */
         get: operations["FinancialInvoiceController_list_v1"];
         put?: never;
-        /** Create a member invoice */
-        post: operations["FinancialInvoiceController_create_v1"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3843,7 +3845,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List overdue invoices (OPEN past due_date plus the dues grace period when wf_dues_grace is enabled) */
+        /**
+         * Deprecated: always empty (member dues were taken out)
+         * @deprecated
+         */
         get: operations["FinancialInvoiceController_listOverdue_v1"];
         put?: never;
         post?: never;
@@ -3860,15 +3865,17 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get invoice by ID */
+        /**
+         * Deprecated: always 404 (member dues were taken out)
+         * @deprecated
+         */
         get: operations["FinancialInvoiceController_getOne_v1"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** Update a draft invoice */
-        patch: operations["FinancialInvoiceController_update_v1"];
+        patch?: never;
         trace?: never;
     };
     "/v1/invoices/{id}/status": {
@@ -3880,7 +3887,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Transition invoice status (OPEN, PAID, VOID) */
+        /**
+         * Deprecated: always 404 (member dues were taken out)
+         * @deprecated
+         */
         post: operations["FinancialInvoiceController_transitionStatus_v1"];
         delete?: never;
         options?: never;
@@ -3897,25 +3907,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create or reuse a Stripe PaymentIntent for paying your own OPEN invoice */
+        /**
+         * Deprecated: always 404 (member dues were taken out)
+         * @deprecated
+         */
         post: operations["FinancialInvoiceController_createPaymentIntent_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/invoices/{id}/transactions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get transactions for an invoice */
-        get: operations["FinancialInvoiceController_getInvoiceTransactions_v1"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7225,7 +7221,7 @@ export interface paths {
         };
         /**
          * Get what needs the caller and what they made
-         * @description The Activity page’s read (`spec/behavior/activity.md`). `week`: how much of the caller’s week is done, by kind, counted from `week_start`; a `week_start` more than eight days back or a day ahead is not refused but ignored, and `week.start` says which week was counted. `needs_you`: the caller’s open tasks, finished tasks they can confirm, service entries they can approve, open polls they can read and haven’t voted on, and open sign-up sheets, headcounts and forms from others that they haven’t answered (`cards`). `coming_up`: their upcoming events, with whether check-in is open. `made_by_you`: their poll cards, the events they made that invite them and have not closed, and the tasks they assigned (`task_items` counts a task for everyone once; `tasks` is each copy, for older builds); a current client lists the closed polls and confirmed tasks from `GET /v1/activity/archive` instead. `links`: sign-up links (forms, sheets, booking pages) posted in the last 30 days in channels they can read that an officer has not left out of Activity, minus their own, blocked members’, removed ones and ones they marked Done or Hidden. A read-only aggregation: every row comes from its own module under that module’s rule for who may see it, a module the chapter has off contributes nothing, and a poll is listed only from a channel the caller can read in chat.
+         * @description The Activity page’s read (`spec/behavior/activity.md`). `week`: how much of the caller’s week is done, by kind, counted from `week_start`; a `week_start` more than eight days back or a day ahead is not refused but ignored, and `week.start` says which week was counted. `needs_you`: the caller’s open tasks, finished tasks they can confirm, service entries they can approve, open polls they can read and haven’t voted on, and open sign-up sheets, headcounts and forms from others that they haven’t answered (`cards`). `coming_up`: their upcoming events, with whether check-in is open. `made_by_you`: their poll cards, the events they made that invite them and have not closed, and the tasks they assigned (`task_items` counts a task for everyone once; `tasks` is each copy, for older builds). `links`: sign-up links (forms, sheets, booking pages) posted in the last 30 days in channels they can read that an officer has not left out of Activity, minus their own, blocked members’, removed ones and ones they marked Done or Hidden. A read-only aggregation: every row comes from its own module under that module’s rule for who may see it, a module the chapter has off contributes nothing, and a poll is listed only from a channel the caller can read in chat.
          */
         get: operations["ActivityController_getActivity_v1"];
         put?: never;
@@ -7264,8 +7260,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get what the caller has finished
-         * @description The Activity Archive (`spec/behavior/activity.md` § Archive): what has left the caller’s Activity because it is over. `events`: events that invited them whose check-in has closed, in the last 30 days. `tasks`: their own tasks marked done in the last 30 days, and the confirmed tasks they assigned while they hold `tasks:manage`. `events` leaves out any that started before they joined. `polls`: closed polls they posted or voted in. Each section reads through its module under that module’s rule for who may see it; a module the chapter has off contributes nothing, and a section that fails is served empty and named in `unavailable`. Its own read, apart from `GET /v1/activity`, made only when the Archive is opened.
+         * Deprecated: always empty (the Archive was taken out)
+         * @deprecated
          */
         get: operations["ActivityController_getArchive_v1"];
         put?: never;
@@ -7519,8 +7515,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * The caller's card for Activity, and its tray
-         * @description The one most useful thing waiting on the caller (an event today or tomorrow they haven't checked in to, an unread @mention, a task of theirs, an open sign-up, an unread announcement, an officer's queue, new minutes, a study goal behind), and up to three more for the tray. A POST because it may raise a new card, which may cost a model call. `line` is null whenever AI is off for the caller or the server: the card shows either way. Times are written in the `X-Time-Zone` zone.
+         * Deprecated: never a card (member nudges were taken out)
+         * @deprecated
          */
         post: operations["ActivityCardController_card_v1"];
         delete?: never;
@@ -7538,7 +7534,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Record that the card was on screen */
+        /**
+         * Deprecated: does nothing (member nudges were taken out)
+         * @deprecated
+         */
         post: operations["ActivityCardController_seen_v1"];
         delete?: never;
         options?: never;
@@ -7556,8 +7555,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Wave a card or tray item off
-         * @description The caller does not want this one: it is not raised again. A mention or announcement comes back only when something new is posted in its channel. Answers 204 whether or not there was anything to close.
+         * Deprecated: does nothing (member nudges were taken out)
+         * @deprecated
          */
         post: operations["ActivityCardController_dismiss_v1"];
         delete?: never;
@@ -7574,13 +7573,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The caller's own switch for the card
-         * @description The same switch as `GET /v1/nudges/settings`, without its AI gate: the card shows without AI, so every member can turn it off.
+         * Deprecated: always off (member nudges were taken out)
+         * @deprecated
          */
         get: operations["ActivityCardController_settings_v1"];
         /**
-         * Turn the card on or off for the caller
-         * @description Off also closes the card that is showing.
+         * Deprecated: stays off (member nudges were taken out)
+         * @deprecated
          */
         put: operations["ActivityCardController_updateSettings_v1"];
         post?: never;
@@ -7598,21 +7597,105 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The caller's own order of their Activity cards
-         * @description Which cards the caller shows, in order, and which they hid, in this chapter. When they have never saved one, both lists are empty and `saved` is false: show the default for their role.
+         * Deprecated: always the default (card layouts were taken out)
+         * @deprecated
          */
         get: operations["ActivityLayoutController_get_v1"];
         /**
-         * Save the order of the caller's Activity cards
-         * @description Replaces the whole arrangement: send both lists every time. A card may be named only once, in one list or the other. Any well-formed key is kept, including one this server does not know. Follows the caller to their other devices.
+         * Deprecated: saves nothing (card layouts were taken out)
+         * @deprecated
          */
         put: operations["ActivityLayoutController_save_v1"];
         post?: never;
         /**
-         * Put the caller's Activity cards back to the default
-         * @description Forgets the caller's saved order, so Activity shows the default for their role again. Answers 204 whether or not anything was saved.
+         * Deprecated: does nothing (card layouts were taken out)
+         * @deprecated
          */
         delete: operations["ActivityLayoutController_reset_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/nudges/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deprecated: always null (member nudges were taken out)
+         * @deprecated
+         */
+        post: operations["MemberNudgeController_current_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/nudges/{id}/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deprecated: does nothing (member nudges were taken out)
+         * @deprecated
+         */
+        post: operations["MemberNudgeController_seen_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/nudges/{id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deprecated: does nothing (member nudges were taken out)
+         * @deprecated
+         */
+        post: operations["MemberNudgeController_dismiss_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/nudges/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Deprecated: always off (member nudges were taken out)
+         * @deprecated
+         */
+        get: operations["MemberNudgeController_settings_v1"];
+        /**
+         * Deprecated: stays off (member nudges were taken out)
+         * @deprecated
+         */
+        put: operations["MemberNudgeController_updateSettings_v1"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -7662,84 +7745,6 @@ export interface paths {
         get?: never;
         /** Replace one measure's goals */
         put: operations["GoalsController_setGoals_v1"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/nudges/current": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * The caller's card for Activity, if one is due
-         * @description Returns the one card to show, or null. A POST because it may write a new card, which costs a model call, so it must never be cached or prefetched. A card already showing is returned as it is, after checking it against the task as it stands. Answers null, never an error, when AI is off for the chapter or the member has not said yes: a card is an extra, and its absence needs no explaining.
-         */
-        post: operations["MemberNudgeController_current_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/nudges/{id}/seen": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Record that the card was on screen */
-        post: operations["MemberNudgeController_seen_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/nudges/{id}/dismiss": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Close the card
-         * @description Closes the caller's showing card and deletes its words. The same task is not raised again for the same reason.
-         */
-        post: operations["MemberNudgeController_dismiss_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/nudges/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The caller's own switch for these cards */
-        get: operations["MemberNudgeController_settings_v1"];
-        /**
-         * Turn the cards on or off for the caller
-         * @description Off also closes the card that is showing.
-         */
-        put: operations["MemberNudgeController_updateSettings_v1"];
         post?: never;
         delete?: never;
         options?: never;
@@ -13657,24 +13662,6 @@ export interface components {
             /** @description URL to redirect when leaving the portal */
             return_url: string;
         };
-        CreateFinancialInvoiceDto: {
-            /** @description Member user ID to invoice */
-            user_id: string;
-            /** @description Invoice title (e.g. "Fall 2026 Dues") */
-            title: string;
-            description?: string;
-            /** @description Amount in cents (e.g. 15000 = $150.00) */
-            amount: number;
-            /** @description Due date (ISO date string) */
-            due_date: string;
-        };
-        UpdateFinancialInvoiceDto: {
-            title?: string;
-            description?: string;
-            /** @description Amount in cents */
-            amount?: number;
-            due_date?: string;
-        };
         TransitionInvoiceStatusDto: {
             /**
              * @description New invoice status
@@ -18273,34 +18260,6 @@ export interface components {
              */
             hidden_cards: string[];
         };
-        RoleGoalDto: {
-            /** Format: uuid */
-            role_id: string;
-            /** @description Points for a points goal; minutes for a service or study goal. Null holds the role to no goal. */
-            target: number | null;
-        };
-        GoalSetDto: {
-            /** @description Every member's goal (points, or minutes for hours), or null for none. */
-            everyone: number | null;
-            /** @description Roles held to a different goal. A member with several is held to the one on their highest-ranked role. */
-            roles: components["schemas"]["RoleGoalDto"][];
-        };
-        ChapterGoalsDto: {
-            /** @description Points this semester. */
-            points: components["schemas"]["GoalSetDto"];
-            /** @description Approved service minutes this semester. */
-            service: components["schemas"]["GoalSetDto"];
-            /** @description Study minutes this week (Sunday to Saturday). */
-            study: components["schemas"]["GoalSetDto"];
-        };
-        MyGoalsDto: {
-            /** @description The caller's points goal this semester, or null. */
-            points: number | null;
-            /** @description The caller's approved service minutes goal this semester, or null. */
-            service: number | null;
-            /** @description The caller's study minutes goal this week, or null. */
-            study: number | null;
-        };
         MemberNudgeDto: {
             /** Format: uuid */
             id: string;
@@ -18337,6 +18296,34 @@ export interface components {
              * @enum {string}
              */
             reason: "not_now" | "fewer" | "thanks";
+        };
+        RoleGoalDto: {
+            /** Format: uuid */
+            role_id: string;
+            /** @description Points for a points goal; minutes for a service or study goal. Null holds the role to no goal. */
+            target: number | null;
+        };
+        GoalSetDto: {
+            /** @description Every member's goal (points, or minutes for hours), or null for none. */
+            everyone: number | null;
+            /** @description Roles held to a different goal. A member with several is held to the one on their highest-ranked role. */
+            roles: components["schemas"]["RoleGoalDto"][];
+        };
+        ChapterGoalsDto: {
+            /** @description Points this semester. */
+            points: components["schemas"]["GoalSetDto"];
+            /** @description Approved service minutes this semester. */
+            service: components["schemas"]["GoalSetDto"];
+            /** @description Study minutes this week (Sunday to Saturday). */
+            study: components["schemas"]["GoalSetDto"];
+        };
+        MyGoalsDto: {
+            /** @description The caller's points goal this semester, or null. */
+            points: number | null;
+            /** @description The caller's approved service minutes goal this semester, or null. */
+            service: number | null;
+            /** @description The caller's study minutes goal this week, or null. */
+            study: number | null;
         };
         CreateDiscordImportDto: {
             /** @description The admin confirms they have posted an in-channel notice in their Discord server telling members the history is being archived into Frapp. Required — the API refuses without it, and the column is NOT NULL, so no import can exist that was not preceded by this. */
@@ -28334,36 +28321,6 @@ export interface operations {
             };
         };
     };
-    FinancialInvoiceController_create_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateFinancialInvoiceDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
     FinancialInvoiceController_listOverdue_v1: {
         parameters: {
             query?: never;
@@ -28400,38 +28357,6 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    FinancialInvoiceController_update_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateFinancialInvoiceDto"];
-            };
-        };
         responses: {
             200: {
                 headers: {
@@ -28494,34 +28419,6 @@ export interface operations {
         requestBody?: never;
         responses: {
             201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    FinancialInvoiceController_getInvoiceTransactions_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -36922,6 +36819,154 @@ export interface operations {
             };
         };
     };
+    MemberNudgeController_current_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberNudgeCurrentDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberNudgeController_seen_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberNudgeController_dismiss_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DismissMemberNudgeDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberNudgeController_settings_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberNudgeSettingsDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberNudgeController_updateSettings_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMemberNudgeSettingsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberNudgeSettingsDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     GoalsController_getGoals_v1: {
         parameters: {
             query?: never;
@@ -37007,168 +37052,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    MemberNudgeController_current_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MemberNudgeCurrentDto"];
-                };
-            };
-            /** @description AI is off on this server (`ai.not_available`). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    MemberNudgeController_seen_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    MemberNudgeController_dismiss_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DismissMemberNudgeDto"];
-            };
-        };
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description No such card is showing for the caller. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    MemberNudgeController_settings_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MemberNudgeSettingsDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    MemberNudgeController_updateSettings_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateMemberNudgeSettingsDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MemberNudgeSettingsDto"];
-                };
             };
             /** @description Error */
             default: {

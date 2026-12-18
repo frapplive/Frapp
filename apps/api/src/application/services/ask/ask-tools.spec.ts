@@ -3,7 +3,6 @@ import { SystemPermissions } from '#domain/constants/permissions';
 import {
   ASK_TOOL_CLASSES,
   EventsAskTool,
-  MyDuesAskTool,
   MyPointsAskTool,
   MyTasksAskTool,
   PointsLeaderboardAskTool,
@@ -93,7 +92,6 @@ describe('Ask tools', () => {
       events: 'events',
       my_points: 'asker',
       points_leaderboard: 'chapter',
-      my_dues: 'asker',
       my_tasks: 'asker',
     });
     // `AskPostService` checks a `chapter` or `events` read against
@@ -338,54 +336,6 @@ describe('Ask tools', () => {
     });
   });
 
-  describe('dues', () => {
-    it('reads the asker’s own invoices, and shows neither a draft nor a void one', async () => {
-      const invoices = {
-        findByUser: jest.fn(async () => [
-          {
-            title: 'Fall dues',
-            amount: 40000,
-            status: 'OPEN',
-            due_date: '2026-12-01',
-            paid_at: null,
-          },
-          {
-            title: 'Spring dues',
-            amount: 40000,
-            status: 'PAID',
-            due_date: '2026-03-01',
-            paid_at: '2026-02-20T15:00:00.000Z',
-          },
-          {
-            title: 'Draft',
-            amount: 100,
-            status: 'DRAFT',
-            due_date: '2026-12-05',
-            paid_at: null,
-          },
-          {
-            title: 'Withdrawn',
-            amount: 100,
-            status: 'VOID',
-            due_date: '2026-12-06',
-            paid_at: null,
-          },
-        ]),
-      };
-      const result = await new MyDuesAskTool(invoices as never).run(context);
-      expect(invoices.findByUser).toHaveBeenCalledWith('user-1', 'chapter-a');
-      expect(result?.text).toBe(
-        'Fall dues: $400.00, not paid, due December 1, 2026.\nSpring dues: $400.00, paid on February 20, 2026.',
-      );
-    });
-
-    it('says nothing when there is nothing to show', async () => {
-      const result = await new MyDuesAskTool({
-        findByUser: jest.fn(async () => []),
-      } as never).run(context);
-      expect(result).toBeNull();
-    });
-  });
   describe('tasks', () => {
     const task = (overrides: Record<string, unknown> = {}) => ({
       title: 'Book the hall',

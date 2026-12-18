@@ -1295,6 +1295,8 @@ A valid verdict approves at most one extension of a day; the rules are [`tasks.m
 
 ## Nudges
 
+> **Removed 2026-12-18 ([#8258](https://github.com/frapplive/Frapp/issues/8258); Paul: "get rid of nudges for now, keep it as an idea").** No card is drawn or written any more, and epic #4777 keeps the idea; the rest of this section is the design as it was built. The `/v1/nudges/*` and `/v1/activity/card*` routes stay only for store builds, answering no card. The words left on cards that were showing are still cleared: every showing card is closed and its words deleted hourly (`MemberNudgeRetentionService`), and answering No on the AI sheet deletes a member's AI-written cards at once.
+
 Half of an officer's job is nudging people, and a reminder alone ("Task due tomorrow") does not move anyone.
 So Frapp puts one short card on a member's Activity when something of theirs is worth a word: why it is worth doing now, and a small place to start.
 Paul asked for it on 2026-11-13 with Bevel Health's daily cards as the reference (#4777); this section is the member's card (#4781).

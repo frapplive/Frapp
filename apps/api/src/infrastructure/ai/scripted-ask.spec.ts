@@ -37,7 +37,6 @@ const tools = [
   'events',
   'my_points',
   'points_leaderboard',
-  'my_dues',
   'my_tasks',
 ].map((name) => ({ name, description: `About ${name}.` }));
 
@@ -68,7 +67,6 @@ describe('the scripted Ask replies', () => {
     expect(plan('Which of my 3 open tasks is due first?').tools).toEqual([
       'my_tasks',
     ]);
-    expect(plan('How much do I owe for Fall dues?').tools).toEqual(['my_dues']);
   });
 
   it('picks tools for the question, not for what was asked before it', () => {

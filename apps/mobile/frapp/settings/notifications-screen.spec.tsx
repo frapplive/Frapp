@@ -30,7 +30,6 @@ const state = vi.hoisted(() => ({
   push: { granted: true } as object | null,
   hydrated: true,
   levelPending: false,
-  setNudges: vi.fn(),
 }));
 
 // The chapter's word for points (#7551): "points" unless a test sets its own.
@@ -59,11 +58,6 @@ vi.mock("@repo/hooks", async () => {
       mutateAsync: state.saveLevel,
       isPending: state.levelPending,
       variables: state.levelPending ? "mentions" : undefined,
-    }),
-    useActivityNudgeSettings: () => ({ data: { enabled: true } }),
-    useSetActivityNudgesEnabled: () => ({
-      mutate: state.setNudges,
-      isPending: false,
     }),
     useChangedConversations: () => ({
       known: true,
@@ -208,13 +202,14 @@ describe("the phone's Notifications", () => {
       "1 muted",
       "Event reminders and changes",
       "Weekly recap on Sunday morning",
-      "Nudges on Activity",
     ].map((word) => said.indexOf(word));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(switchNamed("Push notifications on this phone").props.value).toBe(
       true,
     );
+    // Member nudges were taken out (#8258): no switch for them.
+    expect(said).not.toContain("Nudges on Activity");
   });
 
   it("reads Off and hides the times while quiet hours are off", async () => {
@@ -299,17 +294,6 @@ describe("the phone's Notifications", () => {
     state.levelPending = true;
     await draw(<NotificationsScreen />);
     expect(screenText(tree!)).toContain("Mentions and DMs only");
-  });
-
-  it("says a failed nudges save", async () => {
-    await draw(<NotificationsScreen />);
-    await act(async () =>
-      switchNamed("Nudges on Activity").props.onValueChange(false),
-    );
-    expect(state.setNudges).toHaveBeenCalledWith(
-      false,
-      expect.objectContaining({ onError: expect.any(Function) }),
-    );
   });
 
   it("saves an iPhone wheel's time once it has rested 700 ms, not on every tick", async () => {

@@ -4,8 +4,14 @@ import {
   MEMBER_NUDGE_DISMISS_REASONS,
   MEMBER_NUDGE_KINDS,
   type MemberNudgeDismissReason,
-} from '@repo/validation';
+} from '#domain/entities/member-nudge.entity';
 import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
+
+/**
+ * The shapes `/v1/nudges/*` used before member nudges were taken out. Kept so
+ * the retired routes (`MemberNudgeController`) still match the contract the
+ * shipped mobile builds were made against; no card is ever served.
+ */
 
 export class MemberNudgeDto {
   @ApiProperty({ format: 'uuid' })

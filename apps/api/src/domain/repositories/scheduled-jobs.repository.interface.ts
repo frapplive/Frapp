@@ -36,15 +36,6 @@ export interface SweepUpcomingEventRow {
   others_invited: boolean | null;
 }
 
-export interface SweepInvoiceRow {
-  id: string;
-  chapter_id: string;
-  user_id: string;
-  title: string;
-  amount: number;
-  due_date: string;
-}
-
 export interface SweepTaskRow {
   id: string;
   chapter_id: string;
@@ -127,8 +118,8 @@ export interface StalePaletteRow {
  * Data access for the scheduled sweeps (`ScheduledJobsService`).
  *
  * These reads are cross-chapter: a sweep runs across every chapter at once.
- * Rather than add a cross-chapter variant to three separate chapter-scoped
- * repositories (events, invoices, tasks), the queries that only the scheduler
+ * Rather than add a cross-chapter variant to separate chapter-scoped
+ * repositories (events, tasks), the queries that only the scheduler
  * needs live behind this one port. It is not the only unscoped port here:
  * `IChapterDirectoryRepository`, `IChatPushDispatchRepository` and
  * `IChatChannelRepository.findPushRouting` are too.
@@ -196,10 +187,6 @@ export interface IScheduledJobsRepository {
     chapterId: string,
     eventId: string,
   ): Promise<string | null>;
-  findOpenInvoicesDueBetween(
-    dueOnOrAfter: string,
-    dueOnOrBefore: string,
-  ): Promise<SweepInvoiceRow[]>;
   findIncompleteTasksDueBetween(
     dueOnOrAfter: string,
     dueOnOrBefore: string,

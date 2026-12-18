@@ -161,9 +161,11 @@ describe("settings search", () => {
   });
 
   it("lists only what web opens on web, and everything on the phone", () => {
-    // Nudges live only on the phone.
-    expect(ids("nudges", MEMBER)).not.toContain("nudges");
-    expect(ids("nudges", { ...MEMBER, platform: "phone" })).toContain("nudges");
+    // The push switch lives only on the phone.
+    expect(ids("push notifications", MEMBER)).not.toContain("push");
+    expect(
+      ids("push notifications", { ...MEMBER, platform: "phone" }),
+    ).toContain("push");
     // A setting only web changes is still listed on the phone, marked so.
     const phone = searchSettings("discord import", {
       ...PRESIDENT,

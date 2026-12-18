@@ -11,7 +11,7 @@ import { reportCaughtFailure } from '../../infrastructure/observability/report-c
  * DI token for the workflow catalog (`WORKFLOWS_SEED`), bound in
  * ChapterConfigModule. Injected as a value so this service file carries no
  * runtime import of `@repo/org-archetypes` — unit specs of downstream services
- * (service entries, invoices) would otherwise all have to mock that package
+ * (service entries) would otherwise all have to mock that package
  * for jest.
  *
  * The original reason was narrower: that dist was ESM-only and jest could not
@@ -23,14 +23,6 @@ export const ORG_WORKFLOWS_SEED = 'ORG_WORKFLOWS_SEED';
 
 /** Workflow keys wired into runtime enforcement (subset of WORKFLOWS_SEED). */
 export const WORKFLOW_HOURS_RECEIPT = 'wf_hours_receipt';
-const WORKFLOW_DUES_GRACE = 'wf_dues_grace';
-
-/**
- * Upper bound on the dues grace period. The zod/DTO validation only requires
- * a nonnegative integer, and an absurd threshold would otherwise overflow the
- * date arithmetic in the overdue query (Invalid Date → 500s).
- */
-const MAX_GRACE_DAYS = 365;
 
 export interface EffectiveWorkflow {
   key: string;
@@ -106,27 +98,5 @@ export class ChapterWorkflowsService {
       enabled: row.enabled,
       threshold: row.threshold ?? seed?.threshold ?? null,
     };
-  }
-
-  /**
-   * Effective dues grace period in days for overdue computations.
-   *
-   * `wf_dues_grace` disabled → 0 (an OPEN invoice is overdue the day after
-   * `due_date`). Enabled → the workflow's merged threshold (Settings →
-   * Workflows; seed default 7), clamped to [0, MAX_GRACE_DAYS].
-   *
-   * `chapter_dues_config.grace_days` (Settings → Dues) is deliberately NOT
-   * consulted. A fallback to it would only apply while the chapter has never
-   * saved the Workflows tab: any save of `wf_dues_grace` materializes the
-   * displayed threshold into the row (config PATCH behavior), permanently
-   * shadowing `grace_days` — policy that depends on save history is not
-   * policy. One authoritative knob instead; reconciling the duplicate
-   * `grace_days` field is tracked separately (FRA-256 / FRA-227).
-   */
-  async getDuesGraceDays(chapterId: string): Promise<number> {
-    const workflow = await this.getWorkflow(chapterId, WORKFLOW_DUES_GRACE);
-    if (!workflow.enabled) return 0;
-    const days = workflow.threshold ?? 0;
-    return Math.min(Math.max(days, 0), MAX_GRACE_DAYS);
   }
 }

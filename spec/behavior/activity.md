@@ -7,9 +7,8 @@ chat, not a home: chat stays the first screen ([`../product/surfaces.md`](../pro
 This file owns the reads behind the page, `GET /v1/activity`, its
 [standing](#standing), `GET /v1/activity/standing`, the standing's list of
 [required events](#required-events), `GET /v1/activity/required-events`, its [recap](#recap),
-`GET /v1/activity/recap`, its [archive](#archive), `GET /v1/activity/archive`, what is [on now](#now),
-`GET /v1/activity/now`, and how each member
-arranged its [cards](#cards), `/v1/activity/layout`, and what the caller
+`GET /v1/activity/recap`, what is [on now](#now),
+`GET /v1/activity/now`, and what the caller
 [gave out](#given-by-you), `GET /v1/activity/given`. The page itself (where it sits, how
 a row opens chat's own card to act in place) is
 [`../ui/web-dashboard/README.md` § Activity](../ui/web-dashboard/README.md#activity) on web, and
@@ -87,11 +86,9 @@ member's own answer, not the event's default:
 - **Polls:** poll cards the caller posted, newest first: up to 25 open and the 25 most recently
   posted closed ones, each cut separately so a run of closed polls never pushes an open one out
   of the read ([#4258](https://github.com/pdcarlson/Frapp/issues/4258), Shawn, 2026-11-11). The
-  caller's 100 newest poll cards are read to find them. A client lists the open ones; a closed
-  one is in the [Archive](#archive) (Changed in
-  [#5127](https://github.com/frapplive/Frapp/issues/5127) by shawnatomklein-eng, 2026-11-15; until
-  then the page kept them behind "Archived polls", which phone builds from before the Archive
-  still draw from this list, so it is still served).
+  caller's 100 newest poll cards are read to find them. A client lists the open ones. The closed
+  ones are still served because phone builds from before
+  [#5127](https://github.com/frapplive/Frapp/issues/5127) draw them behind "Archived polls".
 - **Tasks** (`task_items`): what the caller assigned to others that isn't finished (a task they
   gave themselves is in To do, not here, #6253), newest first, at most 25,
   a task for everyone counted once however many copies it has
@@ -106,7 +103,7 @@ member's own answer, not the event's default:
   `preview_assignee_ids`, up to 5 members for faces, overdue first, then open, then done. The two
   are read apart, newest first and filtered in SQL (one-person tasks not confirmed; the caller's
   groups with a copy not confirmed), merged and cut to 25, so a finished group or a confirmed task
-  never takes a slot from a live one. A confirmed one is in the [Archive](#archive).
+  never takes a slot from a live one.
   The phone lists these, a task for everyone as one row that opens `task_id` (the row:
   [`screens.md` § Inventory](../ui/mobile/screens.md#inventory), Activity; its long press:
   [`tasks.md` § Long press on the phone](tasks.md#long-press-on-the-phone)). Web lists them too
@@ -236,9 +233,9 @@ the sidebar. It is a separate, small read, so Chat home doesn't load the whole o
 
 ## Cards
 
-The page is a stack of cards each member orders and hides (#5520; Paul's pick, 2026-11-18, after
-Bevel's Edit Home and Apple Fitness's Edit Summary). Before it, the page's sections sat in one fixed
-order (#4766). *Changed in #5520 by `pdcarlson`, 2026-11-18.*
+The cards each member ordered and hid (#5520), Edit Activity, `/v1/activity/layout` and the Frapp
+card were removed on 2026-12-18 ([#8258](https://github.com/frapplive/Frapp/issues/8258)); the layout
+routes stay only for store builds, answering the default and saving nothing.
 
 **One home per question** (#5779; Paul's pick "A", 2026-11-20). Activity answers "what do I do
 next?" and "what have I got running?", and nothing else; each other question moved to the one
@@ -253,50 +250,6 @@ place that owns it:
 | This semester and Last week | You (web: the profile), beside Points ([§ Standing](#standing), [§ Recap](#recap)) |
 | Links | The channel's details ([§ Links](#links)) |
 
-- **The cards** are named by key (`ACTIVITY_CARD_KEYS` in `@repo/validation`): the Frapp card
-  (`nudge`), To do (`todo`) and Running (`running`). Now ([§ Now](#now)) is not one: it is always
-  first and can't be hidden. To do can move but can't be hidden, because the ring's lines narrow
-  it. *Changed in #5779 by `pdcarlson`, 2026-11-20 (was nine cards: `recap`, `review`,
-  `calendar`, `reminders`, `waiting`, `links` and `semester` besides these).*
-- **Running** leads with "3 to approve" (finished tasks to confirm and service hours to approve,
-  for who reviews them), then the tasks the member assigned with their progress, the events they
-  made with their headcount, and the polls they posted. It shows for anyone with something in it,
-  not only officers: a member who posted a poll has it running. Narrowed to one kind by the ring,
-  the page is To do alone.
-- **A saved arrangement with removed keys** keeps them stored, as any key a client doesn't know
-  (below), and the clients skip them. The member's other cards keep their order.
-  The two Running took in are read as Running by a save that never placed it: To review or
-  Waiting on others shown puts Running where the first of them was, and both hidden hides it.
-- **A card with nothing in it draws nothing**, wherever it sits, as each section always has. So
-  every card is in every default, and a member never sees an empty Running.
-- **Each member's arrangement is theirs, per chapter**, on their account (`activity_layouts`), so
-  the phone and web draw the same page. `GET /v1/activity/layout` returns the cards shown, in
-  order, the cards hidden, and whether the member has saved one (`saved`). `PUT` replaces both
-  lists; `DELETE` forgets them, so the role's default applies again. Any member may read and
-  write their own; no one reads another's.
-- **The API stores any well-formed key**, lower-case words joined by hyphens (at most 32
-  characters, 32 keys a list, none twice), not only the keys it knows, so a newer client's card
-  survives an older API. A client skips a key it doesn't know.
-- **Until a member saves, their role's default applies** (`ACTIVITY_DEFAULT_CARD_ORDER` in
-  `@repo/hooks`). An officer is anyone holding `tasks:manage` or `service:approve`, the people
-  "to approve" is for. Since #5779 both roles' defaults are the Frapp card, To do, then Running;
-  the role is kept so a later card can differ by it. The default also applies while the read is out or has failed,
-  so the page never waits on it.
-- **A card newer than a member's save** goes where the default puts it: after the nearest card
-  before it in the default that they show.
-- **Edit Activity**, at the foot of the phone's page and in web's page header, lists the cards in place of the page until Done:
-  minus hides one, plus brings it back where the default puts it, and arrows move it one place.
-  Done saves only when something changed; Reset to the default is offered once they have saved.
-  A failed save puts the saved arrangement back and says so. Edit Activity is offered only once the member's
-  saved arrangement and role have loaded, since an editor opened on the default would save it over
-  theirs. Leaving the editor by Android's back button or web's `‹ Activity` is Done.
-- **A save keeps the keys a client doesn't know.** The PUT replaces the row, so a client carries
-  over the stored keys it skips: a hidden one stays hidden, and a shown one keeps its place after the
-  card it followed. An older phone saving can't bring back a card hidden on web.
-- **A hidden Frapp card isn't asked for**, so its read waits for the arrangement to load: it can cost a model call
-  ([`ai.md` § The card and its tray](ai.md#the-card-and-its-tray)). Hiding it hides only the card;
-  Preferences' "Nudges on Activity" still owns whether the server makes one at all.
-
 ## Mine and Everyone's
 
 (#5948, step 4 of #5943; Paul's pick of 2026-11-24, "two homes": **Activity is yours, the
@@ -310,8 +263,8 @@ as a list or a grid, until By person and the Filters chip arrive
 ([#6198](https://github.com/frapplive/Frapp/issues/6198)); its view is never stored (the tab opens
 on Mine), New task stays the tab bar's quick action, and the board's points line moved to You (removed in #5579; You's Points gauge says the rank).
 
-- **Mine** is the page this spec describes: Now, the member's cards (To do, Running), Snoozed and
-  the Archive. It also holds what only the Tasks page used to have for the member: **New task** in
+- **Mine** is the page this spec describes: Now, the member's cards (To do, Running) and
+  Snoozed. It also holds what only the Tasks page used to have for the member: **New task** in
   the header beside Edit Activity, for a `tasks:manage` holder, with its add line where the first
   item goes; and **Up for grabs** ([`tasks.md` § Up for grabs](tasks.md#up-for-grabs)) under Now,
   drawn only while something is open. The member's own tasks are To do's rows. There is no second
@@ -467,37 +420,7 @@ made). The clients draw it as a thin bar with "41 of 60" under the row
 
 ## Archive
 
-`GET /v1/activity/archive` is what the member has finished
-([#5127](https://github.com/frapplive/Frapp/issues/5127), Shawn, 2026-11-15: "stuff that have
-already happened, there's no reason why it should be on my activity page, but I would like to be
-able to still access that stuff"). The page lists only what is still live; a thing leaves it by
-the rules above, and this read lists it again from the same rules, so nothing new is stored and
-nothing is deleted. It is its own read, made only when the member opens the Archive, so the page's
-read, made on every app open, carries none of it.
-
-- **Events:** events that invite the caller (read as the caller, as Coming up reads them) whose
-  check-in has closed, 15 minutes after the end, the moment Coming up and Events you made let them
-  go. Each meeting of a series is its own row, since each happened. Never one that started before
-  the caller joined: it was never theirs, and with no Checked in it would read as one they
-  missed. `checked_in` is whether the caller was marked present or late; `check_in_open` is
-  always false. Those ending in the last 30 days, newest first, at most 25.
-- **Tasks:** the caller's own tasks marked done in the last 30 days, confirmed or still waiting
-  on an officer (the member's part is finished, and To do already let them go), and, while the
-  caller holds `tasks:manage`, the tasks they assigned that are confirmed (or signed off
-  automatically), however long ago they were done, since a late confirm is when one leaves Tasks
-  you assigned. A completion waiting on the caller's own confirm is not finished for them: it
-  stays on the page, in To review and Tasks you assigned. Most recently finished first (confirmed
-  or marked done), at most 25, from the 100 most recently made of each kind.
-- **Polls:** closed polls the caller posted, and closed polls from other members they voted in,
-  from the same cards the page scans (the chapter's 100 newest poll cards and the caller's own 100)
-  under chat's channel list and block list. Most recently closed first, at most 25.
-- **Rules as the page's:** a module that is off contributes nothing; each section is read
-  independently, and one that fails is served empty and named in `unavailable`.
-
-Both clients open it from one **Archive** control at the foot of Activity and draw it in place of
-the page, laid out as the page lays out its groups (Events, Tasks, Polls), each row opening what it
-opens on the page ([`../ui/web-dashboard/README.md` § Activity](../ui/web-dashboard/README.md#activity),
-[`../ui/mobile/screens.md`](../ui/mobile/screens.md)).
+The Archive (#5127) was removed on 2026-12-18 ([#8258](https://github.com/frapplive/Frapp/issues/8258)): `GET /v1/activity/archive` stays only for store builds and answers empty.
 
 ## Standing
 
@@ -535,7 +458,7 @@ opens on the page ([`../ui/web-dashboard/README.md` § Activity](../ui/web-dashb
 - **Study:** minutes from the caller's sessions that started in the week and have ended, as Study counts (one rule with the standing's, `endedStudyMinutes`).
 - **Not counted yet:** polls voted on and sign-ups answered, which #4983 also named. The week ring already counts this week's; last week's would need the poll and card reads to take a window, which they don't. Left for a later change.
 - **A module that is off is `null`**, and so is a part whose read fails, which is also named in `unavailable`.
-- **The weekly push** ([#4985](https://github.com/pdcarlson/Frapp/issues/4985); Shawn, 2026-11-15). On Sunday, the first hourly tick from 9 AM to noon in the member's own zone (the zone their pushes use, falling back to New York, as the daily reminders do, [`notifications.md` § Daily Task and Invoice Reminders](notifications.md#daily-task-and-invoice-reminders)), each member who can read the recap gets last week's: title "Last week in Alpha Beta", body the card's figures in its words ("3 events attended · 1 task done · 15 points earned · 4h of service · 1h 30m studied", from `recapFigures` in `@repo/formatting`, which the card draws from too), leaving out what is off or zero. The week is the one the card shows: Sunday to Sunday at the member's local midnights, so one that crossed a clock change is an hour longer or shorter, and a Sunday whose midnight is skipped (Santiago in September) begins at its first instant. Nothing is sent for a week with nothing to recap. Tapping it opens Activity. It is sent under its own category, `recap`, the **Weekly recap** switch in notification settings, on by default ([`notifications.md` § Preference sync](notifications.md#preference-sync)). A member in two chapters gets one for each. `ActivityRecapPushService` runs hourly on every replica and claims each member's week before reading it (`activity_recap_pushes`, keyed by chapter, member and the week's first day), so it is sent once; a recap that couldn't be read whole, or a send that failed before its in-app row was written, gives the claim back for the next tick. A push the provider drops after the row is written is reported and not sent again, since a retry would write the row twice. An installed app from before this change gets the push too: a tap opens the notification list rather than Activity, and its settings have no Weekly recap switch until the member updates, so meanwhile it is switched off on the web. A canceled chapter sends none.
+- **The weekly push** ([#4985](https://github.com/pdcarlson/Frapp/issues/4985); Shawn, 2026-11-15). On Sunday, the first hourly tick from 9 AM to noon in the member's own zone (the zone their pushes use, falling back to New York, as the daily reminders do, [`notifications.md` § Daily Task Reminders](notifications.md#daily-task-reminders)), each member who can read the recap gets last week's: title "Last week in Alpha Beta", body the card's figures in its words ("3 events attended · 1 task done · 15 points earned · 4h of service · 1h 30m studied", from `recapFigures` in `@repo/formatting`, which the card draws from too), leaving out what is off or zero. The week is the one the card shows: Sunday to Sunday at the member's local midnights, so one that crossed a clock change is an hour longer or shorter, and a Sunday whose midnight is skipped (Santiago in September) begins at its first instant. Nothing is sent for a week with nothing to recap. Tapping it opens Activity. It is sent under its own category, `recap`, the **Weekly recap** switch in notification settings, on by default ([`notifications.md` § Preference sync](notifications.md#preference-sync)). A member in two chapters gets one for each. `ActivityRecapPushService` runs hourly on every replica and claims each member's week before reading it (`activity_recap_pushes`, keyed by chapter, member and the week's first day), so it is sent once; a recap that couldn't be read whole, or a send that failed before its in-app row was written, gives the claim back for the next tick. A push the provider drops after the row is written is reported and not sent again, since a retry would write the row twice. An installed app from before this change gets the push too: a tap opens the notification list rather than Activity, and its settings have no Weekly recap switch until the member updates, so meanwhile it is switched off on the web. A canceled chapter sends none.
 - **The card** and how it draws are the UI specs' ([`../ui/web-dashboard/README.md` § Activity](../ui/web-dashboard/README.md#activity), [`../ui/mobile/screens.md`](../ui/mobile/screens.md)). The clients read the recap only on Sunday, Monday and Tuesday of the member's week.
 
 ## Goals

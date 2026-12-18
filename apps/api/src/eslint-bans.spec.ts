@@ -353,7 +353,7 @@ describe('nest-exception-baseline.json', () => {
   it('never grows', () => {
     // Lower this with each file you convert; never raise it. A new file
     // that throws a Nest exception is converted, not listed.
-    const CEILING = 163;
+    const CEILING = 159;
     expect(files.length).toBeLessThanOrEqual(CEILING);
   });
 

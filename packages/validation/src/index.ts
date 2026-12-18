@@ -224,7 +224,6 @@ export * from "./member-field-rules";
 // How a member is named, on web, the phone and the API's name slots (#2765).
 export * from "./member-label";
 // Member nudges (#4781): the one card on Activity the AI writes for a member.
-export * from "./member-nudge";
 // ── `@`-mention resolution (C1 of #937) ──────────────────────────────────────
 // Shared because the API's authoritative pass and any client-side preview must
 // not disagree about who `@jane` is — but only the API's result is persisted,

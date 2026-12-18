@@ -143,7 +143,7 @@ describe('SupabaseScheduledJobsRepository', () => {
         { data: rows(7, { due_date: '2026-08-06' }), error: null },
       ]);
 
-      const result = await repo.findOpenInvoicesDueBetween(
+      const result = await repo.findIncompleteTasksDueBetween(
         '2026-08-01',
         '2026-08-06',
       );
@@ -172,7 +172,7 @@ describe('SupabaseScheduledJobsRepository', () => {
         { data: [], error: null },
       ]);
 
-      const result = await repo.findOpenInvoicesDueBetween(
+      const result = await repo.findIncompleteTasksDueBetween(
         '2026-08-01',
         '2026-08-06',
       );
@@ -194,7 +194,7 @@ describe('SupabaseScheduledJobsRepository', () => {
         { data: [], error: null },
       ]);
 
-      const result = await repo.findOpenInvoicesDueBetween(
+      const result = await repo.findIncompleteTasksDueBetween(
         '2026-08-01',
         '2026-08-06',
       );
@@ -212,7 +212,7 @@ describe('SupabaseScheduledJobsRepository', () => {
         { data: rows(3, { due_date: '2026-08-06' }), error: null },
       ]);
 
-      const result = await repo.findOpenInvoicesDueBetween(
+      const result = await repo.findIncompleteTasksDueBetween(
         '2026-08-01',
         '2026-08-06',
       );
@@ -232,7 +232,7 @@ describe('SupabaseScheduledJobsRepository', () => {
         { data: null, error: { message: 'connection reset' } },
       ]);
 
-      const result = await repo.findOpenInvoicesDueBetween(
+      const result = await repo.findIncompleteTasksDueBetween(
         '2026-08-01',
         '2026-08-06',
       );
@@ -251,7 +251,10 @@ describe('SupabaseScheduledJobsRepository', () => {
         const { repo } = await buildRepo([down, down]);
 
         await expect(
-          repo.findOpenInvoicesDueBetween('2026-08-01', '2026-08-06'),
+          repo.findEventsStartingBetween(
+            new Date('2026-08-01T00:00:00.000Z'),
+            new Date('2026-08-06T00:00:00.000Z'),
+          ),
         ).resolves.toEqual([]);
         await expect(
           repo.findIncompleteTasksDueBetween('2026-08-01', '2026-08-06'),
@@ -259,11 +262,11 @@ describe('SupabaseScheduledJobsRepository', () => {
 
         expect(captureException).toHaveBeenCalledTimes(2);
         expect(reportedFingerprints().map((f) => f.slice(0, 2))).toEqual([
-          ['caught-failure', 'scheduled-sweep-candidate-read:invoice'],
+          ['caught-failure', 'scheduled-sweep-candidate-read:event-reminder'],
           ['caught-failure', 'scheduled-sweep-candidate-read:task'],
         ]);
         expect(error).toHaveBeenCalledWith(
-          'invoice sweep: lookup failed: connection reset',
+          'event-reminder sweep: event lookup failed: connection reset',
           expect.any(String),
         );
       } finally {
@@ -591,7 +594,7 @@ describe('SupabaseScheduledJobsRepository', () => {
 
       const claimed = await repo.claimDispatch(
         'chap-1',
-        'INVOICE',
+        'TASK',
         'inv-1',
         'DUE_SOON',
         '2026-08-06',
@@ -600,7 +603,7 @@ describe('SupabaseScheduledJobsRepository', () => {
       expect(claimed).toBe(true);
       expect(supabase.getInsertPayload()).toEqual({
         chapter_id: 'chap-1',
-        entity_type: 'INVOICE',
+        entity_type: 'TASK',
         entity_id: 'inv-1',
         threshold: 'DUE_SOON',
         due_date: '2026-08-06',
@@ -707,7 +710,7 @@ describe('SupabaseScheduledJobsRepository', () => {
 
 /**
  * Tenant-scope half of this file. Sweeps (`findEventsPendingAutoAbsent`,
- * `findOpenInvoicesDueBetween`, `findIncompleteTasksDueBetween`,
+ * `findIncompleteTasksDueBetween`,
  * `findExpiredPollsPendingNotice`) are cross-chapter by design: the worker
  * has no caller chapter and pages every tenant. Those paths are
  * characterised as unscoped, not asserted with `expectTenantScoped`.
@@ -720,8 +723,6 @@ describe('SupabaseScheduledJobsRepository', () => {
 
 const EVENT_A = '0a000000-0000-4000-8000-000000000220';
 const EVENT_B = '0b000000-0000-4000-8000-000000000220';
-const INVOICE_A = '0a000000-0000-4000-8000-000000000221';
-const INVOICE_B = '0b000000-0000-4000-8000-000000000221';
 const DISPATCH_A = '0a000000-0000-4000-8000-000000000222';
 const DISPATCH_B = '0b000000-0000-4000-8000-000000000222';
 const DISPATCH_ENTITY = '0c000000-0000-4000-8000-000000000223';
@@ -785,36 +786,10 @@ const tenantSeed = () => ({
       created_at: '2026-01-01T00:00:00.000Z',
     }),
   ],
-  financial_invoices: [
-    inA({
-      id: INVOICE_A,
-      user_id: USER_SHARED,
-      title: 'Dues',
-      description: null,
-      amount: 25000,
-      status: 'OPEN',
-      due_date: '2026-09-15',
-      paid_at: null,
-      stripe_payment_intent_id: null,
-      created_at: '2026-01-01T00:00:00.000Z',
-    }),
-    inB({
-      id: INVOICE_B,
-      user_id: USER_SHARED,
-      title: 'Dues',
-      description: null,
-      amount: 25000,
-      status: 'OPEN',
-      due_date: '2026-09-15',
-      paid_at: null,
-      stripe_payment_intent_id: null,
-      created_at: '2026-01-01T00:00:00.000Z',
-    }),
-  ],
   scheduled_notification_dispatches: [
     inA({
       id: DISPATCH_A,
-      entity_type: 'INVOICE',
+      entity_type: 'TASK',
       entity_id: DISPATCH_ENTITY,
       threshold: 'DUE_SOON',
       due_date: '2026-09-01',
@@ -822,7 +797,7 @@ const tenantSeed = () => ({
     }),
     inB({
       id: DISPATCH_B,
-      entity_type: 'INVOICE',
+      entity_type: 'TASK',
       entity_id: DISPATCH_ENTITY,
       threshold: 'DUE_SOON',
       due_date: '2026-09-01',
@@ -935,20 +910,6 @@ describe('SupabaseScheduledJobsRepository — tenant scope', () => {
     expect(op.filters.some((f) => f.column === 'chapter_id')).toBe(false);
   });
 
-  it('findOpenInvoicesDueBetween is a cross-chapter sweep (characterised)', async () => {
-    const rows = await repo.findOpenInvoicesDueBetween(
-      '2026-09-01',
-      '2026-09-30',
-    );
-
-    expect(rows.map((r) => r.id).sort()).toEqual([INVOICE_A, INVOICE_B].sort());
-    const [op] = harness.ops;
-    expect(op.filters.some((f) => f.column === 'chapter_id')).toBe(false);
-    // Invoices have no `due_at`; the filter that once sat here is the task
-    // query's (#4788), and on this table PostgREST rejects it.
-    expect(op.filters.some((f) => f.column === 'due_at')).toBe(false);
-  });
-
   it('findIncompleteTasksDueBetween is a cross-chapter sweep (characterised)', async () => {
     const rows = await repo.findIncompleteTasksDueBetween(
       '2026-09-01',
@@ -1031,7 +992,7 @@ describe('SupabaseScheduledJobsRepository — tenant scope', () => {
     await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.releaseDispatch(
         CHAPTER_B,
-        'INVOICE',
+        'TASK',
         DISPATCH_ENTITY,
         'DUE_SOON',
         '2026-09-01',

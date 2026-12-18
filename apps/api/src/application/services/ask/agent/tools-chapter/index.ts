@@ -7,7 +7,6 @@ import { FindBackworkAgentTool } from './find-backwork.tool';
 import { FindMemberAgentTool } from './find-member.tool';
 import { MemberContactAgentTool } from './member-contact.tool';
 import { MyAttendanceAgentTool } from './my-attendance.tool';
-import { MyDuesAgentTool } from './my-dues.tool';
 import { MyHoursAgentTool } from './my-hours.tool';
 import { MyPointsAgentTool } from './my-points.tool';
 import { MyStandingAgentTool } from './my-standing.tool';
@@ -27,9 +26,9 @@ import { ServiceHoursAgentTool } from './service-hours.tool';
  * list to remember. `AskModule` lists them under `AGENT_READ_TOOLS`, which
  * is what the loop may call.
  *
- * What the six one-shot reads in `../../ask-tools.ts` answered, these answer
+ * What the five one-shot reads in `../../ask-tools.ts` answered, these answer
  * too: `roster`, `events`, `my_points`, `points_leaderboard` (here
- * `points_standings`), `my_dues` and `my_tasks`.
+ * `points_standings`) and `my_tasks`.
  */
 export const CHAPTER_AGENT_TOOLS = [
   FindMemberAgentTool,
@@ -48,6 +47,5 @@ export const CHAPTER_AGENT_TOOLS = [
   PointsStandingsAgentTool,
   MyHoursAgentTool,
   ServiceHoursAgentTool,
-  MyDuesAgentTool,
   FindBackworkAgentTool,
 ] as const;

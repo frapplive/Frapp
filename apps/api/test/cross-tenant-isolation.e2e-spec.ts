@@ -58,9 +58,7 @@ const INVITE_A = '88888888-8888-4888-8888-888888888888';
 const TASK_A = '99999999-9999-4999-8999-999999999999';
 const TASK_B = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const EVENT_A = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
-const INVOICE_A = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const EVENT_B = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
-const INVOICE_B = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const MEMBER_B_IN_A = 'abababab-abab-4aba-8aba-abababababab';
 const NOTIF_A = 'f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1';
 const NOTIF_B = 'f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2';
@@ -184,17 +182,6 @@ function seed(): SeededTables {
     events: [
       { id: EVENT_A, chapter_id: CHAPTER_A, title: "Alice's event" },
       { id: EVENT_B, chapter_id: CHAPTER_B, title: "Bob's event" },
-    ],
-    financial_invoices: [
-      { id: INVOICE_A, chapter_id: CHAPTER_A, amount_cents: 5000 },
-      // Billed to Bob: like tasks, `GET /invoices/:id` layers a per-row ACL
-      // (own invoice, or `billing:view`) on top of chapter scoping.
-      {
-        id: INVOICE_B,
-        chapter_id: CHAPTER_B,
-        user_id: USER_B,
-        amount_cents: 5000,
-      },
     ],
     notification_preferences: [
       {
@@ -423,8 +410,8 @@ describe('Cross-tenant isolation (e2e)', () => {
       expect(res.body.id).toBe(TASK_B);
     });
 
-    it('returns the caller’s own event and invoice (positive control)', async () => {
-      // Pins the negative event/invoice cases below to *tenancy*. Without this,
+    it('returns the caller’s own event (positive control)', async () => {
+      // Pins the negative event case below to *tenancy*. Without this,
       // a 404 there could equally mean a disabled module, a mis-typed path, or a
       // seed the fake never matched — and the test would look like it passed.
       app = await boot({ active_chapter_id: CHAPTER_B });
@@ -434,12 +421,6 @@ describe('Cross-tenant isolation (e2e)', () => {
       );
       expect(event.status).toBe(200);
       expect(event.body.id).toBe(EVENT_B);
-
-      const invoice = await asBob(
-        request(app.getHttpServer()).get(`${V1}/invoices/${INVOICE_B}`),
-      );
-      expect(invoice.status).toBe(200);
-      expect(invoice.body.id).toBe(INVOICE_B);
     });
   });
 
@@ -478,14 +459,6 @@ describe('Cross-tenant isolation (e2e)', () => {
     it('does not return another chapter’s event by raw id', async () => {
       const res = await asBob(
         request(app.getHttpServer()).get(`${V1}/events/${EVENT_A}`),
-      );
-
-      expect(res.status).toBe(404);
-    });
-
-    it('does not return another chapter’s invoice by raw id', async () => {
-      const res = await asBob(
-        request(app.getHttpServer()).get(`${V1}/invoices/${INVOICE_A}`),
       );
 
       expect(res.status).toBe(404);

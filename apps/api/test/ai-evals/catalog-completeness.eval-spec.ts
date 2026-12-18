@@ -35,7 +35,6 @@ const TASK_EVAL_SPECS: Readonly<Record<GenerationTaskName, readonly string[]>> =
     'act.match': ['act-agent.eval-spec.ts'],
     'chat.hint': ['chat-hint.eval-spec.ts'],
     'chat.catch-up': ['chat-catch-up.eval-spec.ts'],
-    'nudges.write': ['member-nudge.eval-spec.ts'],
     'tasks.extension-reason': ['task-extension-reason.eval-spec.ts'],
     'backwork.fill': ['backwork-fill.eval-spec.ts'],
   };
