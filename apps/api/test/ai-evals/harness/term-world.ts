@@ -380,6 +380,7 @@ export function createTermWorld(
     created_at: stamp,
     updated_at: stamp,
     display_name: entry.name,
+    nickname: null,
     first_name: null,
     last_name: null,
     avatar_url: null,
@@ -404,6 +405,7 @@ export function createTermWorld(
   const roster: MemberRosterEntry[] = chapter.members.map((entry) => ({
     user_id: termId(entry.id),
     display_name: entry.name,
+    nickname: null,
     avatar_url: null,
     role_color: null,
     title: null,

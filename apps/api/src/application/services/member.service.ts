@@ -8,6 +8,10 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
+import {
+  CHAPTER_REPOSITORY,
+  type IChapterRepository,
+} from '#domain/repositories/chapter.repository.interface';
 import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.interface';
 import type { IChatChannelRepository } from '#domain/repositories/chat.repository.interface';
 import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
@@ -25,6 +29,9 @@ import {
   tierPositionsOf,
   topRoleColor,
   officeTitle,
+  NICKNAME_COPY,
+  nicknameProblem,
+  tidyNickname,
 } from '@repo/validation';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
@@ -75,12 +82,19 @@ import {
   profileFolderPrefix,
 } from '#domain/constants/storage';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
+import { readShownNicknames } from './shown-nicknames';
 import { isRefusal, type Refusal } from '#domain/errors/domain-error';
 
 export interface AlumniFilter {
   graduation_year?: number;
   city?: string;
   company?: string;
+}
+
+/** The caller's own nickname in their chapter, and whether it may have one (#8231). */
+export interface OwnNickname {
+  nickname: string | null;
+  enabled: boolean;
 }
 
 export interface MemberProfile {
@@ -132,6 +146,13 @@ export interface MemberProfile {
    * endpoint's empty list.
    */
   is_alumni: boolean;
+  /**
+   * The member's nickname in this chapter (#8231), shown as their name on
+   * the member card with the real name under it. Only on single-member
+   * reads, and null while the chapter has nicknames off; list reads (the
+   * Directory) carry null, since they show the real name.
+   */
+  nickname: string | null;
   /**
    * Custom-field values, present only on single-member reads
    * (`findProfileById`) and already filtered to the fields the requesting
@@ -208,7 +229,14 @@ const IN_ANOTHER_CHAPTER_REFUSAL =
  */
 export interface MemberRosterEntry {
   user_id: string;
+  /** The real name, `users.display_name`: what minutes, tasks and records show. */
   display_name: string;
+  /**
+   * The member's nickname in this chapter (#8231), or null; null too while
+   * the chapter has nicknames off. Chat and mentions show it in place of
+   * `display_name` (`shownName`); everything else keeps the real name.
+   */
+  nickname: string | null;
   avatar_url: string | null;
   /**
    * The paintable color of the member's highest-ranked colored role, or `null`
@@ -290,7 +318,72 @@ export class MemberService {
     // Removal cascades to the member's scheduled messages, whose uploads it
     // discards (#5017).
     private readonly chatAttachments: ChatAttachmentService,
+    @Inject(CHAPTER_REPOSITORY)
+    private readonly chapterRepo: IChapterRepository,
   ) {}
+
+  /**
+   * Whether the chapter shows nicknames (#8231; on unless its officers
+   * turned them off). A failed read shows real names, which is never wrong,
+   * rather than failing the read that asked.
+   */
+  async nicknamesOn(chapterId: string): Promise<boolean> {
+    try {
+      const chapter = await this.chapterRepo.findById(chapterId);
+      return chapter?.nicknames_enabled !== false;
+    } catch (error) {
+      logThrowable(
+        this.logger,
+        'warn',
+        `Could not read whether chapter ${chapterId} shows nicknames; showing real names`,
+        error,
+      );
+      return false;
+    }
+  }
+
+  /** `readShownNicknames` for this chapter. */
+  private shownNicknames(
+    chapterId: string,
+    userIds?: readonly string[],
+  ): Promise<Map<string, string>> {
+    return readShownNicknames(this.memberRepo, this.logger, chapterId, userIds);
+  }
+
+  /**
+   * The caller's own nickname in their current chapter (#8231,
+   * `PATCH /v1/members/me/nickname`): set, or cleared with an empty one.
+   * Refused while the chapter has nicknames off. Not audited: the member
+   * card always shows the real name under it, and officers can turn
+   * nicknames off.
+   */
+  async ownNickname(member: {
+    id: string;
+    chapter_id: string;
+  }): Promise<OwnNickname> {
+    // Read fresh: the guard's membership may come from the request-context
+    // read, which is held for a moment and doesn't carry the nickname.
+    const [row, enabled] = await Promise.all([
+      this.memberRepo.findById(member.id),
+      this.nicknamesOn(member.chapter_id),
+    ]);
+    return { nickname: row?.nickname ?? null, enabled };
+  }
+
+  async setOwnNickname(
+    member: { id: string; chapter_id: string },
+    nickname: string | null,
+  ): Promise<OwnNickname> {
+    if (nicknameProblem(nickname) !== null) {
+      throw new BadRequestException(NICKNAME_COPY.refusal);
+    }
+    if (!(await this.nicknamesOn(member.chapter_id))) {
+      throw new ForbiddenException(NICKNAME_COPY.off);
+    }
+    const tidy = tidyNickname(nickname) || null;
+    await this.memberRepo.update(member.id, { nickname: tidy });
+    return { nickname: tidy, enabled: true };
+  }
 
   async findByChapter(chapterId: string): Promise<MemberSummary[]> {
     const members = await this.memberRepo.findByChapter(chapterId);
@@ -385,6 +478,7 @@ export class MemberService {
       roleIdsByUser.set(member.user_id, held);
     }
 
+    const nicknames = await this.shownNicknames(chapterId);
     const roster: MemberRosterEntry[] = [];
     for (const userId of userIds) {
       const user = byId.get(userId);
@@ -392,6 +486,7 @@ export class MemberService {
       roster.push({
         user_id: user.id,
         display_name: user.display_name,
+        nickname: nicknames.get(userId) ?? null,
         avatar_url: user.avatar_url,
         role_color: topRoleColor(
           roles,
@@ -1380,9 +1475,15 @@ export class MemberService {
       permissions.includes(SystemPermissions.MEMBERS_TIMEOUT);
     const timeout = seesTimeout ? chatTimeoutStateOf(member) : null;
 
+    const nickname =
+      (await this.shownNicknames(chapterId, [member.user_id])).get(
+        member.user_id,
+      ) ?? null;
+
     return this.photoUrls.signRow(
       {
         ...this.mergeMemberWithUser(member, user, alumniRoleId),
+        nickname,
         custom_fields: customFields,
         viewer_can_remove: viewerCanRemove,
         viewer_can_edit_profile: viewerCanEditProfile,
@@ -1583,6 +1684,9 @@ export class MemberService {
   ): MemberProfile {
     return {
       ...withoutChatTimeout(member),
+      // Set by the single-member read alone, where the chapter's switch is
+      // checked (`buildProfile`).
+      nickname: null,
       is_alumni:
         alumniRoleId !== null && member.role_ids.includes(alumniRoleId),
       display_name: user.display_name,

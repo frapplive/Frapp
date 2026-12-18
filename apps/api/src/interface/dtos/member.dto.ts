@@ -16,6 +16,7 @@ import {
 import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  NICKNAME_MAX_LENGTH,
   GIVE_ROLE_MEMBERS_MAX,
   GRADUATION_YEAR_MAX,
   GRADUATION_YEAR_MIN,
@@ -144,6 +145,21 @@ export class UpdateOnboardingDto {
   })
   @IsStrictBoolean()
   has_completed_onboarding: boolean;
+}
+
+/** `PATCH /v1/members/me/nickname` (#8231). */
+export class UpdateOwnNicknameDto {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    maxLength: NICKNAME_MAX_LENGTH,
+    description:
+      'Your nickname in this chapter: one line of at most 32 characters, no links. Empty or null clears it.',
+  })
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(NICKNAME_MAX_LENGTH + 64)
+  nickname: string | null;
 }
 
 /** `PATCH /v1/members/me/onboarding/front-door` (#6560). */

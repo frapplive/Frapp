@@ -89,6 +89,10 @@ export interface Chapter {
   // false` in the database — optional here only because the narrower
   // projections don't select it, same as the columns above.
   analytics_opt_out?: boolean;
+  // #8231: whether members may pick a nickname in this chapter. `not null
+  // default true` in the database; off hides every nickname without clearing
+  // it. Optional for the narrower projections, read as on when absent.
+  nicknames_enabled?: boolean;
   // #7640: a made-up chapter that exists only for a machine (the deploy
   // walk). Left out of every cross-chapter list, count and sweep, never
   // billed, never in analytics (20261212010159_deploy_walk_chapter.sql).

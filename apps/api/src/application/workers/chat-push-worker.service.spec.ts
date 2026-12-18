@@ -78,6 +78,7 @@ describe('ChatPushWorkerService', () => {
   let getChapterMemberAccess: jest.Mock;
   let filterOutBlockers: jest.Mock;
   let findDisplayIdentitiesByIds: jest.Mock;
+  let findShownNicknames: jest.Mock;
   let claim: jest.Mock;
   let purgeBefore: jest.Mock;
   let findPushRouting: jest.Mock;
@@ -143,6 +144,7 @@ describe('ChatPushWorkerService', () => {
       },
     );
     taskMentionsStub.remindFrom.mockReset().mockResolvedValue([]);
+    findShownNicknames = jest.fn().mockResolvedValue(new Map());
     findDisplayIdentitiesByIds = jest.fn(async (ids: string[]) =>
       ids
         .filter((id) => NAMES[id])
@@ -239,6 +241,7 @@ describe('ChatPushWorkerService', () => {
         provide: MEMBER_REPOSITORY,
         useValue: {
           findByChapter: overrides?.findByChapterFn ?? findByChapter,
+          findShownNicknames,
         },
       },
     ];
@@ -2097,6 +2100,31 @@ describe('ChatPushWorkerService', () => {
       );
     });
 
+    it("titles the push with the sender's nickname in this chapter (#8231)", async () => {
+      service.__setChannelForTest(DM);
+      setMembers(['sender', 'alice']);
+      findShownNicknames.mockResolvedValue(new Map([['sender', 'Sammy']]));
+      await send(DM.id);
+      expect(findShownNicknames).toHaveBeenCalledWith('chap-1', ['sender']);
+      expect(delivered).toHaveBeenCalledWith(
+        'alice',
+        'chap-1',
+        expect.objectContaining({ title: 'Sammy' }),
+      );
+    });
+
+    it('falls back to the real name when the nickname read fails (#8231)', async () => {
+      service.__setChannelForTest(DM);
+      setMembers(['sender', 'alice']);
+      findShownNicknames.mockRejectedValue(new Error('db down'));
+      await send(DM.id);
+      expect(delivered).toHaveBeenCalledWith(
+        'alice',
+        'chap-1',
+        expect.objectContaining({ title: 'Sam Rivera' }),
+      );
+    });
+
     it('pushes nothing for a DM the recipient muted', async () => {
       service.__setChannelForTest(DM);
       setMembers(['sender', 'alice']);
@@ -3119,7 +3147,10 @@ describe('ChatPushWorkerService', () => {
             },
             {
               provide: MEMBER_REPOSITORY,
-              useValue: { findByChapter: jest.fn().mockResolvedValue([]) },
+              useValue: {
+                findByChapter: jest.fn().mockResolvedValue([]),
+                findShownNicknames: jest.fn().mockResolvedValue(new Map()),
+              },
             },
             {
               provide: CHAT_NOTIFICATION_PREFERENCE_REPOSITORY,

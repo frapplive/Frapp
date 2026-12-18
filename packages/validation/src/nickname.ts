@@ -1,0 +1,119 @@
+import { needsName } from "./onboarding-you";
+import { tidyNamePart } from "./real-name";
+
+/**
+ * A member's nickname in one chapter (#8231; Paul's picks 2026-12-17), like
+ * a server nickname: the real first and last name stays on the account and
+ * is locked after setup (#8209), and the nickname is the member's own to set
+ * or clear. Chat, mentions, pushes and the member card show it; the
+ * Directory, attendance, minutes and records keep the real name. Officers
+ * can turn nicknames off for their chapter, which hides every one without
+ * clearing it. Both apps and the API read this rule.
+ */
+
+/** The longest nickname, in characters; the database holds it too. */
+export const NICKNAME_MAX_LENGTH = 32;
+
+/** Anything that reads as a link: a scheme, `www.`, or a dotted host. */
+const LINK_PATTERN =
+  /(?:[a-z][a-z0-9+.-]*:\/\/|www\.|\b[a-z0-9-]+\.(?:com|net|org|io|co|app|dev|me|gg|ly|us|edu|xyz|live)\b)/i;
+
+export type NicknameProblem = "too-long" | "link" | "line-break";
+
+/** A nickname as it is saved: trimmed, each run of spaces made one. */
+export function tidyNickname(value: string | null | undefined): string {
+  return tidyNamePart(value);
+}
+
+/**
+ * What's wrong with a nickname as typed, or null when it may be saved. An
+ * empty one is fine: saving it clears the nickname.
+ */
+export function nicknameProblem(
+  value: string | null | undefined,
+): NicknameProblem | null {
+  if (/[\r\n]/.test(value ?? "")) return "line-break";
+  const tidy = tidyNickname(value);
+  if ([...tidy].length > NICKNAME_MAX_LENGTH) return "too-long";
+  if (LINK_PATTERN.test(tidy)) return "link";
+  return null;
+}
+
+export const NICKNAME_COPY = {
+  label: "Nickname",
+  /** The officer's switch on the Members settings page. */
+  switchLabel: "Members can pick nicknames",
+  tooLong: `${NICKNAME_MAX_LENGTH} characters at most`,
+  link: "No links",
+  lineBreak: "One line",
+  /** The API's 400 for a nickname the rule refuses. */
+  refusal: `A nickname is one line of at most ${NICKNAME_MAX_LENGTH} characters, with no links.`,
+  /** The API's 403, and Profile's line, while the chapter has them off. */
+  off: "Your chapter has nicknames turned off.",
+  saveFailed: "Couldn't save your nickname. Check your connection and try again.",
+  /** Your room's offer to keep an old name a member chose. */
+  keepOld: (name: string) => `Keep “${name}” as your nickname`,
+} as const;
+
+/** The line under the nickname box for a problem, or null. */
+export function nicknameLine(problem: NicknameProblem | null): string | null {
+  if (problem === "too-long") return NICKNAME_COPY.tooLong;
+  if (problem === "link") return NICKNAME_COPY.link;
+  if (problem === "line-break") return NICKNAME_COPY.lineBreak;
+  return null;
+}
+
+/**
+ * The name chat, mentions, pushes and the member card show: the nickname
+ * when there is one, else the real name. The API leaves the nickname out
+ * where the chapter has them off, so callers needn't check.
+ */
+export function shownName(
+  realName: string,
+  nickname: string | null | undefined,
+): string {
+  const tidy = tidyNickname(nickname);
+  return tidy || realName;
+}
+
+/**
+ * The old display name a member chose, offered as their nickname when they
+ * confirm a different real name (Paul's pick 2026-12-17): a member who went
+ * by "Big Mike" or "jreyes2027" types "Michael Smith" and may keep the old
+ * one. Only a name that isn't the sign-in stand-in (`needsName`), differs
+ * from the real name typed, and passes the nickname rule is offered.
+ */
+export function offeredNickname(
+  me: { display_name?: string | null; email?: string | null },
+  typed: { first: string; last: string },
+): string | null {
+  const old = tidyNickname(me.display_name);
+  if (!old || needsName(old, me.email ?? null)) return null;
+  const real = [typed.first, typed.last].map(tidyNamePart).join(" ").trim();
+  if (!real || old.toLowerCase() === real.toLowerCase()) return null;
+  return nicknameProblem(old) === null ? old : null;
+}
+
+/**
+ * `candidates` plus one more entry per member whose shown nickname differs
+ * from their name, carrying the nickname as its `display_name` (#8231). Read
+ * by the mention resolvers, so `@Sammy` reaches the member whose nickname it
+ * is, the same way `@Sam Rivera` does. Role membership and `@here` stay on the
+ * plain roster: an alias is a second way to name a member, never a second
+ * member.
+ */
+export function withNicknameAliases<
+  T extends { user_id: string; display_name: string },
+>(candidates: readonly T[], nicknames: ReadonlyMap<string, string>): T[] {
+  if (nicknames.size === 0) return [...candidates];
+  const aliases: T[] = [];
+  for (const candidate of candidates) {
+    const nickname = nicknames.get(candidate.user_id)?.trim();
+    if (
+      nickname &&
+      nickname.toLowerCase() !== candidate.display_name.trim().toLowerCase()
+    )
+      aliases.push({ ...candidate, display_name: nickname });
+  }
+  return [...candidates, ...aliases];
+}

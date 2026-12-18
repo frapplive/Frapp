@@ -970,9 +970,11 @@ describe('ChatMentionService.resolveForSend', () => {
     chapterRoles: Role[],
     permissions: string[] = [],
     online: string[] | null = [],
+    nicknames: Map<string, string> = new Map(),
   ) {
     const memberRepo = {
       findChapterMemberIdentities: jest.fn().mockResolvedValue(chapterMembers),
+      findShownNicknames: jest.fn().mockResolvedValue(nicknames),
     } as unknown as IMemberRepository;
     const getEffectivePermissions = jest.fn().mockResolvedValue(permissions);
     const rbac = {
@@ -993,6 +995,64 @@ describe('ChatMentionService.resolveForSend', () => {
       onlineUserIds: presence.onlineUserIds,
     };
   }
+
+  describe('nicknames (#8231)', () => {
+    it('reaches a member by their nickname, and still by their name', async () => {
+      const { mentions } = service(
+        members,
+        roles,
+        [],
+        [],
+        new Map([['u2', 'Benny']]),
+      );
+      const byNickname = await mentions.resolveForSend(
+        'ch-1',
+        'u1',
+        'ride with @Benny',
+        CHANNEL,
+      );
+      expect(byNickname.mentions).toEqual(['u2']);
+      const byName = await mentions.resolveForSend(
+        'ch-1',
+        'u1',
+        'hi @Ben',
+        CHANNEL,
+      );
+      expect(byName.mentions).toEqual(['u2']);
+    });
+
+    it('reads a prefix both names share as that one member', async () => {
+      const { mentions } = service(
+        members,
+        roles,
+        [],
+        [],
+        new Map([['u2', 'Benjamin']]),
+      );
+      const result = await mentions.resolveForSend(
+        'ch-1',
+        'u1',
+        '@Be',
+        CHANNEL,
+      );
+      expect(result.mentions).toEqual(['u2']);
+    });
+
+    it('resolves by name alone when the nickname read fails', async () => {
+      const { mentions } = service(members, roles);
+      const repo = (
+        mentions as unknown as { memberRepo: { findShownNicknames: jest.Mock } }
+      ).memberRepo;
+      repo.findShownNicknames.mockRejectedValue(new Error('db down'));
+      const result = await mentions.resolveForSend(
+        'ch-1',
+        'u1',
+        '@Ben',
+        CHANNEL,
+      );
+      expect(result.mentions).toEqual(['u2']);
+    });
+  });
 
   describe('@tier and @group (#4076)', () => {
     function withSets(

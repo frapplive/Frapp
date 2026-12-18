@@ -43,6 +43,7 @@ const CONFIG_SECTIONS: Readonly<Record<keyof PatchChapterConfigDto, true>> = {
   points: true,
   workflows: true,
   analytics_opt_out: true,
+  nicknames_enabled: true,
   default_invite_role_id: true,
   birthday_channel_id: true,
   // Ignored since #8209; still a field shipped builds send.

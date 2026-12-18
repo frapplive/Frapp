@@ -161,6 +161,7 @@ describe('AttendanceService', () => {
       setRoleIds: jest.fn(),
       setSelfAssignedRole: jest.fn(),
       countByChapter: jest.fn(),
+      findShownNicknames: jest.fn().mockResolvedValue(new Map()),
     };
 
     // Default: nobody holds an excuse.

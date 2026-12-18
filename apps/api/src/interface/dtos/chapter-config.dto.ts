@@ -393,6 +393,14 @@ export class PatchChapterConfigDto {
   @IsStrictBoolean()
   analytics_opt_out?: boolean;
 
+  @ApiPropertyOptional({
+    description:
+      'Whether members may pick a nickname in this chapter (#8231). On by default; off hides every nickname, in chat, mentions, pushes and the member card, without clearing any.',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsStrictBoolean()
+  nicknames_enabled?: boolean;
+
   /**
    * #422. `null` is an accepted value — it clears the default rather than
    * meaning "unset" — and the property survives `whitelist` either way, so

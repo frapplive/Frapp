@@ -328,7 +328,10 @@ function matchTiers<T extends MentionCandidate>(
   const tiers = tierPredicates<T>(token);
   for (const pred of tiers.slice(0, tierLimit)) {
     const hits = candidates.filter(pred);
-    if (hits.length === 1) return hits[0]!;
+    // One member can stand under two names (a nickname beside the real name,
+    // #8231): hits that are all the same member are that member, not a tie.
+    if (hits.length > 0 && new Set(hits.map((m) => m.user_id)).size === 1)
+      return hits[0]!;
     if (hits.length > 1) return null;
   }
   return null;

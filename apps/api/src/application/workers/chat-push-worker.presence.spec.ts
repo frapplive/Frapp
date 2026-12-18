@@ -127,7 +127,13 @@ describe('ChatPushWorkerService — presence channels and the fan-out span', () 
             findDisplayIdentitiesByIds: jest.fn().mockResolvedValue([]),
           },
         },
-        { provide: MEMBER_REPOSITORY, useValue: { findByChapter } },
+        {
+          provide: MEMBER_REPOSITORY,
+          useValue: {
+            findByChapter,
+            findShownNicknames: jest.fn().mockResolvedValue(new Map()),
+          },
+        },
         {
           provide: NotificationService,
           useValue: { notifyUser, notifyMembers },

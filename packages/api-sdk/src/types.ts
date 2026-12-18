@@ -2573,6 +2573,27 @@ export interface paths {
         patch: operations["MemberController_updateOwnCustomFields_v1"];
         trace?: never;
     };
+    "/v1/members/me/nickname": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your own nickname in this chapter */
+        get: operations["MemberController_getOwnNickname_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set or clear your own nickname in this chapter
+         * @description Chat, mentions, pushes and your member card show it in place of your real name; the Directory, attendance, minutes and records keep the real name. Refused with 403 while the chapter has nicknames off, and 400 for a nickname over 32 characters, on two lines, or holding a link.
+         */
+        patch: operations["MemberController_updateOwnNickname_v1"];
+        trace?: never;
+    };
     "/v1/members/by-user/{userId}": {
         parameters: {
             query?: never;
@@ -9682,6 +9703,8 @@ export interface components {
             };
             /** @description Per-chapter opt-out for the pseudonymous analytics pipeline. Mobile reads it off this payload. */
             analytics_opt_out?: boolean;
+            /** @description Whether members may pick a nickname in this chapter (#8231). Profile shows the nickname box only while it is on. */
+            nicknames_enabled?: boolean;
             /** @description Set when the chapter has lost its President outside a voluntary transfer (spec/behavior/rbac.md § Presidency Transfer). Every member reads this, not just `roles:manage` holders — see `PresidencyClaimBanner`. */
             needs_president?: boolean;
         };
@@ -9751,6 +9774,8 @@ export interface components {
             };
             /** @description Per-chapter opt-out for the pseudonymous analytics pipeline. Mobile reads it off this payload. */
             analytics_opt_out?: boolean;
+            /** @description Whether members may pick a nickname in this chapter (#8231). Profile shows the nickname box only while it is on. */
+            nicknames_enabled?: boolean;
             /** @description Set when the chapter has lost its President outside a voluntary transfer (spec/behavior/rbac.md § Presidency Transfer). Every member reads this, not just `roles:manage` holders — see `PresidencyClaimBanner`. */
             needs_president?: boolean;
             /** @description Signed URL for the chapter logo, or null when none is set or signing failed. Computed, not a column. */
@@ -9820,6 +9845,8 @@ export interface components {
             };
             /** @description Per-chapter opt-out for the pseudonymous analytics pipeline. Mobile reads it off this payload. */
             analytics_opt_out?: boolean;
+            /** @description Whether members may pick a nickname in this chapter (#8231). Profile shows the nickname box only while it is on. */
+            nicknames_enabled?: boolean;
             /** @description Set when the chapter has lost its President outside a voluntary transfer (spec/behavior/rbac.md § Presidency Transfer). Every member reads this, not just `roles:manage` holders — see `PresidencyClaimBanner`. */
             needs_president?: boolean;
             /** @description Accent contrast checks (design system §8) below AA for this save’s generated accent. Empty in the normal case; the save still succeeds when non-empty — this is disclosure, never a rejection. */
@@ -9965,6 +9992,8 @@ export interface components {
             workflows?: components["schemas"]["WorkflowConfigDto"][];
             /** @description When true, disables pseudonymous product analytics for this chapter (data-retention.md #analytics-events-pseudonymous). */
             analytics_opt_out?: boolean;
+            /** @description Whether members may pick a nickname in this chapter (#8231). On by default; off hides every nickname, in chat, mentions, pushes and the member card, without clearing any. */
+            nicknames_enabled?: boolean;
             /**
              * Format: uuid
              * @description Role id new invites default to when the caller does not name one. Null clears the default, and invites fall back to the seeded Everyone role, the floor every member holds (#5802). Must belong to this chapter (400 otherwise).
@@ -11799,6 +11828,8 @@ export interface components {
             created_at: string;
             updated_at: string;
             display_name: string;
+            /** @description The member's nickname in this chapter (#8231): set on single-member reads while the chapter has nicknames on, otherwise null. The member card shows it as the name, with display_name under it. */
+            nickname: string | null;
             avatar_url: string | null;
             /** @description First name (2026-12-07): everything but the last word of `display_name` unless the member set it. */
             first_name: string | null;
@@ -11854,6 +11885,8 @@ export interface components {
             user_id: string;
             /** @description May be an empty string: the column is NOT NULL DEFAULT '', so clients treat empty as unresolved rather than rendering a blank name. */
             display_name: string;
+            /** @description The member's nickname in this chapter (#8231), or null, also while the chapter has nicknames off. Chat and mentions show it in place of display_name; minutes, tasks and records keep the real name. */
+            nickname: string | null;
             avatar_url: string | null;
             /** @description Color (palette or readable custom, `isPaintableRoleColor`) of the member’s highest-ranked colored role (lowest `display_order`), or null when none of their roles has one. Chat paints the author’s name in it. */
             role_color: string | null;
@@ -11910,6 +11943,15 @@ export interface components {
             /** @description A text field's own length cap, when it sets one */
             max_length: number | null;
             value: string | null;
+        };
+        OwnNicknameDto: {
+            nickname: string | null;
+            /** @description Whether the chapter lets members pick nicknames; while false, PATCH is refused and nobody sees one. */
+            enabled: boolean;
+        };
+        UpdateOwnNicknameDto: {
+            /** @description Your nickname in this chapter: one line of at most 32 characters, no links. Empty or null clears it. */
+            nickname: string | null;
         };
         OwnCustomFieldValueDto: {
             /** Format: uuid */
@@ -25475,6 +25517,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OwnCustomFieldDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberController_getOwnNickname_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnNicknameDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberController_updateOwnNickname_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOwnNicknameDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnNicknameDto"];
                 };
             };
             /** @description Error */

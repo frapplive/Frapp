@@ -66,6 +66,8 @@ export const CHAPTER_MEMBER_VIEW_FIELDS = [
   'branding',
   'theme_palette',
   'analytics_opt_out',
+  // #8231: clients hide the nickname box on Profile while it's off.
+  'nicknames_enabled',
   // #349: every member must be able to see the orphan-president claim
   // prompt, since the eligible claimant is by definition NOT the president
   // (and often not a `roles:manage` holder either) — see

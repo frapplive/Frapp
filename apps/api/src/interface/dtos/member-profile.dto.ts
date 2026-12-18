@@ -35,6 +35,14 @@ export class MemberProfileDto {
   @ApiProperty()
   display_name: string;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "The member's nickname in this chapter (#8231): set on single-member reads while the chapter has nicknames on, otherwise null. The member card shows it as the name, with display_name under it.",
+  })
+  nickname: string | null;
+
   @ApiProperty({ type: String, nullable: true })
   avatar_url: string | null;
 
@@ -242,6 +250,14 @@ export class MemberRosterEntryDto {
   })
   display_name: string;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "The member's nickname in this chapter (#8231), or null, also while the chapter has nicknames off. Chat and mentions show it in place of display_name; minutes, tasks and records keep the real name.",
+  })
+  nickname: string | null;
+
   /**
    * The member's photo as a signed URL (`ProfilePhotoUrlService`), or null for
    * initials. Web chat draws it beside each message through
@@ -331,4 +347,16 @@ export class MemberPhoneReachListDto {
 
   @ApiProperty({ type: MemberPhoneReachDto, isArray: true })
   members: MemberPhoneReachDto[];
+}
+
+/** The caller's own nickname in their current chapter (#8231). */
+export class OwnNicknameDto {
+  @ApiProperty({ type: String, nullable: true })
+  nickname: string | null;
+
+  @ApiProperty({
+    description:
+      'Whether the chapter lets members pick nicknames; while false, PATCH is refused and nobody sees one.',
+  })
+  enabled: boolean;
 }

@@ -73,6 +73,7 @@ describe('MemberController', () => {
         {
           user_id: 'user-1',
           display_name: 'Marcus Reid',
+          nickname: null,
           avatar_url: null,
           role_color: null,
           title: null,

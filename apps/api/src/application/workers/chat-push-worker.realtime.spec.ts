@@ -331,7 +331,13 @@ describe('ChatPushWorkerService — recipient filter over the Realtime payload p
           provide: SUPABASE_CLIENT,
           useValue: { channel: channelSpy, removeChannel },
         },
-        { provide: MEMBER_REPOSITORY, useValue: { findByChapter } },
+        {
+          provide: MEMBER_REPOSITORY,
+          useValue: {
+            findByChapter,
+            findShownNicknames: jest.fn().mockResolvedValue(new Map()),
+          },
+        },
         {
           provide: NotificationService,
           useValue: { notifyUser, notifyMembers },
