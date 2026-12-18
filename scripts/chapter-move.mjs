@@ -243,6 +243,32 @@ export function dumpSchemas(dumped) {
 }
 
 /**
+ * `plan`'s line for two sides at different migrations, from
+ * `compareLedgers` (scripts/lib/dump-ledger.mjs), which is also what makes
+ * `db-restore.sh --data-only` refuse. A version is shown only when it is all
+ * digits, as every migration's is: the summary this lands in is public.
+ *
+ * @param {{ same: boolean, dumpEmpty: boolean, onlyDump: string[], onlyTarget: string[] }} ledgers
+ * @returns {string[]} no entry when the two sides match
+ */
+export function ledgerProblems(ledgers) {
+  if (ledgers.same) return [];
+  if (ledgers.dumpEmpty) {
+    return ["the dump carries no applied-migration rows, so the schema it was taken from cannot be checked against the target."];
+  }
+  const some = (versions) => {
+    const digits = versions.filter((version) => /^\d+$/.test(version));
+    const shown = digits.slice(0, 5).join(", ");
+    const more = versions.length - Math.min(digits.length, 5);
+    return more === 0 ? shown : shown === "" ? `${more} not shown` : `${shown} and ${more} more`;
+  };
+  const parts = [];
+  if (ledgers.onlyDump.length > 0) parts.push(`the target has not applied ${ledgers.onlyDump.length} that the dump was taken under (${some(ledgers.onlyDump)})`);
+  if (ledgers.onlyTarget.length > 0) parts.push(`the target has applied ${ledgers.onlyTarget.length} that the dump was not taken under (${some(ledgers.onlyTarget)})`);
+  return [`the two sides are at different migrations: ${parts.join("; ")}. Deploy the target to the commit the dump's database runs, then plan again; the load refuses until they match.`];
+}
+
+/**
  * One query per foreign key that counts the rows pointing at nothing. The
  * load runs with foreign keys off, and the kept and cleared tables are the
  * two places where it does not carry a consistent whole, so this is what

@@ -10,11 +10,13 @@ import {
   KEPT_TABLES,
   compareCounts,
   dumpSchemas,
+  ledgerProblems,
   loadArgs,
   orphanQueries,
   quoteTable,
   safeLoadLines,
 } from "../../chapter-move.mjs";
+import { compareLedgers } from "../../lib/dump-ledger.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
@@ -115,6 +117,30 @@ test("compareCounts refuses a list that names a table the target lacks, or a kep
   const { problems } = compareCounts(m({}), m({ "public.waitlist_signups": 1 }), m({}), lists);
   assert.match(problems.join("\n"), /auth\.sessions is listed in scripts\/chapter-move\.mjs but is not a table/);
   assert.match(problems.join("\n"), /public\.waitlist_signups is kept, but its count before the load was never taken/);
+});
+
+test("ledgerProblems says nothing for a match and names what each side is missing", () => {
+  assert.deepEqual(ledgerProblems(compareLedgers(["2", "1"], ["1", "2"])), []);
+
+  const [behind] = ledgerProblems(compareLedgers(["1", "2", "3"], ["1"]));
+  assert.match(behind, /has not applied 2 that the dump was taken under \(2, 3\)/);
+  assert.match(behind, /Deploy the target/);
+
+  const [both] = ledgerProblems(compareLedgers(["1", "2"], ["2", "9"]));
+  assert.match(both, /has not applied 1 .*\(1\); the target has applied 1 that the dump was not taken under \(9\)/);
+
+  const [many] = ledgerProblems(compareLedgers(["1", "2", "3", "4", "5", "6", "7"], []));
+  assert.match(many, /\(1, 2, 3, 4, 5 and 2 more\)/);
+
+  assert.match(ledgerProblems(compareLedgers([], ["1"]))[0], /no applied-migration rows/);
+});
+
+test("ledgerProblems shows a version only when it is all digits", () => {
+  const [problem] = ledgerProblems(compareLedgers(["1", "someone@example.com"], []));
+  assert.match(problem, /has not applied 2 .*\(1 and 1 more\)/);
+  assert.doesNotMatch(problem, /someone/);
+  const [none] = ledgerProblems(compareLedgers(["someone@example.com"], ["1"]));
+  assert.match(none, /\(1 not shown\)/);
 });
 
 test("orphanQueries checks every column of a key and skips rows with a null", () => {

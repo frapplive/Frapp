@@ -3,7 +3,8 @@
 // CLI for the chapter move (#7334). The decisions live in
 // `scripts/chapter-move.mjs`; this file is the I/O around them.
 //
-//   plan  read-only. What the move would do to this target: which tables keep
+//   plan  read-only. What the move would do to this target: whether it has
+//         applied the migrations the dump was taken under, which tables keep
 //         the target's own rows, which are emptied, and for every other table
 //         the rows the dump brings against the rows the target holds now.
 //   move  take the kept tables' counts, load the dump with
@@ -47,12 +48,14 @@ import {
   KEPT_TABLES,
   compareCounts,
   dumpSchemas,
+  ledgerProblems,
   loadArgs,
   orphanQueries,
   quoteTable,
   safeLoadLines,
 } from "./chapter-move.mjs";
 import { FIT_HELP, planLoad, readDump, readTarget } from "./lib/dump-fit.mjs";
+import { compareLedgers } from "./lib/dump-ledger.mjs";
 
 const SCRIPTS = dirname(fileURLToPath(import.meta.url));
 
@@ -183,6 +186,20 @@ async function dumpShape(backupDir) {
 const rowsOf = (dump) => new Map([...dump.tables].map(([table, shape]) => [table, shape.rows]));
 
 /**
+ * The migrations the dump was taken under, read by the one script that reads
+ * them for `db-restore.sh` too.
+ */
+function dumpLedger(backupDir) {
+  const run = spawnSync(
+    "bash",
+    ["-c", 'set -o pipefail; gunzip -c "$1" | awk -f "$2"', "dump-ledger", join(backupDir, "data.sql.gz"), join(SCRIPTS, "lib", "dump-ledger-versions.awk")],
+    { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
+  );
+  if (run.error || run.status !== 0) fail("the dump's applied migrations could not be read from data.sql.gz.");
+  return run.stdout.split("\n").filter((line) => line !== "");
+}
+
+/**
  * What `db-restore.sh` will do with this dump on this target, decided by the
  * code the restore itself runs (scripts/lib/dump-fit.mjs), so `plan` cannot
  * say one thing and the load do another.
@@ -238,8 +255,12 @@ async function plan(opts) {
   const dumped = rowsOf(dump);
   const actual = tableCounts(opts.dbUrl, dumpSchemas(dumped));
   const { rows } = compareCounts(dumped, actual, actual);
+  const ledger = compareLedgers(
+    dumpLedger(opts.backupDir),
+    query(opts.dbUrl, "SELECT version FROM supabase_migrations.schema_migrations ORDER BY 1"),
+  );
   const fitted = loadPlan(opts.dbUrl, dump);
-  const problems = [...listProblems(actual), ...fitted.problems];
+  const problems = [...ledgerProblems(ledger), ...listProblems(actual), ...fitted.problems];
   // The kept and the cleared tables are the table above; the notes worth
   // reading here are the ones about a table or sequence the target lacks.
   const notes = fitted.notes.filter((note) => !note.startsWith("keeping "));
@@ -247,7 +268,11 @@ async function plan(opts) {
     "Chapter move: the plan",
     rows,
     problems,
-    ["Nothing was written. The last column is the target as it is now.", ""],
+    [
+      "Nothing was written. The last column is the target as it is now.",
+      "",
+      ...(ledger.same ? [`Both sides have applied the same ${ledger.matched} migrations.`, ""] : []),
+    ],
     [...notes, ...(fitted.problems.length > 0 ? [FIT_HELP] : [])],
   );
   process.exit(problems.length === 0 ? 0 : 1);

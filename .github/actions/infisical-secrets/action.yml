@@ -91,6 +91,11 @@ inputs:
       staging's whole store would reach production's builds. The step after
       the call keeps those four names, masks them and deletes the file. The
       file is written unmasked: nothing may print it.
+
+      The chapter move's plan passes it too (chapter-move.yml, #7334): it runs
+      in the `production` environment and has to dump staging first, and
+      scripts/ci/run-with-env-file.sh hands that one step the three names it
+      needs and deletes the file.
     required: false
     default: ""
 

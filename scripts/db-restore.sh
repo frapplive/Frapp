@@ -170,6 +170,11 @@ if ! DB_URL="$DB_URL" node "$SCRIPT_DIR/ci/lib/db-restore-target.mjs"; then
 fi
 
 command -v psql >/dev/null 2>&1 || { echo "Error: psql not found" >&2; exit 1; }
+# Several reads below are parsed (the target's migrations, its tables and
+# columns, its roles), so a `~/.psqlrc` that prints anything, `\timing` say,
+# must not reach them. `chapter-move-run.mjs` reads the same things with
+# `--no-psqlrc`.
+export PSQLRC=/dev/null
 
 SAFE_URL="$(printf '%s' "$DB_URL" | sed -E 's#(://[^:]+:)[^@]+@#\1***@#')"
 
@@ -245,20 +250,12 @@ if [ "$DATA_ONLY" -eq 1 ]; then
   # `db push` just wrote. Any asymmetric difference is a refusal.
   awk -f "$SCRIPT_DIR/lib/dump-ledger-versions.awk" "$WORK/data.sql" \
     | sort -u > "$WORK/dump-versions.txt"
-  if [ ! -s "$WORK/dump-versions.txt" ]; then
-    echo "Error: the dump carries no supabase_migrations.schema_migrations rows, so the schema it was taken from cannot be checked against the target. Use the full restore." >&2
-    exit 1
-  fi
   psql --dbname "$DB_URL" -tAc "select version from supabase_migrations.schema_migrations order by 1" \
     | sort -u > "$WORK/target-versions.txt"
-  if ! diff -q "$WORK/dump-versions.txt" "$WORK/target-versions.txt" >/dev/null; then
-    echo "Error: the target's applied migrations differ from the ones the dump was taken under." >&2
-    echo "  only in dump:   $(comm -23 "$WORK/dump-versions.txt" "$WORK/target-versions.txt" | tr '\n' ' ')" >&2
-    echo "  only in target: $(comm -13 "$WORK/dump-versions.txt" "$WORK/target-versions.txt" | tr '\n' ' ')" >&2
-    echo "Run 'supabase db push' at the commit that produced the dump, then retry. Loading rows into a schema they were not dumped from is not a restore." >&2
-    exit 1
-  fi
-  echo "    ledger matches: $(wc -l < "$WORK/dump-versions.txt") migrations on both sides"
+  # scripts/lib/dump-ledger.mjs judges the two lists, for this script and for
+  # `chapter-move-run.mjs plan` alike, so the plan cannot call a match that
+  # this then refuses.
+  node "$SCRIPT_DIR/lib/dump-ledger.mjs" --dump "$WORK/dump-versions.txt" --target "$WORK/target-versions.txt"
 
   # What is loaded, and what is emptied first. scripts/lib/dump-fit.mjs reads
   # the dump's COPY blocks against the target's actual tables, columns and
