@@ -16959,6 +16959,8 @@ export interface components {
             date: string | null;
             /** @description Who sent the message. Null on every other kind. */
             author: string | null;
+            /** @description A document's folder, for its card in a conversation (#8187). Only on an `ok` document; absent on every other kind. */
+            folder?: string | null;
         };
         ResolveFrappLinksResponseDto: {
             links: components["schemas"]["FrappLinkResolvedDto"][];

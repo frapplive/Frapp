@@ -307,6 +307,8 @@ export const COMPOSER_CARD_WORDS = {
   minutes: "Minutes",
   /** A document card for a reader who can't open it: no name, no folder. */
   privateDocument: "Private document",
+  /** A sent document card's link, for a reader who can open it. */
+  openDocument: "Open",
   noAccess: "You don't have access",
   /** The row beside Copy link on every Frapp item (#8187). */
   sendInChat: "Send in chat",

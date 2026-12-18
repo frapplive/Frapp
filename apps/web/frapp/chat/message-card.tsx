@@ -4,6 +4,7 @@ import type { DrawnCard } from "@repo/chat-core/card-lines";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { AnnouncementCard } from "./announcement-card";
 import { AskAnswerCard } from "./ask-answer-card";
+import { DocumentCard } from "./document-card";
 import { EventCard } from "./event-card";
 import { FindTimeCard } from "./find-time-card";
 import { FormCard } from "./form-card";
@@ -23,7 +24,8 @@ import { TaskCard } from "./task-card";
  * channel (#7285), and the kinds today's chat draws as cards (#7590): a
  * sign-up, Find a time, a form, a posted Frapp Intelligence answer, a
  * points change, logged service hours, a role picker, a recruitment
- * candidate and an announcement. A kind no card draws (dues, loading, the
+ * candidate and an announcement; and a document sent with Send in chat
+ * (#8187). A kind no card draws (dues, loading, the
  * audit log's own line), and one whose payload doesn't read, keeps its one
  * line (`Words`). Minutes draw the note their sender typed above the card;
  * the row does that (`minutesCardNote`).
@@ -74,5 +76,7 @@ export function MessageCard({
       return <RushCard message={message} payload={card.payload} />;
     case "announcement":
       return <AnnouncementCard message={message} body={card.payload.body} />;
+    case "document":
+      return <DocumentCard payload={card.payload} />;
   }
 }

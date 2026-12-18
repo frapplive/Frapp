@@ -306,10 +306,12 @@ const SentRow = memo(function SentRow({
   const note =
     card?.kind === "minutes"
       ? minutesCardNote(message, card.payload)
-      : // A poll, task or event sent with words over it (#8187).
-        card
-        ? cardNote(message)
-        : null;
+      : card?.kind === "document"
+        ? card.payload.note
+        : // A poll, task or event sent with words over it (#8187).
+          card
+          ? cardNote(message)
+          : null;
   const edited = !quiet && showsEditedMarker(message);
   const chips = useMentionChips(message);
   const parsed = useMemo(

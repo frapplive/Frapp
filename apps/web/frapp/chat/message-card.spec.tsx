@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { VirtuosoMockContext } from "react-virtuoso";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { CHAT_CARD_WORDS } from "@repo/validation";
+import { CHAT_CARD_WORDS, recordMentionToken } from "@repo/validation";
 import { resetEmojiChoicesForTests } from "./emoji-choices";
 import { MessageRow, type RowKit } from "./message-row";
 import { emojiSources, notoPath } from "@/tests/emoji";
@@ -31,6 +31,8 @@ const data = vi.hoisted(() => ({
   updateStatus: vi.fn(),
   confirmTask: vi.fn(),
   toast: vi.fn(),
+  /** What the resolve says about a sent document, for this reader. */
+  documentRead: undefined as unknown,
 }));
 
 // The chapter's word for points (#7551): "points" unless a test sets its own.
@@ -81,6 +83,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   },
   useUpdateTaskStatus: () => ({ mutate: data.updateStatus, isPending: false }),
   useConfirmTask: () => ({ mutate: data.confirmTask, isPending: false }),
+  useRecordMention: () => ({ data: data.documentRead }),
 }));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: data.offline }),
@@ -132,6 +135,7 @@ beforeEach(() => {
   data.taskIds = [];
   data.updateStatus.mockReset();
   data.confirmTask.mockReset();
+  data.documentRead = undefined;
 });
 afterEach(cleanup);
 
@@ -933,6 +937,64 @@ describe("the minutes card (#7285)", () => {
     const plain = screen.getByRole("listitem");
     expect(plain.querySelector(".fr\\:bg-line-strong")).not.toBeNull();
     expect(plain.querySelector("[class*='fr:bg-event-']")).toBeNull();
+  });
+});
+
+describe("a document sent with Send in chat (#8187)", () => {
+  const DOC = "5b1f4b7e-8d2a-4c3e-9f10-2a6b7c8d9e01";
+  const sent = (note?: string) =>
+    message({
+      content: `${recordMentionToken("document", DOC)}${note ? `\n${note}` : ""}`,
+    });
+
+  it("names the document and its folder, with Open, for a reader who may open it", () => {
+    data.documentRead = {
+      key: `document:${DOC}`,
+      state: "ok",
+      title: "Risk management policy",
+      date: null,
+      author: null,
+      folder: "Exec",
+    };
+    draw(sent("Read section 4 before Sunday"));
+    const row = screen.getByRole("listitem");
+    expect(within(row).getByText("Document")).toBeTruthy();
+    expect(within(row).getByText("Risk management policy")).toBeTruthy();
+    expect(within(row).getByText("Exec")).toBeTruthy();
+    expect(
+      within(row).getByRole("link", { name: "Open" }).getAttribute("href"),
+    ).toContain(DOC);
+    // The note the sender typed, drawn with the card, never the token.
+    expect(within(row).getByText("Read section 4 before Sunday")).toBeTruthy();
+    expect(row.textContent).not.toContain("frapp.live");
+  });
+
+  it("says Private document with a lock, never the name, to a reader who can't open it", () => {
+    data.documentRead = {
+      key: `document:${DOC}`,
+      state: "hidden",
+      title: null,
+      date: null,
+      author: null,
+    };
+    draw(sent());
+    const row = screen.getByRole("listitem");
+    expect(within(row).getByText("Private document")).toBeTruthy();
+    expect(within(row).queryByRole("link")).toBeNull();
+    expect(row.querySelector("[data-document-card='hidden']")).not.toBeNull();
+  });
+
+  it("says Removed document once it is gone", () => {
+    data.documentRead = {
+      key: `document:${DOC}`,
+      state: "removed",
+      title: null,
+      date: null,
+      author: null,
+    };
+    draw(sent());
+    expect(screen.getByText("Removed document")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Open" })).toBeNull();
   });
 });
 

@@ -10,6 +10,8 @@ import {
   RECORD_MENTION_HIDDEN_LABELS,
   RECORD_MENTION_KIND_NAMES,
   RECORD_MENTION_REMOVED_LABELS,
+  COMPOSER_CARD_WORDS,
+  FRAPP_LINK_COPY,
   type FrappLinkResolved,
   type FrappLinkTarget,
   type RecordMentionRow,
@@ -150,6 +152,57 @@ export function recordMentionShown(
     fact: recordMentionFact(kind, resolved.date, now),
     muted: false,
     opens: true,
+  };
+}
+
+/** How a sent document's card reads for one reader, on both apps. */
+export interface SharedDocumentShown {
+  /**
+   * `ok`: its name, its folder and Open. `hidden`: a lock and "Private
+   * document", never the name. `removed`: deleted since. `loading`: its
+   * kind's word, quiet.
+   */
+  state: "loading" | "ok" | "hidden" | "removed";
+  title: string;
+  /** The folder it sits in ("Chapter Files" at the top), only when `ok`. */
+  line: string | null;
+}
+
+/**
+ * A document sent with Send in chat, as its card in the conversation
+ * (#8187, the Send in chat design, board "The document card"): a reader who
+ * may open it reads its name and folder; one who can't reads "Private
+ * document" with a lock, and the name never reaches them, since the resolve
+ * answers it only to a reader who may open it.
+ */
+export function sharedDocumentShown(
+  resolved: FrappLinkResolved | null | undefined,
+): SharedDocumentShown {
+  if (resolved === undefined) {
+    return {
+      state: "loading",
+      title: COMPOSER_CARD_WORDS.document,
+      line: null,
+    };
+  }
+  if (resolved === null || resolved.state === "removed") {
+    return {
+      state: "removed",
+      title: RECORD_MENTION_REMOVED_LABELS.document,
+      line: null,
+    };
+  }
+  if (resolved.state !== "ok" || !resolved.title) {
+    return {
+      state: "hidden",
+      title: COMPOSER_CARD_WORDS.privateDocument,
+      line: null,
+    };
+  }
+  return {
+    state: "ok",
+    title: resolved.title,
+    line: resolved.folder?.trim() || FRAPP_LINK_COPY.chapterFiles,
   };
 }
 

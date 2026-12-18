@@ -13,6 +13,7 @@ import {
   eventTakesAttendance,
   isEventTiming,
   readMinutesCardPayload,
+  recordOfMentionHref,
   type MinutesCardPayload,
   type PointWords,
   type TaskProofKind,
@@ -74,7 +75,9 @@ export type DrawnCard =
   | { kind: "role_picker"; payload: RolePickerPayload }
   | { kind: "rush"; payload: RushPayload }
   /** An announcement's body, the words it posts (`readAnnouncementBody`). */
-  | { kind: "announcement"; payload: { body: string } };
+  | { kind: "announcement"; payload: { body: string } }
+  /** A document sent with Send in chat (#8187, {@link readSharedDocument}). */
+  | { kind: "document"; payload: SharedDocumentPayload };
 
 /**
  * The card a message draws, or `null` for every other message: a plain one,
@@ -100,7 +103,37 @@ export function readDrawnCard(message: ChatMessage): DrawnCard | null {
     const payload = readMinutesCardPayload(message.payload);
     return payload ? { kind: "minutes", payload } : null;
   }
+  const document = readSharedDocument(message);
+  if (document) return { kind: "document", payload: document };
   return readOtherCard(message);
+}
+
+/** A document sent with Send in chat: which one, and the note under it. */
+export interface SharedDocumentPayload {
+  document_id: string;
+  /** The words the sender typed with it, or `null`. */
+  note: string | null;
+}
+
+/**
+ * A document sent with Send in chat (#8187): the server writes a plain
+ * message whose first line is the document's token alone and whose other
+ * lines are the note (`ChatService.sendRecordMention`). Such a message draws
+ * as the document's card, which each reader names for themselves: a reader
+ * who can't open it never learns its name. Any other message, a token in
+ * running words among them, keeps its words and the token's pill.
+ */
+export function readSharedDocument(
+  message: Pick<ChatMessage, "kind" | "content" | "is_deleted">,
+): SharedDocumentPayload | null {
+  if (message.is_deleted || (message.kind ?? "text") !== "text") return null;
+  const content = message.content ?? "";
+  const lineEnd = content.indexOf("\n");
+  const first = lineEnd === -1 ? content : content.slice(0, lineEnd);
+  const target = recordOfMentionHref(first);
+  if (target?.kind !== "document") return null;
+  const note = lineEnd === -1 ? "" : content.slice(lineEnd + 1);
+  return { document_id: target.id, note: note.trim() ? note : null };
 }
 
 /** The cards #7590 brought over from today's chat, by kind. */
@@ -181,9 +214,7 @@ export function cardNote(
 ): string | null {
   if (!NOTED_CARD_KINDS.has(message.kind)) return null;
   const payload = message.payload as
-    | { content_is_label?: unknown }
-    | null
-    | undefined;
+    { content_is_label?: unknown } | null | undefined;
   const isLabel = payload?.content_is_label;
   if (isLabel === true) return null;
   if (message.kind !== "minutes" && isLabel !== false) return null;

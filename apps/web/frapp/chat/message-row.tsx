@@ -378,10 +378,12 @@ function SentMessageBody({
   const note =
     card?.kind === "minutes"
       ? minutesCardNote(message, card.payload)
-      : // A poll, task or event sent with words over it (#8187).
-        card
-        ? cardNote(message)
-        : null;
+      : card?.kind === "document"
+        ? card.payload.note
+        : // A poll, task or event sent with words over it (#8187).
+          card
+          ? cardNote(message)
+          : null;
   // The member's density here (`useChatDensity`): Compact leads with the
   // time and puts the name before the words, Bubbles sides the words in a
   // bubble (`components.md` §11).

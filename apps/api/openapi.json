@@ -51588,6 +51588,11 @@
             "type": "string",
             "nullable": true,
             "description": "Who sent the message. Null on every other kind."
+          },
+          "folder": {
+            "type": "string",
+            "nullable": true,
+            "description": "A document's folder, for its card in a conversation (#8187). Only on an `ok` document; absent on every other kind."
           }
         },
         "required": [

@@ -5,6 +5,7 @@ import type { FrappLinkResolved } from "@repo/validation";
 import {
   recordMentionKeys,
   recordMentionShown,
+  sharedDocumentShown,
   useRecordMention,
   useRecordMentionLabelFor,
 } from "./record-mentions";
@@ -147,6 +148,37 @@ describe("recordMentionShown", () => {
     expect(recordMentionShown("document", undefined, now)).toEqual(
       quiet("Document"),
     );
+  });
+});
+
+describe("sharedDocumentShown (#8187)", () => {
+  it("names the document and its folder only for a reader who may open it", () => {
+    expect(
+      sharedDocumentShown(answer("d", { title: "Bylaws", folder: "Exec" })),
+    ).toEqual({ state: "ok", title: "Bylaws", line: "Exec" });
+    expect(
+      sharedDocumentShown(answer("d", { title: "Bylaws", folder: null })),
+    ).toEqual({ state: "ok", title: "Bylaws", line: "Chapter Files" });
+  });
+
+  it("says Private document, never a name, to a reader who can't open it", () => {
+    expect(
+      sharedDocumentShown(answer("d", { state: "hidden", title: null })),
+    ).toEqual({ state: "hidden", title: "Private document", line: null });
+  });
+
+  it("says Removed document once it is gone, and Document while it is read", () => {
+    expect(sharedDocumentShown(answer("d", { state: "removed" }))).toEqual({
+      state: "removed",
+      title: "Removed document",
+      line: null,
+    });
+    expect(sharedDocumentShown(null).state).toBe("removed");
+    expect(sharedDocumentShown(undefined)).toEqual({
+      state: "loading",
+      title: "Document",
+      line: null,
+    });
   });
 });
 

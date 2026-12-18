@@ -529,6 +529,11 @@ export interface FrappLinkResolved {
   date: string | null;
   /** Who sent the message. Null on every other kind. */
   author: string | null;
+  /**
+   * A document's folder, for its card in a conversation (#8187). Only on a
+   * document the caller may open; absent on every other kind.
+   */
+  folder?: string | null;
 }
 
 /** The words both apps show on a link row. */

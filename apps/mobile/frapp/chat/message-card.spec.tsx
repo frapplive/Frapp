@@ -28,6 +28,8 @@ const data = vi.hoisted(() => ({
   confirmTask: vi.fn(),
   toast: vi.fn(),
   opened: [] as string[],
+  /** What the resolve says about a sent document, for this reader. */
+  documentRead: undefined as unknown,
 }));
 
 // The chapter's word for points (#7551): "points" unless a test sets its own.
@@ -91,6 +93,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   },
   useUpdateTaskStatus: () => ({ mutate: data.updateStatus, isPending: false }),
   useConfirmTask: () => ({ mutate: data.confirmTask, isPending: false }),
+  useRecordMention: () => ({ data: data.documentRead }),
 }));
 
 import type { BlockState } from "@repo/chat-core/blocks";
@@ -145,6 +148,7 @@ beforeEach(() => {
   data.opened = [];
   data.updateStatus.mockReset();
   data.confirmTask.mockReset();
+  data.documentRead = undefined;
 });
 afterEach(() => {
   act(() => tree?.unmount());
@@ -1086,6 +1090,56 @@ const MINUTES_PAYLOAD = {
 const MINUTES_LINE = minutesCardLine(
   MINUTES_PAYLOAD as Parameters<typeof minutesCardLine>[0],
 );
+
+describe("a document sent with Send in chat (#8187)", () => {
+  const DOC = "5b1f4b7e-8d2a-4c3e-9f10-2a6b7c8d9e01";
+  const sent = (note?: string) =>
+    message({
+      content: `${recordMentionToken("document", DOC)}${note ? `\n${note}` : ""}`,
+    });
+  const read = (extra: Record<string, unknown>) => ({
+    key: `document:${DOC}`,
+    state: "ok",
+    title: null,
+    date: null,
+    author: null,
+    ...extra,
+  });
+
+  it("names the document and its folder, and Open goes where its pill goes", () => {
+    data.documentRead = read({
+      title: "Risk management policy",
+      folder: "Exec",
+    });
+    draw(sent("Read section 4 before Sunday"));
+    const lines = text().split("\n");
+    expect(lines).toContain("Document");
+    expect(lines).toContain("Risk management policy");
+    expect(lines).toContain("Exec");
+    expect(text()).toContain("Read section 4 before Sunday");
+    expect(text()).not.toContain("frapp.live");
+    const [open] = controls("link", "Open");
+    press(open!);
+    expect(data.opened).toEqual([recordMentionToken("document", DOC)]);
+  });
+
+  it("says Private document with a lock, never the name, to a reader who can't open it", () => {
+    data.documentRead = read({ state: "hidden" });
+    draw(sent());
+    expect(text()).toContain("Private document");
+    expect(controls("link", "Open")).toHaveLength(0);
+    expect(
+      tree!.root.findAllByProps({ testID: "document-card-hidden" }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("says Removed document once it is gone", () => {
+    data.documentRead = read({ state: "removed" });
+    draw(sent());
+    expect(text()).toContain("Removed document");
+    expect(controls("link", "Open")).toHaveLength(0);
+  });
+});
 
 describe("the minutes card (#7285)", () => {
   it("draws its type, the meeting's name and day, and opens the event", () => {
