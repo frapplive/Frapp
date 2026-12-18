@@ -459,7 +459,7 @@ These cause most of the iterations, so they come first.
   screen draws its back row or a close, never only the swipe. "I'm in a minutes tab under meetings but
   there's no way for me to x out or to go back, nor is meetings selected on the side bar … what is
   allowing stuff like this to slip through?" (11-20). Checked on every route by
-  `apps/web/components/layout/every-page-has-a-way-back.spec.ts` and
+  `apps/web/frapp/shell/every-page-has-a-way-back.spec.ts` and
   `apps/mobile/lib/every-screen-has-a-way-back.spec.ts`: a new page fails there until it has both.
   *Changed (2026-12-01): the rule stands and its examples are the legacy sidebar's. The new sidebar is
   Messages, Calendar, Resources, More (Paul, 11-30, 1:54 PM), there is no Meetings page (minutes are
@@ -479,7 +479,7 @@ These cause most of the iterations, so they come first.
 - **Everything that draws its own back arrow or X has an address; Back does what that arrow does.** A folder, a
   record, an editor, a Settings page or a named view is in the web address's query, so Back, a reload and a shared
   link land on it (Paul, 2026-11-25, #6034; `spec/ui/web-dashboard/README.md` § Addresses). Every route and
-  its listed parameters are checked against the spec by `apps/web/components/layout/every-page-has-an-address.spec.ts`.
+  its listed parameters are checked against the spec by `apps/web/frapp/shell/every-page-has-an-address.spec.ts`.
 - **Opening a notification doesn't stack the screen on itself.** (11-07)
 - **On a phone, the app is the only way in.** An invite link opened in a phone's browser leads to the app
   (open it, or get it), never to signing in on the web, so a new member signs in once and is asked each

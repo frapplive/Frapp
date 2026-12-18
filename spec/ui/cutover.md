@@ -34,7 +34,7 @@ desktop frame reads the same tokens: the title strip, the window buttons and the
 emblem's and not the UI's.
 
 A new page goes in the page folder above and gets its line in the shell's table. On web a walk fails
-a page `SHELL_PAGES` doesn't name (`apps/web/components/layout/every-page-has-a-way-back.spec.ts`,
+a page `SHELL_PAGES` doesn't name (`apps/web/frapp/shell/every-page-has-a-way-back.spec.ts`,
 and `every-page-has-an-address.spec.ts` beside it: live guards that still sit in the legacy folder,
 so the sweep moves them into `frapp/` rather than deleting them). On the phone a tab also goes in
 `app/(app)/(tabs)/`, which must hold exactly the tabs `TAB_KEYS` names (`lib/routes.spec.ts`); every
