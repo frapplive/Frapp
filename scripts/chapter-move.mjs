@@ -13,7 +13,7 @@
 //   CLEARED_TABLES  rows that only mean something on staging (a device's push
 //                   token for the Staging app, a sign-in session, a Google
 //                   Calendar grant made to staging's client). They are emptied
-//                   after the load, in the same transaction.
+//                   with the rest and never loaded.
 //
 // Every id is kept. Storage paths, the sealed AI text's context and several
 // uuid[] and jsonb columns hold chapter, member, channel and message ids, so
@@ -61,12 +61,12 @@ export const KEPT_TABLES = Object.freeze([
 ]);
 
 /**
- * Rows that are true only of staging, emptied after the load. In the order
- * they are deleted: a table before the one it references, because the
- * deletes run with `session_replication_role = replica`, where no ON DELETE
- * CASCADE fires and no trigger runs (`cleanupSql` refuses any other session).
- * So a table that references one of these is listed too, or the foreign-key
- * check after the move reports its rows as pointing at nothing.
+ * Rows that are true only of staging. Each table is emptied with the tables
+ * the load replaces and nothing is loaded into it (`db-restore.sh
+ * --empty-table`), so a difference between staging's and production's copy of
+ * one, which the auth service's own tables can have, never stops the move. A
+ * table that references one of these is listed too, or the foreign-key check
+ * after the move reports its rows as pointing at nothing.
  */
 export const CLEARED_TABLES = Object.freeze([
   {
@@ -138,68 +138,6 @@ export function quoteTable(table) {
 }
 
 /**
- * The SQL `db-restore.sh --after-load` runs once the data is in: one DELETE
- * per cleared table, in order. DELETE, not TRUNCATE: TRUNCATE refuses a table
- * another table references even when that other table is already empty.
- *
- * It first refuses a session that is not in `replica` mode. In any other, a
- * DELETE fires the table's triggers and cascades into tables this list never
- * named, and nothing afterwards would show it happened.
- */
-export function cleanupSql(cleared = CLEARED_TABLES) {
-  const lines = [
-    "-- Written by scripts/chapter-move-run.mjs from CLEARED_TABLES in",
-    "-- scripts/chapter-move.mjs. Runs inside db-restore.sh's transaction.",
-    "DO $$ BEGIN",
-    "  IF current_setting('session_replication_role') <> 'replica' THEN",
-    "    RAISE EXCEPTION 'the cleanup after the load must run with session_replication_role = replica, and this session has %', current_setting('session_replication_role');",
-    "  END IF;",
-    "END $$;",
-  ];
-  for (const { table, why } of cleared) {
-    lines.push(`-- ${why}`);
-    lines.push(`DELETE FROM ${quoteTable(table)};`);
-  }
-  return `${lines.join("\n")}\n`;
-}
-
-/**
- * Rows per table in a `supabase db dump --data-only --use-copy` file, read a
- * line at a time. A table the dump names with no rows counts 0, so "the dump
- * has this table and it is empty" differs from "the dump has no such table".
- *
- * @param {AsyncIterable<string> | Iterable<string>} lines
- * @returns {Promise<Map<string, number>>}
- */
-export async function copyCounts(lines) {
-  const counts = new Map();
-  let current = null;
-  for await (const line of lines) {
-    if (current === null) {
-      const match = /^COPY "([a-z_]+)"\."([a-z0-9_]+)" /.exec(line);
-      if (match) {
-        current = `${match[1]}.${match[2]}`;
-        counts.set(current, counts.get(current) ?? 0);
-      }
-      continue;
-    }
-    // COPY's end-of-data marker. A row whose text is a backslash and a dot is
-    // written `\\.` by COPY, so this line can only be the marker.
-    if (line === "\\.") {
-      current = null;
-      continue;
-    }
-    counts.set(current, counts.get(current) + 1);
-  }
-  if (current !== null) {
-    throw new Error(
-      `The dump ends inside the rows of ${current}: it is cut short.`,
-    );
-  }
-  return counts;
-}
-
-/**
  * What every table should hold after the move, against what it holds.
  *
  * @param {Map<string, number>} dumped   rows per table in staging's dump
@@ -265,7 +203,11 @@ export function compareCounts(
       continue;
     }
     if (now === null) {
-      problems.push(`${table} is in staging's dump but not in the target.`);
+      // The target's services can lack a table the source's have (auth keeps
+      // its own). With no rows in the dump there was nothing to move, and
+      // `db-restore.sh` left the table out (scripts/lib/dump-fit.mjs).
+      if (inDump === 0) notes.push(`${table} is in staging's dump with no rows and is not a table in the target: nothing to move.`);
+      else problems.push(`${table} is in staging's dump with ${inDump} rows but not in the target.`);
     } else if (now !== inDump) {
       problems.push(
         `${table}: the dump has ${inDump} rows, the target has ${now}.`,
@@ -331,12 +273,14 @@ export function orphanQueries(keys) {
   });
 }
 
-/** The flags `db-restore.sh` takes for the kept tables. */
-export function keepTableArgs(kept = KEPT_TABLES) {
-  return kept.flatMap(({ table }) => {
-    quoteTable(table);
-    return ["--keep-table", table];
-  });
+/** The flags `db-restore.sh` takes for the kept and the cleared tables. */
+export function loadArgs({ kept = KEPT_TABLES, cleared = CLEARED_TABLES } = {}) {
+  const flags = (flag, entries) =>
+    entries.flatMap(({ table }) => {
+      quoteTable(table);
+      return [flag, table];
+    });
+  return [...flags("--keep-table", kept), ...flags("--empty-table", cleared)];
 }
 
 /**

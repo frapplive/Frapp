@@ -9,7 +9,8 @@ name: Move rehearsal
 #      (`db-backup.sh --linked`). That is a read. The dump stays on the runner
 #      and is uploaded nowhere.
 #   2. Starts a disposable Supabase stack on the runner with exactly the
-#      migrations the dump was taken under.
+#      migrations the dump was taken under, and staging's version of the auth
+#      service, whose tables no repo migration owns.
 #   3. Runs `scripts/chapter-move-rehearsal.sh --backup-dir`: the plan, the
 #      move (staging's data replaces the stack's, the kept tables keep the
 #      stack's own rows, the staging-only tables are emptied), every table's
@@ -92,7 +93,24 @@ jobs:
             grep -vE '^(DETAIL|CONTEXT):' "$RUNNER_TEMP/dump.log" >&2 || true
             exit 1
           fi
+          # `link` wrote staging's auth service version beside the project
+          # ref, and `unlink` removes both. The stack started below reads that
+          # file for its auth image, so keeping it gives the rehearsal the
+          # `auth` tables staging's dump was taken from. The first run did not
+          # and stopped on a table the pinned CLI's auth did not have
+          # (2026-12-17, docs/ops/database/chapter-move.md).
+          auth_version=""
+          if [ -s supabase/.temp/gotrue-version ]; then
+            auth_version="$(cat supabase/.temp/gotrue-version)"
+          fi
           supabase unlink
+          if [ -n "$auth_version" ]; then
+            mkdir -p supabase/.temp
+            printf '%s' "$auth_version" > supabase/.temp/gotrue-version
+            echo "The practice stack will run staging's auth service version: $auth_version"
+          else
+            echo "::warning::Linking to staging wrote no auth service version, so the practice stack runs the pinned CLI's. The move's fit check still names any table or column that differs."
+          fi
           echo "Dumped staging to the runner."
 
       - name: Match the stack's migrations to the dump

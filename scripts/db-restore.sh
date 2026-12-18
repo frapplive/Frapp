@@ -17,7 +17,7 @@
 #
 # Usage:
 #   scripts/db-restore.sh --backup-dir <dir> --db-url <url> [--force] [--data-only]
-#                         [--keep-table <schema.table>]... [--after-load <file.sql>]
+#                         [--keep-table <schema.table>]... [--empty-table <schema.table>]...
 #
 # THIS OVERWRITES THE TARGET DATABASE. It refuses to run against anything that is
 # not obviously a local database unless --force is passed, because the difference
@@ -51,25 +51,35 @@
 # refuses on any difference rather than loading rows into a schema they were
 # not dumped from.
 #
-# ── `--keep-table` and `--after-load`: one environment's dump into another ───
+# That ledger covers the schemas the repo's migrations own. `auth`'s tables
+# belong to Supabase's auth service, which creates and alters them itself, so
+# the dump is also checked against the target's actual tables and columns
+# before anything is emptied. scripts/lib/dump-fit.mjs makes that check, decides
+# what is loaded and writes the file that is: its header lists the rules. In
+# short, rows for a table or a column the target lacks are a refusal; with no
+# rows the table is left out, or emptied and not loaded, and the output says
+# which.
+#
+# ── `--keep-table` and `--empty-table`: one environment's dump into another ──
 # Both belong to `--data-only` and exist for the chapter move (#7334), where
 # staging's dump is loaded into production (`scripts/chapter-move-run.mjs`,
 # docs/ops/database/chapter-move.md). A disaster restore passes neither.
+# Repeat either per table.
 #
 # `--keep-table public.waitlist_signups` leaves that table out of the load: its
 # rows in the dump are dropped, and because the TRUNCATE names exactly the
-# tables the load fills, the target's own rows stay. Repeat it per table. A
-# kept table that references a table being replaced stops the TRUNCATE (there
-# is no CASCADE), which is the refusal you want: its rows would point at
-# nothing.
+# tables the load replaces, the target's own rows stay. A kept table that
+# references a table being replaced stops the TRUNCATE (there is no CASCADE),
+# which is the refusal you want: its rows would point at nothing.
 #
-# `--after-load cleanup.sql` runs that file after the data, inside the same
-# transaction, so a fault in it rolls the whole load back and the target is
-# left as it was. It runs with `session_replication_role = replica`, which
-# this script sets again just before it: a pg_dump data file ends with
-# `RESET ALL`, which would otherwise hand the file a session where triggers
-# fire and ON DELETE CASCADE runs. Under `replica` neither happens, so the
-# file names every table it empties.
+# `--empty-table auth.sessions` empties that table with the rest and loads
+# nothing into it: the dump's rows for it are dropped, and so are the target's.
+# It is for rows that are true only of the source (a sign-in session, a push
+# token). Because such a table is never loaded, the fit check does not judge
+# it, so a difference between the two auth services in a table of this kind
+# cannot stop the load. Until 2026-12-18 these rows were loaded and then
+# deleted by an `--after-load` file; not loading them is the same end state
+# with one less thing to go wrong.
 
 set -euo pipefail
 
@@ -78,7 +88,7 @@ DB_URL=""
 FORCE=0
 DATA_ONLY=0
 KEEP_TABLES=()
-AFTER_LOAD=""
+EMPTY_TABLES=()
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -87,7 +97,7 @@ while [ $# -gt 0 ]; do
     --force)      FORCE=1; shift ;;
     --data-only)  DATA_ONLY=1; shift ;;
     --keep-table) KEEP_TABLES+=("${2:-}"); shift 2 ;;
-    --after-load) AFTER_LOAD="${2:-}"; shift 2 ;;
+    --empty-table) EMPTY_TABLES+=("${2:-}"); shift 2 ;;
     -h|--help)    sed -n '2,/^set -euo/p' "$0" | sed '$d;s/^# \?//'; exit 0 ;;
     *) echo "Error: unknown argument '$1'" >&2; exit 2 ;;
   esac
@@ -96,22 +106,34 @@ done
 [ -n "$BACKUP_DIR" ] || { echo "Error: --backup-dir is required" >&2; exit 2; }
 [ -n "$DB_URL" ]     || { echo "Error: --db-url is required" >&2; exit 2; }
 [ -d "$BACKUP_DIR" ] || { echo "Error: no such backup directory: $BACKUP_DIR" >&2; exit 2; }
-if [ "$DATA_ONLY" -eq 0 ] && { [ "${#KEEP_TABLES[@]}" -gt 0 ] || [ -n "$AFTER_LOAD" ]; }; then
-  echo "Error: --keep-table and --after-load need --data-only (the full restore replaces the schema, so there is nothing to keep)" >&2
+if [ "$DATA_ONLY" -eq 0 ] && { [ "${#KEEP_TABLES[@]}" -gt 0 ] || [ "${#EMPTY_TABLES[@]}" -gt 0 ]; }; then
+  echo "Error: --keep-table and --empty-table need --data-only (the full restore replaces the schema, so there is nothing to keep)" >&2
   exit 2
 fi
+# FIT_ARGS is what scripts/lib/dump-fit.mjs is told below. The names are checked
+# here, before anything is read: the same shape the dump's COPY lines have, so a
+# name that could match no block is an error and not a table silently loaded.
+FIT_ARGS=()
 for kept in ${KEEP_TABLES[@]+"${KEEP_TABLES[@]}"}; do
-  # The same shape the COPY lines are read with below. Anything else would
-  # match no block and silently keep nothing.
   if ! printf '%s' "$kept" | grep -Eq '^[a-z_]+\.[a-z0-9_]+$'; then
     echo "Error: --keep-table takes schema.table in lower case, got '$kept'" >&2
     exit 2
   fi
+  FIT_ARGS+=(--keep-table "$kept")
 done
-if [ -n "$AFTER_LOAD" ] && [ ! -f "$AFTER_LOAD" ]; then
-  echo "Error: no such --after-load file: $AFTER_LOAD" >&2
-  exit 2
-fi
+for emptied in ${EMPTY_TABLES[@]+"${EMPTY_TABLES[@]}"}; do
+  if ! printf '%s' "$emptied" | grep -Eq '^[a-z_]+\.[a-z0-9_]+$'; then
+    echo "Error: --empty-table takes schema.table in lower case, got '$emptied'" >&2
+    exit 2
+  fi
+  for kept in ${KEEP_TABLES[@]+"${KEEP_TABLES[@]}"}; do
+    if [ "$kept" = "$emptied" ]; then
+      echo "Error: $emptied is named by both --keep-table and --empty-table" >&2
+      exit 2
+    fi
+  done
+  FIT_ARGS+=(--empty-table "$emptied")
+done
 
 # The blast-radius guard. Matching on the host is deliberate: a restore is the
 # one operation here that destroys data, and the only safe default is to assume
@@ -238,41 +260,33 @@ if [ "$DATA_ONLY" -eq 1 ]; then
   fi
   echo "    ledger matches: $(wc -l < "$WORK/dump-versions.txt") migrations on both sides"
 
-  # Drop the ledger's COPY blocks from data.sql: db push already wrote them and
-  # COPY has no ON CONFLICT. Everything else in the file is loaded as-is.
-  awk '/^COPY "supabase_migrations"\./{skip=1} skip && /^\\\.$/{skip=0; next} !skip' "$WORK/data.sql" > "$WORK/data-only.sql"
-
-  # `--keep-table`: drop each kept table's COPY block the same way, so the
-  # table is neither emptied below nor loaded. A plain prefix match on the
-  # COPY line (`index`, not a pattern), so a name is never read as a regex.
-  for kept in ${KEEP_TABLES[@]+"${KEEP_TABLES[@]}"}; do
-    awk -v schema="${kept%%.*}" -v table="${kept#*.}" '
-      index($0, "COPY \"" schema "\".\"" table "\" ") == 1 { skip = 1; found = 1 }
-      skip && /^\\\.$/ { skip = 0; next }
-      !skip
-      END { if (!found) print "    (the dump carries no rows for " schema "." table ")" > "/dev/stderr" }
-    ' "$WORK/data-only.sql" > "$WORK/data-only.next.sql"
-    mv "$WORK/data-only.next.sql" "$WORK/data-only.sql"
-    echo "    keeping the target's own $kept"
-  done
-
-  # Empty every table the file is about to COPY into, in the same transaction
-  # as the load. A freshly pushed schema is not empty: migrations seed rows —
-  # today `public.users` carries the system sender (`00000000-…-000000000000`)
-  # — and the dump carries the same rows, so COPY would stop on the first
-  # duplicate key. ONE TRUNCATE naming exactly the tables the dump names, and
-  # no CASCADE: a table the dump does not carry that references one of these
-  # makes the statement fail (and the transaction roll back) instead of being
-  # emptied with nothing to refill it. On a fresh project this removes only
-  # the seeds; on a reused target it is the "REPLACES the contents" this
-  # script's header already promises.
-  # Digits are part of a table name here (`documents_closed_20261214`). Until
-  # 2026-12-17 this read letters and underscores only, so such a table was
-  # loaded without being emptied first, and a target whose migrations had
-  # already filled it stopped the whole restore on a duplicate key.
-  grep -oE '^COPY "[a-z_]+"\."[a-z0-9_]+"' "$WORK/data-only.sql" \
-    | sed -E 's/^COPY "([a-z_]+)"\."([a-z0-9_]+)"/\1.\2/' \
-    | sort -u > "$WORK/data-tables.txt"
+  # What is loaded, and what is emptied first. scripts/lib/dump-fit.mjs reads
+  # the dump's COPY blocks against the target's actual tables, columns and
+  # sequences and writes both lists' files, or refuses and writes neither (its
+  # header has the rules). It leaves out the ledger, which `db push` already
+  # wrote and COPY has no ON CONFLICT for, and each `--keep-table` and
+  # `--empty-table`.
+  #
+  # The emptying is ONE TRUNCATE in the same transaction as the load, naming
+  # exactly the tables the load replaces, and no CASCADE. A freshly pushed
+  # schema is not empty: migrations seed rows (today `public.users` carries the
+  # system sender, `00000000-…-000000000000`) and the dump carries the same
+  # rows, so COPY would stop on the first duplicate key. A table the dump does
+  # not carry that references one of these makes the statement fail, and the
+  # transaction roll back, instead of being emptied with nothing to refill it.
+  # On a fresh project this removes only the seeds; on a reused target it is
+  # the "REPLACES the contents" this script's header already promises.
+  psql --dbname "$DB_URL" -tA --file "$SCRIPT_DIR/lib/target-shape.sql" > "$WORK/target-shape.txt"
+  node "$SCRIPT_DIR/lib/dump-fit.mjs" \
+    --data "$WORK/data.sql" \
+    --target "$WORK/target-shape.txt" \
+    --out "$WORK/data-only.sql" \
+    --truncate "$WORK/data-tables.txt" \
+    ${FIT_ARGS[@]+"${FIT_ARGS[@]}"}
+  if [ ! -s "$WORK/data-tables.txt" ]; then
+    echo "Error: the dump names no table the target has, so there is nothing to load." >&2
+    exit 1
+  fi
   {
     echo 'SET session_replication_role = replica;'
     # The cascade NOTICEs are one line per FK and say nothing an operator needs.
@@ -280,13 +294,6 @@ if [ "$DATA_ONLY" -eq 1 ]; then
     echo "TRUNCATE TABLE $(paste -sd, "$WORK/data-tables.txt");"
   } > "$WORK/truncate.sql"
   echo "    emptying $(wc -l < "$WORK/data-tables.txt") target tables before the load"
-
-  # The data file ends with `RESET ALL`, so `replica` is set again for the
-  # `--after-load` file (this file's header).
-  AFTER_ARGS=()
-  if [ -n "$AFTER_LOAD" ]; then
-    AFTER_ARGS=(--command 'SET session_replication_role = replica' --file "$AFTER_LOAD")
-  fi
 
   echo "==> Restoring data into $SAFE_URL"
   psql \
@@ -296,7 +303,6 @@ if [ "$DATA_ONLY" -eq 1 ]; then
     --file "$WORK/truncate.sql" \
     --command 'SET session_replication_role = replica' \
     --file "$WORK/data-only.sql" \
-    ${AFTER_ARGS[@]+"${AFTER_ARGS[@]}"} \
     --dbname "$DB_URL"
   echo "==> Data restore complete."
   exit 0

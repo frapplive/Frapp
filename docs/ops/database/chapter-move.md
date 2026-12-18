@@ -18,7 +18,7 @@ The move is a restore of staging's whole dump into production, not a row-by-row 
 So the move is `db-restore.sh --data-only` with two additions, both owned by [`scripts/chapter-move.mjs`](../../../scripts/chapter-move.mjs):
 
 - **`KEPT_TABLES`**: the tables whose rows are production's own. They are left out of the load, so production keeps what it holds. The landing site's waitlist is the one that matters.
-- **`CLEARED_TABLES`**: rows that are true only of staging, such as a sign-in session, a push token for the Frapp Staging app, or a Google Calendar grant made to staging's client. They are emptied after the load, in the same transaction.
+- **`CLEARED_TABLES`**: rows that are true only of staging, such as a sign-in session, a push token for the Frapp Staging app, or a Google Calendar grant made to staging's client. They are emptied in the same transaction as the load, and nothing is loaded into them.
 
 Each entry in that file says why it is there. That file is the list; this page does not repeat it.
 
@@ -35,10 +35,12 @@ Read off `CLEARED_TABLES`, not observed on a real phone yet:
 [`scripts/chapter-move-run.mjs`](../../../scripts/chapter-move-run.mjs) is the command. `plan` is read-only. `move` does this:
 
 1. Counts the kept tables in the target.
-2. Runs `db-restore.sh --data-only` with one `--keep-table` per kept table and the cleared tables' `DELETE`s as `--after-load`.
-   The restore refuses unless the target's applied migrations are exactly the dump's, empties every table the dump fills, loads the dump and runs the `DELETE`s, all in **one transaction**.
+2. Runs `db-restore.sh --data-only` with one `--keep-table` per kept table and one `--empty-table` per cleared table.
+   The restore refuses unless the target's applied migrations are exactly the dump's, empties every table it is about to fill and every cleared table, and loads the dump, all in **one transaction**.
    A fault anywhere leaves the target as it was.
-   Triggers and foreign-key actions are off for all of it, the `DELETE`s included: they refuse to run in a session where a delete would cascade into a table the list never named.
+   Triggers and foreign-key actions are off for the load. A cleared table's rows are never loaded: until 2026-12-18 they were loaded and then deleted, which let a difference in a sign-in session table stop a move whose sessions were being thrown away anyway.
+   The migrations do not cover `auth`, whose tables Supabase's auth service creates and alters itself, so two databases at the same migrations can still differ there. [`dump-fit.mjs`](../../../scripts/lib/dump-fit.mjs) decides what is loaded, for the restore and for `plan` alike, from the target's actual tables, columns and sequences: rows for a table or a column the target lacks are a refusal before anything is emptied; with no rows, a table the target lacks is left out and one whose columns differ is emptied and not loaded; a sequence the target lacks is not set; and the output names each. Kept and cleared tables are not judged, because they are not loaded.
+   It compares names only. A column whose type differs, an enum label one side lacks, or a target column that is `NOT NULL` with no default passes `plan` and stops the load itself, which changes nothing.
 3. Checks the result: every moved table has the dump's row count, every cleared table is empty, no kept table lost a row, no table outside the dump still holds rows, and no foreign key in the schemas the dump carries has a row pointing at a row that is not there.
    A kept table may have grown, because production is live while the load runs (a waitlist sign-up, say); the result says so in a note. What keeps a table is the load leaving it out, which the rehearsal proves with a row of the target's own.
 
@@ -70,7 +72,7 @@ Files uploaded by the move carry no owner in `storage.objects`. Nothing reads th
 ## Rehearsing
 
 - **Self-test, local stack:** `scripts/chapter-move-rehearsal.sh`. The demo chapter stands in for staging. Run it after changing `db-restore.sh`, `chapter-move.mjs` or `chapter-move-run.mjs`. It replaces the local stack's data.
-- **With staging's real data:** the **Move rehearsal** workflow ([`move-rehearsal.yml`](../../../.github/workflows/move-rehearsal.yml)), dispatched from `main`. It dumps staging the way the nightly backup does (a read), starts a disposable stack on the runner with the dump's migrations, and runs the same script against the dump. It then copies the first three files of each bucket from staging's offsite Storage mirror into the stack (`--files-sample 3`). No step names production or connects to it. The job does hold staging's offsite backup token, whose bucket also holds production's dumps and mirror until production has its own ([`db-backup.yml`](../../../.github/workflows/db-backup.yml)'s header); the files sample is its only use, and it reads staging's mirror and writes nothing there.
+- **With staging's real data:** the **Move rehearsal** workflow ([`move-rehearsal.yml`](../../../.github/workflows/move-rehearsal.yml)), dispatched from `main`. It dumps staging the way the nightly backup does (a read), starts a disposable stack on the runner with the dump's migrations and staging's version of the auth service (the pinned CLI reads it from `supabase/.temp/gotrue-version`, which linking to staging writes), and runs the same script against the dump. It then copies the first three files of each bucket from staging's offsite Storage mirror into the stack (`--files-sample 3`). No step names production or connects to it. The job does hold staging's offsite backup token, whose bucket also holds production's dumps and mirror until production has its own ([`db-backup.yml`](../../../.github/workflows/db-backup.yml)'s header); the files sample is its only use, and it reads staging's mirror and writes nothing there.
 
 Both end with the count check above, the stand-in production's own waitlist row still present, and one member signing in on the moved data with their chapter in the token. The self-test copies no file: its stand-in staging has no mirror.
 
@@ -80,6 +82,8 @@ Both end with the count check above, the stand-in production's own waitlist row 
 | --- | --- | --- |
 | 2026-12-17 | **PASS, self-test** | Local stack, `supabase/postgres` 17.6, 389 migrations, the demo chapter (26 members) as staging. 197 tables emptied and loaded, 6 kept, 13 cleared, 479 foreign keys checked, no problems; the sign-in passed. Also run with `--backup-dir` on a dump of the same stack. A load made to fail at its last statement left the target unchanged (`db-restore.sh` exit 3). The cleanup's guard was tried both ways: it stops the load in the session the data file's `RESET ALL` leaves, and passes once `replica` is set again. A six-digit code issued before `auth.one_time_tokens` was emptied still signed its owner in (HTTP 200), which is why [What a member has to do again](#what-a-member-has-to-do-again) says so. The `postgres` role on the local stack is not a superuser, as on a hosted project. Not run against staging's real data or any hosted project. |
 | 2026-12-17 | **PASS, files, stand-in mirror** | `move` against the local stack's real Storage, reading a mirror laid out on disk behind a stand-in `aws`: a text file and a 700 KB photo under a path with spaces and brackets. Both arrived with the mirror's bytes (compared after download), size and content type; the file the manifest marked deleted did not; a second run copied nothing; and after the text file was replaced in the mirror by one of the same size, a third run copied that file alone. A copy stopped by a missing mirror object, and one refused by the bucket (a name Storage rejects), failed the run, named only the bucket, and left the other file copied. Not run against the real mirror or any hosted project. |
+| 2026-12-17 | **FAIL, staging's real data; the cause fixed** | The first **Move rehearsal** run (389 migrations on both sides). The dump, the plan, the ledger check and the kept tables passed; the load then stopped at its first statement, `relation "auth.mfa_recovery_code_sets" does not exist`, with nothing written: staging's auth service has a table the runner's stack (the pinned CLI's auth version) did not. The plan had not seen it, because it compared counts and not tables. Fixed three ways: the fit check under [What the load does](#what-the-load-does); cleared tables are emptied and never loaded; and the rehearsal stack now runs staging's auth version. Whether that table holds rows on staging is not known yet; the files sample never ran. |
+| 2026-12-18 | **PASS, local stack, the fit check** | Stand-in dumps made from a dump of the stack, each differing from it in one way. An empty table the stack lacks, with and without a `setval` of its sequence: left out, the sequence not set, the move passed. The same table with a row, and `auth.users` with a made-up column: `plan` exited 1 naming the table, and the load refused with every count in the stack unchanged. An empty table with a made-up column, after a row was put in the stack's copy: emptied, not loaded. `auth.sessions` (a cleared table) with a made-up column and its row: the move passed and the table ended empty. The self-test and `db-restore-rehearsal.sh` passed. Not run on staging's real data. |
 
 ## Running it for real
 
@@ -99,6 +103,7 @@ STORAGE_MOVE_ALLOW_PRODUCTION=true node scripts/storage-backup-run.mjs move --fr
 Both run only on the owner's go that day: the load replaces production's data, and the files step writes every file staging holds into production's Storage. Before them:
 
 - Production is deployed at the commit staging runs, so both have applied the same migrations. The load refuses otherwise and names the difference.
+- `plan` has been run against production and reports no problems. It is read-only, and it is where a table or column that staging's auth service has and production's lacks shows. It does not see a difference in a column's type or an enum's labels ([What the load does](#what-the-load-does)); nothing here has compared the two projects' auth versions yet (2026-12-18), and a hosted project's auth version is Supabase's to set.
 - Merges are paused, so staging does not move ahead during the window.
 - Production has a fresh backup (the **Nightly Backup** workflow, dispatched). That backup is the way back.
 - The staging dump is fresh and taken after members were told to stop using Frapp Staging, or what they write afterwards stays behind.
@@ -115,7 +120,7 @@ Both run only on the owner's go that day: the load replaces production's data, a
 
 Tracked on [#7334](https://github.com/frapplive/Frapp/issues/7334); none of it is built as of 2026-12-17:
 
-- **A workflow that runs the move against production.** Only the rehearsal is a workflow.
+- **A workflow that runs the move against production.** Only the rehearsal is a workflow. It should print both projects' auth service versions before the load (`supabase link` writes each to `supabase/.temp/gotrue-version`), because the fit check compares names and not types.
 - **Staging after the move.** Its app keeps working on the old copy, so it needs a notice that Frapp moved, and its reminders and scheduled jobs switched off, or members hear everything twice.
 - **Saved Ask history.** It is sealed with staging's `AI_STORED_TEXT_KEY`. It opens on production only if staging's key entry is added to production's key list in Infisical.
 - **The App Review chapter**, which the load removes and `scripts/demo/seed-demo.mjs --reviewer` seeds again ([`demo-data.md`](../../guides/demo-data.md)).
