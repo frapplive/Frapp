@@ -77,8 +77,6 @@ export * from "./invite-role-choices";
 export * from "./join-errors";
 export * from "./join-invite";
 export * from "./join-steps";
-// Your room's real name and class, for the web and the phone (#8209).
-export * from "./your-room-name";
 export * from "./landing-channel";
 export * from "./legal-acceptance";
 export * from "./linked-apps";
@@ -289,6 +287,7 @@ export * from "./use-welcome-back";
 export * from "./use-who-can";
 export * from "./welcome-back";
 export * from "./whats-new-seen";
+export * from "./your-room-name";
 // The house of rooms and the bid's house moved to @repo/validation so the
 // API's bid email draws the same house (#6566); still exported from here.
 export * from "@repo/validation/bid-house";
