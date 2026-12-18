@@ -71,7 +71,7 @@ a PR and the fix is one line the new test covers.
    `AGENTS.md`, `spec/engineering.md`, a skill, a gate), and every fix names the rule it restores.
    Taste isn't a rule, and an "established idiom" isn't one until grep finds it. An ungrounded fix is
    an opinion applied to product code with nobody watching.
-2. **Question the shape, not just the diff.** The repo is mid-rebuild (since 2026-12-01 the whole UI is being rebuilt in a fenced new tree that replaces the Signet design system, [`ui-cutover`](../ui-cutover/SKILL.md); the product is named Frapp, ADR-25): treat
+2. **Question the shape, not just the diff.** The repo is mid-rebuild (since 2026-12-01 the whole UI is being rebuilt in a fenced new tree that replaces the Signet design system, [`spec/ui/cutover.md`](../../../spec/ui/cutover.md); the product is named Frapp, ADR-25): treat
    existing code as possibly dead until checked, not as precedent. Read the slice whole, the oldest
    file as hard as yesterday's PR. When a legacy shape is wrong, the finding is "this should not
    exist in this form". Phase 2 bounds that judgment; it never switches it off.
@@ -89,7 +89,7 @@ Spend about the first quarter of the run here.
 
 `AGENTS.md` § Tech debt protocol, § Spec vs code, § Documentation discipline;
 [`spec/engineering.md`](../../../spec/engineering.md) § Changing existing code and the rule sections
-after it (a checklist); [`ui-cutover`](../ui-cutover/SKILL.md) (legacy UI is frozen to bug fixes
+after it (a checklist); [`spec/ui/cutover.md`](../../../spec/ui/cutover.md) (legacy UI is frozen to bug fixes
 during the cutover, and the new tree may not import it); the slice's app skill,
 [`api-development`](../api-development/SKILL.md) or [`ui-development`](../ui-development/SKILL.md),
 plus [`realtime-resilience`](../realtime-resilience/SKILL.md) when the slice touches
@@ -112,8 +112,8 @@ weeks took a Wednesday a month.
 | --- | --- | --- |
 | 0 | `apps/api/src/domain`, `apps/api/src/application` | `api-development` |
 | 1 | `apps/api/src/interface`, `apps/api/src/infrastructure`, `apps/api/src/modules`, `apps/api/src/config`, the `apps/api/src/*.ts` bootstrap files, `apps/api/test`, `packages/api-sdk` (hand-written code only), `packages/validation`; `supabase/` is read for context and is flag-only | `api-development` |
-| 2 | `apps/web`, `packages/theme`, `packages/color`, `packages/chapter-theme`, `packages/brand-assets`, `packages/formatting` | `ui-development`, `ui-cutover` |
-| 3 | `apps/mobile`, `packages/chat-core`, `packages/hooks` | `ui-development`, `ui-cutover`, `realtime-resilience` |
+| 2 | `apps/web`, `packages/theme`, `packages/color`, `packages/chapter-theme`, `packages/brand-assets`, `packages/formatting` | `ui-development` |
+| 3 | `apps/mobile`, `packages/chat-core`, `packages/hooks` | `ui-development`, `realtime-resilience` |
 | 4 | `packages/org-archetypes`, `packages/observability`, `packages/eslint-config`, `packages/typescript-config`, `scripts/`, `apps/landing` (dead code and correctness only), and the gates' own baselines | `testing`, `quality-gates.md` |
 
 The slice bounds the deep read, not the fix: a pattern found there is fixed everywhere it occurs.
@@ -217,7 +217,7 @@ rule.
   fixed by moving the logic into `@repo/hooks` (Phase 3 records the before and after). jscpd sees
   textual clones of 50+ tokens, not the same logic written twice, so also look for the repeated
   parse-and-guard, error translation, interval hook, or permission unwrap, and for an old implementation live beside its replacement with no flag or
-  documented window (`ui-cutover` § Cutover deletes what it replaces).
+  documented window (`AGENTS.md` § Tech debt protocol).
 - **L4 · Layering.** `scripts/dependency-cruiser.cjs` is the enforced boundary; the audit skill's
   red flags (domain importing `@nestjs/*` or `@supabase/*`, a service importing a DTO) are the
   intent. Fix toward the enforced rule; when the ideal costs duplication, it's a design question.

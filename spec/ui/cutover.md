@@ -3,9 +3,7 @@
 The whole app was rebuilt in a new look on `main`, in a fenced new tree, and switched over for
 everyone in one flip PR (epic [#6440](https://github.com/frapplive/Frapp/issues/6440)). This page owns
 the mechanics that are still true: where the new tree lives, what keeps it apart from legacy, and the
-sweep that deletes legacy. Why and in what order is the `ui-cutover` skill
-(`.claude/skills/ui-cutover/SKILL.md`); what the new look is, the reference boards
-(`spec/ui/reference/`).
+sweep that deletes legacy. What the new look is: the reference boards (`spec/ui/reference/`).
 
 Since the flip ([#6460](https://github.com/frapplive/Frapp/issues/6460), 2026-12-17) the new tree is
 the app. Every member gets it at the real addresses. There is no `/x` prefix, no preview switch, no
@@ -111,8 +109,8 @@ removes the API's side and a later PR drops the table
 
 The new tree never imports legacy UI, and draws from its own tokens only, so the flip can delete legacy
 whole and the new look can't drift one unnamed value at a time. Three checks in CI hold that. This
-section is the one statement of what each catches and what it leaves alone; the rules, their tests and
-the `ui-cutover` skill point here instead of restating it. The real tree gives the checks almost
+section is the one statement of what each catches and what it leaves alone; the rules and their tests
+point here instead of restating it. The real tree gives the checks almost
 nothing to catch, so each has a standing proof: a probe per line below, in the test named beside it.
 
 Legacy keeps its own rules. Nothing here applies outside the new tree.
@@ -787,7 +785,7 @@ Two things a browser render does that a phone doesn't (seen 2026-12-03):
 Stage 5 is two PRs and then one migration, once every screen is in the new tree: the flip PR moves
 everyone over, and the sweep PR right after it deletes everything legacy (the epic: "one flip PR
 moves everyone over; the next PR deletes everything legacy"). Two PRs keep the flip small enough to
-review and to revert. This section owns the sequence; the `ui-cutover` skill links here.
+review and to revert. This section owns the sequence.
 
 _Corrected 2026-12-01 (audit of Stage 0, #6440): this section first described one PR that also
 deleted every legacy component and the Signet theme, and a migration that dropped only the table._
