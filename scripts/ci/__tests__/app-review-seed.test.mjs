@@ -16,7 +16,7 @@ import { getEnvironment } from "../lib/environments.mjs";
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "app-review-seed.sh");
 const PROD = getEnvironment("production").supabaseProjectRef;
 
-function run({ ref = PROD, env = {}, psql = 'exit 0', seed = "" } = {}) {
+function run({ ref = PROD, env = {}, psql = 'exit 0', seed = "", args = [] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "app-review-seed-"));
   try {
     const bin = join(dir, "bin");
@@ -59,7 +59,7 @@ function run({ ref = PROD, env = {}, psql = 'exit 0', seed = "" } = {}) {
         "",
       ].join("\n"),
     );
-    const result = spawnSync("/bin/bash", [SCRIPT], {
+    const result = spawnSync("/bin/bash", [SCRIPT, ...args], {
       encoding: "utf8",
       cwd: dir,
       env: {
@@ -74,8 +74,8 @@ function run({ ref = PROD, env = {}, psql = 'exit 0', seed = "" } = {}) {
         SUPABASE_URL: `https://${ref}.supabase.co`,
         SUPABASE_SERVICE_ROLE_KEY: "service",
         SUPABASE_ANON_KEY: "anon",
-        DEMO_EMAIL: "reviewer@example.test",
-        DEMO_PASSWORD: "a-long-enough-password",
+        APP_REVIEW_EMAIL: "reviewer@example.test",
+        APP_REVIEW_PASSWORD: "a-long-enough-password",
         ...env,
       },
     });
@@ -115,6 +115,36 @@ describe("app-review-seed.sh", () => {
     assert.match(out, /7\/7 Signing in as the reviewer/);
   });
 
+  it("with --remove-copied-login, removes the copied login first, then runs the seven steps", () => {
+    const { code, out, calls } = run({ args: ["--remove-copied-login"] });
+    assert.equal(code, 0, out);
+    const url = `postgresql://postgres.${PROD}@aws-0-us-east-1.pooler.supabase.com:5432/postgres`;
+    assert.deepEqual(calls.slice(2, 5), [
+      "seed sql --namespace a9900000 --copied-login allow=true",
+      `psql ${url} -- sql --copied-login BEGIN; SELECT 1; COMMIT; pw=set`,
+      "seed auth --namespace a9900000 allow=true",
+    ]);
+    assert.match(out, /0\/7 Removing a copied App Review login/);
+    assert.match(out, /7\/7 Signing in as the reviewer/);
+  });
+
+  it("stops at a refused removal of the copied login before the seed", () => {
+    const refused = run({
+      args: ["--remove-copied-login"],
+      psql: 'case "$(cat "$f")" in *copied-login*) echo "ERROR:  the copied App Review login is a member of a chapter not named App Review" >&2; exit 3;; esac',
+    });
+    assert.notEqual(refused.code, 0);
+    assert.match(refused.out, /not named App Review/);
+    assert.ok(!refused.calls.some((c) => c.startsWith("seed auth")), refused.calls.join("\n"));
+  });
+
+  it("refuses an unknown argument before anything", () => {
+    const { code, out, calls } = run({ args: ["--bogus"] });
+    assert.notEqual(code, 0);
+    assert.match(out, /usage: app-review-seed\.sh/);
+    assert.deepEqual(calls, []);
+  });
+
   it("stops at a login it didn't make before touching the database", () => {
     const { code, out, calls } = run({ seed: 'if (process.argv[2] === "auth") { console.error("an auth user with that email already exists and this script did not create it"); process.exit(1); }' });
     assert.equal(code, 1);
@@ -143,10 +173,10 @@ describe("app-review-seed.sh", () => {
   });
 
   it("names every missing value and does nothing", () => {
-    const { code, out, calls } = run({ env: { DEMO_PASSWORD: "", SUPABASE_ANON_KEY: "" } });
+    const { code, out, calls } = run({ env: { APP_REVIEW_PASSWORD: "", SUPABASE_ANON_KEY: "" } });
     assert.equal(code, 1);
-    assert.match(out, /Not set: SUPABASE_ANON_KEY DEMO_PASSWORD\./);
-    assert.match(out, /APP_REVIEW_PASSWORD are secrets of the GitHub `production` environment/);
+    assert.match(out, /Not set: SUPABASE_ANON_KEY APP_REVIEW_PASSWORD\./);
+    assert.match(out, /Each comes from Infisical `prod`/);
     assert.deepEqual(calls, []);
   });
 

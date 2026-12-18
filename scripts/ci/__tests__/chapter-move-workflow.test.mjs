@@ -56,7 +56,7 @@ describe("chapter-move.yml", () => {
     assert.doesNotMatch(text, /--force|DB_RESTORE_ALLOW_PRODUCTION|STORAGE_MOVE_ALLOW_PRODUCTION|chapter-move-run\.mjs move|app-review-seed/);
   });
 
-  it("move backs production up, plans, loads and copies the files, in that order, and seeds nothing", () => {
+  it("move backs production up, plans, loads, copies the files, then swaps the App Review login, in that order", () => {
     const names = steps("move").map((s) => s.name);
     const order = [
       "Dump staging, and keep the offsite destination",
@@ -64,6 +64,7 @@ describe("chapter-move.yml", () => {
       "Back up production",
       "Plan, then load staging's data into production",
       "Copy the files from staging's offsite mirror",
+      "Remove staging's App Review login, then seed production's",
       "Remove the dump and the destination file",
     ];
     const at = order.map((n) => names.indexOf(n));
@@ -77,8 +78,8 @@ describe("chapter-move.yml", () => {
     assert.match(load, /link-db-url\.sh production\)/);
     assert.match(stepRunScript(steps("move").find((s) => s.name === order[4])), /STORAGE_MOVE_ALLOW_PRODUCTION=true node scripts\/storage-backup-run\.mjs move --from-prefix storage$/m);
     assert.match(stepRunScript(steps("move").find((s) => s.name === order[2])), /db-offsite-backup\.sh dump production "\$LABEL"/);
-    assert.equal(steps("move").find((s) => s.name === order[5]).if, "always()");
-    // The owner chose (2026-12-18) to seed App Review only when a review needs it.
-    assert.doesNotMatch(steps("move").map((s) => s.body).join("\n"), /app-review-seed|APP_REVIEW_/);
+    assert.equal(steps("move").find((s) => s.name === order[6]).if, "always()");
+    // The owner chose (2026-12-18) to remove the login the load copies from staging.
+    assert.match(stepRunScript(steps("move").find((s) => s.name === order[5])), /app-review-seed\.sh --remove-copied-login$/m);
   });
 });

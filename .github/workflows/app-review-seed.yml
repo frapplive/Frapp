@@ -7,8 +7,7 @@ name: App Review seed
 # Deploy production runs the same script by itself on a run that makes an
 # iPhone store build (its `app-review-seed` job). This dispatch is for the
 # other times, such as before a resubmission with no new build. The chapter
-# move (#7334) does not call it: the owner chose to seed only when a review
-# needs it.
+# move (#7334) runs the script itself after its load.
 #
 # What it does: scripts/ci/app-review-seed.sh, whose header lists the six
 # steps. What it writes: the demo chapter's rows and files under namespace
@@ -21,9 +20,8 @@ name: App Review seed
 # and writes no deployment record, which the console's Health page would read
 # as the commit production runs.
 #
-# The login: APP_REVIEW_EMAIL and APP_REVIEW_PASSWORD are secrets of the
-# GitHub `production` environment, not Infisical's, so no app ever loads them
-# (docs/internal/environment/ENV_REFERENCE.md § GitHub Secrets).
+# The login: APP_REVIEW_EMAIL and APP_REVIEW_PASSWORD, set in Infisical `prod`
+# only (docs/internal/environment/ENV_REFERENCE.md § App Review login).
 
 on:
   workflow_dispatch:
@@ -72,11 +70,6 @@ jobs:
           client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
 
       - name: Seed the App Review chapter
-        env:
-          DEMO_EMAIL: ${{ secrets.APP_REVIEW_EMAIL }}
-          DEMO_PASSWORD: ${{ secrets.APP_REVIEW_PASSWORD }}
         run: |
-          # seed-demo.mjs prints the address lowercased, which a mask of the
-          # stored value wouldn't match.
-          if [ -n "$DEMO_EMAIL" ]; then echo "::add-mask::$DEMO_EMAIL"; echo "::add-mask::${DEMO_EMAIL,,}"; fi
+          # The login comes from Infisical `prod` with the rest.
           bash scripts/ci/app-review-seed.sh

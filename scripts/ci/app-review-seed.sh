@@ -4,7 +4,7 @@
 # chapter Apple's reviewer signs in to, in namespace a9900000, with the login
 # App Store Connect hands them.
 #
-#   scripts/ci/app-review-seed.sh
+#   scripts/ci/app-review-seed.sh [--remove-copied-login]
 #
 # The hand steps of docs/guides/demo-data.md § Production (App Review) as one
 # command, with everything that can refuse first, so a refusal leaves the
@@ -23,6 +23,13 @@
 #   7. sign in as the reviewer and check    (seed-demo verify --reviewer)
 #
 # Steps 3 and 4 are no-ops when there is no chapter.
+#
+# --remove-copied-login, which only the chapter move's `move` job passes
+# (#7334), first removes a login with the App Review address that step 1
+# didn't make, with its "App Review" chapter (seed-demo sql --copied-login,
+# whose comment says what it refuses): the move copies staging's hand-made one
+# into production, and the owner chose on 2026-12-18 to remove it so
+# production seeds its own. A no-op when there is no such login.
 # Each step stops the run when it fails. Step 1 sets the login's password to
 # DEMO_PASSWORD every time, so that secret must hold App Store Connect's value.
 #
@@ -33,8 +40,9 @@
 #
 # Expects, from Infisical `prod`: SUPABASE_PROJECT_REF, SUPABASE_ACCESS_TOKEN,
 # SUPABASE_DB_PASSWORD, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
-# SUPABASE_ANON_KEY; and the login as DEMO_EMAIL and DEMO_PASSWORD (the
-# `production` environment's APP_REVIEW_EMAIL and APP_REVIEW_PASSWORD).
+# SUPABASE_ANON_KEY, APP_REVIEW_EMAIL and APP_REVIEW_PASSWORD (the login, set
+# in `prod` only), which it hands seed-demo.mjs as DEMO_EMAIL and
+# DEMO_PASSWORD.
 # `supabase` and `psql` on PATH. APP_REVIEW_API_URL overrides the API that
 # `verify` signs in through.
 #
@@ -52,6 +60,13 @@
 
 set -euo pipefail
 
+REMOVE_COPIED_LOGIN=false
+case "${1:-}" in
+  "") ;;
+  --remove-copied-login) REMOVE_COPIED_LOGIN=true ;;
+  *) echo "::error::usage: app-review-seed.sh [--remove-copied-login]" >&2; exit 1 ;;
+esac
+
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 NAMESPACE="a9900000"
@@ -60,13 +75,19 @@ SEED_DEMO="${SEED_DEMO:-$ROOT/scripts/demo/seed-demo.mjs}"
 
 missing=""
 for name in SUPABASE_PROJECT_REF SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_URL \
-  SUPABASE_SERVICE_ROLE_KEY SUPABASE_ANON_KEY DEMO_EMAIL DEMO_PASSWORD; do
+  SUPABASE_SERVICE_ROLE_KEY SUPABASE_ANON_KEY APP_REVIEW_EMAIL APP_REVIEW_PASSWORD; do
   [ -n "${!name:-}" ] || missing="$missing $name"
 done
 if [ -n "$missing" ]; then
-  echo "::error::Not set:$missing. APP_REVIEW_EMAIL and APP_REVIEW_PASSWORD are secrets of the GitHub \`production\` environment (docs/internal/environment/ENV_REFERENCE.md § GitHub Secrets); the rest come from Infisical \`prod\`." >&2
+  echo "::error::Not set:$missing. Each comes from Infisical \`prod\` (docs/internal/environment/ENV_REFERENCE.md § App Review login)." >&2
   exit 1
 fi
+export DEMO_EMAIL="$APP_REVIEW_EMAIL" DEMO_PASSWORD="$APP_REVIEW_PASSWORD"
+# Masked here as well as by the Infisical step, and lowercased too, the way
+# seed-demo.mjs prints the address.
+echo "::add-mask::$APP_REVIEW_EMAIL"
+echo "::add-mask::${APP_REVIEW_EMAIL,,}"
+echo "::add-mask::$APP_REVIEW_PASSWORD"
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -105,6 +126,10 @@ one_transaction() {
   }
 }
 
+if [ "$REMOVE_COPIED_LOGIN" = true ]; then
+  echo "0/7 Removing a copied App Review login the seed didn't make, with its App Review chapter"
+  apply_sql --copied-login
+fi
 echo "1/7 Creating the login, or setting its password"
 seed auth
 echo "2/7 Dry run of the removal and the seed, rolled back"

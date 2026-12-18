@@ -23,6 +23,7 @@ import {
   removeAuthUser,
   removePlaceholders,
   renderRemoveSql,
+  renderRemoveCopiedLoginSql,
   renderSeedSql,
   STORAGE_DELETE_BATCH,
   uploadPlaceholders,
@@ -756,8 +757,22 @@ test("parseArgs rejects what the commands cannot do", () => {
   assert.throws(() => parseArgs(["sql", "--namespace"]), /needs a value/);
   assert.throws(() => parseArgs(["sql", "--namespace", "a9900000", "--force"]), /unknown argument/);
   assert.deepEqual(parseArgs(["storage", "--namespace", "a9900000", "--remove"]), {
-    command: "storage", reviewer: false, remove: true, namespace: "a9900000", apiUrl: undefined,
+    command: "storage", reviewer: false, remove: true, copiedLogin: false, namespace: "a9900000", apiUrl: undefined,
   });
+  assert.throws(() => parseArgs(["auth", "--namespace", "a9900000", "--copied-login"]), /goes with sql alone/);
+  assert.throws(() => parseArgs(["sql", "--namespace", "a9900000", "--copied-login", "--remove"]), /goes with sql alone/);
+  assert.equal(parseArgs(["sql", "--namespace", "a9900000", "--copied-login"]).copiedLogin, true);
+});
+
+test("sql --copied-login names only the login's address, lowercased, and is one transaction", () => {
+  const sql = renderRemoveCopiedLoginSql({ namespace: "a9900000", email: "AppReview@Example.test" });
+  assert.match(sql, /lower\(email\) = 'appreview@example\.test'/);
+  assert.equal(sql.split("\n").filter((l) => l === "BEGIN;").length, 1);
+  assert.equal(sql.split("\n").filter((l) => l === "COMMIT;").length, 1);
+  assert.ok(sql.includes("ch.name IS DISTINCT FROM 'App Review'"), "the name check that keeps a real chapter safe");
+  assert.ok(sql.indexOf("DELETE FROM chapters") < sql.indexOf("DELETE FROM users"));
+  assert.ok(sql.indexOf("DELETE FROM users") < sql.indexOf("DELETE FROM auth.users"));
+  assert.throws(() => renderRemoveCopiedLoginSql({ namespace: "a9900000", email: "x'; drop table users; --@a.b" }), /not an email/);
 });
 
 const sink = () => {
