@@ -1,0 +1,98 @@
+name: Move rehearsal
+
+# Practises the chapter move (#7334, epic #7333) on a throwaway database, with
+# staging's real data, and touches neither staging nor production. Dispatch
+# only, from `main`.
+#
+# What it does:
+#   1. Takes a fresh dump of staging, the way the nightly backup does
+#      (`db-backup.sh --linked`). That is a read. The dump stays on the runner
+#      and is uploaded nowhere.
+#   2. Starts a disposable Supabase stack on the runner with exactly the
+#      migrations the dump was taken under.
+#   3. Runs `scripts/chapter-move-rehearsal.sh --backup-dir`: the plan, the
+#      move (staging's data replaces the stack's, the kept tables keep the
+#      stack's own rows, the staging-only tables are emptied), every table's
+#      count against the dump, a check that no row points at nothing, and one
+#      member signing in on the moved data.
+#
+# This repository's Actions logs are public and the data is a real chapter's,
+# so every step prints table names and counts and never a row
+# (`chapter-move-run.mjs --private-data`). The run's summary is the result.
+#
+# It reads staging with the secrets the nightly backup job reads, in the same
+# `staging` environment. It has no production secret and no step that names
+# production. Procedure for the real move: docs/ops/database/chapter-move.md.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: move-rehearsal
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  rehearse:
+    name: Rehearse the move on a copy of staging
+    # A dispatch can name any branch, and the branch's copy of this file is
+    # what would run with staging's secrets.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: ./.github/actions/node-setup
+        with:
+          install: none
+
+      - name: Setup Supabase CLI
+        uses: ./.github/actions/supabase-cli
+
+      - name: Inject staging secrets from Infisical
+        uses: ./.github/actions/infisical-secrets
+        with:
+          env-slug: "staging"
+          client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
+          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+
+      # The same assertion the nightly backup makes before it links: the
+      # project the injected ref names is the one .github/environments.json
+      # calls staging.
+      - name: Check the project is staging
+        run: bash scripts/ci/db-offsite-backup.sh preflight staging
+
+      - name: Dump staging
+        run: |
+          set -euo pipefail
+          supabase link --project-ref "$SUPABASE_PROJECT_REF"
+          # pg_dump's warnings name tables, never rows; they are kept out of
+          # the log anyway unless the dump fails.
+          if ! bash scripts/db-backup.sh --linked --out-dir "$RUNNER_TEMP/dump" --label staging > "$RUNNER_TEMP/dump.log" 2>&1; then
+            grep -vE '^(DETAIL|CONTEXT):' "$RUNNER_TEMP/dump.log" >&2 || true
+            exit 1
+          fi
+          supabase unlink
+          echo "Dumped staging to the runner."
+
+      - name: Match the stack's migrations to the dump
+        run: bash scripts/ci/prune-migrations-to-dump.sh "$RUNNER_TEMP/dump/staging"
+
+      - name: Start disposable Supabase stack
+        run: bash scripts/ci/supabase-start-disposable.sh
+
+      - name: Rehearse the move
+        run: bash scripts/chapter-move-rehearsal.sh --backup-dir "$RUNNER_TEMP/dump/staging"
+
+      - name: Remove the dump
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/dump" "$RUNNER_TEMP/dump.log"
