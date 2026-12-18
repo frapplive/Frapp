@@ -516,23 +516,21 @@ states what a reviewer will actually be shown.
 the reasons behind each sentence and the checks to make before submitting.
 
 ```text
-Please sign in with the email and password in the Sign-In Information fields. On the first screen tap "Have a password?", enter them, and tap Sign in. Please don't use Continue with Apple or Continue with Google for the review: a new Apple or Google account belongs to no chapter, so it lands on the screen for joining one.
+Sign in with the account above. Tap "Have a password?" on the first screen. Don't use Apple or Google sign-in, a new account isn't in a chapter.
 
-The account is the president of a fictional demo chapter. If the app asks, agree to the Terms of Service and Privacy Policy, which forbid objectionable content and abusive users.
+Demo account is the chapter president. Study session will say you're outside the zone since the demo zone is in Ohio.
 
-Worth trying:
-- Chat: the chapter's channels, and #announcements, where the president can post. Tap the chapter's name at the top of Chat for the Directory and Resources (documents and meeting minutes).
-- Calendar: upcoming events, a month view and tasks. Officers mark attendance on an event's People tab.
-- Messages: a direct message from the chapter's treasurer.
-- Profile: points and hours. Study hours lists past sessions; a new session starts only inside one of the demo chapter's study zones, which are on its campus in Ohio, so anywhere else the app says the device is outside a zone. Settings is in the menu under the gear on Profile.
-- The + in the tab bar starts something new: minutes, an event, a task, an invite or a message.
+Report or block: press and hold a message. Blocked members are in Settings > Chat. Terms have zero tolerance for objectionable content, and officers can remove reported messages.
 
-Safety (Guideline 1.2): press and hold any message from another member and choose Report or Block. Settings, then Chat, then Blocked members lists blocked members and unblocks them. Everyone agrees to Terms with zero tolerance for objectionable content and abusive users before they reach anything else. Chapter officers see reports and can remove the reported message.
-
-Permissions: the camera is used only when the member chooses to take a photo, to send in chat, add to an album or use as a profile photo. The microphone is used when the member taps the mic to dictate, or when an officer records a chapter meeting for its minutes. Location is used only while the member tracks study hours, to confirm they are inside a study zone. There is no background location.
-
-The app has no in-app purchases and takes no payment of any kind.
+No in-app purchases.
 ```
+
+> **Trimmed 2026-12-18 by the owner** ("Why tell them more than needed?", then "rewrite the whole thing in my wording"): the owner's own short style. What stays is what
+> heads off a known rejection: the sign-in route (reviewers failed to sign in on every visit
+> from 2026-11-06 to 2026-12-10), the study-zone line (otherwise "outside a zone" reads as
+> broken), and Guideline 1.2's report and block. The feature tour and the permissions
+> paragraph are gone: the purpose strings in `app.json` carry the permissions. The longer
+> paste that preceded it is in this file's history.
 
 > **Why the paste changed (2026-12-18).** The bullets below were written for the app before
 > the new look and walked screens it no longer has: a More screen, Events and Tasks tabs, a
