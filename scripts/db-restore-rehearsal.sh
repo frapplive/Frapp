@@ -57,16 +57,12 @@ cd "$ROOT"
 # Row counts for every non-empty table in the schemas this backup claims to
 # cover. `storage` is excluded from the comparison because it is excluded from
 # the dump on purpose (see db-backup.sh) — including it here would fail the
-# rehearsal for a difference that is by design.
-COUNTS_SQL="
-SELECT string_agg(format('%s.%s=%s', schemaname, tablename, cnt), E'\n' ORDER BY schemaname, tablename)
-FROM (
-  SELECT schemaname, tablename,
-         (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', schemaname, tablename), false, true, '')))[1]::text::bigint AS cnt
-  FROM pg_tables WHERE schemaname IN ('public','auth')
-) t WHERE cnt > 0;"
-
-counts() { psql "$DB_URL" -tAc "$COUNTS_SQL" 2>/dev/null | sed '/^$/d'; }
+# rehearsal for a difference that is by design. The query is
+# scripts/lib/table-counts.sql, which the chapter move's checks share.
+counts() {
+  psql "$DB_URL" -tA -v schemas=public,auth -f "$ROOT/scripts/lib/table-counts.sql" 2>/dev/null \
+    | sed -e '/^$/d' -e '/=0$/d'
+}
 
 # The objects our migrations create inside Supabase-managed schemas. None of
 # them is in the dump, so pass A cannot bring them back and pass B must.

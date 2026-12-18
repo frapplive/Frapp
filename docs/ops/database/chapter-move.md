@@ -1,0 +1,122 @@
+# The chapter move
+
+The one-time move of staging's data into production ([#7334](https://github.com/frapplive/Frapp/issues/7334), epic [#7333](https://github.com/frapplive/Frapp/issues/7333)).
+The owner's chapter has lived on staging since 2026-11-24 while production held no real chapter.
+After the move one copy of Frapp serves everyone, and staging goes back to being a place to test.
+
+This page covers the **database** half: what is loaded, what production keeps, what is emptied, how it is rehearsed, and the way back.
+[What it does not cover](#what-this-does-not-cover) lists the rest of move day, which is not built yet.
+
+## Why a whole-database load
+
+The move is a restore of staging's whole dump into production, not a row-by-row copy of one chapter. The owner chose this on 2026-12-17.
+
+- Production has nothing of its own worth merging with: a test chapter, test accounts and the App Review chapter, which is seeded again afterwards.
+- Every id has to stay what it is. Storage paths start `chapters/{chapterId}/`, the sealed AI text is bound to its row's ids, and several `uuid[]` and `jsonb` columns hold member, channel and message ids. A copy that issued new ids would have to find and rewrite all of them.
+- A row-by-row copy would run every insert trigger and meet the schema's circular foreign keys (`users` and `chapters`, `chat_channels` and `chat_messages`, and others `pg_dump` warns about). A restore turns triggers and foreign-key checks off for the load, which is the recipe [`db-restore.sh`](../../../scripts/db-restore.sh) already carries and [the restore rehearsals](../db-rollback-playbook.md#rehearsal-log) already prove.
+
+So the move is `db-restore.sh --data-only` with two additions, both owned by [`scripts/chapter-move.mjs`](../../../scripts/chapter-move.mjs):
+
+- **`KEPT_TABLES`**: the tables whose rows are production's own. They are left out of the load, so production keeps what it holds. The landing site's waitlist is the one that matters.
+- **`CLEARED_TABLES`**: rows that are true only of staging, such as a sign-in session, a push token for the Frapp Staging app, or a Google Calendar grant made to staging's client. They are emptied after the load, in the same transaction.
+
+Each entry in that file says why it is there. That file is the list; this page does not repeat it.
+
+## What a member has to do again
+
+Read off `CLEARED_TABLES`, not observed on a real phone yet:
+
+- Sign in again, with the same email, Google or Apple account. Sessions do not move, and production signs its tokens with its own key. A six-digit code staging emailed in the hour before the move is the one thing in flight that still works: `auth.users` carries the newest code's hash, and it moves with the member.
+- Allow notifications again. A phone registers a new push token when Frapp opens.
+- Connect Google Calendar again and add the new calendar feed link, if they used either.
+
+## What the load does
+
+[`scripts/chapter-move-run.mjs`](../../../scripts/chapter-move-run.mjs) is the command. `plan` is read-only. `move` does this:
+
+1. Counts the kept tables in the target.
+2. Runs `db-restore.sh --data-only` with one `--keep-table` per kept table and the cleared tables' `DELETE`s as `--after-load`.
+   The restore refuses unless the target's applied migrations are exactly the dump's, empties every table the dump fills, loads the dump and runs the `DELETE`s, all in **one transaction**.
+   A fault anywhere leaves the target as it was.
+   Triggers and foreign-key actions are off for all of it, the `DELETE`s included: they refuse to run in a session where a delete would cascade into a table the list never named.
+3. Checks the result: every moved table has the dump's row count, every cleared table is empty, no kept table lost a row, no table outside the dump still holds rows, and no foreign key in the schemas the dump carries has a row pointing at a row that is not there.
+   A kept table may have grown, because production is live while the load runs (a waitlist sign-up, say); the result says so in a note. What keeps a table is the load leaving it out, which the rehearsal proves with a row of the target's own.
+
+It prints table names and counts and never a row.
+With `--private-data` it also holds back the lines of a failed load where Postgres quotes the failing row; use it for any dump of real people, because this repository's Actions logs are public.
+
+## The files
+
+Photos, documents and chat attachments live in Storage, which the database dump leaves out. The rows that point at them move with the database, paths unchanged, so the files have to arrive at the same paths.
+
+```bash
+node scripts/storage-backup-run.mjs move --from-prefix storage [--sample N] [--dry-run]
+```
+
+`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` name the target; `BACKUP_S3_*` name the offsite bucket, as for a backup.
+
+- **It reads staging's offsite mirror, never staging's Storage.** It needs no staging credential and cannot change staging. What it copies is what the last **Nightly Backup** Storage run for staging wrote, so that run comes first and has to be green.
+- **It only adds.** A file already in the target with the mirror's size and etag is left alone, nothing is deleted, and a run that stopped is run again and carries on. So the files can be copied ahead of move day and topped up on the day: a file replaced on staging in between has another etag and is copied again. Where the two etags cannot be compared it copies again too, which costs a transfer and is never wrong.
+- **A file deleted on staging stays deleted.** That is the difference from `restore`, which brings deleted files back on purpose.
+- **Recordings do not move.** `meeting-audio` is in no mirror ([`NEVER_BACKED_UP_BUCKETS`](../../../scripts/storage-backup.mjs)): it holds a recording only until its minutes are written. A recording still being transcribed when staging is frozen has to be uploaded again on production.
+- **Production's own files stay where they are.** The test chapter's rows go with the load, so its files are left with nothing pointing at them. Removing them is a deletion of its own, not part of the move.
+- It ends by listing the target and fails unless every file it meant to put there is there at the mirror's size. It also fails on a file the manifest marks lost offsite, since the mirror cannot supply it.
+- It prints counts per bucket and never a path, on a runner or a laptop: a path carries a chapter's id and a member's filename.
+
+The target is a local stack, or production with `STORAGE_MOVE_ALLOW_PRODUCTION=true`. Staging and every other hosted project are refused ([`assertStorageMoveTarget`](../../../scripts/storage-backup.mjs)). The target needs the source's buckets, which migrations create, so it has to be at the same migrations first.
+
+Files uploaded by the move carry no owner in `storage.objects`. Nothing reads that column: no migration writes a policy on `storage.objects`, and the apps reach files through the API, not Storage directly.
+
+## Rehearsing
+
+- **Self-test, local stack:** `scripts/chapter-move-rehearsal.sh`. The demo chapter stands in for staging. Run it after changing `db-restore.sh`, `chapter-move.mjs` or `chapter-move-run.mjs`. It replaces the local stack's data.
+- **With staging's real data:** the **Move rehearsal** workflow ([`move-rehearsal.yml`](../../../.github/workflows/move-rehearsal.yml)), dispatched from `main`. It dumps staging the way the nightly backup does (a read), starts a disposable stack on the runner with the dump's migrations, and runs the same script against the dump. It then copies the first three files of each bucket from staging's offsite Storage mirror into the stack (`--files-sample 3`). No step names production or connects to it. The job does hold staging's offsite backup token, whose bucket also holds production's dumps and mirror until production has its own ([`db-backup.yml`](../../../.github/workflows/db-backup.yml)'s header); the files sample is its only use, and it reads staging's mirror and writes nothing there.
+
+Both end with the count check above, the stand-in production's own waitlist row still present, and one member signing in on the moved data with their chapter in the token. The self-test copies no file: its stand-in staging has no mirror.
+
+### Rehearsal log
+
+| Date | Result | Notes |
+| --- | --- | --- |
+| 2026-12-17 | **PASS, self-test** | Local stack, `supabase/postgres` 17.6, 389 migrations, the demo chapter (26 members) as staging. 197 tables emptied and loaded, 6 kept, 13 cleared, 479 foreign keys checked, no problems; the sign-in passed. Also run with `--backup-dir` on a dump of the same stack. A load made to fail at its last statement left the target unchanged (`db-restore.sh` exit 3). The cleanup's guard was tried both ways: it stops the load in the session the data file's `RESET ALL` leaves, and passes once `replica` is set again. A six-digit code issued before `auth.one_time_tokens` was emptied still signed its owner in (HTTP 200), which is why [What a member has to do again](#what-a-member-has-to-do-again) says so. The `postgres` role on the local stack is not a superuser, as on a hosted project. Not run against staging's real data or any hosted project. |
+| 2026-12-17 | **PASS, files, stand-in mirror** | `move` against the local stack's real Storage, reading a mirror laid out on disk behind a stand-in `aws`: a text file and a 700 KB photo under a path with spaces and brackets. Both arrived with the mirror's bytes (compared after download), size and content type; the file the manifest marked deleted did not; a second run copied nothing; and after the text file was replaced in the mirror by one of the same size, a third run copied that file alone. A copy stopped by a missing mirror object, and one refused by the bucket (a name Storage rejects), failed the run, named only the bucket, and left the other file copied. Not run against the real mirror or any hosted project. |
+
+## Running it for real
+
+Not run yet. The command is the rehearsal's, pointed at production, behind both of `db-restore.sh`'s fences:
+
+```bash
+DB_RESTORE_ALLOW_PRODUCTION=true node scripts/chapter-move-run.mjs move \
+  --backup-dir <staging dump> --db-url <production database URL> --force --private-data
+```
+
+Then the files, into the same project:
+
+```bash
+STORAGE_MOVE_ALLOW_PRODUCTION=true node scripts/storage-backup-run.mjs move --from-prefix storage
+```
+
+Both run only on the owner's go that day: the load replaces production's data, and the files step writes every file staging holds into production's Storage. Before them:
+
+- Production is deployed at the commit staging runs, so both have applied the same migrations. The load refuses otherwise and names the difference.
+- Merges are paused, so staging does not move ahead during the window.
+- Production has a fresh backup (the **Nightly Backup** workflow, dispatched). That backup is the way back.
+- The staging dump is fresh and taken after members were told to stop using Frapp Staging, or what they write afterwards stays behind.
+- Staging's Storage mirror is fresh too: the **Nightly Backup** workflow's staging Storage job, dispatched after the same stop and green. A photo uploaded after that run has a row on production and no file.
+
+## The way back
+
+- **The load failed:** nothing to undo. It is one transaction.
+- **The files step failed part way:** run it again. What it copied stays, and nothing was removed.
+- **The load finished and the result is wrong:** load production's own backup from just before, the same way and without the move's two flags: `db-restore.sh --data-only --force` with `DB_RESTORE_ALLOW_PRODUCTION=true` ([`db-rollback-playbook.md` § Restoring from an offsite dump](../db-rollback-playbook.md#restoring-from-an-offsite-dump)).
+- **Either way staging is untouched.** The move only reads it. Members keep using Frapp Staging until the move is called good.
+
+## What this does not cover
+
+Tracked on [#7334](https://github.com/frapplive/Frapp/issues/7334); none of it is built as of 2026-12-17:
+
+- **A workflow that runs the move against production.** Only the rehearsal is a workflow.
+- **Staging after the move.** Its app keeps working on the old copy, so it needs a notice that Frapp moved, and its reminders and scheduled jobs switched off, or members hear everything twice.
+- **Saved Ask history.** It is sealed with staging's `AI_STORED_TEXT_KEY`. It opens on production only if staging's key entry is added to production's key list in Infisical.
+- **The App Review chapter**, which the load removes and `scripts/demo/seed-demo.mjs --reviewer` seeds again ([`demo-data.md`](../../guides/demo-data.md)).
+- **Stripe, Discord and Drive connections** a chapter made on staging: not yet checked.

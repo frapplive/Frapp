@@ -910,6 +910,144 @@ export function assertStorageBackupTarget({
   return { environment: envName, projectRef: actualRef };
 }
 
+// -- The chapter move: one environment's mirror into another's Storage -------
+// #7334 moves staging's whole dataset to production once
+// (docs/ops/database/chapter-move.md). The database half is
+// `chapter-move-run.mjs`; this is the files half, and it is `restore` with the
+// two things `restore` refuses on purpose: the mirror it reads belongs to
+// another environment than the Storage it writes, and it leaves deleted files
+// deleted (a restore brings them back, which is its point).
+
+const LOCAL_STACK_HOSTS = new Set(["127.0.0.1", "localhost", "host.docker.internal"]);
+
+/**
+ * Whether this run may copy the mirror under `fromPrefix` into the Storage
+ * `SUPABASE_URL` names. `assertStorageBackupTarget` exists to stop a mirror
+ * meeting the wrong project; a move does that deliberately, so it has its own
+ * fence, and a narrow one:
+ *
+ *   - the source is staging's mirror, and nothing else
+ *   - the target is a local stack (a rehearsal), or production with
+ *     `STORAGE_MOVE_ALLOW_PRODUCTION=true`
+ *   - staging itself is refused (that is a restore), and so is any other
+ *     hosted project
+ */
+export function assertStorageMoveTarget({
+  supabaseUrl,
+  fromPrefix,
+  allowProduction,
+  lookupEnvironment = getEnvironment,
+} = {}) {
+  const source = environmentForStoragePrefix(fromPrefix);
+  if (source !== "staging") {
+    throw new Error(
+      `A move reads staging's mirror (--from-prefix ${STORAGE_BACKUP_PREFIXES.staging}), and '${fromPrefix}' is ` +
+        `${source ? `${source}'s` : "no environment's"}. Refusing.`,
+    );
+  }
+
+  let host;
+  try {
+    host = new URL(supabaseUrl).hostname;
+  } catch {
+    throw new Error("SUPABASE_URL is missing or not a URL; refusing to move files into an unnamed project.");
+  }
+  if (LOCAL_STACK_HOSTS.has(host)) return { environment: "local", projectRef: null, source };
+
+  const ref = projectRefFromSupabaseUrl(supabaseUrl);
+  if (ref === lookupEnvironment("staging").supabaseProjectRef) {
+    throw new Error(
+      "SUPABASE_URL names staging, which is where this mirror came from. Putting staging's files back " +
+        "into staging is `restore`, not `move`.",
+    );
+  }
+  const production = lookupEnvironment("production");
+  if (ref !== production.supabaseProjectRef) {
+    throw new Error(
+      `SUPABASE_URL names project ${ref}, which is neither a local stack nor production ` +
+        `(${production.supabaseProjectRef}). A move writes nowhere else.`,
+    );
+  }
+  const allowed = allowProduction ?? process.env.STORAGE_MOVE_ALLOW_PRODUCTION === "true";
+  if (!allowed) {
+    throw new Error(
+      "Refusing to move staging's files into production. It writes every file staging holds into " +
+        "production's Storage, which belongs to move day and the owner's go. If this is that, set " +
+        "STORAGE_MOVE_ALLOW_PRODUCTION=true.",
+    );
+  }
+  return { environment: "production", projectRef: ref, source };
+}
+
+/**
+ * What a move copies, against what the target already holds.
+ *
+ * `manifest` is the source mirror's. A record with `deleted_at` is a file
+ * someone deleted: it stays deleted. A record with `lost_offsite_at` has no
+ * bytes to copy, which is a problem to report and not a file to skip quietly.
+ * `present` is the target's own listing: a file already there with the
+ * manifest's size and etag is left alone, so a move that stopped half way is
+ * run again and carries on, and the files can be copied days ahead of move
+ * day and topped up on the day. The etag is what makes the top-up exact: a
+ * photo replaced in between by one of the same size must not keep the old
+ * bytes. Storage's etag is the md5 of an object uploaded in one request,
+ * which is how this uploads and how the API does; where the two sides' etags
+ * cannot be compared (one is absent, or the source was a multipart upload)
+ * the file is copied again, which costs a transfer and is never wrong.
+ *
+ * `samplePerBucket` is for a rehearsal: the first N files of each bucket, by
+ * path, so a practice run does not download a chapter's whole photo library.
+ *
+ * @returns {{ copy: object[], already: object[], lost: object[], buckets: string[] }}
+ */
+export function planMove({ manifest, present = [], samplePerBucket = null }) {
+  const held = new Map(present.map((o) => [objectId(o), o]));
+  const live = (manifest?.objects ?? [])
+    .filter((o) => !o.deleted_at && !isRehearsalCanary(o))
+    .sort((a, b) => (objectId(a) < objectId(b) ? -1 : objectId(a) > objectId(b) ? 1 : 0));
+
+  const taken = new Map();
+  const wanted = [];
+  const lost = [];
+  for (const record of live) {
+    if (record.lost_offsite_at) {
+      lost.push(record);
+      continue;
+    }
+    const n = taken.get(record.bucket) ?? 0;
+    if (samplePerBucket !== null && n >= samplePerBucket) continue;
+    taken.set(record.bucket, n + 1);
+    wanted.push(record);
+  }
+
+  const copy = [];
+  const already = [];
+  for (const record of wanted) {
+    const there = held.get(objectId(record));
+    const same =
+      there !== undefined && there.size === record.size && Boolean(record.etag) && there.etag === record.etag;
+    if (same) already.push(record);
+    else copy.push(record);
+  }
+  return { copy, already, lost, buckets: [...new Set(wanted.map((o) => o.bucket))].sort() };
+}
+
+/**
+ * The files a move meant to put in the target that are not there at the size
+ * the mirror recorded, after it ran.
+ */
+export function moveShortfall({ wanted, present }) {
+  const held = new Map(present.map((o) => [objectId(o), o.size ?? null]));
+  return wanted.filter((record) => held.get(objectId(record)) !== record.size);
+}
+
+/** `bucket: n` lines for a public log, which never names a file. */
+export function countByBucket(records) {
+  const counts = new Map();
+  for (const record of records) counts.set(record.bucket, (counts.get(record.bucket) ?? 0) + 1);
+  return [...counts].sort(([a], [b]) => (a < b ? -1 : 1)).map(([bucket, n]) => `${bucket}: ${n}`);
+}
+
 /**
  * Flatten one page of Storage's list response.
  *
