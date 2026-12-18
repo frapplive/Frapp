@@ -1,6 +1,13 @@
 # Stitch Loop: how its pull requests reach `main`
 
-Facts and rules for the pull requests Google's Stitch Loop opens on this repo. The short rule is in [`AGENTS.md` § Pull requests from Stitch Loop](../../AGENTS.md#pull-requests-from-stitch-loop). The trial started 2026-12-11 (Paul); the product is labelled an experiment, so re-check a fact here against Stitch's own docs before relying on it.
+Facts and rules for the pull requests Google's Stitch Loop opens on this repo. The rules a session follows are [§ Rules for sessions](#rules-for-sessions). The trial started 2026-12-11 (Paul); the product is labelled an experiment, so re-check a fact here against Stitch's own docs before relying on it.
+
+## Rules for sessions
+
+- Google's Stitch Loop opens pull requests from `google-labs-stitch[bot]` on `stitch/…` branches. It is not a session and follows only the rules in its own workspace. Lanes and the console review: [`stitch-review.md`](stitch-review.md).
+- Never push to a `stitch/…` branch. Ask for a change in a comment on its pull request; it answers a commenter who has write access with a fix commit.
+- Only the session Paul asks to look after Stitch's pull requests queues one: once the console's review is `clean` at its head, or that review asked for changes and the session has read that the later pushes make only those changes (a push that does more gets a new console review); its checks are green; and it carries no `parked` label. Review before queueing.
+- A Stitch change that alters who may do what (a guard, a role check, a cache on either) is not merged from Stitch whatever its lane. Pass its finding to the issue that owns the area ([`stitch-review.md` § The lanes](stitch-review.md#the-lanes)).
 
 ## What Stitch Loop is here
 
