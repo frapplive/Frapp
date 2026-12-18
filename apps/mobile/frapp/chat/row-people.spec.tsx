@@ -50,6 +50,6 @@ describe("useRowPeople's openProfile", () => {
 
   it("pushes anyone else's page", () => {
     people().openProfile!("u2");
-    expect(router.push).toHaveBeenCalledWith("/member?member=u2");
+    expect(router.push).toHaveBeenCalledWith("/directory?member=u2");
   });
 });

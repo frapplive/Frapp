@@ -97,6 +97,7 @@ function RowFrame({
   wrap = false,
   menu,
   setting,
+  member,
   className,
 }: {
   lead?: ReactNode;
@@ -120,12 +121,15 @@ function RowFrame({
   menu?: { entries: MenuEntries; label: string };
   /** The Settings entry this row draws (`settingMark`, #7900). */
   setting?: string;
+  /** The member this row opens (`Row`'s `member`). */
+  member?: string;
   className?: string;
 }) {
   const frame = (
     <div
       role="listitem"
       data-setting={setting}
+      data-member={member}
       aria-current={current && !radio ? "true" : undefined}
       className={cn(
         "fr:relative fr:flex fr:items-center fr:gap-3.5 fr:border-t fr:border-line fr:px-control-inset fr:transition-colors fr:first:border-t-0",
@@ -192,6 +196,7 @@ export function Row({
   menu,
   menuLabel,
   setting,
+  member,
   label,
   className,
 }: {
@@ -236,6 +241,11 @@ export function Row({
    */
   setting?: string;
   /**
+   * The member this row opens, as its `data-member`: what a member's card
+   * hangs from when a link opens it rather than a press (the Directory).
+   */
+  member?: string;
+  /**
    * What a screen reader says for a pressable row, when its title alone
    * doesn't say what the press does: the phone's `Row` `label`.
    */
@@ -255,6 +265,7 @@ export function Row({
       current={current}
       wrap={wrap}
       setting={setting}
+      member={member}
       className={className}
       target={
         href ? (

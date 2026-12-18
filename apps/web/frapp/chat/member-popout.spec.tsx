@@ -5,8 +5,8 @@ import { MemberPopout, useMemberPopout } from "./member-popout";
 
 /**
  * A member's card floating beside the name that opened it (Paul,
- * 2026-12-17). What the card holds is `MemberPane`'s `card` layout,
- * specified in `directory/member-pane.spec.tsx`; these pin how it opens,
+ * 2026-12-17). What the card holds is `MemberCard`, specified in
+ * `directory/member-card.spec.tsx`; these pin how it opens,
  * closes and hands focus back.
  */
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -24,8 +24,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     nameFor: (id: string) => (id === "u1" ? "Winston Hewitt" : null),
   }),
 }));
-vi.mock("../directory/member-pane", () => ({
-  MemberPane: ({
+vi.mock("../directory/member-card", () => ({
+  MemberCard: ({
     userId,
     onClose,
   }: {
@@ -65,7 +65,39 @@ function Harness() {
 
 afterEach(cleanup);
 
+/** The Directory's way in: the card hangs from a row, which takes no focus. */
+function RowHarness() {
+  const popout = useMemberPopout();
+  return (
+    <>
+      <div role="listitem">
+        <button
+          type="button"
+          onClick={(event) =>
+            popout.open({
+              userId: "u1",
+              anchor: event.currentTarget.parentElement as HTMLElement,
+              side: "bottom",
+            })
+          }
+        >
+          Winston Hewitt
+        </button>
+      </div>
+      <MemberPopout target={popout.target} onClose={popout.close} />
+    </>
+  );
+}
+
 describe("a member's card", () => {
+  it("gives focus back to a row's own button when it hangs from the row", async () => {
+    render(<RowHarness />);
+    const row = screen.getByRole("button", { name: "Winston Hewitt" });
+    await userEvent.click(row);
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await vi.waitFor(() => expect(row).toHaveFocus());
+  });
+
   it("opens beside the name, named for the member, and the same press closes it", async () => {
     render(<Harness />);
     const name = screen.getByRole("button", { name: "Winston" });

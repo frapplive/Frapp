@@ -215,7 +215,9 @@ describe("the phone's notifications", () => {
       }),
     ]);
     await open("joined");
-    expect(vi.mocked(router.push).mock.calls).toEqual([["/member?member=u2"]]);
+    expect(vi.mocked(router.push).mock.calls).toEqual([
+      ["/directory?member=u2"],
+    ]);
   });
 
   it("pushes the Directory for someone who isn't a member yet", async () => {

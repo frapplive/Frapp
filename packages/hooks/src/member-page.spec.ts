@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  memberCardFacts,
+  memberContactCopy,
+  memberHistoryAsked,
   memberDetails,
   memberJoinFacts,
   memberMarks,
@@ -238,9 +241,7 @@ describe("memberJoinFacts (R8Exec)", () => {
   });
 
   it("names the chapter link for one who joined by the reusable link", () => {
-    expect(
-      facts(member(), [invite({ reusable: true, email: null })]),
-    ).toEqual([
+    expect(facts(member(), [invite({ reusable: true, email: null })])).toEqual([
       ["joined", "Joined", formatWeekdayDay("2026-12-02T15:00:00Z")],
       ["invitedBy", "Invited by", "The chapter link"],
     ]);
@@ -305,5 +306,58 @@ describe("memberRoleLine (Paul, 2026-12-17)", () => {
   it("draws no title chip when the title names no role they hold", () => {
     expect(memberRoleLine(held, "President", false).titleRole).toBeNull();
     expect(memberRoleLine([], null, false).cut.shown).toEqual([]);
+  });
+});
+
+describe("memberCardFacts (Paul, 2026-12-17: one card, shorter)", () => {
+  const fact = (key: string, label: string, value: string) =>
+    ({ key, label, value }) as Parameters<typeof memberCardFacts>[0][number];
+
+  it("drops the fraternal order and joins the class and its year on one line", () => {
+    expect(
+      memberCardFacts([
+        fact("class", "Pledge class", "Fall 2024"),
+        fact("order", "Bond number", "7"),
+        fact("year", "Graduating", "2027"),
+        fact("major", "Major", "Finance"),
+      ]),
+    ).toEqual([
+      fact("class", "Pledge class", "Fall 2024, graduating 2027"),
+      fact("major", "Major", "Finance"),
+    ]);
+  });
+
+  it("keeps the class or the year under its own label when only one is known", () => {
+    expect(memberCardFacts([fact("year", "Graduating", "2027")])).toEqual([
+      fact("year", "Graduating", "2027"),
+    ]);
+    expect(
+      memberCardFacts([fact("class", "Pledge class", "Fall 2024")]),
+    ).toEqual([fact("class", "Pledge class", "Fall 2024")]);
+  });
+});
+
+describe("memberContactCopy and memberHistoryAsked, one home for both apps", () => {
+  it("copies the number first, else the email, else nothing", () => {
+    expect(
+      memberContactCopy({ phone: " +15185550142 ", email: "a@b.edu" })?.value,
+    ).toBe("+15185550142");
+    expect(memberContactCopy({ phone: " ", email: "a@b.edu" })?.value).toBe(
+      "a@b.edu",
+    );
+    expect(memberContactCopy({ phone: null, email: null })).toBeNull();
+  });
+
+  it("asks for an active's history in a chapter that keeps points, never your own", () => {
+    const dir = { modules: { points: true }, viewerId: "me" } as never;
+    expect(memberHistoryAsked({ user_id: "u1", is_alumni: false }, dir)).toBe(
+      true,
+    );
+    expect(memberHistoryAsked({ user_id: "u1", is_alumni: true }, dir)).toBe(
+      false,
+    );
+    expect(memberHistoryAsked({ user_id: "me", is_alumni: false }, dir)).toBe(
+      false,
+    );
   });
 });

@@ -574,11 +574,13 @@ export const size = {
   facePortrait: 128,
   /**
    * A member's face on their card (the web popout, the phone's sheet), half
-   * over the band in their title's colour (#3726 follow-up, 2026-12-17).
+   * over the band in their title's colour (#3726 follow-up, 2026-12-17),
+   * made smaller with the band when the card was shortened (Paul,
+   * 2026-12-17: "could we make these shorter?").
    */
-  faceCard: 80,
+  faceCard: 64,
   /** The band in a member's title colour atop their card, behind the face. */
-  cardBand: 88,
+  cardBand: 56,
   /** The chapter's mark in the sidebar. */
   mark: 30,
 

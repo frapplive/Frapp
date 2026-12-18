@@ -581,9 +581,9 @@ changed and Blocked members, 3F2, #7444; Chapter profile's, Semester's, Roles an
 Members and invites' own pages, 3F4 to 3F6, #7446 to #7448, with the tier, role, field or class one
 opens at `&item=<id>`; Chapter › Chat's report queue and channel list, and a feature page's tab and
 one permission's Who can at `&tab=` and `&can=`, 3F7, #7449), 3D2 to 3D4 the Directory
-(`/x/directory`, #7434 to #7436) with a member's page pushed over it (`/x/member?member=<userId>`,
-which a channel's members, who reacted, Search's people, and a message's name, face or `@` chip
-open too, #7590), 3E5 Frapp Intelligence
+(`/x/directory`, #7434 to #7436) with a member's card over it (`/x/directory?member=<userId>` since 2026-12-17, when the
+member's own page at `/x/member?member=` was deleted for one card, which a channel's members, who
+reacted, Search's people, and a message's name, face or `@` chip open too, #7590), 3E5 Frapp Intelligence
 (`/x/ask`, #7366), which the plus's ask line and Search's "Ask about…" push, and 3G7, 3G8 and 3G10
 Recruitment (`/x/recruitment`, #7500, the chapter's word for it, with the chair's one-stage board), a
 prospect pushed over it (`/x/prospect?prospect=<id>`, #7501) and its sign-up codes at the table
@@ -722,7 +722,7 @@ Known limits until Stage 1:
   list), and `view` since #7713 (today's Follow up, `view=follow-up`, turns on Recruitment's Follow-up
   filter; New's mark, `new`, which nothing read or minted, lands on Recruitment).
   `tab`, `member` and `sort` on `/members` since 3D2 to 3D4 (#7434 to #7436: the Directory's
-  Actives, Alumni or Invited list, a member open beside it, and its sort), and New's mark (`new`)
+  Actives, Alumni or Invited list, a member's card open over it (beside it until 2026-12-17), and its sort), and New's mark (`new`)
   since 3D7 (#7439), which opens nothing on either Directory and nothing mints there.
   `open` and `new` on `/profile` since 3D7 (#7439): your Profile opens on Points
   (`open=points`), or on Hours' Service or Study view (`open=service|study`), with Log hours
@@ -735,7 +735,7 @@ Known limits until Stage 1:
   which since that slice opens its conversation at the message it is about, and a minutes notice
   that names its event, which since 3B12 (#7290) opens that event's page (`/events?event=<id>`), where
   the posted minutes are. Since 3D7 (#7439), on both apps (`notificationTarget` in
-  `@repo/hooks`), a new member's notice opens their page when the roster holds them (the
+  `@repo/hooks`), a new member's notice opens their card over the Directory when the roster holds them (the
   Directory for one who only asked to join, or where the roster isn't read, as in the desktop
   app's system notices), and a points or service hours notice opens your Profile on Points or
   Hours. Its search opened the

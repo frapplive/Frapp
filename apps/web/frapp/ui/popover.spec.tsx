@@ -1,0 +1,57 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+/**
+ * What the popover asks Radix to position it by. jsdom has no layout, so
+ * this records the props; the browser proof is in the PR that set them
+ * (a card opened on row 10 of a 60-row list, the list scrolled until
+ * the row was gone; Radix's default carried the card to 264px above the
+ * window, "always" held it at the window's edge).
+ */
+const positioned = vi.hoisted(() => ({
+  props: [] as Record<string, unknown>[],
+}));
+
+vi.mock("@radix-ui/react-popover", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@radix-ui/react-popover")>();
+  const { forwardRef } = await import("react");
+  const Content = forwardRef<HTMLDivElement, Record<string, unknown>>(
+    function RecordedContent(props, ref) {
+      positioned.props.push(props);
+      return <actual.Content ref={ref} {...props} />;
+    },
+  );
+  return { ...actual, Content };
+});
+
+const { Popover } = await import("./popover");
+
+describe("a popover's place", () => {
+  it("stays inside the window when what opened it scrolls away", async () => {
+    const user = userEvent.setup();
+    render(
+      <Popover label="Member" trigger={<button type="button">Open</button>}>
+        <p>Card</p>
+      </Popover>,
+    );
+    await user.click(screen.getByRole("button", { name: "Open" }));
+    await screen.findByText("Card");
+    expect(positioned.props.at(-1)).toMatchObject({ sticky: "always" });
+  });
+
+  it("keeps its own scroll from running on into the page", async () => {
+    const user = userEvent.setup();
+    render(
+      <Popover label="Member" trigger={<button type="button">Open</button>}>
+        <p>Card</p>
+      </Popover>,
+    );
+    await user.click(screen.getByRole("button", { name: "Open" }));
+    const panel = (await screen.findByText("Card")).closest<HTMLElement>(
+      "[data-radix-popper-content-wrapper] > *",
+    );
+    expect(panel?.className).toContain("fr:overscroll-contain");
+  });
+});

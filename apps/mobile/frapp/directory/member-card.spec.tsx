@@ -2,11 +2,13 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * A member's page on the phone (#6454 step 3D3; R8Phones, R15Directory),
- * web's `member-pane.spec.tsx` as a screen: it reads like a contact
- * (Message, Call and Text, the facts with Copy, roles three then "N more",
- * Points with a place), an alumnus has Email and no points, and the "..."
- * lists only what the viewer may do, Remove last and asked first.
+ * A member's card on the phone (Paul, 2026-12-17: one card, no full
+ * profile; R8Phones, R15Directory), web's `member-card.spec.tsx` as a
+ * sheet: Message alone under the name, the facts in one list with Call,
+ * Text and Copy on the number and Email and Copy on the email, roles three
+ * then "N more", Points with a place that opens the ledger for an officer,
+ * an alumnus with no points, and a "..." that lists only what the viewer
+ * may do, Remove last and asked first.
  */
 const state = vi.hoisted(() => ({
   dir: {} as Record<string, unknown>,
@@ -28,6 +30,8 @@ const state = vi.hoisted(() => ({
   get: vi.fn(),
   restore: vi.fn(),
   blockedExt: [] as { user_id: string }[],
+  close: vi.fn(),
+  leave: vi.fn(),
   /** Each read of the blocked-from-extensions list, by whether it runs. */
   blockedRead: vi.fn(),
   tasksModule: true,
@@ -174,7 +178,7 @@ import {
   MEMBER_CONTACT_COPY,
   TASK_EXTENSION_COPY,
 } from "@repo/validation";
-import { MemberScreen } from "@/frapp/directory/member-screen";
+import { MemberCard } from "@/frapp/directory/member-card";
 import {
   MemberSheetProvider,
   useOpenMember,
@@ -241,7 +245,11 @@ const draw = async () => {
       <QueryClientProvider client={new QueryClient()}>
         <FrappClientProvider client={{ GET: state.get } as never}>
           <FrappUi>
-            <MemberScreen userId="u1" />
+            <MemberCard
+              userId="u1"
+              onClose={state.close}
+              onLeave={state.leave}
+            />
           </FrappUi>
         </FrappClientProvider>
       </QueryClientProvider>,
@@ -308,19 +316,20 @@ afterEach(() => {
   tree = undefined;
 });
 
-describe("a member's page on the phone", () => {
-  it("reads like a contact: their title, Message, Call and Text, the facts, roles and points", async () => {
+describe("a member's card on the phone", () => {
+  it("reads like a contact: their title, Message alone, the facts, roles and points", async () => {
     await draw();
     const shown = text();
     expect(shown).toContain("Cole Hartman");
     expect(shown).toContain("Recruitment Chair");
-    expect(labels()).toEqual(
-      expect.arrayContaining([WORDS.message, WORDS.call, WORDS.text]),
-    );
-    // The class and the place are two short facts, never "Fall 2024, number 7".
-    expect(shown).toContain("Fall 2024");
-    expect(shown).not.toContain("number 7");
-    expect(shown).toContain("Bond number");
+    expect(labels()).toContain(WORDS.message);
+    // Call and Text are on the number now, not beside Message.
+    expect(labels()).not.toContain(WORDS.call);
+    expect(labels()).not.toContain(WORDS.text);
+    // The class and the year are one line; the fraternal order is the
+    // Directory's to show, not the card's.
+    expect(shown).toContain("Fall 2024, graduating 2027");
+    expect(shown).not.toContain("Bond number");
     expect(shown).toContain("(518) 555-0142");
     expect(shown).toContain("Role 3");
     expect(shown).not.toContain("Role 4");
@@ -357,24 +366,31 @@ describe("a member's page on the phone", () => {
     expect(shown).toContain(WORDS.memberSince);
     expect(shown).toContain("September 2026");
     expect(shown).toContain("At practice till 6");
-    expect(shown).toContain(WORDS.moreDetails);
+    // More details join the one list, under no heading of their own.
+    expect(shown).not.toContain(WORDS.moreDetails);
     expect(shown).toContain("T-shirt size");
     // An empty answer is left out.
     expect(shown).not.toContain("Allergies");
   });
 
-  it("calls and texts the number, and copies the email and the number", async () => {
+  it("offers Call, Text and Copy on the number, and Email and Copy on the email", async () => {
     await draw();
-    await press(WORDS.call);
+    await press(/^Phone, /);
+    expect(menuRows()).toEqual([
+      WORDS.call,
+      WORDS.text,
+      MEMBER_CONTACT_COPY.copyPhone,
+    ]);
+    await pressMenu(WORDS.call);
     expect(Linking.openURL).toHaveBeenCalledWith("tel:+15185550142");
-    await press(WORDS.text);
+    await press(/^Phone, /);
+    await pressMenu(WORDS.text);
     expect(Linking.openURL).toHaveBeenCalledWith("sms:+15185550142");
-    expect(labels()).toEqual(
-      expect.arrayContaining([
-        MEMBER_CONTACT_COPY.copyEmail,
-        MEMBER_CONTACT_COPY.copyPhone,
-      ]),
-    );
+    await press(/^Email, /);
+    expect(menuRows()).toEqual([WORDS.email, MEMBER_CONTACT_COPY.copyEmail]);
+    await pressMenu(MEMBER_CONTACT_COPY.copyEmail);
+    const { setStringAsync } = await import("expo-clipboard");
+    expect(setStringAsync).toHaveBeenCalledWith("cole@example.edu");
   });
 
   it("shows the rest of the roles behind N more", async () => {
@@ -413,7 +429,7 @@ describe("a member's page on the phone", () => {
     );
   });
 
-  it("gives an alumnus Email instead of Call and Text, and no points", async () => {
+  it("gives an alumnus Email on their email, and no points", async () => {
     state.profile = {
       ...COLE,
       is_alumni: true,
@@ -421,8 +437,10 @@ describe("a member's page on the phone", () => {
       current_city: "Chicago",
     };
     await draw();
-    expect(labels()).toContain(WORDS.email);
-    expect(labels()).not.toContain(WORDS.call);
+    await press(/^Email, /);
+    expect(menuRows()).toEqual([WORDS.email, MEMBER_CONTACT_COPY.copyEmail]);
+    await pressMenu(WORDS.email);
+    expect(Linking.openURL).toHaveBeenCalledWith("mailto:cole@example.edu");
     expect(text()).toContain("Halden Partners");
     expect(text()).not.toContain(WORDS.points(DEFAULT_POINT_WORDS));
   });
@@ -438,15 +456,6 @@ describe("a member's page on the phone", () => {
     await pressMenu(MEMBER_CONTACT_COPY.copyPhone);
     const { setStringAsync } = await import("expo-clipboard");
     expect(setStringAsync).toHaveBeenCalledWith("+15185550142");
-  });
-
-  it("goes down to your Profile tab when the page is yours (#7546)", async () => {
-    state.dir = directory({ viewerId: "u1" });
-    await draw();
-    expect(vi.mocked(useRouter)().dismissTo).toHaveBeenCalledWith("/profile");
-    // Nothing about you is drawn as someone else's page meanwhile.
-    expect(labels().some((label) => label.startsWith("More for"))).toBe(false);
-    expect(labels()).not.toContain(WORDS.call);
   });
 
   it("lists an officer's rare actions with Remove last, and asks before removing", async () => {
@@ -472,6 +481,13 @@ describe("a member's page on the phone", () => {
     expect(state.remove).not.toHaveBeenCalled();
     await press(WORDS.remove);
     expect(state.remove).toHaveBeenCalledWith("m-u1", expect.anything());
+    // Once they are gone the card puts itself away, giving back what
+    // opened it (who reacted), as a put-away card does.
+    const removed = state.remove.mock.calls[0]![1] as {
+      onSuccess?: () => void;
+    };
+    await act(async () => removed.onSuccess?.());
+    expect(state.close).toHaveBeenCalled();
   });
 
   it("shows an officer a member with no base role yet, with Add role", async () => {
@@ -802,10 +818,12 @@ describe("a member's page on the phone", () => {
       ],
     };
 
-    it("shows a ledger reader the lines behind the number, and Adjust in ... to one who may adjust (#7898 row 6)", async () => {
+    it("opens a ledger reader the lines behind the number in the card, and Adjust in ... to one who may adjust (#7898 row 6)", async () => {
       state.permissions = ["points:view_all", "points:adjust"];
       state.memberPoints = LEDGER;
       await draw();
+      expect(text()).not.toContain("Ran the philanthropy table");
+      await press(/^Points, /);
       expect(text()).toContain("History");
       expect(text()).toContain("Ran the philanthropy table");
       expect(text()).toContain("+15");
@@ -817,9 +835,22 @@ describe("a member's page on the phone", () => {
       expect(text()).toContain("Adjust");
     });
 
-    it("shows anyone else no ledger", async () => {
+    it("comes back from the history to the card", async () => {
+      state.permissions = ["points:view_all"];
       state.memberPoints = LEDGER;
       await draw();
+      await press(/^Points, /);
+      await press(CONTROL_WORDS.back);
+      expect(text()).not.toContain("Ran the philanthropy table");
+      expect(labels()).toContain(WORDS.message);
+    });
+
+    it("gives anyone else no way into a ledger", async () => {
+      state.memberPoints = LEDGER;
+      await draw();
+      expect(labels().some((label) => label.startsWith("Points, "))).toBe(
+        false,
+      );
       expect(text()).not.toContain("Ran the philanthropy table");
     });
   });
@@ -873,15 +904,24 @@ describe("a member's profile sheet (Paul, 2026-12-17)", () => {
     );
   });
 
-  it("leaves out the fraternal order and the officer's tools, and opens the page from Full profile", async () => {
+  it('is the whole card: no full profile to open, with "..." on its band', async () => {
     await drawSheet();
     await act(async () => open!("u1"));
-    expect(text()).toContain("Fall 2024");
-    expect(text()).not.toContain("Bond number");
-    expect(menuRows()).toEqual([]);
-    await press(WORDS.openFullProfile);
+    expect(text()).toContain("Fall 2024, graduating 2027");
+    expect(labels()).not.toContain("Full profile");
+    expect(labels()).toContain(WORDS.memberActions("Cole Hartman"));
+  });
+
+  it("puts itself away when Message opens the conversation", async () => {
+    await drawSheet();
+    await act(async () => open!("u1"));
+    await press(WORDS.message);
+    const done = state.dm.mock.calls[0]![1] as {
+      onSuccess: (data: unknown) => void;
+    };
+    await act(async () => done.onSuccess({ id: "dm1" }));
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
-      "/member?member=u1",
+      "/channel?channel=dm1",
     );
     expect(text()).not.toContain("Cole Hartman");
   });

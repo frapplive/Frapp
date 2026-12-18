@@ -267,7 +267,7 @@ describe("the Directory on the phone", () => {
     await draw();
     await press(/^Aaron Blake/);
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
-      "/member?member=u1",
+      "/directory?member=u1",
     );
   });
 
@@ -339,7 +339,7 @@ describe("the Directory on the phone", () => {
     expect(text()).toContain(WORDS.nobodyYet);
     await press(/^President/);
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
-      "/member?member=u9",
+      "/directory?member=u9",
     );
     await press(/^Recruitment Committee/);
     expect(state.showRole).toHaveBeenCalledWith("rec");

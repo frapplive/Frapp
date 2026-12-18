@@ -1,5 +1,5 @@
-import { useEffect, type ReactNode } from "react";
-import { Linking, StyleSheet, Text, View } from "react-native";
+import { useState, type ReactNode } from "react";
+import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { useRouter } from "expo-router";
 import {
@@ -14,7 +14,10 @@ import { directoryModulesOn } from "@repo/hooks/directory-views";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import {
+  memberContactCopy,
   memberFactCopy,
+  memberHistoryAsked,
+  memberRoles,
   useEditMemberName,
   useMemberBody,
   useMemberMessage,
@@ -39,7 +42,7 @@ import { awayWordFor } from "@repo/hooks/presence-status";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { PROFILE_RECORDS_WORDS } from "@repo/hooks/profile-records";
 import { messageRowDescription } from "@repo/chat-core/message-member";
-import { MEMBER_CONTACT_COPY } from "@repo/validation";
+import { CONTROL_WORDS, MEMBER_CONTACT_COPY } from "@repo/validation";
 import { usePresenceOf } from "@/lib/presence/presence-store";
 import { useChapterModules } from "../chat/chapter-modules";
 import {
@@ -49,42 +52,39 @@ import {
   TimeOutSheet,
 } from "../chat/moderation-sheets";
 import { AdjustSheet } from "../settings/points-tools";
-import { TABS, channelPath } from "../shell/places";
+import { channelPath } from "../shell/places";
 import { roleBand } from "@repo/theme/role-tint";
 import { color, radius, size, space, text } from "../theme";
-import { Button } from "../ui/button";
+import { Button, IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";
-import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
 import { Field, TextField } from "../ui/field";
-import { Header } from "../ui/header";
 import { HoverWord } from "../ui/hover-word";
-import { type MenuEntry } from "../ui/menu";
+import { Menu, MoreMenu, useMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
-import { Screen } from "../ui/screen";
+import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
-import type { SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "../ui/symbol";
 import { toast, toastLine } from "../ui/toast";
 import { MemberRoleLine } from "./member-role-line";
 import { MemberRolesSheet } from "./member-roles-sheet";
 
 /**
- * A member's page on the phone (R8Phones' second and last screens,
- * R15Directory's alumnus on the phone; #6454 step 3D3, #7898), web's
- * `frapp/directory/member-pane.tsx` as a pushed screen, back to where it
- * was opened from (the Directory, a channel's members, who reacted). It
- * reads like a contact: their face (faded while away), their name, their
- * office, their custom status, and beside the name each mark as a symbol
- * with its word on a tap (a running timeout, a mute, a block on asking for
- * more time, the phone app's reach); then Message, Call and Text sized to
- * their words, their bio, their facts as plain lines (each email and number
- * with Copy), their roles as chips, three and "N more", their More
- * details, and Points with their place as its word. An alumnus leads with
- * where they are now and has Email instead of Call and Text, and no points.
- * An officer on a member who has no base role yet sees it, with Add role
- * beside it.
+ * A member's card on the phone (Paul, 2026-12-17: one card, no full
+ * profile), the one way to read another member: a sheet over whatever
+ * opened it (`member-sheet.tsx`), web's `frapp/directory/member-card.tsx`
+ * as a sheet. A band in their title's colour with "..." on it, their face
+ * over it (faded while away), their name with each mark beside it as a
+ * symbol with its word on a tap (a running timeout, a mute, a block on
+ * asking for more time, the phone app's reach), their roles in their
+ * colours, their custom status, Message, three lines of their bio, then one
+ * list of label and value: their facts, their More details and Points. A
+ * tap on their number offers Call, Text and Copy beside it, and on their
+ * email Email and Copy, as Contacts and WhatsApp do. Points opens their
+ * history inside the sheet for an officer who reads the ledger. An officer
+ * on a member who has no base role yet sees it, with Add role beside it.
  *
  * The rest is behind "...", in Paul's order (`memberMenuActions`, #7898
  * row 6): Roles (the toggle list that gives and takes,
@@ -92,9 +92,19 @@ import { MemberRolesSheet } from "./member-roles-sheet";
  * Edit name and year, the moderation (#7529), then after a line Block or
  * Unblock and Remove from the chapter last and red, after asking. Someone
  * with none of those gets Message and Copy first. The moderation forms are
- * chat's own (`chat/moderation-sheets.tsx`).
+ * chat's own (`chat/moderation-sheets.tsx`), and open over the card.
  */
-export function MemberScreen({ userId }: { userId: string }) {
+export function MemberCard({
+  userId,
+  onClose,
+  onLeave,
+}: {
+  userId: string;
+  /** Put away without going anywhere: a drag down, a tap outside. */
+  onClose: () => void;
+  /** Put away because the member is going somewhere else (a channel). */
+  onLeave: () => void;
+}) {
   const modules = useChapterModules();
   const dir = useDirectory({
     list: "actives",
@@ -112,7 +122,10 @@ export function MemberScreen({ userId }: { userId: string }) {
     userId,
     viewerId: dir.viewerId,
     name: listedName,
-    openChannel: (channelId) => router.push(channelPath(channelId)),
+    openChannel: (channelId) => {
+      onLeave();
+      router.push(channelPath(channelId));
+    },
     say: MEMBER_SAY,
   });
   const contact = useContactCopy({ ...row?.member, ...own });
@@ -120,8 +133,7 @@ export function MemberScreen({ userId }: { userId: string }) {
     tasksOn: modules.status === "ready" && modules.isEnabled("tasks"),
     say: MEMBER_SAY,
     plain: {
-      message:
-        messaging.state.kind === "ready" ? messaging.message : undefined,
+      message: messaging.state.kind === "ready" ? messaging.message : undefined,
       copy: contact ?? undefined,
     },
   });
@@ -135,31 +147,46 @@ export function MemberScreen({ userId }: { userId: string }) {
   const unmuteTarget = page.unmuting
     ? {
         ...target,
-        channel: { id: page.unmuting.channelId, name: page.unmuting.channelName },
+        channel: {
+          id: page.unmuting.channelId,
+          name: page.unmuting.channelName,
+        },
       }
     : null;
   const lift = useLiftTimeoutAsk(askedFor("liftTimeout"), memberId);
   const unmute = useUnmuteAsk(unmuteTarget, memberId);
   const unblock = useUnblockAsk(askedFor("unblock"));
   // An address the list doesn't hold is read again once before it is
-  // called gone (#4084's rule), as web's pane does.
+  // called gone (#4084's rule), as web's card does.
   const gone = useGoneAfterRecheck(userId, dir.read, (rows, id) =>
     rows.some((each) => each.user_id === id),
   );
+  // The handle wears the band's colour too: their title's, as the body's.
+  const titleRole = member ? memberRoles(member, dir, false).titleRole : null;
+  const canSetRoles = dir.can.giveRole && givable.length > 0;
 
-  // Your own page is your Profile tab (#7546): a link or a row that names
-  // you lands there, gone down to rather than pushed, as web's Directory
-  // opens your Profile beside the list. Every row already opens it
-  // (`personPath`); this catches an address that still names you.
-  const self = Boolean(dir.viewerId) && userId === dir.viewerId;
-  useEffect(() => {
-    if (self) router.dismissTo(TABS.profile.path);
-  }, [self, router]);
-
-  if (!member || self) {
-    return (
-      <Screen header={<Header lead="back" thing={name || WORDS.title} />}>
-        {!self && (gone || read.isError) ? (
+  return (
+    <>
+      <Sheet
+        open
+        onClose={onClose}
+        label={name || WORDS.title}
+        band={roleBand(titleRole?.color ?? null, color.raised)}
+        // The band reaches the sheet's sides, and the card's rows carry
+        // the sheet's edge themselves.
+        edge="flush"
+      >
+        {member ? (
+          <MemberBody
+            member={member}
+            name={name}
+            dir={dir}
+            marks={page.marks}
+            messaging={messaging}
+            more={page.entries}
+            onAddRole={canSetRoles ? () => setAsking("role") : undefined}
+          />
+        ) : gone || read.isError ? (
           <EmptyLine line={WORDS.memberGone} />
         ) : (
           <Skeleton label={WORDS.memberLoading}>
@@ -167,26 +194,8 @@ export function MemberScreen({ userId }: { userId: string }) {
             <SkeletonRow lead="none" />
           </Skeleton>
         )}
-      </Screen>
-    );
-  }
-
-  const entries: MenuEntry[] = page.entries;
-  const canSetRoles = dir.can.giveRole && givable.length > 0;
-
-  return (
-    <Screen
-      header={<Header lead="back" thing={name || WORDS.title} more={entries} />}
-    >
-      <MemberBody
-        member={member}
-        name={name}
-        dir={dir}
-        marks={page.marks}
-        messaging={messaging}
-        onAddRole={canSetRoles ? () => setAsking("role") : undefined}
-      />
-      {profile ? (
+      </Sheet>
+      {profile && member ? (
         <>
           <EditNameDialog
             open={asking === "edit"}
@@ -217,9 +226,9 @@ export function MemberScreen({ userId }: { userId: string }) {
             memberId={profile.id}
             name={name}
             chapterName={dir.chapterName ?? WORDS.title}
-            onRemoved={() => {
-              if (router.canGoBack()) router.back();
-            }}
+            // The member is gone; what opened the card (who reacted) comes
+            // back, as a put-away card gives it back.
+            onRemoved={onClose}
           />
           <TimeOutSheet target={askedFor("timeOut")} onClose={closeAsk} />
           <AskFirst
@@ -248,12 +257,8 @@ export function MemberScreen({ userId }: { userId: string }) {
         }
         onClose={closeAsk}
       />
-      <AskFirst
-        open={asking === "unblock"}
-        onClose={closeAsk}
-        {...unblock}
-      />
-    </Screen>
+      <AskFirst open={asking === "unblock"} onClose={closeAsk} {...unblock} />
+    </>
   );
 }
 
@@ -284,33 +289,27 @@ export const MEMBER_SAY: MemberPageSay = {
 function useContactCopy(
   member: { phone?: string | null; email?: string | null } | undefined,
 ): MemberPlainActions["copy"] | null {
-  const phone = member?.phone?.trim() || null;
-  const email = member?.email?.trim() || null;
-  const value = phone ?? email;
-  if (!value) return null;
-  const words = phone
-    ? { label: MEMBER_CONTACT_COPY.copyPhone, failed: MEMBER_CONTACT_COPY.copyPhoneFailed }
-    : { label: MEMBER_CONTACT_COPY.copyEmail, failed: MEMBER_CONTACT_COPY.copyEmailFailed };
+  const contact = memberContactCopy(member);
+  if (!contact) return null;
   return {
-    label: words.label,
+    label: contact.label,
     onSelect: () => {
-      Clipboard.setStringAsync(value).then(
+      Clipboard.setStringAsync(contact.value).then(
         () => toast({ line: MEMBER_CONTACT_COPY.copied }),
-        () => toast({ line: words.failed }),
+        () => toast({ line: contact.failed }),
       );
     },
   };
 }
 
-export function MemberBody({
+function MemberBody({
   member,
   name,
   dir,
   marks,
   messaging,
+  more,
   onAddRole,
-  layout = "screen",
-  onOpenFull,
 }: {
   member: MemberPageMember;
   name: string;
@@ -318,58 +317,76 @@ export function MemberBody({
   /** The marks beside their name (`useMemberPage`). */
   marks: readonly MemberMark[];
   messaging: ReturnType<typeof useMemberMessage>;
+  /** "..."'s rows (`useMemberPage`'s `entries`). */
+  more: readonly MenuEntry[];
   /** Absent when the viewer may set none of this member's roles. */
   onAddRole?: () => void;
-  /**
-   * `sheet` is the profile a name opens (Paul, 2026-12-17;
-   * `member-sheet.tsx`): a band in their title's colour, their face over
-   * it, the contact and a few facts, and Full profile at its foot for the
-   * rest. `screen` is this page.
-   */
-  layout?: "screen" | "sheet";
-  /** With `sheet`: opens this page. */
-  onOpenFull?: () => void;
 }) {
   const words = usePointWords();
   const faces = useMemberDisplayNames();
   const userId = member.user_id;
   const presence = usePresenceOf(userId);
   const body = useMemberBody(member, dir);
-  const { alumnus, line, phone, email, titleRole, cut, missingBase } = body;
-  const sheet = layout === "sheet";
-  const facts = sheet ? body.cardFacts : body.facts;
-  const surface = sheet ? color.raised : color.pane;
-  const {
-    state: messageState,
-    pending: messagePending,
-    message,
-  } = messaging;
-  const open = (address: string) =>
-    void Linking.openURL(address).catch(() => undefined);
+  const { line, titleRole, cut, missingBase } = body;
+  // An officer who reads the ledger opens their points history in the card.
+  const history = useMemberPointsHistory(
+    userId,
+    memberHistoryAsked(member, dir),
+  );
+  const [showsHistory, setShowsHistory] = useState(false);
+  const surface = color.raised;
+  const { state: messageState, pending: messagePending, message } = messaging;
 
-  const face = (
-    <Face
-      size={sheet ? "card" : "large"}
-      name={name}
-      src={faces.avatarFor(userId)}
-      tint={faces.avatarTintFor(userId)}
-      away={awayWordFor(presence.status)}
-    />
+  const band = (
+    <View
+      testID="member-band"
+      style={[
+        styles.band,
+        { backgroundColor: roleBand(titleRole?.color ?? null, surface) },
+      ]}
+    >
+      <MoreMenu
+        label={WORDS.memberActions(name)}
+        entries={more}
+        surface="glass"
+        size="base"
+      />
+    </View>
   );
 
+  if (showsHistory && history.shown) {
+    return (
+      <View style={styles.body}>
+        {band}
+        <View style={styles.historyHead}>
+          <IconButton
+            symbol="back"
+            label={CONTROL_WORDS.back}
+            size="base"
+            onPress={() => setShowsHistory(false)}
+          />
+          <Text style={styles.historyName} numberOfLines={1}>
+            {name}
+          </Text>
+        </View>
+        <PointsHistory history={history} />
+      </View>
+    );
+  }
+
   return (
-    <View style={[styles.body, sheet && styles.sheetBody]}>
-      {sheet ? (
-        <View
-          testID="member-band"
-          style={[
-            styles.band,
-            { backgroundColor: roleBand(titleRole?.color ?? null, surface) },
-          ]}
-        />
-      ) : null}
+    <View style={styles.body}>
+      {band}
       <View style={styles.who}>
-        {sheet ? <View style={styles.overBand}>{face}</View> : face}
+        <View style={styles.overBand}>
+          <Face
+            size="card"
+            name={name}
+            src={faces.avatarFor(userId)}
+            tint={faces.avatarTintFor(userId)}
+            away={awayWordFor(presence.status)}
+          />
+        </View>
         <View style={styles.nameBlock}>
           <View style={styles.nameLine}>
             <Text
@@ -411,8 +428,8 @@ export function MemberBody({
             </Text>
           ) : null}
         </View>
-        <View style={styles.actions}>
-          {messageState.kind !== "hidden" ? (
+        {messageState.kind !== "hidden" ? (
+          <View style={styles.actions}>
             <Button
               variant="main"
               size="base"
@@ -425,38 +442,13 @@ export function MemberBody({
               }
               onPress={message}
             />
-          ) : null}
-          {alumnus ? (
-            email ? (
-              <Button
-                size="base"
-                variant="quiet"
-                label={WORDS.email}
-                onPress={() => open(`mailto:${email}`)}
-              />
-            ) : null
-          ) : phone ? (
-            <>
-              <Button
-                size="base"
-                variant="quiet"
-                label={WORDS.call}
-                onPress={() => open(`tel:${dialable(phone)}`)}
-              />
-              <Button
-                size="base"
-                variant="quiet"
-                label={WORDS.text}
-                onPress={() => open(`sms:${dialable(phone)}`)}
-              />
-            </>
-          ) : null}
-        </View>
+          </View>
+        ) : null}
         {messageState.kind === "retry" || messageState.kind === "checking" ? (
           <Text style={styles.line}>{messageRowDescription(messageState)}</Text>
         ) : null}
         {body.bio ? (
-          <Text style={styles.bio} numberOfLines={sheet ? 3 : undefined}>
+          <Text style={styles.bio} numberOfLines={3}>
             {body.bio}
           </Text>
         ) : null}
@@ -473,77 +465,92 @@ export function MemberBody({
         </Section>
       ) : null}
 
-      {facts.length > 0 ? (
+      {body.facts.length > 0 || body.details.length > 0 || body.points ? (
         <Group>
-          {facts.map((fact) => (
+          {body.facts.map((fact) => (
             <FactRow key={fact.key} fact={fact} />
           ))}
-        </Group>
-      ) : null}
-
-      {!sheet && body.details.length > 0 ? (
-        <Section title={WORDS.moreDetails}>
-          <Group>
-            {body.details.map((detail) => (
-              <View key={detail.id} style={styles.fact} accessible>
-                <Text style={styles.factLabel} numberOfLines={1}>
-                  {detail.label}
-                </Text>
-                <Text style={styles.factValue} numberOfLines={2} selectable>
-                  {detail.value}
-                </Text>
-              </View>
-            ))}
-          </Group>
-        </Section>
-      ) : null}
-
-      {body.points ? (
-        <Group>
-          <View style={styles.fact}>
-            <Text style={styles.pointsLabel}>{WORDS.points(words)}</Text>
-            {body.points.place ? (
-              <HoverWord word={body.points.place}>
-                <Text style={styles.pointsValue}>{body.points.total}</Text>
-              </HoverWord>
-            ) : (
-              <Text style={styles.pointsValue}>{body.points.total}</Text>
-            )}
-          </View>
-        </Group>
-      ) : null}
-      {sheet ? (
-        onOpenFull ? (
-          <View style={styles.foot}>
-            <Button
-              size="base"
-              variant="quiet"
-              wide
-              label={WORDS.openFullProfile}
-              symbol="open"
-              onPress={onOpenFull}
+          {body.details.map((detail) => (
+            <View key={detail.id} style={styles.fact} accessible>
+              <Text style={styles.factLabel} numberOfLines={1}>
+                {detail.label}
+              </Text>
+              <Text style={styles.factValue} numberOfLines={2} selectable>
+                {detail.value}
+              </Text>
+            </View>
+          ))}
+          {body.points ? (
+            <PointsRow
+              label={WORDS.points(words)}
+              total={body.points.total}
+              place={body.points.place}
+              onOpen={history.shown ? () => setShowsHistory(true) : undefined}
             />
-          </View>
-        ) : null
-      ) : (
-        <PointsHistory
-          userId={userId}
-          shows={dir.modules.points && !alumnus && userId !== dir.viewerId}
-        />
-      )}
+          ) : null}
+        </Group>
+      ) : null}
     </View>
   );
 }
 
 /**
- * Another member's points (R15Profile; 3D7, #7439), web's `PointsHistory`
- * in `member-pane.tsx`: for an officer who reads the ledger, every line
- * behind their number this semester. Adjust is in "..." (#7898 row 6).
+ * Points in the card's list: their total, with their place as its word on a
+ * tap ("3rd of 47"). For an officer who reads the ledger the row opens
+ * their history in the card (`onOpen`).
  */
-function PointsHistory({ userId, shows }: { userId: string; shows: boolean }) {
-  const history = useMemberPointsHistory(userId, shows);
+function PointsRow({
+  label,
+  total,
+  place,
+  onOpen,
+}: {
+  label: string;
+  total: string;
+  place: string | null;
+  onOpen?: () => void;
+}) {
+  if (onOpen) {
+    return (
+      <Pressable
+        style={styles.fact}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}, ${total}${place ? `, ${place}` : ""}`}
+        onPress={onOpen}
+      >
+        <Text style={styles.factLabel} numberOfLines={1}>
+          {label}
+        </Text>
+        <Text style={styles.factValue} numberOfLines={1}>
+          {total}
+        </Text>
+        <Symbol name="open" size="small" tint={color.textMuted} />
+      </Pressable>
+    );
+  }
+  const figure = <Text style={styles.factValue}>{total}</Text>;
+  return (
+    <View style={styles.fact}>
+      <Text style={styles.factLabel} numberOfLines={1}>
+        {label}
+      </Text>
+      {place ? <HoverWord word={place}>{figure}</HoverWord> : figure}
+    </View>
+  );
+}
+
+/**
+ * Another member's points (R15Profile; 3D7, #7439), opened from Points in
+ * their card: for an officer who reads the ledger, every line behind their
+ * number this semester (`useMemberPointsHistory`), as web's card does.
+ * Adjust is in "..." (#7898 row 6).
+ */
+function PointsHistory({
+  history,
+}: {
+  history: ReturnType<typeof useMemberPointsHistory>;
+}) {
   const words = usePointWords();
-  if (!history.shown) return null;
   const { read, lines } = history;
   return (
     <Section
@@ -603,25 +610,87 @@ function Section({
   );
 }
 
-/** One fact as a plain line: its label, its value, and Copy for an email or number. */
+/**
+ * One fact as a plain line, its label and its value. A number or an email
+ * opens what can be done with it beside it, as Contacts and WhatsApp do
+ * (Paul, 2026-12-17: Call and Text moved onto the number): Call, Text and
+ * Copy, or Email and Copy.
+ */
 function FactRow({ fact }: { fact: MemberFact }) {
+  const menu = useMenu();
   const copy = memberFactCopy(fact, false);
+  const value = fact.raw ?? fact.value;
+  const open = (address: string) =>
+    void Linking.openURL(address).catch(() => undefined);
+  const entries: MenuEntry[] | null = copy
+    ? [
+        ...(fact.key === "phone"
+          ? [
+              {
+                label: WORDS.call,
+                icon: "phone" as const,
+                onSelect: () => open(`tel:${dialable(value)}`),
+              },
+              {
+                label: WORDS.text,
+                icon: "message" as const,
+                onSelect: () => open(`sms:${dialable(value)}`),
+              },
+            ]
+          : [
+              {
+                label: WORDS.email,
+                icon: "email" as const,
+                onSelect: () => open(`mailto:${value}`),
+              },
+            ]),
+        {
+          label: copy.label,
+          icon: "copy",
+          onSelect: () => {
+            Clipboard.setStringAsync(value).then(
+              () => toast({ line: MEMBER_CONTACT_COPY.copied }),
+              () => toast({ line: copy.failed }),
+            );
+          },
+        },
+      ]
+    : null;
+  const label = (
+    <Text style={styles.factLabel} numberOfLines={1}>
+      {fact.label}
+    </Text>
+  );
+  if (!entries) {
+    return (
+      <View style={styles.fact} accessible>
+        {label}
+        <Text style={styles.factValue} numberOfLines={1} selectable>
+          {fact.value}
+        </Text>
+      </View>
+    );
+  }
   return (
-    <View style={styles.fact} accessible={!copy}>
-      <Text style={styles.factLabel} numberOfLines={1}>
-        {fact.label}
-      </Text>
-      <Text style={styles.factValue} numberOfLines={1} selectable>
-        {fact.value}
-      </Text>
-      {copy ? (
-        <CopyButton
-          value={fact.raw ?? fact.value}
-          label={copy.label}
-          failed={copy.failed}
-        />
-      ) : null}
-    </View>
+    <>
+      <Pressable
+        style={styles.fact}
+        accessibilityRole="button"
+        accessibilityLabel={`${fact.label}, ${fact.value}`}
+        onPress={menu.openAt}
+      >
+        {label}
+        <Text style={[styles.factValue, styles.contact]} numberOfLines={1}>
+          {fact.value}
+        </Text>
+      </Pressable>
+      <Menu
+        at={menu.at}
+        entries={entries}
+        onClose={menu.close}
+        label={fact.label}
+      />
+    </>
   );
 }
 
@@ -742,23 +811,36 @@ function RemoveDialog({
 }
 
 const styles = StyleSheet.create({
-  body: { gap: space[5], paddingBottom: space[4] },
-  sheetBody: { paddingBottom: 0 },
+  body: { gap: space[4] },
   who: { gap: space[3], paddingHorizontal: size.screenInset },
-  nameBlock: { gap: space[2] },
-  // The sheet's band, under the handle that wears its colour too.
-  band: { height: size.cardBand, marginBottom: -space[5] },
+  nameBlock: { gap: space[1] },
+  // The band, under the handle that wears its colour too, with "..." at
+  // its end.
+  band: {
+    height: size.cardBand,
+    marginBottom: -space[4],
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    alignItems: "flex-start",
+    paddingHorizontal: space[2],
+  },
   // The face sits half over the band (as web's card), ringed in the
   // sheet's own colour.
   overBand: {
     alignSelf: "flex-start",
-    marginTop: -space[10],
+    marginTop: -space[8],
     borderRadius: radius.full,
     borderWidth: space[1],
     borderColor: color.raised,
     backgroundColor: color.raised,
   },
-  foot: { paddingHorizontal: size.screenInset },
+  historyHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2],
+    paddingHorizontal: size.screenInset,
+  },
+  historyName: { ...text("label", "semibold"), flex: 1, color: color.text },
   name: { ...text("display", "light"), color: color.text },
   line: { ...text("meta"), color: color.textMuted },
   nameLine: {
@@ -792,8 +874,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: size.controlInset,
   },
   factLabel: { ...text("label"), width: "33%", color: color.textMuted },
-  factValue: { ...text("label"), flex: 1, color: color.text },
-  pointsLabel: { ...text("body", "semibold"), flex: 1, color: color.text },
-  pointsValue: { ...text("meta"), color: color.textMuted },
+  factValue: {
+    ...text("label"),
+    flex: 1,
+    color: color.text,
+    fontVariant: ["tabular-nums"],
+  },
+  // A number or an email opens its menu: underlined, as a link reads.
+  contact: { textDecorationLine: "underline" },
   fields: { gap: space[4] },
 });

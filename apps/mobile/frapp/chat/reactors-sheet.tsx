@@ -165,11 +165,11 @@ function Reactors({
  * `scope` changes, so it never sits over another conversation.
  *
  * A row opens that person's profile sheet in its place (`useOpenMember`;
- * yours, your Profile). Putting the profile away opens this one again, on
- * the same message and tab, and so does coming back from their page opened
- * from the profile's Full profile, as Slack's reaction list does after a
- * profile is closed. Anything else that leaves the screen still closes it
- * for good.
+ * yours, your Profile). Putting the card away opens this one again, on
+ * the same message and tab, as Slack's reaction list does after a profile
+ * is closed, and so does removing them from the chapter from its "...".
+ * Anything that leaves the screen (Message, from the card) closes it for
+ * good.
  */
 export function useReactorsSheet({
   scope,
@@ -203,10 +203,9 @@ export function useReactorsSheet({
     },
     [scope],
   );
-  // While a person opened from it is in front, as their profile sheet or,
-  // from its Full profile, their page: the sheet to bring back, and whether
-  // the screen has gone out of view yet (the push is not instant, so coming
-  // back is only a return once it has left).
+  // While a person opened from it is in front, as their card: the sheet to
+  // bring back, and whether the screen has gone out of view yet (the push
+  // is not instant, so coming back is only a return once it has left).
   const [away, setAway] = useState<{
     target: { scope: string; messageId: string; tab: string };
     outOfView: boolean;

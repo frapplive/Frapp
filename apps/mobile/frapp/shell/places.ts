@@ -101,8 +101,6 @@ export const SHELL_PATHS = {
   members: "/members",
   /** A channel's details, pushed over it (#7899): `channelDetailsPath`. */
   channelDetails: "/channel-details",
-  /** A member's page, pushed over the Directory or a list of people (3D3, #7435): `memberPath`. */
-  member: "/member",
   /** A search inside a conversation, pushed over it (#6993). */
   channelSearch: "/channel-search",
   /** A conversation's pinned messages, pushed over it (#6993). */
@@ -267,20 +265,23 @@ export function serviceEntryPath(entryId: string): string {
   return `${SHELL_PATHS.serviceEntry}?${ENTRY_PARAM}=${encodeURIComponent(entryId)}`;
 }
 
-/** The member page's name for whose page it is: their `users.id`, as web's `?member=`. */
+/** Whose card the Directory opens with: their `users.id`, as web's `?member=`. */
 export const MEMBER_PARAM = "member";
 
 /**
- * The path of one member's page, `/member?member=<userId>` (3D3, #7435):
- * pushed from a Directory row, a channel's members and who reacted.
+ * A member's card from a link, the bell or Search,
+ * `/directory?member=<userId>`: the Directory with their card open over it
+ * (Paul, 2026-12-17: one card, no full profile), as web's Directory opens
+ * it on their row. A name in the app opens the card in place instead
+ * (`useOpenMember`).
  */
 export function memberPath(userId: string): string {
-  return `${SHELL_PATHS.member}?${MEMBER_PARAM}=${encodeURIComponent(userId)}`;
+  return `${PLACE_PATHS.directory}?${MEMBER_PARAM}=${encodeURIComponent(userId)}`;
 }
 
 /**
  * Where a person opens (#7546): your own row opens your Profile tab, as web
- * opens your Profile beside the list, and anyone else's their member page.
+ * opens your Profile beside the list, and anyone else's their card.
  * A tab path, so `useShellNav` goes down to it rather than pushing a second
  * copy of the tabs (`isTabPath`).
  */
@@ -711,7 +712,7 @@ export function notificationPath(
 
 /**
  * The path a notice's target opens (3D7, #7439), as web's `targetAddress`:
- * a new member's page, your Profile on its Points or Hours tab, or else the
+ * a new member's card (`memberPath`), your Profile on its Points or Hours tab, or else the
  * place's own path; `null` where this member's shell lacks the place.
  */
 export function notificationTargetPath(

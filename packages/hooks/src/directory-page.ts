@@ -823,6 +823,9 @@ export const DIRECTORY_WORDS = {
   worksAt: "Works at",
   livesIn: "Lives in",
   graduating: "Graduating",
+  /** A member's class and year as the one line their card shows. */
+  classAndYear: (className: string, year: string) =>
+    `${className}, graduating ${year}`,
   major: "Major",
   birthday: "Birthday",
   phone: "Phone",
@@ -837,8 +840,6 @@ export const DIRECTORY_WORDS = {
   roles: "Roles",
   moreRoles: (count: number) => `${count} more`,
   fewerRoles: "Show fewer",
-  /** A member's card's foot: their page in the Directory (web), or their screen (phone). */
-  openFullProfile: "Open full profile",
   addRole: "Add role",
   points: (words: PointWords) => raised(words.points),
   placeOf: (rank: number, of: number) => `${ordinal(rank)} of ${of}`,

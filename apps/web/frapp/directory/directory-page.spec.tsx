@@ -27,7 +27,7 @@ import { DirectoryPage } from "./directory-page";
  * R15Directory): the header's lists and Invite, the rows and their line, the
  * address a member, a list and a sort live in, the office groups, and a
  * search that finds nobody. What the list holds is `useDirectory`'s, which
- * has its own spec; here it is a stand-in the test shapes. The member pane,
+ * has its own spec; here it is a stand-in the test shapes. The member card,
  * the Invited list and the invite dialog have specs of their own.
  */
 
@@ -73,11 +73,17 @@ vi.mock("../chat/chapter-modules", () => ({
     retry: vi.fn(),
   }),
 }));
-vi.mock("./member-pane", () => ({
-  MemberPane: (props: { userId: string; back?: unknown }) => (
-    <section aria-label={`Member ${props.userId}`}>
-      {props.back ? "with back" : "beside"}
-    </section>
+vi.mock("../chat/member-popout", () => ({
+  MemberPopout: (props: {
+    target: { userId: string; anchor: HTMLElement; side: string };
+    onClose: () => void;
+  }) => (
+    <div role="dialog" aria-label={`Card ${props.target.userId}`}>
+      {props.target.anchor.textContent?.trim().slice(0, 40)}
+      <button type="button" onClick={props.onClose}>
+        Close card
+      </button>
+    </div>
   ),
 }));
 vi.mock("./invite-dialog", () => ({
@@ -417,7 +423,7 @@ describe("DirectoryPage", () => {
     );
   });
 
-  it("opens a member beside the list in the address, and replaces one already open", async () => {
+  it("opens a member as a card in the address, and replaces one already open", async () => {
     render(<DirectoryPage />);
     await userEvent.click(screen.getByRole("button", { name: "Aaron Blake" }));
     expect(state.pushAddress).toHaveBeenCalledWith({ member: "u1" });
@@ -425,30 +431,31 @@ describe("DirectoryPage", () => {
     cleanup();
     state.params = new URLSearchParams("member=u1");
     render(<DirectoryPage />);
-    expect(screen.getByRole("region", { name: "Member u1" })).toHaveTextContent(
-      "beside",
+    // A link has no pressed row, so the card hangs from the member's own.
+    expect(screen.getByRole("dialog", { name: "Card u1" })).toHaveTextContent(
+      "Aaron Blake",
     );
     await userEvent.click(screen.getByRole("button", { name: "Ben Castillo" }));
     expect(state.replaceAddress).toHaveBeenCalledWith({ member: "u3" });
   });
 
-  it("lets the list fill the room beside an open member, so no band is left on the right", () => {
+  it("closes the card from the open member's own row, and from the card", async () => {
     state.params = new URLSearchParams("member=u1");
-    const { container } = render(<DirectoryPage />);
-    // The list pane comes first; the member pane is the stand-in after it.
-    const list = container.querySelector("section");
-    expect(list).toHaveClass("fr:flex-1");
-    expect(list).not.toHaveClass("fr:w-pane-narrow");
+    render(<DirectoryPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Aaron Blake" }));
+    expect(state.closeAddress).toHaveBeenCalledWith(["member"]);
+    state.closeAddress.mockClear();
+    await userEvent.click(screen.getByRole("button", { name: "Close card" }));
+    expect(state.closeAddress).toHaveBeenCalledWith(["member"]);
   });
 
-  it("gives a narrow window's whole column to the member, with a way back", () => {
+  it("keeps the list whole under a member's card, at any width (no full profile pane)", () => {
     state.windowForm = "narrow";
     state.params = new URLSearchParams("member=u1");
     render(<DirectoryPage />);
-    expect(screen.getByRole("region", { name: "Member u1" })).toHaveTextContent(
-      "with back",
-    );
-    expect(screen.queryByRole("list", { name: "Directory" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Card u1" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Directory" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /Member/ })).toBeNull();
   });
 
   it("keeps the list and the sort in the address", async () => {
@@ -609,6 +616,27 @@ describe("DirectoryPage", () => {
     expect(rows[1]).not.toHaveTextContent(/^1/);
     expect(rows[1]).toHaveAttribute("aria-current", "true");
     expect(rows[2]).toHaveTextContent(/^3/);
+  });
+
+  it("hangs a linked card from that member's row, not your own ranked one", () => {
+    state.params = new URLSearchParams("member=u3");
+    state.dir = directory({
+      sort: "points:desc",
+      standing: { isLoading: false, isError: false, retry: vi.fn() },
+      rows: [
+        row("u2", "Finn Gallagher", {
+          rank: 1,
+          tied: 1,
+          figure: "212 points",
+          own: true,
+        }),
+        row("u3", "Adrian Soto", { rank: 2, tied: 1, figure: "164 points" }),
+      ],
+    });
+    render(<DirectoryPage />);
+    const card = screen.getByRole("dialog", { name: "Card u3" });
+    expect(card).toHaveTextContent("Adrian Soto");
+    expect(card).not.toHaveTextContent("Finn Gallagher");
   });
 
   // #6529: the Actives in the chapter's order are the order view, with its

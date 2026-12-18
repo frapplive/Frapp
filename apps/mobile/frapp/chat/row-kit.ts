@@ -32,7 +32,7 @@ export type RowKit = {
      */
     profileId?: string | null;
   };
-  /** Opens a member's page (#3726): a name, a face or an `@` chip. */
+  /** Opens a member's card (#3726): a name, a face or an `@` chip. */
   openProfile?: ((userId: string) => void) | null;
   /** Who an `@` chip in the message names (`mentionedUserId`). */
   mentionedIn?: (message: ChatMessage, handle: string) => string | null;

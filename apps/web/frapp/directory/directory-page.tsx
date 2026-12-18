@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   DIRECTORY_ORDER_SORT,
@@ -58,7 +58,7 @@ import { InviteDialog } from "./invite-dialog";
 import { InvitedList } from "./invited-list";
 import { useMyLinkItem } from "./my-link";
 import { ProfilePane } from "../profile/profile-pane";
-import { MemberPane } from "./member-pane";
+import { MemberPopout } from "../chat/member-popout";
 import { MemberRows, type MemberColumns } from "./member-rows";
 import { OfficeList } from "./office-list";
 import { OrderView } from "./order-view";
@@ -80,10 +80,13 @@ const P = WEB_ADDRESS_PARAMS.members;
  * most points, most service hours; class year for alumni) and the one
  * Filter button; filters that are on show as chips you can take off.
  *
- * A member opens beside the list at `?member=<userId>`, as today's
- * Directory addresses them (R8Member: where the chat sits, so going down the
- * list is one click each); in a narrow window the member takes the page with
- * a back crumb. The list is `?tab=` and the sort `?sort=`, so Back, a reload
+ * A member opens at `?member=<userId>` as their card, floating under the row
+ * that opened it at its end (Paul, 2026-12-17: one card, no full profile;
+ * `chat/member-popout.tsx`), so going down the list is still one click each:
+ * a press on another row opens that member in its place, and on the same row
+ * closes it. A link, the bell or Find opens it under the member's row, or
+ * under the search when the list doesn't show them. Your own row opens your
+ * Profile beside the list. The list is `?tab=` and the sort `?sort=`, so Back, a reload
  * and a shared link land on them. Everything the list reads, and the order
  * it draws, is `useDirectory` (`@repo/hooks`), which the phone's Directory
  * reads too.
@@ -121,7 +124,12 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
       }
       return;
     }
-    // Opening one over another replaces it, so Back closes the pane rather
+    // The open member's row closes their card, as a menu's button does.
+    if (userId === openId) {
+      closeAddress([P.member]);
+      return;
+    }
+    // Opening one over another replaces it, so Back closes the card rather
     // than walking through every member looked at.
     const changes = { [P.member]: userId };
     if (openId) replaceAddress(changes);
@@ -175,31 +183,74 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
   };
   const lone = head.lone ? headItem(head.lone) : null;
 
+  // The card floats from the row that was pressed; a link, the bell or
+  // Find has none, so it hangs from the member's own row, else the search.
+  // Once chosen it stays put while the list draws again, until the card is
+  // for someone else or its row leaves the list.
+  const [listEl, setListEl] = useState<HTMLDivElement | null>(null);
+  const pressed = useRef<HTMLElement | null>(null);
+  const [anchor, setAnchor] = useState<{
+    userId: string;
+    node: HTMLElement;
+  } | null>(null);
+  const cardFor =
+    !own && openId && openId !== dir.viewerId && dir.status === "ready"
+      ? openId
+      : null;
+  useLayoutEffect(() => {
+    const press = pressed.current;
+    pressed.current = null;
+    const root = listEl;
+    if (!cardFor || !root) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the anchor is a node of the list, found once it has drawn
+      setAnchor(null);
+      return;
+    }
+    const row = press?.closest<HTMLElement>('[role="listitem"]');
+    // A press counts only on the opened member's own row: one in give-role
+    // mode, or on a row that toggled rather than opened, names no card.
+    if (
+      row &&
+      root.contains(row) &&
+      (row.dataset.member ?? cardFor) === cardFor
+    ) {
+      setAnchor({ userId: cardFor, node: row });
+      return;
+    }
+    setAnchor((held) => {
+      if (held?.userId === cardFor && root.contains(held.node)) return held;
+      const node =
+        root.querySelector<HTMLElement>(
+          `[role="listitem"][data-member="${CSS.escape(cardFor)}"]`,
+        ) ?? root.querySelector<HTMLElement>('[data-testid="directory-tools"]');
+      return node ? { userId: cardFor, node } : null;
+    });
+  }, [cardFor, listEl, dir.rows, dir.search.on]);
+
   const member =
-    openId && dir.status === "ready" ? (
-      openId === dir.viewerId ? (
-        <ProfilePane
-          key="own"
-          dir={dir}
-          // At `/profile`, the tab the address names (`?open=`, 3D7 #7439):
-          // today's `/points`, `/service` and `/study` land here.
-          {...(own
-            ? profileAddressProps((name) => params.get(name), replaceAddress)
-            : {})}
-          onClose={closeMember}
-          back={single ? { to: WORDS.title, onBack: closeMember } : undefined}
-        />
-      ) : (
-        <MemberPane
-          key={openId}
-          userId={openId}
-          dir={dir}
-          gone={gone}
-          onOpenMember={openMember}
-          onClose={closeMember}
-          back={single ? { to: WORDS.title, onBack: closeMember } : undefined}
-        />
-      )
+    openId && dir.status === "ready" && openId === dir.viewerId ? (
+      <ProfilePane
+        key="own"
+        dir={dir}
+        // At `/profile`, the tab the address names (`?open=`, 3D7 #7439):
+        // today's `/points`, `/service` and `/study` land here.
+        {...(own
+          ? profileAddressProps((name) => params.get(name), replaceAddress)
+          : {})}
+        onClose={closeMember}
+        back={single ? { to: WORDS.title, onBack: closeMember } : undefined}
+      />
+    ) : null;
+
+  const card =
+    cardFor && anchor ? (
+      <MemberPopout
+        target={{ userId: cardFor, anchor: anchor.node, side: "bottom" }}
+        onClose={closeMember}
+        dir={dir}
+        gone={gone}
+        within={listEl}
+      />
     ) : null;
 
   const invite = dir.can.invite ? (
@@ -276,21 +327,31 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
           {list === "invited" ? (
             <InvitedList dir={dir} />
           ) : (
-            <ListBody
-              dir={dir}
-              list={list}
-              mode={mode}
-              openId={openId}
-              onOpen={openMember}
-              onSort={setSort}
-              onInvite={dir.can.invite ? () => setInviting(true) : undefined}
-              menuOf={rowMenu.entriesOf}
-              messageOf={rowMenu.messageOf}
-            />
+            <div
+              ref={setListEl}
+              className="fr:contents"
+              onClickCapture={(event) => {
+                pressed.current =
+                  event.target instanceof HTMLElement ? event.target : null;
+              }}
+            >
+              <ListBody
+                dir={dir}
+                list={list}
+                mode={mode}
+                openId={openId}
+                onOpen={openMember}
+                onSort={setSort}
+                onInvite={dir.can.invite ? () => setInviting(true) : undefined}
+                menuOf={rowMenu.entriesOf}
+                messageOf={rowMenu.messageOf}
+              />
+            </div>
           )}
         </PaneBody>
       </Pane>
       {member}
+      {card}
       {invite}
       {rowMenu.dialogs}
     </>
