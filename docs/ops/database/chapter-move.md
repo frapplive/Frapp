@@ -55,7 +55,7 @@ Photos, documents and chat attachments live in Storage, which the database dump 
 node scripts/storage-backup-run.mjs move --from-prefix storage [--sample N] [--dry-run]
 ```
 
-`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` name the target; `BACKUP_S3_*` name the offsite bucket, as for a backup.
+`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` name the target; `BACKUP_S3_*` name the offsite bucket, as for a backup, and the `aws` CLI it calls needs them as `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_DEFAULT_REGION` (`auto` for R2), as `scripts/chapter-move-rehearsal.sh` sets them.
 
 - **It reads staging's offsite mirror, never staging's Storage.** It needs no staging credential and cannot change staging. What it copies is what the last **Nightly Backup** Storage run for staging wrote, so that run comes first and has to be green.
 - **It only adds.** A file already in the target with the mirror's size and etag is left alone, nothing is deleted, and a run that stopped is run again and carries on. So the files can be copied ahead of move day and topped up on the day: a file replaced on staging in between has another etag and is copied again. Where the two etags cannot be compared it copies again too, which costs a transfer and is never wrong.
@@ -92,6 +92,7 @@ Not run yet. Both halves are the **Chapter move** workflow ([`chapter-move.yml`]
 
 - **`plan`** (the default `action`) is read-only. It dumps staging to the runner with three of staging's secrets handed to that one step from a file ([`run-with-env-file.sh`](../../../scripts/ci/run-with-env-file.sh)), so the rest of the job holds production's only, reads production through its session pooler ([`link-db-url.sh`](../../../scripts/ci/link-db-url.sh): [`linked-db-url.mjs`](../../../scripts/ci/linked-db-url.mjs) checks the address `supabase link` resolved is production's, and psql gets the password as `PGPASSWORD`), and writes the plan and both projects' auth service versions to the run's summary. It was the first CI job to connect psql to a hosted database, so its first run also proves that route; that run has not happened yet (2026-12-18).
 - **`move`** needs `action: move` and `confirm` typed as `move staging into production`. In one job, each step stopping it on a failure: dump staging and keep the offsite destination ([`chapter-move-stage.sh`](../../../scripts/ci/chapter-move-stage.sh)); back production up to the offsite bucket, read back; plan again, refusing on any problem; load (`chapter-move-run.mjs move --force --private-data` with `DB_RESTORE_ALLOW_PRODUCTION=true`); copy the files (`storage-backup-run.mjs move --from-prefix storage` with `STORAGE_MOVE_ALLOW_PRODUCTION=true`); seed the App Review chapter again ([`app-review-seed.sh`](../../../scripts/ci/app-review-seed.sh)).
+- **`files`** runs only the last two steps, copying the files and seeding the App Review chapter, with no dump, backup or load. It is the retry after a `move` whose files or seed step failed. Never use **Re-run failed jobs** on a `move` run: that runs the load again, over whatever members wrote since.
 
 `move` runs only on the owner's go that day: the load replaces production's data, and the files step writes every file staging holds into production's Storage. Before it:
 
@@ -105,7 +106,7 @@ Not run yet. Both halves are the **Chapter move** workflow ([`chapter-move.yml`]
 ## The way back
 
 - **The load failed:** nothing to undo. It is one transaction.
-- **The files step failed part way:** run it again. What it copied stays, and nothing was removed.
+- **The files step failed part way:** dispatch **Chapter move** again with `action: files`. What it copied stays, and nothing was removed.
 - **The load finished and the result is wrong:** load production's own backup from just before, the same way and without the move's two flags: `db-restore.sh --data-only --force` with `DB_RESTORE_ALLOW_PRODUCTION=true` ([`db-rollback-playbook.md` § Restoring from an offsite dump](../db-rollback-playbook.md#restoring-from-an-offsite-dump)).
 - **Either way staging is untouched.** The move only reads it. Members keep using Frapp Staging until the move is called good.
 

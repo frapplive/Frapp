@@ -17,7 +17,9 @@ name: Chapter move
 #          catalog, the migration ledger and a row count per table.
 #   move   The move itself, with `confirm` typed: backs production up, plans
 #          again, loads staging's data, copies the files and seeds the App
-#          Review chapter. Its own comment below lists the steps.
+#          Review chapter. Its own comment below lists the steps. The same
+#          job with `action: files` copies the files and seeds only, the safe
+#          retry after a move whose files step failed.
 #
 # ── Where the address and the password come from ─────────────────────────────
 # `supabase link` resolves production's session pooler; scripts/ci/
@@ -54,9 +56,9 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "plan reads production and writes nothing. move replaces production's data with staging's."
+        description: "plan reads production and writes nothing. move replaces production's data with staging's. files only copies the files again and re-seeds App Review (after a move whose files step failed)."
         type: choice
-        options: [plan, move]
+        options: [plan, move, files]
         default: plan
       confirm:
         description: "For move only: type   move staging into production"
@@ -165,11 +167,13 @@ jobs:
   #   5. seed the App Review chapter again (#8243), which the load removed.
   #
   # A failure before 3's load changes nothing; one in 3 leaves production as
-  # it was (one transaction); one in 4 is fixed by running the files command
-  # again; one in 5 by the App Review seed workflow.
+  # it was (one transaction). One in 4 or 5 is fixed by dispatching again with
+  # `action: files`, which runs 4 and 5 alone and never loads: never re-run
+  # this job's failed attempt, which would load staging over production again.
+  # One in 5 alone can also go to the App Review seed workflow.
   move:
-    name: Move staging's data into production
-    if: github.ref == 'refs/heads/main' && inputs.action == 'move' && inputs.confirm == 'move staging into production'
+    name: Move staging's data into production (with files, only the files and the App Review seed)
+    if: github.ref == 'refs/heads/main' && ((inputs.action == 'move' && inputs.confirm == 'move staging into production') || inputs.action == 'files')
     runs-on: ubuntu-latest
     environment:
       name: production
@@ -200,10 +204,13 @@ jobs:
           export-file: "/.staging-for-move.env"
 
       - name: Dump staging, and keep the offsite destination
+        env:
+          # `files` takes no dump: it never loads.
+          DUMP_DIR: ${{ inputs.action == 'move' && format('{0}/dump', runner.temp) || '-' }}
         run: |
           bash scripts/ci/run-with-env-file.sh "$GITHUB_WORKSPACE/.staging-for-move.env" \
             SUPABASE_PROJECT_REF,SUPABASE_ACCESS_TOKEN,SUPABASE_DB_PASSWORD,BACKUP_S3_ENDPOINT,BACKUP_S3_BUCKET,BACKUP_S3_ACCESS_KEY_ID,BACKUP_S3_SECRET_ACCESS_KEY \
-            -- bash scripts/ci/chapter-move-stage.sh "$RUNNER_TEMP/dump" "$RUNNER_TEMP/offsite-destination.env"
+            -- bash scripts/ci/chapter-move-stage.sh "$DUMP_DIR" "$RUNNER_TEMP/offsite-destination.env"
 
       - name: Inject production secrets from Infisical
         uses: ./.github/actions/infisical-secrets
@@ -215,6 +222,7 @@ jobs:
       # The way back. Same sequence, bucket and prefix as the nightly backup,
       # named by the time, so the restore playbook finds it as the newest.
       - name: Back up production
+        if: ${{ inputs.action == 'move' }}
         timeout-minutes: 20
         run: |
           set -euo pipefail
@@ -230,6 +238,7 @@ jobs:
           echo "### Production backed up before the move: \`production/$LABEL/\` in the offsite bucket, read back. Restore: docs/ops/db-rollback-playbook.md." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Plan, then load staging's data into production
+        if: ${{ inputs.action == 'move' }}
         run: |
           set -euo pipefail
           # Refuses unless the injected ref and the linked project are production's.
@@ -248,6 +257,10 @@ jobs:
           # shellcheck disable=SC1091
           . "$RUNNER_TEMP/offsite-destination.env"
           set +a
+          # The aws CLI storage-backup-run.mjs calls reads these names.
+          export AWS_ACCESS_KEY_ID="$BACKUP_S3_ACCESS_KEY_ID"
+          export AWS_SECRET_ACCESS_KEY="$BACKUP_S3_SECRET_ACCESS_KEY"
+          export AWS_DEFAULT_REGION="${BACKUP_S3_REGION:-auto}"
           STORAGE_MOVE_ALLOW_PRODUCTION=true node scripts/storage-backup-run.mjs move --from-prefix storage
 
       - name: Seed the App Review chapter

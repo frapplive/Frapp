@@ -24,12 +24,31 @@ describe("chapter-move.yml", () => {
     }
   });
 
-  it("runs plan by default and move only from main, chosen, and typed", () => {
+  it("runs plan by default, move only from main, chosen and typed, and files from main", () => {
     assert.equal(job("plan").if, "github.ref == 'refs/heads/main' && inputs.action == 'plan'");
     assert.equal(
       job("move").if,
-      "github.ref == 'refs/heads/main' && inputs.action == 'move' && inputs.confirm == 'move staging into production'",
+      "github.ref == 'refs/heads/main' && ((inputs.action == 'move' && inputs.confirm == 'move staging into production') || inputs.action == 'files')",
     );
+  });
+
+  it("files never dumps, backs up or loads: only move does", () => {
+    for (const name of ["Back up production", "Plan, then load staging's data into production"]) {
+      assert.equal(steps("move").find((s) => s.name === name).if, "${{ inputs.action == 'move' }}", name);
+    }
+    const stage = steps("move").find((s) => s.name === "Dump staging, and keep the offsite destination");
+    assert.equal(stage.env.get("DUMP_DIR"), "${{ inputs.action == 'move' && format('{0}/dump', runner.temp) || '-' }}");
+  });
+
+  it("gives the files step's aws CLI the offsite keys", () => {
+    const files = stepRunScript(steps("move").find((s) => s.name === "Copy the files from staging's offsite mirror"));
+    for (const line of [
+      'export AWS_ACCESS_KEY_ID="$BACKUP_S3_ACCESS_KEY_ID"',
+      'export AWS_SECRET_ACCESS_KEY="$BACKUP_S3_SECRET_ACCESS_KEY"',
+      'export AWS_DEFAULT_REGION="${BACKUP_S3_REGION:-auto}"',
+    ]) {
+      assert.ok(files.indexOf(line) >= 0 && files.indexOf(line) < files.indexOf("storage-backup-run.mjs"), line);
+    }
   });
 
   it("plan holds nothing that writes", () => {

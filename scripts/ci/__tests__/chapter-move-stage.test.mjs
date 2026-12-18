@@ -18,14 +18,14 @@ const DESTINATION = {
   BACKUP_S3_SECRET_ACCESS_KEY: "s3cr3t'$quote\"",
 };
 
-function run({ env = DESTINATION, dump = 'echo "dump $1" >> "$CALLS"' } = {}) {
+function run({ env = DESTINATION, dump = 'echo "dump $1" >> "$CALLS"', dumpArg = null } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "chapter-move-stage-"));
   try {
     const calls = join(dir, "calls.log");
     const stub = join(dir, "dump.sh");
     writeFileSync(stub, `#!/bin/bash\n${dump}\n`);
     const file = join(dir, "destination.env");
-    const result = spawnSync("/bin/bash", [SCRIPT, join(dir, "dump"), file], {
+    const result = spawnSync("/bin/bash", [SCRIPT, dumpArg ?? join(dir, "dump"), file], {
       encoding: "utf8",
       env: { PATH: process.env.PATH, CALLS: calls, DUMP_STAGING: stub, SUPABASE_PROJECT_REF: "staging-ref", ...env },
     });
@@ -64,6 +64,13 @@ describe("chapter-move-stage.sh", () => {
     assert.match(r.out, /Not set: BACKUP_S3_BUCKET/);
     assert.deepEqual(r.calls, []);
     assert.equal(r.text, null);
+  });
+
+  it("with -, takes no dump and still keeps the destination", () => {
+    const r = run({ dumpArg: "-" });
+    assert.equal(r.code, 0, r.out);
+    assert.deepEqual(r.calls, []);
+    assert.match(r.text, /^BACKUP_S3_BUCKET=/m);
   });
 
   it("keeps nothing when the dump fails", () => {

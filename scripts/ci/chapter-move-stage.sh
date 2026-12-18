@@ -3,7 +3,9 @@
 # The chapter move's one step with staging's secrets (#7334): dump staging to
 # the runner, and keep the offsite destination for the steps after it.
 #
-#   scripts/ci/chapter-move-stage.sh <dump-dir> <destination-file>
+#   scripts/ci/chapter-move-stage.sh <dump-dir|-> <destination-file>
+#
+# `-` takes no dump: the `files` retry, which never loads.
 #
 # Run through scripts/ci/run-with-env-file.sh, which hands it staging's
 # SUPABASE_PROJECT_REF, SUPABASE_ACCESS_TOKEN and SUPABASE_DB_PASSWORD for the
@@ -24,7 +26,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DUMP_DIR="${1:-}"
 DESTINATION="${2:-}"
 if [ -z "$DUMP_DIR" ] || [ -z "$DESTINATION" ] || [ $# -ne 2 ]; then
-  echo "Usage: chapter-move-stage.sh <dump-dir> <destination-file>" >&2
+  echo "Usage: chapter-move-stage.sh <dump-dir|-> <destination-file>" >&2
   exit 2
 fi
 
@@ -37,7 +39,9 @@ if [ -n "$missing" ]; then
   exit 1
 fi
 
-bash "${DUMP_STAGING:-$HERE/dump-staging-to-runner.sh}" "$DUMP_DIR"
+if [ "$DUMP_DIR" != "-" ]; then
+  bash "${DUMP_STAGING:-$HERE/dump-staging-to-runner.sh}" "$DUMP_DIR"
+fi
 
 ( umask 077
   for name in BACKUP_S3_ENDPOINT BACKUP_S3_BUCKET BACKUP_S3_ACCESS_KEY_ID BACKUP_S3_SECRET_ACCESS_KEY; do
