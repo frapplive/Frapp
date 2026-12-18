@@ -1,0 +1,77 @@
+name: App Review seed
+
+# Seeds the App Review chapter on production again (#8243): the fictional
+# chapter Apple's reviewer signs in to. Dispatch only, from `main`, in the
+# `production` environment, so every run waits for the owner's approval.
+#
+# Deploy production runs the same script by itself on a run that makes an
+# iPhone store build (its `app-review-seed` job). This dispatch is for the
+# other times: after the chapter move (#7334), which replaces production's
+# data and with it this chapter, and before a resubmission with no new build.
+#
+# What it does: scripts/ci/app-review-seed.sh, whose header lists the six
+# steps. What it writes: the demo chapter's rows and files under namespace
+# a9900000, and the App Review login's password, which it sets to
+# APP_REVIEW_PASSWORD, the value App Store Connect hands the reviewer. It
+# touches no other chapter: the removal refuses if anything outside the demo
+# chapter still points at a demo account.
+#
+# `deployment: false` keeps the owner's approval and the environment's secrets
+# and writes no deployment record, which the console's Health page would read
+# as the commit production runs.
+#
+# The login: APP_REVIEW_EMAIL and APP_REVIEW_PASSWORD are secrets of the
+# GitHub `production` environment, not Infisical's, so no app ever loads them
+# (docs/internal/environment/ENV_REFERENCE.md § GitHub Secrets).
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  # One writer of the demo chapter at a time, here or in Deploy production.
+  group: app-review-seed
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  seed:
+    name: Seed the App Review chapter on production
+    # A dispatch can name any branch, and the branch's copy of this file is
+    # what would run with production's secrets.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      deployment: false
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: ./.github/actions/node-setup
+        with:
+          install: none
+
+      - name: Setup Supabase CLI
+        uses: ./.github/actions/supabase-cli
+
+      - name: Inject production secrets from Infisical
+        uses: ./.github/actions/infisical-secrets
+        with:
+          env-slug: "prod"
+          client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
+          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+
+      - name: Seed the App Review chapter
+        env:
+          DEMO_EMAIL: ${{ secrets.APP_REVIEW_EMAIL }}
+          DEMO_PASSWORD: ${{ secrets.APP_REVIEW_PASSWORD }}
+        run: |
+          [ -n "$DEMO_EMAIL" ] && echo "::add-mask::$DEMO_EMAIL"
+          bash scripts/ci/app-review-seed.sh

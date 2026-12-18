@@ -1113,19 +1113,20 @@ describe("SHA validation runs before the production environment (run 34234768094
   });
 
   // A release is one Approve click. The shared job, called once, is the
-  // deploy; a job that calls a workflow can't name an environment. The one
-  // other job that names production is `desktop` (#6409), which must write
-  // production's bucket. It needs exactly what `deploy` needs, so the two
-  // reach the reviewer gate together and one review of the environment
-  // approves both; any other `needs` would make it ask again later.
-  it("deploy needs validate and calls the shared job; desktop, the only other production job, waits beside it", () => {
+  // deploy; a job that calls a workflow can't name an environment. The
+  // other jobs that name production are `desktop` (#6409), which must write
+  // production's bucket, and `app-review-seed` (#8243), which writes the App
+  // Review chapter. Each needs exactly what `deploy` needs, so all reach the
+  // reviewer gate together and one review of the environment approves them;
+  // any other `needs` would make one ask again later.
+  it("deploy needs validate and calls the shared job; desktop and app-review-seed, the only other production jobs, wait beside it", () => {
     const deploy = callerJob("deploy");
     assert.equal(deploy.keys.get("needs"), "validate");
     assert.equal(deploy.keys.get("uses"), "./.github/workflows/_deploy.yml");
     // Without it the called job reads production's secrets empty (#2804,
     // run 36479856561 on staging); workflow-secrets-scope rule E pins it too.
     assert.equal(deploy.keys.get("secrets"), "inherit", "the call passes secrets: inherit");
-    for (const job of workflowJobs(CALLER).filter((j) => j.jobId !== "desktop")) {
+    for (const job of workflowJobs(CALLER).filter((j) => j.jobId !== "desktop" && j.jobId !== "app-review-seed")) {
       assert.equal(job.keys.has("environment"), false, `job "${job.jobId}" names an environment: a second Approve click`);
     }
     const desktop = callerJob("desktop");
@@ -1134,6 +1135,14 @@ describe("SHA validation runs before the production environment (run 34234768094
     // It waits for the deploy by this name (scripts/ci/desktop-production.mjs).
     const step = workflowSteps(CALLER).find((s) => s.jobId === "desktop" && s.env.has("DEPLOY_JOB"));
     assert.equal(step.env.get("DEPLOY_JOB"), deploy.keys.get("name"));
+    const seed = callerJob("app-review-seed");
+    assert.equal(seed.keys.get("environment"), "production");
+    assert.equal(seed.keys.get("needs"), deploy.keys.get("needs"), "app-review-seed must reach the gate when deploy does");
+    // It reads the plan and the store build by these names (scripts/ci/app-review-seed-gate.mjs).
+    const gate = workflowSteps(CALLER).find((s) => s.jobId === "app-review-seed" && s.env.has("PLAN_JOB"));
+    assert.equal(gate.env.get("PLAN_JOB"), callerJob("mobile-plan").keys.get("name"));
+    assert.equal(gate.env.get("MOBILE_JOB"), callerJob("mobile").keys.get("name"));
+    assert.equal(gate.env.get("IOS_JOB"), `${callerJob("mobile").keys.get("name")} / Build iOS on GitHub's runner, then upload it to TestFlight`);
     const shared = workflowJobs(SHARED);
     // One job, so it reaches the gate when desktop does: a job before it (the
     // backup, #7639, tried and moved inside) would delay it and ask again.

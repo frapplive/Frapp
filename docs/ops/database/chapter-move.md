@@ -126,5 +126,5 @@ Tracked on [#7334](https://github.com/frapplive/Frapp/issues/7334); as of 2026-1
 - **A job that runs the move against production.** The **Chapter move** workflow has only the read-only `plan`. The move job belongs beside it, taking a fresh production backup first and running only behind the owner's approval that day.
 - **Staging after the move.** Its app keeps working on the old copy, so it needs a notice that Frapp moved, and its reminders and scheduled jobs switched off, or members hear everything twice.
 - **Saved Ask history.** It is sealed with staging's `AI_STORED_TEXT_KEY`. It opens on production only if staging's key entry is added to production's key list in Infisical.
-- **The App Review chapter**, which the load removes and `scripts/demo/seed-demo.mjs --reviewer` seeds again ([`demo-data.md`](../../guides/demo-data.md)).
+- **The App Review chapter**, which the load removes. The **App Review seed** workflow seeds it again ([`demo-data.md` § Production (App Review)](../../guides/demo-data.md#production-app-review)); the move job should run the same script right after the load. Staging's own hand-made reviewer login (same email, not made by the seed) arrives with the load, and the seed refuses a login it did not make, so the move has to deal with it first.
 - **Stripe, Discord and Drive connections** a chapter made on staging: not yet checked.
