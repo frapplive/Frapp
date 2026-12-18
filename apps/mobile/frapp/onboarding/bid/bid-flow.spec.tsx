@@ -87,6 +87,7 @@ vi.mock("@/lib/notifications/use-push-primer", () => ({
 import {
   BID_WORDS,
   JOIN_WORDS,
+  REAL_NAME_COPY,
   RUSH_BID_DECLINE_NOTE_MAX,
 } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
@@ -362,17 +363,19 @@ describe("the phone's bid screen", () => {
 
     await press.press(JOIN_WORDS.continue);
     expect(text()).toContain(JOIN_WORDS.roomTitle);
-    expect(
+    const box = (label: string) =>
       tree!.root.find(
         (node) =>
-          node.props.accessibilityLabel === JOIN_WORDS.nameLabel &&
+          node.props.accessibilityLabel === label &&
           typeof node.props.onChangeText === "function",
-      ).props.value,
-    ).toBe("Leo Park");
+      ).props.value;
+    expect(box(REAL_NAME_COPY.firstLabel)).toBe("Leo");
+    expect(box(REAL_NAME_COPY.lastLabel)).toBe("Park");
 
     await press.press(JOIN_WORDS.continue);
     expect(state.updateUser).toHaveBeenCalledWith({
-      display_name: "Leo Park",
+      first_name: "Leo",
+      last_name: "Park",
     });
     // Notifications are on already: the step passes by itself.
     await act(async () => undefined);

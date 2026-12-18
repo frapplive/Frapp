@@ -136,9 +136,17 @@ export function useRailDrag({
 
   /**
    * Row `index` of the rail, wrapped so it can be measured and slide, with
-   * the grip over its # when it's a channel that can move.
+   * the grip over its # when it's a channel that can move. `after` rides
+   * along under the row (a channel's threads, #8210): it slides with it,
+   * and follows the grip in the tab order, but the grip covers the row only.
    */
-  function row(index: number, key: string, label: string, node: ReactNode) {
+  function row(
+    index: number,
+    key: string,
+    label: string,
+    node: ReactNode,
+    after?: ReactNode,
+  ) {
     const item = items[index];
     const movable = enabled && railRowMovable(item);
     const dragging = sortable.dragging === index;
@@ -166,7 +174,7 @@ export function useRailDrag({
             {...handle}
             data-rail-grip={item.id}
             className={cn(
-              "fr:absolute fr:inset-y-0 fr:left-1",
+              "fr:absolute fr:top-0 fr:left-1 fr:h-nav-row-dense",
               GRIP_CLASS,
               // A mouse drags the row and clicks through to it; a touch
               // screen, with no hover to show anything, drags by this grip.
@@ -177,6 +185,7 @@ export function useRailDrag({
             <S.grip aria-hidden="true" className="fr:size-icon-small" />
           </button>
         ) : null}
+        {after}
       </div>
     );
   }

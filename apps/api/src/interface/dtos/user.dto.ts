@@ -32,6 +32,8 @@ import {
   PHONE_INVALID_MESSAGE,
   PHONE_MAX_LENGTH,
   PRONOUNS_MAX_LENGTH,
+  REAL_NAME_COPY,
+  REAL_NAME_PART_PATTERN,
   RELEASE_NOTE_VERSION_PATTERN,
   tooLongRefusal,
   USER_BIO_MAX_LENGTH,
@@ -253,7 +255,7 @@ export class UpdateUserDto {
 
   @ApiPropertyOptional({
     description:
-      "First name (2026-12-07). Trimmed; it may not be blank. Sent with or without `last_name`, it sets `display_name` to the two joined with a space, which a chapter's name lock judges like any rename.",
+      'First name (2026-12-07). Trimmed; it may not be blank. A real name (#8209): letters from any language with spaces, hyphens, apostrophes and periods, no digits, emoji or symbols. Sent with or without `last_name`, it sets `display_name` to the two joined with a space, which the name lock judges like any rename. Sent with a last name while the account has never confirmed its name (`name_confirmed_at` null), it confirms it, and from then on only an officer holding roles:manage changes it.',
     maxLength: DISPLAY_NAME_MAX_LENGTH,
   })
   @ValidateIf((_obj, value) => value !== undefined)
@@ -263,11 +265,12 @@ export class UpdateUserDto {
   @MaxLength(DISPLAY_NAME_MAX_LENGTH, {
     message: tooLongRefusal('your first name', DISPLAY_NAME_MAX_LENGTH),
   })
+  @Matches(REAL_NAME_PART_PATTERN, { message: REAL_NAME_COPY.refusal })
   first_name?: string;
 
   @ApiPropertyOptional({
     description:
-      'Last name (2026-12-07). Trimmed; null or an empty string clears it. Sets `display_name` as `first_name` does.',
+      'Last name (2026-12-07). Trimmed; null or an empty string clears it, except while confirming the name (`first_name`), which needs one. Held to the same real-name rule as `first_name`. Sets `display_name` as `first_name` does.',
     type: String,
     nullable: true,
     maxLength: DISPLAY_NAME_MAX_LENGTH,
@@ -279,6 +282,7 @@ export class UpdateUserDto {
   @MaxLength(DISPLAY_NAME_MAX_LENGTH, {
     message: tooLongRefusal('your last name', DISPLAY_NAME_MAX_LENGTH),
   })
+  @Matches(REAL_NAME_PART_PATTERN, { message: REAL_NAME_COPY.refusal })
   last_name?: string | null;
 
   @ApiPropertyOptional({

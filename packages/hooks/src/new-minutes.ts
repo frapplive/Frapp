@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { formatEventWhenOr } from "@repo/formatting";
 import {
   MEETING_ENTRY_COPY,
@@ -10,7 +10,9 @@ import {
   meetingWhenLabel,
   type MeetingEventLike,
 } from "@repo/validation";
+import { errorCopy } from "./error-copy";
 import { minutesOpening, type MinutesOpening } from "./resources-minutes";
+import { MinutesStartError, useStartMinutes } from "./start-minutes";
 import { useEvents } from "./use-events";
 import { useMeetings, type MeetingSummary } from "./use-meetings";
 
@@ -180,4 +182,93 @@ export function useNewMinutes(enabled = true) {
       void meetings.refetch();
     },
   };
+}
+
+/**
+ * What New minutes' two screens do with a press, once for both (web's pane
+ * over Resources, `frapp/resources/new-minutes.tsx`, and the phone's
+ * screen, `frapp/minutes/new-minutes-screen.tsx`, #8191): each passes where
+ * its app opens a thing, and draws the rest.
+ *
+ * - **Write minutes** starts them on the picked meeting, or with No meeting
+ *   (`useStartMinutes`), and hands the new minutes' id to `onStarted`. One
+ *   start at a time. When the meetings didn't load, No meeting can still be
+ *   written: it needs nothing from that read. Someone who started them
+ *   meanwhile marks the row Has minutes. A refusal's line goes to `onFailed`.
+ * - **A row** whose minutes this member can already read opens them
+ *   (`onOpen`); one someone else has is not picked; any other is.
+ * - **`unmet`**: Write minutes' reason to wait, while the meetings load.
+ */
+export function useNewMinutesActions(
+  choices: ReturnType<typeof useNewMinutes>,
+  {
+    onStarted,
+    onOpen,
+    onFailed,
+  }: {
+    onStarted: (minutesId: string) => void;
+    onOpen: (opening: MinutesOpening) => void;
+    onFailed: (line: string) => void;
+  },
+) {
+  const minutes = useStartMinutes();
+  const [starting, setStarting] = useState(false);
+  // The latch a second press reads before the first one's render lands.
+  const busy = useRef(false);
+  const ready = choices.rows !== null || choices.failed;
+
+  const write = useCallback(async () => {
+    if (busy.current || !ready) return;
+    const picked = choices.picked;
+    const row =
+      picked === NO_MEETING
+        ? null
+        : choices.rows?.find((one) => one.eventId === picked);
+    if (picked !== NO_MEETING && !row) return;
+    busy.current = true;
+    setStarting(true);
+    try {
+      const started = await minutes.start(
+        row
+          ? { kind: "event", event: { id: row.eventId, name: row.name } }
+          : { kind: "none" },
+      );
+      onStarted(started.id);
+    } catch (error) {
+      if (error instanceof MinutesStartError && error.alreadyStarted && row) {
+        choices.markTaken(row.eventId);
+      }
+      onFailed(
+        error instanceof MinutesStartError ? error.message : errorCopy(error),
+      );
+      busy.current = false;
+      setStarting(false);
+    }
+  }, [ready, choices, minutes, onStarted, onFailed]);
+
+  const pick = useCallback(
+    (value: string) => {
+      const row = choices.rows?.find((one) => one.eventId === value);
+      // Minutes already open to this member are what they came for.
+      if (row?.opening) {
+        onOpen(row.opening);
+        return;
+      }
+      if (row?.taken) return;
+      choices.pick(value);
+    },
+    [choices, onOpen],
+  );
+
+  return {
+    write,
+    pick,
+    starting,
+    unmet: ready ? null : NEW_MINUTES_WORDS.loading,
+  };
+}
+
+/** A meeting's line under its name: "Sunday, December 13 at 6:48 PM · Open minutes". */
+export function newMinutesRowMeta(row: NewMinutesRow): string {
+  return row.mark ? `${row.when} · ${row.mark}` : row.when;
 }

@@ -27,6 +27,7 @@ const state = vi.hoisted(() => ({
   legal: undefined as unknown,
   permissions: undefined as unknown,
   current: undefined as unknown,
+  me: undefined as unknown,
   welcomeBack: "not-due" as "deciding" | "due" | "not-due",
   createdAt: [] as unknown[],
 }));
@@ -35,8 +36,14 @@ vi.mock("@repo/hooks", async () => {
   const gate = await vi.importActual<typeof import("@repo/hooks/app-gate")>(
     "@repo/hooks/app-gate",
   );
+  const steps = await vi.importActual<typeof import("@repo/hooks/join-steps")>(
+    "@repo/hooks/join-steps",
+  );
   return {
     ...gate,
+    NAME_ONLY_PARAM: steps.NAME_ONLY_PARAM,
+    NAME_ONLY_VALUE: steps.NAME_ONLY_VALUE,
+    useCurrentUser: () => state.me,
     useChapterAccent: () => null,
     useListChapters: () => state.chapters,
     useLegalAcceptance: () => state.legal,
@@ -85,6 +92,7 @@ describe("the new Frapp's gate on the phone", () => {
     state.legal = read({ required: false });
     state.permissions = read({ permissions: ["members:view"] });
     state.current = read({ kind: "chapter" });
+    state.me = read({ id: "u1", name_confirmed_at: "2026-12-17T12:00:00Z" });
     state.welcomeBack = "not-due";
     state.createdAt = [];
   });
@@ -247,6 +255,15 @@ describe("the new Frapp's gate on the phone", () => {
     draw();
     expect(vi.mocked(router.replace).mock.calls).toEqual([
       [`/welcome-back?to=${encodeURIComponent("/event?id=e1")}`],
+    ]);
+  });
+
+  it("sends a set-up member who never confirmed their real name to Your room alone (#8209)", () => {
+    state.me = read({ id: "u1", name_confirmed_at: null });
+    draw();
+    expect(showsApp()).toBe(false);
+    expect(vi.mocked(router.replace).mock.calls).toEqual([
+      ["/welcome?only=name"],
     ]);
   });
 

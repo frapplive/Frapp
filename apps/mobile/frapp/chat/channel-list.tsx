@@ -8,6 +8,7 @@ import {
   UNREAD_ONLY_LABEL,
   addressedCount,
   arrangeChannelSidebar,
+  channelsWithUnreadThreads,
   channelListFilterMenu,
   countsLookUnread,
   groupChannelsByCategory,
@@ -26,9 +27,11 @@ import {
   useSetSidebarSectionCollapsed,
   useSidebarPreferences,
   usePermissionList,
+  withUnreadThreadChannels,
   CHAPTER_CHANNELS_WORDS,
   type ChannelListFilterKind,
   type ChapterCategoryRow,
+  useSidebarThreads,
 } from "@repo/hooks";
 import {
   unreadJumpRowKey,
@@ -52,6 +55,7 @@ import { toast } from "../ui/toast";
 import { channelPinnedPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { useChannelRowMenus } from "./channel-row-menu";
+import { ThreadRows } from "./thread-rows";
 import { UnreadCount, UnreadDot } from "./unread-marks";
 
 /**
@@ -218,6 +222,17 @@ export function ChannelList({
     [listed, categoriesQuery.data],
   );
 
+  // A channel's active threads sit under it (#5277). Their replies never
+  // count toward the channel, so a channel with an unread thread is
+  // arranged as unread (Unread only keeps it, a fold keeps it in view)
+  // while its own dot still reads the server's counts.
+  const threadsByChannel = useSidebarThreads();
+  // One set for the arrangement and the unread pills: a channel with a
+  // thread that has new replies counts as unread to both (#5277).
+  const threadChannels = useMemo(
+    () => channelsWithUnreadThreads(threadsByChannel),
+    [threadsByChannel],
+  );
   const arranged = useMemo(
     () =>
       arrangeChannelSidebar({
@@ -227,11 +242,11 @@ export function ChannelList({
         filters: preferences.filters,
         activeChannelId: null,
         titleOf: (channel) => channel.name,
-        unreadByChannelId: unread,
+        unreadByChannelId: withUnreadThreadChannels(unread, threadChannels),
         mutedChannelIds: muted,
         quietsPlainUnread: quiets,
       }),
-    [inputSections, preferences, unread, muted, quiets],
+    [inputSections, preferences, unread, threadChannels, muted, quiets],
   );
 
   const targets = useMemo(
@@ -241,8 +256,10 @@ export function ChannelList({
         mutedChannelIds: muted,
         quietsPlainUnread: quiets,
         activeChannelId: null,
+        // A channel whose only news is a thread reply is pointed to too.
+        unreadThreadChannelIds: threadChannels,
       }),
-    [arranged, unread, muted, quiets],
+    [arranged, unread, muted, quiets, threadChannels],
   );
   // Told only when what the targets say changes. Chat home keeps them in
   // state and draws this list again when they arrive, so telling it a new
@@ -404,6 +421,12 @@ export function ChannelList({
           spokenActions={spoken}
         />
       );
+      const threads = (
+        <ThreadRows
+          threads={threadsByChannel.get(channel.id)}
+          channelLabel={`#${channel.name}`}
+        />
+      );
       // Measured by the screen while it is unread; lit a moment after a pill
       // lands on it.
       return unreadJump ? (
@@ -414,9 +437,13 @@ export function ChannelList({
           style={unreadJump.litKey === jumpKey ? styles.lit : undefined}
         >
           {row}
+          {threads}
         </View>
       ) : (
-        <Fragment key={`${section.key}-${channel.id}`}>{row}</Fragment>
+        <Fragment key={`${section.key}-${channel.id}`}>
+          {row}
+          {threads}
+        </Fragment>
       );
     });
     // Unread only is one flat list: its headings would be all it kept.

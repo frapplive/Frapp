@@ -17,14 +17,12 @@ import { chapterLinkExpiryLabel } from "./use-invites";
 
 type ConfigPatch = {
   mutateAsync: (body: {
-    members_can_change_name?: boolean;
     default_invite_role_id?: string | null;
   }) => Promise<unknown>;
 };
 
 /** The chapter config the page's two config rows read. */
 export type MembersConfigRead = {
-  members_can_change_name?: boolean;
   default_invite_role_id?: string | null;
 };
 
@@ -123,15 +121,4 @@ export function defaultRolePicker({
         .mutateAsync({ default_invite_role_id: next === NO_ROLE ? null : next })
         .catch(() => say(WORDS.defaultRoleFailed)),
   };
-}
-
-/** Members can change their own name (#5801): off locks names to officers. */
-export function saveMembersCanChangeName(
-  patch: ConfigPatch,
-  say: Say,
-): (next: boolean) => Promise<unknown> {
-  return (next) =>
-    patch
-      .mutateAsync({ members_can_change_name: next })
-      .catch(() => say(WORDS.namesFailed));
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { classChannelId, useChannels } from "@repo/hooks";
+import { offeredName } from "@repo/validation";
 import { CHAT_PATH } from "../../shell/pages";
 import { WelcomeSteps } from "../join/welcome-page";
 
@@ -35,15 +36,10 @@ export function BidWelcome({
 }) {
   // The list is read only when the yes named no channel.
   const channels = useChannels({ enabled: !channelId });
-  const prefillName =
-    [prefill?.first_name, prefill?.last_name]
-      .map((part) => part?.trim())
-      .filter(Boolean)
-      .join(" ") || null;
   return (
     <WelcomeSteps
       finishPath={classChannelPath(channels.data, className, channelId)}
-      prefillName={prefillName}
+      prefill={offeredName(prefill)}
     />
   );
 }

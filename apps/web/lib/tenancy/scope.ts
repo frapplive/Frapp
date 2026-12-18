@@ -25,8 +25,8 @@
  * before any request returns.
  *
  * Deliberately **not** gated on the chapter store's `hasHydrated`.
- * `profile-panel.tsx` records at length that the flag has three ways to stick
- * at `false` for the life of a session when `localStorage` throws; gating here
+ * The flag has three ways to stick at `false` for the life of a session when
+ * `localStorage` throws (the old `profile-panel.tsx` recorded them); gating here
  * would silently disable every cache keyed on this scope for exactly those
  * members, and nothing else in the shell waits on it either.
  */

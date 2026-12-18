@@ -51,6 +51,13 @@ export interface User {
    */
   first_name?: string | null;
   last_name?: string | null;
+  /**
+   * When the member last confirmed their first and last name on setup's Your
+   * room (#8209); null until they do. Set, only an officer holding
+   * `roles:manage` changes the name. Optional so fixtures that predate it
+   * still type-check.
+   */
+  name_confirmed_at?: string | null;
   avatar_url: string | null;
   bio: string | null;
   graduation_year: number | null;

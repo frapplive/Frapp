@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import {
   DIRECTORY_WORDS as WORDS,
   useDirectory,
@@ -27,6 +27,7 @@ import { filterValueLabel, filtersOn } from "@repo/hooks/filter-rows";
 import {
   CONTROL_WORDS,
   FILTER_CHIP_WORDS,
+  ONE_SHOT_ADDRESS_PARAMS,
   addPledgeClassLabel,
 } from "@repo/validation";
 import { useChapterModules } from "../chat/chapter-modules";
@@ -92,12 +93,18 @@ import { useDirectoryRowActions } from "./row-actions";
  */
 export function DirectoryScreen({
   opensOn = "actives",
+  inviteOnArrival = false,
 }: {
   /**
    * The list it opens on (`directoryPath`): Invited from Members and
    * invites. Someone who can't invite gets Actives, as the hook answers.
    */
   opensOn?: DirectoryList;
+  /**
+   * Opens Invite once, as New's Invite asks (`DIRECTORY_INVITE_PATH`,
+   * #8191), for someone who can invite.
+   */
+  inviteOnArrival?: boolean;
 } = {}) {
   const nav = useShellNav();
   const modules = useChapterModules();
@@ -115,6 +122,16 @@ export function DirectoryScreen({
   // otherwise, with Actives' sorts and filters.
   const { list } = dir;
   const [inviting, setInviting] = useState(false);
+  // New's Invite arrives with `new=1` and opens the sheet once: the mark is
+  // cleared as it opens, so coming back to the Directory doesn't open it
+  // again. It waits for the read that says whether this member can invite.
+  const arrived = useRef(false);
+  useEffect(() => {
+    if (!inviteOnArrival || arrived.current || !dir.can.invite) return;
+    arrived.current = true;
+    setInviting(true);
+    router.setParams({ [ONE_SHOT_ADDRESS_PARAMS.new]: undefined });
+  }, [inviteOnArrival, dir.can.invite]);
   const mode = useGiveRoleMode(dir);
   // Edit order holds only while the list can be dragged: a search or a
   // filter, or another sort, closes it.

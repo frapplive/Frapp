@@ -15,8 +15,6 @@ import BellOff from "lucide-react-native/icons/bell-off";
 import BellDot from "lucide-react-native/icons/bell-dot";
 import BellRing from "lucide-react-native/icons/bell-ring";
 import BookOpen from "lucide-react-native/icons/book-open";
-import Bookmark from "lucide-react-native/icons/bookmark";
-import BookmarkMinus from "lucide-react-native/icons/bookmark-minus";
 import Bot from "lucide-react-native/icons/bot";
 import CalendarClock from "lucide-react-native/icons/calendar-clock";
 import CalendarDays from "lucide-react-native/icons/calendar-days";
@@ -266,8 +264,6 @@ const ICON: Record<IconName, LucideIcon> = {
   unpin: PinOff,
   pinToTop: ListStart,
   unpinFromTop: ListX,
-  save: Bookmark,
-  unsave: BookmarkMinus,
   markUnread: Mail,
   mention: AtSign,
   react: FaceSlightlySmilingPlus,

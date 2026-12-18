@@ -35,6 +35,8 @@ export const chatList = {
   writeErrors: [] as { hook: "filter" | "fold"; onError: () => void }[],
   refetch: vi.fn(),
   permissions: [] as string[],
+  /** `GET /v1/threads`, for the rows under each channel (#5277). */
+  threads: [] as unknown[],
 };
 
 export const fakeChannel = (
@@ -58,6 +60,7 @@ export function resetChatList() {
   chatList.filters = { unreadOnly: false, hideMuted: false };
   chatList.writeErrors = [];
   chatList.permissions = [];
+  chatList.threads = [];
 }
 resetChatList();
 
@@ -68,6 +71,21 @@ resetChatList();
  * the wrapper rather than the data loops here as it did on the phone.
  */
 export async function channelListHooks() {
+  // The threads as the shared rule picks them (#5277), one answer per list
+  // as TanStack Query keeps one.
+  const { sidebarThreadsByChannel } = await import("@repo/chat-core/threads");
+  let seen: {
+    threads: unknown[];
+    map: ReturnType<typeof sidebarThreadsByChannel>;
+  } | null = null;
+  const sidebarThreads = (threads: unknown[]) => {
+    if (seen?.threads !== threads)
+      seen = {
+        threads,
+        map: sidebarThreadsByChannel(threads as never, Date.now()),
+      };
+    return seen.map;
+  };
   const sidebar = await vi.importActual<
     typeof import("@repo/hooks/channel-sidebar")
   >("@repo/hooks/channel-sidebar");
@@ -95,6 +113,7 @@ export async function channelListHooks() {
       refetch: chatList.refetch,
     }),
     useCategories: () => ({ data: chatList.categories }),
+    useSidebarThreads: () => sidebarThreads(chatList.threads),
     useChannelUnreadCounts: () => ({ data: chatList.unread, isError: false }),
     useChannelNotificationPreferences: () => ({
       data: chatList.levels,

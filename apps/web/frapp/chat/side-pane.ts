@@ -39,9 +39,7 @@ export type AskedPane =
   | "pinned"
   | "details"
   | "meeting"
-  /** The member's own lists from More (#7590): Saved, Threads, a channel's Links. */
-  | "saved"
-  | "threads"
+  /** A channel's Links, from its details (#7590). */
   | "links"
   | CreateKind;
 

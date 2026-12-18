@@ -1,5 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { DISPLAY_NAME_MAX_LENGTH } from '@repo/validation';
+import {
+  DISPLAY_NAME_MAX_LENGTH,
+  namePartsTooLong,
+  PLACEHOLDER_DISPLAY_NAME,
+} from '@repo/validation';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import { isUniqueViolation } from '#domain/constants/postgres-error-codes';
@@ -62,8 +66,31 @@ function displayNameFromMetadata(
   return combined.length > 0 ? combined : null;
 }
 
-/** The name stored when sign-in carried none and the email gives none away. */
-const PLACEHOLDER_DISPLAY_NAME = 'Member';
+/**
+ * The first and last name sign-in sent as two parts (#8209), or null. Only
+ * Sign in with Apple does: the phone stores Apple's `given_name` and
+ * `family_name` beside the joined `full_name` (`apps/mobile/lib/apple-auth.ts`).
+ * Supabase keeps only Google's full name, which the database splits on its
+ * last word (`users_keep_name_parts`) for the member to check on Your room.
+ * Parts that join longer than a name may be are not kept: the cut
+ * `display_name` stands alone, split by the database, so a part never
+ * disagrees with it. Your room holds the parts to the rest of the rule when
+ * the member confirms them.
+ */
+function namePartsFromMetadata(
+  metadata: Record<string, unknown> | null | undefined,
+): { first_name: string; last_name: string } | null {
+  if (!metadata) return null;
+  const given =
+    stringField(metadata.given_name) ?? stringField(metadata.givenName);
+  const family =
+    stringField(metadata.family_name) ?? stringField(metadata.familyName);
+  if (!given || !family) return null;
+  const first = given.trim();
+  const last = family.trim();
+  if (namePartsTooLong(first, last)) return null;
+  return { first_name: first, last_name: last };
+}
 
 /**
  * The name sign-in stores, cut to the length a member may give their own
@@ -146,7 +173,12 @@ export class AuthService {
     const displayName = displayNameForSync(syncedEmail, metadata);
     const existing = await this.userRepo.findBySupabaseAuthId(supabaseAuthId);
     if (existing) {
-      const patch: { email?: string; display_name?: string } = {};
+      const patch: {
+        email?: string;
+        display_name?: string;
+        first_name?: string;
+        last_name?: string;
+      } = {};
       if (shouldAdoptSyncedEmail(existing.email, syncedEmail)) {
         patch.email = syncedEmail;
       }
@@ -154,6 +186,7 @@ export class AuthService {
       // name — skip the fill rather than 500 on `.trim()`.
       if (shouldFillDisplayName(existing.display_name, metadata)) {
         patch.display_name = displayName;
+        Object.assign(patch, namePartsFromMetadata(metadata));
       }
       if (Object.keys(patch).length > 0) {
         await this.userRepo.update(existing.id, patch);
@@ -166,6 +199,7 @@ export class AuthService {
         supabase_auth_id: supabaseAuthId,
         email: syncedEmail,
         display_name: displayName,
+        ...namePartsFromMetadata(metadata),
       });
       return { id: user.id };
     } catch (error) {

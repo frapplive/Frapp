@@ -1,4 +1,10 @@
-import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  Fragment,
+  useCallback,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   channelPreviewLine,
@@ -30,6 +36,7 @@ import {
   useReopenConversation,
   useSidebarPreferences,
   useViewerUserId,
+  useSidebarThreads,
 } from "@repo/hooks";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import {
@@ -58,6 +65,7 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { useChannelRowMenus } from "./channel-row-menu";
 import { useConversationActions } from "./conversation-menu";
 import { ReadCheck } from "./read-check";
+import { ThreadRows } from "./thread-rows";
 import { useSwipeToLast } from "./swipe-to-last";
 import { UnreadDot } from "./unread-marks";
 
@@ -245,6 +253,7 @@ export function MessagesList({
   const names = useMemberDisplayNames();
   const unread = useChannelUnreadCounts();
   const [search, setSearch] = useState("");
+  const threadsByChannel = useSidebarThreads();
   const [hiddenFolded, setHiddenFolded] = useState(true);
   const searching = search.trim().length > 0;
   const matching = searching
@@ -287,28 +296,38 @@ export function MessagesList({
       channel.type === "DM" ? otherMemberId(channel, viewerId) : null;
     const channelCounts = kept ? undefined : counts?.get(channel.id);
     return (
-      <ConversationRow
-        key={channel.id}
-        title={titleOf(channel)}
-        face={{
-          src: other ? names.avatarFor(other) : null,
-          tint: other ? names.avatarTintFor(other) : null,
-        }}
-        line={kept ? null : previewOf(channel)}
-        status={
-          kept
-            ? null
-            : conversationReadStatus(latestById.get(channel.id), viewerId)
-        }
-        unread={
-          channelCounts && channelCounts.unreadCount > 0
-            ? unreadAnnouncement(channelCounts, true)
-            : null
-        }
-        onOpen={() => (kept ? reopen(channel) : onOpen(channel.id))}
-        menu={kept ? undefined : menus.entriesFor(channel)}
-        spoken={returnTo}
-      />
+      <Fragment key={channel.id}>
+        <ConversationRow
+          title={titleOf(channel)}
+          face={{
+            src: other ? names.avatarFor(other) : null,
+            tint: other ? names.avatarTintFor(other) : null,
+          }}
+          line={kept ? null : previewOf(channel)}
+          status={
+            kept
+              ? null
+              : conversationReadStatus(latestById.get(channel.id), viewerId)
+          }
+          unread={
+            channelCounts && channelCounts.unreadCount > 0
+              ? unreadAnnouncement(channelCounts, true)
+              : null
+          }
+          onOpen={() => (kept ? reopen(channel) : onOpen(channel.id))}
+          menu={kept ? undefined : menus.entriesFor(channel)}
+          spoken={returnTo}
+        />
+        {/* A group's active threads sit under it, as a channel's do on chat
+          home (#5300); a search lists conversations only. */}
+        {kept || searching ? null : (
+          <ThreadRows
+            threads={threadsByChannel.get(channel.id)}
+            channelLabel={titleOf(channel)}
+            lead="face"
+          />
+        )}
+      </Fragment>
     );
   };
 

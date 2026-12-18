@@ -120,8 +120,15 @@ export async function signInWithNativeApple(
   const fullName = formatAppleFullName(credential.fullName);
   if (fullName) {
     try {
+      // The two parts as Apple sent them, beside the joined name: the API
+      // stores them as the member's first and last name (#8209), so a
+      // two-word last name ("Van Buren") isn't split on its last word.
       const { error: metaError } = await supabase.auth.updateUser({
-        data: { full_name: fullName },
+        data: {
+          full_name: fullName,
+          given_name: credential.fullName?.givenName?.trim() || null,
+          family_name: credential.fullName?.familyName?.trim() || null,
+        },
       });
       if (metaError) {
         console.warn(

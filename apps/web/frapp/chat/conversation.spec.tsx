@@ -61,7 +61,6 @@ import {
   SLASH_WORDS,
   MESSAGE_MENU_WORDS,
   minutesWebHref,
-  MORE_PANE_WORDS,
   MUTE_FOR_A_WHILE_LABEL,
   SIDE_PANE_WORDS,
   moreLabel,
@@ -384,9 +383,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     askWire.setTarget = input.setTarget;
     return { askPost: askWire.askPost, cancel: askWire.cancel };
   },
-  useBookmarkedMessageIds: () => new Set<string>(),
-  useBookmarkMessage: () => ({ mutate: vi.fn() }),
-  useUnbookmarkMessage: () => ({ mutate: vi.fn() }),
   useSetMessageReminder: () => ({ mutate: vi.fn() }),
   useChannelMembers: () => ({ data: [{ user_id: "u1" }, { user_id: "u2" }] }),
   useMemberDisplayNames: () => ({
@@ -681,10 +677,8 @@ vi.mock("./details-pane", () => ({
     );
   },
 }));
-// The lists from More have their own spec (`more-panes.spec.tsx`).
-vi.mock("./more-panes", () => ({
-  SavedPane: () => <div data-testid="pane">saved</div>,
-  ThreadsPane: () => <div data-testid="pane">threads</div>,
+// A channel's Links has its own spec (`links-pane.spec.tsx`).
+vi.mock("./links-pane", () => ({
   LinksPane: ({ channelId }: { channelId: string }) => (
     <div data-testid="pane">links {channelId}</div>
   ),
@@ -1058,40 +1052,27 @@ describe("a pane the sidebar asks for (#7833, #7899)", () => {
     pane: kind,
   }: {
     channelId: string;
-    pane: "details" | "pinned" | "saved" | "threads";
+    pane: "details" | "pinned";
   }) {
     const { askPane } = useOpenChannel();
     return (
       <button type="button" onClick={() => askPane(channelId, kind)}>
         ask {kind}
+        {channelId === "elsewhere" ? " elsewhere" : ""}
       </button>
     );
   }
-
-  it("opens the member's Saved and Threads beside the conversation on screen", async () => {
-    render(
-      <OpenChannelProvider>
-        <Ask channelId="d1" pane="saved" />
-        <Ask channelId="d1" pane="threads" />
-        <Conversation channel={DIRECT} />
-      </OpenChannelProvider>,
-    );
-    await press("ask saved");
-    expect(pane()).toContain("saved");
-    await press("ask threads");
-    expect(pane()).toContain("threads");
-  });
 
   it("opens a channel's details and pinned messages, and leaves another conversation alone", async () => {
     render(
       <OpenChannelProvider>
         <Ask channelId="c1" pane="details" />
         <Ask channelId="c1" pane="pinned" />
-        <Ask channelId="elsewhere" pane="saved" />
+        <Ask channelId="elsewhere" pane="pinned" />
         <Conversation channel={CHANNEL} />
       </OpenChannelProvider>,
     );
-    await press("ask saved");
+    await press("ask pinned elsewhere");
     expect(pane()).toBe("members");
     await press("ask details");
     expect(pane()).toContain("details");
@@ -1377,13 +1358,6 @@ describe("a direct conversation's three dots (R15Messages)", () => {
     expect(page.toast).toHaveBeenLastCalledWith({
       line: HIDE_CONVERSATION_FAILED_TITLE,
     });
-  });
-
-  it("has no Saved or Threads: they are the member's, in the rail (#7899)", async () => {
-    render(<Conversation channel={DIRECT} />);
-    const shown = menuEntries(await open());
-    expect(shown).not.toContain(MORE_PANE_WORDS.saved);
-    expect(shown).not.toContain(MORE_PANE_WORDS.threads);
   });
 
   it("hides a one-to-one, which has no people row and can't be left", async () => {

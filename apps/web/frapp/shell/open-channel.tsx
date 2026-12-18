@@ -31,13 +31,20 @@ import { CHAT_PATH, PLACE_PATHS } from "./pages";
 type OpenChannel = {
   /** The conversation the chat page shows, `null` off chat. */
   channelId: string | null;
-  /** The chat page says what it shows, and `null` as it leaves. */
-  show: (channelId: string | null) => void;
+  /**
+   * The thread open beside it (`?thread=`), `null` with none: the rail
+   * lights that thread's row under its channel, as Discord's does.
+   */
+  threadId: string | null;
+  /**
+   * The chat page says what it shows, and `null` as it leaves: the
+   * conversation, and the thread its address names, if any.
+   */
+  show: (channelId: string | null, threadId?: string | null) => void;
   /**
    * A pane the sidebar asked a conversation to open (its right click's
-   * Channel details, Edit channel or Pinned messages, #7833, #7899; the
-   * rail's Saved and Threads, #7899), until that conversation opens it and
-   * says so with `paneOpened`.
+   * Channel details, Edit channel or Pinned messages, #7833, #7899), until
+   * that conversation opens it and says so with `paneOpened`.
    */
   paneAsked: PaneAsk | null;
   askPane: (channelId: string, pane: AskablePane) => void;
@@ -47,11 +54,12 @@ type OpenChannel = {
 };
 
 /** The panes the sidebar can ask a conversation to open. */
-export type AskablePane = "details" | "pinned" | "saved" | "threads";
+export type AskablePane = "details" | "pinned";
 export type PaneAsk = { channelId: string; pane: AskablePane };
 
 const OpenChannelContext = createContext<OpenChannel>({
   channelId: null,
+  threadId: null,
   show: () => undefined,
   paneAsked: null,
   askPane: () => undefined,
@@ -60,12 +68,26 @@ const OpenChannelContext = createContext<OpenChannel>({
 });
 
 export function OpenChannelProvider({ children }: { children: ReactNode }) {
-  const [channelId, setChannelId] = useState<string | null>(null);
+  const [shown, setShown] = useState<{
+    channelId: string | null;
+    threadId: string | null;
+  }>({ channelId: null, threadId: null });
   const [paneAsked, setPaneAsked] = useState<PaneAsk | null>(null);
+  const show = useCallback(
+    (channelId: string | null, threadId: string | null = null) =>
+      setShown((was) =>
+        was.channelId === channelId && was.threadId === threadId
+          ? was
+          : { channelId, threadId: channelId ? threadId : null },
+      ),
+    [],
+  );
+  const { channelId, threadId } = shown;
   const value = useMemo(
     () => ({
       channelId,
-      show: setChannelId,
+      threadId,
+      show,
       paneAsked,
       askPane: (id: string, pane: AskablePane) =>
         setPaneAsked({ channelId: id, pane }),
@@ -73,7 +95,7 @@ export function OpenChannelProvider({ children }: { children: ReactNode }) {
         setPaneAsked({ channelId: id, pane: "details" }),
       paneOpened: () => setPaneAsked(null),
     }),
-    [channelId, paneAsked],
+    [channelId, threadId, show, paneAsked],
   );
   return <OpenChannelContext value={value}>{children}</OpenChannelContext>;
 }

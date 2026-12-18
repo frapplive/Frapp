@@ -284,9 +284,6 @@ export function newCountLabel(count: number): string {
  * shell reads the ones it also says (#6671).
  */
 
-/** The line a page shows until its stage of the cutover builds it. */
-export const PLACEHOLDER_LINE = "Not built yet.";
-
 /** The gate in front of every page, when a read it depends on fails. */
 export const APP_GATE_WORDS = {
   failedLabel: "Frapp",

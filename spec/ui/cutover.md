@@ -587,9 +587,12 @@ open too, #7590), 3E5 Frapp Intelligence
 (`/x/ask`, #7366), which the plus's ask line and Search's "Ask about…" push, and 3G7, 3G8 and 3G10
 Recruitment (`/x/recruitment`, #7500, the chapter's word for it, with the chair's one-stage board), a
 prospect pushed over it (`/x/prospect?prospect=<id>`, #7501) and its sign-up codes at the table
-(`/x/recruitment-signups`, #7502, from the list's More); every other page (the other places behind the
-chapter's page, and whatever else a tile of the plus starts) is a placeholder with a
-way back that says "Not built yet." What's new is its own screen (`/x/whats-new`,
+(`/x/recruitment-signups`, #7502, from the list's More); every other page was a placeholder with a
+way back that said "Not built yet." _(Corrected 2026-12-18,
+[#8191](https://github.com/frapplive/Frapp/issues/8191): the last placeholders were three plus
+tiles. Invite now opens the Directory's Invite sheet (`/directory?new=1`), Upload Resources'
+Upload, and New minutes its own pick of a meeting (`/minutes-new`, web's New minutes pane as a
+pushed screen); the placeholder route `/new` and its screen are deleted.)_ What's new is its own screen (`/x/whats-new`,
 `frapp/shell/whats-new-screen.tsx`, 3H #7693): every change under its day, with a search. A path
 under `/x` that no screen answers draws the new tree's not-found screen (`/x/[...missing]`, one line
 and Go to Chat), a screen that throws draws the new tree's error card

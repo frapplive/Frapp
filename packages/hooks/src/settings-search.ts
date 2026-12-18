@@ -741,25 +741,6 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
       chapterOnly: true,
     },
   },
-  {
-    id: "member-names",
-    label: "Members can change their own name",
-    area: "chapter",
-    section: "Chapter",
-    home: { page: "members" },
-    keywords: [
-      "name",
-      "names",
-      "rename",
-      "display name",
-      "nickname",
-      "impersonate",
-      "lock names",
-    ],
-    requires: CONFIG,
-    web: { page: "org", anchor: "settings-member-names" },
-    phone: { screen: "/chapter-settings", anchor: "member-names" },
-  },
 
   // ---- Semester, Privacy, AI, Plan and billing --------------------------
   {

@@ -16,6 +16,8 @@ import {
   assertManifestDestination,
   assertSafeObjectPath,
   assertStorageBackupTarget,
+  assertStorageMoveTarget,
+  countByBucket,
   environmentForStoragePrefix,
   LIST_PAGE_SIZE,
   backupKey,
@@ -33,7 +35,9 @@ import {
   MAX_TRANSFER_FAILURES,
   objectId,
   mirrorDestination,
+  moveShortfall,
   parseObjectPage,
+  planMove,
   parseOffsiteListing,
   planSync,
   projectRefFromSupabaseUrl,
@@ -1268,11 +1272,11 @@ function e2eSandbox() {
   writeFileSync(join(bin, "aws"), `#!/bin/sh\nexec "${process.execPath}" "${join(FIXTURES, "fake-aws.mjs")}" "$@"\n`);
   chmodSync(join(bin, "aws"), 0o755);
   const storageFile = join(dir, "storage.json");
-  const run = (mode, storage, env = {}) => {
+  const run = (mode, storage, env = {}, args = ["--prefix", "storage"]) => {
     writeFileSync(storageFile, JSON.stringify(storage));
     const res = spawnSync(
       process.execPath,
-      ["--import", join(FIXTURES, "fake-storage.mjs"), "scripts/storage-backup-run.mjs", mode, "--prefix", "storage"],
+      ["--import", join(FIXTURES, "fake-storage.mjs"), "scripts/storage-backup-run.mjs", mode, ...args],
       {
         encoding: "utf8",
         env: {
@@ -1903,4 +1907,198 @@ test("e2e (#3099): a rehearsal refuses to go on while its backup is catching up"
   assert.equal(res.status, 1, res.out);
   assert.match(res.out, /The mirror is catching up; run this once it has caught up/);
   assert.doesNotMatch(res.out, /Nothing in the manifest matches/);
+});
+
+// -- The chapter move: staging's mirror into another Storage (#7334) ----------
+
+const LOCAL_URL = "http://127.0.0.1:54321";
+const PRODUCTION_URL = "https://unttyvyfezddlyafcydh.supabase.co";
+const STAGING_URL = "https://hnoyzpidbmizhbqaiity.supabase.co";
+
+test("a move reads staging's mirror only, and writes to a local stack or, with the override, production", () => {
+  assert.deepEqual(assertStorageMoveTarget({ supabaseUrl: LOCAL_URL, fromPrefix: "storage" }), {
+    environment: "local",
+    projectRef: null,
+    source: "staging",
+  });
+  assert.throws(
+    () => assertStorageMoveTarget({ supabaseUrl: LOCAL_URL, fromPrefix: "storage-production" }),
+    /reads staging's mirror .* 'storage-production' is production's/,
+  );
+  assert.throws(() => assertStorageMoveTarget({ supabaseUrl: LOCAL_URL, fromPrefix: "elsewhere" }), /no environment's/);
+  assert.throws(() => assertStorageMoveTarget({ supabaseUrl: LOCAL_URL, fromPrefix: null }), /no environment's/);
+  assert.throws(() => assertStorageMoveTarget({ supabaseUrl: STAGING_URL, fromPrefix: "storage" }), /is `restore`, not `move`/);
+  assert.throws(
+    () => assertStorageMoveTarget({ supabaseUrl: PRODUCTION_URL, fromPrefix: "storage", allowProduction: false }),
+    /STORAGE_MOVE_ALLOW_PRODUCTION=true/,
+  );
+  assert.deepEqual(assertStorageMoveTarget({ supabaseUrl: PRODUCTION_URL, fromPrefix: "storage", allowProduction: true }), {
+    environment: "production",
+    projectRef: "unttyvyfezddlyafcydh",
+    source: "staging",
+  });
+  assert.throws(
+    () => assertStorageMoveTarget({ supabaseUrl: "https://abcdefghijklmnopqrst.supabase.co", fromPrefix: "storage", allowProduction: true }),
+    /neither a local stack nor production/,
+  );
+  assert.throws(() => assertStorageMoveTarget({ supabaseUrl: undefined, fromPrefix: "storage" }), /missing or not a URL/);
+});
+
+test("planMove leaves deleted files deleted, reports lost ones, and skips what the target already holds", () => {
+  const manifest = {
+    objects: [
+      obj("documents", "b.pdf", { size: 20 }),
+      obj("documents", "a.pdf", { size: 10 }),
+      obj("documents", "gone.pdf", { deleted_at: "2026-11-01T00:00:00Z" }),
+      obj("documents", "lost.pdf", { lost_offsite_at: "2026-11-02T00:00:00Z" }),
+      obj("profiles", "p.png", { size: 30 }),
+      obj(REHEARSAL_BUCKET, `${REHEARSAL_PREFIX}/canary.txt`),
+    ],
+  };
+  const fresh = planMove({ manifest });
+  assert.deepEqual(fresh.copy.map((o) => `${o.bucket}/${o.path}`), ["documents/a.pdf", "documents/b.pdf", "profiles/p.png"]);
+  assert.deepEqual(fresh.lost.map((o) => o.path), ["lost.pdf"]);
+  assert.deepEqual(fresh.already, []);
+  assert.deepEqual(fresh.buckets, ["documents", "profiles"]);
+
+  // Run again after stopping half way: one is there, one is there at another
+  // size (a cut-off upload), one is missing.
+  const resumed = planMove({
+    manifest,
+    present: [obj("documents", "a.pdf", { size: 10 }), obj("documents", "b.pdf", { size: 3 })],
+  });
+  assert.deepEqual(resumed.already.map((o) => o.path), ["a.pdf"]);
+  assert.deepEqual(resumed.copy.map((o) => o.path), ["b.pdf", "p.png"]);
+
+  // Copied ahead of move day, then replaced on the source by a file of the
+  // same size: only the etag tells them apart.
+  const ahead = [obj("documents", "a.pdf", { size: 10, etag: "old" })];
+  const replaced = { objects: [obj("documents", "a.pdf", { size: 10, etag: "new" })] };
+  assert.equal(planMove({ manifest: replaced, present: ahead }).copy.length, 1);
+  assert.equal(planMove({ manifest: { objects: ahead }, present: ahead }).already.length, 1);
+  // An etag that cannot be compared copies again rather than assume.
+  assert.equal(planMove({ manifest: { objects: [obj("documents", "a.pdf", { size: 10, etag: null })] }, present: ahead }).copy.length, 1);
+  assert.equal(planMove({ manifest: replaced, present: [obj("documents", "a.pdf", { size: 10, etag: null })] }).copy.length, 1);
+
+  // A file the target holds that the mirror never had is nobody's to touch.
+  assert.deepEqual(planMove({ manifest, present: [obj("documents", "theirs.pdf")] }).copy.length, 3);
+  assert.deepEqual(planMove({ manifest: null }), { copy: [], already: [], lost: [], buckets: [] });
+});
+
+test("planMove's sample is the first N files of each bucket by path, and a lost file never fills a slot", () => {
+  const manifest = {
+    objects: [
+      obj("documents", "c.pdf"),
+      obj("documents", "a.pdf", { lost_offsite_at: "2026-11-02T00:00:00Z" }),
+      obj("documents", "b.pdf"),
+      obj("profiles", "z.png"),
+      obj("profiles", "y.png"),
+    ],
+  };
+  const plan = planMove({ manifest, samplePerBucket: 1 });
+  assert.deepEqual(plan.copy.map((o) => `${o.bucket}/${o.path}`), ["documents/b.pdf", "profiles/y.png"]);
+  assert.deepEqual(plan.lost.map((o) => o.path), ["a.pdf"]);
+});
+
+test("moveShortfall names what is absent or at another size, and countByBucket never names a file", () => {
+  const wanted = [obj("documents", "a.pdf", { size: 10 }), obj("documents", "b.pdf", { size: 20 }), obj("profiles", "p.png", { size: 30 })];
+  const short = moveShortfall({ wanted, present: [obj("documents", "a.pdf", { size: 10 }), obj("documents", "b.pdf", { size: 19 })] });
+  assert.deepEqual(short.map((o) => o.path), ["b.pdf", "p.png"]);
+  assert.deepEqual(moveShortfall({ wanted, present: wanted }), []);
+  assert.deepEqual(countByBucket(short), ["documents: 1", "profiles: 1"]);
+  assert.deepEqual(countByBucket([]), []);
+});
+
+const MOVE = ["--from-prefix", "storage"];
+const moveEnv = { SUPABASE_URL: LOCAL_URL };
+const EMPTY_TARGET = { documents: {}, profiles: {} };
+
+test("e2e: a move copies the mirror into an empty target, names no file, and a second run copies nothing", (t) => {
+  const box = e2eSandbox();
+  t.after(box.cleanup);
+  assert.equal(box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true" }).status, 0);
+
+  const dry = box.run("move", EMPTY_TARGET, moveEnv, [...MOVE, "--dry-run"]);
+  assert.equal(dry.status, 0, dry.out);
+  assert.match(dry.out, /To copy \(0\.0 MB\): 2 file\(s\)\n {2}documents: 2/);
+  assert.deepEqual(box.storage(), EMPTY_TARGET, "a dry run writes nothing");
+
+  const moved = box.run("move", EMPTY_TARGET, moveEnv, MOVE);
+  assert.equal(moved.status, 0, moved.out);
+  assert.match(moved.out, /Move: staging's mirror into local\./);
+  assert.match(moved.out, /Copied: 2 file\(s\)/);
+  assert.match(moved.out, /Done: the target holds all 2 file\(s\)/);
+  assert.doesNotMatch(moved.out, /a\.txt|b\.txt|chapter-1/, "a move's log never names a file or a folder");
+  assert.deepEqual(box.storage(), { documents: TWO.documents, profiles: {} });
+
+  const again = box.run("move", box.storage(), moveEnv, MOVE);
+  assert.equal(again.status, 0, again.out);
+  assert.match(again.out, /To copy \(0\.0 MB\): 0 file\(s\)/);
+  assert.match(again.out, /Already in the target, same size and etag: 2 file\(s\)/);
+});
+
+test("e2e: a move leaves a deleted file deleted, replaces a cut-off copy, and keeps the target's own files", (t) => {
+  const box = e2eSandbox();
+  t.after(box.cleanup);
+  assert.equal(box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true" }).status, 0);
+  // b.txt is deleted on staging: the next backup tombstones it in the manifest.
+  const afterDelete = { documents: { "chapter-1/a.txt": "hello" }, profiles: {} };
+  assert.equal(box.run("backup", afterDelete, { STORAGE_BACKUP_ALLOW_MASS_DELETE: "true" }).status, 0);
+
+  const target = { documents: { "chapter-1/a.txt": "he", "theirs.txt": "kept" }, profiles: {} };
+  const moved = box.run("move", target, moveEnv, MOVE);
+  assert.equal(moved.status, 0, moved.out);
+  assert.match(moved.out, /To copy \(0\.0 MB\): 1 file\(s\)/);
+  assert.deepEqual(box.storage(), { documents: { "chapter-1/a.txt": "hello", "theirs.txt": "kept" }, profiles: {} });
+});
+
+test("e2e: a sampled move copies the first file of each bucket only", (t) => {
+  const box = e2eSandbox();
+  t.after(box.cleanup);
+  assert.equal(box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true" }).status, 0);
+  const moved = box.run("move", EMPTY_TARGET, moveEnv, [...MOVE, "--sample", "1"]);
+  assert.equal(moved.status, 0, moved.out);
+  assert.match(moved.out, /Sample: the first 1 file\(s\) of each bucket/);
+  assert.deepEqual(box.storage(), { documents: { "b.txt": "world" }, profiles: {} });
+});
+
+test("e2e: a move fails, without naming the file, when the mirror lacks one or the target lacks a bucket", (t) => {
+  const box = e2eSandbox();
+  t.after(box.cleanup);
+  assert.equal(box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true" }).status, 0);
+
+  const noBucket = box.run("move", { profiles: {} }, moveEnv, MOVE);
+  assert.equal(noBucket.status, 1, noBucket.out);
+  assert.match(noBucket.out, /The target has no bucket named documents/);
+  assert.deepEqual(box.storage(), { profiles: {} }, "nothing written before the buckets are checked");
+
+  unlinkSync(box.offsite("storage/documents/chapter-1/a.txt"));
+  const partial = box.run("move", EMPTY_TARGET, moveEnv, MOVE);
+  assert.equal(partial.status, 1, partial.out);
+  assert.match(partial.out, /The move is not complete/);
+  assert.match(partial.out, /1 copy\(ies\) failed/);
+  assert.match(partial.out, /1 file\(s\) are not in the target at the mirror's size:\n {2}documents: 1/);
+  assert.doesNotMatch(partial.out, /a\.txt|chapter-1/);
+  assert.deepEqual(box.storage(), { documents: { "b.txt": "world" }, profiles: {} }, "the rest still moved");
+});
+
+test("e2e: a move is refused into staging, into production without the override, and from any other mirror", (t) => {
+  const box = e2eSandbox();
+  t.after(box.cleanup);
+  assert.equal(box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true" }).status, 0);
+  for (const [env, args, expected] of [
+    [{}, MOVE, /is `restore`, not `move`/],
+    [{ SUPABASE_URL: PRODUCTION_URL }, MOVE, /STORAGE_MOVE_ALLOW_PRODUCTION=true/],
+    [moveEnv, ["--from-prefix", "storage-production"], /reads staging's mirror/],
+    [moveEnv, [], /reads staging's mirror/],
+    [moveEnv, [...MOVE, "--bucket", "documents"], /copies every bucket in the mirror/],
+  ]) {
+    const res = box.run("move", EMPTY_TARGET, env, args);
+    assert.equal(res.status, 1, res.out);
+    assert.match(res.out, expected);
+    assert.deepEqual(box.storage(), EMPTY_TARGET);
+  }
+  const stray = box.run("verify", TWO, {}, ["--prefix", "storage", "--sample", "2"]);
+  assert.equal(stray.status, 1, stray.out);
+  assert.match(stray.out, /belong to `move` only/);
 });

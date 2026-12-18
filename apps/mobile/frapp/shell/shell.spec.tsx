@@ -18,8 +18,17 @@ const state = vi.hoisted(() => ({
   notifications: [] as { read_at?: string | null }[],
   selectChapter: vi.fn<(id: string) => Promise<boolean>>(async () => true),
   savedActions: null as string[] | null,
+  /** The server has AI and the chapter has it on (`useMayAsk`'s other half). */
+  aiOn: true,
   leave: vi.fn(),
   toast: vi.fn(),
+}));
+
+// Who has Frapp Intelligence is the Ask page's own answer (its spec): here
+// the role's grant and whether the chapter has AI at all.
+vi.mock("@/frapp/ask/ask-access", () => ({
+  useMayAsk: () =>
+    state.aiOn && state.permissions.includes("ai:use") ? "yes" : "no",
 }));
 
 // The channel-Ask bridge the shell holds has its own spec (#7370).
@@ -130,10 +139,8 @@ vi.mock("@/frapp/chat/swipe-to-last", () => ({
 import {
   NEW_ACTION_LABELS,
   NEW_ACTION_ORDER,
-  PLACEHOLDER_LINE,
   PLUS_SHEET_WORDS,
   SHELL_PLACES,
-  SHELL_WORDS,
   SWITCH_CHAPTER_FAILED,
 } from "@repo/validation";
 import { ChapterPage, chapterPageHasRows } from "@/frapp/shell/chapter-page";
@@ -148,10 +155,8 @@ import {
   TAB_KEYS,
   TABS,
   isTabPath,
-  newThingTitle,
   notificationPath,
 } from "@/frapp/shell/places";
-import { PlaceholderScreen } from "@/frapp/shell/placeholder-screen";
 import { ShellTabBar } from "@/frapp/shell/tab-bar";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -255,15 +260,6 @@ describe("the phone shell's table of where things open", () => {
     expect(notificationPath(null, all)).toBeNull();
   });
 
-  it("names a plus tile's page for the tile, and only for a tile", () => {
-    expect(newThingTitle("newEvent")).toBe(NEW_ACTION_LABELS.newEvent);
-    expect(newThingTitle(undefined)).toBe(SHELL_WORDS.new);
-    expect(newThingTitle("nothing-like-this")).toBe(SHELL_WORDS.new);
-    // A key every object inherits is not a tile.
-    expect(newThingTitle("constructor")).toBe(SHELL_WORDS.new);
-    expect(newThingTitle("toString")).toBe(SHELL_WORDS.new);
-  });
-
   it("draws a symbol for every action the plus can hold", () => {
     expect(Object.keys(NEW_ACTION_SYMBOLS).sort()).toEqual(
       [...NEW_ACTION_ORDER].sort(),
@@ -315,6 +311,7 @@ describe("the phone's shell", () => {
     state.memberships = [membership("c1", "Northfield")];
     state.notifications = [];
     state.savedActions = null;
+    state.aiOn = true;
     state.selectChapter = vi.fn(async () => true);
   });
   afterEach(() => {
@@ -433,6 +430,15 @@ describe("the phone's shell", () => {
       expect(labels("button")).not.toContain(PLUS_SHEET_WORDS.ask);
     });
 
+    it("draws no ask line where the chapter has no Frapp Intelligence", async () => {
+      // A president's role holds ai:use, but the server or the chapter has
+      // AI off: the line would open a page with no field (#8191).
+      state.aiOn = false;
+      await bar();
+      await press("New");
+      expect(labels("button")).not.toContain(PLUS_SHEET_WORDS.ask);
+    });
+
     it("draws no ask line in a council's space, whatever its grants", async () => {
       state.chapter = { ...state.chapter, kind: "council" };
       await bar();
@@ -454,6 +460,24 @@ describe("the phone's shell", () => {
       await press("New");
       await press("New event");
       expect(vi.mocked(router.push).mock.calls).toEqual([["/event-new"]]);
+    });
+
+    it("opens Invite, New minutes and Upload on their own screens (#8191)", async () => {
+      state.savedActions = ["invite", "newMinutes", "upload"];
+      const opened: string[] = [];
+      for (const label of ["Invite", "New minutes", "Upload"]) {
+        vi.mocked(router.push).mockClear();
+        act(() => tree?.unmount());
+        await bar();
+        await press("New");
+        await press(label);
+        opened.push(...vi.mocked(router.push).mock.calls.map(([path]) => String(path)));
+      }
+      expect(opened).toEqual([
+        "/directory?new=1",
+        SHELL_PATHS.minutesNew,
+        SHELL_PATHS.resourceUpload,
+      ]);
     });
 
     it("opens New message from its Message tile (#6989)", async () => {
@@ -646,11 +670,4 @@ describe("the phone's shell", () => {
     });
   });
 
-  describe("a page its stage hasn't built", () => {
-    it("draws a way back on a pushed page", async () => {
-      await draw(<PlaceholderScreen title="Directory" />);
-      expect(labels("button")).toEqual(["Back"]);
-      expect(screenText(tree!)).toContain(PLACEHOLDER_LINE);
-    });
-  });
 });

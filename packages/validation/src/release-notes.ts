@@ -134,6 +134,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Suggested tasks from minutes can now be made into an event, with a Task / Event switch on each card.",
       "A name in chat now opens a profile card right beside it, with their roles shown in their colors.",
       "Photos waiting to send in chat now sit inside the message box, grey with a ring until they finish uploading.",
+      "The Directory now has separate lists for actives, new members and everyone else, sorted A to Z by last name.",
+      "Replies in chat show a line to the message they answer, with its author's face; tap it to jump there.",
     ],
     web: [
       "On a narrow window, the Directory's search keeps its own line, with sort and Filter under it.",

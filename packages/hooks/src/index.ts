@@ -287,6 +287,7 @@ export * from "./use-welcome-back";
 export * from "./use-who-can";
 export * from "./welcome-back";
 export * from "./whats-new-seen";
+export * from "./your-room-name";
 // The house of rooms and the bid's house moved to @repo/validation so the
 // API's bid email draws the same house (#6566); still exported from here.
 export * from "@repo/validation/bid-house";

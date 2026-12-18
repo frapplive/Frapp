@@ -35,8 +35,6 @@ export const MESSAGE_MENU_WORDS = {
    */
   savePhotos: (count: number, place: string) =>
     count === 1 ? `Save to ${place}` : `Save ${count} photos to ${place}`,
-  save: "Save",
-  saved: "Remove from saved",
   pin: "Pin to the channel",
   unpin: "Unpin",
   markUnread: "Mark unread from here",
@@ -370,6 +368,8 @@ export const CHANNEL_LIST_WORDS = {
   failed: "The channels didn't load",
   loading: "Loading the channels",
   none: "No channels yet.",
+  /** The group of a conversation's thread rows under it (#5277), spoken. */
+  threadsIn: (conversation: string) => `Threads in ${conversation}`,
 } as const;
 
 /**
@@ -679,30 +679,10 @@ export const CONVERSATION_MENU_WORDS = {
 } as const;
 
 /**
- * The member's own lists beside a conversation, from its More (#7590 part
- * 5): Saved, every message they saved across the chapter (#462); Threads,
- * every thread they started, replied in or were mentioned in (#4960); and a
- * channel's Links, its sign-up links (#5779). Today's chat keeps them in the
- * channel's menu with these words.
+ * A channel's Links, its sign-up links (#5779), opened from its details
+ * (#7590 part 5).
  */
-export const MORE_PANE_WORDS = {
-  /** The details' group that opens them, for a screen reader. */
-  lists: "Your lists",
-  saved: "Saved",
-  savedLoading: "Loading your saved messages",
-  savedFailed: "Your saved messages didn't load",
-  noSaved:
-    "Nothing saved yet. Save a message to keep it here. Only you can see what you save.",
-  /** A saved message in a channel the member can no longer read. */
-  unavailable: "Unavailable",
-  removeSaved: "Remove from Saved",
-  threads: "Threads",
-  threadsLoading: "Loading your threads",
-  threadsFailed: "Couldn't load your threads.",
-  noThreads:
-    "No threads yet. Threads you start, reply in or are mentioned in show up here.",
-  replies: (count: number) => (count === 1 ? "1 reply" : `${count} replies`),
-  newReplies: (count: number) => `${count} new`,
+export const LINKS_PANE_WORDS = {
   links: "Links",
   linksLoading: "Loading the links",
   linksFailed: "Couldn't load links. Try again in a moment.",

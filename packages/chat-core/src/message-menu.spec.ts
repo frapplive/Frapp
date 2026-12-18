@@ -25,7 +25,6 @@ const NONE: MessageMenuRowsInput = {
     canDelete: false,
   },
   canCopyText: false,
-  saved: false,
   canPin: false,
   pinned: false,
   canMarkUnread: false,
@@ -41,7 +40,6 @@ const everything = (own: boolean): MessageMenuRowsInput => ({
   own,
   actions: { canEdit: true, canReply: true, canReport: !own, canDelete: true },
   canCopyText: true,
-  saved: false,
   canPin: true,
   pinned: false,
   canMarkUnread: !own,
@@ -56,7 +54,7 @@ const everything = (own: boolean): MessageMenuRowsInput => ({
 describe("messageMenuRows", () => {
   it("orders someone else's message for a moderator", () => {
     expect(messageMenuRows(everything(false))).toEqual({
-      main: ["reply", "replyInThread", "copyText", "save"],
+      main: ["reply", "replyInThread", "copyText"],
       rare: [
         "closePoll",
         "pin",
@@ -90,7 +88,7 @@ describe("messageMenuRows", () => {
 
   it("puts Edit in Reply's place and Delete in Report's on your own", () => {
     expect(messageMenuRows(everything(true))).toEqual({
-      main: ["edit", "replyInThread", "copyText", "save"],
+      main: ["edit", "replyInThread", "copyText"],
       rare: ["closePoll", "pin", "remindMe", "forward", "copyLink"],
       last: ["delete"],
     });
@@ -100,13 +98,13 @@ describe("messageMenuRows", () => {
     expect(
       messageMenuRows({ ...everything(false), forwardIn: "main" }),
     ).toEqual({
-      main: ["reply", "replyInThread", "forward", "copyText", "save"],
+      main: ["reply", "replyInThread", "forward", "copyText"],
       rare: ["closePoll", "pin", "remindMe", "markUnread", "copyLink"],
       last: ["report", "delete"],
     });
     expect(
       messageMenuRows({ ...everything(true), forwardIn: "main" }).main,
-    ).toEqual(["edit", "replyInThread", "forward", "copyText", "save"]);
+    ).toEqual(["edit", "replyInThread", "forward", "copyText"]);
   });
 
   it("keeps Forward's place where no thread is offered, and lists it once", () => {
@@ -115,7 +113,7 @@ describe("messageMenuRows", () => {
       canThread: false,
       forwardIn: "main",
     });
-    expect(rows.main).toEqual(["reply", "forward", "copyText", "save"]);
+    expect(rows.main).toEqual(["reply", "forward", "copyText"]);
     expect(rows.rare).not.toContain("forward");
   });
 
@@ -130,27 +128,16 @@ describe("messageMenuRows", () => {
     }
   });
 
-  it("reads Saved and Pinned back as their undo", () => {
-    const rows = messageMenuRows({
-      ...NONE,
-      saved: true,
-      canPin: true,
-      pinned: true,
-    });
-    expect(rows.main).toEqual(["unsave"]);
+  it("reads Pinned back as its undo", () => {
+    const rows = messageMenuRows({ ...NONE, canPin: true, pinned: true });
     expect(rows.rare).toEqual(["unpin"]);
   });
 
-  it("offers only Save where nothing else is allowed", () => {
-    expect(messageMenuRows(NONE)).toEqual({
-      main: ["save"],
-      rare: [],
-      last: [],
-    });
+  it("offers nothing where nothing is allowed", () => {
+    expect(messageMenuRows(NONE)).toEqual({ main: [], rare: [], last: [] });
   });
 
   it("words every row from the shared words", () => {
-    expect(MESSAGE_MENU_ROW_LABELS.unsave).toBe(MESSAGE_MENU_WORDS.saved);
     expect(MESSAGE_MENU_ROW_LABELS.closePoll).toBe(CLOSE_POLL_LABEL);
     expect(MESSAGE_MENU_ROW_LABELS.replyInThread).toBe(
       MESSAGE_MENU_WORDS.replyInThread,
@@ -160,10 +147,9 @@ describe("messageMenuRows", () => {
   it("puts a photo message's Save or Download right after Copy text (#7567)", () => {
     expect(
       messageMenuRows({ ...everything(false), canSavePhotos: true }).main,
-    ).toEqual(["reply", "replyInThread", "copyText", "savePhotos", "save"]);
+    ).toEqual(["reply", "replyInThread", "copyText", "savePhotos"]);
     expect(messageMenuRows({ ...NONE, canSavePhotos: true }).main).toEqual([
       "savePhotos",
-      "save",
     ]);
     expect(messageMenuRows(everything(false)).main).not.toContain("savePhotos");
   });
@@ -194,7 +180,7 @@ describe("today's rows the new look keeps (#7590)", () => {
         canBlock: true,
       }),
     ).toEqual({
-      main: ["reply", "replyInThread", "copyText", "save"],
+      main: ["reply", "replyInThread", "copyText"],
       rare: [
         "closePoll",
         "flag",
@@ -226,7 +212,7 @@ describe("today's rows the new look keeps (#7590)", () => {
 
   it("draws none of them where nothing allows it", () => {
     const rows = messageMenuRows(NONE);
-    expect([...rows.main, ...rows.rare, ...rows.last]).toEqual(["save"]);
+    expect([...rows.main, ...rows.rare, ...rows.last]).toEqual([]);
   });
 
   it("words each row once for both apps", () => {
@@ -266,7 +252,6 @@ describe("messageMenuInputFor", () => {
     canPost: true,
     canManageChannel: false,
     blockState: blocks(),
-    saved: false,
     threads: true,
     forwardIn: "rare",
     ...over,
@@ -276,14 +261,13 @@ describe("messageMenuInputFor", () => {
     const { actions, copyText, rows } = messageMenuInputFor(
       normalizeRow(raw()),
       VIEWER,
-      context({ saved: true }),
+      context(),
     );
     expect(actions.canOpen).toBe(true);
     expect(copyText).toBe("hello");
     expect(rows).toMatchObject({
       own: false,
       canCopyText: true,
-      saved: true,
       canPin: false,
       pinned: false,
       canMarkUnread: true,

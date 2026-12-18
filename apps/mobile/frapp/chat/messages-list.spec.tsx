@@ -34,6 +34,8 @@ const state = vi.hoisted(() => ({
   // What each row's long press was built with (#7899).
   menuArgs: null as Record<string, unknown> | null,
   menuOmits: [] as { id: string; omit?: readonly string[] }[],
+  /** `GET /v1/threads`, for the rows under each group (#5300). */
+  threads: [] as unknown[],
 }));
 
 vi.mock("@/frapp/face-paint", () => ({
@@ -43,6 +45,21 @@ vi.mock("@/lib/chat/last-channel", () => ({
   readLastChannel: vi.fn(async () => state.stored),
 }));
 vi.mock("@repo/hooks", async () => {
+  // The threads as the shared rule picks them (#5277), one answer per list
+  // as TanStack Query keeps one.
+  const { sidebarThreadsByChannel } = await import("@repo/chat-core/threads");
+  let seen: {
+    threads: unknown[];
+    map: ReturnType<typeof sidebarThreadsByChannel>;
+  } | null = null;
+  const sidebarThreads = (threads: unknown[]) => {
+    if (seen?.threads !== threads)
+      seen = {
+        threads,
+        map: sidebarThreadsByChannel(threads as never, Date.now()),
+      };
+    return seen.map;
+  };
   const landing = await vi.importActual<
     typeof import("@repo/hooks/landing-channel")
   >("@repo/hooks/landing-channel");
@@ -92,6 +109,7 @@ vi.mock("@repo/hooks", async () => {
     useChannelLatestMessages: () => ({ data: state.latest }),
     useChannelUnreadCounts: () => ({ data: state.unread, isError: false }),
     useSidebarPreferences: () => ({ pinnedIds: state.pinnedIds }),
+    useSidebarThreads: () => sidebarThreads(state.threads),
     useReopenConversation: reopen.useReopenConversation,
   };
 });
@@ -153,6 +171,7 @@ import {
   channelPath,
   channelPinnedPath,
   SHELL_PATHS,
+  threadPath,
 } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -177,6 +196,7 @@ describe("the phone's Messages", () => {
   const onOpen = vi.fn();
   beforeEach(() => {
     vi.clearAllMocks();
+    state.threads = [];
     state.channels = [
       dm("old", "u1"),
       dm("new", "u2"),
@@ -404,6 +424,49 @@ describe("the phone's Messages", () => {
     await act(async () => field.props.onChangeText("ava"));
     expect(screenText(tree!)).toContain("Ava Stone");
     expect(screenText(tree!)).not.toContain("Jordan Ellis");
+  });
+
+  /** A conversation's threads under it, as Discord's sidebar (#5300, #8210). */
+  const thread = (unread: number) => ({
+    thread_root_id: "t1",
+    channel_id: "new",
+    unread_count: unread,
+    state: "following",
+    last_reply_at: new Date().toISOString(),
+    root: {
+      id: "t1",
+      channel_id: "new",
+      sender_id: "u2",
+      content: "who has the cooler",
+      kind: "text",
+      created_at: new Date().toISOString(),
+    },
+  });
+
+  it("lists a conversation's threads under it, and opens one over its conversation", async () => {
+    state.threads = [thread(1)];
+    await draw();
+    expect(rows()).toEqual([
+      "Ava Stone, Rides at six",
+      "Thread: who has the cooler, in Ava Stone, 1 new",
+      "Jordan Ellis, Read, See you there",
+    ]);
+    const router = vi.mocked(useRouter)();
+    await press("Thread: who has the cooler");
+    expect(vi.mocked(router.push).mock.calls).toEqual([
+      [channelPath("new")],
+      [threadPath("new", "t1")],
+    ]);
+  });
+
+  it("lists no threads under search results", async () => {
+    state.threads = [thread(0)];
+    await draw();
+    const field = tree!.root.find(
+      (node) => (node.type as unknown) === "TextInput",
+    );
+    await act(async () => field.props.onChangeText("ava"));
+    expect(rows().some((label) => label.startsWith("Thread:"))).toBe(false);
   });
 });
 

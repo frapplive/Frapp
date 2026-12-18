@@ -16,6 +16,7 @@ import {
   UNREAD_ONLY_LABEL,
   addressedCount,
   arrangeChannelSidebar,
+  channelsWithUnreadThreads,
   channelListFilterMenu,
   countsLookUnread,
   MANAGE_CHANNELS_PERMISSION,
@@ -37,11 +38,13 @@ import {
   useSetSidebarSectionCollapsed,
   useSidebarPreferences,
   usePermissionList,
+  withUnreadThreadChannels,
   CHAPTER_CHANNELS_WORDS,
   type ArrangeCategoryInput,
   type ArrangeChannelInput,
   type ChannelListFilterKind,
   type ChapterCategoryRow,
+  useSidebarThreads,
 } from "@repo/hooks";
 import {
   CHANNEL_LIST_WORDS,
@@ -63,7 +66,7 @@ import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { useChannelRowMenus } from "./channel-menu";
 import { useOpenChannel } from "./open-channel";
-import { YourLists } from "./your-lists";
+import { listsThread, ThreadRows } from "./thread-rows";
 import { Count, UnreadDot } from "./count";
 import {
   RAIL_LEAD_UNDER_GRIP_CLASS,
@@ -127,6 +130,13 @@ const SECTION_BUTTON_CLASS =
  * A row shows a count only where something addresses the member (a
  * mention), a dot where there is something new, and nothing where the
  * counts could not be read: unknown is never drawn as read (P5.9).
+ *
+ * Under a channel sit its active threads, as Discord's list draws them
+ * (`ThreadRows`, #5277; Paul, 2026-12-17). A thread's replies never count
+ * toward its channel, so a channel whose thread has new replies is arranged
+ * as unread (`withUnreadThreadChannels`): Unread only keeps it and its
+ * thread rows, and a folded category keeps it in view. Its own dot still
+ * reads the server's counts.
  * Direct messages are not here; they are the Messages page.
  *
  * Unread only, Hide muted and Fold all are under the filter symbol at the
@@ -160,6 +170,7 @@ export function ChannelList({
   // on it rather than plain while its messages load (#8028).
   useChapterChatBackgroundWhile(true);
   const unread = sidebarUnreadCounts(useChannelUnreadCounts());
+  const threadsByChannel = useSidebarThreads();
   const levels = useChannelNotificationPreferences();
   // Hide muted reads `muted` (nothing hidden on missing levels); unread
   // styling, Unread only and folds read `quiets` (plain unread quiet on
@@ -203,11 +214,22 @@ export function ChannelList({
       filters: preferences.filters,
       activeChannelId: openChannelId,
       titleOf: (channel) => channel.name,
-      unreadByChannelId: unread,
+      unreadByChannelId: withUnreadThreadChannels(
+        unread,
+        channelsWithUnreadThreads(threadsByChannel),
+      ),
       mutedChannelIds: muted,
       quietsPlainUnread: quiets,
     });
-  }, [inputSections, preferences, openChannelId, unread, muted, quiets]);
+  }, [
+    inputSections,
+    preferences,
+    openChannelId,
+    unread,
+    threadsByChannel,
+    muted,
+    quiets,
+  ]);
 
   // Each row's own menu on right click (#7833): the rows' unread state is
   // read when a menu opens, as the row draws it.
@@ -215,7 +237,7 @@ export function ChannelList({
     const counts = unread?.get(channelId);
     return counts ? countsLookUnread(false, counts, quiets(channelId)) : false;
   };
-  const { askPane } = useOpenChannel();
+  const { askPane, threadId: openThreadId } = useOpenChannel();
   const menus = useChannelRowMenus({
     onOpen,
     categories: (categoriesQuery.data ?? []) as ChapterCategoryRow[],
@@ -395,7 +417,11 @@ export function ChannelList({
         ? countsLookUnread(false, counts, quiets(channel.id))
         : false;
       const addressed = counts ? addressedCount(false, counts) : 0;
-      const current = channel.id === openChannelId;
+      const threads = threadsByChannel.get(channel.id);
+      // An open thread listed under its channel is the current row, as in
+      // Discord; the channel is only while none of its rows is.
+      const current =
+        channel.id === openChannelId && !listsThread(threads, openThreadId);
       const state = current ? "current" : looksUnread ? "unread" : "read";
       const index = railIndex++;
       rows.push(
@@ -439,6 +465,11 @@ export function ChannelList({
               ) : null}
             </button>
           </ContextMenu>,
+          <ThreadRows
+            threads={threads}
+            channelLabel={`#${channel.name}`}
+            view="channels"
+          />,
         ),
       );
     }
@@ -449,7 +480,6 @@ export function ChannelList({
       {head}
       {menus.dialogs}
       <ChannelScroller menu={listMenu} label={CHANNEL_LIST_WORDS.list}>
-        <YourLists channelId={openChannelId} />
         {rows}
         {drag.live}
         {listed.length === 0 ? (

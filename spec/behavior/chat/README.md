@@ -441,7 +441,7 @@ The categories themselves stay the chapter's (§ Channels).
 - **Filters,** off by default, either or both on:
   - **Unread only** keeps rows with something unread by the server's counts (§ Read Receipts), an @-mention included.
     A muted channel's plain unread (nothing that addresses the member) doesn't count, since its row reads as read (below).
-    A channel with a thread listed under it that has new replies counts too (§ All threads, [#5277](https://github.com/frapplive/Frapp/issues/5277), [#5300](https://github.com/frapplive/Frapp/issues/5300)), since thread replies never count toward the channel's own unread and its thread rows would otherwise be filtered away; its row keeps reading the server's counts.
+    A channel with a thread listed under it that has new replies counts too (§ Threads in the channel list, [#5277](https://github.com/frapplive/Frapp/issues/5277), [#5300](https://github.com/frapplive/Frapp/issues/5300)), since thread replies never count toward the channel's own unread and its thread rows would otherwise be filtered away; its row keeps reading the server's counts.
   - **Hide muted** drops rows whose effective notification level is `off` ([`../notifications.md`](../notifications.md#chat-notification-preferences)).
     A muted row that addresses the member stays: an unread @-mention, or anything unread in a DM.
     That matches push, where a mention gets past a mute.
@@ -809,24 +809,21 @@ The #489 decision above, that a reply lands in the timeline, still holds for Rep
   Every write names the thread, so a reply's lands in the thread's cache.
 - **Messages in a thread** are full messages, as in the timeline ([#4034](https://github.com/pdcarlson/Frapp/issues/4034)): attachments, cards, reactions, quotes, the edited marker and a blocked member's placeholder, in the channel's display, and the parent is the channel's live copy while the channel holds it.
   The parent heads the thread, and older replies page in as the member scrolls back.
-  Both apps offer the same actions on them: the quick reactions, Copy, Edit (the parent's as a post, a reply's as a thread reply, under the channel's edit rules), Delete, Save, Forward (#7667), Report and Block; not Reply, Start thread, Mention or Important.
+  Both apps offer the same actions on them: the quick reactions, Copy, Edit (the parent's as a post, a reply's as a thread reply, under the channel's edit rules), Delete, Forward (#7667), Report and Block; not Reply, Start thread, Mention or Important.
 - **Opening a thread from a push** (on the phone): a thread-reply push, or its row in the notification list, opens the thread with its channel under it, so back returns to the channel and the channel's realtime topic is attached for the thread's live replies and typing ([#4054](https://github.com/pdcarlson/Frapp/issues/4054));
   a chat push tapped inside a thread opens over it rather than replacing it, except a reply in that same thread, whose tap leaves the member where they are.
-- **All threads** ([#4960](https://github.com/pdcarlson/Frapp/issues/4960), asked by Shawn, after Slack's Threads view).
-  One list of every thread the member follows or muted, in any channel of the chapter they can still read, newest activity first (the latest reply, else the parent), at most the newest 50.
-  Following already covers the threads a member started that got a reply, replied in, or was mentioned in (§ Following above), so an unfollowed thread drops off the list, as in Slack.
-  Each row shows the conversation, named as that conversation's own header names it (`#name` for a channel, a group or one-to-one by its name or its people), the parent's author and words, the latest reply's first name and words (the parent's `thread_last_reply`, as the thread summary reads it), the reply count and "Muted" for a muted thread.
-  A row with replies new to the member (the thread summary's "2 new" count, from one shared database rule, `chat_thread_unread_count`, so the two never disagree;
-  zero when muted) reads as unread;
-  the count is in the row's accessible name.
-  A message from a member the viewer blocked reads as the tombstone, unnamed.
-  `GET /v1/threads` serves it: the API reads which chapter channels hold the member's follows, authorizes them before the limit applies, and masks the parents for blocks.
-  A member reaches the full list from chat on web and on the phone, and can tell while any thread has new replies (the phone's way in: Paul, 2026-12-14, #7871); a row opens the thread in its channel, waiting for the channel list when the channel is new to the tab.
-  The list is re-read when it opens, once a minute, and right after the member reads a thread.
+- **All threads** ([#4960](https://github.com/pdcarlson/Frapp/issues/4960), asked by Shawn, after Slack's Threads view): removed.
+  Changed in #8210 by pdcarlson, 2026-12-17: Paul asked for threads to show up as they do in Discord with no Threads page, so neither app has the list, its pane or its screen.
+  `GET /v1/threads` still serves the threads the member follows or muted, in any chapter channel they can still read, newest activity first (the latest reply, else the parent), at most the newest 50; the API authorizes the channels before the limit applies and masks the parents for blocks.
+  Following already covers the threads a member started that got a reply, replied in, or was mentioned in (§ Following above), so an unfollowed thread drops off.
+  A thread's new replies come from one shared database rule, `chat_thread_unread_count`, which the thread summary's "2 new" also reads, and are zero when muted.
+  Both apps read it for the thread rows below, again once a minute and right after the member reads a thread.
 - **Threads in the channel list.**
-  Both apps also list a channel's active threads under it ([#5277](https://github.com/frapplive/Frapp/issues/5277), asked by Paul, after Discord's channel list), and under a group DM or a conversation in the direct-messages list, never under a hidden one ([#5300](https://github.com/frapplive/Frapp/issues/5300), asked by Paul, after Discord's desktop sidebar); the full list above still reaches threads past the quiet window.
+  Both apps also list a channel's active threads under it ([#5277](https://github.com/frapplive/Frapp/issues/5277), asked by Paul, after Discord's channel list), and under a group DM or a conversation in the direct-messages list, never under a hidden one ([#5300](https://github.com/frapplive/Frapp/issues/5300), asked by Paul, after Discord's desktop sidebar).
   The full threads list stays reachable beside it (Paul said go, 2026-11-17, [#5300](https://github.com/frapplive/Frapp/issues/5300)).
-  A thread row is the parent's words, as the All threads row's title reads them; it reads unread (no number) while it has new replies, muted while muted, and as the current row while open, and opening it opens the thread with its channel under it, as a thread push's tap does, so back returns to the channel and its topic carries the live replies.
+  Changed in #8210 by pdcarlson, 2026-12-17: these rows are the only list; there is no Threads page.
+  On web the rows hang from the channel's mark in the rail, and from the face of a group or one-to-one conversation in Messages, each drawn with a joining line as Discord draws them; on the phone they sit the same way under the chat home's channels and Messages' conversations.
+  A thread row is the parent's words (`sidebarThreadTitle`, `@repo/chat-core/threads`), or the tombstone when the viewer blocked its author; it reads unread (no number) while it has new replies, muted while muted, and as the current row while open, and opening it opens the thread with its channel under it, as a thread push's tap does, so back returns to the channel and its topic carries the live replies.
   Active is one rule in `sidebarThreadsByChannel` (`@repo/chat-core/threads`), over the newest 50 the list holds: every thread with new replies, uncapped, then read ones with activity in the last three days (Discord's default auto-archive; Frapp archives nothing), newest first, up to five per channel.
   Because a thread reply never counts toward its channel, the channel list on both apps counts a channel with an unread thread as unread for arranging only (`withUnreadThreadChannels`, `@repo/hooks`): Unread only keeps it and a folded section keeps it in view, while the row's own badge stays the server's.
   The direct-messages list counts a group DM whose thread has new replies the same way, and search results list no thread rows.
@@ -836,7 +833,7 @@ The #489 decision above, that a reply lands in the timeline, still holds for Rep
   A thread stays open as long as its parent exists.
 - **Slices.**
   Slice 1 is the schema, API, push and unread rules above plus thread reading and writing on both apps; this spec section landed with the backend.
-  Slice 2: "Also send to #channel", thread results in search; the cross-channel Threads inbox shipped as All threads (above, #4960).
+  Slice 2: "Also send to #channel", thread results in search; the cross-channel Threads inbox shipped as All threads (above, #4960), and was removed for the rows under each conversation (#8210).
   Slice 3: Discord import as threads.
 
 **Edit and delete:**
@@ -868,7 +865,7 @@ The #489 decision above, that a reply lands in the timeline, still holds for Rep
     Two places still say it was deleted, because each would otherwise point at nothing: a reply's quote of it reads "[message deleted]" (and does not jump, since there is nothing to jump to), and a message-thread parent with a reply left to read (`thread.last_reply` not null) stays as the placeholder carrying its thread summary, the only way into those replies.
     One rule for both clients: `drawnInConversation` in `packages/chat-core/src/deleted.ts`, applied before the block list classifies a conversation's messages (in a channel and in a message thread's replies), so a deleted message is neither shown nor counted as held.
     A deleted message is not pinned anywhere: the Pinned lists leave it out, and `GET /v1/channels/:id/pins` and the pin cap skip it.
-    A jump to one (a Saved row, a link, a push) says "That message was deleted." on both clients rather than paging history for it; an open form on a deleted form card closes; a loaded window that is all deleted messages reads older pages until there is something to show, rather than showing the channel's start.
+    A jump to one (a link, a push, a search hit) says "That message was deleted." on both clients rather than paging history for it; an open form on a deleted form card closes; a loaded window that is all deleted messages reads older pages until there is something to show, rather than showing the channel's start.
     Search, the channel's last line and unread counts already skipped deleted messages.
   - **What a delete removes** (#1575): the text (`content`), the card's data (`payload`: an event's name, times and place, a poll's question and options, a task's fields, for every card kind), `metadata` (except an imported row's `discord_import_id`, which its import purge selects on;
     an imported row's `payload` is its Discord archive sidecar, not a card, and keeps only `source` and `author_username`, the handle the import backfills read), any flag, any Activity link indexed from the text, and the attachments' bytes (below).
@@ -928,6 +925,8 @@ Reading the message still needs access to its channel.
   Bookmarks are **private to the bookmarker** — no one else (not even channel admins) can see who bookmarked what.
 - Bookmarked messages appear in a personal list, Saved, scoped per chapter.
 - On both apps a member saves a message or removes it from Saved from the message, in a channel and in a message thread (root and replies), and opens their Saved list from chat (#3723); on the phone Saved and Threads are reached from chat's home and a channel's Links from its details (Paul, 2026-12-14, #7871).
+  Changed in #8210 by pdcarlson, 2026-12-17: Saved is removed from both apps (Paul: "who's actually gonna use saved messages?"), so no message offers Save and there is no Saved list; a channel's Links still open from its details.
+  The server side below stays until shipped phone builds stop calling it, then goes (#8211).
   A row opens its message in its channel, or in its thread at the reply when it is a reply (`GET /v1/bookmarks` carries `thread_root_id` for that); a jump that can't reach it says why; a message from a member the viewer blocked reads as the tombstone and still opens; a row whose channel the viewer can no longer read does not open; and a member can remove any row from Saved.
 - A bookmark does not affect the underlying message's lifecycle.
   If the original message is deleted, the bookmark surfaces a "[message deleted]" placeholder.

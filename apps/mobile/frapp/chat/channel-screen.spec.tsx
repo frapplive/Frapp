@@ -58,9 +58,6 @@ const state = vi.hoisted(() => ({
   /** Who the composer's `@` offers (`useMentionPickerSources`). */
   pickerMembers: [] as { user_id: string; display_name: string }[],
   permissions: [] as string[],
-  saved: new Set<string>(),
-  bookmark: vi.fn(async () => undefined),
-  unbookmark: vi.fn(async () => undefined),
   report:
     vi.fn<
       (
@@ -353,14 +350,11 @@ vi.mock("@repo/hooks", async () => {
       pollsEnabled: true,
       retry: vi.fn(),
     }),
-    useBookmarkedMessageIds: () => state.saved,
     useMessageAttachments: (
       _channelId: string,
       messageId: string,
       enabled: boolean,
     ) => ({ data: enabled ? state.attachments[messageId] : undefined }),
-    useBookmarkMessage: () => ({ mutateAsync: state.bookmark }),
-    useUnbookmarkMessage: () => ({ mutateAsync: state.unbookmark }),
     useReportMessage: () => ({ mutate: state.report, isPending: false }),
     CHAT_REPORT_DETAILS_MAX_LENGTH: 500,
     useCurrentChapter: () => ({ data: undefined }),
@@ -847,7 +841,6 @@ describe("a channel on the phone", () => {
       clearActionError: vi.fn(),
     };
     state.permissions = [];
-    state.saved = new Set();
     state.copied = [];
     state.scrolledTo = [];
     state.placements = [];
@@ -1551,7 +1544,6 @@ describe("a channel on the phone", () => {
         // The phone's place for Forward: after Reply in thread (#7028).
         MESSAGE_MENU_WORDS.forward,
         MESSAGE_MENU_WORDS.copyText,
-        MESSAGE_MENU_WORDS.save,
         // Today's Mention, which puts @Name in the draft (#7590).
         MESSAGE_MENU_WORDS.mention,
         MESSAGE_MENU_WORDS.remindMe,
@@ -1611,10 +1603,8 @@ describe("a channel on the phone", () => {
       ]);
     });
 
-    it("gives a moderator Pin and Delete on their own, and Saved reads back", async () => {
+    it("gives a moderator Pin and Delete on their own", async () => {
       state.permissions = ["channels:manage"];
-      const own = state.chat.messages as ChatMessage[];
-      state.saved = new Set([own[2]!.id]);
       await draw();
       await holdOn("Count me in");
       expect(rows()).toEqual([
@@ -1623,7 +1613,6 @@ describe("a channel on the phone", () => {
         MESSAGE_MENU_WORDS.replyInThread,
         MESSAGE_MENU_WORDS.forward,
         MESSAGE_MENU_WORDS.copyText,
-        MESSAGE_MENU_WORDS.saved,
         MESSAGE_MENU_WORDS.pin,
         MESSAGE_MENU_WORDS.remindMe,
         MESSAGE_MENU_WORDS.copyLink,
@@ -1803,14 +1792,11 @@ describe("a channel on the phone", () => {
       expect(state.toasts).toContain(MESSAGE_MENU_WORDS.linkCopied);
     });
 
-    it("marks unread from the message, and saves it", async () => {
+    it("marks unread from the message", async () => {
       await draw();
       await holdOn("Who's driving Friday?");
       await press(MESSAGE_MENU_WORDS.markUnread);
       expect(state.markUnread).toHaveBeenCalledWith("m1");
-      await holdOn("Who's driving Friday?");
-      await press(MESSAGE_MENU_WORDS.save);
-      expect(state.bookmark).toHaveBeenCalledWith("m1");
     });
 
     it("asks before it deletes, then deletes", async () => {

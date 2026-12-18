@@ -35,6 +35,7 @@ import {
   useReopenConversation,
   useSidebarPreferences,
   type ChapterCategoryRow,
+  useSidebarThreads,
 } from "@repo/hooks";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { useWaitingBackground } from "@repo/hooks/kept-chat-backgrounds";
@@ -64,7 +65,7 @@ import {
   useOpenChannel,
 } from "../shell/open-channel";
 import { useChannelRowMenus } from "../shell/channel-menu";
-import { YourLists } from "../shell/your-lists";
+import { listsThread, ThreadRows } from "../shell/thread-rows";
 import { UnreadDot } from "../shell/count";
 import { useWindowForm } from "../shell/use-window-form";
 import { cn } from "../ui/cn";
@@ -218,6 +219,9 @@ export function MessagesPage() {
     data: unread.data,
     isError: unread.isError,
   });
+  // A group's active threads sit under it, as the rail's under a channel
+  // (#5300); a search lists conversations only.
+  const threadsByChannel = useSidebarThreads();
 
   // A narrow window has room for one column beside the sidebar (R15Shell):
   // the list, or the conversation open from it with a back arrow. With none
@@ -234,7 +238,7 @@ export function MessagesPage() {
   );
   const open = state.kind === "open" ? state.channel : null;
   const go = useGoToConversation();
-  const { askPane } = useOpenChannel();
+  const { askPane, threadId: openThreadId } = useOpenChannel();
   // A conversation's own menu on a right click (#7899): the rows and order
   // of its header's ⋯ and of a channel's in the sidebar.
   const menus = useChannelRowMenus({
@@ -290,7 +294,15 @@ export function MessagesPage() {
     const status = kept
       ? null
       : conversationReadStatus(latestById.get(channel.id), viewerId);
-    const current = !writing && open?.id === channel.id;
+    // Its threads, listed under it except while hidden or searching (#5300).
+    const threads =
+      kept || search.trim() ? undefined : threadsByChannel.get(channel.id);
+    // An open thread listed under it is the current row instead, as in
+    // Discord.
+    const current =
+      !writing &&
+      open?.id === channel.id &&
+      !listsThread(threads, openThreadId);
     // Named here: the token lint reads a word inside `cn` as a class.
     const look = current ? "current" : "rest";
     const weight = isUnread ? "unread" : "read";
@@ -346,6 +358,12 @@ export function MessagesPage() {
             {button}
           </ContextMenu>
         )}
+        <ThreadRows
+          threads={threads}
+          channelLabel={title}
+          view="direct"
+          lead="face"
+        />
       </li>
     );
   };
@@ -394,9 +412,6 @@ export function MessagesPage() {
           />
         </div>
         <PaneBody className="fr:gap-0 fr:px-3.5">
-          {/* The member's own Saved and Threads, beside the conversation
-              open, as the chat rail has them (#7899). */}
-          <YourLists channelId={writing ? null : (open?.id ?? null)} />
           {query.isError && channels.length === 0 ? (
             <ErrorCard
               title={MESSAGES_PAGE_WORDS.failed}
@@ -670,9 +685,14 @@ function useNamedConversation(
   }, [target, go]);
 
   const id = state.kind === "open" ? state.channel.id : null;
+  // The thread beside it, which the rail lights under its channel.
+  const threadId = id ? params.get(CHAT_THREAD_PARAM) : null;
   useEffect(() => {
     if (!id) return;
-    show(id);
+    show(id, threadId);
+  }, [id, threadId, show]);
+  useEffect(() => {
+    if (!id) return;
     return () => show(null);
   }, [id, show]);
   useEffect(() => {

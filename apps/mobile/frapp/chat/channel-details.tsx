@@ -37,7 +37,7 @@ import {
 import { chatToolAccess } from "@repo/hooks/chapter-chat-model";
 import {
   CHANNEL_SETTINGS_COPY,
-  MORE_PANE_WORDS,
+  LINKS_PANE_WORDS,
   OFFLINE_WORD,
   SIDE_PANE_WORDS,
   categoryAccessStatus,
@@ -260,7 +260,7 @@ export function ChannelDetails({
         <Row
           size="base"
           lead={<Symbol name="link" size="small" tint={color.textMuted} />}
-          title={MORE_PANE_WORDS.links}
+          title={LINKS_PANE_WORDS.links}
           trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
           onOpen={() => nav(channelLinksPath(channelId))}
         />

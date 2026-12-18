@@ -523,6 +523,14 @@ the camera path ("why not?"), so 0.13.0 ships `expo-camera` again, for s18's Sca
   camera to scan an event's check-in code when you tap Scan code, and to take a photo to send
   in chat or add to an album." (wording Paul approved), since chat and Add photos take photos
   with `expo-image-picker`'s `launchCameraAsync`.
+  *2026-12-18 ([#8191](https://github.com/frapplive/Frapp/issues/8191)):* the new look has
+  no Scan code and no member check-in (Paul, 2026-12-06, #7005), so both plugins now say
+  "Frapp uses the camera when you choose to take a photo: to send it in chat, add it to an
+  album, or use it as your profile photo." `expo-location`'s `locationWhenInUsePermission`
+  lost its check-in sentences the same day: "Frapp uses your location only while you track
+  study hours, to confirm you are inside one of your chapter's study zones." `expo-camera`
+  stays linked until the legacy sweep deletes the scanner. Native text: it reaches members
+  with the next store build, not an update.
 - **`android.permission.CAMERA`** is declared by `expo-camera` and requested by the
   scanner, as before #4762; nothing removes it.
 

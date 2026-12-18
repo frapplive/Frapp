@@ -139,9 +139,7 @@ function membersReads(ctx: SettingsReadContext): SettingsRead[] {
   // a new invite may get, and the chapter's configured default.
   const roleChoices = rows.joinLink || rows.defaultRole;
   return [
-    ...(roleChoices || rows.names
-      ? [one(orgConfigQuery(ctx.client, ctx.chapterId))]
-      : []),
+    ...(roleChoices ? [one(orgConfigQuery(ctx.client, ctx.chapterId))] : []),
     ...(rows.invited ? [one(invitedListQuery(ctx.client, ctx.chapterId))] : []),
     ...(rows.joinLink
       ? [one(chapterLinksQuery(ctx.client, ctx.chapterId))]

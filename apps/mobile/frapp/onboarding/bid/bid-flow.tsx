@@ -21,7 +21,7 @@ import {
   type HouseState,
   type MyBid,
 } from "@repo/hooks";
-import { BID_WORDS, JOIN_WORDS } from "@repo/validation";
+import { BID_WORDS, JOIN_WORDS, offeredName } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { successHaptic } from "@/lib/haptics";
 import { firstParam } from "@/lib/route-params";
@@ -417,12 +417,11 @@ function BidFlow({
   }, [bid.first_name, me.data, phase.kind]);
 
   if (phase.kind === "steps") {
-    const prefill = phase.result.prefill;
-    const name = [prefill?.first_name, prefill?.last_name]
-      .filter((part): part is string => !!part?.trim())
-      .join(" ");
     return (
-      <WelcomeFlow prefillName={name || null} onChapter={openClassChannel} />
+      <WelcomeFlow
+        prefill={offeredName(phase.result.prefill ?? null)}
+        onChapter={openClassChannel}
+      />
     );
   }
 

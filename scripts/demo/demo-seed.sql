@@ -253,14 +253,18 @@ BEGIN
   END IF;
 END $$;
 
+-- Every member has confirmed their real name at setup (#8209), as a chapter
+-- set up today would have; otherwise each login is sent to Your room first.
 INSERT INTO users (id, supabase_auth_id, email, display_name, graduation_year,
-                   current_city, current_company, bio, active_chapter_id, created_at)
+                   current_city, current_company, bio, active_chapter_id, created_at,
+                   name_confirmed_at)
 SELECT r.uid,
        CASE WHEN r.n = 1 AND (SELECT auth_id FROM demo_login) IS NOT NULL
             THEN (SELECT auth_id FROM demo_login)
             ELSE ('c0ffee00-0000-4000-8000-2000' || lpad(r.n::text, 8, '0'))::uuid END,
        r.email, r.name, r.grad,
        NULLIF(r.city,'—'), NULLIF(r.company,'—'), r.bio, 'c0ffee00-0000-4000-8000-000000000001',
+       make_timestamptz(r.grad - 3, CASE WHEN r.grad >= 2029 THEN 1 ELSE 9 END, 5, 12, 0, 0),
        make_timestamptz(r.grad - 3, CASE WHEN r.grad >= 2029 THEN 1 ELSE 9 END, 5, 12, 0, 0)
 FROM roster r;
 

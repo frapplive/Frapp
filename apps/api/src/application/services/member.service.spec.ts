@@ -2444,6 +2444,17 @@ describe('MemberService', () => {
       return service.correctProfile(memberId, CHAPTER_ID, actorUserId, changes);
     };
 
+    it("settles an officer's name as the member's confirmed real name (#8209)", async () => {
+      mockUserRepo.update.mockResolvedValue(userFixture());
+      await correctAs(TIERED_MEMBER.brother, USER.vicePresident, {
+        display_name: 'John Smith',
+      });
+      expect(mockUserRepo.update).toHaveBeenCalledWith(
+        memberRow(TIERED_MEMBER.brother).user_id,
+        { name_confirmed_at: expect.any(String) },
+      );
+    });
+
     it("lets an officer fix a brother's name and year, and audits the change", async () => {
       await correctAs(TIERED_MEMBER.brother, USER.vicePresident, {
         display_name: 'John Smith',

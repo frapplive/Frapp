@@ -17,6 +17,7 @@
 #
 # Usage:
 #   scripts/db-restore.sh --backup-dir <dir> --db-url <url> [--force] [--data-only]
+#                         [--keep-table <schema.table>]... [--after-load <file.sql>]
 #
 # THIS OVERWRITES THE TARGET DATABASE. It refuses to run against anything that is
 # not obviously a local database unless --force is passed, because the difference
@@ -49,6 +50,26 @@
 # is only shaped for the schema those migrations produce — and the script
 # refuses on any difference rather than loading rows into a schema they were
 # not dumped from.
+#
+# ── `--keep-table` and `--after-load`: one environment's dump into another ───
+# Both belong to `--data-only` and exist for the chapter move (#7334), where
+# staging's dump is loaded into production (`scripts/chapter-move-run.mjs`,
+# docs/ops/database/chapter-move.md). A disaster restore passes neither.
+#
+# `--keep-table public.waitlist_signups` leaves that table out of the load: its
+# rows in the dump are dropped, and because the TRUNCATE names exactly the
+# tables the load fills, the target's own rows stay. Repeat it per table. A
+# kept table that references a table being replaced stops the TRUNCATE (there
+# is no CASCADE), which is the refusal you want: its rows would point at
+# nothing.
+#
+# `--after-load cleanup.sql` runs that file after the data, inside the same
+# transaction, so a fault in it rolls the whole load back and the target is
+# left as it was. It runs with `session_replication_role = replica`, which
+# this script sets again just before it: a pg_dump data file ends with
+# `RESET ALL`, which would otherwise hand the file a session where triggers
+# fire and ON DELETE CASCADE runs. Under `replica` neither happens, so the
+# file names every table it empties.
 
 set -euo pipefail
 
@@ -56,6 +77,8 @@ BACKUP_DIR=""
 DB_URL=""
 FORCE=0
 DATA_ONLY=0
+KEEP_TABLES=()
+AFTER_LOAD=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -63,6 +86,8 @@ while [ $# -gt 0 ]; do
     --db-url)     DB_URL="${2:-}"; shift 2 ;;
     --force)      FORCE=1; shift ;;
     --data-only)  DATA_ONLY=1; shift ;;
+    --keep-table) KEEP_TABLES+=("${2:-}"); shift 2 ;;
+    --after-load) AFTER_LOAD="${2:-}"; shift 2 ;;
     -h|--help)    sed -n '2,/^set -euo/p' "$0" | sed '$d;s/^# \?//'; exit 0 ;;
     *) echo "Error: unknown argument '$1'" >&2; exit 2 ;;
   esac
@@ -71,6 +96,22 @@ done
 [ -n "$BACKUP_DIR" ] || { echo "Error: --backup-dir is required" >&2; exit 2; }
 [ -n "$DB_URL" ]     || { echo "Error: --db-url is required" >&2; exit 2; }
 [ -d "$BACKUP_DIR" ] || { echo "Error: no such backup directory: $BACKUP_DIR" >&2; exit 2; }
+if [ "$DATA_ONLY" -eq 0 ] && { [ "${#KEEP_TABLES[@]}" -gt 0 ] || [ -n "$AFTER_LOAD" ]; }; then
+  echo "Error: --keep-table and --after-load need --data-only (the full restore replaces the schema, so there is nothing to keep)" >&2
+  exit 2
+fi
+for kept in ${KEEP_TABLES[@]+"${KEEP_TABLES[@]}"}; do
+  # The same shape the COPY lines are read with below. Anything else would
+  # match no block and silently keep nothing.
+  if ! printf '%s' "$kept" | grep -Eq '^[a-z_]+\.[a-z0-9_]+$'; then
+    echo "Error: --keep-table takes schema.table in lower case, got '$kept'" >&2
+    exit 2
+  fi
+done
+if [ -n "$AFTER_LOAD" ] && [ ! -f "$AFTER_LOAD" ]; then
+  echo "Error: no such --after-load file: $AFTER_LOAD" >&2
+  exit 2
+fi
 
 # The blast-radius guard. Matching on the host is deliberate: a restore is the
 # one operation here that destroys data, and the only safe default is to assume
@@ -180,7 +221,7 @@ if [ "$DATA_ONLY" -eq 1 ]; then
   # The ledger check. Both sides are the set of version strings; the dump's come
   # from its own COPY block for schema_migrations, the target's from the table
   # `db push` just wrote. Any asymmetric difference is a refusal.
-  awk '/^COPY "supabase_migrations"\."schema_migrations"/{grab=1; next} grab && /^\\\.$/{grab=0} grab{print $1}' "$WORK/data.sql" \
+  awk -f "$SCRIPT_DIR/lib/dump-ledger-versions.awk" "$WORK/data.sql" \
     | sort -u > "$WORK/dump-versions.txt"
   if [ ! -s "$WORK/dump-versions.txt" ]; then
     echo "Error: the dump carries no supabase_migrations.schema_migrations rows, so the schema it was taken from cannot be checked against the target. Use the full restore." >&2
@@ -201,6 +242,20 @@ if [ "$DATA_ONLY" -eq 1 ]; then
   # COPY has no ON CONFLICT. Everything else in the file is loaded as-is.
   awk '/^COPY "supabase_migrations"\./{skip=1} skip && /^\\\.$/{skip=0; next} !skip' "$WORK/data.sql" > "$WORK/data-only.sql"
 
+  # `--keep-table`: drop each kept table's COPY block the same way, so the
+  # table is neither emptied below nor loaded. A plain prefix match on the
+  # COPY line (`index`, not a pattern), so a name is never read as a regex.
+  for kept in ${KEEP_TABLES[@]+"${KEEP_TABLES[@]}"}; do
+    awk -v schema="${kept%%.*}" -v table="${kept#*.}" '
+      index($0, "COPY \"" schema "\".\"" table "\" ") == 1 { skip = 1; found = 1 }
+      skip && /^\\\.$/ { skip = 0; next }
+      !skip
+      END { if (!found) print "    (the dump carries no rows for " schema "." table ")" > "/dev/stderr" }
+    ' "$WORK/data-only.sql" > "$WORK/data-only.next.sql"
+    mv "$WORK/data-only.next.sql" "$WORK/data-only.sql"
+    echo "    keeping the target's own $kept"
+  done
+
   # Empty every table the file is about to COPY into, in the same transaction
   # as the load. A freshly pushed schema is not empty: migrations seed rows —
   # today `public.users` carries the system sender (`00000000-…-000000000000`)
@@ -211,8 +266,12 @@ if [ "$DATA_ONLY" -eq 1 ]; then
   # emptied with nothing to refill it. On a fresh project this removes only
   # the seeds; on a reused target it is the "REPLACES the contents" this
   # script's header already promises.
-  grep -oE '^COPY "[a-z_]+"\."[a-z_]+"' "$WORK/data-only.sql" \
-    | sed -E 's/^COPY "([a-z_]+)"\."([a-z_]+)"/\1.\2/' \
+  # Digits are part of a table name here (`documents_closed_20261214`). Until
+  # 2026-12-17 this read letters and underscores only, so such a table was
+  # loaded without being emptied first, and a target whose migrations had
+  # already filled it stopped the whole restore on a duplicate key.
+  grep -oE '^COPY "[a-z_]+"\."[a-z0-9_]+"' "$WORK/data-only.sql" \
+    | sed -E 's/^COPY "([a-z_]+)"\."([a-z0-9_]+)"/\1.\2/' \
     | sort -u > "$WORK/data-tables.txt"
   {
     echo 'SET session_replication_role = replica;'
@@ -222,6 +281,13 @@ if [ "$DATA_ONLY" -eq 1 ]; then
   } > "$WORK/truncate.sql"
   echo "    emptying $(wc -l < "$WORK/data-tables.txt") target tables before the load"
 
+  # The data file ends with `RESET ALL`, so `replica` is set again for the
+  # `--after-load` file (this file's header).
+  AFTER_ARGS=()
+  if [ -n "$AFTER_LOAD" ]; then
+    AFTER_ARGS=(--command 'SET session_replication_role = replica' --file "$AFTER_LOAD")
+  fi
+
   echo "==> Restoring data into $SAFE_URL"
   psql \
     --quiet \
@@ -230,6 +296,7 @@ if [ "$DATA_ONLY" -eq 1 ]; then
     --file "$WORK/truncate.sql" \
     --command 'SET session_replication_role = replica' \
     --file "$WORK/data-only.sql" \
+    ${AFTER_ARGS[@]+"${AFTER_ARGS[@]}"} \
     --dbname "$DB_URL"
   echo "==> Data restore complete."
   exit 0
@@ -253,6 +320,21 @@ if grep -q '^GRANT SET ON PARAMETER .* TO "supabase_[a-z_]*"' "$WORK/roles.sql";
   echo "==> Neutralising GRANT SET ON PARAMETER to Supabase platform roles (only supabase_admin may issue it)"
   sed -i -E 's#^GRANT SET ON PARAMETER .* TO "supabase_[a-z_]+".*#-- & (removed by db-restore.sh)#' "$WORK/roles.sql"
 fi
+
+# A role our own migrations create (`resources_reader`, since 2026-12-11) is in
+# roles.sql as a bare CREATE ROLE. A fresh project lacks it and needs the line.
+# A target that already has it (an in-place restore, or the local rehearsal,
+# where dropping `public` leaves cluster roles alone) fails the whole
+# transaction on it: db-restore-rehearsal.sh's pass A did from 2026-12-11 until
+# this was added on 2026-12-17. The ALTER ROLE that follows still applies.
+EXISTING_ROLES="$(psql --dbname "$DB_URL" -tAc 'select rolname from pg_roles')"
+while read -r role; do
+  [ -n "$role" ] || continue
+  if printf '%s\n' "$EXISTING_ROLES" | grep -qxF "$role"; then
+    echo "==> Role $role already exists in the target: leaving out its CREATE ROLE"
+    sed -i "s#^CREATE ROLE \"$role\";#-- & (already exists; removed by db-restore.sh)#" "$WORK/roles.sql"
+  fi
+done < <(sed -n 's/^CREATE ROLE "\([a-z0-9_]*\)";$/\1/p' "$WORK/roles.sql")
 
 echo "==> Restoring into $SAFE_URL"
 psql \
