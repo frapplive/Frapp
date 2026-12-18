@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -11,6 +11,7 @@ import {
   cleanupSql,
   compareCounts,
   copyCounts,
+  dumpSchemas,
   keepTableArgs,
   orphanQueries,
   quoteTable,
@@ -32,6 +33,9 @@ const DUMP = [
   "s1",
   "\\.",
   "SELECT pg_catalog.setval('\"auth\".\"refresh_tokens_id_seq\"', 7, true);",
+  // Every pg_dump data file ends this way, which is why db-restore.sh sets
+  // `replica` again before the cleanup.
+  "RESET ALL;",
 ];
 
 test("copyCounts counts rows per table and keeps a table the dump names with none", async () => {
@@ -71,7 +75,29 @@ test("cleanupSql deletes every cleared table, a table before the one it points a
   assert.ok(before("auth.refresh_tokens", "auth.sessions"));
   assert.ok(before("auth.mfa_amr_claims", "auth.sessions"));
   assert.ok(before("public.push_receipt_tickets", "public.push_tokens"));
+  assert.ok(before("auth.saml_relay_states", "auth.flow_state"));
   assert.doesNotMatch(sql, /TRUNCATE/);
+});
+
+test("cleanupSql refuses a session where a delete would cascade, before it deletes anything", () => {
+  const sql = cleanupSql();
+  const guard = sql.indexOf("current_setting('session_replication_role') <> 'replica'");
+  assert.ok(guard > 0, "the guard is there");
+  assert.match(sql, /RAISE EXCEPTION/);
+  assert.ok(guard < sql.indexOf("DELETE FROM"), "the guard comes before the first DELETE");
+});
+
+// The data file's own last line puts the session back to `origin`. If this
+// pair ever comes apart, cleanupSql's guard stops the move, and this test
+// says why before a rehearsal has to.
+test("db-restore.sh sets replica again right before the --after-load file", () => {
+  const script = readFileSync(join(ROOT, "scripts/db-restore.sh"), "utf8");
+  assert.match(
+    script,
+    /AFTER_ARGS=\(--command 'SET session_replication_role = replica' --file "\$AFTER_LOAD"\)/,
+  );
+  const call = script.slice(script.indexOf('--file "$WORK/data-only.sql"'));
+  assert.match(call, /^--file "\$WORK\/data-only\.sql" \\\n\s+\$\{AFTER_ARGS\[@\]\+"\$\{AFTER_ARGS\[@\]\}"\} \\\n\s+--dbname/);
 });
 
 test("no table is both kept and cleared, and each says why", () => {
@@ -114,6 +140,26 @@ test("compareCounts passes a clean move", () => {
     rows.map((row) => `${row.table}:${row.kind}`),
     ["auth.sessions:cleared", "public.chapters:moved", "public.empty:moved", "public.waitlist_signups:kept"],
   );
+});
+
+test("compareCounts lets a kept table grow while the load runs, and says so", () => {
+  const { problems, notes } = compareCounts(
+    m({ "public.chapters": 2, "auth.sessions": 5 }),
+    m({ "public.chapters": 2, "auth.sessions": 0, "public.waitlist_signups": 41 }),
+    m({ "public.waitlist_signups": 40 }),
+    lists,
+  );
+  assert.deepEqual(problems, []);
+  assert.equal(notes.length, 1);
+  assert.match(notes[0], /public\.waitlist_signups is kept and grew from 40 to 41 rows/);
+});
+
+test("dumpSchemas is the schemas the dump carries rows for, less the migration ledger", () => {
+  assert.deepEqual(
+    dumpSchemas(m({ "public.chapters": 2, "auth.sessions": 1, "auth.users": 3, "supabase_migrations.schema_migrations": 9 })),
+    ["auth", "public"],
+  );
+  assert.deepEqual(dumpSchemas(m({})), []);
 });
 
 test("compareCounts names each way a move can be wrong", () => {
@@ -170,6 +216,11 @@ test("safeLoadLines shows the script's lines and the error, and holds back what 
       'CONTEXT:  COPY users, line 3: "6f1c\tsomeone@example.com\tSomeone"',
       'ERROR:  invalid input syntax for type uuid: "someone@example.com"',
       "Error: the dump carries no supabase_migrations.schema_migrations rows",
+      "Error: the target's applied migrations differ from the ones the dump was taken under.",
+      "  only in dump:   20261211033614 20261217120000 ",
+      "  only in target: ",
+      "Run 'supabase db push' at the commit that produced the dump, then retry. Loading rows into a schema they were not dumped from is not a restore.",
+      "  only in dump:   someone@example.com",
     ].join("\n"),
   );
   assert.deepEqual(shown, [
@@ -178,8 +229,12 @@ test("safeLoadLines shows the script's lines and the error, and holds back what 
     'psql:/tmp/x/data-only.sql:91: ERROR:  duplicate key value violates unique constraint "users_email_key"',
     'ERROR:  invalid input syntax for type uuid: "(value not shown)"',
     "Error: the dump carries no supabase_migrations.schema_migrations rows",
+    "Error: the target's applied migrations differ from the ones the dump was taken under.",
+    "  only in dump:   20261211033614 20261217120000 ",
+    "  only in target: ",
+    "Run 'supabase db push' at the commit that produced the dump, then retry. Loading rows into a schema they were not dumped from is not a restore.",
   ]);
-  assert.equal(held, 5);
+  assert.equal(held, 6);
   assert.doesNotMatch(shown.join("\n"), /someone/);
 });
 
@@ -217,4 +272,21 @@ test("db-restore.sh accepts the flags the move passes and refuses them outside -
   assert.match(run([...base, "--data-only", "--keep-table", "waitlist_signups"]).stderr, /takes schema\.table/);
   assert.match(run([...base, "--data-only", "--keep-table", "public.x; drop"]).stderr, /takes schema\.table/);
   assert.match(run([...base, "--data-only", "--after-load", "/nonexistent.sql"]).stderr, /no such --after-load file/);
+});
+
+// Node's error for a failed child process quotes the whole command line, and
+// the database URL on it carries the password. Nothing is listening on port 1,
+// so psql fails here whether or not it is installed.
+test("a failed query never prints the database password", () => {
+  const run = spawnSync(
+    process.execPath,
+    [join(ROOT, "scripts/chapter-move-run.mjs"), "signin", "--db-url", "postgresql://postgres:not-a-real-password@127.0.0.1:1/postgres"],
+    {
+      encoding: "utf8",
+      env: { ...process.env, SUPABASE_URL: "http://127.0.0.1:1", SUPABASE_SERVICE_ROLE_KEY: "not-a-real-key" },
+    },
+  );
+  assert.notEqual(run.status, 0);
+  assert.doesNotMatch(`${run.stdout}${run.stderr}`, /not-a-real-password/);
+  assert.match(run.stderr, /Error: (a query against the target failed|psql could not be run)/);
 });

@@ -64,10 +64,12 @@
 # nothing.
 #
 # `--after-load cleanup.sql` runs that file after the data, inside the same
-# transaction and still with `session_replication_role = replica`, so a fault
-# in it rolls the whole load back and the target is left as it was. Under
-# `replica` no trigger fires and no ON DELETE CASCADE runs, so the file names
-# every table it empties.
+# transaction, so a fault in it rolls the whole load back and the target is
+# left as it was. It runs with `session_replication_role = replica`, which
+# this script sets again just before it: a pg_dump data file ends with
+# `RESET ALL`, which would otherwise hand the file a session where triggers
+# fire and ON DELETE CASCADE runs. Under `replica` neither happens, so the
+# file names every table it empties.
 
 set -euo pipefail
 
@@ -219,7 +221,7 @@ if [ "$DATA_ONLY" -eq 1 ]; then
   # The ledger check. Both sides are the set of version strings; the dump's come
   # from its own COPY block for schema_migrations, the target's from the table
   # `db push` just wrote. Any asymmetric difference is a refusal.
-  awk '/^COPY "supabase_migrations"\."schema_migrations"/{grab=1; next} grab && /^\\\.$/{grab=0} grab{print $1}' "$WORK/data.sql" \
+  awk -f "$SCRIPT_DIR/lib/dump-ledger-versions.awk" "$WORK/data.sql" \
     | sort -u > "$WORK/dump-versions.txt"
   if [ ! -s "$WORK/dump-versions.txt" ]; then
     echo "Error: the dump carries no supabase_migrations.schema_migrations rows, so the schema it was taken from cannot be checked against the target. Use the full restore." >&2
@@ -279,6 +281,13 @@ if [ "$DATA_ONLY" -eq 1 ]; then
   } > "$WORK/truncate.sql"
   echo "    emptying $(wc -l < "$WORK/data-tables.txt") target tables before the load"
 
+  # The data file ends with `RESET ALL`, so `replica` is set again for the
+  # `--after-load` file (this file's header).
+  AFTER_ARGS=()
+  if [ -n "$AFTER_LOAD" ]; then
+    AFTER_ARGS=(--command 'SET session_replication_role = replica' --file "$AFTER_LOAD")
+  fi
+
   echo "==> Restoring data into $SAFE_URL"
   psql \
     --quiet \
@@ -287,7 +296,7 @@ if [ "$DATA_ONLY" -eq 1 ]; then
     --file "$WORK/truncate.sql" \
     --command 'SET session_replication_role = replica' \
     --file "$WORK/data-only.sql" \
-    ${AFTER_LOAD:+--file "$AFTER_LOAD"} \
+    ${AFTER_ARGS[@]+"${AFTER_ARGS[@]}"} \
     --dbname "$DB_URL"
   echo "==> Data restore complete."
   exit 0

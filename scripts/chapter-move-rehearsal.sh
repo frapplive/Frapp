@@ -131,7 +131,12 @@ fi
 plant_marker
 
 echo "==> The plan"
-node scripts/chapter-move-run.mjs plan --backup-dir "$BACKUP_DIR" --db-url "$DB_URL" >/dev/null
+# The plan's table is the result's table with the target's old counts, so it
+# is shown only when the plan finds a problem (the step summary has both).
+if ! node scripts/chapter-move-run.mjs plan --backup-dir "$BACKUP_DIR" --db-url "$DB_URL" >"$WORK/plan.log"; then
+  cat "$WORK/plan.log" >&2
+  exit 1
+fi
 
 echo "==> The move"
 node scripts/chapter-move-run.mjs move --backup-dir "$BACKUP_DIR" --db-url "$DB_URL" $PRIVATE

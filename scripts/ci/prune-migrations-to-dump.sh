@@ -34,9 +34,9 @@ MIGRATIONS="${MIGRATIONS_DIR:-$ROOT/supabase/migrations}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-# The same read db-restore.sh makes of the dump's ledger.
+# The read db-restore.sh makes of the dump's ledger, from the same file.
 gunzip -c "$BACKUP_DIR/data.sql.gz" \
-  | awk '/^COPY "supabase_migrations"\."schema_migrations"/{grab=1; next} grab && /^\\\.$/{grab=0} grab{print $1}' \
+  | awk -f "$ROOT/scripts/lib/dump-ledger-versions.awk" \
   | sort -u > "$WORK/dump-versions.txt"
 [ -s "$WORK/dump-versions.txt" ] || {
   echo "Error: the dump carries no supabase_migrations.schema_migrations rows, so there is nothing to match the stack to." >&2

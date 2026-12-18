@@ -21,8 +21,12 @@ name: Move rehearsal
 # (`chapter-move-run.mjs --private-data`). The run's summary is the result.
 #
 # It reads staging with the secrets the nightly backup job reads, in the same
-# `staging` environment. It has no production secret and no step that names
-# production. Procedure for the real move: docs/ops/database/chapter-move.md.
+# `staging` environment, and no step names production or connects to it. One
+# of staging's secrets does reach production's data: the offsite backup token
+# (`BACKUP_S3_*`), whose bucket holds both environments' dumps until
+# production has its own (`db-backup.yml`'s header). The preflight step checks
+# those four names are set, and nothing here reads or writes the bucket.
+# Procedure for the real move: docs/ops/database/chapter-move.md.
 
 on:
   workflow_dispatch:

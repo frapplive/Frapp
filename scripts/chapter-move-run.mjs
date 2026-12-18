@@ -35,7 +35,7 @@
 // restore script's own lines and each Postgres ERROR line, and holds back the
 // DETAIL and CONTEXT lines that carry the row.
 
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { appendFileSync, createReadStream, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -49,6 +49,7 @@ import {
   cleanupSql,
   compareCounts,
   copyCounts,
+  dumpSchemas,
   keepTableArgs,
   orphanQueries,
   quoteTable,
@@ -56,11 +57,6 @@ import {
 } from "./chapter-move.mjs";
 
 const SCRIPTS = dirname(fileURLToPath(import.meta.url));
-
-/** The schemas `db-backup.sh` dumps data from, less the ledger. */
-const DATA_SCHEMAS = ["public", "auth"];
-/** GoTrue's own ledger: `db-backup.sh` leaves it out, so the move never sees it. */
-const NOT_DUMPED = new Set(["auth.schema_migrations"]);
 
 function fail(message) {
   console.error(`Error: ${message}`);
@@ -90,41 +86,56 @@ function parseArgs(argv) {
   return opts;
 }
 
-/** One query's rows, as unaligned text lines. psql, as `db-restore.sh` connects. */
-function query(dbUrl, sql) {
-  const out = execFileSync(
+/**
+ * One query's rows, as unaligned text lines. psql, as `db-restore.sh` connects.
+ * `what` is `--command <sql>` or `--file <path>`, with any `--variable` pairs.
+ *
+ * A failed psql is reported here and never thrown: Node's own error for a
+ * failed child quotes the whole command line, and the database URL on it
+ * carries the password. psql has already said what went wrong on stderr.
+ */
+function psql(dbUrl, what) {
+  const run = spawnSync(
     "psql",
-    ["--dbname", dbUrl, "--no-psqlrc", "--tuples-only", "--no-align", "--variable", "ON_ERROR_STOP=1", "--command", sql],
+    ["--dbname", dbUrl, "--no-psqlrc", "--tuples-only", "--no-align", "--variable", "ON_ERROR_STOP=1", ...what],
     { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "inherit"] },
   );
-  return out.split("\n").filter((line) => line !== "");
+  if (run.error) fail(`psql could not be run (${run.error.code ?? "unknown error"}).`);
+  if (run.status !== 0) fail(`a query against the target failed (psql exit ${run.status}); its own message is above.`);
+  return run.stdout.split("\n").filter((line) => line !== "");
 }
 
-const inSchemas = DATA_SCHEMAS.map((schema) => `'${schema}'`).join(", ");
+const query = (dbUrl, sql) => psql(dbUrl, ["--command", sql]);
 
-/** Rows per ordinary table in the dumped schemas, exactly counted. */
-function tableCounts(dbUrl) {
-  // query_to_xml runs one count per table inside a single statement, so the
-  // whole picture is one snapshot and not ~200 round trips.
-  const lines = query(
-    dbUrl,
-    `SELECT format('%s.%s=%s', n.nspname, c.relname,
-              (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', n.nspname, c.relname), false, true, '')))[1]::text)
-       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-      WHERE c.relkind = 'r' AND n.nspname IN (${inSchemas})
-      ORDER BY 1`,
-  );
+const SCHEMA_NAME = /^[a-z_]+$/;
+
+/** `('public', 'auth')` for the schemas the dump carries. */
+function schemaList(schemas) {
+  for (const schema of schemas) {
+    if (!SCHEMA_NAME.test(schema)) fail(`the dump names a schema this script will not put in a query: ${JSON.stringify(schema)}`);
+  }
+  if (schemas.length === 0) fail("the dump carries no table rows at all, so there is nothing to move.");
+  return schemas.map((schema) => `'${schema}'`).join(", ");
+}
+
+/** Rows per ordinary table in the dump's schemas, exactly counted. */
+function tableCounts(dbUrl, schemas) {
+  schemaList(schemas);
+  const lines = psql(dbUrl, [
+    "--variable", `schemas=${schemas.join(",")}`,
+    "--file", join(SCRIPTS, "lib", "table-counts.sql"),
+  ]);
   const counts = new Map();
   for (const line of lines) {
     const at = line.lastIndexOf("=");
-    const table = line.slice(0, at);
-    if (!NOT_DUMPED.has(table)) counts.set(table, Number(line.slice(at + 1)));
+    counts.set(line.slice(0, at), Number(line.slice(at + 1)));
   }
   return counts;
 }
 
 /** Every foreign key whose rows the load writes or leaves. */
-function foreignKeys(dbUrl) {
+function foreignKeys(dbUrl, schemas) {
+  const inSchemas = schemaList(schemas);
   // jsonb, not json: its text form is one line, which `query` reads back whole.
   const [json] = query(
     dbUrl,
@@ -149,8 +160,8 @@ function foreignKeys(dbUrl) {
 }
 
 /** Foreign keys that have rows pointing at nothing, with how many. */
-function orphans(dbUrl) {
-  const checks = orphanQueries(foreignKeys(dbUrl));
+function orphans(dbUrl, schemas) {
+  const checks = orphanQueries(foreignKeys(dbUrl, schemas));
   if (checks.length === 0) return { checked: 0, found: [] };
   const sql = checks
     .map((check, index) => `SELECT ${index} AS i, (${check.sql}) AS orphans`)
@@ -171,7 +182,7 @@ async function dumpCounts(backupDir) {
   return copyCounts(lines);
 }
 
-function report(title, rows, problems, extra = []) {
+function report(title, rows, problems, extra = [], notes = []) {
   const cell = (value) => (value === null || value === undefined ? "—" : String(value));
   const shown = rows.filter((row) => row.kind !== "moved" || (row.dumped ?? 0) > 0 || (row.actual ?? 0) > 0);
   const lines = [
@@ -190,6 +201,8 @@ function report(title, rows, problems, extra = []) {
     problems.length === 0 ? "**No problems.**" : `**${problems.length} problem(s):**`,
     ...problems.map((problem) => `- ${problem}`),
     "",
+    ...notes.map((note) => `Note: ${note}`),
+    ...(notes.length > 0 ? [""] : []),
   ];
   const text = lines.join("\n");
   console.log(text);
@@ -210,7 +223,7 @@ function listProblems(actual) {
 
 async function plan(opts) {
   const dumped = await dumpCounts(opts.backupDir);
-  const actual = tableCounts(opts.dbUrl);
+  const actual = tableCounts(opts.dbUrl, dumpSchemas(dumped));
   const { rows } = compareCounts(dumped, actual, actual);
   const problems = listProblems(actual);
   report("Chapter move: the plan", rows, problems, [
@@ -222,7 +235,8 @@ async function plan(opts) {
 
 async function move(opts) {
   const dumped = await dumpCounts(opts.backupDir);
-  const before = tableCounts(opts.dbUrl);
+  const schemas = dumpSchemas(dumped);
+  const before = tableCounts(opts.dbUrl, schemas);
   const early = listProblems(before);
   if (early.length > 0) {
     for (const problem of early) console.error(`Error: ${problem}`);
@@ -257,18 +271,21 @@ async function move(opts) {
     rmSync(work, { recursive: true, force: true });
   }
 
-  const actual = tableCounts(opts.dbUrl);
-  const { problems, rows } = compareCounts(dumped, actual, before);
-  const { checked, found } = orphans(opts.dbUrl);
+  const actual = tableCounts(opts.dbUrl, schemas);
+  const { problems, notes, rows } = compareCounts(dumped, actual, before);
+  const { checked, found } = orphans(opts.dbUrl, schemas);
   for (const orphan of found) {
     problems.push(
       `${orphan.child} has ${orphan.orphans} row(s) whose ${orphan.name} points at a row ${orphan.parent} does not have.`,
     );
   }
-  report("Chapter move: the result", rows, problems, [
-    `Checked ${checked} foreign keys for rows that point at nothing.`,
-    "",
-  ]);
+  report(
+    "Chapter move: the result",
+    rows,
+    problems,
+    [`Checked ${checked} foreign keys for rows that point at nothing.`, ""],
+    notes,
+  );
   if (problems.length > 0) {
     fail("the data is loaded, but the checks above did not pass. Read them before anyone signs in.");
   }
@@ -286,8 +303,11 @@ async function signin(opts) {
     }
   }
 
-  // One member of exactly one chapter: the token hook must then put that
-  // chapter in the token, so its absence is a fault and not a maybe.
+  // One member of exactly one chapter, who has not chosen another tenant as
+  // their active one: the token hook honours that choice first (a council
+  // they also belong to, say) and only then falls back to the one chapter.
+  // For this member it must put that chapter in the token, so its absence is
+  // a fault and not a maybe.
   const [picked] = query(
     opts.dbUrl,
     `SELECT au.email || '|' || au.id || '|' || min(m.chapter_id::text)
@@ -296,6 +316,7 @@ async function signin(opts) {
        JOIN public.members m ON m.user_id = u.id
        JOIN public.chapters c ON c.id = m.chapter_id AND c.kind = 'chapter'
       WHERE au.email IS NOT NULL AND au.deleted_at IS NULL AND au.banned_until IS NULL
+        AND (u.active_chapter_id IS NULL OR u.active_chapter_id = m.chapter_id)
       GROUP BY au.email, au.id
      HAVING count(*) = 1
       ORDER BY random() LIMIT 1`,

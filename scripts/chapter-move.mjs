@@ -25,9 +25,13 @@
 // I/O around them.
 
 /**
- * Production's own rows. Each is left out of the load, so production keeps
+ * The target's own rows. Each is left out of the load, so production keeps
  * what it holds. A table here must not reference a table the load replaces:
  * `db-restore.sh` empties those without CASCADE, and the TRUNCATE refuses.
+ *
+ * What keeps a table is the load itself: its rows are dropped from the file
+ * and it is not in the TRUNCATE. `compareCounts` then checks it did not
+ * shrink. It may grow, because production is live while the load runs.
  */
 export const KEPT_TABLES = Object.freeze([
   {
@@ -50,13 +54,19 @@ export const KEPT_TABLES = Object.freeze([
     table: "public.staging_app_runtime",
     why: "The Staging app's update runtime. Production never reads it and keeps it empty.",
   },
+  {
+    table: "auth.schema_migrations",
+    why: "The auth server's own migration ledger. `db-backup.sh` never dumps it, so every target keeps its own.",
+  },
 ]);
 
 /**
  * Rows that are true only of staging, emptied after the load. In the order
- * they are deleted: a table before the one it references, because the load
- * runs with `session_replication_role = replica`, where no ON DELETE CASCADE
- * fires.
+ * they are deleted: a table before the one it references, because the
+ * deletes run with `session_replication_role = replica`, where no ON DELETE
+ * CASCADE fires and no trigger runs (`cleanupSql` refuses any other session).
+ * So a table that references one of these is listed too, or the foreign-key
+ * check after the move reports its rows as pointing at nothing.
  */
 export const CLEARED_TABLES = Object.freeze([
   {
@@ -76,12 +86,19 @@ export const CLEARED_TABLES = Object.freeze([
     why: "Staging's sessions. Production signs its tokens with another key, so everyone signs in again.",
   },
   {
+    table: "auth.saml_relay_states",
+    why: "Belongs to a sign-in that was half way through.",
+  },
+  {
     table: "auth.flow_state",
     why: "Sign-ins that were half way through on staging.",
   },
   {
+    // `auth.users` keeps its own copy of the newest code's hash, and that
+    // moves with the member: a six-digit code staging emailed in the hour
+    // before the move still signs its owner in on production until it expires.
     table: "auth.one_time_tokens",
-    why: "Sign-in codes staging sent that were never used.",
+    why: "Sign-in links staging sent that were never used.",
   },
   {
     table: "public.push_receipt_tickets",
@@ -124,11 +141,20 @@ export function quoteTable(table) {
  * The SQL `db-restore.sh --after-load` runs once the data is in: one DELETE
  * per cleared table, in order. DELETE, not TRUNCATE: TRUNCATE refuses a table
  * another table references even when that other table is already empty.
+ *
+ * It first refuses a session that is not in `replica` mode. In any other, a
+ * DELETE fires the table's triggers and cascades into tables this list never
+ * named, and nothing afterwards would show it happened.
  */
 export function cleanupSql(cleared = CLEARED_TABLES) {
   const lines = [
     "-- Written by scripts/chapter-move-run.mjs from CLEARED_TABLES in",
     "-- scripts/chapter-move.mjs. Runs inside db-restore.sh's transaction.",
+    "DO $$ BEGIN",
+    "  IF current_setting('session_replication_role') <> 'replica' THEN",
+    "    RAISE EXCEPTION 'the cleanup after the load must run with session_replication_role = replica, and this session has %', current_setting('session_replication_role');",
+    "  END IF;",
+    "END $$;",
   ];
   for (const { table, why } of cleared) {
     lines.push(`-- ${why}`);
@@ -179,7 +205,7 @@ export async function copyCounts(lines) {
  * @param {Map<string, number>} dumped   rows per table in staging's dump
  * @param {Map<string, number>} actual   rows per table in the target now
  * @param {Map<string, number>} before   rows per kept table before the load
- * @returns {{ problems: string[], rows: Array<{ table: string, kind: string, dumped: number | null, actual: number | null }> }}
+ * @returns {{ problems: string[], notes: string[], rows: Array<{ table: string, kind: string, dumped: number | null, actual: number | null }> }}
  */
 export function compareCounts(
   dumped,
@@ -190,6 +216,7 @@ export function compareCounts(
   const keptNames = new Set(kept.map((entry) => entry.table));
   const clearedNames = new Set(cleared.map((entry) => entry.table));
   const problems = [];
+  const notes = [];
   const rows = [];
   const tables = [...new Set([...dumped.keys(), ...actual.keys()])].sort();
   for (const table of tables) {
@@ -204,9 +231,16 @@ export function compareCounts(
         problems.push(
           `${table} is kept, but its count before the load was never taken.`,
         );
-      } else if (now !== was) {
+      } else if (now === null || now < was) {
         problems.push(
-          `${table} is kept and had ${was} rows before the load, but has ${now} now.`,
+          `${table} is kept and had ${was} rows before the load, but has ${now ?? "no table"} now.`,
+        );
+      } else if (now > was) {
+        // Production is live during the load: a waitlist sign-up or a Stripe
+        // event can land between the two counts. More rows is the target
+        // writing to its own table, which is what keeping it means.
+        notes.push(
+          `${table} is kept and grew from ${was} to ${now} rows while the load ran: the target's own writes.`,
         );
       }
       continue;
@@ -245,7 +279,25 @@ export function compareCounts(
       );
     }
   }
-  return { problems, rows };
+  return { problems, notes, rows };
+}
+
+/**
+ * The schemas whose tables the checks count: the ones the dump carries rows
+ * for, less the migration ledger, which `db push` writes and the load never
+ * does. Read from the dump so that a schema `db-backup.sh` starts or stops
+ * dumping is counted or left alone without a second list to change here.
+ *
+ * @param {Map<string, number>} dumped rows per table in the dump
+ * @returns {string[]}
+ */
+export function dumpSchemas(dumped) {
+  const schemas = new Set();
+  for (const table of dumped.keys()) {
+    const schema = table.slice(0, table.indexOf("."));
+    if (schema !== "supabase_migrations") schemas.add(schema);
+  }
+  return [...schemas].sort();
 }
 
 /**
@@ -289,10 +341,12 @@ export function keepTableArgs(kept = KEPT_TABLES) {
 
 /**
  * Which lines of `db-restore.sh`'s output may go to a public log when the dump
- * is of real people. The script's own lines carry no data. A Postgres ERROR
- * line names the constraint or the type that failed; where it goes on to quote
- * the value (`invalid input syntax for type uuid: "..."`), the value is cut.
- * Everything else is held back: DETAIL and CONTEXT quote the failing row.
+ * is of real people. The script's own lines carry no data, and that includes
+ * its refusal of a target whose migrations differ from the dump's, which
+ * names the versions on each side. A Postgres ERROR line names the constraint
+ * or the type that failed; where it goes on to quote the value (`invalid
+ * input syntax for type uuid: "..."`), the value is cut. Everything else is
+ * held back: DETAIL and CONTEXT quote the failing row.
  *
  * @param {string} output
  * @returns {{ shown: string[], held: number }}
@@ -302,7 +356,7 @@ export function safeLoadLines(output) {
   let held = 0;
   for (const line of output.split("\n")) {
     if (line.trim() === "") continue;
-    if (/^(==> | {4}\S|Error: |::warning::)/.test(line)) {
+    if (/^(==> | {4}\S|Error: |::warning::| {2}only in (dump|target): [0-9 ]*$|Run 'supabase db push' )/.test(line)) {
       shown.push(line);
     } else if (/^(psql:[^ ]*:\d+: )?ERROR: /.test(line)) {
       shown.push(line.replace(/: ".*$/, ': "(value not shown)"'));
