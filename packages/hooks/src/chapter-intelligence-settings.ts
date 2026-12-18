@@ -24,7 +24,7 @@ import { useMyPermissions } from "./use-user";
  * president's switch for each AI feature family, today's four
  * (`AI_SWITCHES`): Minutes from notes, Questions and requests, Include
  * channel messages (nested under Questions and requests, and waiting on it
- * to be turned on, never off), and Nudges on Activity. Web's page and the
+ * to be turned on, never off), and More time on tasks. Web's page and the
  * phone's screen both draw this model, as today's web AI tab
  * (`settings-ai-tab.tsx`) and the phone's AI screen (`chapter-ai-page.tsx`)
  * drew the same rules from `@repo/validation`.

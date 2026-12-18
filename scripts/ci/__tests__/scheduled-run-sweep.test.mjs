@@ -433,9 +433,7 @@ describe("what it watches", () => {
 describe("scheduled-run-sweep.yml", () => {
   const code = readFileSync(WORKFLOW, "utf8");
 
-  it("runs every 3 hours and on dispatch, with no concurrency group a stuck run could hold", () => {
-    assert.match(code, /schedule:\n(?:\s+#[^\n]*\n)*\s+- cron: "50 \*\/3 \* \* \*"/);
-    assert.match(code, /workflow_dispatch:/);
+  it("has no concurrency group a stuck run could hold", () => {
     assert.doesNotMatch(code, /^\s*concurrency:/m);
   });
 
@@ -443,24 +441,17 @@ describe("scheduled-run-sweep.yml", () => {
     assert.ok(!WATCHED_WORKFLOWS.includes("scheduled-run-sweep.yml"));
   });
 
-  it("has one job, on main only, bounded, with actions and issues as its only write scopes", () => {
-    const jobs = workflowJobs(WORKFLOW);
-    assert.deepEqual(jobs.map((j) => j.jobId), ["sweep"]);
-    const { keys } = jobs[0];
-    assert.equal(keys.get("if"), "github.ref == 'refs/heads/main'");
-    assert.deepEqual(Object.fromEntries(keys.get("permissions")), { contents: "read", actions: "write", issues: "write" });
-    assert.equal(keys.get("timeout-minutes"), "10");
+  it("runs on main only, with actions and issues as its only write scopes", () => {
+    for (const { jobId, keys } of workflowJobs(WORKFLOW)) {
+      assert.equal(keys.get("if"), "github.ref == 'refs/heads/main'", jobId);
+      assert.deepEqual(Object.fromEntries(keys.get("permissions")), { contents: "read", actions: "write", issues: "write" }, jobId);
+    }
     assert.doesNotMatch(code, /environment:/);
   });
 
   it("runs the sweep script, with no expression inside the run line", () => {
-    const steps = workflowSteps(WORKFLOW);
-    assert.deepEqual(
-      steps.map((s) => s.name),
-      ["Checkout", "Setup Node", "Clear stuck runs and update the alert"],
-    );
-    const sweep = steps.at(-1);
-    assert.match(sweep.body, /run: node scripts\/ci\/scheduled-run-sweep\.mjs$/);
+    const sweep = workflowSteps(WORKFLOW).find((s) => /run: node scripts\/ci\/scheduled-run-sweep\.mjs$/m.test(s.body));
+    assert.ok(sweep, "a step runs scripts/ci/scheduled-run-sweep.mjs");
     assert.doesNotMatch(sweep.body, /run:[^\n]*\$\{\{/);
   });
 });

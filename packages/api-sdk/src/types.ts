@@ -14655,7 +14655,7 @@ export interface components {
             meeting_notes: boolean;
             /** @description Messages in chapter channels, from members who said yes, are a source. */
             chat_source: boolean;
-            /** @description Nudge cards on members' Activity. On unless the president turned them off; a member still gets one only after their own yes. */
+            /** @description Judging a member's reason when they ask for more time on a task ("More time on tasks" in Settings). On unless the president turned it off; off, an officer decides every request. */
             nudges: boolean;
             /**
              * Format: date-time

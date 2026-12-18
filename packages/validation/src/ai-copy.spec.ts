@@ -46,8 +46,8 @@ describe("AI copy", () => {
     );
   });
 
-  it("keeps the screen to three short lines (Paul: say no more than needed)", () => {
-    expect(FRAPP_AI_COPY.points).toHaveLength(3);
+  it("keeps the screen to two short lines (Paul: say no more than needed)", () => {
+    expect(FRAPP_AI_COPY.points).toHaveLength(2);
     for (const point of FRAPP_AI_COPY.points) {
       expect(point.text.length).toBeLessThanOrEqual(80);
     }

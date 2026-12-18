@@ -104,7 +104,7 @@ describe("the phone's Chapter › Frapp Intelligence", () => {
       "Minutes from notes",
       "Questions and requests",
       "Include channel messages",
-      "Nudges on Activity",
+      "More time on tasks",
     ]);
     expect(screenText(tree!)).toContain("Frapp Intelligence");
   });
@@ -113,7 +113,7 @@ describe("the phone's Chapter › Frapp Intelligence", () => {
     state.update.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     await draw();
     await act(async () =>
-      switchNamed("Nudges on Activity").props.onValueChange(false),
+      switchNamed("More time on tasks").props.onValueChange(false),
     );
     expect(state.update).toHaveBeenCalledWith({ nudges: false });
     expect(toast).toHaveBeenCalledWith({

@@ -67,10 +67,12 @@ and `spec/`. Three groups are different:
 | Duplicate of another `suggestion` | Close the newer or worse-specified one as `duplicate` with `duplicate_of` the canonical, and comment the link. Touch the canonical only for a back-link |
 | Still valid, but refs or context drifted | Correct the body when the fidelity probe is green; comment when it's red or you can't run it. Keep the `fp=` marker, add an [Agent brief](#agent-brief) if missing, leave open |
 | Nothing provable, and it looks aged | Add `stale` plus a short comment ("no longer matches X as of <date>; confirm or close"). Leave open |
+| Filed by an agent over 30 days ago, and nobody picked it up (no assignee, never `in-progress` or `in-review`) | Close `not_planned` with a one-line comment: reopen it if it still matters. Not for `parked`, `scope:production`, `area:security` or `[human]` items |
 | Accurate and active | Leave untouched |
 
-A close needs proof you can point at; when in doubt, mark `stale` instead, because a wrong close
-silently drops real work. When the proof is a direct citation, cite it and close. When it rests on
+Apart from the 30-day row, which needs no proof because a reopen costs one click, a close needs
+proof you can point at; when in doubt, mark `stale` instead, because a wrong close silently drops
+real work. When the proof is a direct citation, cite it and close. When it rests on
 inference (behavior spread across modules, "superseded" judged from a redesign), you can hand the
 close to a `claim-verifier` agent (`.claude/agents/claim-verifier.md`), batching the run's
 inferred closes into one, and close only on CONFIRMED. Don't spin one up for a close you can
@@ -108,8 +110,8 @@ The budget is what keeps the backlog lean. GitHub has no issue cap, so this is t
 and it exists for signal quality: `/next` ranks this backlog, and filler buries real work.
 
 - Prefer refreshing an existing near-match over filing a new issue.
-- File at most about 3 net-new suggestions per run. When more than 40 `suggestion` issues are
-  open, cap at about 2 and spend the run consolidating.
+- File at most one net-new suggestion per run, and none while more than 40 `suggestion` issues
+  are open: spend that run consolidating and closing instead.
 - Filing zero is valid and common, and a run that nets negative is a good outcome. Don't lower the
   bar to produce output.
 - You can fan the search out (a subagent per area is worth it when an area means heavy reading,

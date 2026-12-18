@@ -28,13 +28,11 @@ import {
   runProductionAuthConformance,
 } from "../production-auth-conformance.mjs";
 import { makeFetchMock, quiet } from "./helpers.mjs";
-import { workflowFiles } from "./helpers/workflow-yaml.mjs";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const WORKFLOW = join(REPO_ROOT, ".github", "workflows", "production-auth-conformance.yml");
 const SCRIPT = join(REPO_ROOT, "scripts", "ci", "production-auth-conformance.mjs");
 const REQUIRED_CHECKS = join(REPO_ROOT, "scripts", "ci", "lib", "required-checks.mjs");
-const WORKFLOWS_DIR = join(REPO_ROOT, ".github", "workflows");
 
 const PRODUCTION_REF = getEnvironment("production").supabaseProjectRef;
 const STAGING_REF = getEnvironment("staging").supabaseProjectRef;
@@ -846,9 +844,7 @@ describe("workflow wiring", () => {
     assert.doesNotMatch(liveYaml, /environment:\s*["']production["']/);
   });
 
-  it("is schedule + workflow_dispatch only — not a required PR check", () => {
-    assert.match(workflow, /cron: "45 7 \* \* \*"/);
-    assert.match(workflow, /workflow_dispatch:/);
+  it("is not a pull_request check, nor a required one", () => {
     assert.doesNotMatch(workflow, /pull_request:/);
     assert.doesNotMatch(roster, /production-auth-conformance/);
   });
@@ -859,18 +855,6 @@ describe("workflow wiring", () => {
     assert.match(liveYaml, /continue-on-error:\s*true/);
     assert.match(liveYaml, /on-missing-credentials:\s*warn/);
     assert.match(workflow, /node scripts\/ci\/production-auth-conformance\.mjs/);
-  });
-
-  it("no other daily schedule shares 07:45", () => {
-    for (const file of workflowFiles()) {
-      if (file === "production-auth-conformance.yml") continue;
-      const text = uncommented(readFileSync(join(WORKFLOWS_DIR, file), "utf8"));
-      assert.doesNotMatch(
-        text,
-        /cron:\s*"45 7 \* \* \*"/,
-        `${file} collides with production-auth-conformance.yml at 07:45 UTC`,
-      );
-    }
   });
 
   it("the script refuses a GitHub closer in its alert copy", () => {

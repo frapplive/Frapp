@@ -153,10 +153,6 @@ export function useAnswerAiConsent() {
     },
     onSuccess: (state) => {
       queryClient.setQueryData(aiConsentKey, state);
-      // A No deletes the AI's words from the member's cards on the server;
-      // drop the cached card so Activity redraws it plain. A Yes may add a
-      // sentence.
-      void queryClient.resetQueries({ queryKey: ["activity-nudge"] });
     },
     onError: (error) => {
       if (codeOf(error) === "ai.consent.stale_sheet") {

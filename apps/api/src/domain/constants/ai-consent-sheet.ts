@@ -131,7 +131,7 @@ export const AI_FAMILY_SWITCH: Readonly<
   // chapter document the sheet's `chapter_records` row already names, so it
   // stands behind the same switch and the uploader's own Yes.
   backwork: 'ask',
-  // Nudge cards (#4781) read only the member's own tasks and counts of the
-  // chapter's earlier ones, for that member: their own switch, on by default.
+  // The member's own tasks: since the nudge cards went (#8258) only the reason
+  // they give when asking for more time (#6096). Its own switch, on by default.
   nudges: 'nudges',
 };

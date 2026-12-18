@@ -13,21 +13,17 @@ action file is not on disk yet when the runner resolves it.
 | Action | What it does |
 | --- | --- |
 | [`node-setup`](./node-setup/action.yml) | `actions/setup-node` at the one pinned `node-version`, then the install the required `install:` input names: `ci` (`npm ci`), `omit-dev` (`npm ci --omit=dev`) or `none`. The two installing modes restore the `~/.npm` download cache, never `node_modules`. Every job that sets up Node calls it, except the three exceptions in the rules below (#1541). |
-| [`turbo-packages-build`](./turbo-packages-build/action.yml) | ADR-15 lever (A): restores the `.turbo` cache and builds `packages/*`. One producer (`packages-build`, `save: "true"`); the consumers are `CONSUMERS` in its test. |
+| [`turbo-packages-build`](./turbo-packages-build/action.yml) | ADR-15 lever (A): restores the `.turbo` cache and builds `packages/*`. One producer (`packages-build`, `save: "true"`); the consumers are the `ci.yml` jobs that call it. |
 | [`playwright-os-deps`](./playwright-os-deps/action.yml) | Chromium's OS packages for the Playwright jobs (`web-responsive-floor`, `landing-fold`, `web-app-walk`, `web-request-budget`): cached `.debs`, then Playwright's offline `install-deps --dry-run` check, and the apt mirrors only when that check finds something missing. The calling step sets `timeout-minutes`, which a composite step can't. Pinned by `scripts/ci/__tests__/playwright-install-deps-retry.test.mjs`. |
 | [`infisical-secrets`](./infisical-secrets/action.yml) | The credential preflight plus the `Infisical/secrets-action` injection for one environment. Optional `preserve-nonempty` restores named env vars this injection left empty (production backup `prod` inject only). Optional `export-file` writes the secrets to a file under the workspace instead of the job env (production deploy's backup destination only, #7639). Call-site roster: `EXPECTED` in `scripts/ci/__tests__/infisical-secrets-action.test.mjs`. |
 | [`db-offsite-backup`](./db-offsite-backup/action.yml) | Dump one Supabase project with the Supabase CLI, upload to the offsite bucket under `<environment>/<label>/`, read it back, prune past retention. Asserts the injected `SUPABASE_PROJECT_REF` against `.github/environments.json` before linking. 2 call sites (staging, production) in `db-backup.yml`. |
 | [`storage-offsite-backup`](./storage-offsite-backup/action.yml) | Mirror one project's Storage objects to a per-environment prefix, or run the restore rehearsal. Asserts the injected `SUPABASE_URL` against `.github/environments.json`. 2 call sites in `db-backup.yml`. |
-| [`supabase-cli`](./supabase-cli/action.yml) | Installs the Supabase CLI at the one pinned version. Its call sites are counted in `scripts/ci/__tests__/infisical-secrets-action.test.mjs`. Takes **no inputs** — see below. |
+| [`supabase-cli`](./supabase-cli/action.yml) | Installs the Supabase CLI at the one pinned version. Takes **no inputs** — see below. |
 | [`download-migration-snapshot`](./download-migration-snapshot/action.yml) | Fetches the newest migration snapshot `migration-snapshot.yml` published from `main`, with `GITHUB_TOKEN` (the job needs `actions: read`), and exports its path, plus a staging-deploy state that `migration-drift` reads; the action's header defines both. How the credential-free PR gates learn what each database has applied (#2518). 3 call sites in `migration-drift-gate.yml`. |
 
 ## Rules that are enforced, not just documented
 
-- **A workflow must not hand-write anything an action here owns.** For
-  `turbo-packages-build` that means the `turbo-pkgbuild-` cache key and the
-  `packages/*` build command; `scripts/ci/__tests__/turbo-packages-build-action.test.mjs`
-  fails if either reappears in a workflow *or* in another composite action.
-- **No workflow or other action hand-writes `actions/setup-node` or the install, except
+- **No workflow or other action hand-writes the install, except
   `_deploy.yml`, `release.yml`, `_mobile-build.yml`, `_mobile-update.yml` and
   `deploy-production.yml`.** Each checks out another commit before Node is set up (the commit
   being deployed, tagged, built for the stores, published as an OTA update, or, in
@@ -35,9 +31,9 @@ action file is not on disk yet when the runner resolves it.
   local action there would load from that tree (see the workspace rule below), and they keep
   a hand-written step pinned to `node-setup`'s: the same `actions/setup-node` ref, Node
   version and `package-manager-cache: false`. `scripts/ci/__tests__/node-setup-action.test.mjs`
-  fails on any other copy, on an exception whose ref, version or cache opt-out differs or that
-  no longer checks out another commit first, on an `install:` value the action doesn't
-  accept, on any step added to the action or line added to its mode check, and on an
+  fails on any other hand-written install, on an exception whose ref, version or cache opt-out
+  differs or that no longer checks out another commit first, on an `install:` value the action
+  doesn't accept, on an install inside the action that runs for `install: none`, and on an
   installing mode in a job that holds a secret, directly or through a composite action it
   calls (those jobs run dependency-free scripts, so no `node-setup` call runs `npm ci`'s
   lifecycle scripts beside a credential).
@@ -82,7 +78,7 @@ action file is not on disk yet when the runner resolves it.
   deprecation warning on each run, and is removing Node 20 from its runners.
   `scripts/ci/__tests__/action-runtime-floor.test.mjs` records each action's oldest
   release verified on node24 and fails on a ref below it, on an action with no recorded
-  floor, on a floor no ref uses any more, and on a ref that pins neither a version tag nor
+  floor, and on a ref that pins neither a version tag nor
   a commit with its `# vX.Y.Z` comment (a branch, or a bare SHA). Adding an action means
   reading `runs.using` in its `action.yml` at the tag you pin, not its release notes, and
   recording the floor there; a forward bump needs no edit.

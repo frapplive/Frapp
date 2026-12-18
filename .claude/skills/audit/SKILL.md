@@ -149,24 +149,17 @@ match their DTOs.
 `npm run check:migration-safety` (`scripts/check-migration-safety.mjs`) checks only:
 
 - filenames match `{14-digit-timestamp}_{snake_case}.sql`, with no duplicate timestamps;
-- a migration change also updates a ledger, and every migration has a ledger page in
-  `docs/ops/database/migrations/` (with no `TODO(migration:new)` left) or, for older ones, an entry
-  in both runbooks in `MIGRATION_DOCS`, with a shrink-only `UNLEDGERED` allowlist;
 - with a commit range, no migration already on the base has its executable SQL edited, or is
-  removed, unless `EDITED_MIGRATION_EXCEPTIONS` records it (#2751).
-
-Exit 2, not 1, means the gate can't do its job rather than that your change is wrong: a rename
-outran `MIGRATION_DOCS`, a declared doc has no entry shape in `LEDGER_ENTRY_PATTERNS`, or
-`UNLEDGERED` gained a migration newer than `RATCHET_VERSION_CEILING`. For that last one, delete
-the line you added and write the ledger entry instead.
+  removed, unless `EDITED_MIGRATION_EXCEPTIONS` records it (#2751), and each new migration opens
+  with a comment (what it changes, how to promote and undo it).
 
 It never reads the SQL. `npm run check:pglite-migrations` proves the migrations apply and the RLS
 posture holds, and `npm run check:migration-lock-safety` (Squawk, advisory only) flags patterns
 that take a heavy lock on a live table. The rest is review:
 
 - RLS enabled on each new table in the same migration that creates it.
-- No destructive operation without a rollback plan in
-  [`db-rollback-playbook.md`](../../../docs/ops/db-rollback-playbook.md).
+- No destructive operation without a rollback plan in its opening comment (the
+  [`db-rollback-playbook.md`](../../../docs/ops/db-rollback-playbook.md) decision matrix says which).
 - Foreign keys have deliberate `ON DELETE` behavior.
 - Indexes on frequently queried columns.
 - An `update_updated_at` trigger on tables with an `updated_at` column.

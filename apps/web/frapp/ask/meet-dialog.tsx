@@ -15,7 +15,7 @@ import { S } from "../ui/symbol";
  * Meet Frapp Intelligence in the new app (R15Ask, "The first time"): the one
  * place a member turns it on (`spec/behavior/ai.md` § Consent). Its words
  * are the app's legal copy (`FRAPP_AI_COPY`), never the board's: what it
- * does in three lines, one line naming the companies and saying Continue
+ * does in two lines, one line naming the companies and saying Continue
  * confirms you're 18 or older and turns it on, and the privacy policy.
  * Continue is the main button; Not now is quiet. Closing it is not an
  * answer: the next question asks again.

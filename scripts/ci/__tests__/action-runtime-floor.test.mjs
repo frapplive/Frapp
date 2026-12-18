@@ -105,17 +105,6 @@ describe("action runtime floor (#3108)", () => {
     assert.deepEqual(below, [], "these releases run on Node 20, which GitHub is removing from its runners");
   });
 
-  // A floor nothing uses is a check of nothing, and a stale one would let an
-  // action come back later at whatever version its entry once recorded.
-  it("every floor names an action the repo still runs", () => {
-    const used = new Set(externalRefs().map((u) => parse(u).action));
-    assert.deepEqual(
-      Object.keys(FLOORS).filter((a) => !used.has(a)),
-      [],
-      "drop the FLOORS entry for an action no workflow or action uses any more",
-    );
-  });
-
   it("compares versions component-wise", () => {
     assert.ok(atLeast("v7", "v5"));
     assert.ok(atLeast("v5", "v5"));

@@ -177,36 +177,13 @@ npm run generate -w packages/api-sdk
 ### Migration safety (`check:migration-safety`)
 
 This check validates migration filenames (`{14-digit-timestamp}_{snake_case}.sql`) and unique
-version prefixes. It also checks that every migration has a promotion entry and a rollback
-recipe, across the whole tree on every run: a ledger page in
-[`docs/ops/database/migrations/`](../../../docs/ops/database/migrations/README.md) with both
-`## Promotion` and `## Rollback` (new migrations), or entries in the documented shape in
-[`promotion-log.md`](../../../docs/ops/database/promotion-log.md) and
-[`db-rollback-playbook.md`](../../../docs/ops/db-rollback-playbook.md) (older ones). With
-`--base`/`--head` it also requires a migration change to touch a ledger, and refuses a change to the executable SQL of a migration already on the base, or its
-removal: `supabase db push` skips an applied version, so the change would reach no hosted database
-(#2751). Put the change in a new migration; a comment-only edit passes, and a reviewed exception
-goes in `EDITED_MIGRATION_EXCEPTIONS`. Without a range it skips both and says so, which is why the
-checklist passes one.
-Migrations older than the gate are grandfathered in `UNLEDGERED` in
-[`scripts/check-migration-safety.mjs`](../../../scripts/check-migration-safety.mjs). That list is
-shrink-only, and `RATCHET_VERSION_CEILING` rejects newer entries, so a new migration needs real
-doc entries.
-
-Reading failures:
-
-- **Exit 1** means a rule was violated. Ledger coverage has four cases, and only `missing` is fixed
-  by writing an entry. `covered` (an allowlist line for a migration that now has an entry) and
-  `absent` (an allowlist line for a file no longer on disk) are fixed in `UNLEDGERED`. `orphan` (a
-  rollback entry naming a missing migration) is fixed in the runbook. The failure line names the
-  file and the remedy.
-- A catch-all in `main()` also exits 1 on unexpected errors. `Unable to diff changed files for
-  base=… head=…` means the checkout is too shallow for the range, so fetch more history before
-  suspecting your diff.
-- **Exit 2** means the gate can't grade: a renamed runbook, a declared doc with no entry shape, an
-  unreadable ledger, a malformed `--base`/`--head`, or a post-ceiling migration added to
-  `UNLEDGERED` (`UNLEDGERED grew`). Several of these come from your own change, so check your diff
-  before escalating.
+version prefixes. With `--base`/`--head` it refuses a change to the executable SQL of a migration
+already on the base, or its removal: `supabase db push` skips an applied version, so the change
+would reach no hosted database (#2751). Put the change in a new migration; a comment-only edit
+passes, and a reviewed exception goes in `EDITED_MIGRATION_EXCEPTIONS`. It also fails a new
+migration that doesn't open with a comment (`npm run migration:new` writes one to fill in). Without
+a range it skips both. A failure line names the file and the fix; `Unable to find the merge base`
+means the checkout is too shallow for the range, so fetch more history before suspecting your diff.
 
 ## Manual testing workflows
 

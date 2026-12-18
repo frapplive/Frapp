@@ -17,7 +17,7 @@ import { Symbol } from "../ui/symbol";
  * (`spec/behavior/ai.md` § Consent). Web's `frapp/ask/meet-dialog.tsx` as a
  * sheet, as the phone has always shown it over a feature. Its words are the
  * app's legal copy (`FRAPP_AI_COPY`), never the board's: what it does in
- * three lines, one line naming the companies and saying Continue confirms
+ * two lines, one line naming the companies and saying Continue confirms
  * you're 18 or older and turns it on, and the privacy policy. Continue is
  * the main button; Not now is quiet. Closing it is not an answer: the next
  * question asks again.
