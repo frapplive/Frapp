@@ -89,9 +89,11 @@ describe("Your room", () => {
     expect(screen.queryByText(/your Google account/)).toBeNull();
     // The room says whose it is: the name and the class written on it, and
     // the class is no greyed box beside the names (Paul, 2026-12-18).
-    const room = screen.getByRole("button", { name: JOIN_WORDS.addPhoto });
-    expect(room).toHaveTextContent("Jordan Reyes");
-    expect(room).toHaveTextContent("Fall 2026");
+    // Outside the photo's button, whose label would hide them from a screen
+    // reader.
+    for (const words of ["Jordan Reyes", "Fall 2026"]) {
+      expect(screen.getByText(words).closest("button")).toBeNull();
+    }
     expect(screen.getAllByRole("textbox")).toHaveLength(2);
     // No narration of where the room is (Paul, 2026-12-18).
     expect(screen.queryByText(/ground floor/i)).toBeNull();
@@ -101,17 +103,19 @@ describe("Your room", () => {
     render(<WelcomePage />);
     await userEvent.clear(firstBox());
     await userEvent.type(firstBox(), "Jordy");
-    expect(
-      screen.getByRole("button", { name: JOIN_WORDS.addPhoto }),
-    ).toHaveTextContent("Jordy Reyes");
+    expect(screen.getByText("Jordy Reyes")).toBeInTheDocument();
   });
 
   it("says an officer sets the class until one has", () => {
     state.house = { ...HOUSE, members: [{ id: "m1", pledge_class_id: null }] };
     render(<WelcomePage />);
-    expect(
-      screen.getByRole("button", { name: JOIN_WORDS.addPhoto }),
-    ).toHaveTextContent(JOIN_WORDS.classSetBy);
+    expect(screen.getByText(JOIN_WORDS.classSetBy)).toBeInTheDocument();
+  });
+
+  it("says nothing of the class while the house is still read", () => {
+    state.house = undefined;
+    render(<WelcomePage />);
+    expect(screen.queryByText(JOIN_WORDS.classSetBy)).toBeNull();
   });
 
   it("fills the room with the photo at portrait size, the room changing it", () => {

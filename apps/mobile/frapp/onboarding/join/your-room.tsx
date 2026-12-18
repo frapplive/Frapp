@@ -1,12 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View, type TextInput } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type TextInput,
+} from "react-native";
 import {
   useCurrentUser,
   useHouse,
   useUpdateOnboarding,
   useUpdateUser,
   useYourRoomName,
-  yourRoomClass,
+  yourRoomClassLine,
   type YourRoomAccount,
 } from "@repo/hooks";
 import {
@@ -21,11 +27,19 @@ import {
 } from "@repo/validation";
 import { useLatestTrack } from "@/lib/use-latest-track";
 import { usePhotoChange } from "../../profile/photo-change";
-import { color, elevation, radius, size, space, text } from "../../theme";
+import {
+  color,
+  elevation,
+  opacity,
+  radius,
+  size,
+  space,
+  text,
+} from "../../theme";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
 import { Field, TextField } from "../../ui/field";
-import { ErrorCard, Skeleton, SkeletonLine } from "../../ui/states";
+import { ErrorCard, Skeleton } from "../../ui/states";
 import { Symbol } from "../../ui/symbol";
 import { StepFrame } from "./step-frame";
 
@@ -43,8 +57,9 @@ import { StepFrame } from "./step-frame";
  * The room is plainly the member's own (Paul, 2026-12-18: "why is my
  * profile so small and how do I know this is my room?"): the photo fills it
  * at portrait size, the same circle as the dashed Add a photo, with a camera
- * badge saying the room changes it, and the name as typed and the class are
- * written under it, as on the web. The class is shown, not typed: an invite
+ * badge saying it changes it, and the name as typed and the class are
+ * written under it, outside the photo's button so a screen reader reads
+ * them, as on the web (`yourRoomClassLine`). The class is shown, not typed: an invite
  * carries none and an officer sets it, and until then the room says so.
  *
  * Continue marks onboarding done when this is the last question
@@ -85,7 +100,7 @@ export function YourRoom({
   const room = useYourRoomName(me, prefill);
   const house = useHouse();
   const updateUser = useUpdateUser();
-  const className = yourRoomClass(house.data);
+  const classLine = yourRoomClassLine(house.data);
   const track = useLatestTrack();
   // Whether the member came with a photo, for the funnel's `photo`.
   const photoAtStart = useRef<boolean | null>(null);
@@ -108,7 +123,6 @@ export function YourRoom({
           <Skeleton label={JOIN_WORDS.roomTitle}>
             <View style={styles.holding}>
               <View style={styles.room} />
-              <SkeletonLine width="long" />
             </View>
           </Skeleton>
         )}
@@ -116,8 +130,7 @@ export function YourRoom({
     );
   }
 
-  const { locked, start, name, ready, shown, saveError, type, lineFor } =
-    room;
+  const { locked, start, name, ready, shown, saveError, type, lineFor } = room;
 
   async function leave() {
     if (leaving || !ready) return;
@@ -165,42 +178,47 @@ export function YourRoom({
         />
       }
     >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={
-          me.avatar_url ? JOIN_WORDS.changePhoto : JOIN_WORDS.addPhoto
-        }
-        accessibilityState={{ disabled: photo.busy || leaving }}
-        disabled={photo.busy || leaving}
-        onPress={() => photo.pick("library")}
-        style={styles.room}
-      >
-        {me.avatar_url ? (
-          <View>
-            <Face name={shown || null} src={me.avatar_url} size="portrait" />
-            <View style={styles.badge}>
-              <Symbol name="camera" size="small" tint={color.onMainButton} />
+      <View style={styles.room}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            me.avatar_url ? JOIN_WORDS.changePhoto : JOIN_WORDS.addPhoto
+          }
+          accessibilityState={{
+            disabled: photo.busy || leaving,
+            busy: photo.busy,
+          }}
+          disabled={photo.busy || leaving}
+          onPress={() => photo.pick("library")}
+          style={photo.busy ? styles.inFlight : undefined}
+        >
+          {me.avatar_url ? (
+            <View>
+              <Face name={shown || null} src={me.avatar_url} size="portrait" />
+              <View
+                style={styles.badge}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                <Symbol name="camera" size="small" tint={color.onMainButton} />
+              </View>
             </View>
-          </View>
-        ) : (
-          <View style={styles.empty}>
-            <Symbol name="camera" size="large" tint={color.textMuted} />
-            <Text style={styles.addPhoto}>{JOIN_WORDS.addPhoto}</Text>
-          </View>
-        )}
+          ) : (
+            <View style={styles.empty}>
+              <Symbol name="camera" size="large" tint={color.textMuted} />
+              <Text style={styles.addPhoto}>{JOIN_WORDS.addPhoto}</Text>
+            </View>
+          )}
+        </Pressable>
         <View style={styles.plate}>
           {shown ? (
             <Text numberOfLines={1} style={styles.name}>
               {shown}
             </Text>
           ) : null}
-          {house.data ? (
-            <Text style={styles.placeLine}>
-              {className ?? JOIN_WORDS.classSetBy}
-            </Text>
-          ) : null}
+          {classLine ? <Text style={styles.placeLine}>{classLine}</Text> : null}
         </View>
-      </Pressable>
+      </View>
       <Field label={REAL_NAME_COPY.firstLabel} error={lineFor("first")}>
         <TextField
           value={name.first}
@@ -249,11 +267,12 @@ const styles = StyleSheet.create({
   room: {
     alignSelf: "center",
     width: size.qrCode,
-    height: size.qrCode,
+    minHeight: size.qrCode,
     alignItems: "center",
     justifyContent: "center",
     gap: space[3],
     paddingHorizontal: space[4],
+    paddingVertical: space[6],
     borderRadius: radius.sheet,
     borderWidth: 1,
     borderColor: color.houseLitEdge,
@@ -272,6 +291,7 @@ const styles = StyleSheet.create({
     borderColor: color.textMuted,
   },
   addPhoto: { ...text("meta", "semibold"), color: color.textMuted },
+  inFlight: { opacity: opacity.inFlight },
   badge: {
     position: "absolute",
     right: 0,

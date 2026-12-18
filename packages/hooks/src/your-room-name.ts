@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   isDisplayNameLocked,
+  JOIN_WORDS,
   realNamePartLine,
   realNamePartProblem,
   realNameReady,
@@ -70,7 +71,10 @@ export function useYourRoomName(
     },
     /** Saves the name; false, with `saveError` set, when the save failed. */
     async save(
-      send: (body: { first_name: string; last_name: string }) => Promise<unknown>,
+      send: (body: {
+        first_name: string;
+        last_name: string;
+      }) => Promise<unknown>,
     ): Promise<boolean> {
       if (locked) return true;
       try {
@@ -105,4 +109,16 @@ export function yourRoomClass(
     house?.classes.find((klass) => klass.id === mine?.pledge_class_id)?.name ??
     null
   );
+}
+
+/**
+ * The line under your name on Your room: your class, or who sets it until
+ * an officer has (Paul, 2026-12-18); nothing while the house is still read,
+ * so the room never says "an officer sets it" to someone who has a class.
+ */
+export function yourRoomClassLine(
+  house: Parameters<typeof yourRoomClass>[0],
+): string | null {
+  if (!house) return null;
+  return yourRoomClass(house) ?? JOIN_WORDS.classSetBy;
 }
