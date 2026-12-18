@@ -11,7 +11,7 @@
 // `migration-order` refuses (every new migration must sort after everything on
 // the base branch). `new` writes a version after both the clock and main, and
 // `renumber` is the one-command fix when main moves past a branch's migration:
-// it renames the branch's own migrations (and their ledger pages) to fresh
+// it renames the branch's own migrations (and any ledger page one has) to fresh
 // versions, in their original order, and rewrites references in the files the
 // branch changed.
 //
@@ -35,10 +35,6 @@ export {
   rewriteReferences,
   versionOf,
 } from "./ci/lib/migration-versions.mjs";
-
-// Kept in step with LEDGER_PAGE_PLACEHOLDER in check-migration-safety.mjs (a test pins it):
-// the gate refuses a page that still carries it.
-export const PLACEHOLDER = "TODO(migration:new)";
 
 const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
 const MIGRATIONS = "supabase/migrations";
@@ -75,31 +71,20 @@ function fetchBase(base) {
   }
 }
 
-function ledgerTemplate(file) {
-  return `# ${file}
+/**
+ * A new migration's opening comment: what a promoter needs, next to the SQL
+ * (#8253 item 3; it replaced a ledger page per migration). The gate checks
+ * only that a new file opens with a comment, so fill it in or cut the lines
+ * that don't apply.
+ */
+export function migrationTemplate(name) {
+  return `-- ${name.replace(/_/g, " ")}: what it changes, and the issue it is for (#N).
+--
+-- Promotion: deploy order against the API, whether it writes data, anything
+-- done by hand, and a query that shows it worked.
+-- Rollback: a later forward migration that undoes it (the statements), or
+-- "restore from backup" (docs/ops/db-rollback-playbook.md).
 
-<!-- One page per migration: its promotion entry and its rollback recipe.
-     check:migration-safety reads the two headings below. Shared procedure
-     lives in ../promotion.md and ../../db-rollback-playbook.md; link to it,
-     don't copy it. -->
-
-${PLACEHOLDER} What it changes, in a sentence, and the issue it is for (#N).
-
-## Promotion
-
-- **Purpose**: ${PLACEHOLDER} what the schema or data looks like after it, and why.
-- **Checks**: ${PLACEHOLDER} the queries a promoter runs after \`db push\` to see it worked.
-- **Promoter notes**: ${PLACEHOLDER} deploy order against the API, whether it writes data, anything done by hand.
-
-## Rollback
-
-${PLACEHOLDER} When reverting is worth it, and how: a forward migration (sql below), or
-"not reversible, restore from backup" with the steps
-([playbook](../../db-rollback-playbook.md#decision-matrix)).
-
-\`\`\`sql
--- ${PLACEHOLDER} the statements a later forward migration runs to undo it
-\`\`\`
 `;
 }
 
@@ -118,10 +103,8 @@ function cmdNew(name) {
   const taken = [...base, ...migrationsOnDisk()].map((f) => f.slice(0, 14));
   const file = `${freshVersion(taken)}_${name}.sql`;
   const sqlPath = join(MIGRATIONS, file);
-  const pagePath = join(MIGRATION_LEDGER_DIR, file.replace(/\.sql$/, ".md"));
-  writeFileSync(join(REPO_ROOT, sqlPath), `-- ${name.replace(/_/g, " ")}\n`);
-  writeFileSync(join(REPO_ROOT, pagePath), ledgerTemplate(file));
-  console.log(`Created ${sqlPath}\nCreated ${pagePath}`);
+  writeFileSync(join(REPO_ROOT, sqlPath), migrationTemplate(name));
+  console.log(`Created ${sqlPath}`);
   console.log(
     "If main gets a newer migration before this merges, run `npm run migration:renumber`.",
   );
