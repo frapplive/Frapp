@@ -45,6 +45,8 @@ export function useMentionPickerSources(channelId: string | null | undefined) {
       .map((member) => ({
         ...member,
         display_name: shownName(member.display_name, member.nickname),
+        // Typing their real name still finds them (`mentionSuggestions`).
+        real_name: member.display_name,
       }));
   }, [roster, channelId, readers]);
   // The names with a space in them stay chapter-wide, since a message's text

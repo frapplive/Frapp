@@ -48,6 +48,7 @@ export function useRowPeople(input: {
   const imported = useAuthorAvatars(channelId, messages as ChatMessage[]).data;
   const channels = useChannels().data;
   const {
+    nameFor,
     chatNameFor,
     avatarFor,
     avatarTintFor,
@@ -60,8 +61,9 @@ export function useRowPeople(input: {
   const candles = useHanukkahCandles();
   return useMemo(() => {
     const { authorOf, ...people } = chatRowPeople({
+      nameFor,
       // Chat names a member by their nickname when they have one (#8231).
-      nameFor: chatNameFor,
+      chatNameFor,
       avatarFor,
       avatarTintFor,
       roleColorFor,
@@ -81,6 +83,7 @@ export function useRowPeople(input: {
       openProfile: (userId: string) => openMember(userId),
     };
   }, [
+    nameFor,
     chatNameFor,
     avatarFor,
     avatarTintFor,

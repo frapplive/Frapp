@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import {
@@ -14,6 +15,7 @@ import { defaultInviteRoleChoices, parseChapterRoles } from "./chapter-roles";
 import { settingsOnPage, type SettingsPagesContext } from "./settings-pages";
 import { useCurrentChapter } from "./use-chapters";
 import { useCustomFields, useUpdateCustomField } from "./use-custom-fields";
+import { useActiveChapterId } from "./use-frapp-client";
 import {
   useChapterLinks,
   useCreateChapterLink,
@@ -373,6 +375,8 @@ export function useNicknamesSetting({
   const config = useOrgConfig({ enabled });
   const patch = usePatchOrgConfig();
   const pending = usePendingConfigKeys().has("nicknames_enabled");
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
   return {
     status:
       config.data === undefined
@@ -385,6 +389,11 @@ export function useNicknamesSetting({
     set: async (on: boolean): Promise<boolean> => {
       try {
         await patch.mutateAsync({ nicknames_enabled: on });
+        // The roster, the cards and Profile's own row carry nicknames, so
+        // they re-read: chat shows or drops them at once (#8231).
+        void queryClient.invalidateQueries({
+          queryKey: ["members", chapterId],
+        });
         return true;
       } catch {
         tell(

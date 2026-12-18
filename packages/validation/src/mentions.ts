@@ -16,6 +16,18 @@ export interface MentionCandidate {
   /** `users.id` — the application id, not `supabase_auth_id`. */
   user_id: string;
   display_name: string;
+  /**
+   * True for a member's nickname standing beside their real name
+   * (`withNicknameAliases`, #8231). An alias is tried only when no real name
+   * answers the token, so a nickname can't take a mention from the member
+   * whose name it copies, and it never makes a role's name ambiguous.
+   */
+  alias?: boolean;
+  /**
+   * The member's real name where `display_name` shows their nickname (the
+   * mention picker, #8231), so typing either finds them.
+   */
+  real_name?: string;
 }
 
 /**
@@ -325,14 +337,22 @@ function matchTiers<T extends MentionCandidate>(
   token: string,
   tierLimit: number,
 ): T | null {
-  const tiers = tierPredicates<T>(token);
-  for (const pred of tiers.slice(0, tierLimit)) {
-    const hits = candidates.filter(pred);
-    // One member can stand under two names (a nickname beside the real name,
-    // #8231): hits that are all the same member are that member, not a tie.
-    if (hits.length > 0 && new Set(hits.map((m) => m.user_id)).size === 1)
-      return hits[0]!;
-    if (hits.length > 1) return null;
+  const tiers = tierPredicates<T>(token).slice(0, tierLimit);
+  // Real names first, through every tier; nicknames (#8231) only when no real
+  // name answers at all. So "Jordan" as one member's nickname can't take
+  // `@Jordan` from Jordan Reyes, and "Chris Lee" can't tie with Chris Lee.
+  const real = candidates.filter((m) => !m.alias);
+  const aliases = candidates.filter((m) => m.alias);
+  for (const pool of [real, aliases]) {
+    for (const pred of tiers) {
+      const hits = pool.filter(pred);
+      // One member can stand under two names: hits that are all the same
+      // member are that member, not a tie.
+      if (hits.length > 0 && new Set(hits.map((m) => m.user_id)).size === 1)
+        return hits[0]!;
+      // A tie reaches nobody, and never falls through to a nickname.
+      if (hits.length > 1) return null;
+    }
   }
   return null;
 }
@@ -976,8 +996,11 @@ function matchMentionRole(
   // Any exact member hit, one or several, makes the token ambiguous.
   // `matchTiers` reads several as "no match", which would hand the role a
   // token that should reach nobody.
+  // A nickname (#8231) is no member hit here: any member could otherwise
+  // silence `@Exec` for the chapter by taking "Exec" as their nickname.
   const exact = tierPredicates<MentionCandidate>(token).slice(0, EXACT_TIERS);
-  if (exact.some((pred) => candidates.some(pred))) return NOBODY;
+  const named = candidates.filter((member) => !member.alias);
+  if (exact.some((pred) => named.some(pred))) return NOBODY;
   if (hits.length === 1) return { target: hits[0]!, hits };
   // Two roles or two tiers folding to one name stay ambiguous: the picker
   // offered one of them and the token can't say which. Two groups don't: a
@@ -1115,7 +1138,13 @@ export function mentionSuggestions<T extends MentionCandidate>(
     if (label.length > MAX_TOKEN_LENGTH) continue;
     // `@Frapp` is the assistant's, so this pick would reach nobody either.
     if (opensOnAskHandle(label)) continue;
-    if (needle && !matchable(member.display_name).includes(needle)) continue;
+    // A member shown by their nickname is found by their real name too.
+    if (
+      needle &&
+      !matchable(member.display_name).includes(needle) &&
+      !(member.real_name && matchable(member.real_name).includes(needle))
+    )
+      continue;
     offered.push({ member, label });
   }
   return offered;

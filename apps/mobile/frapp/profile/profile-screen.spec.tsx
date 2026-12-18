@@ -23,6 +23,8 @@ const state = vi.hoisted(() => ({
   give: vi.fn(),
   fields: undefined as Record<string, unknown>[] | undefined,
   saveFields: vi.fn(),
+  nickname: { shown: false, value: null as string | null },
+  saveNickname: vi.fn(),
 }));
 
 // The chapter's word for points (#7551): "points" unless a test sets its own.
@@ -107,6 +109,16 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useRequestAvatarUploadUrl: () => ({ mutateAsync: vi.fn() }),
   useConfirmAvatar: () => ({ mutateAsync: vi.fn() }),
   useRemoveAvatar: () => ({ mutate: vi.fn() }),
+}));
+
+// Your nickname's row (#8231), off unless a test turns the chapter's on.
+vi.mock("@repo/hooks/use-nickname", () => ({
+  useOwnNicknameRow: () => ({
+    ...state.nickname,
+    label: "Nickname",
+    pending: false,
+    save: state.saveNickname,
+  }),
 }));
 
 // Your More details (#7898 row 3) and the Roles list you give yourself from.
@@ -241,6 +253,7 @@ beforeEach(() => {
   state.pickable = [];
   state.giveRole = false;
   state.fields = undefined;
+  state.nickname = { shown: false, value: null };
   state.save.mockResolvedValue({});
   state.settings.mockResolvedValue({});
   dropAllKeptDrafts();
@@ -289,17 +302,13 @@ describe("your Profile tab", () => {
   it("a new member's missing facts are left out, not drawn as Add rows (Paul, 2026-12-14)", async () => {
     state.me = { id: MAYA.id, display_name: "Dylan Frost" };
     await draw(<ProfileScreen />);
-    expect(
-      labels().filter((label) => label.endsWith(", Add")),
-    ).toHaveLength(0);
+    expect(labels().filter((label) => label.endsWith(", Add"))).toHaveLength(0);
     expect(text()).not.toContain("Major");
     expect(text()).not.toContain("Bio");
     // Edit profile in the gear still reaches every field.
     await press("Settings");
     await press("Edit profile");
-    expect(vi.mocked(useRouter().push)).toHaveBeenCalledWith(
-      "/edit-profile",
-    );
+    expect(vi.mocked(useRouter().push)).toHaveBeenCalledWith("/edit-profile");
   });
 
   it("groups its gear: you, the shell, the test screens, then Sign out last (Paul, 2026-12-14)", async () => {
@@ -376,11 +385,66 @@ describe("your Profile tab", () => {
     expect(labels()).not.toContain("Add role");
   });
 
+  it("sets your nickname from its row, while the chapter shows them (#8231)", async () => {
+    state.nickname = { shown: true, value: null };
+    state.saveNickname.mockResolvedValue({ problem: null, saved: true });
+    await draw(<ProfileScreen />);
+    await press("Nickname, Add");
+    await type("Nickname", "Mayk");
+    await press("Save");
+    expect(state.saveNickname).toHaveBeenCalledWith("Mayk");
+  });
+
+  it("keeps the nickname dialog open with the line a refused one gets", async () => {
+    state.nickname = { shown: true, value: "Mayk" };
+    state.saveNickname.mockResolvedValue({ problem: "No links", saved: false });
+    await draw(<ProfileScreen />);
+    await press("Nickname, Mayk");
+    await press("Save");
+    expect(text()).toContain("No links");
+  });
+
+  it("has no nickname row while the chapter shows none", async () => {
+    state.nickname = { shown: false, value: "Mayk" };
+    await draw(<ProfileScreen />);
+    expect(text()).not.toContain("Nickname");
+  });
+
   it("shows your More details as facts you change in place (#7898 row 3)", async () => {
     state.fields = [
-      { field_id: "f-size", key: "size", label: "T-shirt size", type: "select", visibility: "chapter", required: false, choices: ["S", "M", "L"], max_length: null, value: "M" },
-      { field_id: "f-allergy", key: "allergy", label: "Allergies", type: "text", visibility: "exec", required: false, choices: null, max_length: null, value: null },
-      { field_id: "f-drive", key: "drive", label: "Can drive", type: "boolean", visibility: "chapter", required: false, choices: null, max_length: null, value: "false" },
+      {
+        field_id: "f-size",
+        key: "size",
+        label: "T-shirt size",
+        type: "select",
+        visibility: "chapter",
+        required: false,
+        choices: ["S", "M", "L"],
+        max_length: null,
+        value: "M",
+      },
+      {
+        field_id: "f-allergy",
+        key: "allergy",
+        label: "Allergies",
+        type: "text",
+        visibility: "exec",
+        required: false,
+        choices: null,
+        max_length: null,
+        value: null,
+      },
+      {
+        field_id: "f-drive",
+        key: "drive",
+        label: "Can drive",
+        type: "boolean",
+        visibility: "chapter",
+        required: false,
+        choices: null,
+        max_length: null,
+        value: "false",
+      },
     ];
     await draw(<ProfileScreen />);
     // Your chapter's fields sit in the one card, with no heading of their own.
@@ -498,8 +562,12 @@ describe("a status with an end on the phone (R15Profile)", () => {
     await draw(<ProfileScreen />);
     const { untilLabel } = await import("@repo/hooks/member-status");
     const now = new Date();
-    await press(`Status: Do Not Disturb · At practice · ${untilLabel(lineEnds.getTime(), now)}`);
-    expect(text()).toContain(`How long · ${untilLabel(dndEnds.getTime(), now)}`);
+    await press(
+      `Status: Do Not Disturb · At practice · ${untilLabel(lineEnds.getTime(), now)}`,
+    );
+    expect(text()).toContain(
+      `How long · ${untilLabel(dndEnds.getTime(), now)}`,
+    );
   });
 
   it("the status under your name says when it ends", async () => {

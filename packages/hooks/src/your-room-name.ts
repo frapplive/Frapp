@@ -97,8 +97,9 @@ export function useYourRoomName(
     /**
      * Saves the name; false, with `saveError` set, when the save failed.
      * Then, when the member kept the offer, saves the old name as their
-     * nickname through `keepAs`; that one is a nicety, so a failure leaves
-     * them to set it on Profile rather than holding them here.
+     * nickname through `keepAs`. If that fails they stay here once, told so
+     * with the offer unticked, so the next Continue goes on without it: the
+     * name is saved, and the offer won't come back.
      */
     async save(
       send: (body: {
@@ -118,7 +119,13 @@ export function useYourRoomName(
         return false;
       }
       if (keepable && keep && keepAs) {
-        await keepAs(keepable).catch(() => undefined);
+        try {
+          await keepAs(keepable);
+        } catch {
+          setKeep(false);
+          setSaveError(NICKNAME_COPY.keepFailed);
+          return false;
+        }
       }
       return true;
     },

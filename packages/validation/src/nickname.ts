@@ -48,12 +48,16 @@ export const NICKNAME_COPY = {
   lineBreak: "One line",
   /** The API's 400 for a nickname the rule refuses. */
   refusal: `A nickname is one line of at most ${NICKNAME_MAX_LENGTH} characters, with no links.`,
+  /** The API's 400 for another member's real name (no impersonating). */
+  taken: "That's another member's name.",
   /** The API's 403 while the chapter has them off. */
   off: "Your chapter has nicknames turned off.",
   saved: "Nickname saved",
   saveFailed: "Couldn't save your nickname",
   /** Your room's offer to keep an old name a member chose. */
   keepOld: (name: string) => `Keep “${name}” as your nickname`,
+  /** Your room, when keeping it failed; the name itself is saved. */
+  keepFailed: "Couldn't save your nickname. You can add it on Profile.",
 } as const;
 
 /** The line under the nickname box for a problem, or null. */
@@ -78,6 +82,19 @@ export function shownName(
 }
 
 /**
+ * Whether two names read as the same name: case, spacing and punctuation
+ * aside ("chris lee", "Chris-Lee"). A nickname may not be another member's
+ * real name in the chapter (#8231), since chat shows it with no real name
+ * under it.
+ */
+export function sameName(a: string, b: string): boolean {
+  const plain = (value: string) =>
+    value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  const left = plain(a);
+  return left.length > 0 && left === plain(b);
+}
+
+/**
  * The old display name a member chose, offered as their nickname when they
  * confirm a different real name (Paul's pick 2026-12-17): a member who went
  * by "Big Mike" or "jreyes2027" types "Michael Smith" and may keep the old
@@ -97,16 +114,12 @@ export function offeredNickname(
   if (!real) return null;
   // Their own name, or a part of it, is no nickname: "Jordan" beside Jordan
   // Reyes, or "Reyes, Jordan".
-  const plain = (value: string) =>
-    value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-  const ownNames = new Set(
-    [real, first, last, `${last} ${first}`].map(plain).filter(Boolean),
-  );
-  if (ownNames.has(plain(old))) return null;
+  if ([real, first, last, `${last} ${first}`].some((own) => sameName(own, old)))
+    return null;
   // Nor an older form of it: "Jordan Reyes" for someone who now types
   // Jordan O'Neil-Reyes starts with the first name they typed.
   const oldFirst = old.split(" ")[0] ?? "";
-  if (first && plain(oldFirst) === plain(first)) return null;
+  if (first && sameName(oldFirst, first)) return null;
   return nicknameProblem(old) === null ? old : null;
 }
 
@@ -116,20 +129,24 @@ export function offeredNickname(
  * by the mention resolvers, so `@Sammy` reaches the member whose nickname it
  * is, the same way `@Sam Rivera` does. Role membership and `@here` stay on the
  * plain roster: an alias is a second way to name a member, never a second
- * member.
+ * member. Each alias is marked `alias`, so a real name always answers first
+ * and a nickname never makes a role's name ambiguous (`matchTiers`).
  */
 export function withNicknameAliases<
   T extends { user_id: string; display_name: string },
->(candidates: readonly T[], nicknames: ReadonlyMap<string, string>): T[] {
+>(
+  candidates: readonly T[],
+  nicknames: ReadonlyMap<string, string>,
+): Array<T & { alias?: boolean }> {
   if (nicknames.size === 0) return [...candidates];
-  const aliases: T[] = [];
+  const aliases: Array<T & { alias: boolean }> = [];
   for (const candidate of candidates) {
     const nickname = nicknames.get(candidate.user_id)?.trim();
     if (
       nickname &&
       nickname.toLowerCase() !== candidate.display_name.trim().toLowerCase()
     )
-      aliases.push({ ...candidate, display_name: nickname });
+      aliases.push({ ...candidate, display_name: nickname, alias: true });
   }
   return [...candidates, ...aliases];
 }

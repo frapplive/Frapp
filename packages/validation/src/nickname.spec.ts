@@ -5,11 +5,16 @@ import {
   nicknameLine,
   nicknameProblem,
   offeredNickname,
+  sameName,
   shownName,
   tidyNickname,
   withNicknameAliases,
 } from "./nickname";
-import { matchMentionCandidate } from "./mentions";
+import {
+  matchMentionCandidate,
+  mentionSuggestions,
+  resolveMentionTargets,
+} from "./mentions";
 
 describe("nicknames (#8231)", () => {
   it("takes any one line up to the limit, an empty one clearing it", () => {
@@ -97,7 +102,10 @@ describe("withNicknameAliases", () => {
           ["u2", "sam ortiz"],
         ]),
       ),
-    ).toEqual([...roster, { user_id: "u1", display_name: "J-Rey" }]);
+    ).toEqual([
+      ...roster,
+      { user_id: "u1", display_name: "J-Rey", alias: true },
+    ]);
   });
 
   it("lets a mention name the member by either name", () => {
@@ -105,5 +113,52 @@ describe("withNicknameAliases", () => {
     expect(matchMentionCandidate(named, "Jordo")?.user_id).toBe("u1");
     // Both of Jordan's names start "Jor": one member, not a tie.
     expect(matchMentionCandidate(named, "Jor")?.user_id).toBe("u1");
+  });
+
+  it("never takes a mention from the member whose name it copies", () => {
+    const three = [...roster, { user_id: "u3", display_name: "Chris Lee" }];
+    // Sam goes by Jordan: `@Jordan` is still Jordan Reyes.
+    const jordan = withNicknameAliases(three, new Map([["u2", "Jordan"]]));
+    expect(matchMentionCandidate(jordan, "Jordan")?.user_id).toBe("u1");
+    // Sam goes by Chris Lee: `@Chris Lee` is still Chris, not a tie.
+    const chris = withNicknameAliases(three, new Map([["u2", "Chris Lee"]]));
+    expect(matchMentionCandidate(chris, "Chris Lee")?.user_id).toBe("u3");
+    // A tie between real names stays a tie, never handed to a nickname.
+    const twins = withNicknameAliases(
+      [...three, { user_id: "u4", display_name: "Chris Park" }],
+      new Map([["u2", "Chris"]]),
+    );
+    expect(matchMentionCandidate(twins, "Chris")).toBeNull();
+  });
+
+  it("never makes a role's name reach nobody", () => {
+    const named = withNicknameAliases(roster, new Map([["u2", "Exec"]]));
+    const exec = {
+      role_id: "r1",
+      name: "Exec",
+      member_ids: ["u1"],
+      mentionable: true,
+    };
+    expect(
+      resolveMentionTargets("@Exec meeting at 7", named, [exec]).mentions,
+    ).toEqual(["u1"]);
+  });
+
+  it("is found in the picker by either name", () => {
+    const shown = [
+      { user_id: "u1", display_name: "J-Rey", real_name: "Jordan Reyes" },
+    ];
+    expect(
+      mentionSuggestions(shown, "Jord").map((s) => s.member.user_id),
+    ).toEqual(["u1"]);
+    expect(mentionSuggestions(shown, "J-R")).toHaveLength(1);
+  });
+});
+
+describe("sameName", () => {
+  it("reads case, spacing and punctuation as the same name", () => {
+    expect(sameName("Chris Lee", "chris-lee")).toBe(true);
+    expect(sameName("Chris Lee", "Chris")).toBe(false);
+    expect(sameName("", "")).toBe(false);
   });
 });

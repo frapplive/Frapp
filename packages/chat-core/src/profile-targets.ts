@@ -38,11 +38,20 @@ export function authorProfileUserId(
 export function mentionedUserId(
   message: Pick<ChatMessage, "mentions">,
   handle: string,
-  nameFor: (userId: string) => string | null,
+  nameFor: (userId: string) => string | readonly string[] | null,
 ): string | null {
+  // A member's names: the real one first, then any nickname (#8231), which
+  // answers only where no real name does.
   const candidates = message.mentions.flatMap((userId) => {
-    const name = nameFor(userId);
-    return name ? [{ user_id: userId, display_name: name }] : [];
+    const named = nameFor(userId);
+    const names = typeof named === "string" ? [named] : (named ?? []);
+    return names
+      .filter(Boolean)
+      .map((name, i) => ({
+        user_id: userId,
+        display_name: name,
+        alias: i > 0,
+      }));
   });
   const token = handle.replace(/^@/, "");
   // Exact tiers only would be stricter, but the chip is drawn from the same

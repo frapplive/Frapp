@@ -31,6 +31,7 @@ import {
   officeTitle,
   NICKNAME_COPY,
   nicknameProblem,
+  sameName,
   tidyNickname,
 } from '@repo/validation';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
@@ -381,8 +382,31 @@ export class MemberService {
       throw new ForbiddenException(NICKNAME_COPY.off);
     }
     const tidy = tidyNickname(nickname) || null;
+    if (tidy && (await this.isAnotherMembersName(member, tidy))) {
+      throw new BadRequestException(NICKNAME_COPY.taken);
+    }
     await this.memberRepo.update(member.id, { nickname: tidy });
     return { nickname: tidy, enabled: true };
+  }
+
+  /**
+   * Whether a nickname is another member's real name in the chapter (#8231):
+   * chat shows a nickname with no real name under it, so "Chris Lee" from
+   * Sam would read as Chris, the impersonation #8209 closed for real names.
+   */
+  private async isAnotherMembersName(
+    member: { id: string; chapter_id: string },
+    nickname: string,
+  ): Promise<boolean> {
+    const members = await this.memberRepo.findByChapter(member.chapter_id);
+    const others = members
+      .filter((row) => row.id !== member.id)
+      .map((row) => row.user_id);
+    if (others.length === 0) return false;
+    const identities = await this.userRepo.findDisplayIdentitiesByIds([
+      ...new Set(others),
+    ]);
+    return identities.some((user) => sameName(user.display_name, nickname));
   }
 
   async findByChapter(chapterId: string): Promise<MemberSummary[]> {

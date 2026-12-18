@@ -46,7 +46,13 @@ export type ChatRowAuthor<Src> = ChatPersonFace<Src> & {
 
 /** What `chatRowPeople` reads: `useMemberDisplayNames` and two lists. */
 export interface ChatRowPeopleInput<Src> {
+  /** A member's real name (`useMemberDisplayNames().nameFor`). */
   nameFor: (userId: string) => string | null;
+  /**
+   * The name chat shows: their nickname, else their real name
+   * (`chatNameFor`, #8231). Defaults to `nameFor`.
+   */
+  chatNameFor?: (userId: string) => string | null;
   avatarFor: (userId: string) => string | null;
   avatarTintFor: (userId: string) => MemberAvatarTint | null;
   roleColorFor: (userId: string) => string | null;
@@ -63,8 +69,18 @@ export interface ChatRowPeopleInput<Src> {
 }
 
 export function chatRowPeople<Src>(input: ChatRowPeopleInput<Src>) {
-  const { nameFor, avatarFor, avatarTintFor, roleColorFor } = input;
+  const { avatarFor, avatarTintFor, roleColorFor } = input;
   const { imported, channels, viewerId, systemAvatar } = input;
+  const realNameFor = input.nameFor;
+  const nameFor = input.chatNameFor ?? realNameFor;
+  // An `@` chip may spell either name: an old message names a member by the
+  // real name they had before their nickname.
+  const mentionNamesFor = (userId: string): string[] | null => {
+    const real = realNameFor(userId);
+    const shown = nameFor(userId);
+    const names = [real, shown].filter((name): name is string => !!name);
+    return names.length > 0 ? [...new Set(names)] : null;
+  };
   const nameOf = (userId: string) =>
     resolveAuthorLabel({ sender_id: userId }, nameFor, null);
   return {
@@ -89,7 +105,7 @@ export function chatRowPeople<Src>(input: ChatRowPeopleInput<Src>) {
     }),
     /** Who an `@` chip in the message names (`mentionedUserId`). */
     mentionedIn: (message: ChatMessage, handle: string) =>
-      mentionedUserId(message, handle, nameFor),
+      mentionedUserId(message, handle, mentionNamesFor),
     /** A forwarded copy's author and channel, as the block list leaves it. */
     forwardOf: (message: ChatMessage, blockState: BlockState) =>
       forwardedFacts(message, { nameFor, blockState, viewerId, channels }),

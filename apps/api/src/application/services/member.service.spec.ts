@@ -358,8 +358,48 @@ describe('MemberService', () => {
   describe('nicknames (#8231)', () => {
     const me = { id: 'member-1', chapter_id: 'chapter-1' };
 
+    beforeEach(() => {
+      mockRepo.findByChapter.mockResolvedValue([]);
+    });
+
     afterEach(() => {
       mockChapterRepo.findById.mockResolvedValue({ nicknames_enabled: true });
+    });
+
+    it("refuses another member's real name, not the caller's own", async () => {
+      mockRepo.findByChapter.mockResolvedValue([
+        { id: 'member-1', user_id: 'user-1' },
+        { id: 'member-2', user_id: 'user-2' },
+      ] as never);
+      mockUserRepo.findDisplayIdentitiesByIds.mockResolvedValue([
+        { id: 'user-2', display_name: 'Chris Lee', avatar_url: null },
+      ]);
+      await expect(service.setOwnNickname(me, 'chris-lee')).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(mockRepo.update).not.toHaveBeenCalled();
+      // Only the others are read: the caller's own name is theirs to use.
+      expect(mockUserRepo.findDisplayIdentitiesByIds).toHaveBeenCalledWith([
+        'user-2',
+      ]);
+    });
+
+    it('puts the shown nickname on a profile', async () => {
+      mockRepo.findByUserAndChapter.mockResolvedValue(
+        memberFixture({ chapter_id: 'chapter-1' }),
+      );
+      mockUserRepo.findById.mockResolvedValue(
+        userFixture({ display_name: 'Jordan Reyes' }),
+      );
+      mockRepo.findShownNicknames.mockResolvedValue(
+        new Map([['user-1', 'Jordo']]),
+      );
+      await expect(
+        service.findProfileByUserId('user-1', 'chapter-1', 'viewer-1'),
+      ).resolves.toMatchObject({ nickname: 'Jordo' });
+      expect(mockRepo.findShownNicknames).toHaveBeenCalledWith('chapter-1', [
+        'user-1',
+      ]);
     });
 
     it('saves a tidied nickname', async () => {

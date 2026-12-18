@@ -940,14 +940,15 @@ export function useMemberPointsHistory(userId: string, shows: boolean) {
 }
 
 /**
- * A member's shown nickname for their card (#8231): the profile read's once
- * it has landed (it says `null` while the chapter has nicknames off), the
- * roster's until then, so the card doesn't open on the real name and swap.
+ * A member's shown nickname for their card (#8231): the profile read's, else
+ * the roster's. A Directory row carries `null` (the list read never sends
+ * nicknames), so the roster answers until the profile lands and the card
+ * doesn't open on the real name and swap. Both reads leave nicknames out
+ * while the chapter has them off.
  */
 function useMemberNickname(member: MemberPageMember): string | null {
   const roster = useMemberDisplayNames();
   const read = (member as { nickname?: string | null }).nickname;
-  const nickname =
-    read === undefined ? roster.nicknameFor(member.user_id) : read;
+  const nickname = read?.trim() || roster.nicknameFor(member.user_id);
   return nickname?.trim() || null;
 }

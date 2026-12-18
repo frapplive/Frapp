@@ -206,6 +206,27 @@ describe("Your room", () => {
     });
   });
 
+  it("says so when keeping the nickname fails, and goes on without it next (#8231)", async () => {
+    state.only = "name";
+    state.me = { ...state.me, display_name: "Big Mike" };
+    state.nicknames = { enabled: true, nickname: null };
+    state.setNickname.mockRejectedValueOnce(new Error("offline"));
+    render(<WelcomePage />);
+    await userEvent.clear(firstBox());
+    await userEvent.type(firstBox(), "Michael");
+    await userEvent.clear(lastBox());
+    await userEvent.type(lastBox(), "Smith");
+    await leave();
+    expect(await screen.findByText(NICKNAME_COPY.keepFailed)).toBeTruthy();
+    expect(state.replace).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("checkbox", { name: NICKNAME_COPY.keepOld("Big Mike") }),
+    ).not.toBeChecked();
+    await leave();
+    await waitFor(() => expect(state.replace).toHaveBeenCalled());
+    expect(state.setNickname).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps no nickname when the offer is unticked, or where the chapter shows none", async () => {
     state.only = "name";
     state.me = { ...state.me, display_name: "Big Mike" };

@@ -16,8 +16,7 @@ export function ownNicknameQueryKey(chapterId: string | null | undefined) {
 /**
  * The viewer's nickname in the active chapter and whether the chapter shows
  * nicknames at all (#8231): `GET /v1/members/me/nickname`. Profile's
- * Nickname box reads it; while `enabled` is false the box says nicknames
- * are off instead.
+ * Nickname row reads it, and is hidden while `enabled` is false.
  */
 export function useOwnNickname(options?: { enabled?: boolean }) {
   const client = useFrappClient();
