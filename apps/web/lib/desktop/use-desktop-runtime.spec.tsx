@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   markManyRead: vi.fn(),
   invalidateLists: vi.fn(),
   invalidateQueries: vi.fn(),
+  restartParkedReads: vi.fn(() => Promise.resolve()),
   settings: undefined as unknown,
   updateSettings: vi.fn(),
 }));
@@ -34,6 +35,9 @@ const sentry = vi.hoisted(() => ({ setTag: vi.fn(), captureMessage: vi.fn() }));
 vi.mock("@sentry/nextjs", () => sentry);
 vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: state.invalidateQueries }),
+}));
+vi.mock("./parked-reads", () => ({
+  restartParkedReads: state.restartParkedReads,
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push }),
@@ -286,19 +290,39 @@ describe("useDesktopRuntime", () => {
     expect(shown[0]!.closed).toBe(true);
   });
 
-  it("reads the list and the counts again every minute, whatever realtime says", () => {
+  it("reads the list and the counts again every minute, whatever realtime says", async () => {
     vi.useFakeTimers();
     try {
       const { unmount } = renderHook(() => useDesktopRuntime());
       expect(state.invalidateLists).not.toHaveBeenCalled();
-      vi.advanceTimersByTime(DESKTOP_REFRESH_MS);
+      await vi.advanceTimersByTimeAsync(DESKTOP_REFRESH_MS);
       expect(state.invalidateLists).toHaveBeenCalledTimes(1);
       expect(state.invalidateQueries).toHaveBeenCalledWith({
         queryKey: ["channels", "unread"],
       });
       unmount();
-      vi.advanceTimersByTime(DESKTOP_REFRESH_MS);
+      await vi.advanceTimersByTimeAsync(DESKTOP_REFRESH_MS);
       expect(state.invalidateLists).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("first starts over a read that failed while hidden and never loaded, then rereads", async () => {
+    vi.useFakeTimers();
+    try {
+      let restarted: () => void = () => {};
+      state.restartParkedReads.mockImplementationOnce(
+        () => new Promise<void>((resolve) => (restarted = resolve)),
+      );
+      const { unmount } = renderHook(() => useDesktopRuntime());
+      await vi.advanceTimersByTimeAsync(DESKTOP_REFRESH_MS);
+      expect(state.restartParkedReads).toHaveBeenCalledTimes(1);
+      expect(state.invalidateLists).not.toHaveBeenCalled();
+      restarted();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(state.invalidateLists).toHaveBeenCalledTimes(1);
+      unmount();
     } finally {
       vi.useRealTimers();
     }

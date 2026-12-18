@@ -11,6 +11,7 @@ import { utimes } from "node:fs/promises";
 import path from "node:path";
 import { launchUrl, resolveAppOrigin, retryUrl } from "../shared/app-url";
 import { createAuthLinkGate, findAuthLink } from "../shared/auth-link";
+import { KEEP_RUNNING_SWITCHES } from "../shared/keep-running";
 import { markDescription, markPng, unreadMark } from "../shared/badge-overlay";
 import { parseOpenLink } from "../shared/open-link";
 import { appCommandStep, historyState, parseHistoryStep, stepHistory, STRIP_IPC } from "../shared/history";
@@ -45,6 +46,9 @@ const variant = variantNamed(process.env.FRAPP_DESKTOP_VARIANT);
 // Frapp Staging each get their own, and run side by side.
 app.setName(variant.appName);
 app.setPath("userData", path.join(app.getPath("appData"), variant.appName));
+// Before the app is ready, or Chromium never reads them: the web app keeps
+// counting and notifying while the window is put away (`shared/keep-running.ts`).
+for (const name of KEEP_RUNNING_SWITCHES) app.commandLine.appendSwitch(name);
 
 const { origin: appOrigin, rejected } = resolveAppOrigin({
   variant,
