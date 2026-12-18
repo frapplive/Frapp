@@ -518,14 +518,14 @@ the reasons behind each sentence and the checks to make before submitting.
 ```text
 Sign in with the account above: on the first screen tap "Have a password?". Please don't use Apple or Google sign-in; a new account belongs to no chapter.
 
-The account is the president of a demo chapter. Study sessions start only inside the chapter's study zones in Ohio, so elsewhere the app says you're outside a zone.
+The account is the president of a demo chapter. Study session will say you're outside the zone since the demo zone is in Ohio.
 
 Report and block (1.2): press and hold another member's message and choose Report or Block. Blocked members are in Settings, then Chat. Everyone agrees to Terms with zero tolerance for objectionable content, and officers can remove reported messages.
 
 No in-app purchases.
 ```
 
-> **Trimmed 2026-12-18 by the owner** ("Why tell them more than needed?"). What stays is what
+> **Trimmed 2026-12-18 by the owner** ("Why tell them more than needed?"; the study line is his wording). What stays is what
 > heads off a known rejection: the sign-in route (reviewers failed to sign in on every visit
 > from 2026-11-06 to 2026-12-10), the study-zone line (otherwise "outside a zone" reads as
 > broken), and Guideline 1.2's report and block. The feature tour and the permissions
