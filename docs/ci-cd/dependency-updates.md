@@ -511,11 +511,9 @@ the cooldown delays newly tagged releases before Dependabot opens a PR.
   limit).
 - **`Infisical/secrets-action`** arrives as its own PR so it cannot hold the weekly group red.
   `scripts/ci/__tests__/infisical-secrets-action.test.mjs` asserts the exact pinned commit SHA and
-  trailing version comment in `.github/actions/infisical-secrets/action.yml` and requires
-  [`docs/internal/environment/SECRETS_MANAGEMENT.md`](../internal/environment/SECRETS_MANAGEMENT.md)
-  to quote the same version, so any PR bumping `Infisical/secrets-action` must update that test
-  assertion and doc version alongside the pin — and its upstream diff must be reviewed manually
-  because no PR workflow executes it.
+  trailing version comment in `.github/actions/infisical-secrets/action.yml`, so any PR bumping
+  `Infisical/secrets-action` updates that test assertion alongside the pin. Its upstream diff must be
+  reviewed manually, because no PR workflow executes it.
 
 **What a green PR does and doesn't prove.** `npm run check:npm-audit` does not cover GitHub Actions.
 On an action bump PR, CI runs the static `ci-scripts-tests` guards (pinning, Node 24 runtime floor,

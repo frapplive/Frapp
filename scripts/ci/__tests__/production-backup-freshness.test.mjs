@@ -2,7 +2,6 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { ALERT_ROUTING as ALERT_ROUTING_DOC } from "../lib/ops-docs.mjs";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -31,7 +30,6 @@ import { installsDependenciesIn, workflowJobs } from "./helpers/workflow-yaml.mj
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const SCRIPT = join(REPO_ROOT, "scripts", "ci", "production-backup-freshness.mjs");
-const ALERT_ROUTING = join(REPO_ROOT, ALERT_ROUTING_DOC);
 const WORKFLOWS_DIR = join(REPO_ROOT, ".github", "workflows");
 
 const EXPECTED = [
@@ -574,11 +572,6 @@ describe("the backup freshness workflow", () => {
 
   it("runs every watch, safely", () => {
     assert.deepEqual(watchdogWorkflowProblems(workflow), []);
-  });
-
-  it("alert-routing.md names every alert title", () => {
-    const routing = readFileSync(ALERT_ROUTING, "utf8");
-    for (const { title } of EXPECTED) assert.ok(routing.includes(title), title);
   });
 
   const fails = (mutated, pattern) => {

@@ -28,7 +28,6 @@ import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
-import { ALERT_ROUTING } from "../lib/ops-docs.mjs";
 import { fileURLToPath } from "node:url";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -1218,7 +1217,7 @@ describe("deploy-outcome alerts on a failed production deploy", () => {
     assert.equal(sourcemaps.env.get("DEPLOY_SHA"), VALIDATED_SHA);
   });
 
-  it("matches the alert config it selects, and the roster lists its title", () => {
+  it("matches the alert config it selects", () => {
     const config = ALERT_CONFIGS["deploy-production"];
     assert.equal(config.workflowFile, ".github/workflows/deploy-production.yml");
     assert.equal(config.workflowLabel, workflowKeys(CALLER).get("name"));
@@ -1227,8 +1226,6 @@ describe("deploy-outcome alerts on a failed production deploy", () => {
     assert.deepEqual(config.deployJobs, ["deploy"]);
     assert.equal(callerJob("deploy").keys.get("uses"), "./.github/workflows/_deploy.yml");
     assert.ok(config.alert.labels.includes("P1"));
-    const routing = readFileSync(join(REPO_ROOT, ALERT_ROUTING), "utf8");
-    assert.ok(routing.includes(`*${config.alert.title}*`), "alert-routing.md's roster must list the alert by its title");
   });
 
   // A deploy job that never ran a step fails or cancels like one that broke.

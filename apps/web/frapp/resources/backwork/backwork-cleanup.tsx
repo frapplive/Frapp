@@ -20,21 +20,26 @@ import {
   TaxonomyDeleteDialog,
   TaxonomyMergeDialog,
   TaxonomyRenameDialog,
+  useCourseNameDialog,
+  type DeleteTarget,
   type TaxonomyTarget,
 } from "./backwork-dialogs";
 
 type Open =
   | { kind: "rename"; target: TaxonomyTarget }
-  | { kind: "merge" | "delete"; target: Omit<TaxonomyTarget, "current"> }
+  | { kind: "merge"; target: Omit<TaxonomyTarget, "current"> }
+  | { kind: "delete"; target: DeleteTarget }
   | null;
 
 /**
  * An admin's clean-up list over the Backwork view (#7713), at
  * `/documents?view=backwork&panel=cleanup`, opened from the view's "...":
- * every department and professor uploads made, each a row saying how many
- * files it holds, whose menu renames (or names a department), merges it
- * into another and, only when no file uses it, deletes it (§ Taxonomy
- * Admin). Rename and merge are the dialogs a file's own menu opens
+ * every named course, whose menu renames it and deletes its name and
+ * nicknames (§ Course Names; its files keep their number), then every
+ * department and professor uploads made, each a row saying how many files
+ * it holds, whose menu renames (or names a department), merges it into
+ * another and, only when no file uses it, deletes it (§ Taxonomy Admin).
+ * Rename and merge are the dialogs a file's own menu opens
  * (`backwork-dialogs.tsx`), so each job has one form. A pane, not a
  * dialog: it holds a list that grows with the library (rulebook § 2).
  */
@@ -47,20 +52,54 @@ export function BackworkCleanupPane({
   onBack: () => void;
 }) {
   const library = useBackworkLibrary(true);
-  const { rows, departments, professors } = library;
+  const { rows, departments, professors, courses } = library;
   const lists = useMemo(
-    () => backworkCleanupRows({ rows, departments, professors }),
-    [rows, departments, professors],
+    () => backworkCleanupRows({ rows, departments, professors, courses }),
+    [rows, departments, professors, courses],
   );
   const [open, setOpen] = useState<Open>(null);
   const close = () => setOpen(null);
+  // The list is an admin's, so the course dialog renames a set name.
+  const courseName = useCourseNameDialog(courses, true, hold);
 
   const entries = (row: BackworkCleanupRow): MenuEntry[] => {
     const write = {
       disabled: Boolean(hold),
       detail: hold ?? undefined,
     };
-    const target = { entity: row.entity, id: row.id, label: row.label };
+    const remove: MenuEntry = {
+      label: BACKWORK_WORDS.delete,
+      icon: <S.delete />,
+      danger: true,
+      onSelect: () =>
+        setOpen({
+          kind: "delete",
+          target: {
+            entity: row.entity,
+            id: row.id,
+            label: row.label,
+            files: row.files,
+          },
+        }),
+      ...write,
+    };
+    const entity = row.entity;
+    if (entity === "course") {
+      const course = row.course;
+      return [
+        {
+          label: BACKWORK_WORDS.rename,
+          icon: <S.edit />,
+          onSelect: () => {
+            if (course) courseName.open({ ...course, label: row.label });
+          },
+          ...write,
+        },
+        "separator",
+        remove,
+      ];
+    }
+    const target = { entity, id: row.id, label: row.label };
     const list: MenuEntry[] = [
       {
         label:
@@ -79,15 +118,7 @@ export function BackworkCleanupPane({
         ...write,
       },
     ];
-    if (row.files === 0) {
-      list.push("separator", {
-        label: BACKWORK_WORDS.delete,
-        icon: <S.delete />,
-        danger: true,
-        onSelect: () => setOpen({ kind: "delete", target }),
-        ...write,
-      });
-    }
+    if (row.files === 0) list.push("separator", remove);
     return list;
   };
 
@@ -148,6 +179,9 @@ export function BackworkCleanupPane({
         <p className="fr:m-0 fr:text-label fr:text-text-muted">
           {BACKWORK_WORDS.cleanUpLine}
         </p>
+        {lists.courses.length > 0
+          ? section(BACKWORK_WORDS.courses, lists.courses, <S.study aria-hidden="true" />)
+          : null}
         {section(
           BACKWORK_WORDS.departments,
           lists.departments,
@@ -182,6 +216,7 @@ export function BackworkCleanupPane({
         hold={hold}
         onClose={close}
       />
+      {courseName.dialog}
       <TaxonomyDeleteDialog
         target={open?.kind === "delete" ? open.target : null}
         hold={hold}

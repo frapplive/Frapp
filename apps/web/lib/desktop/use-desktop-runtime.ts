@@ -34,6 +34,7 @@ import {
   desktopAppSettingForShell,
   desktopPlatform,
 } from "@/lib/desktop/get-the-desktop-app";
+import { restartParkedReads } from "@/lib/desktop/parked-reads";
 import {
   type DesktopNotice,
   type NoticeRow,
@@ -220,9 +221,13 @@ export function useDesktopRuntime(
 
   useEffect(() => {
     const timer = setInterval(() => {
-      void invalidateNotificationLists(queryClient);
-      void queryClient.invalidateQueries({
-        queryKey: CHANNEL_UNREAD_COUNTS_KEY,
+      // First a read that failed while hidden and never loaded, which no
+      // refetch below would start again (`parked-reads.ts`).
+      void restartParkedReads(queryClient).finally(() => {
+        void invalidateNotificationLists(queryClient);
+        void queryClient.invalidateQueries({
+          queryKey: CHANNEL_UNREAD_COUNTS_KEY,
+        });
       });
     }, DESKTOP_REFRESH_MS);
     return () => clearInterval(timer);

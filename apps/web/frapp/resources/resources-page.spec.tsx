@@ -461,7 +461,7 @@ describe("Documents and Backwork (3C12)", () => {
     // Its one header action is its own button, not a menu of one (#7900).
     expect(screen.queryByRole("button", { name: /^More/ })).toBeNull();
     await userEvent.click(
-      screen.getByRole("button", { name: /Clean up professors and departments/ }),
+      screen.getByRole("button", { name: /Clean up courses, professors and departments/ }),
     );
     expect(state.push).toHaveBeenCalledWith("/documents?view=backwork&panel=cleanup");
   });
