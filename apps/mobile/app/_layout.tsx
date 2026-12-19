@@ -5,7 +5,6 @@ import { View } from "react-native";
 import * as Sentry from "@sentry/react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 // Expo web only: lets sheet text fields blur without throwing (#5061).
 import "@/lib/text-input-focus-shim";
 import { useFonts } from "@expo-google-fonts/figtree";
@@ -15,7 +14,6 @@ import { ClientPolicyGate } from "@/components/client-policy-gate";
 import { LaunchCover } from "@/components/launch-cover";
 import { AppErrorScreen } from "@/components/route-error";
 import { FrappProvider } from "@/lib/frapp-client";
-import { ItemMenuHost } from "@/components/item-actions-menu";
 import { AnalyticsProvider } from "@/lib/analytics-provider";
 import { ObservabilityIdentityProvider } from "@/lib/observability-identity-provider";
 import { AuthSessionProvider } from "@/lib/auth-session";
@@ -147,9 +145,9 @@ function RootLayout() {
 
 function RootProviders() {
   return (
-    // Gesture handling must wrap everything that hosts gestures, and gorhom
-    // sheets read safe-area insets for their detents, so both providers sit
-    // outside the app-state providers.
+    // Gesture handling must wrap everything that hosts gestures, and what
+    // floats reads safe-area insets, so both providers sit outside the
+    // app-state providers.
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <FrappThemeProvider>
@@ -164,15 +162,11 @@ function RootProviders() {
                 <AnalyticsProvider>
                   <KeyboardProviderGuarded>
                     {/*
-                      Outside the sheet provider so no open sheet can draw over
-                      the update prompt (#2526); see the component.
+                      Around everything that floats, so no open sheet can
+                      draw over the update prompt (#2526); see the component.
                     */}
                     <ClientPolicyGate>
-                      <BottomSheetModalProvider>
-                        <RootLayoutContent />
-                      </BottomSheetModalProvider>
-                      {/* The glass menu `openItemMenu` opens from anywhere. */}
-                      <ItemMenuHost />
+                      <RootLayoutContent />
                     </ClientPolicyGate>
                   </KeyboardProviderGuarded>
                 </AnalyticsProvider>

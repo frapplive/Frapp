@@ -484,8 +484,8 @@ vi.mock("react-native-gesture-handler", () => {
   };
 });
 
-// The chat image viewer and the skeleton blocks' pulse animate directly (the
-// sheets' own use is behind the `@gorhom/bottom-sheet` mock). A shared value is
+// The new tree's overlays, the image viewer and the skeleton blocks' pulse
+// animate through Reanimated. A shared value is
 // a plain box read and written through `get`/`set`, the React Compiler-safe
 // accessors both use. An animated style re-runs its updater on every read, the
 // way the UI thread does, so a spec that runs a gesture callback can read the
@@ -585,27 +585,6 @@ vi.mock("react-native-safe-area-context", () => ({
   SafeAreaProvider: "SafeAreaProvider",
   SafeAreaView: "SafeAreaView",
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
-}));
-
-vi.mock("@gorhom/bottom-sheet", () => ({
-  BottomSheetModalProvider: "BottomSheetModalProvider",
-  BottomSheetModal: "BottomSheetModal",
-  BottomSheetView: "BottomSheetView",
-  BottomSheetTextInput: "BottomSheetTextInput",
-  BottomSheetScrollView: "BottomSheetScrollView",
-  // The Ask sheet (s17, C7) is the first sheet in the app to draw the scrim the
-  // reference has always shown, so this stand-in arrives with it.
-  BottomSheetBackdrop: "BottomSheetBackdrop",
-  // The Who picker's footer (Add people, New message) draws inside it.
-  BottomSheetFooter: "BottomSheetFooter",
-  // Like `FlatList` (`test/react-native-stub.ts`), a string stand-in that
-  // renders its props but never invokes `renderItem` — a spec needing a row
-  // should render that row's component directly.
-  BottomSheetFlatList: "BottomSheetFlatList",
-  // What `useInSheet` (`lib/surfaces.ts`) reads: `null` outside a sheet. The
-  // stand-ins above provide no context, so a spec that needs "in a sheet"
-  // has this return a value (`vi.mocked(useBottomSheetInternal)`).
-  useBottomSheetInternal: vi.fn(() => null),
 }));
 
 // A native module: a string stand-in for the iOS picker, and the Android

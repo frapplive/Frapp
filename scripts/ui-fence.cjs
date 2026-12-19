@@ -63,7 +63,6 @@ const THEME_PACKAGE_OPEN =
 const PHONE_LOOK_MODULES = [
   "theme",
   "navigation-theme",
-  "glass-paint",
   "surfaces",
   "chapter-branding",
   "status-tone-hue",

@@ -59,9 +59,9 @@ Two legacy pieces still run outside `(frapp)` and are rebuilt before the sweep c
   meeting recorder, update checks on resume and `useOnboardingRedirect` (which still runs over every
   phone route beside the new gate); several `lib/` modules are reached only through it. The root also
   mounts the legacy launch cover, the update prompt (`ClientPolicyGate`), the root error screen, the
-  Signet theme provider and navigation theme, a second font loader, and gorhom's sheet provider and
-  the legacy item menu (both unused by the new tree). These are live code: they get fixes where they
-  are until they move.
+  Signet theme provider and navigation theme, and a second font loader. These are live code: they
+  get fixes where they are until they move. (gorhom's sheet provider and the legacy item menu went
+  in [#8284](https://github.com/frapplive/Frapp/issues/8284).)
 
 ### The new tree's gate
 
@@ -134,7 +134,7 @@ the new tree is checked like any other file, because a shipped file can import i
 - Web: the app's own `components/`, `lib/` (but for the plumbing named under Open, below) and
   `hooks/`, everything under `app/` outside a `(frapp)` group, and the root `tailwind.config.*`.
 - Phone: `components/`, everything under `app/` outside a `(frapp)` group, and the look modules in
-  `lib/`: `theme`, `navigation-theme`, `glass-paint`, `surfaces`, `chapter-branding`,
+  `lib/`: `theme`, `navigation-theme`, `surfaces`, `chapter-branding`,
   `status-tone-hue` and `onboarding/step-fade`. Each holds or hands out the legacy theme's colours,
   sizes or motion.
 - Both: all of `@repo/theme`, except `src/tokens.ts` and `src/frapp.css`, the new tree's tokens and the

@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import { useBottomSheetInternal } from "@gorhom/bottom-sheet";
 import type { SignetTokens } from "@repo/theme/signet";
 import { useFrappTheme } from "@/lib/theme";
 
@@ -50,37 +49,13 @@ export function pageSurfaces(tokens: SignetTokens): RaisedSurfaces {
   };
 }
 
-/** The steps for something that sits in a bottom sheet. */
-export function sheetSurfaces(tokens: SignetTokens): RaisedSurfaces {
-  return {
-    card: tokens.color.surface.card,
-    raised: tokens.color.surface.popover,
-    stateCard: "transparent",
-  };
-}
-
 /**
- * Whether this component is drawn inside a bottom sheet.
- *
- * A sheet is a portal with no wrapper of ours around its content (each of
- * the app's sheets mounts its own `BottomSheetModal`), so the sheet library's
- * own context is the one thing every sheet's content has in common. `true`
- * asks for `null` outside a sheet instead of a throw.
- */
-export function useInSheet(): boolean {
-  return useBottomSheetInternal(true) != null;
-}
-
-/**
- * {@link pageSurfaces} or {@link sheetSurfaces}, for a component both a
- * screen and a sheet draw (`ListSection`, `StateBlock`, `LeadTile`). A
- * component only a screen draws calls `pageSurfaces(tokens)` in its styles.
+ * {@link pageSurfaces} for the theme in use: what `ListSection`,
+ * `StateBlock` and `LeadTile` draw on. The bottom sheets these once also
+ * sat in (`@gorhom/bottom-sheet`) are gone; the new tree's sheets draw
+ * their own surfaces (#8284).
  */
 export function useRaisedSurfaces(): RaisedSurfaces {
   const { tokens } = useFrappTheme();
-  const inSheet = useInSheet();
-  return useMemo(
-    () => (inSheet ? sheetSurfaces(tokens) : pageSurfaces(tokens)),
-    [tokens, inSheet],
-  );
+  return useMemo(() => pageSurfaces(tokens), [tokens]);
 }
