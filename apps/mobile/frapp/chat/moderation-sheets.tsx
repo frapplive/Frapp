@@ -75,7 +75,7 @@ export function TimeOutSheet({
       changed={form.changed}
       commit={{
         label: CHAT_TIMEOUT_COPY.commit,
-        unmet: form.allowed ? null : CHAT_TIMEOUT_COPY.outOfReach,
+        unmet: form.allowed ? null : CHAT_TIMEOUT_COPY.outOfReachWord,
         pending: form.timeOutPending,
         onPress: form.submit,
       }}
@@ -162,7 +162,7 @@ export function MuteSheet({
       changed={form.changed}
       commit={{
         label: CHAT_MUTE_COPY.commit,
-        unmet: form.allowed ? null : CHAT_MUTE_COPY.outOfReach,
+        unmet: form.allowed ? null : CHAT_MUTE_COPY.outOfReachWord,
         pending: form.mutePending,
         onPress: form.submit,
       }}

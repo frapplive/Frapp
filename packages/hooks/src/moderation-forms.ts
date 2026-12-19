@@ -61,6 +61,8 @@ export type ModerationToasts = {
   sayFailed: (title: string, reason: string) => void;
 };
 
+export const TIMEOUT_DEFAULT_DURATION: ChatTimeoutDurationKey = "1h";
+
 export const TIMEOUT_DURATION_CHOICES = CHAT_TIMEOUT_DURATIONS.map(
   (duration) => ({
     value: duration.key,
@@ -129,7 +131,9 @@ export function useTimeOutForm({
   >;
   toasts: Pick<ModerationToasts, "say">;
 }) {
-  const [duration, setDuration] = useState<ChatTimeoutDurationKey>("1h");
+  const [duration, setDuration] = useState<ChatTimeoutDurationKey>(
+    TIMEOUT_DEFAULT_DURATION,
+  );
   const [reason, setReason] = useState("");
   const [failure, setFailure] = useState<string | null>(null);
   const pending = timeOut.isPending || lift.isPending;
@@ -139,7 +143,7 @@ export function useTimeOutForm({
   const [openedFor, setOpenedFor] = useState(openedKey);
   if (openedKey !== openedFor) {
     setOpenedFor(openedKey);
-    setDuration("1h");
+    setDuration(TIMEOUT_DEFAULT_DURATION);
     setReason("");
     setFailure(null);
   }
@@ -174,7 +178,7 @@ export function useTimeOutForm({
     outOfReach: Boolean(member && !allowed),
     running,
     canLift: Boolean(running && allowed),
-    changed: duration !== "1h" || reason !== "",
+    changed: duration !== TIMEOUT_DEFAULT_DURATION || reason !== "",
     close,
     submit: () => {
       if (!memberId || !allowed) return;

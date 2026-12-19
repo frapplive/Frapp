@@ -168,6 +168,26 @@ describe("TimeOutSheet", () => {
     expect(onClose).not.toHaveBeenCalled();
     expect(screenText(tree!)).toContain("Rank too high");
   });
+
+  it("shows the out-of-reach alert, hides duration and reason, and sends nothing when viewer_can_timeout is false", async () => {
+    state.member = {
+      id: "mem-sam",
+      viewer_can_timeout: false,
+    };
+    await draw(<TimeOutSheet target={SAM} onClose={vi.fn()} />);
+
+    const text = screenText(tree!);
+    expect(text).toContain(CHAT_TIMEOUT_COPY.outOfReach);
+    expect(text).not.toContain(CHAT_TIMEOUT_COPY.duration);
+    expect(text).not.toContain(CHAT_TIMEOUT_COPY.reason);
+    expect(tree!.root.findAllByType("TextInput" as never)).toHaveLength(0);
+    expect(tree!.root.findByType(Sheet).props.commit?.unmet).toBe(
+      CHAT_TIMEOUT_COPY.outOfReachWord,
+    );
+
+    await act(async () => pressable(CHAT_TIMEOUT_COPY.commit).props.onPress());
+    expect(state.timeOut).not.toHaveBeenCalled();
+  });
 });
 
 describe("MuteSheet", () => {
@@ -247,6 +267,28 @@ describe("MuteSheet", () => {
 
     expect(onClose).not.toHaveBeenCalled();
     expect(screenText(tree!)).toContain("Rank too high");
+  });
+
+  it("shows the out-of-reach alert, hides scope and reason, and sends nothing when viewer_can_mute is false", async () => {
+    state.member = {
+      id: "mem-sam",
+      viewer_can_mute: false,
+    };
+    const target = { ...SAM, channel: { id: "c1", name: "general" } };
+    await draw(<MuteSheet target={target} onClose={vi.fn()} />);
+
+    const text = screenText(tree!);
+    expect(text).toContain(CHAT_MUTE_COPY.outOfReach);
+    expect(text).not.toContain(CHAT_MUTE_COPY.where);
+    expect(text).not.toContain(CHAT_MUTE_COPY.everywhere);
+    expect(text).not.toContain(CHAT_MUTE_COPY.reason);
+    expect(tree!.root.findAllByType("TextInput" as never)).toHaveLength(0);
+    expect(tree!.root.findByType(Sheet).props.commit?.unmet).toBe(
+      CHAT_MUTE_COPY.outOfReachWord,
+    );
+
+    await act(async () => pressable(CHAT_MUTE_COPY.commit).props.onPress());
+    expect(state.mute).not.toHaveBeenCalled();
   });
 });
 
