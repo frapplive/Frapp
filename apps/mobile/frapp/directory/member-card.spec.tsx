@@ -691,9 +691,8 @@ describe("a member's card on the phone", () => {
     it("shows a running timeout and each mute, with Lift, Unmute and Unblock", async () => {
       moderator({
         chat_timeout_until: new Date(Date.now() + 3_600_000).toISOString(),
-        chat_timeout_reason: "Spam",
         chat_mutes: [
-          { channel_id: "ch-gen", reason: "Off topic" },
+          { channel_id: "ch-gen", reason: null },
           { channel_id: null, reason: null },
         ],
       });
@@ -702,10 +701,10 @@ describe("a member's card on the phone", () => {
       // Marks beside the name, each a symbol with its word on a tap.
       expect(text()).not.toContain("Muted in all channels");
       expect(
-        labels().some((label) => /^Timed out\. Until .* · Spam$/.test(label)),
+        labels().some((label) => /^Timed out\. 1 hour left$/.test(label)),
       ).toBe(true);
       expect(labels()).toContain("Muted in all channels");
-      expect(labels()).toContain("Muted in #general. Off topic");
+      expect(labels()).toContain("Muted in #general");
       await press(/^More for/);
       expect(menuRows()).toEqual([
         "Lift timeout",
@@ -747,7 +746,6 @@ describe("a member's card on the phone", () => {
       expect(state.mute).toHaveBeenCalledWith({
         memberId: "m-u1",
         channelId: null,
-        reason: "",
       });
       expect(state.toast).toHaveBeenCalledWith(
         expect.objectContaining({

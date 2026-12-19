@@ -5,10 +5,9 @@ import { vi } from "vitest";
 import { classifyChatError, refreshTimeoutIfRefused } from "./chat-client";
 import {
   canTimeOutSender,
-  chatTimeoutNotice,
   runningTimeoutLine,
+  timeLeftWords,
   timeOutOfferedIn,
-  timeoutEndLabel,
 } from "./chat-timeout";
 
 // Every fixture is a wall-clock time in the zone the tests run in, the zone
@@ -18,46 +17,23 @@ const at = (day: number, hour: number, minute = 0) =>
 const NOW = new Date(at(25, 12)); // Wednesday 12:00 PM
 const THREE_FORTY = at(25, 15, 40);
 
-describe("timeoutEndLabel", () => {
-  it("says the time today, tomorrow, the weekday, then the date", () => {
-    expect(timeoutEndLabel(THREE_FORTY, NOW)).toBe("3:40 PM");
-    expect(timeoutEndLabel(at(26, 12), NOW)).toBe("tomorrow at 12 PM");
-    expect(timeoutEndLabel(at(28, 12), NOW)).toBe("Saturday at 12 PM");
-    expect(
-      timeoutEndLabel(new Date(2026, 11, 2, 12, 30).toISOString(), NOW),
-    ).toBe("December 2 at 12:30 PM");
-  });
-});
+describe("timeLeftWords", () => {
+  const plus = (ms: number) => new Date(NOW.getTime() + ms).toISOString();
+  const MIN = 60_000;
 
-describe("chatTimeoutNotice", () => {
-  const timeout = { until: THREE_FORTY, reason: " spamming " };
-
-  it("says until when, with the reason, in a channel", () => {
-    expect(chatTimeoutNotice(timeout, { type: "PUBLIC" }, NOW)).toEqual({
-      title: "You're timed out until 3:40 PM",
-      detail: "Reason: spamming",
-    });
+  it("rounds up to whole minutes under an hour, hours under a day, else days", () => {
+    expect(timeLeftWords(THREE_FORTY, NOW)).toBe("4 hours left");
+    expect(timeLeftWords(plus(41 * MIN + 1), NOW)).toBe("42 minutes left");
+    expect(timeLeftWords(plus(MIN), NOW)).toBe("1 minute left");
+    expect(timeLeftWords(plus(59 * MIN + 30_000), NOW)).toBe("1 hour left");
+    expect(timeLeftWords(plus(23 * 60 * MIN + 1), NOW)).toBe("1 day left");
+    expect(timeLeftWords(plus(6 * 24 * 60 * MIN + 1), NOW)).toBe("7 days left");
   });
 
-  it("says nothing in a DM or group DM", () => {
-    expect(chatTimeoutNotice(timeout, { type: "DM" }, NOW)).toBeNull();
-    expect(chatTimeoutNotice(timeout, { type: "GROUP_DM" }, NOW)).toBeNull();
-  });
-
-  it("says nothing once it has passed, or with none", () => {
-    expect(
-      chatTimeoutNotice(timeout, { type: "PUBLIC" }, new Date(at(25, 16))),
-    ).toBeNull();
-    expect(
-      chatTimeoutNotice({ until: null, reason: null }, { type: "PUBLIC" }, NOW),
-    ).toBeNull();
-  });
-
-  it("leaves the reason out when none was given", () => {
-    expect(
-      chatTimeoutNotice({ ...timeout, reason: null }, { type: "PRIVATE" }, NOW)
-        ?.detail,
-    ).toBeNull();
+  it("says less than a minute at the end, and nothing once it is over", () => {
+    expect(timeLeftWords(plus(59_000), NOW)).toBe("Less than a minute left");
+    expect(timeLeftWords(plus(0), NOW)).toBeNull();
+    expect(timeLeftWords(plus(-MIN), NOW)).toBeNull();
   });
 });
 
@@ -93,15 +69,12 @@ describe("Time out on a message", () => {
 });
 
 describe("runningTimeoutLine", () => {
-  it("says until when and why, or nothing once it has passed", () => {
-    expect(runningTimeoutLine(THREE_FORTY, " spamming ", NOW)).toBe(
-      "Timed out until 3:40 PM · spamming",
+  it("says how long is left, or nothing once it has passed", () => {
+    expect(runningTimeoutLine(at(25, 12, 42), NOW)).toBe(
+      "Timed out, 42 minutes left",
     );
-    expect(runningTimeoutLine(THREE_FORTY, null, NOW)).toBe(
-      "Timed out until 3:40 PM",
-    );
-    expect(runningTimeoutLine(at(25, 11), "spamming", NOW)).toBeNull();
-    expect(runningTimeoutLine(null, null, NOW)).toBeNull();
+    expect(runningTimeoutLine(at(25, 11), NOW)).toBeNull();
+    expect(runningTimeoutLine(null, NOW)).toBeNull();
   });
 });
 

@@ -188,7 +188,8 @@ export interface MemberProfile {
    * anyone else, and when there is none.
    */
   chat_timeout_until?: string | null;
-  chat_timeout_reason?: string | null;
+  /** Always null since #8299; phone builds in stores still read it. */
+  chat_timeout_reason?: null;
   /**
    * Whether the requesting viewer may mute or unmute this member in a
    * channel (#6334): `members:mute` (or `*`) and the timeout's rank rule.
@@ -200,7 +201,7 @@ export interface MemberProfile {
    * every channel, for the member themselves and a viewer who can mute;
    * empty for anyone else.
    */
-  chat_mutes?: { channel_id: string | null; reason: string | null }[];
+  chat_mutes?: { channel_id: string | null; reason: null }[];
 }
 
 /**
@@ -1519,13 +1520,14 @@ export class MemberService {
         viewer_can_edit_profile: viewerCanEditProfile,
         viewer_can_timeout: viewerCanModerate.timeout,
         chat_timeout_until: timeout?.until ?? null,
-        chat_timeout_reason: timeout?.reason ?? null,
+        // Always null since #8299; phone builds in stores still read it.
+        chat_timeout_reason: null,
         viewer_can_mute: viewerCanModerate.mute,
         // Ids only, of channels the viewer reads: the client names them from
         // its own channel list.
         chat_mutes: visibleMutes.map((mute) => ({
           channel_id: mute.channel_id,
-          reason: mute.reason ?? null,
+          reason: null,
         })),
       },
       member.user_id,

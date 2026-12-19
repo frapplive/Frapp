@@ -24,9 +24,6 @@ export type ChatTimeoutDurationKey =
 export const CHAT_TIMEOUT_DURATION_KEYS: readonly ChatTimeoutDurationKey[] =
   CHAT_TIMEOUT_DURATIONS.map((duration) => duration.key);
 
-/** The longest reason an officer can give. The column's check holds the same. */
-export const CHAT_TIMEOUT_REASON_MAX = 200;
-
 /**
  * The first segment of the React Query key the member's own timeout is cached
  * under (`useMyChatTimeout` in `@repo/hooks`). Chat-core invalidates it when a

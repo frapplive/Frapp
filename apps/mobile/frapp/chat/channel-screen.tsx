@@ -49,6 +49,7 @@ import {
   useViewerUserId,
   useComposerSendLater,
   useImportantMessages,
+  useComposerHold,
 } from "@repo/hooks";
 import { type CreateKind, useWaitingCard } from "@repo/hooks/create-drafts";
 import {
@@ -126,7 +127,12 @@ import { toast } from "../ui/toast";
 import { useConversationBackground } from "@repo/hooks/conversation-background";
 import { ChatBackground } from "./chat-background";
 import { useConnection } from "@/lib/connection/use-connection";
-import { Composer, ComposerRefusal, type ComposerSend } from "./composer";
+import {
+  Composer,
+  ComposerHeld,
+  ComposerRefusal,
+  type ComposerSend,
+} from "./composer";
 import { EventInviteSheet } from "./event-invite-sheet";
 import { useComposerAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
@@ -467,11 +473,15 @@ function Conversation({
   const refusal = capability.isAuditLog
     ? AUDIT_LOG_COMPOSER_NOTE
     : postRefusalHint(capability);
+  // Timed out or muted here (#8299): the composer gives way to a box that
+  // says so, and posting, replying and reacting go with it, as on web. A DM
+  // is never held.
+  const held = useComposerHold(channel);
   // As on web: where the member can't post they can't react either.
-  const canReact = !refusal;
+  const canReact = !refusal && !held;
   const canPost = capability.isAuditLog
     ? false
-    : (channel.can_post ?? !channel.is_read_only);
+    : !held && (channel.can_post ?? !channel.is_read_only);
 
   // A thread is pushed over the conversation, which stays mounted under it,
   // so coming back finds the list where it was (#6979). Web's rule for where
@@ -1107,6 +1117,8 @@ function Conversation({
         // The composer keeps itself clear of the home bar (#7626); the
         // line in its place does the same.
         <ComposerRefusal line={refusal} />
+      ) : held ? (
+        <ComposerHeld hold={held} />
       ) : (
         <Composer
           placeholder={

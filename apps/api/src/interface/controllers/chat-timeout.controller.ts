@@ -97,7 +97,6 @@ export class ChatTimeoutController {
       memberId,
       actorUserId: userId,
       duration: dto.duration,
-      reason: dto.reason ?? null,
     });
   }
 
@@ -129,14 +128,15 @@ export class ChatTimeoutController {
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) memberId: string,
-    @Body() dto: SetChatMuteDto,
+    // Still validated: phone builds in stores send a reason, which is dropped (#8299).
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    @Body() _dto: SetChatMuteDto,
   ) {
     return this.mutes.mute({
       chapterId,
       memberId,
       channelId: null,
       actorUserId: userId,
-      reason: dto.reason ?? null,
     });
   }
 
@@ -172,14 +172,15 @@ export class ChatTimeoutController {
     @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) memberId: string,
     @Param('channelId', ParseUUIDPipe) channelId: string,
-    @Body() dto: SetChatMuteDto,
+    // Still validated: phone builds in stores send a reason, which is dropped (#8299).
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    @Body() _dto: SetChatMuteDto,
   ) {
     return this.mutes.mute({
       chapterId,
       memberId,
       channelId,
       actorUserId: userId,
-      reason: dto.reason ?? null,
     });
   }
 

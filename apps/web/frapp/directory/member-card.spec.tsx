@@ -751,9 +751,8 @@ describe("MemberCard", () => {
     it("shows a running timeout and each mute, and offers Lift and Unmute for them", async () => {
       moderator({
         chat_timeout_until: new Date(Date.now() + 3_600_000).toISOString(),
-        chat_timeout_reason: "Spam",
         chat_mutes: [
-          { channel_id: "ch-gen", reason: "Off topic" },
+          { channel_id: "ch-gen", reason: null },
           { channel_id: null, reason: null },
         ],
       });
@@ -761,15 +760,15 @@ describe("MemberCard", () => {
       open();
       // Symbols beside the name, their word on hover (#7898 row 14).
       expect(
-        screen.getByRole("button", { name: /^Timed out\. Until .* · Spam$/ }),
+        screen.getByRole("button", { name: /^Timed out\. 1 hour left$/ }),
       ).toHaveAttribute("data-status", "waiting");
       expect(
         screen.getByRole("button", { name: "Muted in all channels" }),
       ).toHaveAttribute("data-status", "absent");
       expect(
-        screen.getByRole("button", { name: "Muted in #general. Off topic" }),
+        screen.getByRole("button", { name: "Muted in #general" }),
       ).toBeInTheDocument();
-      expect(screen.queryByText(/^Until /)).toBeNull();
+      expect(screen.queryByText(/hour left$/)).toBeNull();
       // Muted everywhere already: no Mute in all channels. Blocked: Unblock.
       expect(await menu()).toEqual([
         "Lift timeout",
@@ -822,7 +821,6 @@ describe("MemberCard", () => {
       expect(state.mute).toHaveBeenCalledWith({
         memberId: "m-cole",
         channelId: null,
-        reason: "",
       });
       expect(state.toast).toHaveBeenCalledWith(
         expect.objectContaining({

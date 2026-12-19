@@ -199,7 +199,10 @@ export class MemberProfileDto {
   @ApiPropertyOptional({
     type: String,
     nullable: true,
-    description: 'The reason the officer gave, under the same rule.',
+    deprecated: true,
+    description:
+      'Always null: timeouts carry no reason since #8299. Kept for phone ' +
+      'builds already in stores.',
   })
   chat_timeout_reason?: string | null;
 

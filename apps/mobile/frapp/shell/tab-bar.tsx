@@ -1,5 +1,9 @@
 import { useState } from "react";
-import { useCurrentUser, useOwnAvatarTint } from "@repo/hooks";
+import {
+  useCurrentUser,
+  useMyChatTimeout,
+  useOwnAvatarTint,
+} from "@repo/hooks";
 import { useChatTabCounts, useDueTaskCount } from "@repo/hooks/tab-counts";
 import { TAB_COUNT_WORDS } from "@repo/validation";
 import { Face } from "../ui/face";
@@ -40,6 +44,10 @@ export function ShellTabBar({
     | undefined;
   const tint = useOwnAvatarTint();
   const chat = useChatTabCounts();
+  // The member's own timeout and mutes (#8299), read once for the shell, as
+  // web's shell does, so a channel opens with its composer or its held box
+  // already known. The tab bar stays mounted under every pushed screen.
+  useMyChatTimeout();
   const due = useDueTaskCount({ enabled: places.includes("calendar") });
   const counts: Partial<Record<TabKey, Tab<TabKey>["count"]>> = {
     chat: { value: chat.pings, spoken: TAB_COUNT_WORDS.pings(chat.pings) },

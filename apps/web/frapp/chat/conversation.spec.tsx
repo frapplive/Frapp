@@ -89,6 +89,7 @@ import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
 import type { MenuEntry } from "../ui/menu";
 import type { ComposerCreate, ComposerSlash } from "./composer";
+import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import type { DispatchResult } from "@repo/chat-core/dispatch";
 import { getSlashCommand } from "@repo/chat-core/integrations";
 import { emptyPollDraft } from "@repo/chat-core/poll-draft";
@@ -127,6 +128,9 @@ const page = vi.hoisted(() => ({
     async () => undefined,
   ),
   composer: null as Record<string, unknown> | null,
+  /** What holds the composer (`useComposerHold`, #8299), and the box drawn for it. */
+  hold: null as ComposerHold | null,
+  heldBox: null as { hold: ComposerHold } | null,
   /** The conversation's composer, as `useChatChannel` holds it. */
   draft: "hi",
   /** Who is signed in, as `useChatViewerId` answers. */
@@ -452,6 +456,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useChannels: () => ({ data: page.channels }),
   useCategories: () => ({ data: [] }),
   useChannelUnreadCounts: () => ({ data: page.unread, isError: false }),
+  useComposerHold: () => page.hold,
   useChapterRoster: () => ({ data: page.roster }),
   useMentionRoles: () => ({ data: page.mentionRoles }),
   useMyPermissions: () => ({ data: { permissions: page.permissions } }),
@@ -642,6 +647,10 @@ vi.mock("./composer", () => ({
     return null;
   },
   ComposerClosed: () => null,
+  ComposerHeld: (props: { hold: ComposerHold }) => {
+    page.heldBox = props;
+    return null;
+  },
 }));
 vi.mock("./timeline", () => ({
   Timeline: (props: {
@@ -842,6 +851,9 @@ const openChannelDetails = async (heading = "# general") => {
 };
 
 beforeEach(() => {
+  page.hold = null;
+  page.heldBox = null;
+  page.composer = null;
   page.detailsLook = null;
   page.blockedIds = [];
   page.held = 0;
@@ -2183,6 +2195,39 @@ describe("the composer's photos and GIFs (#6450 step 3b)", () => {
       [pick],
       [role],
     );
+  });
+
+  // #8299: timed out or muted here, the composer gives way to the box, and
+  // replying in a thread and reacting go with it.
+  it("draws the held box in the composer's place, with no replies or reactions", () => {
+    const hold: ComposerHold = {
+      kind: "timeout",
+      title: "Timed out",
+      detail: "42 minutes left",
+      label: "Timed out, 42 minutes left",
+      endsAt: Date.now() + 42 * 60_000,
+    };
+    page.hold = hold;
+    render(<Conversation channel={CHANNEL} />);
+    expect(page.composer).toBeNull();
+    expect(page.heldBox?.hold).toBe(hold);
+    const kit = page.kit as { canReply: boolean; canReact: boolean };
+    expect(kit.canReply).toBe(false);
+    expect(kit.canReact).toBe(false);
+  });
+
+  it("keeps a read-only channel's own line for a member who is also timed out", () => {
+    page.hold = {
+      kind: "timeout",
+      title: "Timed out",
+      detail: "42 minutes left",
+      label: "Timed out, 42 minutes left",
+      endsAt: Date.now() + 42 * 60_000,
+    };
+    render(<Conversation channel={{ ...CHANNEL, is_read_only: true }} />);
+    expect(page.composer).toBeNull();
+    // The box would promise a composer when the time is up (as the phone).
+    expect(page.heldBox).toBeNull();
   });
 
   it("sends a GIF as its own message", () => {

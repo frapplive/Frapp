@@ -24,8 +24,8 @@ export interface IChatMuteRepository {
 
   /**
    * Mute the member in the channel (`null`: every channel), or replace the
-   * reason and the officer on that mute when it is already there (it keeps
-   * its `created_at`). `created` is true only for the request whose insert
+   * officer on that mute when it is already there (it keeps its
+   * `created_at`). `created` is true only for the request whose insert
    * made the row, so two officers muting at once log and push it once.
    */
   upsert(input: {

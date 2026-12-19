@@ -11927,7 +11927,10 @@ export interface components {
              * @description The muted channel, or null for every channel.
              */
             channel_id: string | null;
-            /** @description The reason the officer gave, shown to the member and to officers who can mute. */
+            /**
+             * @deprecated
+             * @description Always null since #8299. Kept for phone builds in stores.
+             */
             reason: string | null;
         };
         MemberProfileDto: {
@@ -11989,7 +11992,10 @@ export interface components {
              * @description Until when the member can't post or react in the chapter's channels. Set only for the member themselves and for a viewer who can time out; null otherwise and when there is no timeout.
              */
             chat_timeout_until?: string | null;
-            /** @description The reason the officer gave, under the same rule. */
+            /**
+             * @deprecated
+             * @description Always null: timeouts carry no reason since #8299. Kept for phone builds already in stores.
+             */
             chat_timeout_reason?: string | null;
             /** @description Whether the requesting viewer may mute or unmute this member in a channel (PUT/DELETE /v1/members/{id}/chat-mutes/{channelId}): they hold members:mute, it is not their own profile, the member is not the President, and the member ranks below them. Present only on single-member reads. */
             viewer_can_mute?: boolean;
@@ -15702,6 +15708,10 @@ export interface components {
              * @description Until when the caller can't post or react in the chapter's channels; null when they can.
              */
             until: string | null;
+            /**
+             * @deprecated
+             * @description Always null since #8299. Kept for phone builds in stores.
+             */
             reason: string | null;
             /** @description The caller's mutes: each a channel, or null for every channel, they can't post, reply or react in until an officer unmutes them. Empty when none. */
             mutes: components["schemas"]["ChatMuteEntryDto"][];
@@ -15712,7 +15722,10 @@ export interface components {
              * @enum {string}
              */
             duration: "5m" | "1h" | "1d" | "1w";
-            /** @description Shown to the member and to officers who can time out. Optional. */
+            /**
+             * @deprecated
+             * @description Ignored: timeouts and mutes carry no reason since #8299. Accepted so phone builds already in stores keep working.
+             */
             reason?: string | null;
         };
         MemberChatTimeoutDto: {
@@ -15721,12 +15734,19 @@ export interface components {
              * @description Until when the caller can't post or react in the chapter's channels; null when they can.
              */
             until: string | null;
+            /**
+             * @deprecated
+             * @description Always null since #8299. Kept for phone builds in stores.
+             */
             reason: string | null;
             /** Format: uuid */
             member_id: string;
         };
         SetChatMuteDto: {
-            /** @description Shown to the member and to officers who can mute. Optional. */
+            /**
+             * @deprecated
+             * @description Ignored: timeouts and mutes carry no reason since #8299. Accepted so phone builds already in stores keep working.
+             */
             reason?: string | null;
         };
         MemberChatMuteDto: {
@@ -15739,6 +15759,10 @@ export interface components {
             channel_id: string | null;
             /** @description Whether they are muted there now. */
             muted: boolean;
+            /**
+             * @deprecated
+             * @description Always null since #8299. Kept for phone builds in stores.
+             */
             reason: string | null;
         };
         RushCandidateViewDto: {
