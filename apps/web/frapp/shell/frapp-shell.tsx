@@ -11,6 +11,7 @@ import {
 } from "react";
 import { useChapterAccent } from "@repo/hooks";
 import { chapterAccentVars } from "@repo/chapter-theme/accent-vars";
+import { chatDeepLink } from "@/lib/chat/chat-links";
 import { AskHost, useAskHost } from "../ask/ask-host";
 import { AskPanel } from "../ask/ask-panel";
 import { Window } from "../ui/window";
@@ -152,7 +153,9 @@ function ShellBody({ children }: { children: ReactNode }) {
           open
           onOpenChange={setFinding}
           onNavigate={(path) => router.push(path)}
-          onOpenChannel={(channelId) => go(chatAddress(channelId))}
+          onOpenChannel={(channelId, messageId) =>
+            go(chatDeepLink({ channelId, messageId }))
+          }
         />
       ) : null}
       <WhatsNewHost />

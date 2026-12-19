@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   filesEnabled: [] as boolean[],
   askAccess: "no" as "yes" | "no" | "unknown",
   kept: [] as string[],
+  searchData: undefined as unknown,
 }));
 
 vi.mock("../ask/ask-host", () => ({
@@ -81,7 +82,7 @@ vi.mock("@repo/hooks", async () => {
     }),
     useSearch: (query: string) => {
       state.searchedFor.push(query);
-      return { data: undefined, isFetching: false, isError: false };
+      return { data: state.searchData, isFetching: false, isError: false };
     },
   };
 });
@@ -148,6 +149,7 @@ describe("the search dialog", () => {
     state.resources = NO_LIBRARY;
     state.kind = "chapter";
     state.filesEnabled = [];
+    state.searchData = undefined;
   });
 
   it("never reads files for a space without Resources, such as a council's", async () => {
@@ -272,6 +274,80 @@ describe("the search dialog", () => {
     expect(
       screen.queryByRole("option", { name: /Ask Frapp Intelligence/ }),
     ).toBeNull();
+  });
+
+  it("opens a message result at that message in its channel", async () => {
+    state.searchData = {
+      payload: {
+        messages: [
+          {
+            id: "m1",
+            channel_id: "ch1",
+            content: "Banquet RSVP deadline",
+            created_at: "2026-10-25T12:00:00Z",
+          },
+        ],
+      },
+    };
+    const { user, field, onOpenChannel } = draw();
+    await user.type(field, "banquet");
+    await user.click(
+      await screen.findByRole("option", { name: /Banquet RSVP deadline/ }),
+    );
+    expect(onOpenChannel).toHaveBeenCalledWith("ch1", "m1");
+  });
+
+  it("falls back to the channel when a message result has no message id, and skips null channel id", async () => {
+    state.searchData = {
+      payload: {
+        messages: [
+          {
+            channel_id: "ch1",
+            content: "Banquet update without id",
+            created_at: "2026-10-25T12:00:00Z",
+          },
+          {
+            id: "m2",
+            channel_id: null,
+            content: "Banquet orphan message",
+            created_at: "2026-10-25T12:00:00Z",
+          },
+        ],
+      },
+    };
+    const { user, field, onOpenChannel } = draw();
+    await user.type(field, "banquet");
+    await user.click(
+      await screen.findByRole("option", { name: /Banquet update without id/ }),
+    );
+    expect(onOpenChannel).toHaveBeenCalledWith("ch1");
+    onOpenChannel.mockClear();
+    await user.click(
+      await screen.findByRole("option", { name: /Banquet orphan message/ }),
+    );
+    expect(onOpenChannel).not.toHaveBeenCalled();
+  });
+
+  it("opens an event result directly, falling back to Calendar when id is missing", async () => {
+    state.searchData = {
+      payload: {
+        events: [
+          { id: "e1", name: "Spring banquet" },
+          { name: "Mystery banquet" },
+        ],
+      },
+    };
+    const { user, field, onNavigate } = draw();
+    await user.type(field, "banquet");
+    await user.click(
+      await screen.findByRole("option", { name: /Spring banquet/ }),
+    );
+    expect(onNavigate).toHaveBeenCalledWith("/events?event=e1");
+    onNavigate.mockClear();
+    await user.click(
+      await screen.findByRole("option", { name: /Mystery banquet/ }),
+    );
+    expect(onNavigate).toHaveBeenCalledWith("/events");
   });
 
   it("looks only through channels, settings and files for someone who can't see the roster", async () => {
