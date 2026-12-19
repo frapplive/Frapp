@@ -24,7 +24,14 @@ import {
   PATH_METADATA,
 } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
-import { VERIFY_SESSION_LOCALLY_KEY } from './session-check.decorator';
+import {
+  VERIFY_SESSION_LOCALLY_KEY,
+  VERIFY_SESSION_LOCALLY_WHEN_KEY,
+} from './session-check.decorator';
+import {
+  LOCAL_SAFE_BOOTSTRAP_SECTIONS,
+  type LocalSafeBootstrapSectionName,
+} from '../../application/services/bootstrap.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 
@@ -35,17 +42,23 @@ import { ChapterGuard } from '../guards/chapter.guard';
  * that returns credentials, a signed URL to a private file, an export or
  * account data, or admin and audit records never joins it.
  *
+ * `GET bootstrap` is on {@link CONDITIONAL_ROSTER} below: it verifies locally
+ * only when `include` is present and every section is in
+ * `LOCAL_SAFE_BOOTSTRAP_SECTIONS` (all mapped to standalone routes on this
+ * roster); any other section or an omitted `include` still calls `getUser`.
+ *
  * Deliberately left off (they look like app-open reads but are not): `GET
- * bootstrap` (the caller's account row, settings and signed photo, logo and
- * avatar URLs, and its interceptor syncs the profile), `GET members` and
- * `GET members/roster` (contact details and signed `profiles` URLs), `GET
- * chapters/current` (a signed `branding` URL), and the admin-permission reads
- * `GET points/transactions` (the audit ledger), `GET polls` and `GET goals`.
+ * members` and `GET members/roster` (contact details and signed `profiles`
+ * URLs), `GET chapters/current` (a signed `branding` URL), and the
+ * admin-permission reads `GET points/transactions` (the audit ledger), `GET
+ * polls` and `GET goals`.
  */
 const ROSTER = [
   'GET activity',
   'GET activity/now',
   'GET ai/suggestions',
+  // Caller's own bookmarked chat message projections (inaccessible channels redacted, blocked senders masked); no credentials, signed URLs, account data, or admin records.
+  'GET bookmarks',
   'GET channels',
   'GET channels/:id',
   'GET channels/:id/access-names',
@@ -59,11 +72,21 @@ const ROSTER = [
   'GET channels/latest',
   'GET channels/mention-roles',
   'GET channels/messages/:messageId/reactions',
+  // Caller's own per-channel notification level enums; no credentials, signed URLs, account data, or admin records.
+  'GET channels/notification-preferences',
   'GET channels/unread',
   'GET chat-sidebar',
+  // Caller's own blocked user UUIDs in the chapter; no credentials, signed URLs, account data, or admin records.
+  'GET chat/blocks',
+  // Single boolean (`{ any }`) indicating whether the caller sees at least one document; no credentials, signed URLs, account data, or admin records.
+  'GET documents/any',
   'GET events',
   'GET events/:id',
   'GET events/channel-meetings',
+  // Chapter study zone polygons/circles and point settings; no credentials, signed URLs, account data, or admin records.
+  'GET geofences',
+  // Static boolean and GIF provider name; no credentials, signed URLs, account data, or admin records.
+  'GET gifs/availability',
   'GET goals/mine',
   'GET groups',
   'GET meetings',
@@ -82,10 +105,42 @@ const ROSTER = [
   'GET users/me/permissions',
 ];
 
+/**
+ * Routes carrying `@VerifySessionLocallyWhen(predicate)`: local verification
+ * runs only when the route's predicate returns `true` for the request.
+ */
+const CONDITIONAL_ROSTER = ['GET bootstrap'];
+
+/**
+ * Explicit reviewed mapping of every section in `LOCAL_SAFE_BOOTSTRAP_SECTIONS`
+ * to its standalone route on {@link ROSTER}. Adding a section to
+ * `LOCAL_SAFE_BOOTSTRAP_SECTIONS` requires adding its standalone route to
+ * `ROSTER` and naming it here so the security diff is explicit.
+ */
+const LOCAL_SAFE_BOOTSTRAP_ROUTES: Readonly<
+  Record<LocalSafeBootstrapSectionName, string>
+> = {
+  permissions: 'GET users/me/permissions',
+  channels: 'GET channels',
+  channel_unread: 'GET channels/unread',
+  channel_categories: 'GET channels/categories/list',
+  channel_notification_preferences: 'GET channels/notification-preferences',
+  mention_roles: 'GET channels/mention-roles',
+  chat_sidebar: 'GET chat-sidebar',
+  chat_blocks: 'GET chat/blocks',
+  gif_availability: 'GET gifs/availability',
+  bookmarks: 'GET bookmarks',
+  events: 'GET events',
+  geofences: 'GET geofences',
+  documents_any: 'GET documents/any',
+  notifications: 'GET notifications',
+};
+
 interface MarkedRoute {
   label: string;
   method: unknown;
   guards: unknown[];
+  conditional: boolean;
 }
 
 function joinPath(base: unknown, path: unknown): string {
@@ -96,7 +151,7 @@ function joinPath(base: unknown, path: unknown): string {
     .join('/');
 }
 
-/** Every handler, on every controller in the app, that carries the marker. */
+/** Every handler, on every controller in the app, that carries either marker. */
 function markedRoutes(): MarkedRoute[] {
   const reflector = new Reflector();
   const dir = join(__dirname, '..', 'controllers');
@@ -118,7 +173,13 @@ function markedRoutes(): MarkedRoute[] {
           VERIFY_SESSION_LOCALLY_KEY,
           handler,
         );
-        if (marked !== true) continue;
+        const predicate: unknown = Reflect.getMetadata(
+          VERIFY_SESSION_LOCALLY_WHEN_KEY,
+          handler,
+        );
+        const isUnconditional = marked === true;
+        const isConditional = typeof predicate === 'function';
+        if (!isUnconditional && !isConditional) continue;
         const method: unknown = Reflect.getMetadata(METHOD_METADATA, handler);
         const path: unknown = Reflect.getMetadata(PATH_METADATA, handler);
         found.push({
@@ -128,6 +189,7 @@ function markedRoutes(): MarkedRoute[] {
             handler as () => unknown,
             controller,
           ]),
+          conditional: isConditional && !isUnconditional,
         });
       }
     }
@@ -139,7 +201,32 @@ describe('@VerifySessionLocally() roster (#5043)', () => {
   const routes = markedRoutes();
 
   it('is exactly the reviewed roster', () => {
-    expect(routes.map((r) => r.label).sort()).toEqual([...ROSTER].sort());
+    expect(
+      routes
+        .filter((r) => !r.conditional)
+        .map((r) => r.label)
+        .sort(),
+    ).toEqual([...ROSTER].sort());
+  });
+
+  it('lists every conditionally verified route in CONDITIONAL_ROSTER', () => {
+    expect(
+      routes
+        .filter((r) => r.conditional)
+        .map((r) => r.label)
+        .sort(),
+    ).toEqual([...CONDITIONAL_ROSTER].sort());
+  });
+
+  it('pins LOCAL_SAFE_BOOTSTRAP_SECTIONS to the reviewed list and maps every section to a standalone route on ROSTER', () => {
+    expect([...LOCAL_SAFE_BOOTSTRAP_SECTIONS].sort()).toEqual(
+      Object.keys(LOCAL_SAFE_BOOTSTRAP_ROUTES).sort(),
+    );
+    const rosterSet = new Set(ROSTER);
+    for (const section of LOCAL_SAFE_BOOTSTRAP_SECTIONS) {
+      const standaloneRoute = LOCAL_SAFE_BOOTSTRAP_ROUTES[section];
+      expect(rosterSet.has(standaloneRoute)).toBe(true);
+    }
   });
 
   it('marks only GET handlers', () => {

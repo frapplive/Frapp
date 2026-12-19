@@ -1,6 +1,12 @@
 import { SetMetadata } from '@nestjs/common';
+import type { RequestContext } from '../types/request-context.types';
 
 export const VERIFY_SESSION_LOCALLY_KEY = 'verify_session_locally';
+export const VERIFY_SESSION_LOCALLY_WHEN_KEY = 'verify_session_locally_when';
+
+export type VerifySessionLocallyPredicate = (
+  request: RequestContext,
+) => boolean;
 
 /**
  * Lets a chapter-scoped read verify the caller's access token locally instead
@@ -27,3 +33,14 @@ export const VERIFY_SESSION_LOCALLY_KEY = 'verify_session_locally';
  */
 export const VerifySessionLocally = (): MethodDecorator =>
   SetMetadata(VERIFY_SESSION_LOCALLY_KEY, true);
+
+/**
+ * Conditional form of {@link VerifySessionLocally} for multiplexed reads such
+ * as `GET /v1/bootstrap`: `SupabaseAuthGuard` takes the local path only when
+ * `predicate(request)` returns `true` (failing closed to `auth.getUser` on
+ * `false` or any thrown error), in addition to all preconditions of
+ * {@link VerifySessionLocally}.
+ */
+export const VerifySessionLocallyWhen = (
+  predicate: VerifySessionLocallyPredicate,
+): MethodDecorator => SetMetadata(VERIFY_SESSION_LOCALLY_WHEN_KEY, predicate);

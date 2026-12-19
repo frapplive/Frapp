@@ -16,6 +16,7 @@ import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { RequireModule } from '../decorators/module.decorator';
+import { VerifySessionLocally } from '../decorators/session-check.decorator';
 import {
   FeatureEvent,
   type FeatureEventInput,
@@ -44,6 +45,7 @@ export class StudyGeofenceController {
   constructor(private readonly studyService: StudyService) {}
 
   @Get()
+  @VerifySessionLocally()
   @ApiOperation({ summary: 'List chapter geofences' })
   async list(@CurrentChapterId() chapterId: string) {
     return this.studyService.listGeofences(chapterId);

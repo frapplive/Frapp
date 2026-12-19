@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Query,
+  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -14,6 +15,7 @@ import {
 } from '@nestjs/swagger';
 import {
   BootstrapService,
+  LOCAL_SAFE_BOOTSTRAP_SECTION_SET,
   type BootstrapSections,
 } from '../../application/services/bootstrap.service';
 import { SystemPermissions } from '#domain/constants/permissions';
@@ -22,11 +24,35 @@ import {
   CurrentUser,
 } from '../decorators/current-user.decorator';
 import { RequirePermissions } from '../decorators/permissions.decorator';
+import { VerifySessionLocallyWhen } from '../decorators/session-check.decorator';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { AuthSyncInterceptor } from '../interceptors/auth-sync.interceptor';
-import { BootstrapDto, BootstrapQueryDto } from '../dtos/bootstrap.dto';
+import {
+  BootstrapDto,
+  BootstrapQueryDto,
+  parseBootstrapInclude,
+} from '../dtos/bootstrap.dto';
+import type { RequestContext } from '../types/request-context.types';
+
+/**
+ * Predicate for `@VerifySessionLocallyWhen` on `GET /v1/bootstrap`: allows
+ * local JWT verification only when `include` is present, has no non-string
+ * parts, parses to at least one known section, and every section is in
+ * {@link LOCAL_SAFE_BOOTSTRAP_SECTION_SET}. Any other input fails closed to
+ * `auth.getUser`.
+ */
+export function isLocalSafeBootstrapRequest(request: RequestContext): boolean {
+  const rawInclude = (request.query as Record<string, unknown> | undefined)
+    ?.include;
+  if (rawInclude === undefined) return false;
+  const { sections, hasNonStringPart } = parseBootstrapInclude(rawInclude);
+  if (hasNonStringPart || sections.length === 0) return false;
+  return sections.every((section) =>
+    LOCAL_SAFE_BOOTSTRAP_SECTION_SET.has(section),
+  );
+}
 
 /**
  * One request for a client's first screen (#4709). See `BootstrapService` for
@@ -44,6 +70,9 @@ import { BootstrapDto, BootstrapQueryDto } from '../dtos/bootstrap.dto';
  *
  * `AuthSyncInterceptor` because `/users/me` and `/chapters` carry it: an open
  * may be the first request after a profile change at the identity provider.
+ * When `include` names only sections in `LOCAL_SAFE_BOOTSTRAP_SECTIONS`,
+ * `SupabaseAuthGuard` verifies the token locally and `AuthSyncInterceptor`
+ * records client telemetry without syncing the profile.
  */
 @ApiTags('Bootstrap')
 @ApiBearerAuth()
@@ -57,6 +86,7 @@ export class BootstrapController {
   constructor(private readonly bootstrap: BootstrapService) {}
 
   @Get()
+  @VerifySessionLocallyWhen(isLocalSafeBootstrapRequest)
   @ApiOperation({
     summary: "What a client's first screen reads, in one request",
     description:
@@ -67,7 +97,13 @@ export class BootstrapController {
     @CurrentUser('id') userId: string,
     @CurrentChapterId() chapterId: string,
     @Query() query: BootstrapQueryDto,
+    @Req() request: RequestContext,
   ): Promise<BootstrapSections> {
-    return this.bootstrap.load(userId, chapterId, query.include);
+    const locallyVerified = Boolean(
+      request.locallyVerifiedAuthId && !request.supabaseUser,
+    );
+    return this.bootstrap.load(userId, chapterId, query.include, {
+      locallyVerified,
+    });
   }
 }

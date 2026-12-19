@@ -1,6 +1,11 @@
 import { Logger } from '@nestjs/common';
 import { INBOX_FIRST_PAGE_SIZE } from '@repo/validation';
-import { BOOTSTRAP_SECTION_NAMES, BootstrapService } from './bootstrap.service';
+import { NotAllowedError } from '#domain/errors/domain-error';
+import {
+  BOOTSTRAP_SECTION_NAMES,
+  BootstrapService,
+  LOCAL_SAFE_BOOTSTRAP_SECTIONS,
+} from './bootstrap.service';
 import type { ChapterDocumentService } from './chapter-document.service';
 import type { ChapterService } from './chapter.service';
 import type { ChatBackgroundService } from './chat-background.service';
@@ -354,5 +359,61 @@ describe('BootstrapService', () => {
     expect(m.notificationActions.list).toHaveBeenCalled();
     release();
     await pending;
+  });
+
+  describe('defense-in-depth for locally verified callers', () => {
+    it('refuses an omitted include instead of expanding all sections', async () => {
+      const m = build();
+
+      await expect(
+        m.service.load(USER, CHAPTER, undefined, { locallyVerified: true }),
+      ).rejects.toBeInstanceOf(NotAllowedError);
+
+      expect(m.users.findProfile).not.toHaveBeenCalled();
+      expect(m.chat.getChannelList).not.toHaveBeenCalled();
+    });
+
+    it('refuses an empty include', async () => {
+      const m = build();
+
+      await expect(
+        m.service.load(USER, CHAPTER, [], { locallyVerified: true }),
+      ).rejects.toBeInstanceOf(NotAllowedError);
+    });
+
+    it.each([
+      ['user', ['channels', 'user'] as const],
+      ['settings', ['settings'] as const],
+      ['current_chapter', ['current_chapter'] as const],
+      ['member_roster', ['member_roster'] as const],
+      ['documents', ['documents'] as const],
+      ['chat_background_default', ['chat_background_default'] as const],
+    ])(
+      'refuses section outside LOCAL_SAFE_BOOTSTRAP_SECTIONS (%s)',
+      async (_label, include) => {
+        const m = build();
+
+        await expect(
+          m.service.load(USER, CHAPTER, include, { locallyVerified: true }),
+        ).rejects.toBeInstanceOf(NotAllowedError);
+
+        expect(m.users.findProfile).not.toHaveBeenCalled();
+        expect(m.chat.getChannelList).not.toHaveBeenCalled();
+      },
+    );
+
+    it('allows every section in LOCAL_SAFE_BOOTSTRAP_SECTIONS', async () => {
+      const m = build();
+
+      const sections = await m.service.load(
+        USER,
+        CHAPTER,
+        LOCAL_SAFE_BOOTSTRAP_SECTIONS,
+        { locallyVerified: true },
+      );
+
+      expect(Object.keys(sections)).toEqual([...LOCAL_SAFE_BOOTSTRAP_SECTIONS]);
+      expect(m.users.findProfile).not.toHaveBeenCalled();
+    });
   });
 });

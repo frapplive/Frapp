@@ -245,6 +245,7 @@ export class ChatController {
   // `getChannel('notification-preferences')`.
   // Enforced by `test/route-declaration-order.e2e-spec.ts` (#990).
   @Get('notification-preferences')
+  @VerifySessionLocally()
   @ApiOperation({
     summary: "The caller's own per-channel notification levels",
   })

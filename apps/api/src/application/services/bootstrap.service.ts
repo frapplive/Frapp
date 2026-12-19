@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { INBOX_FIRST_PAGE_SIZE } from '@repo/validation';
+import { NotAllowedError } from '#domain/errors/domain-error';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { runWithSharedReads } from '../../infrastructure/supabase/request-reads';
 import { ChapterDocumentService } from './chapter-document.service';
@@ -41,6 +42,9 @@ interface Caller {
  * `GET /v1/bootstrap` itself requires, and takes no path or query parameter
  * a client could vary (the inbox's is fixed at the clients' default page). A
  * new section must hold to both, or check its own permission.
+ *
+ * Module toggles gate writes only, so a section reads regardless of them,
+ * exactly as its route does.
  */
 function sectionReaders(s: {
   users: UserService;
@@ -192,6 +196,49 @@ const everyReaderIsListed: Record<
 void everyReaderIsListed;
 
 /**
+ * Bootstrap sections approved for local JWT session verification (skipping
+ * `auth.getUser`). Every section here corresponds to a standalone route on the
+ * reviewed `@VerifySessionLocally()` roster in `session-check.decorator.spec.ts`
+ * and returns no credentials, signed URLs to private files, exports, account
+ * data, or admin/audit records.
+ *
+ * Sections returning account rows, settings, signed URLs, rosters, or chapter
+ * roles (`user`, `settings`, `current_chapter`, `member_roster`, `chapters`,
+ * `legal_acceptance`, `whats_new`, `new_frapp_preview`, `roles`,
+ * `chat_background_default`, `documents`) must stay off this list.
+ */
+export const LOCAL_SAFE_BOOTSTRAP_SECTIONS = [
+  'permissions',
+  'channels',
+  'channel_unread',
+  'channel_categories',
+  'channel_notification_preferences',
+  'mention_roles',
+  'chat_sidebar',
+  'chat_blocks',
+  'gif_availability',
+  'bookmarks',
+  'events',
+  'geofences',
+  'documents_any',
+  'notifications',
+] as const satisfies readonly BootstrapSectionName[];
+
+export type LocalSafeBootstrapSectionName =
+  (typeof LOCAL_SAFE_BOOTSTRAP_SECTIONS)[number];
+
+export const LOCAL_SAFE_BOOTSTRAP_SECTION_SET: ReadonlySet<BootstrapSectionName> =
+  new Set(LOCAL_SAFE_BOOTSTRAP_SECTIONS);
+
+export interface BootstrapLoadOptions {
+  /**
+   * True when `SupabaseAuthGuard` verified the token locally without calling
+   * `auth.getUser` (`request.locallyVerifiedAuthId` set without `request.supabaseUser`).
+   */
+  locallyVerified?: boolean;
+}
+
+/**
  * The answer: each section asked for, as its own route answers it, or `null`
  * when its read failed (the client then reads it through its own route). A
  * section not asked for is absent.
@@ -279,12 +326,31 @@ export class BootstrapService {
   /**
    * Reads `include` for the caller: every section when it is omitted, none
    * when it names none this build knows (the DTO drops unknown names).
+   *
+   * Defense in depth: when `options.locallyVerified` is true (the caller was
+   * verified against local JWKS without `auth.getUser`), an omitted or empty
+   * `include` or any section outside {@link LOCAL_SAFE_BOOTSTRAP_SECTIONS} is
+   * refused rather than expanded or served.
    */
   async load(
     userId: string,
     chapterId: string,
     include?: readonly BootstrapSectionName[],
+    options?: BootstrapLoadOptions,
   ): Promise<BootstrapSections> {
+    if (options?.locallyVerified) {
+      if (include === undefined || include.length === 0) {
+        throw new NotAllowedError(
+          'Locally verified bootstrap requests must explicitly specify local-safe sections',
+        );
+      }
+      if (include.some((name) => !LOCAL_SAFE_BOOTSTRAP_SECTION_SET.has(name))) {
+        throw new NotAllowedError(
+          'Locally verified bootstrap requests cannot read sensitive sections',
+        );
+      }
+    }
+
     const names =
       include === undefined
         ? [...BOOTSTRAP_SECTION_NAMES]

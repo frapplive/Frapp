@@ -139,6 +139,45 @@ describe('AuthSyncInterceptor', () => {
     });
   });
 
+  it('records time zone, mobile app version, and device on a locally verified bootstrap request without syncing', async () => {
+    const request = {
+      locallyVerifiedAuthId: auth('auth-bootstrap-local'),
+      appUser: { id: 'user-1' },
+      jwtClaims: { session_id: 'session-bootstrap-1' },
+      method: 'GET',
+      headers: {
+        'x-time-zone': 'America/New_York',
+        'x-client-version': 'ios/0.13+19',
+        'x-client-device': 'iPhone 17',
+      },
+    };
+    const ctx = {
+      switchToHttp: () => ({ getRequest: () => request }),
+    } as unknown as ExecutionContext;
+
+    const result$ = await interceptor.intercept(ctx, mockCallHandler);
+
+    expect(mockAuthService.syncUser).not.toHaveBeenCalled();
+    expect(mockTimeZones.record).toHaveBeenCalledWith(
+      'user-1',
+      'America/New_York',
+    );
+    expect(mockAppsSeen.record).toHaveBeenCalledWith('user-1', {
+      app: 'mobile',
+      platform: 'ios',
+      version: '0.13',
+      build: 19,
+    });
+    expect(mockDevices.record).toHaveBeenCalledWith(
+      'user-1',
+      'session-bootstrap-1',
+      { app: 'mobile', platform: 'ios', label: 'iPhone 17' },
+    );
+    await new Promise<void>((resolve) => {
+      result$.subscribe({ complete: resolve });
+    });
+  });
+
   // #6611: which app the request came from, beside the zone, both
   // fire-and-forget.
   it.each([
