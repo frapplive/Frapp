@@ -1,4 +1,9 @@
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import {
+  act,
+  create,
+  type ReactTestInstance,
+  type ReactTestRenderer,
+} from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccessibilityInfo, BackHandler, Text } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
@@ -416,5 +421,158 @@ describe("Sheet's slots", () => {
         (node) => node.props.label === UNSAVED_CHANGES_WORDS.discard,
       ),
     ).not.toHaveLength(0);
+  });
+});
+
+describe("Sheet's in-modal close controls", () => {
+  let tree: ReactTestRenderer | undefined;
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const draw = async (ui: React.ReactElement) => {
+    await act(async () => {
+      tree = create(<FrappUi>{ui}</FrappUi>);
+    });
+  };
+
+  const modalView = () =>
+    tree!.root.find((node) => node.props.accessibilityViewIsModal === true);
+
+  const grabberInModal = () =>
+    modalView().findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityLabel === CONTROL_WORDS.close &&
+        node.props.accessibilityRole === "button" &&
+        typeof node.props.onAccessibilityAction === "function",
+    );
+
+  const activate = (node: ReactTestInstance) => {
+    act(() =>
+      node.props.onAccessibilityAction({
+        nativeEvent: { actionName: "activate" },
+      }),
+    );
+  };
+
+  it("exposes an accessible Close grabber (with no finger-tap handler) inside the modal view on an untitled sheet", async () => {
+    const onClose = vi.fn();
+    await draw(
+      <Sheet open onClose={onClose} label="New">
+        <Text>Body</Text>
+      </Sheet>,
+    );
+    const grabbers = grabberInModal();
+    expect(grabbers).toHaveLength(1);
+    const grabber = grabbers[0]!;
+    expect(grabber.props.accessible).toBe(true);
+    expect(grabber.props.accessibilityActions).toEqual([{ name: "activate" }]);
+    expect(grabber.props.onPress).toBeUndefined();
+    activate(grabber);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("exposes both the accessible Close grabber and the trailing glass X inside the modal view on a pick sheet", async () => {
+    const onClose = vi.fn();
+    await draw(
+      <Sheet open onClose={onClose} title="Sort by">
+        <Text>Body</Text>
+      </Sheet>,
+    );
+    const modal = modalView();
+    const grabbers = grabberInModal();
+    expect(grabbers).toHaveLength(1);
+    expect(grabbers[0]!.props.onPress).toBeUndefined();
+    expect(
+      modal.findAll(
+        (node) =>
+          node.props.symbol === "close" && node.props.surface === "glass",
+      ),
+    ).toHaveLength(1);
+    expect(
+      modal.findAll((node) => node.props.label === CONTROL_WORDS.cancel),
+    ).toHaveLength(0);
+    activate(grabbers[0]!);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders a leading worded Cancel (not a glass X) and an accessible Close grabber inside the modal view on a form sheet", async () => {
+    const onClose = vi.fn();
+    await draw(
+      <Sheet open onClose={onClose} title="Invite to chapter" changed={false}>
+        <Text>Body</Text>
+      </Sheet>,
+    );
+    const modal = modalView();
+    expect(
+      modal.findAll(
+        (node) =>
+          node.props.symbol === "close" && node.props.surface === "glass",
+      ),
+    ).toHaveLength(0);
+    const grabbers = grabberInModal();
+    expect(grabbers).toHaveLength(1);
+    expect(grabbers[0]!.props.onPress).toBeUndefined();
+
+    const head = modal.findByProps({ testID: "sheet-head" });
+    const cancel = head.findAll(
+      (node) =>
+        node.props.label === CONTROL_WORDS.cancel &&
+        typeof node.props.onPress === "function",
+    );
+    expect(cancel).toHaveLength(1);
+
+    // Unchanged form closes immediately on Cancel.
+    act(() => cancel[0]!.props.onPress());
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    // Unchanged form also closes immediately on grabber activate.
+    activate(grabbers[0]!);
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks 'Discard your changes?' before closing a changed form via Cancel or grabber activate", async () => {
+    const onClose = vi.fn();
+    await draw(
+      <Sheet open onClose={onClose} title="Invite to chapter" changed>
+        <Text>Body</Text>
+      </Sheet>,
+    );
+    const modal = modalView();
+    const cancel = modal.findAll(
+      (node) =>
+        node.props.label === CONTROL_WORDS.cancel &&
+        typeof node.props.onPress === "function",
+    )[0]!;
+    act(() => cancel.props.onPress());
+    expect(onClose).not.toHaveBeenCalled();
+    const discardAfterCancel = tree!.root.findAll(
+      (node) =>
+        node.props.label === UNSAVED_CHANGES_WORDS.discard &&
+        typeof node.props.onPress === "function",
+    )[0]!;
+    act(() => discardAfterCancel.props.onPress());
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    // Re-open fresh and test grabber activate on a changed form.
+    onClose.mockClear();
+    act(() => tree!.unmount());
+    await draw(
+      <Sheet open onClose={onClose} title="Invite to chapter" changed>
+        <Text>Body</Text>
+      </Sheet>,
+    );
+    const grabber = grabberInModal()[0]!;
+    activate(grabber);
+    expect(onClose).not.toHaveBeenCalled();
+    const discardAfterGrabber = tree!.root.findAll(
+      (node) =>
+        node.props.label === UNSAVED_CHANGES_WORDS.discard &&
+        typeof node.props.onPress === "function",
+    )[0]!;
+    act(() => discardAfterGrabber.props.onPress());
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

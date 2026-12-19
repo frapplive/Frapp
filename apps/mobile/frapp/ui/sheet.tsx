@@ -67,11 +67,11 @@ type SheetProps = {
   /**
    * The sheet's heading, in its one style at the head: what is picked
    * ("Sort by", "Status", R8Phones, R9bPhones) or what the form makes ("Log
-   * hours"). A sheet that isn't a form has the round glass X beside it
-   * (Paul, 2026-12-17 and 2026-12-18): a pick saves as it is tapped, so
-   * there is nothing to finish. A form has none; its commit is the way on.
-   * A sheet headed by its own thing (the plus, a file's menu) passes none,
-   * and `label` instead.
+   * hours"). A form sheet leads with a worded Cancel; a sheet that isn't a
+   * form has the round glass X beside the title (Paul, 2026-12-17 and
+   * 2026-12-18): a pick saves as it is tapped, so there is nothing to
+   * finish. A sheet headed by its own thing (the plus, a file's menu)
+   * passes none, and `label` instead.
    */
   title?: string;
   /** One quiet line under the title: whose, or for what ("Due Friday"). */
@@ -112,18 +112,18 @@ type SheetProps = {
   edge?: "inset" | "flush";
   /**
    * Set on a sheet that holds a form: whether it holds work that closing
-   * would throw away. The head then has no X (the commit saves), and a
-   * tap outside, a drag down or Android's back ask "Discard your changes?"
-   * before losing it (2026-12-14: a close button shut four forms unsaved).
-   * Leave it out on a sheet where picking is the commit.
+   * would throw away. The head then leads with a worded Cancel (no glass X),
+   * and Cancel, the grabber's Close action, a tap outside, a drag down or
+   * Android's back ask "Discard your changes?" before losing it (2026-12-14:
+   * a close button shut four forms unsaved). Leave it out on a sheet where
+   * picking is the commit.
    */
   changed?: boolean;
   /**
    * The form's commit, at the sheet's foot: one main pill in the middle
    * with its options beside it, as the action bar draws a screen's
    * (principle 12; Paul, 2026-12-17). It stays outside the scroll and above
-   * the keyboard. The ways out of the sheet give the form up; Paul retired
-   * the rule that a form has no Cancel on 2026-12-19, so one may be added.
+   * the keyboard.
    */
   commit?: SheetCommit;
   /** Quiet buttons beside the commit, at its leading side. */
@@ -148,10 +148,12 @@ type SheetProps = {
  * - the body, at the sheet's one edge, scrolling;
  * - the foot: a form's commit, above the keyboard.
  *
- * It closes by a tap outside, a drag down on its head, Android's back
- * button, a screen reader's escape gesture, or the glass X at the head of
- * any sheet that isn't a form. A form passes `changed`, so a close that
- * would lose what was typed asks first (Paul, 2026-12-17).
+ * It closes by Cancel at the leading side of a form's head, the glass X at
+ * the trailing side of a pick sheet's head, the grabber's accessible Close
+ * action on every sheet (with no finger-tap handler), a tap outside, a drag
+ * down on its head, Android's back button, or a screen reader's escape
+ * gesture. A form passes `changed`, so a close that would lose what was
+ * typed asks first (Paul, 2026-12-17).
  *
  * It looks lifted off the dim (`lift.onDim`, the `sheet` shadow and its
  * light along the top edge), and rises with a small settle past its rest
@@ -311,11 +313,28 @@ export function Sheet({
                   band !== null && [styles.band, { backgroundColor: band }]
                 }
               >
-                <View style={styles.handle}>
+                <View
+                  style={styles.handle}
+                  accessible
+                  accessibilityRole="button"
+                  accessibilityLabel={CONTROL_WORDS.close}
+                  accessibilityActions={[{ name: "activate" }]}
+                  onAccessibilityAction={(event) => {
+                    if (event.nativeEvent.actionName === "activate") close();
+                  }}
+                >
                   <View style={styles.grab} />
                 </View>
                 {title ? (
                   <View style={styles.head}>
+                    {isForm ? (
+                      <Button
+                        size="base"
+                        label={CONTROL_WORDS.cancel}
+                        track="Cancel sheet"
+                        onPress={close}
+                      />
+                    ) : null}
                     <View style={styles.headWords}>
                       <Text
                         style={styles.title}

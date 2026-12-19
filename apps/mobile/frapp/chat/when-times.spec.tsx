@@ -218,9 +218,9 @@ describe("a day and time of your own to send at", () => {
     expect(tree!.root.findAllByType(TimeField)).toHaveLength(1);
   });
 
-  it("closes from the dim, with no Cancel of its own", async () => {
+  it("closes from the dim and from the sheet's leading Cancel", async () => {
     await draw("pick", vi.fn());
-    expect(screenText(tree!)).not.toContain(SCHEDULE_COPY.cancel);
+    expect(screenText(tree!)).toContain(CONTROL_WORDS.cancel);
     await act(async () => pressable(CONTROL_WORDS.close).props.onPress());
     expect(screenText(tree!)).not.toContain(SCHEDULE_COPY.scheduleMessage);
   });
@@ -255,7 +255,8 @@ describe("a day and time of your own to be reminded at", () => {
     const onPick = vi.fn();
     await remind("pick", onPick);
     const text = screenText(tree!).split("\n");
-    expect(text[0]).toBe(REMINDER_WORDS.title);
+    expect(text[0]).toBe(CONTROL_WORDS.cancel);
+    expect(text[1]).toBe(REMINDER_WORDS.title);
     expect(text).toEqual(
       expect.arrayContaining([
         REMINDER_WORDS.day,
