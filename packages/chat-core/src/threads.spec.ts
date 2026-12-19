@@ -325,6 +325,63 @@ describe("sendThreadReply (#3785)", () => {
     });
     expect(result.error).toBe(expected);
   });
+
+  test("serializes attachments and marks attachmentCount on the optimistic row, including attachment-only replies", async () => {
+    const queryClient = new QueryClient();
+    let optimisticCount: number | undefined;
+    const POST = vi.fn(
+      async (_path: string, init: { body: { client_message_id: string } }) => {
+        optimisticCount =
+          cacheOf(queryClient)?.byId[init.body.client_message_id]
+            ?.attachment_count;
+        return {
+          data: {
+            message: reply("server-att", {
+              client_message_id: init.body.client_message_id,
+              sender_id: "me",
+              content: "",
+            }),
+          },
+          error: undefined,
+        };
+      },
+    );
+    const api = { POST } as unknown as FrappApiClient;
+    const result = await sendThreadReply(queryClient, api, {
+      channelId: CH,
+      rootId: ROOT,
+      senderId: "me",
+      content: "",
+      attachments: [
+        {
+          storagePath: "chapters/ch/file.png",
+          filename: "file.png",
+          contentType: "image/png",
+          byteSize: 2048,
+          width: 400,
+          height: 300,
+        },
+      ],
+    });
+    expect(result.error).toBeNull();
+    expect(optimisticCount).toBe(1);
+    expect(POST.mock.calls[0]?.[1]).toMatchObject({
+      body: {
+        content: "",
+        thread_root_id: ROOT,
+        attachments: [
+          {
+            storage_path: "chapters/ch/file.png",
+            filename: "file.png",
+            content_type: "image/png",
+            byte_size: 2048,
+            width: 400,
+            height: 300,
+          },
+        ],
+      },
+    });
+  });
 });
 
 describe("a GIF as a thread reply (#4657)", () => {

@@ -169,8 +169,29 @@ vi.mock("@/lib/chat/attachment-upload", () => ({
     state.picks.push(limit);
     return state.pick;
   },
-  uploadChatPhoto: async (channelId: string, photo: { previewUri: string }) => {
-    state.uploads.push({ channelId, uri: photo.previewUri });
+  uploadChatPhoto: async (
+    channelId: string,
+    photo: { previewUri: string; fileName?: string },
+    _requestUploadUrl?: unknown,
+    _onProgress?: unknown,
+    options?: { forThread?: boolean },
+  ) => {
+    state.uploads.push({
+      channelId,
+      uri: photo.previewUri,
+      ...(options?.forThread ? { forThread: true } : {}),
+    });
+    if (options?.forThread) {
+      return {
+        status: "attached",
+        attachment: {
+          storagePath: `chapters/${channelId}/${photo.fileName ?? "photo.jpg"}`,
+          filename: photo.fileName ?? "photo.jpg",
+          contentType: "image/jpeg",
+          byteSize: 1024,
+        },
+      };
+    }
     return { status: "cancelled" };
   },
 }));
@@ -217,7 +238,7 @@ import { plusCreateRows } from "@repo/chat-core/plus-menu";
 import {
   type ComposerAttach,
   useComposerAttach,
-  useThreadGifAttach,
+  useThreadAttach,
 } from "./composer-attach";
 import { uploadName } from "./composer-uploads";
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
@@ -1432,15 +1453,21 @@ describe("a reply or an edit waiting above the field on the phone", () => {
   });
 });
 
-describe("a thread reply's GIF (useThreadGifAttach)", () => {
-  let seen: ComposerAttach | null = null;
+describe("a thread reply's attach (useThreadAttach)", () => {
+  let seen: ReturnType<typeof useThreadAttach> | null = null;
   let tree: ReactTestRenderer | undefined;
   function Probe(props: {
-    sendGif: Parameters<typeof useThreadGifAttach>[0];
+    sendGif: Parameters<typeof useThreadAttach>[0]["sendGif"];
     onSent: () => void;
     notSent: (error: string | null) => void;
   }) {
-    seen = useThreadGifAttach(props.sendGif, props.onSent, props.notSent);
+    seen = useThreadAttach({
+      channelId: "ch-1",
+      rootId: "root-1",
+      sendGif: props.sendGif,
+      onSent: props.onSent,
+      notSent: props.notSent,
+    });
     return null;
   }
   beforeEach(() => {
@@ -1453,7 +1480,7 @@ describe("a thread reply's GIF (useThreadGifAttach)", () => {
     seen = null;
   });
 
-  it("holds a GIF alone, keeps the list at its end as it goes, and says why one didn't send", async () => {
+  it("offers photos and GIF, keeps the list at its end as a GIF goes, and says why one didn't send", async () => {
     const sendGif = vi.fn(async () => ({ error: "No signal." }));
     const onSent = vi.fn();
     const notSent = vi.fn();
@@ -1462,22 +1489,70 @@ describe("a thread reply's GIF (useThreadGifAttach)", () => {
         <Probe sendGif={sendGif} onSent={onSent} notSent={notSent} />,
       );
     });
-    expect(seen!.pickPhotos).toBeNull();
-    expect(seen!.create).toBeNull();
-    await act(async () => seen!.gif!.send({ id: "g1" } as never));
+    expect(seen!.attach.pickPhotos).toEqual(expect.any(Function));
+    expect(seen!.attach.takePhoto).toEqual(expect.any(Function));
+    expect(seen!.attach.create).toBeNull();
+    await act(async () => seen!.attach.gif!.send({ id: "g1" } as never));
     expect(onSent).toHaveBeenCalledOnce();
     expect(sendGif).toHaveBeenCalledWith({ id: "g1", provider: "KLIPY" });
     expect(notSent).toHaveBeenCalledWith("No signal.");
   });
 
-  it("is nothing where GIF search isn't set up", async () => {
+  it("still offers photos when GIF search isn't set up", async () => {
     state.gifsAvailable = false;
     await act(async () => {
       tree = create(
         <Probe sendGif={vi.fn()} onSent={vi.fn()} notSent={vi.fn()} />,
       );
     });
-    expect(seen).toBeNull();
+    expect(seen!.attach.pickPhotos).toEqual(expect.any(Function));
+    expect(seen!.attach.gif).toBeNull();
+  });
+
+  it("stages picked photos with forThread: true and yields them from takeReady", async () => {
+    state.uploads = [];
+    state.pick = {
+      status: "picked",
+      photos: [
+        {
+          uri: "file:///thread-pic.jpg",
+          previewUri: "file:///thread-pic.jpg",
+          fileName: "thread-pic.jpg",
+          mimeType: "image/jpeg",
+          fileSize: 1024,
+          width: 200,
+          height: 150,
+        },
+      ],
+    };
+    await act(async () => {
+      tree = create(
+        <Probe sendGif={vi.fn()} onSent={vi.fn()} notSent={vi.fn()} />,
+      );
+    });
+    await act(async () => {
+      await seen!.attach.pickPhotos!();
+    });
+    expect(state.uploads).toContainEqual({
+      channelId: "ch-1",
+      uri: "file:///thread-pic.jpg",
+      forThread: true,
+    });
+    expect(seen!.attach.photos).toHaveLength(1);
+    expect(seen!.attach.photos[0]?.status).toBe("ready");
+
+    let ready: ReturnType<NonNullable<typeof seen>["takeReady"]> = [];
+    await act(async () => {
+      ready = seen!.takeReady();
+    });
+    expect(ready).toEqual([
+      expect.objectContaining({
+        storagePath: "chapters/ch-1/thread-pic.jpg",
+        filename: "thread-pic.jpg",
+        contentType: "image/jpeg",
+      }),
+    ]);
+    expect(seen!.attach.photos).toHaveLength(0);
   });
 });
 

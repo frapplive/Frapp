@@ -4,6 +4,7 @@ import {
 } from "@repo/chat-core/polls";
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -30,6 +31,7 @@ import {
 import { scrollWithin } from "../ui/scroll-within";
 import { ThreadPane, type ThreadTools } from "./thread-pane";
 import type { ComposerMentions } from "./mention-list";
+import { resetStagedFilesForTests } from "./staged-files";
 import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**
@@ -65,6 +67,10 @@ vi.mock("@/lib/providers/network-provider", () => ({
 const toasts = vi.hoisted(() => ({ lines: [] as string[] }));
 // GIF search, off unless a test turns it on.
 const gifs = vi.hoisted(() => ({ available: false }));
+const uploads = vi.hoisted(() => ({
+  mint: vi.fn(),
+  put: vi.fn(),
+}));
 vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ui/toast")>()),
   toast: (message: { line: string }) => toasts.lines.push(message.line),
@@ -145,8 +151,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     refetch: vi.fn(),
   }),
   useToggleGifFavorite: () => ({ mutate: vi.fn() }),
-  useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
-  useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
+  useRequestChatUploadUrl: () => ({ mutateAsync: uploads.mint }),
+  useUploadSignedUrl: () => ({ mutateAsync: uploads.put }),
   useCurrentChapter: () => ({
     data: { enabled_modules: {} },
     isPending: false,
@@ -813,12 +819,13 @@ describe("the thread pane", () => {
 });
 
 describe("a GIF in a thread's reply (#6450 step 3b)", () => {
-  it("opens the picker from the plus and sends the pick as a reply", async () => {
+  it("opens the picker from the plus menu and sends the pick as a reply", async () => {
     gifs.available = true;
     const user = userEvent.setup();
     pane();
+    await user.click(screen.getByRole("button", { name: COMPOSER_WORDS.add }));
     await user.click(
-      screen.getByRole("button", { name: COMPOSER_WORDS.sendGif }),
+      screen.getByRole("menuitem", { name: COMPOSER_WORDS.gif }),
     );
     await user.click(
       await screen.findByRole("button", { name: "Send GIF: thumbs up" }),
@@ -833,8 +840,9 @@ describe("a GIF in a thread's reply (#6450 step 3b)", () => {
     thread.current.sendGif = vi.fn(async () => ({ error: "No connection." }));
     const user = userEvent.setup();
     pane();
+    await user.click(screen.getByRole("button", { name: COMPOSER_WORDS.add }));
     await user.click(
-      screen.getByRole("button", { name: COMPOSER_WORDS.sendGif }),
+      screen.getByRole("menuitem", { name: COMPOSER_WORDS.gif }),
     );
     await user.click(
       await screen.findByRole("button", { name: "Send GIF: thumbs up" }),
@@ -849,8 +857,131 @@ describe("a GIF in a thread's reply (#6450 step 3b)", () => {
     network.isOffline = true;
     pane();
     expect(
+      screen.queryByRole("button", { name: COMPOSER_WORDS.add }),
+    ).not.toBeInTheDocument();
+    expect(
       screen.queryByRole("button", { name: COMPOSER_WORDS.sendGif }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("files and photos in a thread's reply", () => {
+  beforeEach(() => {
+    resetStagedFilesForTests();
+    URL.createObjectURL = vi.fn(() => "blob:thread-picked");
+    URL.revokeObjectURL = vi.fn();
+    uploads.mint.mockReset().mockResolvedValue({
+      storage_path: "chapters/c1/thread-photo.png",
+      upload_url: "https://storage.test/put",
+    });
+    uploads.put.mockReset().mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    resetStagedFilesForTests();
+  });
+
+  it("uploads with for_thread: true, enables attachment-only send, and forwards attachments", async () => {
+    const user = userEvent.setup();
+    const { container } = pane({ rootId: "root-attach-1" });
+    const input = container.querySelector<HTMLInputElement>(
+      'input[type="file"]',
+    )!;
+    const file = new File(["hello-pixels"], "shot.png", { type: "image/png" });
+    await user.upload(input, file);
+
+    await waitFor(() =>
+      expect(uploads.mint).toHaveBeenCalledWith({
+        id: "c1",
+        body: expect.objectContaining({
+          filename: "shot.png",
+          content_type: "image/png",
+          for_thread: true,
+        }),
+      }),
+    );
+
+    const sendButton = screen.getByRole("button", {
+      name: COMPOSER_WORDS.send,
+    });
+    await waitFor(() =>
+      expect(sendButton).not.toHaveAttribute("aria-disabled", "true"),
+    );
+    await user.click(sendButton);
+
+    expect(thread.current.send).toHaveBeenCalledWith(
+      "",
+      undefined,
+      [],
+      undefined,
+      [],
+      [
+        expect.objectContaining({
+          storagePath: "chapters/c1/thread-photo.png",
+          filename: "shot.png",
+          contentType: "image/png",
+        }),
+      ],
+    );
+  });
+
+  it("accepts dropped files on the thread pane and disables Send while upload is in flight", async () => {
+    let finishPut: (() => void) | null = null;
+    uploads.put.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishPut = resolve;
+        }),
+    );
+    pane({ rootId: "root-attach-2" });
+    const region = screen.getByRole("region", { name: SIDE_PANE_WORDS.thread });
+    const file = new File(["drop-bytes"], "notes.pdf", {
+      type: "application/pdf",
+    });
+    fireEvent.drop(region, {
+      dataTransfer: { types: ["Files"], files: [file] },
+    });
+
+    await waitFor(() =>
+      expect(uploads.mint).toHaveBeenCalledWith({
+        id: "c1",
+        body: expect.objectContaining({
+          filename: "notes.pdf",
+          for_thread: true,
+        }),
+      }),
+    );
+    expect(
+      screen.getByRole("button", { name: COMPOSER_WORDS.send }),
+    ).toHaveAttribute("aria-disabled", "true");
+
+    finishPut!();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: COMPOSER_WORDS.send }),
+      ).not.toHaveAttribute("aria-disabled", "true"),
+    );
+  });
+
+  it("keeps staged files isolated between different threads in the same channel", async () => {
+    const user = userEvent.setup();
+    const view = pane({ rootId: "root-a" });
+    const input = view.container.querySelector<HTMLInputElement>(
+      'input[type="file"]',
+    )!;
+    const file = new File(["a"], "only-in-a.png", { type: "image/png" });
+    await user.upload(input, file);
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: COMPOSER_WORDS.send }),
+      ).not.toHaveAttribute("aria-disabled", "true"),
+    );
+
+    view.unmount();
+    pane({ rootId: "root-b" });
+    expect(
+      screen.getByRole("button", { name: COMPOSER_WORDS.send }),
+    ).toHaveAttribute("aria-disabled", "true");
   });
 });
 it("draws who is typing in the thread in Noto, keeping the characters", () => {

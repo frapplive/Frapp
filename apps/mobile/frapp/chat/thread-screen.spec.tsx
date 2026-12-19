@@ -139,7 +139,14 @@ vi.mock("@repo/hooks", async () => {
     useMuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
     useUnmuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
     useBlockMember: () => ({ isPending: false, mutate: vi.fn() }),
-    // The reply's plus opens the GIF picker itself (4g2).
+    useRequestChatUploadUrl: () => ({
+      mutateAsync: vi.fn(async () => ({
+        upload_url: "https://upload.test/put",
+        upload_token: "tok",
+        storage_key: "k1",
+      })),
+    }),
+    // The reply's plus opens the photo + GIF menu.
     useGifAvailability: () => ({
       available: state.gifsAvailable,
       provider: "KLIPY",
@@ -396,7 +403,9 @@ describe("a thread on the phone", () => {
       .findAll((each) => (each.type as unknown) === "Pressable")
       .find((each) => each.props.accessibilityLabel === label);
     if (!node) throw new Error(`No button "${label}"`);
-    await act(async () => node.props.onPress());
+    await act(async () =>
+      node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+    );
   };
   const field = () =>
     tree!.root.find(
@@ -981,11 +990,10 @@ describe("a thread on the phone", () => {
     expect(screenText(tree!)).toMatch(/typing/);
   });
 
-  it("opens the GIF sheet straight from the reply's plus, and sends the pick in the thread (4g2)", async () => {
+  it("opens the GIF sheet from the reply's plus menu, and sends the pick in the thread", async () => {
     await draw();
-    // A GIF is all it holds, so there is no menu of one.
-    expect(labelled(COMPOSER_WORDS.add)).toHaveLength(0);
-    await press(COMPOSER_WORDS.sendGif);
+    await press(COMPOSER_WORDS.add);
+    await press(COMPOSER_WORDS.gif);
     expect(labelled(GIF_PICKER_WORDS.label)).not.toHaveLength(0);
     await press(GIF_PICKER_WORDS.send("Wave"));
     expect(state.thread.sendGif).toHaveBeenCalledWith({
@@ -1000,22 +1008,27 @@ describe("a thread on the phone", () => {
       sendGif: vi.fn(async () => ({ error: "No signal." })),
     };
     await draw();
-    await press(COMPOSER_WORDS.sendGif);
+    await press(COMPOSER_WORDS.add);
+    await press(COMPOSER_WORDS.gif);
     await press(GIF_PICKER_WORDS.send("Wave"));
     expect(state.toasts).toContain(
       `${SIDE_PANE_WORDS.replyNotSent} No signal.`,
     );
   });
 
-  it("offers no plus offline, or where GIF search isn't set up", async () => {
+  it("offers no plus offline, and keeps photo attach when GIF search isn't set up", async () => {
     state.offline = true;
     await draw();
+    expect(labelled(COMPOSER_WORDS.add)).toHaveLength(0);
     expect(labelled(COMPOSER_WORDS.sendGif)).toHaveLength(0);
     act(() => tree?.unmount());
     state.offline = false;
     state.gifsAvailable = false;
     await draw();
-    expect(labelled(COMPOSER_WORDS.sendGif)).toHaveLength(0);
+    expect(labelled(COMPOSER_WORDS.add)).not.toHaveLength(0);
+    await press(COMPOSER_WORDS.add);
+    expect(labelled(COMPOSER_WORDS.photo)).not.toHaveLength(0);
+    expect(labelled(COMPOSER_WORDS.gif)).toHaveLength(0);
   });
   it("answers a card in the thread through the channel's act, and counts its readers (#7036)", async () => {
     const actOnCard = vi.fn(async () => undefined);

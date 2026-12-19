@@ -233,6 +233,90 @@ describe("useMessageThread", () => {
     await waitFor(() => expect(result.current.followState).toBe("following"));
   });
 
+  it("keeps a failed reply's attachments for Retry and clears them on Discard", async () => {
+    const key = ["chat", "c1", "thread", "root", "replies"];
+    writeConversationCache(queryClient, key, () =>
+      cacheFromPage(
+        [
+          {
+            ...ROOT,
+            id: "r-att",
+            client_message_id: "c-att",
+            content: "",
+            thread_root_id: "root",
+          } as RawChatMessage,
+        ],
+        [],
+      ),
+    );
+    const attachments = [
+      {
+        storagePath: "chapters/c1/shot.jpg",
+        filename: "shot.jpg",
+        contentType: "image/jpeg",
+        byteSize: 1200,
+      },
+    ];
+    mocks.sendThreadReply.mockResolvedValueOnce({ error: "Offline" });
+    const { result } = open();
+    await waitFor(() => expect(result.current.messages).toHaveLength(1));
+
+    await act(async () => {
+      await result.current.send(
+        "",
+        "c-att",
+        undefined,
+        undefined,
+        undefined,
+        attachments,
+      );
+    });
+    mocks.sendThreadReply.mockClear();
+    mocks.sendThreadReply.mockResolvedValueOnce({ error: "Still offline" });
+    await act(async () => {
+      await result.current.retry("c-att");
+    });
+    expect(mocks.sendThreadReply).toHaveBeenCalledWith(
+      queryClient,
+      expect.anything(),
+      expect.objectContaining({
+        clientMessageId: "c-att",
+        attachments,
+      }),
+    );
+
+    // Discarding clears the held attachment claims; retrying afterwards sends none.
+    act(() => {
+      result.current.discard("c-att");
+    });
+    writeConversationCache(queryClient, key, () =>
+      cacheFromPage(
+        [
+          {
+            ...ROOT,
+            id: "r-att",
+            client_message_id: "c-att",
+            content: "",
+            thread_root_id: "root",
+          } as RawChatMessage,
+        ],
+        [],
+      ),
+    );
+    mocks.sendThreadReply.mockClear();
+    await act(async () => {
+      await result.current.retry("c-att");
+    });
+    expect(mocks.sendThreadReply).toHaveBeenCalledWith(
+      queryClient,
+      expect.anything(),
+      expect.objectContaining({
+        clientMessageId: "c-att",
+        attachments: undefined,
+      }),
+    );
+  });
+
   it("leaves the follow alone when the reply fails, or the viewer chose one", async () => {
     mocks.sendThreadReply.mockResolvedValueOnce({ error: "Network" });
     const { result } = open();

@@ -76,19 +76,36 @@ export function resetStagedFilesForTests(): void {
   removed.clear();
 }
 
+function scopeKey(
+  channelId: string | null,
+  threadRootId: string | null,
+): string | null {
+  if (!channelId) return null;
+  return threadRootId ? `${channelId}:${threadRootId}` : channelId;
+}
+
 /**
- * The files waiting for the next send in one conversation. A pick, a paste
- * and a drop share one path: the same type and size checks as today's
+ * The files waiting for the next send in one conversation or thread. A pick,
+ * a paste and a drop share one path: the same type and size checks as today's
  * composer (`inspectUploadFile("document")`), the same limit per message
  * (`CHAT_FILE_LIMIT`), and a toast for what was left out. Removing one drops
  * it from the message; one still uploading is forgotten when it lands.
+ *
+ * Passing `threadRootId` isolates staged thread files from the parent channel
+ * and passes `for_thread: true` when minting signed upload URLs so read-only
+ * channels that allow thread replies can attach files.
  */
-export function useStagedFiles(channelId: string | null) {
+export function useStagedFiles(
+  channelId: string | null,
+  threadRootId: string | null = null,
+) {
+  const scope = scopeKey(channelId, threadRootId);
+  const forThread = Boolean(threadRootId);
   const requestUploadUrl = useRequestChatUploadUrl();
   const uploadSignedUrl = useUploadSignedUrl();
   const files = useSyncExternalStore(
     subscribe,
-    () => rowsOf(channelId),
+    () => rowsOf(scope),
     () => NONE,
   );
   const mint = requestUploadUrl.mutateAsync;
@@ -96,8 +113,8 @@ export function useStagedFiles(channelId: string | null) {
 
   const add = useCallback(
     (picked: readonly File[]) => {
-      if (!channelId || picked.length === 0) return;
-      const room = Math.max(0, CHAT_FILE_LIMIT - rowsOf(channelId).length);
+      if (!channelId || !scope || picked.length === 0) return;
+      const room = Math.max(0, CHAT_FILE_LIMIT - rowsOf(scope).length);
       let refused: "size" | "type" | null = null;
       let allowed = 0;
       const taken: StagedFile[] = [];
@@ -127,12 +144,13 @@ export function useStagedFiles(channelId: string | null) {
           channelId,
           mint,
           put,
+          forThread,
           onProgress: (sent) => {
             if (removed.has(key)) return;
             const now = nextUploadProgress(shown, sent);
             if (now === null) return;
             shown = now;
-            change(channelId, (rows) =>
+            change(scope, (rows) =>
               rows.map((row) =>
                 row.key === key && !row.attachment
                   ? { ...row, progress: now }
@@ -143,7 +161,7 @@ export function useStagedFiles(channelId: string | null) {
         }).then(
           (attachment) => {
             if (removed.delete(key)) return;
-            change(channelId, (rows) =>
+            change(scope, (rows) =>
               rows.map((row) =>
                 row.key === key ? { ...row, progress: 1, attachment } : row,
               ),
@@ -151,7 +169,7 @@ export function useStagedFiles(channelId: string | null) {
           },
           (error: unknown) => {
             if (removed.delete(key)) return;
-            change(channelId, (rows) => {
+            change(scope, (rows) => {
               release(rows.find((row) => row.key === key)?.previewUrl ?? null);
               return rows.filter((row) => row.key !== key);
             });
@@ -161,7 +179,7 @@ export function useStagedFiles(channelId: string | null) {
           },
         );
       }
-      if (taken.length > 0) change(channelId, (rows) => [...rows, ...taken]);
+      if (taken.length > 0) change(scope, (rows) => [...rows, ...taken]);
       // Everything left out is said, in one line: a refusal, and the files
       // past the limit, which a refusal in the same pick would otherwise hide.
       const said = [
@@ -171,13 +189,13 @@ export function useStagedFiles(channelId: string | null) {
       ].filter((line): line is string => line !== null);
       if (said.length > 0) toast({ line: said.join(". ") });
     },
-    [channelId, mint, put],
+    [channelId, scope, forThread, mint, put],
   );
 
   const remove = useCallback(
     (key: string) => {
-      if (!channelId) return;
-      change(channelId, (rows) => {
+      if (!scope) return;
+      change(scope, (rows) => {
         const row = rows.find((entry) => entry.key === key);
         // One still going up is forgotten when it lands.
         if (row && !row.attachment) removed.add(key);
@@ -185,17 +203,17 @@ export function useStagedFiles(channelId: string | null) {
         return rows.filter((entry) => entry.key !== key);
       });
     },
-    [channelId],
+    [scope],
   );
 
   /** Empties the row once a send has taken what was waiting. */
   const clear = useCallback(() => {
-    if (!channelId) return;
-    change(channelId, (rows) => {
+    if (!scope) return;
+    change(scope, (rows) => {
       for (const row of rows) release(row.previewUrl);
       return NONE;
     });
-  }, [channelId]);
+  }, [scope]);
 
   /**
    * Takes everything waiting off the row, previews kept, for a Send later
@@ -203,11 +221,11 @@ export function useStagedFiles(channelId: string | null) {
    * fails, `drop` lets them go once they went or can't come back.
    */
   const take = useCallback((): StagedFile[] => {
-    if (!channelId) return NONE;
-    const taken = rowsOf(channelId);
-    if (taken.length > 0) change(channelId, () => NONE);
+    if (!scope) return NONE;
+    const taken = rowsOf(scope);
+    if (taken.length > 0) change(scope, () => NONE);
     return taken;
-  }, [channelId]);
+  }, [scope]);
 
   /**
    * Puts taken files back, into a row nothing new was staged in since;
@@ -217,14 +235,14 @@ export function useStagedFiles(channelId: string | null) {
   const putBack = useCallback(
     (taken: readonly StagedFile[]): boolean => {
       if (taken.length === 0) return true;
-      if (!channelId || rowsOf(channelId).length > 0) {
+      if (!scope || rowsOf(scope).length > 0) {
         for (const row of taken) release(row.previewUrl);
         return false;
       }
-      change(channelId, () => [...taken]);
+      change(scope, () => [...taken]);
       return true;
     },
-    [channelId],
+    [scope],
   );
 
   /** Lets taken files go: their previews are released. */
@@ -244,7 +262,7 @@ export function useStagedFiles(channelId: string | null) {
     putBack,
     drop,
     /** How many wait right now, read at the call rather than the render. */
-    waitingNow: () => rowsOf(channelId).length,
+    waitingNow: () => rowsOf(scope).length,
   };
 }
 

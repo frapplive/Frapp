@@ -105,6 +105,7 @@ export type RequestUploadUrl = (args: {
     content_type: string;
     size_bytes?: number;
     with_preview?: boolean;
+    for_thread?: boolean;
   };
 }) => Promise<unknown>;
 
@@ -1113,6 +1114,8 @@ export async function uploadChatPhoto(
   requestUploadUrl: RequestUploadUrl,
   /** Told how much of the photo has gone up, 0 to 1, for its ring. */
   onProgress?: UploadProgress,
+  /** Pass `{ forThread: true }` when uploading for a thread reply. */
+  options?: { forThread?: boolean },
 ): Promise<AttachmentPickResult> {
   let prepared: Awaited<ReturnType<typeof preparePickedAsset>>;
   try {
@@ -1131,9 +1134,14 @@ export async function uploadChatPhoto(
     prepared.image.uri,
     prepared.image.contentType,
   );
+  const forThread = options?.forThread === true;
   const result = await uploadPickedImage(
     prepared.image,
-    (body) => requestUploadUrl({ id: channelId, body }),
+    (body) =>
+      requestUploadUrl({
+        id: channelId,
+        body: forThread ? { ...body, for_thread: true } : body,
+      }),
     described.previewUri,
     undefined,
     onProgress,

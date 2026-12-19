@@ -19,6 +19,10 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { codeOf, randomClientId, statusOf } from "@repo/api-sdk";
 import type { MentionPick, MentionRolePick } from "@repo/validation";
+import {
+  attachmentRequestBody,
+  type OutboxAttachment,
+} from "./adapters";
 import { firstName } from "./channel-preview";
 import { replyPreviewText } from "./reply-preview";
 import { TOMBSTONE_TEXT } from "./block-copy";
@@ -341,6 +345,8 @@ export interface SendThreadReplyArgs {
    * is empty, as a channel GIF send's is (#4631).
    */
   gif?: OutgoingGif | null;
+  /** Uploaded photo/file claims to attach to this thread reply. */
+  attachments?: readonly OutboxAttachment[] | null;
 }
 
 /**
@@ -361,6 +367,7 @@ export async function sendThreadReply(
       channelId: args.channelId,
       senderId: args.senderId,
       content: args.content,
+      attachmentCount: args.attachments?.length ?? 0,
       gif: args.gif ?? null,
       rolePicks: args.rolePicks ?? null,
     }),
@@ -381,6 +388,9 @@ export async function sendThreadReply(
           ? [...args.mentionPicks]
           : undefined,
         role_picks: args.rolePicks?.length ? [...args.rolePicks] : undefined,
+        attachments: args.attachments?.length
+          ? args.attachments.map(attachmentRequestBody)
+          : undefined,
         gif: args.gif ? gifRequestBody(args.gif) : undefined,
       },
     });

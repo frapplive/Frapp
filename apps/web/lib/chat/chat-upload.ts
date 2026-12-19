@@ -24,6 +24,7 @@ export type MintChatUpload = (input: {
     with_preview?: boolean;
     size_bytes?: number;
     duration_seconds?: number;
+    for_thread?: boolean;
   };
 }) => Promise<unknown>;
 
@@ -46,6 +47,7 @@ export async function uploadChatFile({
   mint,
   put,
   onProgress,
+  forThread = false,
 }: {
   file: File;
   contentType: string;
@@ -54,6 +56,8 @@ export async function uploadChatFile({
   put: PutSignedFile;
   /** Told how much of the file has gone up, 0 to 1, for its ring (#8179). */
   onProgress?: (sent: number) => void;
+  /** True when uploading for a thread reply (authorizes under thread permissions). */
+  forThread?: boolean;
 }): Promise<OutboxAttachment> {
   const described = await describeChatPhoto(file, contentType);
   const signed = await mint({
@@ -65,6 +69,7 @@ export async function uploadChatFile({
       // before the PUT rather than at the claim.
       size_bytes: file.size,
       ...(described.preview ? { with_preview: true } : {}),
+      ...(forThread ? { for_thread: true } : {}),
     },
   });
   const { signedUrl, storagePath } = readSignedUpload(signed);
@@ -112,6 +117,7 @@ export async function uploadChatVideo({
   supabaseUrl,
   signal,
   onProgress,
+  forThread = false,
 }: {
   file: File;
   prepared: PreparedVideo;
@@ -122,6 +128,7 @@ export async function uploadChatVideo({
   supabaseUrl: string;
   signal?: AbortSignal;
   onProgress?: (sent: number, total: number) => void;
+  forThread?: boolean;
 }): Promise<OutboxAttachment> {
   const signed = await mint({
     id: channelId,
@@ -131,6 +138,7 @@ export async function uploadChatVideo({
       size_bytes: prepared.blob.size,
       duration_seconds: prepared.seconds,
       ...(prepared.poster ? { with_preview: true } : {}),
+      ...(forThread ? { for_thread: true } : {}),
     },
   });
   const { storagePath } = readSignedUpload(signed);

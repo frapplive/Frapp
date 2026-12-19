@@ -54,7 +54,7 @@ import {
 } from "./screen-channel";
 import { Composer, ComposerRefusal, type ComposerSend } from "./composer";
 import { ScheduledLine } from "./scheduled";
-import { useThreadGifAttach } from "./composer-attach";
+import { useThreadAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
 import { MessageRow, type RowKit } from "./message-row";
 import { useMessageActions } from "./message-actions";
@@ -406,20 +406,36 @@ function Thread({
   ];
 
   const { send } = thread;
+  const keepAtEnd = useCallback(() => {
+    atEnd.current = true;
+  }, []);
+  const { attach: threadAttach, takeReady: takeReadyPhotos } = useThreadAttach({
+    channelId,
+    rootId,
+    sendGif: thread.sendGif,
+    onSent: keepAtEnd,
+    notSent,
+  });
   const sendDraft = useCallback(
     ({ body, mentionPicks, rolePicks }: ComposerSend) => {
       // Refused before it becomes a row (signed out): the words stay.
       if (!viewerId) return;
+      const attachments = takeReadyPhotos();
       setDraft("");
       atEnd.current = true;
       // A reply keeps no draft record, so its `@` and `+` picks last as long
-      // as the screen does (#6996); a failed reply's picks are held for its
-      // Retry by `send` (#3835).
-      void send(body, undefined, mentionPicks, undefined, rolePicks).then(
-        ({ error }) => notSent(error),
-      );
+      // as the screen does (#6996); a failed reply's picks and attachments are
+      // held for its Retry by `send` (#3835).
+      void send(
+        body,
+        undefined,
+        mentionPicks,
+        undefined,
+        rolePicks,
+        ...(attachments.length > 0 ? [attachments] : []),
+      ).then(({ error }) => notSent(error));
     },
-    [viewerId, setDraft, send, notSent],
+    [viewerId, takeReadyPhotos, setDraft, send, notSent],
   );
   // Send later from the reply box schedules into this thread (#5005).
   const sendLater = useComposerSendLater(channelId, isOffline, rootId);
@@ -429,13 +445,6 @@ function Thread({
     [askAccess],
   );
   const composerMentions = useComposerMentions(channelId);
-  // The plus opens the GIF picker itself (#7037), as web's thread's does. A
-  // GIF reply leaves the draft in place; one that fails stays as a row with
-  // Retry, as a typed reply does.
-  const keepAtEnd = useCallback(() => {
-    atEnd.current = true;
-  }, []);
-  const gifAttach = useThreadGifAttach(thread.sendGif, keepAtEnd, notSent);
 
   let body;
   if (!root && thread.metaError) {
@@ -599,7 +608,7 @@ function Thread({
                   error={null}
                   hold={isOffline ? SIDE_PANE_WORDS.offline : null}
                   onTyping={thread.emitTyping}
-                  attach={gifAttach}
+                  attach={threadAttach}
                   target={editing}
                   onCancelTarget={cancelEdit}
                   onSaveEdit={saveEdit}

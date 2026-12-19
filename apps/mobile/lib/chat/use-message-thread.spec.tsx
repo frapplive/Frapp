@@ -260,6 +260,101 @@ describe("useMessageThread's parent and retry on the phone", () => {
     );
   });
 
+  it("keeps a failed reply's attachments for Retry and clears them on Discard", async () => {
+    mocks.fetchThread.mockResolvedValue({
+      root: ROOT,
+      follow_state: "following",
+      last_read_at: null,
+    });
+    const { queryClient, wrapper } = setup();
+    queryClient.setQueryData(
+      chatThreadRepliesKey("c1", "root"),
+      cacheFromPage(
+        [
+          {
+            ...ROOT,
+            id: "r-att",
+            client_message_id: "c-att",
+            content: "",
+            thread_root_id: "root",
+          } as RawChatMessage,
+        ],
+        [],
+      ),
+    );
+    const { result } = renderHook(() => useMessageThread("c1", "root", "me"), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.messages).toHaveLength(1));
+    const attachments = [
+      {
+        storagePath: "chapters/c1/photo.jpg",
+        filename: "photo.jpg",
+        contentType: "image/jpeg",
+        byteSize: 2048,
+      },
+    ];
+    mocks.sendThreadReply.mockResolvedValueOnce({
+      error: "Offline",
+    } as unknown as { error: null });
+    await act(async () => {
+      await result.current.send(
+        "",
+        "c-att",
+        undefined,
+        undefined,
+        undefined,
+        attachments,
+      );
+    });
+    mocks.sendThreadReply.mockClear();
+    mocks.sendThreadReply.mockResolvedValueOnce({
+      error: "Still offline",
+    } as unknown as { error: null });
+    await act(async () => {
+      await result.current.retry("c-att");
+    });
+    expect(mocks.sendThreadReply).toHaveBeenCalledWith(
+      queryClient,
+      {},
+      expect.objectContaining({
+        clientMessageId: "c-att",
+        attachments,
+      }),
+    );
+
+    act(() => {
+      result.current.discard("c-att");
+    });
+    queryClient.setQueryData(
+      chatThreadRepliesKey("c1", "root"),
+      cacheFromPage(
+        [
+          {
+            ...ROOT,
+            id: "r-att",
+            client_message_id: "c-att",
+            content: "",
+            thread_root_id: "root",
+          } as RawChatMessage,
+        ],
+        [],
+      ),
+    );
+    mocks.sendThreadReply.mockClear();
+    await act(async () => {
+      await result.current.retry("c-att");
+    });
+    expect(mocks.sendThreadReply).toHaveBeenCalledWith(
+      queryClient,
+      {},
+      expect.objectContaining({
+        clientMessageId: "c-att",
+        attachments: undefined,
+      }),
+    );
+  });
+
   it("reads the channel cache's copy of a message, and follows it", async () => {
     const { queryClient, wrapper } = setup();
     const { result } = renderHook(() => useHeldChannelMessage("c1", "root"), {

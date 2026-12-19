@@ -427,6 +427,7 @@ export function ThreadPane({
     ],
   );
 
+  const pane = useRef<HTMLElement | null>(null);
   const list = useRef<HTMLDivElement | null>(null);
   const kit = useMemo<RowKit>(
     () => ({
@@ -705,6 +706,7 @@ export function ThreadPane({
 
   return (
     <Pane
+      ref={pane}
       width={back ? "fill" : "side"}
       aria-label={SIDE_PANE_WORDS.thread}
       // Escape closes the thread, or goes back from it in a narrow window,
@@ -747,13 +749,17 @@ export function ThreadPane({
           mentions={mentions}
           draftPicks={draftPicks}
           onDraftPicksChange={setDraftPicks}
-          onSend={(text, _attachments, mentionPicks, rolePicks) => {
+          uploadTo={channelId}
+          uploadThreadRootId={rootId}
+          dropZone={pane}
+          onSend={(text, attachments, mentionPicks, rolePicks) => {
             void sendReply(
               text,
               undefined,
               mentionPicks,
               undefined,
               rolePicks,
+              ...(attachments.length > 0 ? [attachments] : []),
             ).then(({ error }) => notSent(error));
             // Refused before it becomes a row (signed out): the words, and
             // the people picked in them, stay in the box rather than vanish.
