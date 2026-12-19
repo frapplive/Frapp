@@ -1,21 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import {
-  BLOCK_CONFIRM_LABEL,
-  BLOCK_FAILURE_BODY,
-  BLOCK_NOT_A_MEMBER_BODY,
-  blockConfirmBody,
-  blockConfirmTitle,
-  blockedLine,
-  blockFailedTitle,
-  isMemberNotFound,
-} from "@repo/chat-core/block-copy";
-import { CHAT_MUTE_COPY, muteIn } from "@repo/chat-core/chat-mute";
-import {
-  CHAT_TIMEOUT_COPY,
-  runningTimeoutLine,
-} from "@repo/chat-core/chat-timeout";
+import { BLOCK_CONFIRM_LABEL } from "@repo/chat-core/block-copy";
+import { CHAT_MUTE_COPY } from "@repo/chat-core/chat-mute";
+import { CHAT_TIMEOUT_COPY } from "@repo/chat-core/chat-timeout";
 import {
   useBlockMember,
   useLiftChatTimeout,
@@ -25,17 +12,21 @@ import {
   useTimeOutMember,
   useUnmuteMember,
 } from "@repo/hooks";
+import { useAskFirst, type AskFirstWords } from "@repo/hooks/ask-first";
 import {
-  formWrite,
-  useAskFirst,
-  type AskFirstWords,
-} from "@repo/hooks/ask-first";
+  TIMEOUT_DURATION_CHOICES,
+  useBlockForm,
+  useMuteForm,
+  useTimeOutForm,
+  type BlockTarget,
+  type ModerationTarget,
+  type ModerationToasts,
+  type MuteTarget,
+} from "@repo/hooks/moderation-forms";
 import {
   CHAT_MUTE_REASON_MAX,
-  CHAT_TIMEOUT_DURATIONS,
   CHAT_TIMEOUT_REASON_MAX,
   CONTROL_WORDS,
-  type ChatTimeoutDurationKey,
 } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
 import { Button } from "../ui/button";
@@ -44,13 +35,19 @@ import { Field, TextField } from "../ui/field";
 import { Choice } from "../ui/segments";
 import { toast } from "../ui/toast";
 
-/** Who a moderation dialog is about: a member by `users.id`, and their name. */
-export type ModerationTarget = { userId: string; name: string };
+const TOASTS: ModerationToasts = {
+  say: (line) => toast({ line, track: "moderation-dialogs: line" }),
+  sayFailed: (title, reason) =>
+    toast({
+      line: toastLine(title, reason),
+      track: "moderation-dialogs: toast line",
+    }),
+};
 
-const DURATIONS = CHAT_TIMEOUT_DURATIONS.map((duration) => ({
-  value: duration.key,
-  label: duration.label,
-}));
+const BLOCK_TOASTS: ModerationToasts = {
+  say: (line) => toast({ line, track: "moderation-dialogs: blocked line" }),
+  sayFailed: TOASTS.sayFailed,
+};
 
 /**
  * Time a member out of the chapter's channels from a message's menu (#6006,
@@ -70,79 +67,42 @@ export function TimeOutDialog({
   const timeOut = useTimeOutMember();
   const lift = useLiftChatTimeout();
   const now = useNowDate();
-  const [duration, setDuration] = useState<ChatTimeoutDurationKey>("1h");
-  const [reason, setReason] = useState("");
-  const [failure, setFailure] = useState<string | null>(null);
-  const pending = timeOut.isPending || lift.isPending;
-
-  // Each opening starts fresh (it passes through `null` on every close).
-  const openedKey = target?.userId ?? null;
-  const [openedFor, setOpenedFor] = useState(openedKey);
-  if (openedKey !== openedFor) {
-    setOpenedFor(openedKey);
-    setDuration("1h");
-    setReason("");
-    setFailure(null);
-  }
-
-  const member = profile.data;
-  const memberId = member?.id ?? null;
-  const allowed = member?.viewer_can_timeout === true;
-  const running = runningTimeoutLine(
-    member?.chat_timeout_until,
-    member?.chat_timeout_reason,
+  const form = useTimeOutForm({
+    target,
+    onClose,
+    profile,
     now,
-  );
-  const close = () => {
-    if (!pending) onClose();
-  };
-  const run = formWrite(onClose, setFailure, (line) =>
-    toast({ line, track: "moderation-dialogs: line" }),
-  );
-  const name = target?.name ?? "";
+    timeOut,
+    lift,
+    toasts: TOASTS,
+  });
 
   return (
     <Dialog
       track="moderation-dialogs: title"
-      open={target !== null}
-      onOpenChange={(open) => (open ? undefined : close())}
-      title={CHAT_TIMEOUT_COPY.title(name)}
+      open={form.open}
+      onOpenChange={(open) => (open ? undefined : form.close())}
+      title={form.title}
       line={CHAT_TIMEOUT_COPY.effect}
       actions={
         <>
-          {running && allowed ? (
+          {form.canLift ? (
             <Button
               variant="quiet"
-              pending={lift.isPending}
-              onClick={() => {
-                if (!memberId) return;
-                setFailure(null);
-                void run(
-                  lift.mutateAsync({ memberId }),
-                  CHAT_TIMEOUT_COPY.liftFailed,
-                  CHAT_TIMEOUT_COPY.lifted(name),
-                );
-              }}
+              pending={form.liftPending}
+              onClick={form.liftTimeout}
             >
               {CHAT_TIMEOUT_COPY.lift}
             </Button>
           ) : null}
-          <Button variant="quiet" onClick={close}>
+          <Button variant="quiet" onClick={form.close}>
             {CONTROL_WORDS.cancel}
           </Button>
           <Button
             variant="main"
-            unmet={allowed ? null : CHAT_TIMEOUT_COPY.outOfReachWord}
-            pending={timeOut.isPending}
-            onClick={() => {
-              if (!memberId || !allowed) return;
-              setFailure(null);
-              void run(
-                timeOut.mutateAsync({ memberId, duration, reason }),
-                CHAT_TIMEOUT_COPY.failed,
-                CHAT_TIMEOUT_COPY.done(name),
-              );
-            }}
+            unmet={form.allowed ? null : CHAT_TIMEOUT_COPY.outOfReachWord}
+            pending={form.timeOutPending}
+            onClick={form.submit}
           >
             {CHAT_TIMEOUT_COPY.commit}
           </Button>
@@ -150,8 +110,10 @@ export function TimeOutDialog({
       }
     >
       <div className="fr:flex fr:flex-col fr:gap-4">
-        {running ? <p className="fr:m-0 fr:text-body">{running}</p> : null}
-        {member && !allowed ? (
+        {form.running ? (
+          <p className="fr:m-0 fr:text-body">{form.running}</p>
+        ) : null}
+        {form.outOfReach ? (
           <p role="alert" className="fr:m-0 fr:text-body fr:text-text-muted">
             {CHAT_TIMEOUT_COPY.outOfReach}
           </p>
@@ -159,42 +121,31 @@ export function TimeOutDialog({
           <>
             <Field label={CHAT_TIMEOUT_COPY.duration}>
               <Choice
-                options={DURATIONS}
-                value={duration}
-                onChange={setDuration}
+                options={TIMEOUT_DURATION_CHOICES}
+                value={form.duration}
+                onChange={form.setDuration}
                 label={CHAT_TIMEOUT_COPY.duration}
               />
             </Field>
             <Field label={CHAT_TIMEOUT_COPY.reason}>
               <TextField
-                value={reason}
+                value={form.reason}
                 maxLength={CHAT_TIMEOUT_REASON_MAX}
                 placeholder={CHAT_TIMEOUT_COPY.reasonPlaceholder}
-                onChange={(event) => setReason(event.target.value)}
+                onChange={(event) => form.setReason(event.target.value)}
               />
             </Field>
           </>
         )}
-        {failure ? (
+        {form.failure ? (
           <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-            {failure}
+            {form.failure}
           </p>
         ) : null}
       </div>
     </Dialog>
   );
 }
-
-/**
- * Mute's target: the member, and the channel the message was in, or `null`
- * from a member's page, which mutes in all channels (#7529), as today's
- * profile does.
- */
-export type MuteTarget = ModerationTarget & {
-  channel: { id: string; name: string } | null;
-};
-
-type MuteScope = "channel" | "everywhere";
 
 /**
  * Mute a member from a message's menu (#6334, `spec/behavior/chat/README.md`
@@ -214,93 +165,42 @@ export function MuteDialog({
   const profile = useMemberByUserId(target?.userId ?? "");
   const mute = useMuteMember();
   const unmute = useUnmuteMember();
-  const [scope, setScope] = useState<MuteScope>("channel");
-  const [reason, setReason] = useState("");
-  const [failure, setFailure] = useState<string | null>(null);
-  const pending = mute.isPending || unmute.isPending;
-
-  const openedKey = target
-    ? `${target.userId}:${target.channel?.id ?? ""}`
-    : null;
-  const [openedFor, setOpenedFor] = useState(openedKey);
-  if (openedKey !== openedFor) {
-    setOpenedFor(openedKey);
-    setScope(target?.channel ? "channel" : "everywhere");
-    setReason("");
-    setFailure(null);
-  }
-
-  const member = profile.data;
-  const memberId = member?.id ?? null;
-  const allowed = member?.viewer_can_mute === true;
-  // Where it points: the message's channel, or every channel (`null`).
-  const where = scope === "channel" ? (target?.channel ?? null) : null;
-  const whereName = where?.name ?? null;
-  const current = muteIn(member?.chat_mutes, where?.id ?? null);
-  const close = () => {
-    if (!pending) onClose();
-  };
-  const name = target?.name ?? "";
-  const run = formWrite(onClose, setFailure, (line) =>
-    toast({ line, track: "moderation-dialogs: line" }),
-  );
-  const scopes = target?.channel
-    ? [
-        { value: "channel" as const, label: `#${target.channel.name}` },
-        { value: "everywhere" as const, label: CHAT_MUTE_COPY.everywhere },
-      ]
-    : null;
+  const form = useMuteForm({
+    target,
+    onClose,
+    profile,
+    mute,
+    unmute,
+    toasts: TOASTS,
+  });
 
   return (
     <Dialog
       track="moderation-dialogs: title"
-      open={target !== null}
-      onOpenChange={(open) => (open ? undefined : close())}
-      title={CHAT_MUTE_COPY.title(name, whereName)}
-      line={CHAT_MUTE_COPY.effect(whereName)}
+      open={form.open}
+      onOpenChange={(open) => (open ? undefined : form.close())}
+      title={form.title}
+      line={form.effect}
       actions={
         <>
-          {current && allowed ? (
+          {form.canUnmute ? (
             <Button
               track="moderation-dialogs: unmute"
               variant="quiet"
-              pending={unmute.isPending}
-              onClick={() => {
-                if (!memberId) return;
-                setFailure(null);
-                void run(
-                  unmute.mutateAsync({
-                    memberId,
-                    channelId: where?.id ?? null,
-                  }),
-                  CHAT_MUTE_COPY.unmuteFailed,
-                  CHAT_MUTE_COPY.undone(name, whereName),
-                );
-              }}
+              pending={form.unmutePending}
+              onClick={form.unmuteMember}
             >
-              {CHAT_MUTE_COPY.unmute(whereName)}
+              {form.unmuteLabel}
             </Button>
           ) : null}
-          <Button variant="quiet" onClick={close}>
+          <Button variant="quiet" onClick={form.close}>
             {CONTROL_WORDS.cancel}
           </Button>
           <Button
             variant="main"
-            unmet={allowed ? null : CHAT_MUTE_COPY.outOfReachWord}
-            pending={mute.isPending}
-            onClick={() => {
-              if (!memberId || !allowed) return;
-              setFailure(null);
-              void run(
-                mute.mutateAsync({
-                  memberId,
-                  channelId: where?.id ?? null,
-                  reason,
-                }),
-                CHAT_MUTE_COPY.failed,
-                CHAT_MUTE_COPY.done(name, whereName),
-              );
-            }}
+            unmet={form.allowed ? null : CHAT_MUTE_COPY.outOfReachWord}
+            pending={form.mutePending}
+            onClick={form.submit}
           >
             {CHAT_MUTE_COPY.commit}
           </Button>
@@ -308,49 +208,44 @@ export function MuteDialog({
       }
     >
       <div className="fr:flex fr:flex-col fr:gap-4">
-        {current ? (
-          <p className="fr:m-0 fr:text-body">
-            {CHAT_MUTE_COPY.mutedIn(whereName, current.reason)}
-          </p>
+        {form.currentLine ? (
+          <p className="fr:m-0 fr:text-body">{form.currentLine}</p>
         ) : null}
-        {member && !allowed ? (
+        {form.outOfReach ? (
           <p role="alert" className="fr:m-0 fr:text-body fr:text-text-muted">
             {CHAT_MUTE_COPY.outOfReach}
           </p>
         ) : (
           <>
-            {scopes ? (
+            {form.scopes ? (
               <Field label={CHAT_MUTE_COPY.where}>
                 <Choice
-                  options={scopes}
-                  value={scope}
-                  onChange={setScope}
+                  options={form.scopes}
+                  value={form.scope}
+                  onChange={form.setScope}
                   label={CHAT_MUTE_COPY.where}
                 />
               </Field>
             ) : null}
             <Field label={CHAT_MUTE_COPY.reason}>
               <TextField
-                value={reason}
+                value={form.reason}
                 maxLength={CHAT_MUTE_REASON_MAX}
                 placeholder={CHAT_MUTE_COPY.reasonPlaceholder}
-                onChange={(event) => setReason(event.target.value)}
+                onChange={(event) => form.setReason(event.target.value)}
               />
             </Field>
           </>
         )}
-        {failure ? (
+        {form.failure ? (
           <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-            {failure}
+            {form.failure}
           </p>
         ) : null}
       </div>
     </Dialog>
   );
 }
-
-/** Block's target: also whether the roster lists them (`blockConfirmBody`). */
-export type BlockTarget = ModerationTarget & { inDirectory: boolean };
 
 /**
  * Asks, then blocks a message's sender (#2687), in today's words
@@ -371,14 +266,22 @@ export function BlockDialog({
   onNotAMember: (userId: string) => void;
 }) {
   const block = useBlockMember();
-  const name = target?.name ?? "";
+  const form = useBlockForm({
+    target,
+    onClose,
+    onNotAMember,
+    settingsPlace: "from your profile",
+    block,
+    toasts: BLOCK_TOASTS,
+  });
+
   return (
     <Dialog
       track="moderation-dialogs: block confirm title"
-      open={target !== null}
+      open={form.open}
       onOpenChange={(open) => (open ? undefined : onClose())}
-      title={blockConfirmTitle(name)}
-      line={blockConfirmBody(target?.inDirectory ?? true, "from your profile")}
+      title={form.title}
+      line={form.line}
       actions={
         <>
           <Button variant="quiet" onClick={onClose}>
@@ -386,31 +289,8 @@ export function BlockDialog({
           </Button>
           <Button
             variant="danger"
-            pending={block.isPending}
-            onClick={() => {
-              if (!target) return;
-              block.mutate(target.userId, {
-                onSuccess: () => {
-                  onClose();
-                  toast({
-                    line: blockedLine(name),
-                    track: "moderation-dialogs: blocked line",
-                  });
-                },
-                onError: (error) => {
-                  onClose();
-                  const gone = isMemberNotFound(error);
-                  if (gone) onNotAMember(target.userId);
-                  toast({
-                    line: toastLine(
-                      blockFailedTitle(name),
-                      gone ? BLOCK_NOT_A_MEMBER_BODY : BLOCK_FAILURE_BODY,
-                    ),
-                    track: "moderation-dialogs: toast line",
-                  });
-                },
-              });
-            }}
+            pending={form.pending}
+            onClick={form.confirm}
           >
             {BLOCK_CONFIRM_LABEL}
           </Button>

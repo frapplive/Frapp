@@ -1,20 +1,7 @@
-import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import {
-  BLOCK_CONFIRM_LABEL,
-  BLOCK_FAILURE_BODY,
-  BLOCK_NOT_A_MEMBER_BODY,
-  blockConfirmBody,
-  blockConfirmTitle,
-  blockedLine,
-  blockFailedTitle,
-  isMemberNotFound,
-} from "@repo/chat-core/block-copy";
-import { CHAT_MUTE_COPY, muteIn } from "@repo/chat-core/chat-mute";
-import {
-  CHAT_TIMEOUT_COPY,
-  runningTimeoutLine,
-} from "@repo/chat-core/chat-timeout";
+import { BLOCK_CONFIRM_LABEL } from "@repo/chat-core/block-copy";
+import { CHAT_MUTE_COPY } from "@repo/chat-core/chat-mute";
+import { CHAT_TIMEOUT_COPY } from "@repo/chat-core/chat-timeout";
 import {
   useBlockMember,
   useLiftChatTimeout,
@@ -24,17 +11,21 @@ import {
   useTimeOutMember,
   useUnmuteMember,
 } from "@repo/hooks";
+import { useAskFirst, type AskFirstWords } from "@repo/hooks/ask-first";
 import {
-  formWrite,
-  useAskFirst,
-  type AskFirstWords,
-} from "@repo/hooks/ask-first";
+  TIMEOUT_DURATION_CHOICES,
+  useBlockForm,
+  useMuteForm,
+  useTimeOutForm,
+  type BlockTarget,
+  type ModerationTarget,
+  type ModerationToasts,
+  type MuteTarget,
+} from "@repo/hooks/moderation-forms";
 import {
   CHAT_MUTE_REASON_MAX,
-  CHAT_TIMEOUT_DURATIONS,
   CHAT_TIMEOUT_REASON_MAX,
   CONTROL_WORDS,
-  type ChatTimeoutDurationKey,
 } from "@repo/validation";
 import { color, space, text } from "../theme";
 import { Button } from "../ui/button";
@@ -44,13 +35,19 @@ import { Choice } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
 import { toast, toastLine } from "../ui/toast";
 
-/** Who a moderation form is about: a member by `users.id`, and their name. */
-export type ModerationTarget = { userId: string; name: string };
+const TOASTS: ModerationToasts = {
+  say: (line) => toast({ line, track: "moderation-sheets: line" }),
+  sayFailed: (title, reason) =>
+    toast({
+      line: toastLine(title, reason),
+      track: "moderation-sheets: toast line",
+    }),
+};
 
-const DURATIONS = CHAT_TIMEOUT_DURATIONS.map((duration) => ({
-  value: duration.key,
-  label: duration.label,
-}));
+const BLOCK_TOASTS: ModerationToasts = {
+  say: (line) => toast({ line, track: "moderation-sheets: blocked line" }),
+  sayFailed: TOASTS.sayFailed,
+};
 
 /**
  * Time a member out from a message's sheet (#6006), web's dialog as a sheet
@@ -69,81 +66,47 @@ export function TimeOutSheet({
   const timeOut = useTimeOutMember();
   const lift = useLiftChatTimeout();
   const now = useNowDate();
-  const [duration, setDuration] = useState<ChatTimeoutDurationKey>("1h");
-  const [reason, setReason] = useState("");
-  const [failure, setFailure] = useState<string | null>(null);
-  const pending = timeOut.isPending || lift.isPending;
-
-  const openedKey = target?.userId ?? null;
-  const [openedFor, setOpenedFor] = useState(openedKey);
-  if (openedKey !== openedFor) {
-    setOpenedFor(openedKey);
-    setDuration("1h");
-    setReason("");
-    setFailure(null);
-  }
-
-  const member = profile.data;
-  const memberId = member?.id ?? null;
-  const allowed = member?.viewer_can_timeout === true;
-  const running = runningTimeoutLine(
-    member?.chat_timeout_until,
-    member?.chat_timeout_reason,
+  const form = useTimeOutForm({
+    target,
+    onClose,
+    profile,
     now,
-  );
-  const close = () => {
-    if (!pending) onClose();
-  };
-  const name = target?.name ?? "";
-  const run = formWrite(onClose, setFailure, (line) =>
-    toast({ line, track: "moderation-sheets: line" }),
-  );
+    timeOut,
+    lift,
+    toasts: TOASTS,
+  });
 
   return (
     <Sheet
       track="moderation-sheets: title"
-      open={target !== null}
-      onClose={close}
-      title={CHAT_TIMEOUT_COPY.title(name)}
-      changed={duration !== "1h" || reason !== ""}
+      open={form.open}
+      onClose={form.close}
+      title={form.title}
+      changed={form.changed}
       commit={{
         label: CHAT_TIMEOUT_COPY.commit,
-        unmet: allowed ? null : CHAT_TIMEOUT_COPY.outOfReach,
-        pending: timeOut.isPending,
-        onPress: () => {
-          if (!memberId || !allowed) return;
-          setFailure(null);
-          void run(
-            timeOut.mutateAsync({ memberId, duration, reason }),
-            CHAT_TIMEOUT_COPY.failed,
-            CHAT_TIMEOUT_COPY.done(name),
-          );
-        },
+        unmet: form.allowed ? null : CHAT_TIMEOUT_COPY.outOfReachWord,
+        pending: form.timeOutPending,
+        onPress: form.submit,
       }}
       options={
-        running && allowed ? (
+        form.canLift ? (
           <Button
             variant="quiet"
             size="base"
             label={CHAT_TIMEOUT_COPY.lift}
-            pending={lift.isPending}
-            onPress={() => {
-              if (!memberId) return;
-              setFailure(null);
-              void run(
-                lift.mutateAsync({ memberId }),
-                CHAT_TIMEOUT_COPY.liftFailed,
-                CHAT_TIMEOUT_COPY.lifted(name),
-              );
-            }}
+            pending={form.liftPending}
+            onPress={form.liftTimeout}
           />
         ) : null
       }
     >
       <View style={styles.body}>
         <Text style={styles.line}>{CHAT_TIMEOUT_COPY.effect}</Text>
-        {running ? <Text style={styles.strong}>{running}</Text> : null}
-        {member && !allowed ? (
+        {form.running ? (
+          <Text style={styles.strong}>{form.running}</Text>
+        ) : null}
+        {form.outOfReach ? (
           <Text accessibilityRole="alert" style={styles.line}>
             {CHAT_TIMEOUT_COPY.outOfReach}
           </Text>
@@ -151,41 +114,31 @@ export function TimeOutSheet({
           <>
             <Field label={CHAT_TIMEOUT_COPY.duration}>
               <Choice
-                options={DURATIONS}
-                value={duration}
-                onChange={setDuration}
+                options={TIMEOUT_DURATION_CHOICES}
+                value={form.duration}
+                onChange={form.setDuration}
                 label={CHAT_TIMEOUT_COPY.duration}
               />
             </Field>
             <Field label={CHAT_TIMEOUT_COPY.reason}>
               <TextField
-                value={reason}
+                value={form.reason}
                 maxLength={CHAT_TIMEOUT_REASON_MAX}
                 placeholder={CHAT_TIMEOUT_COPY.reasonPlaceholder}
-                onChangeText={setReason}
+                onChangeText={form.setReason}
               />
             </Field>
           </>
         )}
-        {failure ? (
+        {form.failure ? (
           <Text accessibilityRole="alert" style={styles.failure}>
-            {failure}
+            {form.failure}
           </Text>
         ) : null}
       </View>
     </Sheet>
   );
 }
-
-/**
- * Mute's target: the member, and the channel the message was in, or `null`
- * from a member's page, which mutes in all channels (#7529).
- */
-export type MuteTarget = ModerationTarget & {
-  channel: { id: string; name: string } | null;
-};
-
-type MuteScope = "channel" | "everywhere";
 
 /**
  * Mute a member from a message's sheet (#6334), web's dialog as a sheet:
@@ -202,134 +155,81 @@ export function MuteSheet({
   const profile = useMemberByUserId(target?.userId ?? "");
   const mute = useMuteMember();
   const unmute = useUnmuteMember();
-  const [scope, setScope] = useState<MuteScope>("channel");
-  const [reason, setReason] = useState("");
-  const [failure, setFailure] = useState<string | null>(null);
-  const pending = mute.isPending || unmute.isPending;
-
-  const openedKey = target
-    ? `${target.userId}:${target.channel?.id ?? ""}`
-    : null;
-  const openingScope: MuteScope = target?.channel ? "channel" : "everywhere";
-  const [openedFor, setOpenedFor] = useState(openedKey);
-  if (openedKey !== openedFor) {
-    setOpenedFor(openedKey);
-    setScope(openingScope);
-    setReason("");
-    setFailure(null);
-  }
-
-  const member = profile.data;
-  const memberId = member?.id ?? null;
-  const allowed = member?.viewer_can_mute === true;
-  const where = scope === "channel" ? (target?.channel ?? null) : null;
-  const whereName = where?.name ?? null;
-  const current = muteIn(member?.chat_mutes, where?.id ?? null);
-  const close = () => {
-    if (!pending) onClose();
-  };
-  const name = target?.name ?? "";
-  const run = formWrite(onClose, setFailure, (line) =>
-    toast({ line, track: "moderation-sheets: line" }),
-  );
-  const scopes = target?.channel
-    ? [
-        { value: "channel" as const, label: `#${target.channel.name}` },
-        { value: "everywhere" as const, label: CHAT_MUTE_COPY.everywhere },
-      ]
-    : null;
+  const form = useMuteForm({
+    target,
+    onClose,
+    profile,
+    mute,
+    unmute,
+    toasts: TOASTS,
+  });
 
   return (
     <Sheet
       track="moderation-sheets: title"
-      open={target !== null}
-      onClose={close}
-      title={CHAT_MUTE_COPY.title(name, whereName)}
-      changed={reason !== "" || scope !== openingScope}
+      open={form.open}
+      onClose={form.close}
+      title={form.title}
+      changed={form.changed}
       commit={{
         label: CHAT_MUTE_COPY.commit,
-        unmet: allowed ? null : CHAT_MUTE_COPY.outOfReach,
-        pending: mute.isPending,
-        onPress: () => {
-          if (!memberId || !allowed) return;
-          setFailure(null);
-          void run(
-            mute.mutateAsync({
-              memberId,
-              channelId: where?.id ?? null,
-              reason,
-            }),
-            CHAT_MUTE_COPY.failed,
-            CHAT_MUTE_COPY.done(name, whereName),
-          );
-        },
+        unmet: form.allowed ? null : CHAT_MUTE_COPY.outOfReachWord,
+        pending: form.mutePending,
+        onPress: form.submit,
       }}
       options={
-        current && allowed ? (
+        form.canUnmute ? (
           <Button
             track="moderation-sheets: unmute"
             variant="quiet"
             size="base"
-            label={CHAT_MUTE_COPY.unmute(whereName)}
-            pending={unmute.isPending}
-            onPress={() => {
-              if (!memberId) return;
-              setFailure(null);
-              void run(
-                unmute.mutateAsync({ memberId, channelId: where?.id ?? null }),
-                CHAT_MUTE_COPY.unmuteFailed,
-                CHAT_MUTE_COPY.undone(name, whereName),
-              );
-            }}
+            label={form.unmuteLabel}
+            pending={form.unmutePending}
+            onPress={form.unmuteMember}
           />
         ) : null
       }
     >
       <View style={styles.body}>
-        <Text style={styles.line}>{CHAT_MUTE_COPY.effect(whereName)}</Text>
-        {current ? (
-          <Text style={styles.strong}>
-            {CHAT_MUTE_COPY.mutedIn(whereName, current.reason)}
-          </Text>
+        <Text style={styles.line}>{form.effect}</Text>
+        {form.currentLine ? (
+          <Text style={styles.strong}>{form.currentLine}</Text>
         ) : null}
-        {member && !allowed ? (
+        {form.outOfReach ? (
           <Text accessibilityRole="alert" style={styles.line}>
             {CHAT_MUTE_COPY.outOfReach}
           </Text>
         ) : (
           <>
-            {scopes ? (
+            {form.scopes ? (
               <Field label={CHAT_MUTE_COPY.where}>
                 <Choice
-                  options={scopes}
-                  value={scope}
-                  onChange={setScope}
+                  options={form.scopes}
+                  value={form.scope}
+                  onChange={form.setScope}
                   label={CHAT_MUTE_COPY.where}
                 />
               </Field>
             ) : null}
             <Field label={CHAT_MUTE_COPY.reason}>
               <TextField
-                value={reason}
+                value={form.reason}
                 maxLength={CHAT_MUTE_REASON_MAX}
                 placeholder={CHAT_MUTE_COPY.reasonPlaceholder}
-                onChangeText={setReason}
+                onChangeText={form.setReason}
               />
             </Field>
           </>
         )}
-        {failure ? (
+        {form.failure ? (
           <Text accessibilityRole="alert" style={styles.failure}>
-            {failure}
+            {form.failure}
           </Text>
         ) : null}
       </View>
     </Sheet>
   );
 }
-
-/** Block's target: also whether the roster lists them (`blockConfirmBody`). */
-export type BlockTarget = ModerationTarget & { inDirectory: boolean };
 
 /**
  * Asks, then blocks a message's sender (#2687), in today's words
@@ -351,13 +251,21 @@ export function BlockDialog({
   onNotAMember?: (userId: string) => void;
 }) {
   const block = useBlockMember();
-  const name = target?.name ?? "";
+  const form = useBlockForm({
+    target,
+    onClose,
+    onNotAMember,
+    settingsPlace: "in Settings",
+    block,
+    toasts: BLOCK_TOASTS,
+  });
+
   return (
     <Dialog
       track="moderation-sheets: block confirm title"
-      open={target !== null}
-      title={blockConfirmTitle(name)}
-      line={blockConfirmBody(target?.inDirectory ?? true, "in Settings")}
+      open={form.open}
+      title={form.title}
+      line={form.line}
       onClose={onClose}
       actions={
         <>
@@ -371,31 +279,8 @@ export function BlockDialog({
             variant="danger"
             size="base"
             label={BLOCK_CONFIRM_LABEL}
-            pending={block.isPending}
-            onPress={() => {
-              if (!target) return;
-              block.mutate(target.userId, {
-                onSuccess: () => {
-                  onClose();
-                  toast({
-                    line: blockedLine(name),
-                    track: "moderation-sheets: blocked line",
-                  });
-                },
-                onError: (error) => {
-                  onClose();
-                  const gone = isMemberNotFound(error);
-                  if (gone) onNotAMember?.(target.userId);
-                  toast({
-                    line: toastLine(
-                      blockFailedTitle(name),
-                      gone ? BLOCK_NOT_A_MEMBER_BODY : BLOCK_FAILURE_BODY,
-                    ),
-                    track: "moderation-sheets: toast line",
-                  });
-                },
-              });
-            }}
+            pending={form.pending}
+            onPress={form.confirm}
           />
         </>
       }
