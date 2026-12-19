@@ -20,6 +20,7 @@ export function RecordPage({
 }) {
   return (
     <Screen
+      refreshable
       header={
         <Header
           lead="back"

@@ -110,6 +110,7 @@ export function AskHistoryScreen() {
 
   return (
     <Screen
+      refreshable
       header={
         <Header
           lead="back"

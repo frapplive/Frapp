@@ -79,6 +79,7 @@ export function MeetingMinutesScreen({ meetingId }: { meetingId: string }) {
 
   return (
     <Screen
+      refreshable
       header={
         <Header
           lead="back"

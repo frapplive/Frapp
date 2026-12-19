@@ -124,6 +124,7 @@ export function MessagesTab() {
   );
   return swipe.area(
     <Screen
+      refreshable
       header={
         <Header
           title={MESSAGES_PAGE_WORDS.title}

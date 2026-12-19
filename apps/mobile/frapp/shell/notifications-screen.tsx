@@ -249,6 +249,7 @@ export function NotificationsScreen() {
 
   return (
     <Screen
+      refreshable
       header={
         <Header
           lead="back"

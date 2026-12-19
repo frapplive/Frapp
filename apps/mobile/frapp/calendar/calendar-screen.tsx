@@ -212,6 +212,7 @@ export function CalendarScreen({
 
   return (
     <Screen
+      refreshable
       header={
         <Header
           title={SHELL_PLACE_NAMES.calendar}

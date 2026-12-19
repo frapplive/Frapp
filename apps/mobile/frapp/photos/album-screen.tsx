@@ -112,6 +112,7 @@ export function AlbumScreen({
   }
   return (
     <Screen
+      refreshable
       header={
         <Header
           lead="back"
@@ -319,6 +320,7 @@ function AlbumPage({
 
   return (
     <Screen
+      refreshable
       header={
         <Header
           lead="back"

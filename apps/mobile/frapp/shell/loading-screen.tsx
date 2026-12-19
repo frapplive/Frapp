@@ -14,7 +14,7 @@ import { Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
  */
 export function LoadingScreen({ title }: { title?: string }) {
   return (
-    <Screen header={title ? <Header title={title} /> : undefined}>
+    <Screen refreshable header={title ? <Header title={title} /> : undefined}>
       <Skeleton label={title ? LOADING_WORDS.page(title) : LOADING_WORDS.label}>
         <View style={styles.body}>
           <View style={styles.inset}>
