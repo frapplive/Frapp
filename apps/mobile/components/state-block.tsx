@@ -129,8 +129,7 @@ export function SkeletonLines({
         tone === "list" ? styles.listCard : null,
       ]}
     >
-      {/* Left-aligned inside the centred card, as the rows they stand for.
-          In a sheet the card has no fill, so its bars sit on the sheet's. */}
+      {/* Left-aligned inside the centred card, as the rows they stand for. */}
       <SkeletonPulse>
         <SkeletonGroundContext.Provider value={false}>
           <View style={styles.skeletonStack}>
