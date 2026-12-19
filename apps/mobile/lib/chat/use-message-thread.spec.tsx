@@ -248,6 +248,14 @@ describe("useMessageThread's parent and retry on the phone", () => {
     await act(async () => {
       await result.current.send("@Jane Doe hi", "c-r9", picks);
     });
+    expect(mocks.sendThreadReply).toHaveBeenCalledWith(
+      queryClient,
+      {},
+      expect.objectContaining({
+        clientMessageId: "c-r9",
+        mentionPicks: picks,
+      }),
+    );
     mocks.sendThreadReply.mockClear();
     await act(async () => {
       await result.current.retry("c-r9");
@@ -257,7 +265,7 @@ describe("useMessageThread's parent and retry on the phone", () => {
       {},
       expect.objectContaining({
         clientMessageId: "c-r9",
-        mentionPicks: picks,
+        content: "@Jane Doe hi",
       }),
     );
   });

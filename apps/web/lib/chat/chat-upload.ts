@@ -117,7 +117,6 @@ export async function uploadChatVideo({
   supabaseUrl,
   signal,
   onProgress,
-  forThread = false,
 }: {
   file: File;
   prepared: PreparedVideo;
@@ -128,7 +127,6 @@ export async function uploadChatVideo({
   supabaseUrl: string;
   signal?: AbortSignal;
   onProgress?: (sent: number, total: number) => void;
-  forThread?: boolean;
 }): Promise<OutboxAttachment> {
   const signed = await mint({
     id: channelId,
@@ -138,7 +136,6 @@ export async function uploadChatVideo({
       size_bytes: prepared.blob.size,
       duration_seconds: prepared.seconds,
       ...(prepared.poster ? { with_preview: true } : {}),
-      ...(forThread ? { for_thread: true } : {}),
     },
   });
   const { storagePath } = readSignedUpload(signed);

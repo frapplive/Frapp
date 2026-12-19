@@ -763,7 +763,7 @@ export function ThreadPane({
               mentionPicks,
               undefined,
               rolePicks,
-              ...(attachments.length > 0 ? [attachments] : []),
+              attachments,
             ).then(({ error }) => notSent(error));
             // Refused before it becomes a row (signed out): the words, and
             // the people picked in them, stay in the box rather than vanish.

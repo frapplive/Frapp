@@ -350,6 +350,7 @@ describe("the thread pane", () => {
       [],
       undefined,
       [],
+      [],
     );
     expect(box).toHaveValue("");
   });
@@ -365,6 +366,7 @@ describe("the thread pane", () => {
       undefined,
       [{ user_id: "u9", label: "Maya Kim" }],
       undefined,
+      [],
       [],
     );
   });
@@ -400,6 +402,7 @@ describe("the thread pane", () => {
       undefined,
       [{ user_id: "u9", label: "Maya Kim" }],
       undefined,
+      [],
       [],
     );
   });
@@ -777,6 +780,7 @@ describe("the thread pane", () => {
       undefined,
       [{ user_id: "u9", label: "Maya Kim" }],
       undefined,
+      [],
       [],
     );
   });

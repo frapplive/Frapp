@@ -179,13 +179,6 @@ export interface ChatActionContext {
   track?: (event: string, properties?: AnalyticsProperties) => void;
 }
 
-/** Attachment count stamped on an optimistic message row. */
-export function optimisticAttachmentCount(
-  attachments: readonly OutboxAttachment[] | null | undefined,
-): number {
-  return attachments?.length ?? 0;
-}
-
 /** Serializes uploaded attachment claims for `POST /v1/channels/{id}/messages`. */
 export function messageAttachmentsBody(
   attachments: readonly OutboxAttachment[] | null | undefined,
@@ -630,7 +623,7 @@ export async function sendMessage(
     kind: args.kind,
     payload: args.payload,
     replyToId: args.replyToId ?? null,
-    attachmentCount: optimisticAttachmentCount(args.attachments),
+    attachmentCount: args.attachments?.length ?? 0,
     gif: args.gif ?? null,
     rolePicks: args.rolePicks ?? null,
   });
@@ -1116,7 +1109,7 @@ export async function hydrateOutboxIntoCache(
         replyToId: row.replyToId ?? null,
         // So a queued photo or GIF redraws as itself after a reload, not as
         // an empty bubble.
-        attachmentCount: optimisticAttachmentCount(row.attachments),
+        attachmentCount: row.attachments?.length ?? 0,
         gif: row.gif ?? null,
         rolePicks: row.rolePicks ?? null,
       });

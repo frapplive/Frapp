@@ -1,1 +1,1 @@
-Thread replies can now include photos.
+Thread replies can carry photos, and files on the web.

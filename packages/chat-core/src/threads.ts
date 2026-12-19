@@ -51,7 +51,6 @@ import {
 import {
   classifyChatError,
   messageAttachmentsBody,
-  optimisticAttachmentCount,
   refreshTimeoutIfRefused,
   RATE_LIMITED_COPY,
   type FrappApiClient,
@@ -328,17 +327,25 @@ export function applyThreadRealtimeRow(
   );
 }
 
-/**
- * Uploaded attachment claims held for a failed thread reply by its
- * `client_message_id` (#8195), so Retry resends them under the same id and
- * success or Discard clears them. Held in `chat-core` so web and mobile
- * `useMessageThread` share one store instead of duplicating it.
- */
-const failedReplyAttachments = new Map<string, readonly OutboxAttachment[]>();
+interface FailedReplyHold {
+  mentionPicks?: readonly MentionPick[];
+  rolePicks?: readonly MentionRolePick[];
+  attachments?: readonly OutboxAttachment[];
+}
 
-/** Test seam: drops held attachments for failed thread replies. */
-export function resetFailedReplyAttachmentsForTests(): void {
-  failedReplyAttachments.clear();
+/**
+ * A failed thread reply's `@` picks, role picks, and uploaded attachment
+ * claims, held by its `client_message_id` until it sends or is discarded
+ * (#3835, #6532, #7614): the optimistic row keeps only its text, and Retry
+ * resends them under the same id. Held for the app's life in `chat-core`, not
+ * per hook mount, so closing and reopening the thread (and sharing across web
+ * and mobile `useMessageThread`) uses one store per failed row.
+ */
+const failedReplyHold = new Map<string, FailedReplyHold>();
+
+/** Test seam: drops held metadata for failed thread replies. */
+export function resetFailedReplyHoldForTests(): void {
+  failedReplyHold.clear();
 }
 
 export interface SendThreadReplyArgs {
@@ -372,9 +379,16 @@ export async function sendThreadReply(
   args: SendThreadReplyArgs,
 ): Promise<{ error: string | null }> {
   const clientId = args.clientMessageId ?? randomClientId();
-  const attachments = args.attachments ?? failedReplyAttachments.get(clientId);
-  if (attachments?.length) {
-    failedReplyAttachments.set(clientId, attachments);
+  const held = failedReplyHold.get(clientId);
+  const mentionPicks = args.mentionPicks ?? held?.mentionPicks;
+  const rolePicks = args.rolePicks ?? held?.rolePicks;
+  const attachments = args.attachments ?? held?.attachments;
+  if (mentionPicks?.length || rolePicks?.length || attachments?.length) {
+    failedReplyHold.set(clientId, {
+      ...(mentionPicks?.length ? { mentionPicks } : {}),
+      ...(rolePicks?.length ? { rolePicks } : {}),
+      ...(attachments?.length ? { attachments } : {}),
+    });
   }
   const key = chatThreadRepliesKey(args.channelId, args.rootId);
   const optimistic = {
@@ -383,9 +397,9 @@ export async function sendThreadReply(
       channelId: args.channelId,
       senderId: args.senderId,
       content: args.content,
-      attachmentCount: optimisticAttachmentCount(attachments),
+      attachmentCount: attachments?.length ?? 0,
       gif: args.gif ?? null,
-      rolePicks: args.rolePicks ?? null,
+      rolePicks: rolePicks ?? null,
     }),
     thread_root_id: args.rootId,
   };
@@ -400,10 +414,8 @@ export async function sendThreadReply(
         content: args.content,
         kind: "text",
         thread_root_id: args.rootId,
-        mention_picks: args.mentionPicks?.length
-          ? [...args.mentionPicks]
-          : undefined,
-        role_picks: args.rolePicks?.length ? [...args.rolePicks] : undefined,
+        mention_picks: mentionPicks?.length ? [...mentionPicks] : undefined,
+        role_picks: rolePicks?.length ? [...rolePicks] : undefined,
         attachments: messageAttachmentsBody(attachments),
         gif: args.gif ? gifRequestBody(args.gif) : undefined,
       },
@@ -411,7 +423,7 @@ export async function sendThreadReply(
     if (error || !data) throw apiError(error, "Couldn't send reply");
     const message = (data as { message?: RawChatMessage }).message;
     if (!message) throw new Error("thread reply returned no message");
-    failedReplyAttachments.delete(clientId);
+    failedReplyHold.delete(clientId);
     writeConversationCache(queryClient, key, (prev) =>
       mergeServerRow(prev, message),
     );
@@ -450,7 +462,7 @@ export function discardThreadReply(
   rootId: string,
   clientMessageId: string,
 ): void {
-  failedReplyAttachments.delete(clientMessageId);
+  failedReplyHold.delete(clientMessageId);
   queryClient.setQueryData<ChannelCache>(
     chatThreadRepliesKey(channelId, rootId),
     (prev) => removeMessage(prev ?? emptyCache(), clientMessageId),

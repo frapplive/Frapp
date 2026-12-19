@@ -734,6 +734,7 @@ describe("a thread on the phone", () => {
       [],
       undefined,
       [],
+      [],
     );
     expect(field().props.value).toBe("");
     // The tasks a reply links are read again, as web's thread does (#7062).
@@ -758,6 +759,7 @@ describe("a thread on the phone", () => {
       undefined,
       [{ user_id: "u1", label: "Jordan Ellis" }],
       undefined,
+      [],
       [],
     );
   });

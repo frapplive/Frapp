@@ -436,7 +436,7 @@ function Thread({
         mentionPicks,
         undefined,
         rolePicks,
-        ...(attachments.length > 0 ? [attachments] : []),
+        attachments,
       ).then(({ error }) => notSent(error));
     },
     [viewerId, takeReadyPhotos, setDraft, send, notSent],
