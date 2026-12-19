@@ -370,6 +370,46 @@ function bucketOf(row: TaskRowModel, now: Date): TaskDueBucket {
 }
 
 /**
+ * How many of the viewer's own open tasks are overdue or due today: the rows
+ * Mine lists under Overdue and Today, and the count the phone's Calendar tab
+ * and web's Calendar row wear (#8300; Paul, 2026-12-19).
+ */
+export function dueTaskCount(
+  rows: readonly TaskRowModel[],
+  viewerId: string | null,
+  now: Date,
+): number {
+  if (!viewerId) return 0;
+  let count = 0;
+  for (const row of rows) {
+    if (row.assigneeId !== viewerId || row.isDone) continue;
+    const bucket = bucketOf(row, now);
+    if (bucket === "overdue" || bucket === "today") count += 1;
+  }
+  return count;
+}
+
+/**
+ * `dueTaskCount` over the task list Calendar reads (`GET /v1/tasks`, shared
+ * by cache), moving with the clock so a task turns due without a refetch.
+ * 0 while the list is unknown.
+ */
+export function useDueTaskCount({
+  enabled = true,
+}: { enabled?: boolean } = {}): number {
+  const tasks = useTasks({ enabled });
+  const viewerId = useViewerUserId();
+  const nowMs = useNow();
+  return useMemo(
+    () =>
+      tasks.data === undefined
+        ? 0
+        : dueTaskCount(readTaskRows(tasks.data), viewerId, new Date(nowMs)),
+    [tasks.data, viewerId, nowMs],
+  );
+}
+
+/**
  * How far back Mine's Done list reaches: a task signed off as it was marked
  * (no points, no proof) leaves every other list at once, so this is where a
  * stray tick can be seen and taken back (Paul, 2026-12-15).

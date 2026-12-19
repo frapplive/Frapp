@@ -22,6 +22,9 @@ const state = vi.hoisted(() => ({
   aiOn: true,
   leave: vi.fn(),
   toast: vi.fn(),
+  /** The tabs' counts (#8300), each read in its own spec. */
+  counts: { pings: 0, conversations: 0, due: 0 },
+  dueEnabled: [] as boolean[],
 }));
 
 // Who has Frapp Intelligence is the Ask page's own answer (its spec): here
@@ -74,6 +77,13 @@ vi.mock("@repo/hooks", async () => {
     useUpdateUserSettings: () => ({ mutateAsync: vi.fn() }),
   };
 });
+vi.mock("@repo/hooks/tab-counts", () => ({
+  useChatTabCounts: () => state.counts,
+  useDueTaskCount: ({ enabled = true }: { enabled?: boolean } = {}) => {
+    state.dueEnabled.push(enabled);
+    return state.counts.due;
+  },
+}));
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-query")>()),
   useIsMutating: () => 0,
@@ -359,6 +369,25 @@ describe("the phone's shell", () => {
       expect(labels("button")).toContain("New");
     });
 
+    it("wears Chat's pings, Calendar's due tasks and Messages' new conversations, and says them", async () => {
+      state.counts = { pings: 3, conversations: 1, due: 2 };
+      await bar();
+      expect(labels("tab")).toEqual([
+        "Chat, 3 pings",
+        "Calendar, 2 due",
+        "Messages, 1 new",
+        "Profile",
+      ]);
+      state.counts = { pings: 0, conversations: 0, due: 0 };
+    });
+
+    it("reads no tasks for a member with no Calendar", async () => {
+      state.chapter = { ...state.chapter, enabled_modules: ALL_OFF };
+      state.dueEnabled = [];
+      await bar();
+      expect(state.dueEnabled.at(-1)).toBe(false);
+    });
+
     it("draws no Calendar for a chapter with events off, or for a council", async () => {
       state.chapter = { ...state.chapter, enabled_modules: ALL_OFF };
       await bar();
@@ -471,7 +500,9 @@ describe("the phone's shell", () => {
         await bar();
         await press("New");
         await press(label);
-        opened.push(...vi.mocked(router.push).mock.calls.map(([path]) => String(path)));
+        opened.push(
+          ...vi.mocked(router.push).mock.calls.map(([path]) => String(path)),
+        );
       }
       expect(opened).toEqual([
         "/directory?new=1",
@@ -669,5 +700,4 @@ describe("the phone's shell", () => {
       expect(labels("button")).not.toContain("Eastbrook");
     });
   });
-
 });
