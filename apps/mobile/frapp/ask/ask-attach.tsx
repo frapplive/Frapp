@@ -163,6 +163,7 @@ export function AskAttachPlus({
     source: "library" | "camera",
   ): MenuEntry => ({
     label,
+    track: `ask-attach: ${source === "camera" ? "Take a photo" : "Photo"}`,
     icon,
     disabled: photosFull,
     ...(photosFull ? { detail: ASK_ATTACH_COPY.photosFull } : {}),
