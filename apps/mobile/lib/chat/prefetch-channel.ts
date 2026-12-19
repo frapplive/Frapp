@@ -8,14 +8,7 @@ import {
 import { chatMessagesKey } from "@repo/chat-core/types";
 import { useFrappClient } from "@repo/hooks";
 import { getSupabaseClient } from "@/lib/supabase";
-
-/**
- * How long a channel's messages stay cached once no screen shows them. The
- * thread's own query (`use-chat-channel.ts`) and the read-ahead below use the
- * same value, so a page read ahead outlives the walk from chat home to the
- * channel.
- */
-export const CHANNEL_MESSAGES_GC_TIME = 30 * 60_000;
+import { CHANNEL_MESSAGES_GC_TIME } from "./channel-cache-life";
 
 /**
  * At most this many unread channels are read ahead when chat home shows
