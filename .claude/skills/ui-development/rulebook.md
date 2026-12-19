@@ -261,10 +261,8 @@ overwhelming for it. Each job has one component per app, listed in
   Most used first, at most three groups, Delete red, last and confirmed. Right-click and long-press are
   shortcuts, never the only way in; a menu of one or two items becomes buttons. Never a system action
   sheet or an alert with three or more buttons (**lint**, partly). The menu opens anchored to what was
-  pressed; on the phone it is a short sheet headed by its thing (`MenuSheet`) only where an anchored
-  menu can't stand: a chat message's long-press, with its reaction row; the next step of a menu, since a
-  phone menu has no submenu (Remind me's times); and a choice made from a row of a sheet that closes as
-  it is pressed.
+  pressed, except where the phone shows it as a short sheet headed by its thing (`MenuSheet`); the
+  cases are in [`frapp-ui.md` § MenuSheet](../../../spec/ui/design-system/frapp-ui.md#menusheet).
 - **A chapter's own list of types** is one Type menu: find, `Create "…"`, and each type's edit view
   inside the menu. Never a chip row or a separate "Edit types".
 - **Settings save on their own:** a switch or pick the moment it changes, typed text on Enter or leaving
