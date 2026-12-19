@@ -55,7 +55,15 @@ jobs:
       - name: Build shared packages
         uses: ./.github/actions/turbo-packages-build
 
+      - name: Restore the built app (native inputs unchanged)
+        id: appcache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/app-cache
+          key: ios-sim-app-v1-${{ hashFiles('package-lock.json', 'apps/mobile/package.json', 'apps/mobile/app.config.js', 'apps/mobile/plugins/**') }}
+
       - name: Generate the iOS project (expo prebuild, pods)
+        if: steps.appcache.outputs.cache-hit != 'true'
         working-directory: apps/mobile
         run: |
           set -euo pipefail
@@ -64,6 +72,7 @@ jobs:
           echo "prebuild_s=$(( $(date +%s) - started ))" | tee -a "$RESULTS/timings.txt"
 
       - name: Build a Release app for the simulator
+        if: steps.appcache.outputs.cache-hit != 'true'
         working-directory: apps/mobile/ios
         run: |
           set -euo pipefail
@@ -76,8 +85,26 @@ jobs:
             -quiet build
           echo "build_s=$(( $(date +%s) - started ))" | tee -a "$RESULTS/timings.txt"
           app="$(ls -d "$PWD"/build/Build/Products/Release-iphonesimulator/*.app | head -n 1)"
+          mkdir -p "$RUNNER_TEMP/app-cache"
+          cp -R "$app" "$RUNNER_TEMP/app-cache/"
+
+      # The fast path a JS-only change would take: keep the cached native app,
+      # bundle this tree's JavaScript and drop it into the app. A visible word
+      # is changed first, so the pictures prove the new bundle is the one that runs.
+      - name: Bundle this tree's JavaScript into the app (fast path)
+        working-directory: apps/mobile
+        run: |
+          set -euo pipefail
+          started=$(date +%s)
+          app="$(ls -d "$RUNNER_TEMP"/app-cache/*.app | head -n 1)"
           echo "APP=$app" >> "$GITHUB_ENV"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist" | tee "$RESULTS/bundle-id.txt"
+          grep -rl --include='*.js' --include='*.ts' --include='*.mjs' --include='*.cjs' "Have a password?" ../../packages/hooks | grep -v node_modules | xargs sed -i '' 's/Have a password?/Have a password? Proof/'
+          ls -l "$app/main.jsbundle"
+          npx expo export:embed --platform ios --dev false --minify true \
+            --bundle-output "$app/main.jsbundle" --assets-dest "$app"
+          ls -l "$app/main.jsbundle"
+          echo "js_bundle_s=$(( $(date +%s) - started )) cache_hit=${{ steps.appcache.outputs.cache-hit || 'false' }}" | tee -a "$RESULTS/timings.txt"
 
       - name: Boot an iPhone simulator and install the app
         run: |
@@ -113,8 +140,8 @@ jobs:
           set -euo pipefail
           started=$(date +%s)
           appid="$(cat "$RESULTS/bundle-id.txt")"
-          cat > "$RUNNER_TEMP/flow.yaml" <<EOF
-          appId: ${appid}
+          cat > "$RUNNER_TEMP/flow.yaml" <<'EOF'
+          appId: APP_ID
           ---
           - launchApp:
               clearState: true
@@ -122,30 +149,52 @@ jobs:
                 notifications: deny
           - extendedWaitUntil:
               visible:
-                text: "Continue with email|Have a password\\\\?|Chat|Sign in|Welcome"
+                text: ".*Have a password.*|Continue with email|Chat|Sign in|Welcome"
               timeout: 60000
-          - takeScreenshot: ${RESULTS}/01-first-screen
-          - runFlow:
-              when:
-                visible: "Have a password\\\\?"
-              commands:
-                - tapOn: "Have a password\\\\?"
-          - runFlow:
-              when:
-                visible: "Continue with email"
-              commands:
-                - tapOn: "Continue with email"
+          - assertVisible: ".*Have a password. Proof.*"
+          - takeScreenshot: 01-first-screen
+          - stopApp
+          - launchApp
+          - extendedWaitUntil:
+              visible: ".*Have a password. Proof.*"
+              timeout: 60000
+          - takeScreenshot: 01b-first-screen-again
+          - tapOn: ".*Have a password. Proof.*"
           - inputText: "proof@example.com"
-          - takeScreenshot: ${RESULTS}/02-keyboard-up
+          - takeScreenshot: 02-keyboard-up
           - hideKeyboard
-          - takeScreenshot: ${RESULTS}/03-keyboard-down
+          - takeScreenshot: 03-keyboard-down
           EOF
+          sed -i '' "s/APP_ID/${appid}/" "$RUNNER_TEMP/flow.yaml"
           cat "$RUNNER_TEMP/flow.yaml"
-          maestro --device "$UDID" test "$RUNNER_TEMP/flow.yaml" --debug-output "$RESULTS/maestro" || echo "maestro_exit=$?" | tee -a "$RESULTS/timings.txt"
-          xcrun simctl io "$UDID" screenshot "$RESULTS/04-simctl.png" || true
+          mkdir -p "$RESULTS/shots"
+          maestro --device "$UDID" test "$RUNNER_TEMP/flow.yaml" --test-output-dir "$RESULTS/shots" --debug-output "$RESULTS/maestro" || echo "maestro_exit=$?" | tee -a "$RESULTS/timings.txt"
+          xcrun simctl io "$UDID" screenshot "$RESULTS/shots/04-simctl.png" || true
           echo "walk_s=$(( $(date +%s) - started ))" | tee -a "$RESULTS/timings.txt"
           echo "total_s=$(( $(date +%s) - JOB_START ))" | tee -a "$RESULTS/timings.txt"
           cat "$RESULTS/timings.txt" >> "$GITHUB_STEP_SUMMARY"
+
+      # Artifacts can't be read from the session that asked for this proof,
+      # so the pictures go into the log, shrunk, as base64.
+      - name: Print the pictures and whether two shots of one screen match
+        if: always()
+        run: |
+          set -uo pipefail
+          find "$RESULTS" -name '*.png' | sort
+          a="$(find "$RESULTS" -name '01-first-screen.png' | head -n 1)"
+          b="$(find "$RESULTS" -name '01b-first-screen-again.png' | head -n 1)"
+          if [ -n "$a" ] && [ -n "$b" ]; then
+            shasum "$a" "$b"
+            if command -v magick >/dev/null; then echo "differing_pixels=$(magick compare -metric AE "$a" "$b" null: 2>&1)"; fi
+            python3 -c 'import sys;a=open(sys.argv[1],"rb").read();b=open(sys.argv[2],"rb").read();print("png_bytes_equal=",a==b,len(a),len(b))' "$a" "$b"
+          fi
+          for f in $(find "$RESULTS" -name '*.png' | sort); do
+            n="$(basename "$f" .png)"
+            sips -s format jpeg -s formatOptions 60 --resampleWidth 390 "$f" --out "$RUNNER_TEMP/$n.jpg" >/dev/null
+            echo "BEGIN_SHOT $n"
+            base64 -i "$RUNNER_TEMP/$n.jpg" | fold -w 1000
+            echo "END_SHOT $n"
+          done
 
       - name: Keep the screenshots
         if: always()
