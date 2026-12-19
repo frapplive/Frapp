@@ -51,13 +51,21 @@ vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
   useCurrentChapter: () => ({ data: undefined }),
   useViewerUserId: () => "me",
-  useChapterRoster: () => ({
-    data: [
-      { user_id: "me", display_name: "Me Myself", title: null },
-      { user_id: "u2", display_name: "Tess Vaughn", title: "Secretary" },
-    ],
-  }),
   useMeetingRecorderAvailability: () => ({ data: state.recorder }),
+}));
+vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
+  useWhoChoices: () => ({
+    choices: [
+      { kind: "person", id: "me", name: "Me Myself" },
+      { kind: "person", id: "u2", name: "Tess Vaughn" },
+      { kind: "person", id: "u3", name: "Ana Ortiz" },
+    ],
+    memberCount: 3,
+    nameOf: (_kind: string, id: string) => id,
+    loading: false,
+    failed: false,
+  }),
 }));
 
 import {
@@ -68,6 +76,7 @@ import {
   MINUTES_NOT_YET_COPY,
   MINUTES_REQUEST_COPY,
 } from "@repo/validation";
+import { WhoFinder } from "@/frapp/calendar/who-finder";
 import { MinutesNotYet } from "@/frapp/events/minutes-not-yet";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -293,24 +302,24 @@ describe("a meeting with no minutes yet, on the phone", () => {
     expect(state.push).not.toHaveBeenCalled();
   });
 
-  it("adds a note-taker from the chapter's members, leaving out the viewer", async () => {
+  it("adds a note-taker from the chapter's members beside the link, leaving out the viewer and who already takes notes", async () => {
     state.slot = {
       status: "start",
       meetingId: "m1",
       role: "author",
       authorName: null,
     };
+    state.card = card({ takerIds: ["u3"] });
     await draw();
     await press(MINUTES_NOT_YET_COPY.addNoteTaker);
-    // The stand-in list draws no rows: read what it is handed.
-    const list = tree!.root.find(
-      (node) => (node.type as unknown) === "FlatList",
-    );
-    const options = list.props.data as { value: string; label: string }[];
-    expect(options.map((option) => option.label)).toEqual(["Tess Vaughn"]);
-    const row = list.props.renderItem({ item: options[0] });
-    await act(async () => row.props.onPress());
+    // A people finder in a bubble under the link, not a sheet.
+    const finder = tree!.root.findByType(WhoFinder);
+    expect(finder.props.peopleOnly).toBe(true);
+    const choices = finder.props.choices as { id: string; name: string }[];
+    expect(choices.map((choice) => choice.name)).toEqual(["Tess Vaughn"]);
+    await act(async () => finder.props.onToggle(choices[0], true));
     expect(state.card.addNoteTaker).toHaveBeenCalledWith("u2");
+    expect(tree!.root.findAllByType(WhoFinder)).toHaveLength(0);
   });
 
   it("gives a note-taker the notes box only, under whose minutes they are", async () => {

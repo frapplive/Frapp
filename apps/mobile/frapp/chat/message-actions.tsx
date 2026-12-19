@@ -67,6 +67,8 @@ import { copyText as copyToClipboard } from "../ui/copy";
 import { Dialog } from "../ui/dialog";
 import { MenuSheet, type MenuEntry } from "../ui/menu";
 import { toast, toastLine } from "../ui/toast";
+import { WhenMenu } from "../ui/when-menu";
+import { REMIND_TIMES } from "./when-times";
 import { ForwardPicker } from "./forward-picker";
 import {
   MessageSheet,
@@ -82,7 +84,6 @@ import {
   type ModerationTarget,
   type MuteTarget,
 } from "./moderation-sheets";
-import { RemindSheet, RemindTimesSheet } from "./remind-sheet";
 import { ReportSheet } from "./report-sheet";
 
 /** What the open conversation lets the viewer do, beyond each message. */
@@ -544,24 +545,18 @@ export function useMessageActions(input: MessageActionsInput): {
         onClose={() => setBlocking(null)}
         onNotAMember={onNotAMember}
       />
-      <RemindTimesSheet
-        open={reminding?.step === "times"}
-        onClose={() => setReminding(null)}
-        onRemind={(at) => {
-          if (reminding) remind(reminding.id, at);
-        }}
-        // The sheet closes itself as a row is pressed, so the message is
-        // read from this render, not from the state it has just cleared.
-        onPick={() => {
-          if (reminding) setReminding({ id: reminding.id, step: "pick" });
-        }}
-      />
-      <RemindSheet
-        open={reminding?.step === "pick"}
-        onClose={() => setReminding(null)}
+      <WhenMenu
+        step={reminding?.step ?? null}
+        // A row's menu closes as it is pressed, then says its step, so the
+        // message is read from this render, not from the state just cleared.
+        onStep={(step) =>
+          setReminding(step && reminding ? { id: reminding.id, step } : null)
+        }
+        // Its sheet has closed under it, so the times are a sheet too.
+        beside={null}
+        times={REMIND_TIMES}
         onPick={(at) => {
           if (reminding) remind(reminding.id, at);
-          setReminding(null);
         }}
       />
       <ReportSheet

@@ -77,6 +77,9 @@ import { Face } from "../ui/face";
 import { touchReach } from "../ui/touch";
 import { toast } from "../ui/toast";
 import { useUi } from "../ui/provider";
+import { type Box, openBeside } from "../ui/beside";
+import { WhenMenu, type WhenStep } from "../ui/when-menu";
+import { SEND_LATER_TIMES } from "./when-times";
 import { ScreenBottomEdge } from "@/lib/keyboard";
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 import {
@@ -93,7 +96,6 @@ import {
 } from "./composer-dictation";
 import { GifPicker } from "./gif-picker";
 import { MentionList } from "./mention-list";
-import { SendLaterSheets, type SendLaterStep } from "./send-later";
 import { ComposerUploads } from "./composer-uploads";
 import { WaitingCard } from "./composer-card";
 import {
@@ -234,8 +236,8 @@ export type ComposerSend = {
  *
  * Send later (R15Messages: "Press and hold the arrow", #4956), where
  * `sendLater` is given: holding a ready Send, for a new message or a reply,
- * opens three ready times and a day and time of the member's own
- * (`send-later.tsx`), as web's clock beside Send does. What can't be
+ * opens three ready times beside it, then a day and time of the member's
+ * own in the same place (`when-times.ts`), as web's clock beside Send does. What can't be
  * scheduled is held over the box with why (`sendLaterRefusal`). The words
  * and their picks clear as the request goes and Send waits for the answer;
  * they come back if it fails while the box is still empty, and a failure
@@ -800,8 +802,11 @@ export function Composer({
     !dictating &&
     model.send.state === "ready" &&
     (target === null || target.kind === "reply");
-  const [later, setLater] = useState<SendLaterStep>(null);
-  // Its sheets go with it (the box was sent or emptied meanwhile), except
+  const [later, setLater] = useState<WhenStep>(null);
+  // Where Send stood as it was held: the times open beside it.
+  const sendBox = useRef<View>(null);
+  const [laterAt, setLaterAt] = useState<Box | null>(null);
+  // Its times go with it (the box was sent or emptied meanwhile), except
   // the day and time while a schedule from it is out.
   const scheduling = useRef(false);
   if (!laterShown && later === "times") setLater(null);
@@ -1124,17 +1129,26 @@ export function Composer({
       />
     ),
     send: (
-      <SendButton
-        key="send"
-        label={model.send.label}
-        ready={model.send.state === "ready"}
-        why={model.send.why}
-        glyph={model.send.glyph}
-        inert={model.send.press === "wait"}
-        onPress={send}
-        onLongPress={laterShown ? () => setLater("times") : undefined}
-        longPressLabel={laterShown ? SCHEDULE_COPY.sendLater : undefined}
-      />
+      <View key="send" ref={sendBox} collapsable={false}>
+        <SendButton
+          label={model.send.label}
+          ready={model.send.state === "ready"}
+          why={model.send.why}
+          glyph={model.send.glyph}
+          inert={model.send.press === "wait"}
+          onPress={send}
+          onLongPress={
+            laterShown
+              ? () =>
+                  openBeside(sendBox.current, (box) => {
+                    setLaterAt(box);
+                    setLater("times");
+                  })
+              : undefined
+          }
+          longPressLabel={laterShown ? SCHEDULE_COPY.sendLater : undefined}
+        />
+      </View>
     ),
   };
   // The box (#7627): what comes before the field, the field, then the
@@ -1413,7 +1427,13 @@ export function Composer({
         label={COMPOSER_WORDS.add}
       />
       {sendLater ? (
-        <SendLaterSheets step={later} onStep={setLater} onPick={scheduleAt} />
+        <WhenMenu
+          step={later}
+          onStep={setLater}
+          beside={laterAt}
+          times={SEND_LATER_TIMES}
+          onPick={scheduleAt}
+        />
       ) : null}
       {gif ? (
         <GifPicker

@@ -1,13 +1,8 @@
-import { useState } from "react";
-import { StyleSheet, View } from "react-native";
-import { usePickableRoles, useSetPickedRole } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import type { usePickableRoles } from "@repo/hooks";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
-import { MORE_CARD_WORDS } from "@repo/validation";
-import { space } from "../theme";
-import { Checkbox } from "../ui/checkbox";
+import { RoleTicks, roleTicksFind } from "../directory/role-ticks";
 import { Sheet } from "../ui/sheet";
-import { toast } from "../ui/toast";
+import { usePickRole } from "./use-pick-role";
 
 /**
  * Pick your roles (#7898 row 2), from Profile's gear: the roles members
@@ -26,52 +21,28 @@ export function PickRolesSheet({
   onClose: () => void;
   pickable: ReturnType<typeof usePickableRoles>;
 }) {
-  const setPicked = useSetPickedRole();
-  // The row a write is out for: one at a time, as the card takes them.
-  const [tapped, setTapped] = useState<string | null>(null);
-  const pick = (id: string, name: string, join: boolean) => {
-    if (setPicked.isPending) return;
-    setTapped(id);
-    setPicked.mutate(
-      { id, join },
-      {
-        onError: (error) =>
-          toast({
-            line: errorCopy(
-              error,
-              join
-                ? MORE_CARD_WORDS.joinFailed(name)
-                : MORE_CARD_WORDS.leaveFailed(name),
-            ),
-          }),
-        onSettled: () => setTapped(null),
-      },
-    );
-  };
+  const { pick, tapped } = usePickRole();
   return (
-    <Sheet open={open} onClose={onClose} title={WORDS.pickRoles}>
-      <View style={styles.body}>
-        {pickable.roles.map((role) => (
-          <Checkbox
-            key={role.id}
-            checked={role.held}
-            // Until your own roles are read every role would read as one to
-            // join, so the ticks wait.
-            disabled={
-              !pickable.heldKnown ||
-              tapped === role.id ||
-              (!role.joinable && !role.held)
-            }
-            onCheckedChange={(join) => pick(role.id, role.name, join)}
-          >
-            {role.name}
-          </Checkbox>
-        ))}
-      </View>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={WORDS.pickRoles}
+      height={roleTicksFind(pickable.roles.length) ? "tall" : "fit"}
+    >
+      <RoleTicks
+        rows={pickable.roles.map((role) => ({
+          id: role.id,
+          name: role.name,
+          held: role.held,
+          // Until your own roles are read every role would read as one to
+          // join, so the ticks wait.
+          disabled:
+            !pickable.heldKnown ||
+            tapped === role.id ||
+            (!role.joinable && !role.held),
+        }))}
+        onToggle={(row, join) => pick(row.id, row.name, join)}
+      />
     </Sheet>
   );
 }
-
-const styles = StyleSheet.create({
-  body: { gap: space[1], paddingBottom: space[2] },
-});

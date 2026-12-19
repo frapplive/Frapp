@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { formatActedLabel } from "@repo/formatting";
+import { REMINDER_WORDS } from "@repo/validation";
 import type { Activity } from "./activity-rows";
 import { activityKeys } from "./use-activity";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
@@ -113,6 +114,18 @@ export function customReminderProblem(at: Date, now: Date): string | null {
   ) {
     return "Pick a time within the next year.";
   }
+  return null;
+}
+
+/**
+ * The same, as a held Set's hover word: what is wrong, named in a few
+ * words, while the field keeps the sentence. An empty day or time arrives
+ * as an invalid date.
+ */
+export function customReminderWord(at: Date, now: Date): string | null {
+  if (Number.isNaN(at.getTime())) return REMINDER_WORDS.needsBoth;
+  if (at.getTime() <= now.getTime()) return "Time already passed";
+  if (customReminderProblem(at, now)) return "Over a year away";
   return null;
 }
 
