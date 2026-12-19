@@ -433,16 +433,10 @@ export const size = {
    */
   liveDot: 12,
   /**
-   * Who is typing (the typing row): each of its three dots, and the pill
-   * they pulse in, which starts where a message's words start.
+   * Who is typing (the typing row): each of its three dots. The pill they
+   * pulse in is a chip's height.
    */
   typingDot: 5,
-  typingPill: 26,
-  /**
-   * The phone's typing row: the height of its two faces stacked in the
-   * face's column, the second a little lower, and so the row's own.
-   */
-  typingFaces: 32,
   /**
    * The notifications panel under the bell: its width, and the tallest it
    * grows before its list scrolls (R10Bell).
@@ -1356,8 +1350,8 @@ export const gesture = {
  * Who is typing's three dots, pulsing in turn while anyone types (the typing
  * row, under the last message on web and the phone alike; Paul's pick,
  * 2026-12-18). Opacity and a small rise only; under reduced motion the dots
- * hold still at `still`. Their sizes are `size.typingDot` and
- * `size.typingPill`.
+ * hold still at `still`. A dot is `size.typingDot`, in a pill of
+ * `size.chip`.
  */
 export const typingDots = {
   /** One loop of all three dots, in ms. */

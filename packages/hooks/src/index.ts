@@ -232,7 +232,6 @@ export * from "./use-mark-event-roster";
 export * from "./use-meeting-date-reminders";
 export * from "./use-meetings";
 export * from "./use-members";
-export * from "./use-typing-row";
 export * from "./use-mention-picker-sources";
 export * from "./use-message-reminders";
 export * from "./use-minutes-file";
@@ -269,6 +268,7 @@ export * from "./use-study";
 // Asking for more time on a task (#6096).
 export * from "./use-task-extensions";
 export * from "./use-tasks";
+export * from "./use-typing-row";
 export * from "./use-user";
 export * from "./use-warm-settings-pages";
 export * from "./use-welcome-back";

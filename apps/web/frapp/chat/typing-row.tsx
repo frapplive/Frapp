@@ -128,7 +128,7 @@ function TypingDots() {
   return (
     <span
       aria-hidden="true"
-      className="fr:flex fr:h-typing-pill fr:shrink-0 fr:items-center fr:gap-1 fr:rounded-full fr:border fr:border-line fr:bg-raised fr:px-2.5"
+      className="fr:flex fr:h-chip fr:shrink-0 fr:items-center fr:gap-1 fr:rounded-full fr:border fr:border-line fr:bg-raised fr:px-2.5"
     >
       {[0, 1, 2].map((index) => (
         <span

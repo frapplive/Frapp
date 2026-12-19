@@ -152,14 +152,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space[2.5],
-    minHeight: size.typingFaces,
+    minHeight: size.faceMedium,
     paddingHorizontal: size.screenInset,
   },
   lead: { width: size.face, alignItems: "center" },
   // Two faces stacked in the face's column, the second over the first,
   // ringed in the ground so they read apart; it leans a little past the
   // column on both sides so each face can be a full small face.
-  cluster: { width: size.face, height: size.typingFaces },
+  cluster: { width: size.face, height: size.faceMedium },
   back: { position: "absolute", top: 0, left: -space[0.5] },
   front: {
     position: "absolute",
@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space[1],
-    height: size.typingPill,
+    height: size.chip,
     paddingHorizontal: space[2.5],
     borderRadius: radius.full,
     borderWidth: StyleSheet.hairlineWidth,

@@ -298,6 +298,7 @@ const KNOWN_GROUPS = [
   "float",
   "scrollbar",
   "house",
+  "typingDots",
 ];
 /**
  * The `size` keys the page lists as Layout: the window, its panes and the
@@ -539,7 +540,7 @@ function buildMotionGlassWash({ tokens, comments, cssVars, stamp }) {
   const table = (head, rows) => [row(head), row(head.map(() => "---")), ...rows.map(row)].join("\n");
   // A table cell is one line, and a pipe would end it.
   const note = (block, key) => describe(comments, block, key).note.replace(/\|/g, "\\|");
-  const { glass, wash, motion, curve, timing, float, scrollbar, house } = tokens;
+  const { glass, wash, motion, curve, timing, float, scrollbar, house, typingDots } = tokens;
   // A wash blob is a colour at an opacity; a phone blob names one of those by
   // its place, with where it sits.
   const item = (entry) =>
@@ -588,6 +589,15 @@ function buildMotionGlassWash({ tokens, comments, cssVars, stamp }) {
     table(
       ["Token", "Value", "For"],
       Object.entries(timing).map(([key, value]) => [`\`timing.${key}\``, `${value}ms`, note("timing", key)]),
+    ),
+    "",
+    "## Who is typing",
+    "",
+    comments.typingDots.leadBlock,
+    "",
+    table(
+      ["Token", "Value", "For"],
+      Object.entries(typingDots).map(([key, value]) => [`\`typingDots.${key}\``, shown(value), note("typingDots", key)]),
     ),
     "",
     "## Floating layers",
