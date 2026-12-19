@@ -175,7 +175,7 @@ export type ComposerModel = {
    */
   addsPhotos: boolean;
   addsCards: boolean;
-  /** The plus: a menu, the GIF picker itself (a thread's reply), or none. */
+  /** The plus: a menu, the GIF picker itself, or none. */
   plus: "menu" | "gif" | null;
   /** Nothing to send: no words and no files, and nothing carried. */
   empty: boolean;

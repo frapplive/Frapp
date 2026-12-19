@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import {
   CLOSE_POLL_CONFIRM_LABEL,
   CLOSE_POLL_LABEL,
@@ -30,6 +31,7 @@ import {
   moreLabel,
 } from "@repo/validation";
 import { scrollWithin } from "../ui/scroll-within";
+import { Composer } from "./composer";
 import { ThreadPane, type ThreadTools } from "./thread-pane";
 import type { ComposerMentions } from "./mention-list";
 import { resetStagedFilesForTests, useStagedFiles } from "./staged-files";
@@ -1149,6 +1151,95 @@ describe("files and photos in a thread's reply", () => {
       dataTransfer: { types: ["Files"], files: [file] },
     });
     expect(uploads.mint).not.toHaveBeenCalled();
+  });
+
+  it("stages drops on the thread in the thread and drops on the conversation beside it in the channel", async () => {
+    function SideBySide() {
+      const conversation = useRef<HTMLDivElement | null>(null);
+      return (
+        <>
+          <div ref={conversation} data-testid="conversation-beside">
+            <Composer
+              placeholder="Message #brothers"
+              draft=""
+              onDraftChange={vi.fn()}
+              target={null}
+              onCancelTarget={vi.fn()}
+              onSaveEdit={vi.fn()}
+              onTyping={vi.fn()}
+              onSend={vi.fn()}
+              uploadTo="c1"
+              dropZone={conversation}
+            />
+          </div>
+          <ThreadPane
+            channelId="c1"
+            name="Brothers"
+            direct={false}
+            rootId="root-drop-sep"
+            heldRoot={null}
+            tools={tools()}
+            onClose={vi.fn()}
+          />
+        </>
+      );
+    }
+
+    render(<SideBySide />);
+    const conversationEl = screen.getByTestId("conversation-beside");
+    const threadRegion = screen.getByRole("region", {
+      name: SIDE_PANE_WORDS.thread,
+    });
+
+    const threadFile = new File(["t"], "thread-drop.png", {
+      type: "image/png",
+    });
+    fireEvent.drop(threadRegion, {
+      dataTransfer: { types: ["Files"], files: [threadFile] },
+    });
+
+    await waitFor(() =>
+      expect(uploads.mint).toHaveBeenCalledWith({
+        id: "c1",
+        body: expect.objectContaining({
+          filename: "thread-drop.png",
+          for_thread: true,
+        }),
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        within(threadRegion).getByRole("button", { name: COMPOSER_WORDS.send }),
+      ).not.toHaveAttribute("aria-disabled", "true"),
+    );
+    expect(
+      within(conversationEl).getByRole("button", { name: COMPOSER_WORDS.send }),
+    ).toHaveAttribute("aria-disabled", "true");
+
+    const channelFile = new File(["c"], "channel-drop.png", {
+      type: "image/png",
+    });
+    fireEvent.drop(conversationEl, {
+      dataTransfer: { types: ["Files"], files: [channelFile] },
+    });
+
+    await waitFor(() =>
+      expect(uploads.mint).toHaveBeenCalledWith({
+        id: "c1",
+        body: expect.not.objectContaining({ for_thread: true }),
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        within(conversationEl).getByRole("button", {
+          name: COMPOSER_WORDS.send,
+        }),
+      ).not.toHaveAttribute("aria-disabled", "true"),
+    );
+    // Thread staging remains intact after dropping on the conversation beside it.
+    expect(
+      within(threadRegion).getByRole("button", { name: COMPOSER_WORDS.send }),
+    ).not.toHaveAttribute("aria-disabled", "true");
   });
 });
 it("draws who is typing in the thread in Noto, keeping the characters", () => {

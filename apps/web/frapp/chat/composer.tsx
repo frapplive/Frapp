@@ -131,8 +131,8 @@ import { useChannelAskAccess } from "../ask/ask-in-channel";
  * once and wait inside the box over the words until sent, each with its
  * own remove, grey with a ring filling while still on their way
  * (`composer-uploads.tsx`, #8179); Send waits for them. A GIF goes as its own
- * message, a reply when one is staged. Where a GIF is all it can add (a
- * thread's reply), the plus opens the GIF picker itself.
+ * message, a reply when one is staged. Where a GIF is all it can add, the
+ * plus opens the GIF picker itself.
  *
  * Its Poll, Event and Task (#6450 step 3c) open their forms beside the
  * conversation (`create-pane.tsx`). What the plus offers, greys and why is
@@ -1146,8 +1146,8 @@ export function Composer({
   ];
 
   let plus: ReactNode = null;
-  // Where a GIF is all the plus holds (a thread's reply), it opens the
-  // picker itself rather than a menu of one.
+  // Where a GIF is all the plus holds, it opens the picker itself rather
+  // than a menu of one.
   if (model.plus === "menu") {
     plus = (
       <Menu
