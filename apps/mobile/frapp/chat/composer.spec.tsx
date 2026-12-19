@@ -947,7 +947,9 @@ describe("what the plus adds (useComposerAttach)", () => {
     await act(async () =>
       land({
         status: "picked",
-        photos: [{ previewUri: "file:///a.jpg", width: 1, height: 2, asset: {} }],
+        photos: [
+          { previewUri: "file:///a.jpg", width: 1, height: 2, asset: {} },
+        ],
       }),
     );
     expect(seen!.picking).toBe(false);
@@ -2227,19 +2229,13 @@ describe("the phone composer's mic, camera and two rows", () => {
     expect(state.dictation.start).toHaveBeenCalledOnce();
   });
 
-  it("animates the change between one row and two, unless the member asked for less motion", async () => {
+  it("never animates the box's frame, so it stays on its foot over the keyboard", async () => {
+    // An animated frame grows from its top while the box stands on its
+    // foot: the box lifted off the keyboard, or sank under it, until the
+    // animation caught up (Paul, 2026-12-19, with a photo and an @ list).
     await draw();
-    expect(byId("composer-bar")[0]!.props.layout).toMatchObject({
-      animation: "LinearTransition",
-    });
-    act(() => tree!.unmount());
-    motionAsked.reduce = true;
-    try {
-      await draw();
-      expect(byId("composer-bar")[0]!.props.layout).toBeUndefined();
-    } finally {
-      motionAsked.reduce = false;
-    }
+    expect(byId("composer-bar")[0]!.props.layout).toBeUndefined();
+    expect(byId("composer-bar")[0]!.props.entering).toBeUndefined();
   });
 
   it("sets the words a point over a message's and grows to six lines", async () => {

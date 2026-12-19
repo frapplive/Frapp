@@ -79,7 +79,7 @@ import { ScheduledLine } from "@/frapp/chat/scheduled";
 import { DateField, TimeField } from "@/frapp/ui/date-field";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Row } from "@/frapp/ui/row";
-import { screenText } from "@/test/screen-text";
+import { drawnText, screenText } from "@/test/screen-text";
 
 function row(over: Partial<ScheduledMessage>): ScheduledMessage {
   return {
@@ -260,7 +260,11 @@ describe("the scheduled line and its list on the phone", () => {
         (node.type as unknown) === "Pressable",
     );
     await act(async () => role.props.onPress());
-    expect(field().props.value).toBe("dues close friday @Cabinet ");
+    // The picked role is drawn as its chip: the field's words are runs then.
+    expect(drawnText(field())).toBe("dues close friday @Cabinet ");
+    expect(
+      field().findAll((node) => node.props.testID === "composer-chip"),
+    ).not.toHaveLength(0);
     await press(SCHEDULE_COPY.save);
     expect(hooks.update).toHaveBeenCalledWith(
       {

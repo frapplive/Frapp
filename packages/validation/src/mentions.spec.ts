@@ -10,6 +10,7 @@ import {
   mentionLabelFor,
   mentionPickLabel,
   mentionPicksIn,
+  pickedMentionSpans,
   readMentionPicks,
   withMentionPick,
   MAX_MENTION_PICKS,
@@ -1902,5 +1903,43 @@ describe("a composer's role picks (#7614)", () => {
     ];
     expect(rolePicksIn("@Social Chairs meet at 7", picks)).toEqual([picks[0]]);
     expect(rolePicksIn("@Social meet at 7", picks)).toEqual([]);
+  });
+});
+
+describe("pickedMentionSpans", () => {
+  const people: MentionPick[] = [
+    { user_id: "u-evan", label: "Evan Kouzoukas" },
+  ];
+  const roles = [{ kind: "role" as const, id: "r-cabinet", label: "Cabinet" }];
+
+  it("places each picked @ the draft still writes whole", () => {
+    expect(
+      pickedMentionSpans(
+        "@Evan Kouzoukas and @Cabinet, see you",
+        people,
+        roles,
+      ),
+    ).toEqual([
+      {
+        start: 0,
+        end: 15,
+        token: "Evan Kouzoukas",
+        pick: "person",
+        id: "u-evan",
+      },
+      { start: 20, end: 28, token: "Cabinet", pick: "role", id: "r-cabinet" },
+    ]);
+  });
+
+  it("leaves a typed @ that was never picked, or a pick cut short, as words", () => {
+    expect(pickedMentionSpans("@Evan Kouzouk hi @Sam", people, roles)).toEqual(
+      [],
+    );
+    expect(pickedMentionSpans("@evan kouzoukas", people, roles)).toEqual([]);
+    expect(pickedMentionSpans("@Cabinets", people, roles)).toEqual([]);
+  });
+
+  it("draws nothing with no picks", () => {
+    expect(pickedMentionSpans("@Evan Kouzoukas", [], [])).toEqual([]);
   });
 });

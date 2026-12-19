@@ -14,6 +14,7 @@ import {
   draftWithTaskPick,
   mentionPickerRows,
   mentionPicksIn,
+  pickedMentionSpans,
   NO_DRAFT_PICKS,
   recordPickLabel,
   rolePickFor,
@@ -301,6 +302,16 @@ export function useMentionList({
     pick,
     /** The picks `content` still writes, for its send (`mentionPicksIn`). */
     picksFor: (content: string) => mentionPicksIn(content, keeper.picks.people),
+    /**
+     * Where each pick `content` still writes stands, so the field draws it as
+     * the chip the message will (`pickedMentionSpans`).
+     */
+    chipsIn: (content: string) =>
+      pickedMentionSpans(
+        content,
+        keeper.picks.people,
+        keeper.picks.roles ?? [],
+      ),
     /** The role picks `content` still writes, for its send (`rolePicksIn`). */
     rolePicksFor: (content: string) =>
       rolePicksIn(content, keeper.picks.roles ?? []),

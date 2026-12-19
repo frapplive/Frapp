@@ -7,7 +7,6 @@ import {
   TextInput,
   View,
 } from "react-native";
-import Animated, { LinearTransition } from "react-native-reanimated";
 import { composerModel } from "@repo/chat-core/composer-model";
 import {
   composerTargetKey,
@@ -55,7 +54,6 @@ import {
 import {
   color,
   composerAnatomy as anatomy,
-  motion,
   opacity,
   radius,
   replyAnatomy,
@@ -79,7 +77,6 @@ import { SendButton } from "../ui/send-button";
 import type { SymbolName } from "../ui/symbol";
 import { Face } from "../ui/face";
 import { toast } from "../ui/toast";
-import { useUi } from "../ui/provider";
 import { type Box, openBeside } from "../ui/beside";
 import { WhenMenu, type WhenStep } from "../ui/when-menu";
 import { SEND_LATER_TIMES } from "./when-times";
@@ -101,6 +98,7 @@ import {
 } from "../ui/dictation";
 import { GifPicker } from "./gif-picker";
 import { MentionList } from "./mention-list";
+import { useFieldChips } from "./field-chips";
 import { ComposerUploads } from "./composer-uploads";
 import { WaitingCard } from "./composer-card";
 import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
@@ -513,7 +511,8 @@ export function Composer({
   // The field goes while dictation listens or tidies, and an unmounted
   // field says no blur: it comes back let go.
   if (dictating && focused) setFocused(false);
-  const { reduceMotion } = useUi();
+  // The picks the words still write, drawn as the chips the message will.
+  const fieldWords = useFieldChips(text, list.chipsIn(text), mentions);
   // Said over the box once Send was pressed without it, until it is met.
   const [needsSaid, setNeedsSaid] = useState(false);
   if (!needs && needsSaid) setNeedsSaid(false);
@@ -991,7 +990,7 @@ export function Composer({
         <TextInput
           ref={field}
           testID="composer-field"
-          value={text}
+          {...fieldWords}
           {...list.fieldProps}
           onChangeText={(body) => {
             list.fieldProps.onChangeText(body);
@@ -1327,22 +1326,12 @@ export function Composer({
       </Text>
     ),
     box: (
-      <View key="box" testID="composer-box" style={styles.lines}>
-        {list.open && !dictating ? (
-          <MentionList
-            rows={list.rows}
-            mentions={mentions}
-            onPick={list.pick}
-          />
-        ) : null}
-        <Animated.View
-          // The field never moves between one row and two: only what is
-          // around it comes and goes, so it keeps its focus (#7627).
-          layout={
-            reduceMotion
-              ? undefined
-              : LinearTransition.duration(motion.standard.duration)
-          }
+      <View key="box" testID="composer-box">
+        {/* A plain view: an animated frame would grow from its top while
+            the box stands on its foot, lifting the box off the keyboard, or
+            sinking it under, until the animation caught up (Paul,
+            2026-12-19). */}
+        <View
           style={[
             styles.bar,
             (hasPlus || model.shape === "stacked" || dictating) &&
@@ -1355,7 +1344,7 @@ export function Composer({
               shape's corner clips its blur. */}
           <Glass style={styles.glass} />
           {drawBox()}
-        </Animated.View>
+        </View>
       </View>
     ),
   };
@@ -1370,14 +1359,33 @@ export function Composer({
       style={styles.wrap}
       testID="composer"
     >
-      {over.length > 0 ? (
-        // What is read over the box sits on a solid card, since the
-        // messages pass under the composer (the glass rule, #6445).
-        <View style={[menuParts.surface, styles.over]} testID="composer-over">
-          {over.map((part) => parts[part])}
-        </View>
-      ) : null}
-      {parts.box}
+      <View pointerEvents="box-none" style={styles.stack}>
+        {/* The @ and + list floats over the box and what is read over it,
+            out of their flow (spec/ui/design-system/frapp-ui.md, a list a
+            field opens): its rows coming and going never move the box, and
+            never move the messages, which keep the room the box leaves. */}
+        {list.open && !dictating ? (
+          <View
+            pointerEvents="box-none"
+            style={styles.listOver}
+            testID="composer-list-over"
+          >
+            <MentionList
+              rows={list.rows}
+              mentions={mentions}
+              onPick={list.pick}
+            />
+          </View>
+        ) : null}
+        {over.length > 0 ? (
+          // What is read over the box sits on a solid card, since the
+          // messages pass under the composer (the glass rule, #6445).
+          <View style={[menuParts.surface, styles.over]} testID="composer-over">
+            {over.map((part) => parts[part])}
+          </View>
+        ) : null}
+        {parts.box}
+      </View>
       <Menu
         at={plusAt}
         entries={entries}
@@ -1435,9 +1443,15 @@ const styles = StyleSheet.create({
   wrap: {
     paddingHorizontal: size.screenInset,
     paddingTop: anatomy.above,
-    gap: anatomy.lines,
   },
-  lines: { gap: anatomy.lines },
+  stack: { gap: anatomy.lines },
+  // Its foot on the top of what it floats over, at its width.
+  listOver: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: "100%",
+  },
   error: { ...text("small"), color: color.bad },
   retry: { ...text("small", "semibold"), color: color.text },
   hold: { ...text("small"), color: color.textMuted },

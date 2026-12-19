@@ -676,6 +676,45 @@ export function rolePicksIn(
   }));
 }
 
+/** Where a picked `@` stands in a draft, and what it picked. */
+export interface PickedMentionSpan extends MentionSpan {
+  /** A person (`MentionPick`) or a role, tier or group (`MentionRolePick`). */
+  pick: "person" | "role";
+  /** The person's `users.id`, or the role's, tier's or group's id. */
+  id: string;
+}
+
+/**
+ * Each `@` in `content` that writes one of the draft's picks whole, with its
+ * place, so a field can draw it as the chip the sent message will draw. Read
+ * the way {@link mentionPicksIn} and {@link rolePicksIn} read the draft for
+ * its send: a pick whose words were changed or cut is no longer a chip, and
+ * a typed `@` that was never picked stays words. A label a person and a role
+ * share is the person's, as a send keeps both and the message chips it once.
+ */
+export function pickedMentionSpans(
+  content: string,
+  people: readonly MentionPick[],
+  roles: readonly MentionRolePick[],
+): PickedMentionSpan[] {
+  if (people.length === 0 && roles.length === 0) return [];
+  const byLabel = new Map<string, { pick: "person" | "role"; id: string }>();
+  for (const role of roles) {
+    byLabel.set(role.label, { pick: "role", id: role.id });
+  }
+  for (const person of people) {
+    byLabel.set(person.label, { pick: "person", id: person.user_id });
+  }
+  const names = [...byLabel.keys()]
+    .map(spacedPickLabel)
+    .filter((name): name is string => name !== null)
+    .sort((a, b) => b.length - a.length);
+  return findMentionSpans(content, {
+    names,
+    accept: (token) => byLabel.has(token),
+  }).map((span) => ({ ...span, ...byLabel.get(span.token)! }));
+}
+
 /** A message's resolve: who it pings, and the sets it reached by name. */
 export interface MentionTargets {
   /** Every `users.id` mentioned, exactly as {@link resolveMentions} returns. */
