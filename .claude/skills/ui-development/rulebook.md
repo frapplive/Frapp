@@ -245,9 +245,9 @@ These cause most of the iterations, so they come first.
   has the round glass X there, never Done: a pick saves as it is tapped. A form has a quiet Cancel
   in the chapter's colour in the same place, never before the title and never an outlined button,
   and commits with one centred pill at its foot. A form that already words its way out ("Not now",
-  "Keep it open") has no Cancel. The grabber closes every sheet for assistive technology and takes
-  no tap from a finger; a tap outside, a drag down, escape or Back closes it too, asking "Discard
-  your changes?" first on a changed form.
+  "Keep it open"), or a step inside one with its own way back, has no Cancel. The grabber closes
+  every sheet for assistive technology and takes no tap from a finger; a tap outside, a drag down,
+  escape or Back closes it too, asking "Discard your changes?" first on a changed form.
 - **A floating layer takes its look from the overlay kit** (`lift` in `tokens.ts`): one step lighter
   than what it sits on, with the light along its top edge. Never paint a fill, edge or shadow on
   something that floats by hand.

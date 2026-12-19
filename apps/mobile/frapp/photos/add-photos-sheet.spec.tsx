@@ -69,6 +69,7 @@ vi.mock("@/lib/camera-settings", () => ({
 import { ALBUM_ADD_MAX, PHOTOS_COPY } from "@repo/validation";
 import { AddPhotosSheet } from "@/frapp/photos/add-photos-sheet";
 import { FrappUi } from "@/frapp/ui/provider";
+import { Sheet } from "@/frapp/ui/sheet";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 
@@ -148,7 +149,10 @@ describe("Add photos on the phone", () => {
     await press(PHOTOS_COPY.upload);
     expect(h.pick).toHaveBeenCalledWith(ALBUM_ADD_MAX);
     await press(PHOTOS_COPY.takePhoto);
+    expect(tree!.root.findByType(Sheet).props.cancel).toBe(true);
     await press(new RegExp(`^${PHOTOS_COPY.fromChannel}`));
+    // Choosing the channel is a step with its own Back, so no Cancel.
+    expect(tree!.root.findByType(Sheet).props.cancel).toBe(false);
     // The channels, in name order.
     expect(text().indexOf("#general")).toBeLessThan(text().indexOf("#rush"));
     await press("#general");

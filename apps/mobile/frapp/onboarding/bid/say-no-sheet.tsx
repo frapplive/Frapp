@@ -16,9 +16,10 @@ import { Sheet } from "../../ui/sheet";
  * no to a bid is a fair answer but not one to nudge toward, and Keep it open
  * is the easy way out (the board's note: "Kind and quiet: no red button").
  * The join flow's stacked wide buttons are the one place they are allowed
- * (principle 12). Keep it open, a tap outside or a drag down closes the
- * sheet and changes nothing, asking first once a note is typed; the note
- * goes with the close.
+ * (principle 12). Keep it open closes the sheet and changes nothing, and a
+ * typed note goes with it: the member just said they aren't sending it. A
+ * tap outside or a drag down, which can be a slip, asks first once a note
+ * is typed.
  */
 export function SayNoSheet({
   open,

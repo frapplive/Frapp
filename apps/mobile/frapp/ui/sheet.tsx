@@ -126,6 +126,9 @@ type SheetProps = {
    * Pass false on a form that words its own way out beside its commit
    * ("Not now", "Keep it open"): a Cancel as well would be a second way of
    * saying no, and where the first one saves an answer, a different one.
+   * And on a step inside a form that has its own way back (the invite's
+   * role list): Cancel there would read as leaving the step, and closes
+   * the whole sheet.
    */
   cancel?: boolean;
   /**
