@@ -355,4 +355,20 @@ describe('ChatMuteService', () => {
     ).resolves.toEqual([{ channel_id: CHANNEL_ID, reason: null }]);
     await expect(service.mine(CHAPTER_ID, 'nobody')).resolves.toEqual([]);
   });
+
+  it('serves no mutes to a `*` holder, who posts through one', async () => {
+    // A mute left from before they held `*` (a transfer of the presidency).
+    mutes = [
+      {
+        id: 'mute-old',
+        channel_id: CHANNEL_ID,
+        member_id: MEMBER.president,
+        chapter_id: CHAPTER_ID,
+        reason: null,
+        muted_by: MEMBER.vicePresident,
+        created_at: '2026-11-30T00:00:00.000Z',
+      },
+    ];
+    await expect(service.mine(CHAPTER_ID, USER.president)).resolves.toEqual([]);
+  });
 });

@@ -182,9 +182,12 @@ function Thread({
   }, [actionError, clearActionError]);
 
   // Timed out or muted in the channel (#8299): the box takes the composer's
-  // place, and replying and reacting go with it, as in the channel.
-  const held = useComposerHold(channel);
-  const canReply = !held && channelAllowsThreadReplies(channel);
+  // place, and replying and reacting go with it, as in the channel. A thread
+  // closed to replies anyway keeps its own line, as on web.
+  const hold = useComposerHold(channel);
+  const repliesOpen = channelAllowsThreadReplies(channel);
+  const held = repliesOpen ? hold : null;
+  const canReply = repliesOpen && !held;
   const { isOffline } = useConnection();
 
   // No member yet (the viewer still resolving): nothing is kept.
@@ -299,7 +302,7 @@ function Thread({
   // read-only channel's thread can still take replies under.
   const channelCanPost = isAuditLog
     ? false
-    : !held && (channel.can_post ?? !channel.is_read_only);
+    : !hold && (channel.can_post ?? !channel.is_read_only);
   const canPostFor = useCallback(
     (message: ChatMessage) =>
       message.id === rootId ? channelCanPost : canReply,

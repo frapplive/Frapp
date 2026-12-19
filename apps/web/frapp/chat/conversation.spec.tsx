@@ -2216,6 +2216,20 @@ describe("the composer's photos and GIFs (#6450 step 3b)", () => {
     expect(kit.canReact).toBe(false);
   });
 
+  it("keeps a read-only channel's own line for a member who is also timed out", () => {
+    page.hold = {
+      kind: "timeout",
+      title: "Timed out",
+      detail: "42 minutes left",
+      label: "Timed out, 42 minutes left",
+      endsAt: Date.now() + 42 * 60_000,
+    };
+    render(<Conversation channel={{ ...CHANNEL, is_read_only: true }} />);
+    expect(page.composer).toBeNull();
+    // The box would promise a composer when the time is up (as the phone).
+    expect(page.heldBox).toBeNull();
+  });
+
   it("sends a GIF as its own message", () => {
     render(<Conversation channel={CHANNEL} />);
     act(() => (page.composer!.onSendGif as (gif: unknown) => void)(gif));

@@ -10,6 +10,7 @@ import { chatMuteApplies, chatTimeoutApplies } from "@repo/validation";
 import { CHAT_MUTE_COPY, muteIn, type ChatMuteEntry } from "./chat-mute";
 import {
   CHAT_TIMEOUT_COPY,
+  runningTimeoutLine,
   timeLeftWords,
   type ChatTimeoutState,
 } from "./chat-timeout";
@@ -56,7 +57,7 @@ export function composerHold({
       kind: "timeout",
       title,
       detail: rest,
-      label: `${title}, ${rest.toLowerCase()}`,
+      label: runningTimeoutLine(timeout.until, now) ?? title,
       endsAt: Date.parse(timeout.until),
     };
   }

@@ -347,23 +347,25 @@ export function Conversation({
   const takesAnswers = channelTakesCardAnswers(channel);
   // Timed out or muted here (#8299): the composer gives way to a box that
   // says so, and posting, replying and reacting go with it, as the server
-  // refuses them. A DM is never held.
-  const held = useComposerHold(channel);
-  const canPost = isAuditLog
-    ? false
-    : !held && (channel.can_post ?? !channel.is_read_only);
+  // refuses them. A DM is never held. A channel closed to the member anyway
+  // (read-only for their role, the audit log) keeps its own line, as on the
+  // phone: the box would promise a composer when the time is up.
+  const openToRole = !isAuditLog && (channel.can_post ?? !channel.is_read_only);
+  const hold = useComposerHold(channel);
+  const held = openToRole ? hold : null;
+  const canPost = openToRole && !held;
   const canReply = channelAllowsReplies({
     can_post: canPost,
     is_read_only: channel.is_read_only,
   });
   const threads = channelAllowsThreads(channel);
-  const canReplyInThread =
-    !held &&
-    channelAllowsThreadReplies({
-      can_post: channel.can_post,
-      is_read_only: channel.is_read_only,
-      is_audit_log: isAuditLog,
-    });
+  const threadRepliesOpen = channelAllowsThreadReplies({
+    can_post: channel.can_post,
+    is_read_only: channel.is_read_only,
+    is_audit_log: isAuditLog,
+  });
+  const threadHeld = threadRepliesOpen ? hold : null;
+  const canReplyInThread = threadRepliesOpen && !threadHeld;
 
   // The pane beside: a thread the address names, else the one asked for
   // from the header (Search, Pinned, the channel's details), else Members
@@ -1298,7 +1300,7 @@ export function Conversation({
       canManage,
       canReply: canReplyInThread,
       canPost,
-      held,
+      held: threadHeld,
       isAuditLog,
       react,
       unreact,
@@ -1338,7 +1340,7 @@ export function Conversation({
       canManage,
       canReplyInThread,
       canPost,
-      held,
+      threadHeld,
       isAuditLog,
       react,
       unreact,

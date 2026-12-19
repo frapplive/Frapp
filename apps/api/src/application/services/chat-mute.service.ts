@@ -96,7 +96,13 @@ export class ChatMuteService {
     );
     if (!member) return [];
     try {
-      return entriesOf(await this.muteRepo.listForMember(chapterId, member.id));
+      const mutes = await this.muteRepo.listForMember(chapterId, member.id);
+      if (mutes.length === 0) return [];
+      // A `*` holder posts through a mute (`ChannelAccessService`): one left
+      // from before they held it (a transfer of the presidency) doesn't
+      // hold, so the composer must not stand in for it either (#8299).
+      const { reach } = await this.rbac.getRankContext(chapterId, userId);
+      return reach.wildcard ? [] : entriesOf(mutes);
     } catch (error) {
       // Served beside the member's timeout (`GET /v1/chat/timeout`), which
       // must not fail with it: the server still refuses a muted write, and
