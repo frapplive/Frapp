@@ -730,9 +730,11 @@ Known limits until Stage 1:
   Nothing stays on today's chat any more (#6450): `/chat?new=1` and the chapter wizard's
   return (`setup`) go where the paragraph above says. The
   new shell's bell opens the bare page a thing lives on for the same reason, except a chat notice,
-  which since that slice opens its conversation at the message it is about, and a minutes notice
-  that names its event, which since 3B12 (#7290) opens that event's page (`/events?event=<id>`), where
-  the posted minutes are. Since 3D7 (#7439), on both apps (`notificationTarget` in
+  which since that slice opens its conversation at the message it is about, and event, task,
+  open-task posting and minutes notices, which open their own page (`/events?event=<id>`,
+  `/events?task=<id>`, `/events?view=tasks&whose=chapter&posting=<id>`).
+  Changed in #8378 by google-labs-stitch[bot], 2026-12-19.
+  Since 3D7 (#7439), on both apps (`notificationTarget` in
   `@repo/hooks`), a new member's notice opens their card over the Directory when the roster holds them (the
   Directory for one who only asked to join, or where the roster isn't read, as in the desktop
   app's system notices), and a points or service hours notice opens your Profile on Points or

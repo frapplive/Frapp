@@ -234,6 +234,7 @@ export const NOTIFICATIONS_WORDS = {
   nothingYetLine: "Mentions, approvals and reminders show up here",
   failed: "Your notifications didn't load",
   loading: "Loading your notifications",
+  markAllReadFailed: "Couldn't mark all read.",
 } as const;
 
 /** "Notifications, 3 unread", for the bell's own name. */
