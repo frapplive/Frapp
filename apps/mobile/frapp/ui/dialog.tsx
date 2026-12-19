@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
     paddingBottom: space[5],
     borderRadius: radius.pane,
     borderWidth: 1,
-    ...lifted("onDim", "dialog"),
+    ...lifted("onDim"),
   },
   title: { ...text("heading"), color: color.text },
   line: { ...text("label"), color: color.textMuted, marginTop: space[1] },

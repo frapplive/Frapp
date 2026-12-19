@@ -9,19 +9,10 @@ import {
   useState,
 } from "react";
 import { BackHandler, Platform, Pressable, StyleSheet, View } from "react-native";
-import Animated, {
-  Easing,
-  FadeIn,
-  FadeOut,
-  ReduceMotion,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from "react-native-reanimated";
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { BlurView } from "expo-blur";
 import { CONTROL_WORDS } from "@repo/validation";
-import { color, curve, glass, motion } from "../theme";
-import { useUi } from "./provider";
+import { color, glass, motion } from "../theme";
 
 /**
  * Where the new Frapp draws what floats over a screen: a sheet, a menu, a
@@ -37,15 +28,16 @@ import { useUi } from "./provider";
  * colour, the accessibility settings), not the context of the screen that
  * opened it.
  */
-type Entry = { node: ReactNode; passive: boolean; dim?: () => void };
+type Entry = {
+  node: ReactNode;
+  passive: boolean;
+  dim?: () => void;
+  /** The dim under it stays sharp (`Layer`'s `sharp`). */
+  sharp: boolean;
+};
 
 type Layers = {
-  put: (
-    id: string,
-    node: ReactNode,
-    passive: boolean,
-    dim?: () => void,
-  ) => void;
+  put: (id: string, entry: Entry) => void;
   drop: (id: string) => void;
 };
 
@@ -64,9 +56,12 @@ const LayerContext = createContext<Layers | null>(null);
 export function LayerHost({
   children,
   over,
+  plainDim = false,
 }: {
   children: ReactNode;
   over?: ReactNode;
+  /** Draw the dim without blur: the member asked for less transparency. */
+  plainDim?: boolean;
 }) {
   // Insertion order is drawing order: the layer opened last is on top.
   const [layers, setLayers] = useState<ReadonlyMap<string, Entry>>(
@@ -74,10 +69,10 @@ export function LayerHost({
   );
   const api = useMemo<Layers>(
     () => ({
-      put: (id, node, passive, dim) =>
+      put: (id, entry) =>
         setLayers((before) => {
           const next = new Map(before);
-          next.set(id, { node, passive, dim });
+          next.set(id, entry);
           return next;
         }),
       drop: (id) =>
@@ -103,6 +98,7 @@ export function LayerHost({
     if (entry.dim) dimmed = index;
   });
   const dim = dimmed === -1 ? undefined : entries[dimmed]![1].dim;
+  const sharp = plainDim || (dimmed !== -1 && entries[dimmed]![1].sharp);
   return (
     <LayerContext value={api}>
       <View style={styles.fill}>
@@ -137,7 +133,10 @@ export function LayerHost({
           );
           // The dim goes under its layer, and from a screen reader with it.
           return index === dimmed && dim
-            ? [<Dim key="dim" onPress={dim} hidden={under} />, layer]
+            ? [
+                <Dim key="dim" onPress={dim} hidden={under} sharp={sharp} />,
+                layer,
+              ]
             : [layer];
         })}
         {over ? (
@@ -160,18 +159,20 @@ export function LayerHost({
  * since #6446), so what floats over it reads as lifted off it (Paul,
  * 2026-12-18). Android draws blur only into a target it is handed
  * (`ui/glass.tsx`), and the host has none, so its dim stays plain; so does
- * anyone's with Reduce Transparency on.
+ * anyone's with Reduce Transparency on, and the dim under a layer that
+ * keeps what is above it readable (`sharp`).
  */
 function Dim({
   onPress,
   hidden = false,
+  sharp = false,
 }: {
   onPress: () => void;
   /** Under a layer that takes the screen (a menu over a sheet). */
   hidden?: boolean;
+  sharp?: boolean;
 }) {
-  const { reduceTransparency } = useUi();
-  const blurs = Platform.OS === "ios" && !reduceTransparency;
+  const blurs = Platform.OS === "ios" && !sharp;
   return (
     <Animated.View
       style={styles.dim}
@@ -212,24 +213,28 @@ function Dim({
  *
  * `onOutside` asks for the host's dim under the layer (a sheet, a dialog),
  * and is what a tap on it does. The host draws one dim, under the top layer
- * that asks, so a layer never draws its own.
+ * that asks, so a layer never draws its own. `sharp` keeps that dim from
+ * blurring, for a layer whose point is what stays readable above it (a
+ * message's press-and-hold sheet, which keeps the message in view).
  */
 export function Layer({
   children,
   onBack,
   onOutside,
   passive = false,
+  sharp = false,
 }: {
   children: ReactNode;
   onBack?: () => void;
   onOutside?: () => void;
   passive?: boolean;
+  sharp?: boolean;
 }) {
   const host = useContext(LayerContext);
   const id = useId();
   useEffect(() => {
-    host?.put(id, children, passive, onOutside);
-  }, [host, id, children, passive, onOutside]);
+    host?.put(id, { node: children, passive, dim: onOutside, sharp });
+  }, [host, id, children, passive, onOutside, sharp]);
   useEffect(() => () => host?.drop(id), [host, id]);
   // One subscription for the layer's life, reading the latest `onBack`.
   // Android calls the handler registered last first, so the layer opened
@@ -254,7 +259,7 @@ export function Layer({
   // No host (a component drawn outside the provider, as a spec may): in place.
   return host ? null : (
     <>
-      {onOutside ? <Dim onPress={onOutside} /> : null}
+      {onOutside ? <Dim onPress={onOutside} sharp={sharp} /> : null}
       {children}
     </>
   );
@@ -272,45 +277,3 @@ const styles = StyleSheet.create({
   },
   scrim: { backgroundColor: color.scrim },
 });
-
-/** How far under its size a menu or a bubble starts before it grows. */
-const GROW_FROM = 0.92;
-
-/**
- * How a menu or a bubble opens: once it is `ready` (placed, measured) it
- * grows out of the control it came from, with a small settle past its size
- * (`curve.pop`), fading in as it does. Its view sets `transformOrigin` to
- * the corner nearest the control. Reduce Motion fades it in place instead
- * (Paul, 2026-12-18).
- */
-export function useGrow(ready: boolean) {
-  const { reduceMotion } = useUi();
-  const shown = useSharedValue(0);
-  useEffect(() => {
-    // Closed, or not placed yet: small and clear, ready to grow next time.
-    if (!ready) {
-      shown.set(0);
-      return;
-    }
-    shown.set(
-      withTiming(1, {
-        duration: reduceMotion
-          ? motion.micro.duration
-          : motion.standard.duration,
-        easing: reduceMotion ? undefined : Easing.bezier(...curve.pop),
-        reduceMotion: ReduceMotion.Never,
-      }),
-    );
-  }, [ready, reduceMotion, shown]);
-  return useAnimatedStyle(() => {
-    const grown = shown.get();
-    // The curve passes 1 on its way to rest; the fade never does.
-    const opacity = Math.min(1, grown * 2);
-    return reduceMotion
-      ? { opacity }
-      : {
-          opacity,
-          transform: [{ scale: GROW_FROM + (1 - GROW_FROM) * grown }],
-        };
-  });
-}

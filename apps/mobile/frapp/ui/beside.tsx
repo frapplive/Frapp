@@ -14,7 +14,8 @@ import Animated, { FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CONTROL_WORDS } from "@repo/validation";
 import { lifted, motion, radius, size, space } from "../theme";
-import { Layer, useGrow } from "./layer";
+import { useGrow } from "./grow";
+import { Layer } from "./layer";
 
 /** A box on the screen, in window coordinates. */
 export type Box = { x: number; y: number; width: number; height: number };
@@ -191,7 +192,7 @@ const styles = StyleSheet.create({
     padding: space[1.5],
     borderRadius: radius.pane,
     borderWidth: 1,
-    ...lifted("onPage", "float"),
+    ...lifted("onPage"),
   },
   measuring: { opacity: 0 },
 });

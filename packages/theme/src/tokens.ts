@@ -1114,30 +1114,20 @@ export type Shadow = {
   y: number;
   blur: number;
   color: string;
-  /**
-   * A layer that lifts off what is under it also catches light along its
-   * top edge: a 1px line drawn inside it, in this colour (Paul, 2026-12-17:
-   * the Send in chat sheet's "surface color and pop"). Pane shadows have
-   * none.
-   */
-  shine?: string;
 };
-
-/** The light along a lifted layer's top edge. */
-const shine = "rgba(255, 255, 255, 0.09)";
 
 export const shadow = {
   /** A small bar over content: the actions over a hovered message. */
   bar: { y: 8, blur: 24, color: "rgba(0, 0, 0, 0.45)" },
   /** A menu, a popover, a bubble beside its control, a toast. */
-  float: { y: 18, blur: 50, color: "rgba(0, 0, 0, 0.55)", shine },
+  float: { y: 18, blur: 50, color: "rgba(0, 0, 0, 0.55)" },
   /** A dialog. */
-  dialog: { y: 30, blur: 90, color: "rgba(0, 0, 0, 0.6)", shine },
+  dialog: { y: 30, blur: 90, color: "rgba(0, 0, 0, 0.6)" },
   /**
    * A phone sheet: it rises from the bottom, so its shadow falls upward,
    * over the dim.
    */
-  sheet: { y: -16, blur: 44, color: "rgba(0, 0, 0, 0.5)", shine },
+  sheet: { y: -16, blur: 44, color: "rgba(0, 0, 0, 0.5)" },
   /** A card waiting in the composer's box, lifted off it (#8187). */
   cardWaiting: { y: 14, blur: 34, color: "rgba(0, 0, 0, 0.55)" },
   /**
@@ -1158,16 +1148,27 @@ export type ShadowToken = keyof typeof shadow;
  * - `onPage`: a menu, a popover, a bubble beside its control, a toast, over
  *   the live page.
  *
- * Each is a fill and an edge; the layer's shadow (with its `shine`) does the
- * rest. Only the overlay kit reads these, so a screen never paints a
- * floating thing by hand, and a change here is one line for both apps.
+ * Each is a fill, an edge and the shadow it casts (a phone sheet casts its
+ * own, `sheet`, upward). A lifted layer also catches light along its top
+ * edge: `liftShine`, a 1px line inside it (Paul, 2026-12-17: the Send in
+ * chat sheet's "surface color and pop"). Every floating layer reads these
+ * (the overlay kit, and web's Find and a file's toolbar, which float on
+ * their own), so nothing that floats is painted by hand, and a change here
+ * is one line for both apps. A shadow alone (a held row, a colour thumb) gets
+ * no shine.
  */
 export const lift = {
-  onDim: { fill: color.raised, edge: color.lineStrong },
-  onPage: { fill: color.float, edge: color.lineStrong },
-} as const satisfies Record<string, { fill: string; edge: string }>;
+  onDim: { fill: color.raised, edge: color.lineStrong, shadow: "dialog" },
+  onPage: { fill: color.float, edge: color.lineStrong, shadow: "float" },
+} as const satisfies Record<
+  string,
+  { fill: string; edge: string; shadow: ShadowToken }
+>;
 
 export type LiftLevel = keyof typeof lift;
+
+/** The light along a lifted layer's top edge. */
+export const liftShine = "rgba(255, 255, 255, 0.09)";
 
 /** Stacking order, bottom to top. */
 export const layer = {
@@ -1486,7 +1487,6 @@ export const tokens = {
   fontWeight,
   type,
   shadow,
-  lift,
   layer,
   opacity,
   motion,

@@ -287,6 +287,25 @@ describe("Sheet's slots", () => {
     expect(lower).not.toHaveBeenCalled();
   });
 
+  it("blurs the screen under its dim on an iPhone, but not under a short sheet, which keeps what was pressed readable", async () => {
+    const blurs = () =>
+      tree!.root.findAll((node) => node.props.testID === "layer-dim-blur");
+    await draw(
+      <Sheet open onClose={vi.fn()} title="Sort by">
+        <Text>Newest</Text>
+      </Sheet>,
+    );
+    expect(blurs()).toHaveLength(1);
+    act(() => tree!.unmount());
+    await draw(
+      <Sheet open onClose={vi.fn()} label="Message" height="short">
+        <Text>Reply</Text>
+      </Sheet>,
+    );
+    expect(dims()).toHaveLength(1);
+    expect(blurs()).toHaveLength(0);
+  });
+
   it("holds a form's commit at its foot, with no Done and no Cancel", async () => {
     const send = vi.fn();
     await draw(

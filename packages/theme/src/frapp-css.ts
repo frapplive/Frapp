@@ -12,6 +12,7 @@ import {
   glass,
   layer,
   lift,
+  liftShine,
   monoFontFamily,
   motion,
   opacity,
@@ -66,10 +67,9 @@ export function accentRuntimeVar(role: string): string {
   return `--accent-${tokenName(role)}`;
 }
 
-/** A shadow as CSS: its light along the top edge first, if it has one. */
+/** A shadow as CSS. */
 function shadowCss(value: Shadow): string {
-  const cast = `0 ${px(value.y)} ${px(value.blur)} ${value.color}`;
-  return value.shine ? `inset 0 1px 0 ${value.shine}, ${cast}` : cast;
+  return `0 ${px(value.y)} ${px(value.blur)} ${value.color}`;
 }
 
 type Line = readonly [name: string, value: string];
@@ -258,6 +258,16 @@ export function frappThemeVars(): readonly (readonly [
             `--shadow-${tokenName(key)}`,
             shadowCss(value),
           ] as const,
+      ).concat(
+        // A lifted layer's shadow: its light along the top edge, then the
+        // shadow its level casts.
+        Object.entries(lift).map(
+          ([key, level]) =>
+            [
+              `--shadow-lift-${tokenName(key)}`,
+              `inset 0 1px 0 ${liftShine}, ${shadowCss(shadow[level.shadow])}`,
+            ] as const,
+        ),
       ),
     ],
     [

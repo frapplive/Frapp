@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
     paddingRight: space[4],
     borderRadius: radius.group,
     borderWidth: 1,
-    ...lifted("onPage", "float"),
+    ...lifted("onPage"),
   },
   // The Dismiss is a round control with its own room around its symbol.
   dismissable: { paddingRight: space[2] },

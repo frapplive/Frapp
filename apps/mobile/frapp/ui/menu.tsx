@@ -19,7 +19,8 @@ import { pressHaptic } from "@/lib/haptics";
 import { color, lifted, motion, radius, scrollbar, size, space, text } from "../theme";
 import { IconButton } from "./button";
 import type { ControlSize } from "./control-size";
-import { Layer, useGrow } from "./layer";
+import { useGrow } from "./grow";
+import { Layer } from "./layer";
 import { Sheet } from "./sheet";
 import { Symbol, type SymbolName } from "./symbol";
 
@@ -212,7 +213,9 @@ export function Menu({
   const origin = {
     transformOrigin: [
       Math.min(Math.max(at.x - place.left, 0), box.width),
-      side === "above" ? box.height : 0,
+      // Where it landed, not where it was asked to: a menu pushed up off
+      // the screen's foot grows from its bottom edge, at the finger.
+      place.top < at.y ? box.height : 0,
       0,
     ],
   };
@@ -498,7 +501,7 @@ const styles = StyleSheet.create({
     padding: space[1.5],
     borderRadius: radius.pane,
     borderWidth: 1,
-    ...lifted("onPage", "float"),
+    ...lifted("onPage"),
   },
   menu: {
     position: "absolute",

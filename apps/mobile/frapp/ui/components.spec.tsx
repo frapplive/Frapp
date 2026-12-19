@@ -67,7 +67,6 @@ import { StatusSymbol } from "@/frapp/ui/status-symbol";
 import { Switch } from "@/frapp/ui/switch";
 import { dismissToast, toast, Toaster } from "@/frapp/ui/toast";
 import { DraftRestored } from "@/frapp/ui/unsaved-guard";
-import { PHONE_WORDS } from "@/frapp/ui/words";
 import { drawnSymbol, drawnSymbols } from "@/test/symbols";
 
 /**
@@ -771,7 +770,7 @@ describe("a picker", () => {
     expect(texts()).toEqual(
       expect.arrayContaining(["Name", "Pledge class", "Most points"]),
     );
-    expect(texts()).not.toContain(PHONE_WORDS.done);
+    expect(texts()).not.toContain("Done");
     expect(pressable("Pledge class").props.accessibilityState).toEqual({
       checked: true,
     });
@@ -810,7 +809,7 @@ describe("a picker", () => {
     act(() => pressable("Role, Role 0").props.onPress());
     expect(tree!.root.findByType(Sheet).props.open).toBe(true);
     expect(texts()).toEqual(expect.arrayContaining(["Role"]));
-    expect(texts()).not.toContain(PHONE_WORDS.done);
+    expect(texts()).not.toContain("Done");
   });
 
   it("with nothing picked it is a dashed pill showing its placeholder", async () => {

@@ -5,6 +5,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -161,6 +162,7 @@ export function Sheet({
   children,
 }: SheetProps) {
   const insets = useSafeAreaInsets();
+  const { height: screenHeight } = useWindowDimensions();
   const guard = useUnsavedGuard({ changed: changed === true });
   const isForm = changed !== undefined || commit !== undefined;
   const close = () => guard.attempt(onClose);
@@ -233,7 +235,9 @@ export function Sheet({
   );
   return (
     <>
-      <Layer onBack={close} onOutside={close}>
+      {/* A `short` sheet stands where the keyboard would, so what was
+          pressed stays readable above it: its dim doesn't blur. */}
+      <Layer onBack={close} onOutside={close} sharp={height === "short"}>
         {/* The sheet rides above the keyboard, so a search line or a field in
           it is never typed into blind (P7.2). */}
         <KeyboardAvoidingArea style={styles.dock} pointerEvents="box-none">
@@ -345,7 +349,10 @@ export function Sheet({
             ) : null}
             {/* The sheet's fill carried on below the screen's edge, so its
                 settle past rest never shows the dim under its foot. */}
-            <View style={styles.skirt} pointerEvents="none" />
+            <View
+              style={[styles.skirt, { height: screenHeight * SKIRT_SHARE }]}
+              pointerEvents="none"
+            />
           </Animated.View>
         </KeyboardAvoidingArea>
       </Layer>
@@ -401,6 +408,13 @@ export function QuickActions({ actions }: { actions: readonly QuickAction[] }) {
 const SHORT_SHEET_HEIGHT = "37%";
 export const SHORT_SHEET_SHARE = parseFloat(SHORT_SHEET_HEIGHT) / 100;
 
+/**
+ * How tall the skirt under a sheet's foot is, as a share of the screen.
+ * A sheet rises from below the screen, so `curve.pop` carries it past its
+ * rest by about 4.3% of the screen's height; a tenth leaves room to spare.
+ */
+const SKIRT_SHARE = 0.1;
+
 /** The heights a sheet may stand at besides fitting what is in it. */
 const HEIGHT = StyleSheet.create({
   short: { height: SHORT_SHEET_HEIGHT },
@@ -430,14 +444,11 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
   },
-  // `curve.pop` overshoots by about 4% of the distance it travels, the
-  // sheet's own height, so a tenth of it is room to spare.
   skirt: {
     position: "absolute",
     top: "100%",
     left: 0,
     right: 0,
-    height: "10%",
     backgroundColor: lift.onDim.fill,
   },
   // Sized by what is in it, shrinking to fit under the sheet's 85%.
