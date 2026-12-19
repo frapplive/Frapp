@@ -10,6 +10,7 @@ import {
 import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  Platform,
   ScrollView,
   StyleSheet,
   View,
@@ -172,10 +173,14 @@ export function Screen({
       refreshControl={
         refreshable ? (
           <PullToRefresh
-            // Android draws its disc from the scroll view's top, which a
-            // floating header covers.
+            // Android draws its disc over the content from the scroll
+            // view's top, which a floating header covers. An iPhone draws
+            // its spinner in the gap the pull opens above the content, and
+            // an offset would push it down behind a photo that bleeds.
             progressViewOffset={
-              headerFloats ? insets.top + size.paneHeaderCompact : undefined
+              headerFloats && Platform.OS === "android"
+                ? insets.top + size.paneHeaderCompact
+                : undefined
             }
           />
         ) : undefined

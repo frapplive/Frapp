@@ -514,6 +514,7 @@ A screen reads the chapter's colour from it, never from the chapter's record.
 
 The frame of one phone screen: its header, its content, and the bar at its foot.
 Content never sits under the notch, the home indicator or the tab bar (P7.2).
+A screen people read and browse (the four tabs, a record's page, a list, the loading screen) is `refreshable`: a pull at the top fetches every read showing again and starts over one that hangs, which is how a member gets past a stuck load on a weak signal. Forms and editors aren't, and a conversation isn't, because its messages arrive live (`PullToRefresh`, #8305).
 
 ### Header
 

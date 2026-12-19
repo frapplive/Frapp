@@ -58,3 +58,14 @@ export const textHeadings = (tree: ReactTestRenderer): ReactTestInstance[] =>
       node.props.accessibilityRole === "header" &&
       (node.type as unknown) === "Text",
   );
+
+/**
+ * A rendered tree as one JSON string, for a check on text drawn outside any
+ * `Text` (a stand-in's bare string). A refreshable `Screen` hands its scroll
+ * view a `refreshControl` element, which can't be stringified (#8305), so
+ * that prop is left out.
+ */
+export const treeJson = (tree: ReactTestRenderer) =>
+  JSON.stringify(tree.toJSON(), (key, value: unknown) =>
+    key === "refreshControl" ? undefined : value,
+  );

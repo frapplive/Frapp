@@ -12,6 +12,7 @@ vi.mock("react-native", async () => {
 });
 
 import {
+  focusManager,
   QueryClient,
   QueryClientProvider,
   useQuery,
@@ -22,6 +23,7 @@ let tree: ReactTestRenderer | undefined;
 afterEach(() => {
   act(() => tree?.unmount());
   tree = undefined;
+  focusManager.setFocused(undefined);
 });
 
 function Reads({
@@ -31,7 +33,13 @@ function Reads({
   shown: () => Promise<string>;
   gated: () => Promise<string>;
 }) {
-  useQuery({ queryKey: ["shown"], queryFn: shown });
+  useQuery({
+    queryKey: ["shown"],
+    queryFn: shown,
+    // As the app's client does: a first try goes out whatever the monitor
+    // says, and a retry waits for the app to be focused and online.
+    networkMode: "offlineFirst",
+  });
   useQuery({ queryKey: ["gated"], queryFn: gated, enabled: false });
   return <PullToRefresh />;
 }
@@ -39,9 +47,10 @@ function Reads({
 async function mount(
   shown: () => Promise<string>,
   gated: () => Promise<string> = vi.fn(async () => "gated"),
+  retries = 0,
 ) {
   const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+    defaultOptions: { queries: { retry: retries, retryDelay: 0 } },
   });
   await act(async () => {
     tree = create(
@@ -51,7 +60,7 @@ async function mount(
     );
   });
   const control = () => tree!.root.findByType("RefreshControl" as never);
-  return { control, gated };
+  return { control, gated, client };
 }
 
 describe("PullToRefresh", () => {
@@ -95,6 +104,32 @@ describe("PullToRefresh", () => {
     await act(async () => {
       finish("shown");
     });
+    expect(control().props.refreshing).toBe(false);
+  });
+
+  it("starts over a first load whose retry is parked until the app is focused again", async () => {
+    // The app came back from the background and its connection check hasn't
+    // answered: the first try failed on the dead socket, and its retry waits.
+    focusManager.setFocused(false);
+    let calls = 0;
+    const shown = vi.fn(async () => {
+      calls += 1;
+      if (calls === 1) throw new Error("socket closed");
+      return "shown";
+    });
+    const { control, client } = await mount(shown, undefined, 1);
+    // The retry's wait runs out, and the retry parks.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(shown).toHaveBeenCalledTimes(1);
+    expect(client.getQueryState(["shown"])?.fetchStatus).toBe("paused");
+
+    await act(async () => {
+      control().props.onRefresh();
+    });
+
+    expect(shown).toHaveBeenCalledTimes(2);
     expect(control().props.refreshing).toBe(false);
   });
 

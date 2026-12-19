@@ -1,3 +1,4 @@
+import { cancelUnloadedReads } from "@repo/hooks";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshControl, type RefreshControlProps } from "react-native";
@@ -18,17 +19,14 @@ import { color } from "../theme";
  * is the member saying the screen looks stuck, and a joined fetch on a dead
  * socket would hold the spinner until the API client's read timeout ends it.
  * `cancelRefetch` alone replaces only a fetch for a read that already has
- * data (TanStack joins a first load whatever it is told), and a first load
- * that hangs is the stuck screen a pull is for, so those are cancelled first.
+ * data, and a first load that hangs, or whose retry is parked until the app
+ * is focused and online again, is the stuck screen a pull is for, so those
+ * are cancelled first (`cancelUnloadedReads`).
  */
 export function useRefreshShowing(): () => Promise<unknown> {
   const queryClient = useQueryClient();
   return useCallback(async () => {
-    await queryClient.cancelQueries({
-      type: "active",
-      fetchStatus: "fetching",
-      predicate: (query) => query.state.data === undefined,
-    });
+    await cancelUnloadedReads(queryClient, ["fetching", "paused"]);
     return queryClient.refetchQueries(
       { type: "active" },
       { cancelRefetch: true, throwOnError: false },
