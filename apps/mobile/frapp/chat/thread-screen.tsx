@@ -10,6 +10,7 @@ import { channelAllowsThreadReplies } from "@repo/chat-core/message-actions";
 import type { ChatMessage } from "@repo/chat-core/types";
 import type { MentionPick, MentionRolePick } from "@repo/validation";
 import {
+  useComposerHold,
   useComposerSendLater,
   useMyPermissions,
   useViewerUserId,
@@ -52,7 +53,12 @@ import {
   type ScreenChannel,
   WithConversationRoom,
 } from "./screen-channel";
-import { Composer, ComposerRefusal, type ComposerSend } from "./composer";
+import {
+  Composer,
+  ComposerHeld,
+  ComposerRefusal,
+  type ComposerSend,
+} from "./composer";
 import { ScheduledLine } from "./scheduled";
 import { useThreadAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
@@ -175,7 +181,10 @@ function Thread({
     clearActionError();
   }, [actionError, clearActionError]);
 
-  const canReply = channelAllowsThreadReplies(channel);
+  // Timed out or muted in the channel (#8299): the box takes the composer's
+  // place, and replying and reacting go with it, as in the channel.
+  const held = useComposerHold(channel);
+  const canReply = !held && channelAllowsThreadReplies(channel);
   const { isOffline } = useConnection();
 
   // No member yet (the viewer still resolving): nothing is kept.
@@ -290,7 +299,7 @@ function Thread({
   // read-only channel's thread can still take replies under.
   const channelCanPost = isAuditLog
     ? false
-    : (channel.can_post ?? !channel.is_read_only);
+    : !held && (channel.can_post ?? !channel.is_read_only);
   const canPostFor = useCallback(
     (message: ChatMessage) =>
       message.id === rootId ? channelCanPost : canReply,
@@ -627,6 +636,8 @@ function Thread({
                   ask={askHere}
                   sendLater={sendLater}
                 />
+              ) : held ? (
+                <ComposerHeld hold={held} />
               ) : (
                 <ComposerRefusal line={COMPOSER_WORDS.readOnly(channel.name)} />
               )}

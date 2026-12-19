@@ -5,7 +5,7 @@ import {
   Injectable,
   Logger,
 } from '@nestjs/common';
-import { CHAT_MUTE_REASON_MAX, chatMuteApplies } from '@repo/validation';
+import { chatMuteApplies } from '@repo/validation';
 import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
 import type { IChatMuteRepository } from '#domain/repositories/chat-mute.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
@@ -31,7 +31,11 @@ import { reportCaughtFailure } from '../../infrastructure/observability/report-c
 export interface ChatMuteEntry {
   /** The muted channel, or `null` for every channel. */
   channel_id: string | null;
-  reason: string | null;
+  /**
+   * Always null: mutes carry no reason since #8299 (Paul, 2026-12-19).
+   * Served so phone builds already in stores, which read it, keep working.
+   */
+  reason: null;
 }
 
 /** A member's mute after an officer set or lifted it. */
@@ -41,7 +45,8 @@ export interface MemberChatMute {
   channel_id: string | null;
   /** Whether they are muted there now. */
   muted: boolean;
-  reason: string | null;
+  /** Always null since #8299, as {@link ChatMuteEntry}'s. */
+  reason: null;
 }
 
 /** Where a mute reaches, as a push and Logs name it. */
@@ -107,8 +112,8 @@ export class ChatMuteService {
   }
 
   /**
-   * Mute `memberId` in `channelId`, or in every channel when it is `null`,
-   * or replace the reason on that mute when it is already there. For one
+   * Mute `memberId` in `channelId`, or in every channel when it is `null`;
+   * muting where they already are changes nothing. For one
    * channel, the caller and the member must both read it, so a mute never
    * names a channel to someone who can't see it. The rank rule
    * ({@link refusalFor}) decides on whom; the route's guard is
@@ -119,7 +124,6 @@ export class ChatMuteService {
     memberId: string;
     channelId: string | null;
     actorUserId: string;
-    reason?: string | null;
   }): Promise<MemberChatMute> {
     const channel =
       input.channelId === null
@@ -144,23 +148,17 @@ export class ChatMuteService {
       throw new BadRequestException(CHAT_MUTE_REFUSALS.cantRead);
     }
 
-    const reason = input.reason?.trim() || null;
-    // Counted in code points, as the column's check (`char_length`) counts.
-    if (reason && [...reason].length > CHAT_MUTE_REASON_MAX) {
-      throw new BadRequestException(
-        `A reason can be at most ${CHAT_MUTE_REASON_MAX} characters`,
-      );
-    }
-    const { mute: saved, created } = await this.muteRepo.upsert({
+    const { created } = await this.muteRepo.upsert({
       chapterId: input.chapterId,
       channelId: channel?.id ?? null,
       memberId: member.id,
-      reason,
+      // No reason since #8299; this clears one an older mute left.
+      reason: null,
       mutedBy: input.actorUserId,
     });
 
-    // A changed reason on a mute already there is not a new mute: nothing to
-    // log, and nothing new to tell the member.
+    // A mute already there is not a new mute: nothing to log, and nothing
+    // new to tell the member.
     if (created) {
       const where = channel ? `#${channel.name}` : EVERY_CHANNEL;
       await this.auditLog.record({
@@ -169,8 +167,6 @@ export class ChatMuteService {
         action: 'member_muted',
         targetType: 'member',
         targetId: member.id,
-        // No reason: Logs is read by `chapter-config:view` holders who may not
-        // be able to mute (as for a timeout, #6006).
         diff: {
           user_id: member.user_id,
           channel_id: channel?.id ?? null,
@@ -182,7 +178,7 @@ export class ChatMuteService {
         title: channel ? `Muted in ${where}` : 'Muted in every channel',
         body: `${actor} muted you in ${
           channel ? where : "every one of the chapter's channels"
-        }.${reason ? ` Reason: ${reason}` : ''}`,
+        }.`,
       });
     }
 
@@ -190,7 +186,7 @@ export class ChatMuteService {
       member_id: member.id,
       channel_id: channel?.id ?? null,
       muted: true,
-      reason: saved.reason ?? null,
+      reason: null,
     };
   }
 
@@ -349,10 +345,10 @@ export class ChatMuteService {
   }
 }
 
-/** Mute rows as the API serves them: the channel and the reason. */
+/** Mute rows as the API serves them: the channel. */
 export function entriesOf(rows: readonly ChatMute[]): ChatMuteEntry[] {
   return rows.map((row) => ({
     channel_id: row.channel_id,
-    reason: row.reason ?? null,
+    reason: null,
   }));
 }

@@ -94,6 +94,7 @@ import {
   type ComposerMentions,
 } from "./mention-list";
 import { S } from "../ui/symbol";
+import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import { ComposerUploads } from "./composer-uploads";
 import { WaitingCard } from "./composer-card";
 import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
@@ -1519,6 +1520,45 @@ export function ComposerClosed({ line }: { line: string }) {
     <p className="fr:m-0 fr:shrink-0 fr:px-pane-pad fr:pt-3.5 fr:pb-6 fr:text-center fr:text-meta fr:text-text-muted">
       {line}
     </p>
+  );
+}
+
+/**
+ * The box in the composer's place while the member is timed out or muted
+ * where they are (#8299, `composerHold`): the composer's own box, with what
+ * holds it and how long is left, and no plus or Send. The draft stays with
+ * the conversation, so it is back in the box when this goes.
+ */
+export function ComposerHeld({
+  hold,
+  className = "fr:px-pane-pad fr:pt-3.5 fr:pb-5",
+}: {
+  hold: ComposerHold;
+  className?: string;
+}) {
+  const Glyph = hold.kind === "timeout" ? S.time : S.mute;
+  return (
+    <div className={cn("fr:shrink-0", className)}>
+      <div
+        role="status"
+        aria-label={hold.label}
+        data-part="held"
+        className="fr:flex fr:min-h-composer fr:items-center fr:gap-2.5 fr:rounded-composer fr:border fr:border-field-edge fr:bg-fill-field fr:px-composer-field-start"
+      >
+        <Glyph
+          aria-hidden="true"
+          className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
+        />
+        <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-body fr:font-semibold fr:text-text">
+          {hold.title}
+        </span>
+        {hold.detail ? (
+          <span className="fr:shrink-0 fr:text-body fr:tabular-nums fr:text-text-muted">
+            {hold.detail}
+          </span>
+        ) : null}
+      </div>
+    </div>
   );
 }
 

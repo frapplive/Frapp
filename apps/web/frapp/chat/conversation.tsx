@@ -72,6 +72,7 @@ import {
   useCategories,
   useChannelUnreadCounts,
   sidebarUnreadCounts,
+  useComposerHold,
   type ChapterCategoryRow,
 } from "@repo/hooks";
 import {
@@ -169,6 +170,7 @@ import {
 import {
   Composer,
   ComposerClosed,
+  ComposerHeld,
   type ComposerCreate,
   type ComposerSlash,
 } from "./composer";
@@ -343,19 +345,25 @@ export function Conversation({
   const canManage = can("channels:manage", permissions);
   const isAuditLog = channel.is_audit_log === true;
   const takesAnswers = channelTakesCardAnswers(channel);
+  // Timed out or muted here (#8299): the composer gives way to a box that
+  // says so, and posting, replying and reacting go with it, as the server
+  // refuses them. A DM is never held.
+  const held = useComposerHold(channel);
   const canPost = isAuditLog
     ? false
-    : (channel.can_post ?? !channel.is_read_only);
+    : !held && (channel.can_post ?? !channel.is_read_only);
   const canReply = channelAllowsReplies({
     can_post: canPost,
     is_read_only: channel.is_read_only,
   });
   const threads = channelAllowsThreads(channel);
-  const canReplyInThread = channelAllowsThreadReplies({
-    can_post: channel.can_post,
-    is_read_only: channel.is_read_only,
-    is_audit_log: isAuditLog,
-  });
+  const canReplyInThread =
+    !held &&
+    channelAllowsThreadReplies({
+      can_post: channel.can_post,
+      is_read_only: channel.is_read_only,
+      is_audit_log: isAuditLog,
+    });
 
   // The pane beside: a thread the address names, else the one asked for
   // from the header (Search, Pinned, the channel's details), else Members
@@ -1290,6 +1298,7 @@ export function Conversation({
       canManage,
       canReply: canReplyInThread,
       canPost,
+      held,
       isAuditLog,
       react,
       unreact,
@@ -1329,6 +1338,7 @@ export function Conversation({
       canManage,
       canReplyInThread,
       canPost,
+      held,
       isAuditLog,
       react,
       unreact,
@@ -1919,6 +1929,8 @@ export function Conversation({
             sendLater={sendLater}
             slash={slash}
           />
+        ) : held ? (
+          <ComposerHeld hold={held} />
         ) : (
           <ComposerClosed
             line={

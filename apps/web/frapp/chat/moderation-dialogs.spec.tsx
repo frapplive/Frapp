@@ -46,18 +46,17 @@ afterEach(cleanup);
 const SAM = { userId: "sam", name: "Sam" };
 
 describe("Time out", () => {
-  it("times them out for the length picked, with the reason", async () => {
+  it("times them out for the length picked", async () => {
     const onClose = vi.fn();
     render(<TimeOutDialog target={SAM} onClose={onClose} />);
     await userEvent.click(screen.getByRole("radio", { name: "1 day" }));
-    await userEvent.type(screen.getByRole("textbox"), "Spamming");
+    expect(screen.queryByRole("textbox")).toBeNull();
     await userEvent.click(
       screen.getByRole("button", { name: CHAT_TIMEOUT_COPY.commit }),
     );
     expect(page.timeOut).toHaveBeenCalledWith({
       memberId: "mem-sam",
       duration: "1d",
-      reason: "Spamming",
     });
     expect(onClose).toHaveBeenCalled();
   });
@@ -85,7 +84,6 @@ describe("Mute", () => {
     expect(page.mute).toHaveBeenLastCalledWith({
       memberId: "mem-sam",
       channelId: "c1",
-      reason: "",
     });
     await userEvent.click(
       screen.getByRole("radio", { name: CHAT_MUTE_COPY.everywhere }),
@@ -96,7 +94,6 @@ describe("Mute", () => {
     expect(page.mute).toHaveBeenLastCalledWith({
       memberId: "mem-sam",
       channelId: null,
-      reason: "",
     });
   });
 });

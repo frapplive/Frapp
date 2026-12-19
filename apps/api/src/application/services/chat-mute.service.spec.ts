@@ -116,17 +116,12 @@ describe('ChatMuteService', () => {
     );
   });
 
-  const mute = (
-    memberId: string,
-    actor: string = USER.vicePresident,
-    reason?: string,
-  ) =>
+  const mute = (memberId: string, actor: string = USER.vicePresident) =>
     service.mute({
       chapterId: CHAPTER_ID,
       memberId,
       channelId: CHANNEL_ID,
       actorUserId: actor,
-      reason,
     });
 
   describe('the rank rule (a timeout’s)', () => {
@@ -144,15 +139,19 @@ describe('ChatMuteService', () => {
     });
   });
 
-  it('mutes a member ranked below, logs it without the reason, and tells them', async () => {
-    const result = await mute(MEMBER.brother, USER.vicePresident, '  Spam  ');
+  it('mutes a member ranked below, logs it, and tells them', async () => {
+    const result = await mute(MEMBER.brother, USER.vicePresident);
 
     expect(result).toEqual({
       member_id: MEMBER.brother,
       channel_id: CHANNEL_ID,
       muted: true,
-      reason: 'Spam',
+      reason: null,
     });
+    // No reason since #8299; this clears one an older mute left.
+    expect(muteRepo.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: null }),
+    );
     expect(channelAccess.canRead).toHaveBeenCalledWith(
       CHANNEL_ID,
       CHAPTER_ID,
@@ -175,36 +174,31 @@ describe('ChatMuteService', () => {
         },
       }),
     );
-    expect(JSON.stringify(auditLog.record.mock.calls)).not.toContain('Spam');
     expect(notifications.notifyUser).toHaveBeenCalledWith(
       byId(MEMBER.brother)!.user_id,
       CHAPTER_ID,
       expect.objectContaining({
         title: 'Muted in #general',
-        body: 'Moiz Steenhuis muted you in #general. Reason: Spam',
+        body: 'Moiz Steenhuis muted you in #general.',
         category: CHAT_TIMEOUT_NOTIFICATION_CATEGORY,
       }),
     );
   });
 
-  it('changing the reason on a mute already there logs and pushes nothing new', async () => {
+  it('muting where they already are logs and pushes nothing new', async () => {
     await mute(MEMBER.brother);
     auditLog.record.mockClear();
     notifications.notifyUser.mockClear();
 
-    await mute(MEMBER.brother, USER.vicePresident, 'Still spamming');
+    await mute(MEMBER.brother, USER.vicePresident);
 
     expect(auditLog.record).not.toHaveBeenCalled();
     expect(notifications.notifyUser).not.toHaveBeenCalled();
   });
 
-  it('refuses a DM, and a reason over 200 characters', async () => {
+  it('refuses a DM', async () => {
     channel = { ...channel, type: 'DM' };
     await expect(mute(MEMBER.brother)).rejects.toThrow(BadRequestException);
-    channel = { ...channel, type: 'PUBLIC' };
-    await expect(
-      mute(MEMBER.brother, USER.vicePresident, 'x'.repeat(201)),
-    ).rejects.toThrow(BadRequestException);
   });
 
   it('refuses muting a member who can’t read the channel, and unmutes them silently', async () => {
@@ -303,13 +297,12 @@ describe('ChatMuteService', () => {
       memberId: MEMBER.brother,
       channelId: null,
       actorUserId: USER.vicePresident,
-      reason: 'Spam',
     });
     expect(result).toEqual({
       member_id: MEMBER.brother,
       channel_id: null,
       muted: true,
-      reason: 'Spam',
+      reason: null,
     });
     expect(channelAccess.assertChannelAccess).not.toHaveBeenCalled();
     expect(channelAccess.canRead).not.toHaveBeenCalled();
@@ -356,10 +349,10 @@ describe('ChatMuteService', () => {
   });
 
   it('reads the caller’s own mutes', async () => {
-    await mute(MEMBER.brother, USER.vicePresident, 'Spam');
+    await mute(MEMBER.brother, USER.vicePresident);
     await expect(
       service.mine(CHAPTER_ID, byId(MEMBER.brother)!.user_id),
-    ).resolves.toEqual([{ channel_id: CHANNEL_ID, reason: 'Spam' }]);
+    ).resolves.toEqual([{ channel_id: CHANNEL_ID, reason: null }]);
     await expect(service.mine(CHAPTER_ID, 'nobody')).resolves.toEqual([]);
   });
 });

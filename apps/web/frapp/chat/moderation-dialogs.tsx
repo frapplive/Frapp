@@ -23,15 +23,11 @@ import {
   type ModerationToasts,
   type MuteTarget,
 } from "@repo/hooks/moderation-forms";
-import {
-  CHAT_MUTE_REASON_MAX,
-  CHAT_TIMEOUT_REASON_MAX,
-  CONTROL_WORDS,
-} from "@repo/validation";
+import { CONTROL_WORDS } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
-import { Field, TextField } from "../ui/field";
+import { Field } from "../ui/field";
 import { Choice } from "../ui/segments";
 import { toast } from "../ui/toast";
 
@@ -51,8 +47,8 @@ const BLOCK_TOASTS: ModerationToasts = {
 
 /**
  * Time a member out of the chapter's channels from a message's menu (#6006,
- * `spec/behavior/chat/README.md` § Timeouts), as today's dialog does: how
- * long, an optional reason they see, and Lift timeout while one runs. It
+ * `spec/behavior/chat/README.md` § Timeouts): how long, and Lift timeout
+ * while one runs. No reason since #8299. It
  * reads the member's profile first, so a member ranked too high is told so
  * before anything is sent (`viewer_can_timeout`); the server checks again.
  */
@@ -118,24 +114,14 @@ export function TimeOutDialog({
             {CHAT_TIMEOUT_COPY.outOfReach}
           </p>
         ) : (
-          <>
-            <Field label={CHAT_TIMEOUT_COPY.duration}>
-              <Choice
-                options={TIMEOUT_DURATION_CHOICES}
-                value={form.duration}
-                onChange={form.setDuration}
-                label={CHAT_TIMEOUT_COPY.duration}
-              />
-            </Field>
-            <Field label={CHAT_TIMEOUT_COPY.reason}>
-              <TextField
-                value={form.reason}
-                maxLength={CHAT_TIMEOUT_REASON_MAX}
-                placeholder={CHAT_TIMEOUT_COPY.reasonPlaceholder}
-                onChange={(event) => form.setReason(event.target.value)}
-              />
-            </Field>
-          </>
+          <Field label={CHAT_TIMEOUT_COPY.duration}>
+            <Choice
+              options={TIMEOUT_DURATION_CHOICES}
+              value={form.duration}
+              onChange={form.setDuration}
+              label={CHAT_TIMEOUT_COPY.duration}
+            />
+          </Field>
         )}
         {form.failure ? (
           <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
@@ -149,8 +135,8 @@ export function TimeOutDialog({
 
 /**
  * Mute a member from a message's menu (#6334, `spec/behavior/chat/README.md`
- * § Mutes), as today's dialog does: this channel or all channels, an
- * optional reason they see, and Unmute where they already are. From a
+ * § Mutes): this channel or all channels, and Unmute where they already
+ * are. No reason since #8299. From a
  * member's page there is no channel, so it mutes in all channels with no
  * pick. It reads the profile first, so a member ranked too high is told so
  * (`viewer_can_mute`).
@@ -215,28 +201,16 @@ export function MuteDialog({
           <p role="alert" className="fr:m-0 fr:text-body fr:text-text-muted">
             {CHAT_MUTE_COPY.outOfReach}
           </p>
-        ) : (
-          <>
-            {form.scopes ? (
-              <Field label={CHAT_MUTE_COPY.where}>
-                <Choice
-                  options={form.scopes}
-                  value={form.scope}
-                  onChange={form.setScope}
-                  label={CHAT_MUTE_COPY.where}
-                />
-              </Field>
-            ) : null}
-            <Field label={CHAT_MUTE_COPY.reason}>
-              <TextField
-                value={form.reason}
-                maxLength={CHAT_MUTE_REASON_MAX}
-                placeholder={CHAT_MUTE_COPY.reasonPlaceholder}
-                onChange={(event) => form.setReason(event.target.value)}
-              />
-            </Field>
-          </>
-        )}
+        ) : form.scopes ? (
+          <Field label={CHAT_MUTE_COPY.where}>
+            <Choice
+              options={form.scopes}
+              value={form.scope}
+              onChange={form.setScope}
+              label={CHAT_MUTE_COPY.where}
+            />
+          </Field>
+        ) : null}
         {form.failure ? (
           <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
             {form.failure}

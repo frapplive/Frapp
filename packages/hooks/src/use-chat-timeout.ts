@@ -1,23 +1,28 @@
 /**
  * Chat timeouts (#6006, `spec/behavior/chat/README.md` § Timeouts) and mutes
- * (#6334, § Mutes): the caller's own timeout and mutes, which the composer
- * reads to say "You're timed out until 3:40 PM" or "You're muted in
- * #general", and an officer's Time out, Lift timeout, Mute and Unmute.
+ * (#6334, § Mutes): the caller's own timeout and mutes, which hold the
+ * composer in a box ("Timed out, 42 minutes left", "Muted in #general",
+ * #8299), and an officer's Time out, Lift timeout, Mute and Unmute. Neither
+ * carries a reason since #8299.
  *
- * The copy and the predicates live in `@repo/chat-core/chat-timeout` and
- * `@repo/chat-core/chat-mute`; the rules in `@repo/validation`.
+ * The copy and the predicates live in `@repo/chat-core/chat-timeout`,
+ * `@repo/chat-core/chat-mute` and `@repo/chat-core/composer-hold`; the rules
+ * in `@repo/validation`.
  */
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { composerHold, type ComposerHold } from "@repo/chat-core/composer-hold";
 import {
   isChatTimeoutActive,
   MY_CHAT_TIMEOUT_QUERY_ROOT,
   type ChatTimeoutDurationKey,
 } from "@repo/validation";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import { useNow } from "./use-now";
 
 /**
  * The caller's own timeout and mutes in the active chapter. A chapter with
- * nothing running reads `{ until: null, reason: null, mutes: [] }`. A failed read (a council,
+ * nothing running reads `{ until: null, mutes: [] }`. A failed read (a council,
  * or an older API) reads as none: the server still refuses a timed-out write,
  * and chat-core's `refreshTimeoutIfRefused` re-reads this when it does.
  */
@@ -28,9 +33,9 @@ export function useMyChatTimeout() {
     queryKey: [MY_CHAT_TIMEOUT_QUERY_ROOT, chapterId, "me"],
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/chat/timeout", { signal });
-      if (error) return { until: null, reason: null, mutes: [] };
+      if (error) return { until: null, mutes: [] };
       // An API from before mutes (#6334) leaves them out.
-      return { ...data, mutes: data.mutes ?? [] };
+      return { until: data.until, mutes: data.mutes ?? [] };
     },
     // Read again on focus and every few minutes, so a timeout an officer set
     // while the app sat open shows up without a refused send first; every
@@ -48,6 +53,41 @@ export function useMyChatTimeout() {
 }
 
 /**
+ * What holds the composer in `channel` (`composerHold`): the caller's own
+ * timeout, counted down on this device's clock, or a mute there. `null`
+ * when they can post, and in a DM. The box goes the moment a timeout ends,
+ * not at the next tick, so the composer comes back on time.
+ */
+export function useComposerHold(
+  channel:
+    | { id?: string | null; name?: string | null; type?: string | null }
+    | null
+    | undefined,
+): ComposerHold | null {
+  const mine = useMyChatTimeout();
+  const tick = useNow();
+  // Set when a timeout's end passes between ticks.
+  const [ended, setEnded] = useState(0);
+  const now = new Date(Math.max(tick, ended));
+  const hold = composerHold({
+    timeout: mine.data,
+    mutes: mine.data?.mutes,
+    channel,
+    now,
+  });
+  const endsAt = hold?.endsAt ?? null;
+  useEffect(() => {
+    if (endsAt === null) return;
+    const timer = setTimeout(
+      () => setEnded(Date.now()),
+      Math.max(0, endsAt - Date.now()) + 50,
+    );
+    return () => clearTimeout(timer);
+  }, [endsAt]);
+  return hold;
+}
+
+/**
  * Time a member out, by their membership id. Offer it where the profile read
  * says `viewer_can_timeout`, or from a message's menu (`canTimeOutSender`),
  * where the server's rank rule answers a 403 the dialog shows.
@@ -61,17 +101,15 @@ export function useTimeOutMember() {
     mutationFn: async ({
       memberId,
       duration,
-      reason,
     }: {
       memberId: string;
       duration: ChatTimeoutDurationKey;
-      reason?: string | null;
     }) => {
       const { data, error } = await client.PUT(
         "/v1/members/{id}/chat-timeout",
         {
           params: { path: { id: memberId } },
-          body: { duration, reason: reason?.trim() || null },
+          body: { duration },
         },
       );
       if (error) throw error;
@@ -120,13 +158,11 @@ export function useMuteMember() {
     mutationFn: async ({
       memberId,
       channelId,
-      reason,
     }: {
       memberId: string;
       channelId: string | null;
-      reason?: string | null;
     }) => {
-      const body = { reason: reason?.trim() || null };
+      const body = {};
       const { data, error } =
         channelId === null
           ? await client.PUT("/v1/members/{id}/chat-mutes/everywhere", {

@@ -2356,7 +2356,8 @@ describe('MemberService', () => {
       expect(profile).toMatchObject({
         viewer_can_timeout: true,
         chat_timeout_until: '2999-01-01T00:00:00.000Z',
-        chat_timeout_reason: 'spamming',
+        // Never served since #8299, even from a row an older timeout left.
+        chat_timeout_reason: null,
       });
       expect(profile).not.toHaveProperty('chat_timeout_by');
     });
@@ -2378,7 +2379,7 @@ describe('MemberService', () => {
       ]);
       expect(profile).toMatchObject({
         viewer_can_timeout: false,
-        chat_timeout_reason: 'spamming',
+        chat_timeout_until: '2999-01-01T00:00:00.000Z',
       });
     });
 
@@ -2412,7 +2413,7 @@ describe('MemberService', () => {
       expect(profile).toMatchObject({
         viewer_can_mute: true,
         viewer_can_timeout: false,
-        chat_mutes: [{ channel_id: 'ch-general', reason: 'spamming' }],
+        chat_mutes: [{ channel_id: 'ch-general', reason: null }],
       });
     });
 
