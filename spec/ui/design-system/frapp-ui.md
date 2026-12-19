@@ -570,8 +570,22 @@ A sheet looks lifted off the dim, and every other floating layer off what it sit
 
 ### LongPress
 
-`LongPress` and `useMenu`: a long press, with a haptic, opens the same `Menu` the "..." button opens.
-The phone has no other menu, and never the system's action sheet.
+`LongPress` and `useMenu`: a long press, with a haptic, opens the same entries the "..." button opens. Without `head` they open as the `Menu` at the finger; with `head` (or a `Row`'s `menuAs="sheet"`) as a `MenuSheet` headed by the thing.
+Never the system's action sheet.
+
+### MenuSheet
+
+The same entries as `Menu`, as a short sheet headed by the thing they act on (#8199). It is the menu only where an anchored one can't stand:
+
+- **Press and hold on a thing that should stay in view while its actions are read**: a chat message, whose sheet adds its reaction row and keeps the message readable above it; a file or folder; a photo or album; an Ask conversation. Its "..." still opens the anchored `Menu`.
+- **The next step of a menu**, since a phone menu has no submenu: Remind me's times, Flag's choices.
+- **A choice made from a row of a sheet** that closes as it is pressed.
+
+A short pick from a pill or a row on a screen opens beside it instead (`Beside`; Paul, 2026-12-11). The settings screens' picks that are still sheets move in #8290.
+
+### WhenMenu
+
+A message's "when", one component for Send later and Remind me (#8284): a few ready times, a line, then "Pick a day and time", which opens a day and a time of the member's own (`WhenFields`, which a scheduled message's edit uses too). Beside its control it is a `Menu` that grows from the control and then a bubble in the same place (Send later, beside Send); opened from a sheet's row, whose sheet has closed, it is a `MenuSheet` and then a form sheet (Remind me). Either way, leaving a changed day or time asks first. A task's Due date is still its own `MenuSheet` (#8290). What each asks (its words, ready times, limits and why a time can't be taken) is one object (`chat/when-times.ts`).
 
 ### Symbol
 
