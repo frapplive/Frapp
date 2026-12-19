@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import type { components } from "@repo/api-sdk";
 import { formatChangedDay } from "@repo/formatting";
-import { can } from "@repo/validation";
+import { CONTROL_WORDS, can } from "@repo/validation";
 import { fileKind, type FileKind } from "./document-library";
 import { fileMenu, type ResourceViewer } from "./resource-menu";
 import {
@@ -154,8 +154,8 @@ export const RESOURCES_WORDS = {
     `Page ${page.toLocaleString("en-US")} of ${pages.toLocaleString("en-US")}`,
   pageAlt: (title: string, page: number, pages: number) =>
     pages > 1 ? `${title}, page ${page} of ${pages}` : title,
-  zoomOut: "Zoom out",
-  zoomIn: "Zoom in",
+  zoomOut: CONTROL_WORDS.zoomOut,
+  zoomIn: CONTROL_WORDS.zoomIn,
   /** The zoom at fit to width; pressing it goes back there. */
   fit: "Fit",
   backToFit: "Back to fit",

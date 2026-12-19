@@ -98,7 +98,7 @@ describe("MediaViewer", () => {
     await user.click(photo);
     expect(photo.style.transform).toContain("scale(2.5)");
     expect(
-      screen.getByRole("button", { name: MESSAGE_WORDS.zoomOut }),
+      screen.getByRole("button", { name: CONTROL_WORDS.zoomOut }),
     ).toBeTruthy();
     // Zoomed, the sides pan rather than step.
     expect(
@@ -109,7 +109,7 @@ describe("MediaViewer", () => {
     expect(onClose).not.toHaveBeenCalled();
     expect(photo.style.transform).toContain("scale(1)");
     expect(
-      screen.queryByRole("button", { name: MESSAGE_WORDS.zoomOut }),
+      screen.queryByRole("button", { name: CONTROL_WORDS.zoomOut }),
     ).toBeNull();
 
     await user.keyboard("{Escape}");
@@ -126,7 +126,7 @@ describe("MediaViewer", () => {
     await user.keyboard("++++");
     expect(photo.style.transform).toContain("scale(4)");
     expect(
-      screen.getByRole("button", { name: MESSAGE_WORDS.zoomIn }),
+      screen.getByRole("button", { name: CONTROL_WORDS.zoomIn }),
     ).toBeDisabled();
     await user.keyboard("-");
     expect(photo.style.transform).not.toContain("scale(4)");
@@ -144,14 +144,12 @@ describe("MediaViewer", () => {
     ).toContain("scale(1)");
   });
 
-  it("runs a \"...\" row once it has closed, leaving the focus to a row that takes it", async () => {
-    const reply = vi.fn();
+  it("runs a \"...\" row once it has closed and given the focus back", async () => {
+    const tile = () => screen.getByRole("button", { name: "Tile A" });
+    const focusAtRun: (Element | null)[] = [];
+    const reply = vi.fn(() => focusAtRun.push(document.activeElement));
     const user = userEvent.setup();
-    render(
-      <Harness
-        more={[{ label: "Reply", icon: <S.reply />, run: reply, takesFocus: true }]}
-      />,
-    );
+    render(<Harness more={[{ label: "Reply", icon: <S.reply />, run: reply }]} />);
     await user.click(
       screen.getByRole("button", { name: MESSAGE_WORDS.photoMore }),
     );
@@ -159,9 +157,61 @@ describe("MediaViewer", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     await act(() => new Promise((done) => requestAnimationFrame(done)));
     expect(reply).toHaveBeenCalledTimes(1);
-    expect(document.activeElement).not.toBe(
-      screen.getByRole("button", { name: "Tile A" }),
-    );
+    // The row moves the focus on from there (Reply, to the composer).
+    expect(focusAtRun[0]).toBe(tile());
+  });
+
+  it("counts a press that moved as a drag, not a click on the photo", () => {
+    render(<Harness />);
+    const stage = screen.getByTestId("media-viewer-stage");
+    const photo = screen.getByRole("img", { name: "Photo A" });
+    fireEvent.pointerDown(photo, { clientX: 300, clientY: 100 });
+    fireEvent.pointerMove(photo, { clientX: 300, clientY: 160 });
+    fireEvent.pointerUp(photo, { clientX: 300, clientY: 160 });
+    fireEvent.click(photo, { clientX: 300, clientY: 160 });
+    expect(photo.style.transform).toContain("scale(1)");
+    expect(stage).toBeTruthy();
+  });
+
+  it("steps once for a swipe that starts on a side's button", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    const next = screen.getByRole("button", { name: MESSAGE_WORDS.nextPhoto });
+    fireEvent.pointerDown(next, { clientX: 1200, clientY: 300 });
+    fireEvent.pointerUp(next, { clientX: 1100, clientY: 300 });
+    await user.click(next);
+    expect(screen.getByRole("img", { name: "Photo B" })).toBeTruthy();
+  });
+
+  it("leaves Ctrl with + and 0 to the browser's own zoom", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    const photo = screen.getByRole("img", { name: "Photo A" });
+    await user.keyboard("{Control>}+{/Control}");
+    expect(photo.style.transform).toContain("scale(1)");
+  });
+
+  it("opens fitted again after closing zoomed", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("img", { name: "Photo A" }));
+    await user.click(screen.getByRole("button", { name: CONTROL_WORDS.close }));
+    await user.click(screen.getByRole("button", { name: "Tile A" }));
+    expect(
+      screen.getByRole("img", { name: "Photo A" }).style.transform,
+    ).toContain("scale(1)");
+  });
+
+  it("doesn't close on the zoom pill around its buttons", async () => {
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness onClose={onClose} />);
+    await user.click(screen.getByRole("img", { name: "Photo A" }));
+    const pill = screen
+      .getByRole("button", { name: CONTROL_WORDS.zoomOut })
+      .closest("[data-viewer-chrome]")!;
+    await user.click(pill);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("draws no \"...\" with nothing in it", () => {

@@ -12,11 +12,13 @@ import { FloatsOverDialog, useLayerHost } from "./layer-host";
 
 /**
  * What a press may land on and still not close a viewer: the thing it holds
- * (a photo, a video) and every control. Anywhere else is the dark around
- * them, and a press there closes it (#8280).
+ * (a photo, a video, words to copy: `data-viewer-hold`), every control and
+ * the surface a group of them sits on (`data-viewer-chrome`), and a menu it
+ * opened, whose clicks React bubbles here from its portal. Anywhere else is
+ * the dark around them, and a press there closes it (#8280).
  */
 const HOLDS_A_PRESS =
-  "button, a, input, textarea, select, label, img, video, [data-viewer-hold]";
+  'button, a, input, textarea, select, label, img, video, [data-viewer-hold], [data-viewer-chrome], [role="menu"]';
 
 const isOff = (target: EventTarget | null): boolean =>
   target instanceof Element && target.closest(HOLDS_A_PRESS) === null;
@@ -36,11 +38,11 @@ const isOff = (target: EventTarget | null): boolean =>
  * - Escape, the close (`RadixDialog.Close` inside, or `onClose`) and a press
  *   anywhere that isn't the thing shown or a control close it: the empty
  *   bar, the dark beside the photo. A press that starts on the photo and is
- *   let go off it (a drag) doesn't, nor one that moved on the way (a swipe). `onEscapeKeyDown` may hold an Escape
- *   for something of its own first (a zoomed photo fits before it closes).
+ *   let go off it (a drag) doesn't, nor one that moved on the way (a
+ *   swipe). `onEscapeKeyDown` may hold an Escape for something of its own
+ *   first (a zoomed photo fits before it closes).
  * - On closing, the focus goes to what `returnFocus` answers, given what
- *   had it when the viewer opened, or back to that; `false` leaves it where
- *   it is, for a close that moves on (Reply puts it in the composer).
+ *   had it when the viewer opened, or back to that.
  * - It is portaled, but React still bubbles its events up the tree it is
  *   drawn from: a message row's right-click menu would open over it, and
  *   the row's keys would fire. So its key, press and right-click events
@@ -63,11 +65,8 @@ export function Viewer({
   onKeyDown?: (event: KeyboardEvent) => void;
   /** Before an Escape closes it: `preventDefault` keeps it open. */
   onEscapeKeyDown?: (event: globalThis.KeyboardEvent) => void;
-  /**
-   * Where the focus goes on closing; null for what opened it, false to
-   * leave it where the close put it.
-   */
-  returnFocus?: (opener: HTMLElement | null) => HTMLElement | null | false;
+  /** Where the focus goes on closing; null for what opened it. */
+  returnFocus?: (opener: HTMLElement | null) => HTMLElement | null;
   children: ReactNode;
 }) {
   const host = useLayerHost();

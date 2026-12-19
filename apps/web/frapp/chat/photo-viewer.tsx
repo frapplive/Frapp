@@ -71,7 +71,6 @@ export function PhotoViewer({
       label: MESSAGE_MENU_WORDS.reply,
       icon: <S.reply />,
       run: onReply,
-      takesFocus: true,
     });
   }
   if (onGoTo) {

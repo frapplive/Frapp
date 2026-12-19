@@ -145,7 +145,10 @@ export function CodeCard({
               className="fr:block fr:aspect-square fr:max-h-full fr:max-w-full fr:rounded-group"
             />
           ) : null}
-          <p className="fr:m-0 fr:text-title fr:text-text">{shown}</p>
+          {/* Its link is there to read and copy: a click on it isn't off. */}
+          <p data-viewer-hold className="fr:m-0 fr:text-title fr:text-text">
+            {shown}
+          </p>
         </div>
       </Viewer>
     </Pane>

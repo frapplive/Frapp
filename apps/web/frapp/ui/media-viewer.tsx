@@ -33,10 +33,11 @@ export type MediaItem = {
 export type MediaAction = {
   label: string;
   icon: ReactNode;
-  /** Run once the viewer has closed. */
+  /**
+   * Run once the viewer has closed and given the focus back, so a row that
+   * moves the focus on (Reply, to the composer) has the last word.
+   */
   run: () => void;
-  /** It puts the focus somewhere of its own (Reply, in the composer). */
-  takesFocus?: boolean;
 };
 
 /**
@@ -150,13 +151,21 @@ export function MediaViewer({
   // so the pinch's listener waits for it.
   const [stageBox, setStageBox] = useState<HTMLDivElement | null>(null);
   const photo = useRef<HTMLImageElement | null>(null);
-  const press = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  // The press in progress: where it started, where it was last, and
+  // whether it has moved past a tap. `dragged` keeps the last one's answer
+  // for the click that follows its release.
+  const press = useRef<{
+    x: number;
+    y: number;
+    lastX: number;
+    lastY: number;
+    moved: boolean;
+  } | null>(null);
+  const dragged = useRef(false);
   const restTimer = useRef<number | undefined>(undefined);
   const overChrome = useRef(false);
   // What it showed last, for closing: by then nothing is open.
   const shown = useRef<string | null>(null);
-  // A "..." row that puts the focus somewhere of its own (Reply).
-  const leaveFocus = useRef(false);
   const showing = item?.id ?? null;
   useEffect(() => {
     if (showing) shown.current = showing;
@@ -169,6 +178,15 @@ export function MediaViewer({
   });
   const scale = zoomOf.id === showing ? zoomOf.zoom : FIT;
   const zoomed = scale.scale > 1;
+
+  // Closed, it forgets: the next open is fitted, with its controls shown.
+  if (showing === null && (zoomOf.id !== null || resting)) {
+    setZoomOf({ id: null, zoom: FIT });
+    setResting(false);
+  }
+  useEffect(() => {
+    if (showing === null) window.clearTimeout(restTimer.current);
+  }, [showing]);
   const setScale = (next: Zoom | ((current: Zoom) => Zoom)) =>
     setZoomOf((held) => rezoom(held, showing, next));
 
@@ -196,6 +214,26 @@ export function MediaViewer({
       fy,
       x: (0.5 - fx) * overX,
       y: (0.5 - fy) * overY,
+    };
+  }
+
+  /** A zoomed photo slid by a finger's move, no further than its edges. */
+  function pan(current: Zoom, dx: number, dy: number): Zoom {
+    const box = stage.current;
+    const img = photo.current;
+    if (current.scale <= 1 || !box || !img) return current;
+    const overX = Math.max(0, img.offsetWidth * current.scale - box.clientWidth);
+    const overY = Math.max(0, img.offsetHeight * current.scale - box.clientHeight);
+    const clamp = (value: number, over: number) =>
+      Math.min(over / 2, Math.max(-over / 2, value));
+    const x = clamp(current.x + dx, overX);
+    const y = clamp(current.y + dy, overY);
+    return {
+      ...current,
+      x,
+      y,
+      fx: overX > 0 ? 0.5 - x / overX : 0.5,
+      fy: overY > 0 ? 0.5 - y / overY : 0.5,
     };
   }
 
@@ -254,16 +292,27 @@ export function MediaViewer({
         timing.viewerControlsRest,
       );
     }
-    if (zoomed && press.current === null) {
+    const from = press.current;
+    if (zoomed && event.pointerType === "mouse") {
+      // A mouse shows the part of the photo it points at, as Google Photos'
+      // and Medium's zoom do.
       const [fx, fy] = across(event.clientX, event.clientY);
       setScale((current) => aim(current.scale, fx, fy));
+    } else if (zoomed && from) {
+      // A finger drags the photo along with it.
+      const dx = event.clientX - from.lastX;
+      const dy = event.clientY - from.lastY;
+      setScale((current) => pan(current, dx, dy));
     }
-    const from = press.current;
-    if (
-      from &&
-      Math.hypot(event.clientX - from.x, event.clientY - from.y) > gesture.drag
-    ) {
-      from.moved = true;
+    if (from) {
+      from.lastX = event.clientX;
+      from.lastY = event.clientY;
+      if (
+        Math.hypot(event.clientX - from.x, event.clientY - from.y) >
+        gesture.drag
+      ) {
+        from.moved = true;
+      }
     }
   }
 
@@ -274,6 +323,8 @@ export function MediaViewer({
 
   function onKeyDown(event: KeyboardEvent) {
     wake();
+    // Ctrl or ⌘ with + − 0 is the browser's own zoom, the page's to keep.
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     // The "..."'s rows take their own arrows.
     if (
       event.target instanceof Element &&
@@ -314,6 +365,7 @@ export function MediaViewer({
   function onPressEnd(event: PointerEvent) {
     const from = press.current;
     press.current = null;
+    dragged.current = Boolean(from?.moved);
     if (!from || zoomed) return;
     const delta = swipeStep(from, { x: event.clientX, y: event.clientY });
     if (delta !== null) step(delta);
@@ -331,7 +383,6 @@ export function MediaViewer({
     label: action.label,
     icon: action.icon,
     onSelect: () => {
-      leaveFocus.current = Boolean(action.takesFocus);
       onClose();
       // Once the viewer and the menu have given the focus back.
       requestAnimationFrame(action.run);
@@ -350,10 +401,6 @@ export function MediaViewer({
         setScale(FIT);
       }}
       returnFocus={(opener) => {
-        if (leaveFocus.current) {
-          leaveFocus.current = false;
-          return false;
-        }
         if (!shown.current) return null;
         const tile = `[${tileAttribute}="${shown.current}"]`;
         return (
@@ -366,7 +413,7 @@ export function MediaViewer({
         <div
           onPointerMove={onPointerMove}
           className={cn(
-            "fr:flex fr:min-h-0 fr:flex-1 fr:flex-col",
+            "fr:@container fr:flex fr:min-h-0 fr:flex-1 fr:flex-col",
             resting && "fr:cursor-none",
           )}
         >
@@ -407,20 +454,34 @@ export function MediaViewer({
             }}
             data-testid="media-viewer-stage"
             onPointerDown={(event) => {
-              press.current = {
-                x: event.clientX,
-                y: event.clientY,
-                moved: false,
-              };
+              dragged.current = false;
+              // A press on a control is the control's: a swipe across a
+              // side's Next would step twice.
+              const onControl =
+                event.target instanceof Element &&
+                event.target.closest(`button, ${CHROME}`) !== null;
+              press.current = onControl
+                ? null
+                : {
+                    x: event.clientX,
+                    y: event.clientY,
+                    lastX: event.clientX,
+                    lastY: event.clientY,
+                    moved: false,
+                  };
             }}
             onPointerUp={onPressEnd}
             onPointerCancel={() => {
               press.current = null;
             }}
-            // The browser keeps vertical panning; sideways is the swipe's.
-            className="fr:relative fr:min-h-0 fr:flex-1 fr:touch-pan-y fr:overflow-hidden fr:select-none"
+            // Fitted, the browser keeps vertical panning and sideways is the
+            // swipe's; zoomed, a finger's every move is the photo's.
+            className={cn(
+              "fr:relative fr:min-h-0 fr:flex-1 fr:overflow-hidden fr:select-none",
+              zoomed ? "fr:touch-none" : "fr:touch-pan-y",
+            )}
           >
-            <div className="fr:absolute fr:inset-0 fr:flex fr:items-center fr:justify-center fr:px-viewer-side fr:py-3.5 fr:pointer-coarse:px-control">
+            <div className="fr:absolute fr:inset-0 fr:flex fr:items-center fr:justify-center fr:px-viewer-side fr:py-3.5 fr:@max-two-up:px-control">
               {item.src ? (
                 // eslint-disable-next-line @next/next/no-img-element -- a signed storage URL that expires within the hour; Next's optimiser would cache it past that and drop its signature.
                 <img
@@ -430,8 +491,8 @@ export function MediaViewer({
                   alt={item.alt}
                   draggable={false}
                   onClick={(event) => {
-                    // The end of a swipe is not a click.
-                    if (press.current?.moved) return;
+                    // The end of a drag is not a click.
+                    if (dragged.current) return;
                     onPhotoClick(event);
                   }}
                   style={{
@@ -439,7 +500,11 @@ export function MediaViewer({
                   }}
                   className={cn(
                     "fr:block fr:max-h-full fr:max-w-full fr:rounded-tile fr:object-contain fr:transition-transform fr:duration-micro fr:ease-out fr:motion-reduce:transition-none",
-                    zoomed ? "fr:cursor-zoom-out" : "fr:cursor-zoom-in",
+                    resting
+                      ? "fr:cursor-none"
+                      : zoomed
+                        ? "fr:cursor-zoom-out"
+                        : "fr:cursor-zoom-in",
                   )}
                 />
               ) : null}
@@ -470,13 +535,13 @@ export function MediaViewer({
                 )}
               >
                 <IconButton
-                  label={MESSAGE_WORDS.zoomOut}
+                  label={CONTROL_WORDS.zoomOut}
                   onClick={() => zoomBy(1 / zoom.key)}
                 >
                   <S.minus aria-hidden="true" />
                 </IconButton>
                 <IconButton
-                  label={MESSAGE_WORDS.zoomIn}
+                  label={CONTROL_WORDS.zoomIn}
                   disabled={scale.scale >= zoom.max}
                   onClick={() => zoomBy(zoom.key)}
                 >
@@ -529,9 +594,9 @@ export function MediaViewer({
 /**
  * A side of the stage as one tall button (Previous or Next), its arrow drawn
  * as an icon button in the middle, lit while the pointer is anywhere on the
- * side, as Google Photos' sides are. To a finger it narrows to the arrow,
- * so a phone's narrow window keeps its width for the photo; a swipe steps
- * there too.
+ * side, as Google Photos' sides are. In a narrow window (a phone's, or a
+ * half screen) it narrows to the arrow, so the width is the photo's; a
+ * swipe steps there too.
  */
 function SideStep({
   side,
@@ -551,7 +616,7 @@ function SideStep({
       data-viewer-chrome
       onClick={onStep}
       className={cn(
-        "fr:group fr:absolute fr:inset-y-0 fr:grid fr:w-viewer-side fr:cursor-pointer fr:pointer-coarse:w-control fr:place-items-center fr:border-0 fr:bg-transparent fr:p-0 fr:text-text-muted fr:outline-none",
+        "fr:group fr:absolute fr:inset-y-0 fr:grid fr:w-viewer-side fr:cursor-pointer fr:@max-two-up:w-control fr:place-items-center fr:border-0 fr:bg-transparent fr:p-0 fr:text-text-muted fr:outline-none",
         side === "start" ? "fr:left-0" : "fr:right-0",
         className,
       )}
