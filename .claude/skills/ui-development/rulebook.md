@@ -260,8 +260,11 @@ overwhelming for it. Each job has one component per app, listed in
 - **Acting on a thing:** one action menu, the same entries from right-click, long-press and the ⋯.
   Most used first, at most three groups, Delete red, last and confirmed. Right-click and long-press are
   shortcuts, never the only way in; a menu of one or two items becomes buttons. Never a system action
-  sheet or an alert with three or more buttons (**lint**, partly). A chat message's long-press sheet with
-  its reaction row is the one exception.
+  sheet or an alert with three or more buttons (**lint**, partly). The menu opens anchored to what was
+  pressed; on the phone it is a short sheet headed by its thing (`MenuSheet`) only where an anchored
+  menu can't stand: a chat message's long-press, with its reaction row; the next step of a menu, since a
+  phone menu has no submenu (Remind me's times); and a choice made from a row of a sheet that closes as
+  it is pressed.
 - **A chapter's own list of types** is one Type menu: find, `Create "…"`, and each type's edit view
   inside the menu. Never a chip row or a separate "Edit types".
 - **Settings save on their own:** a switch or pick the moment it changes, typed text on Enter or leaving

@@ -30,6 +30,7 @@ Neither app has a token file of its own: Stage 0 gave each app one (`apps/web/fr
 ## What each group is for
 
 - **Surfaces** step up by luminance: `ground` (the window), `pane` (anything read), `raised` (a group, a card, a dialog, a sheet), `held` (selected or held down), `float` (a menu or a popover). Text and lines are white at an alpha, so they sit correctly on all of them.
+- **Lift** (`lift`, `liftShine`, 2026-12-18, #8284): what floats is one step lighter than what it sits on. `lift.onDim` (a sheet, a dialog) is `raised` over the dim; `lift.onPage` (a menu, a bubble, a toast) is `float` over a screen. Each has `line-strong` as its edge, its level's shadow and a 1 px light along its top edge. Only the overlay kit reads it ([`frapp-ui.md` § Sheet](frapp-ui.md#sheet)).
 - **Lines and fills.** `line` edges a pane and rules rows; `line-strong` edges a floating layer or a picture; `field-edge` edges a text field, a search field, a picker or the composer at rest; `control-edge` outlines a quiet button; `control-mark` rings an empty check, and edges a field under the pointer or a search that holds a value. `fill-field`, `fill-hover` and `fill-active` are the three washes a control takes.
 - **Text** has four levels: `text`, `text-muted` (meta lines, section titles), `text-faint` (counts, timestamps, placeholders), `text-off` (cannot be used). `text-faint` clears 4.5:1 only on a solid surface, so text over glass or straight on the wash takes `text-muted` or stronger: the sidebar's section headings and the phone's section header counts do (#6679). Web's list in `apps/web/frapp/gallery/contrast-pairs.ts` and the phone's in `apps/mobile/frapp/ui/contrast-pairs.ts` measure each.
 - **Status** is `ok`, `warn`, `bad`, drawn as a symbol's colour, each with a wash and an edge for the rare boxed state.
@@ -95,7 +96,7 @@ Each was lifted onto a scale; anything within a pixel or two of a step took the 
 | White fills at 4.5% to 6% | `fill-hover` 5% | |
 | White fills at 7% to 14% | `fill-active` 10% | |
 | Text at 60% to 82% white (sidebar rows, icon buttons, tab labels) | `text-muted` 66%, or `text` when it is the thing being read | Four text levels, not nine. |
-| Dialog `#19181d`, sheet `#1a191f` | `raised` `#1c1b21` | Two channels of difference. |
+| Dialog `#19181d`, sheet `#1a191f` | `raised` `#1c1b21` | Two channels of difference. The boards' sheet draws the token since 2026-12-19 (#8284). |
 | Viewer wells `#0e0d11`, `#0a090c` | `ground` | |
 | Gold `#e8be62` (app boards), `#e7c27a` (onboarding boards) | `house-gold` `#e7c86b` | The accent engine's own house gold, so there is one gold. |
 | Glass fill at 62% on some boards | `chrome-glass` 56% | The measured recipe the phone has shipped since 2026-11-05. |

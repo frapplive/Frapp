@@ -562,8 +562,17 @@ A sheet looks lifted off the dim, and every other floating layer off what it sit
 
 ### LongPress
 
-`LongPress` and `useMenu`: a long press, with a haptic, opens the same `Menu` the "..." button opens.
-The phone has no other menu, and never the system's action sheet.
+`LongPress` and `useMenu`: a long press, with a haptic, opens the same `Menu` the "..." button opens, anchored to what was pressed.
+Never the system's action sheet.
+
+### MenuSheet
+
+The same entries as `Menu`, as a short sheet headed by the thing they act on, for where an anchored menu can't stand (#8199): a chat message's press and hold, whose sheet adds its reaction row and keeps the message in view above it; the next step of a menu, since a phone menu has no submenu (Remind me's times, Flag's choices); and a choice made from a row of a sheet that closes as it is pressed.
+A short pick from a pill or a row on a screen opens beside it instead (`Beside`; Paul, 2026-12-11).
+
+### WhenMenu
+
+Every "when" the phone asks of a member, one component (#8284): a few ready times, a line, then "Pick a day and time", which opens a day and a time of the member's own (`WhenFields`, which a scheduled message's edit uses too). Beside its control it is a `Menu` that grows from the control and then a bubble in the same place (Send later, beside Send), and leaving a changed day or time asks first; opened from a sheet's row, whose sheet has closed, it is a `MenuSheet` and then a form sheet (Remind me). What each asks (its words, ready times, limits and why a time can't be taken) is one object (`chat/when-times.ts`).
 
 ### Symbol
 
