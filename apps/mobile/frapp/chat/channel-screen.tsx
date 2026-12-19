@@ -748,16 +748,19 @@ function Conversation({
     openAlbum: (albumId) => router.push(albumPath(albumId)),
   });
 
+  // Who may reply, said once for the long-press sheet and the photo viewer.
+  const allowsReplies = channelAllowsReplies({
+    can_post: canPost,
+    is_read_only: channel.is_read_only,
+  });
+  const replyStarts = out > 0 ? null : startReply;
   const messageActions = useMessageActions({
     channelId: channel.id,
     viewerId,
     messages: chat.messages,
     blockState,
     canPost,
-    canReply: channelAllowsReplies({
-      can_post: canPost,
-      is_read_only: channel.is_read_only,
-    }),
+    canReply: allowsReplies,
     canManage: can("channels:manage", permissions),
     isAuditLog: capability.isAuditLog,
     canReact,
@@ -767,7 +770,7 @@ function Conversation({
     markUnread,
     openThread: threads ? openThread : null,
     forwardTo: out > 0 ? null : forward.forwardTo,
-    startReply: out > 0 ? null : startReply,
+    startReply: replyStarts,
     startEdit: out > 0 ? null : startEdit,
     channel,
     permissions,
@@ -830,11 +833,7 @@ function Conversation({
   // The line floats where a jump's line does, so it waits under one; the
   // timeline's own "N hidden" count says it meanwhile.
   const blockLineShown = blockNotice !== null && jumping.notice === null;
-  const replyTo =
-    out === 0 &&
-    channelAllowsReplies({ can_post: canPost, is_read_only: channel.is_read_only })
-      ? startReply
-      : null;
+  const replyTo = allowsReplies ? replyStarts : null;
   const kit = useMemo<RowKit>(
     () => ({
       viewerId,

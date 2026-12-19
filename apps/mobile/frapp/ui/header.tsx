@@ -24,8 +24,10 @@ type HeaderProps = {
    */
   title?: string;
   /**
-   * What the page is, when it draws no title, so its buttons still have a
-   * name: "this event" reads "More for this event".
+   * What the page is, which names its buttons in the title's place: a page
+   * that draws no title ("this event" reads "More for this event"), or one
+   * whose title would misname them (a photo viewer's is whose photo it is,
+   * #8280).
    */
   thing?: string;
   /**
@@ -40,11 +42,6 @@ type HeaderProps = {
   backTo?: string;
   /** What the lead does. Back by default, so the arrow and the swipe agree. */
   onLead?: () => void;
-  /**
-   * The lead's name, where "Close" plus the title would misname it: a
-   * photo viewer's title is whose photo it is (#8280).
-   */
-  leadLabel?: string;
   /**
    * The title is a door: a press opens what it names, and a chevron after
    * it says so (the chapter's name atop Chat opens the chapter's page,
@@ -132,7 +129,6 @@ export function Header({
   lead = "none",
   backTo,
   onLead,
-  leadLabel: leadName,
   onTitle,
   titleLabel,
   titleCue = "expand",
@@ -158,16 +154,15 @@ export function Header({
   // title is the swipe's, never a tap (`lib/swipe-claim.ts`).
   const titlePress = useGuardedBySwipe(onTitle) ?? undefined;
   const titleLinePress = useGuardedBySwipe(onTitleLine) ?? undefined;
-  const name = title ?? thing;
+  const name = thing ?? title;
   const leadLabel =
-    leadName ??
-    (lead === "close"
+    lead === "close"
       ? name
         ? closeLabel(name)
         : CONTROL_WORDS.close
       : backTo
         ? backLabel(backTo)
-        : CONTROL_WORDS.back);
+        : CONTROL_WORDS.back;
   const onBack = onLead ?? (() => router.back());
   if (floating) {
     return (

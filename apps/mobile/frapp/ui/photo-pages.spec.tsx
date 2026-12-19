@@ -8,7 +8,7 @@ vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-import { CONTROL_WORDS, MESSAGE_WORDS } from "@repo/validation";
+import { MESSAGE_WORDS, closeLabel, moreLabel } from "@repo/validation";
 import { PhotoPages, type PhotoAction } from "@/frapp/ui/photo-pages";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -89,7 +89,7 @@ describe("PhotoPages", () => {
       (node) => (node.type as unknown) === "GestureDetector",
     )[0]!.props.gesture as Built;
 
-  it("says whose it is, when, and which of how many, with the close first", () => {
+  it("says whose it is, when, and which of how many, naming its buttons for the photo", () => {
     const drawn = draw();
     const text = screenText(drawn);
     expect(text).toContain("Tess Vaughn");
@@ -100,7 +100,14 @@ describe("PhotoPages", () => {
       drawn.root.findAll(
         (node) =>
           typeof node.type === "string" &&
-          node.props.accessibilityLabel === CONTROL_WORDS.close,
+          node.props.accessibilityLabel === closeLabel(MESSAGE_WORDS.thisPhoto),
+      ),
+    ).not.toHaveLength(0);
+    expect(
+      drawn.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.accessibilityLabel === moreLabel(MESSAGE_WORDS.thisPhoto),
       ),
     ).not.toHaveLength(0);
   });
@@ -129,6 +136,38 @@ describe("PhotoPages", () => {
     const [pan] = gesturesOf(shownGesture(drawn), "pan");
     act(() => pan!.handlers!.onChange!({ changeX: 0, changeY: -30 }));
     act(() => pan!.handlers!.onEnd!({ velocityY: -(gesture.fling + 1) }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("springs back on a flick back towards the middle", () => {
+    const drawn = draw();
+    const [pan] = gesturesOf(shownGesture(drawn), "pan");
+    act(() => pan!.handlers!.onChange!({ changeX: 0, changeY: 80 }));
+    act(() => pan!.handlers!.onEnd!({ velocityY: -(gesture.fling + 1) }));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("keeps the glass up on a photo that couldn't load, which still drags away", () => {
+    const drawn = draw();
+    const top = () => drawn.root.findByProps({ testID: "photo-viewer-top" });
+    const single = () =>
+      gesturesOf(shownGesture(drawn), "tap").find(
+        (one) => !one.config?.numberOfTaps,
+      )!;
+    act(() => single().handlers!.onEnd!({}, true));
+    expect(top().props.pointerEvents).toBe("none");
+    const image = drawn.root.findAll(
+      (node) => typeof node.props.onFailed === "function",
+    )[0]!;
+    act(() => image.props.onFailed());
+    expect(top().props.pointerEvents).toBe("box-none");
+    act(() => single().handlers!.onEnd!({}, true));
+    expect(top().props.pointerEvents).toBe("box-none");
+    const [pan] = gesturesOf(shownGesture(drawn), "pan");
+    act(() =>
+      pan!.handlers!.onChange!({ changeX: 0, changeY: gesture.dismiss + 20 }),
+    );
+    act(() => pan!.handlers!.onEnd!({ velocityY: 0 }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
@@ -184,5 +223,39 @@ describe("PhotoPages", () => {
     act(() => pan!.handlers!.onChange!({ changeX: 0, changeY: 300 }));
     act(() => pan!.handlers!.onEnd!({ velocityY: 0 }));
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("pages again on a zoomed photo it left by a screen reader's step and came back to", () => {
+    const viewer = (openId: string) => (
+      <FrappUi>
+        <PhotoPages
+          pages={PAGES}
+          openId={openId}
+          onShow={vi.fn()}
+          onClose={onClose}
+          title="Tess Vaughn"
+          actions={actions}
+        />
+      </FrappUi>
+    );
+    act(() => {
+      tree = create(viewer("a"));
+    });
+    const drawn = tree!;
+    const pager = () =>
+      drawn.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.accessibilityRole === "image" &&
+          node.props.horizontal,
+      )[0]!;
+    const [pinch] = gesturesOf(shownGesture(drawn), "pinch");
+    act(() =>
+      pinch!.handlers!.onChange!({ scaleChange: 2, focalX: 0, focalY: 0 }),
+    );
+    expect(pager().props.scrollEnabled).toBe(false);
+    act(() => drawn.update(viewer("b")));
+    act(() => drawn.update(viewer("a")));
+    expect(pager().props.scrollEnabled).toBe(true);
   });
 });

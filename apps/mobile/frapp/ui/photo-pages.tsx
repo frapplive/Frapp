@@ -18,16 +18,16 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { gesture } from "@repo/theme/tokens";
 import {
-  CONTROL_WORDS,
   MESSAGE_WORDS,
   PHOTO_LOAD_FAILED,
 } from "@repo/validation";
 import type { Size } from "@/lib/chat/image-zoom";
 import { pressHaptic } from "@/lib/haptics";
 import { PhotoImage, type PhotoSource } from "@/lib/photo-image";
-import { color, motion, opacity, radius, size, space, text } from "../theme";
+import { color, motion, opacity, size, space, text } from "../theme";
+import { FloatingBar } from "./action-bar";
 import { IconButton } from "./button";
-import { Glass } from "./glass";
+import { useFloatingBarRoom } from "./glass-tab-bar";
 import { Header } from "./header";
 import { Layer } from "./layer";
 import { Menu, type MenuEntry, type MenuPoint } from "./menu";
@@ -64,8 +64,8 @@ export type PhotoAction = {
   label: string;
   symbol: SymbolName;
   onPress: () => void;
-  /** It is running (a save): the button holds. */
-  held?: boolean;
+  /** It is running (a save, a share): the button is busy. */
+  busy?: boolean;
 };
 
 /**
@@ -87,7 +87,8 @@ export type PhotoAction = {
  * - A long press opens the actions as a menu, with a firm tap you can feel.
  *
  * A photo that can't load says so in the words every phone photo viewer
- * uses. `note` is a line under the top bar (how a save went).
+ * uses. `note` is a line over the glass bar (how a save went), shown
+ * while the glass is hidden too.
  */
 export function PhotoPages({
   pages,
@@ -149,20 +150,30 @@ function Pages({
   note?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const noteBottom = useFloatingBarRoom();
   const { width, height } = useWindowDimensions();
   const pager = useRef<ScrollView>(null);
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
   const [natural, setNatural] = useState<ReadonlyMap<string, Size>>(
     () => new Map(),
   );
-  const [chrome, setChrome] = useState(true);
-  // Which page is zoomed: the pager holds still while the shown one is.
+  const [chromeAsked, setChrome] = useState(true);
+  // Which page is zoomed: the pager holds still while the shown one is. A
+  // page the pager leaves is fitted, however it left (a swipe, a screen
+  // reader's step), so a new page starts with none.
   const [zoomedId, setZoomedId] = useState<string | null>(null);
+  const [zoomedAt, setZoomedAt] = useState(index);
+  if (zoomedAt !== index) {
+    setZoomedAt(index);
+    setZoomedId(null);
+  }
   const [menuAt, setMenuAt] = useState<MenuPoint | null>(null);
   const drag = useSharedValue(0);
   const total = pages.length;
   const page = pages[index]!;
   const zoomed = zoomedId === page.id;
+  // A photo that couldn't load keeps the glass up: its close is the way out.
+  const chrome = chromeAsked || failed.has(failureKey(page));
   // A step from a screen reader's action scrolls the pager there; a swipe
   // already sits there, and scrolling to where it is moves nothing.
   useEffect(() => {
@@ -255,21 +266,22 @@ function Pages({
       >
         {pages.map((one, at) => (
           <View key={one.id} style={{ width, height }}>
-            {failed.has(failureKey(one)) ? (
-              <Text style={styles.failed}>{PHOTO_LOAD_FAILED}</Text>
-            ) : (
-              <ZoomPhoto
-                natural={natural.get(one.id) ?? null}
-                active={at === index}
-                dismiss={dismiss}
-                onTap={toggleChrome}
-                onLongPress={entries.length > 0 ? openMenu : undefined}
-                onZoomedChange={(now) =>
-                  setZoomedId((before) =>
-                    now ? one.id : before === one.id ? null : before,
-                  )
-                }
-              >
+            <ZoomPhoto
+              natural={natural.get(one.id) ?? null}
+              active={at === index}
+              dismiss={dismiss}
+              onTap={toggleChrome}
+              onLongPress={entries.length > 0 ? openMenu : undefined}
+              onZoomedChange={(now) =>
+                setZoomedId((before) =>
+                  now ? one.id : before === one.id ? null : before,
+                )
+              }
+            >
+              {/* Inside the photo's gestures, so a drag still closes it. */}
+              {failed.has(failureKey(one)) ? (
+                <Text style={styles.failed}>{PHOTO_LOAD_FAILED}</Text>
+              ) : (
                 <PhotoImage
                   source={one.original}
                   placeholderSource={one.preview}
@@ -286,8 +298,8 @@ function Pages({
                     setFailed((before) => new Set(before).add(failureKey(one)))
                   }
                 />
-              </ZoomPhoto>
-            )}
+              )}
+            </ZoomPhoto>
           </View>
         ))}
       </ScrollView>
@@ -299,34 +311,38 @@ function Pages({
         <Header
           floating
           lead="close"
-          leadLabel={CONTROL_WORDS.close}
+          thing={MESSAGE_WORDS.thisPhoto}
           onLead={onClose}
           title={title}
           titleLine={line || undefined}
           more={entries}
         />
-        {note}
       </Animated.View>
       {actions.length > 0 ? (
         <Animated.View
           testID="photo-viewer-actions"
           pointerEvents={chrome ? "box-none" : "none"}
-          style={[styles.foot, { bottom: insets.bottom + space[4] }, glass]}
+          style={[StyleSheet.absoluteFill, glass]}
         >
-          <Glass style={styles.bar}>
+          <FloatingBar>
             {actions.map((action) => (
               <IconButton
                 key={action.label}
                 surface="inGlass"
                 symbol={action.symbol}
                 label={action.label}
-                held={action.held}
+                busy={action.busy}
                 onPress={action.onPress}
               />
             ))}
-          </Glass>
+          </FloatingBar>
         </Animated.View>
       ) : null}
+      {/* Over the bar, and up while the glass is hidden: how a save from
+          the long-press menu went still shows. */}
+      <View pointerEvents="none" style={[styles.note, { bottom: noteBottom }]}>
+        {note}
+      </View>
       <Menu at={menuAt} entries={entries} onClose={() => setMenuAt(null)} />
     </View>
   );
@@ -335,20 +351,12 @@ function Pages({
 const styles = StyleSheet.create({
   viewer: { flex: 1 },
   ground: { backgroundColor: color.ground },
-  top: { position: "absolute", top: 0, left: 0, right: 0, gap: space[2] },
-  foot: {
+  top: { position: "absolute", top: 0, left: 0, right: 0 },
+  note: {
     position: "absolute",
-    left: 0,
-    right: 0,
+    left: size.screenInset,
+    right: size.screenInset,
     alignItems: "center",
-  },
-  bar: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[1],
-    paddingHorizontal: space[2],
-    minHeight: size.touch,
-    borderRadius: radius.full,
   },
   picture: { flex: 1 },
   failed: {

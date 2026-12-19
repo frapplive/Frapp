@@ -10,7 +10,7 @@ const cacheKeyOf = (photo: LiveTaskPhoto) => `task-photo:${photo.id}`;
 /**
  * A task's handed-in photos full screen on the phone (#6770), in the frame
  * chat's and an album's photos open in (`ui/photo-pages.tsx`): the task's
- * title, "2 of 3", Save to the camera roll beside the close, and the line
+ * title, "2 of 3", Save to the camera roll in the glass bar, and the line
  * that says how a save went (`spec/behavior/photos.md` § What a member sees
  * and does, "Saving to the phone").
  *

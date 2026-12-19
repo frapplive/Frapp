@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { viewableImageExtension } from "@repo/chat-core/attachments";
 import { formatDayTime } from "@repo/formatting";
 import type { MessageAttachment } from "@repo/hooks";
@@ -39,19 +39,30 @@ function sharePhoto(
 /**
  * Share for the photo shown: a share that lands after the viewer moved on
  * (another photo, or closed) presents nothing, and one that fails says so.
+ * It is busy while its download runs, as Save is, so a second press can't
+ * start a second share.
  */
 function usePhotoShare(shownId: string | null) {
   const shown = useRef<string | null>(shownId);
+  const [sharing, setSharing] = useState<string | null>(null);
   useEffect(() => {
     shown.current = shownId;
   }, [shownId]);
-  return useCallback((photo: MessageAttachment) => {
+  // The menu's Share row is a second way in, so the guard isn't the button's.
+  const running = useRef<string | null>(null);
+  const share = useCallback((photo: MessageAttachment) => {
+    if (running.current === photo.id) return;
+    running.current = photo.id;
+    setSharing(photo.id);
     void sharePhoto(photo, () => shown.current === photo.id).then(
       (shared) => {
+        if (running.current === photo.id) running.current = null;
+        setSharing((now) => (now === photo.id ? null : now));
         if (!shared) toast({ line: MESSAGE_WORDS.photoShareFailed });
       },
     );
   }, []);
+  return { share, sharing };
 }
 
 /**
@@ -63,8 +74,8 @@ function usePhotoShare(shownId: string | null) {
  * It draws the links the row already read, so opening it mints none: the
  * original, with the preview the row drew under it while the original
  * loads. Save puts the photo shown in the camera roll (#6770), dated when
- * its message was sent, as the row's long-press Save dates it; a line under
- * the top bar says how it went. Reply and Go to message close the viewer
+ * its message was sent, as the row's long-press Save dates it; a line over
+ * the glass bar says how it went. Reply and Go to message close the viewer
  * first.
  */
 export function PhotoViewer({
@@ -105,12 +116,13 @@ export function PhotoViewer({
       : null,
   }));
   const shown = openId ? photos.find((photo) => photo.id === openId) : null;
-  const share = usePhotoShare(shown?.id ?? null);
+  const { share, sharing } = usePhotoShare(shown?.id ?? null);
   const actions: PhotoAction[] = [];
   if (shown) {
     actions.push({
       symbol: "share",
       label: MESSAGE_WORDS.photoShare,
+      busy: sharing === shown.id,
       onPress: () => share(shown),
     });
     const save = savePhotoAction(saver, shown.id, [

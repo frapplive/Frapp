@@ -195,10 +195,16 @@ export function ZoomPhoto({
       .onEnd((event) => {
         if (scale.get() > 1 || !drag) {
           rest();
+          // A pinch that began mid-drag: the drag goes back, not the close.
+          if (drag) drag.set(withTiming(0, { duration }));
+          past.set(false);
           return;
         }
+        // Only a flick on the way out closes; one back towards the middle
+        // is the member changing their mind.
+        const away = event.velocityY * drag.get() > 0;
         const closes =
-          past.get() || Math.abs(event.velocityY) > gesture.fling;
+          past.get() || (away && Math.abs(event.velocityY) > gesture.fling);
         past.set(false);
         if (closes && onClose) runOnJS(onClose)();
         else drag.set(withTiming(0, { duration }));
