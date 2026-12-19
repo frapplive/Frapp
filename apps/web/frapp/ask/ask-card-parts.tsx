@@ -141,6 +141,7 @@ export function TaskWhoPill({
               ) : null}
               {sets.map((set) => (
                 <Checkbox
+                  track="ask-card-parts: set name"
                   key={`${set.kind}:${set.id}`}
                   checked={setTick(who, set, directory) === "all"}
                   onCheckedChange={() =>
@@ -156,6 +157,7 @@ export function TaskWhoPill({
             <WhoGroup heading={WHO_PICKER_COPY.people}>
               {people.map((person) => (
                 <Checkbox
+                  track="ask-card-parts: person name"
                   key={person.userId}
                   checked={personTicked(who, person.userId, directory)}
                   onCheckedChange={() =>

@@ -132,6 +132,7 @@ export function WhoFinder({
     (peopleOnly ? WHO_FINDER_WORDS.nonePeople : WHO_FINDER_WORDS.none);
   return (
     <Popover
+      track="who-finder: label"
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -146,7 +147,10 @@ export function WhoFinder({
     >
       {/* The list gives way when the window is short, so the search and
           Done always show inside it. */}
-      <div data-who-finder="" className="fr:flex fr:min-h-0 fr:flex-col fr:gap-3">
+      <div
+        data-who-finder=""
+        className="fr:flex fr:min-h-0 fr:flex-col fr:gap-3"
+      >
         <SearchField
           size="base"
           autoFocus

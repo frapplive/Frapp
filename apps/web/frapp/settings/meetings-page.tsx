@@ -33,7 +33,7 @@ export function MeetingsPage({ view }: { view?: SettingsPageView }) {
 }
 
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "meetings-page: line" });
 }
 
 function meetingsParts(_tab: FeatureTab, open: OpenFeatureView) {
@@ -101,6 +101,7 @@ function SectionsView() {
                 <RowValue>{FEATURE_PAGE_WORDS.alwaysOn}</RowValue>
               ) : (
                 <Switch
+                  track="meetings-page: row label"
                   label={row.label}
                   checked={row.on}
                   disabled={sections.pending || isOffline}

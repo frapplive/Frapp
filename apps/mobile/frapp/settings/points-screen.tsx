@@ -213,7 +213,8 @@ function ServiceRulesGroup() {
                 onCheckedChange={(next) =>
                   // The switch is the confirmation; only a failure is said.
                   void rules.saveProof(next).then((landed) => {
-                    if (landed !== true) toast({ line: landed });
+                    if (landed !== true)
+                      toast({ line: landed, track: "points-screen: landed" });
                   })
                 }
               />

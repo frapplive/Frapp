@@ -146,7 +146,8 @@ function SwitchRow({
   // A failed save is said once, when it fails.
   const failed = setting.failed;
   useEffect(() => {
-    if (failed) toast({ line: copy.saveFailed });
+    if (failed)
+      toast({ line: copy.saveFailed, track: "chat-page: save failed" });
   }, [failed, copy.saveFailed]);
   if (!setting.ready) return <SkeletonRow lead="none" size="compact" />;
   return (
@@ -156,6 +157,7 @@ function SwitchRow({
       meta={copy.description}
       trailing={
         <Switch
+          track="chat-page: copy label"
           label={copy.label}
           checked={setting.enabled}
           disabled={isOffline || setting.pending}

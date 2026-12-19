@@ -179,10 +179,7 @@ function RoleBody({
         disabled={isOffline || everyone}
         locked={lockedReason}
         onSave={(name) =>
-          savedOrSaid(
-            () => view.rename(name),
-            view.renameFailed,
-          )
+          savedOrSaid(() => view.rename(name), view.renameFailed)
         }
       />
       <Group>
@@ -246,6 +243,7 @@ function RoleBody({
           title={view.mentionWords}
           trailing={
             <Switch
+              track="roles-role: mention words"
               label={view.mentionWords}
               checked={role.mentionable}
               disabled={isOffline || view.saving}
@@ -359,7 +357,11 @@ function HolderRows({
         roles: chapterRoles,
       })
       .then(
-        () => toast({ line: ROLE_HOLDER_WORDS.removed(name, role.name) }),
+        () =>
+          toast({
+            line: ROLE_HOLDER_WORDS.removed(name, role.name),
+            track: "roles-role: removed",
+          }),
         (error: unknown) => failed(MEMBER_ROLES_WORDS.failed, error),
       )
       .finally(() =>
@@ -421,7 +423,7 @@ function RoleChannels({
   const channels = useRoleChannels(role, {
     permissions,
     isOffline,
-    tell: (line) => toast({ line }),
+    tell: (line) => toast({ line, track: "roles-role: line" }),
     failed,
     wildcard,
     lockedReason,

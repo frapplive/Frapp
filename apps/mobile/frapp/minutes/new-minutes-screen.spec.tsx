@@ -115,9 +115,11 @@ describe("New minutes on the phone (#8191)", () => {
     await draw();
     await press(NEW_MINUTES_WORDS.write);
     expect(state.markTaken).toHaveBeenCalledWith("e1");
-    expect(toast).toHaveBeenCalledWith({
-      line: "Someone already started these minutes.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Someone already started these minutes.",
+      }),
+    );
     expect(router.replace).not.toHaveBeenCalled();
   });
 

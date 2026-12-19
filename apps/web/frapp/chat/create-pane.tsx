@@ -34,7 +34,12 @@ import { S } from "../ui/symbol";
 import type { PostFindTime } from "./find-time-pane";
 import { NewTaskPane, type TaskFormChat } from "../tasks/task-form";
 import { TextField } from "../ui/field";
-import { FormPane, FormTitle, PropertyRow, useFocusFirst } from "../ui/form-pane";
+import {
+  FormPane,
+  FormTitle,
+  PropertyRow,
+  useFocusFirst,
+} from "../ui/form-pane";
 import { IconButton } from "../ui/icon-button";
 import { Picker } from "../ui/picker";
 import { LinkButton } from "../ui/section-header";
@@ -200,13 +205,19 @@ function PollForm({
       if (!result.ok) return result.error || CREATE_CARD_WORDS.postFailed;
       // Posted, but this device couldn't finish saving it: said until
       // closed, so nobody posts it twice.
-      if (result.warning) toast({ line: result.warning, lasting: true });
+      if (result.warning)
+        toast({
+          line: result.warning,
+          track: "create-pane: result warning",
+          lasting: true,
+        });
       return null;
     });
   };
 
   return (
     <FormPane
+      track="Create in chat: submit"
       heading={
         editing
           ? COMPOSER_CARD_WORDS.editTitle.poll
@@ -264,6 +275,7 @@ function PollForm({
               />
               {canRemovePollOption(draft) ? (
                 <IconButton
+                  track="create-pane: remove option"
                   size="small"
                   label={CREATE_CARD_WORDS.removeOption(index + 1)}
                   onClick={() =>

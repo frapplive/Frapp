@@ -316,6 +316,7 @@ function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
       >
         {browsing.map((section, index) => (
           <IconButton
+            track="emoji-picker: section name"
             key={section.key}
             size="base"
             symbol={SECTION_SYMBOL[section.name] ?? "smileys"}

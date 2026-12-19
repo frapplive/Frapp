@@ -14,17 +14,13 @@ import { BrandMark } from "./brand-marks";
 import type { ControlSize } from "./control-size";
 import { Glass } from "./glass";
 import { holdHoverWord, useHoverWord } from "./hover-word";
+import { pressState, pressTag } from "./press-name";
 import { useAccent } from "./provider";
 import { Symbol, type SymbolName } from "./symbol";
 import { touchReach } from "./touch";
 
 type ButtonVariant =
-  | "main"
-  | "quiet"
-  | "danger"
-  | "quietOn"
-  | "quietDanger"
-  | "plain";
+  "main" | "quiet" | "danger" | "quietOn" | "quietDanger" | "plain";
 
 export type ButtonProps = {
   /** The words: a verb and its thing ("Mark done", "New event"). */
@@ -60,6 +56,12 @@ export type ButtonProps = {
   count?: number;
   /** What a screen reader hears, when it is more than the words. */
   accessibilityLabel?: string;
+  /**
+   * The name its presses are recorded under (#8313), when the label is built
+   * at runtime and could carry a member's name or a title. Fixed wording
+   * needs none: the label is the name (`press-name.ts`).
+   */
+  track?: string;
   /**
    * Why the action can't be done yet ("Add the link first"). The button is
    * greyed and stays pressable: a press says the reason instead of acting
@@ -107,6 +109,7 @@ export function Button({
   brand,
   count,
   accessibilityLabel,
+  track,
   unmet = null,
   pending = false,
   wide = false,
@@ -129,13 +132,13 @@ export function Button({
       ? color.text
       : variant === "plain"
         ? color.textMuted
-      : variant === "quietDanger"
-        ? color.bad
-        : variant === "quietOn"
-          ? accent.text
-          : variant === "danger"
-            ? color.onBad
-            : color.onMainButton;
+        : variant === "quietDanger"
+          ? color.bad
+          : variant === "quietOn"
+            ? accent.text
+            : variant === "danger"
+              ? color.onBad
+              : color.onMainButton;
 
   const press = (event: GestureResponderEvent) => {
     if (pending) return;
@@ -161,6 +164,7 @@ export function Button({
       style={[styles.wrap, wide && styles.wide]}
     >
       <Pressable
+        {...pressTag(track ?? label, pressState(greyed, pending))}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? label}
         accessibilityHint={unmet ?? undefined}
@@ -226,7 +230,15 @@ export function NewButton({
   /** What it makes, in lower case: "event", "task", "folder". */
   thing: string;
 }) {
-  return <Button variant="main" label={newThingLabel(thing)} {...props} />;
+  // Its name is fixed wording whenever `thing` is (the coverage spec checks).
+  return (
+    <Button
+      variant="main"
+      label={newThingLabel(thing)}
+      {...props}
+      track={props.track ?? newThingLabel(thing)}
+    />
+  );
 }
 
 type IconButtonProps = {
@@ -235,6 +247,8 @@ type IconButtonProps = {
   label: string;
   /** What follows the press, when the label alone doesn't say: Dismiss's "It returns…". */
   hint?: string;
+  /** Its recorded name when the label is built at runtime (see `Button`'s). */
+  track?: string;
   /** Takes the press, so a More button can open its menu where it was pressed. */
   onPress: (event: GestureResponderEvent) => void;
   /**
@@ -267,6 +281,7 @@ export function IconButton({
   symbol,
   label,
   hint,
+  track,
   onPress,
   surface = "plain",
   tone = "plain",
@@ -292,6 +307,7 @@ export function IconButton({
         : color.textMuted;
   const face = (
     <Pressable
+      {...pressTag(track ?? label)}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={hint}

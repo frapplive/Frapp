@@ -44,7 +44,9 @@ type Ready = Extract<TakeAttendancePage, { status: "ready" }>;
  * (`@repo/hooks/take-attendance-page`), which web reads too.
  */
 export function AttendanceMarking({ eventId }: { eventId: string }) {
-  const page = useTakeAttendancePage(eventId, (line) => toast({ line }));
+  const page = useTakeAttendancePage(eventId, (line) =>
+    toast({ line, track: "take-attendance: line" }),
+  );
   return (
     <View style={styles.body}>
       <TakeAttendanceBody page={page} />
@@ -138,6 +140,7 @@ function RollCall({ page }: { page: Ready }) {
                 />
                 {markAll ? (
                   <LinkButton
+                    track="take-attendance: mark all"
                     label={markAll}
                     disabled={page.markingAll}
                     onPress={page.markAllHere}
@@ -229,6 +232,7 @@ function MarkRow({
       }
       trailing={
         <Choice<TakeAttendanceMark>
+          track="take-attendance: mark of"
           label={TAKE_ATTENDANCE_WORDS.markOf(person.fullName)}
           options={options}
           value={person.mark}

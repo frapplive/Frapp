@@ -61,6 +61,7 @@ export function SeriesQuestion({
   const [scope, setScope] = useState<EventEditScope>("instance");
   return (
     <Dialog
+      track="series-question: words title"
       open={open}
       onOpenChange={(next) => {
         if (!next) onCancel();
@@ -71,6 +72,7 @@ export function SeriesQuestion({
         <>
           <Button onClick={onCancel}>{SERIES_QUESTION_WORDS.cancel}</Button>
           <Button
+            track="series-question: commit label"
             variant={commit?.danger ? "danger" : "main"}
             pending={pending}
             onClick={() => onPick(scope)}

@@ -70,7 +70,7 @@ export function RecruitmentViewScreen({
 }
 
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "recruitment-screen: line" });
 }
 
 /** Each days rule's Settings entry (`Row`'s `setting`). */

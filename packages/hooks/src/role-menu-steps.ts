@@ -47,6 +47,7 @@ export function useRoleMenuSteps(
       steps.push({
         kind,
         label,
+        track: "role-menu-steps: label",
         disabled: isOffline,
         onSelect: () =>
           void stepper

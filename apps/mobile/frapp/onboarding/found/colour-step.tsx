@@ -124,6 +124,7 @@ export function ColourStep({
         <>
           {error ? <PanelLine tone="bad">{error}</PanelLine> : null}
           <Button
+            track="colour-step: opening"
             wide
             variant="main"
             label={opening ? FOUND_WORDS.opening(name) : FOUND_WORDS.open(name)}

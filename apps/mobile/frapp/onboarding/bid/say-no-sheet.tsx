@@ -46,6 +46,7 @@ export function SayNoSheet({
   };
   return (
     <Sheet
+      track="say-no-sheet: say no title"
       open={open}
       onClose={close}
       title={BID_WORDS.sayNoTitle(chapter)}

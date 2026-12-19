@@ -566,9 +566,10 @@ function ContactLine({
         {value}
       </a>
       <IconButton
+        track="ask-answer: Copy"
         size="small"
         label={`Copy ${label.toLowerCase()}`}
-        onClick={() => copyText(value, ASK_COPY.copied_answer)}
+        onClick={() => copyText(value, ASK_COPY.copied_answer, "Copy answer")}
       >
         <S.copy aria-hidden="true" />
       </IconButton>
@@ -642,7 +643,11 @@ function AnswerActions({
             size="small"
             label={ASK_COPY.copy_answer}
             onClick={() =>
-              copyText(askPlainWords(answer.text), ASK_COPY.copied_answer)
+              copyText(
+                askPlainWords(answer.text),
+                ASK_COPY.copied_answer,
+                "Copy answer",
+              )
             }
           >
             <S.copy aria-hidden="true" />

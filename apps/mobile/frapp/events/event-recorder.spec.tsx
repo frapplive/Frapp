@@ -240,7 +240,8 @@ const press = async (label: string) => {
   });
 };
 /** The notice: open when its question is on screen. */
-const asking = () => screenText(tree!).includes(RECORDING_SCREEN_WORDS.askTitle);
+const asking = () =>
+  screenText(tree!).includes(RECORDING_SCREEN_WORDS.askTitle);
 /** A promise the test settles when it likes. */
 function later<T>() {
   let settle!: (value: T) => void;
@@ -325,9 +326,11 @@ describe("Record on a meeting's page", () => {
     await draw("m1");
     await act(async () => recorder.record(Promise.resolve("m1")));
     expect(asking()).toBe(false);
-    expect(state.toast).toHaveBeenCalledWith({
-      line: "This recording hasn't been sent.",
-    });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "This recording hasn't been sent.",
+      }),
+    );
     expect(state.run).not.toHaveBeenCalled();
   });
 
@@ -336,9 +339,11 @@ describe("Record on a meeting's page", () => {
     await draw("m1");
     await act(async () => recorder.record(Promise.resolve("m1")));
     expect(asking()).toBe(false);
-    expect(state.toast).toHaveBeenCalledWith({
-      line: RECORDING_SCREEN_WORDS.cantRecord,
-    });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: RECORDING_SCREEN_WORDS.cantRecord,
+      }),
+    );
   });
 
   it("waits, and refuses nothing, while who may record is still being read", async () => {
@@ -450,7 +455,12 @@ describe("the page's bar while this phone records it", () => {
   });
 
   it("pauses, resumes and ends through the recorder's own rules", async () => {
-    state.recorder = { phase: "recording", subject, seconds: 252, paused: null };
+    state.recorder = {
+      phase: "recording",
+      subject,
+      seconds: 252,
+      paused: null,
+    };
     await draw("m1");
     expect(recorder.recording).toBe(true);
     await press(RECORDING_SCREEN_WORDS.pause);
@@ -465,7 +475,10 @@ describe("the page's bar while this phone records it", () => {
     expect(state.end).toHaveBeenCalledWith(5000);
     expect(state.toast).toHaveBeenCalledWith({
       line: RECORDING_SCREEN_WORDS.meetingEnded,
-      action: { label: RECORDING_SCREEN_WORDS.undo, onAction: expect.any(Function) },
+      action: {
+        label: RECORDING_SCREEN_WORDS.undo,
+        onAction: expect.any(Function),
+      },
     });
     const calls = state.toast.mock.calls as unknown as [
       { action: { onAction: () => void } },
@@ -475,7 +488,12 @@ describe("the page's bar while this phone records it", () => {
   });
 
   it("takes End meeting's toast down once the recording has stopped, wherever the page is", async () => {
-    state.recorder = { phase: "recording", subject, seconds: 252, paused: "user" };
+    state.recorder = {
+      phase: "recording",
+      subject,
+      seconds: 252,
+      paused: "user",
+    };
     await draw("m1");
     await press(RECORDING_SCREEN_WORDS.endMeeting);
     expect(state.dismissToast).not.toHaveBeenCalled();
@@ -487,7 +505,12 @@ describe("the page's bar while this phone records it", () => {
 
   it("asks first with a screen reader on, whose Undo five seconds can't reach", async () => {
     state.screenReader = true;
-    state.recorder = { phase: "recording", subject, seconds: 252, paused: "user" };
+    state.recorder = {
+      phase: "recording",
+      subject,
+      seconds: 252,
+      paused: "user",
+    };
     await draw("m1");
     await press(RECORDING_SCREEN_WORDS.endMeeting);
     expect(state.finish).toHaveBeenCalledWith({
@@ -802,7 +825,13 @@ describe("a recording that has stopped, above the page's tabs", () => {
 describe("one status row once the recording has stopped (#8045 step 4)", () => {
   it("says how much is sent, then waits for a connection while offline", async () => {
     connection.offline = false;
-    state.recorder = { phase: "uploading", subject, seconds: 252, sent: 1, total: 4 };
+    state.recorder = {
+      phase: "uploading",
+      subject,
+      seconds: 252,
+      sent: 1,
+      total: 4,
+    };
     await draw("m1");
     expect(screenText(tree!)).toContain("Sending recording 25%");
     connection.offline = true;
@@ -823,4 +852,3 @@ describe("one status row once the recording has stopped (#8045 step 4)", () => {
     connection.offline = false;
   });
 });
-

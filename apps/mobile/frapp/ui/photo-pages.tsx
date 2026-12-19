@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -17,10 +23,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { gesture } from "@repo/theme/tokens";
-import {
-  MESSAGE_WORDS,
-  PHOTO_LOAD_FAILED,
-} from "@repo/validation";
+import { MESSAGE_WORDS, PHOTO_LOAD_FAILED } from "@repo/validation";
 import type { Size } from "@/lib/chat/image-zoom";
 import { pressHaptic } from "@/lib/haptics";
 import { PhotoImage, type PhotoSource } from "@/lib/photo-image";
@@ -66,6 +69,8 @@ export type PhotoAction = {
   onPress: () => void;
   /** It is running (a save, a share): the button is busy. */
   busy?: boolean;
+  /** Its recorded name (#8313), where its label is built. */
+  track?: string;
 };
 
 /**
@@ -200,6 +205,7 @@ function Pages({
 
   const entries: MenuEntry[] = actions.map((action) => ({
     label: action.label,
+    track: action.track ?? action.label,
     icon: action.symbol,
     onSelect: action.onPress,
   }));
@@ -331,6 +337,7 @@ function Pages({
                 surface="inGlass"
                 symbol={action.symbol}
                 label={action.label}
+                track={action.track ?? action.label}
                 busy={action.busy}
                 onPress={action.onPress}
               />

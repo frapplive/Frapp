@@ -41,6 +41,7 @@ function PlacePath({ place }: { place: ResourcesPlace }) {
   const steps = resourcePath(place).slice(0, -1);
   const step = (label: string, key: string | null) => (
     <LinkButton
+      track="resources-place: label"
       label={label}
       onPress={() => router.dismissTo(asRoute(resourcesPath(key)))}
     />
@@ -160,9 +161,12 @@ function SelectedFiles({
   return (
     <View style={styles.selecting}>
       <View style={styles.bar}>
-        <Text style={styles.count}>{RESOURCES_WORDS.selected(chosen.length)}</Text>
+        <Text style={styles.count}>
+          {RESOURCES_WORDS.selected(chosen.length)}
+        </Text>
         <LinkButton label={RESOURCES_WORDS.doneSelecting} onPress={onDone} />
         <Button
+          track="resources-place: move many"
           variant="main"
           size="base"
           label={RESOURCES_WORDS.moveMany(chosen.length)}
@@ -173,6 +177,7 @@ function SelectedFiles({
       <View style={styles.ticks}>
         {files.map((doc) => (
           <Checkbox
+            track="resources-place: doc title"
             key={doc.id}
             checked={picked.has(doc.id)}
             onCheckedChange={(on) =>

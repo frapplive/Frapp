@@ -29,7 +29,7 @@ export function ToastBridge() {
     }
     shown.current = newest.id;
     const line = toastLine(newest.title, newest.description);
-    if (line) toast({ line });
+    if (line) toast({ line, track: "toast-bridge: line" });
   }, [toasts]);
   return null;
 }

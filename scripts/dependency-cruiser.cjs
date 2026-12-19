@@ -105,7 +105,9 @@ const NOT_SOURCE = [
  */
 const NOT_SHIPPED_CODE =
   "\\.(spec|test|e2e-spec)\\.(ts|tsx|js|jsx|mjs)$" +
-  "|(^|/)(tests?|__tests__|__mocks__|e2e)/" +
+  // `testing/` holds suites that only specs import (a package's
+  // `./testing/*` exports), never app code.
+  "|(^|/)(tests?|testing|__tests__|__mocks__|e2e)/" +
   "|\\.config\\.(ts|js|mjs|cjs)$" +
   (isEslintConfigPackage ? "|^[^/]+\\.(js|mjs|cjs|ts)$" : "");
 

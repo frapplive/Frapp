@@ -139,6 +139,7 @@ export function EventTabs({
   if (entries.length === 1) return <>{entries[0]?.content}</>;
   return (
     <Tabs<EventPageTab>
+      track="event-tabs: event name"
       label={eventName}
       value={shown}
       onChange={onTab}

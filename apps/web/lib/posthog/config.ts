@@ -1,4 +1,5 @@
 import {
+  APP_CLICK_CAPTURE_OPTIONS,
   POSTHOG_PROPERTY_DENYLIST,
   buildAnonymousPostHogBrowserOptions,
   sanitizeIdentifiedPostHogCapture,
@@ -43,6 +44,10 @@ export type WebPostHogInitOptions = Pick<
   | "capture_pageleave"
   | "capture_exceptions"
   | "capture_heatmaps"
+  | "capture_dead_clicks"
+  | "rageclick"
+  | "mask_all_text"
+  | "mask_all_element_attributes"
   | "disable_session_recording"
   | "person_profiles"
   | "session_recording"
@@ -62,6 +67,9 @@ export type WebPostHogInitOptions = Pick<
  * `$set` / hex `$groups` must survive. URL-shaped SDK properties still go
  * path-only so `/join?token=` never leaves.
  *
+ * Click capture is on (`APP_CLICK_CAPTURE_OPTIONS`, #8313): every click is
+ * recorded, named only by its kit control's `track` or fixed words.
+ *
  * `persistence_name` keeps staging's identity apart from production's.
  * Both send to one project with one token (Paul, 2026-12-02), and posthog-js
  * names its cookie after the token on `.frapp.live`, so without it
@@ -78,6 +86,7 @@ export function buildWebPostHogInitOptions(opts?: {
       apiHost: webPostHogHost(),
       environment,
     }),
+    ...APP_CLICK_CAPTURE_OPTIONS,
     person_profiles: "identified_only",
     property_denylist: [...POSTHOG_PROPERTY_DENYLIST],
     before_send: sanitizeIdentifiedPostHogCapture,

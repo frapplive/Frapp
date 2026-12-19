@@ -167,7 +167,10 @@ export function ChaptersPage() {
     try {
       await step();
     } catch (error) {
-      toast({ line: affiliationErrorCopy(error, fallback) });
+      toast({
+        line: affiliationErrorCopy(error, fallback),
+        track: "chapters-page: affiliation error copy",
+      });
     } finally {
       setBusyId(null);
     }
@@ -391,6 +394,7 @@ export function ChaptersPage() {
         <PaneBody>{body}</PaneBody>
       </Pane>
       <Dialog
+        track="chapters-page: title"
         open={asking !== null}
         onOpenChange={(open) => !open && setAsking(null)}
         title={asking ? ASKED[asking.step].title(asking.row.chapter.name) : ""}

@@ -251,6 +251,7 @@ function AppRow({
           <LinkedMark tone={state.tone} />
           {action ? (
             <Button
+              track="linked-apps-screen: action label"
               size="base"
               label={action.label}
               accessibilityLabel={`${action.label} ${title}`}
@@ -326,6 +327,7 @@ function CalendarAppsRow() {
     copyText(
       got.url,
       CALENDAR_LINK_COPY.copied,
+      "Copy calendar link",
       `${CALENDAR_LINK_COPY.copyFailedTitle}. ${CALENDAR_LINK_COPY.copyFailedLine}`,
     );
   }

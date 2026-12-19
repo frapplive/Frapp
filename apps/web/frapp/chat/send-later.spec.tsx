@@ -433,12 +433,14 @@ describe("Send later (R15Messages)", () => {
     await waitFor(() => expect(schedule).toHaveBeenCalledTimes(1));
     view.unmount();
     await act(async () => settle().fail(new Error("The server is busy.")));
-    expect(toast).toHaveBeenCalledWith({
-      line: SCHEDULE_COPY.notScheduled(
-        errorCopy(new Error("The server is busy.")),
-        "dues close friday",
-      ),
-      lasting: true,
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: SCHEDULE_COPY.notScheduled(
+          errorCopy(new Error("The server is busy.")),
+          "dues close friday",
+        ),
+        lasting: true,
+      }),
+    );
   });
 });

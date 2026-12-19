@@ -127,7 +127,10 @@ function IntelligenceRows({
     try {
       const count = await deleteAll.mutateAsync();
       setAsking(false);
-      toast({ line: INTELLIGENCE_PAGE_WORDS.deleted(count) });
+      toast({
+        line: INTELLIGENCE_PAGE_WORDS.deleted(count),
+        track: "intelligence-screen: deleted",
+      });
     } catch {
       setAsking(false);
       toast({ line: INTELLIGENCE_PAGE_WORDS.deleteFailed });

@@ -325,12 +325,16 @@ describe("a meeting's agenda", () => {
   it("says another officer saved first when the replay gives up (#6799)", () => {
     render(<EventAgenda page={page(true)} />);
     act(() => state.onFailed?.({ code: "event.agenda_stale" }));
-    expect(state.toast).toHaveBeenCalledWith({
-      line: "Someone else changed this agenda at the same time. Check it and try your change again.",
-    });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Someone else changed this agenda at the same time. Check it and try your change again.",
+      }),
+    );
     act(() => state.onFailed?.({ code: "event.agenda_locked" }));
-    expect(state.toast).toHaveBeenLastCalledWith({
-      line: "The meeting has started, so its agenda can only be checked off now.",
-    });
+    expect(state.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        line: "The meeting has started, so its agenda can only be checked off now.",
+      }),
+    );
   });
 });

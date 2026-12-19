@@ -81,6 +81,7 @@ export function ErrorCard({
         <Button
           size="base"
           label={retryLabel}
+          track="Retry"
           pending={retrying}
           onPress={onRetry}
         />

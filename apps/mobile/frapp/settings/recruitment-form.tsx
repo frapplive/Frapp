@@ -68,7 +68,7 @@ import { SavedField } from "./saved-field";
 const QR_SIDE = 240;
 
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "recruitment-form: line" });
 }
 
 function fullUrl(path: string): string {
@@ -110,6 +110,7 @@ function LinkTools({
   return (
     <View style={styles.tools}>
       <CopyButton
+        track="recruitment-form: copy link"
         value={fullUrl(target.path)}
         label={`${WORDS.form.copyLink}: ${target.name}`}
         failed={WORDS.copyFailed}
@@ -320,6 +321,7 @@ function FormScreen() {
     <Screen header={header}>
       {body}
       <Sheet
+        track="recruitment-form: qr name"
         open={qr !== null}
         onClose={() => setQr(null)}
         title={qr?.name ?? WORDS.form.defaultQr}
@@ -517,6 +519,7 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
                   </View>
                   {locked || question.options.length <= 1 ? null : (
                     <IconButton
+                      track="recruitment-form: remove option"
                       size="base"
                       symbol="close"
                       label={WORDS.removeOption(at + 1)}

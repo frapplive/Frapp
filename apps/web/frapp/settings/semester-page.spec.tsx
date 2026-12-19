@@ -179,9 +179,11 @@ describe("Semester", () => {
         promote_new_members: true,
       }),
     );
-    expect(toast).toHaveBeenCalledWith({
-      line: "New semester started. Fall 2026 is archived, and every Aspirant is now a full member.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "New semester started. Fall 2026 is archived, and every Aspirant is now a full member.",
+      }),
+    );
     expect(startRow()).toBeInTheDocument();
     expect(screen.queryByText("Draft")).toBeNull();
   });
@@ -199,9 +201,11 @@ describe("Semester", () => {
         name: "Start new semester",
       }),
     );
-    expect(toast).toHaveBeenCalledWith({
-      line: expect.stringMatching(/^Couldn't start a new semester\./),
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.stringMatching(/^Couldn't start a new semester\./),
+      }),
+    );
     expect(screen.getByLabelText("Name of the semester ending")).toHaveValue(
       "Fall 2026",
     );
@@ -256,9 +260,11 @@ describe("Semester", () => {
     expect(state.rollover).toHaveBeenCalledWith(
       expect.objectContaining({ promote_new_members: false }),
     );
-    expect(toast).toHaveBeenCalledWith({
-      line: expect.not.stringMatching(/full member/),
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.not.stringMatching(/full member/),
+      }),
+    );
   });
 
   it("asks before Discard draft throws it away", async () => {

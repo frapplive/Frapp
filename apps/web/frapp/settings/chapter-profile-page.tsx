@@ -243,7 +243,11 @@ function Subpage({
   return (
     <section className="fr:flex fr:flex-col fr:gap-1">
       <div className="fr:mb-2">
-        <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
+        <LinkButton
+          track="chapter-profile-page: back to"
+          onClick={onBack}
+          className="fr:inline-flex fr:items-center"
+        >
           <S.back aria-hidden="true" className="fr:size-icon-small" />
           {backTo}
         </LinkButton>

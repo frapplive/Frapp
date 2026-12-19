@@ -111,7 +111,10 @@ function PlacePath({
     </button>
   );
   return (
-    <nav aria-label={RESOURCES_WORDS.documents} className="fr:min-w-0 fr:flex-1">
+    <nav
+      aria-label={RESOURCES_WORDS.documents}
+      className="fr:min-w-0 fr:flex-1"
+    >
       <ol className="fr:m-0 fr:flex fr:min-w-0 fr:list-none fr:items-center fr:gap-2 fr:overflow-hidden fr:p-0 fr:text-label">
         <li className="fr:flex fr:shrink-0">
           {link(RESOURCES_WORDS.documents, null)}
@@ -177,16 +180,14 @@ export function ResourcesPlaceHead({
       {audience ? (
         <span className="fr:flex fr:shrink-0 fr:items-center fr:gap-1 fr:text-meta fr:text-text-muted">
           {place.folder ? (
-            <AudienceMark open={resourceAudienceOpen(place.folder.who_can_see)} />
+            <AudienceMark
+              open={resourceAudienceOpen(place.folder.who_can_see)}
+            />
           ) : null}
           {audience}
         </span>
       ) : null}
-      <MoreMenu
-        size="small"
-        label={moreLabel(place.label)}
-        entries={entries}
-      />
+      <MoreMenu size="small" label={moreLabel(place.label)} entries={entries} />
     </div>
   );
 }
@@ -280,6 +281,7 @@ function SelectedFiles({
           {RESOURCES_WORDS.selected(chosen.length)}
         </span>
         <Button
+          track="resources-place: move many"
           size="small"
           variant="main"
           unmet={chosen.length > 0 ? null : RESOURCES_WORDS.select}
@@ -287,11 +289,16 @@ function SelectedFiles({
         >
           {RESOURCES_WORDS.moveMany(chosen.length)}
         </Button>
-        <LinkButton onClick={onDone}>{RESOURCES_WORDS.doneSelecting}</LinkButton>
+        <LinkButton onClick={onDone}>
+          {RESOURCES_WORDS.doneSelecting}
+        </LinkButton>
       </div>
       <Group>
         {files.map((doc) => (
-          <div key={doc.id} className="fr:border-t fr:border-line fr:first:border-t-0">
+          <div
+            key={doc.id}
+            className="fr:border-t fr:border-line fr:first:border-t-0"
+          >
             <Row
               lead={
                 <Checkbox
@@ -305,7 +312,9 @@ function SelectedFiles({
                     })
                   }
                 >
-                  <span className="fr:sr-only">{RESOURCES_WORDS.selectFile(doc.title)}</span>
+                  <span className="fr:sr-only">
+                    {RESOURCES_WORDS.selectFile(doc.title)}
+                  </span>
                 </Checkbox>
               }
               title={doc.title}

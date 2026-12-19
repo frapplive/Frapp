@@ -44,7 +44,7 @@ const ICONS: Record<MinutesMenuKey, ReactNode> = {
   delete: <S.delete />,
 };
 
-const tell = (line: string) => toast({ line });
+const tell = (line: string) => toast({ line, track: "minutes-menu: line" });
 
 /**
  * The minutes' ⋯ on web (#7897 row 11): the rows `minutesMenuKeys` lists
@@ -112,6 +112,7 @@ export function useMinutesMenu({
         copyText(
           `${window.location.origin}${minutesWebHref(meeting.id)}`,
           MINUTES_MENU_WORDS.linkCopied,
+          "Copy minutes link",
           MINUTES_MENU_WORDS.copyFailed,
         ),
       sendInChat: (meeting) => setSharing(meeting),

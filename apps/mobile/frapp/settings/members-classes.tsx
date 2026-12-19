@@ -80,7 +80,7 @@ function ClassList({
     members,
     groups: groups.data,
     setMentionable: useSetGroupMentionable(),
-    say: (line) => toast({ line }),
+    say: (line) => toast({ line, track: "members-classes: line" }),
   });
   const classes = read.data ?? [];
   return (
@@ -147,6 +147,7 @@ function MentionRow({
       trailing={
         mention ? (
           <Switch
+            track="members-classes: switch label"
             label={CLASS_MENTION_COPY.switchLabel(entry.name)}
             checked={mention.mentionable}
             disabled={mentions.mentionPending || isOffline}

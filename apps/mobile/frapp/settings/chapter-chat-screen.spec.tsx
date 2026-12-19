@@ -198,9 +198,11 @@ describe("the phone's Chapter › Chat", () => {
     await draw(<ChapterChatScreen tab="polls" />);
     await act(async () => switchNamed("Polls").props.onValueChange(false));
     expect(state.setModule).toHaveBeenCalledWith(false);
-    expect(toast).toHaveBeenCalledWith({
-      line: "Couldn't turn Polls off. Try again in a moment.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't turn Polls off. Try again in a moment.",
+      }),
+    );
   });
 
   it("opens one permission's Who can as its own screen", async () => {
@@ -372,9 +374,11 @@ describe("the phone's Chapter › Chat", () => {
       );
       await press("Remove message");
       expect(state.remove).toHaveBeenCalled();
-      expect(toast).toHaveBeenCalledWith({
-        line: "This message was already removed. The report is marked actioned.",
-      });
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "This message was already removed. The report is marked actioned.",
+        }),
+      );
     });
 
     it("offers Mark actioned, not Remove, once the message is gone", async () => {
@@ -411,7 +415,9 @@ describe("the phone's Chapter › Chat", () => {
       await act(async () => button.props.onPress());
       expect(state.resolve).toHaveBeenCalledTimes(1);
       await act(async () => finish({}));
-      expect(toast).toHaveBeenCalledWith({ line: "Report marked reviewed." });
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({ line: "Report marked reviewed." }),
+      );
     });
 
     it("says a role without the queue can't review it, and asks nothing", async () => {

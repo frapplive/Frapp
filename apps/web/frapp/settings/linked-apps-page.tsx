@@ -218,6 +218,7 @@ function GoogleCalendarRow({
         ) : null}
       </LinkedRow>
       <Dialog
+        track="linked-apps-page: ask title"
         open={asking}
         onOpenChange={setAsking}
         title={ask.title}

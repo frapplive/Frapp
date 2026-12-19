@@ -56,11 +56,16 @@ export function useDirectoryRowActions(dir: Directory): {
         onSuccess: (data) => {
           const channelId = dmChannelIdOf(data);
           if (channelId) router.push(channelPath(channelId));
-          else toast({ line: startDmFailedTitle(row.name) });
+          else
+            toast({
+              line: startDmFailedTitle(row.name),
+              track: "row-actions: start dm failed title",
+            });
         },
         onError: (error) =>
           toast({
             line: toastLine(startDmFailedTitle(row.name), errorCopy(error)),
+            track: "row-actions: toast line",
           }),
       },
     );
@@ -99,6 +104,7 @@ export function useDirectoryRowActions(dir: Directory): {
         case "block":
           return {
             label: blockActionLabel(row.name || null),
+            track: "row-actions: block action label",
             icon: "block",
             danger: true,
             onSelect: () => setBlocking(row),
@@ -106,6 +112,7 @@ export function useDirectoryRowActions(dir: Directory): {
         case "unblock":
           return {
             label: unblockActionLabel(row.name || null),
+            track: "row-actions: unblock action label",
             icon: "block",
             onSelect: () => setUnblocking(row),
           };

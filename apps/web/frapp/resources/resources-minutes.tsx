@@ -81,6 +81,7 @@ export function ResourcesMinutes({
       toast({
         line:
           error instanceof MinutesStartError ? error.message : errorCopy(error),
+        track: "resources-minutes: message",
       });
     } finally {
       setStarting(null);

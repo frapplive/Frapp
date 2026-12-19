@@ -1208,6 +1208,7 @@ function QuickReactions({
     >
       {quick.map((emoji) => (
         <IconButton
+          track="message-row: react with"
           key={emoji}
           size="small"
           label={CHAT_PICKER_WORDS.reactWith(emoji)}

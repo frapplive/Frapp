@@ -32,6 +32,7 @@ export function DeleteChannelDialog({
 }) {
   return (
     <Dialog
+      track="delete-channel-dialog: delete channel confirm title"
       open={channel !== null}
       onOpenChange={(open) => (open ? undefined : onClose())}
       title={channel ? deleteChannelConfirmTitle(channel.name) : ""}

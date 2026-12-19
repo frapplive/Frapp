@@ -144,7 +144,7 @@ function ReadersList({
     if (!row.tickable || !picker.canChange || picker.saving) return;
     selectionHaptic();
     const failure = await picker.toggle(row.entry);
-    if (failure) toast({ line: failure });
+    if (failure) toast({ line: failure, track: "minutes-readers: failure" });
   };
   const folder = view.folder;
   return (
@@ -273,9 +273,7 @@ function FiledIn({
   const name = minutesFiledIn(view);
   const lead = <Symbol name="folder" size="small" tint={color.textMuted} />;
   if (draft || !picker.canMove || !picker.row || !picker.resources) {
-    return (
-      <Chip label={name} lead={lead} />
-    );
+    return <Chip label={name} lead={lead} />;
   }
   return (
     <>
@@ -377,7 +375,10 @@ const styles = StyleSheet.create({
     borderColor: color.mainButton,
     backgroundColor: color.mainButton,
   },
-  boxFixed: { borderColor: color.lineStrong, backgroundColor: color.fillActive },
+  boxFixed: {
+    borderColor: color.lineStrong,
+    backgroundColor: color.fillActive,
+  },
   words: { flexGrow: 1, flexShrink: 1 },
   label: { ...text("body", "medium"), color: color.text },
   detail: { ...text("meta"), color: color.textMuted },

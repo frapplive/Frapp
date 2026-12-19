@@ -147,6 +147,7 @@ export function PermissionList({
             size="compact"
             title={
               <Checkbox
+                track="channels-visibility: permission label"
                 checked={selected.has(entry.permission)}
                 onCheckedChange={() => onToggle(entry.permission)}
               >

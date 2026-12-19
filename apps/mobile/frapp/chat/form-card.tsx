@@ -94,6 +94,7 @@ export function FormCard({
       ) : null}
       <View style={styles.buttons}>
         <Button
+          track="form-card: fill label"
           size="base"
           label={buttons.fill.label}
           unmet={buttons.fill.unmet}
@@ -101,6 +102,7 @@ export function FormCard({
         />
         {buttons.responses ? (
           <Button
+            track="form-card: responses label"
             size="base"
             label={buttons.responses.label}
             unmet={buttons.responses.unmet}

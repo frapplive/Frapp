@@ -51,7 +51,7 @@ import {
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
 function say(line: string) {
-  toast({ line });
+  toast({ line, track: "members-screen: line" });
 }
 
 /**

@@ -579,7 +579,11 @@ describe("New and Frapp Intelligence (3E4)", () => {
     ];
     render(<AskPage />);
     await userEvent.click(screen.getByRole("button", { name: "Copy answer" }));
-    expect(copyText).toHaveBeenCalledWith("Formal is April 11.", "Copied");
+    expect(copyText).toHaveBeenCalledWith(
+      "Formal is April 11.",
+      "Copied",
+      "Copy answer",
+    );
   });
 
   it("says so when a backwork file it found won't download", async () => {

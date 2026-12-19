@@ -132,10 +132,12 @@ export function MemberCard({
       ? {
           copy: {
             label: contact.label,
+            track: "member-card: contact label",
             onSelect: () =>
               copyText(
                 contact.value,
                 MEMBER_CONTACT_COPY.copied,
+                "Copy contact",
                 contact.failed,
               ),
           },
@@ -253,6 +255,7 @@ export function MemberCard({
       {/* Adjust points, from "..." (#7898 row 6): named in its title, so
             there is no one to pick. */}
       <Dialog
+        track="member-card: title for"
         open={asking === "adjust"}
         onOpenChange={(open) => setAsking(open ? "adjust" : null)}
         title={ADJUST_WORDS.titleFor(name, words)}
@@ -290,7 +293,7 @@ const MENU_ICONS: Record<MemberMenuIcon, ReactNode> = {
 
 /** Web's toasts: the title, then why. */
 const SAY: MemberPageSay = {
-  toast: (line) => toast({ line }),
+  toast: (line) => toast({ line, track: "member-card: line" }),
   failedLine: (title, error) => `${title}. ${errorCopy(error)}`,
 };
 
@@ -726,6 +729,7 @@ function FactRow({
       )}
       {copy && typeof value === "string" ? (
         <CopyButton
+          track="member-card: copy label"
           value={raw ?? value}
           label={copy.label}
           failed={copy.failed}
@@ -822,6 +826,7 @@ function RemoveDialog({
   });
   return (
     <Dialog
+      track="member-card: remove title"
       open={open}
       onOpenChange={onOpenChange}
       title={WORDS.removeTitle(name, chapterName)}

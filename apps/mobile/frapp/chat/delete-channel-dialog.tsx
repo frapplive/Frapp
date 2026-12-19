@@ -63,6 +63,7 @@ function DeleteChannelAsk({
   };
   return (
     <Dialog
+      track="delete-channel-dialog: delete channel confirm title"
       open
       onClose={onClose}
       title={deleteChannelConfirmTitle(channel.name)}

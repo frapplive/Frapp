@@ -22,13 +22,14 @@ export type GiveRoleMode = ReturnType<typeof useGiveRoleMode>;
  */
 export function useGiveRoleMode(dir: Directory) {
   const mode = useSharedGiveRoleMode(dir, {
-    toast: (line) => toast({ line }),
+    toast: (line) => toast({ line, track: "give-role-mode: line" }),
     failedLine: (error) => toastLine(WORDS.failed, errorCopy(error)),
   });
   return {
     ...mode,
     checkbox: (row: DirectoryRow): ReactNode => (
       <Checkbox
+        track="give-role-mode: choose"
         checked={mode.chosen.has(row.member.id)}
         onCheckedChange={() => mode.toggle(row)}
         wordless

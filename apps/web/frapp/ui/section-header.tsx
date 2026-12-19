@@ -3,6 +3,7 @@
 import type { ComponentPropsWithRef, ReactNode } from "react";
 import { cn } from "./cn";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
+import { pressAttributes, wordsOf } from "./press-name";
 import { S } from "./symbol";
 
 /**
@@ -79,14 +80,18 @@ export function SectionHeader({
  */
 export function LinkButton({
   size = "label",
+  track,
   className,
   ...props
 }: ComponentPropsWithRef<"button"> & {
   /** The type role of the line it sits in. */
   size?: "label" | "meta";
+  /** Its recorded name when its words are built at runtime (`press-name.ts`). */
+  track?: string;
 }) {
   return (
     <button
+      {...pressAttributes(track ?? wordsOf(props.children))}
       type="button"
       className={cn(
         "fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:font-semibold fr:text-accent-text fr:hover:underline",

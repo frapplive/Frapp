@@ -98,7 +98,7 @@ export function UploadStep({
             settled: (count) => setUploaded((prev) => prev + count),
             mintRefused: setMintFailure,
             unattempted: setUnattempted,
-            tell: (line) => toast({ line }),
+            tell: (line) => toast({ line, track: "upload-step: line" }),
           },
         });
         setStatus("done");

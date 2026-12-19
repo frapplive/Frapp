@@ -65,7 +65,10 @@ export function EventInviteDialog({
       { eventId, userIds: sheet.userIds, as: picked },
       {
         onSuccess: () => {
-          toast({ line: EVENT_INVITE_WORDS.invited(sheet.who) });
+          toast({
+            line: EVENT_INVITE_WORDS.invited(sheet.who),
+            track: "event-invite-dialog: invited",
+          });
           onClose();
         },
         onError: (error) =>
@@ -74,6 +77,7 @@ export function EventInviteDialog({
     );
   return (
     <Dialog
+      track="event-invite-dialog: sheet title"
       open={open}
       onOpenChange={(next) => (next ? undefined : onClose())}
       title={sheet.title}
@@ -84,7 +88,12 @@ export function EventInviteDialog({
             <Button variant="quiet" onClick={onClose}>
               {EVENT_INVITE_WORDS.notNow}
             </Button>
-            <Button variant="main" pending={invite.isPending} onClick={commit}>
+            <Button
+              track="event-invite-dialog: sheet commit"
+              variant="main"
+              pending={invite.isPending}
+              onClick={commit}
+            >
               {sheet.commit}
             </Button>
           </>

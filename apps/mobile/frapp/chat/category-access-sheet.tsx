@@ -33,6 +33,7 @@ export function CategoryAccessSheet({
 }) {
   return (
     <Sheet
+      track="category-access-sheet: title for"
       open={category !== null}
       onClose={onClose}
       title={category ? WORDS.titleFor(category.name) : WORDS.title}

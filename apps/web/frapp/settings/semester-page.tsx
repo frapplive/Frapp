@@ -209,7 +209,7 @@ function NewSemester({
   const semester = useNewSemester({
     archives,
     canPromote,
-    tell: (line) => toast({ line }),
+    tell: (line) => toast({ line, track: "semester-page: line" }),
     onStarted: onBack,
   });
   const { hold } = usePaidWriteHold();
@@ -274,6 +274,7 @@ function NewSemester({
             title={COPY.promoteLabel(semester.pledgeTerm)}
             trailing={
               <Switch
+                track="semester-page: promote label"
                 label={COPY.promoteLabel(semester.pledgeTerm)}
                 checked={semester.draft.promoteNewMembers}
                 disabled={hold !== null || semester.pending}
@@ -296,6 +297,7 @@ function NewSemester({
         </Button>
       </div>
       <Dialog
+        track="semester-page: confirm title"
         open={semester.confirming}
         onOpenChange={semester.setConfirming}
         title={COPY.confirmTitle(semester.form.name)}

@@ -195,7 +195,12 @@ export function MovingScreen({
         <>
           {/* Each arrival is said once, as its room lights. */}
           <div aria-live="polite">{card}</div>
-          <Button variant="main" className="fr:w-full" onClick={onOpenChapter}>
+          <Button
+            track="house-steps: open chapter"
+            variant="main"
+            className="fr:w-full"
+            onClick={onOpenChapter}
+          >
             {FOUND_WORDS.openChapter(chapterName)}
           </Button>
           <Button

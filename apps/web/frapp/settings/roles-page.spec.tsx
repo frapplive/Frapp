@@ -343,9 +343,11 @@ describe("Roles and permissions", () => {
         id: "t-chairs",
         body: { permissions: ["events:create", "roles:manage"] },
       });
-      expect(toast).toHaveBeenCalledWith({
-        line: expect.stringMatching(/^Couldn't update Chairs\./),
-      });
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: expect.stringMatching(/^Couldn't update Chairs\./),
+        }),
+      );
       expect(
         screen.getByRole("switch", { name: "Manage roles for Chairs" }),
       ).toHaveAttribute("aria-checked", "false");
@@ -471,9 +473,7 @@ describe("Roles and permissions", () => {
       state.permissions = ["members:view", "roles:manage", "events:create"];
       state.viewer = "u-jordan";
       render(<RolesPage context={context()} view="role" item="r-stew" />);
-      expect(
-        screen.getAllByText("Not in your role").length,
-      ).toBeGreaterThan(0);
+      expect(screen.getAllByText("Not in your role").length).toBeGreaterThan(0);
       await userEvent.click(
         screen.getByRole("button", {
           name: /See chapter settings for Stewardship Chair/,
@@ -524,9 +524,11 @@ describe("Roles and permissions", () => {
         id: "m-u-jordan",
         role_ids: ["r-vp", "r-alum"],
       });
-      expect(toast).toHaveBeenCalledWith({
-        line: "Jordan Lee no longer holds Recruitment Chair",
-      });
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Jordan Lee no longer holds Recruitment Chair",
+        }),
+      );
     });
 
     it("offers no Remove to a viewer who can't manage roles", async () => {
@@ -535,7 +537,9 @@ describe("Roles and permissions", () => {
       await userEvent.click(screen.getByRole("button", { name: "Members" }));
       expect(screen.getByText("Casey Park")).toBeInTheDocument();
       expect(
-        screen.queryByRole("button", { name: /^Remove .* from Recruitment Chair$/ }),
+        screen.queryByRole("button", {
+          name: /^Remove .* from Recruitment Chair$/,
+        }),
       ).toBeNull();
     });
 
@@ -771,9 +775,11 @@ describe("Roles and permissions", () => {
       expect(state.transfer).toHaveBeenCalledWith({
         target_member_id: "m-u-casey",
       });
-      expect(toast).toHaveBeenCalledWith({
-        line: "Casey Park is now President",
-      });
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Casey Park is now President",
+        }),
+      );
     });
 
     it("is the President's alone", () => {

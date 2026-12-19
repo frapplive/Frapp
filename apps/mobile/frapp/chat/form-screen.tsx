@@ -119,7 +119,7 @@ function FormFillScreen({
 }) {
   const router = useRouter();
   const fill = useFormFill(messageId, payload, {
-    onSent: (line) => toast({ line }),
+    onSent: (line) => toast({ line, track: "form-screen: line" }),
     onDone: () => router.back(),
   });
   // Answers changed and not sent: the back arrow asks first, and Discard
@@ -188,6 +188,7 @@ function FormFillScreen({
           <ActionBar
             main={{
               label: fill.sendLabel,
+              track: "form-screen: send label",
               onPress: () => void fill.send(),
               unmet: fill.sendUnmet,
               pending: fill.sending,
@@ -308,6 +309,7 @@ function QuestionField({
       control = (
         <View style={styles.start}>
           <Choice<string>
+            track="form-screen: spoken"
             label={spoken}
             value={textValue || null}
             options={FORM_YES_NO_OPTIONS.map((option) => ({
@@ -351,6 +353,7 @@ function QuestionField({
             const checked = picked.includes(option.id);
             return (
               <Checkbox
+                track="form-screen: option label"
                 key={option.id}
                 checked={checked}
                 disabled={readOnly}

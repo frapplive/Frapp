@@ -39,7 +39,10 @@ export function usePhotoChange() {
       setBusy(false);
       if (result.status === "updated") toast({ line: WORDS.photoUpdated });
       if (result.status === "refused")
-        toast({ line: toastLine(WORDS.photoFailed, result.reason) });
+        toast({
+          line: toastLine(WORDS.photoFailed, result.reason),
+          track: "photo-change: toast line",
+        });
     });
   };
   const drop = () => {

@@ -116,9 +116,11 @@ describe("the phone's Chapter › Frapp Intelligence", () => {
       switchNamed("More time on tasks").props.onValueChange(false),
     );
     expect(state.update).toHaveBeenCalledWith({ nudges: false });
-    expect(toast).toHaveBeenCalledWith({
-      line: expect.stringMatching(/^Couldn't change the AI setting\. /),
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.stringMatching(/^Couldn't change the AI setting\. /),
+      }),
+    );
   });
 
   it("holds channel messages until Questions and requests is on", async () => {

@@ -46,7 +46,7 @@ export function LastYearRowView({
   const opens =
     row.what === "task" || canAll(EVENT_CREATE_PERMISSIONS, granted);
   const say = async (outcome: Promise<{ line: string }>) =>
-    toast({ line: (await outcome).line });
+    toast({ line: (await outcome).line, track: "last-year: line" });
   const open = () => {
     if (row.what === "event") {
       router.push(asRoute(lastYearEventPath(row.suggestionId)));
@@ -130,7 +130,7 @@ export function LastYearEventScreen({
   const failure = form.status === "failed" ? form.line : null;
   useEffect(() => {
     if (!failure) return;
-    toast({ line: failure });
+    toast({ line: failure, track: "last-year: failure" });
     leave.current();
   }, [failure]);
   if (form.status !== "ready") {

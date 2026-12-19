@@ -583,9 +583,11 @@ describe("MemberCard", () => {
       screen.getByRole("menuitem", { name: "Restore extension requests" }),
     );
     expect(state.restore).toHaveBeenCalledWith(COLE.user_id, expect.anything());
-    expect(state.toast).toHaveBeenCalledWith({
-      line: "Extension requests restored",
-    });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Extension requests restored",
+      }),
+    );
   });
 
   it("offers no Restore extension requests, and reads no blocked list, to a viewer without tasks:manage", async () => {
@@ -795,9 +797,11 @@ describe("MemberCard", () => {
         within(dialog).getByRole("button", { name: "Lift timeout" }),
       );
       expect(state.lift).toHaveBeenCalledWith({ memberId: "m-cole" });
-      expect(state.toast).toHaveBeenCalledWith({
-        line: "Cole Hartman's timeout is lifted",
-      });
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Cole Hartman's timeout is lifted",
+        }),
+      );
     });
 
     it("mutes in all channels with no channel to pick", async () => {
@@ -820,9 +824,11 @@ describe("MemberCard", () => {
         channelId: null,
         reason: "",
       });
-      expect(state.toast).toHaveBeenCalledWith({
-        line: "Cole Hartman is muted in all channels",
-      });
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Cole Hartman is muted in all channels",
+        }),
+      );
     });
 
     it("asks before unmuting in one channel", async () => {
@@ -860,9 +866,11 @@ describe("MemberCard", () => {
       expect(state.timeOut).toHaveBeenCalledWith(
         expect.objectContaining({ memberId: "m-cole" }),
       );
-      expect(state.toast).toHaveBeenCalledWith({
-        line: "Cole Hartman is timed out",
-      });
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Cole Hartman is timed out",
+        }),
+      );
     });
 
     it("asks before blocking, and says it's done", async () => {
@@ -881,9 +889,11 @@ describe("MemberCard", () => {
         within(dialog).getByRole("button", { name: "Block" }),
       );
       expect(state.block).toHaveBeenCalledWith(COLE.user_id, expect.anything());
-      expect(state.toast).toHaveBeenCalledWith({
-        line: "Cole Hartman is blocked",
-      });
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Cole Hartman is blocked",
+        }),
+      );
     });
 
     it("asks before unblocking, in today's words", async () => {
@@ -901,9 +911,11 @@ describe("MemberCard", () => {
         within(dialog).getByRole("button", { name: "Unblock" }),
       );
       expect(state.unblock).toHaveBeenCalledWith(COLE.user_id);
-      expect(state.toast).toHaveBeenCalledWith({
-        line: "Cole Hartman is unblocked",
-      });
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Cole Hartman is unblocked",
+        }),
+      );
     });
 
     it("offers no Time out or Mute where the read says no", async () => {

@@ -126,7 +126,11 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
           ready ? (
             <div className="fr:flex fr:items-center fr:gap-2">
               {lone ? (
-                <IconButton label={lone.label} onClick={lone.onSelect}>
+                <IconButton
+                  track="minutes-editor: lone label"
+                  label={lone.label}
+                  onClick={lone.onSelect}
+                >
                   {lone.icon}
                 </IconButton>
               ) : null}
@@ -538,6 +542,7 @@ function Decisions({
               }
             />
             <IconButton
+              track="minutes-editor: remove decision"
               size="small"
               label={COPY.removeDecision(index + 1)}
               onClick={() =>
@@ -663,6 +668,7 @@ function Tasks({
               }
             />
             <IconButton
+              track="minutes-editor: remove task"
               size="small"
               label={COPY.removeTask(index + 1)}
               onClick={() => onChange(items.filter((_, at) => at !== index))}
@@ -710,6 +716,7 @@ function Tabled({
             }
           />
           <IconButton
+            track="minutes-editor: remove tabled"
             size="small"
             label={COPY.removeTabled(index + 1)}
             onClick={() => onChange(items.filter((_, at) => at !== index))}

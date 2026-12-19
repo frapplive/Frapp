@@ -67,6 +67,7 @@ export function ReportDialog({
         onError: (error) =>
           toast({
             line: toastLine(REPORT_FAILED_TITLE, reportFailureBody(error)),
+            track: "report-dialog: toast line",
           }),
       },
     );

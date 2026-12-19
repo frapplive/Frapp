@@ -575,10 +575,13 @@ function ContactLine({
         {value}
       </Text>
       <IconButton
+        track="ask-answer: Copy"
         size="base"
         symbol="copy"
         label={`Copy ${label.toLowerCase()}`}
-        onPress={() => copyText(value, ASK_COPY.copied_answer)}
+        onPress={() =>
+          copyText(value, ASK_COPY.copied_answer, "Copy answer part")
+        }
       />
     </View>
   );
@@ -649,7 +652,11 @@ function AnswerActions({
             symbol="copy"
             label={ASK_COPY.copy_answer}
             onPress={() =>
-              copyText(askPlainWords(answer.text), ASK_COPY.copied_answer)
+              copyText(
+                askPlainWords(answer.text),
+                ASK_COPY.copied_answer,
+                "Copy answer",
+              )
             }
           />
         ) : null}

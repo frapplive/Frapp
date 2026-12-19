@@ -93,12 +93,15 @@ export function ResourceUploadPane({
     const inspected = inspectDocumentFile(file);
     if (!inspected.ok) return inspected.description;
     try {
-      const storagePath = await putDocumentFile(file, inspected.contentType, () =>
-        requestUrl.mutateAsync({
-          filename: file.name,
-          content_type: inspected.contentType,
-          size_bytes: file.size,
-        }),
+      const storagePath = await putDocumentFile(
+        file,
+        inspected.contentType,
+        () =>
+          requestUrl.mutateAsync({
+            filename: file.name,
+            content_type: inspected.contentType,
+            size_bytes: file.size,
+          }),
       );
       await confirm.mutateAsync({
         storage_path: storagePath,
@@ -139,7 +142,7 @@ export function ResourceUploadPane({
       return;
     }
     const line = await queue.start(folder, { retry });
-    if (line) toast({ line });
+    if (line) toast({ line, track: "resource-upload: line" });
   };
 
   const unmet =
@@ -154,6 +157,7 @@ export function ResourceUploadPane({
         compact
         action={
           <Button
+            track="resource-upload: done"
             variant="main"
             size="small"
             unmet={unmet}
@@ -185,7 +189,9 @@ export function ResourceUploadPane({
                 label: choice.label,
                 detail: choice.path ?? undefined,
               }))}
-              onChange={(value) => setFolder(value === TOP_FOLDER_VALUE ? null : value)}
+              onChange={(value) =>
+                setFolder(value === TOP_FOLDER_VALUE ? null : value)
+              }
             />
           </div>
           {types.length > 0 ? (
@@ -263,7 +269,9 @@ function UploadFileRow({
   return (
     <div className="fr:border-t fr:border-line fr:first:border-t-0">
       <Row
-        lead={<FileLead doc={{ title: row.name, content_type: row.file.type }} />}
+        lead={
+          <FileLead doc={{ title: row.name, content_type: row.file.type }} />
+        }
         title={row.name}
         meta={row.reason ?? UPLOAD_WORDS.states[row.state]}
         trailing={
@@ -312,9 +320,15 @@ function DriveLinkField({ folder }: { folder: string | null }) {
         onSuccess: (doc) => {
           setLink("");
           setError(null);
-          toast({ line: UPLOAD_WORDS.driveLinkAdded(doc.title) });
+          toast({
+            line: UPLOAD_WORDS.driveLinkAdded(doc.title),
+            track: "resource-upload: drive link added",
+          });
         },
-        onError: (failure) => setError(errorCopy(failure, undefined, { serverWritesForMembers: true })),
+        onError: (failure) =>
+          setError(
+            errorCopy(failure, undefined, { serverWritesForMembers: true }),
+          ),
       },
     );
   };

@@ -395,6 +395,7 @@ export function DetailsPane({
                     />
                     {editing && !matches ? (
                       <LinkButton
+                        track="details-pane: match category label"
                         size="meta"
                         disabled={edit.busy}
                         onClick={() =>

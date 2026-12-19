@@ -22,7 +22,7 @@ export type GiveRoleMode = ReturnType<typeof useGiveRoleMode>;
  */
 export function useGiveRoleMode(dir: Directory) {
   const mode = useSharedGiveRoleMode(dir, {
-    toast: (line) => toast({ line }),
+    toast: (line) => toast({ line, track: "give-role-mode: line" }),
     failedLine: (error) => `${WORDS.failed}. ${errorCopy(error)}`,
   });
   return {
