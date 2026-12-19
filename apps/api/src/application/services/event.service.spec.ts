@@ -883,7 +883,7 @@ describe('EventService', () => {
             (service as unknown as { series: EventSeriesService }).series,
             'updateSeries',
           )
-          .mockResolvedValue(head as Event);
+          .mockResolvedValue(head);
       });
 
       it('judges a meeting the edit replaced with its series', async () => {
