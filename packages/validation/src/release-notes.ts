@@ -133,6 +133,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Attach photos to a question for Frapp Intelligence, and find them again in its History.",
       "Search results now open the exact message, event, channel, or document you picked.",
       "Chat, Calendar and Messages now count your pings, tasks due today and new conversations.",
+      "On the phone, a mention you pick shows in your message box in its colour, and the @ list no longer pushes the box under the keyboard.",
+      "Timed out in chat? Your message box now shows how much time is left, and timeouts no longer carry a reason.",
     ],
     web: [
       "Chat videos play again: press one to open it full screen, where it plays with its controls.",
@@ -145,6 +147,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Settings keeps its title over its search, and on iPhone a Cancel sits beside the field.",
       "Sheets you fill in now have a Cancel at the top right.",
       "Photos you pick for a chat message show in the box right away, and the keyboard comes up for your words.",
+      "Chat channels you opened recently now open with their messages even when the network is slow to come back.",
     ],
   },
   {
