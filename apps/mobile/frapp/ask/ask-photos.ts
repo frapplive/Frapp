@@ -16,8 +16,9 @@ import {
 /**
  * Photos for an Ask question on the phone (#8327; Paul, 2026-12-19: "let user
  * send images"): Photo picks from the library, Take a photo opens the camera.
- * Each is shrunk and re-encoded by the picker's own pipeline (to
- * `PHOTO_MAX_EDGE`, its metadata left on the phone), put on the field at
+ * Each is re-encoded as a JPEG by the picker's own pipeline, whatever its
+ * type (`jpeg`), shrunk to `PHOTO_MAX_EDGE` with its metadata left on the
+ * phone, so the model is never handed a tall screenshot it refuses, put on the field at
  * once and uploaded while the member types (`useAskPhotos`). Web's twin is
  * `apps/web/frapp/ask/ask-photo-upload.ts`.
  */
@@ -55,7 +56,7 @@ export function useAskPhotoPick(photos: ReturnType<typeof useAskPhotos>) {
     picking.current = true;
     try {
       if (source === "camera") {
-        const shot = await takeImage({ kind: "image", copy: PICK_COPY });
+        const shot = await takeImage({ kind: "image", jpeg: true, copy: PICK_COPY });
         if (shot.status === "picked") {
           photos.add(shot.image.uri, upload(shot.image));
         } else if (shot.status === "blocked") {
@@ -66,7 +67,7 @@ export function useAskPhotoPick(photos: ReturnType<typeof useAskPhotos>) {
         return null;
       }
       const picked = await pickImages(
-        { kind: "image", copy: PICK_COPY },
+        { kind: "image", jpeg: true, copy: PICK_COPY },
         photos.room,
       );
       if (picked.status === "refused") return picked.reason;

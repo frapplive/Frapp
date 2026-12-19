@@ -728,17 +728,24 @@ export class AskService {
     // for, written for or kept: not every turn sends a step here for the
     // route to stop at.
     if (input.signal?.aborted) return;
-    if (retrieved.status !== 'ok') {
+    // A question with photos (#8327) is still answered from them when the
+    // search is down: the photos are what it asks about.
+    const photos = input.images?.length ?? 0;
+    if (retrieved.status !== 'ok' && photos === 0) {
       yield this.done(
         emptyAnswer('unavailable', { reason: unavailableReason(retrieved) }),
       );
       return;
     }
+    const searched =
+      retrieved.status === 'ok'
+        ? retrieved
+        : { passages: [], leftOutMessages: 0 };
 
     // Said only when there is something to read, and it names it: the live
     // reads the planner picked, and how many sources the search found, each
     // counted once however many of its passages matched (#4701).
-    const found = new Set(retrieved.passages.map((passage) => passage.sourceId))
+    const found = new Set(searched.passages.map((passage) => passage.sourceId))
       .size;
     if (planned.length > 0 || found > 0) {
       yield event({
@@ -754,7 +761,7 @@ export class AskService {
     const [toolEntries, allowed, asker] = await Promise.all([
       this.runTools(planned, input, now),
       chatPassagesStillAllowed(
-        retrieved.passages,
+        searched.passages,
         input.chapterId,
         this.consent,
       ),
@@ -762,7 +769,7 @@ export class AskService {
     ]);
     // Nor is anything written or kept for one who left while it read.
     if (input.signal?.aborted) return;
-    const leftOut = retrieved.leftOutMessages + allowed.withheldMessages;
+    const leftOut = searched.leftOutMessages + allowed.withheldMessages;
     const passages = allowed.passages.map((passage) =>
       passageEntry(passage, input.timeZone),
     );
@@ -776,7 +783,9 @@ export class AskService {
       tools: planned.map((tool) => tool.name),
     };
 
-    if (entries.length === 0) {
+    // Nothing found and nothing to look at: no model call. With photos the
+    // model is asked anyway, since what they show may be the whole answer.
+    if (entries.length === 0 && photos === 0) {
       const answer = emptyAnswer('not_found', { left_out_messages: leftOut });
       answer.saved = await this.keep(input, answer, '', entries, run, now);
       answer.report_receipt = this.receipt(
@@ -806,7 +815,11 @@ export class AskService {
       'ask.answer',
       {
         promptVersion: ASK_ANSWER_PROMPT_VERSION,
-        system: askAnswerSystem(longDate(now, input.timeZone), asker !== null),
+        system: askAnswerSystem(
+          longDate(now, input.timeZone),
+          asker !== null,
+          photos > 0,
+        ),
         messages: askAnswerMessages(
           input.question,
           input.history,
@@ -826,7 +839,7 @@ export class AskService {
       } else result = part.result;
     }
 
-    const answer = this.answerFrom(result, entries, leftOut);
+    const answer = this.answerFrom(result, entries, leftOut, 0, photos);
     const written = result?.status === 'ok' ? result.text : '';
     answer.saved = await this.keep(input, answer, written, entries, run, now);
     answer.report_receipt = this.receipt(
@@ -963,6 +976,7 @@ export class AskService {
           from: openAt.length > 0,
           cards: proposable.length > 0,
           edits: edits !== null,
+          photos: (input.images?.length ?? 0) > 0,
         },
         input.effort === 'more',
       ),
@@ -1093,6 +1107,7 @@ export class AskService {
       entries,
       outcome.leftOutMessages,
       outcome.unlinkedMessages,
+      input.images?.length ?? 0,
     );
     // A turn cut off at the length limit before it wrote anything that
     // stands did not look and find nothing. It is not an answer at all.
@@ -1243,6 +1258,8 @@ export class AskService {
     entries: readonly AskSourceEntry[],
     leftOut: number,
     unlinked = 0,
+    /** Photos attached to the question (#8327). */
+    photos = 0,
   ): AskAnswer {
     if (result === null) return emptyAnswer('not_found');
     if (result.status === 'unavailable') {
@@ -1257,6 +1274,24 @@ export class AskService {
       byId.has(citation.sourceId),
     );
     if (kept.length === 0) {
+      // What the member's own photos show needs no source, as their own
+      // words don't (#8327): an answer that cites nothing stands beside
+      // photos, under Frapp's own-words line, unless it tried to cite the
+      // chapter and every quote was dropped.
+      const text = result.text.trim();
+      if (
+        photos > 0 &&
+        text !== '' &&
+        result.droppedCitations === 0 &&
+        !('truncated' in result && result.truncated)
+      ) {
+        return emptyAnswer('answered', {
+          text,
+          own_words: true,
+          left_out_messages: leftOut,
+          unlinked_messages: unlinked,
+        });
+      }
       // No answer without a source: whatever the model wrote, nothing the
       // server could find in a source backs it.
       return emptyAnswer('not_found', {

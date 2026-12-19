@@ -150,7 +150,7 @@ describe("Ask's field with photos", () => {
   }
   const paste = (file: File) =>
     fireEvent.paste(screen.getByPlaceholderText(ASK_COPY.placeholder), {
-      clipboardData: { files: [file] },
+      clipboardData: { files: [file], items: [], getData: () => "" },
     });
 
   it("puts a pasted image on the field, and Send waits until it is up", async () => {

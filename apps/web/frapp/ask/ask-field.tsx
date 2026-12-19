@@ -17,6 +17,7 @@ import {
   AskFieldPhotos,
   type AskAttachments,
 } from "./ask-attach";
+import { filesFromClipboard } from "@/lib/chat/clipboard-files";
 import { imageFilesOf, useAskPhotoUpload } from "./ask-photo-upload";
 
 /**
@@ -106,8 +107,10 @@ export function AskField({
       aria-label={ASK_COPY.placeholder}
       onChange={(event) => onChange(event.target.value)}
       onPaste={(event) => {
-        // A pasted image goes on the field as a photo; pasted words as words.
-        const images = imageFilesOf(event.clipboardData.files);
+        // A pasted image goes on the field as a photo; pasted words as
+        // words. The chat composer's reading of a paste decides which it is
+        // (named, from items, and text the member meant wins).
+        const images = imageFilesOf(filesFromClipboard(event.clipboardData));
         if (images.length === 0) return;
         event.preventDefault();
         addPhotos(images);

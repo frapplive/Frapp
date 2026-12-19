@@ -38,7 +38,7 @@ import type { AskTool } from './ask-tool';
  * the question found, and counts no citation of it.
  */
 
-export const ASK_ANSWER_PROMPT_VERSION = 'ask.answer@v6';
+export const ASK_ANSWER_PROMPT_VERSION = 'ask.answer@v7';
 export const ASK_PLAN_PROMPT_VERSION = 'ask.plan@v3';
 
 /** Earlier questions shown to the planner and added to the search. */
@@ -97,7 +97,20 @@ export function titleStartsLike(title: string, reserved: string): boolean {
  * `askerKnown` is whether the asker source is among the sources. Without it
  * the prompt says nothing of it, so no other source can be taken for it.
  */
-export function askAnswerSystem(today: string, askerKnown: boolean): string {
+/**
+ * Said when the member attached photos to the question (#8327). What a photo
+ * shows is theirs, like words they typed, so it needs no citation; the
+ * chapter still does.
+ */
+export const ASK_PHOTOS_RULE =
+  'The member attached photos to this question. Say what a photo shows, and read out what is written in it, plainly and with no citation, and say when part of it is hard to make out. That covers only what the photo shows: anything about the chapter beyond it still rests on a cited source, and a photo is never proof of what the chapter records.';
+
+export function askAnswerSystem(
+  today: string,
+  askerKnown: boolean,
+  /** Photos travel with the question (#8327). */
+  photos = false,
+): string {
   return [
     'You are Frapp Intelligence. You answer a member of a fraternity or sorority chapter about their own chapter.',
     'Answer only from the sources given with the question. Every claim must rest on a source. Never answer from general knowledge, and never guess.',
@@ -107,6 +120,7 @@ export function askAnswerSystem(today: string, askerKnown: boolean): string {
           `The first source, titled "${ASK_ASKER_SOURCE_TITLE}", says who is asking. "I", "me", "my" and "we" in the question mean that member and their chapter, and a message or a record under their name is theirs. It is there so you know who you are talking to, not as proof of anything: rest every claim on the other sources, and do not cite it. Never say you do not know who is asking, and never ask the member for their name or role.`,
         ]
       : []),
+    ...(photos ? [ASK_PHOTOS_RULE] : []),
     'If the sources do not answer the question, say in one sentence that you could not find it, and stop.',
     'Earlier turns of the conversation tell you what the member means by "it", "that one" or "the one after". They are not sources: every claim in this answer must rest on a source given with this question, even one you made before. An earlier answer may be withheld and say so; that tells you nothing about what it was.',
     // How to weigh sources is the model's judgment, given what each one is
