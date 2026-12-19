@@ -613,9 +613,7 @@ export function Composer({
       case "send":
         break;
     }
-    // A send takes the Original chip and a dictation notice with it.
-    voice.clearOriginal();
-    voice.dictation.dismiss();
+    voice.sent();
     // As web's: the words trimmed, then each `+` label as its token.
     const shown = text.trim();
     if (editing) {
@@ -854,8 +852,7 @@ export function Composer({
       // waits meanwhile so they can't go twice.
       clear: () => {
         setSaid(null);
-        voice.clearOriginal();
-        voice.dictation.dismiss();
+        voice.sent();
         onDraft("");
         list.clearPicks();
         // Read as empty at once: an answer may come before the box draws.
@@ -1103,10 +1100,7 @@ export function Composer({
         testID="composer-cancel"
         label={DICTATION_COPY.cancel}
         glyph={anatomy.glyph.stop}
-        onPress={() => {
-          heardSend.drop();
-          voice.dictation.cancel();
-        }}
+        onPress={heardSend.cancel}
       />
     ),
     heard: (

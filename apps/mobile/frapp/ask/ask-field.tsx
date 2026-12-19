@@ -69,8 +69,7 @@ export function AskField({
   const phase = voice.dictation.phase;
   const dictating = phase !== "idle";
   const send = () => {
-    voice.clearOriginal();
-    voice.dictation.dismiss();
+    voice.sent();
     onSend();
   };
   const heardSend = useSendWhenHeard({ voice, target: null, send });
@@ -147,10 +146,7 @@ export function AskField({
                     testID="ask-cancel"
                     label={DICTATION_COPY.cancel}
                     glyph={anatomy.glyph.stop}
-                    onPress={() => {
-                      heardSend.drop();
-                      voice.dictation.cancel();
-                    }}
+                    onPress={heardSend.cancel}
                   />,
                   phase === "listening" ? (
                     <DictationLevel key="level" live={voice.dictation.live} />

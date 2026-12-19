@@ -14,7 +14,8 @@ type FieldDictation = ReturnType<typeof useFieldDictation>;
  * sends nothing; one that only filled the field sends what fit.
  *
  * - `hold()` is Send's press while dictating.
- * - `drop()` forgets a held send, as cancelling dictation does.
+ * - `cancel()` is the X: it forgets a held send and drops the words, so a
+ *   cancelled dictation never sends the draft under it.
  */
 export function useSendWhenHeard({
   voice,
@@ -43,8 +44,9 @@ export function useSendWhenHeard({
       held.current = { target };
       if (phase === "listening") voice.dictation.finish();
     },
-    drop: () => {
+    cancel: () => {
       held.current = null;
+      voice.dictation.cancel();
     },
   };
 }
