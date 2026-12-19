@@ -141,6 +141,7 @@ export function PinnedScreen({ channelId }: { channelId: string }) {
     : undefined;
   return (
     <Screen
+      refreshable
       header={
         <Header lead="back" backTo={name} title={SIDE_PANE_WORDS.pinned} />
       }

@@ -20,6 +20,7 @@ import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { color, scrollbar, size, space } from "../theme";
 import { BlurTarget, GlassBackdrop, useBlurTarget } from "./glass";
 import { useFloatingBarRoom } from "./glass-tab-bar";
+import { PullToRefresh } from "./pull-to-refresh";
 import { Wash } from "./wash";
 
 /**
@@ -75,6 +76,14 @@ type ScreenProps = {
   onScroll?: (scroll: ScreenScroll) => void;
   /** Drawn over the content, outside its scroll view: it never moves a row. */
   overlay?: ReactNode;
+  /**
+   * A pull at the top fetches every read showing again (#8305): a screen of
+   * things to read and browse turns it on, a form or an editor doesn't. Set
+   * it for the screen's whole life: a scroll view draws a different tree
+   * with a refresh control than without one, so turning it on or off
+   * remounts the content.
+   */
+  refreshable?: boolean;
   children: ReactNode;
 };
 
@@ -97,6 +106,7 @@ export function Screen({
   scrollRef,
   onScroll,
   overlay,
+  refreshable = false,
   children,
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
@@ -159,6 +169,17 @@ export function Screen({
             : { paddingTop: insets.top + size.paneHeaderCompact }),
       ]}
       scrollEnabled={!locked}
+      refreshControl={
+        refreshable ? (
+          <PullToRefresh
+            // Android draws its disc from the scroll view's top, which a
+            // floating header covers.
+            progressViewOffset={
+              headerFloats ? insets.top + size.paneHeaderCompact : undefined
+            }
+          />
+        ) : undefined
+      }
       keyboardShouldPersistTaps="handled"
       // A drag on the page puts the keyboard away, as Messages and Notes do
       // (Paul, 2026-12-11).

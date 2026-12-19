@@ -165,6 +165,7 @@ export function TaskScreen({ taskId }: { taskId: string }) {
 
   return (
     <Screen
+      refreshable
       header={
         <Header
           lead="back"
@@ -362,7 +363,6 @@ function TaskScreenBody({
       );
   }
 }
-
 
 /** A person row's ⋯ symbols, web's `PERSON_ICONS`. */
 const PERSON_SYMBOLS: Record<TaskPersonMenuKey, SymbolName> = {

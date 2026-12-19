@@ -177,6 +177,10 @@ const draw = async (screen: React.ReactElement = <DirectoryScreen />) => {
   });
 };
 const text = () => screenText(tree!);
+// The Invite stand-in draws a bare string, outside any `Text`.
+const invitesOpen = () =>
+  tree!.root.findAll((node) => node.children.includes("invite stand-in"))
+    .length > 0;
 const menuRows = () =>
   tree!.root
     .findAll((node) => node.props.accessibilityRole === "menuitem")
@@ -718,14 +722,14 @@ describe("the Directory's header, by web's rule (#7898 row 13)", () => {
       can: { invite: true, giveRole: false, seesPhoneReach: false },
     });
     await draw(<DirectoryScreen inviteOnArrival />);
-    expect(JSON.stringify(tree!.toJSON())).toContain("invite stand-in");
+    expect(invitesOpen()).toBe(true);
     // The one-shot mark is taken off, so coming back doesn't open it again.
     expect(router.setParams).toHaveBeenCalledWith({ new: undefined });
   });
 
   it("opens no Invite for someone who can't invite, whatever the address asks", async () => {
     await draw(<DirectoryScreen inviteOnArrival />);
-    expect(JSON.stringify(tree!.toJSON())).not.toContain("invite stand-in");
+    expect(invitesOpen()).toBe(false);
   });
 
   it("draws a lone Invite off Actives as its own button", async () => {
