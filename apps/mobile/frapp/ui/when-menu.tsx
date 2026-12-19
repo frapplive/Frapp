@@ -134,7 +134,6 @@ export function WhenMenu({
                 <View style={styles.commit}>
                   <Button
                     variant="main"
-                    size="base"
                     label={words.commit}
                     pending={commit.pending}
                     unmet={commit.unmet}

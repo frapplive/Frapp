@@ -69,7 +69,7 @@ function OwedCard({ cardFor, hidden }: { cardFor: string; hidden: boolean }) {
           ) : null}
         </View>
         <IconButton
-          size="base"
+          size="small"
           symbol="close"
           label={SIGNED_IN_CARD_WORDS.dismiss}
           onPress={settleSignedInCard}

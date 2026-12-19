@@ -94,7 +94,7 @@ export function InvitedList({ dir }: { dir: Directory }) {
                     />
                     {entries.length > 0 ? (
                       <MoreMenu
-                        size="base"
+                        size="small"
                         label={WORDS.inviteActions(name)}
                         entries={entries}
                       />
@@ -120,13 +120,11 @@ export function InvitedList({ dir }: { dir: Directory }) {
         actions={
           <>
             <Button
-              size="base"
               variant="quiet"
               label={WORDS.cancel}
               onPress={list.cancel}
             />
             <Button
-              size="base"
               variant="danger"
               label={WORDS.takeBack}
               pending={list.revoking}

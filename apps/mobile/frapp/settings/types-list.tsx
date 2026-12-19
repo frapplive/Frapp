@@ -135,7 +135,6 @@ export function TypesListScreen<T extends ListedType>({
         {canManage ? (
           <Button
             variant="quiet"
-            size="base"
             label={SHARED.newType}
             unmet={full ? words.full : isOffline ? OFFLINE_WORD : null}
             onPress={() => setEditing("new")}
@@ -223,7 +222,6 @@ function TypeForm<T extends ListedType>({
         type ? (
           <Button
             variant="quietDanger"
-            size="base"
             label={words.delete}
             onPress={() => setConfirming(true)}
           />
@@ -233,7 +231,6 @@ function TypeForm<T extends ListedType>({
       <View style={styles.form}>
         <Field label={SHARED.name}>
           <TextField
-            size="base"
             autoFocus
             value={form.name}
             maxLength={form.nameMax}
@@ -254,13 +251,11 @@ function TypeForm<T extends ListedType>({
               <>
                 <Button
                   variant="quiet"
-                  size="base"
                   label={CONTROL_WORDS.cancel}
                   onPress={() => setConfirming(false)}
                 />
                 <Button
                   variant="danger"
-                  size="base"
                   label={SHARED.deleteConfirm}
                   pending={form.deleting}
                   unmet={isOffline ? OFFLINE_WORD : null}

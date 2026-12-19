@@ -870,7 +870,6 @@ function TaskFormFrame({
           action={
             <Button
               variant="main"
-              size="base"
               label={actionLabel}
               unmet={unmet}
               pending={pending}
@@ -1139,7 +1138,7 @@ function StepsRows({
           trailing={
             <IconButton
               symbol="close"
-              size="base"
+              size="small"
               label={TASK_FORM_LABELS.removeStep(step)}
               onPress={() => onChange(steps.filter((_, at) => at !== index))}
             />

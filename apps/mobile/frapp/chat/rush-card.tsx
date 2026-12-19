@@ -98,7 +98,6 @@ export function RushCard({
         <View style={styles.controls}>
           {controls.includes("vote") ? (
             <Button
-              size="base"
               label={MORE_CARD_WORDS.vote}
               unmet={hold}
               pending={busy}
@@ -118,7 +117,6 @@ export function RushCard({
           ) : null}
           {controls.includes("bid") ? (
             <Button
-              size="base"
               label={RUSH_BID_WORDS.extend}
               unmet={hold}
               pending={busy}

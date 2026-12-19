@@ -18,8 +18,8 @@ import { touchReach } from "./touch";
  *   row (Proof: None, Photo, Link; attendance: Here, Late, Excused).
  */
 type SegmentTone = "plain" | "ok" | "warn";
-/** A switch's track is a button's height: `large` (44), or `base` (36). */
-export type SegmentSize = Extract<ControlSize, "base" | "large">;
+/** A switch's track is a button's height: `large` (44), or `small` (32) in a row. */
+export type SegmentSize = ControlSize;
 
 export type SegmentOption<T extends string> = {
   value: T;
@@ -33,17 +33,16 @@ export type SegmentOption<T extends string> = {
   disabled?: boolean;
 };
 
-/** What the track's edge and padding take from its height, top and bottom. */
-const TRACK_EDGE = 1;
+/** What the track's padding takes from its height, top and bottom. */
 const TRACK_PAD = space[0.5];
-const segmentHeight = (track: number) => track - 2 * (TRACK_EDGE + TRACK_PAD);
+const segmentHeight = (track: number) => track - 2 * TRACK_PAD;
 /**
- * A segment fills what the track leaves (38 of 44, 30 of 36); a touch
+ * A segment fills what the track leaves (40 of 44, 28 of 32); a touch
  * answers across 44, up and down only, so it never takes its neighbour's.
  */
 const SEGMENT_REACH = {
   large: touchReach(segmentHeight(size.controlLarge)),
-  base: touchReach(segmentHeight(size.control)),
+  small: touchReach(segmentHeight(size.controlSmall)),
 } as const satisfies Record<SegmentSize, unknown>;
 
 const HELD_INK: Record<SegmentTone, string> = {
@@ -60,7 +59,6 @@ function Segments<T extends string>({
   label,
   size: step,
   stretch,
-  byWords = false,
   clearable = false,
 }: {
   role: "tablist" | "radiogroup";
@@ -71,8 +69,6 @@ function Segments<T extends string>({
   size: SegmentSize;
   /** Share the width of what holds it, instead of sizing to its words. */
   stretch: boolean;
-  /** Stretched, each segment starts from its words' width rather than an equal share. */
-  byWords?: boolean;
   /** A press on the held answer reaches `onChange` too, which clears it. */
   clearable?: boolean;
 }) {
@@ -82,7 +78,7 @@ function Segments<T extends string>({
       accessibilityLabel={label}
       style={[
         styles.track,
-        step === "base" && styles.trackBase,
+        step === "small" && styles.trackSmall,
         !stretch && styles.trackHug,
       ]}
     >
@@ -117,9 +113,8 @@ function Segments<T extends string>({
             }}
             style={({ pressed }) => [
               styles.segment,
-              step === "base" && styles.segmentBase,
+              step === "small" && styles.segmentSmall,
               stretch && styles.segmentStretch,
-              stretch && byWords && styles.segmentByWords,
               held && styles.held,
               held && tone === "ok" && styles.heldOk,
               held && tone === "warn" && styles.heldWarn,
@@ -129,7 +124,7 @@ function Segments<T extends string>({
             <Text
               numberOfLines={1}
               style={[
-                step === "base" ? styles.labelBase : styles.label,
+                step === "small" ? styles.labelSmall : styles.label,
                 { color: ink },
               ]}
             >
@@ -138,7 +133,7 @@ function Segments<T extends string>({
             {option.count === undefined ? null : (
               <Text
                 style={[
-                  step === "base" ? styles.labelBase : styles.label,
+                  step === "small" ? styles.labelSmall : styles.label,
                   styles.count,
                   {
                     color:
@@ -169,21 +164,12 @@ export function ViewSwitch<T extends string>({
   value,
   onChange,
   label,
-  byWords = false,
 }: {
   views: readonly SegmentOption<T>[];
   value: T;
   onChange: (value: T) => void;
   /** What the views are of, for a screen reader: "Calendar views". */
   label: string;
-  /**
-   * Each view's share starts from its words' width, the room left shared
-   * out evenly, as iOS's segmented control does when its segments size to
-   * their content: for five views whose names differ in length (the
-   * Directory's "All" beside "New members"), which an equal share would cut
-   * off at a phone's width.
-   */
-  byWords?: boolean;
 }) {
   if (views.length < 2) return null;
   return (
@@ -195,7 +181,6 @@ export function ViewSwitch<T extends string>({
       label={label}
       size="large"
       stretch
-      byWords={byWords}
     />
   );
 }
@@ -206,7 +191,7 @@ export function Choice<T extends string>({
   value,
   onChange,
   label,
-  size: step = "base",
+  size: step = "large",
   clearable = false,
 }: {
   options: readonly SegmentOption<T>[];
@@ -274,19 +259,18 @@ export function Tabs<T extends string>({
 
 const styles = StyleSheet.create({
   // The track is the control: its outer height is a button's or a field's
-  // of the same size, so the three line up side by side (#6706). The
-  // segments fill what its edge and padding leave.
+  // of the same size, so the three line up side by side (#6706), in the one
+  // control fill with no outline (#8315). The segments fill what its padding
+  // leaves.
   track: {
     flexDirection: "row",
     alignItems: "stretch",
     height: size.controlLarge,
     padding: TRACK_PAD,
     borderRadius: radius.button,
-    borderWidth: TRACK_EDGE,
-    borderColor: color.line,
-    backgroundColor: color.fillHover,
+    backgroundColor: color.fillControl,
   },
-  trackBase: { height: size.control },
+  trackSmall: { height: size.controlSmall },
   trackHug: { alignSelf: "flex-start" },
   segment: {
     flexDirection: "row",
@@ -296,15 +280,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[3.5],
     borderRadius: radius.button,
   },
-  segmentBase: { paddingHorizontal: space[3] },
+  segmentSmall: { paddingHorizontal: space[3] },
   segmentStretch: { flex: 1, paddingHorizontal: space[1] },
-  segmentByWords: { flexGrow: 1, flexShrink: 1, flexBasis: "auto" },
   held: { backgroundColor: color.held },
   heldOk: { backgroundColor: color.okWash },
   heldWarn: { backgroundColor: color.warnWash },
   pressed: { backgroundColor: color.fillHover },
   label: { ...text("label", "semibold") },
-  labelBase: { ...text("meta", "semibold") },
+  labelSmall: { ...text("meta", "semibold") },
   count: { fontVariant: ["tabular-nums"] },
   tabs: { gap: space[4] },
   tabsTrack: { paddingHorizontal: size.screenInset },

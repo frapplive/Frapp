@@ -117,7 +117,7 @@ export function LinksScreen({
           onOpen={() => void WebBrowser.openBrowserAsync(row.url)}
           trailing={
             <IconButton
-              size="base"
+              size="small"
               symbol="check"
               tone={row.done ? "on" : "plain"}
               label={LINKS_PANE_WORDS.markDone}

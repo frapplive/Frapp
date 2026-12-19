@@ -225,7 +225,7 @@ export function BlockedMembersScreen() {
                 title={row.name}
                 trailing={
                   <Button
-                    size="base"
+                    size="small"
                     label={CHAT_PAGE_WORDS.unblock}
                     accessibilityLabel={`${CHAT_PAGE_WORDS.unblock} ${row.name}`}
                     onPress={() => setAsking({ userId: row.id, name: row.name })}

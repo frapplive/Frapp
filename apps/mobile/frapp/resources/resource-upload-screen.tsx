@@ -155,7 +155,6 @@ function UploadForm({
           action={
             <Button
               variant="main"
-              size="base"
               label={
                 queue.summary.finished
                   ? UPLOAD_WORDS.done
@@ -182,6 +181,7 @@ function UploadForm({
             title={UPLOAD_WORDS.folder}
             trailing={
               <Picker
+                size="small"
                 label={UPLOAD_WORDS.folder}
                 value={folder ?? TOP_FOLDER_VALUE}
                 disabled={queue.sending}
@@ -199,6 +199,7 @@ function UploadForm({
               title={DOCUMENT_TYPES_WORDS.type}
               trailing={
                 <Picker
+                  size="small"
                   label={DOCUMENT_TYPES_WORDS.type}
                   value={documentType ?? NO_DOCUMENT_TYPE}
                   disabled={queue.sending}
@@ -226,6 +227,7 @@ function UploadForm({
                   />
                   {row.state === "waiting" || row.state === "refused" ? (
                     <IconButton
+                      size="small"
                       symbol="close"
                       label={UPLOAD_WORDS.remove(row.name)}
                       onPress={() => queue.remove(row.key)}
@@ -239,21 +241,18 @@ function UploadForm({
         <View style={styles.adds}>
           {canPickFiles() ? (
             <Button
-              size="base"
               symbol="plus"
               label={UPLOAD_WORDS.addFiles}
               onPress={() => void pick("files")}
             />
           ) : null}
           <Button
-            size="base"
             symbol="photo"
             label={UPLOAD_WORDS.addPhotos}
             onPress={() => void pick("photos")}
           />
           {queue.summary.finished && queue.summary.retryable > 0 ? (
             <Button
-              size="base"
               symbol="retry"
               label={UPLOAD_WORDS.tryAgain}
               pending={queue.sending}
@@ -296,7 +295,6 @@ function DriveLinkField({ folder }: { folder: string | null }) {
     <View style={styles.inset}>
       <Field label={UPLOAD_WORDS.driveLink} error={error}>
         <TextField
-          size="base"
           value={link}
           placeholder={UPLOAD_WORDS.driveLinkPlaceholder}
           autoCapitalize="none"
@@ -311,7 +309,6 @@ function DriveLinkField({ folder }: { folder: string | null }) {
       </Field>
       <View style={styles.adds}>
         <Button
-          size="base"
           label={UPLOAD_WORDS.driveLinkAdd}
           pending={addLink.isPending}
           unmet={trimmed ? null : UPLOAD_WORDS.driveLinkPlaceholder}

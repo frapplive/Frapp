@@ -41,11 +41,10 @@ import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
 import { Header } from "../ui/header";
 import { type MenuEntry } from "../ui/menu";
-import { PickerList, PickerPill } from "../ui/picker";
+import { Picker, PickerList } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { ViewSwitch } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
@@ -164,7 +163,24 @@ export function DirectoryScreen({
     setSort(null);
   };
 
+  // The lists, in one picker under the search (#8315): five presets in a
+  // switch were cut short at a phone's width (Paul, 2026-12-19, "super
+  // cramped"). A council that can't invite has the one list: no picker.
   const views = directoryViews(dir);
+  const listPicker =
+    ordering || mode.on || views.length < 2 ? null : (
+      <Picker
+        label={WORDS.lists}
+        value={list}
+        onChange={setList}
+        options={views.map(({ value, label, count, detail }) => ({
+          value,
+          label,
+          count,
+          detail,
+        }))}
+      />
+    );
 
   const myLink = useMyLinkItem(dir.can.invite);
   const rowActions = useDirectoryRowActions(dir);
@@ -229,25 +245,10 @@ export function DirectoryScreen({
                 ? WORDS.giveRoleToSeveral
                 : WORDS.title
           }
-          views={
-            // A council that can't invite has the one list: no switch.
-            ordering || mode.on || views.length < 2 ? undefined : (
-              <ViewSwitch
-                label={WORDS.lists}
-                // Five lists fit a phone's width without their counts
-                // (12-17); a list's count is in its search box.
-                views={views.map(({ value, label }) => ({ value, label }))}
-                value={list}
-                onChange={setList}
-                byWords
-              />
-            )
-          }
           action={
             ordering ? (
               <Button
                 variant="main"
-                size="base"
                 label={ORDER_WORDS.done}
                 onPress={() => setEditing(false)}
               />
@@ -256,7 +257,6 @@ export function DirectoryScreen({
                 {header.button === "invite" ? (
                   <Button
                     variant="main"
-                    size="base"
                     label={WORDS.invite}
                     onPress={() => setInviting(true)}
                   />
@@ -279,11 +279,15 @@ export function DirectoryScreen({
     >
       <View style={styles.body}>
         {list === "invited" ? (
-          <InvitedList dir={dir} />
+          <>
+            {listPicker ? <View style={styles.tools}>{listPicker}</View> : null}
+            <InvitedList dir={dir} />
+          </>
         ) : (
           <ListBody
             dir={dir}
             list={list}
+            listPicker={listPicker}
             mode={mode}
             ordering={ordering}
             onEditOrder={() => setEditing(true)}
@@ -328,9 +332,12 @@ function ListBody({
   onSort,
   onInvite,
   menuFor,
+  listPicker,
 }: {
   dir: Directory;
   list: Exclude<DirectoryList, "invited">;
+  /** The lists' picker, first in the row under the search; null with one list. */
+  listPicker: ReactNode;
   mode: GiveRoleMode;
   /** Edit order is open: the order view, with no search, sort or filter. */
   ordering: boolean;
@@ -341,8 +348,9 @@ function ListBody({
   menuFor?: (row: DirectoryRow) => MenuEntry[];
 }) {
   const on = filtersOn(dir.filters);
-  const says =
-    dir.sortOptions.find((option) => option.value === dir.sort)?.says ?? null;
+  // Sort is the Filter sheet's first row (#8315), so the row under the search
+  // holds the list, Filter and Edit order, one height (`frapp/controls-share-a-size`).
+  const sheet = dir.sortOptions.length > 1 || dir.filters.length > 0;
   const tools = (
     <View style={styles.tools}>
       <SearchField
@@ -350,18 +358,12 @@ function ListBody({
         onChange={dir.search.setQuery}
         placeholder={directorySearchWords(dir)}
       />
-      {!dir.search.on &&
-      (dir.sortOptions.length > 1 || dir.filters.length > 0) ? (
+      {!dir.search.on && (listPicker || sheet || dir.order.draggable) ? (
         <View style={styles.pills}>
-          {dir.sortOptions.length > 1 ? (
-            <SortPicker dir={dir} says={says} onSort={onSort} />
-          ) : null}
-          {dir.filters.length > 0 ? (
-            <FilterSheetButton dir={dir} onSort={onSort} />
-          ) : null}
+          {listPicker}
+          {sheet ? <FilterSheetButton dir={dir} onSort={onSort} /> : null}
           {dir.order.draggable ? (
             <Button
-              size="base"
               variant="quiet"
               symbol="edit"
               label={ORDER_WORDS.editOrder}
@@ -426,7 +428,7 @@ function ListBody({
         action={
           onInvite && (list === "actives" || list === "all") ? (
             <Button
-              size="base"
+              size="small"
               variant="quiet"
               label={WORDS.inviteSomeone}
               onPress={onInvite}
@@ -494,51 +496,6 @@ function ListBody({
 }
 
 /**
- * The one sort picker (R8Phones' "The sort picker"): a pill that says the
- * sort ("Sorted by name"), opening "Sort by" with a check on the current.
- */
-function SortPicker({
-  dir,
-  says,
-  onSort,
-}: {
-  dir: Directory;
-  says: string | null;
-  onSort: (sort: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <PickerPill
-        shown={says}
-        label={WORDS.sortBy}
-        held={open}
-        onPress={() => setOpen(true)}
-      />
-      <Sheet
-        scrolls={false}
-        edge="flush"
-        open={open}
-        onClose={() => setOpen(false)}
-        title={WORDS.sortBy}
-      >
-        <PickerList
-          value={dir.sort}
-          options={dir.sortOptions.map((option) => ({
-            value: option.value,
-            label: option.label,
-          }))}
-          onPick={(next) => {
-            setOpen(false);
-            if (next !== dir.sort) onSort(next);
-          }}
-        />
-      </Sheet>
-    </>
-  );
-}
-
-/**
  * The Filter button and its sheet (R15Directory's "The filter on the
  * phone"): Sorted by above the filters, the same rows in the same order as
  * web's panel, each with what it is set to; pressed, a row's choices take
@@ -565,7 +522,6 @@ function FilterSheetButton({
   return (
     <>
       <Button
-        size="base"
         variant={dir.filterCount > 0 ? "quietOn" : "quiet"}
         symbol="filter"
         label={CONTROL_WORDS.filter}
@@ -694,7 +650,6 @@ function SearchResults({
         <Text style={styles.count}>{directoryLookedThrough(dir)}</Text>
         {onInvite ? (
           <Button
-            size="base"
             variant="quiet"
             label={WORDS.inviteSomeone}
             onPress={onInvite}

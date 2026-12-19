@@ -79,7 +79,7 @@ export function ErrorCard({
       </View>
       {retry ? (
         <Button
-          size="base"
+          size="small"
           label={retryLabel}
           pending={retrying}
           onPress={onRetry}

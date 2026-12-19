@@ -304,7 +304,6 @@ function EditorBody({
     <ActionBar
       options={
         <Button
-          size="base"
           label={MINUTES_PAGE_EDITOR_COPY.cancel}
           onPress={() =>
             guard.attempt(() => {
@@ -335,7 +334,6 @@ function EditorBody({
           action={
             lone ? (
               <IconButton
-                size="base"
                 symbol={lone.icon}
                 label={lone.label}
                 onPress={lone.onSelect}
@@ -592,7 +590,7 @@ function DecisionRow({
       </View>
       <IconButton
         symbol="close"
-        size="base"
+        size="small"
         label={MINUTES_PAGE_EDITOR_COPY.removeDecision(n)}
         onPress={onRemove}
       />
@@ -639,7 +637,7 @@ function TaskRow({
             }}
           />
           <DateField
-            size="chip"
+            size="small"
             label={MINUTES_PAGE_EDITOR_COPY.due}
             placeholder={MINUTES_PAGE_EDITOR_COPY.noDate}
             value={item.due_date}
@@ -649,7 +647,7 @@ function TaskRow({
       </View>
       <IconButton
         symbol="close"
-        size="base"
+        size="small"
         label={MINUTES_PAGE_EDITOR_COPY.removeTask(n)}
         onPress={onRemove}
       />
@@ -680,7 +678,7 @@ function TabledRow({
       </View>
       <IconButton
         symbol="close"
-        size="base"
+        size="small"
         label={MINUTES_PAGE_EDITOR_COPY.removeTabled(n)}
         onPress={onRemove}
       />

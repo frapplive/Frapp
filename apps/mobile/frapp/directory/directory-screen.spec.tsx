@@ -182,6 +182,30 @@ const menuRows = () =>
     .findAll((node) => node.props.accessibilityRole === "menuitem")
     .filter((node) => typeof node.props.onPress === "function")
     .map((node) => node.props.accessibilityLabel as string);
+/** The rows of the lists' dropdown, once it is open (#8315). */
+const listRows = () => [
+  ...new Set(
+    tree!.root
+      .findAll(
+        (node) =>
+          node.props.accessibilityRole === "radio" &&
+          typeof node.props.onPress === "function",
+      )
+      .map((node) => node.props.accessibilityLabel as string),
+  ),
+];
+const openLists = () => press(new RegExp(`^${WORDS.lists}, `));
+/** Opens the lists' dropdown and picks the list whose row starts so. */
+const chooseList = async (name: string) => {
+  await openLists();
+  const row = tree!.root.findAll(
+    (node) =>
+      node.props.accessibilityRole === "radio" &&
+      typeof node.props.onPress === "function" &&
+      (node.props.accessibilityLabel as string).startsWith(name),
+  )[0]!;
+  await act(async () => row.props.onPress());
+};
 const labels = () =>
   tree!.root
     .findAll(
@@ -232,17 +256,21 @@ describe("the Directory on the phone", () => {
     );
   });
 
-  it("shows Actives and Alumni with their counts, and Invited only to someone who can invite", async () => {
+  it("opens on Actives, offers Alumni in the lists' dropdown, and Invited only to someone who can invite (#8315)", async () => {
     await draw();
     expect(text()).toContain(WORDS.actives);
-    expect(text()).toContain(WORDS.alumni);
-    expect(text()).not.toContain(WORDS.invited);
+    await openLists();
+    const has = (name: string) =>
+      listRows().some((label) => label.startsWith(name));
+    expect(has(WORDS.alumni)).toBe(true);
+    expect(has(WORDS.invited)).toBe(false);
     act(() => tree!.unmount());
     state.dir = directory({
       can: { invite: true, giveRole: false, seesPhoneReach: false },
     });
     await draw();
-    expect(text()).toContain(WORDS.invited);
+    await openLists();
+    expect(has(WORDS.invited)).toBe(true);
   });
 
   it("opens on Invited when asked to, as Members and invites' Invited row asks", async () => {
@@ -279,9 +307,10 @@ describe("the Directory on the phone", () => {
     expect(vi.mocked(useRouter)().push).not.toHaveBeenCalled();
   });
 
-  it("says the sort on its pill, and lists the filters with how many are shown", async () => {
+  it("keeps the sort in the Filter sheet, with the filters and how many are shown (#8315)", async () => {
     await draw();
-    expect(text()).toContain("Sorted by name");
+    // No sort pill beside the lists' dropdown and Filter.
+    expect(text()).not.toContain("Sorted by name");
     await press(/^Filter/);
     expect(text()).toContain(WORDS.sortBy);
     expect(text()).toContain("Status");
@@ -389,6 +418,8 @@ describe("the Directory on the phone", () => {
 // of the name's line and the class and year under it; an officer sees a
 // yellow mark, not words, on a member missing a base role; the lists' tabs
 // carry no counts.
+// Changed in #8315 by pdcarlson, 2026-12-19: the tabs
+// became one dropdown, whose rows have the room to carry each list's count.
 describe("the Directory's rows and lists on the phone (12-17)", () => {
   it("draws the office at the row's end and the class and year under the name", async () => {
     state.dir = directory({
@@ -413,17 +444,21 @@ describe("the Directory's rows and lists on the phone (12-17)", () => {
     expect(text()).not.toContain("No base role");
   });
 
-  it("names the lists without counts, Actives under the chapter's name", async () => {
+  it("names the lists in the dropdown with their counts, Actives under the chapter's name", async () => {
     state.dir = directory({
       split: true,
       labels: { actives: "Brothers", newMembers: "New Members" },
       counts: { actives: 18, newMembers: 6, alumni: 3, all: 31, invited: 0 },
     });
     await draw();
-    const tabs = tree!.root
-      .findAll((node) => node.props.accessibilityRole === "tab")
-      .map((node) => node.props.accessibilityLabel);
-    expect(tabs).toEqual(["Brothers", "New Members", WORDS.alumni, WORDS.all]);
+    expect(labels()).toContain(`${WORDS.lists}, Brothers`);
+    await openLists();
+    expect(listRows()).toEqual([
+      "Brothers. 18",
+      "New Members. 6",
+      `${WORDS.alumni}. 3`,
+      `${WORDS.all}. 31. Brothers and new members`,
+    ]);
   });
 });
 
@@ -704,8 +739,7 @@ describe("the Directory's header, by web's rule (#7898 row 13)", () => {
       can: { invite: true, giveRole: true, seesPhoneReach: false },
     });
     await draw();
-    // The phone's tabs carry no counts (12-17): the count is in the search.
-    await press(WORDS.alumni);
+    await chooseList(WORDS.alumni);
     expect(labels()).not.toContain(WORDS.invite);
     await press(/^More for/);
     const rows = menuRows();
@@ -733,8 +767,7 @@ describe("the Directory's header, by web's rule (#7898 row 13)", () => {
       can: { invite: true, giveRole: false, seesPhoneReach: false },
     });
     await draw();
-    // The phone's tabs carry no counts (12-17): the count is in the search.
-    await press(WORDS.alumni);
+    await chooseList(WORDS.alumni);
     expect(labels()).toContain(WORDS.invite);
     expect(labels().some((label) => label.startsWith("More for"))).toBe(false);
   });

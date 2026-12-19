@@ -48,7 +48,7 @@ export function CopyButton({
   };
   return (
     <IconButton
-      size="base"
+      size="small"
       symbol={copied ? "check" : "copy"}
       label={copied ? MEMBER_CONTACT_COPY.copied : label}
       onPress={copy}

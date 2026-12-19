@@ -232,12 +232,10 @@ export function StudyPanel({ study }: { study: StudySession }) {
         actions={
           <>
             <Button
-              size="base"
               label={END_SESSION_CONFIRM.keep}
               onPress={() => setConfirmingEnd(false)}
             />
             <Button
-              size="base"
               variant="danger"
               label={END_SESSION_CONFIRM.end}
               onPress={() => {

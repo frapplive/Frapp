@@ -150,13 +150,13 @@ function CardView({ card, onChange }: { card: Card; onChange: () => void }) {
               </Text>
               <IconButton
                 symbol="back"
-                size="base"
+                size="small"
                 label={AI_SUGGESTION_COPY.previous}
                 onPress={() => card.previous?.()}
               />
               <IconButton
                 symbol="open"
-                size="base"
+                size="small"
                 label={AI_SUGGESTION_COPY.next}
                 onPress={() => card.next?.()}
               />
@@ -188,7 +188,7 @@ function CardView({ card, onChange }: { card: Card; onChange: () => void }) {
           <>
             <View style={styles.chips}>
               <DateField
-                size="chip"
+                size="small"
                 label={card.eventDayGuessed ? KIND.suggestedDay : KIND.day}
                 placeholder={KIND.day}
                 value={card.eventDay}
@@ -197,7 +197,7 @@ function CardView({ card, onChange }: { card: Card; onChange: () => void }) {
               />
               {/* Each picks in place, as the Task side's chips do (#7976). */}
               <TimeField
-                size="chip"
+                size="small"
                 label={KIND.time}
                 placeholder={KIND.time}
                 value={card.eventTime}
@@ -249,7 +249,7 @@ function CardView({ card, onChange }: { card: Card; onChange: () => void }) {
                 onChange={card.pickWho}
               />
               <DateField
-                size="chip"
+                size="small"
                 label={
                   card.dueGuessed
                     ? `${AI_SUGGESTION_COPY.when} ${AI_SUGGESTION_COPY.suggestedDue}`
@@ -295,6 +295,7 @@ function CardView({ card, onChange }: { card: Card; onChange: () => void }) {
 function KindSwitch({ card }: { card: Card }) {
   const choice = (
     <Choice<SuggestionKind>
+      size="small"
       label={KIND.switchLabel(card.title)}
       value={card.kind}
       onChange={card.setKind}
@@ -354,6 +355,7 @@ function MatchRow({
         ) : null}
       </Pressable>
       <Button
+        size="small"
         label={
           match.kind === "task"
             ? SIMILAR_TASK_COPY.sameTask
@@ -379,7 +381,6 @@ function CardMenu({ card, onChange }: { card: Card; onChange: () => void }) {
     <>
       <MoreMenu
         label={`${AI_SUGGESTION_COPY.more}: ${card.title}`}
-        size="base"
         entries={[
           ...(card.kind === "task"
             ? [

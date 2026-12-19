@@ -110,7 +110,6 @@ function RollCall({ page }: { page: Ready }) {
               value={query}
               onChange={setQuery}
               placeholder={TAKE_ATTENDANCE_WORDS.find}
-              size="base"
             />
           </View>
           {found ? (
@@ -229,6 +228,7 @@ function MarkRow({
       }
       trailing={
         <Choice<TakeAttendanceMark>
+          size="small"
           label={TAKE_ATTENDANCE_WORDS.markOf(person.fullName)}
           options={options}
           value={person.mark}

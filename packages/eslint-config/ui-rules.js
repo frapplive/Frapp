@@ -735,6 +735,88 @@ export const systemAlert = [
   },
 ];
 
+/**
+ * The phone's sized controls (`apps/mobile/frapp/ui/control-size.ts`): each
+ * is `large` (44) unless its `size` says `small` (32).
+ */
+const PHONE_SIZED_CONTROLS = new Set([
+  "Button",
+  "NewButton",
+  "IconButton",
+  "MoreMenu",
+  "FilterButton",
+  "Picker",
+  "PickerPill",
+  "DateField",
+  "TimeField",
+  "SearchField",
+  "TextField",
+  "Choice",
+]);
+
+export const CONTROLS_SHARE_A_SIZE_MESSAGE =
+  'Controls side by side share one height (Paul, 2026-12-19, #8315: four shapes of button and dropdown on one screen, "none of which match"). Give each `size="small"` (inside a row or a line of chips) or none (44, standing on its own).';
+
+/** A control's size: its written `size`, `large` when it has none, `null` when it is an expression. */
+function phoneControlSize(element) {
+  const attribute = element.openingElement.attributes.find(
+    (entry) => entry.type === "JSXAttribute" && entry.name.name === "size",
+  );
+  if (!attribute) return "large";
+  return attribute.value?.type === "Literal" ? attribute.value.value : null;
+}
+
+/**
+ * `frapp/controls-share-a-size`: two of the phone's sized controls under one
+ * parent, one `small` and one `large`. A `size` written as an expression is
+ * left to the review checklist.
+ */
+const controlsShareASizeRule = {
+  meta: {
+    type: "problem",
+    docs: { description: "Controls side by side share one height (#8315)." },
+    schema: [],
+  },
+  create(context) {
+    const check = (node) => {
+      const controls = node.children.filter(
+        (child) =>
+          child.type === "JSXElement" &&
+          child.openingElement.name.type === "JSXIdentifier" &&
+          PHONE_SIZED_CONTROLS.has(child.openingElement.name.name),
+      );
+      const sized = controls
+        .map((element) => ({ element, size: phoneControlSize(element) }))
+        .filter((entry) => entry.size !== null);
+      if (new Set(sized.map((entry) => entry.size)).size < 2) return;
+      const first = sized[0].size;
+      for (const entry of sized) {
+        if (entry.size !== first) {
+          context.report({
+            node: entry.element.openingElement,
+            message: CONTROLS_SHARE_A_SIZE_MESSAGE,
+          });
+        }
+      }
+    };
+    return { JSXElement: check, JSXFragment: check };
+  },
+};
+
+/** Frapp's own lint rules, as an ESLint plugin. */
+export const frappPlugin = {
+  meta: { name: "frapp" },
+  rules: { "controls-share-a-size": controlsShareASizeRule },
+};
+
+/** The phone's new tree: controls side by side share one height (#8315). */
+export const controlsShareASizeConfig = {
+  files: NEW_TREE_FILES,
+  ignores: TEST_FILES,
+  plugins: { frapp: frappPlugin },
+  rules: { "frapp/controls-share-a-size": "error" },
+};
+
 const newTreeMobileRules = {
   systemAlert,
   numberProp,

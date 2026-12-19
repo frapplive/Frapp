@@ -97,7 +97,7 @@ export function RolePills({
         <>
           <IconButton
             symbol="plus"
-            size="base"
+            size="small"
             label={CHANNEL_EDIT_WORDS.addTo(question)}
             held={adding}
             onPress={() => {

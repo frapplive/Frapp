@@ -197,7 +197,7 @@ export function Header({
   const row = (
     <View style={styles.row}>
       {lead === "none" ? null : lead === "cancel" ? (
-        <Button size="base" label={CONTROL_WORDS.cancel} onPress={onBack} />
+        <Button label={CONTROL_WORDS.cancel} onPress={onBack} />
       ) : (
         <IconButton
           surface="glass"

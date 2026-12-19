@@ -479,7 +479,7 @@ function TransferBody({ data }: { data: RolesPageData }) {
               <RowValue>{ROLES_PAGE_WORDS.nobodyElse}</RowValue>
             ) : (
               <Picker<string>
-                size="chip"
+                size="small"
                 label={ROLES_PAGE_WORDS.pickPresident}
                 placeholder={ROLES_PAGE_WORDS.pickPresident}
                 value={null}
@@ -504,13 +504,11 @@ function TransferBody({ data }: { data: RolesPageData }) {
             <Button
               label={CONTROL_WORDS.cancel}
               variant="quiet"
-              size="base"
               onPress={() => setAsking(null)}
             />
             <Button
               label={confirmWords.action}
               variant="danger"
-              size="base"
               onPress={confirm}
             />
           </>

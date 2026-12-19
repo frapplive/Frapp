@@ -695,6 +695,46 @@ test("mobile new tree: no spacing step as a box's size", async () => {
   );
 });
 
+/** The messages `frapp/controls-share-a-size` gives a snippet at `file`. */
+async function sizeHits(app, file, code) {
+  const [result] = await linter(app).lintText(code, {
+    filePath: path.join(REPO_ROOT, "apps", app, file),
+  });
+  return result.messages
+    .filter((m) => m.ruleId === "frapp/controls-share-a-size")
+    .map((m) => m.message);
+}
+
+test("mobile new tree: controls side by side share one height (#8315)", async () => {
+  const SHARE = "Controls side by side share one height";
+  for (const file of NEW_MOBILE_FILES) {
+    for (const code of [
+      'export const A = () => <View><Button size="small" label="a" onPress={f} /><Picker label="b" /></View>;',
+      'export const A = () => <><FilterButton>{x}</FilterButton><IconButton size="small" symbol="close" label="c" onPress={f} /></>;',
+    ]) {
+      assert.ok(has(await sizeHits("mobile", file, code), SHARE), `${file}: ${code}`);
+    }
+  }
+  await expectNone(
+    "mobile",
+    NEW_MOBILE_FILES[0],
+    [
+      'export const A = () => <View><Button size="small" label="a" onPress={f} /><Picker size="small" label="b" /></View>;',
+      'export const A = () => <View><Button label="a" onPress={f} /><Picker label="b" lead={<Face size="small" />} /></View>;',
+      'export const A = () => <View><Button size="small" label="a" onPress={f} /><View><Picker label="b" /></View></View>;',
+      'export const A = () => <View><Button size={step} label="a" onPress={f} /><Picker label="b" /></View>;',
+    ],
+    sizeHits,
+  );
+  // Only the new tree, and never a spec.
+  await expectNone(
+    "mobile",
+    MOBILE_FILE,
+    ['export const A = () => <View><Button size="small" label="a" onPress={f} /><Picker label="b" /></View>;'],
+    sizeHits,
+  );
+});
+
 test("new tree: a file held back for #6911 is excused from its one rule only", async () => {
   // Each excused file keeps every other new-tree rule, the token rules first.
   const RAW = 'export const s = { color: "#0b0a0d" };';

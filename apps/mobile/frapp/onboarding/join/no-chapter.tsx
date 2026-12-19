@@ -238,7 +238,7 @@ export function NoChapter() {
                   meta={JOIN_WORDS.inviteFrom(offer.invited_by ?? null)}
                   trailing={
                     <Button
-                      size="base"
+                      size="small"
                       variant="main"
                       label={JOIN_WORDS.joinInvite}
                       onPress={() => router.push(joinFlowPath(offer.token))}

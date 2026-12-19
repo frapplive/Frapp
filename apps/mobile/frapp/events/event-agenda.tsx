@@ -306,7 +306,7 @@ function AgendaSuggestions({ agenda }: { agenda: EventAgenda }) {
                   accessibilityLabel={AGENDA_WORDS.suggestAddLabel(
                     suggestion.text,
                   )}
-                  size="base"
+                  size="small"
                   unmet={agenda.full ? AGENDA_WORDS.suggestFull : null}
                   pending={list.busy === suggestion.id}
                   onPress={() => list.add(suggestion.id)}

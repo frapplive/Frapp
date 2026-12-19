@@ -334,7 +334,8 @@ type MoreMenuProps = {
    * `plain` on a row or a pane (`IconButton`'s surfaces).
    */
   surface?: "glass" | "plain" | "inGlass";
-  size?: Extract<ControlSize, "base" | "large">;
+  /** `large` (44) on its own; `small` (32) at the end of a row. */
+  size?: ControlSize;
   /**
    * The button's symbol: "..." unless the menu is a page's settings, whose
    * button is the gear (your Profile, Paul 2026-12-14: "That should be a

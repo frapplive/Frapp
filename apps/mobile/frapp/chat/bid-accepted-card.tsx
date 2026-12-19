@@ -75,7 +75,6 @@ export function BidAcceptedCard({ payload }: { payload: BidAcceptedPayload }) {
       </View>
       {channelId ? (
         <Button
-          size="base"
           variant="quiet"
           label={BID_WORDS.sayWelcome}
           accessibilityLabel={BID_WORDS.rushCardLabel(

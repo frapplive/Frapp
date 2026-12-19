@@ -133,7 +133,6 @@ export function ShareSheet({
       }}
       options={
         <Button
-          size="base"
           label={FOUND_WORDS.copy}
           unmet={unready}
           onPress={copy}

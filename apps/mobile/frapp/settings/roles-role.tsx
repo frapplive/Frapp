@@ -355,7 +355,7 @@ function Holders({
           member,
         }) ? (
           <IconButton
-            size="base"
+            size="small"
             symbol="close"
             label={ROLE_HOLDER_WORDS.remove(name, role.name)}
             onPress={() => take(member, name)}
@@ -409,6 +409,7 @@ function RoleChannels({
             <ViewOnly why={channels.viewOnlyWhy} />
           ) : choices.length > 0 ? (
             <Picker<string>
+              size="small"
               value={null}
               placeholder={ROLE_CHANNELS_WORDS.add}
               label={ROLE_CHANNELS_WORDS.addLabel(role.name)}
@@ -441,7 +442,7 @@ function RoleChannels({
                   <LockMark why={ROLE_CHANNELS_WORDS.onlyOne} />
                 ) : writable && !pending.has(row.id) ? (
                   <IconButton
-                    size="base"
+                    size="small"
                     symbol="close"
                     label={ROLE_CHANNELS_WORDS.remove(row.name, role.name)}
                     onPress={() => void channels.remove(row.id)}
@@ -482,7 +483,7 @@ function TierPicker({
   }
   return (
     <Picker<string>
-      size="chip"
+      size="small"
       label={data.words.Singular}
       value={choices.value}
       options={choices.options}
@@ -562,7 +563,7 @@ function ColorPicker({
   return (
     <>
       <PickerPill
-        size="chip"
+        size="small"
         label={ROLES_PAGE_WORDS.color}
         shown={roleColorLabel(value)}
         lead={<ColorDot hex={value} />}
@@ -869,7 +870,7 @@ function OverrideList({
                       <LockedValue why={lockedReason}>{row.shown}</LockedValue>
                     ) : (
                       <PickerPill
-                        size="chip"
+                        size="small"
                         label={`${entry.label} for ${role.name}`}
                         shown={row.shown}
                         lead={
@@ -975,9 +976,9 @@ const styles = StyleSheet.create({
   note: { ...text("small"), color: color.textMuted },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: space[3] },
   swatch: {
-    width: size.control,
-    height: size.control,
-    borderRadius: size.control,
+    width: size.controlLarge,
+    height: size.controlLarge,
+    borderRadius: size.controlLarge,
   },
   swatchHeld: { borderWidth: 2, borderColor: color.text },
   mark: { width: size.dot, height: size.dot, borderRadius: size.dot },

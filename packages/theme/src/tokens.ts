@@ -93,8 +93,19 @@ export const color = {
    */
   controlMark: "rgba(255, 255, 255, 0.46)",
 
-  /** The fill of a text field, a search field or the composer. */
+  /** The fill of the composer, and of a field on web's desktop scale. */
   fillField: "rgba(255, 255, 255, 0.04)",
+  /**
+   * The one fill of every control that isn't the main action (#8315): a
+   * quiet button, a picker's pill, a search box, a text field, a switch's
+   * track, a chip. No outline at rest; a focus or an error draws its edge.
+   * Paul, 2026-12-19: four shapes of button and dropdown on one screen, "none
+   * of which match". Revolut Business's Team screen draws every control as
+   * one grey pill, which this follows.
+   */
+  fillControl: "rgba(255, 255, 255, 0.09)",
+  /** A control of `fillControl` while pressed or open. */
+  fillControlPressed: "rgba(255, 255, 255, 0.15)",
   /** A row or a control under the pointer. */
   fillHover: "rgba(255, 255, 255, 0.05)",
   /** A pressed or open control, and a neutral tile behind a symbol. */

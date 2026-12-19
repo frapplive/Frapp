@@ -477,7 +477,7 @@ function CardFrame({
         </Text>
         {busy ? null : (
           <MoreMenu
-            size="base"
+            size="small"
             label={moreLabel(title)}
             entries={[
               { label: ACT_COPY.dismiss, icon: "close", onSelect: onDismiss },
@@ -672,7 +672,6 @@ function PointsCard({ suggestion, card, notes, nameOf, inChannel }: CardState) {
             error={problem?.field === "amount" ? problem.error : null}
           >
             <TextField
-              size="base"
               keyboardType="numbers-and-punctuation"
               value={amount}
               disabled={card.busy}
@@ -690,7 +689,6 @@ function PointsCard({ suggestion, card, notes, nameOf, inChannel }: CardState) {
             error={problem?.field === "reason" ? problem.error : null}
           >
             <TextField
-              size="base"
               value={reason}
               disabled={card.busy}
               onChangeText={(next) => {
@@ -1046,7 +1044,7 @@ function EventCard({ suggestion, card, notes, inChannel }: CardState) {
             <>
               <Field label={actPointsCopy(words).points_label} error={problem}>
                 <TextField
-                  size="base"
+                  size="small"
                   keyboardType="numbers-and-punctuation"
                   value={eventPoints}
                   disabled={card.busy}
@@ -1135,6 +1133,7 @@ function AgendaCard({ suggestion, card, notes, inChannel }: CardState) {
         <FactRow symbol="calendar" label={ACT_COPY.field_event}>
           {agenda.events.length > 1 ? (
             <Picker
+              size="small"
               value={picked?.id ?? null}
               onChange={setEventId}
               label={ACT_COPY.field_event}
@@ -1216,6 +1215,7 @@ function EventChangeCard({ suggestion, card, notes, inChannel }: CardState) {
         {change.repeats ? (
           <FactRow symbol="repeat" label={ACT_COPY.field_repeats}>
             <Choice
+              size="small"
               label={ACT_COPY.field_repeats}
               value={scope}
               onChange={setScope}

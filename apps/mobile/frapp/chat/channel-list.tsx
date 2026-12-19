@@ -313,14 +313,12 @@ export function ChannelList({
       {canCreate ? (
         <IconButton
           symbol="plus"
-          size="base"
           label={CHAPTER_CHANNELS_WORDS.newChannel}
           onPress={menus.newChannel}
         />
       ) : null}
       <IconButton
         symbol="filter"
-        size="base"
         label={filtersOn ? FILTER_CHANNELS_ON_LABEL : FILTER_CHANNELS_LABEL}
         tone={filtersOn ? "on" : "plain"}
         held={filterMenu.at !== null}

@@ -164,7 +164,6 @@ function SelectedFiles({
         <LinkButton label={RESOURCES_WORDS.doneSelecting} onPress={onDone} />
         <Button
           variant="main"
-          size="base"
           label={RESOURCES_WORDS.moveMany(chosen.length)}
           unmet={chosen.length > 0 ? null : RESOURCES_WORDS.select}
           onPress={() => menu.moveFiles(chosen, onDone)}

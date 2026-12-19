@@ -100,7 +100,6 @@ export function useProspectBid(
     action = (
       <Button
         variant="main"
-        size="base"
         label={STRIP.confirm}
         unmet={hold}
         pending={bid.confirm.pending}
@@ -111,7 +110,6 @@ export function useProspectBid(
     action = (
       <Button
         variant="main"
-        size="base"
         label={STRIP.recordAnswer}
         symbol="expand"
         unmet={hold}
@@ -123,7 +121,6 @@ export function useProspectBid(
     action = (
       <Button
         variant="main"
-        size="base"
         label={STRIP.extendAgain}
         unmet={hold}
         pending={bid.extend.pending}
@@ -134,7 +131,6 @@ export function useProspectBid(
     action = (
       <Button
         variant="quiet"
-        size="base"
         label={STRIP.reopen}
         unmet={hold}
         onPress={bid.reopen}
@@ -167,13 +163,11 @@ export function useProspectBid(
           <>
             <Button
               variant="quiet"
-              size="base"
               label={CONTROL_WORDS.cancel}
               onPress={() => setAsking(null)}
             />
             <Button
               variant="main"
-              size="base"
               label={RUSH_BID_WORDS.recordDecline}
               onPress={bid.decline.run}
             />
@@ -224,13 +218,11 @@ function RecordAcceptanceDialog({
         <>
           <Button
             variant="quiet"
-            size="base"
             label={CONTROL_WORDS.cancel}
             onPress={form.close}
           />
           <Button
             variant="main"
-            size="base"
             label={RUSH_BID_WORDS.recordAcceptance}
             pending={form.pending}
             onPress={form.submit}
@@ -241,7 +233,6 @@ function RecordAcceptanceDialog({
       <View style={styles.fields}>
         <Field label={RUSH_BID_WORDS.acceptanceEmailLabel} error={form.problem}>
           <TextField
-            size="base"
             autoFocus
             autoComplete="off"
             autoCapitalize="none"
@@ -288,13 +279,11 @@ function RescindDialog({
         <>
           <Button
             variant="quiet"
-            size="base"
             label={CONTROL_WORDS.cancel}
             onPress={onCancel}
           />
           <Button
             variant="danger"
-            size="base"
             label={RUSH_BID_WORDS.rescindTitle}
             unmet={why.unmet}
             onPress={() => {

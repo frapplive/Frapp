@@ -69,9 +69,8 @@ function DeleteChannelAsk({
       line={DELETE_CHANNEL_CONFIRM_BODY}
       actions={
         <>
-          <Button size="base" label={CONTROL_WORDS.cancel} onPress={onClose} />
+          <Button label={CONTROL_WORDS.cancel} onPress={onClose} />
           <Button
-            size="base"
             variant="danger"
             label={DELETE_CHANNEL_LABEL}
             unmet={matches ? null : deleteChannelTypeLabel(channel.name)}
@@ -83,7 +82,6 @@ function DeleteChannelAsk({
     >
       <Field label={deleteChannelTypeLabel(channel.name)}>
         <TextField
-          size="base"
           value={typed}
           autoFocus
           autoCapitalize="none"

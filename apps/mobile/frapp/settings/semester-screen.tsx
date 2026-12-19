@@ -233,7 +233,7 @@ function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
             title={COPY.firstDay}
             trailing={
               <DateField
-                size="chip"
+                size="small"
                 label={COPY.firstDay}
                 placeholder={COPY.firstDayPlaceholder}
                 value={semester.form.start || null}
@@ -247,7 +247,7 @@ function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
             title={COPY.lastDay}
             trailing={
               <DateField
-                size="chip"
+                size="small"
                 label={COPY.lastDay}
                 placeholder={COPY.lastDayPlaceholder}
                 value={semester.form.end || null}
@@ -291,12 +291,10 @@ function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
         actions={
           <>
             <Button
-              size="base"
               label={CONTROL_WORDS.cancel}
               onPress={() => semester.setConfirming(false)}
             />
             <Button
-              size="base"
               variant="main"
               label={COPY.submit}
               onPress={semester.start}
@@ -312,12 +310,10 @@ function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
         actions={
           <>
             <Button
-              size="base"
               label={SEMESTER_PAGE_WORDS.keep}
               onPress={() => semester.setDiscarding(false)}
             />
             <Button
-              size="base"
               variant="quietDanger"
               label={SEMESTER_PAGE_WORDS.discard}
               onPress={semester.discard}

@@ -256,13 +256,13 @@ export function InviteSheet({
             {link ? (
               <>
                 <Button
-                  size="base"
+                  size="small"
                   variant="quiet"
                   label={WORDS.copyLink}
                   onPress={copyLink}
                 />
                 <IconButton
-                  size="base"
+                  size="small"
                   symbol="share"
                   label={WORDS.share}
                   onPress={shareLink}
@@ -270,7 +270,7 @@ export function InviteSheet({
               </>
             ) : (
               <Button
-                size="base"
+                size="small"
                 variant="quiet"
                 label={WORDS.makeLink}
                 pending={makeLink.isPending}

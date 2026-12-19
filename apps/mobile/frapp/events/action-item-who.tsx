@@ -40,7 +40,7 @@ export function ActionItemWhoChip<W extends TaskPickedWho = ActionItemWho>({
   onChange,
   label,
   placeholder = MINUTES_DRAFT_COPY.addSomeone,
-  size = "chip",
+  size = "small",
   offerInvited = true,
   offerSets = false,
   dashed = false,
@@ -148,7 +148,6 @@ export function ActionItemWhoChip<W extends TaskPickedWho = ActionItemWho>({
           <View style={styles.done}>
             <Button
               variant="main"
-              size="base"
               label={WHO_FINDER_WORDS.done}
               onPress={() => {
                 setAt(null);

@@ -151,7 +151,7 @@ export function PermissionScreen({
                     removable && !pending ? (
                       <IconButton
                         symbol="close"
-                        size="base"
+                        size="small"
                         label={WHO_CAN_WORDS.takeAway(role.name)}
                         onPress={() => view.takeAway(role)}
                       />

@@ -58,10 +58,9 @@ export function SeriesQuestion({
       onClose={onCancel}
       actions={
         <>
-          <Button size="base" label={CONTROL_WORDS.cancel} onPress={onCancel} />
+          <Button label={CONTROL_WORDS.cancel} onPress={onCancel} />
           <Button
             variant={commit?.danger ? "danger" : "main"}
-            size="base"
             label={commit?.label ?? EVENT_FORM_LABELS.save}
             pending={pending}
             onPress={() => onPick(scope)}

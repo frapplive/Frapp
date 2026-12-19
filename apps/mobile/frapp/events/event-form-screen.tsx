@@ -673,7 +673,6 @@ function EventFormFrame({
           action={
             <Button
               variant="main"
-              size="base"
               label={actionLabel}
               unmet={unmet}
               pending={pending || grants.loading}

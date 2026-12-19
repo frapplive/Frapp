@@ -110,7 +110,6 @@ function NewChannelForm({
       <View style={styles.form}>
         <Field label={WORDS.channelName} error={form.problem}>
           <TextField
-            size="base"
             autoFocus
             value={form.name}
             placeholder={WORDS.channelNamePlaceholder}
@@ -136,7 +135,7 @@ function NewChannelForm({
             title={WORDS.category}
             trailing={
               <Picker<string>
-                size="chip"
+                size="small"
                 label={WORDS.category}
                 value={form.categoryId}
                 options={form.categoryOptions}

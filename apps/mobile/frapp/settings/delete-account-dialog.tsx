@@ -41,12 +41,10 @@ export function useDeleteAccountDialog({
       actions={
         <>
           <Button
-            size="base"
             label={DELETE_ACCOUNT_WORDS.cancel}
             onPress={() => setAsking(false)}
           />
           <Button
-            size="base"
             variant="danger"
             label={DELETE_ACCOUNT_WORDS.confirm}
             pending={deleteAccount.isPending}

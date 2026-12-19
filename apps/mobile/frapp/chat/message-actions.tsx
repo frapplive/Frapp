@@ -580,13 +580,11 @@ export function useMessageActions(input: MessageActionsInput): {
           <>
             <Button
               variant="quiet"
-              size="base"
               label={CONTROL_WORDS.cancel}
               onPress={() => setClosing(null)}
             />
             <Button
               variant="main"
-              size="base"
               label={closing ? CLOSE_CARD_QUESTION[closing.kind].confirm : ""}
               onPress={() => {
                 const card = closing;
@@ -617,13 +615,11 @@ export function useMessageActions(input: MessageActionsInput): {
           <>
             <Button
               variant="quiet"
-              size="base"
               label={CONTROL_WORDS.cancel}
               onPress={() => setDeleting(null)}
             />
             <Button
               variant="danger"
-              size="base"
               label={DELETE_MESSAGE_CONFIRM_LABEL}
               onPress={() => {
                 const id = deleting;

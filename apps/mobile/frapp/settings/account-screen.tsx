@@ -158,7 +158,7 @@ function SignInGroup() {
               trailing={
                 linkable && method.canLink ? (
                   <Button
-                    size="base"
+                    size="small"
                     label={SIGN_IN_LINK_COPY.link}
                     accessibilityLabel={`${SIGN_IN_LINK_COPY.link} ${method.label}`}
                     pending={linking.busy === method.key}

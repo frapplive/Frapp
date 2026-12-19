@@ -30,6 +30,8 @@
   --color-sheet-grabber: rgba(255, 255, 255, 0.26);
   --color-control-mark: rgba(255, 255, 255, 0.46);
   --color-fill-field: rgba(255, 255, 255, 0.04);
+  --color-fill-control: rgba(255, 255, 255, 0.09);
+  --color-fill-control-pressed: rgba(255, 255, 255, 0.15);
   --color-fill-hover: rgba(255, 255, 255, 0.05);
   --color-fill-active: rgba(255, 255, 255, 0.1);
   --color-face-badge: #34323b;

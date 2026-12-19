@@ -88,7 +88,7 @@ function ReadersPill({ picker }: { picker: MinutesReadersPicker }) {
     <>
       <View ref={pill} collapsable={false} style={styles.anchor}>
         <PickerPill
-          size="chip"
+          size="small"
           label={C.readers}
           shown={shown}
           placeholder={C.loading}
@@ -261,7 +261,7 @@ function FiledIn({
   if (!view) {
     return (
       <PickerPill
-        size="chip"
+        size="small"
         label={C.filedIn}
         shown={null}
         placeholder={C.loading}
@@ -280,7 +280,7 @@ function FiledIn({
   return (
     <>
       <PickerPill
-        size="chip"
+        size="small"
         label={C.filedIn}
         shown={name}
         lead={lead}
@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
   names: { gap: space[2] },
   values: { flex: 1, gap: space[2] },
   // Each name stands as tall as the pill beside it.
-  nameCell: { height: size.chip, justifyContent: "center" },
+  nameCell: { height: size.controlSmall, justifyContent: "center" },
   propertyName: { ...text("meta"), color: color.textMuted },
   anchor: { alignSelf: "flex-start" },
   bubble: { minWidth: size.menu },

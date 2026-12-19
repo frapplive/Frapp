@@ -294,12 +294,10 @@ function RenameDialog({
       actions={
         <>
           <Button
-            size="base"
             label={ASK_HISTORY_COPY.cancel}
             onPress={onClose}
           />
           <Button
-            size="base"
             variant="main"
             label={ASK_HISTORY_COPY.save}
             pending={rename.isPending}
@@ -313,7 +311,6 @@ function RenameDialog({
         error={failed ? ASK_HISTORY_COPY.renameFailed : null}
       >
         <TextField
-          size="base"
           value={draft}
           maxLength={ASK_HISTORY_RENAME_MAX_LENGTH}
           autoFocus
@@ -347,12 +344,10 @@ function DeleteDialog({
       actions={
         <>
           <Button
-            size="base"
             label={ASK_HISTORY_COPY.cancel}
             onPress={onClose}
           />
           <Button
-            size="base"
             variant="danger"
             label={ASK_HISTORY_COPY.confirmDelete}
             pending={remove.isPending}

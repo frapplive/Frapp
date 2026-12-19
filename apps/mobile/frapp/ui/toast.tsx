@@ -194,7 +194,7 @@ export function Toaster() {
           <IconButton
             symbol="close"
             label={CONTROL_WORDS.dismiss}
-            size="base"
+            size="small"
             onPress={() => dismissToast()}
           />
         ) : null}

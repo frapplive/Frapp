@@ -100,7 +100,6 @@ export function NewMinutesScreen() {
           action={
             <Button
               variant="main"
-              size="base"
               label={WORDS.write}
               pending={actions.starting}
               unmet={actions.unmet}

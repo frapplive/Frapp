@@ -428,7 +428,7 @@ function SortableRowView({
         <View style={styles.trailing}>
           {row.trailing}
           {row.menu && row.menu.length > 0 && !waiting ? (
-            <MoreMenu label={moreLabel(row.label)} entries={row.menu} size="base" />
+            <MoreMenu label={moreLabel(row.label)} entries={row.menu} size="small" />
           ) : null}
         </View>
       ) : null}

@@ -142,6 +142,7 @@ function StatusBody({ onClose }: { onClose: () => void }) {
           <View style={styles.foot}>
             <Text style={styles.label}>{WORDS.clearAfter}</Text>
             <Picker
+              size="small"
               label={WORDS.clearAfter}
               value={clearAfter}
               options={LINE_DURATIONS.map(({ duration, label }) => ({

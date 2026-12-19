@@ -399,7 +399,6 @@ export function useEventRecorder({
           <View style={styles.actions}>
             {button ? (
               <Button
-                size="base"
                 label={button.label}
                 pending={row.busy}
                 onPress={() => void row.run(button.does)}

@@ -408,7 +408,7 @@ function QuietWindowRows({
         title={NOTIFICATION_PAGE_WORDS.from}
         trailing={
           <TimeField
-            size="chip"
+            size="small"
             label={NOTIFICATION_PAGE_WORDS.from}
             anchor="22:00"
             value={shown.start}
@@ -422,7 +422,7 @@ function QuietWindowRows({
         title={NOTIFICATION_PAGE_WORDS.to}
         trailing={
           <TimeField
-            size="chip"
+            size="small"
             label={NOTIFICATION_PAGE_WORDS.to}
             anchor="08:00"
             value={shown.end}

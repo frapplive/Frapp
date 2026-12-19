@@ -97,7 +97,7 @@ export function PrimerSheet({
   const words = usePointWords();
   const settingsPath = locationSettingsPath();
   const notNow = (
-    <Button size="base" label={STUDY_WORDS.primerNotNow} onPress={onClose} />
+    <Button label={STUDY_WORDS.primerNotNow} onPress={onClose} />
   );
   const commit = canAskAgain
     ? { label: STUDY_WORDS.primerContinue, onPress: onAllow }

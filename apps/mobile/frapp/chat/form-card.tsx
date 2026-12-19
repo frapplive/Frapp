@@ -94,14 +94,12 @@ export function FormCard({
       ) : null}
       <View style={styles.buttons}>
         <Button
-          size="base"
           label={buttons.fill.label}
           unmet={buttons.fill.unmet}
           onPress={() => open("fill")}
         />
         {buttons.responses ? (
           <Button
-            size="base"
             label={buttons.responses.label}
             unmet={buttons.responses.unmet}
             onPress={() => open("responses")}

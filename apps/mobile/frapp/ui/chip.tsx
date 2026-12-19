@@ -9,10 +9,12 @@ import { touchReach } from "./touch";
 export type ChipTone = "plain" | "on" | "ok";
 
 /**
- * A chip is drawn 26 tall and its X 20 across; a touch answers across 44.
- * A chip that toggles keeps a sideways reach, for one short word ("All").
+ * A chip that is a control (it toggles, or it holds a pick with an X) is
+ * drawn 32 tall, the phone's small control (#8315); its X is 20 across. A
+ * touch answers across 44. A chip that toggles keeps a sideways reach, for
+ * one short word ("All").
  */
-const TOGGLE_REACH = touchReach(size.chip, { sideways: space[2] });
+const TOGGLE_REACH = touchReach(size.controlSmall, { sideways: space[2] });
 const REMOVE_REACH = touchReach(size.icon, { width: size.icon });
 
 type ChipProps = {
@@ -50,9 +52,11 @@ type ChipProps = {
  * A chip. States are squared and controls are round:
  *
  * - a **state** chip says something about a thing (a role, a type, "Draft")
- *   and is squared;
+ *   and is squared, 26 tall with a faint edge: a fact, not a control;
  * - a **picked** chip is a value someone chose and can take away (a person
- *   on a task, a filter that is on) and is a pill with an X.
+ *   on a task, a filter that is on) and is a pill with an X, and a chip
+ *   that **toggles** is a pill too: both are small controls, 32 tall in the
+ *   one control fill (#8315).
  *
  * Status is a symbol, never a chip (principle 7).
  */
@@ -72,12 +76,13 @@ export function Chip({
   const shown: ChipTone = pressed ? "on" : tone;
   const ink =
     shown === "on" ? accent.text : shown === "ok" ? color.ok : color.text;
+  const control = onRemove !== undefined || onPress !== undefined;
   const look = onRemove
-    ? [styles.picked, wrong && styles.wrong]
+    ? [styles.control, styles.picked, wrong && styles.wrong]
     : [
-        styles.state,
+        control ? [styles.control, styles.toggle] : styles.state,
         shown === "on" && {
-          borderColor: accent.border,
+          borderColor: control ? "transparent" : accent.border,
           backgroundColor: accent.subtleBg,
         },
         shown === "ok" && styles.ok,
@@ -96,7 +101,7 @@ export function Chip({
         accessibilityLabel={label}
         numberOfLines={1}
         style={[
-          styles.label,
+          control ? styles.controlLabel : styles.label,
           {
             color:
               tint && !wrong
@@ -182,21 +187,28 @@ const styles = StyleSheet.create({
     borderRadius: radius.chip,
     borderColor: color.lineStrong,
   },
+  // A chip that is a control: the small control's height and the one
+  // control fill, its edge kept clear so a wrong pick can draw one.
+  control: {
+    height: size.controlSmall,
+    borderColor: "transparent",
+    backgroundColor: color.fillControl,
+  },
+  toggle: { paddingHorizontal: space[3], borderRadius: radius.full },
   ok: { borderColor: color.okEdge, backgroundColor: color.okWash },
   picked: {
-    paddingLeft: space[2.5],
-    paddingRight: space[1],
+    paddingLeft: space[3],
+    paddingRight: space[1.5],
     borderRadius: radius.full,
-    borderColor: color.lineStrong,
-    backgroundColor: color.fillField,
     // A long picked value (a task's whole title) is cut short to its line,
     // so its X stays in reach (#7997).
     flexShrink: 1,
     maxWidth: "100%",
   },
   wrong: { borderColor: color.badEdge },
-  down: { backgroundColor: color.fillActive },
+  down: { backgroundColor: color.fillControlPressed },
   label: { ...text("meta", "semibold"), flexShrink: 1 },
+  controlLabel: { ...text("label", "semibold"), flexShrink: 1 },
   remove: {
     width: size.icon,
     height: size.icon,

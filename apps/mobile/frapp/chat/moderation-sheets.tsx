@@ -121,7 +121,6 @@ export function TimeOutSheet({
         running && allowed ? (
           <Button
             variant="quiet"
-            size="base"
             label={CHAT_TIMEOUT_COPY.lift}
             pending={lift.isPending}
             onPress={() => {
@@ -262,7 +261,6 @@ export function MuteSheet({
         current && allowed ? (
           <Button
             variant="quiet"
-            size="base"
             label={CHAT_MUTE_COPY.unmute(whereName)}
             pending={unmute.isPending}
             onPress={() => {
@@ -355,13 +353,11 @@ export function BlockDialog({
         <>
           <Button
             variant="quiet"
-            size="base"
             label={CONTROL_WORDS.cancel}
             onPress={onClose}
           />
           <Button
             variant="danger"
-            size="base"
             label={BLOCK_CONFIRM_LABEL}
             pending={block.isPending}
             onPress={() => {
@@ -425,13 +421,11 @@ export function AskFirst({
         <>
           <Button
             variant="quiet"
-            size="base"
             label={CONTROL_WORDS.cancel}
             onPress={ask.cancel}
           />
           <Button
             variant="main"
-            size="base"
             label={commit}
             pending={ask.pending}
             onPress={ask.confirm}

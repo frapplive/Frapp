@@ -351,7 +351,6 @@ function MemberBody({
         label={WORDS.memberActions(name)}
         entries={more}
         surface="glass"
-        size="base"
       />
     </View>
   );
@@ -364,7 +363,6 @@ function MemberBody({
           <IconButton
             symbol="back"
             label={CONTROL_WORDS.back}
-            size="base"
             onPress={() => setShowsHistory(false)}
           />
           <Text style={styles.historyName} numberOfLines={1}>
@@ -439,7 +437,6 @@ function MemberBody({
           <View style={styles.actions}>
             <Button
               variant="main"
-              size="base"
               label={WORDS.message}
               pending={messagePending || messageState.kind === "checking"}
               unmet={
@@ -731,14 +728,12 @@ function EditNameDialog({
       actions={
         <>
           <Button
-            size="base"
             variant="quiet"
             label={WORDS.cancel}
             onPress={onClose}
           />
           <Button
             variant="main"
-            size="base"
             label={WORDS.save}
             pending={edit.pending}
             onPress={edit.submit}
@@ -749,14 +744,12 @@ function EditNameDialog({
       <View style={styles.fields}>
         <Field label={WORDS.nameLabel} error={edit.nameError}>
           <TextField
-            size="base"
             value={edit.draftName}
             onChangeText={edit.setDraftName}
           />
         </Field>
         <Field label={WORDS.yearLabel} error={edit.yearError}>
           <TextField
-            size="base"
             value={edit.draftYear}
             onChangeText={edit.setDraftYear}
             keyboardType="number-pad"
@@ -799,14 +792,12 @@ function RemoveDialog({
       actions={
         <>
           <Button
-            size="base"
             variant="quiet"
             label={WORDS.cancel}
             onPress={onClose}
           />
           <Button
             variant="danger"
-            size="base"
             label={WORDS.remove}
             pending={ask.pending}
             onPress={ask.remove}

@@ -1333,7 +1333,7 @@ export function Composer({
           >
             <IconButton
               symbol={anatomy.glyph.remove}
-              size="base"
+              size="small"
               label={
                 target.kind === "reply"
                   ? COMPOSER_WORDS.stopReplying

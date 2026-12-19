@@ -505,7 +505,8 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     // Room to type a name beside the last chip before the box wraps.
     minWidth: "30%",
-    height: size.chip,
+    // The picked chips' height (a small control, #8315), so a line holds both.
+    height: size.controlSmall,
     padding: 0,
     ...text("body"),
     color: color.text,

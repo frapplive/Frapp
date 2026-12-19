@@ -93,7 +93,7 @@ export function ResourcesMinutes({
         onOpen={() => router.push(asRoute(eventPath(row.event.id)))}
         trailing={
           <Button
-            size="base"
+            size="small"
             variant="main"
             label={MINUTES_LIST_WORDS.writeMinutes}
             pending={starting === row.key}

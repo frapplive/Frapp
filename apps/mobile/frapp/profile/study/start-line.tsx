@@ -75,7 +75,6 @@ export function StartLine({
         </View>
         <Button
           variant="main"
-          size="base"
           symbol="study"
           label={isStarting ? STUDY_WORDS.starting : STUDY_WORDS.start}
           accessibilityLabel={STUDY_WORDS.start}

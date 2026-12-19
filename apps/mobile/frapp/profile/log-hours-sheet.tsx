@@ -212,6 +212,7 @@ function LogHoursSheet({
         <View style={styles.line}>
           <Text style={styles.lineLabel}>{WORDS.day}</Text>
           <DateField
+            size="small"
             label={WORDS.day}
             value={draft.day}
             onChange={(day) => edit({ day })}
@@ -221,6 +222,7 @@ function LogHoursSheet({
           <Text style={styles.lineLabel}>{WORDS.howLong}</Text>
           <View style={styles.values}>
             <Picker
+              size="small"
               label={WORDS.hours}
               value={String(draft.hours)}
               onChange={(hours) => edit({ hours: Number(hours) })}
@@ -230,6 +232,7 @@ function LogHoursSheet({
               }))}
             />
             <Picker
+              size="small"
               label={WORDS.minutes}
               value={String(draft.minutes)}
               onChange={(minutes) => edit({ minutes: Number(minutes) })}
@@ -252,7 +255,7 @@ function LogHoursSheet({
             ) : (
               <Button
                 variant="quiet"
-                size="base"
+                size="small"
                 symbol="camera"
                 label={WORDS.addPhoto}
                 onPress={() => void pick()}

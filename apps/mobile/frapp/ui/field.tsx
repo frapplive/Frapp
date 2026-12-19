@@ -102,14 +102,14 @@ export function Field({
   );
 }
 
-/** A field is `large` (44), or `base` (36) in a dialog. */
-export type FieldSize = Extract<ControlSize, "base" | "large">;
+/** A field is `large` (44), or `small` (32) inside a row. */
+export type FieldSize = ControlSize;
 
 export type TextFieldProps = Omit<
   TextInputProps,
   "style" | "editable" | "multiline" | "placeholderTextColor"
 > & {
-  /** `large` is 44 tall; `base` is 36, in a dialog. */
+  /** `large` is 44 tall; `small` is 32, inside a row. */
   size?: FieldSize;
   disabled?: boolean;
 };
@@ -197,7 +197,7 @@ export function TextField({
       onBlur={control.onBlur}
       style={[
         styles.input,
-        step === "base" && styles.inputBase,
+        step === "small" && styles.inputSmall,
         control.edge,
         disabled && styles.disabled,
       ]}
@@ -280,8 +280,7 @@ export function SearchField({
       style={[
         styles.search,
         onWash && styles.searchOnWash,
-        step === "base" && styles.searchBase,
-        value !== "" && styles.searchHas,
+        step === "small" && styles.searchSmall,
         focused && { borderColor: accent.text },
         disabled && styles.disabled,
       ]}
@@ -310,7 +309,7 @@ export function SearchField({
           setFocused(false);
           onFocusChange?.(false);
         }}
-        style={[styles.searchInput, step === "base" && styles.searchBaseText]}
+        style={[styles.searchInput, step === "small" && styles.searchSmallText]}
       />
       {value === "" ? null : (
         <Pressable
@@ -336,15 +335,16 @@ const styles = StyleSheet.create({
     height: size.controlLarge,
     paddingHorizontal: size.controlInset,
     paddingVertical: 0,
-    // Round, as the buttons beside it are (#7947).
+    // Round, as the buttons beside it are (#7947), in their one fill with
+    // no outline at rest (#8315): focus and an error draw the edge.
     borderRadius: radius.field,
     borderWidth: 1,
-    borderColor: color.fieldEdge,
-    backgroundColor: color.fillField,
+    borderColor: "transparent",
+    backgroundColor: color.fillControl,
     ...text("body"),
     color: color.text,
   },
-  inputBase: { height: size.control, ...text("label") },
+  inputSmall: { height: size.controlSmall, ...text("label") },
   area: {
     height: "auto",
     minHeight: size.fieldArea,
@@ -365,16 +365,15 @@ const styles = StyleSheet.create({
     paddingRight: space[2],
     borderRadius: radius.field,
     borderWidth: 1,
-    borderColor: color.fieldEdge,
-    backgroundColor: color.fillField,
+    borderColor: "transparent",
+    backgroundColor: color.fillControl,
   },
   searchOnWash: { backgroundColor: SEARCH_FLOOR_ON_WASH, overflow: "hidden" },
   searchFill: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: color.fillField,
+    backgroundColor: color.fillControl,
   },
-  searchBase: { height: size.control },
-  searchHas: { borderColor: color.controlMark },
+  searchSmall: { height: size.controlSmall },
   searchInput: {
     flex: 1,
     height: "100%",
@@ -382,7 +381,7 @@ const styles = StyleSheet.create({
     ...text("body"),
     color: color.text,
   },
-  searchBaseText: { ...text("label") },
+  searchSmallText: { ...text("label") },
   clear: {
     width: CLEAR,
     height: CLEAR,

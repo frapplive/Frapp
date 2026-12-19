@@ -257,7 +257,7 @@ function JoinLinkRow() {
                   title={controls.rowTitle(entry)}
                   trailing={
                     <Button
-                      size="base"
+                      size="small"
                       label={WORDS.copyLink}
                       onPress={() => controls.copyLink(entry)}
                     />
@@ -297,7 +297,7 @@ function DefaultRoleRow({
       meta={picker.meta}
       trailing={
         <Picker<string>
-          size="chip"
+          size="small"
           label={WORDS.defaultRole}
           value={picker.value}
           options={picker.options}

@@ -13,7 +13,7 @@ vi.mock("react-native", async () => {
 });
 
 import { Text } from "react-native";
-import { size } from "@/frapp/theme";
+import { size, space } from "@/frapp/theme";
 import { flatStyle } from "@/test/flat-style";
 import { Button, IconButton } from "@/frapp/ui/button";
 import type { ControlSize } from "@/frapp/ui/control-size";
@@ -129,11 +129,9 @@ describe("a sheet's one edge", () => {
       .map((node) => drawn(node).paddingHorizontal)
       .filter((value) => value !== undefined);
     expect(insets.at(-1)).toBe(size.screenInset);
-    // Nothing in the sheet starts at an inset of its own.
-    expect(drawnValues("paddingLeft")).toEqual([
-      size.controlInset,
-      size.controlInset,
-    ]);
+    // Nothing in the sheet starts at an inset of its own: the search box's
+    // symbol, and the pill under the sheet, which starts as a button does.
+    expect(drawnValues("paddingLeft")).toEqual([size.controlInset, space[5]]);
   });
 });
 
@@ -202,7 +200,7 @@ describe("one inset inside a box", () => {
     await draw(
       <Field label="Name">
         <TextField />
-        <TextField size="base" />
+        <TextField size="small" />
         <TextArea />
       </Field>,
     );
@@ -220,7 +218,7 @@ describe("one inset inside a box", () => {
     await draw(
       <>
         <SearchField value="" onChange={() => {}} />
-        <SearchField value="" onChange={() => {}} size="base" />
+        <SearchField value="" onChange={() => {}} size="small" />
       </>,
     );
     expect(drawnValues("paddingLeft")).toEqual([
@@ -229,7 +227,7 @@ describe("one inset inside a box", () => {
     ]);
   });
 
-  it("a picker's value starts at it", async () => {
+  it("a picker's value starts where a button's label does: a dropdown is drawn as a button (#8315)", async () => {
     await draw(
       <Picker
         label="Sort by"
@@ -238,9 +236,9 @@ describe("one inset inside a box", () => {
         options={[{ value: "name", label: "Name" }]}
       />,
     );
-    expect(drawn(pressable("Sort by, Name")).paddingLeft).toBe(
-      size.controlInset,
-    );
+    expect(drawn(pressable("Sort by, Name")).paddingLeft).toBe(space[5]);
+    await draw(<Button label="Save" onPress={() => {}} />);
+    expect(drawn(pressable("Save")).paddingHorizontal).toBe(space[5]);
   });
 
   it("a row's words start at it, and so do the lines that stand in for rows", async () => {
@@ -283,22 +281,23 @@ describe("one height per size", () => {
     expect(drawn(hosts("TextInput")[0]!).height).toBe(size.controlLarge);
   });
 
-  it("and the base ones match each other", async () => {
+  it("and the small ones match each other", async () => {
     await draw(
       <>
-        <Button label="Save" onPress={() => {}} size="base" />
+        <Button label="Save" onPress={() => {}} size="small" />
         <Choice
           label="Attendance"
           options={ANSWERS}
           value="here"
           onChange={() => {}}
+          size="small"
         />
-        <TextField size="base" />
+        <TextField size="small" />
       </>,
     );
-    expect(drawn(pressable("Save")).height).toBe(size.control);
-    expect(drawn(byRole("radiogroup")).height).toBe(size.control);
-    expect(drawn(hosts("TextInput")[0]!).height).toBe(size.control);
+    expect(drawn(pressable("Save")).height).toBe(size.controlSmall);
+    expect(drawn(byRole("radiogroup")).height).toBe(size.controlSmall);
+    expect(drawn(hosts("TextInput")[0]!).height).toBe(size.controlSmall);
   });
 
   it("a segment has no height of its own: it fills the track", async () => {
@@ -317,15 +316,13 @@ describe("one height per size", () => {
 });
 
 /**
- * One size vocabulary (#6825), the same table as web's: the same word is
- * the same height in every component that takes it, and each component's
- * default is the height it drew before the words were made one
+ * Two heights on the phone (#8315): the same word is the same height in
+ * every component that takes it, every one takes both, and every one is
+ * `large`, the touch size, unless a screen asks for `small`
  * (`frapp-ui.md` § Edges and heights).
  */
 const HEIGHT: Record<ControlSize, number> = {
-  chip: size.chip,
   small: size.controlSmall,
-  base: size.control,
   large: size.controlLarge,
 };
 
@@ -336,38 +333,32 @@ const ENTRIES: MenuEntry[] = [
 
 /** Every sized control at one word. */
 function AtSize({ step }: { step: ControlSize }) {
-  if (step === "chip" || step === "small") {
-    return (
-      <>
-        <Picker
-          label="Picker"
-          value="name"
-          onChange={() => {}}
-          options={OPTIONS}
-          size={step}
-        />
-        <DateField
-          label="Date"
-          value={null}
-          placeholder="Add"
-          onChange={() => {}}
-          size={step}
-        />
-        <TimeField
-          label="Time"
-          value={null}
-          placeholder="Add"
-          onChange={() => {}}
-          size={step}
-        />
-      </>
-    );
-  }
   return (
     <>
       <Button label="Button" onPress={() => {}} size={step} />
       <IconButton symbol="more" label="Icon" onPress={() => {}} size={step} />
       <MoreMenu label="More" entries={ENTRIES} size={step} />
+      <Picker
+        label="Picker"
+        value="name"
+        onChange={() => {}}
+        options={OPTIONS}
+        size={step}
+      />
+      <DateField
+        label="Date"
+        value={null}
+        placeholder="Add"
+        onChange={() => {}}
+        size={step}
+      />
+      <TimeField
+        label="Time"
+        value={null}
+        placeholder="Add"
+        onChange={() => {}}
+        size={step}
+      />
       <Choice
         label="Choice"
         options={ANSWERS}
@@ -414,19 +405,17 @@ function heights() {
 }
 
 describe("one size vocabulary", () => {
-  it.each(["chip", "small", "base", "large"] as const)(
+  it.each(["small", "large"] as const)(
     "`%s` is one height in every component that takes it",
     async (step) => {
       await draw(<AtSize step={step} />);
       const drawnHeights = heights();
-      expect(drawnHeights).toHaveLength(
-        step === "chip" || step === "small" ? 3 : 6,
-      );
+      expect(drawnHeights).toHaveLength(9);
       expect(new Set(drawnHeights)).toEqual(new Set([HEIGHT[step]]));
     },
   );
 
-  it("each component's default is the height it drew before the words were one", async () => {
+  it("every component's default is `large`, the touch size", async () => {
     await draw(
       <>
         <Button label="Button" onPress={() => {}} />
@@ -460,17 +449,7 @@ describe("one size vocabulary", () => {
         <SearchField label="Search" value="" onChange={() => {}} />
       </>,
     );
-    expect(heights()).toEqual([
-      size.controlLarge, // Button
-      size.controlLarge, // IconButton: the touch size
-      size.controlLarge, // MoreMenu
-      size.controlSmall, // Picker
-      size.controlSmall, // DateField
-      size.controlSmall, // TimeField
-      size.control, // Choice
-      size.controlLarge, // TextField
-      size.controlLarge, // SearchField
-    ]);
+    expect(heights()).toEqual(Array(9).fill(size.controlLarge));
   });
 });
 

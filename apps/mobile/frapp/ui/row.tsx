@@ -271,7 +271,7 @@ function RowView({
       <IconButton
         symbol="more"
         label={moreLabel(title)}
-        size="base"
+        size="small"
         held={thing.isOpen}
         onPress={thing.open}
       />

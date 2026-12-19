@@ -140,7 +140,7 @@ export function AwayCard({ onOpen }: { onOpen: (channelId: string) => void }) {
         </Text>
         <View style={styles.close}>
           <IconButton
-            size="base"
+            size="small"
             symbol="close"
             label={HOME_CARD_WORDS.closeAway}
             onPress={away.close}

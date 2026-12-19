@@ -234,6 +234,7 @@ function PickRow({
           </LockedValue>
         ) : (
           <Picker<string>
+            size="small"
             label={title}
             value={value}
             options={options}

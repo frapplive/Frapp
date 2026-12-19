@@ -329,7 +329,7 @@ export function ChannelDetails({
           {editing ? (
             <Fact label={SIDE_PANE_WORDS.category} center>
               <Picker<string>
-                size="chip"
+                size="small"
                 label={SIDE_PANE_WORDS.category}
                 disabled={edit.busy}
                 value={categoryPicker.value}
@@ -438,7 +438,7 @@ function ChannelSettingsGroup({
           trailing={
             <WithAbout about={CHANNEL_SETTINGS_COPY.defaultsFootnote}>
               <Picker<string>
-                size="chip"
+                size="small"
                 label={CHANNEL_EDIT_WORDS.defaultNotifications}
                 disabled={edit.busy}
                 value={levelPicker.value}
@@ -538,7 +538,7 @@ function DisplayRows({
         trailing={
           <WithAbout about={display.meta} locked={display.disabled}>
             <Picker<string>
-              size="chip"
+              size="small"
               label={CHANNEL_LOOK_WORDS.display}
               placeholder={CHANNEL_LOOK_WORDS.alwaysFormal}
               disabled={display.disabled}
@@ -636,7 +636,7 @@ function BackgroundRow({ channelId }: { channelId: string }) {
         trailing={
           <WithAbout about={CHANNEL_LOOK_WORDS.backgroundLine}>
             <Picker<string>
-              size="chip"
+              size="small"
               label={CHANNEL_LOOK_WORDS.background}
               placeholder={CHANNEL_LOOK_WORDS.background}
               disabled={isOffline || picking !== null || picker.value === null}
@@ -654,7 +654,7 @@ function BackgroundRow({ channelId }: { channelId: string }) {
           title={CHAPTER_PROFILE_WORDS.photo}
           trailing={
             <Button
-              size="base"
+              size="small"
               label={CHAPTER_PROFILE_WORDS.replacePhoto}
               pending={picking !== null}
               unmet={isOffline ? OFFLINE_WORD : null}

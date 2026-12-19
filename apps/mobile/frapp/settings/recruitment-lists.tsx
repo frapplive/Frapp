@@ -78,7 +78,7 @@ export function StagesScreen() {
             trailing: manage ? (
               <View style={styles.stageTools}>
                 <IconButton
-                  size="base"
+                  size="small"
                   symbol="edit"
                   label={renameStageLabel(draft.label)}
                   onPress={() => setRenaming(draft)}
@@ -231,13 +231,11 @@ export function TagsScreen() {
           <>
             <Button
               variant="quiet"
-              size="base"
               label={CONTROL_WORDS.cancel}
               onPress={() => setDeleting(null)}
             />
             <Button
               variant="danger"
-              size="base"
               label={WORDS.tags.deleteAction}
               pending={tags.pending}
               unmet={isOffline ? OFFLINE_WORD : null}
@@ -284,7 +282,6 @@ function NameForm({
     >
       <Field label={WORDS.name}>
         <TextField
-          size="base"
           autoFocus
           value={name}
           maxLength={maxLength}

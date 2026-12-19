@@ -84,7 +84,6 @@ function MoveList({
     <View style={styles.body}>
       <View style={styles.inset}>
         <SearchField
-          size="base"
           value={query}
           onChange={setQuery}
           placeholder={RESOURCES_WORDS.searchFolders}

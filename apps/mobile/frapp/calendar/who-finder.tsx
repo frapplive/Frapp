@@ -73,7 +73,6 @@ export function WhoFinder({
   return (
     <View style={styles.body}>
       <SearchField
-        size="base"
         autoFocus
         label={search}
         placeholder={search}

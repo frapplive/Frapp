@@ -393,7 +393,6 @@ function ReportItem({
               ({ action, label, accessibilityLabel }) => (
                 <Button
                   key={action}
-                  size="base"
                   variant={action === "remove" ? "quietDanger" : undefined}
                   label={label}
                   accessibilityLabel={accessibilityLabel}
@@ -596,7 +595,7 @@ function ReportAttachments({
         title={words.error}
         trailing={
           <Button
-            size="base"
+            size="small"
             label={words.retry}
             onPress={() => void query.refetch()}
           />
@@ -631,7 +630,6 @@ function ReportAttachments({
       {open && !shown ? (
         <View style={styles.actions}>
           <Button
-            size="base"
             label={words.show}
             accessibilityLabel={chatReportActionLabel.showAttachments(
               subject,

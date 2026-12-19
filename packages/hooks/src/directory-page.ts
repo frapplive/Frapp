@@ -740,7 +740,15 @@ export const DIRECTORY_WORDS = {
   alumni: "Alumni",
   /** Everyone who isn't an alumnus (Paul, 2026-12-17). */
   all: "All",
+  /**
+   * What All holds, under it in the phone's list picker (#8315): "Brothers
+   * and new members", so All never reads as the same list as Actives.
+   */
+  allHolds: (actives: string, newMembers: string) =>
+    `${actives} and ${newMembers.toLowerCase()}`,
   invited: "Invited",
+  /** What Invited holds, under it in the phone's list picker (#8315). */
+  invitedHolds: "Waiting to join",
   /** "Search 18 brothers": a list's count and its name, lower-cased. */
   searchList: (count: number, label: string) =>
     `Search ${count} ${label.toLowerCase()}`,

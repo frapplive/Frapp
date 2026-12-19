@@ -206,7 +206,7 @@ export function WaitingCard({
           <Text style={styles.warn}>{warn.line}</Text>
           {warn.action ? (
             <Button
-              size="base"
+              size="small"
               label={warn.action.label}
               pending={sending}
               onPress={() => warn.action?.onPress()}
@@ -217,7 +217,7 @@ export function WaitingCard({
       <View style={styles.buttons}>
         <IconButton
           symbol={card.made ? "edit" : "opens"}
-          size="base"
+          size="small"
           label={editLabel}
           onPress={() => {
             if (!sending) onEdit();
@@ -225,7 +225,7 @@ export function WaitingCard({
         />
         <IconButton
           symbol="close"
-          size="base"
+          size="small"
           label={COMPOSER_CARD_WORDS.remove(thing)}
           onPress={() => {
             if (!sending) onRemove();
@@ -237,7 +237,7 @@ export function WaitingCard({
 }
 
 /** Room on the right for the pencil and the X over the words. */
-const BUTTONS = size.control * 2 + space[1] + space[1.5];
+const BUTTONS = size.controlSmall * 2 + space[1] + space[1.5];
 
 const styles = StyleSheet.create({
   card: {

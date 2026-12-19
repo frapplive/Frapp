@@ -61,7 +61,6 @@ export function RecordAsk({
       }}
       options={
         <Button
-          size="base"
           label={RECORDING_SCREEN_WORDS.notNow}
           onPress={onClose}
         />
