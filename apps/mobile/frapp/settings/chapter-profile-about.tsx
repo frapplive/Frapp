@@ -30,13 +30,9 @@ import { Dialog } from "../ui/dialog";
 import { SectionHeader } from "../ui/section-header";
 import { toast } from "../ui/toast";
 import { SchoolAndCouncil } from "./chapter-profile-affiliations";
-import {
-  Choices,
-  ConfigGate,
-  Footnote,
-  ReadOnlyLine,
-} from "./chapter-profile-field";
+import { Choices, ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
 import { SavedField, savedOrSaid } from "./saved-field";
+import { GroupNote } from "../ui/row";
 
 /**
  * Chapter profile's About the chapter screens on the phone (3F4, #7446),
@@ -217,7 +213,9 @@ export function VocabularyScreen({
           );
         })}
       </View>
-      <Footnote>{CHAPTER_TAB_COPY.vocabularyHint(settings.archetype)}</Footnote>
+      <GroupNote>
+        {CHAPTER_TAB_COPY.vocabularyHint(settings.archetype)}
+      </GroupNote>
     </ConfigGate>
   );
 }

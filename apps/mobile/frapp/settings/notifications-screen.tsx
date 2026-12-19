@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Linking, Platform, StyleSheet, Text, View } from "react-native";
+import { Linking, Platform, StyleSheet, View } from "react-native";
 import {
   NOTIFICATION_PAGE_WORDS,
   conversationsChangedSummary,
@@ -46,11 +46,11 @@ import {
 } from "@/lib/use-notification-preferences-sync";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, space, text, timing } from "../theme";
+import { color, space, timing } from "../theme";
 import { TimeField } from "../ui/date-field";
 import { Header } from "../ui/header";
 import { MenuSheet, type MenuEntry } from "../ui/menu";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
@@ -189,9 +189,7 @@ export function NotificationsScreen() {
               />
             ) : null}
           </Group>
-          <Text style={styles.footnote}>
-            {NOTIFICATION_PAGE_WORDS.quietHoursLine}
-          </Text>
+          <GroupNote>{NOTIFICATION_PAGE_WORDS.quietHoursLine}</GroupNote>
         </View>
 
         <View testID={settingTestId("chapter-alerts")}>
@@ -221,6 +219,7 @@ export function NotificationsScreen() {
                 }
               />
               <Row
+                setting="conversations-you-changed"
                 size="compact"
                 title={NOTIFICATION_PAGE_WORDS.conversations}
                 meta={
@@ -255,11 +254,9 @@ export function NotificationsScreen() {
               ))}
             </Group>
           )}
-          <Text style={styles.footnote}>{chapterAlertsFootnote()}</Text>
+          <GroupNote>{chapterAlertsFootnote()}</GroupNote>
           {note ? (
-            <Text style={noteIsBad ? styles.footnoteBad : styles.footnote}>
-              {note}
-            </Text>
+            <GroupNote tone={noteIsBad ? "bad" : "muted"}>{note}</GroupNote>
           ) : null}
         </View>
       </View>
@@ -530,16 +527,4 @@ function ConversationLevelRow({ row }: { row: ChangedConversation }) {
 
 const styles = StyleSheet.create({
   groups: { gap: space[4] },
-  footnote: {
-    ...text("meta"),
-    color: color.textMuted,
-    paddingHorizontal: space[1],
-    marginTop: space[1],
-  },
-  footnoteBad: {
-    ...text("meta"),
-    color: color.bad,
-    paddingHorizontal: space[1],
-    marginTop: space[1],
-  },
 });

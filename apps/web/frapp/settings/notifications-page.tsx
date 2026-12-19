@@ -348,6 +348,7 @@ function ChapterGroup({
           }
         />
         <Row
+          setting="conversations-you-changed"
           size="compact"
           title={NOTIFICATION_PAGE_WORDS.conversations}
           onOpen={onOpenConversations}
