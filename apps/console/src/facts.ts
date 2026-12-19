@@ -258,6 +258,12 @@ export function pullNow(pull: { state: PullState; facts: PullFacts | null }): { 
   return { state: ready.stopped ? "needs_fix" : "open", reasons: ready.reasons };
 }
 
+/**
+ * Google's Stitch, whose pull requests a Stitch review thread reviews and queues (docs/ci-cd/stitch.md, #8328): the
+ * console never offers Merge on one or counts it as waiting on a person, since a green one may not be reviewed yet.
+ */
+export const STITCH_LOGIN = "google-labs-stitch[bot]";
+
 /** True for a pull request that is ready to merge: the one test behind every "ready" count. */
 export const isReadyToMerge = (pull: { state: PullState; facts: PullFacts | null }) => pullNow(pull).state === "ready_to_merge";
 
@@ -855,8 +861,7 @@ export function queueRowWords(row: Pick<RowFacts, "state" | "place" | "after" | 
   // No account has room for it to finish (pacing.ts): the reason after it says when one is likely to.
   if (row.roomConfirm) return "Waiting";
   // A fix starts past At a time (#7417): only an account with room holds it back, and the reason after it says which.
-  // A Stitch review (#7758) goes past At a time too.
-  if (row.kind === "chore" || row.kind === "review") return "Waiting for an account with room.";
+  if (row.kind === "chore") return "Waiting for an account with room.";
   return row.place !== null ? `Waiting for a free slot, number ${row.place} in line.` : "Waiting for a free slot.";
 }
 
