@@ -1,0 +1,155 @@
+name: iOS simulator proof (throwaway)
+
+# A one-off proof for the thread "Stop fixed phone bugs from coming back"
+# (2026-12-19): can a free GitHub macOS runner build the phone app for the
+# iOS simulator, boot it, bring up the iPhone keyboard in a text field and
+# take screenshots, with no Expo account, no signing and no secret? And how
+# long does it take? Runs only on pushes to this proof branch. Never merged.
+
+on:
+  push:
+    branches: [claude/project-thread-gniozs]
+
+permissions:
+  contents: read
+
+jobs:
+  proof:
+    runs-on: macos-latest
+    timeout-minutes: 100
+    env:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+      MAESTRO_CLI_NO_ANALYTICS: "1"
+      SENTRY_DISABLE_AUTO_UPLOAD: "true"
+      EXPO_PUBLIC_API_URL: http://localhost:3001
+      EXPO_PUBLIC_SUPABASE_URL: http://localhost:54321
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: proof-anon-key
+      RESULTS: ${{ github.workspace }}/proof-results
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Record the start
+        run: |
+          echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+          mkdir -p "$RESULTS"
+          sw_vers | tee -a "$RESULTS/timings.txt"
+          sysctl -n hw.ncpu hw.memsize | tee -a "$RESULTS/timings.txt"
+
+      - name: Use the newest stable Xcode 26
+        run: |
+          set -euo pipefail
+          newest="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -viE 'beta|release_candidate|_rc' | sort -V | tail -n 1 || true)"
+          [ -n "$newest" ] || { echo "::error::no Xcode 26"; exit 1; }
+          sudo xcode-select -s "$newest/Contents/Developer"
+          xcodebuild -version | tee -a "$RESULTS/timings.txt"
+          xcrun simctl list devices available | grep -E "iPhone" | head -20
+
+      - name: Setup Node and install dependencies
+        uses: ./.github/actions/node-setup
+        with:
+          install: ci
+
+      - name: Build shared packages
+        uses: ./.github/actions/turbo-packages-build
+
+      - name: Generate the iOS project (expo prebuild, pods)
+        working-directory: apps/mobile
+        run: |
+          set -euo pipefail
+          started=$(date +%s)
+          npx expo prebuild --clean --platform ios
+          echo "prebuild_s=$(( $(date +%s) - started ))" | tee -a "$RESULTS/timings.txt"
+
+      - name: Build a Release app for the simulator
+        working-directory: apps/mobile/ios
+        run: |
+          set -euo pipefail
+          started=$(date +%s)
+          ws="$(ls -d *.xcworkspace | head -n 1)"
+          scheme="${ws%.xcworkspace}"
+          xcodebuild -workspace "$ws" -scheme "$scheme" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            -quiet build
+          echo "build_s=$(( $(date +%s) - started ))" | tee -a "$RESULTS/timings.txt"
+          app="$(ls -d "$PWD"/build/Build/Products/Release-iphonesimulator/*.app | head -n 1)"
+          echo "APP=$app" >> "$GITHUB_ENV"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist" | tee "$RESULTS/bundle-id.txt"
+
+      - name: Boot an iPhone simulator and install the app
+        run: |
+          set -euo pipefail
+          started=$(date +%s)
+          udid="$(xcrun simctl list devices available -j | node -e '
+            const d = JSON.parse(require("fs").readFileSync(0, "utf8")).devices;
+            const all = Object.entries(d).filter(([r]) => r.includes("iOS")).flatMap(([, v]) => v);
+            const pick = all.find((x) => /iPhone 1[6-9] Pro$/.test(x.name)) || all.find((x) => /^iPhone/.test(x.name));
+            console.log(pick.udid);')"
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          # Use the on-screen keyboard, as a phone does, not a hardware one.
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false || true
+          xcrun simctl install "$udid" "$APP"
+          echo "boot_install_s=$(( $(date +%s) - started ))" | tee -a "$RESULTS/timings.txt"
+
+      - name: Install Maestro
+        env:
+          MAESTRO_VERSION: "2.9.0"
+          MAESTRO_SHA256: 855bb2ce1399d82f4f4a73d84a4d945f70b0d43eb86127e027af82809f63f0bd
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/maestro.zip" \
+            "https://github.com/mobile-dev-inc/maestro/releases/download/cli-${MAESTRO_VERSION}/maestro.zip"
+          echo "${MAESTRO_SHA256}  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Walk the first screen with the keyboard up
+        run: |
+          set -euo pipefail
+          started=$(date +%s)
+          appid="$(cat "$RESULTS/bundle-id.txt")"
+          cat > "$RUNNER_TEMP/flow.yaml" <<EOF
+          appId: ${appid}
+          ---
+          - launchApp:
+              clearState: true
+              permissions:
+                notifications: deny
+          - extendedWaitUntil:
+              visible:
+                text: "Continue with email|Have a password\\\\?|Chat|Sign in|Welcome"
+              timeout: 60000
+          - takeScreenshot: ${RESULTS}/01-first-screen
+          - runFlow:
+              when:
+                visible: "Have a password\\\\?"
+              commands:
+                - tapOn: "Have a password\\\\?"
+          - runFlow:
+              when:
+                visible: "Continue with email"
+              commands:
+                - tapOn: "Continue with email"
+          - inputText: "proof@example.com"
+          - takeScreenshot: ${RESULTS}/02-keyboard-up
+          - hideKeyboard
+          - takeScreenshot: ${RESULTS}/03-keyboard-down
+          EOF
+          cat "$RUNNER_TEMP/flow.yaml"
+          maestro --device "$UDID" test "$RUNNER_TEMP/flow.yaml" --debug-output "$RESULTS/maestro" || echo "maestro_exit=$?" | tee -a "$RESULTS/timings.txt"
+          xcrun simctl io "$UDID" screenshot "$RESULTS/04-simctl.png" || true
+          echo "walk_s=$(( $(date +%s) - started ))" | tee -a "$RESULTS/timings.txt"
+          echo "total_s=$(( $(date +%s) - JOB_START ))" | tee -a "$RESULTS/timings.txt"
+          cat "$RESULTS/timings.txt" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-simulator-proof
+          path: proof-results/
