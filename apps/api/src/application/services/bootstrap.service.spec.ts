@@ -361,62 +361,6 @@ describe('BootstrapService', () => {
     await pending;
   });
 
-  describe('module-gated sections (#7132)', () => {
-    it('returns null without calling readers or logging a warning when modules are disabled', async () => {
-      const m = build();
-
-      const sections = await m.service.load(
-        USER,
-        CHAPTER,
-        ['events', 'geofences', 'documents', 'documents_any', 'channels'],
-        {
-          enabledModules: {
-            events: false,
-            geofences: false,
-            documents: false,
-          },
-        },
-      );
-
-      expect(sections).toEqual({
-        events: null,
-        geofences: null,
-        documents: null,
-        documents_any: null,
-        channels: [{ id: 'c-1' }],
-      });
-      expect(m.events.findByChapter).not.toHaveBeenCalled();
-      expect(m.geofences.listGeofences).not.toHaveBeenCalled();
-      expect(m.documents.findByChapter).not.toHaveBeenCalled();
-      expect(m.documents.hasVisible).not.toHaveBeenCalled();
-      expect(Logger.prototype.warn).not.toHaveBeenCalled();
-    });
-
-    it('reads module-gated sections normally when their modules are enabled', async () => {
-      const m = build();
-
-      const sections = await m.service.load(
-        USER,
-        CHAPTER,
-        ['events', 'geofences', 'documents', 'documents_any'],
-        {
-          enabledModules: {
-            events: true,
-            geofences: true,
-            documents: true,
-          },
-        },
-      );
-
-      expect(sections).toEqual({
-        events: [{ id: 'e-1' }],
-        geofences: [{ id: 'g-1' }],
-        documents: [{ id: 'd-1' }],
-        documents_any: { any: true },
-      });
-    });
-  });
-
   describe('defense-in-depth for locally verified callers', () => {
     it('refuses an omitted include instead of expanding all sections', async () => {
       const m = build();

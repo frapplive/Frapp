@@ -18,11 +18,9 @@ import {
   LOCAL_SAFE_BOOTSTRAP_SECTION_SET,
   type BootstrapSections,
 } from '../../application/services/bootstrap.service';
-import type { EnabledModules } from '../../application/services/module-gate';
 import { SystemPermissions } from '#domain/constants/permissions';
 import {
   CurrentChapterId,
-  CurrentEnabledModules,
   CurrentUser,
 } from '../decorators/current-user.decorator';
 import { RequirePermissions } from '../decorators/permissions.decorator';
@@ -98,7 +96,6 @@ export class BootstrapController {
   async getBootstrap(
     @CurrentUser('id') userId: string,
     @CurrentChapterId() chapterId: string,
-    @CurrentEnabledModules() enabledModules: EnabledModules,
     @Query() query: BootstrapQueryDto,
     @Req() request: RequestContext,
   ): Promise<BootstrapSections> {
@@ -106,7 +103,6 @@ export class BootstrapController {
       request.locallyVerifiedAuthId && !request.supabaseUser,
     );
     return this.bootstrap.load(userId, chapterId, query.include, {
-      enabledModules,
       locallyVerified,
     });
   }
