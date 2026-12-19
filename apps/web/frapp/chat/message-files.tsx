@@ -22,19 +22,25 @@ import {
  * The links are signed per request and fetched for every message on screen
  * in one batch (`useMessageAttachments`), as today's chat does.
  *
- * A photo opens large in the photo viewer (R15Messages), with Download
- * beside its close.
+ * A photo opens large in the photo viewer (R15Messages), with Download and
+ * a "..." holding Reply and Go to message (#8280).
  */
 export function MessageFiles({
   message,
   confirmed,
   sender,
+  onReply,
+  onGoTo,
 }: {
   message: ChatMessage;
   /** The outbox has no id for a message it hasn't sent yet. */
   confirmed: boolean;
   /** Who sent it, for the viewer's top bar. */
   sender: PhotoSender;
+  /** The viewer's Reply, where the member can reply. */
+  onReply?: () => void;
+  /** The viewer's Go to message. */
+  onGoTo?: () => void;
 }) {
   const query = useMessageAttachments(
     message.channel_id,
@@ -92,6 +98,8 @@ export function MessageFiles({
             onClose={close}
             sender={sender}
             sentAt={message.created_at}
+            onReply={onReply}
+            onGoTo={onGoTo}
           />
         </div>
       ) : null}

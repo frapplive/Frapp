@@ -7,22 +7,40 @@ import {
   type ReactNode,
   type SyntheticEvent,
 } from "react";
-import { SCRIM_CLASS } from "./dialog";
+import { gesture } from "@repo/theme/tokens";
 import { FloatsOverDialog, useLayerHost } from "./layer-host";
 
 /**
- * A viewer: something opened large over the whole window (a photo, and
- * later an album's or a task's), on the dim of a dialog (R15Messages, "A
- * photo opened large"). Not a dialog, which asks a short question, and not
- * a pane, which sits beside: it holds one thing to look at, its top bar and
- * what steps between its siblings, which the screen composes inside it.
+ * What a press may land on and still not close a viewer: the thing it holds
+ * (a photo, a video, words to copy: `data-viewer-hold`), every control and
+ * the surface a group of them sits on (`data-viewer-chrome`), and a menu it
+ * opened, whose clicks React bubbles here from its portal. Anywhere else is
+ * the dark around them, and a press there closes it (#8280).
+ */
+const HOLDS_A_PRESS =
+  'button, a, input, textarea, select, label, img, video, [data-viewer-hold], [data-viewer-chrome], [role="menu"]';
+
+const isOff = (target: EventTarget | null): boolean =>
+  target instanceof Element && target.closest(HOLDS_A_PRESS) === null;
+
+/**
+ * A viewer: something opened large over the whole window (a photo, a QR
+ * code), bare on the ground, with nothing framing it (rulebook: "The image
+ * viewer is bare and full size"; #8280, Paul 2026-12-19, after a box inside
+ * the window left the close far from the photo). Not a dialog, which asks a
+ * short question, and not a pane, which sits beside: it holds one thing to
+ * look at, its top bar and what steps between its siblings, which the
+ * screen composes inside it.
  *
  * - The viewer itself takes the focus on opening, not its first control,
  *   whose hover word would open and take the first Escape. Keys pressed
  *   anywhere inside reach `onKeyDown` (a photo's arrows).
  * - Escape, the close (`RadixDialog.Close` inside, or `onClose`) and a press
- *   on the dim that starts and ends there close it. A press that starts
- *   inside and is let go over the dim (a drag) doesn't.
+ *   anywhere that isn't the thing shown or a control close it: the empty
+ *   bar, the dark beside the photo. A press that starts on the photo and is
+ *   let go off it (a drag) doesn't, nor one that moved on the way (a
+ *   swipe). `onEscapeKeyDown` may hold an Escape for something of its own
+ *   first (a zoomed photo fits before it closes).
  * - On closing, the focus goes to what `returnFocus` answers, given what
  *   had it when the viewer opened, or back to that.
  * - It is portaled, but React still bubbles its events up the tree it is
@@ -36,6 +54,7 @@ export function Viewer({
   onClose,
   label,
   onKeyDown,
+  onEscapeKeyDown,
   returnFocus,
   children,
 }: {
@@ -44,6 +63,8 @@ export function Viewer({
   /** Its name for a screen reader: what is open. */
   label: string;
   onKeyDown?: (event: KeyboardEvent) => void;
+  /** Before an Escape closes it: `preventDefault` keeps it open. */
+  onEscapeKeyDown?: (event: globalThis.KeyboardEvent) => void;
   /** Where the focus goes on closing; null for what opened it. */
   returnFocus?: (opener: HTMLElement | null) => HTMLElement | null;
   children: ReactNode;
@@ -51,7 +72,7 @@ export function Viewer({
   const host = useLayerHost();
   const opener = useRef<HTMLElement | null>(null);
   const content = useRef<HTMLDivElement | null>(null);
-  const pressOnScrim = useRef(false);
+  const pressOff = useRef<{ x: number; y: number } | null>(null);
   const stop = (event: SyntheticEvent) => event.stopPropagation();
   return (
     <RadixDialog.Root
@@ -61,22 +82,12 @@ export function Viewer({
       }}
     >
       <RadixDialog.Portal container={host}>
-        <RadixDialog.Overlay
-          className={SCRIM_CLASS}
-          onPointerDown={(event) => {
-            pressOnScrim.current = event.target === event.currentTarget;
-          }}
-          onClick={(event) => {
-            if (pressOnScrim.current && event.target === event.currentTarget) {
-              onClose();
-            }
-            pressOnScrim.current = false;
-          }}
-        />
         <RadixDialog.Content
           ref={content}
           aria-describedby={undefined}
-          // The dim closes it on a whole press, above, not as one begins.
+          onEscapeKeyDown={onEscapeKeyDown}
+          // It fills the window: what is outside it is a toast or a float
+          // of its own, and a press there is not a press on the dark.
           onPointerDownOutside={(event) => event.preventDefault()}
           onOpenAutoFocus={(event) => {
             const active = document.activeElement;
@@ -86,15 +97,33 @@ export function Viewer({
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            (returnFocus?.(opener.current) ?? opener.current)?.focus();
+            const target = returnFocus?.(opener.current) ?? opener.current;
+            if (target) target.focus();
           }}
           onKeyDown={(event) => {
             onKeyDown?.(event);
             stop(event);
           }}
-          onPointerDown={stop}
+          onPointerDown={(event) => {
+            pressOff.current = isOff(event.target)
+              ? { x: event.clientX, y: event.clientY }
+              : null;
+            stop(event);
+          }}
+          onClick={(event) => {
+            const from = pressOff.current;
+            pressOff.current = null;
+            if (
+              from &&
+              isOff(event.target) &&
+              Math.hypot(event.clientX - from.x, event.clientY - from.y) <=
+                gesture.drag
+            ) {
+              onClose();
+            }
+          }}
           onContextMenu={stop}
-          className="fr:fixed fr:inset-window-inset fr:z-dialog fr:flex fr:flex-col fr:rounded-pane fr:border fr:border-line-strong fr:bg-pane fr:font-sans fr:text-text fr:shadow-dialog fr:outline-none fr:transition-opacity fr:duration-standard fr:starting:opacity-hidden fr:motion-reduce:transition-none"
+          className="fr:fixed fr:inset-0 fr:z-dialog fr:flex fr:flex-col fr:bg-ground fr:font-sans fr:text-text fr:outline-none fr:transition-opacity fr:duration-standard fr:starting:opacity-hidden fr:motion-reduce:transition-none"
         >
           <RadixDialog.Title className="fr:sr-only">{label}</RadixDialog.Title>
           <FloatsOverDialog>{children}</FloatsOverDialog>

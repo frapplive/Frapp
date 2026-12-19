@@ -102,6 +102,9 @@ export const CONTROL_WORDS = {
   retry: "Retry",
   previousMonth: "Previous month",
   nextMonth: "Next month",
+  /** A zoom's steps: a file's (Resources) and a photo viewer's (#8280). */
+  zoomIn: "Zoom in",
+  zoomOut: "Zoom out",
 } as const;
 
 /**

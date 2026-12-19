@@ -301,9 +301,9 @@ const KNOWN_GROUPS = [
   "typingDots",
 ];
 /**
- * The `size` keys the page lists as Layout: the window, its panes and the
- * floating layers' widths. Every other size is a control's, a row's or a
- * mark's, and stays in Size.
+ * The `size` keys the page lists as Layout: the window, its panes, the
+ * floating layers' widths and the photo viewer's side zones. Every other
+ * size is a control's, a row's or a mark's, and stays in Size.
  */
 const LAYOUT_SIZES = new Set([
   "windowInset",
@@ -339,6 +339,7 @@ const LAYOUT_SIZES = new Set([
   "yearColumn",
   "sidePane",
   "pickerList",
+  "viewerSide",
 ]);
 
 /** The glass keys that are colours, and the name `frapp.css` gives each. */

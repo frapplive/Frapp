@@ -5,7 +5,7 @@ import { useRef, type ReactNode } from "react";
 import { cn } from "./cn";
 import { FloatsOverDialog, useLayerHost } from "./layer-host";
 
-/** The dimmed, softly blurred window under a dialog or a viewer. */
+/** The dimmed, softly blurred window under a dialog. */
 export const SCRIM_CLASS =
   "fr:fixed fr:inset-0 fr:z-scrim fr:bg-scrim fr:backdrop-blur-scrim fr:transition-opacity fr:duration-standard fr:starting:opacity-hidden fr:motion-reduce:transition-none";
 

@@ -546,7 +546,13 @@ function SentMessageBody({
   const tail = (
     <>
       {message.attachment_count > 0 ? (
-        <MessageFiles message={message} confirmed={confirmed} sender={author} />
+        <MessageFiles
+          message={message}
+          confirmed={confirmed}
+          sender={author}
+          onReply={kit.canReply ? () => kit.startReply(message) : undefined}
+          onGoTo={() => kit.jumpTo(message.id)}
+        />
       ) : null}
       {/* The link's card (#4806): the server clears it on a deleted or
           masked row; the deleted check covers a cached row it hasn't
