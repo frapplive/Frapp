@@ -31,7 +31,7 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "reports-report: line" });
 }
 
 /**

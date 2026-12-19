@@ -102,14 +102,15 @@ export function EventTabs({
   }
   return (
     <div id={EVENT_TABS_ID}>
-    <Tabs<EventPageTab>
-      label={eventName}
-      value={eventPageTabFromAddress(params.get(TAB_PARAM), tabs)}
-      onChange={(next) =>
-        replaceAddress({ [TAB_PARAM]: eventPageTabAddressValue(next, tabs) })
-      }
-      tabs={entries}
-    />
+      <Tabs<EventPageTab>
+        track="event-tabs: event name"
+        label={eventName}
+        value={eventPageTabFromAddress(params.get(TAB_PARAM), tabs)}
+        onChange={(next) =>
+          replaceAddress({ [TAB_PARAM]: eventPageTabAddressValue(next, tabs) })
+        }
+        tabs={entries}
+      />
     </div>
   );
 }

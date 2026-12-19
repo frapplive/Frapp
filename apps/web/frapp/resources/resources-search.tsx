@@ -105,7 +105,10 @@ export function ResourcesSearch({
           <EmptyLine
             className="fr:border-t fr:border-line"
             action={
-              <LinkButton onClick={() => setAll(true)}>
+              <LinkButton
+                track="resources-search: show all"
+                onClick={() => setAll(true)}
+              >
                 {RESOURCES_WORDS.showAll(rows.length)}
               </LinkButton>
             }

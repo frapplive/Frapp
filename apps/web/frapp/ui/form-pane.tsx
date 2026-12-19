@@ -115,6 +115,7 @@ export function PropertyRow({
 export function FormPane({
   heading,
   actionLabel,
+  track = "Form submit",
   unmet,
   pending,
   onAction,
@@ -133,6 +134,11 @@ export function FormPane({
   heading: string;
   /** The main button's words: "Create poll", "Give", "Save". */
   actionLabel: string;
+  /**
+   * The main button's recorded name (#8313). Its words are often built
+   * ("Give Sam a task"), so they are never the name.
+   */
+  track?: string;
   /** Why it can't be pressed yet, or `null`. */
   unmet: string | null;
   pending: boolean;
@@ -172,6 +178,7 @@ export function FormPane({
         {after}
         <div className="fr:flex fr:items-center fr:gap-2">
           <Button
+            track={track}
             variant="main"
             unmet={unmet}
             pending={pending}
@@ -198,6 +205,7 @@ export function FormPane({
         back={back}
         action={
           <Button
+            track={track}
             variant="main"
             size="small"
             unmet={unmet}

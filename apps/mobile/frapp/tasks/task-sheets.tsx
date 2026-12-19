@@ -82,6 +82,7 @@ export function ReasonSheet({
   };
   return (
     <Sheet
+      track="task-sheets: title"
       open={open}
       onClose={close}
       title={title}
@@ -89,6 +90,7 @@ export function ReasonSheet({
       changed={trimmed !== ""}
       commit={{
         label: commit,
+        track: "task-sheets: commit",
         unmet: trimmed || !unmet ? null : unmet,
         pending,
         onPress: () => void submit(),
@@ -218,7 +220,10 @@ export function AskMoreTimeSheet({
     setProblem(null);
     try {
       const result = await request.mutateAsync({ id: task.id, body: ask.body });
-      toast({ line: extensionAskedLine(result, now) });
+      toast({
+        line: extensionAskedLine(result, now),
+        track: "task-sheets: extension asked line",
+      });
       setReason("");
       onClose();
     } catch (error) {
@@ -298,6 +303,7 @@ export function ConfirmStep({
 }) {
   return (
     <Dialog
+      track="task-sheets: title"
       open={open}
       title={title}
       line={line}
@@ -310,6 +316,7 @@ export function ConfirmStep({
             onPress={onClose}
           />
           <Button
+            track="task-sheets: commit"
             variant="danger"
             label={commit}
             pending={pending}

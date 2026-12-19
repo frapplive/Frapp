@@ -96,11 +96,14 @@ export function TimeOutDialog({
   const close = () => {
     if (!pending) onClose();
   };
-  const run = formWrite(onClose, setFailure, (line) => toast({ line }));
+  const run = formWrite(onClose, setFailure, (line) =>
+    toast({ line, track: "moderation-dialogs: line" }),
+  );
   const name = target?.name ?? "";
 
   return (
     <Dialog
+      track="moderation-dialogs: title"
       open={target !== null}
       onOpenChange={(open) => (open ? undefined : close())}
       title={CHAT_TIMEOUT_COPY.title(name)}
@@ -238,7 +241,9 @@ export function MuteDialog({
     if (!pending) onClose();
   };
   const name = target?.name ?? "";
-  const run = formWrite(onClose, setFailure, (line) => toast({ line }));
+  const run = formWrite(onClose, setFailure, (line) =>
+    toast({ line, track: "moderation-dialogs: line" }),
+  );
   const scopes = target?.channel
     ? [
         { value: "channel" as const, label: `#${target.channel.name}` },
@@ -248,6 +253,7 @@ export function MuteDialog({
 
   return (
     <Dialog
+      track="moderation-dialogs: title"
       open={target !== null}
       onOpenChange={(open) => (open ? undefined : close())}
       title={CHAT_MUTE_COPY.title(name, whereName)}
@@ -256,13 +262,17 @@ export function MuteDialog({
         <>
           {current && allowed ? (
             <Button
+              track="moderation-dialogs: unmute"
               variant="quiet"
               pending={unmute.isPending}
               onClick={() => {
                 if (!memberId) return;
                 setFailure(null);
                 void run(
-                  unmute.mutateAsync({ memberId, channelId: where?.id ?? null }),
+                  unmute.mutateAsync({
+                    memberId,
+                    channelId: where?.id ?? null,
+                  }),
                   CHAT_MUTE_COPY.unmuteFailed,
                   CHAT_MUTE_COPY.undone(name, whereName),
                 );
@@ -364,6 +374,7 @@ export function BlockDialog({
   const name = target?.name ?? "";
   return (
     <Dialog
+      track="moderation-dialogs: block confirm title"
       open={target !== null}
       onOpenChange={(open) => (open ? undefined : onClose())}
       title={blockConfirmTitle(name)}
@@ -381,7 +392,10 @@ export function BlockDialog({
               block.mutate(target.userId, {
                 onSuccess: () => {
                   onClose();
-                  toast({ line: blockedLine(name) });
+                  toast({
+                    line: blockedLine(name),
+                    track: "moderation-dialogs: blocked line",
+                  });
                 },
                 onError: (error) => {
                   onClose();
@@ -392,6 +406,7 @@ export function BlockDialog({
                       blockFailedTitle(name),
                       gone ? BLOCK_NOT_A_MEMBER_BODY : BLOCK_FAILURE_BODY,
                     ),
+                    track: "moderation-dialogs: toast line",
                   });
                 },
               });
@@ -428,10 +443,14 @@ export function AskFirst({
     ...write,
     onClose,
     say: (title, why) =>
-      toast({ line: why ? toastLine(title, why) : title }),
+      toast({
+        line: why ? toastLine(title, why) : title,
+        track: "moderation-dialogs: toast line",
+      }),
   });
   return (
     <Dialog
+      track="moderation-dialogs: title"
       open={open}
       onOpenChange={(next) => (next ? undefined : ask.cancel())}
       title={title}
@@ -441,7 +460,12 @@ export function AskFirst({
           <Button variant="quiet" onClick={ask.cancel} disabled={ask.pending}>
             {CONTROL_WORDS.cancel}
           </Button>
-          <Button variant="main" pending={ask.pending} onClick={ask.confirm}>
+          <Button
+            track="moderation-dialogs: commit"
+            variant="main"
+            pending={ask.pending}
+            onClick={ask.confirm}
+          >
             {commit}
           </Button>
         </>

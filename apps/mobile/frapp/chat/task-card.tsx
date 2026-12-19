@@ -124,7 +124,13 @@ export function TaskCard({
   const status = (next: "IN_PROGRESS" | "COMPLETED", failed: string) =>
     updateStatus.mutate(
       { id: payload.task_id, body: { status: next } },
-      { onError: (error) => toast({ line: errorCopy(error, failed) }) },
+      {
+        onError: (error) =>
+          toast({
+            line: errorCopy(error, failed),
+            track: "task-card: error copy",
+          }),
+      },
     );
 
   return (

@@ -19,6 +19,7 @@ export function BellButton({ onPress }: { onPress: () => void }) {
   return (
     <View>
       <IconButton
+        track="bell-button: notifications label"
         surface="glass"
         symbol="notifications"
         label={notificationsLabel(unread)}

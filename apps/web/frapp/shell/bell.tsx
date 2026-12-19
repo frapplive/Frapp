@@ -462,6 +462,7 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
       className="fr:flex fr:max-h-dvh fr:w-notifications fr:max-w-full fr:flex-col fr:overflow-hidden"
       trigger={
         <IconButton
+          track="bell: bell name"
           label={bellName}
           quietLabel={open}
           aria-pressed={open}
@@ -514,7 +515,10 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
             {NOTIFICATIONS_WORDS.markAllRead}
           </LinkButton>
         </header>
-        <div data-scroll-gutter className="fr:min-h-0 fr:flex-1 fr:overflow-y-auto">
+        <div
+          data-scroll-gutter
+          className="fr:min-h-0 fr:flex-1 fr:overflow-y-auto"
+        >
           {notifications.data === undefined ? (
             notifications.isError ? (
               <ErrorCard

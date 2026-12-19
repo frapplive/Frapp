@@ -308,9 +308,11 @@ describe("the phone's Chapter › Recruitment", () => {
       named("Add a tag", "onSubmitEditing").props.onSubmitEditing(),
     );
     expect(state.createTag).toHaveBeenCalledWith("athlete");
-    expect(toast).toHaveBeenCalledWith({
-      line: expect.stringContaining("Couldn't add athlete"),
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.stringContaining("Couldn't add athlete"),
+      }),
+    );
   });
 
   it("reads the tags to a role that can't change them", async () => {

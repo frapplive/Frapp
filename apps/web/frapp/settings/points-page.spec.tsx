@@ -196,9 +196,11 @@ describe("Settings › Chapter › Points and hours", () => {
     await userEvent.click(
       screen.getByRole("switch", { name: "Ask for proof" }),
     );
-    expect(toast).toHaveBeenCalledWith({
-      line: expect.stringContaining("Couldn't make proof required"),
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.stringContaining("Couldn't make proof required"),
+      }),
+    );
   });
 
   it("shows only Study hours' goal", () => {

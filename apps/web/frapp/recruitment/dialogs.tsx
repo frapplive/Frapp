@@ -131,6 +131,7 @@ export function ClosedReasonDialog({
 
   return (
     <Dialog
+      track="dialogs: question"
       open={asking !== null}
       onOpenChange={(next) => {
         if (!next) onCancel();
@@ -142,6 +143,7 @@ export function ClosedReasonDialog({
             {CONTROL_WORDS.cancel}
           </Button>
           <Button
+            track="dialogs: commit"
             variant="main"
             unmet={unmet}
             onClick={() => {

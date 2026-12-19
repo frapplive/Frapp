@@ -32,7 +32,7 @@ import {
 } from "./reports-export";
 
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "reports-report: line" });
 }
 
 /**

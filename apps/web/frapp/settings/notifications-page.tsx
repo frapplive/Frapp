@@ -234,6 +234,7 @@ function QuietHours() {
                           {`Times are in ${timeZoneCity(zoneInForce)} time. This browser is on ${timeZoneCity(browserZone)} time.`}
                         </p>
                         <Button
+                          track="notifications-page: Use"
                           size="small"
                           disabled={update.isPending}
                           onClick={() => save({ quiet_hours_tz: browserZone })}
@@ -318,7 +319,10 @@ function ChapterGroup({
     updatePreference
       .mutateAsync({ chapter_id: chapterId, category: key, is_enabled: on })
       .catch(() =>
-        toast({ line: NOTIFICATION_PAGE_WORDS.categoryFailed(label, on) }),
+        toast({
+          line: NOTIFICATION_PAGE_WORDS.categoryFailed(label, on),
+          track: "notifications-page: category failed",
+        }),
       );
   };
 
@@ -371,6 +375,7 @@ function ChapterGroup({
                 title={row.label}
                 trailing={
                   <Switch
+                    track="notifications-page: row label"
                     label={row.label}
                     checked={categories[row.key]}
                     onCheckedChange={(on) => turn(row.key, row.label, on)}

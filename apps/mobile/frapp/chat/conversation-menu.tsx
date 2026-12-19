@@ -79,6 +79,7 @@ export function useConversationActions({
         />
       ) : null}
       <Dialog
+        track="conversation-menu: leave title"
         open={leaving !== null}
         onClose={() => setLeaving(null)}
         title={

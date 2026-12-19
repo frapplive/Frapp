@@ -46,10 +46,15 @@ export function ConnectionMark() {
         {indicator.description}
       </span>
       <Popover
+        track="connection-mark: indicator label"
         label={indicator.label}
         align="start"
         trigger={
-          <IconButton label={indicator.description} quietLabel>
+          <IconButton
+            track="connection-mark: description"
+            label={indicator.description}
+            quietLabel
+          >
             <Icon aria-hidden="true" className={toneClass} />
           </IconButton>
         }

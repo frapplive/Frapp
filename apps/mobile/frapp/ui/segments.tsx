@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { selectionHaptic } from "@/lib/haptics";
 import { color, radius, size, space, text } from "../theme";
 import type { ControlSize } from "./control-size";
+import { pressTag } from "./press-name";
 import { touchReach } from "./touch";
 
 /**
@@ -58,6 +59,7 @@ function Segments<T extends string>({
   value,
   onChange,
   label,
+  track,
   size: step,
   stretch,
   byWords = false,
@@ -68,6 +70,8 @@ function Segments<T extends string>({
   value: T | null;
   onChange: (value: T) => void;
   label: string;
+  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  track?: string;
   size: SegmentSize;
   /** Share the width of what holds it, instead of sizing to its words. */
   stretch: boolean;
@@ -97,6 +101,8 @@ function Segments<T extends string>({
         return (
           <Pressable
             key={option.value}
+            // The group's name and the option's value, both written in code.
+            {...pressTag(`${track ?? label}: ${option.value}`)}
             accessibilityRole={role === "tablist" ? "tab" : "radio"}
             accessibilityLabel={
               option.count === undefined
@@ -169,6 +175,7 @@ export function ViewSwitch<T extends string>({
   value,
   onChange,
   label,
+  track,
   byWords = false,
 }: {
   views: readonly SegmentOption<T>[];
@@ -176,6 +183,8 @@ export function ViewSwitch<T extends string>({
   onChange: (value: T) => void;
   /** What the views are of, for a screen reader: "Calendar views". */
   label: string;
+  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  track?: string;
   /**
    * Each view's share starts from its words' width, the room left shared
    * out evenly, as iOS's segmented control does when its segments size to
@@ -193,6 +202,7 @@ export function ViewSwitch<T extends string>({
       value={value}
       onChange={onChange}
       label={label}
+      track={track}
       size="large"
       stretch
       byWords={byWords}
@@ -206,6 +216,7 @@ export function Choice<T extends string>({
   value,
   onChange,
   label,
+  track,
   size: step = "base",
   clearable = false,
 }: {
@@ -215,6 +226,8 @@ export function Choice<T extends string>({
   onChange: (value: T) => void;
   /** What is being answered, for a screen reader: "Proof". */
   label: string;
+  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  track?: string;
   size?: SegmentSize;
   /**
    * A press on the held answer is passed on as well, for an answer a second
@@ -230,6 +243,7 @@ export function Choice<T extends string>({
       value={value}
       onChange={onChange}
       label={label}
+      track={track}
       size={step}
       stretch={false}
       clearable={clearable}
@@ -246,12 +260,15 @@ export function Tabs<T extends string>({
   value,
   onChange,
   label,
+  track,
 }: {
   tabs: readonly (SegmentOption<T> & { content: ReactNode })[];
   value: T;
   onChange: (value: T) => void;
   /** What the sections are of, for a screen reader: "Maya Kim". */
   label: string;
+  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  track?: string;
 }) {
   const shown = tabs.find((tab) => tab.value === value);
   return (
@@ -263,6 +280,7 @@ export function Tabs<T extends string>({
           value={value}
           onChange={onChange}
           label={label}
+          track={track}
           size="large"
           stretch
         />

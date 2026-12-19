@@ -50,8 +50,14 @@ const state = vi.hoisted(() => ({
   suggestions: [] as Record<string, unknown>[],
   meetings: [] as Record<string, unknown>[],
   claim: vi.fn(),
-  alreadyPlanned: vi.fn(async () => ({ ok: true, line: "Noted, it's already planned" })),
-  notThisYear: vi.fn(async () => ({ ok: true, line: "Not suggested again this year" })),
+  alreadyPlanned: vi.fn(async () => ({
+    ok: true,
+    line: "Noted, it's already planned",
+  })),
+  notThisYear: vi.fn(async () => ({
+    ok: true,
+    line: "Not suggested again this year",
+  })),
   markDone: vi.fn(() => Promise.resolve()),
   reopen: vi.fn(() => Promise.resolve()),
   toasts: [] as {
@@ -469,10 +475,9 @@ describe("Month", () => {
       </CalendarPanelHost>,
     );
     await userEvent.click(screen.getByRole("tab", { name: "Month" }));
-    const chip = within(screen.getByRole("grid", { name: "December" })).getByRole(
-      "link",
-      { name: "Power Point Night" },
-    );
+    const chip = within(
+      screen.getByRole("grid", { name: "December" }),
+    ).getByRole("link", { name: "Power Point Night" });
     expect(chip).toHaveAttribute("href", "/events?event=power");
     expect(chip).toHaveAttribute("aria-current", "true");
   });
@@ -961,9 +966,10 @@ describe("Tasks (#7004)", () => {
     state.meetings = [];
     await openTasks();
     expect(headings()).toContain("This time last year");
-    expect(
-      screen.getByRole("link", { name: "Winter Formal" }),
-    ).toHaveAttribute("href", "/events?new=1&suggestion=ly-event");
+    expect(screen.getByRole("link", { name: "Winter Formal" })).toHaveAttribute(
+      "href",
+      "/events?new=1&suggestion=ly-event",
+    );
     expect(
       screen.getByRole("link", { name: "Book the formal venue" }),
     ).toHaveAttribute("href", "/events?new=task&suggestion=ly-task");
@@ -980,9 +986,11 @@ describe("Tasks (#7004)", () => {
     );
     expect(state.alreadyPlanned).toHaveBeenCalledWith("ly-event");
     await waitFor(() =>
-      expect(state.toasts).toContainEqual({
-        line: "Noted, it's already planned",
-      }),
+      expect(state.toasts).toContainEqual(
+        expect.objectContaining({
+          line: "Noted, it's already planned",
+        }),
+      ),
     );
     await userEvent.click(
       screen.getByRole("button", { name: "More for Book the formal venue" }),

@@ -40,6 +40,7 @@ export function CategoryDialogs({
         />
       ) : null}
       <Dialog
+        track="category-dialogs: delete title"
         open={deleting !== null}
         title={WORDS.deleteTitle(deleting?.name ?? "")}
         line={WORDS.deleteLine}

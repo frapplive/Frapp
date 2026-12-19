@@ -67,6 +67,7 @@ export function useEventMenuModel<E>({
     key: EventMenuKey,
     row: {
       label: string;
+      track?: string;
       danger: boolean;
       disabled: boolean;
       onSelect: () => void;

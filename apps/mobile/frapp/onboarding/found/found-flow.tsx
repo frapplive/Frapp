@@ -150,7 +150,8 @@ export function FoundFlow() {
   const pickLogo = async () => {
     const picked = await pickChapterLogo();
     if (picked.status === "picked") setLogo(picked.image);
-    else if (picked.status === "refused") toast({ line: picked.reason });
+    else if (picked.status === "refused")
+      toast({ line: picked.reason, track: "found-flow: picked reason" });
   };
 
   const openChapter = async () => {

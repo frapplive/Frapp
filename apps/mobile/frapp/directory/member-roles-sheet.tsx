@@ -16,7 +16,7 @@ import { RoleTicks, roleTicksFind } from "./role-ticks";
  */
 /** The phone's toasts: the title, then why. */
 const SAY = {
-  toast: (line: string) => toast({ line }),
+  toast: (line: string) => toast({ line, track: "member-roles-sheet: line" }),
   failedLine: (title: string, error: unknown) =>
     toastLine(title, errorCopy(error)),
 };

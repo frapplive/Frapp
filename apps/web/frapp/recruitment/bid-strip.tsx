@@ -27,7 +27,7 @@ import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { failed } from "./failed";
 
-const say = (line: string) => toast({ line });
+const say = (line: string) => toast({ line, track: "bid-strip: line" });
 
 /** Each bid row's symbol on the web. */
 const ICONS: Record<RushBidRowKind, ReactNode> = {
@@ -179,6 +179,7 @@ export function useProspectBid(
         onOpenChange={(open) => setAsking(open ? "accept" : null)}
       />
       <Dialog
+        track="bid-strip: decline question"
         open={asking === "decline"}
         onOpenChange={(open) => setAsking(open ? "decline" : null)}
         title={RUSH_BID_WORDS.declineQuestion(name)}
@@ -296,6 +297,7 @@ function RescindDialog({
   const why = useRushRescindReason();
   return (
     <Dialog
+      track="bid-strip: rescind question"
       open={open}
       onOpenChange={(next) => {
         if (!next) onCancel();

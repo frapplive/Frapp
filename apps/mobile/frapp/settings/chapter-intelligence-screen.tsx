@@ -15,7 +15,7 @@ import { toast } from "../ui/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "chapter-intelligence-screen: line" });
 }
 
 /**
@@ -75,6 +75,7 @@ export function ChapterIntelligenceScreen({
                 emphasis={row.muted ? "read" : "normal"}
                 trailing={
                   <Switch
+                    track="chapter-intelligence-screen: row label"
                     label={row.label}
                     checked={row.checked}
                     disabled={ai.pending || isOffline || row.waits}

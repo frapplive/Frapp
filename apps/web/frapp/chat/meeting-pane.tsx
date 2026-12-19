@@ -144,6 +144,7 @@ export function MeetingHeaderCard({
   if (narrow) {
     return (
       <IconButton
+        track="meeting-pane: opens"
         label={CHANNEL_MEETING_WORDS.opens(meeting.name)}
         aria-pressed={pressed}
         onClick={onPress}

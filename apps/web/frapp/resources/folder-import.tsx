@@ -281,6 +281,7 @@ export function FolderImportPane({
   } else if (!empty && run) {
     action = (
       <Button
+        track="folder-import: import"
         variant="main"
         size="small"
         unmet={

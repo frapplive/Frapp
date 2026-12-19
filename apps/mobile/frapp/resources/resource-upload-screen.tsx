@@ -62,7 +62,11 @@ export function ResourceUploadScreen({
   const data = useResourcesData();
   if (!data.folderRows) {
     return (
-      <Screen header={<Header lead="close" title={UPLOAD_WORDS.title} onLead={onClose} />}>
+      <Screen
+        header={
+          <Header lead="close" title={UPLOAD_WORDS.title} onLead={onClose} />
+        }
+      >
         <Skeleton label={RESOURCES_WORDS.loading}>
           <SkeletonRow lead="thing" size="large" />
         </Skeleton>
@@ -117,7 +121,11 @@ function UploadForm({
     if (!queued) return UPLOAD_WORDS.states.refused;
     const result = await uploadDocumentPhoto(
       queued.image,
-      { title: titleFromFilename(queued.image.filename), folder: into, documentType },
+      {
+        title: titleFromFilename(queued.image.filename),
+        folder: into,
+        documentType,
+      },
       {
         requestUploadUrl: (body) => requestUploadUrl.mutateAsync(body),
         confirm: (body) => confirmUpload.mutateAsync(body),
@@ -126,20 +134,30 @@ function UploadForm({
     );
     if (result.status === "uploaded") return null;
     return result.sent
-      ? { reason: result.reason, file: { image: queued.image, sent: result.sent } }
+      ? {
+          reason: result.reason,
+          file: { image: queued.image, sent: result.sent },
+        }
       : result.reason;
   });
   const where = folderChoice(folder, RESOURCES_WORDS.top, named);
   const send = async (retry = false) => {
     const line = await queue.start(folder, { retry });
-    if (line) toast({ line });
+    if (line) toast({ line, track: "resource-upload-screen: line" });
   };
 
   const pick = async (from: "files" | "photos") => {
-    const picked = from === "files" ? await pickDocumentFile() : await pickDocumentPhoto();
+    const picked =
+      from === "files" ? await pickDocumentFile() : await pickDocumentPhoto();
     if (picked.status === "cancelled") return;
     if (picked.status === "refused") {
-      queue.add([{ name: UPLOAD_WORDS.states.refused, file: null, refusal: picked.reason }]);
+      queue.add([
+        {
+          name: UPLOAD_WORDS.states.refused,
+          file: null,
+          refusal: picked.reason,
+        },
+      ]);
       return;
     }
     queue.add([{ name: picked.image.filename, file: { image: picked.image } }]);
@@ -150,10 +168,13 @@ function UploadForm({
       header={
         <Header
           lead="close"
-          title={folder ? UPLOAD_WORDS.uploadHere(where.label) : UPLOAD_WORDS.title}
+          title={
+            folder ? UPLOAD_WORDS.uploadHere(where.label) : UPLOAD_WORDS.title
+          }
           onLead={onClose}
           action={
             <Button
+              track="resource-upload-screen: done"
               variant="main"
               size="base"
               label={
@@ -190,7 +211,9 @@ function UploadForm({
                   label: choice.label,
                   detail: choice.path ?? undefined,
                 }))}
-                onChange={(value) => setFolder(value === TOP_FOLDER_VALUE ? null : value)}
+                onChange={(value) =>
+                  setFolder(value === TOP_FOLDER_VALUE ? null : value)
+                }
               />
             }
           />
@@ -215,7 +238,11 @@ function UploadForm({
           {queue.rows.map((row) => (
             <Row
               key={row.key}
-              lead={<FileLead doc={{ content_type: row.file?.image.contentType ?? null }} />}
+              lead={
+                <FileLead
+                  doc={{ content_type: row.file?.image.contentType ?? null }}
+                />
+              }
               title={row.name}
               meta={row.reason ?? UPLOAD_WORDS.states[row.state]}
               trailing={
@@ -226,6 +253,7 @@ function UploadForm({
                   />
                   {row.state === "waiting" || row.state === "refused" ? (
                     <IconButton
+                      track="resource-upload-screen: remove"
                       symbol="close"
                       label={UPLOAD_WORDS.remove(row.name)}
                       onPress={() => queue.remove(row.key)}
@@ -285,9 +313,15 @@ function DriveLinkField({ folder }: { folder: string | null }) {
         onSuccess: (doc) => {
           setLink("");
           setError(null);
-          toast({ line: UPLOAD_WORDS.driveLinkAdded(doc.title) });
+          toast({
+            line: UPLOAD_WORDS.driveLinkAdded(doc.title),
+            track: "resource-upload-screen: drive link added",
+          });
         },
-        onError: (failure) => setError(errorCopy(failure, undefined, { serverWritesForMembers: true })),
+        onError: (failure) =>
+          setError(
+            errorCopy(failure, undefined, { serverWritesForMembers: true }),
+          ),
       },
     );
   };
@@ -318,7 +352,9 @@ function DriveLinkField({ folder }: { folder: string | null }) {
           onPress={add}
         />
       </View>
-      {email ? <Text style={styles.line}>{UPLOAD_WORDS.driveLinkShare(email)}</Text> : null}
+      {email ? (
+        <Text style={styles.line}>{UPLOAD_WORDS.driveLinkShare(email)}</Text>
+      ) : null}
     </View>
   );
 }

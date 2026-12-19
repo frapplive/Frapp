@@ -133,6 +133,7 @@ export function useMessageExtras(input: {
         starred ? GIF_FAVORITE_FAILED.add : GIF_FAVORITE_FAILED.remove,
         error.message,
       ),
+      track: "message-extras: toast line",
     }),
   ).mutate;
 
@@ -172,8 +173,7 @@ export function useMessageExtras(input: {
             void flag(message.id, next, root).catch(() => undefined),
           mention: mention && name ? () => mention(message, name) : undefined,
           toggleGifFavorite: gif
-            ? () =>
-                toggleGif({ messageId: message.id, gif, starred: !starred })
+            ? () => toggleGif({ messageId: message.id, gif, starred: !starred })
             : undefined,
           removePreview: () =>
             void removePreview(message.id, root).catch(() => undefined),

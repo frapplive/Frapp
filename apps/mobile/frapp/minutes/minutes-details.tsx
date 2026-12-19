@@ -41,7 +41,7 @@ export function MinutesDetailsSheet({
   const details = useMinutesDetailsForm(meeting, {
     saveType,
     eventFields,
-    tell: (line) => toast({ line }),
+    tell: (line) => toast({ line, track: "minutes-details: line" }),
     onSaved: onClose,
   });
   const { draft, problem } = details;

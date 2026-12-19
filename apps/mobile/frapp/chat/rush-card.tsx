@@ -80,7 +80,10 @@ export function RushCard({
       ? RUSH_CARD_TALLY_ERROR
       : null;
   const refused = (fallback: string) => (error: unknown) =>
-    toast({ line: rushCardGateRefusal(error) ?? errorCopy(error, fallback) });
+    toast({
+      line: rushCardGateRefusal(error) ?? errorCopy(error, fallback),
+      track: "rush-card: rush card gate refusal",
+    });
 
   return (
     <CardShell>

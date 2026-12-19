@@ -165,7 +165,10 @@ function NudgeAll({ nudge }: { nudge: TaskNudgeAll }) {
           send.mutate(asked.byPerson, {
             onSuccess: (done) => {
               setAsked(null);
-              toast({ line: TASK_NUDGE_WORDS.sentMany(done.people) });
+              toast({
+                line: TASK_NUDGE_WORDS.sentMany(done.people),
+                track: "tasks-view: sent many",
+              });
             },
             onError: (error) => {
               setAsked(null);
@@ -209,6 +212,7 @@ function TasksSection({
               {section.nudgeAll ? <NudgeAll nudge={section.nudgeAll} /> : null}
               {many ? (
                 <LinkButton
+                  track="tasks-view: show fewer"
                   label={
                     all
                       ? TASK_VIEW_WORDS.showFewer
@@ -421,7 +425,11 @@ function OpenRow({ row, held = false }: { row: OpenTaskRow; held?: boolean }) {
                   const id = claimedTaskId(data);
                   if (id) openTask(id);
                 },
-                onError: (error) => toast({ line: claimProblem(error) }),
+                onError: (error) =>
+                  toast({
+                    line: claimProblem(error),
+                    track: "tasks-view: claim problem",
+                  }),
               })
             }
           />

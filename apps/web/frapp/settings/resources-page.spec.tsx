@@ -96,7 +96,12 @@ describe("Settings › Chapter › Resources", () => {
     state.failed = false;
     state.offline = false;
     state.folders = [
-      { id: "folder-9", name: "Chapter files", drive_folder_id: "f1", my_level: "manage" },
+      {
+        id: "folder-9",
+        name: "Chapter files",
+        drive_folder_id: "f1",
+        my_level: "manage",
+      },
     ];
     state.disconnect.mockReset();
     state.disconnect.mockResolvedValue(undefined);
@@ -137,7 +142,9 @@ describe("Settings › Chapter › Resources", () => {
       within(dialog).getByRole("button", { name: "Disconnect" }),
     );
     expect(state.disconnect).toHaveBeenCalled();
-    expect(toast).toHaveBeenCalledWith({ line: "Google Drive disconnected" });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: "Google Drive disconnected" }),
+    );
   });
 
   it("opens the connected folder's Who can see and edit in Resources", () => {
@@ -151,7 +158,12 @@ describe("Settings › Chapter › Resources", () => {
 
   it("leaves Who sees its files out until the viewer can manage the folder", () => {
     state.folders = [
-      { id: "folder-9", name: "Chapter files", drive_folder_id: "f1", my_level: "edit" },
+      {
+        id: "folder-9",
+        name: "Chapter files",
+        drive_folder_id: "f1",
+        my_level: "edit",
+      },
     ];
     render(<ResourcesPage view="drive" />);
     expect(screen.queryByText("Who sees its files")).toBeNull();

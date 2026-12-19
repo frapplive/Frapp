@@ -65,6 +65,7 @@ export function BackworkDetailsDialog({
   const lines = row ? backworkDetails(row) : [];
   return (
     <Dialog
+      track="backwork-dialogs: row title"
       open={row !== null}
       onOpenChange={(open) => (open ? undefined : onClose())}
       title={row?.title ?? BACKWORK_WORDS.details}
@@ -101,6 +102,7 @@ export function DeleteBackworkDialog({
   const remove = useDeleteBackworkResource();
   return (
     <Dialog
+      track="backwork-dialogs: delete file"
       open={row !== null}
       onOpenChange={(open) => (open ? undefined : onClose())}
       title={row ? BACKWORK_WORDS.deleteFile(row.title) : ""}
@@ -124,7 +126,10 @@ export function DeleteBackworkDialog({
                 },
                 onError: (error) =>
                   toast({
-                    line: toastLine(BACKWORK_WORDS.cantDelete, errorCopy(error)),
+                    line: toastLine(
+                      BACKWORK_WORDS.cantDelete,
+                      errorCopy(error),
+                    ),
                   }),
               });
             }}
@@ -164,7 +169,10 @@ export function useCourseNameDialog(
     edit.setSaving(true);
     save.mutate(body, {
       onSuccess: () => {
-        toast({ line: BACKWORK_WORDS.savedCourse(target.label) });
+        toast({
+          line: BACKWORK_WORDS.savedCourse(target.label),
+          track: "backwork-dialogs: saved course",
+        });
         edit.close();
       },
       onError: (error) =>
@@ -177,6 +185,7 @@ export function useCourseNameDialog(
 
   const dialog = (
     <Dialog
+      track="backwork-dialogs: name course"
       open={target !== null}
       onOpenChange={(open) => {
         if (!open && !edit.saving) edit.close();
@@ -289,6 +298,7 @@ export function TaxonomyRenameDialog({
   const department = target?.entity === "department";
   return (
     <Dialog
+      track="backwork-dialogs: name department"
       open={target !== null}
       onOpenChange={(open) => (open ? undefined : onClose())}
       title={
@@ -337,7 +347,10 @@ function RenameForm({
     }
     const done = {
       onSuccess: () => {
-        toast({ line: BACKWORK_WORDS.saved(trimmed) });
+        toast({
+          line: BACKWORK_WORDS.saved(trimmed),
+          track: "backwork-dialogs: saved",
+        });
         onClose();
       },
       onError: (error: unknown) =>
@@ -357,7 +370,9 @@ function RenameForm({
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder={
-            department ? BACKWORK_WORDS.departmentHint : BACKWORK_WORDS.professorHint
+            department
+              ? BACKWORK_WORDS.departmentHint
+              : BACKWORK_WORDS.professorHint
           }
           maxLength={255}
           autoFocus
@@ -429,7 +444,10 @@ export function TaxonomyMergeDialog({
     if (!target || !into || hold) return;
     const done = {
       onSuccess: (result: { reassigned: number }) => {
-        toast({ line: BACKWORK_WORDS.merged(target.label, result.reassigned) });
+        toast({
+          line: BACKWORK_WORDS.merged(target.label, result.reassigned),
+          track: "backwork-dialogs: merged",
+        });
         onClose();
       },
       onError: (error: unknown) =>
@@ -444,6 +462,7 @@ export function TaxonomyMergeDialog({
 
   return (
     <Dialog
+      track="backwork-dialogs: merge title"
       open={target !== null}
       onOpenChange={(open) => (open ? undefined : onClose())}
       title={target ? BACKWORK_WORDS.mergeTitle(target.label) : ""}
@@ -522,18 +541,21 @@ export function TaxonomyDeleteDialog({
             target.entity === "course"
               ? BACKWORK_WORDS.deletedCourseName(target.label)
               : BACKWORK_WORDS.deletedEntry(target.label),
+          track: "backwork-dialogs: deleted course name",
         });
         onClose();
       },
       onError: (error: unknown) =>
         toast({ line: toastLine(BACKWORK_WORDS.cantDelete, errorCopy(error)) }),
     };
-    if (target.entity === "department") deleteDepartment.mutate(target.id, done);
+    if (target.entity === "department")
+      deleteDepartment.mutate(target.id, done);
     else if (target.entity === "course") deleteCourse.mutate(target.id, done);
     else deleteProfessor.mutate(target.id, done);
   };
   return (
     <Dialog
+      track="backwork-dialogs: delete entry"
       open={target !== null}
       onOpenChange={(open) => (open ? undefined : onClose())}
       title={target ? BACKWORK_WORDS.deleteEntry(target.label) : ""}

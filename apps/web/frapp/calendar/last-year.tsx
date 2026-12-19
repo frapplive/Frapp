@@ -46,7 +46,7 @@ export function LastYearRowView({
     row.what === "task" || canAll(EVENT_CREATE_PERMISSIONS, granted);
   const form = opens ? lastYearFormPath(row.what, row.suggestionId) : null;
   const say = async (outcome: Promise<{ line: string }>) =>
-    toast({ line: (await outcome).line });
+    toast({ line: (await outcome).line, track: "last-year: line" });
   const entries: MenuEntry[] = [
     ...(form
       ? [
@@ -120,7 +120,7 @@ function useLeaveOnFailure(line: string | null, onLeave: () => void) {
   });
   useEffect(() => {
     if (!line) return;
-    toast({ line });
+    toast({ line, track: "last-year: line" });
     leave.current();
   }, [line]);
 }

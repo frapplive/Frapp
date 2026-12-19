@@ -185,7 +185,9 @@ describe("the phone's Frapp Intelligence settings", () => {
     expect(state.deleteAll).not.toHaveBeenCalled();
     await confirmDelete();
     expect(state.deleteAll).toHaveBeenCalled();
-    expect(state.toast).toHaveBeenCalledWith({ line: "Deleted 3 chats" });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: "Deleted 3 chats" }),
+    );
   });
 
   it("says a deletion that failed", async () => {

@@ -180,7 +180,10 @@ function TasksSection({
             <>
               {section.nudgeAll ? <NudgeAll nudge={section.nudgeAll} /> : null}
               {many ? (
-                <LinkButton onClick={() => setShowAll(!all)}>
+                <LinkButton
+                  track="tasks-view: show fewer"
+                  onClick={() => setShowAll(!all)}
+                >
                   {all
                     ? TASK_VIEW_WORDS.showFewer
                     : TASK_VIEW_WORDS.showAll(section.rows.length)}
@@ -250,7 +253,10 @@ function NudgeAll({ nudge }: { nudge: TaskNudgeAll }) {
           send.mutate(asked.byPerson, {
             onSuccess: (done) => {
               setAsked(null);
-              toast({ line: TASK_NUDGE_WORDS.sentMany(done.people) });
+              toast({
+                line: TASK_NUDGE_WORDS.sentMany(done.people),
+                track: "tasks-view: sent many",
+              });
             },
             onError: (error) => {
               setAsked(null);
@@ -446,7 +452,11 @@ function OpenRow({
                   const id = claimedTaskId(data);
                   if (id) router.push(taskPagePath(id));
                 },
-                onError: (error) => toast({ line: claimProblem(error) }),
+                onError: (error) =>
+                  toast({
+                    line: claimProblem(error),
+                    track: "tasks-view: claim problem",
+                  }),
               })
             }
           >

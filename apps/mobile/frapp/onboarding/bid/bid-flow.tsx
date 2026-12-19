@@ -175,7 +175,9 @@ function MyBidsScreen() {
             title={BID_WORDS.openBid}
           />
         }
-        house={(width, height) => <House state="outline" width={width} height={height} />}
+        house={(width, height) => (
+          <House state="outline" width={width} height={height} />
+        )}
         panel={
           <>
             <PanelLine>{BID_WORDS.signInWith(null)}</PanelLine>
@@ -212,7 +214,9 @@ function MyBidsScreen() {
             line={BID_WORDS.noneLine(null)}
           />
         }
-        house={(width, height) => <House state="outline" width={width} height={height} />}
+        house={(width, height) => (
+          <House state="outline" width={width} height={height} />
+        )}
         panel={null}
       />
     );
@@ -253,7 +257,9 @@ function BidReadFailed({
             line={BID_WORDS.goneLine}
           />
         }
-        house={(width, height) => <House state="greyed" width={width} height={height} />}
+        house={(width, height) => (
+          <House state="greyed" width={width} height={height} />
+        )}
         panel={null}
       />
     );
@@ -262,7 +268,9 @@ function BidReadFailed({
     <JoinFrame
       label={JOIN_WORDS.noChapterEyebrow}
       heading={null}
-      house={(width, height) => <House state="outline" width={width} height={height} />}
+      house={(width, height) => (
+        <House state="outline" width={width} height={height} />
+      )}
       panel={<ErrorCard error={error} retrying={retrying} onRetry={onRetry} />}
     />
   );
@@ -531,6 +539,7 @@ function BidFlow({
           <PanelLine>{BID_WORDS.askReopenHint(extender)}</PanelLine>
         ) : (
           <Button
+            track="bid-flow: ask reopen"
             wide
             variant="main"
             label={BID_WORDS.askReopen(extender)}
@@ -566,6 +575,7 @@ function BidFlow({
     panel = (
       <>
         <Button
+          track="bid-flow: open"
           wide
           variant="main"
           label={JOIN_WORDS.open(chapter)}
@@ -611,7 +621,8 @@ function BidFlow({
             input={house.input}
             state={house.state}
             chapter={{ name: chapter }}
-            width={width} height={height}
+            width={width}
+            height={height}
           />
         )}
         panel={panel}

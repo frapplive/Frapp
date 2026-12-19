@@ -40,6 +40,7 @@ export function MemberRoleLine({
       ))}
       {cut.toggle ? (
         <LinkButton
+          track="member-role-line: more roles"
           size="meta"
           label={
             cut.toggle.expands ? WORDS.moreRoles(cut.hidden) : WORDS.fewerRoles

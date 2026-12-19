@@ -54,7 +54,7 @@ import { SavedField, savedOrSaid } from "./saved-field";
  */
 
 function say(line: string) {
-  toast({ line });
+  toast({ line, track: "chapter-profile-look: line" });
 }
 
 /** Says a change can't be made offline, and is true when it can't. */
@@ -409,6 +409,7 @@ export function BackgroundView({
           meta={season.meta}
           trailing={
             <Switch
+              track="chapter-profile-look: season label"
               label={season.label}
               checked={season.checked}
               disabled={season.disabled}

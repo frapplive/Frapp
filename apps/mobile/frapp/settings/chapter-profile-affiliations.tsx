@@ -42,7 +42,9 @@ import { toast } from "../ui/toast";
  * Pick your school opens a sheet with a search, as the phone's pickers do.
  */
 export function SchoolAndCouncil() {
-  const page = useSchoolAndCouncil((line) => toast({ line }));
+  const page = useSchoolAndCouncil((line) =>
+    toast({ line, track: "chapter-profile-affiliations: line" }),
+  );
   const { isOffline } = useConnection();
   const [picking, setPicking] = useState(false);
   if (!page.reads) return null;
@@ -122,6 +124,7 @@ export function SchoolAndCouncil() {
               } else if (manages) {
                 trailing = (
                   <IconButton
+                    track="chapter-profile-affiliations: leave school"
                     size="base"
                     symbol="close"
                     label={`${COPY.leaveSchool}: ${link.school.name}`}
@@ -201,6 +204,7 @@ export function SchoolAndCouncil() {
         }}
       />
       <Dialog
+        track="chapter-profile-affiliations: asked title"
         open={page.asking !== null}
         onClose={() => page.ask(null)}
         title={asked?.title ?? ""}
@@ -213,6 +217,7 @@ export function SchoolAndCouncil() {
               onPress={() => page.ask(null)}
             />
             <Button
+              track="chapter-profile-affiliations: confirm"
               size="base"
               variant="danger"
               label={asked?.confirm ?? ""}
@@ -293,6 +298,7 @@ function CouncilRow({
   } else if (manages && step === "leave") {
     trailing = (
       <IconButton
+        track="chapter-profile-affiliations: leave"
         size="base"
         symbol="leave"
         label={`${COPY.leave}: ${name}`}

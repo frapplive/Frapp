@@ -198,7 +198,7 @@ function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
   const semester = useNewSemester({
     archives,
     canPromote,
-    tell: (line) => toast({ line }),
+    tell: (line) => toast({ line, track: "semester-screen: line" }),
     onStarted: () => {
       if (!mounted.current) return;
       if (router.canGoBack()) router.back();
@@ -262,6 +262,7 @@ function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
               title={COPY.promoteLabel(semester.pledgeTerm)}
               trailing={
                 <Switch
+                  track="semester-screen: promote label"
                   label={COPY.promoteLabel(semester.pledgeTerm)}
                   checked={semester.draft.promoteNewMembers}
                   disabled={hold !== null || semester.pending}
@@ -284,6 +285,7 @@ function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
         </View>
       </View>
       <Dialog
+        track="semester-screen: confirm title"
         open={semester.confirming}
         onClose={() => semester.setConfirming(false)}
         title={COPY.confirmTitle(semester.form.name)}

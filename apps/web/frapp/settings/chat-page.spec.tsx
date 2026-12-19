@@ -155,9 +155,11 @@ describe("Chat", () => {
   it("says a failed save", () => {
     state.receipts = { ...state.receipts, failed: true };
     render(<ChatPage />);
-    expect(toast).toHaveBeenCalledWith({
-      line: "Couldn't change read receipts. Try again.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't change read receipts. Try again.",
+      }),
+    );
   });
 
   it("lists blocked members by name inside the window, and unblocks after asking", async () => {

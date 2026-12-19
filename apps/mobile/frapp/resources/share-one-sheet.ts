@@ -25,10 +25,14 @@ export function useShareOneSheet(cantLine: string) {
       )
       .then(
         (shared) => {
-          if (!shared && sharing.current === id) toast({ line: cantLine });
+          if (!shared && sharing.current === id)
+            toast({ line: cantLine, track: "share-one-sheet: cant line" });
         },
         (error: unknown) =>
-          toast({ line: toastLine(cantLine, errorCopy(error)) }),
+          toast({
+            line: toastLine(cantLine, errorCopy(error)),
+            track: "share-one-sheet: toast line",
+          }),
       )
       .finally(() => {
         if (sharing.current === id) sharing.current = null;

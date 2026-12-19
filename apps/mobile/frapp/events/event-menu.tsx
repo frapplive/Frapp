@@ -62,7 +62,7 @@ export function useEventMenu({
     ),
     held: usePaidWriteHold().hold !== null,
     remove: useDeleteEvent(),
-    tell: (line) => toast({ line }),
+    tell: (line) => toast({ line, track: "event-menu: line" }),
     onDeleted,
     make: (key, row) => ({ ...row, icon: SYMBOLS[key] }),
     moves: {
@@ -72,6 +72,7 @@ export function useEventMenu({
         copyText(
           `${webAppOrigin()}${eventWebHref(id)}`,
           EVENT_MENU_WORDS.linkCopied,
+          "Copy event link",
           EVENT_MENU_WORDS.copyFailed,
         ),
       sendInChat: setSending,

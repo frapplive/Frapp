@@ -266,7 +266,8 @@ export function NewEventPane({
               Sentry.captureException(error, {
                 tags: { plus_menu_form: "event" },
               }),
-            lasting: (line) => toast({ line, lasting: true }),
+            lasting: (line) =>
+              toast({ line, track: "event-form: line", lasting: true }),
           },
         ),
       );
@@ -635,6 +636,7 @@ function EventFormFrame({
 
   return (
     <FormPane
+      track="Event form submit"
       heading={heading}
       actionLabel={actionLabel}
       unmet={unmet}
@@ -937,6 +939,7 @@ function RequiredControl({
           label={EVENT_FORM_LABELS.chooseRequired}
           entries={entries.map((entry) => ({
             label: nameOf(entry.kind, entry.id),
+            track: "event-form: name of",
             icon: entry.kind === "person" ? <S.profile /> : <S.people />,
             checked: entry.required,
             onSelect: () =>
@@ -1032,6 +1035,7 @@ function CheckInRows({
               className="fr:min-w-0 fr:flex-1"
             />
             <IconButton
+              track="event-form: remove zone point"
               label={EVENT_FORM_LABELS.removeZonePoint(index + 1)}
               size="small"
               onClick={() =>

@@ -29,7 +29,7 @@ export { OWN_STATUSES };
 export function useOwnStatus() {
   return useOwnStatusControls(
     { useOwnStatusAt, useUpdateUserSettings, useUserSettings },
-    (line) => toast({ line }),
+    (line) => toast({ line, track: "own-status: line" }),
     "caller",
   );
 }
@@ -59,6 +59,7 @@ export function ownStatusEntries(
       onSelect: () => undefined,
       submenu: dndChoices(now).map((choice) => ({
         label: choice.label,
+        track: "own-status: choice label",
         icon: <S.presence aria-hidden="true" />,
         trailing: choice.detail ?? undefined,
         onSelect: () => setStatus("dnd", choice.endsAt()),

@@ -95,10 +95,13 @@ export function TimeOutSheet({
     if (!pending) onClose();
   };
   const name = target?.name ?? "";
-  const run = formWrite(onClose, setFailure, (line) => toast({ line }));
+  const run = formWrite(onClose, setFailure, (line) =>
+    toast({ line, track: "moderation-sheets: line" }),
+  );
 
   return (
     <Sheet
+      track="moderation-sheets: title"
       open={target !== null}
       onClose={close}
       title={CHAT_TIMEOUT_COPY.title(name)}
@@ -226,7 +229,9 @@ export function MuteSheet({
     if (!pending) onClose();
   };
   const name = target?.name ?? "";
-  const run = formWrite(onClose, setFailure, (line) => toast({ line }));
+  const run = formWrite(onClose, setFailure, (line) =>
+    toast({ line, track: "moderation-sheets: line" }),
+  );
   const scopes = target?.channel
     ? [
         { value: "channel" as const, label: `#${target.channel.name}` },
@@ -236,6 +241,7 @@ export function MuteSheet({
 
   return (
     <Sheet
+      track="moderation-sheets: title"
       open={target !== null}
       onClose={close}
       title={CHAT_MUTE_COPY.title(name, whereName)}
@@ -261,6 +267,7 @@ export function MuteSheet({
       options={
         current && allowed ? (
           <Button
+            track="moderation-sheets: unmute"
             variant="quiet"
             size="base"
             label={CHAT_MUTE_COPY.unmute(whereName)}
@@ -347,6 +354,7 @@ export function BlockDialog({
   const name = target?.name ?? "";
   return (
     <Dialog
+      track="moderation-sheets: block confirm title"
       open={target !== null}
       title={blockConfirmTitle(name)}
       line={blockConfirmBody(target?.inDirectory ?? true, "in Settings")}
@@ -369,7 +377,10 @@ export function BlockDialog({
               block.mutate(target.userId, {
                 onSuccess: () => {
                   onClose();
-                  toast({ line: blockedLine(name) });
+                  toast({
+                    line: blockedLine(name),
+                    track: "moderation-sheets: blocked line",
+                  });
                 },
                 onError: (error) => {
                   onClose();
@@ -380,6 +391,7 @@ export function BlockDialog({
                       blockFailedTitle(name),
                       gone ? BLOCK_NOT_A_MEMBER_BODY : BLOCK_FAILURE_BODY,
                     ),
+                    track: "moderation-sheets: toast line",
                   });
                 },
               });
@@ -413,10 +425,15 @@ export function AskFirst({
   const ask = useAskFirst({
     ...write,
     onClose,
-    say: (title, why) => toast({ line: why ? toastLine(title, why) : title }),
+    say: (title, why) =>
+      toast({
+        line: why ? toastLine(title, why) : title,
+        track: "moderation-sheets: toast line",
+      }),
   });
   return (
     <Dialog
+      track="moderation-sheets: title"
       open={open}
       title={title}
       line={line}
@@ -430,6 +447,7 @@ export function AskFirst({
             onPress={ask.cancel}
           />
           <Button
+            track="moderation-sheets: commit"
             variant="main"
             size="base"
             label={commit}

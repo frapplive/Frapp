@@ -75,6 +75,7 @@ export function ClosedReasonSheet({
   const stage = asksStage ? picked : (stages[0]?.key ?? null);
   return (
     <Sheet
+      track="move-sheet: pick stage"
       scrolls={false}
       edge="flush"
       open={asking !== null}

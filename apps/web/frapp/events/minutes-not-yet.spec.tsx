@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
@@ -103,13 +109,21 @@ describe("a meeting with no posted minutes", () => {
   it("holds the row's place while it loads", () => {
     show({ status: "loading" });
     expect(
-      screen.getByLabelText(MINUTES_NOT_YET_COPY.loading).getAttribute("aria-busy"),
+      screen
+        .getByLabelText(MINUTES_NOT_YET_COPY.loading)
+        .getAttribute("aria-busy"),
     ).toBe("true");
   });
 
   it("lets a member ask, then reads Asked", async () => {
     const ask = vi.fn(async () => ({ pinged: true }));
-    show({ status: "ask", meetingId: "m1", requested: false, asking: false, ask });
+    show({
+      status: "ask",
+      meetingId: "m1",
+      requested: false,
+      asking: false,
+      ask,
+    });
     expect(screen.getByText("Minutes")).toBeTruthy();
     expect(screen.getByText("Draft")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Ask for them" }));
@@ -183,8 +197,12 @@ describe("a meeting with no posted minutes", () => {
 
   it("shows one status row while the minutes are drafted (#8045)", () => {
     show({ status: "drafting", meetingId: "m1" });
-    expect(screen.getByText(MEETING_RECORDER_COPY.status.drafting)).toBeTruthy();
-    expect(screen.getByText(MEETING_RECORDER_COPY.status.draftingNote)).toBeTruthy();
+    expect(
+      screen.getByText(MEETING_RECORDER_COPY.status.drafting),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(MEETING_RECORDER_COPY.status.draftingNote),
+    ).toBeTruthy();
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
   });
 });
@@ -211,11 +229,15 @@ describe("the start card", () => {
     expect(
       screen.queryByPlaceholderText(MINUTES_NOT_YET_COPY.notesPlaceholder),
     ).toBeNull();
-    expect(screen.queryByRole("button", { name: "Draft the minutes" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Draft the minutes" }),
+    ).toBeNull();
     fireEvent.click(
       screen.getByRole("button", { name: MINUTES_NOT_YET_COPY.takeNotes }),
     );
-    const box = screen.getByPlaceholderText(MINUTES_NOT_YET_COPY.notesPlaceholder);
+    const box = screen.getByPlaceholderText(
+      MINUTES_NOT_YET_COPY.notesPlaceholder,
+    );
     expect(document.activeElement).toBe(box);
   });
 
@@ -257,7 +279,9 @@ describe("the start card", () => {
     const typing = card({ saveStatus: "saved" });
     state.card = typing;
     showOpened(start);
-    const box = screen.getByPlaceholderText(MINUTES_NOT_YET_COPY.notesPlaceholder);
+    const box = screen.getByPlaceholderText(
+      MINUTES_NOT_YET_COPY.notesPlaceholder,
+    );
     await userEvent.type(box, "F");
     expect(typing.change).toHaveBeenCalledWith("F");
     expect(screen.getByText("Saved")).toBeTruthy();
@@ -267,7 +291,9 @@ describe("the start card", () => {
     const byHand = card();
     state.card = byHand;
     showOpened(start);
-    await userEvent.click(screen.getByRole("button", { name: "Own notes only" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Own notes only" }),
+    );
     expect(byHand.byHand).toHaveBeenCalled();
     expect(state.pushHref).toHaveBeenCalledWith("/events?minutes=m9");
   });
@@ -278,16 +304,21 @@ describe("the start card", () => {
     expect(
       screen.getByRole("button", { name: "Upload a meeting transcript" }),
     ).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Upload a recording" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Upload a recording" }),
+    ).toBeNull();
     expect(screen.getByText("You and Tess Vaughn")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Add a note-taker" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Add a note-taker" }),
+    ).toBeTruthy();
   });
 
   it("hands a picked transcript's words to the card, cleaned of its timings (#8045)", async () => {
     const taking = card();
     state.card = taking;
     showOpened(start);
-    const vtt = "WEBVTT\n\n1\n00:00:01.000 --> 00:00:03.000\n<v Tess>Call to order\n";
+    const vtt =
+      "WEBVTT\n\n1\n00:00:01.000 --> 00:00:03.000\n<v Tess>Call to order\n";
     fireEvent.change(screen.getByTestId("transcript-file"), {
       target: { files: [new File([vtt], "call.vtt", { type: "text/vtt" })] },
     });
@@ -302,7 +333,10 @@ describe("the start card", () => {
     const { unmount } = showOpened(start);
     expect(screen.getByText(/Drafting minutes/)).toBeTruthy();
     unmount();
-    state.recording = { status: "failed", failure_message: "The audio couldn't be read." };
+    state.recording = {
+      status: "failed",
+      failure_message: "The audio couldn't be read.",
+    };
     showOpened(start);
     expect(screen.getByText("The audio couldn't be read.")).toBeTruthy();
   });
@@ -315,9 +349,11 @@ describe("the start card", () => {
       target: { files: [new File(["x"], "minutes.docx")] },
     });
     await waitFor(() =>
-      expect(state.toast).toHaveBeenCalledWith({
-        line: MEETING_TRANSCRIPT_COPY.wrongType,
-      }),
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: MEETING_TRANSCRIPT_COPY.wrongType,
+        }),
+      ),
     );
     expect(taking.addTranscript).not.toHaveBeenCalled();
   });
@@ -326,7 +362,9 @@ describe("the start card", () => {
     const adding = card();
     state.card = adding;
     showOpened(start);
-    await userEvent.click(screen.getByRole("button", { name: "Add a note-taker" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add a note-taker" }),
+    );
     // The viewer is never offered.
     expect(screen.queryByRole("option", { name: "Elias Brandt" })).toBeNull();
     await userEvent.click(screen.getByRole("option", { name: "Tess Vaughn" }));
@@ -334,12 +372,20 @@ describe("the start card", () => {
   });
 
   it("says what went wrong, and keeps the notes", () => {
-    state.card = card({ notes: "Formal moves", problem: "Couldn't start the minutes" });
+    state.card = card({
+      notes: "Formal moves",
+      problem: "Couldn't start the minutes",
+    });
     showOpened(start);
-    expect(screen.getByRole("alert").textContent).toBe("Couldn't start the minutes");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Couldn't start the minutes",
+    );
     expect(
-      (screen.getByPlaceholderText(MINUTES_NOT_YET_COPY.notesPlaceholder) as HTMLTextAreaElement)
-        .value,
+      (
+        screen.getByPlaceholderText(
+          MINUTES_NOT_YET_COPY.notesPlaceholder,
+        ) as HTMLTextAreaElement
+      ).value,
     ).toBe("Formal moves");
   });
 
@@ -351,7 +397,9 @@ describe("the start card", () => {
       authorName: "Elias Brandt",
     });
     expect(screen.getByText("Notes for Elias Brandt's minutes")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Draft the minutes" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Draft the minutes" }),
+    ).toBeNull();
     expect(
       screen.queryByRole("button", { name: "Upload a meeting transcript" }),
     ).toBeNull();

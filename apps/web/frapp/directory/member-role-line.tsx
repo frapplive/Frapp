@@ -44,6 +44,7 @@ export function MemberRoleLine({
       ))}
       {cut.toggle ? (
         <LinkButton
+          track="member-role-line: more roles"
           size="meta"
           aria-expanded={!cut.toggle.expands}
           onClick={() => onToggle(cut.toggle!.expands)}

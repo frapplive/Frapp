@@ -162,7 +162,7 @@ function Thread({
   const { reactionError, clearReactionError } = writes;
   useEffect(() => {
     if (!reactionError) return;
-    toast({ line: reactionError });
+    toast({ line: reactionError, track: "thread-screen: reaction error" });
     clearReactionError();
   }, [reactionError, clearReactionError]);
 
@@ -171,7 +171,7 @@ function Thread({
   const { actionError, clearActionError } = writes;
   useEffect(() => {
     if (!actionError) return;
-    toast({ line: actionError });
+    toast({ line: actionError, track: "thread-screen: action error" });
     clearActionError();
   }, [actionError, clearActionError]);
 
@@ -201,7 +201,11 @@ function Thread({
 
   // A reply that didn't send stays as a row with Retry; the toast says why.
   const notSent = useCallback((error: string | null) => {
-    if (error) toast({ line: `${SIDE_PANE_WORDS.replyNotSent} ${error}` });
+    if (error)
+      toast({
+        line: `${SIDE_PANE_WORDS.replyNotSent} ${error}`,
+        track: "thread-screen: reply not sent",
+      });
   }, []);
 
   const people = useRowPeople({

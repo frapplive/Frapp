@@ -404,9 +404,11 @@ describe("a meeting with no minutes yet, on the phone", () => {
     );
     state.picked = { ok: false, problem: MEETING_TRANSCRIPT_COPY.wrongType };
     await press(MINUTES_NOT_YET_COPY.uploadTranscript);
-    expect(state.toast).toHaveBeenCalledWith({
-      line: MEETING_TRANSCRIPT_COPY.wrongType,
-    });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: MEETING_TRANSCRIPT_COPY.wrongType,
+      }),
+    );
     expect(state.card.addTranscript).toHaveBeenCalledTimes(1);
   });
 

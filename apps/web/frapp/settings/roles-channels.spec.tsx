@@ -187,9 +187,11 @@ describe("a role's Channels", () => {
       id: "c-exec",
       body: { who_can_see: ["tier:t-exec", "role:r-rec"] },
     });
-    expect(toast).toHaveBeenCalledWith({
-      line: "Recruitment Chair can see #exec",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Recruitment Chair can see #exec",
+      }),
+    );
   });
 
   it("takes the role off a channel's list from a fresh read", async () => {

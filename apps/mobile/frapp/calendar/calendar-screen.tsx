@@ -85,6 +85,7 @@ function CalendarFilterSheet({ data }: { data: CalendarData }) {
         <View style={[styles.group, styles.ruled]}>
           {types.map((type) => (
             <Checkbox
+              track="calendar-screen: type name"
               key={type.id}
               checked={!picks.hiddenTypes.has(type.id)}
               onCheckedChange={(on) => toggleType(type.id, on)}

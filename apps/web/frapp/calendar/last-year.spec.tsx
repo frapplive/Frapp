@@ -82,9 +82,10 @@ const eventRow = {
 describe("This time last year on the web (#7811)", () => {
   it("opens Add to calendar from the row, for who may create events", async () => {
     render(<LastYearRowView row={eventRow} />);
-    expect(
-      screen.getByRole("link", { name: "Winter Formal" }),
-    ).toHaveAttribute("href", "/events?new=1&suggestion=ly-event");
+    expect(screen.getByRole("link", { name: "Winter Formal" })).toHaveAttribute(
+      "href",
+      "/events?new=1&suggestion=ly-event",
+    );
     await userEvent.click(
       screen.getByRole("button", { name: "More for Winter Formal" }),
     );
@@ -113,7 +114,9 @@ describe("This time last year on the web (#7811)", () => {
     const { rerender } = render(
       <LastYearEventPlace suggestionId="ly-event" onLeave={onLeave} />,
     );
-    expect(screen.getByRole("status", { name: "Loading last year’s suggestion" })).toBeTruthy();
+    expect(
+      screen.getByRole("status", { name: "Loading last year’s suggestion" }),
+    ).toBeTruthy();
     state.form = {
       status: "ready",
       template: { draft: { name: "Winter Formal 2026" } },
@@ -138,7 +141,7 @@ describe("This time last year on the web (#7811)", () => {
     };
     render(<LastYearEventPlace suggestionId="ly-event" onLeave={onLeave} />);
     expect(state.toasts).toEqual([
-      { line: "That suggestion was already decided." },
+      expect.objectContaining({ line: "That suggestion was already decided." }),
     ]);
     expect(onLeave).toHaveBeenCalledWith(null);
   });

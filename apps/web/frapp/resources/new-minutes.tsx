@@ -42,7 +42,7 @@ export function NewMinutesPane({ onBack }: { onBack: () => void }) {
   const actions = useNewMinutesActions(choices, {
     onStarted: (id) => router.replace(minutesEditorWebHref(id)),
     onOpen: (opening) => router.replace(minutesOpeningWebHref(opening)),
-    onFailed: (line) => toast({ line }),
+    onFailed: (line) => toast({ line, track: "new-minutes: line" }),
   });
 
   let body;
@@ -78,7 +78,11 @@ export function NewMinutesPane({ onBack }: { onBack: () => void }) {
             ) : undefined
           }
         />
-        <RadioGroup label={WORDS.pick} value={choices.picked} onChange={actions.pick}>
+        <RadioGroup
+          label={WORDS.pick}
+          value={choices.picked}
+          onChange={actions.pick}
+        >
           {shown.map((row) => (
             <RadioRow
               key={row.eventId}

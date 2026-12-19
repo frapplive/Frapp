@@ -44,7 +44,7 @@ export function EventExcuses({
   const { busy, pending, decide } = useEventExcuseDecisions(
     useDecideEventExcuse(),
     eventId,
-    (line) => toast({ line }),
+    (line) => toast({ line, track: "event-excuses: line" }),
   );
   const { avatarFor, avatarTintFor } = useMemberDisplayNames();
 
@@ -120,7 +120,7 @@ export function MyExcuse({
   onAsk: () => void;
 }) {
   const withdraw = withdrawMyExcuse(useWithdrawEventExcuse(), eventId, (line) =>
-    toast({ line }),
+    toast({ line, track: "event-excuses: line" }),
   );
   if (mine.kind === "none") return null;
   if (mine.kind === "offer") {
@@ -207,6 +207,7 @@ export function AskExcuseDialog({
 
   return (
     <Dialog
+      track="event-excuses: ask title"
       open={open}
       onOpenChange={(next) => {
         if (!next && write.isPending) return;
@@ -228,6 +229,7 @@ export function AskExcuseDialog({
             {CONTROL_WORDS.cancel}
           </Button>
           <Button
+            track="event-excuses: submit label"
             type="submit"
             form="event-ask-excuse"
             variant="main"

@@ -105,6 +105,7 @@ export function useTierView(
     menu.push("separator", {
       kind: "delete",
       label: ROLES_PAGE_WORDS.deleteTier(words.singular),
+      track: "use-tier-view: delete tier",
       danger: true,
       detail:
         tierRoles.length > 0 ? ROLES_PAGE_WORDS.deleteTierHasRoles : undefined,

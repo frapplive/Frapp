@@ -32,7 +32,7 @@ const REPORTS_MODULE = MODULE_SETTINGS.find(
 );
 
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "reports-screen: line" });
 }
 
 /**

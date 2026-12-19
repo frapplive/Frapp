@@ -29,8 +29,12 @@ import { toast, toastLine } from "../ui/toast";
 
 /** Resources' toasts on the phone, for the shared dialogs and menu. */
 export const RESOURCE_TOASTS: ResourceToasts = {
-  say: (line) => toast({ line }),
-  sayFailed: (title, reason) => toast({ line: toastLine(title, reason) }),
+  say: (line) => toast({ line, track: "resource-dialogs: line" }),
+  sayFailed: (title, reason) =>
+    toast({
+      line: toastLine(title, reason),
+      track: "resource-dialogs: toast line",
+    }),
 };
 
 /** Rename (R4Menus): web's `resources/resource-dialogs.tsx`, one field. */
@@ -68,6 +72,7 @@ function RenameForm({
 
   return (
     <Dialog
+      track="resource-dialogs: rename resource title"
       open
       title={renameResourceTitle(target)}
       onClose={onClose}
@@ -127,6 +132,7 @@ export function DeleteResourceDialog({
 
   return (
     <Dialog
+      track="resource-dialogs: words title"
       open={target !== null}
       title={words.title}
       line={words.line}
@@ -198,6 +204,7 @@ function NewFolderForm({
 
   return (
     <Dialog
+      track="resource-dialogs: new folder title"
       open
       title={newFolderTitle(target)}
       onClose={onClose}

@@ -3,6 +3,7 @@ import { AccessibilityInfo, Platform, StyleSheet, Text } from "react-native";
 import { usePathname } from "expo-router";
 import Animated, { FadeInUp, FadeOutUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { CONTROL_WORDS, toastSpokenLine } from "@repo/validation";
 import { color, lifted, motion, radius, size, space, text } from "../theme";
 import { IconButton } from "./button";
@@ -41,8 +42,14 @@ import { LinkButton } from "./section-header";
 export type ToastMessage = {
   /** What happened, in a few words. */
   line: string;
+  /**
+   * The name it is recorded under when it shows (#8313), when the line is
+   * built at runtime (a member's name, a reason). Fixed wording needs none:
+   * the line is the name (`press-name.ts`).
+   */
+  track?: string;
   /** The one action it offers, and what pressing it does. */
-  action?: { label: string; onAction: () => void };
+  action?: { label: string; track?: string; onAction: () => void };
   /**
    * Stays until dismissed: a post that went but couldn't be confirmed, said
    * until read, so nobody makes it twice (web's `lasting`).
@@ -79,6 +86,10 @@ export function toastLine(title: string, reason: string): string {
  * down that one toast once what it offers is gone (`dismissToast`).
  */
 export function toast(message: ToastMessage): number {
+  captureUiEvent("toast-shown", {
+    toast: message.track ?? message.line,
+    tone: message.action ? "action" : "plain",
+  });
   const id = nextId++;
   publish({ ...message, id });
   return id;
@@ -183,6 +194,7 @@ export function Toaster() {
         {shown.action ? (
           <LinkButton
             label={shown.action.label}
+            track={shown.action.track}
             onPress={() => {
               const { onAction } = shown.action!;
               publish(null);

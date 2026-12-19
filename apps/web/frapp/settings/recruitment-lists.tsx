@@ -50,7 +50,7 @@ import { ReadOnlyLine } from "./chapter-profile-field";
  * `apps/mobile/frapp/settings/recruitment-lists.tsx`.
  */
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "recruitment-lists: line" });
 }
 
 /** A section's footnote, under its group. */
@@ -102,6 +102,7 @@ export function StagesView() {
             trailing: manage ? (
               <span className="fr:inline-flex fr:items-center fr:gap-2">
                 <IconButton
+                  track="recruitment-lists: rename stage label"
                   size="small"
                   label={renameStageLabel(draft.label)}
                   onClick={() => setRenaming(draft)}
@@ -109,6 +110,7 @@ export function StagesView() {
                   <S.edit aria-hidden="true" />
                 </IconButton>
                 <Switch
+                  track="recruitment-lists: show"
                   label={WORDS.stages.show(draft.label)}
                   checked={!draft.hidden}
                   onCheckedChange={(shown) =>
@@ -207,6 +209,7 @@ export function TagsView() {
       {manage && tags.full ? <Footnote>{WORDS.tagsFull}</Footnote> : null}
       <NameDialog {...nameEditor} />
       <Dialog
+        track="recruitment-lists: delete title"
         open={deleting !== null}
         onOpenChange={(open) => (open ? undefined : setDeleting(null))}
         title={deleting ? WORDS.tags.deleteTitle(deleting.label) : ""}
@@ -242,6 +245,7 @@ function NameDialog({
 }: NameEditorProps) {
   return (
     <Dialog
+      track="recruitment-lists: title"
       open={open}
       onOpenChange={(next) => (next ? undefined : onClose())}
       title={title}

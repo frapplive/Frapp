@@ -389,9 +389,11 @@ describe("the phone's Points and hours tools", () => {
       state.proof.mockRejectedValue(new TypeError("Failed to fetch"));
       await draw(<ServiceHistoryScreen />);
       await act(async () => (row("Alex Rivera").props.onOpen as () => void)());
-      expect(toast).toHaveBeenCalledWith({
-        line: "The proof didn't open. Try again in a moment.",
-      });
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "The proof didn't open. Try again in a moment.",
+        }),
+      );
     });
 
     it("says empty and failed", async () => {

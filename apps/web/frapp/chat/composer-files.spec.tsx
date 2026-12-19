@@ -537,13 +537,17 @@ describe("photos waiting in the box", () => {
         ],
       },
     });
-    expect(toast).toHaveBeenCalledWith({ line: COMPOSER_WORDS.wrongType });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: COMPOSER_WORDS.wrongType }),
+    );
     fireEvent.change(fileInput(), {
       target: {
         files: Array.from({ length: 12 }, (_, i) => photo(`p${i}.png`)),
       },
     });
-    expect(toast).toHaveBeenCalledWith({ line: COMPOSER_WORDS.tooMany(10) });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: COMPOSER_WORDS.tooMany(10) }),
+    );
     expect(await screen.findAllByRole("listitem")).toHaveLength(10);
   });
 
@@ -557,9 +561,11 @@ describe("photos waiting in the box", () => {
         ],
       },
     });
-    expect(toast).toHaveBeenCalledWith({
-      line: `${COMPOSER_WORDS.wrongType}. ${COMPOSER_WORDS.tooMany(10)}`,
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: `${COMPOSER_WORDS.wrongType}. ${COMPOSER_WORDS.tooMany(10)}`,
+      }),
+    );
   });
 
   it("keeps the photos waiting when the conversation is opened again", async () => {

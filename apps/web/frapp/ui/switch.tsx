@@ -5,6 +5,7 @@ import { LOCKED_WORDS } from "@repo/validation";
 import { cn } from "./cn";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { LockedValue } from "./locked";
+import { pressAttributes } from "./press-name";
 
 /**
  * A switch: one setting that is on or off, and takes effect the moment it
@@ -45,6 +46,7 @@ export function Switch({
   checked,
   onCheckedChange,
   label,
+  track,
   locked,
   className,
   ...props
@@ -53,6 +55,8 @@ export function Switch({
   onCheckedChange: (checked: boolean) => void;
   /** What it turns on, for a screen reader: the words of its row. */
   label: string;
+  /** Its recorded name when its words are built at runtime (`press-name.ts`). */
+  track?: string;
   /** The viewer can't change it: why, or `true` for the plain reason. */
   locked?: string | boolean | null;
 }) {
@@ -69,6 +73,7 @@ export function Switch({
   const state = checked ? "on" : "off";
   return (
     <button
+      {...pressAttributes(track ?? label)}
       type="button"
       role="switch"
       aria-checked={checked}

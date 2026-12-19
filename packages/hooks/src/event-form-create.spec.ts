@@ -47,9 +47,11 @@ describe("createEventFromForm (#7590)", () => {
     expect(outcome).toEqual({ problem: null, eventId: "e7" });
     expect(track.lost).not.toHaveBeenCalled();
     expect(track.failed).not.toHaveBeenCalled();
-    expect(toast).toHaveBeenCalledWith({
-      line: EVENT_FORM_LABELS.created("Exec retreat"),
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: EVENT_FORM_LABELS.created("Exec retreat"),
+      }),
+    );
   });
 
   it("keeps the durable row and says so when the event's card didn't post", async () => {
@@ -64,9 +66,11 @@ describe("createEventFromForm (#7590)", () => {
     expect(track.lost).toHaveBeenCalledTimes(1);
     expect(track.failed).not.toHaveBeenCalled();
     expect(outcome).toEqual({ problem: null, eventId: "e7" });
-    expect(toast).toHaveBeenCalledWith({
-      line: eventCardOutcomeCopy("Exec retreat", { cardLost: true }),
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: eventCardOutcomeCopy("Exec retreat", { cardLost: true }),
+      }),
+    );
   });
 
   it("takes the placeholder back when the answer was lost, and says to check the calendar", async () => {
@@ -117,8 +121,10 @@ describe("createEventFromForm (#7590)", () => {
       toast,
     });
     expect(create).toHaveBeenCalledWith(body);
-    expect(toast).toHaveBeenCalledWith({
-      line: EVENT_FORM_LABELS.created("Exec retreat"),
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: EVENT_FORM_LABELS.created("Exec retreat"),
+      }),
+    );
   });
 });

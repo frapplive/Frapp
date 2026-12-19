@@ -45,7 +45,7 @@ export function MeetingsScreen({
 const MEETINGS_TITLE = featurePage("meetings").title;
 
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "meetings-screen: line" });
 }
 
 function SectionsRow() {
@@ -98,6 +98,7 @@ export function MeetingSectionsScreen() {
                   </Text>
                 ) : (
                   <Switch
+                    track="meetings-screen: row label"
                     label={row.label}
                     checked={row.on}
                     disabled={sections.pending || isOffline}

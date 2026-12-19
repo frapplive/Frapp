@@ -52,7 +52,7 @@ import { SavedField, savedOrSaid } from "./saved-field";
  */
 
 function say(line: string) {
-  toast({ line });
+  toast({ line, track: "chapter-profile-look: line" });
 }
 
 /** Says a change can't be made offline, and is true when it can't. */
@@ -134,7 +134,10 @@ function LogoRow({
     });
     setBusy(false);
     if (result.status === "refused") {
-      toast({ line: `${WORDS.logoFailed}. ${result.reason}` });
+      toast({
+        line: `${WORDS.logoFailed}. ${result.reason}`,
+        track: "chapter-profile-look: logo failed",
+      });
     }
   };
 
@@ -335,7 +338,11 @@ export function BackgroundScreen({
         }),
     });
     setPicking(null);
-    if (result.status === "refused") toast({ line: result.reason });
+    if (result.status === "refused")
+      toast({
+        line: result.reason,
+        track: "chapter-profile-look: result reason",
+      });
   };
 
   return (
@@ -369,6 +376,7 @@ export function BackgroundScreen({
           meta={season.meta}
           trailing={
             <Switch
+              track="chapter-profile-look: season label"
               label={season.label}
               checked={season.checked}
               disabled={season.disabled}
