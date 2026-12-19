@@ -114,12 +114,25 @@ const LEFT_OUT: ReadonlySet<string> = new Set([
   "account_meters",
   // Two weeks of those readings for the Usage chart (meter.ts): the chart starts again from the next reading.
   "account_meter_readings",
-  // Stitch pull requests' paths and lanes (github-pulls.ts), and who may write to the repository (stitch.ts): read from GitHub again.
-  "stitch_pulls",
-  "repo_writers",
   // The console's own count of its database egress (db-egress.ts, #7776): a restored console counts again from its first minute.
   "db_egress_days",
 ]);
+/**
+ * What a migration since dropped on purpose, so an older copy that still holds it restores into a newer release: those
+ * tables, and those rows, are left out. Any other table a copy names that this release lacks is still refused, since a
+ * newer copy restored into an older release would lose it.
+ */
+const DROPPED_TABLES: ReadonlySet<string> = new Set([
+  // 0059 (#8328): the Stitch track's tables.
+  "stitch_pulls",
+  "stitch_reviews",
+  "repo_writers",
+]);
+const DROPPED_ROWS: Readonly<Record<string, (row: Record<string, unknown>) => boolean>> = {
+  // 0059 (#8328): the Stitch review starts, and their rows in line.
+  agent_starts: (row) => row.kind === "review",
+  agent_queue: (row) => row.kind === "review",
+};
 const FORMAT = 1;
 /** The most the backed-up tables may take on disk (rows, indexes and all) for a copy to be built in memory. */
 const MAX_TABLE_BYTES = 100 * 1024 * 1024;
@@ -188,7 +201,7 @@ export async function restoreDatabase(db: Db, body: Buffer): Promise<{ tables: n
   if (header.format !== FORMAT || header.schema !== SCHEMA || !Array.isArray(header.tables)) {
     throw new Error("This is not a console backup this version can read.");
   }
-  const named = header.tables as string[];
+  const named = (header.tables as string[]).filter((table) => !DROPPED_TABLES.has(table));
   return db.transaction(async (tx) => {
     const present = new Set(await tablesBackedUp(tx));
     for (const table of named) {
@@ -209,6 +222,7 @@ export async function restoreDatabase(db: Db, body: Buffer): Promise<{ tables: n
     let count = 0;
     for (const line of rest) {
       const { table, row } = JSON.parse(line) as { table: string; row: Record<string, unknown> | null };
+      if (DROPPED_TABLES.has(table) || (row && DROPPED_ROWS[table]?.(row))) continue;
       if (!named.includes(table)) throw new Error(`The backup has a row for ${table}, which its own header does not list.`);
       // Only the columns the copy has are named, so a column a later
       // migration added takes its default instead of a null, and one it

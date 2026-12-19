@@ -8,7 +8,7 @@
 
 ## What gates a push
 
-Pull requests opened by Google's Stitch (`google-labs-stitch[bot]`) never pass through this gate. They are reviewed by lane, from the console's Work page: see [`stitch-review.md`](stitch-review.md).
+Pull requests opened by Google's Stitch (`google-labs-stitch[bot]`) never pass through this gate. They are reviewed by a thread in Paul's Stitch review project in Claude: see [`stitch.md`](stitch.md).
 
 Review is a **repository-managed Git `pre-push` gate**, not a CI job or an agent-provider hook.
 [`.githooks/pre-push`](../../.githooks/pre-push) is enabled by the root `prepare` script through
