@@ -134,6 +134,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Backwork's Clean up list now shows named courses, so you can rename a course or delete its name.",
       "The desktop app keeps its notification count and alerts current while it's closed to the tray or Dock.",
     ],
+    phone: [
+      "Sheets and menus now lift off the screen, and every sheet closes with a round X.",
+    ],
   },
   {
     date: "2026-12-17",
