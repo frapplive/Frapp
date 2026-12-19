@@ -67,7 +67,7 @@ import { LockMark, LockedValue, ViewOnly } from "../ui/locked";
 import { MenuSheet } from "../ui/menu";
 import { Picker, PickerPill } from "../ui/picker";
 import { useAccent } from "../ui/provider";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
@@ -78,7 +78,6 @@ import { toast } from "../ui/toast";
 import {
   ColorDot,
   ConfirmDelete,
-  Footnote,
   PermissionSwitches,
   RowValue,
   ScreenFallback,
@@ -143,7 +142,9 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
       }
     >
       <View style={rolesStyles.groups}>
-        {everyone ? <Footnote>{ROLES_PAGE_WORDS.everyoneLine}</Footnote> : null}
+        {everyone ? (
+          <GroupNote>{ROLES_PAGE_WORDS.everyoneLine}</GroupNote>
+        ) : null}
         {lockedReason ? <ReadOnlyLine why={lockedReason} /> : null}
         <SavedField
           label={ROLES_PAGE_WORDS.name}

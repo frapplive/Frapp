@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import {
   CHAPTER_PROFILE_WORDS as WORDS,
   type ChapterProfileSettings,
 } from "@repo/hooks";
-import { color, space, text } from "../theme";
+import { color, space } from "../theme";
 import { ViewOnly } from "../ui/locked";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -69,11 +69,6 @@ export function ReadOnlyLine({ why = WORDS.readOnly }: { why?: string }) {
   );
 }
 
-/** A line under a group, muted. */
-export function Footnote({ children }: { children: string }) {
-  return <Text style={styles.footnote}>{children}</Text>;
-}
-
 /**
  * Pick one of a few, saved the moment it is picked: a radio group for who
  * may change it, the same rows with the current one checked for who may
@@ -135,11 +130,6 @@ const styles = StyleSheet.create({
   viewOnly: {
     flexDirection: "row",
     justifyContent: "flex-end",
-    paddingHorizontal: space[1],
-  },
-  footnote: {
-    ...text("meta"),
-    color: color.textMuted,
     paddingHorizontal: space[1],
   },
 });

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { featurePage } from "@repo/hooks/settings-feature-page";
 import {
   stageListEdits,
@@ -26,12 +26,12 @@ import {
   type RushStageCategory,
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
-import { color, space, text } from "../theme";
+import { space } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
@@ -40,7 +40,6 @@ import { EmptyLine, ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
-import { Footnote } from "./feature-page-screen";
 
 /**
  * Settings › Chapter › Recruitment's Stages and Tags on the phone (3F9,
@@ -121,14 +120,14 @@ export function StagesScreen() {
     body = (
       <View style={styles.stack}>
         {stages.access.manage ? null : <ReadOnlyLine why={WORDS.cantChange} />}
-        <Footnote>
+        <GroupNote>
           {stages.access.manage ? WORDS.stages.editHint : WORDS.stages.hint}
-        </Footnote>
+        </GroupNote>
         {RUSH_STAGE_CATEGORIES.map(category)}
         {stages.problem ? (
-          <Text accessibilityRole="alert" style={styles.problem}>
+          <GroupNote tone="bad" alert>
             {stages.problem}
-          </Text>
+          </GroupNote>
         ) : null}
       </View>
     );
@@ -169,7 +168,7 @@ export function TagsScreen() {
     body = (
       <View style={styles.stack}>
         {manage ? null : <ReadOnlyLine why={WORDS.cantChange} />}
-        <Footnote>{WORDS.tags.hint}</Footnote>
+        <GroupNote>{WORDS.tags.hint}</GroupNote>
         {tags.tags.length === 0 && !manage ? (
           <EmptyLine line={WORDS.tags.none} />
         ) : (
@@ -206,7 +205,7 @@ export function TagsScreen() {
             ) : null}
           </Group>
         )}
-        {manage && tags.full ? <Footnote>{WORDS.tagsFull}</Footnote> : null}
+        {manage && tags.full ? <GroupNote>{WORDS.tagsFull}</GroupNote> : null}
       </View>
     );
   }
@@ -300,9 +299,4 @@ function NameForm({
 const styles = StyleSheet.create({
   stack: { gap: space[4] },
   stageTools: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  problem: {
-    ...text("meta"),
-    color: color.bad,
-    paddingHorizontal: space[1],
-  },
 });

@@ -19,12 +19,12 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { directoryOrderPath } from "../directory/order-path";
 import { useShellNav } from "../shell/use-shell-nav";
 import { Header } from "../ui/header";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
-import { Footnote, membersStyles as styles, opens } from "./members-parts";
+import { membersStyles as styles, opens } from "./members-parts";
 
 /** The row that says where the order and the class tools went (#6529). */
 export const ORDER_MOVED_LINE = "Order and classes are in the Directory";
@@ -120,7 +120,7 @@ function ClassList({
               />
             ))}
           </Group>
-          <Footnote>{CLASS_MENTION_COPY.footnote}</Footnote>
+          <GroupNote>{CLASS_MENTION_COPY.footnote}</GroupNote>
         </View>
       ) : null}
     </View>

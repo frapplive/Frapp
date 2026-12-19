@@ -62,18 +62,14 @@ import { Button } from "../ui/button";
 import { Header } from "../ui/header";
 import { MenuSheet } from "../ui/menu";
 import { LockedValue, ViewOnly } from "../ui/locked";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { Choice } from "../ui/segments";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
-import {
-  FeaturePageScreen,
-  Footnote,
-  type FeatureTabParts,
-} from "./feature-page-screen";
+import { FeaturePageScreen, type FeatureTabParts } from "./feature-page-screen";
 import { appAlert } from "@/lib/ask";
 
 /**
@@ -474,7 +470,7 @@ function BirthdayPosts() {
           />
         </Group>
       )}
-      <Footnote>{line}</Footnote>
+      <GroupNote>{line}</GroupNote>
       <MenuSheet
         open={picking}
         onClose={() => setPicking(false)}
