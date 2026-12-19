@@ -123,6 +123,22 @@ export function releaseNoteLineCount(note: ReleaseNote): number {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-12-19",
+    title: "New in this update",
+    changes: [
+      "Attach a chat, an event or a task to a question for Frapp Intelligence with the plus in its field.",
+    ],
+    web: [
+      "Chat videos play again: press one to open it full screen, where it plays with its controls.",
+    ],
+    phone: [
+      "Chat photos: drag one down to close it, pinch or double-tap to zoom, and share or reply from under it.",
+      "On the phone, pull down on any tab or list to load it again.",
+      "On iPhone, what you type sits in the middle of every text box, not a little low.",
+      "Ask Frapp Intelligence out loud: tap the mic beside Send, and Frapp tidies what you said.",
+    ],
+  },
+  {
     date: "2026-12-18",
     title: "New in this update",
     changes: [
