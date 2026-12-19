@@ -88,6 +88,7 @@ function Field({ tall, start = "" }: { tall: boolean; start?: string }) {
         unmet={null}
         tall={tall}
         attach={NO_ATTACHMENTS}
+        attachKinds={[]}
       />
     </FrappUi>
   );

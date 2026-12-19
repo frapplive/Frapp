@@ -1,16 +1,19 @@
 import { useMemo, useState } from "react";
 import { formatEventRelativeWhen } from "@repo/formatting";
 import {
+  ASK_ATTACHED_KINDS,
   ASK_ATTACHED_MAX,
   isDirectChannel,
+  isModuleEnabled,
   type AskAttachedKind,
   type AskAttachedShown,
 } from "@repo/validation";
 import { asRows } from "./chapter-channels";
 import { taskDueLine } from "./task-card";
+import { useCurrentChapter } from "./use-chapters";
 import { useChannels } from "./use-chat";
-import { useEvents } from "./use-events";
-import { useTasks } from "./use-tasks";
+import { useEvent, useEvents } from "./use-events";
+import { useTask, useTasks } from "./use-tasks";
 
 /**
  * What Ask's field carries with a question (Paul, 2026-12-19: "attach chats
@@ -71,9 +74,69 @@ export function useAskAttachments(opened: AskAttachedShown | null) {
 
 type AskAttached = Pick<AskAttachedShown, "kind" | "id">;
 
+/**
+ * The record Ask was opened on (#7997): the page beside web's panel, or the
+ * screen whose ⋯ opened the phone's, named once it is read as the member,
+ * as the field's first chip. Each app works out which record is open; this
+ * names it, the same way in both. A direct conversation has none: its
+ * stored name is its members' ids, and the server reads none for one.
+ */
+export function useAskOpenedRecord(
+  opened: AskAttached | null,
+): AskAttachedShown | null {
+  const eventId = opened?.kind === "event" ? opened.id : "";
+  const taskId = opened?.kind === "task" ? opened.id : "";
+  const channelId = opened?.kind === "channel" ? opened.id : "";
+  const event = useEvent(eventId);
+  const task = useTask(taskId);
+  const channels = useChannels({ enabled: !!channelId });
+  if (eventId) {
+    const name = event.data?.name;
+    return name ? { kind: "event", id: eventId, name } : null;
+  }
+  if (taskId) {
+    // The task read's schema is loose here, as elsewhere (`chat/task-card`).
+    const title = (task.data as { title?: string } | undefined)?.title;
+    return title ? { kind: "task", id: taskId, name: title } : null;
+  }
+  if (channelId) {
+    const channel = asRows<ChannelRow>(channels.data).find(
+      (each) => each.id === channelId,
+    );
+    // The chip draws the channel's symbol, so the name goes without its #.
+    return channel && !isDirectChannel(channel)
+      ? { kind: "channel", id: channelId, name: channel.name }
+      : null;
+  }
+  return null;
+}
+
 /** One record's key among the chips. */
 export function attachedKey(record: AskAttached): string {
   return `${record.kind}:${record.id}`;
+}
+
+/** The chapter module each kind lives in; a chat is always there. */
+const ATTACH_MODULE: Record<AskAttachedKind, string | null> = {
+  channel: null,
+  event: "events",
+  task: "tasks",
+};
+
+/**
+ * What the + offers: Chat, and Event and Task while the chapter has those
+ * parts of the app on (the server reads none of a part that is off).
+ */
+export function useAskAttachKinds(): readonly AskAttachedKind[] {
+  const modules = useCurrentChapter().data?.enabled_modules;
+  return useMemo(
+    () =>
+      ASK_ATTACHED_KINDS.filter((kind) => {
+        const key = ATTACH_MODULE[kind];
+        return key === null || isModuleEnabled(modules, key);
+      }),
+    [modules],
+  );
 }
 
 /** A record the + offers, as its picker lists it. */

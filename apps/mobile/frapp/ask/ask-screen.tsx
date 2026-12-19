@@ -22,7 +22,9 @@ import {
   askStarterStore,
   useActStatus,
   useAsk,
+  useAskAttachKinds,
   useAskAttachments,
+  useAskOpenedRecord,
   useAskStarter,
   useAskStatus,
   useAskSuggestions,
@@ -62,7 +64,6 @@ import { AskTurn } from "./ask-answer";
 import { AskOpenersProvider, type AskOpeners } from "./ask-sources";
 import { AskCardFormsProvider } from "./ask-card";
 import { AskField } from "./ask-field";
-import { useAskOpened } from "./ask-from";
 import { AskGreeting, AskStart } from "./ask-start";
 import { useMeetGate } from "./meet-sheet";
 import { NewActions } from "./new-actions";
@@ -245,7 +246,8 @@ function AskConversation({
   // What the page was opened from rides on every question until its chip's
   // X takes it off, as web's panel sends the page beside it; the plus adds
   // more (`useAskAttachments`).
-  const attach = useAskAttachments(useAskOpened(opened));
+  const attach = useAskAttachments(useAskOpenedRecord(opened));
+  const attachKinds = useAskAttachKinds();
 
   const options = (): AskOptions => ({
     // The server keeps nothing from a client that didn't show the line.
@@ -314,6 +316,7 @@ function AskConversation({
         unmet={working ? ASK_COPY.still_answering_word : null}
         tall={starting}
         attach={attach}
+        attachKinds={attachKinds}
       />
     </View>
   );

@@ -62,6 +62,7 @@ export function AskField({
   unmet,
   tall,
   attach,
+  attachKinds,
 }: {
   field: RefObject<TextInput | null>;
   value: string;
@@ -73,6 +74,8 @@ export function AskField({
   tall: boolean;
   /** What goes with the question, and the plus that adds to it. */
   attach: AskAttachments;
+  /** What the plus offers (`useAskAttachKinds`). */
+  attachKinds: readonly AskAttachedKind[];
 }) {
   const [picking, setPicking] = useState<AskAttachedKind | null>(null);
   const { anchor, show: say, node: reason } = useHoverWord();
@@ -132,7 +135,13 @@ export function AskField({
         placeholder={ASK_COPY.placeholder}
         label={ASK_COPY.placeholder}
         maxLength={ASK_QUESTION_MAX_LENGTH}
-        plus={<AskAttachPlus full={attach.full} onChoose={setPicking} />}
+        plus={
+          <AskAttachPlus
+            kinds={attachKinds}
+            full={attach.full}
+            onChoose={setPicking}
+          />
+        }
         top={
           attach.chips.length > 0 ? (
             <AskAttachedChips chips={attach.chips} onRemove={attach.remove} />

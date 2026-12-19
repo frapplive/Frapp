@@ -45,6 +45,7 @@ function build(
     channels?: Array<{ id: string; name: string; description: null }>;
     event?: (id: string) => Promise<unknown>;
     task?: () => Promise<unknown>;
+    follows?: readonly string[];
   } = {},
 ) {
   const scope = {
@@ -54,7 +55,22 @@ function build(
     ),
   };
   const events = { findById: jest.fn(over.event ?? (async () => event())) };
-  const tasks = { findById: jest.fn(over.task ?? (async () => task())) };
+  const tasks = {
+    findById: jest.fn(over.task ?? (async () => task())),
+    // The task page's rule (#5473), with the follow entries `over` gives.
+    mayRead: jest.fn(
+      async (
+        found: { assignee_id: string | null; followed_by?: string | null },
+        _chapter: string,
+        userId: string,
+        isAdmin: boolean,
+      ) =>
+        found.assignee_id === userId ||
+        isAdmin ||
+        (!!found.followed_by &&
+          (over.follows ?? []).includes(found.followed_by)),
+    ),
+  };
   const service = new AskFromService(
     scope as never,
     events as never,
@@ -191,6 +207,15 @@ describe('AskFromService (where the member asked from, #4899)', () => {
       }),
     );
     expect(part.source.text).toContain('It is assigned to someone else.');
+
+    // A follower reads it too, as on the task page (#5473).
+    const follower = build({
+      task: async () => task({ assignee_id: 'user-2', followed_by: 'role:r1' }),
+      follows: ['role:r1'],
+    });
+    await expect(
+      follower.service.read({ task_id: TASK }, context()),
+    ).resolves.toHaveLength(1);
   });
 
   it('reads nothing for a member who cannot open the chapter, or a module that is off', async () => {

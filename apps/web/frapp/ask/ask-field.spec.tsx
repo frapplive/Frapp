@@ -45,6 +45,7 @@ describe("Ask's field", () => {
         unmet={null}
         tall={tall}
         attach={NO_ATTACHMENTS}
+        attachKinds={[]}
       />,
     );
 

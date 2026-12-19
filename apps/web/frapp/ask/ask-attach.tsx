@@ -4,7 +4,6 @@ import { useRef, type ReactElement } from "react";
 import { useAskAttachChoices, type useAskAttachments } from "@repo/hooks";
 import {
   ASK_ATTACH_COPY,
-  ASK_ATTACHED_KINDS,
   type AskAttachedKind,
   type AskAttachedShown,
 } from "@repo/validation";
@@ -80,15 +79,18 @@ export function AskAttachedChips({
  * picker. Once the field holds all one question carries, its rows say so.
  */
 export function AskAttachPlus({
+  kinds,
   full,
   onChoose,
 }: {
+  /** What it offers (`useAskAttachKinds`): no Event or Task with that part off. */
+  kinds: readonly AskAttachedKind[];
   full: boolean;
   /** A row was picked: open that kind's list once the menu has closed. */
   onChoose: (kind: AskAttachedKind) => void;
 }) {
   const chosen = useRef<AskAttachedKind | null>(null);
-  const entries: MenuEntry[] = ASK_ATTACHED_KINDS.map((kind) => {
+  const entries: MenuEntry[] = kinds.map((kind) => {
     const Symbol = ATTACH_SYMBOL[kind];
     return {
       label: ASK_ATTACH_COPY.kind[kind],

@@ -1,12 +1,32 @@
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ASK_ATTACHED_MAX, type AskAttachedShown } from "@repo/validation";
 import {
   channelChoices,
   eventChoices,
   taskChoices,
   useAskAttachments,
+  useAskOpenedRecord,
 } from "./ask-attach";
+
+const reads = vi.hoisted(() => ({
+  channels: [] as { id: string; name: string; type: string }[],
+}));
+vi.mock("./use-chat", () => ({
+  useChannels: () => ({ data: reads.channels }),
+}));
+vi.mock("./use-events", () => ({
+  useEvent: (id: string) => ({
+    data: id ? { id, name: "Work Week Day 1" } : undefined,
+  }),
+  useEvents: () => ({ data: [] }),
+}));
+vi.mock("./use-tasks", () => ({
+  useTask: (id: string) => ({
+    data: id ? { id, title: "Fix the fan" } : undefined,
+  }),
+  useTasks: () => ({ data: [] }),
+}));
 
 // Paul, 2026-12-19: Ask's + attaches chats, events and tasks, one model for
 // web and the phone.
@@ -112,5 +132,36 @@ describe("what the + offers", () => {
       now,
     );
     expect(rows.map((row) => row.id)).toEqual(["soon", "later", "done"]);
+  });
+});
+
+describe("useAskOpenedRecord", () => {
+  const named = (opened: Parameters<typeof useAskOpenedRecord>[0]) =>
+    renderHook(() => useAskOpenedRecord(opened)).result.current;
+
+  it("names an opened event, task or channel, once read", () => {
+    reads.channels = [{ id: "c1", name: "general", type: "PUBLIC" }];
+    expect(named({ kind: "event", id: "e1" })).toEqual({
+      kind: "event",
+      id: "e1",
+      name: "Work Week Day 1",
+    });
+    expect(named({ kind: "task", id: "t1" })).toEqual({
+      kind: "task",
+      id: "t1",
+      name: "Fix the fan",
+    });
+    expect(named({ kind: "channel", id: "c1" })).toEqual(GENERAL);
+    expect(named({ kind: "channel", id: "gone" })).toBeNull();
+    expect(named(null)).toBeNull();
+  });
+
+  it("never names a direct conversation, whose name is its members' ids", () => {
+    reads.channels = [
+      { id: "d1", name: "dm-u1-u2", type: "DM" },
+      { id: "g1", name: "group-dm-1700000000", type: "GROUP_DM" },
+    ];
+    expect(named({ kind: "channel", id: "d1" })).toBeNull();
+    expect(named({ kind: "channel", id: "g1" })).toBeNull();
   });
 });

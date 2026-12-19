@@ -44,6 +44,7 @@ export function AskField({
   unmet,
   tall,
   attach,
+  attachKinds,
 }: {
   field: RefObject<HTMLTextAreaElement | null>;
   value: string;
@@ -55,6 +56,8 @@ export function AskField({
   tall: boolean;
   /** What goes with the question, and the plus that adds to it. */
   attach: AskAttachments;
+  /** What the plus offers (`useAskAttachKinds`). */
+  attachKinds: readonly AskAttachedKind[];
 }) {
   const reasonId = useId();
   const [picking, setPicking] = useState<AskAttachedKind | null>(null);
@@ -104,7 +107,13 @@ export function AskField({
       )}
     />
   );
-  const plus = <AskAttachPlus full={attach.full} onChoose={setPicking} />;
+  const plus = (
+    <AskAttachPlus
+      kinds={attachKinds}
+      full={attach.full}
+      onChoose={setPicking}
+    />
+  );
   const chips = (
     <AskAttachedChips chips={attach.chips} onRemove={attach.remove} />
   );

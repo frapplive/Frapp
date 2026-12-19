@@ -21,6 +21,7 @@ import { CorpusRetrievalService } from '../corpus/corpus-retrieval.service';
 import { EventService } from '../event.service';
 import { MeetingService } from '../meeting.service';
 import { RbacService } from '../rbac.service';
+import { mayReadTask } from '#domain/utils/task-read';
 import { TaskService } from '../task.service';
 import { AGENT_READ_TOOLS, type AgentReadTool } from './agent/agent-tool';
 import type { AskHistoryRead } from './ask-history-reads';
@@ -50,6 +51,8 @@ export interface AskHistoryTurnReads {
 
 /** The live tool whose rule a backwork file is read by. */
 const BACKWORK_TOOL = 'find_backwork';
+/** A task's lookup value when the member reads it as assignee or follower. */
+const READS_TASK = 'reads';
 
 /** A set of ids, or null when it could not be read. */
 type Found = ReadonlyMap<string, string | null> | null;
@@ -201,17 +204,27 @@ export class AskHistoryAccessService {
             .findVisibleByIds(chunk, chapterId, userId)
             .then((rows) => ids(rows.map((row) => row.id))),
       ),
-      // A task is read only from what the member had open, one per turn at
-      // most, so one read each is few. Each answers with its assignee.
+      // A task is read only from what the member had open or attached, a
+      // few per turn at most, so one read each is few. Each answers whether
+      // the member reads it as its assignee or a follower (`mayReadTask`,
+      // #5473); a `tasks:manage` holder is decided below, from `held`.
       this.lookup(
         'tasks',
         idsOf('task', (r) => r.task_id),
         async (chunk) => {
+          let follows: Promise<string[]> | null = null;
           const rows = await Promise.all(
             chunk.map(async (id) => {
               try {
                 const task = await this.tasks.findById(id, chapterId);
-                return [[id, task.assignee_id ?? null] as const];
+                const reads = await mayReadTask(
+                  task,
+                  userId,
+                  false,
+                  () =>
+                    (follows ??= this.tasks.followEntriesOf(chapterId, userId)),
+                );
+                return [[id, reads ? READS_TASK : null] as const];
               } catch (error) {
                 if (error instanceof NotFoundException) return [];
                 throw error;
@@ -279,7 +292,7 @@ export class AskHistoryAccessService {
           if (!moduleOn('tasks')) return false;
           if (tasks === null) return undefined;
           if (!tasks.has(read.task_id)) return false;
-          if (tasks.get(read.task_id) === userId) return true;
+          if (tasks.get(read.task_id) === READS_TASK) return true;
           if (held === null) return undefined;
           return held.has(WILDCARD) || held.has(SystemPermissions.TASKS_MANAGE);
         }

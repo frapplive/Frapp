@@ -259,13 +259,15 @@ export class AskFromService {
   ): Promise<AskFromPart | null> {
     const task = await this.tasks.findById(wanted.id, context.chapterId);
     const held = context.permissions;
-    if (
-      task.assignee_id !== context.userId &&
-      !held.has(WILDCARD) &&
-      !held.has(SystemPermissions.TASKS_MANAGE)
-    ) {
-      return null;
-    }
+    // The one rule for who reads a task (#5473), the task page's: a
+    // follower reads it too, so a followed task the + listed is read.
+    const readable = await this.tasks.mayRead(
+      task,
+      context.chapterId,
+      context.userId,
+      held.has(WILDCARD) || held.has(SystemPermissions.TASKS_MANAGE),
+    );
+    if (!readable) return null;
     const whose =
       task.assignee_id === context.userId
         ? 'It is their own task.'

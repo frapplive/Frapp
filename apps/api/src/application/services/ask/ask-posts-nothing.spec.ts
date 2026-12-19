@@ -227,6 +227,8 @@ const CALLS = new Set([
   'events.findVisibleByIds',
   'meetings.readableAmong',
   'tasks.findById',
+  'tasks.followEntriesOf',
+  'tasks.mayRead',
   'messages.locateMessages',
   'readToolNames.has',
   'toolsByName.get',

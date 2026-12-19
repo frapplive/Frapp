@@ -5,6 +5,7 @@ import type { AskExchange } from "@repo/hooks";
 import type { AskAnswer, AskSuggestion } from "@repo/validation";
 
 const state = vi.hoisted(() => ({
+  attachKinds: ["channel", "event", "task"] as string[],
   choices: [] as {
     kind: "channel" | "event" | "task";
     id: string;
@@ -101,6 +102,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   // The field's chips are the real ones; only the lists the plus offers are set here.
   useAskAttachments: (await importOriginal<typeof import("@repo/hooks")>())
     .useAskAttachments,
+  useAskAttachKinds: () => state.attachKinds,
   useAskAttachChoices: (kind: string | null) => ({
     rows: state.choices.filter((row) => row.kind === kind),
     loading: false,
@@ -211,6 +213,7 @@ const send = () => screen.getByRole("button", { name: "Send" });
 
 describe("New and Frapp Intelligence (3E4)", () => {
   beforeEach(() => {
+    state.attachKinds = ["channel", "event", "task"];
     state.choices = [];
     state.access = "yes";
     state.exchanges = [];
@@ -918,6 +921,17 @@ describe("New and Frapp Intelligence (3E4)", () => {
       const names = screen.getAllByRole("option").map((row) => row.textContent);
       expect(names[0]).toContain("Formal");
       expect(names[1]).toContain("Rush week");
+    });
+
+    it("offers no Event or Task while the chapter has that part off", async () => {
+      state.attachKinds = ["channel"];
+      render(<AskPage />);
+      await userEvent.click(screen.getByRole("button", { name: "Attach" }));
+      expect(
+        await screen.findByRole("menuitem", { name: "Chat" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("menuitem", { name: "Event" })).toBeNull();
+      expect(screen.queryByRole("menuitem", { name: "Task" })).toBeNull();
     });
 
     it("takes a chip off with its X before sending", async () => {

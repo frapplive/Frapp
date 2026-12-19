@@ -246,7 +246,10 @@ function accessWorld() {
     tasks: new Map([
       ['task-mine', 'user-1'],
       ['task-theirs', 'user-2'],
+      ['task-followed', 'user-2'],
     ]),
+    /** The follow entries the owner is in now (#5473). */
+    follows: ['role:treasurer'] as string[],
     backwork: new Set(['bw-1']),
     permissions: new Set([
       'members:view',
@@ -333,8 +336,13 @@ function accessWorld() {
       fail('tasks');
       const assignee = world.tasks.get(id);
       if (!assignee) throw new NotFoundException('Task not found');
-      return { id, assignee_id: assignee };
+      return {
+        id,
+        assignee_id: assignee,
+        followed_by: id === 'task-followed' ? 'role:treasurer' : null,
+      };
     }),
+    followEntriesOf: jest.fn(async () => world.follows),
   };
   const backwork = {
     findByIds: jest.fn(async (ids: string[]) => {
@@ -1388,12 +1396,20 @@ describe('AskHistoryService', () => {
       const gone = await saveAnswer(ME, {
         reads: [{ type: 'task', task_id: 'task-gone' }],
       });
+      const followed = await saveAnswer(ME, {
+        reads: [{ type: 'task', task_id: 'task-followed' }],
+      });
       world.permissions.delete('tasks:manage');
       const removed = async (id: string) =>
         (await service.read(id, ME, NOW, null)).turns[0].removed;
       expect(await removed(mine!.id)).toBe(false);
       expect(await removed(theirs!.id)).toBe(true);
       expect(await removed(gone!.id)).toBe(true);
+      // A task their role follows stays, as the task page shows it (#5473),
+      // until they leave that role.
+      expect(await removed(followed!.id)).toBe(false);
+      world.follows = [];
+      expect(await removed(followed!.id)).toBe(true);
     });
 
     it('takes out an answer naming a channel the owner has since left', async () => {

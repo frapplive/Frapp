@@ -70,6 +70,20 @@ vi.mock("@repo/hooks", async () => ({
   ...(await vi.importActual<typeof import("@repo/hooks/ask-attach")>(
     "@repo/hooks/ask-attach",
   )),
+  useAskAttachKinds: () => ["channel", "event", "task"],
+  // The record a screen's ⋯ opened Ask with (#7997), named by the shared
+  // rule (its own spec in @repo/hooks).
+  useAskOpenedRecord: (opened: { kind: string; id: string } | null) =>
+    opened
+      ? {
+          ...opened,
+          name: {
+            event: "Work Week Day 1",
+            task: "Fix the fan",
+            channel: "general",
+          }[opened.kind],
+        }
+      : null,
   useAskAttachChoices: (kind: string | null) => ({
     rows:
       kind === "event"

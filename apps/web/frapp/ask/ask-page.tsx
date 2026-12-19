@@ -13,6 +13,7 @@ import {
   askStarterStore,
   useActStatus,
   useAsk,
+  useAskAttachKinds,
   useAskAttachments,
   useAskStarter,
   useAskStatus,
@@ -202,6 +203,7 @@ export function AskConversationPane({
   // The page beside the panel rides along with each question until its X
   // takes it off; the plus adds more (`useAskAttachments`).
   const attach = useAskAttachments(panel?.opened ?? null);
+  const attachKinds = useAskAttachKinds();
   // Beside the page it is a side pane; over it, in a window too narrow for
   // both, it takes the page's room as any pane with a back arrow does.
   const paneWidth = panel && !panel.back ? "side" : "fill";
@@ -302,6 +304,7 @@ export function AskConversationPane({
         unmet={working ? ASK_COPY.still_answering_word : null}
         tall={starting}
         attach={attach}
+        attachKinds={attachKinds}
       />
     </div>
   );

@@ -2,12 +2,8 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { useChannels, useEvent, useTask } from "@repo/hooks";
-import {
-  WEB_ADDRESS_PARAMS,
-  isDirectChannel,
-  type AskAttachedShown,
-} from "@repo/validation";
+import { useAskOpenedRecord } from "@repo/hooks";
+import { WEB_ADDRESS_PARAMS, type AskAttachedShown } from "@repo/validation";
 import { useOpenChannel } from "../shell/open-channel";
 import { PAGE_PATHS, PLACE_PATHS, shellPageFor } from "../shell/pages";
 import { useAskHost } from "./ask-host";
@@ -18,8 +14,8 @@ const EVENTS = WEB_ADDRESS_PARAMS.events;
 /**
  * The record the page beside the panel has open, if it is one Ask can read
  * as the member (`AskFromService`): an event or a task in Calendar, or a
- * channel in chat. A direct conversation has no name to show, and the
- * server reads none, so it has no chip.
+ * channel in chat, named by `useAskOpenedRecord` as the phone names its
+ * screen's record.
  */
 export function useAskPageOpened(): AskAttachedShown | null {
   const path = usePathname();
@@ -28,32 +24,15 @@ export function useAskPageOpened(): AskAttachedShown | null {
   const onCalendar = path === PLACE_PATHS.calendar;
   const eventId = onCalendar ? (search.get(EVENTS.event) ?? "") : "";
   const taskId = onCalendar && !eventId ? (search.get(EVENTS.task) ?? "") : "";
-  const event = useEvent(eventId);
-  const task = useTask(taskId);
-  const channels = useChannels({ enabled: !!channelId });
-  if (eventId) {
-    const name = event.data?.name;
-    return name ? { kind: "event", id: eventId, name } : null;
-  }
-  if (taskId) {
-    // The task read's schema is loose here, as elsewhere (`chat/task-card`).
-    const title = (task.data as { title?: string } | undefined)?.title;
-    return title ? { kind: "task", id: taskId, name: title } : null;
-  }
-  if (channelId) {
-    const list = channels.data as
-      { id: string; name?: string | null; type?: string }[] | undefined;
-    const channel = list?.find((each) => each.id === channelId);
-    // A direct conversation's stored name is its members' ids, and the
-    // server reads none for one, so it has no chip (as on the phone).
-    const name =
-      channel && !isDirectChannel({ type: channel.type ?? "" })
-        ? channel.name
-        : null;
-    // The chip draws the channel's symbol, so the name goes without its #.
-    return name ? { kind: "channel", id: channelId, name } : null;
-  }
-  return null;
+  return useAskOpenedRecord(
+    eventId
+      ? { kind: "event", id: eventId }
+      : taskId
+        ? { kind: "task", id: taskId }
+        : channelId
+          ? { kind: "channel", id: channelId }
+          : null,
+  );
 }
 
 /**

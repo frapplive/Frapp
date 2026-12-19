@@ -48,6 +48,7 @@ describe("Ask's field on the phone", () => {
             unmet={null}
             tall={false}
             attach={NO_ATTACHMENTS}
+            attachKinds={[]}
           />
         </FrappUi>,
       );
@@ -79,6 +80,7 @@ describe("Ask's field on the phone", () => {
               unmet={null}
               tall={tall}
               attach={NO_ATTACHMENTS}
+              attachKinds={[]}
             />
           </FrappUi>,
         );
@@ -112,6 +114,7 @@ describe("Ask's field on the phone", () => {
               unmet={null}
               tall={tall}
               attach={NO_ATTACHMENTS}
+              attachKinds={[]}
             />
           </FrappUi>,
         );
