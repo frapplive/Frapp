@@ -361,6 +361,23 @@ vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chapters")>()),
   useCurrentChapter: () => ({ data: undefined }),
 }));
+// Who is typing reads the roster's names and faces (`useTypingRow`): two
+// members by name, one by a nickname, anyone else as "Person <id>".
+const typistNames = vi.hoisted<Record<string, string>>(() => ({
+  u2: "Maya Kim",
+  u3: "Sam Whitlock",
+  u4: "Big Mike",
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useMemberDisplayNames: () => ({
+    typistLabelFor: (id: string) => typistNames[id] ?? `Person ${id}`,
+    nicknameFor: (id: string) => (id === "u4" ? "Big Mike" : null),
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
+  useRosterCatchUp: () => undefined,
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   // The season's flair reads the chapter (`row-people.spec.tsx`).
@@ -1640,6 +1657,15 @@ describe("older history (#7421)", () => {
     render(<Conversation channel={CHANNEL} />);
     expect(page.loadOlder).not.toHaveBeenCalled();
     expect(screen.getByText(CHANNEL_VIEW_WORDS.empty)).toBeTruthy();
+  });
+
+  it("says who is writing the first message of an empty conversation", () => {
+    page.drawn = false;
+    page.typingUsers = ["u2"];
+    const { container } = render(<Conversation channel={CHANNEL} />);
+    expect(screen.getByText(CHANNEL_VIEW_WORDS.empty)).toBeTruthy();
+    const row = container.querySelector('[data-slot="typing-row"]')!;
+    expect(row).toHaveTextContent("Maya Kim is typing");
   });
 });
 
@@ -2931,10 +2957,36 @@ describe("emoji in people's names (#6796)", () => {
   it("draws who is typing in Noto, keeping the characters", () => {
     // The mocked name is "Person <id>", so this typist reads "Person 🏈".
     page.typingUsers = ["🏈"];
-    render(<Conversation channel={CHANNEL} />);
-    const line = screen.getByText(/is typing/);
-    expect(line).toHaveTextContent("Person 🏈 is typing…");
-    expect(emojiSources(line)).toEqual([notoPath("🏈")]);
+    const { container } = render(<Conversation channel={CHANNEL} />);
+    const row = container.querySelector('[data-slot="typing-row"]')!;
+    expect(row).toHaveTextContent("Person 🏈 is typing");
+    const name = screen.getByText("Person", {
+      selector: ".fr\\:font-semibold",
+    });
+    expect(emojiSources(name)).toEqual([notoPath("🏈")]);
+  });
+
+  it("names two typists by first name, faces stacked", () => {
+    page.typingUsers = ["u2", "u3"];
+    const { container } = render(<Conversation channel={CHANNEL} />);
+    const row = container.querySelector('[data-slot="typing-row"]')!;
+    expect(row).toHaveTextContent("Maya and Sam are typing");
+  });
+
+  it("keeps a typist's nickname whole", () => {
+    page.typingUsers = ["u4", "u2"];
+    const { container } = render(<Conversation channel={CHANNEL} />);
+    const row = container.querySelector('[data-slot="typing-row"]')!;
+    expect(row).toHaveTextContent("Big Mike and Maya are typing");
+  });
+
+  it("leaves a blocked member out of who is typing", () => {
+    page.typingUsers = ["blocked-1"];
+    page.blockedIds = ["blocked-1"];
+    const { container } = render(<Conversation channel={CHANNEL} />);
+    const row = container.querySelector('[data-slot="typing-row"]')!;
+    expect(row).toHaveTextContent("");
+    expect(row.querySelectorAll('[data-slot="typing-dot"]')).toHaveLength(0);
   });
 });
 

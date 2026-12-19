@@ -177,7 +177,7 @@ export function resetRosterCatchUpForTests(): void {
  * or posting (#4493, Paul, 2026-11-12). The roster is otherwise only re-read
  * once it is a minute stale *and* something remounts or refocuses, so a new
  * joiner read as `Member 2f4a1c` in the timeline and went unnamed on the
- * typing line for that long, which during the beta's onboarding is most of
+ * typing row for that long, which during the beta's onboarding is most of
  * their first conversation.
  *
  * Pass the surface's typists and the rows it draws. Each missing id triggers
@@ -242,14 +242,14 @@ export interface MemberDisplayNames {
   /**
    * The name chat shows for a member (#8231): their nickname in this chapter
    * when they set one and the chapter shows them, else {@link nameFor}. Only
-   * chat's own surfaces read it (a row's author, the typing line, the mention
+   * chat's own surfaces read it (a row's author, the typing row, the mention
    * picker); lists and records keep the real name.
    */
   chatNameFor: (userId: string) => string | null;
   /** Their nickname in this chapter, or `null` (none, or the chapter shows none). */
   nicknameFor: (userId: string) => string | null;
   /**
-   * The typing line's name for a member (#4493, for `typingLabel`): their
+   * The typing row's name for a member (#4493, for `typingLine`): their
    * name, or `Member 2f4a1c` when the roster holds them with no name set or
    * no roster read has landed, as the timeline names them then. `null` only
    * while a loaded roster doesn't hold them yet, so the line waits a moment

@@ -268,6 +268,7 @@ export * from "./use-study";
 // Asking for more time on a task (#6096).
 export * from "./use-task-extensions";
 export * from "./use-tasks";
+export * from "./use-typing-row";
 export * from "./use-user";
 export * from "./use-warm-settings-pages";
 export * from "./use-welcome-back";

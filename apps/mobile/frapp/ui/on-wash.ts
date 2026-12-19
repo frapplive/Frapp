@@ -55,9 +55,10 @@ export const SEARCH_FLOOR_ON_WASH = color.pane;
  * A conversation's quiet words (#6909): a message's time and "edited" or
  * "pinned" mark, a deleted message's words, the day line, the timeline's
  * "couldn't load older" and held-back count, a thread's reply count, a
- * photo offer's pending action and a file chip's size. They sit straight on the wash (the
- * conversation and its threads draw `<Wash />` under the timeline), so they
- * are muted, not faint: `textFaint` measured under 4.5:1 there.
+ * photo offer's pending action, a file chip's size and who is typing. They
+ * sit straight on the wash (the conversation and its threads draw `<Wash />`
+ * under the timeline), so they are muted, not faint: `textFaint` measured
+ * under 4.5:1 there.
  * `contrast-pairs.ts` measures this, and its spec fails a file listed in
  * `CONVERSATION_ON_WASH_FILES` that names `color.textFaint` again.
  */
@@ -66,13 +67,15 @@ export const CONVERSATION_QUIET_INK = color.textMuted;
 /**
  * The files whose words are drawn straight on a conversation's wash, from
  * `apps/mobile/frapp`. A file whose words all sit on a solid surface of their
- * own (a card, a sheet, the typing line's backing) isn't here.
+ * own (a card, a sheet) isn't here.
  */
 export const CONVERSATION_ON_WASH_FILES = [
   "chat/message-row.tsx",
   "chat/timeline.tsx",
   "chat/thread-screen.tsx",
   "chat/album-offer.tsx",
+  // Who is typing, under the last message, on no backing since 2026-12-18.
+  "chat/typing-row.tsx",
   // A file chip's 5% fill is no solid surface: its size line is on the wash.
   "chat/message-files.tsx",
 ] as const;

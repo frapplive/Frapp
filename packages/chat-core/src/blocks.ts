@@ -455,7 +455,7 @@ export function visibleReactions(
  *
  * `typing` is a Broadcast on `chat:channel:<id>`, and anyone who can read the
  * channel may send one, so the server delivers a blocked member's too. The
- * indicator names the typist ("Winston is typing…", `typingLabel`), so it
+ * indicator names the typist ("Winston Hewitt is typing", `typingLine`), so it
  * would tell the blocker, live, that the member they blocked is writing in a
  * channel they share, and in a two-person DM that they are writing to them.
  * So both clients pass the manager's list through this before rendering it.

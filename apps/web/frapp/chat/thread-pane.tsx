@@ -20,10 +20,9 @@ import {
   closableCardKind,
   messageMenuInputFor,
 } from "@repo/chat-core/message-menu";
-import { visibleReactions, visibleTypingUsers } from "@repo/chat-core/blocks";
+import { visibleReactions } from "@repo/chat-core/blocks";
 import { decorateThread } from "@repo/chat-core/grouping";
 import { useMessageJump } from "@repo/hooks/message-jump";
-import { typingLabel } from "@repo/chat-core/typing-label";
 import { reactionActionType, type ChatMessage } from "@repo/chat-core/types";
 import {
   COMPOSER_WORDS,
@@ -40,7 +39,6 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { Button } from "../ui/button";
 import type { MenuEntry } from "../ui/menu";
-import { EmojiText } from "../ui/emoji";
 import { cn } from "../ui/cn";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -65,6 +63,7 @@ import type { ComposerMentions } from "./mention-list";
 import type { MessageExtras } from "./message-extras";
 import { messageMenu } from "./message-menu";
 import { MessageRow, type RowKit } from "./message-row";
+import { TypingRow } from "./typing-row";
 
 /** What a thread needs from the conversation it opened beside. */
 export type ThreadTools = {
@@ -579,10 +578,6 @@ export function ThreadPane({
     root?.thread?.reply_count ?? 0,
   );
   const following = thread.followState === "following";
-  const typing = typingLabel(
-    visibleTypingUsers(thread.typingUsers, blockState, viewerId),
-    (id) => nameOf(id),
-  );
 
   const more: MenuEntry[] = [
     {
@@ -699,12 +694,11 @@ export function ThreadPane({
             kit={kit}
           />
         ))}
-        <p
-          aria-live="polite"
-          className="fr:m-0 fr:h-5 fr:truncate fr:pl-14 fr:text-small fr:text-text-faint"
-        >
-          {typing ? <EmojiText text={typing} /> : null}
-        </p>
+        <TypingRow
+          typingUsers={thread.typingUsers}
+          blockState={blockState}
+          viewerId={viewerId}
+        />
       </div>
     );
   }

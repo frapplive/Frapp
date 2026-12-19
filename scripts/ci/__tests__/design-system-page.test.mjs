@@ -119,6 +119,7 @@ test("every key of every token group is on the page", () => {
     float: (key) => onPage(`float.${key}`),
     scrollbar: (key) => onPage(`scrollbar.${key}`),
     house: (key) => onPage(`house.${key}`),
+    typingDots: (key) => onPage(`typingDots.${key}`),
   };
   for (const [group, value] of Object.entries(source)) {
     if (group === "fontFamily") {
