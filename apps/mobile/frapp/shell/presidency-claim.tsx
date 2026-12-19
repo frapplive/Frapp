@@ -14,8 +14,8 @@ type PresidencyClaim = ReturnType<typeof usePresidencyClaim>;
  * which only the officer the status read says may claim it sees. A mark
  * holds no words, so the sheet carries what web's shell bar says beside its button
  * (`apps/web/frapp/shell/shell-notices.tsx`): the title, who can claim it,
- * then web's confirm and Claim presidency, the sheet's commit. A tap
- * outside, a drag down or Back is its Cancel.
+ * then web's confirm and Claim presidency, the sheet's commit, with the
+ * sheet's own Cancel after the title.
  */
 export function PresidencyClaimSheet({
   open,

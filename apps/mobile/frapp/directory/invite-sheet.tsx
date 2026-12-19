@@ -159,6 +159,10 @@ export function InviteSheet({
       open={open}
       onClose={close}
       changed={emails.length > 0 || typed.trim().length > 0}
+      // Picking the role is a step inside the invite: its way back is the
+      // link under the title, and a Cancel beside "As Member" would read as
+      // leaving the step while closing the whole invite.
+      cancel={!pickingRole}
       commit={
         pickingRole
           ? undefined

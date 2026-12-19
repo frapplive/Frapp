@@ -41,7 +41,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { eventPath, taskPath } from "../shell/places";
-import { UnreadCount } from "./unread-marks";
+import { UnreadCount } from "../ui/unread-marks";
 
 /** The words chat home's two cards draw (#7872), as today's say them. */
 export const HOME_CARD_WORDS = {

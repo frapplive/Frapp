@@ -26,9 +26,9 @@ import { toast, toastLine } from "../ui/toast";
  * member wants, and before Send exactly what goes with it, who reads it and
  * for how long, because this is the one place Frapp keeps AI text. It can't
  * be closed while the report is out: closing would throw it away. Like
- * every form sheet, Send sits at its foot and it closes by a tap outside or
- * a drag rather than a Cancel button (web's dialog has one), asking first
- * once a reason or a note is set.
+ * every form sheet, Send sits at its foot and Cancel after its title, and
+ * Cancel, a tap outside or a drag asks first once a reason or a note is
+ * set.
  */
 export function ReportAnswerSheet({
   askId,

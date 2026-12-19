@@ -67,7 +67,7 @@ import { useConversationActions } from "./conversation-menu";
 import { ReadCheck } from "./read-check";
 import { ThreadRows } from "./thread-rows";
 import { useSwipeToLast } from "./swipe-to-last";
-import { UnreadDot } from "./unread-marks";
+import { UnreadDot } from "../ui/unread-marks";
 
 /** A direct conversation, as far as Messages reads it. */
 export type ListedConversation = {

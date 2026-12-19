@@ -66,6 +66,8 @@ function MeetSheet({
         if (pending === null) onDismiss();
       }}
       title={FRAPP_AI_COPY.title}
+      // Not now is this sheet's way out, and it saves the answer.
+      cancel={false}
       commit={{
         label: FRAPP_AI_COPY.continue,
         pending: pending === "on",

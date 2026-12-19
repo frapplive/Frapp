@@ -2,19 +2,14 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import {
-  isAddressed,
-  sidebarUnreadCounts,
-  useChannelUnreadCounts,
-  useChannels,
-} from "@repo/hooks";
+import { useChatTabCounts, useDueTaskCount } from "@repo/hooks/tab-counts";
 import {
   CHANNEL_LIST_WORDS,
   COUNCIL_CHAPTERS_COPY,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
+  TAB_COUNT_WORDS,
   hasCouncilChapters,
-  isDirectChannel,
   type ShellPlace,
 } from "@repo/validation";
 import { Button } from "../ui/button";
@@ -25,6 +20,7 @@ import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { Menu } from "../ui/menu";
 import { Popover } from "../ui/popover";
+import { pressAttributes } from "../ui/press-name";
 import { S, type SymbolIcon } from "../ui/symbol";
 import { AccountMenu } from "./account-menu";
 import { ChannelList } from "./channel-list";
@@ -100,25 +96,6 @@ const RAIL_ROW_BASE_CLASS =
   "fr:relative fr:grid fr:size-control fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:rounded-control fr:border-0";
 
 /**
- * How many direct conversations hold something for the member: the count
- * on the Messages row. A conversation, not a message, as the current app
- * counts it, so one long thread is one thing to open. `0` while the counts
- * can't be read: an unknown count is never drawn as a number.
- */
-export function useMessagesCount(): number {
-  const channels = useChannels().data as
-    { id: string; type: string }[] | undefined;
-  const unread = sidebarUnreadCounts(useChannelUnreadCounts());
-  if (!channels || !unread) return 0;
-  return channels.filter((channel) => {
-    if (!isDirectChannel(channel)) return false;
-    const counts = unread.get(channel.id);
-    // The shared rule today's Messages count reads (`useChatUnread`).
-    return counts ? isAddressed(channel, counts) : false;
-  }).length;
-}
-
-/**
  * The new Frapp's sidebar (R10ChapterWeb, R10MenuB, R6Side, R15Shell):
  * glass, floating at the window's inset. From the top: the chapter's name
  * with the chapter's menu behind it, and the bell; New and Search; the
@@ -159,8 +136,12 @@ export function Sidebar({
   /** The bell, with its panel. */
   bell: ReactNode;
 }) {
-  const messagesCount = useMessagesCount();
+  // Direct conversations with something new, and the member's own tasks
+  // overdue or due today: the phone's Messages and Calendar tabs' counts
+  // (#8300).
   const { access, places } = useShellAccess();
+  const messagesCount = useChatTabCounts().conversations;
+  const dueCount = useDueTaskCount({ enabled: places.has("calendar") });
   const rows: NavRow[] = ROW_PLACES.filter((place) => places.has(place)).map(
     (place) => ({
       key: place,
@@ -253,13 +234,23 @@ export function Sidebar({
       {rows.map(({ key, href, icon: Icon, row, name }) => {
         const current = currentRow === row;
         const state = current ? "current" : "rest";
-        const count = key === "messages" ? messagesCount : 0;
+        const count =
+          key === "messages"
+            ? messagesCount
+            : key === "calendar"
+              ? dueCount
+              : 0;
+        const spoken =
+          key === "messages"
+            ? TAB_COUNT_WORDS.new(count)
+            : TAB_COUNT_WORDS.due(count);
         return rail ? (
           <HoverWord key={key} word={name} side="right" verbatim>
             <Link
               href={href}
-              aria-label={name}
+              aria-label={count > 0 ? `${name}, ${spoken}` : name}
               aria-current={current ? "page" : undefined}
+              {...pressAttributes(`${key} row`)}
               className={cn(
                 RAIL_ROW_BASE_CLASS,
                 NAV_ROW_CLASSES[state],
@@ -281,6 +272,7 @@ export function Sidebar({
             key={key}
             href={href}
             aria-current={current ? "page" : undefined}
+            {...pressAttributes(`${key} row`)}
             className={cn(
               NAV_ROW_BASE_CLASS,
               NAV_ROW_CLASSES[state],
@@ -292,7 +284,7 @@ export function Sidebar({
             {count > 0 ? (
               <>
                 <Count count={count} />
-                <span className="fr:sr-only">{`${count} with something new`}</span>
+                <span className="fr:sr-only">{`, ${spoken}`}</span>
               </>
             ) : null}
           </Link>

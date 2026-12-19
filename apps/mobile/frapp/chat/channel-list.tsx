@@ -56,7 +56,7 @@ import { channelPinnedPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { useChannelRowMenus } from "./channel-row-menu";
 import { ThreadRows } from "./thread-rows";
-import { UnreadCount, UnreadDot } from "./unread-marks";
+import { UnreadCount, UnreadDot } from "../ui/unread-marks";
 
 /**
  * A fold or a filter that didn't save: the hook re-reads what is saved,

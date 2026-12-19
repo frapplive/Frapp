@@ -137,9 +137,9 @@ export const UI_EVENTS = {
   /** A sheet or dialog came up. `sheet` is its name. */
   "sheet-opened": ["sheet"],
   /**
-   * A sheet or dialog went away, and how: `drag`, `x`, `outside`, `back`
-   * (the phone's back or Escape), or `app` (its own button, or the screen
-   * closed it).
+   * A sheet or dialog went away, and how: `drag`, `x`, `cancel` (a phone
+   * form sheet's Cancel), `outside`, `back` (the phone's back or Escape),
+   * or `app` (its own button, or the screen closed it).
    */
   "sheet-closed": ["sheet", "how"],
   /** A toast showed. `toast` is its fixed line or name; `tone` plain or action. */
