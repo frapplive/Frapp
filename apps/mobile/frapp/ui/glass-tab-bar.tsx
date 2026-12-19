@@ -10,6 +10,9 @@ import { Symbol, type SymbolName } from "./symbol";
 import { UnreadCount } from "./unread-marks";
 import { PHONE_WORDS } from "./words";
 
+/** How far the tab words grow with the phone's text size. */
+const TAB_WORD_MAX_SCALE = 1.3;
+
 export type Tab<Key extends string = string> = {
   key: Key;
   label: string;
@@ -90,7 +93,15 @@ export function GlassTabBar<Key extends string>({
                     </View>
                   ) : null}
                 </View>
-                <Text style={[styles.label, { color: tint }]} numberOfLines={1}>
+                {/* The bar is a fixed 62pt pill, so its words stop growing at
+                    1.3x, as iOS's own tab bar keeps its words one size;
+                    past that they would push the symbol and its count out
+                    of the pill, which clips them. */}
+                <Text
+                  style={[styles.label, { color: tint }]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={TAB_WORD_MAX_SCALE}
+                >
                   {tab.label}
                 </Text>
               </Pressable>

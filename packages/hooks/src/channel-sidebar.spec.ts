@@ -917,7 +917,13 @@ describe("chatTabCounts", () => {
   });
 
   it("is 0 while the channels or the counts are unknown", () => {
-    expect(chatTabCounts(undefined, unread)).toEqual({ pings: 0, conversations: 0 });
-    expect(chatTabCounts(channels, undefined)).toEqual({ pings: 0, conversations: 0 });
+    expect(chatTabCounts(undefined, unread)).toEqual({
+      pings: 0,
+      conversations: 0,
+    });
+    expect(chatTabCounts(channels, undefined)).toEqual({
+      pings: 0,
+      conversations: 0,
+    });
   });
 });

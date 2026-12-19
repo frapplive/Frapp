@@ -235,7 +235,11 @@ export function Sidebar({
         const current = currentRow === row;
         const state = current ? "current" : "rest";
         const count =
-          key === "messages" ? messagesCount : key === "calendar" ? dueCount : 0;
+          key === "messages"
+            ? messagesCount
+            : key === "calendar"
+              ? dueCount
+              : 0;
         const spoken =
           key === "messages"
             ? TAB_COUNT_WORDS.new(count)

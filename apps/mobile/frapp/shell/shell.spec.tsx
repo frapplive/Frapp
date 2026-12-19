@@ -500,7 +500,9 @@ describe("the phone's shell", () => {
         await bar();
         await press("New");
         await press(label);
-        opened.push(...vi.mocked(router.push).mock.calls.map(([path]) => String(path)));
+        opened.push(
+          ...vi.mocked(router.push).mock.calls.map(([path]) => String(path)),
+        );
       }
       expect(opened).toEqual([
         "/directory?new=1",
@@ -698,5 +700,4 @@ describe("the phone's shell", () => {
       expect(labels("button")).not.toContain("Eastbrook");
     });
   });
-
 });

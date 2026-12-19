@@ -425,6 +425,11 @@ describe("the tab bar", () => {
     expect(counts).toHaveLength(1);
     expect(texts()).toContain("99+");
     expect(pressable("Chat, 120 pings")).toBeTruthy();
+    // Large text stops at 1.3x, so the count can't be pushed out of the pill.
+    const word = pressable("Chat, 120 pings")
+      .findAllByType(Text)
+      .find((t) => t.props.children === "Chat")!;
+    expect(word.props.maxFontSizeMultiplier).toBe(1.3);
     expect(pressable("Calendar")).toBeTruthy();
   });
 

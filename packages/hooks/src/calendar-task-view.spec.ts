@@ -656,8 +656,10 @@ describe("Nudge all on Whole chapter's Overdue heading (#8003)", () => {
 
 /** The Calendar tab's and row's count (#8300): Mine's Overdue and Today. */
 describe("dueTaskCount", () => {
-  const count = (rows: Record<string, unknown>[], viewer: string | null = "me") =>
-    dueTaskCount(readTaskRows(rows), viewer, NOW);
+  const count = (
+    rows: Record<string, unknown>[],
+    viewer: string | null = "me",
+  ) => dueTaskCount(readTaskRows(rows), viewer, NOW);
 
   it("counts the viewer's open tasks overdue or due today", () => {
     expect(

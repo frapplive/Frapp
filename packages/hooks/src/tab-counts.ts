@@ -11,8 +11,7 @@ export { useDueTaskCount } from "./calendar-task-view";
  */
 export function useChatTabCounts(): { pings: number; conversations: number } {
   const channels = useChannels().data as
-    | { id: string; type: string }[]
-    | undefined;
+    { id: string; type: string }[] | undefined;
   const { data, isError } = useChannelUnreadCounts();
   return useMemo(
     () => chatTabCounts(channels, sidebarUnreadCounts({ data, isError })),
