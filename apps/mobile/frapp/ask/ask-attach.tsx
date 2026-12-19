@@ -84,12 +84,16 @@ export function AskAttachedChips({
  */
 export function AskFieldPhotos({
   photos,
+  pending = false,
 }: {
   photos: AskAttachments["photos"];
+  /** Photos are on their way from the library or the camera. */
+  pending?: boolean;
 }) {
-  if (photos.chips.length === 0) return null;
+  if (photos.chips.length === 0 && !pending) return null;
   return (
     <ComposerUploads
+      pending={pending}
       photos={photos.chips.map((chip) => ({
         key: chip.key,
         previewUri: chip.url,

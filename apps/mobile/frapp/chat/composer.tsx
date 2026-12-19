@@ -522,6 +522,9 @@ export function Composer({
   // Photos wait in the box, kept while editing or forwarding and drawn
   // again after; the model leaves them out of an edit or a forward.
   const staged = attach?.photos ?? [];
+  // The library or camera is open, or its photos are still coming: one
+  // tile holds their place, and Send waits for them as for one going up.
+  const picking = attach?.picking === true;
   // The forms' rows, by the shared model, as web's composer builds them.
   // Shown only where the model says the plus may add.
   const create = attach?.create ?? null;
@@ -535,8 +538,8 @@ export function Composer({
   const gif = attach?.gif ?? null;
   const model = composerModel({
     text,
-    files: staged.length,
-    uploading: staged.some((photo) => photo.status === "uploading"),
+    files: staged.length + (picking ? 1 : 0),
+    uploading: picking || staged.some((photo) => photo.status === "uploading"),
     failed: staged.filter((photo) => photo.status === "failed").length,
     target: target?.kind ?? null,
     // The phone's form is a screen over the conversation, so the box is
@@ -580,6 +583,18 @@ export function Composer({
     dictated: voice.dictation.notice !== null || voice.original !== null,
   });
   const photos = model.wordsOnly ? [] : staged;
+  // Photos landing in the box from the library or the camera bring the
+  // keyboard up, ready for the words that go with them (Paul, 2026-12-19).
+  // A shot Android stranded behind the camera, brought back as the box
+  // opens, does the same: it was taken to be sent.
+  const stagedCount = staged.length;
+  const seenStaged = useRef(stagedCount);
+  const fieldLocked = model.fieldLocked;
+  useEffect(() => {
+    const landed = stagedCount > seenStaged.current;
+    seenStaged.current = stagedCount;
+    if (landed && !fieldLocked && !dictating) field.current?.focus();
+  }, [stagedCount, fieldLocked, dictating]);
   const createRows = model.adds ? formRows : [];
   const gifAdds =
     model.addsCards || (model.adds && cardWaiting?.kind === "gif");
@@ -1134,6 +1149,7 @@ export function Composer({
       <ComposerUploads
         key="uploads"
         photos={photos}
+        pending={picking && !model.wordsOnly}
         onRemove={attach.removePhoto}
         onRetry={attach.retryPhoto}
       />

@@ -3,7 +3,9 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
-vi.mock("./ask-photos", () => ({ useAskPhotoPick: () => async () => null }));
+vi.mock("./ask-photos", () => ({
+  useAskPhotoPick: () => ({ pick: async () => null, pending: false }),
+}));
 
 import { ASK_ATTACH_COPY, ASK_COPY } from "@repo/validation";
 import { color, radius, sendCorner, size, text } from "../theme";
@@ -198,6 +200,39 @@ describe("Ask's field with photos on the phone", () => {
     expect(tree!.root.findAllByProps({ testID: "composer-upload-going" })).not
       .toHaveLength(0);
     expect(send().props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
+  it("brings the keyboard up when a picked photo lands on the field", () => {
+    const focus = vi.fn();
+    const ui = (chips: typeof NO_ATTACHMENTS.photos.chips) => (
+      <FrappUi>
+        <AskField
+          field={createRef()}
+          value=""
+          onChange={() => undefined}
+          onSend={() => undefined}
+          unmet={null}
+          tall
+          attach={{
+            ...NO_ATTACHMENTS,
+            photos: { ...NO_ATTACHMENTS.photos, chips },
+          }}
+          attachKinds={[]}
+        />
+      </FrappUi>
+    );
+    act(() => {
+      tree = create(ui([]), { createNodeMock: () => ({ focus }) });
+    });
+    expect(focus).not.toHaveBeenCalled();
+    act(() => {
+      tree!.update(
+        ui([
+          { key: "p1", url: "file:one", status: "uploading", storagePath: null },
+        ]),
+      );
+    });
+    expect(focus).toHaveBeenCalledOnce();
   });
 
   it("tries a photo that didn't go up again on a tap", () => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   PLUS_MENU_CREATE_ROWS,
   PLUS_MENU_RECONNECT,
@@ -27,6 +27,10 @@ import {
   type PickedChatPhoto,
 } from "@/lib/chat/attachment-upload";
 import { offerCameraSettings } from "@/lib/camera-settings";
+import {
+  recordPhotoPick,
+  type PhotoPickSource,
+} from "@/lib/photo-pick-event";
 import {
   useStagedPhotos,
   type NewStagedPhoto,
@@ -62,6 +66,14 @@ export type ComposerAttach = {
    * `null` where the composer takes no photos.
    */
   pickPhotos: (() => void) | null;
+  /**
+   * The library or the camera is open, or its photos are still on their
+   * way to the box: the phone copies each one out of the library after the
+   * picker closes, which takes seconds for a photo kept in iCloud. The box
+   * holds a tile for them from the moment the picker goes (Paul,
+   * 2026-12-19), so a pick never looks like nothing happened.
+   */
+  picking?: boolean;
   /**
    * Why Photo is greyed, beside its row: offline ("Reconnect first": a
    * photo uploads live, with no outbox behind it), or the message holds no
@@ -136,6 +148,8 @@ function usePhotoAttach({
   // Two taps landing in one tick both read the state before it commits, and
   // on Android a second library launch over the first rejects.
   const picking = useRef(false);
+  const [waiting, setWaiting] = useState(false);
+  const box = forThread ? "thread" : "chat";
   const room = CHAT_PHOTO_LIMIT - photos.length;
   const requestUrl = requestUploadUrl.mutateAsync;
 
@@ -160,12 +174,18 @@ function usePhotoAttach({
   );
   // The library and the camera share one guard: one is open at a time.
   const open = useCallback(
-    (pick: () => Promise<ChatPhotoPickResult | ChatPhotoTakeResult>) => {
+    (
+      source: PhotoPickSource,
+      pick: () => Promise<ChatPhotoPickResult | ChatPhotoTakeResult>,
+    ) => {
       if (picking.current || room < 1 || isOffline) return;
       picking.current = true;
+      setWaiting(true);
+      const openedAt = Date.now();
       void (async () => {
         try {
           const result = await pick();
+          recordPhotoPick(box, source, openedAt, result);
           if (result.status === "picked") {
             stage(result.photos);
           } else if (result.status === "refused") {
@@ -179,17 +199,20 @@ function usePhotoAttach({
           }
         } finally {
           picking.current = false;
+          // In the same batch as the photos staged above, so the tile that
+          // held their place hands over to them with no gap between.
+          setWaiting(false);
         }
       })();
     },
-    [stage, room, isOffline],
+    [stage, room, isOffline, box],
   );
   const pickPhotos = useCallback(
-    () => open(() => pickChatPhotos(room)),
+    () => open("library", () => pickChatPhotos(room)),
     [open, room],
   );
   const takePhoto = useCallback(
-    () => open(() => takeChatPhotoFor(cameraScope)),
+    () => open("camera", () => takeChatPhotoFor(cameraScope)),
     [open, cameraScope],
   );
   // A shot Android stranded by closing Frapp behind the camera comes back
@@ -227,6 +250,7 @@ function usePhotoAttach({
   return {
     photos,
     pickPhotos,
+    picking: waiting,
     photoOff,
     takePhoto,
     cameraOff: photoOff,

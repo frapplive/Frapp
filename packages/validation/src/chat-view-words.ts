@@ -552,6 +552,11 @@ export const COMPOSER_WORDS = {
   removeFile: (name: string) => `Remove ${name}`,
   /** Its name for a screen reader while it uploads. */
   uploading: (name: string) => `${name}, uploading`,
+  /**
+   * The tile holding a pick's place while the library or camera is open and
+   * its photos are still coming into the box.
+   */
+  photosComing: "Adding photos",
   /** The ring over it while it uploads, read with how far it has got. */
   uploadProgress: "Uploaded",
   /** Send, greyed while a photo is still on its way up. */

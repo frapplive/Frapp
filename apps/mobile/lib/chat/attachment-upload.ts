@@ -980,20 +980,49 @@ export type ChatPhotoPickResult =
  * Open the library for up to `limit` photos. Never throws. Uploads nothing:
  * a photo removed from the composer before its upload starts costs no request.
  */
-export async function pickChatPhotos(
+export function pickChatPhotos(
   limit: number = CHAT_PHOTO_LIMIT,
+): Promise<ChatPhotoPickResult> {
+  return pickPhotos({ kind: "document", copy: CHAT_COPY }, limit);
+}
+
+/**
+ * Open the library for up to `limit` photos and hand them back as the picker
+ * left them, so a box can draw them the moment it closes; the transcode,
+ * shrink and gate wait for {@link preparePickedPhoto}, run with the upload.
+ * `options.copy` words a refused library. Never throws.
+ */
+export async function pickPhotos(
+  options: ImagePickOptions,
+  limit: number,
 ): Promise<ChatPhotoPickResult> {
   if (limit < 1) return { status: "cancelled" };
   try {
-    const launched = await launchLibrary(
-      { kind: "document", copy: CHAT_COPY },
-      limit,
-    );
+    const launched = await launchLibrary(options, limit);
     if (launched.status !== "picked") return launched;
     return {
       status: "picked",
       photos: launched.assets.map((asset) => chatPhotoOf(asset)),
     };
+  } catch {
+    return { status: "refused", reason: PICK_FAILED };
+  }
+}
+
+/**
+ * The bytes to upload for a photo picked with {@link pickPhotos} or
+ * {@link takeChatPhoto}: transcoded or shrunk as `options` says, then gated.
+ * Never throws: a failure is a sentence.
+ */
+export async function preparePickedPhoto(
+  photo: PickedChatPhoto,
+  options: ImagePickOptions,
+): Promise<
+  | { status: "picked"; image: PickedImage }
+  | { status: "refused"; reason: string }
+> {
+  try {
+    return await preparePickedAsset(photo.asset, options);
   } catch {
     return { status: "refused", reason: PICK_FAILED };
   }
@@ -1131,15 +1160,10 @@ export async function uploadChatPhoto(
   /** Pass `{ forThread: true }` when uploading for a thread reply. */
   options?: { forThread?: boolean },
 ): Promise<AttachmentPickResult> {
-  let prepared: Awaited<ReturnType<typeof preparePickedAsset>>;
-  try {
-    prepared = await preparePickedAsset(photo.asset, {
-      kind: "document",
-      copy: CHAT_COPY,
-    });
-  } catch {
-    return { status: "refused", reason: PICK_FAILED };
-  }
+  const prepared = await preparePickedPhoto(photo, {
+    kind: "document",
+    copy: CHAT_COPY,
+  });
   if (prepared.status !== "picked") return prepared;
   // Size, placeholder and preview copy, from the exact bytes being uploaded
   // (after any shrink or transcode). Never throws; anything it could not make

@@ -153,6 +153,15 @@ export const UI_EVENTS = {
    * the API's error code or what the call failed with.
    */
   "request-failed": ["route", "method", "status", "code"],
+  /**
+   * The phone's photo library or camera came back to a box that takes
+   * photos. `box` is `chat`, `thread` or `ask`; `source` is `library` or
+   * `camera`; `outcome` is `picked`, `cancelled`, `refused` or `blocked`;
+   * `count` is how many photos came back; `ms` runs from opening the picker
+   * to its photos reaching the box, so it holds the time spent choosing and
+   * the phone's copy of the photos after the picker closed.
+   */
+  "photos-picked": ["box", "source", "outcome", "count", "ms"],
 } as const;
 
 export type UiEventName = keyof typeof UI_EVENTS;
