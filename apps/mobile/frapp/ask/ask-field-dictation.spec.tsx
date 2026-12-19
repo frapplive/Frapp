@@ -16,7 +16,9 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
-vi.mock("./ask-photos", () => ({ useAskPhotoPick: () => async () => null }));
+vi.mock("./ask-photos", () => ({
+  useAskPhotoPick: () => ({ pick: async () => null, pending: false }),
+}));
 vi.mock("@repo/hooks/use-ask-dictation", () => ({
   useCleanDictation: () => async () => "Tidied.",
 }));
@@ -59,7 +61,7 @@ const NO_ATTACHMENTS = {
     full: false,
     room: 4,
     unmet: null,
-    add: () => undefined,
+    add: () => null,
     retry: () => undefined,
     remove: () => undefined,
     ready: () => [],

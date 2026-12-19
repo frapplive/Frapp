@@ -321,6 +321,7 @@ function createOf(
  * sheet. Words from the shared constants, as web's `composer-files.spec`.
  */
 describe("the composer's plus on the phone", () => {
+  const focusField = vi.fn();
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {
     state.toasts = [];
@@ -349,11 +350,13 @@ describe("the composer's plus on the phone", () => {
       if (tree) tree.update(ui);
       else
         tree = create(ui, {
-          // Where the plus sits on the screen, as `measureInWindow` reads it.
+          // Where the plus sits on the screen, as `measureInWindow` reads it,
+          // and the field's focus.
           createNodeMock: () => ({
             measureInWindow: (
               done: (x: number, y: number, w: number, h: number) => void,
             ) => done(16, 700, 32, 32),
+            focus: focusField,
           }),
         });
     });
@@ -703,6 +706,38 @@ describe("the composer's plus on the phone", () => {
     expect(screenText(tree!)).toContain(COMPOSER_WORDS.stillUploading);
   });
 
+  it("holds a tile for photos still coming from the picker, and Send waits for them (Paul, 2026-12-19)", async () => {
+    await draw({ draft: "Rides at six?", attach: attachOf({ picking: true }) });
+    const [coming] = byLabel(COMPOSER_WORDS.photosComing);
+    expect(coming!.props.accessibilityState).toEqual({ busy: true });
+    expect(sendButton().props.accessibilityState.disabled).toBe(true);
+    expect(sendButton().props.accessibilityHint).toBe(
+      COMPOSER_WORDS.stillUploading,
+    );
+    // The photos take its place as they land.
+    await draw({
+      draft: "Rides at six?",
+      attach: attachOf({ picking: false, photos: [photo("p1", "uploading")] }),
+    });
+    expect(byLabel(COMPOSER_WORDS.photosComing)).toHaveLength(0);
+    expect(byLabel(COMPOSER_WORDS.uploading(uploadName(0)))).toHaveLength(1);
+  });
+
+  it("brings the keyboard up when a pick's photos land in the box, and only then (#8354)", async () => {
+    focusField.mockClear();
+    await draw({ attach: attachOf({ landed: 0 }) });
+    expect(focusField).not.toHaveBeenCalled();
+    // Photos put back after a send that didn't go aren't a pick.
+    await draw({ attach: attachOf({ landed: 0, photos: [photo("p1")] }) });
+    expect(focusField).not.toHaveBeenCalled();
+    await draw({
+      attach: attachOf({ landed: 1, photos: [photo("p1"), photo("p2")] }),
+    });
+    expect(focusField).toHaveBeenCalledOnce();
+    await draw({ attach: attachOf({ landed: 1, photos: [photo("p1")] }) });
+    expect(focusField).toHaveBeenCalledOnce();
+  });
+
   it("tries a photo that didn't upload again on a tap", async () => {
     const attach = attachOf({ photos: [photo("p1", "failed")] });
     await draw({ attach });
@@ -895,6 +930,39 @@ describe("what the plus adds (useComposerAttach)", () => {
     expect(staged[0]).toMatchObject({ previewUri: "file:///a.jpg" });
     await staged[0]!.upload(() => undefined);
     expect(state.uploads).toEqual([{ channelId: "ch1", uri: "file:///a.jpg" }]);
+  });
+
+  it("says a pick is coming from the library's opening to its photos landing", async () => {
+    const chat = chatOf();
+    let land: (result: unknown) => void = () => undefined;
+    state.pick = new Promise((resolve) => {
+      land = resolve;
+    });
+    await act(async () => {
+      tree = create(<Probe chat={chat} />);
+    });
+    expect(seen!.picking).toBe(false);
+    await act(async () => seen!.pickPhotos!());
+    expect(seen!.picking).toBe(true);
+    await act(async () =>
+      land({
+        status: "picked",
+        photos: [{ previewUri: "file:///a.jpg", width: 1, height: 2, asset: {} }],
+      }),
+    );
+    expect(seen!.picking).toBe(false);
+    expect(seen!.landed).toBe(1);
+    expect(chat.addPhotos).toHaveBeenCalledOnce();
+  });
+
+  it("waits Photo and the camera while a pick's photos are still coming", async () => {
+    state.pick = new Promise(() => undefined);
+    await act(async () => {
+      tree = create(<Probe chat={chatOf()} />);
+    });
+    await act(async () => seen!.pickPhotos!());
+    expect(seen!.photoOff).toBe(COMPOSER_WORDS.photosComing);
+    expect(seen!.cameraOff).toBe(COMPOSER_WORDS.photosComing);
   });
 
   it("says why a pick was refused", async () => {

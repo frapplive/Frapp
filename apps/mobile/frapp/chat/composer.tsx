@@ -84,6 +84,7 @@ import { type Box, openBeside } from "../ui/beside";
 import { WhenMenu, type WhenStep } from "../ui/when-menu";
 import { SEND_LATER_TIMES } from "./when-times";
 import { ScreenBottomEdge } from "@/lib/keyboard";
+import { useFocusWhenPicked } from "@/lib/photo-pick";
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 import {
   dictationCleanup,
@@ -522,21 +523,25 @@ export function Composer({
   // Photos wait in the box, kept while editing or forwarding and drawn
   // again after; the model leaves them out of an edit or a forward.
   const staged = attach?.photos ?? [];
+  // The library or camera is open, or its photos are still coming: one
+  // tile holds their place, and Send waits for them as for one going up.
+  const picking = attach?.picking === true;
   // The forms' rows, by the shared model, as web's composer builds them.
   // Shown only where the model says the plus may add.
   const create = attach?.create ?? null;
   const formRows = create
     ? plusCreateRows(create.context, {
         replying: target?.kind === "reply",
-        photosStaged: staged.length,
+        // Photos still coming count: a card never goes with photos.
+        photosStaged: staged.length + (picking ? 1 : 0),
         cardWaiting: cardWaiting ? composerCardThing(cardWaiting) : null,
       })
     : [];
   const gif = attach?.gif ?? null;
   const model = composerModel({
     text,
-    files: staged.length,
-    uploading: staged.some((photo) => photo.status === "uploading"),
+    files: staged.length + (picking ? 1 : 0),
+    uploading: picking || staged.some((photo) => photo.status === "uploading"),
     failed: staged.filter((photo) => photo.status === "failed").length,
     target: target?.kind ?? null,
     // The phone's form is a screen over the conversation, so the box is
@@ -580,6 +585,12 @@ export function Composer({
     dictated: voice.dictation.notice !== null || voice.original !== null,
   });
   const photos = model.wordsOnly ? [] : staged;
+  // A pick's photos landing in the box bring the keyboard up (#8354).
+  useFocusWhenPicked(
+    attach?.landed ?? 0,
+    field,
+    !model.fieldLocked && !dictating,
+  );
   const createRows = model.adds ? formRows : [];
   const gifAdds =
     model.addsCards || (model.adds && cardWaiting?.kind === "gif");
@@ -1134,6 +1145,7 @@ export function Composer({
       <ComposerUploads
         key="uploads"
         photos={photos}
+        pending={picking && !model.wordsOnly}
         onRemove={attach.removePhoto}
         onRetry={attach.retryPhoto}
       />

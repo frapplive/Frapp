@@ -1,0 +1,123 @@
+import {
+  type RefObject,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import type { TextInput } from "react-native";
+import { NavigationContext } from "expo-router/react-navigation";
+import { captureUiEvent } from "@repo/observability/identified-posthog";
+import { offerCameraSettings } from "@/lib/camera-settings";
+import type {
+  ChatPhotoPickResult,
+  ChatPhotoTakeResult,
+  PickedChatPhoto,
+} from "@/lib/chat/attachment-upload";
+
+/** The boxes that take photos from the library or the camera. */
+export type PhotoPickBox = "chat" | "thread" | "ask";
+
+/** Where the photos came from. */
+export type PhotoPickSource = "library" | "camera";
+
+/**
+ * Record how a photo pick came back (`photos-picked`, #8313's events): how
+ * many photos, and how long from opening the picker to their reaching the
+ * box (Paul, 2026-12-19, on a pick slow to show).
+ */
+export function recordPhotoPick(
+  box: PhotoPickBox,
+  source: PhotoPickSource,
+  openedAt: number,
+  result: { status: string; photos?: readonly unknown[] },
+): void {
+  captureUiEvent("photos-picked", {
+    box,
+    source,
+    outcome: result.status,
+    count: result.photos?.length ?? 0,
+    ms: Math.max(0, Date.now() - openedAt),
+  });
+}
+
+/**
+ * One box's photo pick from the library or the camera (#8354), shared by the
+ * chat composer, a thread reply's box and Ask's field:
+ *
+ * - `pending` holds from the picker's opening until its photos reach the box.
+ *   expo-image-picker hands them back only once it has copied each one out of
+ *   the library, after the picker has closed: seconds for a photo kept in
+ *   iCloud. The box draws a tile in their place meanwhile.
+ * - `landed` counts the picks whose photos reached the box while its screen
+ *   was in front, for {@link useFocusWhenPicked}: a pick that lands after
+ *   the member went on to another screen brings no keyboard up there.
+ * - One picker at a time: Android refuses a second launch over the first.
+ *
+ * `run` hands the picked photos to `add`, offers Settings for a camera that is
+ * off, records the pick, and resolves the sentence a refusal reads as, or
+ * null. It never rejects.
+ */
+export function usePhotoPick(box: PhotoPickBox) {
+  const navigation = useContext(NavigationContext);
+  const open = useRef(false);
+  const [pending, setPending] = useState(false);
+  const [landed, setLanded] = useState(0);
+  const run = useCallback(
+    async (
+      source: PhotoPickSource,
+      pick: () => Promise<ChatPhotoPickResult | ChatPhotoTakeResult>,
+      add: (photos: PickedChatPhoto[]) => void,
+    ): Promise<string | null> => {
+      if (open.current) return null;
+      open.current = true;
+      setPending(true);
+      const openedAt = Date.now();
+      try {
+        const result = await pick();
+        recordPhotoPick(box, source, openedAt, result);
+        if (result.status === "picked") {
+          add(result.photos);
+          // Outside a navigator (a spec) the box is in front.
+          if (navigation?.isFocused() ?? true) setLanded((count) => count + 1);
+        } else if (result.status === "blocked") {
+          // The camera is off for Frapp and the OS won't ask again.
+          offerCameraSettings(result.reason);
+        } else if (result.status === "refused") {
+          return result.reason;
+        }
+        return null;
+      } catch {
+        return null;
+      } finally {
+        open.current = false;
+        // In the same batch as the photos added above, so the tile that held
+        // their place hands over to them with no gap.
+        setPending(false);
+      }
+    },
+    [box, navigation],
+  );
+  return { run, pending, landed };
+}
+
+/**
+ * Bring the keyboard up when a pick's photos land in the box, ready for the
+ * words that go with them (Paul, 2026-12-19), as web's composer focuses its
+ * field after a pick. Only a pick does: photos put back after a send that
+ * didn't go, or a box switched to another channel, leave the keyboard as it
+ * is. `ready` is false while the field can't take words (locked, dictating).
+ */
+export function useFocusWhenPicked(
+  landed: number,
+  field: RefObject<TextInput | null>,
+  ready: boolean,
+): void {
+  const seen = useRef(landed);
+  useEffect(() => {
+    const picked = landed > seen.current;
+    seen.current = landed;
+    if (picked && ready) field.current?.focus();
+  }, [landed, ready, field]);
+}

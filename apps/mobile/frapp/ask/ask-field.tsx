@@ -2,6 +2,7 @@ import { type RefObject, useState } from "react";
 import { StyleSheet, Text, type TextInput, View } from "react-native";
 import { useCleanDictation } from "@repo/hooks/use-ask-dictation";
 import {
+  ASK_ATTACH_COPY,
   ASK_COPY,
   ASK_QUESTION_MAX_LENGTH,
   type AskAttachedKind,
@@ -9,6 +10,7 @@ import {
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 import { useFieldDictation } from "@/lib/dictation/use-field-dictation";
 import { useSendWhenHeard } from "@/lib/dictation/use-send-when-heard";
+import { useFocusWhenPicked } from "@/lib/photo-pick";
 import { color, composerAnatomy as anatomy, space, text } from "../theme";
 import {
   DictationControl,
@@ -82,12 +84,16 @@ export function AskField({
   const [picking, setPicking] = useState<AskAttachedKind | null>(null);
   const { anchor, show: say, node: reason } = useHoverWord();
   const photos = attach.photos;
-  // Send waits on a photo still going up, or one that didn't (#8327).
-  const waiting = unmet ?? photos.unmet;
-  holdHoverWord(waiting);
-  const pickPhotos = useAskPhotoPick(photos);
   // A pick the library or camera refused says why, over the box.
   const [refused, setRefused] = useState<string | null>(null);
+  const photoPick = useAskPhotoPick(photos, setRefused);
+  // Send waits on a photo still going up, or one that didn't (#8327), and
+  // on photos still coming from the library or camera.
+  const waiting =
+    unmet ??
+    photos.unmet ??
+    (photoPick.pending ? ASK_ATTACH_COPY.photoUploading : null);
+  holdHoverWord(waiting);
   const cleanDictation = useCleanDictation();
   const voice = useFieldDictation({
     value,
@@ -97,6 +103,9 @@ export function AskField({
   });
   const phase = voice.dictation.phase;
   const dictating = phase !== "idle";
+  // A pick's photos landing on the field bring the keyboard up for the
+  // question that goes with them, as in the chat composer (#8354).
+  useFocusWhenPicked(photoPick.landed, field, !dictating);
   const send = () => {
     voice.sent();
     onSend();
@@ -152,15 +161,18 @@ export function AskField({
             onChoose={setPicking}
             onPhoto={(source) => {
               setRefused(null);
-              void pickPhotos(source).then(setRefused);
+              void photoPick.pick(source).then(setRefused);
             }}
           />
         }
         top={
-          attach.chips.length > 0 || photos.chips.length > 0 || refused ? (
+          attach.chips.length > 0 ||
+          photos.chips.length > 0 ||
+          photoPick.pending ||
+          refused ? (
             <View style={styles.top}>
               <AskAttachedChips chips={attach.chips} onRemove={attach.remove} />
-              <AskFieldPhotos photos={photos} />
+              <AskFieldPhotos photos={photos} pending={photoPick.pending} />
               {refused ? <Text style={styles.note}>{refused}</Text> : null}
             </View>
           ) : null

@@ -41,7 +41,7 @@ const NO_ATTACHMENTS = {
     full: false,
     room: 4,
     unmet: null,
-    add: () => undefined,
+    add: () => null,
     retry: () => undefined,
     remove: () => undefined,
     ready: () => [],

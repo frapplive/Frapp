@@ -26,7 +26,8 @@ import {
   type ChatPhotoTakeResult,
   type PickedChatPhoto,
 } from "@/lib/chat/attachment-upload";
-import { offerCameraSettings } from "@/lib/camera-settings";
+import { usePhotoPick, type PhotoPickSource } from "@/lib/photo-pick";
+import { COMPOSER_WORDS } from "@repo/validation";
 import {
   useStagedPhotos,
   type NewStagedPhoto,
@@ -62,6 +63,19 @@ export type ComposerAttach = {
    * `null` where the composer takes no photos.
    */
   pickPhotos: (() => void) | null;
+  /**
+   * The library or the camera is open, or its photos are still on their
+   * way to the box: the phone copies each one out of the library after the
+   * picker closes, which takes seconds for a photo kept in iCloud. The box
+   * holds a tile for them from the moment the picker goes (Paul,
+   * 2026-12-19), so a pick never looks like nothing happened.
+   */
+  picking?: boolean;
+  /**
+   * How many picks have landed in the box while its screen was in front:
+   * each one brings the keyboard up (`useFocusWhenPicked`).
+   */
+  landed?: number;
   /**
    * Why Photo is greyed, beside its row: offline ("Reconnect first": a
    * photo uploads live, with no outbox behind it), or the message holds no
@@ -133,9 +147,6 @@ function usePhotoAttach({
   isOffline: boolean;
 }) {
   const requestUploadUrl = useRequestChatUploadUrl();
-  // Two taps landing in one tick both read the state before it commits, and
-  // on Android a second library launch over the first rejects.
-  const picking = useRef(false);
   const room = CHAT_PHOTO_LIMIT - photos.length;
   const requestUrl = requestUploadUrl.mutateAsync;
 
@@ -158,38 +169,29 @@ function usePhotoAttach({
       ),
     [addPhotos, channelId, requestUrl, forThread],
   );
-  // The library and the camera share one guard: one is open at a time.
+  // The library and the camera share one pick: one is open at a time.
+  const pick = usePhotoPick(forThread ? "thread" : "chat");
+  const runPick = pick.run;
   const open = useCallback(
-    (pick: () => Promise<ChatPhotoPickResult | ChatPhotoTakeResult>) => {
-      if (picking.current || room < 1 || isOffline) return;
-      picking.current = true;
-      void (async () => {
-        try {
-          const result = await pick();
-          if (result.status === "picked") {
-            stage(result.photos);
-          } else if (result.status === "refused") {
-            toast({
-              line: result.reason,
-              track: "composer-attach: result reason",
-            });
-          } else if (result.status === "blocked") {
-            // The camera is off for Frapp and the OS won't ask again.
-            offerCameraSettings(result.reason);
-          }
-        } finally {
-          picking.current = false;
+    (
+      source: PhotoPickSource,
+      choose: () => Promise<ChatPhotoPickResult | ChatPhotoTakeResult>,
+    ) => {
+      if (room < 1 || isOffline) return;
+      void runPick(source, choose, stage).then((refused) => {
+        if (refused) {
+          toast({ line: refused, track: "composer-attach: result reason" });
         }
-      })();
+      });
     },
-    [stage, room, isOffline],
+    [runPick, stage, room, isOffline],
   );
   const pickPhotos = useCallback(
-    () => open(() => pickChatPhotos(room)),
+    () => open("library", () => pickChatPhotos(room)),
     [open, room],
   );
   const takePhoto = useCallback(
-    () => open(() => takeChatPhotoFor(cameraScope)),
+    () => open("camera", () => takeChatPhotoFor(cameraScope)),
     [open, cameraScope],
   );
   // A shot Android stranded by closing Frapp behind the camera comes back
@@ -223,10 +225,17 @@ function usePhotoAttach({
     roleRetryHint: "",
   }).attachDisabledReason;
 
-  const photoOff = isOffline ? PLUS_MENU_RECONNECT : photoFull;
+  // While photos are still coming, Photo and the camera wait for them.
+  const photoOff = isOffline
+    ? PLUS_MENU_RECONNECT
+    : pick.pending
+      ? COMPOSER_WORDS.photosComing
+      : photoFull;
   return {
     photos,
     pickPhotos,
+    picking: pick.pending,
+    landed: pick.landed,
     photoOff,
     takePhoto,
     cameraOff: photoOff,

@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import Animated, { FadeOut } from "react-native-reanimated";
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import Svg, { Circle } from "react-native-svg";
 import { COMPOSER_WORDS } from "@repo/validation";
 import type { StagedPhoto } from "@/lib/chat/use-chat-channel";
@@ -32,13 +32,22 @@ export const uploadName = (index: number) =>
  * Send stays grey until every one is in (the shared composer model). One
  * that didn't upload shows the retry symbol in the ring's place, and a tap
  * tries it again.
+ *
+ * While the library or the camera is open, and while the phone copies the
+ * photos out of it after it closes, one grey tile with its ring at its start
+ * holds their place at the end (`pending`; Paul, 2026-12-19: the pick was
+ * slow to show). The ring stays still, as every wait does (design system
+ * §7). The photos take its place as they land.
  */
 export function ComposerUploads({
   photos,
+  pending = false,
   onRemove,
   onRetry,
 }: {
   photos: readonly StagedPhoto[];
+  /** Photos are on their way from the library or the camera. */
+  pending?: boolean;
   onRemove: (key: string) => void;
   onRetry: (key: string) => void;
 }) {
@@ -122,6 +131,23 @@ export function ComposerUploads({
           </View>
         );
       })}
+      {pending ? (
+        <Animated.View
+          entering={
+            reduceMotion ? undefined : FadeIn.duration(motion.standard.duration)
+          }
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel={COMPOSER_WORDS.photosComing}
+          accessibilityState={{ busy: true }}
+          style={[styles.slot, styles.tile]}
+          testID="composer-upload-pending"
+        >
+          <View style={styles.grey}>
+            <UploadRing progress={0} />
+          </View>
+        </Animated.View>
+      ) : null}
     </ScrollView>
   );
 }
