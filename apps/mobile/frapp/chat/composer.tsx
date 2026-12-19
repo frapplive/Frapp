@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   type GestureResponderEvent,
+  type LayoutChangeEvent,
   Platform,
   StyleSheet,
   Text,
@@ -99,6 +100,7 @@ import {
 import { GifPicker } from "./gif-picker";
 import { MentionList } from "./mention-list";
 import { useFieldChips } from "./field-chips";
+import { useFootFloat } from "./screen-channel";
 import { ComposerUploads } from "./composer-uploads";
 import { WaitingCard } from "./composer-card";
 import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
@@ -513,6 +515,10 @@ export function Composer({
   if (dictating && focused) setFocused(false);
   // The picks the words still write, drawn as the chips the message will.
   const fieldWords = useFieldChips(text, list.chipsIn(text), mentions);
+  // The list floats over the messages (`useFootFloat`).
+  const listOpen = list.open && !dictating;
+  const floatOver = useFootFloat();
+  useEffect(() => () => floatOver(0), [floatOver]);
   // Said over the box once Send was pressed without it, until it is met.
   const [needsSaid, setNeedsSaid] = useState(false);
   if (!needs && needsSaid) setNeedsSaid(false);
@@ -1360,23 +1366,6 @@ export function Composer({
       testID="composer"
     >
       <View pointerEvents="box-none" style={styles.stack}>
-        {/* The @ and + list floats over the box and what is read over it,
-            out of their flow (spec/ui/design-system/frapp-ui.md, a list a
-            field opens): its rows coming and going never move the box, and
-            never move the messages, which keep the room the box leaves. */}
-        {list.open && !dictating ? (
-          <View
-            pointerEvents="box-none"
-            style={styles.listOver}
-            testID="composer-list-over"
-          >
-            <MentionList
-              rows={list.rows}
-              mentions={mentions}
-              onPick={list.pick}
-            />
-          </View>
-        ) : null}
         {over.length > 0 ? (
           // What is read over the box sits on a solid card, since the
           // messages pass under the composer (the glass rule, #6445).
@@ -1384,6 +1373,30 @@ export function Composer({
             {over.map((part) => parts[part])}
           </View>
         ) : null}
+        {/* The @ and + list stands on the box, in the foot's flow so it
+            stays inside the foot's bounds (a list drawn outside them can't
+            be scrolled on Android), but it floats over the messages: the
+            conversation leaves it out of their room, so its rows coming and
+            going never move them, and the box never moves (#8369). */}
+        {/* Always there, so its height reaches the conversation in the same
+            layout pass as the foot's when the list opens or closes: closed,
+            it is empty and gives back the gap the stack puts under it. */}
+        <View
+          onLayout={(event: LayoutChangeEvent) => {
+            const height = Math.ceil(event.nativeEvent.layout.height);
+            floatOver(height > 0 ? height + anatomy.lines : 0);
+          }}
+          style={listOpen ? undefined : styles.listShut}
+          testID="composer-list-over"
+        >
+          {listOpen ? (
+            <MentionList
+              rows={list.rows}
+              mentions={mentions}
+              onPick={list.pick}
+            />
+          ) : null}
+        </View>
         {parts.box}
       </View>
       <Menu
@@ -1445,13 +1458,8 @@ const styles = StyleSheet.create({
     paddingTop: anatomy.above,
   },
   stack: { gap: anatomy.lines },
-  // Its foot on the top of what it floats over, at its width.
-  listOver: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: "100%",
-  },
+  // The closed list takes no room: it gives back the gap above the box.
+  listShut: { marginBottom: -anatomy.lines },
   error: { ...text("small"), color: color.bad },
   retry: { ...text("small", "semibold"), color: color.text },
   hold: { ...text("small"), color: color.textMuted },

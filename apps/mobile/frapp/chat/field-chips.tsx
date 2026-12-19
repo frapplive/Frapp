@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text } from "react-native";
-import { roleColorOrNull, type PickedMentionSpan } from "@repo/validation";
+import { roleChipsFor } from "@repo/hooks/mention-chips";
+import { foldMentionName, type PickedMentionSpan } from "@repo/validation";
 import { font } from "../theme";
 import { useAccent } from "../ui/provider";
 import type { ComposerMentions } from "./use-mention-list";
@@ -22,11 +23,18 @@ export function useFieldChips(
 ): { value: string } | { children: ReactNode } {
   const accent = useAccent();
   if (chips.length === 0) return { value: words };
+  // A role's colour by the rule its message's chip follows (`roleChipsFor`).
+  const roleChips = roleChipsFor(
+    chips.flatMap((chip) =>
+      chip.pick === "role"
+        ? [{ kind: "role" as const, id: chip.id, label: chip.token }]
+        : [],
+    ),
+    mentions?.roles ?? [],
+  );
   const tint = (chip: PickedMentionSpan) =>
     (chip.pick === "role"
-      ? roleColorOrNull(
-          mentions?.roles.find((role) => role.role_id === chip.id)?.color,
-        )
+      ? roleChips.get(foldMentionName(chip.token))?.color
       : null) ?? accent.text;
   const runs: ReactNode[] = [];
   let at = 0;

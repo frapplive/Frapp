@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import type { TextInput } from "react-native";
+import { Platform, type TextInput } from "react-native";
 import {
   useNowDate,
   useRecordMentionOptions,
@@ -24,6 +24,7 @@ import {
   withRecordPicksApplied,
   withRolePick,
   type DraftPicks,
+  type MentionPick,
   type MentionCandidate,
   type MentionPickerRow,
   type RecordMentionPick,
@@ -123,6 +124,20 @@ export const mentionRowKey = (row: MentionRow) =>
 
 type Selection = { nativeEvent: { selection: { start: number; end: number } } };
 
+/** What an edit's picks start from: what the message already holds. */
+function editSeed(
+  edit:
+    | { links: readonly RecordMentionPick[]; people?: readonly MentionPick[] }
+    | null
+    | undefined,
+): DraftPicks {
+  return {
+    ...NO_DRAFT_PICKS,
+    people: [...(edit?.people ?? [])],
+    links: [...(edit?.links ?? [])],
+  };
+}
+
 /**
  * The lists' state, read off the field's text and where its caret is.
  * `text` is what the field shows; `write` puts new text in it (the field's
@@ -158,7 +173,12 @@ export function useMentionList({
    * link (`recordTokensAsLabels`), and end with it. The draft's wait
    * untouched underneath.
    */
-  edit?: { key: string; links: readonly RecordMentionPick[] } | null;
+  edit?: {
+    key: string;
+    links: readonly RecordMentionPick[];
+    /** The people the message already picked, so they draw as chips and stay picked. */
+    people?: readonly MentionPick[];
+  } | null;
 }) {
   const linksOn = useRecordMentionsOn().any;
   const now = useNowDate();
@@ -179,7 +199,7 @@ export function useMentionList({
   if (edit && editHeld?.key !== edit.key) {
     setEditHeld({
       key: edit.key,
-      picks: { ...NO_DRAFT_PICKS, links: [...edit.links] },
+      picks: editSeed(edit),
     });
   } else if (!edit && editHeld) {
     setEditHeld(null);
@@ -187,10 +207,7 @@ export function useMentionList({
   const keeper =
     editKey !== null
       ? {
-          picks:
-            editHeld?.key === editKey
-              ? editHeld.picks
-              : { ...NO_DRAFT_PICKS, links: [...(edit?.links ?? [])] },
+          picks: editHeld?.key === editKey ? editHeld.picks : editSeed(edit),
           change: (change: (was: DraftPicks) => DraftPicks) =>
             setEditHeld((was) =>
               was && was.key === editKey
@@ -214,6 +231,20 @@ export function useMentionList({
     if (target === null || target > text.length) return;
     pendingCaret.current = null;
     field.current?.setSelection?.(target, target);
+    if (Platform.OS !== "android") return;
+    // Android runs a field's commands before the words its runs carry reach
+    // it, so while a chip is drawn the caret above lands in the old words:
+    // set it again once they have (#8369). A keystroke first cancels it.
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() =>
+        field.current?.setSelection?.(target, target),
+      );
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
   }, [field, text]);
 
   // No selection event yet (a restored draft) reads as a caret at the end.

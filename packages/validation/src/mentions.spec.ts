@@ -1908,38 +1908,42 @@ describe("a composer's role picks (#7614)", () => {
 
 describe("pickedMentionSpans", () => {
   const people: MentionPick[] = [
-    { user_id: "u-evan", label: "Evan Kouzoukas" },
+    { user_id: "u-jordan", label: "Jordan Ellis" },
   ];
   const roles = [{ kind: "role" as const, id: "r-cabinet", label: "Cabinet" }];
 
   it("places each picked @ the draft still writes whole", () => {
     expect(
-      pickedMentionSpans(
-        "@Evan Kouzoukas and @Cabinet, see you",
-        people,
-        roles,
-      ),
+      pickedMentionSpans("@Jordan Ellis and @Cabinet, see you", people, roles),
     ).toEqual([
       {
         start: 0,
-        end: 15,
-        token: "Evan Kouzoukas",
+        end: 13,
+        token: "Jordan Ellis",
         pick: "person",
-        id: "u-evan",
+        id: "u-jordan",
       },
-      { start: 20, end: 28, token: "Cabinet", pick: "role", id: "r-cabinet" },
+      { start: 18, end: 26, token: "Cabinet", pick: "role", id: "r-cabinet" },
     ]);
   });
 
   it("leaves a typed @ that was never picked, or a pick cut short, as words", () => {
-    expect(pickedMentionSpans("@Evan Kouzouk hi @Sam", people, roles)).toEqual(
+    expect(pickedMentionSpans("@Jordan Ell hi @Sam", people, roles)).toEqual(
       [],
     );
-    expect(pickedMentionSpans("@evan kouzoukas", people, roles)).toEqual([]);
+    expect(pickedMentionSpans("@jordan ellis", people, roles)).toEqual([]);
     expect(pickedMentionSpans("@Cabinets", people, roles)).toEqual([]);
   });
 
+  it("gives a label a person and a role share to the role, as the message draws it", () => {
+    const rush = [{ user_id: "u-rush", label: "Rush" }];
+    const rushRole = [{ kind: "role" as const, id: "r-rush", label: "Rush" }];
+    expect(pickedMentionSpans("@Rush tonight", rush, rushRole)).toEqual([
+      { start: 0, end: 5, token: "Rush", pick: "role", id: "r-rush" },
+    ]);
+  });
+
   it("draws nothing with no picks", () => {
-    expect(pickedMentionSpans("@Evan Kouzoukas", [], [])).toEqual([]);
+    expect(pickedMentionSpans("@Jordan Ellis", [], [])).toEqual([]);
   });
 });

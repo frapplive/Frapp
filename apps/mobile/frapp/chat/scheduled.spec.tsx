@@ -277,6 +277,30 @@ describe("the scheduled line and its list on the phone", () => {
     );
   });
 
+  it("draws the people it already picked as chips when its edit opens (#8369)", async () => {
+    hooks.rows = [
+      row({
+        id: "a",
+        content: "@Jordan Ellis dues close friday",
+        mention_picks: [{ user_id: "u-jordan", label: "Jordan Ellis" }],
+      }),
+    ];
+    await draw();
+    await openRow(0);
+    await press(SCHEDULE_COPY.edit);
+    const field = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "TextInput" &&
+        node.props.accessibilityLabel === SCHEDULE_COPY.message,
+    );
+    expect(drawnText(field)).toBe("@Jordan Ellis dues close friday");
+    expect(
+      field
+        .findAll((node) => node.props.testID === "composer-chip")
+        .map((node) => drawnText(node)),
+    ).toContain("@Jordan Ellis");
+  });
+
   it("opens one that didn't send with its time empty, which sends it as it is saved", async () => {
     hooks.rows = [row({ id: "a", status: "failed" })];
     await draw();

@@ -334,17 +334,18 @@ describe("the phone composer's @ list (R6Composer)", () => {
     expect(field().props.value).toBe("ride with @Ben Castil");
   });
 
-  it("floats the list over the box, out of its flow, so it never moves the box", async () => {
+  it("stands the list on the box, out of the box, inside the foot so it scrolls on Android", async () => {
     await draw();
     await focus();
     await type("ride with @be");
     const over = tree!.root.findAll(
       (node) => node.props.testID === "composer-list-over",
     )[0]!;
-    expect(Object.assign({}, ...[over.props.style].flat(3))).toMatchObject({
-      position: "absolute",
-      bottom: "100%",
-    });
+    // In flow, not drawn outside the foot's bounds, where Android's own
+    // touch handling never reaches a scroll view.
+    expect(
+      Object.assign({}, ...[over.props.style].flat(3).filter(Boolean)),
+    ).not.toHaveProperty("position");
     expect(
       over.findAll((node) => node.props.testID === "mention-list"),
     ).not.toHaveLength(0);

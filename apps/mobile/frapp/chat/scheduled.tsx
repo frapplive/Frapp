@@ -316,7 +316,12 @@ function EditScheduled({
       setValue(next);
     },
     mentions,
-    edit: { key: `scheduled:${row.id}`, links: opened.links },
+    // The people it already picked stay picks: drawn as chips, kept on save.
+    edit: {
+      key: `scheduled:${row.id}`,
+      links: opened.links,
+      people: row.mention_picks ?? [],
+    },
   });
   // Its picked @s drawn as the chips the message draws, as in the composer.
   const fieldWords = useFieldChips(value, list.chipsIn(value), mentions);

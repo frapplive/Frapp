@@ -160,6 +160,20 @@ export type ConversationRoom = { top: number; bottom: number };
 
 const RoomContext = createContext<ConversationRoom>({ top: 0, bottom: 0 });
 
+/**
+ * How tall the part of the foot is that floats over the messages rather than
+ * standing on the composer's room: the composer's `@` and `+` list (#8369).
+ * It sits in the foot's flow, so it is inside the foot's bounds and scrolls
+ * on Android, but the messages keep the room the box leaves: a list's rows
+ * coming and going never move them.
+ */
+const FloatContext = createContext<(height: number) => void>(() => {});
+
+/** Tells the conversation how tall the foot's floating part is (0 once it closes). */
+export function useFootFloat(): (height: number) => void {
+  return useContext(FloatContext);
+}
+
 /** The room the conversation's chrome takes (`ConversationRoom`). */
 export function useConversationRoom(): ConversationRoom {
   return useContext(RoomContext);
@@ -257,10 +271,11 @@ export function ConversationStage({
 }) {
   const above = useConversationRoom();
   const [footHeight, setFootHeight] = useState(0);
+  const [floatHeight, setFloatHeight] = useState(0);
   const target = useBlurTarget();
   const room = useMemo(
-    () => ({ top: above.top, bottom: footHeight }),
-    [above.top, footHeight],
+    () => ({ top: above.top, bottom: Math.max(0, footHeight - floatHeight) }),
+    [above.top, footHeight, floatHeight],
   );
   return (
     <View style={styles.fill}>
@@ -283,10 +298,10 @@ export function ConversationStage({
               nothing reads sharp around or under the composer and that
               message reads clear. Over the messages, outside their blur
               target, under the foot. */}
-          {footHeight > 0 ? (
+          {room.bottom > 0 ? (
             <EdgeBlur
               side="bottom"
-              height={Math.max(0, footHeight - EDGE_FADE)}
+              height={Math.max(0, room.bottom - EDGE_FADE)}
               fade={EDGE_FADE}
             />
           ) : null}
@@ -298,7 +313,9 @@ export function ConversationStage({
             }
             testID="conversation-foot"
           >
-            {foot}
+            <FloatContext.Provider value={setFloatHeight}>
+              {foot}
+            </FloatContext.Provider>
           </View>
         </GlassBackdrop>
       </RoomContext.Provider>

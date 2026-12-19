@@ -463,6 +463,18 @@ export function mentionPicksIn(
   }));
 }
 
+/**
+ * The picks' labels that hold a space, longest first, so a draft's read
+ * takes "@Jane Doe" whole before "@Jane". The one list behind a send's read
+ * of its picks ({@link labelsWrittenIn}) and a field's ({@link pickedMentionSpans}).
+ */
+function spacedPickNames(labels: Iterable<string>): string[] {
+  return [...labels]
+    .map(spacedPickLabel)
+    .filter((name): name is string => name !== null)
+    .sort((a, b) => b.length - a.length);
+}
+
 /** Which of `labels` `content` still writes as a whole `@` token. */
 function labelsWrittenIn(
   content: string,
@@ -470,13 +482,9 @@ function labelsWrittenIn(
 ): Set<string> {
   if (labels.length === 0) return new Set();
   const wanted = new Set(labels);
-  const names = [...wanted]
-    .map(spacedPickLabel)
-    .filter((name): name is string => name !== null)
-    .sort((a, b) => b.length - a.length);
   return new Set(
     findMentionSpans(content, {
-      names,
+      names: spacedPickNames(wanted),
       accept: (token) => !token.includes(" ") || wanted.has(token),
     }).map((span) => span.token),
   );
@@ -690,7 +698,8 @@ export interface PickedMentionSpan extends MentionSpan {
  * the way {@link mentionPicksIn} and {@link rolePicksIn} read the draft for
  * its send: a pick whose words were changed or cut is no longer a chip, and
  * a typed `@` that was never picked stays words. A label a person and a role
- * share is the person's, as a send keeps both and the message chips it once.
+ * share is the role's, as the message draws it (chat-core's
+ * markdown-mentions looks a token up among the role chips first).
  */
 export function pickedMentionSpans(
   content: string,
@@ -699,18 +708,15 @@ export function pickedMentionSpans(
 ): PickedMentionSpan[] {
   if (people.length === 0 && roles.length === 0) return [];
   const byLabel = new Map<string, { pick: "person" | "role"; id: string }>();
-  for (const role of roles) {
-    byLabel.set(role.label, { pick: "role", id: role.id });
-  }
   for (const person of people) {
     byLabel.set(person.label, { pick: "person", id: person.user_id });
   }
-  const names = [...byLabel.keys()]
-    .map(spacedPickLabel)
-    .filter((name): name is string => name !== null)
-    .sort((a, b) => b.length - a.length);
+  // The role's after the person's, so it wins a shared label.
+  for (const role of roles) {
+    byLabel.set(role.label, { pick: "role", id: role.id });
+  }
   return findMentionSpans(content, {
-    names,
+    names: spacedPickNames(byLabel.keys()),
     accept: (token) => byLabel.has(token),
   }).map((span) => ({ ...span, ...byLabel.get(span.token)! }));
 }
