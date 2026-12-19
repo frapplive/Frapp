@@ -887,7 +887,7 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     entries: [
       {
         status: 'no-foreign-content',
-        why: 'Tells a member about their own timeout or mute: who set or lifted it, how long or which channel (one they read), and the reason the officer wrote for them. It quotes no chat message.',
+        why: 'Tells a member about their own timeout or mute: who set or lifted it, and how long or which channel (one they read). It quotes no chat message and no reason (#8299).',
       },
     ],
   },

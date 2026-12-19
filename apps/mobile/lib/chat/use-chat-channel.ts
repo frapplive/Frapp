@@ -157,7 +157,11 @@ import {
 import { dismissDeletedMessagePushes } from "@/lib/notifications/push";
 
 import { getSupabaseClient } from "@/lib/supabase";
-import { CHANNEL_MESSAGES_GC_TIME, takeReadAhead } from "./prefetch-channel";
+import {
+  CHANNEL_MESSAGES_GC_TIME,
+  CHANNEL_REREAD_AFTER_MS,
+} from "./channel-cache-life";
+import { takeReadAhead } from "./prefetch-channel";
 import { bootChatAdapters, useChatRuntime } from "./use-chat-runtime";
 
 // A message cache some writer left out of order is drawn sorted and reported
@@ -549,8 +553,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     queryKey: channelId ? chatMessagesKey(channelId) : ["chat", "none"],
     enabled: !!channelId,
     staleTime: Infinity,
-    // Kept for half an hour after the screen leaves, not TanStack's default
-    // five minutes (2026-11-07). Opening a channel from a push eight minutes
+    // Kept after the screen leaves (`CHANNEL_MESSAGES_GC_TIME`, four hours
+    // since 2026-12-19), not TanStack's default five minutes (2026-11-07). Opening a channel from a push eight minutes
     // after last reading it found the cache collected and drew the skeleton
     // for the whole cold read (3 s on prod that evening, the read queued
     // behind the resume burst). Kept, the rows paint at once and the
@@ -581,11 +585,32 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   // here behind the rows already shown: nothing kept it current while no
   // thread had the channel open, and this read, through the pager, is the one
   // that records where a short channel's history starts.
+  //
+  // The same for a copy kept from an earlier visit once it is older than
+  // `CHANNEL_REREAD_AFTER_MS`: the join's backfill adds the rows that arrived
+  // since, but not the votes, reactions, reply counts and pins that changed
+  // on rows already kept, and a channel is now kept for hours. Behind the
+  // rows, never in place of them, so a member opening it during a network
+  // outage still reads what was there.
   const hasData = query.data !== undefined;
   useEffect(() => {
     if (!channelId || !hasData) return;
-    if (takeReadAhead(channelId)) void refetch();
-  }, [channelId, hasData, refetch]);
+    if (takeReadAhead(channelId)) {
+      void refetch();
+      return;
+    }
+    const keptSince = queryClient.getQueryState(
+      chatMessagesKey(channelId),
+    )?.dataUpdatedAt;
+    if (
+      keptSince !== undefined &&
+      Date.now() - keptSince > CHANNEL_REREAD_AFTER_MS
+    ) {
+      // Joins a read already out (a seeded copy's own refresh) rather than
+      // restarting it.
+      void refetch({ cancelRefetch: false });
+    }
+  }, [channelId, hasData, refetch, queryClient]);
 
   // Older history (#2772), one page per call, merged into the same cache the
   // realtime merge, the outbox and the reconnect backfill write to. It only

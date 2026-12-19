@@ -125,7 +125,8 @@ in the S2 nav restructure (#957) — see
 
 Force these with airplane mode, or by pointing `EXPO_PUBLIC_API_URL` at a dead
 host for the DEGRADED/OFFLINE-from-health path (three consecutive failed
-`/health` polls, 30s apart).
+`/health` probes: the 30s poll finds the first, then a recheck every 5s while
+it keeps failing, so OFFLINE lands about 15s after the first failure).
 
 | Screen | Control | Expected outcome |
 |---|---|---|

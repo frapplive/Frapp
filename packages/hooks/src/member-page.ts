@@ -14,6 +14,7 @@ import {
 import {
   CHAT_TIMEOUT_COPY,
   runningTimeoutLine,
+  timeLeftWords,
 } from "@repo/chat-core/chat-timeout";
 import {
   blockActionLabel,
@@ -353,14 +354,13 @@ export type MemberMark = {
   key: string;
   status: StatusSymbolName;
   word: string;
-  /** A quieter second line: the officer's reason. */
+  /** A quieter second line: how long a timeout has left. */
   detail?: string;
 };
 
 /** The marks a member's page shows, in this order. Pure, so both apps' specs can pin it. */
 export function memberMarks(input: {
   timeoutUntil: string | null | undefined;
-  timeoutReason: string | null | undefined;
   mutes: readonly NamedChatMute[];
   blockedFromExtensions: boolean;
   reach: { state: PhoneReachState } | null | undefined;
@@ -368,22 +368,23 @@ export function memberMarks(input: {
 }): MemberMark[] {
   const marks: MemberMark[] = [];
   const until = input.timeoutUntil;
-  if (until && isChatTimeoutActive(until, input.now.getTime())) {
-    const why = input.timeoutReason?.trim();
+  const rest =
+    until && isChatTimeoutActive(until, input.now.getTime())
+      ? timeLeftWords(until, input.now)
+      : null;
+  if (rest) {
     marks.push({
       key: "timeout",
       status: "waiting",
       word: CHAT_TIMEOUT_COPY.word,
-      detail: `${CHAT_TIMEOUT_COPY.ends(until, input.now)}${why ? ` · ${why}` : ""}`,
+      detail: rest,
     });
   }
   for (const mute of input.mutes) {
-    const why = mute.reason?.trim();
     marks.push({
       key: `mute:${mute.channelId ?? "all"}`,
       status: "absent",
       word: CHAT_MUTE_COPY.mutedIn(mute.channelName),
-      ...(why ? { detail: why } : {}),
     });
   }
   if (input.blockedFromExtensions) {
@@ -443,11 +444,7 @@ export function useMemberPage<I>(
   const hasMutes = (profile?.chat_mutes?.length ?? 0) > 0;
   const channels = useChannels({ enabled: hasMutes });
   const mutes = hasMutes ? namedMutes(profile?.chat_mutes, channels.data) : [];
-  const timeoutLine = runningTimeoutLine(
-    profile?.chat_timeout_until,
-    profile?.chat_timeout_reason,
-    now,
-  );
+  const timeoutLine = runningTimeoutLine(profile?.chat_timeout_until, now);
   const self = userId === dir.viewerId;
   const moderation: MemberModeration = {
     self,
@@ -515,7 +512,6 @@ export function useMemberPage<I>(
      */
     marks: memberMarks({
       timeoutUntil: profile?.chat_timeout_until,
-      timeoutReason: profile?.chat_timeout_reason,
       mutes,
       blockedFromExtensions,
       reach: dir.reachOf(userId),

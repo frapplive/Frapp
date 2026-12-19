@@ -6,7 +6,6 @@ import {
   Logger,
 } from '@nestjs/common';
 import {
-  CHAT_TIMEOUT_REASON_MAX,
   chatTimeoutDuration,
   isChatTimeoutActive,
   type ChatTimeoutDurationKey,
@@ -35,7 +34,11 @@ export const CHAT_TIMEOUT_NOTIFICATION_CATEGORY =
 export interface ChatTimeoutState {
   /** Until when, or null for no timeout. */
   until: string | null;
-  reason: string | null;
+  /**
+   * Always null: timeouts carry no reason since #8299 (Paul, 2026-12-19).
+   * Served so phone builds already in stores, which read it, keep working.
+   */
+  reason: null;
 }
 
 /** A member's timeout as an officer who can time out reads it. */
@@ -95,7 +98,6 @@ export class ChatTimeoutService {
     memberId: string;
     actorUserId: string;
     duration: ChatTimeoutDurationKey;
-    reason?: string | null;
     now?: number;
   }): Promise<MemberChatTimeout> {
     const duration = chatTimeoutDuration(input.duration);
@@ -107,21 +109,13 @@ export class ChatTimeoutService {
     );
     await this.assertCanModerate(member, input.chapterId, input.actorUserId);
 
-    const reason = input.reason?.trim() || null;
-    // Counted in code points, as the column's check (`char_length`) counts:
-    // the DTO's `MaxLength` discounts emoji variation selectors, so a reason
-    // it lets through could still break the check (a 500, not this 400).
-    if (reason && [...reason].length > CHAT_TIMEOUT_REASON_MAX) {
-      throw new BadRequestException(
-        `A reason can be at most ${CHAT_TIMEOUT_REASON_MAX} characters`,
-      );
-    }
     const until = new Date(
       (input.now ?? Date.now()) + duration.minutes * 60_000,
     ).toISOString();
     const updated = await this.memberRepo.update(member.id, {
       chat_timeout_until: until,
-      chat_timeout_reason: reason,
+      // No reason since #8299; this clears one an older timeout left.
+      chat_timeout_reason: null,
       chat_timeout_by: input.actorUserId,
     });
 
@@ -131,9 +125,6 @@ export class ChatTimeoutService {
       action: 'member_timed_out',
       targetType: 'member',
       targetId: member.id,
-      // No reason: Logs is read by `chapter-config:view` holders who may not
-      // be able to time out, and the reason is the member's and the
-      // moderators' (`spec/behavior/chat/README.md` § Timeouts).
       diff: {
         user_id: member.user_id,
         duration: duration.label,
@@ -144,9 +135,7 @@ export class ChatTimeoutService {
     const actor = await this.nameOf(input.actorUserId);
     await this.push(member, input.chapterId, {
       title: `Timed out for ${duration.label}`,
-      body: `${actor} timed you out of the chapter's channels.${
-        reason ? ` Reason: ${reason}` : ''
-      }`,
+      body: `${actor} timed you out of the chapter's channels.`,
     });
 
     return { member_id: member.id, ...stateOf(updated, input.now) };
@@ -269,7 +258,7 @@ export class ChatTimeoutService {
 
 /** A member row's timeout as the API serves it: none once it has passed. */
 export function stateOf(
-  member: Pick<Member, 'chat_timeout_until' | 'chat_timeout_reason'> | null,
+  member: Pick<Member, 'chat_timeout_until'> | null,
   now: number = Date.now(),
 ): ChatTimeoutState {
   if (!member || !isChatTimeoutActive(member.chat_timeout_until, now)) {
@@ -277,7 +266,7 @@ export function stateOf(
   }
   return {
     until: member.chat_timeout_until ?? null,
-    reason: member.chat_timeout_reason ?? null,
+    reason: null,
   };
 }
 

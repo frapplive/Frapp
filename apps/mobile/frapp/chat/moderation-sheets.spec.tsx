@@ -91,19 +91,17 @@ afterEach(() => {
 });
 
 describe("TimeOutSheet", () => {
-  it("times them out for the length picked, with the reason", async () => {
+  it("times them out for the length picked, with no reason field", async () => {
     const onClose = vi.fn();
     await draw(<TimeOutSheet target={SAM} onClose={onClose} />);
 
     await act(async () => pressable("1 day").props.onPress());
-    const input = tree!.root.findByType("TextInput" as never);
-    await act(async () => input.props.onChangeText("Spamming"));
+    expect(tree!.root.findAllByType("TextInput" as never)).toHaveLength(0);
     await act(async () => pressable(CHAT_TIMEOUT_COPY.commit).props.onPress());
 
     expect(state.timeOut).toHaveBeenCalledWith({
       memberId: "mem-sam",
       duration: "1d",
-      reason: "Spamming",
     });
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(state.toast).toHaveBeenCalledWith({
@@ -112,7 +110,7 @@ describe("TimeOutSheet", () => {
     });
   });
 
-  it("tracks changed as duration or reason moves off the defaults", async () => {
+  it("tracks changed as the duration moves off the default", async () => {
     await draw(<TimeOutSheet target={SAM} onClose={vi.fn()} />);
     expect(tree!.root.findByType(Sheet).props.changed).toBe(false);
 
@@ -122,8 +120,7 @@ describe("TimeOutSheet", () => {
     await act(async () => pressable("1 hour").props.onPress());
     expect(tree!.root.findByType(Sheet).props.changed).toBe(false);
 
-    const input = tree!.root.findByType("TextInput" as never);
-    await act(async () => input.props.onChangeText("Spamming"));
+    await act(async () => pressable("1 day").props.onPress());
     expect(tree!.root.findByType(Sheet).props.changed).toBe(true);
 
     await act(async () => {
@@ -145,11 +142,10 @@ describe("TimeOutSheet", () => {
       id: "mem-sam",
       viewer_can_timeout: true,
       chat_timeout_until: ACTIVE_UNTIL,
-      chat_timeout_reason: "Spamming",
     };
     await draw(<TimeOutSheet target={SAM} onClose={onClose} />);
 
-    expect(screenText(tree!)).toContain("Spamming");
+    expect(screenText(tree!)).toMatch(/Timed out, .* left/);
     await act(async () => pressable(CHAT_TIMEOUT_COPY.lift).props.onPress());
 
     expect(state.lift).toHaveBeenCalledWith({ memberId: "mem-sam" });
@@ -162,7 +158,10 @@ describe("TimeOutSheet", () => {
 
   it("keeps the sheet open and shows the server error on failure", async () => {
     const onClose = vi.fn();
-    state.timeOut.mockRejectedValueOnce({ status: 403, message: "Rank too high" });
+    state.timeOut.mockRejectedValueOnce({
+      status: 403,
+      message: "Rank too high",
+    });
     await draw(<TimeOutSheet target={SAM} onClose={onClose} />);
 
     await act(async () => pressable(CHAT_TIMEOUT_COPY.commit).props.onPress());
@@ -171,7 +170,7 @@ describe("TimeOutSheet", () => {
     expect(screenText(tree!)).toContain("Rank too high");
   });
 
-  it("shows the out-of-reach alert, hides duration and reason, and sends nothing when viewer_can_timeout is false", async () => {
+  it("shows the out-of-reach alert, hides duration, and sends nothing when viewer_can_timeout is false", async () => {
     state.member = {
       id: "mem-sam",
       viewer_can_timeout: false,
@@ -181,7 +180,6 @@ describe("TimeOutSheet", () => {
     const text = screenText(tree!);
     expect(text).toContain(CHAT_TIMEOUT_COPY.outOfReach);
     expect(text).not.toContain(CHAT_TIMEOUT_COPY.duration);
-    expect(text).not.toContain(CHAT_TIMEOUT_COPY.reason);
     expect(tree!.root.findAllByType("TextInput" as never)).toHaveLength(0);
     expect(tree!.root.findByType(Sheet).props.commit?.unmet).toBe(
       CHAT_TIMEOUT_COPY.outOfReachWord,
@@ -204,7 +202,6 @@ describe("MuteSheet", () => {
     expect(state.mute).toHaveBeenLastCalledWith({
       memberId: "mem-sam",
       channelId: "c1",
-      reason: "",
     });
 
     await act(async () => pressable(CHAT_MUTE_COPY.everywhere).props.onPress());
@@ -213,7 +210,6 @@ describe("MuteSheet", () => {
     expect(state.mute).toHaveBeenLastCalledWith({
       memberId: "mem-sam",
       channelId: null,
-      reason: "",
     });
   });
 
@@ -223,16 +219,12 @@ describe("MuteSheet", () => {
 
     expect(screenText(tree!)).toContain(CHAT_MUTE_COPY.title("Sam", null));
     expect(tree!.root.findByType(Sheet).props.changed).toBe(false);
-
-    const input = tree!.root.findByType("TextInput" as never);
-    await act(async () => input.props.onChangeText("Flood"));
-    expect(tree!.root.findByType(Sheet).props.changed).toBe(true);
+    expect(tree!.root.findAllByType("TextInput" as never)).toHaveLength(0);
 
     await act(async () => pressable(CHAT_MUTE_COPY.commit).props.onPress());
     expect(state.mute).toHaveBeenCalledWith({
       memberId: "mem-sam",
       channelId: null,
-      reason: "Flood",
     });
   });
 
@@ -241,14 +233,12 @@ describe("MuteSheet", () => {
     state.member = {
       id: "mem-sam",
       viewer_can_mute: true,
-      chat_mutes: [{ channel_id: "c1", reason: "Flood" }],
+      chat_mutes: [{ channel_id: "c1" }],
     };
     const target = { ...SAM, channel: { id: "c1", name: "general" } };
     await draw(<MuteSheet target={target} onClose={onClose} />);
 
-    expect(screenText(tree!)).toContain(
-      CHAT_MUTE_COPY.mutedIn("general", "Flood"),
-    );
+    expect(screenText(tree!)).toContain(CHAT_MUTE_COPY.mutedIn("general"));
     await act(async () =>
       pressable(CHAT_MUTE_COPY.unmute("general")).props.onPress(),
     );
@@ -283,7 +273,6 @@ describe("MuteSheet", () => {
     expect(text).toContain(CHAT_MUTE_COPY.outOfReach);
     expect(text).not.toContain(CHAT_MUTE_COPY.where);
     expect(text).not.toContain(CHAT_MUTE_COPY.everywhere);
-    expect(text).not.toContain(CHAT_MUTE_COPY.reason);
     expect(tree!.root.findAllByType("TextInput" as never)).toHaveLength(0);
     expect(tree!.root.findByType(Sheet).props.commit?.unmet).toBe(
       CHAT_MUTE_COPY.outOfReachWord,
@@ -298,10 +287,7 @@ describe("BlockDialog", () => {
   it("shows 'in Settings' copy and mentions the directory only when listed", async () => {
     const onClose = vi.fn();
     await draw(
-      <BlockDialog
-        target={{ ...SAM, inDirectory: true }}
-        onClose={onClose}
-      />,
+      <BlockDialog target={{ ...SAM, inDirectory: true }} onClose={onClose} />,
     );
     expect(screenText(tree!)).toContain("in Settings");
     expect(screenText(tree!)).toContain("stay in the directory");

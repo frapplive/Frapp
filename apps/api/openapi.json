@@ -37368,7 +37368,8 @@
           "reason": {
             "type": "string",
             "nullable": true,
-            "description": "The reason the officer gave, shown to the member and to officers who can mute."
+            "deprecated": true,
+            "description": "Always null since #8299. Kept for phone builds in stores."
           }
         },
         "required": [
@@ -37524,7 +37525,8 @@
           "chat_timeout_reason": {
             "type": "string",
             "nullable": true,
-            "description": "The reason the officer gave, under the same rule."
+            "deprecated": true,
+            "description": "Always null: timeouts carry no reason since #8299. Kept for phone builds already in stores."
           },
           "viewer_can_mute": {
             "type": "boolean",
@@ -47766,7 +47768,9 @@
           },
           "reason": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "deprecated": true,
+            "description": "Always null since #8299. Kept for phone builds in stores."
           },
           "mutes": {
             "description": "The caller's mutes: each a channel, or null for every channel, they can't post, reply or react in until an officer unmutes them. Empty when none.",
@@ -47798,8 +47802,8 @@
           "reason": {
             "type": "string",
             "nullable": true,
-            "maxLength": 200,
-            "description": "Shown to the member and to officers who can time out. Optional."
+            "deprecated": true,
+            "description": "Ignored: timeouts and mutes carry no reason since #8299. Accepted so phone builds already in stores keep working."
           }
         },
         "required": [
@@ -47817,7 +47821,9 @@
           },
           "reason": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "deprecated": true,
+            "description": "Always null since #8299. Kept for phone builds in stores."
           },
           "member_id": {
             "type": "string",
@@ -47836,8 +47842,8 @@
           "reason": {
             "type": "string",
             "nullable": true,
-            "maxLength": 200,
-            "description": "Shown to the member and to officers who can mute. Optional."
+            "deprecated": true,
+            "description": "Ignored: timeouts and mutes carry no reason since #8299. Accepted so phone builds already in stores keep working."
           }
         }
       },
@@ -47860,7 +47866,9 @@
           },
           "reason": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "deprecated": true,
+            "description": "Always null since #8299. Kept for phone builds in stores."
           }
         },
         "required": [

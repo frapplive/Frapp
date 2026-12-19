@@ -19,6 +19,7 @@ import type {
   MessageActions,
 } from "@repo/chat-core/message-actions";
 import type { ClosableCardKind } from "@repo/chat-core/chat-client";
+import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import {
   closableCardKind,
   messageMenuInputFor,
@@ -51,7 +52,7 @@ import { toast } from "../ui/toast";
 import { threadTitle } from "@repo/hooks/chat-row-facts";
 import { useComposerSendLater } from "@repo/hooks/use-scheduled-messages";
 import { S } from "../ui/symbol";
-import { Composer, ComposerClosed } from "./composer";
+import { Composer, ComposerClosed, ComposerHeld } from "./composer";
 import { ScheduledLine } from "./scheduled";
 import { useChapterModules } from "./chapter-modules";
 import {
@@ -90,6 +91,8 @@ export type ThreadTools = {
   canReply: boolean;
   /** And post in the channel, which an edit of the first message needs. */
   canPost: boolean;
+  /** Timed out or muted in the channel (#8299): the box that says so. */
+  held: ComposerHold | null;
   isAuditLog: boolean;
   /**
    * The channel's row writes (`useChatChannel`): `null` for the first
@@ -320,6 +323,7 @@ export function ThreadPane({
     canManage,
     canReply,
     canPost,
+    held,
     isAuditLog,
     act,
     memberCount,
@@ -788,6 +792,11 @@ export function ThreadPane({
             })
           }
           sendLater={sendLater}
+        />
+      ) : held ? (
+        <ComposerHeld
+          hold={held}
+          className={cn("fr:pt-2 fr:pb-3.5", edgeClass)}
         />
       ) : (
         <ComposerClosed line={COMPOSER_WORDS.readOnly(name)} />

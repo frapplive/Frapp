@@ -74,7 +74,6 @@ type TimeOutMemberProfile = {
   id?: string | null;
   viewer_can_timeout?: boolean | null;
   chat_timeout_until?: string | null;
-  chat_timeout_reason?: string | null;
 };
 
 type MuteMemberProfile = {
@@ -101,8 +100,8 @@ type BlockMutation = {
 
 /**
  * Time a member out of the chapter's channels (#6006,
- * `spec/behavior/chat/README.md` § Timeouts): how long, an optional reason
- * they see, and Lift timeout while one runs. Reads the member's profile first
+ * `spec/behavior/chat/README.md` § Timeouts): how long, and Lift timeout
+ * while one runs. No reason since #8299. Reads the member's profile first
  * so a member ranked too high is told before anything is sent
  * (`viewer_can_timeout`); the server checks again.
  */
@@ -134,7 +133,6 @@ export function useTimeOutForm({
   const [duration, setDuration] = useState<ChatTimeoutDurationKey>(
     TIMEOUT_DEFAULT_DURATION,
   );
-  const [reason, setReason] = useState("");
   const [failure, setFailure] = useState<string | null>(null);
   const pending = timeOut.isPending || lift.isPending;
 
@@ -144,18 +142,13 @@ export function useTimeOutForm({
   if (openedKey !== openedFor) {
     setOpenedFor(openedKey);
     setDuration(TIMEOUT_DEFAULT_DURATION);
-    setReason("");
     setFailure(null);
   }
 
   const member = profile.data;
   const memberId = member?.id ?? null;
   const allowed = member?.viewer_can_timeout === true;
-  const running = runningTimeoutLine(
-    member?.chat_timeout_until,
-    member?.chat_timeout_reason,
-    now,
-  );
+  const running = runningTimeoutLine(member?.chat_timeout_until, now);
   const close = () => {
     if (!pending) onClose();
   };
@@ -168,8 +161,6 @@ export function useTimeOutForm({
     title: CHAT_TIMEOUT_COPY.title(name),
     duration,
     setDuration,
-    reason,
-    setReason,
     failure,
     pending,
     timeOutPending: timeOut.isPending,
@@ -178,13 +169,13 @@ export function useTimeOutForm({
     outOfReach: Boolean(member && !allowed),
     running,
     canLift: Boolean(running && allowed),
-    changed: duration !== TIMEOUT_DEFAULT_DURATION || reason !== "",
+    changed: duration !== TIMEOUT_DEFAULT_DURATION,
     close,
     submit: () => {
       if (!memberId || !allowed) return;
       setFailure(null);
       void run(
-        timeOut.mutateAsync({ memberId, duration, reason }),
+        timeOut.mutateAsync({ memberId, duration }),
         CHAT_TIMEOUT_COPY.failed,
         CHAT_TIMEOUT_COPY.done(name),
       );
@@ -204,7 +195,7 @@ export function useTimeOutForm({
 /**
  * Mute a member in one channel or all channels (#6334,
  * `spec/behavior/chat/README.md` § Mutes): scope selection when opened from a
- * message, an optional reason they see, and Unmute where they already are.
+ * message, and Unmute where they already are. No reason since #8299.
  * From a member's page there is no channel, so it defaults to all channels
  * with no picker.
  */
@@ -232,7 +223,6 @@ export function useMuteForm({
 }) {
   const openingScope: MuteScope = target?.channel ? "channel" : "everywhere";
   const [scope, setScope] = useState<MuteScope>(openingScope);
-  const [reason, setReason] = useState("");
   const [failure, setFailure] = useState<string | null>(null);
   const pending = mute.isPending || unmute.isPending;
 
@@ -243,7 +233,6 @@ export function useMuteForm({
   if (openedKey !== openedFor) {
     setOpenedFor(openedKey);
     setScope(openingScope);
-    setReason("");
     setFailure(null);
   }
 
@@ -273,32 +262,24 @@ export function useMuteForm({
     effect: CHAT_MUTE_COPY.effect(whereName),
     unmuteLabel: CHAT_MUTE_COPY.unmute(whereName),
     current,
-    currentLine: current
-      ? CHAT_MUTE_COPY.mutedIn(whereName, current.reason)
-      : null,
+    currentLine: current ? CHAT_MUTE_COPY.mutedIn(whereName) : null,
     canUnmute: Boolean(current && allowed),
     scopes,
     scope,
     setScope,
-    reason,
-    setReason,
     failure,
     pending,
     mutePending: mute.isPending,
     unmutePending: unmute.isPending,
     allowed,
     outOfReach: Boolean(member && !allowed),
-    changed: reason !== "" || scope !== openingScope,
+    changed: scope !== openingScope,
     close,
     submit: () => {
       if (!memberId || !allowed) return;
       setFailure(null);
       void run(
-        mute.mutateAsync({
-          memberId,
-          channelId: where?.id ?? null,
-          reason,
-        }),
+        mute.mutateAsync({ memberId, channelId: where?.id ?? null }),
         CHAT_MUTE_COPY.failed,
         CHAT_MUTE_COPY.done(name, whereName),
       );

@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { useMarkNotificationScreensSeen } from "@repo/hooks";
+import { useMarkNotificationScreensSeen, useMyChatTimeout } from "@repo/hooks";
 import { useFrappUser } from "@/lib/auth/use-frapp-user";
 import { notificationScreensForPath } from "./seen-screens";
 import { usePageVisible } from "./use-page-visible";
@@ -35,6 +35,8 @@ import { ToastBridge } from "../root/toast-bridge";
  *   about reads that notification while it is open and the tab is showing
  *   (`seen-screens.ts`; `spec/behavior/notifications.md` § How an in-app row
  *   is marked read).
+ * - **The member's own timeout and mutes** (`useMyChatTimeout`), which
+ *   hold a channel's composer (#8299).
  * - **Toasts** the plumbing reports, drawn in the new look (`ToastBridge`).
  */
 export function ShellLive({ children }: { children: ReactNode }) {
@@ -50,6 +52,10 @@ export function ShellLive({ children }: { children: ReactNode }) {
 
 function LiveBindings() {
   useChatRealtimeBinding();
+  // The member's own timeout and mutes (#8299), read once for the shell and
+  // kept fresh here, so a channel opens with its composer or its held box
+  // already known, and opening one reads nothing more.
+  useMyChatTimeout();
   const { userId } = useFrappUser();
   // A notification for this member arrived, or one was read elsewhere.
   useRealtimeTable({

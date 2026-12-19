@@ -141,10 +141,7 @@ describe("memberMarks (#7898 row 14)", () => {
   it("draws a timeout, each mute, a block on extensions and the phone's reach as symbols", () => {
     const marks = memberMarks({
       timeoutUntil: "2026-12-14T15:00:00Z",
-      timeoutReason: " Spam ",
-      mutes: [
-        { channelId: "c1", channelName: "general", reason: "Off topic" },
-      ] as Parameters<typeof memberMarks>[0]["mutes"],
+      mutes: [{ channelId: "c1", channelName: "general" }],
       blockedFromExtensions: true,
       reach: { state: "off" },
       now,
@@ -156,9 +153,9 @@ describe("memberMarks (#7898 row 14)", () => {
       ["reach", "absent"],
     ]);
     expect(marks[0]!.word).toBe("Timed out");
-    expect(marks[0]!.detail).toMatch(/^Until .* · Spam$/);
+    expect(marks[0]!.detail).toBe("3 hours left");
     expect(marks[1]!.word).toBe("Muted in #general");
-    expect(marks[1]!.detail).toBe("Off topic");
+    expect(marks[1]!.detail).toBeUndefined();
     expect(marks[3]!.word).toBe("Notifications off");
   });
 
@@ -166,7 +163,6 @@ describe("memberMarks (#7898 row 14)", () => {
     expect(
       memberMarks({
         timeoutUntil: "2026-12-13T15:00:00Z",
-        timeoutReason: null,
         mutes: [],
         blockedFromExtensions: false,
         reach: null,
