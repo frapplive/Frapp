@@ -10,10 +10,11 @@ import {
   type View,
   type ViewStyle,
 } from "react-native";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import Animated, { FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CONTROL_WORDS } from "@repo/validation";
-import { color, elevation, motion, radius, size, space } from "../theme";
+import { lifted, motion, radius, size, space } from "../theme";
+import { useGrow } from "./grow";
 import { Layer } from "./layer";
 
 /** A box on the screen, in window coordinates. */
@@ -133,12 +134,22 @@ export function Beside({
   const [box, setBox] = useState<{ width: number; height: number } | null>(
     null,
   );
+  const grow = useGrow(box !== null && at !== null);
   if (!at) return null;
   const place = besidePosition(at, box ?? { width: 0, height: 0 }, frame, {
     top: insets.top + space[2],
     bottom: Math.max(insets.bottom, keyboard) + space[2],
     side: size.screenInset,
   });
+  // It grows from the side the pill is on, under the pill's middle.
+  const drawn = box ?? { width: 0, height: 0 };
+  const origin = {
+    transformOrigin: [
+      Math.min(Math.max(at.x + at.width / 2 - place.left, 0), drawn.width),
+      place.top >= at.y + at.height ? 0 : drawn.height,
+      0,
+    ],
+  };
   return (
     <Layer onBack={onClose}>
       <Pressable
@@ -148,16 +159,17 @@ export function Beside({
         onPress={onClose}
       />
       <Animated.View
-        entering={FadeIn.duration(motion.micro.duration)}
-        exiting={FadeOut.duration(motion.micro.duration)}
         // Shown once it knows its own size, so it never flashes in the
-        // wrong place.
+        // wrong place, and grows from there.
+        exiting={FadeOut.duration(motion.micro.duration)}
         style={[
           styles.bubble,
           { maxWidth: frame.width - size.screenInset - size.screenInset },
           wide && { width: frame.width - size.screenInset - size.screenInset },
           style,
           place,
+          origin,
+          grow,
           !box && styles.measuring,
         ]}
         accessibilityLabel={label}
@@ -180,9 +192,7 @@ const styles = StyleSheet.create({
     padding: space[1.5],
     borderRadius: radius.pane,
     borderWidth: 1,
-    borderColor: color.lineStrong,
-    backgroundColor: color.float,
-    ...elevation("float"),
+    ...lifted("onPage"),
   },
   measuring: { opacity: 0 },
 });

@@ -5,9 +5,7 @@ would have caught costs a round trip. A UI PR doesn't open until each step below
 carries the evidence under a **UI self-review** heading. A step that can't be done (no phone build in a
 sandbox) says so in the body with what was done instead; it never silently drops.
 
-Run it on every screen the PR touches, and on every sibling the sweep finds. Since the cutover began
-(2026-12-01, [`ui-cutover`](../ui-cutover/SKILL.md)) most UI work is in the new tree; a legacy screen
-gets bug fixes only, and its fix still runs steps 2 to 6.
+Run it on every screen the PR touches, and on every sibling the sweep finds.
 
 ## 1. Compare against the board
 

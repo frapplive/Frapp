@@ -74,7 +74,7 @@ const KINDS: readonly { group: FindGroup; label: string; icon: SymbolIcon }[] =
  * top of the window so the results grow down without the field moving.
  */
 const FIND_SURFACE_CLASS =
-  "fr:fixed fr:top-16 fr:left-1/2 fr:z-dialog fr:w-search fr:max-w-full fr:-translate-x-1/2 fr:overflow-hidden fr:rounded-pane fr:border fr:border-line-strong fr:bg-float fr:font-sans fr:text-label fr:text-text fr:shadow-dialog fr:outline-none";
+  "fr:fixed fr:top-16 fr:left-1/2 fr:z-dialog fr:w-search fr:max-w-full fr:-translate-x-1/2 fr:overflow-hidden fr:rounded-pane fr:border fr:border-lift-on-dim-edge fr:bg-lift-on-dim fr:font-sans fr:text-label fr:text-text fr:shadow-lift-on-dim fr:outline-none";
 
 const HEADING_CLASS =
   "fr:px-2.5 fr:pt-3 fr:pb-1 fr:text-meta fr:font-semibold fr:text-text-muted";

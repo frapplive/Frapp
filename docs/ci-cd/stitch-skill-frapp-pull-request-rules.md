@@ -6,7 +6,7 @@ Follow these on every coding task in frapplive/Frapp: before writing code, befor
 
 ## Before writing code
 
-1. Read `AGENTS.md` at the repo root, and the matching skill in `.claude/skills/<name>/SKILL.md` (api-development, ui-development, ui-cutover, realtime-resilience, testing).
+1. Read `AGENTS.md` at the repo root, and the matching skill in `.claude/skills/<name>/SKILL.md` (api-development, ui-development, realtime-resilience, testing).
 2. List the open pull requests and their changed files. If one already changes a file you plan to change, do not open a second pull request on that file. Say so in the task and wait, or base your branch on that pull request and start the body with `Stacked on #N`.
 3. One finding per pull request. Do not combine areas.
 

@@ -165,7 +165,7 @@ function FileControls({
     <div
       role="toolbar"
       aria-label={RESOURCES_WORDS.fileControls}
-      className="fr:absolute fr:bottom-4 fr:left-1/2 fr:z-float fr:flex fr:h-control-large fr:-translate-x-1/2 fr:items-center fr:gap-1 fr:rounded-full fr:border fr:border-line-strong fr:bg-float fr:px-2 fr:shadow-float"
+      className="fr:absolute fr:bottom-4 fr:left-1/2 fr:z-float fr:flex fr:h-control-large fr:-translate-x-1/2 fr:items-center fr:gap-1 fr:rounded-full fr:border fr:border-lift-on-page-edge fr:bg-lift-on-page fr:px-2 fr:shadow-lift-on-page"
     >
       {page ? (
         <>

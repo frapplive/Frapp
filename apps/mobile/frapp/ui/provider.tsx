@@ -121,7 +121,9 @@ export function FrappUi({
   return (
     <UiContext value={ui}>
       <FacePaint>
-        <LayerHost over={over}>{children}</LayerHost>
+        <LayerHost over={over} plainDim={reduceTransparency}>
+          {children}
+        </LayerHost>
       </FacePaint>
     </UiContext>
   );

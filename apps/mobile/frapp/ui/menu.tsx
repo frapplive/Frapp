@@ -12,22 +12,14 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import Animated, { FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CONTROL_WORDS, menuOrder } from "@repo/validation";
 import { pressHaptic } from "@/lib/haptics";
-import {
-  color,
-  elevation,
-  motion,
-  radius,
-  scrollbar,
-  size,
-  space,
-  text,
-} from "../theme";
+import { color, lifted, motion, radius, scrollbar, size, space, text } from "../theme";
 import { IconButton } from "./button";
 import type { ControlSize } from "./control-size";
+import { useGrow } from "./grow";
 import { Layer } from "./layer";
 import { Sheet } from "./sheet";
 import { Symbol, type SymbolName } from "./symbol";
@@ -197,6 +189,7 @@ export function Menu({
 }: MenuProps) {
   const frame = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const grow = useGrow(at !== null);
   const [box, setBox] = useState<{ width: number; height: number }>({
     width: size.menu,
     height: 0,
@@ -216,6 +209,16 @@ export function Menu({
   // As wide as its longest row needs, from the boards' width up to the
   // screen's, so a real label ("Pin for the chapter") is never cut short.
   const widest = frame.width - size.screenInset - size.screenInset;
+  // It grows from the corner nearest the point it opened at.
+  const origin = {
+    transformOrigin: [
+      Math.min(Math.max(at.x - place.left, 0), box.width),
+      // Where it landed, not where it was asked to: a menu pushed up off
+      // the screen's foot grows from its bottom edge, at the finger.
+      place.top < at.y ? box.height : 0,
+      0,
+    ],
+  };
   return (
     <Layer onBack={onClose}>
       <Pressable
@@ -225,9 +228,15 @@ export function Menu({
         onPress={onClose}
       />
       <Animated.View
-        entering={FadeIn.duration(motion.micro.duration)}
         exiting={FadeOut.duration(motion.micro.duration)}
-        style={[styles.surface, styles.menu, { maxWidth: widest }, place]}
+        style={[
+          styles.surface,
+          styles.menu,
+          { maxWidth: widest },
+          place,
+          origin,
+          grow,
+        ]}
         accessibilityRole="menu"
         accessibilityLabel={label}
         accessibilityViewIsModal
@@ -254,7 +263,7 @@ type MenuSheetProps = {
   head?: ReactNode;
   /**
    * In the head's place, where the rows are one row's own choices: what is
-   * being chosen, with Done beside it ("Remind me", where web opens a
+   * being chosen, with the glass X beside it ("Remind me", where web opens a
    * submenu).
    */
   title?: string;
@@ -492,9 +501,7 @@ const styles = StyleSheet.create({
     padding: space[1.5],
     borderRadius: radius.pane,
     borderWidth: 1,
-    borderColor: color.lineStrong,
-    backgroundColor: color.float,
-    ...elevation("float"),
+    ...lifted("onPage"),
   },
   menu: {
     position: "absolute",

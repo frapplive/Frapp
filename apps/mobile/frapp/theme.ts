@@ -7,6 +7,8 @@ import { Figtree_600SemiBold } from "@expo-google-fonts/figtree/600SemiBold";
 import { Figtree_700Bold } from "@expo-google-fonts/figtree/700Bold";
 import { Figtree_700Bold_Italic } from "@expo-google-fonts/figtree/700Bold_Italic";
 import {
+  lift,
+  liftShine,
   monoFontFace,
   radius as tokenRadius,
   shadow,
@@ -14,6 +16,7 @@ import {
   size as tokenSize,
   type as typeRoles,
   type FontWeightToken,
+  type LiftLevel,
   type ShadowToken,
   type TypeRoleName,
 } from "@repo/theme/tokens";
@@ -44,6 +47,7 @@ export {
   glass,
   house,
   layer,
+  lift,
   motion,
   opacity,
   float,
@@ -146,4 +150,22 @@ export function text(
 export function elevation(name: ShadowToken): Pick<ViewStyle, "boxShadow"> {
   const { y, blur, color: shadowColor } = shadow[name];
   return { boxShadow: `0px ${y}px ${blur}px ${shadowColor}` };
+}
+
+/**
+ * How a floating layer stands off what is under it: its fill, its edge's
+ * colour, and its shadow with the light along its top edge (`liftShine`).
+ * `cast` swaps the level's shadow for another (a sheet's falls upward).
+ * Only the overlay kit (`ui/sheet`, `ui/menu`, `ui/beside`, `ui/dialog`,
+ * `ui/toast`) reads this; the layer sets its own edge widths and radius.
+ */
+export function lifted(
+  level: LiftLevel,
+  cast: ShadowToken = lift[level].shadow,
+): Pick<ViewStyle, "backgroundColor" | "borderColor" | "boxShadow"> {
+  return {
+    backgroundColor: lift[level].fill,
+    borderColor: lift[level].edge,
+    boxShadow: `inset 0px 1px 0px ${liftShine}, ${elevation(cast).boxShadow}`,
+  };
 }

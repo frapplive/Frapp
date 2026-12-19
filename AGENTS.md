@@ -73,14 +73,14 @@ The doc CI checks block no merge, and nothing checks that a claim is true: [`doc
 
 ## Tech debt protocol
 
-The whole UI was rebuilt in a new look in a fenced new tree and switched over on 2026-12-17 (the cutover, epic [#6440](https://github.com/frapplive/Frapp/issues/6440); [`ui-cutover`](.claude/skills/ui-cutover/SKILL.md)); legacy code stays in the repo until the sweep, so treat existing code as possibly dead until checked, not as precedent. Standard: [`spec/engineering.md` § Changing existing code](spec/engineering.md#changing-existing-code).
+The whole UI was rebuilt in a new look in a fenced new tree and switched over on 2026-12-17 (the cutover, epic [#6440](https://github.com/frapplive/Frapp/issues/6440); [`spec/ui/cutover.md`](spec/ui/cutover.md)); legacy code stays in the repo until the sweep, so treat existing code as possibly dead until checked, not as precedent. Standard: [`spec/engineering.md` § Changing existing code](spec/engineering.md#changing-existing-code).
 
-- Legacy UI is frozen: it gets bug fixes only, and new UI goes into the new tree, which never imports legacy UI ([`ui-cutover` § The fence](.claude/skills/ui-cutover/SKILL.md#the-fence)). Since the flip (#6460) no page routes to legacy, but the roots still run some of it; [`spec/ui/cutover.md` § The new tree's own root](spec/ui/cutover.md#the-new-trees-own-root) lists what. Never extend, copy or cite the rest.
+- Legacy UI is frozen: it gets bug fixes only, and new UI goes into the new tree, which never imports legacy UI ([`spec/ui/cutover.md` § The fence](spec/ui/cutover.md#the-fence)). Since the flip (#6460) no page routes to legacy, but the roots still run some of it; [`spec/ui/cutover.md` § The new tree's own root](spec/ui/cutover.md#the-new-trees-own-root) lists what. Never extend, copy or cite the rest.
 - Before extending code, confirm it has real consumers. A definition or an `index.ts` re-export is not a caller, and building on an orphan doubles the debt.
 - Never silently work around orphaned, superseded, or contradictory code. Fix it inline when it's inside your change's blast radius, otherwise file it per `file-follow-up`; either way, flag it in the response and PR body. Blast radius decides, not diff radius: "out of scope" and "pre-existing" are not verdicts on a defect.
 - A small copy of a helper, rule or constant on your change's surfaces (roughly under 100 changed lines to consolidate) is consolidated in that PR, not filed. File it instead when it's large, sits outside those surfaces, would edit a screen another open PR is changing heavily, or is an auth, RLS or billing rule, which is never a drive-by.
 - When the existing shape is wrong, rebuild rather than patch around it. A much larger diff is an acceptable price for a more correct, consistent system, and the typecheck, test, CI and review gates exist so a change that size can be trusted. Age is not evidence of correctness. A rebuild too large for one reviewable change becomes an ordered series, each step independently valuable and revertable, scoped before you start.
-- A cutover deletes what it replaces in the same change, unless there's an explicit reason to keep both (a flag, a documented migration window); "we might need it later" is not one. How: [`ui-cutover` § Cutover deletes what it replaces](.claude/skills/ui-cutover/SKILL.md#cutover-deletes-what-it-replaces).
+- A cutover deletes what it replaces in the same change, unless there's an explicit reason to keep both (a flag, a documented migration window); "we might need it later" is not one. The cutover's own sequence: [`spec/ui/cutover.md` § How the flip moves routes](spec/ui/cutover.md#how-the-flip-moves-routes).
 - The tracker is the only debt list. No `TECH-DEBT.md`: issues already carry status, owner, priority, and close-on-merge.
 - When an audit or implementation turns up debt, name it in the response and the PR body, one line per item with its issue number. There's no need to report that none was found.
 
@@ -123,7 +123,7 @@ Gate postures: [`quality-gates.md`](docs/ci-cd/quality-gates.md). Testing detail
 
 Read the matching skill before deep work. Skills live in [`.claude/skills/`](.claude/skills/), each at `<name>/SKILL.md` with its own trigger description.
 
-- Building: `api-development`, `ui-development`, `ui-cutover` (the UI cutover: where the new look is defined, the fence, the stages; deleted at its Stage 5), `realtime-resilience`, `testing`.
+- Building: `api-development`, `ui-development` (also where the new look is defined), `realtime-resilience`, `testing`.
 - Reviewing and verifying: `diff-review` (the pre-push gate; [runbook](docs/ci-cd/ai-code-review-runbook.md)), `audit`, `infrastructure-research`, `live-verification` (deployed staging only, never production).
 - Tracker and sessions: `file-follow-up`, `needs-me`, `handoff`, `coordinator` (a standing chat that routes Paul's input to worker sessions and keeps the shared board), `console` (for a session that has the Frapp console's tools: checking in, the board, and the playbook of lessons agents leave each other), `backlog-grooming` (the console's scheduled grooming job, [`routines.md` § Console jobs](docs/ci-cd/routines.md#console-jobs-moving-the-routines-over)).
 - Multi-agent work: `multi-agent` (costs, effort and mechanics for any Workflow or subagent fan-out).

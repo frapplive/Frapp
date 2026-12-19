@@ -84,7 +84,7 @@ an exec would use it, on the phone and on the web:
   does the same thing with the same parts, including its guards (a hold, a permission). Where it
   does it with its own copy of the logic, that is group 3's question.
 - **The old app is evidence.** A feature the old screen has that the new one lacks, a new feature
-  built only into the frozen old UI ([`ui-cutover`](../ui-cutover/SKILL.md)), or an old pattern
+  built only into the frozen old UI ([`spec/ui/cutover.md`](../../../spec/ui/cutover.md)), or an old pattern
   copied into the new tree.
 
 A shared component's other callers are in the blast radius: a defect in a shared sheet, dialog or

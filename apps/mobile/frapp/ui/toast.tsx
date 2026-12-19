@@ -4,7 +4,7 @@ import { usePathname } from "expo-router";
 import Animated, { FadeInUp, FadeOutUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CONTROL_WORDS, toastSpokenLine } from "@repo/validation";
-import { color, elevation, motion, radius, size, space, text } from "../theme";
+import { color, lifted, motion, radius, size, space, text } from "../theme";
 import { IconButton } from "./button";
 import { Layer } from "./layer";
 import { useUi } from "./provider";
@@ -252,9 +252,7 @@ const styles = StyleSheet.create({
     paddingRight: space[4],
     borderRadius: radius.group,
     borderWidth: 1,
-    borderColor: color.lineStrong,
-    backgroundColor: color.float,
-    ...elevation("float"),
+    ...lifted("onPage"),
   },
   // The Dismiss is a round control with its own room around its symbol.
   dismissable: { paddingRight: space[2] },

@@ -108,7 +108,7 @@ const config: Partial<Config> = {
          * and the surface ladder in the same change.
          *
          * A key with no consumers is deleted rather than kept "in case"
-         * (`.claude/skills/ui-cutover/SKILL.md`: a cutover deletes what it
+         * (AGENTS.md § Tech debt protocol: a cutover deletes what it
          * replaces, and a definition is not evidence anything calls it). This
          * is the same pass that took `royal-blue`, the `side-*` family and the
          * `primary` 50–950 ramp — see git history for the values.
@@ -336,7 +336,7 @@ const config: Partial<Config> = {
        * Deliberately NOT here: the `--space-*` grid. Tailwind's own spacing
        * scale is already this 4px grid (`p-2` is 8px, `gap-4` is 16px), so a
        * second named spelling would be a parallel token set on one surface,
-       * which `.claude/skills/ui-cutover/SKILL.md` bans. The custom
+       * which AGENTS.md § Tech debt protocol bans. The custom
        * properties exist for hand-written CSS and for parity with the mobile
        * token source, not to replace `p-4`.
        */
