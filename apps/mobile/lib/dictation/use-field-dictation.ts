@@ -86,6 +86,7 @@ export function useFieldDictation({
     dictationStart();
   }, [capBinds, dictationStart]);
 
+  const dismiss = dictation.dismiss;
   const restoreOriginal = useCallback(() => {
     if (original === null) return;
     setValue(original.restore);
@@ -99,7 +100,11 @@ export function useFieldDictation({
     fullBy,
     original,
     restoreOriginal,
-    clearOriginal: useCallback(() => setOriginal(null), []),
+    /** A send takes the Original chip and a dictation notice with it. */
+    sent: useCallback(() => {
+      setOriginal(null);
+      dismiss();
+    }, [dismiss]),
   };
 }
 

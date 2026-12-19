@@ -87,6 +87,7 @@ import {
   dictationCleanup,
   useFieldDictation,
 } from "@/lib/dictation/use-field-dictation";
+import { useSendWhenHeard } from "@/lib/dictation/use-send-when-heard";
 import type { ComposerAttach } from "./composer-attach";
 import {
   DictationControl,
@@ -94,7 +95,7 @@ import {
   DictationLevel,
   DictationOver,
   DictationStop,
-} from "./composer-dictation";
+} from "../ui/dictation";
 import { GifPicker } from "./gif-picker";
 import { MentionList } from "./mention-list";
 import { ComposerUploads } from "./composer-uploads";
@@ -589,15 +590,17 @@ export function Composer({
   if (model.plus !== "menu" && plusAt) setPlusAt(null);
 
   // Send while dictation listens or tidies stops it and sends the words once
-  // they land (Claude's phone app, Paul 2026-12-14). Held for what the words
-  // were for (the channel and the reply or edit): dictation dropped by a
-  // change of either sends nothing, not even the draft that replaced them.
-  const sendWhenHeard = useRef<string | null>(null);
+  // they land, for what the words were for (the channel and the reply or
+  // edit): dictation dropped by a change of either sends nothing.
+  const heardSend = useSendWhenHeard({
+    voice,
+    target: dictationTarget,
+    send: () => send(),
+  });
   const send = () => {
     if (dictating) {
       if (model.send.press !== "send") return;
-      sendWhenHeard.current = dictationTarget;
-      if (phase === "listening") voice.dictation.finish();
+      heardSend.hold();
       return;
     }
     switch (model.send.press) {
@@ -612,9 +615,7 @@ export function Composer({
       case "send":
         break;
     }
-    // A send takes the Original chip and a dictation notice with it.
-    voice.clearOriginal();
-    voice.dictation.dismiss();
+    voice.sent();
     // As web's: the words trimmed, then each `+` label as its token.
     const shown = text.trim();
     if (editing) {
@@ -791,21 +792,6 @@ export function Composer({
     list.clearPicks();
   };
 
-  // The words have landed (or dictation ended): a Send pressed meanwhile
-  // goes now, unless the try ended short or another target took over.
-  const sendHeld = useEffectEvent(() => {
-    const held = sendWhenHeard.current;
-    sendWhenHeard.current = null;
-    if (held === null || held !== dictationTarget) return;
-    const notice = voice.dictation.notice;
-    if (notice !== null && notice !== "full") return;
-    send();
-  });
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- acts once on dictation's own edge back to idle, an external store, to send what Send held
-    if (phase === "idle") sendHeld();
-  }, [phase]);
-
   // Send later, for a new message or a reply once there is something to
   // send: never an edit, a forward, a card or an answer to post.
   const laterShown =
@@ -868,8 +854,7 @@ export function Composer({
       // waits meanwhile so they can't go twice.
       clear: () => {
         setSaid(null);
-        voice.clearOriginal();
-        voice.dictation.dismiss();
+        voice.sent();
         onDraft("");
         list.clearPicks();
         // Read as empty at once: an answer may come before the box draws.
@@ -1119,10 +1104,7 @@ export function Composer({
         testID="composer-cancel"
         label={DICTATION_COPY.cancel}
         glyph={anatomy.glyph.stop}
-        onPress={() => {
-          sendWhenHeard.current = null;
-          voice.dictation.cancel();
-        }}
+        onPress={heardSend.cancel}
       />
     ),
     heard: (

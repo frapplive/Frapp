@@ -104,5 +104,5 @@ export const COMPOSER_QUIET_MARK = color.textFaint;
  */
 export const ON_GLASS_FILES = [
   "chat/composer.tsx",
-  "chat/composer-dictation.tsx",
+  "ui/dictation.tsx",
 ] as const;
