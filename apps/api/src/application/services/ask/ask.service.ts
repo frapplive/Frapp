@@ -22,6 +22,7 @@ import {
 } from '@repo/validation';
 import {
   LanguageModelError,
+  type LanguageModelImage,
   type LanguageModelSource,
 } from '#domain/adapters/language-model.interface';
 import {
@@ -227,6 +228,13 @@ export interface AskInput {
    * as `from` is. Read by the tool loop only.
    */
   attached?: readonly AskAttached[];
+  /**
+   * Photos attached to the question, read from storage for the model
+   * (`AskPhotosService.load`). Seen with this question only.
+   */
+  images?: readonly LanguageModelImage[];
+  /** {@link images}' upload paths, which a saved turn keeps with its chat. */
+  photoPaths?: readonly string[];
   /** How hard to work on it (`AGENT_LIMITS`). Read by the tool loop only. */
   effort?: AskEffort;
   /** Where the member asked from. Counted in the turn's trace, never read. */
@@ -799,7 +807,11 @@ export class AskService {
       {
         promptVersion: ASK_ANSWER_PROMPT_VERSION,
         system: askAnswerSystem(longDate(now, input.timeZone), asker !== null),
-        messages: askAnswerMessages(input.question, input.history),
+        messages: askAnswerMessages(
+          input.question,
+          input.history,
+          input.images,
+        ),
         sources: given,
         ...(input.signal === undefined ? {} : { signal: input.signal }),
       },
@@ -963,6 +975,7 @@ export class AskService {
         proposable.length > 0
           ? input.history?.filter((turn) => turn.suggested !== true)
           : input.history,
+        input.images,
       ),
       context,
       tools: [...offered, ...proposable],

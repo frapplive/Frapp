@@ -26,6 +26,8 @@ const UNIQUE_VIOLATION = '23505';
 const FOREIGN_KEY_VIOLATION = '23503';
 /** Two turns of one chat at once is rare; a few tries settle it. */
 const APPEND_TRIES = 3;
+/** Photo paths per `in` filter: each is about three ids long. */
+const PHOTO_PATH_CHUNK = 30;
 
 /**
  * `ai_ask_conversations` and `ai_ask_conversation_turns` through the service
@@ -340,5 +342,61 @@ export class SupabaseAskHistoryRepository implements IAskHistoryRepository {
       .update({ sealed, chat_author_ids: [...chatAuthorIds] })
       .eq('id', id);
     if (error) throw new SupabaseQueryError(error);
+  }
+
+  async keepPhotos(
+    rows: readonly {
+      storagePath: string;
+      conversationId: string;
+      owner: AskConversationOwner;
+    }[],
+  ): Promise<void> {
+    if (rows.length === 0) return;
+    const { error } = await this.supabase.from('ai_ask_photos').upsert(
+      rows.map((row) => ({
+        storage_path: row.storagePath,
+        conversation_id: row.conversationId,
+        chapter_id: row.owner.chapterId,
+        user_id: row.owner.userId,
+      })),
+      { onConflict: 'storage_path', ignoreDuplicates: true },
+    );
+    if (error) throw new SupabaseQueryError(error);
+  }
+
+  async photoPathsOf(
+    filter:
+      | { conversationId: string; owner: AskConversationOwner }
+      | { owner: AskConversationOwner }
+      | { userId: string },
+  ): Promise<string[]> {
+    let query = this.supabase.from('ai_ask_photos').select('storage_path');
+    if ('userId' in filter) {
+      query = query.eq('user_id', filter.userId);
+    } else {
+      query = query
+        .eq('user_id', filter.owner.userId)
+        .eq('chapter_id', filter.owner.chapterId);
+      if ('conversationId' in filter) {
+        query = query.eq('conversation_id', filter.conversationId);
+      }
+    }
+    const { data, error } = await query;
+    if (error) throw new SupabaseQueryError(error);
+    return (data ?? []).map((row) => row.storage_path);
+  }
+
+  async photoPathsStillKept(paths: readonly string[]): Promise<string[]> {
+    const kept: string[] = [];
+    // A path is three ids long, so a third as many fit the request line.
+    for (const batch of chunkIds(paths, PHOTO_PATH_CHUNK)) {
+      const { data, error } = await this.supabase
+        .from('ai_ask_photos')
+        .select('storage_path')
+        .in('storage_path', batch);
+      if (error) throw new SupabaseQueryError(error);
+      kept.push(...(data ?? []).map((row) => row.storage_path));
+    }
+    return kept;
   }
 }

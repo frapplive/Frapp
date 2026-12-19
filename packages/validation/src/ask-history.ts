@@ -142,6 +142,12 @@ export const AskConversationTurnSchema = z.object({
    * turn whose answer was taken out (`removed`): a name is content too.
    */
   attached: z.array(AskAttachedShownSchema).optional(),
+  /**
+   * Photos attached to the question (#8327), each a link that works for an
+   * hour. Absent on turns with none; a photo whose link could not be made
+   * is left out.
+   */
+  photos: z.array(z.object({ url: z.string() })).optional(),
   created_at: z.string(),
 });
 export type AskConversationTurn = z.infer<typeof AskConversationTurnSchema>;

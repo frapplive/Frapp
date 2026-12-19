@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import type { AskHistoryTurn } from '@repo/validation';
-import type { LanguageModelMessage } from '#domain/adapters/language-model.interface';
+import type {
+  LanguageModelImage,
+  LanguageModelMessage,
+} from '#domain/adapters/language-model.interface';
 import { stripLoneSurrogates } from '#domain/utils/corpus-chunker';
 import type { AskTool } from './ask-tool';
 
@@ -179,6 +182,8 @@ export function askCardsShown(count: number): string {
 export function askAnswerMessages(
   question: string,
   history: readonly AskHistoryTurn[] | undefined,
+  /** Photos attached to the question (#8327), seen with it only. */
+  images?: readonly LanguageModelImage[],
 ): LanguageModelMessage[] {
   const earlier = (history ?? []).flatMap((turn): LanguageModelMessage[] => {
     const answer = stripLoneSurrogates(turn.answer).trim();
@@ -197,7 +202,14 @@ export function askAnswerMessages(
       },
     ];
   });
-  return [...earlier, { role: 'user', content: question }];
+  return [
+    ...earlier,
+    {
+      role: 'user',
+      content: question,
+      ...(images?.length ? { images } : {}),
+    },
+  ];
 }
 
 export function askPlanMessage(

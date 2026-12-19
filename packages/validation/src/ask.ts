@@ -126,6 +126,33 @@ export const AskAttachedShownSchema = AskAttachedSchema.extend({
 export type AskAttachedShown = z.infer<typeof AskAttachedShownSchema>;
 
 /**
+ * Photos attached to a question (Paul, 2026-12-19: "let user send images"):
+ * each is uploaded first (`POST /v1/ai/ask/photos`), then named here by the
+ * path the upload returned. The model sees them with the question, and a
+ * saved chat keeps them until it is deleted (his pick: "Keep it with the
+ * saved chat").
+ */
+export const ASK_PHOTOS_MAX = 4;
+/**
+ * A photo's upload path, as `POST /v1/ai/ask/photos` returned it: the
+ * chapter's id, the member's id, the photo's own id and its type.
+ */
+export const ASK_PHOTO_PATH_PATTERN =
+  /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp|gif)$/;
+export const AskPhotoPathSchema = z
+  .string()
+  .max(200)
+  .regex(ASK_PHOTO_PATH_PATTERN);
+/** The photo types Ask takes; every client sends a JPEG it made itself. */
+export const ASK_PHOTO_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+] as const;
+export type AskPhotoType = (typeof ASK_PHOTO_TYPES)[number];
+
+/**
  * The words of the field's + and its pickers, web's and the phone's (Paul's
  * pick on the Voice in Ask canvas, 2026-12-19).
  */
@@ -136,6 +163,16 @@ export const ASK_ATTACH_COPY = {
   attached: "Attached",
   /** The menu's rows. A channel reads as a chat, as the canvas has it. */
   kind: { channel: "Chat", event: "Event", task: "Task" },
+  /** The menu's photo rows; the camera is the phone's only. */
+  photo: "Photo",
+  takePhoto: "Take a photo",
+  /** A photo's chip, for a screen reader, and its X. */
+  photoName: "Photo",
+  removePhoto: "Remove photo",
+  /** A photo that didn't go up: its chip says so, and Send waits. */
+  photoFailed: `That photo didn't upload. Remove it and try again.`,
+  /** Send waits while a photo is still going up. */
+  photoUploading: "Waiting for the photo to upload",
   /** Each picker's title. */
   title: {
     channel: "Attach a chat",
@@ -234,6 +271,12 @@ export const AskRequestSchema = z.object({
    * kept with the turn in History. A build that sends these sends no `from`.
    */
   attached: z.array(AskAttachedSchema).max(ASK_ATTACHED_MAX).optional(),
+  /**
+   * Photos attached to the question ({@link AskPhotoPathSchema}), uploaded
+   * first. The model sees them with this question only; a saved turn keeps
+   * them with its chat.
+   */
+  photos: z.array(AskPhotoPathSchema).max(ASK_PHOTOS_MAX).optional(),
   /** {@link ASK_EFFORTS}. Left out means `default`. */
   effort: z.enum(ASK_EFFORTS).optional(),
 });

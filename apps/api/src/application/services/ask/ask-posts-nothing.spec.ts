@@ -112,6 +112,24 @@ const CALLS = new Set([
   'conversation.converse',
   // Dictation's cleanup (#5276): one gateway call, the words handed back.
   'dictation.clean',
+  // Photos attached to a question (#8327): the member's own private files,
+  // read, signed, kept with a saved chat and deleted with it. None of these
+  // touches a channel or notifies.
+  'photos.load',
+  'photos.uploadUrl',
+  'photos.keep',
+  'photos.links',
+  'photos.removing',
+  'photos.sweep',
+  'storage.getSignedUploadUrl',
+  'storage.downloadFile',
+  'storage.getSignedDownloadUrls',
+  'storage.listFolders',
+  'storage.listObjects',
+  'storage.deleteFiles',
+  'store.keepPhotos',
+  'store.photoPathsOf',
+  'store.photoPathsStillKept',
   // The officer's diagnostics routes, and the opening examples (in the
   // route, `suggestions` is `AskSuggestionsService`, which reads).
   'diagnostics.start',

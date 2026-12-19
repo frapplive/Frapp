@@ -42,6 +42,9 @@ import { SupabaseRoleRepository } from '../../infrastructure/supabase/repositori
 import { SupabaseUserRepository } from '../../infrastructure/supabase/repositories/supabase-user.repository';
 import { ASK_DIAGNOSTICS_REPOSITORY } from '#domain/repositories/ask-diagnostics.repository.interface';
 import { ASK_HISTORY_REPOSITORY } from '#domain/repositories/ask-history.repository.interface';
+import { STORAGE_PROVIDER } from '#domain/adapters/storage.interface';
+import { SupabaseStorageService } from '../../infrastructure/storage/supabase-storage.service';
+import { AskPhotosService } from '../../application/services/ask/ask-photos.service';
 import { BACKWORK_RESOURCE_REPOSITORY } from '#domain/repositories/backwork.repository.interface';
 import { CHAT_MEMBER_BLOCK_REPOSITORY } from '#domain/repositories/chat-moderation.repository.interface';
 import { CHAT_CATCH_UP_REPOSITORY } from '#domain/repositories/chat-catch-up.repository.interface';
@@ -124,6 +127,9 @@ import { TaskModule } from '../task/task.module';
     AskHistoryService,
     // What a kept answer read, asked again as its owner on each open (#7425).
     AskHistoryAccessService,
+    // Photos attached to a question, kept with the saved chat (#8327).
+    AskPhotosService,
+    { provide: STORAGE_PROVIDER, useClass: SupabaseStorageService },
     {
       provide: CHAT_CATCH_UP_REPOSITORY,
       useClass: SupabaseChatCatchUpRepository,

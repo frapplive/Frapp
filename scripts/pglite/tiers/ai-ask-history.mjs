@@ -7,6 +7,8 @@ import { ANON_KEY, probeAs, signedIn } from "../probe.mjs";
 //
 //   - a chat's name and a turn hold ciphertext only;
 //   - a chat has one turn per position;
+//   - a photo attached to a question is kept only with a chat, and goes
+//     with it (20261219151213, #8327);
 //   - a chat's turns go with it;
 //   - a member who leaves the chapter takes their chats with them, and
 //     `anonymize_user` (account deletion) does the same, leaving everyone
@@ -53,6 +55,12 @@ console.log("\n=== Functional: Ask History (20261208180921) ===");
        values ($1, $2, $3, $4, $5, $6)`,
       [id, CH, user, position, sealed, [A1]],
     );
+  const photo = (id, user, name) =>
+    db.query(
+      `insert into ai_ask_photos (storage_path, conversation_id, chapter_id, user_id)
+       values ($1, $2, $3, $4)`,
+      [`${CH}/${user}/${name}.jpg`, id, CH, user],
+    );
   const owners = async (table) =>
     (await rows(`select distinct user_id from ${table} order by 1`)).map(
       (r) => r.user_id,
@@ -87,6 +95,14 @@ console.log("\n=== Functional: Ask History (20261208180921) ===");
     await turn(C(1), U1, 1);
     await turn(C(2), U2, 0);
     await turn(C(3), U3, 0);
+    await photo(C(1), U1, "p1");
+    await photo(C(2), U2, "p2");
+    await photo(C(3), U3, "p3");
+    check(
+      "a photo needs a chat to be kept with (#8327)",
+      await refused(() => photo(C(8), U1, "p8")),
+      {},
+    );
     check(
       "a chat has one turn per position",
       await refused(() => turn(C(1), U1, 1)),
@@ -107,8 +123,9 @@ console.log("\n=== Functional: Ask History (20261208180921) ===");
       for (const table of [
         "ai_ask_conversations",
         "ai_ask_conversation_turns",
+        "ai_ask_photos",
       ]) {
-        const probe = await probeAs(who, `select id from ${table}`);
+        const probe = await probeAs(who, `select 1 from ${table}`);
         check(
           `${label} reads no row of ${table} (API only)`,
           probe.failure !== null || probe.rows.length === 0,
@@ -122,28 +139,36 @@ console.log("\n=== Functional: Ask History (20261208180921) ===");
       [U2, CH],
     );
     check(
-      "a member who leaves the chapter takes their chats and turns with them",
+      "a member who leaves the chapter takes their chats, turns and photos with them",
       JSON.stringify({
         chats: await owners("ai_ask_conversations"),
         turns: await owners("ai_ask_conversation_turns"),
-      }) === JSON.stringify({ chats: [U1, U3], turns: [U1, U3] }),
+        photos: await owners("ai_ask_photos"),
+      }) ===
+        JSON.stringify({
+          chats: [U1, U3],
+          turns: [U1, U3],
+          photos: [U1, U3],
+        }),
       {},
     );
 
     await db.query(`select anonymize_user($1)`, [U3]);
     check(
-      "deleting an account deletes the person's chats and turns, and no one else's",
+      "deleting an account deletes the person's chats, turns and photos, and no one else's",
       JSON.stringify({
         chats: await owners("ai_ask_conversations"),
         turns: await owners("ai_ask_conversation_turns"),
-      }) === JSON.stringify({ chats: [U1], turns: [U1] }),
+        photos: await owners("ai_ask_photos"),
+      }) === JSON.stringify({ chats: [U1], turns: [U1], photos: [U1] }),
       {},
     );
 
     await db.query(`delete from ai_ask_conversations where id = $1`, [C(1)]);
     check(
-      "deleting a chat deletes its turns",
-      (await rows(`select id from ai_ask_conversation_turns`)).length === 0,
+      "deleting a chat deletes its turns and the photos it kept",
+      (await rows(`select id from ai_ask_conversation_turns`)).length === 0 &&
+        (await rows(`select storage_path from ai_ask_photos`)).length === 0,
       {},
     );
 
@@ -151,12 +176,12 @@ console.log("\n=== Functional: Ask History (20261208180921) ===");
       `select c.relname, c.relrowsecurity,
               (select count(*)::int from pg_policies p where p.tablename = c.relname) as policies
          from pg_class c
-        where c.relname in ('ai_ask_conversations', 'ai_ask_conversation_turns')
+        where c.relname in ('ai_ask_conversations', 'ai_ask_conversation_turns', 'ai_ask_photos')
         order by c.relname`,
     );
     check(
-      "both tables have RLS on and no policies",
-      security.length === 2 &&
+      "all three tables have RLS on and no policies",
+      security.length === 3 &&
         security.every((r) => r.relrowsecurity === true && r.policies === 0),
       { security },
     );

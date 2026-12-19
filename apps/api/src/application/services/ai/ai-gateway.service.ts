@@ -158,6 +158,13 @@ export interface AiPrompt {
   signal?: AbortSignal;
 }
 
+/**
+ * What one attached photo costs in input, for the reservation: a provider
+ * scales a photo to about a megapixel, which reads as about this many
+ * tokens (#8327).
+ */
+const IMAGE_INPUT_TOKENS = 1_600;
+
 /** The kinds of call this gateway makes; a transcription is not one. */
 type GatewayCallKind = AiTokenCatalogEntry['kind'];
 
@@ -579,13 +586,19 @@ export class AiGatewayService {
       };
     }
 
-    const inputTokens = estimateTokens(
-      [
-        prompt.system ?? '',
-        ...prompt.messages.map((message) => message.content),
-        ...extraInput.map((input) => input.text),
-      ].join('\n'),
-    );
+    const inputTokens =
+      estimateTokens(
+        [
+          prompt.system ?? '',
+          ...prompt.messages.map((message) => message.content),
+          ...extraInput.map((input) => input.text),
+        ].join('\n'),
+      ) +
+      IMAGE_INPUT_TOKENS *
+        prompt.messages.reduce(
+          (count, message) => count + (message.images?.length ?? 0),
+          0,
+        );
     const maxOutputTokens =
       entry.kind === 'embedding' ? 0 : entry.maxOutputTokens;
     const reservation = await this.spend.reserve(call, {

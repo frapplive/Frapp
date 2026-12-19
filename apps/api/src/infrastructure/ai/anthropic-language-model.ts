@@ -7,6 +7,7 @@ import {
   type LanguageModelCitation,
   type LanguageModelErrorKind,
   type AgentLanguageModelRequest,
+  type LanguageModelMessage,
   type LanguageModelRequest,
   type LanguageModelResult,
   type LanguageModelSource,
@@ -114,7 +115,7 @@ export class AnthropicLanguageModel implements ILanguageModel {
     if (request.kind === 'agent') return agentParams(request);
 
     const messages: Anthropic.MessageParam[] = request.messages.map(
-      (message) => ({ role: message.role, content: message.content }),
+      (message) => ({ role: message.role, content: contentOf(message) }),
     );
 
     if (request.kind === 'cited' && request.sources.length > 0) {
@@ -255,6 +256,24 @@ function toAnthropicTools(
   }));
 }
 
+/** A message's photos as image blocks, ahead of its words (#8327). */
+function imageBlocks(
+  message: LanguageModelMessage,
+): Anthropic.ImageBlockParam[] {
+  return (message.images ?? []).map((image) => ({
+    type: 'image',
+    source: { type: 'base64', media_type: image.mediaType, data: image.data },
+  }));
+}
+
+/** A message's content: its words, after its photos when it has any. */
+function contentOf(
+  message: LanguageModelMessage,
+): Anthropic.MessageParam['content'] {
+  if (!message.images?.length) return message.content;
+  return [...imageBlocks(message), { type: 'text', text: message.content }];
+}
+
 /** One round of a tool loop, as the Messages API takes it. */
 function agentParams(
   request: AgentLanguageModelRequest,
@@ -263,7 +282,7 @@ function agentParams(
     (message, index): Anthropic.MessageParam => {
       const last = index === request.messages.length - 1;
       if (!last || message.role !== 'user' || request.context.length === 0) {
-        return { role: message.role, content: message.content };
+        return { role: message.role, content: contentOf(message) };
       }
       // What Frapp knows about this turn goes ahead of the question, as its
       // own blocks: read, and never something an answer can cite.
@@ -274,6 +293,7 @@ function agentParams(
             type: 'text',
             text: `${source.title}\n${source.text}`,
           })),
+          ...imageBlocks(message),
           { type: 'text', text: message.content },
         ],
       };
