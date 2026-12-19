@@ -8,6 +8,7 @@ export * from "./activity-snooze";
 export * from "./activity-standing";
 export * from "./ai-consent-prompt";
 export * from "./app-gate";
+export * from "./ask-attach";
 export * from "./ask-channel-turns";
 export * from "./ask-starter";
 export * from "./autoplay-gifs";

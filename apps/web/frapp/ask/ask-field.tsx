@@ -1,9 +1,19 @@
 "use client";
 
-import { useId, type RefObject } from "react";
-import { ASK_COPY, ASK_QUESTION_MAX_LENGTH } from "@repo/validation";
+import { useId, useState, type RefObject } from "react";
+import {
+  ASK_COPY,
+  ASK_QUESTION_MAX_LENGTH,
+  type AskAttachedKind,
+} from "@repo/validation";
 import { cn } from "../ui/cn";
 import { SendButton } from "../ui/send-button";
+import {
+  AskAttachedChips,
+  AskAttachPicker,
+  AskAttachPlus,
+  type AskAttachments,
+} from "./ask-attach";
 
 /**
  * Frapp Intelligence's one field (R11Start, R11Answer): a question or a
@@ -18,6 +28,11 @@ import { SendButton } from "../ui/send-button";
  * Send is greyed with its reason while it can't send (`unmet`): a question
  * still being answered, or an allowance used (R15Ask: "Send is greyed").
  *
+ * Its plus attaches chats, events and tasks (Paul, 2026-12-19), which sit
+ * as chips at the top of the box with the record the page beside opened it
+ * on (`useAskAttachments`); the plus leads the foot of the start box and
+ * the one row, as the chat composer's does.
+ *
  * Under the box, one muted line says answers can be wrong (#7739), in both
  * layouts. Its owner's field block spaces the two.
  */
@@ -28,6 +43,8 @@ export function AskField({
   onSend,
   unmet,
   tall,
+  attach,
+  attachKinds,
 }: {
   field: RefObject<HTMLTextAreaElement | null>;
   value: string;
@@ -37,8 +54,13 @@ export function AskField({
   unmet: string | null;
   /** The start view's box. */
   tall: boolean;
+  /** What goes with the question, and the plus that adds to it. */
+  attach: AskAttachments;
+  /** What the plus offers (`useAskAttachKinds`). */
+  attachKinds: readonly AskAttachedKind[];
 }) {
   const reasonId = useId();
+  const [picking, setPicking] = useState<AskAttachedKind | null>(null);
   const blocked = unmet !== null || value.trim().length === 0;
 
   const send = (
@@ -85,31 +107,62 @@ export function AskField({
       )}
     />
   );
-  return (
-    <>
-      <div
-        className={cn(
-          "fr:border fr:border-field-edge fr:bg-fill-field fr:focus-within:border-control-mark",
-          tall
-            ? "fr:flex fr:flex-col fr:gap-1 fr:rounded-group fr:px-4 fr:pt-2.5 fr:pb-2"
-            : "fr:flex fr:min-h-composer fr:items-end fr:gap-2.5 fr:rounded-composer fr:py-1.5 fr:pr-1.5 fr:pl-5",
-        )}
-      >
-        {tall ? (
-          <>
-            {words}
-            <div className="fr:flex fr:items-center fr:justify-end">{send}</div>
-          </>
-        ) : (
-          <>
+  const plus = (
+    <AskAttachPlus
+      kinds={attachKinds}
+      full={attach.full}
+      onChoose={setPicking}
+    />
+  );
+  const chips = (
+    <AskAttachedChips chips={attach.chips} onRemove={attach.remove} />
+  );
+  const box = (
+    <div
+      className={cn(
+        "fr:flex fr:flex-col fr:border fr:border-field-edge fr:bg-fill-field fr:focus-within:border-control-mark",
+        tall
+          ? "fr:gap-1 fr:rounded-group fr:px-4 fr:pt-2.5 fr:pb-2"
+          : "fr:min-h-composer fr:justify-end fr:gap-1.5 fr:rounded-composer fr:p-1.5",
+      )}
+    >
+      {tall ? (
+        <>
+          {chips}
+          {words}
+          <div className="fr:flex fr:items-center fr:justify-between">
+            {plus}
+            {send}
+          </div>
+        </>
+      ) : (
+        <>
+          {attach.chips.length > 0 ? (
+            <div className="fr:px-1.5 fr:pt-1">{chips}</div>
+          ) : null}
+          <div className="fr:flex fr:items-end fr:gap-2.5">
+            {plus}
             {words}
             {send}
-          </>
-        )}
-        <span id={reasonId} hidden>
-          {unmet}
-        </span>
-      </div>
+          </div>
+        </>
+      )}
+      <span id={reasonId} hidden>
+        {unmet}
+      </span>
+    </div>
+  );
+  return (
+    <>
+      <AskAttachPicker
+        anchor={box}
+        kind={picking}
+        attach={attach}
+        onClose={() => {
+          setPicking(null);
+          field.current?.focus();
+        }}
+      />
       <p className="fr:m-0 fr:text-center fr:text-meta fr:text-text-muted">
         {ASK_COPY.disclaimer}
       </p>

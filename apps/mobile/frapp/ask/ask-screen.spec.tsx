@@ -3,6 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AskExchange } from "@repo/hooks";
 import type { AskAnswer, AskSuggestion } from "@repo/validation";
 
+// The plus's sheet lists its rows in a FlatList: drawn here, so a pick is a press.
+vi.mock("react-native", async () => {
+  const { reactNativeStub, RenderingFlatList } =
+    await import("@/test/react-native-stub");
+  return { ...reactNativeStub, FlatList: RenderingFlatList };
+});
+
 const state = vi.hoisted(() => ({
   access: "yes" as "yes" | "no" | "unknown",
   exchanges: [] as AskExchange[],
@@ -59,6 +66,39 @@ vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({ userId: "user-1", chapterId: "chapter-1" }),
 }));
 vi.mock("@repo/hooks", async () => ({
+  // The field's chips are the real ones (`useAskAttachments`).
+  ...(await vi.importActual<typeof import("@repo/hooks/ask-attach")>(
+    "@repo/hooks/ask-attach",
+  )),
+  useAskAttachKinds: () => ["channel", "event", "task"],
+  // The record a screen's ⋯ opened Ask with (#7997), named by the shared
+  // rule (its own spec in @repo/hooks).
+  useAskOpenedRecord: (opened: { kind: string; id: string } | null) =>
+    opened
+      ? {
+          ...opened,
+          name: {
+            event: "Work Week Day 1",
+            task: "Fix the fan",
+            channel: "general",
+          }[opened.kind],
+        }
+      : null,
+  useAskAttachChoices: (kind: string | null) => ({
+    rows:
+      kind === "event"
+        ? [
+            {
+              kind: "event",
+              id: "e9",
+              name: "Formal",
+              detail: "Saturday, February 6 · 8:00 PM",
+              section: "coming",
+            },
+          ]
+        : [],
+    loading: false,
+  }),
   // How a card that ended reads, the shared rule (`useAskProposalCard`).
   ...(await vi.importActual<typeof import("@repo/hooks/use-ask-proposal-card")>(
     "@repo/hooks/use-ask-proposal-card",
@@ -134,6 +174,7 @@ vi.mock("@repo/hooks", async () => ({
 import { useRouter } from "expo-router";
 import {
   AI_REPORT_COPY,
+  ASK_ATTACH_COPY,
   ASK_COPY,
   ASK_EFFORT_COPY,
   ASK_FEEDBACK_COPY,
@@ -385,19 +426,41 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
       await press(ASK_COPY.send);
       expect(state.ask).toHaveBeenCalledWith(
         "add the fan",
-        expect.objectContaining({ from: { event_id: "e1" }, cardEdits: true }),
+        expect.objectContaining({
+          attached: [{ kind: "event", id: "e1", name: "Work Week Day 1" }],
+          cardEdits: true,
+        }),
       );
+    });
+
+    it("attaches an event from the plus and sends it with the question", async () => {
+      await draw();
+      await press(ASK_ATTACH_COPY.attach);
+      await press(ASK_ATTACH_COPY.kind.event);
+      expect(words()).toContain(ASK_ATTACH_COPY.coming);
+      await press("Formal. Saturday, February 6 · 8:00 PM");
+      expect(labelled(ASK_ATTACH_COPY.remove("Formal"))).toHaveLength(1);
+      await act(async () => field().props.onChangeText("who needs a ride"));
+      await press(ASK_COPY.send);
+      expect(state.ask).toHaveBeenCalledWith(
+        "who needs a ride",
+        expect.objectContaining({
+          attached: [{ kind: "event", id: "e9", name: "Formal" }],
+        }),
+      );
+      // What the plus attached goes with that question only.
+      expect(labelled(ASK_ATTACH_COPY.remove("Formal"))).toHaveLength(0);
     });
 
     it("takes the record off with the chip's X, and sends none after", async () => {
       await draw({ kind: "channel", id: "c-gen" });
-      expect(words()).toContain("#general");
-      await press(ASK_COPY.remove_from("#general"));
-      expect(words()).not.toContain("#general");
+      expect(words()).toContain("general");
+      await press(ASK_ATTACH_COPY.remove("general"));
+      expect(words()).not.toContain("general");
       await act(async () => field().props.onChangeText("what's new"));
       await press(ASK_COPY.send);
-      const options = state.ask.mock.calls[0]![1] as { from?: unknown };
-      expect(options.from).toBeUndefined();
+      const options = state.ask.mock.calls[0]![1] as { attached?: unknown };
+      expect(options.attached).toEqual([]);
     });
 
     it("names a task, and sends nothing from the plus's door", async () => {
@@ -408,8 +471,8 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
       expect(words()).not.toContain("Fix the fan");
       await act(async () => field().props.onChangeText("hi"));
       await press(ASK_COPY.send);
-      const options = state.ask.mock.calls[0]![1] as { from?: unknown };
-      expect(options.from).toBeUndefined();
+      const options = state.ask.mock.calls[0]![1] as { attached?: unknown };
+      expect(options.attached).toEqual([]);
     });
   });
 

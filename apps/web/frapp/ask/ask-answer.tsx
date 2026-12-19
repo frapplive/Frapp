@@ -55,6 +55,7 @@ import {
   CitationMarker,
   SourceOpened,
 } from "./ask-sources";
+import { AskAttachedChips } from "./ask-attach";
 
 /** An answer with no sources to fold. */
 const NO_SOURCES: readonly AskSource[] = [];
@@ -218,7 +219,14 @@ export function AskTurn({
   return (
     <article className="fr:flex fr:flex-col fr:gap-3">
       {quoted ? null : (
-        <AskQuestionBubble>{exchange.question}</AskQuestionBubble>
+        <div className="fr:flex fr:flex-col fr:gap-1.5">
+          {/* What went with the question, over it (the canvas's screen 17). */}
+          <AskAttachedChips
+            chips={exchange.attached ?? []}
+            className="fr:ml-auto fr:max-w-4/5 fr:justify-end"
+          />
+          <AskQuestionBubble>{exchange.question}</AskQuestionBubble>
+        </div>
       )}
       <div aria-live="polite" className="fr:flex fr:flex-col fr:gap-3">
         {exchange.removed ? (

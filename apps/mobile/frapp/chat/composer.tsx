@@ -1,9 +1,7 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   type GestureResponderEvent,
-  Keyboard,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -61,7 +59,6 @@ import {
   opacity,
   radius,
   replyAnatomy,
-  sendCorner,
   size,
   space,
   text,
@@ -70,12 +67,17 @@ import {
 import { IconButton } from "../ui/button";
 import { emojiText } from "../ui/emoji";
 import { Glass } from "../ui/glass";
-import { Menu, type MenuEntry, menuParts, type MenuPoint } from "../ui/menu";
+import {
+  FieldPlus,
+  Menu,
+  type MenuEntry,
+  menuParts,
+  useMenuOverKeyboard,
+} from "../ui/menu";
 import { COMPOSER_QUIET_INK } from "../ui/on-wash";
 import { SendButton } from "../ui/send-button";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import type { SymbolName } from "../ui/symbol";
 import { Face } from "../ui/face";
-import { touchReach } from "../ui/touch";
 import { toast } from "../ui/toast";
 import { useUi } from "../ui/provider";
 import { type Box, openBeside } from "../ui/beside";
@@ -109,8 +111,6 @@ import {
 } from "@repo/chat-core/composer-card";
 import { type ComposerMentions, useMentionList } from "./use-mention-list";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
-
-const PLUS_REACH = touchReach(anatomy.control, { width: anatomy.control });
 
 /**
  * Past one line: the field's content is taller than one line and its pad
@@ -516,8 +516,8 @@ export function Composer({
   // Said over the box once Send was pressed without it, until it is met.
   const [needsSaid, setNeedsSaid] = useState(false);
   if (!needs && needsSaid) setNeedsSaid(false);
-  const plusButton = useRef<View>(null);
-  const [plusAt, setPlusAt] = useState<MenuPoint | null>(null);
+  const plusMenu = useMenuOverKeyboard();
+  const plusAt = plusMenu.at;
   const [pickingGif, setPickingGif] = useState(false);
   // Photos wait in the box, kept while editing or forwarding and drawn
   // again after; the model leaves them out of an edit or a forward.
@@ -587,7 +587,7 @@ export function Composer({
   // own when they return.
   if ((!model.adds || !gif) && pickingGif) setPickingGif(false);
   // Nor does a menu whose plus went away (the send became held).
-  if (model.plus !== "menu" && plusAt) setPlusAt(null);
+  if (model.plus !== "menu" && plusAt) plusMenu.close();
 
   // Send while dictation listens or tidies stops it and sends the words once
   // they land, for what the words were for (the channel and the reply or
@@ -932,76 +932,26 @@ export function Composer({
   // set up), no plus. The model decides which.
   const gifOnly = model.plus === "gif";
   const hasPlus = model.plus !== null;
-  // Opens upward from the plus's top left corner, so the menu stands over
-  // it and the field, never under the keyboard. With the keyboard up the
-  // menu waits for it to go and measures the plus where it then sits: the
-  // menu takes the screen, the keyboard drops and the composer falls to the
-  // foot, and a menu placed first was left floating over a gap (Paul,
-  // 2026-12-14, Dev Log). iMessage and Slack put the keyboard away for
-  // their plus too.
-  const plusWaits = useRef(false);
-  const measurePlus = (fallback?: MenuPoint) => {
-    const view = plusButton.current;
-    if (view && typeof view.measureInWindow === "function") {
-      view.measureInWindow((x, y) => setPlusAt({ x, y }));
-    } else if (fallback) {
-      setPlusAt(fallback);
-    }
-  };
   const openPlus = (event: GestureResponderEvent) => {
     if (gifOnly) {
       setPickingGif(true);
       return;
     }
-    if (Keyboard.isVisible()) {
-      plusWaits.current = true;
-      Keyboard.dismiss();
-      return;
-    }
-    measurePlus({ x: event.nativeEvent.pageX, y: event.nativeEvent.pageY });
+    // Upward from the plus, once the keyboard is down (`useMenuOverKeyboard`).
+    plusMenu.open(event);
   };
-  // The keyboard is down: open a menu that waited for it, or move an open
-  // one to where the plus now sits, a frame on so the box has settled.
-  const keyboardDown = useEffectEvent(() => {
-    if (!plusWaits.current && plusAt === null) return;
-    plusWaits.current = false;
-    requestAnimationFrame(() => measurePlus());
-  });
-  useEffect(() => {
-    const subscription = Keyboard.addListener("keyboardDidHide", () =>
-      keyboardDown(),
-    );
-    return () => subscription.remove();
-  }, []);
   const takePhoto = attach?.takePhoto ?? null;
   const cameraOff = attach?.cameraOff ?? null;
   const boxParts = {
     plus: hasPlus ? (
-      <View
+      <FieldPlus
         key="plus"
-        ref={plusButton}
-        collapsable={false}
+        button={plusMenu.button}
         testID="composer-plus"
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            gifOnly ? COMPOSER_WORDS.sendGif : COMPOSER_WORDS.add
-          }
-          accessibilityState={{
-            expanded: gifOnly ? pickingGif : plusAt !== null,
-          }}
-          hitSlop={PLUS_REACH}
-          onPress={openPlus}
-          style={({ pressed }) => [
-            styles.plus,
-            (pressed || plusAt !== null || (gifOnly && pickingGif)) &&
-              styles.plusHeld,
-          ]}
-        >
-          <Symbol name={anatomy.glyph.plus} tint={color.textMuted} />
-        </Pressable>
-      </View>
+        label={gifOnly ? COMPOSER_WORDS.sendGif : COMPOSER_WORDS.add}
+        open={gifOnly ? pickingGif : plusAt !== null}
+        onPress={openPlus}
+      />
     ) : null,
     // The field and its placeholder, drawn by us on one line that fades
     // out at its end: the system's wraps a long channel's name to two
@@ -1417,10 +1367,7 @@ export function Composer({
       <Menu
         at={plusAt}
         entries={entries}
-        onClose={() => {
-          plusWaits.current = false;
-          setPlusAt(null);
-        }}
+        onClose={plusMenu.close}
         side="above"
         label={COMPOSER_WORDS.add}
       />
@@ -1536,14 +1483,6 @@ const styles = StyleSheet.create({
   // under them while writing (#7627).
   row: { flexDirection: "row", alignItems: "flex-end", gap: anatomy.gap },
   spacer: { flex: 1 },
-  plus: {
-    width: anatomy.control,
-    height: anatomy.control,
-    borderRadius: sendCorner(anatomy.control),
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  plusHeld: { backgroundColor: color.fillActive },
   fieldWrap: { flex: 1, justifyContent: "flex-end" },
   // The placeholder sits where the field's first line does.
   placeholder: {

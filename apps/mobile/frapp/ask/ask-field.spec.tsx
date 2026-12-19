@@ -9,6 +9,16 @@ import { color, radius, sendCorner, size, text } from "../theme";
 import { FrappUi } from "../ui/provider";
 import { AskField } from "./ask-field";
 
+/** A field with nothing attached. */
+const NO_ATTACHMENTS = {
+  chips: [],
+  full: false,
+  has: () => false,
+  add: () => undefined,
+  remove: () => undefined,
+  sent: () => undefined,
+};
+
 let tree: ReactTestRenderer | undefined;
 afterEach(() => {
   act(() => tree?.unmount());
@@ -37,6 +47,8 @@ describe("Ask's field on the phone", () => {
             onSend={() => undefined}
             unmet={null}
             tall={false}
+            attach={NO_ATTACHMENTS}
+            attachKinds={[]}
           />
         </FrappUi>,
       );
@@ -67,6 +79,8 @@ describe("Ask's field on the phone", () => {
               onSend={() => undefined}
               unmet={null}
               tall={tall}
+              attach={NO_ATTACHMENTS}
+              attachKinds={[]}
             />
           </FrappUi>,
         );
@@ -99,6 +113,8 @@ describe("Ask's field on the phone", () => {
               onSend={() => undefined}
               unmet={null}
               tall={tall}
+              attach={NO_ATTACHMENTS}
+              attachKinds={[]}
             />
           </FrappUi>,
         );

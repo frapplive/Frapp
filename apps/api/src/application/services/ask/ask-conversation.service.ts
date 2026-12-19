@@ -168,6 +168,7 @@ export class AskConversationService {
           outcome,
           chatAuthorIds: read.authorIds,
           reads: read.reads,
+          ...(read.attached ? { attached: read.attached } : {}),
           // Earlier answers' words went with the question (#7369).
           leansOn: (input.history ?? []).some(
             (turn) => turn.answer.trim() !== '',

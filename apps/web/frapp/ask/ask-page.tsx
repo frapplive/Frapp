@@ -13,6 +13,8 @@ import {
   askStarterStore,
   useActStatus,
   useAsk,
+  useAskAttachKinds,
+  useAskAttachments,
   useAskStarter,
   useAskStatus,
   useAskSuggestions,
@@ -29,11 +31,10 @@ import {
   askSavedLine,
   can,
   formatAiAnswerDate,
-  type AskFrom,
+  type AskAttachedShown,
   type AskSuggestion,
 } from "@repo/validation";
 import { CHAT_PATH, PAGE_PATHS, shellPage } from "../shell/pages";
-import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { growField } from "../ui/grow-field";
 import { IconButton } from "../ui/icon-button";
@@ -127,31 +128,15 @@ function AskLoading() {
   );
 }
 
-/** The page open beside the panel, as its chip names it and the server reads it. */
-export interface AskPageFrom {
-  /** Which record: a new one brings the chip back after its X. */
-  key: string;
-  from: AskFrom;
-  /** The record's name, once read. */
-  label: string;
-  kind: "event" | "task" | "channel";
-}
-
 /** The conversation docked beside a page (`./ask-panel.tsx`). */
 export interface AskPanelProps {
-  /** The record the page beside has open, for the field's chip. */
-  from: AskPageFrom | null;
+  /** The record the page beside has open: the field's first chip. */
+  opened: AskAttachedShown | null;
   /** Opens the same thread as `/ask`. */
   onFullPage: () => void;
   /** In a window too narrow for both: back to the page, in place of close. */
   back: { to: string; onBack: () => void } | null;
 }
-
-const FROM_SYMBOL = {
-  event: S.calendar,
-  task: S.task,
-  channel: S.channel,
-} as const;
 
 export function AskConversationPane({
   onClose,
@@ -216,22 +201,12 @@ export function AskConversationPane({
   const savedUntil = status.data?.saved_until ?? null;
   const starting = exchanges.length === 0;
   // The page beside the panel rides along with each question until its X
-  // takes it off; another page's record brings a chip back.
-  const [dropped, setDropped] = useState<string | null>(null);
-  // Opening another record clears the X, so coming back to the first one
-  // brings its chip back (state from the previous render, as React's
-  // "storing information from previous renders" does).
-  const fromKey = panel?.from?.key ?? null;
-  const [seenKey, setSeenKey] = useState(fromKey);
-  if (fromKey !== seenKey) {
-    setSeenKey(fromKey);
-    if (fromKey !== null && fromKey !== dropped) setDropped(null);
-  }
-  const chip = panel?.from && panel.from.key !== dropped ? panel.from : null;
+  // takes it off; the plus adds more (`useAskAttachments`).
+  const attach = useAskAttachments(panel?.opened ?? null);
+  const attachKinds = useAskAttachKinds();
   // Beside the page it is a side pane; over it, in a window too narrow for
   // both, it takes the page's room as any pane with a back arrow does.
   const paneWidth = panel && !panel.back ? "side" : "fill";
-  const ChipSymbol = chip ? FROM_SYMBOL[chip.kind] : null;
 
   // Whether answers are being saved can change while the app sits open.
   useEffect(() => {
@@ -257,7 +232,7 @@ export function AskConversationPane({
     // arrives, or after it failed to load, must still come back as a card.
     actions: mayAct,
     cardEdits: true,
-    ...(chip ? { from: chip.from } : {}),
+    attached: attach.chips,
     gate: ensureConsent,
     // Ask's own page keeps its conversation in History (#7369).
     save: true,
@@ -266,15 +241,19 @@ export function AskConversationPane({
   function send() {
     if (!draft.trim() || working) return;
     const text = draft;
+    const sending = options();
     setDraft("");
-    void ask(text, options());
+    attach.sent();
+    void ask(text, sending);
   }
 
   function pick(suggestion: AskSuggestion) {
     if (working) return;
     // A question can name a record someone else wrote, so it is sent as a
     // suggestion; the one request holds none and goes like typed words.
-    void ask(suggestion.text, { ...options(), suggested: !suggestion.request });
+    const sending = { ...options(), suggested: !suggestion.request };
+    attach.sent();
+    void ask(suggestion.text, sending);
   }
 
   const { attachView, attachThread, attachNewest, unpin, scrolled } =
@@ -314,20 +293,6 @@ export function AskConversationPane({
           {askSavedLine(formatAiAnswerDate(savedUntil))}
         </p>
       ) : null}
-      {chip && ChipSymbol ? (
-        <div className="fr:flex fr:min-w-0">
-          <Chip
-            lead={
-              <ChipSymbol aria-hidden="true" className="fr:size-icon-small" />
-            }
-            onRemove={() => setDropped(chip.key)}
-            removeLabel={ASK_COPY.remove_from(chip.label)}
-            className="fr:max-w-full fr:min-w-0"
-          >
-            <span className="fr:truncate">{chip.label}</span>
-          </Chip>
-        </div>
-      ) : null}
       <AskField
         field={field}
         value={draft}
@@ -338,6 +303,8 @@ export function AskConversationPane({
         // stale one after it is back (R15Ask greys it; see the PR).
         unmet={working ? ASK_COPY.still_answering_word : null}
         tall={starting}
+        attach={attach}
+        attachKinds={attachKinds}
       />
     </div>
   );
@@ -430,7 +397,12 @@ export function AskConversationPane({
         )}
       </div>
       {starting ? null : (
-        <div className={cn("fr:shrink-0 fr:pt-2 fr:pb-5", paneEdgeClass(paneWidth))}>
+        <div
+          className={cn(
+            "fr:shrink-0 fr:pt-2 fr:pb-5",
+            paneEdgeClass(paneWidth),
+          )}
+        >
           {fieldBlock}
         </div>
       )}

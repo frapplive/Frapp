@@ -1,7 +1,11 @@
-import type { RefObject } from "react";
+import { type RefObject, useState } from "react";
 import { StyleSheet, Text, type TextInput, View } from "react-native";
 import { useCleanDictation } from "@repo/hooks/use-ask-dictation";
-import { ASK_COPY, ASK_QUESTION_MAX_LENGTH } from "@repo/validation";
+import {
+  ASK_COPY,
+  ASK_QUESTION_MAX_LENGTH,
+  type AskAttachedKind,
+} from "@repo/validation";
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 import { useFieldDictation } from "@/lib/dictation/use-field-dictation";
 import { useSendWhenHeard } from "@/lib/dictation/use-send-when-heard";
@@ -16,6 +20,12 @@ import {
 import { holdHoverWord, useHoverWord } from "../ui/hover-word";
 import { SendButton } from "../ui/send-button";
 import { WriteBox } from "../ui/write-box";
+import {
+  AskAttachedChips,
+  AskAttachPlus,
+  AskAttachSheet,
+  type AskAttachments,
+} from "./ask-attach";
 
 /**
  * Frapp Intelligence's one field on the phone (R11Start, R11Answer): a
@@ -33,6 +43,10 @@ import { WriteBox } from "../ui/write-box";
  * the box puts back exactly what was said. Send while it listens stops it
  * and sends what was heard.
  *
+ * Its plus attaches chats, events and tasks (Paul, 2026-12-19), each from
+ * its searchable sheet; they sit as chips at the top of the box with the
+ * record the screen's ⋯ opened it on (`useAskAttachments`), as web's do.
+ *
  * Send is greyed with its reason while it can't send (`unmet`): a question
  * still being answered (R15Ask: "Send is greyed"). A press on it then says
  * why, as a greyed button does (principle 13).
@@ -47,6 +61,8 @@ export function AskField({
   onSend,
   unmet,
   tall,
+  attach,
+  attachKinds,
 }: {
   field: RefObject<TextInput | null>;
   value: string;
@@ -56,7 +72,12 @@ export function AskField({
   unmet: string | null;
   /** The start view's box. */
   tall: boolean;
+  /** What goes with the question, and the plus that adds to it. */
+  attach: AskAttachments;
+  /** What the plus offers (`useAskAttachKinds`). */
+  attachKinds: readonly AskAttachedKind[];
 }) {
+  const [picking, setPicking] = useState<AskAttachedKind | null>(null);
   const { anchor, show: say, node: reason } = useHoverWord();
   holdHoverWord(unmet);
   const cleanDictation = useCleanDictation();
@@ -114,6 +135,18 @@ export function AskField({
         placeholder={ASK_COPY.placeholder}
         label={ASK_COPY.placeholder}
         maxLength={ASK_QUESTION_MAX_LENGTH}
+        plus={
+          <AskAttachPlus
+            kinds={attachKinds}
+            full={attach.full}
+            onChoose={setPicking}
+          />
+        }
+        top={
+          attach.chips.length > 0 ? (
+            <AskAttachedChips chips={attach.chips} onRemove={attach.remove} />
+          ) : null
+        }
         mic={
           voice.dictation.available ? (
             <DictationControl
@@ -167,6 +200,11 @@ export function AskField({
         }
       />
       <Text style={styles.disclaimer}>{ASK_COPY.disclaimer}</Text>
+      <AskAttachSheet
+        kind={picking}
+        attach={attach}
+        onClose={() => setPicking(null)}
+      />
     </>
   );
 }
