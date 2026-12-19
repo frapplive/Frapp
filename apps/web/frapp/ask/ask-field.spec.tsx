@@ -6,6 +6,16 @@ import { AskField } from "./ask-field";
 
 afterEach(cleanup);
 
+/** A field with nothing attached. */
+const NO_ATTACHMENTS = {
+  chips: [],
+  full: false,
+  has: () => false,
+  add: () => undefined,
+  remove: () => undefined,
+  sent: () => undefined,
+};
+
 /** The classes from the field's words up to the page. */
 function classesAround(): string[] {
   const classes: string[] = [];
@@ -34,6 +44,7 @@ describe("Ask's field", () => {
         onSend={() => undefined}
         unmet={null}
         tall={tall}
+        attach={NO_ATTACHMENTS}
       />,
     );
 

@@ -84,19 +84,15 @@ export interface AskAttachChoice extends AskAttachedShown {
   section: "coming" | "earlier" | null;
 }
 
-/** The most rows a picker lists before the member searches. */
-export const ASK_ATTACH_LISTED = 50;
-
 /**
- * What the + offers for one kind, matching what is typed in its search: the
- * member's channels (never a direct message, which Frapp Intelligence never
+ * What the + offers for one kind (its picker's search narrows them, by the
+ * rule every picker matches by): the member's channels (never a direct message, which Frapp Intelligence never
  * reads), the events their calendar shows (coming up first, soonest first,
  * then earlier ones, latest first), or the tasks they can open (open ones
  * first, soonest due). Each list is read only while its picker is open.
  */
 export function useAskAttachChoices(
   kind: AskAttachedKind | null,
-  query: string,
   now: Date = new Date(),
 ): { rows: AskAttachChoice[]; loading: boolean } {
   const channels = useChannels({ enabled: kind === "channel" });
@@ -108,29 +104,13 @@ export function useAskAttachChoices(
   const at = Math.floor(now.getTime() / 60_000) * 60_000;
   const rows = useMemo(() => {
     if (kind === null) return [];
-    const all =
-      kind === "channel"
-        ? channelChoices(channels.data)
-        : kind === "event"
-          ? eventChoices(events.data, new Date(at))
-          : taskChoices(tasks.data, new Date(at));
-    return matchChoices(all, query);
-  }, [kind, channels.data, events.data, tasks.data, query, at]);
+    return kind === "channel"
+      ? channelChoices(channels.data)
+      : kind === "event"
+        ? eventChoices(events.data, new Date(at))
+        : taskChoices(tasks.data, new Date(at));
+  }, [kind, channels.data, events.data, tasks.data, at]);
   return { rows, loading: kind !== null && source.isPending };
-}
-
-/** The rows whose name holds every word typed, the first {@link ASK_ATTACH_LISTED}. */
-export function matchChoices(
-  rows: readonly AskAttachChoice[],
-  query: string,
-): AskAttachChoice[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  return rows
-    .filter((row) => {
-      const name = row.name.toLowerCase();
-      return words.every((word) => name.includes(word));
-    })
-    .slice(0, ASK_ATTACH_LISTED);
 }
 
 interface ChannelRow {

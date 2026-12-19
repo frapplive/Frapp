@@ -22,6 +22,7 @@ import {
   askStarterStore,
   useActStatus,
   useAsk,
+  useAskAttachments,
   useAskStarter,
   useAskStatus,
   useAskSuggestions,
@@ -51,8 +52,6 @@ import { SHELL_PATHS, channelPath, type AskFromKind } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, scrollbar, size, space, text } from "../theme";
 import { IconButton } from "../ui/button";
-import { Chip } from "../ui/chip";
-import { Symbol } from "../ui/symbol";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
 import { Skeleton, SkeletonLine } from "../ui/states";
@@ -63,7 +62,7 @@ import { AskTurn } from "./ask-answer";
 import { AskOpenersProvider, type AskOpeners } from "./ask-sources";
 import { AskCardFormsProvider } from "./ask-card";
 import { AskField } from "./ask-field";
-import { ASK_FROM_SYMBOL, useAskOpenedFrom } from "./ask-from";
+import { useAskOpened } from "./ask-from";
 import { AskGreeting, AskStart } from "./ask-start";
 import { useMeetGate } from "./meet-sheet";
 import { NewActions } from "./new-actions";
@@ -243,11 +242,10 @@ function AskConversation({
     [openSource, sources.openingKey, navigate],
   );
 
-  // What the page was opened from rides on every question as `from`, as
-  // web's panel sends the page beside it, until the chip's X takes it off.
-  const openedFrom = useAskOpenedFrom(opened);
-  const [dropped, setDropped] = useState<string | null>(null);
-  const chip = openedFrom && openedFrom.key !== dropped ? openedFrom : null;
+  // What the page was opened from rides on every question until its chip's
+  // X takes it off, as web's panel sends the page beside it; the plus adds
+  // more (`useAskAttachments`).
+  const attach = useAskAttachments(useAskOpened(opened));
 
   const options = (): AskOptions => ({
     // The server keeps nothing from a client that didn't show the line.
@@ -256,8 +254,9 @@ function AskConversation({
     // arrives, or after it failed to load, must still come back as a card.
     actions: mayAct,
     cardEdits: true,
-    // The record this page was opened from, until its chip's X (#7997).
-    ...(chip ? { from: chip.from } : {}),
+    // The field's chips: the record this page was opened from, until its
+    // X (#7997), and what the plus attached.
+    attached: attach.chips,
     gate: ensureConsent,
     // Ask's own page keeps its turns in the member's History (#7369).
     save: true,
@@ -266,16 +265,20 @@ function AskConversation({
   function send() {
     if (!draft.trim() || working) return;
     const words = draft;
+    const sending = options();
     setDraft("");
     markSent();
-    void ask(words, options());
+    attach.sent();
+    void ask(words, sending);
   }
 
   function pick(suggestion: AskSuggestion) {
     if (working) return;
     // A question can name a record someone else wrote, so it is sent as a
     // suggestion; the one request holds none and goes like typed words.
-    void ask(suggestion.text, { ...options(), suggested: !suggestion.request });
+    const sending = { ...options(), suggested: !suggestion.request };
+    attach.sent();
+    void ask(suggestion.text, sending);
   }
 
   // Taken apart here: lint reads the whole object as a ref once one part of
@@ -297,22 +300,6 @@ function AskConversation({
           {askSavedLine(formatAiAnswerDate(savedUntil))}
         </Text>
       ) : null}
-      {chip ? (
-        <View style={styles.chipRow}>
-          <Chip
-            label={chip.label}
-            lead={
-              <Symbol
-                name={ASK_FROM_SYMBOL[chip.kind]}
-                size="small"
-                tint={color.textMuted}
-              />
-            }
-            onRemove={() => setDropped(chip.key)}
-            removeLabel={ASK_COPY.remove_from(chip.label)}
-          />
-        </View>
-      ) : null}
       <AskField
         field={field}
         value={draft}
@@ -326,6 +313,7 @@ function AskConversation({
         // stale one after it is back (R15Ask greys it; see web's page).
         unmet={working ? ASK_COPY.still_answering_word : null}
         tall={starting}
+        attach={attach}
       />
     </View>
   );
@@ -566,7 +554,6 @@ const styles = StyleSheet.create({
   turns: { gap: space[8] },
   fieldBlock: { gap: space[2] },
   // The chip sits at the field's start, never stretched across it.
-  chipRow: { flexDirection: "row" },
   saved: { ...text("meta"), color: color.textMuted },
   foot: { paddingHorizontal: size.screenInset, paddingTop: space[2] },
 });

@@ -14,6 +14,10 @@ import { color, composerAnatomy, radius, size, space, text } from "../theme";
  * Send staying at the foot as the words grow. `tall` is the start box: the words over a foot row that
  * holds the mark and Send.
  *
+ * `plus` leads the row, or the tall box's foot, where the chat composer's
+ * plus sits; `top` (what is attached) sits at the top of the box, over the
+ * words, in both layouts.
+ *
  * `mic` sits just before Send, as the chat composer's does. While dictation
  * listens or tidies (`dictating`), the words give way to what was heard and
  * the controls row under them (cancel, the voice line, Stop, Send), in
@@ -28,6 +32,8 @@ export function WriteBox({
   label,
   maxLength,
   mark,
+  plus,
+  top,
   mic,
   send,
   dictating = null,
@@ -44,6 +50,10 @@ export function WriteBox({
   maxLength: number;
   /** A quiet mark that says what the box is: Ask's spark, a recording's dot. */
   mark?: ReactNode;
+  /** Leads the row, or the tall box's foot: Ask's plus. */
+  plus?: ReactNode;
+  /** At the top of the box, over the words: what is attached. */
+  top?: ReactNode;
   /** The dictation mic, before Send. */
   mic?: ReactNode;
   /** The box's `SendButton`. */
@@ -85,24 +95,43 @@ export function WriteBox({
       </View>
     );
   }
-  return tall ? (
-    <View style={[styles.box, styles.boxTall]}>
-      {words}
-      <View style={styles.tallFoot}>
-        {mark}
-        <View style={styles.footEnd}>
-          {mic}
-          {send}
+  if (tall) {
+    return (
+      <View style={[styles.box, styles.boxTall]}>
+        {top}
+        {words}
+        <View style={styles.tallFoot}>
+          {plus ?? mark}
+          <View style={styles.footEnd}>
+            {mic}
+            {send}
+          </View>
         </View>
       </View>
-    </View>
-  ) : (
-    <View style={[styles.box, styles.boxRow, !mark && styles.boxRowBare]}>
+    );
+  }
+  const row = (
+    <>
+      {plus}
       {mark ? <View style={styles.markSlot}>{mark}</View> : null}
       {words}
       {mic}
       {send}
+    </>
+  );
+  const rowStart = plus
+    ? styles.boxRowPlus
+    : mark
+      ? undefined
+      : styles.boxRowBare;
+  return top ? (
+    // What is attached over the row: the box stacks, and keeps its corner.
+    <View style={[styles.box, styles.boxStacked, styles.boxRowTop, rowStart]}>
+      <View style={styles.topSlot}>{top}</View>
+      <View style={styles.rowLine}>{row}</View>
     </View>
+  ) : (
+    <View style={[styles.box, styles.boxRow, rowStart]}>{row}</View>
   );
 }
 
@@ -133,6 +162,21 @@ const styles = StyleSheet.create({
   boxStacked: { borderRadius: radius.composer },
   // No mark: the words start where a composer's do with no plus before them.
   boxRowBare: { paddingLeft: composerAnatomy.fieldStart },
+  // A plus first: it sits as far in from the edge as Send, as the composer's.
+  boxRowPlus: { paddingLeft: composerAnatomy.inset },
+  // The row with what is attached over it.
+  boxRowTop: {
+    gap: space[1.5],
+    paddingVertical: space[1.5],
+    paddingRight: space[1.5],
+    paddingLeft: space[4],
+  },
+  topSlot: { paddingHorizontal: space[1.5], paddingTop: space[1] },
+  rowLine: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: space[2.5],
+  },
   // The gap keeps a mark that fills its room (a recording's level) off Send.
   tallFoot: {
     flexDirection: "row",

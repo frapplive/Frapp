@@ -132,6 +132,8 @@ export type AskAttachedShown = z.infer<typeof AskAttachedShownSchema>;
 export const ASK_ATTACH_COPY = {
   /** The + itself, for a screen reader and its hover label. */
   attach: "Attach",
+  /** The chips a field or a question holds, for a screen reader. */
+  attached: "Attached",
   /** The menu's rows. A channel reads as a chat, as the canvas has it. */
   kind: { channel: "Chat", event: "Event", task: "Task" },
   /** Each picker's title. */
@@ -149,8 +151,6 @@ export const ASK_ATTACH_COPY = {
   /** The event picker's two groups. */
   coming: "Coming up",
   earlier: "Earlier",
-  /** A search that matches nothing. */
-  none: "Nothing matches.",
   /** A kind with nothing in it yet. */
   empty: {
     channel: "No chats yet.",
@@ -159,7 +159,7 @@ export const ASK_ATTACH_COPY = {
   },
   /** Why the + is greyed: the field holds as many as one question carries. */
   full: `That's all one question can carry.`,
-  /** A chip's X. */
+  /** A chip's X, the opened record's chip too. */
   remove: (name: string) => `Remove ${name}`,
 } as const satisfies {
   kind: Record<AskAttachedKind, string>;
@@ -223,8 +223,9 @@ export const AskRequestSchema = z.object({
   /**
    * What the member had open ({@link AskFromSchema}), so "this channel" and
    * "this event" mean something. Unlike `door` it is read, by a server that
-   * answers through the tool loop (#4899, `AskFromService`). No build sends
-   * it yet (#4904 adds it), and Ask's own screen never will.
+   * answers through the tool loop (#4899, `AskFromService`). A channel's
+   * `@Frapp` sends it; Ask's page and panel sent it for the record beside
+   * them until `attached` (2026-12-19), so builds from before then still do.
    */
   from: AskFromSchema.nullish(),
   /**
@@ -910,8 +911,6 @@ export const ASK_COPY = {
   new_conversation: "New conversation",
   /** The panel beside a page (#7997): the same thread as its own page. */
   full_page: "Full page",
-  /** The X on the chip naming what the page beside has open. */
-  remove_from: (name: string) => `Remove ${name}`,
   /** An event's, task's or channel's ⋯ on the phone: Ask with it attached. */
   ask_here: "Ask Frapp Intelligence",
   consent_action: "Turn on Frapp Intelligence",

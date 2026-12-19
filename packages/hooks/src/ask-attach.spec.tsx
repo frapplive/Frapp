@@ -4,7 +4,6 @@ import { ASK_ATTACHED_MAX, type AskAttachedShown } from "@repo/validation";
 import {
   channelChoices,
   eventChoices,
-  matchChoices,
   taskChoices,
   useAskAttachments,
 } from "./ask-attach";
@@ -113,16 +112,5 @@ describe("what the + offers", () => {
       now,
     );
     expect(rows.map((row) => row.id)).toEqual(["soon", "later", "done"]);
-  });
-
-  it("matches every word typed, in any case", () => {
-    const rows = channelChoices([
-      { id: "c1", name: "rush-dinner", type: "TEXT" },
-      { id: "c2", name: "general", type: "TEXT" },
-    ]);
-    expect(matchChoices(rows, "DINNER rush").map((row) => row.id)).toEqual([
-      "c1",
-    ]);
-    expect(matchChoices(rows, "")).toHaveLength(2);
   });
 });

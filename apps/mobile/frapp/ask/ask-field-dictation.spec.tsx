@@ -45,6 +45,16 @@ import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 import { FrappUi } from "../ui/provider";
 import { AskField } from "./ask-field";
 
+/** A field with nothing attached. */
+const NO_ATTACHMENTS = {
+  chips: [],
+  full: false,
+  has: () => false,
+  add: () => undefined,
+  remove: () => undefined,
+  sent: () => undefined,
+};
+
 let tree: ReactTestRenderer | undefined;
 const onSend = vi.fn();
 
@@ -77,6 +87,7 @@ function Field({ tall, start = "" }: { tall: boolean; start?: string }) {
         onSend={onSend}
         unmet={null}
         tall={tall}
+        attach={NO_ATTACHMENTS}
       />
     </FrappUi>
   );

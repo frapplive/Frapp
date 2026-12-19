@@ -22,10 +22,10 @@ vi.mock("@repo/hooks", () => ({
 vi.mock("./ask-page", () => ({ AskConversationPane: () => null }));
 vi.mock("./ask-host", () => ({ useAskHost: () => null }));
 
-import { useAskPageFrom } from "./ask-panel";
+import { useAskPageOpened } from "./ask-panel";
 
 /** What the web panel's chip names (#7997). */
-describe("useAskPageFrom", () => {
+describe("useAskPageOpened", () => {
   it("names an open channel, and never a direct conversation", () => {
     state.channels = [
       { id: "c1", name: "general", type: "PUBLIC" },
@@ -33,13 +33,14 @@ describe("useAskPageFrom", () => {
       { id: "g1", name: "group-dm-1700000000", type: "GROUP_DM" },
     ];
     state.channelId = "c1";
-    expect(renderHook(() => useAskPageFrom()).result.current).toMatchObject({
-      from: { channel_id: "c1" },
-      label: "#general",
+    expect(renderHook(() => useAskPageOpened()).result.current).toEqual({
+      kind: "channel",
+      id: "c1",
+      name: "general",
     });
     state.channelId = "d1";
-    expect(renderHook(() => useAskPageFrom()).result.current).toBeNull();
+    expect(renderHook(() => useAskPageOpened()).result.current).toBeNull();
     state.channelId = "g1";
-    expect(renderHook(() => useAskPageFrom()).result.current).toBeNull();
+    expect(renderHook(() => useAskPageOpened()).result.current).toBeNull();
   });
 });

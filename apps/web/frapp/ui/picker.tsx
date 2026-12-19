@@ -143,6 +143,11 @@ export type PickerOption<T extends string> = {
   detail?: string;
   /** A dot, a face, a symbol. */
   lead?: ReactNode;
+  /**
+   * The heading of the run of options it starts or continues: Ask's event
+   * list reads "Coming up", then "Earlier".
+   */
+  group?: string;
 };
 
 /**
@@ -222,18 +227,37 @@ export function Picker<T extends string>({
   );
 }
 
-function PickerList<T extends string>({
+/**
+ * A picker's list: the options, a check on the picked one, and the search
+ * line past eight. Also the list a field's plus opens over it (Ask's
+ * attach), which ticks every option already on the field, searches
+ * whatever its length, and says what it holds when it holds nothing.
+ */
+export function PickerList<T extends string>({
   value,
   options,
   label,
   onPick,
+  checked,
+  search,
+  empty,
 }: {
   value: T | null;
   options: readonly PickerOption<T>[];
   label?: string;
   onPick: (value: T) => void;
+  /** Ticks each option this says is picked, in place of `value`'s one. */
+  checked?: (value: T) => boolean;
+  /** The search line's words, shown whatever the list's length. */
+  search?: string;
+  /**
+   * What the list says when it holds nothing at all; empty while what it
+   * holds is still on its way.
+   */
+  empty?: string;
 }) {
-  const searchable = options.length > PICKER_SEARCH_PAST;
+  const searchable =
+    search !== undefined || options.length > PICKER_SEARCH_PAST;
   const [query, setQuery] = useState("");
   const root = useFocusOnOpen<HTMLDivElement>(!searchable);
   // The match is ours, not cmdk's: its scorer finds letters in order anywhere
@@ -241,6 +265,33 @@ function PickerList<T extends string>({
   // `Picker` asks too, so the same letters leave the same rows in both apps
   // (P6.3), in the order they were given.
   const shown = options.filter((option) => optionMatchesSearch(option, query));
+  const isChecked = checked ?? ((option: T) => option === value);
+  const emptyLine =
+    query.trim() || empty === undefined ? nothingMatchesLine(query) : empty;
+  const row = (option: PickerOption<T>) => (
+    <Command.Item
+      key={option.value}
+      value={option.value}
+      onSelect={() => onPick(option.value)}
+      className={OPTION_ROW_CLASS}
+    >
+      {option.lead}
+      <span className="fr:min-w-0 fr:flex-1">
+        <span className="fr:block fr:truncate">{option.label}</span>
+        {option.detail ? (
+          <span className="fr:block fr:truncate fr:text-small fr:font-regular fr:text-text-faint">
+            {option.detail}
+          </span>
+        ) : null}
+      </span>
+      {isChecked(option.value) ? (
+        <S.check
+          aria-hidden="true"
+          className="fr:size-icon-small fr:shrink-0"
+        />
+      ) : null}
+    </Command.Item>
+  );
   return (
     <Command
       ref={root}
@@ -252,41 +303,50 @@ function PickerList<T extends string>({
     >
       {searchable ? (
         <Command.Input
+          autoFocus={search !== undefined}
           value={query}
           onValueChange={setQuery}
-          placeholder={CONTROL_WORDS.search}
+          placeholder={search ?? CONTROL_WORDS.search}
           className={OPTION_SEARCH_CLASS}
         />
       ) : null}
       <Command.List className={OPTION_LIST_CLASS}>
-        <Command.Empty className={OPTION_EMPTY_CLASS}>
-          {nothingMatchesLine(query)}
-        </Command.Empty>
-        {shown.map((option) => (
-          <Command.Item
-            key={option.value}
-            value={option.value}
-            onSelect={() => onPick(option.value)}
-            className={OPTION_ROW_CLASS}
-          >
-            {option.lead}
-            <span className="fr:min-w-0 fr:flex-1">
-              <span className="fr:block fr:truncate">{option.label}</span>
-              {option.detail ? (
-                <span className="fr:block fr:truncate fr:text-small fr:font-regular fr:text-text-faint">
-                  {option.detail}
-                </span>
-              ) : null}
-            </span>
-            {option.value === value ? (
-              <S.check
-                aria-hidden="true"
-                className="fr:size-icon-small fr:shrink-0"
-              />
-            ) : null}
-          </Command.Item>
-        ))}
+        {emptyLine ? (
+          <Command.Empty className={OPTION_EMPTY_CLASS}>
+            {emptyLine}
+          </Command.Empty>
+        ) : null}
+        {runs(shown).map((run) =>
+          run.group === undefined ? (
+            run.options.map(row)
+          ) : (
+            <Command.Group
+              key={run.group}
+              heading={run.group}
+              className={OPTION_GROUP_CLASS}
+            >
+              {run.options.map(row)}
+            </Command.Group>
+          ),
+        )}
       </Command.List>
     </Command>
   );
+}
+
+/** A heading over a run of options, as a menu's quiet line. */
+const OPTION_GROUP_CLASS =
+  "fr:[&_[cmdk-group-heading]]:px-2.5 fr:[&_[cmdk-group-heading]]:pt-2 fr:[&_[cmdk-group-heading]]:pb-1 fr:[&_[cmdk-group-heading]]:text-meta fr:[&_[cmdk-group-heading]]:font-semibold fr:[&_[cmdk-group-heading]]:text-text-muted";
+
+/** The options in runs of one group each, in their order. */
+function runs<T extends string>(
+  options: readonly PickerOption<T>[],
+): { group: string | undefined; options: PickerOption<T>[] }[] {
+  const out: { group: string | undefined; options: PickerOption<T>[] }[] = [];
+  for (const option of options) {
+    const last = out.at(-1);
+    if (last && last.group === option.group) last.options.push(option);
+    else out.push({ group: option.group, options: [option] });
+  }
+  return out;
 }

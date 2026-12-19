@@ -3,11 +3,15 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { useChannels, useEvent, useTask } from "@repo/hooks";
-import { WEB_ADDRESS_PARAMS, isDirectChannel } from "@repo/validation";
+import {
+  WEB_ADDRESS_PARAMS,
+  isDirectChannel,
+  type AskAttachedShown,
+} from "@repo/validation";
 import { useOpenChannel } from "../shell/open-channel";
 import { PAGE_PATHS, PLACE_PATHS, shellPageFor } from "../shell/pages";
 import { useAskHost } from "./ask-host";
-import { AskConversationPane, type AskPageFrom } from "./ask-page";
+import { AskConversationPane } from "./ask-page";
 
 const EVENTS = WEB_ADDRESS_PARAMS.events;
 
@@ -17,7 +21,7 @@ const EVENTS = WEB_ADDRESS_PARAMS.events;
  * channel in chat. A direct conversation has no name to show, and the
  * server reads none, so it has no chip.
  */
-export function useAskPageFrom(): AskPageFrom | null {
+export function useAskPageOpened(): AskAttachedShown | null {
   const path = usePathname();
   const search = useSearchParams();
   const { channelId } = useOpenChannel();
@@ -29,26 +33,12 @@ export function useAskPageFrom(): AskPageFrom | null {
   const channels = useChannels({ enabled: !!channelId });
   if (eventId) {
     const name = event.data?.name;
-    return name
-      ? {
-          key: `event:${eventId}`,
-          from: { event_id: eventId },
-          label: name,
-          kind: "event",
-        }
-      : null;
+    return name ? { kind: "event", id: eventId, name } : null;
   }
   if (taskId) {
     // The task read's schema is loose here, as elsewhere (`chat/task-card`).
     const title = (task.data as { title?: string } | undefined)?.title;
-    return title
-      ? {
-          key: `task:${taskId}`,
-          from: { task_id: taskId },
-          label: title,
-          kind: "task",
-        }
-      : null;
+    return title ? { kind: "task", id: taskId, name: title } : null;
   }
   if (channelId) {
     const list = channels.data as
@@ -60,14 +50,8 @@ export function useAskPageFrom(): AskPageFrom | null {
       channel && !isDirectChannel({ type: channel.type ?? "" })
         ? channel.name
         : null;
-    return name
-      ? {
-          key: `channel:${channelId}`,
-          from: { channel_id: channelId },
-          label: `#${name}`,
-          kind: "channel",
-        }
-      : null;
+    // The chip draws the channel's symbol, so the name goes without its #.
+    return name ? { kind: "channel", id: channelId, name } : null;
   }
   return null;
 }
@@ -95,12 +79,12 @@ function AskPanelBody({ over }: { over: boolean }) {
   const router = useRouter();
   const host = useAskHost();
   const path = usePathname();
-  const pageFrom = useAskPageFrom();
+  const opened = useAskPageOpened();
   const close = () => host?.setPanel(false);
   return (
     <AskConversationPane
       panel={{
-        from: pageFrom,
+        opened,
         onFullPage: () => {
           host?.setPanel(false);
           router.push(PAGE_PATHS.ask);
