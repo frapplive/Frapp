@@ -22,6 +22,7 @@ import {
   shadow,
   type Shadow,
   size,
+  type SizeToken,
   space,
   type,
   wash,
@@ -56,6 +57,28 @@ export function tokenName(key: string | number): string {
 }
 
 const px = (value: number): string => (value === 0 ? "0px" : `${value}px`);
+
+const rem = (value: number): string => (value === 0 ? "0rem" : `${value / 16}rem`);
+
+/**
+ * Text-bearing height tokens emitted in `rem` so controls, rows, chips and
+ * pane headers scale with the browser's default text size alongside the type
+ * roles, while side-by-side controls keep one height per size (#6706).
+ */
+const REM_SIZES: ReadonlySet<SizeToken> = new Set([
+  "control",
+  "controlSmall",
+  "controlLarge",
+  "chip",
+  "row",
+  "rowCompact",
+  "rowLarge",
+  "navRow",
+  "navRowDense",
+  "menuRow",
+  "paneHeader",
+  "paneHeaderCompact",
+]);
 
 /**
  * The custom properties a chapter's own palette is written under at runtime
@@ -162,7 +185,11 @@ export function frappThemeVars(): readonly (readonly [
       "Sizes with a job",
       [
         ...Object.entries(size).map(
-          ([key, value]) => [`--spacing-${tokenName(key)}`, px(value)] as const,
+          ([key, value]) =>
+            [
+              `--spacing-${tokenName(key)}`,
+              REM_SIZES.has(key as SizeToken) ? rem(value) : px(value),
+            ] as const,
         ),
         ["--spacing-emoji", `${emoji.inText}em`] as const,
       ],
@@ -242,8 +269,8 @@ export function frappThemeVars(): readonly (readonly [
         ...Object.entries(type).flatMap(([key, role]) => {
           const name = `--text-${tokenName(key)}`;
           return [
-            [name, px(role.size)] as const,
-            [`${name}--line-height`, px(role.lineHeight)] as const,
+            [name, rem(role.size)] as const,
+            [`${name}--line-height`, rem(role.lineHeight)] as const,
             [`${name}--font-weight`, String(fontWeight[role.weight])] as const,
             [`${name}--letter-spacing`, `${role.tracking}em`] as const,
           ];

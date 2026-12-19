@@ -75,6 +75,71 @@ describe("frapp.css is tokens.ts, written out", () => {
   });
 });
 
+describe("web text-size scaling (rem units)", () => {
+  const vars = new Map(
+    frappThemeVars().flatMap(([, lines]) => lines),
+  );
+  const REM_HEIGHT_KEYS = [
+    "control",
+    "controlSmall",
+    "controlLarge",
+    "chip",
+    "row",
+    "rowCompact",
+    "rowLarge",
+    "navRow",
+    "navRowDense",
+    "menuRow",
+    "paneHeader",
+    "paneHeaderCompact",
+  ] as const;
+
+  it("emits all 12 type roles (font size and line height) in rem matching tokens.ts at 16px", () => {
+    const roles = Object.entries(type);
+    expect(roles).toHaveLength(12);
+    for (const [key, role] of roles) {
+      const sizeVar = `--text-${tokenName(key)}`;
+      const lineVar = `${sizeVar}--line-height`;
+      const sizeVal = vars.get(sizeVar);
+      const lineVal = vars.get(lineVar);
+      expect(sizeVal, sizeVar).toMatch(/^\d+(?:\.\d+)?rem$/);
+      expect(lineVal, lineVar).toMatch(/^\d+(?:\.\d+)?rem$/);
+      expect(Number.parseFloat(sizeVal!) * 16, sizeVar).toBe(role.size);
+      expect(Number.parseFloat(lineVal!) * 16, lineVar).toBe(role.lineHeight);
+    }
+  });
+
+  it("emits all 12 text-bearing height tokens in rem matching tokens.ts at 16px", () => {
+    expect(REM_HEIGHT_KEYS).toHaveLength(12);
+    for (const key of REM_HEIGHT_KEYS) {
+      const name = `--spacing-${tokenName(key)}`;
+      const value = vars.get(name);
+      expect(value, name).toMatch(/^\d+(?:\.\d+)?rem$/);
+      expect(Number.parseFloat(value!) * 16, name).toBe(size[key]);
+    }
+  });
+
+  it("keeps non-text-bearing spacing, size, radius and blur tokens in px", () => {
+    const remHeightNames = new Set(
+      REM_HEIGHT_KEYS.map((key) => `--spacing-${tokenName(key)}`),
+    );
+    for (const key of Object.keys(size)) {
+      const name = `--spacing-${tokenName(key)}`;
+      if (remHeightNames.has(name)) continue;
+      expect(vars.get(name), name).toMatch(/^\d+(?:\.\d+)?px$/);
+    }
+    for (const key of Object.keys(space)) {
+      const name = `--spacing-${tokenName(key)}`;
+      expect(vars.get(name), name).toMatch(/^\d+(?:\.\d+)?px$/);
+    }
+    for (const key of Object.keys(radius)) {
+      const name = `--radius-${tokenName(key)}`;
+      expect(vars.get(name), name).toMatch(/^\d+(?:\.\d+)?px$/);
+    }
+    expect(vars.get("--blur-chrome-glass")).toMatch(/^\d+(?:\.\d+)?px$/);
+  });
+});
+
 describe("names", () => {
   const cssNames = frappThemeVars().flatMap(([, lines]) =>
     lines.map(([name]) => name),
