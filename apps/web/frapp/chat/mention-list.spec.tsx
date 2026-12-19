@@ -444,6 +444,26 @@ describe("the composer's @ list (R6Composer)", () => {
     );
   });
 
+  it("reads an edit's picks again once the chapter's names come in (#8371)", async () => {
+    const target: ComposerTarget = {
+      kind: "edit",
+      messageId: "m4",
+      text: "@Maya Kim at 7",
+      mentioned: ["u3"],
+    };
+    const { rerender } = render(
+      <Harness
+        target={target}
+        mentions={{ ...MENTIONS, members: [], roles: [] }}
+      />,
+    );
+    expect(screen.queryByTestId("field-chips")).not.toBeInTheDocument();
+    rerender(<Harness target={target} mentions={MENTIONS} />);
+    expect(
+      screen.getByTestId("field-chips").querySelector('[data-chip="person"]'),
+    ).toHaveTextContent("@Maya Kim");
+  });
+
   it("says who @everyone reaches rather than counting it", async () => {
     const user = userEvent.setup();
     render(<Harness />);

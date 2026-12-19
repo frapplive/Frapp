@@ -312,6 +312,11 @@ function EditScheduled({
   const [error, setError] = useState<string | null>(null);
   const field = useRef<TextInput>(null);
   const mentions = useComposerMentions(row.channel_id);
+  const roster = {
+    members: mentions?.members ?? [],
+    roles: mentions?.roles ?? [],
+  };
+  const rostered = roster.members.length > 0 || roster.roles.length > 0;
   const list = useMentionList({
     field,
     text: value,
@@ -322,14 +327,11 @@ function EditScheduled({
     mentions,
     // The people and roles it already picked stay picks: drawn as chips,
     // kept on save (#8371).
+    // Read again once the chapter's names are in.
     edit: {
-      key: `scheduled:${row.id}`,
+      key: rostered ? `scheduled:${row.id}:names` : `scheduled:${row.id}`,
       links: opened.links,
-      ...editMentionPicks(
-        opened.text,
-        { people: row.mention_picks },
-        { members: mentions?.members ?? [], roles: mentions?.roles ?? [] },
-      ),
+      ...editMentionPicks(opened.text, { people: row.mention_picks }, roster),
     },
   });
   // Its picked @s drawn as the chips the message draws, as in the composer.

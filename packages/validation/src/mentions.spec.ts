@@ -1979,6 +1979,22 @@ describe("editMentionPicks", () => {
     ).toEqual([{ user_id: "u-jordan", label: "Jordan Ellis" }]);
   });
 
+  it("leaves a name two members share to the message's own stored pick", () => {
+    expect(
+      editMentionPicks(
+        "@Sam Lee can you take this?",
+        { mentioned: ["u-sam", "u-sam-2"] },
+        {
+          ...roster,
+          members: [
+            ...roster.members,
+            { user_id: "u-sam-2", display_name: "Sam Lee" },
+          ],
+        },
+      ).people,
+    ).toEqual([]);
+  });
+
   it("keeps saved role picks, or reads the roles a send reaches by name where none were saved", () => {
     const saved = [{ kind: "role" as const, id: "r-saved", label: "Cabinet" }];
     expect(

@@ -69,6 +69,7 @@ import {
   type DraftPicks,
   type MentionPick,
   type MentionRolePick,
+  type PickedMentionSpan,
   type RecordMentionPick,
   COMPOSER_CARD_WORDS,
 } from "@repo/validation";
@@ -474,7 +475,33 @@ export function Composer({
     tasks: RecordMentionPick[];
     people: readonly MentionPick[];
     roles: readonly MentionRolePick[];
+    /** Whether its picks were read with the chapter's names in. */
+    rostered: boolean;
   } | null>(null);
+  // The chapter's names, once they are in: an edit opened before them reads
+  // its picks again when they come (#8371).
+  const roster = {
+    members: mentions?.members ?? [],
+    roles: mentions?.roles ?? [],
+  };
+  const rostered = roster.members.length > 0 || roster.roles.length > 0;
+  if (
+    editing &&
+    editingId === filledFor &&
+    editSeed &&
+    rostered &&
+    !editSeed.rostered
+  ) {
+    setEditSeed({
+      ...editSeed,
+      ...editMentionPicks(
+        editOpened,
+        { mentioned: editing.mentioned, rolePicks: editing.rolePicks },
+        roster,
+      ),
+      rostered: true,
+    });
+  }
   if (editingId !== filledFor) {
     setFilledFor(editingId);
     if (editing) {
@@ -493,8 +520,9 @@ export function Composer({
         ...editMentionPicks(
           shown.text,
           { mentioned: editing.mentioned, rolePicks: editing.rolePicks },
-          { members: mentions?.members ?? [], roles: mentions?.roles ?? [] },
+          roster,
         ),
+        rostered,
       });
     }
   }
@@ -638,8 +666,9 @@ export function Composer({
     draftPicks,
     onDraftPicksChange,
   });
-  // Its picked @s drawn as the chips the message draws (#8370).
-  const chips = mention.chipsIn(text);
+  // Its picked @s drawn as the chips the message draws (#8370). A locked
+  // field draws its own words, muted as it always is.
+  const chips = model.fieldLocked ? NO_CHIPS : mention.chipsIn(text);
 
   // The `/` list (#7873): while the command word is typed in a channel's
   // own box, until Escape closes it for these words.
@@ -1515,6 +1544,7 @@ export function Composer({
 /** No chapter names read yet: `@Frapp` is read on its own. */
 const NO_NAMES: readonly string[] = [];
 const NO_ROLES: readonly MentionRoleRow[] = [];
+const NO_CHIPS: readonly PickedMentionSpan[] = [];
 
 /**
  * Why a send is held: a slash command where none runs (a thread's reply, a

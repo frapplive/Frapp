@@ -314,7 +314,11 @@ function EditScheduled({
       roles?: readonly MentionRolePick[];
     }
   >(opened.seed);
-  if (mentions && seed === opened.seed) {
+  if (
+    seed === opened.seed &&
+    mentions &&
+    (mentions.members.length > 0 || mentions.roles.length > 0)
+  ) {
     setSeed({
       ...opened.seed,
       ...editMentionPicks(
@@ -335,8 +339,9 @@ function EditScheduled({
     scope: scope(row.id),
     seed,
   });
-  // Its picked @s drawn as the chips the message draws, as in the composer.
-  const chips = mention.chipsIn(text);
+  // Its picked @s drawn as the chips the message draws, as in the composer;
+  // while it saves, the field draws its own words, muted.
+  const chips = update.isPending ? [] : mention.chipsIn(text);
   // Only both empty: a failed message sends as soon as it is saved.
   const sendAtOnce = failed && !date && !time;
   const at = scheduleAtParts(date, time);

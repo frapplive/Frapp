@@ -430,9 +430,28 @@ export function Composer({
     links: readonly RecordMentionPick[];
     people: readonly MentionPick[];
     roles: readonly MentionRolePick[];
+    /** Whether its picks were read with the chapter's names in. */
+    rostered: boolean;
   } | null>(null);
   const editingId = editing?.messageId ?? null;
-  if (editing && edit?.of !== editingId) {
+  // The chapter's names, once they are in: an edit opened before them reads
+  // its picks again when they come (#8371).
+  const roster = {
+    members: mentions?.members ?? [],
+    roles: mentions?.roles ?? [],
+  };
+  const rostered = roster.members.length > 0 || roster.roles.length > 0;
+  if (editing && edit?.of === editingId && rostered && !edit.rostered) {
+    setEdit({
+      ...edit,
+      ...editMentionPicks(
+        edit.opened,
+        { mentioned: editing.mentioned, rolePicks: editing.rolePicks },
+        roster,
+      ),
+      rostered: true,
+    });
+  } else if (editing && edit?.of !== editingId) {
     const shown = recordTokensAsLabels(editing.text, linkLabelFor, undefined, [
       webAppOrigin(),
     ]);
@@ -445,8 +464,9 @@ export function Composer({
       ...editMentionPicks(
         shown.text,
         { mentioned: editing.mentioned, rolePicks: editing.rolePicks },
-        { members: mentions?.members ?? [], roles: mentions?.roles ?? [] },
+        roster,
       ),
+      rostered,
     });
   } else if (!editing && edit) {
     setEdit(null);
@@ -477,7 +497,8 @@ export function Composer({
     onDraftPicksChange,
     edit: editNow
       ? {
-          key: editNow.of,
+          // Read again once the names are in, so its picks start again.
+          key: editNow.rostered ? `${editNow.of}:names` : editNow.of,
           links: editNow.links,
           people: editNow.people,
           roles: editNow.roles,
@@ -529,8 +550,6 @@ export function Composer({
   // The field goes while dictation listens or tidies, and an unmounted
   // field says no blur: it comes back let go.
   if (dictating && focused) setFocused(false);
-  // The picks the words still write, drawn as the chips the message will.
-  const fieldWords = useFieldChips(text, list.chipsIn(text), mentions);
   // The list floats over the messages (`useFootFloat`).
   const listOpen = list.open && !dictating;
   const floatOver = useFootFloat();
@@ -605,6 +624,13 @@ export function Composer({
     roomLeft: voice.roomLeft,
     dictated: voice.dictation.notice !== null || voice.original !== null,
   });
+  // The picks the words still write, drawn as the chips the message will;
+  // a locked field draws its own words, muted as it always is.
+  const fieldWords = useFieldChips(
+    text,
+    model.fieldLocked ? [] : list.chipsIn(text),
+    mentions,
+  );
   const photos = model.wordsOnly ? [] : staged;
   // A pick's photos landing in the box bring the keyboard up (#8354).
   useFocusWhenPicked(

@@ -748,14 +748,25 @@ export function editMentionPicks(
   },
 ): { people: MentionPick[]; roles: MentionRolePick[] } {
   const reached = new Set(saved.mentioned ?? []);
+  // A label two members share can't say which one was picked (`mentioned`
+  // also holds a reply's quoted author and whom a role reached), so it stays
+  // the server's: the message's own stored pick keeps it.
+  const named = roster.members
+    .filter((member) => !member.alias)
+    .map((member) => ({
+      user_id: member.user_id,
+      label: mentionPickLabel(member.display_name),
+    }));
+  const shared = new Set(
+    named
+      .map((pick) => pick.label)
+      .filter((label, at, all) => all.indexOf(label) !== at),
+  );
   const people = mentionPicksIn(content, [
     ...(saved.people ?? []),
-    ...roster.members
-      .filter((member) => !member.alias && reached.has(member.user_id))
-      .map((member) => ({
-        user_id: member.user_id,
-        label: mentionPickLabel(member.display_name),
-      })),
+    ...named.filter(
+      (pick) => reached.has(pick.user_id) && !shared.has(pick.label),
+    ),
   ]);
   const rolePicks = saved.rolePicks?.length
     ? saved.rolePicks
