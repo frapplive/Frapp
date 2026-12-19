@@ -68,9 +68,10 @@ export function PostingPage({
   // A posting that became a task opens that task in the posting's place,
   // beside the same list: Back skips the posting, which is gone.
   const moves = usePostingMoves({
-    say: (line) => toast({ line }),
+    say: (line) => toast({ line, track: "posting-page: line" }),
     openTask: (taskId) => {
-      if (taskId) router.replace(panelAddress(params, { kind: "task", id: taskId }));
+      if (taskId)
+        router.replace(panelAddress(params, { kind: "task", id: taskId }));
       else back();
     },
     leave: back,

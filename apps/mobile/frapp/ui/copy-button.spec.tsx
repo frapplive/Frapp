@@ -76,8 +76,10 @@ describe("CopyButton on the phone", () => {
       );
     });
     await act(async () => button().props.onPress());
-    expect(toast).toHaveBeenCalledWith({
-      line: MEMBER_CONTACT_COPY.copyPhoneFailed,
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: MEMBER_CONTACT_COPY.copyPhoneFailed,
+      }),
+    );
   });
 });

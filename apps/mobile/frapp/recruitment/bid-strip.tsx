@@ -26,7 +26,7 @@ import { StatusSymbol } from "../ui/status-symbol";
 import { toast } from "../ui/toast";
 import { failed } from "./failed";
 
-const say = (line: string) => toast({ line });
+const say = (line: string) => toast({ line, track: "bid-strip: line" });
 
 /** Each bid row's symbol on the phone. */
 const ICONS = {
@@ -159,6 +159,7 @@ export function useProspectBid(
         onClose={() => setAsking(null)}
       />
       <Dialog
+        track="bid-strip: decline question"
         open={asking === "decline"}
         onClose={() => setAsking(null)}
         title={RUSH_BID_WORDS.declineQuestion(name)}
@@ -280,6 +281,7 @@ function RescindDialog({
   const why = useRushRescindReason();
   return (
     <Dialog
+      track="bid-strip: rescind question"
       open={open}
       onClose={onCancel}
       title={RUSH_BID_WORDS.rescindQuestion(name)}

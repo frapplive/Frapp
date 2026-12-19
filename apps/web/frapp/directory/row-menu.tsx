@@ -63,11 +63,16 @@ export function useDirectoryRowMenu(dir: Directory) {
         onSuccess: (data) => {
           const channelId = dmChannelIdOf(data);
           if (channelId) router.push(chatAddress(channelId, "direct"));
-          else toast({ line: startDmFailedTitle(row.name) });
+          else
+            toast({
+              line: startDmFailedTitle(row.name),
+              track: "row-menu: start dm failed title",
+            });
         },
         onError: (error) =>
           toast({
             line: `${startDmFailedTitle(row.name)}. ${errorCopy(error)}`,
+            track: "row-menu: start dm failed title",
           }),
       },
     );
@@ -111,6 +116,7 @@ export function useDirectoryRowMenu(dir: Directory) {
         case "block":
           return {
             label: blockActionLabel(row.name || null),
+            track: "row-menu: block action label",
             icon: <S.block />,
             danger: true,
             onSelect: () => setAsked({ action, row }),
@@ -118,6 +124,7 @@ export function useDirectoryRowMenu(dir: Directory) {
         case "unblock":
           return {
             label: unblockActionLabel(row.name || null),
+            track: "row-menu: unblock action label",
             icon: <S.block />,
             onSelect: () => setAsked({ action, row }),
           };

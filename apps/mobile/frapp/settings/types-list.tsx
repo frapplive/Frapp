@@ -8,14 +8,13 @@ import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
-import { Footnote } from "./feature-page-screen";
 
 /**
  * One screen for a settings list of a chapter's kinds of thing on the phone
@@ -89,7 +88,7 @@ export type UseTypeForm<T extends ListedType> = (args: {
 }) => TypeFormView;
 
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "types-list: line" });
 }
 
 export function TypesListScreen<T extends ListedType>({
@@ -131,7 +130,7 @@ export function TypesListScreen<T extends ListedType>({
   } else {
     body = (
       <View style={styles.stack}>
-        {line ? <Footnote>{line}</Footnote> : null}
+        {line ? <GroupNote>{line}</GroupNote> : null}
         {canManage ? (
           <Button
             variant="quiet"
@@ -215,6 +214,7 @@ function TypeForm<T extends ListedType>({
       changed={form.changed}
       commit={{
         label: type ? SHARED.save : words.add,
+        track: "types-list: save",
         pending: form.saving,
         unmet,
         onPress: save,
@@ -222,6 +222,7 @@ function TypeForm<T extends ListedType>({
       options={
         type ? (
           <Button
+            track="types-list: delete"
             variant="quietDanger"
             size="base"
             label={words.delete}
@@ -246,6 +247,7 @@ function TypeForm<T extends ListedType>({
         {form.fields?.(save)}
         {confirming && type ? (
           <Dialog
+            track="types-list: delete title"
             open
             title={SHARED.deleteTitle(type.name)}
             line={form.deleteLine}

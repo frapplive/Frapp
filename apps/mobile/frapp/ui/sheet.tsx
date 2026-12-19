@@ -23,6 +23,11 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  type SheetCloseHow,
+  SheetRecord,
+  useSheetCloseHow,
+} from "@repo/hooks/sheet-record";
 import { CONTROL_WORDS } from "@repo/validation";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import {
@@ -41,6 +46,7 @@ import type { MainAction } from "./action-bar";
 import { Button, IconButton } from "./button";
 import { EdgeTaken } from "./edge";
 import { Layer } from "./layer";
+import { pressTag } from "./press-name";
 import { useUi } from "./provider";
 import { Symbol, type SymbolName } from "./symbol";
 import { useUnsavedGuard } from "./unsaved-guard";
@@ -72,6 +78,12 @@ type SheetProps = {
   meta?: string;
   /** What the sheet is, for a screen reader, when it has no title: "New". */
   label?: string;
+  /**
+   * The name it is recorded under when it opens and closes (#8313), when
+   * its title or label is built at runtime (a member's name). Fixed wording
+   * needs none: the title, else the label, is the name.
+   */
+  track?: string;
   /**
    * How tall it stands. `fit` (the default) is as tall as what is in it, up
    * to 85% of the screen. `short` stands at about 37%, where the keyboard
@@ -110,8 +122,8 @@ type SheetProps = {
    * The form's commit, at the sheet's foot: one main pill in the middle
    * with its options beside it, as the action bar draws a screen's
    * (principle 12; Paul, 2026-12-17). It stays outside the scroll and above
-   * the keyboard. There is no Cancel beside it: the ways out of the sheet
-   * are its Cancel.
+   * the keyboard. The ways out of the sheet give the form up; Paul retired
+   * the rule that a form has no Cancel on 2026-12-19, so one may be added.
    */
   commit?: SheetCommit;
   /** Quiet buttons beside the commit, at its leading side. */
@@ -139,8 +151,7 @@ type SheetProps = {
  * It closes by a tap outside, a drag down on its head, Android's back
  * button, a screen reader's escape gesture, or the glass X at the head of
  * any sheet that isn't a form. A form passes `changed`, so a close that
- * would lose what was typed asks first, and carries no Cancel (Paul,
- * 2026-12-17).
+ * would lose what was typed asks first (Paul, 2026-12-17).
  *
  * It looks lifted off the dim (`lift.onDim`, the `sheet` shadow and its
  * light along the top edge), and rises with a small settle past its rest
@@ -152,6 +163,7 @@ export function Sheet({
   title,
   meta,
   label,
+  track,
   height = "fit",
   scrolls = true,
   edge = "inset",
@@ -165,7 +177,16 @@ export function Sheet({
   const { height: screenHeight } = useWindowDimensions();
   const guard = useUnsavedGuard({ changed: changed === true });
   const isForm = changed !== undefined || commit !== undefined;
-  const close = () => guard.attempt(onClose);
+  // How the member closed it, for the record of its closing (#8313). A
+  // close its owner makes (a commit, a pick) stays "app".
+  const { closeHowRef, markClose } = useSheetCloseHow();
+  const closeBy = (way: SheetCloseHow) =>
+    guard.attempt(() => {
+      markClose(way);
+      onClose();
+    });
+  const close = () => closeBy("back");
+  const closeByDrag = () => closeBy("drag");
   const { reduceMotion } = useUi();
   // Over the keyboard the sheet's foot rests on it: the home indicator's
   // room is under the keyboard then, and counting it again leaves a dead
@@ -197,7 +218,7 @@ export function Sheet({
     .onEnd((event) => {
       const far =
         event.translationY > CLOSE_DISTANCE || event.velocityY > CLOSE_VELOCITY;
-      if (far) runOnJS(close)();
+      if (far) runOnJS(closeByDrag)();
       // Work to lose: back up while it asks. Going: stay where it was let go,
       // and come back up only if its owner keeps it open (a send in flight).
       dragged.set(
@@ -237,7 +258,15 @@ export function Sheet({
     <>
       {/* A `short` sheet stands where the keyboard would, so what was
           pressed stays readable above it: its dim doesn't blur. */}
-      <Layer onBack={close} onOutside={close} sharp={height === "short"}>
+      <SheetRecord
+        name={track ?? title ?? label ?? "Sheet"}
+        closeHowRef={closeHowRef}
+      />
+      <Layer
+        onBack={close}
+        onOutside={() => closeBy("outside")}
+        sharp={height === "short"}
+      >
         {/* The sheet rides above the keyboard, so a search line or a field in
           it is never typed into blind (P7.2). */}
         <KeyboardAvoidingArea style={styles.dock} pointerEvents="box-none">
@@ -278,7 +307,9 @@ export function Sheet({
             <GestureDetector gesture={drag}>
               <View
                 testID="sheet-head"
-                style={band !== null && [styles.band, { backgroundColor: band }]}
+                style={
+                  band !== null && [styles.band, { backgroundColor: band }]
+                }
               >
                 <View style={styles.handle}>
                   <View style={styles.grab} />
@@ -304,7 +335,8 @@ export function Sheet({
                         surface="glass"
                         symbol="close"
                         label={CONTROL_WORDS.close}
-                        onPress={close}
+                        track="Close sheet"
+                        onPress={() => closeBy("x")}
                       />
                     )}
                   </View>
@@ -340,6 +372,7 @@ export function Sheet({
                 <Button
                   variant={commit.danger ? "danger" : "main"}
                   label={commit.label}
+                  track={commit.track}
                   onPress={commit.onPress}
                   symbol={commit.symbol}
                   unmet={commit.unmet}
@@ -364,6 +397,8 @@ export function Sheet({
 export type QuickAction = {
   key: string;
   label: string;
+  /** Unused: a quick action is named by its `key` (#8313). */
+  track?: string;
   symbol: SymbolName;
   onPress: () => void;
 };
@@ -378,6 +413,7 @@ export function QuickActions({ actions }: { actions: readonly QuickAction[] }) {
       {actions.map((action) => (
         <Pressable
           key={action.key}
+          {...pressTag(action.key)}
           accessibilityRole="button"
           accessibilityLabel={action.label}
           onPress={action.onPress}

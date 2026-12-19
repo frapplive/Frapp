@@ -699,7 +699,11 @@ export function Conversation({
       setReminder(
         { messageId, remindAt: at },
         {
-          onSuccess: () => toast({ line: reminderSetDescription(at) }),
+          onSuccess: () =>
+            toast({
+              line: reminderSetDescription(at),
+              track: "conversation: reminder set description",
+            }),
           onError: (error) => toast({ line: errorCopy(error) }),
         },
       ),
@@ -764,7 +768,7 @@ export function Conversation({
       send,
       composerEmpty: () => !draftNow.current.draft.trim(),
       putInComposer: setDraft,
-      toast: (line) => toast({ line }),
+      toast: (line) => toast({ line, track: "conversation: line" }),
     });
   }, [channelId, viewerId, send, setDraft]);
 
@@ -981,7 +985,12 @@ export function Conversation({
               messageId: message.id,
               text: message.content,
             }),
-          copyText: () => copyWords(copyText ?? "", MESSAGE_MENU_WORDS.copied),
+          copyText: () =>
+            copyWords(
+              copyText ?? "",
+              MESSAGE_MENU_WORDS.copied,
+              "Copy message",
+            ),
           togglePinned: () =>
             void setPinned(message.id, !message.is_pinned).catch(
               () => undefined,
@@ -1110,7 +1119,12 @@ export function Conversation({
       }
       const outcome = slashRunOutcome(result, command);
       if (outcome.failure !== null) return outcome.failure;
-      if (outcome.lasting) toast({ line: outcome.lasting, lasting: true });
+      if (outcome.lasting)
+        toast({
+          line: outcome.lasting,
+          track: "conversation: lasting",
+          lasting: true,
+        });
       return null;
     },
   };
@@ -1283,7 +1297,7 @@ export function Conversation({
         editRow(id, text, root, picks, roles),
       remove: (id, root) => deleteRow(id, root),
       setPinned: (id, pinned) => setPinned(id, pinned),
-      copy: copyWords,
+      copy: (text, done) => copyWords(text, done, "Copy message"),
       copyLink: (messageId) => copyLink(channelId, messageId),
       remind,
       remindPick: setReminding,
@@ -1377,6 +1391,7 @@ export function Conversation({
           FIND_TIME_LINK_FAILED_TITLE,
           findTimeNotLinkedLine(name),
         ),
+        track: "conversation: toast line",
       });
     }
   };
@@ -1845,7 +1860,11 @@ export function Conversation({
                   throw composerCardSendError(answer);
                 }
                 if ("warning" in answer && answer.warning) {
-                  toast({ line: answer.warning, lasting: true });
+                  toast({
+                    line: answer.warning,
+                    track: "conversation: answer warning",
+                    lasting: true,
+                  });
                 }
                 setWaitingCard(null);
               },
@@ -1930,5 +1949,6 @@ function copyLink(channelId: string, messageId: string) {
   copyWords(
     `${window.location.origin}${chatDeepLink({ channelId, messageId })}`,
     MESSAGE_MENU_WORDS.linkCopied,
+    "Copy message link",
   );
 }

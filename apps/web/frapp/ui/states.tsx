@@ -92,7 +92,12 @@ export function ErrorCard({
         ) : null}
       </div>
       {retry ? (
-        <Button size="small" pending={retrying} onClick={onRetry}>
+        <Button
+          track="states: retry label"
+          size="small"
+          pending={retrying}
+          onClick={onRetry}
+        >
           {retryLabel}
         </Button>
       ) : null}
@@ -187,7 +192,12 @@ export function Skeleton({
   // A screen's content is not there while a skeleton shows (#7604).
   useHoldContent();
   return (
-    <div role="status" aria-label={label} aria-busy="true" className={className}>
+    <div
+      role="status"
+      aria-label={label}
+      aria-busy="true"
+      className={className}
+    >
       {children}
     </div>
   );

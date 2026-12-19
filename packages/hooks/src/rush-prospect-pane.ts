@@ -226,6 +226,7 @@ export function useRushProspectPage<Node, Entry, Icon>({
       ...bid.entries,
       ...moves.map((stage) => ({
         label: WORDS.moveTo(stage.label),
+        track: "rush-prospect-pane: move to",
         icon: moveIcon,
         onSelect: () => onMove(candidate, [stage]),
       })),

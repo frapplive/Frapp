@@ -227,7 +227,9 @@ describe("a member", () => {
       screen.getByRole("button", { name: POSTING_PAGE_WORDS.claim }),
     );
     expect(state.claim).toHaveBeenCalledWith("open-1", expect.anything());
-    expect(state.toast).toHaveBeenCalledWith({ line: TASK_VIEW_WORDS.claimed });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: TASK_VIEW_WORDS.claimed }),
+    );
     // In the posting's place, beside the same list: Back skips the posting.
     expect(state.replace).toHaveBeenCalledWith(
       "/events?view=tasks&whose=chapter&task=t-9",
@@ -242,9 +244,11 @@ describe("a member", () => {
     await userEvent.click(
       screen.getByRole("button", { name: POSTING_PAGE_WORDS.claim }),
     );
-    expect(state.toast).toHaveBeenCalledWith({
-      line: TASK_VIEW_WORDS.claimLost,
-    });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: TASK_VIEW_WORDS.claimLost,
+      }),
+    );
   });
 });
 
@@ -278,9 +282,11 @@ describe("a manager", () => {
       { id: "open-1", assigneeId: "u1" },
       expect.anything(),
     );
-    expect(state.toast).toHaveBeenCalledWith({
-      line: POSTING_PAGE_WORDS.assigned("Stock the pantry", "Sam Lee"),
-    });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: POSTING_PAGE_WORDS.assigned("Stock the pantry", "Sam Lee"),
+      }),
+    );
     expect(state.replace).toHaveBeenCalledWith(
       "/events?view=tasks&whose=chapter&task=t-7",
     );
@@ -303,9 +309,11 @@ describe("a manager", () => {
       { id: "open-1", body: { claim_scope: { role_id: "r1" } } },
       expect.anything(),
     );
-    expect(state.toast).toHaveBeenCalledWith({
-      line: POSTING_PAGE_WORDS.whoChanged,
-    });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: POSTING_PAGE_WORDS.whoChanged,
+      }),
+    );
   });
 
   it("takes it down once asked, and leaves", async () => {
@@ -384,8 +392,10 @@ describe("a manager", () => {
       }),
     );
     await userEvent.click(screen.getByRole("checkbox", { name: /Alex Kim/ }));
-    expect(state.toast).toHaveBeenCalledWith({
-      line: "Someone already claimed this",
-    });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Someone already claimed this",
+      }),
+    );
   });
 });

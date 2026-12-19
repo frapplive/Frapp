@@ -116,6 +116,8 @@ export type MemberMenuIcon =
 /** One "..." entry, with the icon each app draws for it. */
 export type MemberMenuAction<I> = {
   label: string;
+  /** Its recorded name in analytics, when the label is built at runtime (#8313). */
+  track?: string;
   icon: I;
   danger?: true;
   onSelect: () => void;
@@ -150,7 +152,7 @@ export type MemberModeration = {
  */
 export type MemberPlainActions = {
   message?: () => void;
-  copy?: { label: string; onSelect: () => void };
+  copy?: { label: string; track?: string; onSelect: () => void };
 };
 
 /**
@@ -204,51 +206,81 @@ export function memberMenuActions<I>({
     label: string,
     icon: I,
     onSelect: () => void,
-  ): MemberMenuAction<I> => ({ label, icon, onSelect });
+    /**
+     * Its recorded name (#8313), always given: a label here is often built
+     * from a member's name, so the row is never named by its words.
+     */
+    track: string,
+  ): MemberMenuAction<I> => ({ label, track, icon, onSelect });
   const officer: MemberMenuAction<I>[] = [
     ...(dir.can.giveRole && givable.length > 0
-      ? [entry(WORDS.roles, icons.role, () => ask("role"))]
+      ? [entry(WORDS.roles, icons.role, () => ask("role"), "Roles")]
       : []),
     ...(canAdjust
       ? [
-          entry(POINTS_LEDGER_WORDS.adjust(dir.pointWords), icons.adjust, () =>
-            ask("adjust"),
+          entry(
+            POINTS_LEDGER_WORDS.adjust(dir.pointWords),
+            icons.adjust,
+            () => ask("adjust"),
+            "Adjust points",
           ),
         ]
       : []),
     ...(canRestore
       ? [
-          entry(WORDS.restoreExtension, icons.restore, () =>
-            ask("restoreExtension"),
+          entry(
+            WORDS.restoreExtension,
+            icons.restore,
+            () => ask("restoreExtension"),
+            "Restore extension requests",
           ),
         ]
       : []),
     ...(profile?.viewer_can_edit_profile
-      ? [entry(WORDS.editNameAndYear, icons.edit, () => ask("edit"))]
+      ? [
+          entry(
+            WORDS.editNameAndYear,
+            icons.edit,
+            () => ask("edit"),
+            "Edit name and year",
+          ),
+        ]
       : []),
     // Moderation, before the removal it stops short of.
     ...(canTimeOut
       ? [
           moderation!.timeoutRunning
-            ? entry(CHAT_TIMEOUT_COPY.lift, icons.timeOut, () =>
-                ask("liftTimeout"),
+            ? entry(
+                CHAT_TIMEOUT_COPY.lift,
+                icons.timeOut,
+                () => ask("liftTimeout"),
+                "Lift timeout",
               )
-            : entry(CHAT_TIMEOUT_COPY.action, icons.timeOut, () =>
-                ask("timeOut"),
+            : entry(
+                CHAT_TIMEOUT_COPY.action,
+                icons.timeOut,
+                () => ask("timeOut"),
+                "Time out",
               ),
         ]
       : []),
     ...(canMute && !mutedEverywhere
       ? [
-          entry(CHAT_MUTE_COPY.action(null), icons.mute, () =>
-            ask("muteEverywhere"),
+          entry(
+            CHAT_MUTE_COPY.action(null),
+            icons.mute,
+            () => ask("muteEverywhere"),
+            "Mute everywhere",
           ),
         ]
       : []),
     ...(canMute
       ? moderation!.mutes.map((mute) =>
-          entry(CHAT_MUTE_COPY.unmute(mute.channelName), icons.mute, () =>
-            moderation!.onUnmute(mute),
+          entry(
+            CHAT_MUTE_COPY.unmute(mute.channelName),
+            icons.mute,
+            () => moderation!.onUnmute(mute),
+            "Unmute",
           ),
         )
       : []),
@@ -259,10 +291,17 @@ export function memberMenuActions<I>({
       ? officer
       : [
           ...(plain?.message
-            ? [entry(WORDS.message, icons.message, plain.message)]
+            ? [entry(WORDS.message, icons.message, plain.message, "Message")]
             : []),
           ...(plain?.copy
-            ? [entry(plain.copy.label, icons.copy, plain.copy.onSelect)]
+            ? [
+                entry(
+                  plain.copy.label,
+                  icons.copy,
+                  plain.copy.onSelect,
+                  plain.copy.track ?? "Copy contact",
+                ),
+              ]
             : []),
         ];
   const last: MemberMenuAction<I>[] = [
@@ -273,9 +312,11 @@ export function memberMenuActions<I>({
                 unblockActionLabel(moderation!.name || null),
                 icons.block,
                 () => ask("unblock"),
+                "Unblock",
               )
             : {
                 label: blockActionLabel(moderation!.name || null),
+                track: "Block",
                 icon: icons.block,
                 danger: true as const,
                 onSelect: () => ask("block"),
@@ -286,6 +327,7 @@ export function memberMenuActions<I>({
       ? [
           {
             label: WORDS.removeFrom(dir.chapterName ?? WORDS.title),
+            track: "member-page: remove from",
             icon: icons.remove,
             danger: true as const,
             onSelect: () => ask("remove"),

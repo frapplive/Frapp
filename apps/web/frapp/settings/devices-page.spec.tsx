@@ -133,9 +133,11 @@ describe("Signed-in devices on web (#6564)", () => {
       onError: () => void;
     };
     onError();
-    expect(toast).toHaveBeenCalledWith({
-      line: "Couldn't sign out iPhone 13. Try again.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't sign out iPhone 13. Try again.",
+      }),
+    );
   });
 
   it("asks before signing out everywhere else, and only then signs out", async () => {

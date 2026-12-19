@@ -724,6 +724,7 @@ function CardFoot({
       <div className="fr:flex fr:items-center fr:gap-2">
         {/* Its words stay while it saves; only the button dims (P4). */}
         <Button
+          track="ask-card: action"
           variant="main"
           unmet={unmet}
           pending={accepting}

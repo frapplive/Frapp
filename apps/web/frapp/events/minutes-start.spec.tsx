@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventPage } from "@repo/hooks/event-page";
@@ -87,14 +93,20 @@ describe("Start minutes on the web", () => {
 
   it("asks Own notes only or Upload a meeting transcript, and starts the minutes for Own notes only", async () => {
     state.bar = { line: null, draftId: null };
-    state.start.mockResolvedValue({ id: "m9", eventName: "Chapter", existing: false });
+    state.start.mockResolvedValue({
+      id: "m9",
+      eventName: "Chapter",
+      existing: false,
+    });
     const user = userEvent.setup();
     render(<Host />);
     expect(screen.queryByText("Nobody yet")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Start minutes" }));
     expect(await screen.findAllByRole("menuitem")).toHaveLength(2);
     screen.getByRole("menuitem", { name: "Upload a meeting transcript" });
-    expect(screen.queryByRole("menuitem", { name: "Upload a recording" })).toBeNull();
+    expect(
+      screen.queryByRole("menuitem", { name: "Upload a recording" }),
+    ).toBeNull();
     await user.click(screen.getByRole("menuitem", { name: "Own notes only" }));
     expect(state.start).toHaveBeenCalledWith({
       kind: "event",
@@ -108,19 +120,27 @@ describe("Start minutes on the web", () => {
     const user = userEvent.setup();
     render(<Host />);
     await user.click(screen.getByRole("button", { name: "Minutes" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Own notes only" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Own notes only" }),
+    );
     expect(state.start).not.toHaveBeenCalled();
     expect(state.openEditor).toHaveBeenCalledWith("m1");
   });
 
   it("starts the minutes for a picked transcript and sends its words to be drafted (#8045)", async () => {
     state.bar = { line: null, draftId: null };
-    state.start.mockResolvedValue({ id: "m9", eventName: "Chapter", existing: false });
+    state.start.mockResolvedValue({
+      id: "m9",
+      eventName: "Chapter",
+      existing: false,
+    });
     state.send.mockResolvedValue({ ok: true });
     render(<Host />);
     fireEvent.change(screen.getByTestId("transcript-file"), {
       target: {
-        files: [new File(["1\n00:00:01,000 --> 00:00:02,000\nHello\n"], "call.srt")],
+        files: [
+          new File(["1\n00:00:01,000 --> 00:00:02,000\nHello\n"], "call.srt"),
+        ],
       },
     });
     await waitFor(() =>
@@ -131,19 +151,28 @@ describe("Start minutes on the web", () => {
       }),
     );
     await waitFor(() =>
-      expect(state.toast).toHaveBeenCalledWith({ line: "Transcript added. Drafting the minutes." }),
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Transcript added. Drafting the minutes.",
+        }),
+      ),
     );
   });
 
   it("says why a draft was refused, and the transcript stays in the notes", async () => {
     state.bar = { line: null, draftId: "m1" };
-    state.send.mockResolvedValue({ ok: false, problem: "Turn on Frapp Intelligence first" });
+    state.send.mockResolvedValue({
+      ok: false,
+      problem: "Turn on Frapp Intelligence first",
+    });
     render(<Host />);
     fireEvent.change(screen.getByTestId("transcript-file"), {
       target: { files: [new File(["Tess: Hi"], "call.txt")] },
     });
     await waitFor(() =>
-      expect(state.toast).toHaveBeenCalledWith({ line: "Turn on Frapp Intelligence first" }),
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ line: "Turn on Frapp Intelligence first" }),
+      ),
     );
     expect(state.start).not.toHaveBeenCalled();
   });

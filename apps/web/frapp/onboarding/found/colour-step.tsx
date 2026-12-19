@@ -153,6 +153,7 @@ export function ColourStep({
             </p>
           ) : null}
           <Button
+            track="colour-step: opening"
             variant="main"
             className="fr:w-full"
             pending={opening}

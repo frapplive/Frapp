@@ -219,6 +219,7 @@ function OwnerValue(props: RushProspectOwnerProps) {
         )}
         {only ? (
           <Button
+            track="prospect-side: only word"
             size="small"
             pending={owner.pending}
             onClick={() => owner.save(only)}
@@ -504,6 +505,7 @@ function TagAdder({
   });
   return (
     <Popover
+      track="prospect-side: tags"
       open={open}
       onOpenChange={(next) => {
         setOpen(next);

@@ -281,7 +281,8 @@ export function NewEventScreen({
               Sentry.captureException(error, {
                 tags: { plus_menu_form: "event" },
               }),
-            lasting: (line) => toast({ line, lasting: true }),
+            lasting: (line) =>
+              toast({ line, track: "event-form-screen: line", lasting: true }),
           },
         ),
       );
@@ -672,6 +673,7 @@ function EventFormFrame({
           onLead={() => guard.attempt(onClose)}
           action={
             <Button
+              track="event-form-screen: action label"
               variant="main"
               size="base"
               label={actionLabel}
@@ -970,6 +972,7 @@ function RequiredRows({
           <View style={styles.choose}>
             {entries.map((entry) => (
               <Checkbox
+                track="event-form-screen: name of"
                 key={`${entry.kind}:${entry.id ?? ""}`}
                 checked={entry.required}
                 onCheckedChange={(on) =>

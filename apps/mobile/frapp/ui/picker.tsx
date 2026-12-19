@@ -211,6 +211,7 @@ export function Picker<T extends string>({
         <PickerList value={value} options={options} onPick={pick} beside />
       </Beside>
       <Sheet
+        track="picker: label"
         scrolls={false}
         edge="flush"
         open={open}

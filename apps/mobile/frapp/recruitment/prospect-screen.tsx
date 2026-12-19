@@ -222,6 +222,7 @@ function ProspectBody({
     bid.action ??
     (next ? (
       <Button
+        track="prospect-screen: move to"
         variant="main"
         size="base"
         label={WORDS.moveTo(next.label)}

@@ -43,7 +43,7 @@ import { opens, useRefuseOffline } from "./members-parts";
 import { RowValue } from "./notifications-page";
 
 function say(line: string) {
-  toast({ line });
+  toast({ line, track: "members-page: line" });
 }
 
 /**

@@ -201,6 +201,7 @@ describe("DirectoryPage", () => {
     expect(state.copy).toHaveBeenCalledWith(
       `${window.location.origin}/join?token=tok-mine`,
       WORDS.linkCopied,
+      "Copy my link",
       WORDS.copyLinkFailed,
     );
   });

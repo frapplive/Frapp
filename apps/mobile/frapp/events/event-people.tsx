@@ -93,7 +93,11 @@ export function EventPeople({ page }: { page: Ready }) {
       )}
       {list.moreLabel ? (
         <View style={styles.more}>
-          <LinkButton label={list.moreLabel} onPress={list.toggleMore} />
+          <LinkButton
+            track="event-people: more label"
+            label={list.moreLabel}
+            onPress={list.toggleMore}
+          />
         </View>
       ) : null}
     </View>

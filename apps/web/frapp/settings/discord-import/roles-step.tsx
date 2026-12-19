@@ -308,6 +308,7 @@ function Pile({
           <Group aria-label={title}>{shown.map(rowFor)}</Group>
           {all || shown.length < roles.length ? (
             <LinkButton
+              track="roles-step: show fewer"
               size="meta"
               className="fr:self-start fr:px-1"
               onClick={() => setAll(!all)}

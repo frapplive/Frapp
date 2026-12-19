@@ -41,6 +41,7 @@ export function FilterButton({
           surface="glass"
           symbol="filter"
           label={filterButtonLabel(count)}
+          track="Filter"
           tone={on ? "on" : "plain"}
           held={open}
           onPress={() => setOpen(true)}
@@ -56,7 +57,12 @@ export function FilterButton({
           onPress={() => setOpen(true)}
         />
       )}
-      <Sheet open={open} onClose={() => setOpen(false)} title={title}>
+      <Sheet
+        track="filter-button: title"
+        open={open}
+        onClose={() => setOpen(false)}
+        title={title}
+      >
         <View style={styles.filters}>{children}</View>
       </Sheet>
     </>

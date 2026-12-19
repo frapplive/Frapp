@@ -1515,9 +1515,11 @@ describe("a conversation New message started", () => {
       expect(page.setDraft).toHaveBeenCalledWith("see you at six"),
     );
     expect(page.toast).toHaveBeenCalledTimes(1);
-    expect(page.toast).toHaveBeenCalledWith({
-      line: FIRST_MESSAGE_WORDS.inComposer,
-    });
+    expect(page.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: FIRST_MESSAGE_WORDS.inComposer,
+      }),
+    );
     // Still under the pencil too: the box's own save uses the storage
     // that just failed.
     expect(readNewMessageDraft("u1", null).text).toBe("see you at six");
@@ -1529,9 +1531,11 @@ describe("a conversation New message started", () => {
     refuse();
     render(<Conversation channel={DIRECT} />);
     await waitFor(() =>
-      expect(page.toast).toHaveBeenCalledWith({
-        line: FIRST_MESSAGE_WORDS.inNewMessage,
-      }),
+      expect(page.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: FIRST_MESSAGE_WORDS.inNewMessage,
+        }),
+      ),
     );
     expect(page.setDraft).not.toHaveBeenCalled();
     expect(readNewMessageDraft("u1", null).text).toBe("see you at six");
@@ -2407,10 +2411,12 @@ describe("slash commands (#7873)", () => {
     await act(async () => {
       expect(await slash.run(announce, "x")).toBeNull();
     });
-    expect(page.toast).toHaveBeenLastCalledWith({
-      line: SLASH_WORDS.unconfirmed("announce"),
-      lasting: true,
-    });
+    expect(page.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        line: SLASH_WORDS.unconfirmed("announce"),
+        lasting: true,
+      }),
+    );
   });
 
   it("gates /announce on the announcements channel's own word", () => {
@@ -3350,9 +3356,11 @@ describe("closing a card early and Find a time's Schedule (#7590)", () => {
     };
     act(() => pane.onCreated(null, "Formal planning"));
     expect(page.linkFindTime).not.toHaveBeenCalled();
-    expect(page.toast).toHaveBeenLastCalledWith({
-      line: "Couldn't link the event. Formal planning is on the calendar, but Find a time couldn't link to it.",
-    });
+    expect(page.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        line: "Couldn't link the event. Formal planning is on the calendar, but Find a time couldn't link to it.",
+      }),
+    );
   });
 });
 

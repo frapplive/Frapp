@@ -83,6 +83,8 @@ const ROW_ORDER: readonly (readonly ChannelRowActionKey[])[] = [
 export interface ChannelRowMenuRow {
   key: ChannelRowMenuKey;
   label: string;
+  /** Its recorded name in analytics, when the label is built at runtime (#8313). */
+  track?: string;
   /** A second, quieter line: what Notifications is set to now. */
   detail?: string;
   disabled?: boolean;
@@ -264,6 +266,7 @@ export function useChannelRowMenuModel({
       "new-channel": () => ({
         key: "new-channel",
         label: newChannelHereLabel(categoryName(channel.category_id) ?? null),
+        track: "channel-row-menu: new channel here label",
         onSelect: () => on.newChannel(channel.category_id ?? null),
       }),
       // Arranging is a heading's (#7899) and Settings', not a channel's.
@@ -310,6 +313,7 @@ export function useChannelRowMenuModel({
       rows.push({
         key: "new-channel",
         label: newChannelHereLabel(categoryName(categoryId) ?? null),
+        track: "channel-row-menu: new channel here label",
         onSelect: () => on.newChannel(categoryId),
       });
     }

@@ -583,6 +583,7 @@ function CardFoot({
       {problem ? <RowProblem>{problem}</RowProblem> : null}
       <View style={styles.buttons}>
         <Button
+          track="ask-card: action"
           variant="main"
           label={action}
           unmet={unmet}

@@ -160,6 +160,7 @@ export function ConfirmDialog({
 }) {
   return (
     <Dialog
+      track="album-dialogs: words title"
       open={words !== null}
       onOpenChange={(open) => (open ? undefined : onCancel())}
       title={words?.title ?? ""}
@@ -170,6 +171,7 @@ export function ConfirmDialog({
             {CONTROL_WORDS.cancel}
           </Button>
           <Button
+            track="album-dialogs: words action"
             size="small"
             variant="danger"
             pending={pending}

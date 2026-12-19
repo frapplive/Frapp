@@ -372,9 +372,11 @@ describe("ProspectPane", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     refuse({ status: 500 });
     await vi.waitFor(() =>
-      expect(state.toast).toHaveBeenCalledWith({
-        line: expect.stringMatching(/^Couldn't log that contact\./),
-      }),
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: expect.stringMatching(/^Couldn't log that contact\./),
+        }),
+      ),
     );
     expect(state.kept.release).toHaveBeenCalled();
     expect(state.kept.drop).not.toHaveBeenCalled();
@@ -835,9 +837,11 @@ describe("ProspectPane's bid and closing (R15Recruit, 3G5)", () => {
     await user.click(
       within(dialog).getByRole("button", { name: "Record acceptance" }),
     );
-    expect(state.toast).toHaveBeenCalledWith({
-      line: expect.stringMatching(/^Couldn't record the acceptance\. /),
-    });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.stringMatching(/^Couldn't record the acceptance\. /),
+      }),
+    );
     expect(
       screen.getByRole("dialog", { name: "Record their acceptance" }),
     ).toBeInTheDocument();

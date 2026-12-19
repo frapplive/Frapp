@@ -81,13 +81,19 @@ export function DevicesPage() {
     signOut.mutate(device.session_id, {
       // The hook has put the row back; say why, plainly.
       onError: () =>
-        toast({ line: DEVICES_PAGE_WORDS.signOutFailed(device.label) }),
+        toast({
+          line: DEVICES_PAGE_WORDS.signOutFailed(device.label),
+          track: "devices-page: sign out failed",
+        }),
     });
   const signOutEverywhereElse = () => {
     setAsking(false);
     signOutOthers.mutate(undefined, {
       onSuccess: (count) =>
-        toast({ line: DEVICES_PAGE_WORDS.everywhereElseDone(count) }),
+        toast({
+          line: DEVICES_PAGE_WORDS.everywhereElseDone(count),
+          track: "devices-page: everywhere else done",
+        }),
       onError: () => toast({ line: DEVICES_PAGE_WORDS.everywhereElseFailed }),
     });
   };

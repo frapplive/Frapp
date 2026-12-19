@@ -207,9 +207,11 @@ describe("OrderView", () => {
     grip("Aaron Blake").focus();
     await userEvent.keyboard("{ArrowDown}");
     await vi.waitFor(() =>
-      expect(toast).toHaveBeenCalledWith({
-        line: "Someone changed this order. Reload and try again.",
-      }),
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Someone changed this order. Reload and try again.",
+        }),
+      ),
     );
   });
 

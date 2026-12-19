@@ -77,9 +77,8 @@ export function useMinutesStart(
     } catch (error) {
       toast({
         line:
-          error instanceof MinutesStartError
-            ? error.message
-            : errorCopy(error),
+          error instanceof MinutesStartError ? error.message : errorCopy(error),
+        track: "minutes-bar: message",
       });
       return null;
     }
@@ -109,7 +108,11 @@ export function useMinutesStart(
       : null;
     setGoing(false);
     // The page's minutes slot shows Drafting minutes once the draft is in.
-    if (sent) toast({ line: sent.ok ? MEETING_TRANSCRIPT_COPY.sent : sent.problem });
+    if (sent)
+      toast({
+        line: sent.ok ? MEETING_TRANSCRIPT_COPY.sent : sent.problem,
+        track: "minutes-bar: sent",
+      });
   }
 
   return {

@@ -1,3 +1,4 @@
+import { codeWordName } from "@repo/observability";
 import {
   Children,
   createContext,
@@ -24,6 +25,7 @@ import { useOwnInset } from "./edge";
 import { emojiText } from "./emoji";
 import { LitWords } from "./lit";
 import { type MenuEntry, useThingMenu } from "./menu";
+import { pressTag } from "./press-name";
 import { Symbol } from "./symbol";
 
 /** Which group a row sits in: a bare one rounds its own fills. */
@@ -71,6 +73,43 @@ export function Group({
         ))}
       </View>
     </GroupLook.Provider>
+  );
+}
+
+/**
+ * A short line under a group (or over a screen that can't change), on the
+ * group's own edge, as iOS Settings sets a section's footer: what a
+ * setting does, why it can't be changed, what failed. Until 2026-12-19
+ * each Settings page drew its own at 4 pt from the screen's edge, ten pt
+ * left of the group above it (Paul's recording).
+ */
+export function GroupNote({
+  children,
+  tone = "muted",
+  role = "meta",
+  alert = false,
+}: {
+  children: ReactNode;
+  /** `bad` for what failed, in red. */
+  tone?: "muted" | "bad";
+  /** `label` for a line that must be read before the group (a plan's banner). */
+  role?: "meta" | "label";
+  /** Said at once by a screen reader as it appears. */
+  alert?: boolean;
+}) {
+  const inset = useOwnInset(size.screenInset);
+  return (
+    <Text
+      accessibilityRole={alert ? "alert" : undefined}
+      style={[
+        styles.note,
+        role === "label" && styles.noteLabel,
+        tone === "bad" && styles.noteBad,
+        { paddingHorizontal: inset },
+      ]}
+    >
+      {children}
+    </Text>
   );
 }
 
@@ -152,6 +191,12 @@ type RowProps = {
   /** What a screen reader hears, when the title and the meta line aren't it. */
   label?: string;
   /**
+   * The name its presses are recorded under (#8313). A row's words are a
+   * member's name, a title or a message, so they never are: a row is named
+   * by this, or by its Settings entry, or it is recorded unnamed.
+   */
+  track?: string;
+  /**
    * The row destroys something when opened (Delete account, Delete your
    * History): its title is red, and it sits last (the menu's rule).
    */
@@ -210,6 +255,7 @@ function RowView({
   menuAs = "menu",
   more = false,
   label,
+  track,
   spokenActions,
   danger = false,
   radio = false,
@@ -218,6 +264,7 @@ function RowView({
   const [pressed, setPressed] = useState(false);
   const bare = useContext(GroupLook) === "bare";
   const named = label ?? [title, meta, detail].filter(Boolean).join(", ");
+  const recorded = track ?? setting;
   const words = (
     <>
       {lead ? <View style={styles.lead}>{lead}</View> : null}
@@ -271,6 +318,7 @@ function RowView({
       <IconButton
         symbol="more"
         label={moreLabel(title)}
+        track={recorded ? `${recorded}: more` : "Row more"}
         size="base"
         held={thing.isOpen}
         onPress={thing.open}
@@ -309,6 +357,7 @@ function RowView({
     >
       {pressable ? (
         <Pressable
+          {...pressTag(recorded)}
           accessibilityRole={radio ? "radio" : "button"}
           accessibilityLabel={named}
           accessibilityState={
@@ -343,7 +392,12 @@ function RowView({
         pressable ? (
           // The row's press reaches to its edge; a control inside takes its
           // own. Not one accessible element, so that control stays reachable.
-          <Pressable accessible={false} style={styles.trailing} {...press}>
+          <Pressable
+            {...pressTag(recorded)}
+            accessible={false}
+            style={styles.trailing}
+            {...press}
+          >
             <View style={styles.trailingLine}>{end}</View>
           </Pressable>
         ) : (
@@ -439,6 +493,9 @@ export function RadioRow({
   return (
     <RowView
       radio
+      // Named by its value only where that is a word written in code: some
+      // groups hold record ids, and a title may be a member's words.
+      track={codeWordName(value) ?? "Radio option"}
       lead={lead}
       title={title}
       meta={meta}
@@ -500,6 +557,9 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.line },
+  note: { ...text("meta"), color: color.textMuted, marginTop: space[1] },
+  noteLabel: text("label"),
+  noteBad: { color: color.bad },
   row: {
     flexDirection: "row",
     alignItems: "stretch",

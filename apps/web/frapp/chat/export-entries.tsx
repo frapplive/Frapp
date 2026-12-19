@@ -27,7 +27,10 @@ export function exportEntries(
     exportReportRows(rows, filenamePrefix, format)
       .then(() => {
         if (format === "sheets") {
-          toast({ line: REPORTS_PAGE_WORDS.copied(rows.length) });
+          toast({
+            line: REPORTS_PAGE_WORDS.copied(rows.length),
+            track: "export-entries: copied",
+          });
         }
       })
       .catch(() =>

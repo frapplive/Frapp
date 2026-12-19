@@ -226,6 +226,7 @@ export function ImportWizard({
   function failed(error: unknown, fallback: string) {
     toast({
       line: errorCopy(error, fallback, DISCORD_ROUTES_WRITE_FOR_MEMBERS),
+      track: "import-wizard: error copy",
     });
   }
 
@@ -719,6 +720,7 @@ export function ImportWizard({
           )}
           {forward ? (
             <Button
+              track="import-wizard: forward label"
               variant="main"
               unmet={forward.unmet}
               pending={forward.pending}

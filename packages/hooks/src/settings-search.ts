@@ -1475,6 +1475,27 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     },
   },
   {
+    // The list Notifications opens of the channels and messages you muted
+    // or changed (#7900's `conversations` view). Until 2026-12-19 search
+    // couldn't reach it, so "mute" found only Quiet hours. Today's pages
+    // have no such list.
+    id: "conversations-you-changed",
+    label: "Conversations you changed",
+    area: "personal",
+    section: "Notifications",
+    home: { page: "notifications", view: "conversations" },
+    newSettingsOnly: true,
+    keywords: [
+      "mute",
+      "muted",
+      "unmute",
+      "muted channels",
+      "muted chats",
+      "channel notifications",
+    ],
+    web: { page: "notifications" },
+  },
+  {
     id: "chat-density",
     label: "Chat density",
     area: "personal",
@@ -1842,41 +1863,73 @@ function wordScore(token: string, word: string): number {
 
 type Haystack = { words: readonly string[]; weight: number };
 
-function haystacksFor(entry: SettingEntry): Haystack[] {
+/** The words a thing is found by: its name first, then other words for it. */
+export type SearchableWords = {
+  label: string;
+  keywords: readonly string[];
+  /** Where it sits today (a setting's rail row), the weakest of the three. */
+  section?: string;
+};
+
+function haystacksFor(words: SearchableWords): Haystack[] {
   const split = (text: string) => normalizeSettingText(text).split(" ");
   return [
-    { words: split(entry.label), weight: 3 },
-    { words: entry.keywords.flatMap(split), weight: 2 },
-    { words: split(entry.section), weight: 1 },
+    { words: split(words.label), weight: 3 },
+    { words: words.keywords.flatMap(split), weight: 2 },
+    ...(words.section ? [{ words: split(words.section), weight: 1 }] : []),
   ];
 }
 
-/** The entry's fit for the query, or 0 when a typed word matches nothing. */
-export function scoreSetting(entry: SettingEntry, query: string): number {
+/**
+ * How much of a thing a short search reads (Paul, 2026-12-19: "b" listed
+ * twelve settings, most through a word nobody sees). One letter finds what
+ * is named with it, as iOS Settings' and Discord's searches do; two read
+ * its other words too ("ai", "qr", "pa" on the way to "password"); a
+ * setting's rail row counts from the third.
+ */
+const NAME_ONLY_LENGTH = 1;
+const NO_RAIL_LENGTH = 2;
+
+/**
+ * How well a thing fits the query, or 0 when a typed word matches nothing:
+ * a setting (`scoreSetting`), a Settings page or a row beside them.
+ */
+export function scoreWords(words: SearchableWords, query: string): number {
   const needle = normalizeSettingText(query);
   if (!needle) return 0;
   const tokens = needle.split(" ");
-  const haystacks = haystacksFor(entry);
+  const all = haystacksFor(words);
+  const haystacks =
+    needle.length <= NAME_ONLY_LENGTH
+      ? all.slice(0, 1)
+      : needle.length <= NO_RAIL_LENGTH
+        ? all.slice(0, 2)
+        : all;
   let total = 0;
   for (const token of tokens) {
     let best = 0;
-    for (const { words, weight } of haystacks) {
-      for (const word of words) {
+    for (const { words: inWords, weight } of haystacks) {
+      for (const word of inWords) {
         best = Math.max(best, wordScore(token, word) * weight);
       }
     }
     if (best === 0) return 0;
     total += best;
   }
-  const label = normalizeSettingText(entry.label);
+  const label = normalizeSettingText(words.label);
   if (label === needle) total += 10;
   else if (label.startsWith(needle)) total += 5;
   else if (
-    entry.keywords.some((keyword) => normalizeSettingText(keyword) === needle)
+    words.keywords.some((keyword) => normalizeSettingText(keyword) === needle)
   ) {
     total += 3;
   }
   return total;
+}
+
+/** The entry's fit for the query, or 0 when a typed word matches nothing. */
+export function scoreSetting(entry: SettingEntry, query: string): number {
+  return scoreWords(entry, query);
 }
 
 export type SettingMatch = {

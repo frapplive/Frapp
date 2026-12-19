@@ -305,6 +305,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
                   ) : null}
                   {lone ? (
                     <IconButton
+                      track="directory-page: word"
                       label={lone.label}
                       word={"word" in lone ? lone.word : undefined}
                       onClick={lone.onSelect}

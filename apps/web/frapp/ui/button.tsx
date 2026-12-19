@@ -12,6 +12,7 @@ import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
+import { pressAttributes, wordsOf } from "./press-name";
 import { usePaneHeaderFold } from "./narrow";
 import { useGreyedReason } from "./use-greyed-reason";
 
@@ -112,6 +113,12 @@ export type ButtonProps = ComponentPropsWithRef<"button"> & {
    * none: they are the word.
    */
   glyphWord?: string;
+  /**
+   * The name its presses are recorded under (#8313), when its words are
+   * built at runtime and could carry a member's name or a title. Fixed
+   * wording needs none: the words are the name (`press-name.ts`).
+   */
+  track?: string;
 };
 
 /** In a tight header: the glyph alone, a square as tall as the button. */
@@ -128,6 +135,7 @@ export function Button({
   asChild = false,
   glyph,
   glyphWord,
+  track,
   className,
   children,
   onClick,
@@ -170,6 +178,10 @@ export function Button({
         steady={unmet !== undefined || glyph !== undefined}
       >
         <Element
+          {...pressAttributes(
+            track ?? wordsOf(children),
+            pending ? "busy" : unmet ? "greyed" : undefined,
+          )}
           type={asChild ? undefined : (type ?? "button")}
           aria-disabled={unmet ? true : undefined}
           // Not only while the word shows, so a screen reader moving by its

@@ -204,9 +204,11 @@ describe("Notifications", () => {
     await userEvent.click(
       screen.getByRole("switch", { name: "Points you earn or lose" }),
     );
-    expect(toast).toHaveBeenCalledWith({
-      line: "Couldn't turn on points you earn or lose. Try again.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't turn on points you earn or lose. Try again.",
+      }),
+    );
   });
 
   it("changes nothing offline, and says so", async () => {

@@ -21,11 +21,7 @@ import {
 } from "@repo/validation";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { asRoute } from "@/lib/href";
-import {
-  eventPath,
-  minutesPartPath,
-  minutesPath,
-} from "../shell/places";
+import { eventPath, minutesPartPath, minutesPath } from "../shell/places";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { ConfirmStep } from "../tasks/task-sheets";
 import { copyText } from "../ui/copy";
@@ -45,7 +41,7 @@ const SYMBOLS: Record<MinutesMenuKey, SymbolName> = {
   delete: "delete",
 };
 
-const tell = (line: string) => toast({ line });
+const tell = (line: string) => toast({ line, track: "minutes-menu: line" });
 
 /**
  * The minutes' ⋯ on the phone (#7897 row 11), web's
@@ -98,6 +94,7 @@ export function useMinutesMenu({
         copyText(
           `${webAppOrigin()}${minutesWebHref(meeting.id)}`,
           MINUTES_MENU_WORDS.linkCopied,
+          "Copy minutes link",
           MINUTES_MENU_WORDS.copyFailed,
         ),
       sendInChat: (meeting) => setSharing(meeting),

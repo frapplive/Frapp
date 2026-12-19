@@ -28,7 +28,7 @@ import { Fact } from "./fact";
 import { RolePills } from "./role-pills";
 
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "new-channel-dialog: line" });
 }
 
 /**

@@ -32,8 +32,12 @@ import { toast } from "../ui/toast";
 
 /** Resources' toasts on web, for the shared dialogs and menu. */
 export const RESOURCE_TOASTS: ResourceToasts = {
-  say: (line) => toast({ line }),
-  sayFailed: (title, reason) => toast({ line: toastLine(title, reason) }),
+  say: (line) => toast({ line, track: "resource-dialogs: line" }),
+  sayFailed: (title, reason) =>
+    toast({
+      line: toastLine(title, reason),
+      track: "resource-dialogs: toast line",
+    }),
 };
 
 /**
@@ -50,6 +54,7 @@ export function RenameResourceDialog({
 }) {
   return (
     <Dialog
+      track="resource-dialogs: rename resource title"
       open={target !== null}
       onOpenChange={(open) => (open ? undefined : onClose())}
       title={renameResourceTitle(target)}
@@ -146,6 +151,7 @@ export function DeleteResourceDialog({
 
   return (
     <Dialog
+      track="resource-dialogs: words title"
       open={target !== null}
       onOpenChange={(open) => (open ? undefined : onClose())}
       title={words.title}
@@ -195,6 +201,7 @@ export function NewFolderDialog({
 }) {
   return (
     <Dialog
+      track="resource-dialogs: new folder title"
       open={target !== null}
       onOpenChange={(open) => (open ? undefined : onClose())}
       title={newFolderTitle(target)}

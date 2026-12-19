@@ -135,7 +135,7 @@ export function ChannelsView({
 }
 
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "chapter-channels: line" });
 }
 
 /** The categories, in the order Chat shows them: drag to arrange. */

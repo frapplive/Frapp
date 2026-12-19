@@ -23,10 +23,12 @@ import { settingMark } from "@repo/hooks/settings-search";
 import { S } from "../ui/symbol";
 
 /** Reports' own switch, which no feature page draws (#7900). */
-const REPORTS_MODULE = MODULE_SETTINGS.find((module) => module.key === "reports");
+const REPORTS_MODULE = MODULE_SETTINGS.find(
+  (module) => module.key === "reports",
+);
 
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "reports-page: line" });
 }
 
 /**

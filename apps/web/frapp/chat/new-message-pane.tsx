@@ -304,6 +304,7 @@ export function NewMessagePane({
             picked.length === 1
               ? errorCopy(error, NEW_MESSAGE_WORDS.startFailed)
               : newGroupFailedBody(error, NEW_MESSAGE_WORDS.startFailed),
+          track: "new-message-pane: error copy",
         });
       }
     })();
@@ -401,7 +402,12 @@ export function NewMessagePane({
           : ""}
       </p>
       {/* A block that scrolls around a list that doesn't. */}
-      <div className={cn("fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:pb-2", edgeClass)}>
+      <div
+        className={cn(
+          "fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:pb-2",
+          edgeClass,
+        )}
+      >
         {/* Rows and lines draw their text 10 in (`px-2.5`) so a row's hover
             bleeds past the edge and its words start on it (#6769). */}
         <div className="fr:-mx-2.5">
@@ -511,7 +517,9 @@ export function NewMessagePane({
               {note.line}
             </EmptyLine>
           ) : result.full ? (
-            <EmptyLine className="fr:px-2.5">{NEW_MESSAGE_WORDS.full}</EmptyLine>
+            <EmptyLine className="fr:px-2.5">
+              {NEW_MESSAGE_WORDS.full}
+            </EmptyLine>
           ) : searching && options.length === 0 ? (
             <EmptyLine className="fr:px-2.5">
               {dmSearchNoMatches(query)}

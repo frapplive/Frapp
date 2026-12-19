@@ -31,6 +31,7 @@ export function ResourceDetails({
     doc && index ? resourceDetails(doc, index, { now, audience }) : [];
   return (
     <Sheet
+      track="resource-details: doc title"
       open={doc !== null}
       onClose={onClose}
       title={doc?.title ?? RESOURCES_WORDS.details}

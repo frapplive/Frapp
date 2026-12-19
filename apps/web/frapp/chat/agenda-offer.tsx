@@ -44,7 +44,11 @@ function AgendaOfferLine({ offer }: { offer: AgendaOfferKit }) {
     return (
       <div className="fr:mt-1.5 fr:flex fr:items-center fr:gap-1.5 fr:text-text-muted">
         <S.check aria-hidden="true" className="fr:size-icon-small fr:text-ok" />
-        <LinkButton size="meta" onClick={offer.onOpen}>
+        <LinkButton
+          track="agenda-offer: offer label"
+          size="meta"
+          onClick={offer.onOpen}
+        >
           {offer.label}
         </LinkButton>
       </div>
@@ -53,6 +57,7 @@ function AgendaOfferLine({ offer }: { offer: AgendaOfferKit }) {
   return (
     <div className="fr:mt-1.5 fr:flex fr:flex-wrap fr:items-center fr:gap-2">
       <Button
+        track="agenda-offer: offer label"
         size="small"
         variant="quiet"
         pending={offer.pending}

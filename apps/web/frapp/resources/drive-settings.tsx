@@ -21,7 +21,7 @@ import { ConnectDriveDialog } from "./drive-connect";
 import { accessPath } from "./resource-paths";
 
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "drive-settings: line" });
 }
 
 /**
@@ -150,6 +150,7 @@ export function DriveSettingsView() {
         </Button>
       </div>
       <Dialog
+        track="drive-settings: disconnect title"
         open={confirming}
         onOpenChange={setConfirming}
         title={WORDS.disconnectTitle(connection.folder_name)}

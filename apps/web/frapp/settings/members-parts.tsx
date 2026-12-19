@@ -27,7 +27,11 @@ export function BackLink({
 }) {
   return (
     <div className="fr:mb-2">
-      <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
+      <LinkButton
+        track="members-parts: to"
+        onClick={onBack}
+        className="fr:inline-flex fr:items-center"
+      >
         <S.back aria-hidden="true" className="fr:size-icon-small" />
         {to}
       </LinkButton>

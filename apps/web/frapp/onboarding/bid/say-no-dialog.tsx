@@ -36,6 +36,7 @@ export function SayNoDialog({
   const [note, setNote] = useState("");
   return (
     <Dialog
+      track="say-no-dialog: say no title"
       open={open}
       onOpenChange={(next) => {
         if (pending) return;

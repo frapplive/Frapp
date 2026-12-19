@@ -78,7 +78,10 @@ export function RushCard({
       : null;
   const onFailure = (fallback: string) => ({
     onError: (error: unknown) =>
-      toast({ line: rushCardGateRefusal(error) ?? errorCopy(error, fallback) }),
+      toast({
+        line: rushCardGateRefusal(error) ?? errorCopy(error, fallback),
+        track: "rush-card: rush card gate refusal",
+      }),
   });
 
   return (

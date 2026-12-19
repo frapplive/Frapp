@@ -86,6 +86,7 @@ function SignInMethods() {
       line: failure
         ? `${SIGN_IN_LINK_COPY.linkFailedTitle(label)}. ${describeIdentityLinkError({ code: failure }, label)}`
         : SIGN_IN_LINK_COPY.linked(label),
+      track: "account-page: link failed title",
     }),
   );
   const queryClient = useQueryClient();
@@ -121,6 +122,7 @@ function SignInMethods() {
     setBusy(null);
     toast({
       line: `${SIGN_IN_LINK_COPY.linkFailedTitle(label)}. ${describeIdentityLinkError(failure, label)}`,
+      track: "account-page: link failed title",
     });
   }
 
@@ -132,10 +134,14 @@ function SignInMethods() {
         method.identity,
       );
       if (error) throw error;
-      toast({ line: SIGN_IN_LINK_COPY.unlinked(method.label) });
+      toast({
+        line: SIGN_IN_LINK_COPY.unlinked(method.label),
+        track: "account-page: unlinked",
+      });
     } catch (error) {
       toast({
         line: `${SIGN_IN_LINK_COPY.unlinkFailedTitle(method.label)}. ${describeIdentityLinkError(error, method.label)}`,
+        track: "account-page: unlink failed title",
       });
     } finally {
       setBusy(null);
@@ -225,6 +231,7 @@ function SignInMethods() {
         ))}
       </Group>
       <Dialog
+        track="account-page: unlink title"
         open={open}
         onOpenChange={setOpen}
         title={SIGN_IN_LINK_COPY.unlinkTitle(asking?.label ?? "")}
@@ -261,7 +268,10 @@ function SessionRows() {
   const { confirmDrop, dialog: dropDialog } = useConfirmDropUploads();
   const leave = useLeaveAccount({
     onFailed: (line, signOutFailed) =>
-      toast({ line: signOutFailed ? TERMS_PROMPT_COPY.signOutFailed : line }),
+      toast({
+        line: signOutFailed ? TERMS_PROMPT_COPY.signOutFailed : line,
+        track: "account-page: sign out failed",
+      }),
   });
   const busy = leave.leaving !== null;
   const signOut = () => {

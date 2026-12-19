@@ -109,6 +109,7 @@ export function MeetingMinutesScreen({ meetingId }: { meetingId: string }) {
               <>{panels.entries[0]?.content}</>
             ) : (
               <Tabs<EventPageTab>
+                track="meeting-minutes: tabs label"
                 label={MINUTES_PAGE_COPY.tabsLabel(posted.meeting.event_name)}
                 value={eventPageTabFromAddress(tab, tabs)}
                 onChange={setTab}

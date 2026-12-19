@@ -9,5 +9,8 @@ import { toast, toastLine } from "../ui/toast";
  */
 export function failed(title: string) {
   return (error: unknown) =>
-    toast({ line: toastLine(title, errorCopy(error)) });
+    toast({
+      line: toastLine(title, errorCopy(error)),
+      track: "failed: toast line",
+    });
 }

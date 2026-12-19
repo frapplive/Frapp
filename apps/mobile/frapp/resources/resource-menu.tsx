@@ -88,10 +88,13 @@ export function menuEntries(
 ): MenuEntry[] {
   return resourceMenuEntries(rows, act, (row, onSelect) => ({
     label: row.label,
+    track: `Resource menu: ${row.action}`,
     icon: SYMBOLS[row.action],
     onSelect,
     opens:
-      row.action === "open-in-drive" || row.action === "rename-in-drive" || undefined,
+      row.action === "open-in-drive" ||
+      row.action === "rename-in-drive" ||
+      undefined,
     danger: row.destructive,
   }));
 }
@@ -100,6 +103,7 @@ function copyLink(path: string) {
   copyText(
     `${webAppOrigin()}${path}`,
     RESOURCES_WORDS.linkCopied,
+    "Copy file link",
     RESOURCES_WORDS.copyFailed,
   );
 }
@@ -135,7 +139,9 @@ export function useResourceMenu(
   const replaceFile = useReplaceDocumentFile();
   // Which meeting each minutes row files, for where a tap on it goes.
   // Read only where some minutes are in the library.
-  const minutesMeetings = useMinutesMeetings({ enabled: libraryHasMinutes(data) });
+  const minutesMeetings = useMinutesMeetings({
+    enabled: libraryHasMinutes(data),
+  });
   const menu = useResourceMenuState({
     minutes: minutesMeetings,
     setPin: useSetDocumentPin(),
@@ -152,15 +158,25 @@ export function useResourceMenu(
   // A new version takes the file's place (#6055): picked, gated and sent as
   // today's Documents screen sends one.
   const newVersion = async (doc: ResourceDocumentRow) => {
-    const picked = canPickFiles() ? await pickDocumentFile() : await pickDocumentPhoto();
+    const picked = canPickFiles()
+      ? await pickDocumentFile()
+      : await pickDocumentPhoto();
     if (picked.status === "cancelled") return;
     if (picked.status === "refused") {
-      toast({ line: toastLine(UPLOAD_WORDS.cantNewVersion, picked.reason) });
+      toast({
+        line: toastLine(UPLOAD_WORDS.cantNewVersion, picked.reason),
+        track: "resource-menu: toast line",
+      });
       return;
     }
     const result = await uploadDocumentVersion(picked.image, {
       requestUploadUrl: ({ filename, content_type, size_bytes }) =>
-        requestVersionUrl.mutateAsync({ id: doc.id, filename, content_type, size_bytes }),
+        requestVersionUrl.mutateAsync({
+          id: doc.id,
+          filename,
+          content_type,
+          size_bytes,
+        }),
       replace: (body) => replaceFile.mutateAsync({ id: doc.id, ...body }),
     });
     toast({
@@ -168,6 +184,7 @@ export function useResourceMenu(
         result.status === "uploaded"
           ? UPLOAD_WORDS.newVersionDone
           : toastLine(UPLOAD_WORDS.cantNewVersion, result.reason),
+      track: "resource-menu: new version done",
     });
   };
 
@@ -225,12 +242,14 @@ export function useResourceMenu(
         ),
       }),
       (action) =>
-      menu.folderAction(place, action, {
-        open: (at) => router.push(asRoute(resourcesPath(at.key))),
-        uploadHere: (folder) => router.push(asRoute(resourceUploadPath(folder.name))),
-        access: (folder) => router.push(asRoute(resourceAccessPath(folder.id))),
-      }),
-  );
+        menu.folderAction(place, action, {
+          open: (at) => router.push(asRoute(resourcesPath(at.key))),
+          uploadHere: (folder) =>
+            router.push(asRoute(resourceUploadPath(folder.name))),
+          access: (folder) =>
+            router.push(asRoute(resourceAccessPath(folder.id))),
+        }),
+    );
 
   const sending = menu.shown.sendInChat;
   const dialogs: ReactNode = (
@@ -250,7 +269,8 @@ export function useResourceMenu(
           // Deleting the folder this screen stands in steps out of it.
           if (place.key !== standingKey) return;
           if (router.canGoBack()) router.back();
-          else router.replace(asRoute(resourcesPath(place.parent?.key ?? null)));
+          else
+            router.replace(asRoute(resourcesPath(place.parent?.key ?? null)));
         }}
       />
       {sending ? (
@@ -279,7 +299,8 @@ export function useResourceMenu(
     folderEntries,
     openFile,
     /** Where minutes open, once the minutes read has settled. */
-    minutesRoute: (meetingId: string) => minutesOpeningRoute(minutesOf(meetingId)),
+    minutesRoute: (meetingId: string) =>
+      minutesOpeningRoute(minutesOf(meetingId)),
     minutesSettled: minutesMeetings.settled,
     shareFile,
     moveFiles: menu.moveFiles,

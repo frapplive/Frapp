@@ -217,6 +217,7 @@ export function YourRoom({
         ) : null}
         {room.keepOld ? (
           <Checkbox
+            track="your-room: keep old label"
             checked={room.keepOld.checked}
             onCheckedChange={room.keepOld.set}
             disabled={leaving}

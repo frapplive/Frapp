@@ -12,10 +12,7 @@ import {
   useMeetingMinutes,
   type MinutesTaskRow,
 } from "@repo/hooks/event-minutes";
-import {
-  MINUTES_PAGE_COPY,
-  WEB_ADDRESS_PARAMS,
-} from "@repo/validation";
+import { MINUTES_PAGE_COPY, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { pushAddress, replaceAddress } from "@/lib/address/address";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useMinutesMenu } from "../minutes/minutes-menu";
@@ -66,8 +63,7 @@ export function MeetingMinutesPage({ meetingId }: { meetingId: string }) {
 
   // Minutes with somewhere else to open replace this page there, so Back
   // skips it.
-  const elsewhere =
-    minutes.status === "elsewhere" ? minutes.meeting : null;
+  const elsewhere = minutes.status === "elsewhere" ? minutes.meeting : null;
   useEffect(() => {
     if (!elsewhere) return;
     router.replace(
@@ -157,10 +153,7 @@ function PostedBody({
   onChangeSuggestion,
   onMakeTask,
 }: {
-  minutes: Extract<
-    ReturnType<typeof useMeetingMinutes>,
-    { status: "posted" }
-  >;
+  minutes: Extract<ReturnType<typeof useMeetingMinutes>, { status: "posted" }>;
   /** The address's `tab`. */
   tab: string | null;
   onChangeSuggestion: (opening: SuggestionOpening) => void;
@@ -194,6 +187,7 @@ function PostedBody({
         <div>{panels.entries[0]?.content}</div>
       ) : (
         <Tabs<EventPageTab>
+          track="meeting-minutes-page: tabs label"
           label={MINUTES_PAGE_COPY.tabsLabel(minutes.meeting.event_name)}
           value={eventPageTabFromAddress(tab, tabs)}
           onChange={(next) =>

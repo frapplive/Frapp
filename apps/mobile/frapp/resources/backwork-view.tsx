@@ -200,6 +200,7 @@ function BackworkList({
         action={
           results.length > shown ? (
             <LinkButton
+              track="backwork-view: show more"
               label={BACKWORK_WORDS.showMore(results.length)}
               onPress={() => setAll(true)}
             />
@@ -270,6 +271,7 @@ function useBackworkMenu(
       group = item.group;
       list.push({
         label: item.label,
+        track: "backwork-view: item label",
         icon: SYMBOLS[item.action] ?? "details",
         danger: item.destructive,
         disabled: Boolean(item.write && hold),
@@ -287,6 +289,7 @@ function useBackworkMenu(
   const dialogs = (
     <>
       <Sheet
+        track="backwork-view: details title"
         open={details !== null}
         onClose={() => setDetails(null)}
         title={details?.title ?? BACKWORK_WORDS.details}
@@ -304,6 +307,7 @@ function useBackworkMenu(
         </View>
       </Sheet>
       <Dialog
+        track="backwork-view: delete file"
         open={deleting !== null}
         title={deleting ? BACKWORK_WORDS.deleteFile(deleting.title) : ""}
         line={BACKWORK_WORDS.deleteFileLine}

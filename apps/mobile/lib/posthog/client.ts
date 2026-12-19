@@ -45,6 +45,17 @@ function registerRunningUpdate(client: PostHog): void {
   });
 }
 
+let liveClient: PostHog | null = null;
+
+/**
+ * The live client, for `PressCapture`'s provider; `null` when PostHog never
+ * started (no key, a test, the pre-launch robot), and then nothing records
+ * presses either.
+ */
+export function mobilePostHogClient(): PostHog | null {
+  return liveClient;
+}
+
 /**
  * Init exactly once. No-op without `EXPO_PUBLIC_POSTHOG_KEY`, and on a
  * Firebase Test Lab device (`lib/test-lab.ts`, #6384): Google Play's
@@ -62,6 +73,7 @@ export function initMobilePostHog(): void {
   if (!key) return;
   if (isFirebaseTestLab()) return;
   const client = new PostHog(key, buildMobilePostHogInitOptions());
+  liveClient = client;
   registerRunningUpdate(client);
   setLivePostHogAdapter({
     identify(distinctId) {

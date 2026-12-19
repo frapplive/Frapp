@@ -14,7 +14,11 @@ import {
 } from "@repo/validation";
 import type { BulkFields } from "@/lib/backwork-bulk/fields";
 import { guardIntDraft } from "@/lib/parse-guarded-int";
-import { cellPatch, cellText, type DraftColumn } from "@/lib/backwork-bulk/drafts";
+import {
+  cellPatch,
+  cellText,
+  type DraftColumn,
+} from "@/lib/backwork-bulk/drafts";
 import { Field, TextField } from "../../ui/field";
 import { Picker } from "../../ui/picker";
 import { Choice } from "../../ui/segments";
@@ -128,6 +132,7 @@ function FieldsLayout({
       </div>
       <div className="fr:flex fr:flex-col fr:gap-1">
         <Choice
+          track="upload-fields: ai filled"
           label={ai("document_variant") ? W.aiFilled(W.copy) : W.copy}
           options={DOCUMENT_VARIANTS.filter(
             (variant) => !(studentCopyOff && variant === "Student Copy"),
@@ -145,7 +150,6 @@ function FieldsLayout({
     </fieldset>
   );
 }
-
 
 /** The document in hand: what is typed is kept as it is typed. */
 export function DocumentFieldsForm({
@@ -210,11 +214,15 @@ export function DraftFieldsForm({
   disabled: boolean;
   onSave: (fields: BackworkDraftFields) => Promise<boolean>;
 }) {
-  const ai = (key: Key) => draft.draft_fields?.ai_filled?.includes(key) ?? false;
+  const ai = (key: Key) =>
+    draft.draft_fields?.ai_filled?.includes(key) ?? false;
   return (
     <FieldsLayout
       disabled={disabled}
-      studentCopyOff={isUnredactedStudentCopy("Student Copy", draft.is_redacted)}
+      studentCopyOff={isUnredactedStudentCopy(
+        "Student Copy",
+        draft.is_redacted,
+      )}
       value={(key) => cellText(draft, key)}
       ai={ai}
       pick={(key, next) => {

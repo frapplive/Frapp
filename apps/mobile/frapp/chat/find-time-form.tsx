@@ -121,7 +121,12 @@ export function FindTimeScreen({
       }
       // Posted, but this phone couldn't finish saving it: said until
       // closed, so nobody posts it twice.
-      if (result.warning) toast({ line: result.warning, lasting: true });
+      if (result.warning)
+        toast({
+          line: result.warning,
+          track: "find-time-form: result warning",
+          lasting: true,
+        });
       return null;
     });
   };
@@ -199,6 +204,7 @@ export function FindTimeScreen({
                   <View style={styles.fill} />
                   {draft.times.length > FIND_TIME_OPTIONS_MIN ? (
                     <IconButton
+                      track="find-time-form: remove time"
                       symbol="close"
                       size="base"
                       label={FIND_TIME_FORM_WORDS.removeTime(index + 1)}

@@ -109,7 +109,9 @@ export function NoChapter() {
       <JoinFrame
         label={JOIN_WORDS.noChapterEyebrow}
         heading={null}
-        house={(width, height) => <House state="outline" width={width} height={height} />}
+        house={(width, height) => (
+          <House state="outline" width={width} height={height} />
+        )}
         panel={
           <ErrorCard
             error={chapters.error}
@@ -172,7 +174,9 @@ export function NoChapter() {
             line={SIGN_IN_WORDS.signedInAs(email ?? "")}
           />
         }
-        house={(width, height) => <House state="outline" width={width} height={height} />}
+        house={(width, height) => (
+          <House state="outline" width={width} height={height} />
+        )}
         panel={
           <>
             <View
@@ -180,7 +184,9 @@ export function NoChapter() {
               accessibilityLabel={`${SIGN_IN_WORDS.relayCardTitle}. ${SIGN_IN_WORDS.relayCardLine}`}
               style={styles.card}
             >
-              <Text style={styles.cardTitle}>{SIGN_IN_WORDS.relayCardTitle}</Text>
+              <Text style={styles.cardTitle}>
+                {SIGN_IN_WORDS.relayCardTitle}
+              </Text>
               <Text style={styles.cardLine}>{SIGN_IN_WORDS.relayCardLine}</Text>
             </View>
             <Button
@@ -225,7 +231,9 @@ export function NoChapter() {
           line={current ? JOIN_WORDS.anotherLine(current) : null}
         />
       }
-      house={(width, height) => <House state="outline" width={width} height={height} />}
+      house={(width, height) => (
+        <House state="outline" width={width} height={height} />
+      )}
       panel={
         <>
           {waiting.length > 0 ? (
@@ -267,6 +275,7 @@ export function NoChapter() {
           )}
           {current ? (
             <Button
+              track="no-chapter: open"
               wide
               label={JOIN_WORDS.open(current)}
               onPress={() => {

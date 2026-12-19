@@ -141,6 +141,7 @@ export function PhotosPage() {
           ),
           null,
         ),
+        track: "photos-page: toast line",
       });
     } finally {
       setBusyId(null);

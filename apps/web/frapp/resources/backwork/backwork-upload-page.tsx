@@ -1,7 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type ReactNode,
+} from "react";
 import {
   BACKWORK_UPLOAD_WORDS as W,
   backworkViewer,
@@ -15,8 +21,17 @@ import {
 } from "@repo/hooks";
 import { useAuthUserId } from "@/lib/auth/use-auth-user-id";
 import { acceptAttribute } from "@repo/validation";
-import { collectFromDrop, collectFromList } from "@/lib/bulk-upload/collect-files";
-import { DRAFT_COLUMNS, cellPatch, columnSpec, draftLabel, type DraftColumn } from "@/lib/backwork-bulk/drafts";
+import {
+  collectFromDrop,
+  collectFromList,
+} from "@/lib/bulk-upload/collect-files";
+import {
+  DRAFT_COLUMNS,
+  cellPatch,
+  columnSpec,
+  draftLabel,
+  type DraftColumn,
+} from "@/lib/backwork-bulk/drafts";
 import type { Prepared, Submission } from "@/lib/backwork-bulk/session";
 import { suggestionNote } from "@/lib/backwork-bulk/suggest-boxes";
 import { useBulkWorkspace } from "@/lib/backwork-bulk/use-bulk-workspace";
@@ -45,7 +60,6 @@ import { BACKWORK_UPLOAD_PATH, BACKWORK_VIEW_PATH } from "./backwork-paths";
 import { BoxEditor } from "./box-editor";
 import { useOtherFiles, type OtherFile } from "./other-files";
 import { DocumentFieldsForm, DraftFieldsForm } from "./upload-fields";
-
 
 type Item = QueueItem<Prepared, Submission>;
 
@@ -169,7 +183,9 @@ function UploadWorkspace({
   const queued = ws.snapshot.items.filter((item) => item.status !== "done");
   const total = queued.length + others.rows.length + review.drafts.length;
   const ready = review.drafts.filter(
-    (draft) => draftRowState(draft, review.failures.get(draft.id) ?? null).symbol === "done",
+    (draft) =>
+      draftRowState(draft, review.failures.get(draft.id) ?? null).symbol ===
+      "done",
   ).length;
   const selected = selecting ? review.liveSelected : [];
   // The selection's checked drafts while Select shows some picked, else
@@ -178,7 +194,9 @@ function UploadWorkspace({
   // Publish unseen: outside Select it is not shown, so it is not used.
   // A draft uploaded as it is with no copy picked waits too (#7835).
   const checked = review.drafts
-    .filter((draft) => !draft.draft_fields?.pages_unchecked && !draftNeedsCopy(draft))
+    .filter(
+      (draft) => !draft.draft_fields?.pages_unchecked && !draftNeedsCopy(draft),
+    )
     .map((draft) => draft.id);
   const targets = selected.length > 0 ? review.publishTargets : checked;
   const stopSelecting = () => {
@@ -227,7 +245,12 @@ function UploadWorkspace({
   );
 
   const side = review.checking ? null : selecting && selected.length > 0 ? (
-    <SelectedPane review={review} hold={hold} single={single} onDone={stopSelecting} />
+    <SelectedPane
+      review={review}
+      hold={hold}
+      single={single}
+      onDone={stopSelecting}
+    />
   ) : opened ? (
     <DraftPane
       draft={opened}
@@ -255,6 +278,7 @@ function UploadWorkspace({
         back={{ to: W.back, onBack }}
         action={
           <Button
+            track="backwork-upload-page: publish selected"
             variant="main"
             pending={review.publishing}
             unmet={hold ?? publishUnmet(review.drafts.length, targets.length)}
@@ -336,7 +360,12 @@ function UploadWorkspace({
                   />
                 ))}
                 {others.rows.map((row) => (
-                  <OtherFileRow key={row.id} row={row} others={others} hold={hold} />
+                  <OtherFileRow
+                    key={row.id}
+                    row={row}
+                    others={others}
+                    hold={hold}
+                  />
                 ))}
                 {review.drafts.map((draft) => (
                   <DraftRow
@@ -346,7 +375,9 @@ function UploadWorkspace({
                     hold={hold}
                     selecting={selecting}
                     current={draft.id === openId}
-                    onOpen={() => setOpenId(draft.id === openId ? null : draft.id)}
+                    onOpen={() =>
+                      setOpenId(draft.id === openId ? null : draft.id)
+                    }
                   />
                 ))}
               </Group>
@@ -383,9 +414,16 @@ function DraftsLines({ review }: { review: Review }) {
             : null;
   if (!ai && unchecked.length === 0 && drafts.length === 0) return null;
   return (
-    <div className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1 fr:text-label fr:text-text-muted" role="status">
-      {drafts.length > 0 ? <p className="fr:m-0">{W.draftsOnlyYou(drafts.length)}</p> : null}
-      {unchecked.length > 0 ? <p className="fr:m-0">{W.uncheckedLine(unchecked.length)}</p> : null}
+    <div
+      className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1 fr:text-label fr:text-text-muted"
+      role="status"
+    >
+      {drafts.length > 0 ? (
+        <p className="fr:m-0">{W.draftsOnlyYou(drafts.length)}</p>
+      ) : null}
+      {unchecked.length > 0 ? (
+        <p className="fr:m-0">{W.uncheckedLine(unchecked.length)}</p>
+      ) : null}
       {ai ? <p className="fr:m-0">{ai}</p> : null}
     </div>
   );
@@ -413,7 +451,11 @@ function MenuRow({
     entries.length > 0 ? (
       <MoreMenu size="small" label={`More for ${title}`} entries={entries} />
     ) : null;
-  const row = <div className="fr:border-t fr:border-line fr:first:border-t-0">{children(more)}</div>;
+  const row = (
+    <div className="fr:border-t fr:border-line fr:first:border-t-0">
+      {children(more)}
+    </div>
+  );
   return entries.length > 0 ? (
     <ContextMenu entries={entries} label={`More for ${title}`}>
       {row}
@@ -462,7 +504,9 @@ function QueueRow({
         <Row
           lead={<FileFace name={item.file.name} />}
           title={item.file.name}
-          meta={item.status === "failed" ? (item.error ?? state.meta) : state.meta}
+          meta={
+            item.status === "failed" ? (item.error ?? state.meta) : state.meta
+          }
           current={current}
           trailing={
             <>
@@ -620,8 +664,15 @@ function InHand({ ws, hold }: { ws: Workspace; hold: string | null }) {
           <EmptyLine
             action={
               <>
-                <LinkButton disabled={Boolean(hold)} onClick={() => ws.queue.retry(current.id)}>{W.tryAgain}</LinkButton>
-                <LinkButton onClick={() => ws.queue.remove(current.id)}>{W.skipAndGoOn}</LinkButton>
+                <LinkButton
+                  disabled={Boolean(hold)}
+                  onClick={() => ws.queue.retry(current.id)}
+                >
+                  {W.tryAgain}
+                </LinkButton>
+                <LinkButton onClick={() => ws.queue.remove(current.id)}>
+                  {W.skipAndGoOn}
+                </LinkButton>
               </>
             }
           >
@@ -650,14 +701,24 @@ function InHand({ ws, hold }: { ws: Workspace; hold: string | null }) {
     );
   }
   return (
-    <section className="fr:flex fr:shrink-0 fr:flex-col fr:gap-2" aria-label={W.pages}>
+    <section
+      className="fr:flex fr:shrink-0 fr:flex-col fr:gap-2"
+      aria-label={W.pages}
+    >
       <SectionHeader title={W.pages} count={current.file.name} />
       {current.status === "failed" ? (
         <EmptyLine
           action={
             <>
-              <LinkButton disabled={Boolean(hold)} onClick={() => ws.queue.retry(current.id)}>{W.tryAgain}</LinkButton>
-              <LinkButton onClick={() => ws.queue.remove(current.id)}>{W.skip}</LinkButton>
+              <LinkButton
+                disabled={Boolean(hold)}
+                onClick={() => ws.queue.retry(current.id)}
+              >
+                {W.tryAgain}
+              </LinkButton>
+              <LinkButton onClick={() => ws.queue.remove(current.id)}>
+                {W.skip}
+              </LinkButton>
             </>
           }
         >
@@ -665,7 +726,10 @@ function InHand({ ws, hold }: { ws: Workspace; hold: string | null }) {
         </EmptyLine>
       ) : current.prepared ? (
         <>
-          <p className="fr:m-0 fr:text-label fr:text-text-muted" aria-live="polite">
+          <p
+            className="fr:m-0 fr:text-label fr:text-text-muted"
+            aria-live="polite"
+          >
             {suggestionNote(ws.searched ? ws.suggestion : null)}
           </p>
           {ws.searched && ws.suggestion ? (
@@ -725,8 +789,16 @@ function SidePane({
           title={title}
           action={
             <div className="fr:flex fr:items-center fr:gap-3">
-              {more ? <MoreMenu size="small" label={`More for ${title}`} entries={more} /> : null}
-              {onClose ? <LinkButton onClick={onClose}>{W.close}</LinkButton> : null}
+              {more ? (
+                <MoreMenu
+                  size="small"
+                  label={`More for ${title}`}
+                  entries={more}
+                />
+              ) : null}
+              {onClose ? (
+                <LinkButton onClick={onClose}>{W.close}</LinkButton>
+              ) : null}
             </div>
           }
         />
@@ -743,11 +815,18 @@ function SidePane({
 }
 
 /** The document in hand, described: the board's right pane. */
-function DocumentPane({ ws, hold, single }: { ws: Workspace; hold: string | null; single: boolean }) {
+function DocumentPane({
+  ws,
+  hold,
+  single,
+}: {
+  ws: Workspace;
+  hold: string | null;
+  single: boolean;
+}) {
   const { current } = ws;
   if (!current) return null;
-  const canSave =
-    current.status === "ready" && ws.searched && !ws.savingRest;
+  const canSave = current.status === "ready" && ws.searched && !ws.savingRest;
   return (
     <SidePane
       title={current.file.name}
@@ -803,7 +882,9 @@ function DocumentPane({ ws, hold, single }: { ws: Workspace; hold: string | null
             >
               {W.saveTheRest}
             </LinkButton>
-            <p className="fr:m-0 fr:text-meta fr:text-text-muted">{W.saveTheRestLine}</p>
+            <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+              {W.saveTheRestLine}
+            </p>
           </div>
         ) : null}
       </form>
@@ -851,9 +932,19 @@ function DraftPane({
       ]}
     >
       <div className="fr:flex fr:flex-col fr:gap-1 fr:text-label fr:text-text-muted">
-        <p className="fr:m-0">{draft.is_redacted ? W.redactedLine : W.asIsLine}</p>
-        {fill ? <p className="fr:m-0" role="status">{fill}</p> : null}
-        {state.symbol !== "done" ? <p className="fr:m-0" role="status">{state.word}</p> : null}
+        <p className="fr:m-0">
+          {draft.is_redacted ? W.redactedLine : W.asIsLine}
+        </p>
+        {fill ? (
+          <p className="fr:m-0" role="status">
+            {fill}
+          </p>
+        ) : null}
+        {state.symbol !== "done" ? (
+          <p className="fr:m-0" role="status">
+            {state.word}
+          </p>
+        ) : null}
       </div>
       {draft.draft_fields?.pages_unchecked ? (
         <div>
@@ -895,63 +986,68 @@ function SelectedPane({
   const count = review.liveSelected.length;
   return (
     <SidePane title={W.selected(count)} single={single} onClose={onDone}>
-        <form
-          className="fr:flex fr:flex-col fr:gap-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (patch && !hold) void review.save(review.liveSelected, patch);
-          }}
-        >
-          <SectionHeader title={W.setFor} />
-          <div className="fr:flex fr:items-center fr:justify-between fr:gap-4">
-            <span className="fr:text-label fr:text-text-muted">{W.setField}</span>
-            <Picker
-              label={W.setField}
-              value={column}
-              onChange={(next) => {
-                setColumn(next);
-                setValue("");
-              }}
-              options={DRAFT_COLUMNS.filter((c) => c.key !== "title").map((c) => ({
+      <form
+        className="fr:flex fr:flex-col fr:gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (patch && !hold) void review.save(review.liveSelected, patch);
+        }}
+      >
+        <SectionHeader title={W.setFor} />
+        <div className="fr:flex fr:items-center fr:justify-between fr:gap-4">
+          <span className="fr:text-label fr:text-text-muted">{W.setField}</span>
+          <Picker
+            label={W.setField}
+            value={column}
+            onChange={(next) => {
+              setColumn(next);
+              setValue("");
+            }}
+            options={DRAFT_COLUMNS.filter((c) => c.key !== "title").map(
+              (c) => ({
                 value: c.key,
                 label: c.label,
-              }))}
-            />
-          </div>
-          <div className="fr:flex fr:items-center fr:justify-between fr:gap-4">
-            <span className="fr:text-label fr:text-text-muted">{W.setValue}</span>
-            {spec.kind === "choice" ? (
-              <Picker
-                label={`${spec.label}, ${W.setValue}`}
-                value={value || "\u0000none"}
-                onChange={(next) => setValue(next === "\u0000none" ? "" : next)}
-                options={[
-                  { value: "\u0000none", label: W.none },
-                  ...(spec.choices ?? []).map((choice) => ({ value: choice, label: choice })),
-                ]}
-              />
-            ) : (
-              <TextField
-                size="base"
-                aria-label={`${spec.label}, ${W.setValue}`}
-                value={value}
-                placeholder={W.blankClears}
-                inputMode={spec.kind === "int" ? "numeric" : undefined}
-                onChange={(event) => setValue(event.target.value)}
-              />
+              }),
             )}
-          </div>
-          <div className="fr:flex fr:justify-end">
-            <Button
-              type="submit"
-              size="small"
-              pending={review.busy}
-              unmet={hold ?? (patch ? null : W.blankClears)}
-            >
-              {W.apply}
-            </Button>
-          </div>
-        </form>
+          />
+        </div>
+        <div className="fr:flex fr:items-center fr:justify-between fr:gap-4">
+          <span className="fr:text-label fr:text-text-muted">{W.setValue}</span>
+          {spec.kind === "choice" ? (
+            <Picker
+              label={`${spec.label}, ${W.setValue}`}
+              value={value || "\u0000none"}
+              onChange={(next) => setValue(next === "\u0000none" ? "" : next)}
+              options={[
+                { value: "\u0000none", label: W.none },
+                ...(spec.choices ?? []).map((choice) => ({
+                  value: choice,
+                  label: choice,
+                })),
+              ]}
+            />
+          ) : (
+            <TextField
+              size="base"
+              aria-label={`${spec.label}, ${W.setValue}`}
+              value={value}
+              placeholder={W.blankClears}
+              inputMode={spec.kind === "int" ? "numeric" : undefined}
+              onChange={(event) => setValue(event.target.value)}
+            />
+          )}
+        </div>
+        <div className="fr:flex fr:justify-end">
+          <Button
+            type="submit"
+            size="small"
+            pending={review.busy}
+            unmet={hold ?? (patch ? null : W.blankClears)}
+          >
+            {W.apply}
+          </Button>
+        </div>
+      </form>
     </SidePane>
   );
 }
@@ -988,7 +1084,10 @@ function CheckPagesSection({
         <PageWaiting label={W.loadingPdf} />
       )}
       <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-3">
-        <p className="fr:m-0 fr:flex-1 fr:text-meta fr:text-text-muted" aria-live="polite">
+        <p
+          className="fr:m-0 fr:flex-1 fr:text-meta fr:text-text-muted"
+          aria-live="polite"
+        >
           {W.checkAdded(check.added, draft.is_redacted)}
         </p>
         <Button size="small" disabled={saving} onClick={onDone}>
