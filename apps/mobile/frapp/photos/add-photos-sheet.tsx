@@ -270,6 +270,8 @@ export function AddPhotosSheet({
       // The picks stay in the sheet while it is closed, so closing loses
       // nothing and asks nothing.
       changed={false}
+      // Choosing the channel is a step inside the sheet, with its own Back.
+      cancel={!choosing}
       commit={
         choosing
           ? undefined

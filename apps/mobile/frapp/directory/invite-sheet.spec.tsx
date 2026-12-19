@@ -56,6 +56,7 @@ import { DIRECTORY_WORDS as WORDS, type Directory } from "@repo/hooks";
 import { InviteSheet } from "@/frapp/directory/invite-sheet";
 import { InvitedList } from "@/frapp/directory/invited-list";
 import { FrappUi } from "@/frapp/ui/provider";
+import { Sheet } from "@/frapp/ui/sheet";
 import { screenText } from "@/test/screen-text";
 
 let tree: ReactTestRenderer | undefined;
@@ -118,7 +119,11 @@ describe("inviting on the phone", () => {
 
   it("picks the role in the sheet's place", async () => {
     await draw(<InviteSheet open onClose={vi.fn()} chapterName="Northfield" />);
+    expect(tree!.root.findByType(Sheet).props.cancel).toBe(true);
     await press(/^As New Member/);
+    // The role list is a step inside the invite: its way back is the link
+    // under the title, so the head draws no Cancel that would close it all.
+    expect(tree!.root.findByType(Sheet).props.cancel).toBe(false);
     await press("Alumni");
     expect(text()).toContain(WORDS.asRole("Alumni"));
   });
