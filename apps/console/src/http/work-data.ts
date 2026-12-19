@@ -18,7 +18,7 @@
 import { workTitle, type WorkingAgent } from "../agent-talk.js";
 import { isWorkPlan, recommendedBuild, type Card } from "../cards.js";
 import type { GoStart } from "../goes.js";
-import { FIX_LABEL, PULL_NOW_WORD, START_WORD, checksWords, conflictsOf, pullNow, queueRowLine, startNowConfirm, type PressNow, type PullNow, type TileSaid } from "../facts.js";
+import { FIX_LABEL, PULL_NOW_WORD, START_WORD, STITCH_LOGIN, checksWords, conflictsOf, pullNow, queueRowLine, startNowConfirm, type PressNow, type PullNow, type TileSaid } from "../facts.js";
 import { fixPlace, gapGroups, mayGrant, servedBy, servedWords, type GapGroup } from "../gaps.js";
 import type { Waiting } from "../home.js";
 import { fixWords, type FixView } from "../fixes.js";
@@ -47,7 +47,6 @@ import { answerLine, cardView, resumeLine, saidOf } from "./card-data.js";
 import { agoInline } from "./pages.js";
 import { count, ordinal } from "./text.js";
 import type { Placed } from "../starts.js";
-import { STITCH_LOGIN, STOP_WORD, stitchRows, type StitchInput } from "../stitch.js";
 
 export const REVIEW_WORD: Record<NonNullable<PullFacts["review"]>, string> = { approved: "Approved", changes_requested: "Changes asked for", none: "None yet" };
 
@@ -102,8 +101,6 @@ export interface WorkInput {
   readAt: Date | null;
   /** The steps started, or waiting in line, on an epic's go (goes.ts `goStarts`). Left out, none. */
   goes?: readonly GoStart[];
-  /** The Stitch pull requests' lanes and reviews (stitch.ts `stitchInput`, #7758). Left out, a Stitch pull request still has its row there, its files not read. */
-  stitch?: StitchInput;
 }
 
 /** What Start all says before the press when a yes it gives is an epic's go (#7017): "Also gives #10 a go for its steps' plans". */
@@ -118,7 +115,6 @@ export const WORK_SECTION_WORD: Record<WorkSection, { title: string; empty: stri
   needs_you: { title: "Needs you", empty: "Nothing needs you." },
   running: { title: "Running", empty: "Nothing is running." },
   up_next: { title: "Up next", empty: "Nothing is in line." },
-  stitch: { title: "Stitch", empty: "No pull request from Stitch is open." },
   done: { title: "Done today", empty: "Nothing merged or answered today." },
 };
 
@@ -204,6 +200,8 @@ export function trackOf(one: Piece, fix: NonNullable<FixView> | null, mayAnswer:
   return { ...track, Plan: "now" };
 }
 
+/** A stop's state in words, for a screen reader. */
+const STOP_WORD: Record<StopState, string> = { done: "done", now: "now", yours: "waits on you", broken: "broken", ahead: "ahead" };
 const trackWords = (track: Record<TrackStop, StopState>) => TRACK_STOPS.map((stop) => `${stop} ${STOP_WORD[track[stop]]}`).join(", ");
 
 /** The start on a row this reader may release: a stuck one they asked for, or any stuck one for the owner. Release sends this one. */
@@ -248,7 +246,8 @@ function buttonOf(one: Piece, fix: NonNullable<FixView> | null, mayAnswer: boole
   if (fix?.kind === "fix") return { kind: "fix", pull: one.pull.number, press: { label: FIX_LABEL[fix.job], job: fix.job } };
   // The fix a press started has ended and the pull request needs it again: the button is back beside its chip.
   if (fix?.kind === "pressed" && fix.again && fix.job) return { kind: "fix", pull: one.pull.number, press: { label: FIX_LABEL[fix.job], job: fix.job } };
-  if (stateOf(one.pull).state === "ready_to_merge") return { kind: "merge", href: githubUrl(one.pull.number, true) };
+  // A Stitch pull request is queued by its review thread, not merged from here: it waits under Running.
+  if (stateOf(one.pull).state === "ready_to_merge" && one.pull.author !== STITCH_LOGIN) return { kind: "merge", href: githubUrl(one.pull.number, true) };
   return null;
 }
 
@@ -323,7 +322,7 @@ export function ranWords(from: Date, now: Date): string {
 }
 
 /** What a start that is not a build is doing, in a word. */
-const DOING: Partial<Record<RunningStart["kind"], string>> = { plan: "Planning", investigate: "Investigating", answer: "Answering", chore: "Fixing", resume: "Picking up", job: "Running its job", review: "Reviewing" };
+const DOING: Partial<Record<RunningStart["kind"], string>> = { plan: "Planning", investigate: "Investigating", answer: "Answering", chore: "Fixing", resume: "Picking up", job: "Running its job" };
 
 /**
  * What a row of Running draws (#7467; the top bar and running rows page, picked as drawn 2026-12-10): its moving mark, its
@@ -399,7 +398,7 @@ function inLine(rows: readonly WorkRow[], parentChip: ReadonlyMap<string, WorkCh
  * Fix, Merge, Restart and Give back on what is stuck, Grant, Answer, then Review and Build, then anything else (an agent
  * waiting, opened on its own page). A row marked Stuck keeps its own button's rank.
  */
-const BUTTON_ORDER: Record<NonNullable<WorkButton>["kind"], number> = { fix: 0, merge: 1, restart: 2, give_back: 2, grant: 3, answer: 4, review: 5, build: 6, open: 7, stitch_review: 8, stitch_issue: 8 };
+const BUTTON_ORDER: Record<NonNullable<WorkButton>["kind"], number> = { fix: 0, merge: 1, restart: 2, give_back: 2, grant: 3, answer: 4, review: 5, build: 6, open: 7 };
 const rankOf = (row: WorkRow) => (row.button ? BUTTON_ORDER[row.button.kind] : 8);
 
 /** What waits on the reader that is no piece of work (#7600), as Needs you draws it and the sidebar counts it. */
@@ -620,19 +619,7 @@ function answeredRow(card: Card, now: Date): WorkRow {
 }
 
 /** `GET /work.json`: every piece of work in its section, with every word it shows. */
-export function workData(whole: WorkInput): WorkData {
-  // A Stitch pull request, and a review in line or running on one, is a row of the Stitch section alone (#7758). A review
-  // goes to the front of the line, so the places Up next numbers are counted without the reviews ahead of them.
-  const reviewPlaces = whole.line.flatMap((row) => (row.kind === "review" && row.place !== null ? [row.place] : []));
-  const input: WorkInput = {
-    ...whole,
-    pulls: whole.pulls.filter((pull) => pull.author !== STITCH_LOGIN),
-    line: whole.line
-      .filter((row) => row.kind !== "review")
-      .map((row) => (row.place !== null && reviewPlaces.some((place) => place < (row.place as number)) ? { ...row, place: row.place - reviewPlaces.filter((place) => place < (row.place as number)).length } : row)),
-    running: whole.running.filter((start) => start.start.kind !== "review"),
-  };
-  const stitch = stitchRows(whole.pulls, whole.stitch ?? { held: new Map(), reviews: new Map() }, { line: whole.line, running: whole.running.map((one) => one.start) }, whole.owner, whole.now, whole.reader);
+export function workData(input: WorkInput): WorkData {
   const pieces = new Map<string, Piece>();
   const take = (key: string, number: number | null, isPull: boolean) => {
     const found = pieces.get(key);
@@ -835,13 +822,10 @@ export function workData(whole: WorkInput): WorkData {
   return {
     atATime: input.atATime,
     startAll: startable.length >= 2 ? { count: startable.length, cards: startable.map((card) => card.id), label: startAllLabel(startable.length), note: goNote(startable.filter((card) => card.givesGo).map((card) => card.issue)) } : null,
-    running: whole.running.filter((start) => !start.start.limitUntil || start.start.limitUntil.getTime() <= input.now.getTime()).length,
+    running: input.running.filter((start) => !start.start.limitUntil || start.start.limitUntil.getTime() <= input.now.getTime()).length,
     owner: input.owner,
     // Needs you only when something does (Paul, 2026-12-10: "If nothing needs me, then there shouldn't be a needs me thing").
-    // Stitch only when Stitch has a pull request open (#7758).
-    sections: WORK_SECTIONS.map((key) => ({ key, ...WORK_SECTION_WORD[key], folded: key === "done", rows: key === "stitch" ? stitch : order(key) })).filter(
-      (section) => (section.key !== "needs_you" && section.key !== "stitch") || section.rows.length > 0,
-    ),
+    sections: WORK_SECTIONS.map((key) => ({ key, ...WORK_SECTION_WORD[key], folded: key === "done", rows: order(key) })).filter((section) => section.key !== "needs_you" || section.rows.length > 0),
     synced: input.readAt ? `Copied from GitHub ${agoInline(input.readAt, input.now)}` : "Not copied from GitHub yet",
   };
 }
