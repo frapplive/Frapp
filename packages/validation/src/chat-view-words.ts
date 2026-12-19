@@ -321,6 +321,11 @@ export const COMPOSER_CARD_WORDS = {
     `${name} isn't invited, so it shows as a private event.`,
   someNotInvited: (count: number, of: number) =>
     `${count} of ${of} here aren't invited and will see a private event.`,
+  /**
+   * Over an event made here that leaves people out: it doesn't exist yet,
+   * so who isn't known, only that some may see it as private.
+   */
+  madeNotInvited: "Anyone here it doesn't invite will see a private event.",
   /** The line's button for a member who may add people to the event. */
   invite: "Invite",
   /** The line's button when several are left out: their names, and Invite. */
@@ -340,6 +345,8 @@ export const COMPOSER_CARD_WORDS = {
  */
 export const EVENT_INVITE_WORDS = {
   title: (who: string, event: string) => `Invite ${who} to ${event}?`,
+  /** The phone sheet's one-line head, with the event under it. */
+  titleShort: (who: string) => `Invite ${who}?`,
   /** The people left out, counted: "3 people". */
   people: (count: number) => (count === 1 ? "1 person" : `${count} people`),
   /** Under the title: what Invite does. */

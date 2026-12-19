@@ -96,7 +96,9 @@ import { takeStagedCard } from "@repo/chat-core/staged-card";
 import { useDocumentChannelReach } from "@repo/hooks/use-documents";
 import {
   eventReachNotice,
+  sharedEventIdOf,
   useEventChannelReach,
+  waitingCardWarn,
 } from "@repo/hooks/use-event-reach";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { asRoute } from "@/lib/href";
@@ -125,7 +127,6 @@ import { useConversationBackground } from "@repo/hooks/conversation-background";
 import { ChatBackground } from "./chat-background";
 import { useConnection } from "@/lib/connection/use-connection";
 import { Composer, ComposerRefusal, type ComposerSend } from "./composer";
-import type { WaitingCardWarn } from "./composer-card";
 import { EventInviteSheet } from "./event-invite-sheet";
 import { useComposerAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
@@ -665,28 +666,17 @@ function Conversation({
   ).data;
   // An event's "Zach isn't invited, so it shows as a private event." (#8279),
   // with Invite for a sender who may add them.
-  const sharedEventId =
-    waitingCard?.send.via === "shareEvent" ? waitingCard.send.eventId : null;
+  const sharedEventId = sharedEventIdOf(waitingCard);
   const eventReach = useEventChannelReach(sharedEventId, channel.id).data;
   const nameOfMember = (id: string) => people.nameOf?.(id) ?? "";
   const eventNotice = eventReachNotice(eventReach, nameOfMember);
   const [inviting, setInviting] = useState(false);
-  const cardWarn: WaitingCardWarn | null = eventNotice
-    ? {
-        line: eventNotice.line,
-        action: eventNotice.action
-          ? {
-              label:
-                eventNotice.action === "invite"
-                  ? COMPOSER_CARD_WORDS.invite
-                  : COMPOSER_CARD_WORDS.seeWho,
-              onPress: () => setInviting(true),
-            }
-          : null,
-      }
-    : reach && reach.cant_open > 0
-      ? { line: COMPOSER_CARD_WORDS.cantOpen(reach.cant_open, reach.members) }
-      : null;
+  const cardWarn = waitingCardWarn({
+    card: waitingCard,
+    event: eventNotice,
+    document: reach,
+    onInvite: () => setInviting(true),
+  });
   const composerTarget: ComposerTarget | null =
     target ?? (waitingCard ? { kind: "card", card: waitingCard } : null);
   const targetRef = useRef(target);

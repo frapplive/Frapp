@@ -1,4 +1,4 @@
-import { isRetryableFailure } from "@repo/api-sdk";
+import { isRetryableFailure, statusOf } from "@repo/api-sdk";
 import { formatEndsLabel } from "@repo/formatting";
 import {
   CHAT_CARD_WORDS,
@@ -392,7 +392,7 @@ export interface ComposerCardFailure {
   line: string;
   /**
    * Whether sending it again as it is could go through: a lost answer, a
-   * busy server. A refusal (a 4xx the API meant, #8279) will be refused
+   * busy server, a throttle. A refusal (a 4xx the API meant, #8279) will be refused
    * again, so the box offers Remove there, never a Retry that can't work.
    */
   retry: boolean;
@@ -411,7 +411,8 @@ export function composerCardFailure(error: unknown): ComposerCardFailure {
     line: reason
       ? `${COMPOSER_CARD_WORDS.couldntSend}. ${reason}.`
       : COMPOSER_CARD_WORDS.couldntSend,
-    retry: isRetryableFailure(cause),
+    // A throttled send goes through once the minute is up.
+    retry: isRetryableFailure(cause) || statusOf(cause) === 429,
   };
 }
 

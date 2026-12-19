@@ -241,7 +241,7 @@ export class EventAnnouncementService {
 
   /**
    * Post an event into a channel, in the one of two shapes its audience
-   * allows (#8279, `spec/behavior/events.md` § Chat cards):
+   * allows (#8279, `spec/behavior/events.md` § An event that leaves anyone out):
    *
    * - An event that invites everyone posts the `kind:"event"` card. The
    *   creator's name is resolved here and the details embedded in the payload
@@ -320,19 +320,27 @@ export class EventAnnouncementService {
    * every announcement is: the edit has landed, and a card left as it was
    * is what happened before this existed.
    */
-  async privatizeCards(chapterId: string, events: Event[]): Promise<void> {
-    const limited = events.filter((event) => eventLimitsAudience(event));
-    if (limited.length === 0) return;
+  async privatizeCards(
+    chapterId: string,
+    events: Event[],
+    /**
+     * Rows a series edit replaced (#8279): gone now, they are judged by the
+     * series they belonged to, the first of `events`.
+     */
+    replacedIds: readonly string[] = [],
+  ): Promise<void> {
+    const ids = events
+      .filter((event) => eventLimitsAudience(event))
+      .map((event) => event.id);
+    if (events[0] && eventLimitsAudience(events[0])) ids.push(...replacedIds);
+    if (ids.length === 0) return;
     try {
-      await this.chatService.privatizeEventCards(
-        chapterId,
-        limited.map((event) => event.id),
-      );
+      await this.chatService.privatizeEventCards(chapterId, ids);
     } catch (error) {
       reportCaughtFailure(this.logger, {
         level: 'error',
         site: 'event-cards-privatize-failed',
-        message: `Failed to make the posted cards of events left out of their audience private (chapter ${chapterId}, events ${limited.map((event) => event.id).join(', ')})`,
+        message: `Failed to make the posted cards of events left out of their audience private (chapter ${chapterId}, events ${ids.join(', ')})`,
         error,
       });
     }

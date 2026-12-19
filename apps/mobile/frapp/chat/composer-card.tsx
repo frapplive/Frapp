@@ -16,6 +16,7 @@ import {
   markComposerCardLanded,
   type ComposerCard,
 } from "@repo/chat-core/composer-card";
+import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
 import { COMPOSER_CARD_WORDS, eventTypeColorKeyOrNull } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
 import {
@@ -35,17 +36,6 @@ import { emojiText } from "../ui/emoji";
 import { useAccent, useUi } from "../ui/provider";
 import { ChoiceMark } from "../ui/choice-mark";
 import { Symbol } from "../ui/symbol";
-
-/**
- * The line under a waiting card about who here won't see it whole: a
- * document's "2 of 30 here can't open this" (#8187), an event's "Zach isn't
- * invited, so it shows as a private event." (#8279), with the button that
- * fixes it where the sender may (Invite, See who). Web's `WaitingCardWarn`.
- */
-export type WaitingCardWarn = {
-  line: string;
-  action?: { label: string; onPress: () => void } | null;
-};
 
 const SETTLE = Easing.bezier(...curve[motion.signature.curve]);
 const OUT = Easing.bezier(...curve[motion.micro.curve]);
@@ -218,9 +208,8 @@ export function WaitingCard({
             <Button
               size="base"
               label={warn.action.label}
-              onPress={() => {
-                if (!sending) warn.action?.onPress();
-              }}
+              pending={sending}
+              onPress={() => warn.action?.onPress()}
             />
           ) : null}
         </View>

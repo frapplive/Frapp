@@ -1232,6 +1232,8 @@ describe("a waiting card's foot and its failed Send (#8279)", () => {
         draft="Anything is useful"
         onDraftChange={() => undefined}
         target={composerStateTarget("card")}
+        onCancelTarget={() => undefined}
+        onSaveEdit={() => Promise.resolve()}
         onTyping={() => undefined}
         onSend={vi.fn()}
         card={{ editing: false, warn, onEdit: vi.fn(), onRemove, onSend }}

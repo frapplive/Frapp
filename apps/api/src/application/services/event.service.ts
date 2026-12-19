@@ -115,38 +115,21 @@ export type EventCreatedListener = (
 export type EventInviteAs = 'optional' | 'required';
 
 /**
- * The people lists after inviting `userIds` as `as`: added to that list,
- * taken out of the other two.
+ * The one people list an Invite sends: the chosen list with `userIds` added.
+ * An update that sends one list takes whoever it names off the other two
+ * (`peopleUpdate`), as any PATCH does.
  */
 export function invitePatch(
-  event: Pick<
-    Event,
-    'required_user_ids' | 'optional_user_ids' | 'excluded_user_ids'
-  >,
+  event: Pick<Event, 'required_user_ids' | 'optional_user_ids'>,
   userIds: readonly string[],
   as: EventInviteAs,
-): Pick<
-  UpdateEventInput,
-  'required_user_ids' | 'optional_user_ids' | 'excluded_user_ids'
-> {
+): Pick<UpdateEventInput, 'required_user_ids' | 'optional_user_ids'> {
   const named = new Set(userIds.map((userId) => userId.toLowerCase()));
-  const without = (list: string[] | null | undefined) =>
-    (list ?? []).filter((userId) => !named.has(userId.toLowerCase()));
-  const plus = (list: string[] | null | undefined) => [
-    ...without(list),
-    ...named,
-  ];
-  return as === 'required'
-    ? {
-        required_user_ids: plus(event.required_user_ids),
-        optional_user_ids: without(event.optional_user_ids),
-        excluded_user_ids: without(event.excluded_user_ids),
-      }
-    : {
-        required_user_ids: without(event.required_user_ids),
-        optional_user_ids: plus(event.optional_user_ids),
-        excluded_user_ids: without(event.excluded_user_ids),
-      };
+  const key = as === 'required' ? 'required_user_ids' : 'optional_user_ids';
+  const kept = (event[key] ?? []).filter(
+    (userId) => !named.has(userId.toLowerCase()),
+  );
+  return { [key]: [...kept, ...named] };
 }
 
 /**
@@ -1056,6 +1039,16 @@ export class EventService {
     actorId?: string,
     requestZone?: string | null,
   ): Promise<Event> {
+    const touchesAudience = AUDIENCE_KEYS.some(
+      (key) => rawInput[key] !== undefined,
+    );
+    // A series edit that moves its times replaces its upcoming meetings with
+    // new rows, so the ones it had are read first: a card of a meeting it
+    // deletes is judged with the series too.
+    const formerIds =
+      touchesAudience && scope === 'series'
+        ? await this.seriesIdsOf(id, chapterId)
+        : [];
     const updated = await this.applyUpdate(
       id,
       chapterId,
@@ -1064,20 +1057,52 @@ export class EventService {
       actorId,
       requestZone,
     );
-    // An edit that may have left people out (#8279): its posted cards stop
-    // showing them its details. The rows the edit wrote are read back, the
-    // series' too, so whatever the series path did is what is judged.
-    if (AUDIENCE_KEYS.some((key) => rawInput[key] !== undefined)) {
-      const rows =
-        scope === 'series'
-          ? [
-              updated,
-              ...(await this.eventRepo.findChildren(updated.id, chapterId)),
-            ]
-          : [updated];
-      await this.announcements.privatizeCards(chapterId, rows);
+    if (touchesAudience) {
+      await this.privatizeAfterEdit(chapterId, updated, scope, formerIds);
     }
     return updated;
+  }
+
+  /** A series' rows by id, head first; `[]` when they can't be read. */
+  private async seriesIdsOf(id: string, chapterId: string): Promise<string[]> {
+    try {
+      const row = await this.eventRepo.findById(id, chapterId);
+      if (!row) return [];
+      const headId = row.parent_event_id ?? row.id;
+      const children = await this.eventRepo.findChildren(headId, chapterId);
+      return [headId, ...children.map((child) => child.id)];
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * An edit that may have left people out (#8279): its posted cards stop
+   * showing them its details. The rows the edit wrote are read back, the
+   * series' too, so whatever the series path did is what is judged; a
+   * meeting the edit replaced goes with its series. Best-effort: the edit
+   * has landed, so a failed read here never fails it.
+   */
+  private async privatizeAfterEdit(
+    chapterId: string,
+    updated: Event,
+    scope: EventMutationScope,
+    formerIds: readonly string[],
+  ): Promise<void> {
+    let rows: Event[] = [updated];
+    if (scope === 'series') {
+      try {
+        rows = [
+          updated,
+          ...(await this.eventRepo.findChildren(updated.id, chapterId)),
+        ];
+      } catch {
+        // Judged by the head alone below.
+      }
+    }
+    const current = new Set(rows.map((row) => row.id));
+    const replaced = formerIds.filter((formerId) => !current.has(formerId));
+    await this.announcements.privatizeCards(chapterId, rows, replaced);
   }
 
   private async applyUpdate(

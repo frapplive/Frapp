@@ -52,6 +52,16 @@ vi.mock("../ui/toast", () => ({ toast: data.toast }));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: data.offline }),
 }));
+// A shared event's card reads through `useSharedEvent`, which reads these
+// two by their own paths, not through the barrel mocked below.
+vi.mock("@repo/hooks/use-events", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-events")>()),
+  useEvent: () => data.event,
+}));
+vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/record-mentions")>()),
+  useRecordMention: () => ({ data: data.documentRead }),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,

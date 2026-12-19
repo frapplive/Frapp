@@ -95,7 +95,8 @@ import {
 } from "./mention-list";
 import { S } from "../ui/symbol";
 import { ComposerUploads } from "./composer-uploads";
-import { WaitingCard, type WaitingCardWarn } from "./composer-card";
+import { WaitingCard } from "./composer-card";
+import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
 import {
   composerCardKey,
   composerCardFailure,
@@ -570,6 +571,18 @@ export function Composer({
   useEffect(() => {
     if (takesFocus) field.current?.focus();
   }, [targetKey, takesFocus]);
+  // The line under a waiting card clears once its Invite worked (#8279). Its
+  // button held the focus, and a removed button hands it to the page, so it
+  // comes back to the box.
+  const warnShown = Boolean(card?.warn);
+  const warnWasShown = useRef(warnShown);
+  useEffect(() => {
+    const gone = warnWasShown.current && !warnShown;
+    warnWasShown.current = warnShown;
+    if (gone && document.activeElement === document.body) {
+      field.current?.focus();
+    }
+  }, [warnShown]);
   // What waits now, for a send's answer to read: another message can be
   // picked while one is on its way.
   const waitingKey = useRef(targetKey);
@@ -1323,12 +1336,12 @@ export function Composer({
         className="fr:m-0 fr:mb-composer-lines fr:flex fr:items-baseline fr:gap-2 fr:pl-5 fr:text-meta fr:text-bad"
       >
         {cardFailed.line}
-        {cardFailed.retry ? (
+        {cardFailed.retry || !cardWaiting ? (
           <LinkButton onClick={submit}>{COMPOSER_CARD_WORDS.retry}</LinkButton>
         ) : (
           // Refused: sending it again would be refused again (#8279).
           <LinkButton onClick={removeCard}>
-            {COMPOSER_CARD_WORDS.remove(composerCardThing(cardWaiting!))}
+            {COMPOSER_CARD_WORDS.remove(composerCardThing(cardWaiting))}
           </LinkButton>
         )}
       </p>

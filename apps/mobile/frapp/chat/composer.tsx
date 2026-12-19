@@ -95,7 +95,8 @@ import { GifPicker } from "./gif-picker";
 import { MentionList } from "./mention-list";
 import { SendLaterSheets, type SendLaterStep } from "./send-later";
 import { ComposerUploads } from "./composer-uploads";
-import { WaitingCard, type WaitingCardWarn } from "./composer-card";
+import { WaitingCard } from "./composer-card";
+import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
 import {
   composerCardKey,
   composerCardFailure,

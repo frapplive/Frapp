@@ -226,6 +226,11 @@ describe("what the review of the waiting card caught (#8187)", () => {
         composerCardSendError({ error: "", cause: { statusCode: 503 } }),
       ).retry,
     ).toBe(true);
+    expect(
+      composerCardFailure(
+        composerCardSendError({ error: "", cause: { statusCode: 429 } }),
+      ).retry,
+    ).toBe(true);
     // No answer at all: the network dropped it, so it may go next time.
     expect(composerCardFailure(new Error("Network")).retry).toBe(true);
   });

@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { CreateKeyTakenError } from '#domain/repositories/create-key-taken.error';
 import { Event } from '#domain/entities/event.entity';
+import { EventSeriesService } from './event-series.service';
 import {
   baseEvent,
   createEventServiceFixture,
@@ -865,6 +866,65 @@ describe('EventService', () => {
       mockEventRepo.update.mockResolvedValue({ ...baseEvent, name: 'Renamed' });
       await service.update('evt-1', 'ch-1', { name: 'Renamed' });
       expect(mockChatService.privatizeEventCards).not.toHaveBeenCalled();
+    });
+
+    describe('across a series', () => {
+      const head = {
+        ...baseEvent,
+        id: 'head-1',
+        recurrence_rule: 'FREQ=WEEKLY',
+        others_invited: false,
+        required_role_ids: ['role-exec'],
+      };
+      beforeEach(() => {
+        mockEventRepo.findById.mockResolvedValue(head);
+        jest
+          .spyOn(
+            (service as unknown as { series: EventSeriesService }).series,
+            'updateSeries',
+          )
+          .mockResolvedValue(head as Event);
+      });
+
+      it('judges a meeting the edit replaced with its series', async () => {
+        mockEventRepo.findChildren
+          .mockResolvedValueOnce([
+            { ...head, id: 'old-2', parent_event_id: 'head-1' },
+          ])
+          .mockResolvedValueOnce([
+            { ...head, id: 'new-2', parent_event_id: 'head-1' },
+          ]);
+        await service.update(
+          'head-1',
+          'ch-1',
+          { others_invited: false },
+          'series',
+          'user-officer',
+        );
+        expect(mockChatService.privatizeEventCards).toHaveBeenCalledWith(
+          'ch-1',
+          ['head-1', 'new-2', 'old-2'],
+        );
+      });
+
+      it('keeps the edit when its meetings can’t be read back', async () => {
+        mockEventRepo.findChildren
+          .mockResolvedValueOnce([])
+          .mockRejectedValueOnce(new Error('db down'));
+        await expect(
+          service.update(
+            'head-1',
+            'ch-1',
+            { others_invited: false },
+            'series',
+            'user-officer',
+          ),
+        ).resolves.toEqual(head);
+        expect(mockChatService.privatizeEventCards).toHaveBeenCalledWith(
+          'ch-1',
+          ['head-1'],
+        );
+      });
     });
 
     it('keeps the edit when the cards can’t be changed', async () => {

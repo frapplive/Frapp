@@ -8,6 +8,7 @@ import {
   markComposerCardLanded,
   type ComposerCard,
 } from "@repo/chat-core/composer-card";
+import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
 import { composerAnatomy, curve, motion } from "@repo/theme/tokens";
 import { COMPOSER_CARD_WORDS } from "@repo/validation";
 import { useEffect, useRef } from "react";
@@ -22,17 +23,6 @@ import { usePrefersReducedMotion } from "../ui/reduced-motion";
 import { S } from "../ui/symbol";
 
 const RemoveGlyph = COMPOSER_GLYPH[composerAnatomy.glyph.remove];
-
-/**
- * The line under a waiting card about who here won't see it whole: a
- * document's "2 of 30 here can't open this" (#8187), an event's "Zach isn't
- * invited, so it shows as a private event." (#8279), with the button that
- * fixes it where the sender may (Invite, See who).
- */
-export type WaitingCardWarn = {
-  line: string;
-  action?: { label: string; onPress: () => void } | null;
-};
 
 const SETTLE = `cubic-bezier(${curve[motion.signature.curve].join(", ")})`;
 const OUT = `cubic-bezier(${curve[motion.micro.curve].join(", ")})`;

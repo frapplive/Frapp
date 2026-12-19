@@ -2,9 +2,11 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
+import type { ComposerCard } from "@repo/chat-core/composer-card";
 import {
   COMPOSER_CARD_WORDS,
   EVENT_INVITE_WORDS,
+  eventLimitsAudience,
   joinNamesCapped,
 } from "@repo/validation";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
@@ -129,6 +131,8 @@ export interface EventInviteSheet {
   /** The person by name, or "3 people". */
   who: string;
   title: string;
+  /** The title for a one-line head (the phone sheet's): the event goes under it. */
+  shortTitle: string;
   line: string;
   /** "Not invited: Ana, Ben and 2 more" when several are left out. */
   names: string | null;
@@ -160,6 +164,7 @@ export function eventInviteSheet(
     return {
       who,
       title: EVENT_INVITE_WORDS.seeOnlyTitle(names.length),
+      shortTitle: EVENT_INVITE_WORDS.seeOnlyTitle(names.length),
       line: EVENT_INVITE_WORDS.seeOnlyLine,
       names: listed,
       commit: null,
@@ -170,10 +175,66 @@ export function eventInviteSheet(
   return {
     who,
     title: EVENT_INVITE_WORDS.title(who, eventName),
+    shortTitle: EVENT_INVITE_WORDS.titleShort(who),
     line: EVENT_INVITE_WORDS.line(who, many),
     names: listed,
     commit: EVENT_INVITE_WORDS.inviteWho(who),
     canRequire: reach.can_require,
     userIds: reach.left_out,
   };
+}
+
+/**
+ * The line at a waiting card's foot about who here won't see it whole, and
+ * the button that fixes it where the sender may (#8187, #8279): web's and
+ * the phone's `WaitingCard` draw it the same way.
+ */
+export type WaitingCardWarn = {
+  line: string;
+  action?: { label: string; onPress: () => void } | null;
+};
+
+/**
+ * What a waiting card's foot says, on both apps: an event's "Zach isn't
+ * invited…" with Invite or See who (#8279); for an event made here that
+ * leaves people out, that some may see it as private (it doesn't exist yet,
+ * so who isn't known); else a document's "2 of 30 here can't open this"
+ * (#8187); else nothing.
+ */
+export function waitingCardWarn(input: {
+  card: ComposerCard | null;
+  event: EventReachNotice | null;
+  document: { members: number; cant_open: number } | undefined;
+  /** Opens the Invite dialog or sheet. */
+  onInvite: () => void;
+}): WaitingCardWarn | null {
+  const { card, event, document } = input;
+  if (event) {
+    return {
+      line: event.line,
+      action: event.action
+        ? {
+            label:
+              event.action === "invite"
+                ? COMPOSER_CARD_WORDS.invite
+                : COMPOSER_CARD_WORDS.seeWho,
+            onPress: input.onInvite,
+          }
+        : null,
+    };
+  }
+  if (card?.send.via === "event" && eventLimitsAudience(card.send.input)) {
+    return { line: COMPOSER_CARD_WORDS.madeNotInvited };
+  }
+  if (document && document.cant_open > 0) {
+    return {
+      line: COMPOSER_CARD_WORDS.cantOpen(document.cant_open, document.members),
+    };
+  }
+  return null;
+}
+
+/** The event a waiting card shares, whose reach the box asks for. */
+export function sharedEventIdOf(card: ComposerCard | null): string | null {
+  return card?.send.via === "shareEvent" ? card.send.eventId : null;
 }

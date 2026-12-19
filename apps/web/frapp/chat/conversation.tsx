@@ -174,7 +174,6 @@ import {
   type ComposerCreate,
   type ComposerSlash,
 } from "./composer";
-import type { WaitingCardWarn } from "./composer-card";
 import { EventInviteDialog } from "./event-invite-dialog";
 import { ScheduledLine } from "./scheduled";
 import {
@@ -197,7 +196,9 @@ import { announcementsChannelOf } from "@repo/hooks/chapter-chat-model";
 import { useDocumentChannelReach } from "@repo/hooks/use-documents";
 import {
   eventReachNotice,
+  sharedEventIdOf,
   useEventChannelReach,
+  waitingCardWarn,
 } from "@repo/hooks/use-event-reach";
 import { taskPagePath } from "../tasks/task-paths";
 import type { DispatchResult } from "@repo/chat-core/dispatch";
@@ -901,27 +902,16 @@ export function Conversation({
   ).data;
   // An event's "Zach isn't invited, so it shows as a private event." (#8279),
   // with Invite for a sender who may add them.
-  const sharedEventId =
-    waitingCard?.send.via === "shareEvent" ? waitingCard.send.eventId : null;
+  const sharedEventId = sharedEventIdOf(waitingCard);
   const eventReach = useEventChannelReach(sharedEventId, channelId).data;
   const eventNotice = eventReachNotice(eventReach, people.nameOf);
   const [inviting, setInviting] = useState(false);
-  const cardWarn: WaitingCardWarn | null = eventNotice
-    ? {
-        line: eventNotice.line,
-        action: eventNotice.action
-          ? {
-              label:
-                eventNotice.action === "invite"
-                  ? COMPOSER_CARD_WORDS.invite
-                  : COMPOSER_CARD_WORDS.seeWho,
-              onPress: () => setInviting(true),
-            }
-          : null,
-      }
-    : reach && reach.cant_open > 0
-      ? { line: COMPOSER_CARD_WORDS.cantOpen(reach.cant_open, reach.members) }
-      : null;
+  const cardWarn = waitingCardWarn({
+    card: waitingCard,
+    event: eventNotice,
+    document: reach,
+    onInvite: () => setInviting(true),
+  });
 
   const startReply = useCallback(
     (message: ChatMessage) =>

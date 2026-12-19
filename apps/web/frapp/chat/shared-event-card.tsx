@@ -1,10 +1,7 @@
 "use client";
 
-import { statusOf } from "@repo/api-sdk";
 import type { SharedRecordPayload } from "@repo/chat-core/card-lines";
-import { eventPayloadOf } from "@repo/chat-core/cards";
-import { sharedRecordShown, useEvent, useRecordMention } from "@repo/hooks";
-import { RECORD_MENTION_REMOVED_LABELS } from "@repo/validation";
+import { useSharedEvent } from "@repo/hooks/shared-event";
 import { cn } from "../ui/cn";
 import { CardLine, CardShell } from "../ui/message-card";
 import { S } from "../ui/symbol";
@@ -27,28 +24,13 @@ export function SharedEventCard({
   payload: SharedRecordPayload;
   kit: RowKit;
 }) {
-  const read = useRecordMention({ kind: "event", id: payload.record_id });
-  const shown = sharedRecordShown("event", read.data);
-  const live = useEvent(shown.state === "ok" ? payload.record_id : "");
-  const event = live.data
-    ? eventPayloadOf({ ...live.data, event_id: payload.record_id })
-    : null;
-  if (shown.state === "ok" && event) {
-    return <EventCard payload={event} kit={kit} />;
-  }
-  // Deleted between the two reads: the event read's 404 says so.
-  const gone = shown.state === "ok" && statusOf(live.error) === 404;
-  const state = gone
-    ? "removed"
-    : shown.state === "ok"
-      ? "loading"
-      : shown.state;
-  const title = gone ? RECORD_MENTION_REMOVED_LABELS.event : shown.title;
-  const Mark = state === "hidden" ? S.lock : S.event;
+  const shown = useSharedEvent(payload.record_id);
+  if (shown.event) return <EventCard payload={shown.event} kit={kit} />;
+  const Mark = shown.state === "hidden" ? S.lock : S.event;
   return (
     <CardShell>
       <div
-        data-shared-event={state}
+        data-shared-event={shown.state}
         className="fr:flex fr:items-start fr:gap-2.5"
       >
         <Mark
@@ -59,14 +41,14 @@ export function SharedEventCard({
           <p
             className={cn(
               "fr:m-0 fr:text-body fr:font-semibold",
-              state === "loading" ? "fr:text-text-faint" : "fr:text-text-muted",
+              shown.state === "loading"
+                ? "fr:text-text-faint"
+                : "fr:text-text-muted",
             )}
           >
-            {title}
+            {shown.title}
           </p>
-          {state === "hidden" && shown.line ? (
-            <CardLine>{shown.line}</CardLine>
-          ) : null}
+          {shown.line ? <CardLine>{shown.line}</CardLine> : null}
         </div>
       </div>
     </CardShell>

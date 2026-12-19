@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { COMPOSER_CARD_WORDS, EVENT_INVITE_WORDS } from "@repo/validation";
+import type { ComposerCard } from "@repo/chat-core/composer-card";
 import {
   eventInviteSheet,
   eventReachNotice,
+  sharedEventIdOf,
+  waitingCardWarn,
   type EventChannelReach,
 } from "./use-event-reach";
 
@@ -61,6 +64,7 @@ describe("eventInviteSheet (#8279)", () => {
     expect(sheet).toMatchObject({
       who: "Zach Hill",
       title: "Invite Zach Hill to Work Week Day 1?",
+      shortTitle: "Invite Zach Hill?",
       commit: "Invite Zach Hill",
       names: null,
       canRequire: false,
@@ -96,9 +100,77 @@ describe("eventInviteSheet (#8279)", () => {
     );
     expect(sheet).toMatchObject({
       title: EVENT_INVITE_WORDS.seeOnlyTitle(2),
+      shortTitle: EVENT_INVITE_WORDS.seeOnlyTitle(2),
       line: EVENT_INVITE_WORDS.seeOnlyLine,
       commit: null,
       canRequire: false,
     });
+  });
+});
+
+describe("waitingCardWarn (#8279)", () => {
+  // Only the card's `send` is read here.
+  const made = (input: Record<string, unknown>) =>
+    ({ send: { via: "event", input } }) as unknown as ComposerCard;
+  const shared = {
+    send: { via: "shareEvent", eventId: "e1" },
+  } as unknown as ComposerCard;
+  const onInvite = () => undefined;
+
+  it("puts the event's notice first, with its button", () => {
+    const warn = waitingCardWarn({
+      card: shared,
+      event: { line: "Zach isn't invited", action: "invite" },
+      document: { members: 30, cant_open: 2 },
+      onInvite,
+    });
+    expect(warn).toEqual({
+      line: "Zach isn't invited",
+      action: { label: COMPOSER_CARD_WORDS.invite, onPress: onInvite },
+    });
+  });
+
+  it("warns that an event made here and leaving people out goes as private", () => {
+    expect(
+      waitingCardWarn({
+        card: made({ others_invited: false }),
+        event: null,
+        document: undefined,
+        onInvite,
+      }),
+    ).toEqual({ line: COMPOSER_CARD_WORDS.madeNotInvited });
+    expect(
+      waitingCardWarn({
+        card: made({ others_invited: true }),
+        event: null,
+        document: undefined,
+        onInvite,
+      }),
+    ).toBeNull();
+  });
+
+  it("falls back to a document's count, and to nothing", () => {
+    expect(
+      waitingCardWarn({
+        card: null,
+        event: null,
+        document: { members: 30, cant_open: 2 },
+        onInvite,
+      }),
+    ).toEqual({ line: COMPOSER_CARD_WORDS.cantOpen(2, 30) });
+    expect(
+      waitingCardWarn({
+        card: null,
+        event: null,
+        document: { members: 30, cant_open: 0 },
+        onInvite,
+      }),
+    ).toBeNull();
+  });
+
+  it("reads the shared event's id only from a shared event", () => {
+    expect(sharedEventIdOf(shared)).toBe("e1");
+    expect(sharedEventIdOf(made({}))).toBeNull();
+    expect(sharedEventIdOf(null)).toBeNull();
   });
 });

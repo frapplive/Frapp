@@ -1405,6 +1405,9 @@ export interface EventInput {
   optional_role_ids?: string[];
   required_user_ids?: string[];
   optional_user_ids?: string[];
+  /** Who it leaves out: such an event posts a private card (#8279). */
+  excluded_role_ids?: string[];
+  excluded_user_ids?: string[];
   recurrence_rule?: string;
   event_type_id?: string;
 }
