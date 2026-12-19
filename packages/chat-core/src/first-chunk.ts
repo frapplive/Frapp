@@ -35,8 +35,13 @@ export const FIRST_CHUNK_MESSAGE_LIMIT = 30;
  * last tail written. Keeping the few most
  * recent tails means the cache is warm for whichever of those the shell picks;
  * eviction pins the landing channel on top (`evictOldestTails`).
+ *
+ * Ten since 2026-12-19 (FRAPP-MOBILE-2C): a phone back from the background can
+ * have no working network for a minute or more, and a channel with no kept
+ * tail opens as a skeleton for all of it. Ten covers the channels a member
+ * moves between in a day; at 30 rows each it stays a few hundred kilobytes.
  */
-export const FIRST_CHUNK_CHANNEL_LIMIT = 3;
+export const FIRST_CHUNK_CHANNEL_LIMIT = 10;
 
 /**
  * How old a row may be and still paint.

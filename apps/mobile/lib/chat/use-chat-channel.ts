@@ -549,8 +549,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     queryKey: channelId ? chatMessagesKey(channelId) : ["chat", "none"],
     enabled: !!channelId,
     staleTime: Infinity,
-    // Kept for half an hour after the screen leaves, not TanStack's default
-    // five minutes (2026-11-07). Opening a channel from a push eight minutes
+    // Kept after the screen leaves (`CHANNEL_MESSAGES_GC_TIME`, four hours
+    // since 2026-12-19), not TanStack's default five minutes (2026-11-07). Opening a channel from a push eight minutes
     // after last reading it found the cache collected and drew the skeleton
     // for the whole cold read (3 s on prod that evening, the read queued
     // behind the resume burst). Kept, the rows paint at once and the

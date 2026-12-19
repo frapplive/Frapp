@@ -55,28 +55,89 @@
  * skips its ticks, since TanStack doesn't poll unfocused. A fresh request is
  * not held back, because focus gates only refetches, polls and retries.
  *
+ * ## A recovery re-sends what the outage left hanging (FRAPP-MOBILE-2C)
+ *
+ * A phone back from the background can have its link up and nothing getting
+ * through for a minute or more (2026-12-19: every host, the API, Sentry and
+ * PostHog alike, for about 75s). Every read sent in that window waits out its
+ * whole limit (`REQUEST_TIMEOUT_MS`, 15s for a read) on a connection that will
+ * never answer, and a read already failed waits its retry delay. When the
+ * monitor goes from DEGRADED or OFFLINE back to ONLINE, every read a mounted
+ * screen is still waiting on, or that failed with no answer, is sent again at
+ * once on a connection that now works (`resendStuckReads`). That is what
+ * takes the open channel off its skeleton within a recheck of the network
+ * returning, rather than one request limit later. TanStack's own reconnect
+ * refetch does not do it: it never cancels a request in flight, and it runs
+ * only on an OFFLINE edge, not on DEGRADED's.
+ *
  * Wiring is idempotent and reversible — `bindQueryConnectivity` returns its own
  * teardown so a spec can unwire between cases.
  */
 
 import { AppState, type AppStateStatus } from "react-native";
-import { focusManager, onlineManager } from "@tanstack/react-query";
+import {
+  focusManager,
+  onlineManager,
+  type Query,
+  type QueryClient,
+} from "@tanstack/react-query";
+import { queryClient } from "../query-client";
 import {
   connectionMonitor,
   type ConnectionMonitor,
   type MonitorDeps,
 } from "./monitor";
 
+/**
+ * Sends again every read a mounted screen is waiting on, or that failed with
+ * no answer, cancelling the request still out. A read that got an answer, even
+ * a refusal, is left alone: only a request that never heard back fails with a
+ * `TypeError` (`RequestTimeoutError`, React Native's own "Network request
+ * failed"; `@repo/api-sdk`'s client).
+ *
+ * Cancelled first, then fetched: `refetchQueries`' `cancelRefetch` cancels a
+ * request in flight only for a query that already has data, and joins it
+ * otherwise, which is exactly the cold channel left on its skeleton.
+ */
+export async function resendStuckReads(client: QueryClient): Promise<void> {
+  const stuck = new Set(
+    client.getQueryCache().findAll({
+      type: "active",
+      predicate: (query) =>
+        query.state.fetchStatus !== "idle" ||
+        (query.state.status === "error" &&
+          query.state.error instanceof TypeError),
+    }),
+  );
+  if (stuck.size === 0) return;
+  const filters = { predicate: (query: Query) => stuck.has(query) };
+  try {
+    await client.cancelQueries(filters);
+    await client.refetchQueries({ ...filters, type: "active" });
+  } catch {
+    // Each query reports its own failure; nothing to add here.
+  }
+}
+
 export function bindQueryConnectivity(
   monitor: ConnectionMonitor = connectionMonitor,
   appState: MonitorDeps["appState"] = AppState,
+  client: QueryClient = queryClient,
 ): () => void {
   // DEGRADED is deliberately "online": requests are slow or intermittent, not
   // impossible, and telling TanStack the app is offline would pause every
   // retry exactly when a retry is what would recover it.
   const publish = () => onlineManager.setOnline(monitor.get() !== "OFFLINE");
   publish();
-  const unsubscribeOnline = monitor.subscribe(publish);
+  let last = monitor.get();
+  const unsubscribeOnline = monitor.subscribe((next) => {
+    const recovered = last !== "ONLINE" && next === "ONLINE";
+    last = next;
+    // Before `publish`, so the stuck reads are picked while they still look
+    // stuck: going online resumes a paused read, and the resend replaces it.
+    if (recovered) void resendStuckReads(client);
+    publish();
+  });
 
   // `inactive` is iOS Control Center and the app switcher, not a background:
   // treating it as unfocused drops focus on every notification-shade pull,

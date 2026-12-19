@@ -404,3 +404,137 @@ describe("bindQueryConnectivity across a background → foreground", () => {
     expect(observer.getCurrentResult().isError).toBe(false);
   });
 });
+
+describe("bindQueryConnectivity when the network comes back (FRAPP-MOBILE-2C)", () => {
+  const originalApiUrl = process.env.EXPO_PUBLIC_API_URL;
+  let teardown: Array<() => void> = [];
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    process.env.EXPO_PUBLIC_API_URL = "https://api.example.test/v1";
+    focusManager.setFocused(undefined);
+    onlineManager.setOnline(true);
+    queryClient.mount();
+    teardown.push(() => queryClient.unmount());
+  });
+
+  afterEach(() => {
+    for (const fn of teardown.reverse()) fn();
+    teardown = [];
+    queryClient.clear();
+    focusManager.setFocused(undefined);
+    onlineManager.setOnline(true);
+    process.env.EXPO_PUBLIC_API_URL = originalApiUrl;
+    vi.useRealTimers();
+  });
+
+  /** A monitor whose `/health` fails until `recover()`; DEGRADED on return. */
+  async function failingNetwork() {
+    const { appState } = fakeAppState("active");
+    let up = false;
+    const fetchImpl = vi.fn(() =>
+      up
+        ? Promise.resolve(new Response("{}", { status: 200 }))
+        : Promise.reject(LOST),
+    );
+    const monitor = createConnectionMonitor({
+      getState: vi
+        .fn()
+        .mockResolvedValue({ isConnected: true, isInternetReachable: true }),
+      addListener: vi.fn(() => ({ remove: vi.fn() })),
+      fetch: fetchImpl as unknown as typeof fetch,
+      appState,
+    });
+    monitor.start();
+    teardown.push(() => monitor.stop());
+    teardown.push(bindQueryConnectivity(monitor, appState, queryClient));
+    // The first probe fails, its confirm retry 2s later fails too.
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(monitor.get()).toBe("DEGRADED");
+    return {
+      monitor,
+      recover() {
+        up = true;
+      },
+    };
+  }
+
+  function watch(options: {
+    queryKey: string[];
+    queryFn: () => Promise<unknown>;
+    retry?: false;
+  }) {
+    const observer = new QueryObserver(queryClient, {
+      ...options,
+      staleTime: Infinity,
+    });
+    teardown.push(observer.subscribe(() => undefined));
+    return observer;
+  }
+
+  it("sends a read hanging on the dead network again the moment /health answers", async () => {
+    const network = await failingNetwork();
+    // The open channel's read went out into the outage and never hears back.
+    const queryFn = vi
+      .fn<() => Promise<unknown>>()
+      .mockImplementationOnce(() => new Promise(() => undefined))
+      .mockResolvedValue(["row"]);
+    const observer = watch({ queryKey: ["chat", "c1"], queryFn });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(queryFn).toHaveBeenCalledTimes(1);
+
+    network.recover();
+    // One recheck later the monitor is ONLINE, not one request limit later.
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(network.monitor.get()).toBe("ONLINE");
+    expect(queryFn).toHaveBeenCalledTimes(2);
+    expect(observer.getCurrentResult().data).toEqual(["row"]);
+  });
+
+  it("sends a read that failed with no answer again, but not one the API refused", async () => {
+    const network = await failingNetwork();
+    const unanswered = vi
+      .fn<() => Promise<unknown>>()
+      .mockRejectedValueOnce(new TypeError("Network request timed out"))
+      .mockResolvedValue(["row"]);
+    const refused = vi
+      .fn<() => Promise<unknown>>()
+      .mockRejectedValue({ statusCode: 403, message: "no" });
+    const unansweredObserver = watch({
+      queryKey: ["unanswered"],
+      queryFn: unanswered,
+      retry: false,
+    });
+    watch({ queryKey: ["refused"], queryFn: refused, retry: false });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(unansweredObserver.getCurrentResult().isError).toBe(true);
+
+    network.recover();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(unanswered).toHaveBeenCalledTimes(2);
+    expect(unansweredObserver.getCurrentResult().data).toEqual(["row"]);
+    expect(refused).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves reads alone while the network stays healthy", async () => {
+    const { appState } = fakeAppState("active");
+    const monitor = createConnectionMonitor({
+      getState: vi
+        .fn()
+        .mockResolvedValue({ isConnected: true, isInternetReachable: true }),
+      addListener: vi.fn(() => ({ remove: vi.fn() })),
+      fetch: vi.fn(() =>
+        Promise.resolve(new Response("{}", { status: 200 })),
+      ) as unknown as typeof fetch,
+      appState,
+    });
+    monitor.start();
+    teardown.push(() => monitor.stop());
+    teardown.push(bindQueryConnectivity(monitor, appState, queryClient));
+    const queryFn = vi.fn(() => new Promise<unknown>(() => undefined));
+    watch({ queryKey: ["slow"], queryFn });
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(monitor.get()).toBe("ONLINE");
+    expect(queryFn).toHaveBeenCalledTimes(1);
+  });
+});

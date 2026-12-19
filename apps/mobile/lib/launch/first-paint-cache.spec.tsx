@@ -248,11 +248,22 @@ describe("readFirstPaint", () => {
 describe("tails", () => {
   it("puts the channel loaded last first and keeps a few", () => {
     let tails: KeptTail[] = [];
-    for (const id of ["a", "b", "c", "d", "b"])
-      tails = withTail(tails, tail(id));
-    expect(tails.map((t) => t.channelId)).toEqual(["b", "d", "c"]);
+    // One more channel than the limit, then the second one again.
+    const ids = Array.from(
+      { length: FIRST_CHUNK_CHANNEL_LIMIT + 1 },
+      (_, index) => `c${index}`,
+    );
+    for (const id of [...ids, "c1"]) tails = withTail(tails, tail(id));
+    const newestFirst = [...ids].reverse().filter((id) => id !== "c1");
+    expect(tails.map((t) => t.channelId)).toEqual(
+      ["c1", ...newestFirst].slice(0, FIRST_CHUNK_CHANNEL_LIMIT),
+    );
     expect(tails).toHaveLength(FIRST_CHUNK_CHANNEL_LIMIT);
-    expect(withoutTail(tails, "d").map((t) => t.channelId)).toEqual(["b", "c"]);
+    // The oldest, c0, is the one that went.
+    expect(tails.map((t) => t.channelId)).not.toContain("c0");
+    expect(withoutTail(tails, "c2").map((t) => t.channelId)).not.toContain(
+      "c2",
+    );
   });
 });
 

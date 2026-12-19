@@ -94,6 +94,20 @@ type ConnectionState = 'ONLINE' | 'DEGRADED' | 'OFFLINE';
 > and counts only if the retry fails too. The return-to-foreground retry above
 > is the same mechanism. A real outage reaches DEGRADED 2s later than it used
 > to and OFFLINE on the same three strikes.
+>
+> **On mobile a counted failure is asked again in 5s, not on the next poll**
+> (2026-12-19, FRAPP-MOBILE-2C: an iPhone back from two minutes in the
+> background could reach no host at all, the API, Sentry and PostHog alike,
+> for about 75s, while the API answered everyone else in half a second). On
+> the 30s poll the monitor took that long to call it OFFLINE and up to 30s more
+> to see it end. While failing and in the foreground it re-probes every 5s
+> (`FAILING_RECHECK_MS`), so the three strikes land within about half a
+> minute and the network's return is seen within one recheck. On that return
+> (DEGRADED or OFFLINE back to ONLINE) every read a mounted screen is still
+> waiting on, or that failed with no answer, is sent again at once
+> (`resendStuckReads` in `apps/mobile/lib/connection/query-connectivity.ts`),
+> rather than each waiting out its 15s limit on a connection that will never
+> answer. A healthy app still polls every 30s.
 
 **Two inputs, not one.** A device link is not reachability, which is why `DEGRADED`
 exists at all: an API that is up, routable and failing leaves the member connected
