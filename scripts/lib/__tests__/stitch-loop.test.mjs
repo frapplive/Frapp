@@ -42,14 +42,14 @@ describe("suggestionRows", () => {
   ];
   const solutions = [
     { name: `${WS}/assessments/s2`, title: "second", insights: [`${WS}/insights/b`], solutionSetInfo: { recommendedRank: 2 } },
-    { name: `${WS}/assessments/s1`, title: "first", insights: [`${WS}/insights/b`], solutionSetInfo: { recommendedRank: 1 } },
+    { name: `${WS}/assessments/s1`, title: "first", insights: [`${WS}/insights/b`], solutionSetInfo: { recommendedRank: 1 }, taskCreated: true },
   ];
 
   it("lists open suggestions P1 first, with their loop and solutions by rank", () => {
     const rows = suggestionRows({ insights, solutions, loops });
     assert.deepEqual(rows.map((r) => r.id), ["b", "a"]);
     assert.equal(rows[0].loop, "Code health");
-    assert.deepEqual(rows[0].solutions.map((s) => s.id), ["s1", "s2"]);
+    assert.deepEqual(rows[0].solutions.map((s) => [s.id, s.started]), [["s1", true], ["s2", false]]);
     assert.deepEqual(rows[1].solutions, []);
   });
 
@@ -61,19 +61,23 @@ describe("suggestionRows", () => {
 });
 
 describe("startBody", () => {
-  it("builds what Start sends, with the brief as the description and the solution's suggestions and loops", () => {
+  it("builds what Start sends, with the brief as the description and the solution's suggestions and loops as bare ids", () => {
+    const want = { title: "Do it", description: "the brief", assessment: "s1", insights: ["i1"], goals: ["g1"] };
     assert.deepEqual(
-      startBody(WS, "s1", { title: "Do it", brief: "  the brief \n", approved: "https://claude.ai/x", insights: [`${WS}/insights/i1`], goals: [`${WS}/goals/g1`, `${WS}/goals/g1`] }),
-      { title: "Do it", description: "the brief", assessment: `${WS}/assessments/s1`, insights: [`${WS}/insights/i1`], goals: [`${WS}/goals/g1`] },
+      startBody("s1", { title: "Do it", brief: "  the brief \n", approved: "https://claude.ai/x", insights: [`${WS}/insights/i1`], goals: [`${WS}/goals/g1`, `${WS}/goals/g1`] }),
+      want,
     );
+    // Stitch refuses resource names in a task's body, so a full solution name is cut down too.
+    assert.deepEqual(startBody(`${WS}/assessments/s1`, { title: "Do it", brief: "the brief", approved: "https://claude.ai/x", insights: ["i1"], goals: ["g1"] }), want);
   });
 
   it("refuses without Paul's go, a title or a brief", () => {
-    assert.throws(() => startBody(WS, "s1", { title: "t", brief: "b" }), /Paul's go/);
-    assert.throws(() => startBody(WS, "s1", { title: "t", brief: "b", approved: true }), /Paul's go/);
-    assert.throws(() => startBody(WS, "s1", { title: "t", brief: "b", approved: "yes" }), /link/);
-    assert.throws(() => startBody(WS, "s1", { brief: "b", approved: "https://x" }), /--title/);
-    assert.throws(() => startBody(WS, "s1", { title: "t", brief: " ", approved: "https://x" }), /--brief/);
+    assert.throws(() => startBody("s1", { title: "t", brief: "b" }), /Paul's go/);
+    assert.throws(() => startBody("s1", { title: "t", brief: "b", approved: true }), /Paul's go/);
+    assert.throws(() => startBody("s1", { title: "t", brief: "b", approved: "yes" }), /link/);
+    assert.throws(() => startBody("s1", { brief: "b", approved: "https://x" }), /--title/);
+    assert.throws(() => startBody("s1", { title: "t", brief: " ", approved: "https://x" }), /--brief/);
+    assert.throws(() => startBody("workspaces/w1/assessments/", { title: "t", brief: "b", approved: "https://x" }), /solution id/);
   });
 });
 

@@ -112,7 +112,7 @@ export function suggestionRows({ insights, solutions, loops }, { loop, all = fal
       loop: (i.goals ?? []).map((g) => loopTitle.get(g) ?? idOf(g)).join(", "),
       solutions: (solutionsOf.get(i.name) ?? [])
         .sort((a, b) => (a.solutionSetInfo?.recommendedRank ?? 99) - (b.solutionSetInfo?.recommendedRank ?? 99))
-        .map((s) => ({ id: idOf(s.name), title: s.title ?? "", rank: s.solutionSetInfo?.recommendedRank ?? null })),
+        .map((s) => ({ id: idOf(s.name), title: s.title ?? "", rank: s.solutionSetInfo?.recommendedRank ?? null, started: s.taskCreated === true })),
       updated: i.updateTime ?? "",
     }))
     .sort((a, b) => a.priority.localeCompare(b.priority) || b.updated.localeCompare(a.updated));
@@ -123,15 +123,19 @@ export function suggestionRows({ insights, solutions, loops }, { loop, all = fal
  * task's description (the briefs Paul pasted into Stitch's Start box arrive the same way). Refuses
  * without a link to Paul's go, a title or a brief.
  */
-export function startBody(workspace, solutionId, { title, brief, approved, insights = [], goals = [] }) {
+export function startBody(solutionId, { title, brief, approved, insights = [], goals = [] }) {
   if (typeof approved !== "string" || !/^https:\/\/\S+$/.test(approved))
     throw new Error("Pass --approved with a link (https://…) to Paul's go on this suggestion: a task starts only on his word.");
   if (!title || title === true) throw new Error("Pass --title: a short title for the task.");
   if (!brief || !brief.trim()) throw new Error("Pass --brief: a file holding the corrected brief.");
-  const body = { title, description: brief.trim(), assessment: nameIn(workspace, "assessments", solutionId) };
+  if (!idOf(solutionId)) throw new Error("start needs a solution id.");
+  // Bare ids, never resource names: a task's `assessment`, `insights` and `goals` hold ids, and Stitch answers
+  // 400 "invalid argument" to `workspaces/<ws>/assessments/<id>` here, though Google's CLI 0.14.2 still builds
+  // that (seen on the first two real starts, 2026-12-19).
+  const body = { title, description: brief.trim(), assessment: idOf(solutionId) };
   // Tasks started from Stitch's own Start carry the suggestions and loops too (all 31 read on 2026-12-19).
-  if (insights.length) body.insights = insights;
-  if (goals.length) body.goals = [...new Set(goals)];
+  if (insights.length) body.insights = insights.map(idOf);
+  if (goals.length) body.goals = [...new Set(goals.map(idOf))];
   return body;
 }
 
@@ -246,7 +250,7 @@ async function main(argv) {
       if (options.json) return print(rows);
       return print(
         `${rows.length} suggestions\n` +
-          rows.map((r) => `${r.priority}  ${r.id}  ${r.title}\n    loop: ${oneLine(r.loop, 80)} · solutions: ${r.solutions.map((s) => s.id).join(", ") || "none yet"}`).join("\n"),
+          rows.map((r) => `${r.priority}  ${r.id}  ${r.title}\n    loop: ${oneLine(r.loop, 80)} · solutions: ${r.solutions.map((s) => `${s.id}${s.started ? " (started)" : ""}`).join(", ") || "none yet"}`).join("\n"),
       );
     }
     case "show": {
@@ -272,11 +276,13 @@ async function main(argv) {
     case "start": {
       if (!id) throw new Error("start needs a solution id.");
       const brief = typeof options.brief === "string" ? readFileSync(options.brief, "utf8") : "";
-      startBody(ws, id, { title: options.title, brief, approved: options.approved }); // refuse before any call
+      startBody(id, { title: options.title, brief, approved: options.approved }); // refuse before any call
       const solution = await call("GET", nameIn(ws, "assessments", id));
+      // A task can't be un-started, so a second one for the same solution (a retry, another thread) is refused.
+      if (solution.taskCreated) throw new Error(`Solution ${idOf(solution.name)} already has a task: see \`tasks\`. Starting it again is Paul's call, in Stitch.`);
       const insights = solution.insights ?? [];
       const goals = (await Promise.all(insights.map((name) => call("GET", name)))).flatMap((i) => i.goals ?? []);
-      const body = startBody(ws, id, { title: options.title, brief, approved: options.approved, insights, goals });
+      const body = startBody(solution.name, { title: options.title, brief, approved: options.approved, insights, goals });
       if (dry) return print({ dryRun: true, method: "POST", path: `${ws}/tasks`, body });
       const task = await call("POST", `${ws}/tasks`, body);
       return print({ started: idOf(task.name), state: task.state, title: task.title, approved: options.approved });
