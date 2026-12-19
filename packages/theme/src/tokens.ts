@@ -634,7 +634,7 @@ export const size = {
   /** A message's only photo, at its longest edge. */
   photoAlone: 320,
   /**
-   * Web: a photo viewer's whole-height zone at each side that steps to the
+   * A web photo viewer's whole-height zone at each side that steps to the
    * previous or next photo (#8280), as Google Photos' are: the photo sits
    * between the two.
    */
@@ -1315,7 +1315,7 @@ export const timing = {
   importLandingWindow: 7 * 24 * 60 * 60 * 1000,
   importLandingWait: 1000,
   /**
-   * Web: how long the pointer rests on a photo viewer before its bar, side
+   * How long the pointer rests on a web photo viewer before its bar, side
    * arrows and thumbnails fade, leaving the photo (#8280). Any movement or
    * key brings them back.
    */
@@ -1479,7 +1479,6 @@ export const tokens = {
   curve,
   timing,
   float,
-  zoom,
   scrollbar,
   house,
 } as const;
