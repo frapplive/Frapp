@@ -160,6 +160,7 @@ export function ProspectList({
             line: `${RUSH_LIST_WORDS.giveFailed(candidate.display_name)}. ${
               rushOwnerProblem(error) ?? errorCopy(error)
             }`,
+            track: "list: give failed",
           }),
       },
     );
@@ -177,6 +178,7 @@ export function ProspectList({
       ...(canMove
         ? rushMoveTargets(candidate, movable).map((stage): MenuEntry => ({
             label: `${RUSH_MOVE_WORDS.moveTo} ${stage.label}`,
+            track: "list: move to",
             icon: <S.goTo />,
             onSelect: () => onMove(candidate, [stage]),
           }))
@@ -189,6 +191,7 @@ export function ProspectList({
               onSelect: () => undefined,
               submenu: choices.map((choice): MenuEntry => ({
                 label: choice.label,
+                track: "list: choice label",
                 icon: <S.person />,
                 onSelect: () =>
                   give(candidate, choice.ownerId, choice.ownerName),

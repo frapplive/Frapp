@@ -180,6 +180,7 @@ function SignInGroup() {
         })}
       </Group>
       <MenuSheet
+        track="account-screen: unlinking label"
         open={unlinking !== null}
         onClose={() => setUnlinking(null)}
         title={unlinking?.label}

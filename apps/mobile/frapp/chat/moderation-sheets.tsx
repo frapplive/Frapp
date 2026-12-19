@@ -36,8 +36,17 @@ import { Sheet } from "../ui/sheet";
 import { toast, toastLine } from "../ui/toast";
 
 const TOASTS: ModerationToasts = {
-  say: (line) => toast({ line }),
-  sayFailed: (title, reason) => toast({ line: toastLine(title, reason) }),
+  say: (line) => toast({ line, track: "moderation-sheets: line" }),
+  sayFailed: (title, reason) =>
+    toast({
+      line: toastLine(title, reason),
+      track: "moderation-sheets: toast line",
+    }),
+};
+
+const BLOCK_TOASTS: ModerationToasts = {
+  say: (line) => toast({ line, track: "moderation-sheets: blocked line" }),
+  sayFailed: TOASTS.sayFailed,
 };
 
 /**
@@ -69,6 +78,7 @@ export function TimeOutSheet({
 
   return (
     <Sheet
+      track="moderation-sheets: title"
       open={form.open}
       onClose={form.close}
       title={form.title}
@@ -156,6 +166,7 @@ export function MuteSheet({
 
   return (
     <Sheet
+      track="moderation-sheets: title"
       open={form.open}
       onClose={form.close}
       title={form.title}
@@ -169,6 +180,7 @@ export function MuteSheet({
       options={
         form.canUnmute ? (
           <Button
+            track="moderation-sheets: unmute"
             variant="quiet"
             size="base"
             label={form.unmuteLabel}
@@ -245,11 +257,12 @@ export function BlockDialog({
     onNotAMember,
     settingsPlace: "in Settings",
     block,
-    toasts: TOASTS,
+    toasts: BLOCK_TOASTS,
   });
 
   return (
     <Dialog
+      track="moderation-sheets: block confirm title"
       open={form.open}
       title={form.title}
       line={form.line}
@@ -297,10 +310,15 @@ export function AskFirst({
   const ask = useAskFirst({
     ...write,
     onClose,
-    say: (title, why) => toast({ line: why ? toastLine(title, why) : title }),
+    say: (title, why) =>
+      toast({
+        line: why ? toastLine(title, why) : title,
+        track: "moderation-sheets: toast line",
+      }),
   });
   return (
     <Dialog
+      track="moderation-sheets: title"
       open={open}
       title={title}
       line={line}
@@ -314,6 +332,7 @@ export function AskFirst({
             onPress={ask.cancel}
           />
           <Button
+            track="moderation-sheets: commit"
             variant="main"
             size="base"
             label={commit}

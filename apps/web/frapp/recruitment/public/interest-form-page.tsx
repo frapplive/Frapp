@@ -298,6 +298,7 @@ function VerifyStep({
           {COPY.verify}
         </Button>
         <Button
+          track="interest-form-page: school resend wait line"
           type="button"
           pending={start.isPending}
           // The wait counts down in the button's own words (R15Recruit).
@@ -505,7 +506,11 @@ function DetailsStep({
       </p>
       <div className="fr:flex fr:flex-col fr:gap-2">
         <div className="fr:rounded-group fr:border fr:border-line fr:bg-raised fr:p-3">
-          <Checkbox checked={agree} onCheckedChange={setAgree}>
+          <Checkbox
+            track="interest-form-page: agree label"
+            checked={agree}
+            onCheckedChange={setAgree}
+          >
             {form.consent.agree_label}
           </Checkbox>
         </div>

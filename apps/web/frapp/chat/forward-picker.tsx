@@ -81,6 +81,7 @@ export function ForwardPicker({
   const picked = useRef(false);
   return (
     <Dialog
+      track="forward-picker: title"
       open={open}
       onOpenChange={(next) => (next ? undefined : onClose())}
       title={title}

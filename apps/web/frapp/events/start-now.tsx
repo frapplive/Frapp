@@ -41,6 +41,7 @@ export function StartNow({ page }: { page: Ready }) {
         {EVENT_PAGE_WORDS.startNow}
       </Button>
       <Dialog
+        track="start-now: question"
         open={open}
         onOpenChange={(next) => {
           if (!next && save.pending) return;

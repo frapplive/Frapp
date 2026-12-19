@@ -150,6 +150,7 @@ export function WaitingCard({
             </div>
             <div className="fr:relative fr:flex fr:shrink-0 fr:gap-1 fr:p-1.5">
               <IconButton
+                track="composer-card: edit label"
                 label={editLabel}
                 size="small"
                 aria-disabled={sending || undefined}
@@ -162,6 +163,7 @@ export function WaitingCard({
                 )}
               </IconButton>
               <IconButton
+                track="composer-card: remove"
                 label={COMPOSER_CARD_WORDS.remove(thing)}
                 size="small"
                 aria-disabled={sending || undefined}
@@ -203,7 +205,12 @@ function WarnRow({
         {warn.line}
       </p>
       {warn.action ? (
-        <Button size="small" disabled={disabled} onClick={warn.action.onPress}>
+        <Button
+          track="composer-card: action label"
+          size="small"
+          disabled={disabled}
+          onClick={warn.action.onPress}
+        >
           {warn.action.label}
         </Button>
       ) : null}

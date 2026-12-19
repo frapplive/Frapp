@@ -396,6 +396,7 @@ function useFileMenu(): {
   ];
   const dialog = (
     <Dialog
+      track="gallery-sections: Delete"
       open={deleting !== null}
       onOpenChange={(open) => {
         if (!open) setDeleting(null);

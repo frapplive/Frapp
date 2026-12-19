@@ -53,9 +53,11 @@ describe("ConsentStep", () => {
     render(<ConsentStep acknowledged={false} onChange={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Copy message" }));
     await waitFor(() =>
-      expect(toast).toHaveBeenCalledWith({
-        line: "Select the message and copy it manually.",
-      }),
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Select the message and copy it manually.",
+        }),
+      ),
     );
   });
 });

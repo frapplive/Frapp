@@ -46,7 +46,8 @@ export function joinLinkControls({
   refuseOffline: () => boolean;
   say: Say;
   mint: (token: string) => string;
-  copy: (text: string, done: string, failed: string) => void;
+  /** Each app's `copyText`: words, the done line, its recorded name, the failed line. */
+  copy: (text: string, done: string, target: string, failed: string) => void;
 }) {
   return {
     turn: (next: boolean) => {
@@ -73,7 +74,7 @@ export function joinLinkControls({
         say(WORDS.copyLinkFailed);
         return;
       }
-      copy(url, WORDS.linkCopied, WORDS.copyLinkFailed);
+      copy(url, WORDS.linkCopied, "Copy join link", WORDS.copyLinkFailed);
     },
   };
 }

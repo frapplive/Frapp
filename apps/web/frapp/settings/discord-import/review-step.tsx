@@ -334,6 +334,7 @@ function ShowMore<T>({
       {list(shown)}
       {items.length > limit ? (
         <LinkButton
+          track="review-step: name"
           size="meta"
           className="fr:self-start fr:px-1"
           onClick={() => setAll(!all)}

@@ -109,7 +109,16 @@ export function CodeCard({
             {WORDS.fullScreen}
           </Button>
           <div className="fr:flex fr:flex-wrap fr:justify-center fr:gap-2">
-            <Button onClick={() => copyText(url, WORDS.copied, WORDS.copyFailed)}>
+            <Button
+              onClick={() =>
+                copyText(
+                  url,
+                  WORDS.copied,
+                  "Copy sign-up link",
+                  WORDS.copyFailed,
+                )
+              }
+            >
               {WORDS.copyLink}
             </Button>
             <Button

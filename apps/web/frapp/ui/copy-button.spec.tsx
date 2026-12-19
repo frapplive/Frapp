@@ -50,8 +50,10 @@ describe("CopyButton", () => {
     await act(async () => {
       screen.getByRole("button", { name: "Copy email" }).click();
     });
-    expect(state.toast).toHaveBeenCalledWith({
-      line: "Select the email and copy it manually.",
-    });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Select the email and copy it manually.",
+      }),
+    );
   });
 });

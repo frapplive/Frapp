@@ -194,6 +194,7 @@ export function Picker<T extends string>({
   const current = options.find((option) => option.value === value) ?? null;
   return (
     <Popover
+      track="picker: name"
       open={open}
       onOpenChange={setOpen}
       align={align}

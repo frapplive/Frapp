@@ -25,6 +25,7 @@ export type RolesMenuItem =
   | {
       kind: "moveUp" | "moveDown" | "delete";
       label: string;
+      track?: string;
       onSelect: () => void;
       disabled: boolean;
       detail?: string;

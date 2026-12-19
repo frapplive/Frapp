@@ -12,6 +12,7 @@ import { color, opacity, size, space, text } from "../theme";
 import { useOwnInset } from "./edge";
 import { emojiText } from "./emoji";
 import { SECTION_HEADER_INK } from "./on-wash";
+import { pressTag } from "./press-name";
 import { useAccent } from "./provider";
 import { Symbol } from "./symbol";
 import { SMALL_SYMBOL_REACH, touchReach } from "./touch";
@@ -155,6 +156,8 @@ export function SectionHeader({
 
 type LinkButtonProps = {
   label: string;
+  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  track?: string;
   onPress: () => void;
   /** The type role of the line it sits in. */
   size?: "label" | "meta";
@@ -174,6 +177,7 @@ type LinkButtonProps = {
  */
 export function LinkButton({
   label,
+  track,
   onPress,
   size: role = "label",
   disabled = false,
@@ -185,6 +189,7 @@ export function LinkButton({
   const press = useGuardedBySwipe(onPress) ?? undefined;
   return (
     <Pressable
+      {...pressTag(track ?? label, disabled ? "greyed" : undefined)}
       accessibilityRole="link"
       accessibilityLabel={label}
       accessibilityHint={hint}

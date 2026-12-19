@@ -669,7 +669,9 @@ describe("the plus's Task on the phone", () => {
       title: "Book the venue",
       assignee_ids: ["u2", "u1"],
     });
-    expect(state.toasts).toEqual([{ line: TASK_FORM_LABELS.givenNoCard(2) }]);
+    expect(state.toasts).toEqual([
+      expect.objectContaining({ line: TASK_FORM_LABELS.givenNoCard(2) }),
+    ]);
   });
 
   it("waits offline: Reconnect first", async () => {

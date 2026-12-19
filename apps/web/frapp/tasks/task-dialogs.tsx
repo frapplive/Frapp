@@ -80,6 +80,7 @@ export function ReasonDialog({
 
   return (
     <Dialog
+      track="task-dialogs: title"
       open={open}
       onOpenChange={(next) => {
         if (!next && pending) return;
@@ -98,6 +99,7 @@ export function ReasonDialog({
             {CONTROL_WORDS.cancel}
           </Button>
           <Button
+            track="task-dialogs: commit"
             type="submit"
             form={formId}
             variant="main"
@@ -233,7 +235,10 @@ export function AskMoreTimeDialog({
     setProblem(null);
     try {
       const result = await request.mutateAsync({ id: task.id, body: ask.body });
-      toast({ line: extensionAskedLine(result, now) });
+      toast({
+        line: extensionAskedLine(result, now),
+        track: "task-dialogs: extension asked line",
+      });
       setReason("");
       onOpenChange(false);
     } catch (error) {
@@ -337,6 +342,7 @@ export function ConfirmDialog({
 }) {
   return (
     <Dialog
+      track="task-dialogs: title"
       open={open}
       onOpenChange={(next) => {
         if (!next && pending) return;
@@ -353,7 +359,12 @@ export function ConfirmDialog({
           >
             {CONTROL_WORDS.cancel}
           </Button>
-          <Button variant="danger" pending={pending} onClick={onConfirm}>
+          <Button
+            track="task-dialogs: commit"
+            variant="danger"
+            pending={pending}
+            onClick={onConfirm}
+          >
             {commit}
           </Button>
         </>

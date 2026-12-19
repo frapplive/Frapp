@@ -14,6 +14,7 @@ import { CONTROL_WORDS, menuOrder } from "@repo/validation";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
 import { IconButton } from "./icon-button";
+import { pressAttributes } from "./press-name";
 import { useFloatLayerClass, useLayerHost } from "./layer-host";
 import {
   FLOAT_ENTER_CLASS,
@@ -41,6 +42,11 @@ export type MenuEntry =
   | {
       /** What it does. Sentence case, no ellipsis. */
       label: string;
+      /**
+       * The name its presses are recorded under (#8313), when the label is
+       * built at runtime. Fixed wording needs none (`press-name.ts`).
+       */
+      track?: string;
       /** Its symbol. Required: a symbol on every row. */
       icon: ReactNode;
       onSelect: () => void;
@@ -70,9 +76,7 @@ export type MenuEntry =
  * A menu's entries, either already built or produced lazily when the menu
  * opens so closed rows don't allocate entries on every render.
  */
-export type MenuEntries =
-  | readonly MenuEntry[]
-  | (() => readonly MenuEntry[]);
+export type MenuEntries = readonly MenuEntry[] | (() => readonly MenuEntry[]);
 
 const MENU_CLASS = cn(
   FLOAT_SURFACE_CLASS,
@@ -181,6 +185,7 @@ function MenuRows({
     ) : entry.submenu ? (
       <Parts.Sub key={entryKey(entry, index)}>
         <Parts.SubTrigger
+          {...pressAttributes(entry.track ?? entry.label)}
           disabled={entry.disabled}
           className={cn(
             MENU_ITEM_CLASS,
@@ -207,6 +212,10 @@ function MenuRows({
     ) : (
       <Parts.Item
         key={entryKey(entry, index)}
+        {...pressAttributes(
+          entry.track ?? entry.label,
+          entry.disabled ? "greyed" : undefined,
+        )}
         disabled={entry.disabled}
         onSelect={entry.onSelect}
         {...choiceProps(entry.checked)}
@@ -372,6 +381,7 @@ export function MoreMenu({
         <IconButton
           label={label}
           word={symbol === "settings" ? label : CONTROL_WORDS.more}
+          track={symbol === "settings" ? "Settings menu" : "More"}
           size={size}
         >
           {symbol === "settings" ? (
@@ -386,7 +396,8 @@ export function MoreMenu({
 }
 
 /** A row in a list a control opened: a menu's, or a picker's option. */
-const PICKED_ROW = '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"]';
+const PICKED_ROW =
+  '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"]';
 
 /**
  * The "..." a header too narrow for its controls folds some of them into
@@ -452,6 +463,7 @@ export function MoreTray({
   };
   return (
     <Popover
+      track="menu: label"
       open={open}
       onOpenChange={openChange}
       align="end"
@@ -497,7 +509,12 @@ export function MoreButton({
   onPress: () => void;
 }) {
   return (
-    <IconButton label={label} aria-pressed={pressed} onClick={onPress}>
+    <IconButton
+      label={label}
+      track="More"
+      aria-pressed={pressed}
+      onClick={onPress}
+    >
       <S.more aria-hidden="true" />
     </IconButton>
   );

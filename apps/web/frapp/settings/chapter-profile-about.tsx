@@ -128,7 +128,7 @@ export function TypeView({ settings }: { settings: ChapterProfileSettings }) {
   const typeSwitch = useChapterTypeSwitch({
     settings,
     patch,
-    say: (line) => toast({ line }),
+    say: (line) => toast({ line, track: "chapter-profile-about: line" }),
     // Who is being asked about stays while the dialog fades out.
     keepWhileClosing: true,
   });
@@ -147,6 +147,7 @@ export function TypeView({ settings }: { settings: ChapterProfileSettings }) {
           />
         </div>
         <Dialog
+          track="chapter-profile-about: type confirm title"
           open={typeSwitch.open}
           onOpenChange={(open) => {
             if (!open) typeSwitch.close();

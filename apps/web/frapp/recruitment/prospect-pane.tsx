@@ -164,6 +164,7 @@ export function ProspectPane({
           bid.action ??
           (next ? (
             <Button
+              track="prospect-pane: move to"
               variant="main"
               unmet={hold.hold}
               glyph={<S.goTo aria-hidden="true" />}
@@ -683,6 +684,7 @@ function LogContactDialog({
 
   return (
     <Dialog
+      track="prospect-pane: log title"
       open
       onOpenChange={(open) => !open && onClose()}
       title={WORDS.logTitle(candidate.display_name)}

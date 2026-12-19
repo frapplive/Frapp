@@ -41,7 +41,12 @@ export function useMinutesMenuModel<E>({
   moves: MinutesMenuMoves;
   make: (
     key: MinutesMenuKey,
-    row: { label: string; danger: boolean; onSelect: () => void },
+    row: {
+      label: string;
+      track?: string;
+      danger: boolean;
+      onSelect: () => void;
+    },
   ) => E;
   /** After a delete lands, once its question has closed. */
   onDeleted?: () => void;
@@ -52,6 +57,7 @@ export function useMinutesMenuModel<E>({
   const entryFor = (key: MinutesMenuKey, meeting: MeetingMinutes): E =>
     make(key, {
       label: minutesMenuLabel(key, view),
+      track: `Minutes menu: ${key}`,
       danger: key === "delete",
       onSelect: () =>
         key === "details"

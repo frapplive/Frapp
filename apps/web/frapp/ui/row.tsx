@@ -1,4 +1,5 @@
 "use client";
+import { codeWordName } from "@repo/observability";
 
 import Link from "next/link";
 import {
@@ -11,6 +12,7 @@ import {
 } from "react";
 import { cn } from "./cn";
 import { ContextMenu, type MenuEntries } from "./menu";
+import { pressAttributes } from "./press-name";
 import { rovingTarget } from "./roving";
 import { S } from "./symbol";
 
@@ -198,6 +200,7 @@ export function Row({
   setting,
   member,
   label,
+  track,
   className,
 }: {
   lead?: ReactNode;
@@ -250,9 +253,16 @@ export function Row({
    * doesn't say what the press does: the phone's `Row` `label`.
    */
   label?: string;
+  /**
+   * The name its presses are recorded under (#8313). A row's words are a
+   * member's name, a title or a message, so they never are: a row is named
+   * by this, or by its Settings entry, or it is recorded unnamed.
+   */
+  track?: string;
   className?: string;
 }) {
   const targetClass = rowTargetClass(emphasis);
+  const recorded = pressAttributes(track ?? setting);
   return (
     <RowFrame
       menu={menu ? { entries: menu, label: menuLabel ?? "" } : undefined}
@@ -271,11 +281,17 @@ export function Row({
         href ? (
           // A client navigation, as the sidebar's rows are: the window, the
           // cache and a showing toast all stay.
-          <Link href={href} aria-label={label} className={targetClass}>
+          <Link
+            {...recorded}
+            href={href}
+            aria-label={label}
+            className={targetClass}
+          >
             {title}
           </Link>
         ) : onOpen ? (
           <button
+            {...recorded}
             type="button"
             onClick={onOpen}
             aria-label={label}
@@ -420,6 +436,9 @@ export function RadioRow({
       }
       target={
         <button
+          // Named by its value only where that is a word written in code:
+          // some groups hold record ids, and a title may be a member's words.
+          {...pressAttributes(codeWordName(value) ?? "Radio option")}
           type="button"
           role="radio"
           aria-checked={checked}

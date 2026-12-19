@@ -75,7 +75,13 @@ export function AccessWaitingPane({ onBack }: { onBack: () => void }) {
   return <AccessLoading title={ACCESS_WORDS.title} onBack={onBack} />;
 }
 
-function AccessLoading({ title, onBack }: { title: string; onBack: () => void }) {
+function AccessLoading({
+  title,
+  onBack,
+}: {
+  title: string;
+  onBack: () => void;
+}) {
   return (
     <AccessFrame title={title} onBack={onBack}>
       <Skeleton label={ACCESS_WORDS.loading}>
@@ -158,7 +164,7 @@ function FolderAccessForm({
     save,
     reread: () => folders.refetch(),
     onSaved: (line) => {
-      toast({ line });
+      toast({ line, track: "resource-access: line" });
       onBack();
     },
   });
@@ -177,7 +183,10 @@ function FolderAccessForm({
         </h3>
         <Group>
           {rows.map((row) => (
-            <div key={row.entry} className="fr:border-t fr:border-line fr:first:border-t-0">
+            <div
+              key={row.entry}
+              className="fr:border-t fr:border-line fr:first:border-t-0"
+            >
               <Row
                 title={row.name}
                 meta={row.fixed ?? undefined}
@@ -191,7 +200,9 @@ function FolderAccessForm({
                       label={row.name}
                       align="end"
                       value={shownLevel(row, state.everyoneElse)}
-                      options={accessLevelOptions(rowLevels(row, state.everyoneElse))}
+                      options={accessLevelOptions(
+                        rowLevels(row, state.everyoneElse),
+                      )}
                       onChange={(level) => form.setRow(row.entry, level)}
                     />
                   )
@@ -209,7 +220,12 @@ function FolderAccessForm({
       title={title}
       onBack={onBack}
       action={
-        <Button variant="main" size="small" pending={form.pending} onClick={form.submit}>
+        <Button
+          variant="main"
+          size="small"
+          pending={form.pending}
+          onClick={form.submit}
+        >
           {RESOURCES_WORDS.save}
         </Button>
       }
@@ -243,6 +259,7 @@ function FolderAccessForm({
             title={ACCESS_WORDS.coversInside(inside)}
             trailing={
               <Switch
+                track="resource-access: covers inside"
                 checked={covers}
                 onCheckedChange={form.setCovers}
                 label={ACCESS_WORDS.coversInside(inside)}
@@ -325,7 +342,7 @@ function FileAccessForm({
     locked,
     save: useSetDocumentAccess(),
     onSaved: (line) => {
-      toast({ line });
+      toast({ line, track: "resource-access: line" });
       onBack();
     },
   });
@@ -352,19 +369,34 @@ function FileAccessForm({
           {failure}
         </p>
       ) : null}
-      <RadioGroup value={mode} onChange={form.setMode} label={ACCESS_WORDS.fileTitle}>
-        <RadioRow value="folder" title={ACCESS_WORDS.sameAsFolder} meta={ACCESS_WORDS.sameAsFolderLine} />
+      <RadioGroup
+        value={mode}
+        onChange={form.setMode}
+        label={ACCESS_WORDS.fileTitle}
+      >
+        <RadioRow
+          value="folder"
+          title={ACCESS_WORDS.sameAsFolder}
+          meta={ACCESS_WORDS.sameAsFolderLine}
+        />
         {canLimit ? (
-          <RadioRow value="only" title={ACCESS_WORDS.onlyThese} meta={ACCESS_WORDS.onlyTheseLine} />
+          <RadioRow
+            value="only"
+            title={ACCESS_WORDS.onlyThese}
+            meta={ACCESS_WORDS.onlyTheseLine}
+          />
         ) : null}
       </RadioGroup>
       {!canLimit ? (
-        <p className="fr:m-0 fr:text-meta fr:text-text-muted">{ACCESS_WORDS.noOptions}</p>
+        <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+          {ACCESS_WORDS.noOptions}
+        </p>
       ) : mode === "only" ? (
         <Group className="fr:px-4 fr:py-3">
           <div className="fr:flex fr:flex-col fr:gap-3">
             {options.map((option) => (
               <Checkbox
+                track="resource-access: option name"
                 key={option.entry}
                 checked={form.isPicked(option.entry)}
                 disabled={form.isFixed(option.entry)}

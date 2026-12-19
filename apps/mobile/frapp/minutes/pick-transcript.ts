@@ -15,7 +15,7 @@ export async function pickTranscriptText(): Promise<string | null> {
   }));
   if (!picked) return null;
   if (!picked.ok) {
-    toast({ line: picked.problem });
+    toast({ line: picked.problem, track: "pick-transcript: picked problem" });
     return null;
   }
   return picked.text;

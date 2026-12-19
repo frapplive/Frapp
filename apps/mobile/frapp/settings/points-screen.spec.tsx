@@ -223,9 +223,11 @@ describe("the phone's Chapter › Points and hours", () => {
     await act(async () =>
       control("Ask for proof", "onValueChange").props.onValueChange(true),
     );
-    expect(toast).toHaveBeenCalledWith({
-      line: expect.stringContaining("Couldn't make proof required"),
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.stringContaining("Couldn't make proof required"),
+      }),
+    );
   });
 
   it("pushes a goal's own screen from its row", async () => {

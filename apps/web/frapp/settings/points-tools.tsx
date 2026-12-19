@@ -77,7 +77,7 @@ import { StudyZoneEditor } from "./zone-editor";
  */
 
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "points-tools: line" });
 }
 
 function Opens() {
@@ -179,6 +179,7 @@ export function PointsLedgerView() {
         {ledger.canAdjust ? (
           <Button
             {...settingMark("adjust-points")}
+            track="Adjust points"
             unmet={hold}
             onClick={() => setAdjusting(true)}
           >
@@ -255,6 +256,7 @@ export function PointsLedgerView() {
         </div>
       ) : null}
       <Dialog
+        track="points-tools: adjust"
         open={adjusting}
         onOpenChange={setAdjusting}
         title={POINTS_LEDGER_WORDS.adjust(words)}
@@ -735,6 +737,7 @@ export function StudyZonesView({ item }: { item?: string }) {
               trailing={
                 zones.canManage ? (
                   <Switch
+                    track="points-tools: zone name"
                     label={`${zone.name}: ${STUDY_ZONES_WORDS.on}`}
                     checked={zone.active}
                     disabled={Boolean(hold)}

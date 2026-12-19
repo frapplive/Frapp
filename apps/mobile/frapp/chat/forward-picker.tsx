@@ -70,6 +70,7 @@ export function ForwardPicker({
     // The sheet draws nothing while closed, so each opening starts with an
     // empty search.
     <Sheet
+      track="forward-picker: title"
       scrolls={false}
       edge="flush"
       open={open}

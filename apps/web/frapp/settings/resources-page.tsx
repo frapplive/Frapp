@@ -40,7 +40,7 @@ export function ResourcesPage({ view }: { view?: SettingsPageView }) {
 }
 
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "resources-page: line" });
 }
 
 function resourcesParts(

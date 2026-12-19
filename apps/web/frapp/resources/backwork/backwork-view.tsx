@@ -34,7 +34,10 @@ import {
   zipEntryNames,
 } from "@/lib/backwork-zip";
 import { toastLine } from "../../root/toast-bridge";
-import { ActiveFilterChips, FilterRowsBody } from "../../ui/active-filter-chips";
+import {
+  ActiveFilterChips,
+  FilterRowsBody,
+} from "../../ui/active-filter-chips";
 import { Face } from "../../ui/face";
 import { SearchField } from "../../ui/field";
 import type { MenuEntry } from "../../ui/menu";
@@ -223,13 +226,17 @@ function BackworkList({
   if (results.length === 0) {
     return (
       <EmptyLine
-        action={<LinkButton onClick={onClear}>{BACKWORK_WORDS.clearAll}</LinkButton>}
+        action={
+          <LinkButton onClick={onClear}>{BACKWORK_WORDS.clearAll}</LinkButton>
+        }
       >
         {BACKWORK_WORDS.noMatch}
       </EmptyLine>
     );
   }
-  const shownCount = all ? results.length : Math.min(results.length, BACKWORK_SHOWN);
+  const shownCount = all
+    ? results.length
+    : Math.min(results.length, BACKWORK_SHOWN);
   const count = results.length;
   return (
     <section className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1">
@@ -282,7 +289,10 @@ function BackworkList({
           <EmptyLine
             className="fr:border-t fr:border-line"
             action={
-              <LinkButton onClick={() => setAll(true)}>
+              <LinkButton
+                track="backwork-view: show more"
+                onClick={() => setAll(true)}
+              >
                 {BACKWORK_WORDS.showMore(count)}
               </LinkButton>
             }
@@ -312,7 +322,10 @@ function ZipButton({
 }) {
   if (zipping) {
     return (
-      <span className="fr:text-label fr:text-text-muted fr:tabular-nums" aria-live="polite">
+      <span
+        className="fr:text-label fr:text-text-muted fr:tabular-nums"
+        aria-live="polite"
+      >
         {BACKWORK_WORDS.zipping(zipping.done, zipping.total)}
       </span>
     );
@@ -325,7 +338,11 @@ function ZipButton({
     );
   }
   return (
-    <LinkButton onClick={onZip} className="fr:flex fr:items-center fr:gap-1">
+    <LinkButton
+      track="backwork-view: zip"
+      onClick={onZip}
+      className="fr:flex fr:items-center fr:gap-1"
+    >
       <S.archive aria-hidden="true" className="fr:size-icon-small" />
       {BACKWORK_WORDS.zip(count)}
     </LinkButton>
@@ -339,9 +356,10 @@ function ZipButton({
  */
 function useBackworkZip() {
   const fetchUrls = useFetchBackworkDownloadUrls();
-  const [zipping, setZipping] = useState<{ done: number; total: number } | null>(
-    null,
-  );
+  const [zipping, setZipping] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -358,7 +376,9 @@ function useBackworkZip() {
         })),
       );
       const signed = await fetchUrls(rows.map((row) => row.resource.id));
-      const urlById = new Map(signed.map((file) => [file.id, file.download_url]));
+      const urlById = new Map(
+        signed.map((file) => [file.id, file.download_url]),
+      );
       const result = await buildBackworkZip(
         rows.map((row, index) => ({
           name: names[index] ?? row.title,
@@ -369,9 +389,15 @@ function useBackworkZip() {
           onProgress: (done, total) => setZipping({ done, total }),
         },
       );
-      saveBlob(result.blob, `backwork-${new Date().toISOString().slice(0, 10)}.zip`);
+      saveBlob(
+        result.blob,
+        `backwork-${new Date().toISOString().slice(0, 10)}.zip`,
+      );
       if (result.missed > 0) {
-        toast({ line: BACKWORK_WORDS.zipPartial(result.added, rows.length) });
+        toast({
+          line: BACKWORK_WORDS.zipPartial(result.added, rows.length),
+          track: "backwork-view: zip partial",
+        });
       }
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -420,7 +446,9 @@ function useBackworkMenu(
     saving.current.add(id);
     saveBackworkFile(fetchResource, id)
       .catch((error: unknown) =>
-        toast({ line: toastLine(BACKWORK_WORDS.cantDownload, errorCopy(error)) }),
+        toast({
+          line: toastLine(BACKWORK_WORDS.cantDownload, errorCopy(error)),
+        }),
       )
       .finally(() => saving.current.delete(id));
   };
@@ -457,7 +485,11 @@ function useBackworkMenu(
         if (professor) {
           setDialog({
             kind: "merge",
-            target: { entity: "professor", id: professor.id, label: professor.name },
+            target: {
+              entity: "professor",
+              id: professor.id,
+              label: professor.name,
+            },
           });
         }
         return;
@@ -490,7 +522,9 @@ function useBackworkMenu(
   };
 
   const entries = (row: LibraryRow): MenuEntry[] => {
-    const rows = backworkMenu(row, viewer, { coursesReady: library.coursesReady });
+    const rows = backworkMenu(row, viewer, {
+      coursesReady: library.coursesReady,
+    });
     const list: MenuEntry[] = [];
     let group: number | null = null;
     for (const item of rows) {
@@ -498,6 +532,7 @@ function useBackworkMenu(
       group = item.group;
       list.push({
         label: item.label,
+        track: "backwork-view: item label",
         icon: ICONS[item.action],
         onSelect: () => act(row, item.action),
         danger: item.destructive,

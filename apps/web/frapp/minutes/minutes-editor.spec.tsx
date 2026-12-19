@@ -151,9 +151,19 @@ function readersDto(): MinutesReadersDto {
     readers_added: null,
     total: 35,
     groups: [
-      { entry: "role:actives", label: "Actives", count: 34, state: "on_folder" },
+      {
+        entry: "role:actives",
+        label: "Actives",
+        count: 34,
+        state: "on_folder",
+      },
       { entry: "tier:top", label: "President", count: 1, state: "always" },
-      { entry: "role:new", label: "New members", count: 9, state: "invited_off" },
+      {
+        entry: "role:new",
+        label: "New members",
+        count: 9,
+        state: "invited_off",
+      },
       { entry: "role:alumni", label: "Alumni", count: 0, state: "not_invited" },
     ],
   };
@@ -171,8 +181,16 @@ vi.mock("@repo/hooks/task-who-finder", async (importOriginal) => {
     viewerUserId: null,
     members: [
       { user_id: "u2", display_name: "Devin Okafor", role_ids: [] },
-      { user_id: "11111111-1111-4111-8111-111111111111", display_name: "Tess Vaughn", role_ids: [] },
-      { user_id: "22222222-2222-4222-8222-222222222222", display_name: "Sam Whitlock", role_ids: [] },
+      {
+        user_id: "11111111-1111-4111-8111-111111111111",
+        display_name: "Tess Vaughn",
+        role_ids: [],
+      },
+      {
+        user_id: "22222222-2222-4222-8222-222222222222",
+        display_name: "Sam Whitlock",
+        role_ids: [],
+      },
     ],
   });
   return {
@@ -615,7 +633,9 @@ describe("who can read them (#7891)", () => {
     expect(within(list()).getAllByRole("checkbox")).toHaveLength(1);
     await userEvent.click(within(list()).getByText("Actives"));
     await userEvent.click(within(list()).getByText("Alumni"));
-    expect(within(list()).getByText(MINUTES_READERS_COPY.notInvited)).toBeTruthy();
+    expect(
+      within(list()).getByText(MINUTES_READERS_COPY.notInvited),
+    ).toBeTruthy();
     expect(state.update).not.toHaveBeenCalled();
   });
 
@@ -629,23 +649,29 @@ describe("who can read them (#7891)", () => {
       within(list()).getByRole("checkbox", { name: /New members/ }),
     );
     await waitFor(() =>
-      expect(state.toast).toHaveBeenCalledWith({
-        line: MINUTES_READERS_COPY.cantSave,
-      }),
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: MINUTES_READERS_COPY.cantSave,
+        }),
+      ),
     );
   });
 
   it("says the API's words when it refuses a tick, and nothing once it lands", async () => {
-    readers.toggle = vi.fn(async () => "Only someone who manages Minutes can change this.");
+    readers.toggle = vi.fn(
+      async () => "Only someone who manages Minutes can change this.",
+    );
     render(<EventsPlace />);
     await userEvent.click(readersPill());
     await userEvent.click(
       within(list()).getByRole("checkbox", { name: /New members/ }),
     );
     await waitFor(() =>
-      expect(state.toast).toHaveBeenCalledWith({
-        line: "Only someone who manages Minutes can change this.",
-      }),
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Only someone who manages Minutes can change this.",
+        }),
+      ),
     );
     cleanup();
     state.toast.mockClear();

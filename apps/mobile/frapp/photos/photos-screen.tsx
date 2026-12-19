@@ -74,6 +74,7 @@ export function PhotosScreen() {
               PHOTOS_WRITE_FAILED.delete,
               errorCopy(error, undefined, { serverWritesForMembers: true }),
             ),
+            track: "photos-screen: photos failure",
           });
         }
       },

@@ -24,6 +24,7 @@ export function savePhotoAction(
   return {
     symbol: "download",
     label: `Save to ${CAMERA_ROLL_NAME}`,
+    track: "Save photo",
     busy: saver.stateFor(saveKey)?.status === "saving",
     onPress: () => void saver.save(saveKey, photos),
   };

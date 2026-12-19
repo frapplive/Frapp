@@ -2,6 +2,7 @@
 
 import * as RadixToast from "@radix-ui/react-toast";
 import { useEffect, useSyncExternalStore } from "react";
+import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { timing } from "@repo/theme/tokens";
 import {
   CONTROL_WORDS,
@@ -11,6 +12,7 @@ import {
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
 import { IconButton } from "./icon-button";
+import { pressAttributes } from "./press-name";
 import { S } from "./symbol";
 import { isTextEntry } from "./text-entry";
 
@@ -37,8 +39,14 @@ import { isTextEntry } from "./text-entry";
 export type ToastMessage = {
   /** What happened, in a few words. No full stop needed for one word. */
   line: string;
+  /**
+   * The name it is recorded under when it shows (#8313), when the line is
+   * built at runtime (a member's name, a reason). Fixed wording needs none:
+   * the line is the name (`press-name.ts`).
+   */
+  track?: string;
   /** The one action it offers, and what pressing it does. */
-  action?: { label: string; onAction: () => void };
+  action?: { label: string; track?: string; onAction: () => void };
   /**
    * Stays until its Dismiss is pressed, rather than leaving after five
    * seconds: for an outcome nobody could piece together later ("Couldn't
@@ -67,6 +75,10 @@ function publish(next: Shown | null) {
 
 /** Shows a toast from anywhere in the new tree. */
 export function toast(message: ToastMessage): void {
+  captureUiEvent("toast-shown", {
+    toast: message.track ?? message.line,
+    tone: message.action ? "action" : "plain",
+  });
   const id = nextId++;
   const action = message.action;
   if (action?.label === TOAST_UNDO_WORD) {
@@ -184,6 +196,7 @@ export function Toaster() {
           </RadixToast.Description>
           {shown.action ? (
             <RadixToast.Action
+              {...pressAttributes(shown.action.track ?? shown.action.label)}
               altText={toastSpokenLine(shown.line, shown.action.label)}
               onClick={shown.action.onAction}
               className={cn(

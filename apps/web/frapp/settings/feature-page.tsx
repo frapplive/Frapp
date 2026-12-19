@@ -77,6 +77,7 @@ export function FeaturePage({
       <section className="fr:flex fr:flex-col fr:gap-1">
         <div className="fr:mb-2">
           <LinkButton
+            track="feature-page: tab title"
             onClick={() => setView(null)}
             className="fr:inline-flex fr:items-center"
           >
@@ -97,6 +98,7 @@ export function FeaturePage({
   if (tabs.length === 1) return body(tab);
   return (
     <Tabs<SettingsTabId>
+      track="feature-page: tabs"
       label={FEATURE_PAGE_WORDS.tabs(page.title)}
       value={tab.id!}
       onChange={(next) => {
@@ -181,7 +183,11 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
  * A module's switch on a page that isn't a feature page (Reports and data,
  * #7900): the same section, reading the module itself.
  */
-export function ModuleSwitchSection({ settings }: { settings: ModuleSettings }) {
+export function ModuleSwitchSection({
+  settings,
+}: {
+  settings: ModuleSettings;
+}) {
   const switched = useFeatureModule(settings);
   return <SwitchSection settings={settings} module={switched} />;
 }
@@ -222,6 +228,7 @@ function SwitchSection({
               </span>
             ) : !module.canManage ? (
               <Switch
+                track="feature-page: settings label"
                 label={settings.label}
                 checked={module.on}
                 locked={FEATURE_PAGE_WORDS.cantSwitch}
@@ -233,6 +240,7 @@ function SwitchSection({
                   {module.on ? FEATURE_PAGE_WORDS.on : FEATURE_PAGE_WORDS.off}
                 </RowValue>
                 <Switch
+                  track="feature-page: settings label"
                   label={settings.label}
                   checked={module.on}
                   disabled={module.pending || isOffline}
@@ -245,6 +253,7 @@ function SwitchSection({
                             settings.label,
                             next,
                           ),
+                          track: "feature-page: switch failed",
                         });
                       }
                     })

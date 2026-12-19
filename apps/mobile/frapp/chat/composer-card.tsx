@@ -206,6 +206,7 @@ export function WaitingCard({
           <Text style={styles.warn}>{warn.line}</Text>
           {warn.action ? (
             <Button
+              track="composer-card: action label"
               size="base"
               label={warn.action.label}
               pending={sending}
@@ -216,6 +217,7 @@ export function WaitingCard({
       ) : null}
       <View style={styles.buttons}>
         <IconButton
+          track="composer-card: edit label"
           symbol={card.made ? "edit" : "opens"}
           size="base"
           label={editLabel}
@@ -224,6 +226,7 @@ export function WaitingCard({
           }}
         />
         <IconButton
+          track="composer-card: remove"
           symbol="close"
           size="base"
           label={COMPOSER_CARD_WORDS.remove(thing)}

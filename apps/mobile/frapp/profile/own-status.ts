@@ -17,7 +17,7 @@ export { OWN_STATUSES } from "@repo/hooks/own-status-controls";
 export function useOwnStatus() {
   return useOwnStatusControls(
     { useOwnStatusAt, useUpdateUserSettings, useUserSettings },
-    (line) => toast({ line }),
+    (line) => toast({ line, track: "own-status: line" }),
     "here",
   );
 }

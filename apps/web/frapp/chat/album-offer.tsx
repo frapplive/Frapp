@@ -154,6 +154,7 @@ function MakeAlbumForm({
           {CONTROL_WORDS.cancel}
         </Button>
         <Button
+          track="album-offer: press words"
           type="submit"
           variant="main"
           unmet={form.unmet}

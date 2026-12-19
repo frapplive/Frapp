@@ -216,9 +216,11 @@ describe("the phone's role Channels", () => {
       id: "c-exec",
       body: { who_can_see: ["tier:t-exec", "group:g-fall", "role:r-rec"] },
     });
-    expect(toast).toHaveBeenCalledWith({
-      line: "Recruitment Chair can see #exec",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Recruitment Chair can see #exec",
+      }),
+    );
   });
 
   it("removes the role, keeping the rest of the list", async () => {

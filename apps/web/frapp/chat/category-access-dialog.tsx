@@ -36,6 +36,7 @@ export function CategoryAccessDialog({
 }) {
   return (
     <Dialog
+      track="category-access-dialog: title for"
       open={category !== null}
       onOpenChange={(open) => (open ? undefined : onClose())}
       title={category ? WORDS.titleFor(category.name) : WORDS.title}

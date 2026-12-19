@@ -399,9 +399,11 @@ describe("Chapter profile", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Switch archetype" }),
     );
-    expect(toast).toHaveBeenCalledWith({
-      line: "Couldn't switch the organization type. Try again.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't switch the organization type. Try again.",
+      }),
+    );
   });
 
   it("saves each word on its own, Points term's two included", async () => {
@@ -419,9 +421,11 @@ describe("Chapter profile", () => {
     render(<ChapterProfilePage view="accent" />);
     await userEvent.click(screen.getByRole("button", { name: "Crimson" }));
     expect(state.update).toHaveBeenCalledWith({ accent_color: "#A6192E" });
-    expect(toast).toHaveBeenCalledWith({
-      line: "Couldn't save the accent color. Try again.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't save the accent color. Try again.",
+      }),
+    );
   });
 
   it("saves a background at once, and the holiday switch", async () => {

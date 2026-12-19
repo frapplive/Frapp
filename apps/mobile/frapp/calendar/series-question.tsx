@@ -52,6 +52,7 @@ export function SeriesQuestion({
   const [scope, setScope] = useState<EventEditScope>("instance");
   return (
     <Dialog
+      track="series-question: words title"
       open={open}
       title={words.title}
       line={line}
@@ -60,6 +61,7 @@ export function SeriesQuestion({
         <>
           <Button size="base" label={CONTROL_WORDS.cancel} onPress={onCancel} />
           <Button
+            track="series-question: commit label"
             variant={commit?.danger ? "danger" : "main"}
             size="base"
             label={commit?.label ?? EVENT_FORM_LABELS.save}

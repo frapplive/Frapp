@@ -116,9 +116,11 @@ describe("Chapter › Frapp Intelligence", () => {
     state.update.mockRejectedValue(new TypeError("Failed to fetch"));
     render(<ChapterIntelligencePage />);
     await userEvent.click(switchFor("More time on tasks"));
-    expect(toast).toHaveBeenCalledWith({
-      line: expect.stringMatching(/^Couldn't change the AI setting\. /),
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.stringMatching(/^Couldn't change the AI setting\. /),
+      }),
+    );
   });
 
   it("holds channel messages until Questions and requests is on", () => {

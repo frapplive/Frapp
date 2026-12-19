@@ -78,9 +78,7 @@ vi.mock("@repo/hooks/task-who-finder", async (importOriginal) => {
   const { buildWhoDirectory } = await import("@repo/hooks/task-who-picker");
   const directory = buildWhoDirectory({
     viewerUserId: null,
-    members: [
-      { user_id: "u1", display_name: "Sam Lee", role_ids: ["r1"] },
-    ],
+    members: [{ user_id: "u1", display_name: "Sam Lee", role_ids: ["r1"] }],
     roles: [{ id: "r1", name: "Philanthropy", display_order: 1 }],
   });
   return {
@@ -246,7 +244,9 @@ describe("a posting's screen on the phone", () => {
     expect(pressable(POSTING_PAGE_WORDS.edit)).toBe(false);
     expect(screenText(tree!)).not.toContain(POSTING_PAGE_WORDS.assign);
     await press(POSTING_PAGE_WORDS.claim);
-    expect(state.toast).toHaveBeenCalledWith({ line: TASK_VIEW_WORDS.claimed });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: TASK_VIEW_WORDS.claimed }),
+    );
     expect(state.replaced).toEqual(["/task?id=t-9"]);
   });
 
@@ -265,9 +265,11 @@ describe("a posting's screen on the phone", () => {
     state.page = ready({ canManage: true });
     await draw();
     await act(async () => state.sinks!.onAssigned(posting, "u1", "t-7"));
-    expect(state.toast).toHaveBeenCalledWith({
-      line: POSTING_PAGE_WORDS.assigned("Stock the pantry", "Sam Lee"),
-    });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: POSTING_PAGE_WORDS.assigned("Stock the pantry", "Sam Lee"),
+      }),
+    );
     expect(state.replaced).toEqual(["/task?id=t-7"]);
   });
 
@@ -319,8 +321,10 @@ describe("a posting's screen on the phone", () => {
     await pressRow(POSTING_PAGE_WORDS.assign);
     await press("Sam Lee");
     expect(state.assign).not.toHaveBeenCalled();
-    expect(state.toast).toHaveBeenCalledWith({
-      line: "Plan paused",
-    });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Plan paused",
+      }),
+    );
   });
 });

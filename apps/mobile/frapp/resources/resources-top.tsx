@@ -97,6 +97,7 @@ export function ResourcesTopView({
             action={
               top.changed.length > CHANGED_LATELY_SHOWN ? (
                 <LinkButton
+                  track="resources-top: show fewer"
                   label={
                     allChanged
                       ? RESOURCES_WORDS.showFewer

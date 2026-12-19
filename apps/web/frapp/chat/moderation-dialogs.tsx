@@ -36,8 +36,17 @@ import { Choice } from "../ui/segments";
 import { toast } from "../ui/toast";
 
 const TOASTS: ModerationToasts = {
-  say: (line) => toast({ line }),
-  sayFailed: (title, reason) => toast({ line: toastLine(title, reason) }),
+  say: (line) => toast({ line, track: "moderation-dialogs: line" }),
+  sayFailed: (title, reason) =>
+    toast({
+      line: toastLine(title, reason),
+      track: "moderation-dialogs: toast line",
+    }),
+};
+
+const BLOCK_TOASTS: ModerationToasts = {
+  say: (line) => toast({ line, track: "moderation-dialogs: blocked line" }),
+  sayFailed: TOASTS.sayFailed,
 };
 
 /**
@@ -70,6 +79,7 @@ export function TimeOutDialog({
 
   return (
     <Dialog
+      track="moderation-dialogs: title"
       open={form.open}
       onOpenChange={(open) => (open ? undefined : form.close())}
       title={form.title}
@@ -166,6 +176,7 @@ export function MuteDialog({
 
   return (
     <Dialog
+      track="moderation-dialogs: title"
       open={form.open}
       onOpenChange={(open) => (open ? undefined : form.close())}
       title={form.title}
@@ -174,6 +185,7 @@ export function MuteDialog({
         <>
           {form.canUnmute ? (
             <Button
+              track="moderation-dialogs: unmute"
               variant="quiet"
               pending={form.unmutePending}
               onClick={form.unmuteMember}
@@ -260,11 +272,12 @@ export function BlockDialog({
     onNotAMember,
     settingsPlace: "from your profile",
     block,
-    toasts: TOASTS,
+    toasts: BLOCK_TOASTS,
   });
 
   return (
     <Dialog
+      track="moderation-dialogs: block confirm title"
       open={form.open}
       onOpenChange={(open) => (open ? undefined : onClose())}
       title={form.title}
@@ -310,10 +323,14 @@ export function AskFirst({
     ...write,
     onClose,
     say: (title, why) =>
-      toast({ line: why ? toastLine(title, why) : title }),
+      toast({
+        line: why ? toastLine(title, why) : title,
+        track: "moderation-dialogs: toast line",
+      }),
   });
   return (
     <Dialog
+      track="moderation-dialogs: title"
       open={open}
       onOpenChange={(next) => (next ? undefined : ask.cancel())}
       title={title}
@@ -323,7 +340,12 @@ export function AskFirst({
           <Button variant="quiet" onClick={ask.cancel} disabled={ask.pending}>
             {CONTROL_WORDS.cancel}
           </Button>
-          <Button variant="main" pending={ask.pending} onClick={ask.confirm}>
+          <Button
+            track="moderation-dialogs: commit"
+            variant="main"
+            pending={ask.pending}
+            onClick={ask.confirm}
+          >
             {commit}
           </Button>
         </>

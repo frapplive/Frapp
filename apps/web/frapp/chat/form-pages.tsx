@@ -121,7 +121,7 @@ function FormFillPane({
   back?: { to: string; onBack: () => void };
 }) {
   const fill = useFormFill(messageId, payload, {
-    onSent: (line) => toast({ line }),
+    onSent: (line) => toast({ line, track: "form-pages: line" }),
     onDone: onClose,
   });
   // Answers changed and not sent: the X and the back arrow ask first, and
@@ -136,6 +136,7 @@ function FormFillPane({
   const leave = () => leaveBy(onClose);
   const commit = fill.closed ? null : (
     <Button
+      track="form-pages: send label"
       variant="main"
       size="small"
       unmet={fill.sendUnmet}
@@ -349,6 +350,7 @@ function QuestionField({
     case "yes_no":
       control = (
         <Choice<string>
+          track="form-pages: spoken title"
           label={spokenTitle}
           size="base"
           value={text || null}
@@ -392,6 +394,7 @@ function QuestionField({
             const checked = picked.includes(option.id);
             return (
               <Checkbox
+                track="form-pages: option label"
                 key={option.id}
                 checked={checked}
                 disabled={readOnly}

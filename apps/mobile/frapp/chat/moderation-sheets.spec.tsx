@@ -108,6 +108,7 @@ describe("TimeOutSheet", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(state.toast).toHaveBeenCalledWith({
       line: CHAT_TIMEOUT_COPY.done("Sam"),
+      track: "moderation-sheets: line",
     });
   });
 
@@ -155,6 +156,7 @@ describe("TimeOutSheet", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(state.toast).toHaveBeenCalledWith({
       line: CHAT_TIMEOUT_COPY.lifted("Sam"),
+      track: "moderation-sheets: line",
     });
   });
 

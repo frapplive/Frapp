@@ -152,6 +152,7 @@ export function RecruitmentPage() {
     onError: (candidate, error) =>
       toast({
         line: `${RUSH_MOVE_WORDS.failed(candidate.display_name)}. ${errorCopy(error)}`,
+        track: "recruitment-page: failed",
       }),
   });
   const today = localIsoDate(new Date());
@@ -388,6 +389,7 @@ export function RecruitmentPage() {
             data && closed > 0
               ? {
                   label: RUSH_BOARD_WORDS.closedCount(closed),
+                  track: "recruitment-page: closed count",
                   onSelect: showClosed,
                 }
               : undefined
@@ -469,7 +471,10 @@ export function RecruitmentPage() {
                     // Everyone is closed: the list holds the open ones.
                     <EmptyLine
                       action={
-                        <LinkButton onClick={showClosed}>
+                        <LinkButton
+                          track="recruitment-page: see closed"
+                          onClick={showClosed}
+                        >
                           {RUSH_BOARD_WORDS.seeClosed(closed)}
                         </LinkButton>
                       }

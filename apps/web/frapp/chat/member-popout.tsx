@@ -76,6 +76,7 @@ export function MemberPopout({
   if (!target) return null;
   return (
     <Popover
+      track="member-popout: name for"
       open
       onOpenChange={(open) => {
         if (!open) onClose();

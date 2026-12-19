@@ -11,8 +11,17 @@ import {
   type ResourceDocumentRow,
   type ResourcesData,
 } from "@repo/hooks";
-import { classifyFile, driveLink, isDriveCopy } from "@repo/hooks/document-library";
-import { CONTROL_WORDS, backLabel, closeLabel, moreLabel } from "@repo/validation";
+import {
+  classifyFile,
+  driveLink,
+  isDriveCopy,
+} from "@repo/hooks/document-library";
+import {
+  CONTROL_WORDS,
+  backLabel,
+  closeLabel,
+  moreLabel,
+} from "@repo/validation";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
@@ -69,7 +78,8 @@ export function ResourceFile({
   const place = index && doc ? resourcePlaceOf(index, doc) : null;
   const back = {
     to: place?.label ?? RESOURCES_WORDS.documents,
-    onBack: () => router.push(folderPath(place?.folder?.name ?? place?.key ?? null)),
+    onBack: () =>
+      router.push(folderPath(place?.folder?.name ?? place?.key ?? null)),
   };
   const close = page.closes ? () => router.push(CHAT_PATH) : undefined;
 
@@ -104,22 +114,35 @@ export function ResourceFile({
     // Keyed by the file, so opening another (Back, Find, a link) starts its
     // own viewer rather than keeping the last one's pages and zoom.
     body = (
-      <FilePreview key={doc.id} doc={doc} onDownload={() => menu.download(doc)} />
+      <FilePreview
+        key={doc.id}
+        doc={doc}
+        onDownload={() => menu.download(doc)}
+      />
     );
   }
 
   const title = doc?.title ?? page.title;
-  const entries = doc && index && !minutes ? menu.fileEntries(index, doc, { opened: true }) : [];
+  const entries =
+    doc && index && !minutes
+      ? menu.fileEntries(index, doc, { opened: true })
+      : [];
   const drive = doc ? driveLink(doc) : null;
 
   return (
     <Pane aria-label={title}>
       <header className="fr:flex fr:h-pane-header-compact fr:shrink-0 fr:items-center fr:gap-2.5 fr:border-b fr:border-line fr:pr-4 fr:pl-2">
-        <IconButton label={backLabel(back.to)} onClick={back.onBack}>
+        <IconButton
+          track="resource-file: back label"
+          label={backLabel(back.to)}
+          onClick={back.onBack}
+        >
           <S.back aria-hidden="true" />
         </IconButton>
         <div className="fr:flex fr:min-w-16 fr:flex-1 fr:items-center fr:gap-2">
-          <h1 className="fr:m-0 fr:min-w-0 fr:truncate fr:text-title">{title}</h1>
+          <h1 className="fr:m-0 fr:min-w-0 fr:truncate fr:text-title">
+            {title}
+          </h1>
           {doc && isDriveCopy(doc) ? <DriveMark /> : null}
           {doc && !minutes ? (
             <span className="fr:shrink-0 fr:text-meta fr:text-text-muted">
@@ -191,7 +214,10 @@ function FilePreview({
     return (
       <div className="fr:flex fr:flex-1 fr:flex-col fr:items-center fr:justify-center fr:gap-1.5 fr:px-pane-pad fr:pb-16 fr:text-center">
         {drive ? (
-          <S.drive aria-hidden="true" className="fr:mb-2 fr:size-icon-large fr:text-text-faint" />
+          <S.drive
+            aria-hidden="true"
+            className="fr:mb-2 fr:size-icon-large fr:text-text-faint"
+          />
         ) : null}
         <p className="fr:m-0 fr:text-body fr:font-medium fr:text-text">
           {RESOURCES_WORDS.cantPreview(previewLabel(doc))}
@@ -209,7 +235,9 @@ function FilePreview({
                   {RESOURCE_MENU_LABELS["open-in-drive"]}
                 </a>
               </Button>
-              <Button onClick={onDownload}>{RESOURCE_MENU_LABELS.download}</Button>
+              <Button onClick={onDownload}>
+                {RESOURCE_MENU_LABELS.download}
+              </Button>
             </>
           ) : (
             <Button variant="main" onClick={onDownload}>

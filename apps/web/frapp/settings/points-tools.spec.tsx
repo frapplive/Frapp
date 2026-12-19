@@ -350,7 +350,9 @@ describe("Points ledger", () => {
       category: "MANUAL",
       reason: "Hosted the rush event",
     });
-    expect(toast).toHaveBeenCalledWith({ line: "+10 points recorded." });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: "+10 points recorded." }),
+    );
   });
 
   it("holds an adjustment with no reason, and says a refusal", async () => {
@@ -420,9 +422,11 @@ describe("Waiting for review (#7897)", () => {
       id: "e3",
       body: { status: "APPROVED" },
     });
-    expect(toast).toHaveBeenCalledWith({
-      line: "Entry approved. Points are awarded at the chapter's rate.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Entry approved. Points are awarded at the chapter's rate.",
+      }),
+    );
   });
 
   it("keeps Reject in the row's ⋯, asks first, and sends an optional comment", async () => {
@@ -513,9 +517,11 @@ describe("Service history", () => {
     state.proof.mockResolvedValue({});
     render(<ServiceHistoryView />);
     await userEvent.click(screen.getByRole("button", { name: /View proof/ }));
-    expect(toast).toHaveBeenCalledWith({
-      line: "The proof didn't open. Try again in a moment.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "The proof didn't open. Try again in a moment.",
+      }),
+    );
   });
 
   it("says when nothing is reviewed, and when it fails", () => {
@@ -554,9 +560,11 @@ describe("Study zones", () => {
       id: "z1",
       body: { is_active: false },
     });
-    expect(toast).toHaveBeenCalledWith({
-      line: "Couldn't turn Main library off. Try again in a moment.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't turn Main library off. Try again in a moment.",
+      }),
+    );
     expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "true");
   });
 
@@ -580,9 +588,11 @@ describe("Study zones", () => {
       pause_grace_minutes: 5,
       circle: { lat: 42.7298, lng: -73.6826, radius_m: 75 },
     });
-    expect(toast).toHaveBeenCalledWith({
-      line: "Members can study at Folsom now.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Members can study at Folsom now.",
+      }),
+    );
     // Back on the list.
     expect(await screen.findByRole("switch")).toBeInTheDocument();
   });

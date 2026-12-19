@@ -14,6 +14,8 @@ import type { SymbolName } from "./symbol";
 /** A commit: the one main action of a screen, or of a sheet's foot. */
 export type MainAction = {
   label: string;
+  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  track?: string;
   onPress: (event: GestureResponderEvent) => void;
   symbol?: SymbolName;
   /** Why it can't be done yet; the button is greyed and a press says so. */

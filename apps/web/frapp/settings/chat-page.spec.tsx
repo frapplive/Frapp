@@ -22,10 +22,13 @@ vi.mock("../ui/toast", () => ({ toast }));
 vi.mock("@repo/chat-core/blocks", () => ({ refreshMaskedCopies }));
 // The Unblock ask reads these at their own paths (`@repo/hooks/ask-first`);
 // `use-frapp-client` is a .tsx module the package's `./*` export doesn't map.
-vi.mock("../../../../packages/hooks/src/use-frapp-client", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  useFrappClient: () => ({}),
-}));
+vi.mock(
+  "../../../../packages/hooks/src/use-frapp-client",
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    useFrappClient: () => ({}),
+  }),
+);
 vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat-safety")>()),
   useUnblockMember: () => ({ mutateAsync: state.unblock, isPending: false }),
@@ -63,6 +66,8 @@ vi.mock("@repo/hooks", async () => {
     useMemberDisplayNames: () => ({
       nameFor: (id: string) =>
         ({ u1: "Devin Okafor", u2: "Sam Whitlock" })[id] ?? null,
+      avatarFor: () => null,
+      avatarTintFor: () => null,
     }),
     useUnblockMember: () => ({
       mutateAsync: state.unblock,
@@ -150,9 +155,11 @@ describe("Chat", () => {
   it("says a failed save", () => {
     state.receipts = { ...state.receipts, failed: true };
     render(<ChatPage />);
-    expect(toast).toHaveBeenCalledWith({
-      line: "Couldn't change read receipts. Try again.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't change read receipts. Try again.",
+      }),
+    );
   });
 
   it("lists blocked members by name inside the window, and unblocks after asking", async () => {
@@ -161,8 +168,12 @@ describe("Chat", () => {
       screen.getByRole("button", { name: "Blocked members" }),
     );
     const names = screen.getAllByRole("listitem").map((row) => row.textContent);
-    expect(names[0]).toMatch(/^Devin Okafor/);
-    expect(names[1]).toMatch(/^Sam Whitlock/);
+    // Each row leads with the member's face, then their name.
+    expect(names[0]).toMatch(/^DODevin Okafor/);
+    expect(names[1]).toMatch(/^SWSam Whitlock/);
+    expect(
+      screen.getAllByRole("img").map((face) => face.getAttribute("aria-label")),
+    ).toEqual(expect.arrayContaining(["Devin Okafor", "Sam Whitlock"]));
     await userEvent.click(
       screen.getAllByRole("button", { name: "Unblock" })[0]!,
     );

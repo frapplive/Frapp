@@ -40,6 +40,7 @@ export function OfficeList({
             action={
               showAll ? (
                 <LinkButton
+                  track="office-list: show all"
                   size="meta"
                   label={WORDS.showAll(section.rows.length)}
                   onPress={showAll}

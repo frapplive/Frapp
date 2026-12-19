@@ -211,6 +211,7 @@ export function NoChapter() {
           )}
           {current ? (
             <Button
+              track="no-chapter: open"
               variant="quiet"
               className="fr:w-full fr:border-transparent fr:bg-transparent"
               onClick={() => router.replace(HOME_PATH)}
@@ -219,6 +220,7 @@ export function NoChapter() {
             </Button>
           ) : (
             <Button
+              track="no-chapter: "
               asChild
               variant="quiet"
               className="fr:w-full fr:border-transparent fr:bg-transparent"
@@ -229,6 +231,7 @@ export function NoChapter() {
           )}
           {current ? null : (
             <Button
+              track="no-chapter: "
               asChild
               variant="quiet"
               className="fr:w-full fr:border-transparent fr:bg-transparent"

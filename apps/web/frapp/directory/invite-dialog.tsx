@@ -127,6 +127,7 @@ export function InviteDialog({
               missed > 0
                 ? `${WORDS.sent(made)}. ${WORDS.someNotSent(missed)}`
                 : WORDS.sent(made),
+            track: "invite-dialog: sent",
           });
           close(false);
         },
@@ -138,6 +139,7 @@ export function InviteDialog({
 
   return (
     <Dialog
+      track="invite-dialog: invite to"
       open={open}
       onOpenChange={close}
       size="wide"
@@ -215,6 +217,7 @@ export function InviteDialog({
             align="end"
           />
           <Button
+            track="invite-dialog: send"
             variant="main"
             size="small"
             unmet={unmet}
@@ -246,7 +249,12 @@ export function InviteDialog({
                   toast({ line: WORDS.copyLinkFailed });
                   return;
                 }
-                copyText(url, WORDS.linkCopied, WORDS.copyLinkFailed);
+                copyText(
+                  url,
+                  WORDS.linkCopied,
+                  "Copy link",
+                  WORDS.copyLinkFailed,
+                );
               }}
             >
               {WORDS.copyLink}

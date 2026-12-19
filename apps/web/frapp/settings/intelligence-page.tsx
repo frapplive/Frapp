@@ -170,7 +170,10 @@ function DeleteHistoryRow() {
     setAsking(false);
     remove.mutate(undefined, {
       onSuccess: (count) =>
-        toast({ line: INTELLIGENCE_PAGE_WORDS.deleted(count) }),
+        toast({
+          line: INTELLIGENCE_PAGE_WORDS.deleted(count),
+          track: "intelligence-page: deleted",
+        }),
       onError: () => toast({ line: INTELLIGENCE_PAGE_WORDS.deleteFailed }),
     });
   };

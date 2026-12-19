@@ -30,7 +30,10 @@ import { RowValue } from "./notifications-page";
 export function useWhoCanHere() {
   const onError = useCallback(
     (holder: { name: string }) =>
-      toast({ line: permissionToggleFailed(holder) }),
+      toast({
+        line: permissionToggleFailed(holder),
+        track: "who-can: permission toggle failed",
+      }),
     [],
   );
   return useWhoCan(onError);
@@ -121,6 +124,7 @@ export function PermissionView({ row }: { row: WhoCanRow }) {
               title={tier.name}
               trailing={
                 <Switch
+                  track="who-can: tier name"
                   label={tier.name}
                   checked={held}
                   locked={view.canEdit ? reason : true}
@@ -169,6 +173,7 @@ export function PermissionView({ row }: { row: WhoCanRow }) {
                   trailing={
                     removable ? (
                       <IconButton
+                        track="who-can: take away"
                         label={WHO_CAN_WORDS.takeAway(role.name)}
                         disabled={pending}
                         onClick={() => view.takeAway(role)}

@@ -21,7 +21,11 @@ import {
   emojiLabel,
   emojiPickerSections,
 } from "@repo/chat-core/emoji";
-import { SKIN_TONES, withSkinTone, type SkinTone } from "@repo/chat-core/emoji-skin";
+import {
+  SKIN_TONES,
+  withSkinTone,
+  type SkinTone,
+} from "@repo/chat-core/emoji-skin";
 import { CHAT_PICKER_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { Emoji } from "../ui/emoji";
@@ -29,11 +33,7 @@ import { SearchField } from "../ui/field";
 import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
 import { S } from "../ui/symbol";
-import {
-  chooseSkinTone,
-  useFrequentEmoji,
-  useSkinTone,
-} from "./emoji-choices";
+import { chooseSkinTone, useFrequentEmoji, useSkinTone } from "./emoji-choices";
 
 /**
  * The emoji picker's panel (#6735, direction A): search with the skin tone
@@ -139,11 +139,7 @@ function lineOf(lines: readonly Line[], at: number): number {
   return low;
 }
 
-export function EmojiGrid({
-  onPick,
-}: {
-  onPick: (emoji: string) => void;
-}) {
+export function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
   const [search, setSearch] = useState("");
   const [active, setActive] = useState(0);
   const [navigating, setNavigating] = useState(false);
@@ -158,11 +154,9 @@ export function EmojiGrid({
     () => emojiPickerSections(search, { frequent, tone }),
     [search, frequent, tone],
   );
-  const { lines, counts } = useMemo(
-    () => layout(sections),
-    [sections],
-  );
-  const total = lines.length === 0 ? 0 : lines.at(-1)!.start + lines.at(-1)!.emojis.length;
+  const { lines, counts } = useMemo(() => layout(sections), [sections]);
+  const total =
+    lines.length === 0 ? 0 : lines.at(-1)!.start + lines.at(-1)!.emojis.length;
   const at = Math.min(active, Math.max(0, total - 1));
   const activeEmoji = total > 0 ? emojiAt(lines, at) : null;
   const optionId = (index: number) => `${id}-emoji-${index}`;
@@ -392,6 +386,7 @@ export function EmojiGrid({
       >
         {browsing.map((section, index) => (
           <IconButton
+            track="emoji-grid: section name"
             key={section.key}
             size="small"
             label={section.name}
@@ -399,7 +394,9 @@ export function EmojiGrid({
             aria-current={!search && index === topSection ? "true" : undefined}
             onClick={() => jump(index)}
           >
-            {SECTION_GLYPHS[section.name] ?? <S.otherEmoji aria-hidden="true" />}
+            {SECTION_GLYPHS[section.name] ?? (
+              <S.otherEmoji aria-hidden="true" />
+            )}
           </IconButton>
         ))}
       </div>

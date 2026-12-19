@@ -274,6 +274,7 @@ export function useMessageActions(input: MessageActionsInput): {
         starred ? GIF_FAVORITE_FAILED.add : GIF_FAVORITE_FAILED.remove,
         error.message,
       ),
+      track: "message-actions: toast line",
     }),
   ).mutate;
   const [actingId, setActingId] = useState<string | null>(null);
@@ -298,7 +299,11 @@ export function useMessageActions(input: MessageActionsInput): {
       setReminder(
         { messageId, remindAt: at },
         {
-          onSuccess: () => toast({ line: reminderSetDescription(at) }),
+          onSuccess: () =>
+            toast({
+              line: reminderSetDescription(at),
+              track: "message-actions: reminder set description",
+            }),
           onError: (error) => toast({ line: errorCopy(error) }),
         },
       ),
@@ -386,14 +391,18 @@ export function useMessageActions(input: MessageActionsInput): {
     });
     const id = acting.id;
     const failed = (title: string) => (error: unknown) =>
-      toast({ line: toastLine(title, errorCopy(error)) });
-    const copy = (text: string, done: string) => copyToClipboard(text, done);
+      toast({
+        line: toastLine(title, errorCopy(error)),
+        track: "message-actions: toast line",
+      });
+    const copy = (text: string, done: string, target: string) =>
+      copyToClipboard(text, done, target);
     const on: MessageSheetHandlers = {
       reply: startReply ? () => startReply(acting) : undefined,
       edit: startEdit ? () => startEdit(acting) : undefined,
       replyInThread: openThread ? () => openThread(acting) : undefined,
       copyText: copyText
-        ? () => copy(copyText, MESSAGE_MENU_WORDS.copied)
+        ? () => copy(copyText, MESSAGE_MENU_WORDS.copied, "Copy message")
         : undefined,
       savePhotos: () => void savePhotosOf(acting, actingPhotos),
       pin: () =>
@@ -413,6 +422,7 @@ export function useMessageActions(input: MessageActionsInput): {
         copy(
           messageLinkUrl(webAppOrigin(), { channelId, messageId: id }),
           MESSAGE_MENU_WORDS.linkCopied,
+          "Copy message link",
         ),
       report: () => setReportingId(id),
       delete: () => setDeleting(id),
@@ -506,6 +516,7 @@ export function useMessageActions(input: MessageActionsInput): {
               choice.kind === "remove"
                 ? MESSAGE_MENU_WORDS.removeFlag
                 : choice.label,
+            track: "message-actions: remove flag",
             icon: choice.kind === "remove" ? "close" : "flags",
             checked: choice.kind === "flag" ? choice.checked : undefined,
             onSelect: () => pick(flagPicked(current, choice)),
@@ -703,7 +714,7 @@ async function savePhotosNow(
   );
   if (outcome.kind === "blocked") offerPhotosSettings();
   const line = saveMessage(outcome);
-  if (line) toast({ line });
+  if (line) toast({ line, track: "message-actions: line" });
 }
 
 /** What a toast says when a row's write is refused, then the reason. */

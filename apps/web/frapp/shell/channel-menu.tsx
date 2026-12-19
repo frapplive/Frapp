@@ -140,7 +140,7 @@ export function useChannelRowMenus({
   const [naming, setNaming] = useState<MenuChannel | null>(null);
   const [accessOf, setAccessOf] = useState<ChapterCategoryRow | null>(null);
   const categoryActions = useCategoryActions(categories, (line) =>
-    toast({ line }),
+    toast({ line, track: "channel-menu: line" }),
   );
   const editing = useCategoryEditing(categoryActions.remove);
   const leave = useLeaveChannel().mutate;
@@ -164,6 +164,7 @@ export function useChannelRowMenus({
         copyText(
           `${window.location.origin}${chatAddress(channel.id)}`,
           MESSAGE_MENU_WORDS.linkCopied,
+          "Copy channel link",
         ),
       newChannel: (categoryId) => setCreatingIn(categoryId),
       delete: setDeleting,
@@ -180,6 +181,7 @@ export function useChannelRowMenus({
 
   const toEntry = (row: ChannelRowMenuRow, channelId?: string): MenuEntry => ({
     label: row.label,
+    track: "channel-menu: row label",
     // What Notifications does now, under its name: a menu is too narrow
     // for it beside, as the board draws it.
     detail: row.detail,

@@ -277,6 +277,7 @@ export function AddPhotosSheet({
               label: sending
                 ? PHOTOS_COPY.uploading
                 : addPickedPhotosLabel(count),
+              track: "add-photos-sheet: uploading",
               pending: sending,
               unmet:
                 writeBlockedReason ??

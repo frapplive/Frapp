@@ -2,6 +2,7 @@
 
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { useRef, type ReactNode } from "react";
+import { type SheetCloseHow, SheetRecord } from "@repo/hooks/sheet-record";
 import { cn } from "./cn";
 import { FloatsOverDialog, useLayerHost } from "./layer-host";
 
@@ -34,6 +35,7 @@ export function Dialog({
   size = "base",
   actions,
   onCloseAutoFocus,
+  track,
   className,
   children,
 }: {
@@ -52,6 +54,11 @@ export function Dialog({
    * a field (Forward's, to the composer), as a menu's does.
    */
   onCloseAutoFocus?: (event: Event) => void;
+  /**
+   * The name it is recorded under when it opens and closes (#8313), when
+   * its title or label is built at runtime. Fixed wording needs none.
+   */
+  track?: string;
   className?: string;
   /** The one control it asks for, when it asks for one. */
   children?: ReactNode;
@@ -60,12 +67,19 @@ export function Dialog({
   // Opened by state, not by a Radix trigger, so Radix has nothing to give
   // the focus back to: remember what had it, and return it on close.
   const opener = useRef<HTMLElement | null>(null);
+  const closeHowRef = useRef<SheetCloseHow>("app");
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal container={host}>
         <RadixDialog.Overlay className={SCRIM_CLASS} />
         <RadixDialog.Content
           aria-describedby={undefined}
+          onEscapeKeyDown={() => {
+            closeHowRef.current = "back";
+          }}
+          onPointerDownOutside={() => {
+            closeHowRef.current = "outside";
+          }}
           onOpenAutoFocus={() => {
             const active = document.activeElement;
             opener.current = active instanceof HTMLElement ? active : null;
@@ -82,6 +96,7 @@ export function Dialog({
             className,
           )}
         >
+          <SheetRecord name={track ?? title} closeHowRef={closeHowRef} />
           <FloatsOverDialog>
             <RadixDialog.Title className="fr:m-0 fr:text-heading">
               {title}

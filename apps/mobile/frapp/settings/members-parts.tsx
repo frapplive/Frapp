@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
 import { MEMBERS_PAGE_WORDS } from "@repo/hooks";
 import { useConnection } from "@/lib/connection/use-connection";
@@ -47,11 +46,6 @@ export function useRefuseOffline(): () => boolean {
   };
 }
 
-/** A screen's muted line under its group. */
-export function Footnote({ children }: { children: ReactNode }) {
-  return <Text style={styles.footnote}>{children}</Text>;
-}
-
 export const membersStyles = StyleSheet.create({
   groups: { gap: space[4] },
   section: { gap: space[1] },
@@ -59,10 +53,4 @@ export const membersStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   name: { ...text("body"), color: color.text },
-  footnote: {
-    ...text("meta"),
-    color: color.textMuted,
-    paddingHorizontal: space[1],
-    marginTop: space[1],
-  },
 });

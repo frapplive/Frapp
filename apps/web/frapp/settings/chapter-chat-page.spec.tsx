@@ -189,9 +189,11 @@ describe("Chapter › Chat", () => {
     render(<ChapterChatPage />);
     await userEvent.click(screen.getByRole("switch", { name: "Polls" }));
     expect(state.setModule).toHaveBeenCalledWith(false);
-    expect(toast).toHaveBeenCalledWith({
-      line: "Couldn't turn Polls off. Try again in a moment.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't turn Polls off. Try again in a moment.",
+      }),
+    );
   });
 
   it("shows the switch as a fact with a lock, its word why, for a role that can't turn it", () => {
@@ -411,7 +413,9 @@ describe("Chapter › Chat", () => {
         id: "r1",
         status: "reviewed",
       });
-      expect(toast).toHaveBeenCalledWith({ line: "Report marked reviewed." });
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({ line: "Report marked reviewed." }),
+      );
     });
 
     it("removes a message only after asking", async () => {
@@ -423,9 +427,11 @@ describe("Chapter › Chat", () => {
         screen.getByRole("button", { name: "Remove message" }),
       );
       expect(state.remove).toHaveBeenCalled();
-      expect(toast).toHaveBeenCalledWith({
-        line: "Message removed. The report is marked actioned.",
-      });
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Message removed. The report is marked actioned.",
+        }),
+      );
     });
 
     it("says an unknown outcome as one, never as a server's 500", async () => {
@@ -435,9 +441,11 @@ describe("Chapter › Chat", () => {
       await userEvent.click(
         screen.getByRole("button", { name: "Remove message" }),
       );
-      expect(toast).toHaveBeenCalledWith({
-        line: expect.stringMatching(/^Couldn't confirm the removal/),
-      });
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: expect.stringMatching(/^Couldn't confirm the removal/),
+        }),
+      );
     });
 
     it("offers Mark actioned, not Remove, once the message is gone", () => {

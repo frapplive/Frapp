@@ -356,7 +356,11 @@ function Decisions({ decisions }: { decisions: MinutesDecisionRow[] }) {
       </Group>
       {cuts ? (
         <View style={styles.more}>
-          <LinkButton label={moreLabel} onPress={toggleAll} />
+          <LinkButton
+            track="minutes-tabs: more label"
+            label={moreLabel}
+            onPress={toggleAll}
+          />
         </View>
       ) : null}
     </View>
@@ -465,6 +469,7 @@ function MinutesTasksTab({
   const filterButton = (
     <FilterButton form="worded" count={filter === "mine" ? 1 : 0}>
       <Choice<MinutesTasksFilter>
+        track="minutes-tabs: whose"
         label={copy.whose}
         options={options}
         value={filter}
@@ -478,6 +483,7 @@ function MinutesTasksTab({
         <View style={styles.filterLine}>
           <Text style={styles.filterWords}>{copy.mineOnly}</Text>
           <LinkButton
+            track="minutes-tabs: show all"
             size="meta"
             label={MINUTES_PAGE_COPY.showAll(tasks.total)}
             onPress={() => setFilter("all")}
@@ -752,7 +758,11 @@ function CutSection<T>({
       {rows.length > 0 ? <Group>{visible.map(render)}</Group> : null}
       {cuts ? (
         <View style={styles.more}>
-          <LinkButton label={moreLabel} onPress={toggleAll} />
+          <LinkButton
+            track="minutes-tabs: more label"
+            label={moreLabel}
+            onPress={toggleAll}
+          />
         </View>
       ) : null}
     </View>
@@ -842,6 +852,7 @@ function MakeableTaskRow({
     if (outcome.ok) setWho({ kind: "nobody" });
     toast({
       line: outcome.ok ? outcome.line : toastLine(outcome.line, outcome.detail),
+      track: "minutes-tabs: outcome line",
     });
   };
   return (
@@ -863,6 +874,7 @@ function MakeableTaskRow({
             onDismiss={() => setWho({ kind: "nobody" })}
           />
           <IconButton
+            track="minutes-tabs: make task of"
             symbol="task"
             size="base"
             label={copy.makeTaskOf(row.title)}
