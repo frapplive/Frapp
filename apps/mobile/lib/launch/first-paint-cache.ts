@@ -20,7 +20,7 @@ import {
   type KeptChatBackground,
 } from "@repo/hooks/kept-chat-backgrounds";
 import { sessionStorageAdapter } from "@/lib/supabase";
-import { CHANNEL_MESSAGES_GC_TIME } from "@/lib/chat/prefetch-channel";
+import { CHANNEL_MESSAGES_GC_TIME } from "@/lib/chat/channel-cache-life";
 import { holdBlockFloor } from "./kept-block-floor";
 
 /**

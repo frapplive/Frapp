@@ -90,7 +90,6 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { cancelUnloadedReads } from "@repo/hooks";
-import { queryClient } from "../query-client";
 import {
   connectionMonitor,
   type ConnectionMonitor,
@@ -156,21 +155,24 @@ export async function resendStuckReads(client: QueryClient): Promise<void> {
 export function bindQueryConnectivity(
   monitor: ConnectionMonitor = connectionMonitor,
   appState: MonitorDeps["appState"] = AppState,
-  client: QueryClient = queryClient,
+  // The product client, passed in rather than imported: `lib/query-client.ts`
+  // reads `@repo/hooks` at load, and every screen that reads the connection
+  // would load it too. Without one, nothing is re-sent on recovery.
+  client?: QueryClient,
 ): () => void {
   // DEGRADED is deliberately "online": requests are slow or intermittent, not
   // impossible, and telling TanStack the app is offline would pause every
   // retry exactly when a retry is what would recover it.
   const publish = () => onlineManager.setOnline(monitor.get() !== "OFFLINE");
   publish();
-  const untrackRequests = trackRequestStarts(client);
+  const untrackRequests = client ? trackRequestStarts(client) : () => {};
   let last = monitor.get();
   const unsubscribeOnline = monitor.subscribe((next) => {
     const recovered = last !== "ONLINE" && next === "ONLINE";
     last = next;
     // Before `publish`, so the stuck reads are picked while they still look
     // stuck: going online resumes a paused read, and the resend replaces it.
-    if (recovered) void resendStuckReads(client);
+    if (recovered && client) void resendStuckReads(client);
     publish();
   });
 

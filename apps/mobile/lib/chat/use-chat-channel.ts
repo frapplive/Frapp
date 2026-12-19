@@ -160,8 +160,8 @@ import { getSupabaseClient } from "@/lib/supabase";
 import {
   CHANNEL_MESSAGES_GC_TIME,
   CHANNEL_REREAD_AFTER_MS,
-  takeReadAhead,
-} from "./prefetch-channel";
+} from "./channel-cache-life";
+import { takeReadAhead } from "./prefetch-channel";
 import { bootChatAdapters, useChatRuntime } from "./use-chat-runtime";
 
 // A message cache some writer left out of order is drawn sorted and reported
