@@ -61,7 +61,7 @@ This is the one home of Frapp's UI principles. The first part says what good loo
 
 - A screen that follows a picked reference board inherits all of this already. A screen with no board is designed from these principles and the new components, never from the legacy screen it replaces.
 - When two principles pull against each other, pick, say which you picked and why in the PR.
-- New rulings from Paul get added here or to [`rulebook.md`](rulebook.md), dated, in the PR that acts on them: a principle here, a concrete ruling there.
+- New rulings from Paul get added here or to [`rulebook.md`](rulebook.md) in the PR that acts on them: a principle here, a concrete ruling there.
 
 ## The checks (P1 to P8)
 

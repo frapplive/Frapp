@@ -59,9 +59,10 @@ never reached the next. These files are where his rulings now live, and every UI
 without being told:
 
 1. **Before designing, read [`principles.md`](principles.md)** (what good UI means for Frapp, and the
-   P1 to P8 checks) **and [`rulebook.md`](rulebook.md) in full** (every ruling Paul has given, by
-   theme). Also load [`ui-cutover`](../ui-cutover/SKILL.md): the look comes from the picked reference
-   boards, new UI goes only in the new tree (`apps/*/frapp/`), and legacy UI gets bug fixes only. A
+   P1 to P8 checks) **and [`rulebook.md`](rulebook.md) in full** (Paul's rulings, by theme). The look
+   comes from the picked reference boards in `spec/ui/reference/` with their `MANIFEST.md`; new UI goes
+   only in the new tree (`apps/*/frapp/`), which never imports legacy
+   ([`spec/ui/cutover.md` § The fence](../../../spec/ui/cutover.md#the-fence)). A
    brief that contradicts a ruling is built only when Paul asked for it, or when Shawn, Winston or Evan
    is deliberately trying something new as `AGENTS.md` § ADR discipline allows; either way the PR names
    the ruling it changes and edits its line. A coordinator's brief that contradicts one by accident
@@ -73,7 +74,7 @@ without being told:
 4. **A rule a syntax tree can see becomes lint** in `packages/eslint-config/ui-rules.js`, with the
    remaining sites grandfathered by file in the app's eslint config (that list only shrinks).
 5. **When Paul gives a new UI ruling,** the PR that acts on it changes the spec that owns the detail and
-   adds its dated one-line entry to `rulebook.md`, so the next thread starts with it.
+   adds or edits its one-line entry in `rulebook.md`, so the next thread starts with it.
 
 ### Shared components, by job
 
@@ -98,9 +99,7 @@ flip, so never import, copy or cite them (the few root pieces still live are lis
 | A page's views, a short pick | `segments.tsx` `ViewSwitch`, `Choice`, `Tabs`                     | `segments.tsx` `ViewSwitch`, `Choice`, `Tabs`                    |
 | Filtering a list             | `FilterButton` + `active-filter-chips.tsx` `ActiveFilterChips`    | `FilterButton` + `active-filter-chips.tsx` `ActiveFilterChips`   |
 
-Where frontend code lives and the conventions that aren't obvious from reading it. For where
-the new look comes from, what the cutover's fence allows and how a cutover deletes what it replaces,
-see [`ui-cutover`](../ui-cutover/SKILL.md). For realtime subscriptions, connection
+Where frontend code lives and the conventions that aren't obvious from reading it. For realtime subscriptions, connection
 state, and topic teardown, see [`realtime-resilience`](../realtime-resilience/SKILL.md).
 
 ## Paired screens (web and phone)
@@ -258,9 +257,7 @@ pass. Otherwise build the change, name in the PR the comparable apps it borrows 
 before and after as [`AGENTS.md` § Operating mindset](../../../AGENTS.md#operating-mindset) says.
 The rules below hold for that before/after too.
 
-During the cutover ([`ui-cutover`](../ui-cutover/SKILL.md)), a screen a picked reference board draws
-needs no proposal: the board is its concept. Screens no board draws are gathered on one sheet per stage
-for Paul's one look before they are built (Paul, 2026-11-30).
+A screen a picked reference board draws needs no proposal: the board is its concept.
 
 Owner rule, 2026-11-08, after a proposal page drew its screens from memory: placeholder phones and
 an invented Profile left nothing to judge. A proposal is a mock, but a mock of the real app.

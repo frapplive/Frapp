@@ -63,9 +63,9 @@ Work lives in GitHub Issues on this repo, never in a scratch file. Issues are th
 
 Short form: [AGENTS.md § Tech debt protocol](../../AGENTS.md#tech-debt-protocol).
 
-Since 2026-12-01 the whole UI is being rebuilt in a new look in a fenced new tree and switched over in one move (the cutover, epic [#6440](https://github.com/frapplive/Frapp/issues/6440); [`ui-cutover`](../../.claude/skills/ui-cutover/SKILL.md)), so treat existing code as possibly dead until checked, not as precedent. Standard: [`spec/engineering.md` § Changing existing code](../../spec/engineering.md#changing-existing-code).
+Since 2026-12-01 the whole UI is being rebuilt in a new look in a fenced new tree and switched over in one move (the cutover, epic [#6440](https://github.com/frapplive/Frapp/issues/6440); [`spec/ui/cutover.md`](../../spec/ui/cutover.md)), so treat existing code as possibly dead until checked, not as precedent. Standard: [`spec/engineering.md` § Changing existing code](../../spec/engineering.md#changing-existing-code).
 
-- Legacy UI is frozen (Paul, 2026-11-30): from the cutover's Stage 1, legacy screens get bug fixes only. A new UI idea, polish or redesign goes into the new tree, never onto a legacy screen. The new tree never imports legacy UI ([`ui-cutover` § The fence](../../.claude/skills/ui-cutover/SKILL.md#the-fence)).
+- Legacy UI is frozen (Paul, 2026-11-30): from the cutover's Stage 1, legacy screens get bug fixes only. A new UI idea, polish or redesign goes into the new tree, never onto a legacy screen. The new tree never imports legacy UI ([`spec/ui/cutover.md` § The fence](../../spec/ui/cutover.md#the-fence)).
 
 - A copy of a helper, rule or constant on your change's surfaces (one your PR creates or extends, or finds while working there) is consolidated in that PR when it's small (one shared home and a few call sites, roughly under 100 changed lines), not filed: a filed 20-line fix costs a whole future session. File it instead when it's large, sits outside those surfaces, would edit a screen another open PR is changing heavily, or is an auth, RLS or billing rule, which is never a drive-by (Paul, 2026-11-16).
 
