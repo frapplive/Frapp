@@ -131,8 +131,8 @@ import { useChannelAskAccess } from "../ask/ask-in-channel";
  * once and wait inside the box over the words until sent, each with its
  * own remove, grey with a ring filling while still on their way
  * (`composer-uploads.tsx`, #8179); Send waits for them. A GIF goes as its own
- * message, a reply when one is staged. Where a GIF is all it can add (a
- * thread's reply), the plus opens the GIF picker itself.
+ * message, a reply when one is staged. Where a GIF is all it can add, the
+ * plus opens the GIF picker itself.
  *
  * Its Poll, Event and Task (#6450 step 3c) open their forms beside the
  * conversation (`create-pane.tsx`). What the plus offers, greys and why is
@@ -261,6 +261,7 @@ export function Composer({
   takesFocus = true,
   busy = false,
   uploadTo = null,
+  uploadThreadRootId = null,
   onSendGif,
   dropZone,
   create,
@@ -353,9 +354,14 @@ export function Composer({
   /**
    * The channel a photo or file goes up to: set, the plus offers Photo, and
    * a paste or drop of files adds them. Not in a new message, which has no
-   * channel yet, nor in a thread's reply, which carries none.
+   * channel yet.
    */
   uploadTo?: string | null;
+  /**
+   * The thread root id when uploading from a thread composer: isolates staged
+   * files from the parent channel and requests upload URLs with `for_thread`.
+   */
+  uploadThreadRootId?: string | null;
   /** Sends a picked GIF as its own message; set, the plus offers GIF. */
   onSendGif?: (gif: GifToSend) => void;
   /** Where a file can be dropped: the whole conversation. The composer if unset. */
@@ -405,7 +411,7 @@ export function Composer({
   // while the menu still holds the focus, its title couldn't take it.
   const opening = useRef<CreateKind | null>(null);
   const [dragging, setDragging] = useState(false);
-  const staged = useStagedFiles(uploadTo);
+  const staged = useStagedFiles(uploadTo, uploadThreadRootId);
   const gifs = useGifAvailability();
   const [held, setHeld] = useState<string | null>(null);
   // A Send later on its way: Send and the plus wait for its answer, so
@@ -1140,8 +1146,8 @@ export function Composer({
   ];
 
   let plus: ReactNode = null;
-  // Where a GIF is all the plus holds (a thread's reply), it opens the
-  // picker itself rather than a menu of one.
+  // Where a GIF is all the plus holds, it opens the picker itself rather
+  // than a menu of one.
   if (model.plus === "menu") {
     plus = (
       <Menu

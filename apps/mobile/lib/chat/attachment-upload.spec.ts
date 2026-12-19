@@ -1249,3 +1249,49 @@ describe("counting uploads in flight", () => {
     expect(blocked.status).toBe("refused");
   });
 });
+
+describe("uploadChatPhoto for_thread flag", () => {
+  it("passes for_thread: true when uploading for a thread reply and omits it otherwise", async () => {
+    grantedLibrary();
+    picked({
+      uri: "file:///reply.jpg",
+      fileName: "reply.jpg",
+      mimeType: "image/jpeg",
+      fileSize: 1024,
+      width: 100,
+      height: 100,
+    });
+    const pick = await pickChatPhotos();
+    expect(pick.status).toBe("picked");
+    if (pick.status !== "picked") return;
+    const requestUploadUrl = vi.fn().mockResolvedValue(TICKET);
+
+    const threadResult = await uploadChatPhoto(
+      "ch-ann",
+      pick.photos[0]!,
+      requestUploadUrl,
+      undefined,
+      { forThread: true },
+    );
+    expect(threadResult.status).toBe("attached");
+    expect(requestUploadUrl).toHaveBeenLastCalledWith({
+      id: "ch-ann",
+      body: expect.objectContaining({
+        filename: "reply.jpg",
+        for_thread: true,
+      }),
+    });
+
+    const channelResult = await uploadChatPhoto(
+      "ch-ann",
+      pick.photos[0]!,
+      requestUploadUrl,
+    );
+    expect(channelResult.status).toBe("attached");
+    const lastBody = requestUploadUrl.mock.calls.at(-1)?.[0]?.body as Record<
+      string,
+      unknown
+    >;
+    expect(lastBody.for_thread).toBeUndefined();
+  });
+});
