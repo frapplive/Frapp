@@ -336,7 +336,7 @@ const styles = StyleSheet.create({
   // (#8315), the fill a picker's pill, search and a field wear too.
   quiet: { backgroundColor: color.fillControl },
   quietPressed: { backgroundColor: color.fillControlPressed },
-  plain: { backgroundColor: "transparent" },
+  plain: { backgroundColor: color.clear },
   filledHeld: { backgroundColor: color.mainButtonOff },
   label: { ...text("body", "bold") },
   labelSmall: { ...text("label", "bold") },

@@ -634,8 +634,8 @@ export function BidFlow({ token }: { token: string | null }) {
             <HoldToAccept onAccept={() => void accept()} pending={busy} />
             {acceptError ? line(acceptError, "alert") : null}
             <Button
-              variant="quiet"
-              className="fr:w-full fr:border-transparent fr:bg-transparent"
+              variant="plain"
+              className="fr:w-full"
               disabled={busy}
               onClick={() => {
                 setDeclineError(null);

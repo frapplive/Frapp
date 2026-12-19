@@ -133,9 +133,7 @@ export function minutesTabPanels({
           onMakeTask={onMakeTask}
         />
       ),
-    people: people ? (
-      <MinutesPeopleTab people={people} />
-    ) : null,
+    people: people ? <MinutesPeopleTab people={people} /> : null,
   } satisfies Record<MinutesTab, ReactNode>;
   return {
     tabs: minutesTabsShown(minutes.tabs, people),
@@ -246,7 +244,10 @@ function ComingUpRow({
       href={row.eventId ? eventWebHref(row.eventId) : undefined}
       trailing={
         row.eventId ? (
-          <S.open aria-hidden="true" className="fr:size-icon fr:text-text-faint" />
+          <S.open
+            aria-hidden="true"
+            className="fr:size-icon fr:text-text-faint"
+          />
         ) : canAdd ? (
           <LinkButton
             onClick={() => {
@@ -295,7 +296,11 @@ function MinutesNotes({
       {notes.parts.length > 0 ? (
         <Group>
           {notes.parts.map((row) => (
-            <PartRow key={row.part} row={row} onOpen={() => onOpenPart(row.part)} />
+            <PartRow
+              key={row.part}
+              row={row}
+              onOpen={() => onOpenPart(row.part)}
+            />
           ))}
         </Group>
       ) : null}
@@ -315,7 +320,10 @@ function PartRow({ row, onOpen }: { row: MinutesPartRow; onOpen: () => void }) {
               {row.count}
             </span>
           ) : null}
-          <S.open aria-hidden="true" className="fr:size-icon fr:text-text-faint" />
+          <S.open
+            aria-hidden="true"
+            className="fr:size-icon fr:text-text-faint"
+          />
         </>
       }
     />
@@ -383,7 +391,10 @@ function DecisionRow({
         ) : null}
       </span>
       {opens ? (
-        <Chevron aria-hidden="true" className="fr:size-icon fr:shrink-0 fr:text-text-faint" />
+        <Chevron
+          aria-hidden="true"
+          className="fr:size-icon fr:shrink-0 fr:text-text-faint"
+        />
       ) : null}
     </>
   );
@@ -519,8 +530,7 @@ function DraftTasksTab({ minutes }: { minutes: DraftMinutes }) {
   const change = (
     index: number,
     next: (item: MeetingActionItem) => MeetingActionItem | null,
-  ) =>
-    editor.edit({ action_items: withDraftActionItem(items, index, next) });
+  ) => editor.edit({ action_items: withDraftActionItem(items, index, next) });
   const render = (row: MinutesDraftTaskRow) => (
     <DraftTaskRow
       key={row.index}
@@ -574,7 +584,9 @@ function DraftTaskRow({
   onChange,
 }: {
   row: MinutesDraftTaskRow;
-  onChange: (next: (item: MeetingActionItem) => MeetingActionItem | null) => void;
+  onChange: (
+    next: (item: MeetingActionItem) => MeetingActionItem | null,
+  ) => void;
 }) {
   const copy = MINUTES_DRAFT_COPY;
   const entries: MenuEntry[] = [
@@ -605,13 +617,16 @@ function DraftTaskRow({
             onChange={(who) => onChange((item) => withActionItemWho(item, who))}
           />
           <DateField
-            size="chip"
             label={copy.due(row.title)}
             placeholder={copy.addDate}
             value={row.due}
             onChange={(due_date) => onChange((item) => ({ ...item, due_date }))}
           />
-          <MoreMenu size="small" label={moreLabel(row.title)} entries={entries} />
+          <MoreMenu
+            size="small"
+            label={moreLabel(row.title)}
+            entries={entries}
+          />
         </span>
       }
     />
@@ -628,7 +643,9 @@ function DraftTellRow({
   onChange,
 }: {
   row: MinutesDraftTellRow;
-  onChange: (next: (item: MeetingActionItem) => MeetingActionItem | null) => void;
+  onChange: (
+    next: (item: MeetingActionItem) => MeetingActionItem | null,
+  ) => void;
 }) {
   const copy = MINUTES_DRAFT_COPY;
   const [editing, setEditing] = useState<string | null>(null);

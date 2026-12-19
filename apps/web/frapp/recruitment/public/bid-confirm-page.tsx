@@ -260,8 +260,8 @@ function BidCard({
         </Button>
         <Button
           type="button"
-          variant="quiet"
-          className="fr:w-full fr:border-transparent fr:bg-transparent"
+          variant="plain"
+          className="fr:w-full"
           pending={disown.isPending}
           disabled={pending}
           onClick={() => disown.mutate(token)}

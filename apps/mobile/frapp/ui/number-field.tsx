@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.field,
     // The one control fill, no outline at rest (#8315).
     borderWidth: 1,
-    borderColor: "transparent",
+    borderColor: color.clear,
     backgroundColor: color.fillControl,
     textAlign: "right",
     fontVariant: ["tabular-nums"],

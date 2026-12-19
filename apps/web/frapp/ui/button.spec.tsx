@@ -284,7 +284,8 @@ describe("a quiet button held back", () => {
       </Button>,
     );
     const button = screen.getByRole("button", { name: "Resend" });
-    expect(button).toHaveClass("fr:text-text-faint", "fr:border-line-strong");
+    // It keeps the quiet fill (#8315): its faint words set it apart.
+    expect(button).toHaveClass("fr:text-text-faint", "fr:bg-fill-control");
     expect(button).not.toHaveClass("fr:text-text-off");
   });
 });

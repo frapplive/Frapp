@@ -735,6 +735,38 @@ test("mobile new tree: controls side by side share one height (#8315)", async ()
   );
 });
 
+test("web new tree: controls side by side in a row share one height (#8315)", async () => {
+  const SHARE = "Controls side by side share one height";
+  const file = "frapp/directory/x.tsx";
+  for (const code of [
+    // A Button is base (36) and a Picker small (32) with none written.
+    'export const A = () => <div className="fr:flex fr:gap-2"><Button>a</Button><Picker label="b" /></div>;',
+    'export const A = () => <span className={cn("fr:inline-flex fr:gap-2", x)}><TextField size="base" /><IconButton size="small" label="c" /></span>;',
+  ]) {
+    assert.ok(has(await sizeHits("web", file, code), SHARE), code);
+  }
+  await expectNone(
+    "web",
+    file,
+    [
+      'export const A = () => <div className="fr:flex fr:gap-2"><Button size="small">a</Button><Picker label="b" /></div>;',
+      'export const A = () => <div className="fr:flex fr:gap-2"><Button>a</Button><Picker size="base" label="b" /></div>;',
+      // A column, a component whose layout isn't in view, a fragment.
+      'export const A = () => <div className="fr:flex fr:flex-col fr:gap-2"><Button>a</Button><Picker label="b" /></div>;',
+      'export const A = () => <Frame><Button>a</Button><Picker label="b" /></Frame>;',
+      'export const A = () => <><Button>a</Button><Picker label="b" /></>;',
+    ],
+    sizeHits,
+  );
+  // The gallery lays the sizes side by side on purpose.
+  await expectNone(
+    "web",
+    "frapp/gallery/x.tsx",
+    ['export const A = () => <div className="fr:flex"><Button>a</Button><Picker label="b" /></div>;'],
+    sizeHits,
+  );
+});
+
 test("new tree: a file held back for #6911 is excused from its one rule only", async () => {
   // Each excused file keeps every other new-tree rule, the token rules first.
   const RAW = 'export const s = { color: "#0b0a0d" };';

@@ -111,11 +111,7 @@ export function OpenScreen({
           <Button variant="main" className="fr:w-full" onClick={onBringThemIn}>
             {FOUND_WORDS.bringThemIn}
           </Button>
-          <Button
-            variant="quiet"
-            className="fr:w-full fr:border-transparent fr:bg-transparent"
-            onClick={onLater}
-          >
+          <Button variant="plain" className="fr:w-full" onClick={onLater}>
             {FOUND_WORDS.later}
           </Button>
         </>
@@ -198,11 +194,7 @@ export function MovingScreen({
           <Button variant="main" className="fr:w-full" onClick={onOpenChapter}>
             {FOUND_WORDS.openChapter(chapterName)}
           </Button>
-          <Button
-            variant="quiet"
-            className="fr:w-full fr:border-transparent fr:bg-transparent"
-            onClick={onShareAgain}
-          >
+          <Button variant="plain" className="fr:w-full" onClick={onShareAgain}>
             {FOUND_WORDS.shareAgain}
           </Button>
         </>

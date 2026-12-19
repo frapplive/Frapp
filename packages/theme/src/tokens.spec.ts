@@ -389,6 +389,29 @@ describe("contrast: a field's edge clears 3:1 where it sits", () => {
   );
 });
 
+describe("contrast: a control's words clear 4.5:1 on its fill (#8315)", () => {
+  // A quiet button, a pill, a search box: muted words on the fill, under the
+  // pointer and pressed too. Faint words (a held button's, a placeholder)
+  // sit only on the resting fill: a held button takes no press.
+  it.each([
+    ["ground", color.ground],
+    ["pane", color.pane],
+    ["raised", color.raised],
+    ["float", color.float],
+  ] as const)("on %s", (_name, surface) => {
+    for (const fill of [
+      color.fillControl,
+      color.fillControlHover,
+      color.fillControlPressed,
+    ]) {
+      const filled = hex(over(fill, surface));
+      expect(ratio(color.textMuted, filled)).toBeGreaterThanOrEqual(AA_NORMAL);
+    }
+    const resting = hex(over(color.fillControl, surface));
+    expect(ratio(color.textFaint, resting)).toBeGreaterThanOrEqual(AA_NORMAL);
+  });
+});
+
 describe("contrast: a quiet control's edge clears 3:1 where it sits", () => {
   // A quiet button is transparent, so its outline lands straight on the
   // surface under it (#6912).

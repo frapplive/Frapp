@@ -339,7 +339,7 @@ const styles = StyleSheet.create({
     // no outline at rest (#8315): focus and an error draw the edge.
     borderRadius: radius.field,
     borderWidth: 1,
-    borderColor: "transparent",
+    borderColor: color.clear,
     backgroundColor: color.fillControl,
     ...text("body"),
     color: color.text,
@@ -365,7 +365,7 @@ const styles = StyleSheet.create({
     paddingRight: space[2],
     borderRadius: radius.field,
     borderWidth: 1,
-    borderColor: "transparent",
+    borderColor: color.clear,
     backgroundColor: color.fillControl,
   },
   searchOnWash: { backgroundColor: SEARCH_FLOOR_ON_WASH, overflow: "hidden" },

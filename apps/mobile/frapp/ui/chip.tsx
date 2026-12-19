@@ -82,7 +82,7 @@ export function Chip({
     : [
         control ? [styles.control, styles.toggle] : styles.state,
         shown === "on" && {
-          borderColor: control ? "transparent" : accent.border,
+          borderColor: control ? color.clear : accent.border,
           backgroundColor: accent.subtleBg,
         },
         shown === "ok" && styles.ok,
@@ -191,7 +191,7 @@ const styles = StyleSheet.create({
   // control fill, its edge kept clear so a wrong pick can draw one.
   control: {
     height: size.controlSmall,
-    borderColor: "transparent",
+    borderColor: color.clear,
     backgroundColor: color.fillControl,
   },
   toggle: { paddingHorizontal: space[3], borderRadius: radius.full },

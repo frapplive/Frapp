@@ -353,7 +353,7 @@ const styles = StyleSheet.create({
     paddingRight: space[4],
     borderRadius: radius.button,
     borderWidth: 1,
-    borderColor: "transparent",
+    borderColor: color.clear,
     backgroundColor: color.fillControl,
   },
   // The softer edge, as a text field's (#6681): the line under it carries the alarm.
@@ -367,7 +367,7 @@ const styles = StyleSheet.create({
   pillEmpty: {
     borderStyle: "dashed",
     borderColor: color.controlEdge,
-    backgroundColor: "transparent",
+    backgroundColor: color.clear,
   },
   pillWarn: { borderColor: color.warnEdge },
   pillHeld: { backgroundColor: color.fillControlPressed },

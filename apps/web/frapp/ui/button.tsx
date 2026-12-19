@@ -26,6 +26,8 @@ import { useGreyedReason } from "./use-greyed-reason";
  *   (the Filter button with filters on).
  * - `quietDanger`: a quiet button in red words, for the press that throws
  *   work away ("Discard") beside the one that keeps it.
+ * - `plain`: muted words with no fill, for the quiet way on under a stack of
+ *   buttons (sign-in's Have a password?), as the phone's `plain`.
  *
  * A main action is greyed until its requirement is met: pass `unmet` with the
  * reason ("Add a title first"). The button stays focusable, and a press does
@@ -51,13 +53,15 @@ const BUTTON_BASE_CLASS =
 const BUTTON_VARIANT_CLASSES = {
   main: "fr:cursor-pointer fr:border-transparent fr:bg-main-button fr:text-on-main-button fr:enabled:hover:bg-main-button-hover fr:enabled:active:bg-main-button-pressed",
   quiet:
-    "fr:cursor-pointer fr:border-control-edge fr:bg-transparent fr:text-text fr:enabled:hover:bg-fill-hover fr:enabled:active:bg-fill-active fr:data-[state=open]:bg-fill-active",
+    "fr:cursor-pointer fr:border-transparent fr:bg-fill-control fr:text-text fr:enabled:hover:bg-fill-control-hover fr:enabled:active:bg-fill-control-pressed fr:data-[state=open]:bg-fill-control-pressed",
   danger:
     "fr:cursor-pointer fr:border-transparent fr:bg-bad fr:text-on-bad fr:enabled:hover:bg-bad-hover fr:enabled:active:bg-bad-pressed",
   quietOn:
-    "fr:cursor-pointer fr:border-accent-border fr:bg-accent-subtle-bg fr:text-accent-text",
+    "fr:cursor-pointer fr:border-transparent fr:bg-accent-subtle-bg fr:text-accent-text",
   quietDanger:
-    "fr:cursor-pointer fr:border-control-edge fr:bg-transparent fr:text-bad fr:enabled:hover:bg-fill-hover fr:enabled:active:bg-fill-active",
+    "fr:cursor-pointer fr:border-transparent fr:bg-fill-control fr:text-bad fr:enabled:hover:bg-fill-control-hover fr:enabled:active:bg-fill-control-pressed",
+  plain:
+    "fr:cursor-pointer fr:border-transparent fr:bg-transparent fr:text-text-muted fr:enabled:hover:bg-fill-hover fr:enabled:hover:text-text fr:enabled:active:bg-fill-active",
 } as const;
 
 /**
@@ -68,7 +72,7 @@ const BUTTON_VARIANT_CLASSES = {
 const BUTTON_FILLED_HELD_CLASS =
   "fr:cursor-default fr:border-transparent fr:bg-main-button-off fr:text-on-main-button";
 const BUTTON_QUIET_HELD_CLASS =
-  "fr:cursor-default fr:border-line-strong fr:bg-transparent fr:text-text-faint";
+  "fr:cursor-default fr:border-transparent fr:bg-fill-control fr:text-text-faint";
 
 const BUTTON_HELD_CLASSES = {
   main: BUTTON_FILLED_HELD_CLASS,
@@ -76,6 +80,8 @@ const BUTTON_HELD_CLASSES = {
   quiet: BUTTON_QUIET_HELD_CLASS,
   quietOn: BUTTON_QUIET_HELD_CLASS,
   quietDanger: BUTTON_QUIET_HELD_CLASS,
+  plain:
+    "fr:cursor-default fr:border-transparent fr:bg-transparent fr:text-text-faint",
 } as const;
 
 const BUTTON_SIZE_CLASSES = {

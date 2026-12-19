@@ -149,9 +149,7 @@ export function StudyZoneEditor({
         }}
       >
         {/* First in the form, as in every other one (FormPane, Edit profile). */}
-        {editor.restored ? (
-          <DraftRestored onDiscard={editor.discard} />
-        ) : null}
+        {editor.restored ? <DraftRestored onDiscard={editor.discard} /> : null}
         <Field label={STUDY_ZONES_WORDS.name}>
           <TextField
             value={draft.name}
@@ -408,6 +406,7 @@ function ZonePlace({
       </span>
       <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-3">
         <SearchField
+          size="base"
           className="fr:min-w-0 fr:flex-1"
           value={query}
           onChange={changeQuery}
@@ -435,6 +434,7 @@ function ZonePlace({
           }}
         />
         <Choice<ZoneDraft["mode"]>
+          size="base"
           label={STUDY_ZONES_WORDS.shape}
           value={shape.mode}
           onChange={(mode) => onChange({ ...shape, mode })}

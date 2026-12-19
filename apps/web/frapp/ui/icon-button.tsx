@@ -19,7 +19,7 @@ import { usePaneHeaderFold } from "./narrow";
  * a press does nothing, and the focus stays where it was.
  */
 const ICON_BUTTON_CLASS =
-  "fr:grid fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:bg-transparent fr:p-0 fr:transition-colors fr:hover:bg-fill-hover fr:active:bg-fill-active fr:disabled:cursor-default fr:disabled:text-text-off fr:disabled:hover:bg-transparent fr:aria-disabled:cursor-default fr:aria-disabled:text-text-off fr:aria-disabled:hover:bg-transparent fr:aria-disabled:hover:text-text-off fr:aria-disabled:active:bg-transparent fr:data-[state=open]:bg-fill-active fr:data-[state=open]:text-text fr:aria-pressed:bg-fill-active fr:aria-pressed:text-text";
+  "fr:grid fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:border-0 fr:p-0 fr:transition-colors fr:disabled:cursor-default fr:disabled:text-text-off fr:aria-disabled:cursor-default fr:aria-disabled:text-text-off fr:aria-disabled:hover:text-text-off fr:data-[state=open]:text-text fr:aria-pressed:text-text";
 
 const ICON_BUTTON_TONE_CLASSES = {
   plain: "fr:text-text-muted fr:hover:text-text",
@@ -28,13 +28,16 @@ const ICON_BUTTON_TONE_CLASSES = {
 } as const;
 
 /**
- * Bare, or with the quiet button's outline: the one round button that sits
- * beside a worded quiet button and must read as its pair (the sidebar's
- * Search beside New, R10ChapterWeb).
+ * Bare, the fill showing only under the pointer, or on the quiet button's
+ * fill: the round button that sits beside a worded quiet button and must
+ * read as its pair (the sidebar's Search beside New, R10ChapterWeb), as the
+ * phone's `surface="filled"` does (#8315). Each look carries its own whole
+ * list of fills, since `cn` doesn't merge.
  */
-const ICON_BUTTON_EDGE_CLASSES = {
-  none: "fr:border-0",
-  outlined: "fr:border fr:border-control-edge",
+const ICON_BUTTON_SURFACE_CLASSES = {
+  bare: "fr:bg-transparent fr:hover:bg-fill-hover fr:active:bg-fill-active fr:disabled:hover:bg-transparent fr:aria-disabled:hover:bg-transparent fr:aria-disabled:active:bg-transparent fr:data-[state=open]:bg-fill-active fr:aria-pressed:bg-fill-active",
+  filled:
+    "fr:bg-fill-control fr:hover:bg-fill-control-hover fr:active:bg-fill-control-pressed fr:disabled:hover:bg-fill-control fr:aria-disabled:hover:bg-fill-control fr:aria-disabled:active:bg-fill-control fr:data-[state=open]:bg-fill-control-pressed fr:aria-pressed:bg-fill-control-pressed",
 } as const;
 
 /**
@@ -58,7 +61,7 @@ type IconButtonSize = Extract<ControlSize, "base" | "small">;
 const iconButtonClass = (
   size: IconButtonSize,
   tone: keyof typeof ICON_BUTTON_TONE_CLASSES,
-  edge: keyof typeof ICON_BUTTON_EDGE_CLASSES,
+  surface: keyof typeof ICON_BUTTON_SURFACE_CLASSES,
   corner: keyof typeof ICON_BUTTON_CORNER_CLASSES = "button",
 ): string =>
   cn(
@@ -66,7 +69,7 @@ const iconButtonClass = (
     ICON_BUTTON_CORNER_CLASSES[corner],
     ICON_BUTTON_SIZE_CLASSES[size],
     ICON_BUTTON_TONE_CLASSES[tone],
-    ICON_BUTTON_EDGE_CLASSES[edge],
+    ICON_BUTTON_SURFACE_CLASSES[surface],
     FOCUS_CLASS,
     REACH_CLASS,
     "fr:[&>svg]:size-icon",
@@ -92,7 +95,7 @@ export type IconButtonProps = Omit<
   tone?: keyof typeof ICON_BUTTON_TONE_CLASSES;
   /** Don't show the word on hover: for a control whose word is beside it. */
   quietLabel?: boolean;
-  edge?: keyof typeof ICON_BUTTON_EDGE_CLASSES;
+  surface?: keyof typeof ICON_BUTTON_SURFACE_CLASSES;
   /** `flush` for a button in a rounded box's corner, concentric with it. */
   corner?: keyof typeof ICON_BUTTON_CORNER_CLASSES;
 };
@@ -103,7 +106,7 @@ export function IconButton({
   size = "base",
   tone = "plain",
   quietLabel = false,
-  edge = "none",
+  surface = "bare",
   corner = "button",
   className,
   type,
@@ -122,7 +125,7 @@ export function IconButton({
         // Read by a folding pane header, which never hides a control that
         // is on behind its "..." without saying so (#6763).
         data-tone={tone === "on" ? "on" : undefined}
-        className={cn(iconButtonClass(drawn, tone, edge, corner), className)}
+        className={cn(iconButtonClass(drawn, tone, surface, corner), className)}
         {...props}
       >
         {children}
@@ -159,7 +162,7 @@ export function IconLink({
         rel="noreferrer"
         download={download ?? true}
         aria-label={label}
-        className={iconButtonClass("base", "plain", "none")}
+        className={iconButtonClass("base", "plain", "bare")}
       >
         {children}
       </a>

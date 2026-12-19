@@ -170,9 +170,9 @@ export function ColourStep({
           ) : null}
           <TermsLine />
           <Button
-            variant="quiet"
+            variant="plain"
             size="small"
-            className="fr:self-center fr:border-transparent fr:bg-transparent"
+            className="fr:self-center"
             disabled={opening}
             onClick={onBack}
           >

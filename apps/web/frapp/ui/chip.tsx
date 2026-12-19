@@ -30,13 +30,23 @@ const CHIP_TONE_CLASSES = {
   ok: "fr:border-ok-edge fr:bg-ok-wash fr:text-ok",
 } as const;
 
-/** A picked chip is always the plain tone on the field's fill: `cn` doesn't merge. */
+/**
+ * A chip that toggles is a control (#8315): the quiet button's fill with no
+ * edge, the chapter's tint while on. `cn` doesn't merge, so each state is
+ * its whole list.
+ */
+const CHIP_TOGGLE_CLASSES = {
+  off: "fr:rounded-chip fr:px-2.5 fr:border-transparent fr:bg-fill-control fr:text-text fr:hover:bg-fill-control-hover",
+  on: "fr:rounded-chip fr:px-2.5 fr:border-transparent fr:bg-accent-subtle-bg fr:text-accent-text",
+} as const;
+
+/** A picked chip is a control too: the plain tone on the control's fill. */
 const CHIP_PICKED_CLASS =
-  "fr:rounded-full fr:border-line-strong fr:bg-fill-field fr:pr-1 fr:pl-2.5 fr:text-text";
+  "fr:rounded-full fr:border-transparent fr:bg-fill-control fr:pr-1 fr:pl-2.5 fr:text-text";
 
 /** A picked chip whose value is wrong: an address that isn't one (R15Directory). */
 const CHIP_PICKED_WRONG_CLASS =
-  "fr:rounded-full fr:border-bad fr:bg-fill-field fr:pr-1 fr:pl-2.5 fr:text-bad";
+  "fr:rounded-full fr:border-bad fr:bg-fill-control fr:pr-1 fr:pl-2.5 fr:text-bad";
 
 export type ChipTone = keyof typeof CHIP_TONE_CLASSES;
 
@@ -103,7 +113,11 @@ export function Chip({
     ? wrong
       ? CHIP_PICKED_WRONG_CLASS
       : CHIP_PICKED_CLASS
-    : cn("fr:rounded-chip fr:px-2.5", CHIP_TONE_CLASSES[shown]);
+    : onPress
+      ? pressed
+        ? CHIP_TOGGLE_CLASSES.on
+        : CHIP_TOGGLE_CLASSES.off
+      : cn("fr:rounded-chip fr:px-2.5", CHIP_TONE_CLASSES[shown]);
   const body = (
     <>
       {lead}
@@ -119,7 +133,7 @@ export function Chip({
         className={cn(
           CHIP_BASE_CLASS,
           lookClass,
-          "fr:cursor-pointer fr:transition-colors fr:hover:bg-fill-hover fr:aria-pressed:hover:bg-accent-subtle-bg",
+          "fr:cursor-pointer fr:transition-colors",
           FOCUS_CLASS,
           REACH_CLASS,
           className,

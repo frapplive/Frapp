@@ -22,13 +22,9 @@ import {
   schoolVerifiedLine,
 } from "@repo/validation";
 import { Button } from "../ui/button";
-import { cn } from "../ui/cn";
 import { CodeBoxes } from "../ui/code-boxes";
 import { Field, SearchField, TextField } from "../ui/field";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-
-/** Quiet and borderless, the way the code stage's other ways out read. */
-const QUIET_PLAIN_CLASS = "fr:border-transparent fr:bg-transparent" as const;
 
 type Stage =
   | { kind: "pick" }
@@ -276,7 +272,10 @@ function SchoolEmail({
         schoolId: school.id,
         email: address,
       });
-      onSent(sent.email, sent.resend_after_seconds ?? SCHOOL_CODE_RESEND_SECONDS);
+      onSent(
+        sent.email,
+        sent.resend_after_seconds ?? SCHOOL_CODE_RESEND_SECONDS,
+      );
     } catch (caught) {
       setError(schoolStepErrorCopy(caught, WORDS.sendFailed));
     }
@@ -399,7 +398,10 @@ function SchoolCode({
         />
       </div>
       {error ? (
-        <p role="alert" className="fr:m-0 fr:text-center fr:text-meta fr:text-bad">
+        <p
+          role="alert"
+          className="fr:m-0 fr:text-center fr:text-meta fr:text-bad"
+        >
           {error}
         </p>
       ) : null}
@@ -409,9 +411,9 @@ function SchoolCode({
         </p>
       ) : (
         <Button
-          variant="quiet"
+          variant="plain"
           size="small"
-          className={cn("fr:self-center", QUIET_PLAIN_CLASS)}
+          className="fr:self-center"
           pending={start.isPending}
           onClick={() => void sendAgain()}
         >
@@ -419,8 +421,8 @@ function SchoolCode({
         </Button>
       )}
       <Button
-        variant="quiet"
-        className={cn("fr:w-full", QUIET_PLAIN_CLASS)}
+        variant="plain"
+        className="fr:w-full"
         disabled={confirm.isPending}
         onClick={onAnotherEmail}
       >

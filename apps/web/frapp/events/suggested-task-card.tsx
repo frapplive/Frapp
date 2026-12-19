@@ -357,7 +357,6 @@ function TaskRow({
     <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
       <WhoChip card={card} />
       <DateField
-        size="chip"
         label={
           card.dueGuessed
             ? COPY.suggestedDue
@@ -400,7 +399,6 @@ function EventRow({
   return (
     <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
       <DateField
-        size="chip"
         label={card.eventDayGuessed ? KIND.suggestedDay : KIND.day}
         placeholder={KIND.day}
         value={card.eventDay}
@@ -408,7 +406,6 @@ function EventRow({
         className={card.eventDayGuessed ? "fr:border-dashed" : undefined}
       />
       <TimeField
-        size="chip"
         label={KIND.time}
         placeholder={KIND.time}
         value={card.eventTime}
