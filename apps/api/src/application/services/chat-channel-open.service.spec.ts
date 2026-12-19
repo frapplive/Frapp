@@ -17,6 +17,16 @@ const CHAPTER = 'chapter-1';
 const CHANNEL = 'channel-1';
 const VIEWER = 'user-viewer';
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
 function action(
   overrides: Partial<ChatMessageAction> & Pick<ChatMessageAction, 'id'>,
 ): ChatMessageAction {
@@ -194,6 +204,192 @@ describe('ChatChannelOpenService (#7465)', () => {
     expect(mentions.listMentionRoles).not.toHaveBeenCalled();
     expect(backgrounds.getForChannel).not.toHaveBeenCalled();
     expect(actionRepo.findEveryActionOnMessages).not.toHaveBeenCalled();
+  });
+
+  it('starts reactions, files and link previews as soon as getMessages resolves, before metadata settles', async () => {
+    const messagesGate =
+      deferred<Awaited<ReturnType<ChatService['getMessages']>>>();
+    const membersGate = deferred<unknown>();
+    const mentionRolesGate = deferred<unknown>();
+    const backgroundGate = deferred<unknown>();
+    const blocksGate = deferred<string[]>();
+
+    chat.getMessages.mockReturnValue(messagesGate.promise);
+    chat.listChannelMembers.mockReturnValue(
+      membersGate.promise as ReturnType<ChatService['listChannelMembers']>,
+    );
+    mentions.listMentionRoles.mockReturnValue(
+      mentionRolesGate.promise as ReturnType<
+        ChatMentionService['listMentionRoles']
+      >,
+    );
+    backgrounds.getForChannel.mockReturnValue(
+      backgroundGate.promise as ReturnType<
+        ChatBackgroundService['getForChannel']
+      >,
+    );
+    blocks.listBlockedUserIds.mockReturnValue(blocksGate.promise);
+
+    const openPromise = service.open(CHANNEL, CHAPTER, VIEWER);
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(actionRepo.findEveryActionOnMessages).not.toHaveBeenCalled();
+    expect(attachments.listAttachmentsForMessages).not.toHaveBeenCalled();
+    expect(linkPreviews.imageUrls).not.toHaveBeenCalled();
+
+    messagesGate.resolve([
+      { id: 'm1', metadata: { attachment_count: 2 }, is_deleted: false },
+      {
+        id: 'm2',
+        metadata: {},
+        is_deleted: false,
+        link_preview: { url: 'https://example.com', has_image: true },
+      },
+    ] as Awaited<ReturnType<ChatService['getMessages']>>);
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(actionRepo.findEveryActionOnMessages).toHaveBeenCalledWith([
+      'm1',
+      'm2',
+    ]);
+    expect(attachments.listAttachmentsForMessages).toHaveBeenCalledWith(
+      CHANNEL,
+      CHAPTER,
+      VIEWER,
+      ['m1'],
+    );
+    expect(linkPreviews.imageUrls).toHaveBeenCalledWith(
+      CHANNEL,
+      CHAPTER,
+      VIEWER,
+      ['m2'],
+    );
+
+    membersGate.resolve([{ user_id: VIEWER }]);
+    mentionRolesGate.resolve([
+      {
+        role_id: 'role-1',
+        kind: 'role',
+        name: 'Officers',
+        color: null,
+        mentionable: true,
+        member_ids: ['a', 'b', 'c'],
+      },
+    ]);
+    backgroundGate.resolve({ background: 'plain' });
+    blocksGate.resolve(['user-blocked']);
+
+    const view = await openPromise;
+    expect(view.actions.map((row) => row.id)).toEqual(['x1', 'x3']);
+    expect(view.attachments).toEqual({ m1: [{ id: 'a1' }] });
+    expect(view.link_preview_images).toEqual({ m2: 'https://signed' });
+    expect(view.members).toEqual([{ user_id: VIEWER }]);
+  });
+
+  it('skips stage 3 and rejects when getMessages rejects', async () => {
+    const failure = new Error('messages read failed');
+    chat.getMessages.mockRejectedValue(failure);
+
+    await expect(service.open(CHANNEL, CHAPTER, VIEWER)).rejects.toBe(failure);
+    expect(actionRepo.findEveryActionOnMessages).not.toHaveBeenCalled();
+    expect(attachments.listAttachmentsForMessages).not.toHaveBeenCalled();
+    expect(linkPreviews.imageUrls).not.toHaveBeenCalled();
+  });
+
+  it('rejects with no unhandled rejection when a metadata read fails before stage 3 settles', async () => {
+    const unhandled = jest.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      const actionsGate = deferred<ChatMessageAction[]>();
+      const backgroundGate = deferred<unknown>();
+      const failure = new Error('background read failed');
+
+      actionRepo.findEveryActionOnMessages.mockReturnValue(actionsGate.promise);
+      backgrounds.getForChannel.mockReturnValue(
+        backgroundGate.promise as ReturnType<
+          ChatBackgroundService['getForChannel']
+        >,
+      );
+
+      const openPromise = service.open(CHANNEL, CHAPTER, VIEWER);
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(actionRepo.findEveryActionOnMessages).toHaveBeenCalled();
+
+      backgroundGate.reject(failure);
+      await expect(openPromise).rejects.toBe(failure);
+
+      actionsGate.reject(new Error('late stage 3 failure'));
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
+  });
+
+  it('rejects with no unhandled rejection when a metadata read fails after stage 3 settles', async () => {
+    const unhandled = jest.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      const membersGate = deferred<unknown>();
+      const failure = new Error('members read failed');
+
+      chat.listChannelMembers.mockReturnValue(
+        membersGate.promise as ReturnType<ChatService['listChannelMembers']>,
+      );
+
+      const openPromise = service.open(CHANNEL, CHAPTER, VIEWER);
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(actionRepo.findEveryActionOnMessages).toHaveBeenCalled();
+      expect(attachments.listAttachmentsForMessages).toHaveBeenCalled();
+      expect(linkPreviews.imageUrls).toHaveBeenCalled();
+
+      membersGate.reject(failure);
+      await expect(openPromise).rejects.toBe(failure);
+
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
+  });
+
+  it('rejects when listBlockedUserIds fails instead of falling back to an empty list', async () => {
+    const failure = new Error('block list unavailable');
+    blocks.listBlockedUserIds.mockRejectedValue(failure);
+
+    await expect(service.open(CHANNEL, CHAPTER, VIEWER)).rejects.toBe(failure);
+  });
+
+  it.each([
+    [
+      'actions read',
+      () =>
+        actionRepo.findEveryActionOnMessages.mockRejectedValue(
+          new Error('actions failed'),
+        ),
+      'actions failed',
+    ],
+    [
+      'attachments read',
+      () =>
+        attachments.listAttachmentsForMessages.mockRejectedValue(
+          new Error('attachments failed'),
+        ),
+      'attachments failed',
+    ],
+    [
+      'link previews read',
+      () =>
+        linkPreviews.imageUrls.mockRejectedValue(
+          new Error('link previews failed'),
+        ),
+      'link previews failed',
+    ],
+  ])('rejects when a stage 3 %s fails', async (_label, fail, message) => {
+    fail();
+    await expect(service.open(CHANNEL, CHAPTER, VIEWER)).rejects.toThrow(
+      message,
+    );
   });
 });
 

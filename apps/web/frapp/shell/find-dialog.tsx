@@ -36,6 +36,7 @@ import {
   askAboutLabel,
   can,
   documentWebHref,
+  eventWebHref,
   hasShellPlace,
   isTenantKind,
   lookedInLine,
@@ -136,8 +137,8 @@ function ResultRow({
  *
  * What it finds and how it ranks them is `@repo/hooks` (`useChannelJump`,
  * `useSearch`, `buildFindResults`), the same as the current app's Find. A
- * result opens the page it lives on; opening the very message, member or
- * event is that page's stage, as for a notification.
+ * result opens the message, channel, member, event, setting or file itself
+ * (falling back to its page when an id is absent).
  *
  * A miss repeats the word and says what was looked through, with no
  * advice. Someone who may use Frapp Intelligence is offered the question
@@ -158,7 +159,7 @@ export function FindDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onNavigate: (path: string) => void;
-  onOpenChannel: (channelId: string) => void;
+  onOpenChannel: (channelId: string, messageId?: string) => void;
 }) {
   const host = useLayerHost();
   const [typed, setTyped] = useState("");
@@ -276,14 +277,20 @@ export function FindDialog({
   );
 
   const close = () => onOpenChange(false);
-  const openChannel = (channelId: string | null) => {
+  const openChannel = (channelId: string | null, messageId?: string | null) => {
     close();
-    if (channelId) onOpenChannel(channelId);
+    if (!channelId) return;
+    if (messageId) onOpenChannel(channelId, messageId);
+    else onOpenChannel(channelId);
   };
   const openResult = (result: FindResult) => {
     const target = result.target;
-    if (target.type === "channel" || target.type === "message") {
+    if (target.type === "channel") {
       openChannel(target.channelId);
+      return;
+    }
+    if (target.type === "message") {
+      openChannel(target.channelId, target.messageId);
       return;
     }
     close();
@@ -297,8 +304,11 @@ export function FindDialog({
       onNavigate(
         target.userId ? memberAddress(target.userId) : PLACE_PATHS.directory,
       );
-    } else if (target.type === "event") onNavigate(PLACE_PATHS.calendar);
-    else if (target.type === "document") {
+    } else if (target.type === "event") {
+      onNavigate(
+        target.eventId ? eventWebHref(target.eventId) : PLACE_PATHS.calendar,
+      );
+    } else if (target.type === "document") {
       onNavigate(documentWebHref(target.documentId));
     }
   };
