@@ -1,13 +1,12 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
   ROLE_PICKER_CLOSED_CAPTION,
   rolePickerRows,
   type RolePickerPayload,
 } from "@repo/chat-core/role-pickers";
-import { usePickableRoles, useRoles, useSetPickedRole } from "@repo/hooks";
+import { usePickableRoles, useRoles } from "@repo/hooks";
 import { parseChapterRoles } from "@repo/hooks/chapter-roles";
-import { errorCopy } from "@repo/hooks/error-copy";
 import {
   CHAT_CARD_WORDS,
   MORE_CARD_WORDS,
@@ -19,7 +18,7 @@ import { Button } from "../ui/button";
 import { emojiText } from "../ui/emoji";
 import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
 import { LinkButton } from "../ui/section-header";
-import { toast } from "../ui/toast";
+import { usePickRole } from "../profile/use-pick-role";
 
 /**
  * A role picker in a conversation (#4958), today's phone card in the new
@@ -30,7 +29,7 @@ import { toast } from "../ui/toast";
  * The card stores nothing per member. Each row is this viewer's
  * (`rolePickerRows` over `usePickableRoles` and the chapter's roles; a role
  * deleted since the card was posted is left out), and a tap is the Add roles
- * sheet's own write (`useSetPickedRole`). One tap at a time: every button
+ * sheet's own write (`usePickRole`). One tap at a time: every button
  * waits while a write is out or the message is still sending, says why
  * offline, and a refusal is a toast.
  */
@@ -52,28 +51,8 @@ export function RolePickerCard({
     () => rolePickerRows(payload, pickable.roles, chapterRoles),
     [payload, pickable.roles, chapterRoles],
   );
-  const setPicked = useSetPickedRole();
   const { isOffline } = useConnection();
-  // The row a write is out for, which alone shows it pending.
-  const [tapped, setTapped] = useState<string | null>(null);
-
-  const pick = (id: string, name: string, join: boolean) => {
-    setTapped(id);
-    setPicked.mutate(
-      { id, join },
-      {
-        onError: (error) =>
-          toast({
-            line: errorCopy(
-              error,
-              join
-                ? MORE_CARD_WORDS.joinFailed(name)
-                : MORE_CARD_WORDS.leaveFailed(name),
-            ),
-          }),
-      },
-    );
-  };
+  const { pick, tapped } = usePickRole();
 
   let body;
   // Until the viewer's own roles are read every role would read as one to
@@ -128,14 +107,8 @@ export function RolePickerCard({
                     : MORE_CARD_WORDS.leaveRole(row.name)
                 }
                 unmet={isOffline ? OFFLINE_WORD : null}
-                pending={
-                  !confirmed || (setPicked.isPending && tapped === row.id)
-                }
-                onPress={() => {
-                  // One write at a time: the rest wait for it.
-                  if (setPicked.isPending) return;
-                  pick(row.id, row.name, row.action === "join");
-                }}
+                pending={!confirmed || tapped === row.id}
+                onPress={() => pick(row.id, row.name, row.action === "join")}
               />
             )}
           </View>

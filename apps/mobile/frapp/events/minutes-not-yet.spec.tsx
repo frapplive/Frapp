@@ -19,7 +19,8 @@ const state = vi.hoisted(() => ({
   push: vi.fn(),
   toast: vi.fn(),
   onRecord: vi.fn<(minutes: Promise<string | null>) => void>(),
-  picked: null as null | { ok: true; text: string } | { ok: false; problem: string },
+  picked: null as
+    null | { ok: true; text: string } | { ok: false; problem: string },
 }));
 
 vi.mock("@/frapp/minutes/transcript-file", () => ({
@@ -52,9 +53,12 @@ vi.mock("@repo/hooks", () => ({
   useCurrentChapter: () => ({ data: undefined }),
   useViewerUserId: () => "me",
   useChapterRoster: () => ({
+    isLoading: false,
+    isSuccess: true,
     data: [
       { user_id: "me", display_name: "Me Myself", title: null },
       { user_id: "u2", display_name: "Tess Vaughn", title: "Secretary" },
+      { user_id: "u3", display_name: "Ana Ortiz", title: null },
     ],
   }),
   useMeetingRecorderAvailability: () => ({ data: state.recorder }),
@@ -68,6 +72,7 @@ import {
   MINUTES_NOT_YET_COPY,
   MINUTES_REQUEST_COPY,
 } from "@repo/validation";
+import { WhoFinder } from "@/frapp/calendar/who-finder";
 import { MinutesNotYet } from "@/frapp/events/minutes-not-yet";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -293,24 +298,36 @@ describe("a meeting with no minutes yet, on the phone", () => {
     expect(state.push).not.toHaveBeenCalled();
   });
 
-  it("adds a note-taker from the chapter's members, leaving out the viewer", async () => {
+  it("adds a note-taker from the chapter's members beside the link, leaving out the viewer and who already takes notes", async () => {
     state.slot = {
       status: "start",
       meetingId: "m1",
       role: "author",
       authorName: null,
     };
+    state.card = card({ takerIds: ["u3"] });
     await draw();
     await press(MINUTES_NOT_YET_COPY.addNoteTaker);
-    // The stand-in list draws no rows: read what it is handed.
-    const list = tree!.root.find(
-      (node) => (node.type as unknown) === "FlatList",
-    );
-    const options = list.props.data as { value: string; label: string }[];
-    expect(options.map((option) => option.label)).toEqual(["Tess Vaughn"]);
-    const row = list.props.renderItem({ item: options[0] });
-    await act(async () => row.props.onPress());
+    // A people finder in a bubble under the link, not a sheet.
+    const finder = tree!.root.findByType(WhoFinder);
+    expect(finder.props.peopleOnly).toBe(true);
+    const choices = finder.props.choices as { id: string; name: string }[];
+    expect(choices.map((choice) => choice.name)).toEqual(["Tess Vaughn"]);
+    await act(async () => finder.props.onToggle(choices[0], true));
     expect(state.card.addNoteTaker).toHaveBeenCalledWith("u2");
+    expect(tree!.root.findAllByType(WhoFinder)).toHaveLength(0);
+  });
+
+  it("offers no Add note-taker once everyone else takes notes, as web", async () => {
+    state.slot = {
+      status: "start",
+      meetingId: "m1",
+      role: "author",
+      authorName: null,
+    };
+    state.card = card({ takerIds: ["u2", "u3"] });
+    await draw();
+    expect(labelled(MINUTES_NOT_YET_COPY.addNoteTaker)).toHaveLength(0);
   });
 
   it("gives a note-taker the notes box only, under whose minutes they are", async () => {
@@ -382,15 +399,24 @@ describe("a meeting with no minutes yet, on the phone", () => {
     state.picked = { ok: true, text: "Tess: Call to order" };
     await draw();
     await press(MINUTES_NOT_YET_COPY.uploadTranscript);
-    expect(state.card.addTranscript).toHaveBeenCalledWith("Tess: Call to order");
+    expect(state.card.addTranscript).toHaveBeenCalledWith(
+      "Tess: Call to order",
+    );
     state.picked = { ok: false, problem: MEETING_TRANSCRIPT_COPY.wrongType };
     await press(MINUTES_NOT_YET_COPY.uploadTranscript);
-    expect(state.toast).toHaveBeenCalledWith({ line: MEETING_TRANSCRIPT_COPY.wrongType });
+    expect(state.toast).toHaveBeenCalledWith({
+      line: MEETING_TRANSCRIPT_COPY.wrongType,
+    });
     expect(state.card.addTranscript).toHaveBeenCalledTimes(1);
   });
 
   it("holds Upload a meeting transcript grey with Draft's word when drafting is off", async () => {
-    state.slot = { status: "start", meetingId: "m1", role: "author", authorName: null };
+    state.slot = {
+      status: "start",
+      meetingId: "m1",
+      role: "author",
+      authorName: null,
+    };
     state.card = card({ canAddTranscript: false });
     await draw();
     const [upload] = tree!.root.findAll(

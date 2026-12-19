@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
@@ -11,6 +11,7 @@ import {
   useMinutesStartCard,
   type MinutesNotYet as MinutesNotYetState,
 } from "@repo/hooks/minutes-not-yet";
+import type { WhoChoice } from "@repo/hooks/event-who-choices";
 import {
   MEETING_DRAFT_OFF_WORD,
   MEETING_NOTES_COPY,
@@ -23,10 +24,10 @@ import { minutesPath } from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { TextArea } from "../ui/field";
-import { PickerList, type PickerOption } from "../ui/picker";
+import { WhoFinder } from "../calendar/who-finder";
+import { Beside, type Box, openBeside } from "../ui/beside";
 import { Group, Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
-import { Sheet } from "../ui/sheet";
 import { Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { StatusRow } from "../minutes/recorder-parts";
@@ -268,7 +269,13 @@ function StartCard({
     !!recorder.data &&
     recorder.data.available &&
     recorder.data.blocked !== "chapter_off";
-  const [picking, setPicking] = useState(false);
+  // Where "Add note-taker" stood as it was pressed: the people open there.
+  const addTaker = useRef<View>(null);
+  const [picking, setPicking] = useState<Box | null>(null);
+  const takers = useNoteTakerChoices(
+    author && card.canAddNoteTaker,
+    card.takerIds,
+  );
 
   const unsaved = card.unsaved;
   useEffect(() => {
@@ -368,22 +375,26 @@ function StartCard({
           <Text style={styles.meta} numberOfLines={1}>
             {`${MINUTES_NOT_YET_COPY.noteTakers} · ${card.noteTakersLine}`}
           </Text>
-          {card.canAddNoteTaker ? (
-            <LinkButton
-              size="meta"
-              label={MINUTES_NOT_YET_COPY.addNoteTaker}
-              onPress={() => setPicking(true)}
-            />
+          {/* As web: offered while there is someone left to add. */}
+          {card.canAddNoteTaker && !takers.none ? (
+            <View ref={addTaker} collapsable={false}>
+              <LinkButton
+                size="meta"
+                label={MINUTES_NOT_YET_COPY.addNoteTaker}
+                onPress={() => openBeside(addTaker.current, setPicking)}
+              />
+            </View>
           ) : null}
         </View>
       ) : null}
       {author ? (
-        <NoteTakerSheet
-          open={picking}
-          onClose={() => setPicking(false)}
-          leaveOut={card.takerIds}
+        <NoteTakerFinder
+          at={picking}
+          onClose={() => setPicking(null)}
+          choices={takers.choices}
+          loading={takers.loading}
           onPick={async (userId) => {
-            setPicking(false);
+            setPicking(null);
             await card.addNoteTaker(userId);
           }}
         />
@@ -392,21 +403,18 @@ function StartCard({
   );
 }
 
-/** Add a note-taker: the chapter's members, but whoever already takes notes. */
-function NoteTakerSheet({
-  open,
-  onClose,
-  leaveOut,
-  onPick,
-}: {
-  open: boolean;
-  onClose: () => void;
-  leaveOut: readonly string[];
-  onPick: (userId: string) => void;
-}) {
-  const roster = useChapterRoster({ enabled: open });
+/**
+ * Who can be added as a note-taker: the chapter's members, but you and
+ * whoever already takes notes, by name from the roster, which carries no
+ * contact details (#1000), as web's picker reads it.
+ */
+function useNoteTakerChoices(
+  enabled: boolean,
+  leaveOut: readonly string[],
+): { choices: WhoChoice[]; loading: boolean; none: boolean } {
+  const roster = useChapterRoster({ enabled });
   const viewerId = useViewerUserId();
-  const options = useMemo<PickerOption<string>[]>(
+  const choices = useMemo<WhoChoice[]>(
     () =>
       (roster.data ?? [])
         .filter(
@@ -414,24 +422,55 @@ function NoteTakerSheet({
             member.user_id !== viewerId && !leaveOut.includes(member.user_id),
         )
         .map((member) => ({
-          value: member.user_id,
-          label: memberLabel(member.display_name, member.user_id),
-          detail: member.title ?? undefined,
+          kind: "person" as const,
+          id: member.user_id,
+          name: memberLabel(member.display_name, member.user_id),
         }))
-        .sort((a, b) => a.label.localeCompare(b.label)),
+        .sort((a, b) => a.name.localeCompare(b.name)),
     [roster.data, viewerId, leaveOut],
   );
+  return {
+    choices,
+    loading: roster.isLoading,
+    none: roster.isSuccess && choices.length === 0,
+  };
+}
+
+/**
+ * Add a note-taker, found right under the link as every people finder
+ * opens under its row (Paul, 2026-12-14). A pick adds them and closes it.
+ */
+function NoteTakerFinder({
+  at,
+  onClose,
+  choices,
+  loading,
+  onPick,
+}: {
+  at: Box | null;
+  onClose: () => void;
+  choices: readonly WhoChoice[];
+  loading: boolean;
+  onPick: (userId: string) => void;
+}) {
   return (
-    <Sheet
-      scrolls={false}
-      edge="flush"
-      open={open}
+    <Beside
+      wide
+      at={at}
+      label={MINUTES_NOT_YET_COPY.addNoteTaker}
       onClose={onClose}
-      title={MINUTES_NOT_YET_COPY.addNoteTaker}
-      height="tall"
     >
-      <PickerList<string> value={null} options={options} onPick={onPick} />
-    </Sheet>
+      <WhoFinder
+        label={MINUTES_NOT_YET_COPY.addNoteTaker}
+        peopleOnly
+        choices={choices}
+        loading={loading}
+        picked={() => false}
+        onToggle={(choice, on) => {
+          if (on) onPick(choice.id);
+        }}
+      />
+    </Beside>
   );
 }
 

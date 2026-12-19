@@ -13,7 +13,7 @@ import {
 import Animated, { FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CONTROL_WORDS } from "@repo/validation";
-import { lifted, motion, radius, size, space } from "../theme";
+import { lifted, motion, radius, size, space, timing } from "../theme";
 import { useGrow } from "./grow";
 import { Layer } from "./layer";
 
@@ -59,17 +59,39 @@ export function besidePosition(
 
 /**
  * Opens a pill's bubble: puts the keyboard away and measures the view
- * around the pill, so the bubble can stand beside it.
+ * around the pill, so the bubble can stand beside it. With the keyboard up
+ * it measures once the keyboard is down, since the pill moves as it goes
+ * (the composer's Send rides on it); a keyboard that never says so is
+ * waited for no longer than a sheet's settle.
  */
 export function openBeside(node: View | null, setAt: (box: Box) => void): void {
-  Keyboard.dismiss();
-  if (node && typeof node.measureInWindow === "function") {
-    node.measureInWindow((x, y, width, height) =>
-      setAt({ x, y, width, height }),
-    );
-  } else {
-    setAt({ x: 0, y: 0, width: 0, height: 0 });
+  const measure = () => {
+    if (node && typeof node.measureInWindow === "function") {
+      node.measureInWindow((x, y, width, height) =>
+        setAt({ x, y, width, height }),
+      );
+    } else {
+      setAt({ x: 0, y: 0, width: 0, height: 0 });
+    }
+  };
+  if (!Keyboard.isVisible()) {
+    Keyboard.dismiss();
+    measure();
+    return;
   }
+  let done = false;
+  const once = () => {
+    if (done) return;
+    done = true;
+    hidden.remove();
+    clearTimeout(fallback);
+    // A frame on, once what the keyboard's going moved (a sheet's foot
+    // grows back as its field lets go) has been laid out.
+    requestAnimationFrame(() => requestAnimationFrame(measure));
+  };
+  const hidden = Keyboard.addListener("keyboardDidHide", once);
+  const fallback = setTimeout(once, timing.sheetSettle);
+  Keyboard.dismiss();
 }
 
 /**

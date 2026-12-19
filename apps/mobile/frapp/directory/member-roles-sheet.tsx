@@ -1,25 +1,17 @@
-import { useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
 import type { Directory } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { MEMBER_ROLES_WORDS, useMemberRoles } from "@repo/hooks/member-roles";
-import { nothingMatchesLine } from "@repo/validation";
-import { color, size, space, text } from "../theme";
-import { Checkbox } from "../ui/checkbox";
-import { SearchField } from "../ui/field";
-import { AboutMark } from "../ui/about-mark";
-import { matchingOptions, PICKER_SEARCH_PAST } from "../ui/picker";
 import { Sheet } from "../ui/sheet";
-import { EmptyLine } from "../ui/states";
 import { toast, toastLine } from "../ui/toast";
+import { RoleTicks, roleTicksFind } from "./role-ticks";
 
 /**
  * A member's roles as one list that gives and takes (#7898 row 1), web's
  * Roles dialog (`apps/web/frapp/directory/member-roles.tsx`) as a sheet:
  * every role the viewer may set, ticked when the member holds it, each tick
  * saved at once (`useMemberRoles`), and a role they hold that the viewer
- * can't change drawn with a lock whose word says so. Done closes it; past
- * eight roles a find line narrows the list. Opened from a member's "...",
+ * can't change drawn with a lock whose word says so (`RoleTicks`, which
+ * also narrows past eight). Opened from a member's "...",
  * their "No base role yet" Add role, and a Directory row's long press.
  */
 /** The phone's toasts: the title, then why. */
@@ -60,76 +52,24 @@ export function MemberRolesSheet({
     held,
     say: SAY,
   });
-  const [query, setQuery] = useState("");
-  const finds = list.rows.length > PICKER_SEARCH_PAST;
-  const shownIds = useMemo(
-    () =>
-      new Set(
-        matchingOptions(
-          list.rows.map((row) => ({ value: row.id, label: row.name })),
-          query,
-        ).map((option) => option.value),
-      ),
-    [list.rows, query],
-  );
-  const rows = finds
-    ? list.rows.filter((row) => shownIds.has(row.id))
-    : list.rows;
-  const close = () => {
-    setQuery("");
-    onClose();
-  };
   return (
     <Sheet
       open={open}
-      onClose={close}
+      onClose={onClose}
       title={MEMBER_ROLES_WORDS.title}
       meta={name || undefined}
-      height={finds ? "tall" : "fit"}
+      height={roleTicksFind(list.rows.length) ? "tall" : "fit"}
     >
-      <View style={styles.body}>
-        {finds ? (
-          <SearchField
-            value={query}
-            onChange={setQuery}
-            placeholder={MEMBER_ROLES_WORDS.find}
-            size="base"
-          />
-        ) : null}
-        {rows.length === 0 && query ? (
-          <EmptyLine line={nothingMatchesLine(query)} />
-        ) : null}
-        {rows.map((row) =>
-          row.locked ? (
-            <View key={row.id} style={styles.locked} testID="role-locked">
-              <Text style={styles.name} numberOfLines={1}>
-                {row.name}
-              </Text>
-              <AboutMark mark="lock" word={MEMBER_ROLES_WORDS.lockedWord} />
-            </View>
-          ) : (
-            <Checkbox
-              key={row.id}
-              checked={row.held}
-              disabled={list.pending.has(row.id)}
-              onCheckedChange={() => list.toggle(row.id)}
-            >
-              {row.name}
-            </Checkbox>
-          ),
-        )}
-      </View>
+      <RoleTicks
+        rows={list.rows.map((row) => ({
+          id: row.id,
+          name: row.name,
+          held: row.held,
+          locked: row.locked,
+          disabled: list.pending.has(row.id),
+        }))}
+        onToggle={(row) => list.toggle(row.id)}
+      />
     </Sheet>
   );
 }
-
-const styles = StyleSheet.create({
-  body: { gap: space[1], paddingBottom: space[2] },
-  locked: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3],
-    minHeight: size.touch,
-  },
-  name: { ...text("label"), flex: 1, color: color.text },
-});

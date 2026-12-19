@@ -31,18 +31,17 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import { mentionPicksIn, recordTokensAsLabels } from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
 import { Button } from "../ui/button";
-import { DateField, TimeField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
 import { Field, TextArea } from "../ui/field";
 import { type MenuEntry, menuParts, MenuSheet } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
+import { WhenFields, whenStyles } from "../ui/when-menu";
 import { toast, toastLine } from "../ui/toast";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { useComposerMentions } from "./composer-mentions";
 import { MentionList } from "./mention-list";
-import { sendLaterStyles } from "./send-later";
 import { useMentionList } from "./use-mention-list";
 
 /** Which of the line's sheets is open, and for which message. */
@@ -380,7 +379,7 @@ function EditScheduled({
         onPress: save,
       }}
     >
-      <View style={sendLaterStyles.form}>
+      <View style={whenStyles.form}>
         <Field label={SCHEDULE_COPY.message}>
           <TextArea
             ref={field}
@@ -396,28 +395,17 @@ function EditScheduled({
             onPick={list.pick}
           />
         ) : null}
-        <View style={sendLaterStyles.fields}>
-          <Field label={SCHEDULE_COPY.date}>
-            <DateField
-              label={SCHEDULE_COPY.date}
-              value={date || null}
-              min={opened.days.first}
-              max={opened.days.last}
-              onChange={setDate}
-            />
-          </Field>
-          <Field
-            label={SCHEDULE_COPY.time}
-            error={date && time ? problem : null}
-          >
-            <TimeField
-              label={SCHEDULE_COPY.time}
-              value={time || null}
-              anchor={time || opened.parts.time || "09:00"}
-              onChange={setTime}
-            />
-          </Field>
-        </View>
+        <WhenFields
+          words={{ day: SCHEDULE_COPY.date, time: SCHEDULE_COPY.time }}
+          date={date}
+          time={time}
+          first={opened.days.first}
+          last={opened.days.last}
+          anchor={opened.parts.time || "09:00"}
+          problem={problem}
+          onDate={setDate}
+          onTime={setTime}
+        />
         {failed ? (
           <Text style={styles.note}>{SCHEDULE_COPY.sendAtOnce}</Text>
         ) : null}
