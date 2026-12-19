@@ -23,6 +23,7 @@ import {
 import {
   accent,
   color,
+  composerAnatomy,
   eventTypeColor,
   faceTint,
   fontWeight,
@@ -79,7 +80,7 @@ describe("web text-size scaling (rem units)", () => {
   const vars = new Map(
     frappThemeVars().flatMap(([, lines]) => lines),
   );
-  const REM_HEIGHT_KEYS = [
+  const REM_SIZE_KEYS = [
     "control",
     "controlSmall",
     "controlLarge",
@@ -92,6 +93,17 @@ describe("web text-size scaling (rem units)", () => {
     "menuRow",
     "paneHeader",
     "paneHeaderCompact",
+    "faceSmall",
+    "face",
+    "faceMedium",
+    "faceLarge",
+    "faceCard",
+    "facePortrait",
+    "mark",
+    "count",
+    "countSmall",
+    "fieldArea",
+    "fieldAreaTall",
   ] as const;
 
   it("emits all 12 type roles (font size and line height) in rem matching tokens.ts at 16px", () => {
@@ -109,23 +121,46 @@ describe("web text-size scaling (rem units)", () => {
     }
   });
 
-  it("emits all 12 text-bearing height tokens in rem matching tokens.ts at 16px", () => {
-    expect(REM_HEIGHT_KEYS).toHaveLength(12);
-    for (const key of REM_HEIGHT_KEYS) {
+  it("emits all 23 text-bearing size/height tokens and composer fieldMax in rem matching tokens.ts at 16px", () => {
+    expect(REM_SIZE_KEYS).toHaveLength(23);
+    for (const key of REM_SIZE_KEYS) {
       const name = `--spacing-${tokenName(key)}`;
       const value = vars.get(name);
       expect(value, name).toMatch(/^\d+(?:\.\d+)?rem$/);
       expect(Number.parseFloat(value!) * 16, name).toBe(size[key]);
     }
+    const composerMax = vars.get("--spacing-composer-field-max");
+    expect(composerMax, "--spacing-composer-field-max").toMatch(
+      /^\d+(?:\.\d+)?rem$/,
+    );
+    expect(
+      Number.parseFloat(composerMax!) * 16,
+      "--spacing-composer-field-max",
+    ).toBe(composerAnatomy.fieldMax);
   });
 
-  it("keeps non-text-bearing spacing, size, radius and blur tokens in px", () => {
-    const remHeightNames = new Set(
-      REM_HEIGHT_KEYS.map((key) => `--spacing-${tokenName(key)}`),
+  it("keeps non-text-bearing spacing, size, radius, composer anatomy and blur tokens in px", () => {
+    const remSizeNames = new Set(
+      REM_SIZE_KEYS.map((key) => `--spacing-${tokenName(key)}`),
     );
+    expect(vars.get("--spacing-face-tiny")).toBe(`${size.faceTiny}px`);
     for (const key of Object.keys(size)) {
       const name = `--spacing-${tokenName(key)}`;
-      if (remHeightNames.has(name)) continue;
+      if (remSizeNames.has(name)) continue;
+      expect(vars.get(name), name).toMatch(/^\d+(?:\.\d+)?px$/);
+    }
+    for (const key of [
+      "inset",
+      "fieldStart",
+      "gap",
+      "fieldPad",
+      "rowGap",
+      "lines",
+      "uploadTile",
+      "uploadGap",
+      "uploadRing",
+    ] as const) {
+      const name = `--spacing-composer-${tokenName(key)}`;
       expect(vars.get(name), name).toMatch(/^\d+(?:\.\d+)?px$/);
     }
     for (const key of Object.keys(space)) {

@@ -61,9 +61,10 @@ const px = (value: number): string => (value === 0 ? "0px" : `${value}px`);
 const rem = (value: number): string => (value === 0 ? "0rem" : `${value / 16}rem`);
 
 /**
- * Text-bearing height tokens emitted in `rem` so controls, rows, chips and
- * pane headers scale with the browser's default text size alongside the type
- * roles, while side-by-side controls keep one height per size (#6706).
+ * Text-bearing size and height tokens emitted in `rem` so controls, rows,
+ * chips, pane headers, initial/count boxes, and growing-field line caps scale
+ * with the browser's default text size alongside the type roles, while
+ * side-by-side controls keep one height per size (#6706).
  */
 const REM_SIZES: ReadonlySet<SizeToken> = new Set([
   "control",
@@ -78,6 +79,17 @@ const REM_SIZES: ReadonlySet<SizeToken> = new Set([
   "menuRow",
   "paneHeader",
   "paneHeaderCompact",
+  "faceSmall",
+  "face",
+  "faceMedium",
+  "faceLarge",
+  "faceCard",
+  "facePortrait",
+  "mark",
+  "count",
+  "countSmall",
+  "fieldArea",
+  "fieldAreaTall",
 ]);
 
 /**
@@ -231,7 +243,9 @@ export function frappThemeVars(): readonly (readonly [
         (key) =>
           [
             `--spacing-composer-${tokenName(key)}`,
-            px(composerAnatomy[key]),
+            key === "fieldMax"
+              ? rem(composerAnatomy[key])
+              : px(composerAnatomy[key]),
           ] as const,
       ),
     ],
