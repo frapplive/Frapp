@@ -29,7 +29,16 @@ import {
 
 const KNOWN_SECTIONS: ReadonlySet<unknown> = new Set(BOOTSTRAP_SECTION_NAMES);
 
+export interface ParsedBootstrapInclude {
+  sections: BootstrapSectionName[];
+  hasNonStringPart: boolean;
+}
+
 /**
+ * Shared parser for `GET /v1/bootstrap?include=...`, used by both
+ * {@link BootstrapQueryDto} and the `@VerifySessionLocallyWhen` auth guard
+ * predicate so the two can never disagree on what sections a query asks for.
+ *
  * One comma-separated value, or the key repeated: both arrive as a list.
  * A name this build doesn't know is dropped, not refused: an installed app
  * asks for the sections it knew when it shipped, and a section a later API
@@ -37,19 +46,25 @@ const KNOWN_SECTIONS: ReadonlySet<unknown> = new Set(BOOTSTRAP_SECTION_NAMES);
  * reads from its own route), not every batch it sends. `include` is a plain
  * string in the contract, so the breaking-change check can't see a section
  * go.
+ *
+ * `hasNonStringPart` flags any non-string element (e.g. a nested object or
+ * array from query-string bracket syntax) so the auth guard fails closed to
+ * `auth.getUser` on ambiguous inputs.
  */
-function splitNames(value: unknown): unknown[] {
+export function parseBootstrapInclude(value: unknown): ParsedBootstrapInclude {
   const parts: unknown[] = Array.isArray(value) ? value : [value];
-  return [
+  const hasNonStringPart = parts.some((part) => typeof part !== 'string');
+  const sections = [
     ...new Set(
       parts
-        .flatMap((part) =>
-          typeof part === 'string' ? part.split(',') : [part],
-        )
-        .map((part) => (typeof part === 'string' ? part.trim() : part))
-        .filter((part) => part !== '' && KNOWN_SECTIONS.has(part)),
+        .flatMap((part) => (typeof part === 'string' ? part.split(',') : []))
+        .map((part) => part.trim())
+        .filter((part): part is BootstrapSectionName =>
+          KNOWN_SECTIONS.has(part),
+        ),
     ),
   ];
+  return { sections, hasNonStringPart };
 }
 
 export class BootstrapQueryDto {
@@ -60,7 +75,9 @@ export class BootstrapQueryDto {
     example: 'user,channels,channel_unread',
   })
   @IsOptional()
-  @Transform(({ value }: { value: unknown }) => splitNames(value))
+  @Transform(
+    ({ value }: { value: unknown }) => parseBootstrapInclude(value).sections,
+  )
   @IsArray()
   @ArrayMaxSize(BOOTSTRAP_SECTION_NAMES.length)
   @IsIn(BOOTSTRAP_SECTION_NAMES, { each: true })

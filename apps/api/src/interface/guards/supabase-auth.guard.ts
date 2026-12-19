@@ -14,7 +14,11 @@ import { Reflector } from '@nestjs/core';
 import type { JwtPayload } from '@supabase/supabase-js';
 import { SUPABASE_CLIENT } from '../../infrastructure/supabase/supabase.provider';
 import { RequestContext, getHeaderValue } from '../types/request-context.types';
-import { VERIFY_SESSION_LOCALLY_KEY } from '../decorators/session-check.decorator';
+import {
+  VERIFY_SESSION_LOCALLY_KEY,
+  VERIFY_SESSION_LOCALLY_WHEN_KEY,
+  type VerifySessionLocallyPredicate,
+} from '../decorators/session-check.decorator';
 import { JWKS_VERIFIED_ALGS } from './custom-throttler.guard';
 import type { FrappSupabaseClient } from '../../infrastructure/supabase/database.types';
 import { createHash } from 'node:crypto';
@@ -261,7 +265,19 @@ export class SupabaseAuthGuard implements CanActivate {
       VERIFY_SESSION_LOCALLY_KEY,
       context.getHandler(),
     );
-    if (optedIn !== true) return false;
+    if (optedIn !== true) {
+      const predicate = this.reflector.get<
+        VerifySessionLocallyPredicate | undefined
+      >(VERIFY_SESSION_LOCALLY_WHEN_KEY, context.getHandler());
+      if (typeof predicate !== 'function') return false;
+      let allowed = false;
+      try {
+        allowed = predicate(request) === true;
+      } catch {
+        return false;
+      }
+      if (!allowed) return false;
+    }
     if (!this.chapterGuardFollows(context)) return false;
     if (typeof request.throttlerVerifiedClaims?.sub !== 'string') return false;
     const alg = tokenAlg(token);

@@ -24,6 +24,7 @@ import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { SubscriptionExempt } from '../decorators/subscription.decorator';
+import { VerifySessionLocally } from '../decorators/session-check.decorator';
 import {
   CurrentChapterId,
   CurrentUser,
@@ -85,6 +86,7 @@ export class ChatBlockController {
    * unavailable and hold unmaskable messages rather than render them.
    */
   @Get()
+  @VerifySessionLocally()
   @ApiOperation({
     summary: "List the caller's blocked members in this chapter",
   })

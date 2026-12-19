@@ -31,6 +31,7 @@ import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { RequireModule } from '../decorators/module.decorator';
+import { VerifySessionLocally } from '../decorators/session-check.decorator';
 import { ThrottleFanOutWrite } from '../decorators/throttle-profiles.decorator';
 import {
   FeatureEvent,
@@ -297,6 +298,7 @@ export class ChapterDocumentController {
   // and the setup checklist, which only need "none or some". Before `:id`, so
   // `any` isn't read as a document id.
   @Get('any')
+  @VerifySessionLocally()
   @ApiOperation({ summary: 'Whether the caller sees at least one document' })
   @ApiOkResponse({ type: DocumentsAnyDto })
   async any(

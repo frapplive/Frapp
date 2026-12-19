@@ -22,7 +22,7 @@ guards compose, in this order:
 
 | Guard               | Proves                                                                                                                                                                                    | Source                          |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| `SupabaseAuthGuard` | The bearer token is valid. Sets `request.supabaseUser` after asking Auth (`getUser`), or `request.locallyVerifiedAuthId` on a read it verified locally (`@VerifySessionLocally()`, #5043) | `guards/supabase-auth.guard.ts` |
+| `SupabaseAuthGuard` | The bearer token is valid. Sets `request.supabaseUser` after asking Auth (`getUser`), or `request.locallyVerifiedAuthId` on a read it verified locally (`@VerifySessionLocally()` / `@VerifySessionLocallyWhen()`, #5043) | `guards/supabase-auth.guard.ts` |
 | `ChapterGuard`      | The caller **is a member of** the active chapter; sets `request.chapterId`, `request.member`, `request.appUser`. Also enforces subscription state and the module toggle                   | `guards/chapter.guard.ts`       |
 | `PermissionsGuard`  | The caller's resolved permission set satisfies `@RequirePermissions` / `@RequireAnyOfPermissions`                                                                                         | `guards/permissions.guard.ts`   |
 
@@ -42,7 +42,7 @@ instance keeps its own until the 5 s pass. What is shared, and under which key:
 
 | Lookup                                                                             | Key                                | Where                                                                                                                              |
 | ---------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Session check (`auth.getUser`; a read marked `@VerifySessionLocally()` makes none) | SHA-256 of the bearer token        | `SupabaseAuthGuard` (`sessionLookups`)                                                                                             |
+| Session check (`auth.getUser`; a read marked `@VerifySessionLocally()` or matching `@VerifySessionLocallyWhen()` makes none) | SHA-256 of the bearer token | `SupabaseAuthGuard` (`sessionLookups`) |
 | `get_request_context` (user, chapter, membership, roles), held 5 s                 | Auth user id and chapter id        | `ChapterGuard` prefetch (`requestContextLookups`, `request-context-cache.ts`)                                                      |
 | The caller's `users` row id                                                        | Auth user id                       | `ChapterGuard`, and `SupabaseAuthGuard` on a route with `AuthSyncInterceptor` and no `ChapterGuard` (`appUserLookups`, any method) |
 | The chapter's subscription and module state                                        | Chapter id                         | `ChapterGuard` (`chapterLookups`)                                                                                                  |
@@ -51,6 +51,8 @@ instance keeps its own until the 5 s pass. What is shared, and under which key:
 
 Each request gets its own copy of a shared answer. A request that may write, a worker or a cron never joins the
 session, membership or role lookups of another request.
+
+Changed in #N by pdcarlson, 2026-12-19: `GET /v1/bootstrap` verifies locally only when every section in `include` is in `LOCAL_SAFE_BOOTSTRAP_SECTIONS`; any other section, or no `include`, still calls `getUser`.
 
 _Within_ one request those reads happen once (`infrastructure/supabase/request-reads.ts`, #3728). Every
 read of the caller's membership row (`SupabaseMemberRepository.findByUserAndChapter`) and of roles by id

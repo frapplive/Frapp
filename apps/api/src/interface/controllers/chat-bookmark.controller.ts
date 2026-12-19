@@ -22,6 +22,7 @@ import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { FreeTier } from '../decorators/subscription.decorator';
+import { VerifySessionLocally } from '../decorators/session-check.decorator';
 import {
   CurrentChapterId,
   CurrentUser,
@@ -57,6 +58,7 @@ export class ChatBookmarkController {
   constructor(private readonly bookmarkService: ChatBookmarkService) {}
 
   @Get()
+  @VerifySessionLocally()
   @ApiOperation({
     summary: "List the caller's own bookmarked messages in this chapter",
   })
