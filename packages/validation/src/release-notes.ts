@@ -132,6 +132,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Thread replies can carry photos, and files on the web.",
       "Attach photos to a question for Frapp Intelligence, and find them again in its History.",
       "Search results now open the exact message, event, channel, or document you picked.",
+      "Chat, Calendar and Messages now count your pings, tasks due today and new conversations.",
     ],
     web: [
       "Chat videos play again: press one to open it full screen, where it plays with its controls.",
@@ -142,6 +143,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "On iPhone, what you type sits in the middle of every text box, not a little low.",
       "Ask Frapp Intelligence out loud: tap the mic beside Send, and Frapp tidies what you said.",
       "Settings keeps its title over its search, and on iPhone a Cancel sits beside the field.",
+      "Sheets you fill in now have a Cancel at the top right.",
     ],
   },
   {
