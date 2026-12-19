@@ -272,28 +272,94 @@ describe("the phone's search", () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
-  it("opens the place a result lives in", async () => {
+  it("opens recent, unread and 1-2 letter channel jump rows directly with replace", async () => {
+    await draw();
+    await press("rides");
+    expect(vi.mocked(router.replace).mock.calls).toEqual([
+      ["/channel?channel=ch3"],
+    ]);
+    await press("general");
+    expect(vi.mocked(router.replace).mock.calls.at(-1)).toEqual([
+      "/channel?channel=ch1",
+    ]);
+    await type("ba");
+    await press("banquet-planning");
+    expect(vi.mocked(router.replace).mock.calls.at(-1)).toEqual([
+      "/channel?channel=ch2",
+    ]);
+    expect(router.push).not.toHaveBeenCalled();
+    expect(router.dismissTo).not.toHaveBeenCalled();
+  });
+
+  it("opens an event, member, channel or message directly with replace", async () => {
     state.search.data = {
       payload: {
         members: [{ user_id: "u2", display_name: "Jordan Banquet" }],
         events: [{ id: "e1", name: "Spring banquet" }],
+        messages: [
+          {
+            id: "m1",
+            channel_id: "ch2",
+            content: "Banquet RSVP deadline",
+            created_at: "2026-10-25T12:00:00Z",
+          },
+        ],
       },
     };
     await draw();
     await type("banquet");
     await press("Spring banquet");
-    // A tab: down to the tabs, with search out of the stack.
-    expect(vi.mocked(router.dismissTo).mock.calls).toEqual([["/calendar"]]);
+    expect(vi.mocked(router.replace).mock.calls).toEqual([["/event?id=e1"]]);
     await press("Jordan Banquet");
     // A member's page takes search's place, so back lands on Chat.
-    expect(vi.mocked(router.replace).mock.calls).toEqual([
-      ["/directory?member=u2"],
+    expect(vi.mocked(router.replace).mock.calls.at(-1)).toEqual([
+      "/directory?member=u2",
     ]);
     await press("banquet-planning");
-    expect(vi.mocked(router.dismissTo).mock.calls.at(-1)).toEqual(["/chat"]);
+    expect(vi.mocked(router.replace).mock.calls.at(-1)).toEqual([
+      "/channel?channel=ch2",
+    ]);
+    await press("Banquet RSVP deadline");
+    expect(vi.mocked(router.replace).mock.calls.at(-1)).toEqual([
+      "/channel?channel=ch2&message=m1",
+    ]);
+    expect(router.push).not.toHaveBeenCalled();
+    expect(router.dismissTo).not.toHaveBeenCalled();
   });
 
-  it("finds a file in Resources' library, and opens its folder (3C4)", async () => {
+  it("falls back to tabs when a message or event result is missing its id", async () => {
+    state.search.data = {
+      payload: {
+        events: [{ name: "Mystery banquet" }],
+        messages: [
+          {
+            channel_id: "ch2",
+            content: "Banquet update without id",
+            created_at: "2026-10-25T12:00:00Z",
+          },
+          {
+            id: "m2",
+            channel_id: null,
+            content: "Banquet orphan message",
+            created_at: "2026-10-25T12:00:00Z",
+          },
+        ],
+      },
+    };
+    await draw();
+    await type("banquet");
+    await press("Mystery banquet");
+    expect(vi.mocked(router.dismissTo).mock.calls).toEqual([["/calendar"]]);
+    await press("Banquet orphan message");
+    expect(vi.mocked(router.dismissTo).mock.calls.at(-1)).toEqual(["/chat"]);
+    await press("Banquet update without id");
+    expect(vi.mocked(router.replace).mock.calls).toEqual([
+      ["/channel?channel=ch2"],
+    ]);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("finds a file in Resources' library, and opens it in the viewer (3C4, 3C8)", async () => {
     const { buildResourceIndex } = await vi.importActual<
       typeof import("@repo/hooks/resources-browse")
     >("@repo/hooks/resources-browse");
@@ -320,8 +386,9 @@ describe("the phone's search", () => {
     expect(screenText(tree!)).toContain("Banquet seating chart");
     await press("Banquet seating chart");
     expect(vi.mocked(router.replace).mock.calls).toEqual([
-      ["/resources?folder=f1"],
+      ["/resource-file?id=d1"],
     ]);
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it("narrows to one kind by its chip", async () => {

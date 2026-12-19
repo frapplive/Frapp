@@ -53,9 +53,11 @@ import {
   PLACE_PATHS,
   SHELL_PATHS,
   TABS,
+  channelPath,
+  eventPath,
   isTabPath,
   personPath,
-  resourcesPath,
+  resourceFilePath,
 } from "./places";
 import { useShellAccess } from "./use-shell-access";
 import { useShellNav } from "./use-shell-nav";
@@ -87,8 +89,8 @@ function Lead({ symbol }: { symbol: SymbolName }) {
  *
  * What it finds and how it ranks them is `@repo/hooks` (`useChannelJump`,
  * `useSearch`, `buildFindResults`), the same as web's search and the
- * current app's. A result opens the place it lives in; opening the very
- * message, member or event is that place's stage, as for a notification.
+ * current app's. A result opens the channel, message, member, event,
+ * setting or file itself (falling back to its tab when an id is absent).
  *
  * A miss repeats the word and says what was looked through, with no
  * advice. Someone who may use Frapp Intelligence is offered the question as
@@ -96,7 +98,7 @@ function Lead({ symbol }: { symbol: SymbolName }) {
  *
  * Documents (3C4, #7296) are matched here, as on web, over the library
  * Resources reads (`searchResources`), read once there are three letters
- * to look for; a result opens the folder the file is in. Named in the PR as
+ * to look for; a result opens the file in Resources' viewer. Named in the PR as
  * not built, as on web: counts on the chips, and "Show all" under a kind. The board's Cancel beside the field
  * is the back arrow every pushed screen draws (P7.1).
  */
@@ -210,9 +212,16 @@ export function SearchScreen() {
     [mode, letters, jump.findChannels],
   );
 
-  // A result opens its place over the tabs (a tab is reached by going down
-  // to them), so search is not left in the stack under what it found.
-  const openChat = () => open(TABS.chat.path);
+  // A result opens its screen over the tabs with replace (a tab fallback is
+  // reached by going down to them), so search is not left in the stack under
+  // what it found.
+  const openChannel = (channelId: string | null, messageId?: string | null) => {
+    if (channelId) {
+      router.replace(asRoute(channelPath(channelId, messageId ?? undefined)));
+    } else {
+      open(TABS.chat.path);
+    }
+  };
   const openResult = (result: FindResult) => {
     const target = result.target;
     if (target.type === "setting") {
@@ -220,8 +229,10 @@ export function SearchScreen() {
       if (entry) {
         openNewSetting(router, entry, { chapterFeatures: !council, open });
       }
-    } else if (target.type === "channel" || target.type === "message") {
-      openChat();
+    } else if (target.type === "channel") {
+      openChannel(target.channelId);
+    } else if (target.type === "message") {
+      openChannel(target.channelId, target.messageId);
     } else if (target.type === "member") {
       // The member's card over the Directory (`memberPath`), taking
       // Search's place; yours is your Profile tab (#7546), gone down to
@@ -231,9 +242,11 @@ export function SearchScreen() {
         : PLACE_PATHS.directory;
       if (isTabPath(path)) open(path);
       else router.replace(asRoute(path));
-    } else if (target.type === "event") open(PLACE_PATHS.calendar);
-    else if (target.type === "document") {
-      router.replace(asRoute(resourcesPath(target.placeKey)));
+    } else if (target.type === "event") {
+      if (target.eventId) router.replace(asRoute(eventPath(target.eventId)));
+      else open(PLACE_PATHS.calendar);
+    } else if (target.type === "document") {
+      router.replace(asRoute(resourceFilePath(target.documentId)));
     }
   };
 
@@ -313,7 +326,7 @@ export function SearchScreen() {
                   lead={<Lead symbol="channel" />}
                   title={channel.name ?? ""}
                   meta={jump.categoryOf(channel) || undefined}
-                  onOpen={openChat}
+                  onOpen={() => openChannel(channel.id)}
                 />
               ))}
             </Group>
@@ -342,7 +355,7 @@ export function SearchScreen() {
                         </Text>
                       ) : undefined
                     }
-                    onOpen={openChat}
+                    onOpen={() => openChannel(channel.id)}
                   />
                 );
               })}
@@ -358,7 +371,7 @@ export function SearchScreen() {
                 lead={<Lead symbol="channel" />}
                 title={channel.name ?? ""}
                 meta={channel.category || undefined}
-                onOpen={openChat}
+                onOpen={() => openChannel(channel.id)}
               />
             ))}
           </Group>
