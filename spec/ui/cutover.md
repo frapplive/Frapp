@@ -733,7 +733,7 @@ Known limits until Stage 1:
   which since that slice opens its conversation at the message it is about, and event, task,
   open-task posting and minutes notices, which open their own page (`/events?event=<id>`,
   `/events?task=<id>`, `/events?view=tasks&whose=chapter&posting=<id>`).
-  Changed in #8376 by google-labs-stitch[bot], 2026-12-19.
+  Changed in #8378 by google-labs-stitch[bot], 2026-12-19.
   Since 3D7 (#7439), on both apps (`notificationTarget` in
   `@repo/hooks`), a new member's notice opens their card over the Directory when the roster holds them (the
   Directory for one who only asked to join, or where the roster isn't read, as in the desktop
