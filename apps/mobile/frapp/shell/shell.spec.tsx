@@ -72,6 +72,7 @@ vi.mock("@repo/hooks", async () => {
       data: { id: "u1", display_name: "Jordan Ellis", avatar_url: null },
     }),
     useOwnAvatarTint: () => null,
+    useMyChatTimeout: () => ({ data: { until: null, mutes: [] } }),
     updateUserSettingsMutationKey: ["settings", "update-user-settings"],
     useUserSettings: () => ({ data: { shape: state.shape } }),
     useUpdateUserSettings: () => ({ mutateAsync: vi.fn() }),

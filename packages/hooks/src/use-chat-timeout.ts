@@ -37,19 +37,26 @@ export function useMyChatTimeout() {
       // An API from before mutes (#6334) leaves them out.
       return { until: data.until, mutes: data.mutes ?? [] };
     },
-    // Read again on focus and every few minutes, so a timeout an officer set
-    // while the app sat open shows up without a refused send first; every
-    // minute while one runs, so a lift reaches the composer within a minute
-    // (the member's own clock ends it on time on its own). A mute has no end,
-    // so while one holds the same minute brings an unmute.
-    staleTime: 60_000,
-    refetchInterval: (query) =>
-      isChatTimeoutActive(query.state.data?.until) ||
-      (query.state.data?.mutes?.length ?? 0) > 0
-        ? 60_000
-        : 5 * 60_000,
+    // Read again every few minutes, so a timeout an officer set while the
+    // app sat open shows up without a refused send first; every minute while
+    // one runs, so a lift reaches the composer within a minute (the member's
+    // own clock ends it on time on its own). A mute has no end, so while one
+    // holds the same minute brings an unmute. The shell keeps this read
+    // mounted on every page, and it is fresh for as long as it polls, so
+    // opening a channel never reads it again (`scripts/request-budgets.json`).
+    staleTime: (query) => moderationPollMs(query.state.data),
+    refetchInterval: (query) => moderationPollMs(query.state.data),
     enabled: !!chapterId,
   });
+}
+
+/** How often the caller's own moderation is read again. */
+function moderationPollMs(
+  data: { until: string | null; mutes?: readonly unknown[] } | undefined,
+): number {
+  return isChatTimeoutActive(data?.until) || (data?.mutes?.length ?? 0) > 0
+    ? 60_000
+    : 5 * 60_000;
 }
 
 /**
