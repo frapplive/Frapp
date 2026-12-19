@@ -149,6 +149,7 @@ export * from "./task-mentions";
 export * from "./task-review";
 export * from "./task-views";
 export * from "./types-list-words";
+export * from "./unloaded-reads";
 export * from "./unread-jump";
 export * from "./unset-features";
 export * from "./use-act";
@@ -282,4 +283,3 @@ export * from "./your-room-name";
 // API's bid email draws the same house (#6566); still exported from here.
 export * from "@repo/validation/bid-house";
 export * from "@repo/validation/house-layout";
-export * from "./unloaded-reads";
