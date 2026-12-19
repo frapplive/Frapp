@@ -135,9 +135,11 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     web: [
       "Backwork's Clean up list now shows named courses, so you can rename a course or delete its name.",
       "The desktop app keeps its notification count and alerts current while it's closed to the tray or Dock.",
+      "Chat photos open full screen: click off one to close it, click it to zoom, and reply from its ⋯ menu.",
     ],
     phone: [
       "Sheets and menus now lift off the screen, and every sheet closes with a round X.",
+      "Send later's times now open right beside Send, adding a note-taker opens under its link, and long role lists can be searched.",
     ],
   },
   {
