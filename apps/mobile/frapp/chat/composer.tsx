@@ -57,6 +57,7 @@ import {
 import {
   color,
   composerAnatomy as anatomy,
+  entryPad,
   motion,
   opacity,
   radius,
@@ -1558,8 +1559,8 @@ const styles = StyleSheet.create({
     color: color.text,
     minHeight: anatomy.control,
     maxHeight: anatomy.fieldMax,
-    paddingTop: anatomy.fieldPad,
-    paddingBottom: anatomy.fieldPad,
+    // Typed words level with the placeholder's, which is a `Text`.
+    ...entryPad(anatomy.field, anatomy.fieldPad),
     // Android's multiline field otherwise sets its words at the top.
     ...(Platform.OS === "android"
       ? { textAlignVertical: "center" as const }

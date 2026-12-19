@@ -7,7 +7,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { color, size, space, text } from "../theme";
+import { color, entryPad, entryText, size, space, text } from "../theme";
 import { Beside, type Box, openBeside } from "../ui/beside";
 import { PickerList, type PickerOption } from "../ui/picker";
 import { useAccent } from "../ui/provider";
@@ -72,7 +72,16 @@ export function FormTitle({
       autoFocus={autoFocus}
       multiline={multiline}
       returnKeyType={multiline ? "default" : "done"}
-      style={[styles.title, display && styles.titleDisplay]}
+      style={[
+        styles.title,
+        multiline
+          ? display
+            ? styles.displayLines
+            : styles.titleLines
+          : display
+            ? styles.displayLine
+            : styles.titleLine,
+      ]}
     />
   );
 }
@@ -367,12 +376,13 @@ export function ProblemLine({ problem }: { problem: string | null }) {
 }
 
 const styles = StyleSheet.create({
-  title: {
-    ...text("title", "semibold"),
-    color: color.text,
-    padding: 0,
-  },
-  titleDisplay: { ...text("displaySmall") },
+  // A title is typed on one line or several, in the row's type or the
+  // page's: one line takes `entryText`, several `text` and `entryPad`.
+  title: { color: color.text, paddingHorizontal: 0 },
+  titleLine: { paddingVertical: 0, ...entryText("title", "semibold") },
+  titleLines: { ...text("title", "semibold"), ...entryPad("title") },
+  displayLine: { paddingVertical: 0, ...entryText("displaySmall") },
+  displayLines: { ...text("displaySmall"), ...entryPad("displaySmall") },
   row: {
     minHeight: size.row,
     justifyContent: "center",
@@ -402,7 +412,7 @@ const styles = StyleSheet.create({
   },
   typed: {
     flex: 1,
-    ...text("label"),
+    ...entryText("label"),
     color: color.text,
     textAlign: "right",
     padding: 0,
@@ -410,7 +420,8 @@ const styles = StyleSheet.create({
   typedLong: {
     ...text("label"),
     color: color.text,
-    padding: 0,
+    paddingHorizontal: 0,
+    ...entryPad("label"),
     marginTop: space[1],
     minHeight: space[12],
     textAlignVertical: "top",

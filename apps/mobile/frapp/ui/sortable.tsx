@@ -31,7 +31,16 @@ import {
   agendaRowShift,
   type AgendaRowBox,
 } from "@/lib/events/agenda-drag";
-import { color, layer, motion, radius, size, space, text } from "../theme";
+import {
+  color,
+  entryText,
+  layer,
+  motion,
+  radius,
+  size,
+  space,
+  text,
+} from "../theme";
 import { type MenuEntry, MoreMenu, useThingMenu } from "./menu";
 import { entryPaint } from "./field";
 import { useAccent, useUi } from "./provider";
@@ -573,7 +582,7 @@ const styles = StyleSheet.create({
   },
   addField: {
     flex: 1,
-    ...text("bodyLarge"),
+    ...entryText("bodyLarge"),
     color: color.text,
     paddingVertical: space[2],
   },

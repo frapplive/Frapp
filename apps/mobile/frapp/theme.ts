@@ -7,6 +7,7 @@ import { Figtree_600SemiBold } from "@expo-google-fonts/figtree/600SemiBold";
 import { Figtree_700Bold } from "@expo-google-fonts/figtree/700Bold";
 import { Figtree_700Bold_Italic } from "@expo-google-fonts/figtree/700Bold_Italic";
 import {
+  fontFaceLine,
   lift,
   liftShine,
   monoFontFace,
@@ -145,6 +146,60 @@ export function text(
     // Tracking is in em in the tokens; React Native takes points.
     letterSpacing: fontSize * tracking,
   };
+}
+
+/**
+ * How far under the middle of its line an iPhone sets typed words, in
+ * points. React Native lifts a `Text`'s words to the middle of a line taller
+ * than the face's own; a text field gets the tall line and no lift, so its
+ * words sit at the line's foot, 2 points low at `body` (Paul, 2026-12-19:
+ * "Text is NOT ALIGNED in any of the text boxes across the entire app").
+ * Android centres both, so there it is 0. It is in points for the app's own
+ * type size: at a larger phone text size the words still come most of the
+ * way back.
+ */
+function entryDrop(role: TypeRoleName): number {
+  if (Platform.OS !== "ios") return 0;
+  const { size: fontSize, lineHeight } = typeRoles[role];
+  return Math.max(0, (lineHeight - fontSize * fontFaceLine) / 2);
+}
+
+/**
+ * A type role for a field of one line: every `TextInput` that is not
+ * `multiline` takes its type from here, never from `text`. On an iPhone the
+ * field takes no line height, so it centres its words in its own height as
+ * a `Text` beside it is centred, and stands one line tall at least. Android
+ * keeps the line height, which it centres itself.
+ */
+export function entryText(
+  role: TypeRoleName,
+  weight?: FontWeightToken,
+): Pick<
+  TextStyle,
+  "fontFamily" | "fontSize" | "lineHeight" | "letterSpacing" | "minHeight"
+> {
+  const { lineHeight, ...face } = text(role, weight);
+  return Platform.OS === "ios"
+    ? { ...face, minHeight: lineHeight }
+    : { ...face, lineHeight };
+}
+
+/**
+ * The room above and below the words of a `multiline` field, which keeps
+ * its role's line height (`text`) so its lines stay a line apart. `pad` is
+ * the room the field wants on each side; on an iPhone what `entryDrop`
+ * measures moves from above the words to below them, so they sit where a
+ * `Text` with that room would. A field with no room of its own is moved up
+ * whole instead, which is only right for one that draws no edge or fill.
+ */
+export function entryPad(
+  role: TypeRoleName,
+  pad = 0,
+): Pick<ViewStyle, "paddingTop" | "paddingBottom" | "top"> {
+  const drop = entryDrop(role);
+  return pad >= drop
+    ? { paddingTop: pad - drop, paddingBottom: pad + drop }
+    : { paddingTop: pad, paddingBottom: pad, top: -drop };
 }
 
 /** A layer's shadow as a style. Panes cast none; only a floating layer does. */

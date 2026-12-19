@@ -143,7 +143,8 @@ These cause most of the iterations, so they come first.
   one named button opens a section's edit state rather than a verb on every row. Known icons need no
   word.
 - **Validate on blur or submit, never per keystroke.** Don't ask for the same thing twice (P4.5).
-- **Text is centred in its box**, inputs included.
+- **Text is centred in its box**, inputs included. On the phone a field never takes `text()` alone:
+  one line takes `entryText`, several take `entryPad` (2026-12-19; `frapp-ui.md` § Field).
 - **Words for primary verbs only.** An icon says Download, Copy or Close; pickers and menus carry no
   Cancel and no title (P3.6).
 - **No heading that names the picked option** when the picked row already shows it.

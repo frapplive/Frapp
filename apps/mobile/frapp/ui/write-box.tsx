@@ -1,6 +1,14 @@
 import type { ReactNode, RefObject } from "react";
 import { StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
-import { color, composerAnatomy, radius, size, space, text } from "../theme";
+import {
+  color,
+  composerAnatomy,
+  entryPad,
+  radius,
+  size,
+  space,
+  text,
+} from "../theme";
 
 /**
  * A box to write more than a line in and send: Frapp Intelligence's field,
@@ -119,7 +127,7 @@ const styles = StyleSheet.create({
   words: {
     ...text("body"),
     color: color.text,
-    paddingVertical: space[1.5],
+    ...entryPad("body", space[1.5]),
     textAlignVertical: "top",
   },
   // The start box: about two lines tall at least (web's two rows), and the

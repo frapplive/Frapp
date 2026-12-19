@@ -6,7 +6,7 @@ import {
   bulletSplit,
   bulletTextOf,
 } from "@repo/validation";
-import { color, radius, size, space, text } from "../theme";
+import { color, entryPad, radius, size, space, text } from "../theme";
 import { useAccent } from "./provider";
 
 type Caret = { start: number; end: number };
@@ -167,9 +167,10 @@ const styles = StyleSheet.create({
   mark: { ...text("body"), color: color.textMuted },
   input: {
     flex: 1,
-    paddingVertical: 0,
     paddingHorizontal: 0,
     ...text("body"),
+    // Level with the bullet beside it.
+    ...entryPad("body"),
     color: color.text,
   },
 });
