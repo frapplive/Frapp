@@ -85,14 +85,19 @@ vi.mock("@repo/hooks/use-scheduled-messages", async (importOriginal) => ({
   >()),
   useComposerSendLater: () => ({ offline: false, schedule: async () => {} }),
 }));
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
-  // Who is typing reads the roster's names and faces itself.
+// Who is typing reads the roster's names and faces (`useTypingRow`).
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useMemberDisplayNames: () => ({
     typistLabelFor: (id: string) => `Person ${id}`,
+    nicknameFor: () => null,
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
+  useRosterCatchUp: () => undefined,
+}));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
   useGifAvailability: () => ({ available: gifs.available, provider: "KLIPY" }),
   // The `+` list's reads (#6450 step 3e), which need a query client.
   useRecordMentionsOn: () => ({

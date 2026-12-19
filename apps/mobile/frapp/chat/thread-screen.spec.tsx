@@ -90,6 +90,18 @@ vi.mock("./scheduled", () => ({
 vi.mock("@/lib/ai/availability", () => ({
   useAiSurfaces: () => ({ askAccess: "no" }),
 }));
+// Who is typing reads the roster's names and faces (`useTypingRow`).
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useMemberDisplayNames: () => ({
+    typistLabelFor: (id: string) =>
+      ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+    nicknameFor: () => null,
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
+  useRosterCatchUp: () => undefined,
+}));
 vi.mock("@repo/hooks", async () => {
   const names = await vi.importActual<
     typeof import("@repo/hooks/display-names")
@@ -97,9 +109,13 @@ vi.mock("@repo/hooks", async () => {
   const gates = await vi.importActual<
     typeof import("@repo/hooks/chapter-gates")
   >("@repo/hooks/chapter-gates");
+  const typing = await vi.importActual<
+    typeof import("@repo/hooks/use-typing-row")
+  >("@repo/hooks/use-typing-row");
   return {
     ...names,
     ...gates,
+    useTypingRow: typing.useTypingRow,
     // Send later's hook schedules through the API (`scheduled.spec.tsx`).
     useComposerSendLater: () => ({ offline: false, schedule: vi.fn() }),
     useChapterAccent: () => null,
@@ -173,8 +189,6 @@ vi.mock("@repo/hooks", async () => {
       nameFor: (id: string) =>
         ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
       chatNameFor: (id: string) =>
-        ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-      typistLabelFor: (id: string) =>
         ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
       avatarFor: () => null,
       avatarTintFor: () => null,

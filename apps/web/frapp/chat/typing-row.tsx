@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { visibleTypingUsers, type BlockState } from "@repo/chat-core/blocks";
-import { typingLine } from "@repo/chat-core/typing-label";
-import { useMemberDisplayNames } from "@repo/hooks";
+import type { BlockState } from "@repo/chat-core/blocks";
+import { useTypingRow, type TypingFace } from "@repo/hooks";
 import { curve, typingDots } from "@repo/theme/tokens";
 import { EmojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
@@ -14,8 +13,7 @@ import { usePrefersReducedMotion } from "../ui/reduced-motion";
  * a thread (Paul's pick, 2026-12-18; the phone's `TypingRow` draws the same).
  * It reads as a message on its way: the typist's face in the avatar column,
  * two faces stacked there for more than one, three dots pulsing in a pill
- * where a message's words start, then their names (`typingLine`), less
- * anyone the viewer blocked. In a one-to-one conversation the header already
+ * where a message's words start, then their names (`useTypingRow`). In a one-to-one conversation the header already
  * names them, so `named={false}` leaves the words to a screen reader.
  *
  * Its room is kept while nobody types, so the messages never move as
@@ -32,22 +30,10 @@ export function TypingRow({
   viewerId: string | null;
   named?: boolean;
 }) {
-  const { typistLabelFor, avatarFor, avatarTintFor } = useMemberDisplayNames();
-  const line = typingLine(
-    visibleTypingUsers(typingUsers, blockState, viewerId),
-    typistLabelFor,
-  );
-  const [first, second] = line?.typists ?? [];
-  const face = (
-    typist: { id: string; name: string },
-    size: "large" | "base",
-  ) => (
-    <Face
-      name={typist.name}
-      src={avatarFor(typist.id)}
-      tint={avatarTintFor(typist.id)}
-      size={size}
-    />
+  const { line, faces } = useTypingRow(typingUsers, blockState, viewerId);
+  const [first, second] = faces;
+  const face = (typist: TypingFace, size: "large" | "base") => (
+    <Face name={typist.name} src={typist.src} tint={typist.tint} size={size} />
   );
   return (
     <div

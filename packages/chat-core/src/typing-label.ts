@@ -19,8 +19,10 @@ export type TypingLine = {
  * typing`, `Paul, Shawn and Alex are typing`, then `Paul, Shawn and 3 others
  * are typing`. One typist is named in full, as above their messages; more go
  * by first name so the row stays one line, unless two would share one, when
- * everyone is named in full. No ellipsis: the row's dots move. `null` when
- * nobody is.
+ * everyone is named in full. A name `keepWhole` answers yes for is never cut:
+ * a chapter nickname ("Big Mike", #8231) is what the member goes by, not a
+ * first and last name. No ellipsis: the row's dots move. `null` when nobody
+ * is. Surfaces read it through `useTypingRow` in `@repo/hooks`.
  *
  * Who may be named is the caller's filter (`visibleTypingUsers` in
  * `./blocks`: never the viewer, never a member the viewer blocked); this only
@@ -29,12 +31,13 @@ export type TypingLine = {
  * kept whole, and only one a loaded roster doesn't hold yet comes back
  * `null`. That typist is left out rather than called `Someone`, the anonymous
  * line Paul asked to be rid of (#4493, 2026-11-12): the chat surfaces re-read
- * the roster when they meet an id it lacks (`useRosterCatchUp`), so they are
- * named a moment later.
+ * the roster when they meet an id it lacks (`useRosterCatchUp`, which
+ * `useTypingRow` calls), so they are named a moment later.
  */
 export function typingLine(
   typistIds: readonly string[],
   nameOf: (userId: string) => string | null | undefined,
+  keepWhole: (userId: string) => boolean = () => false,
 ): TypingLine | null {
   const typists = typistIds.flatMap((id) => {
     const name = nameOf(id)?.trim();
@@ -42,7 +45,9 @@ export function typingLine(
   });
   if (typists.length === 0) return null;
   const shortNames = typists.map(({ id, name }) =>
-    name === memberFallbackLabel(id) ? name : (firstNameOf(name) ?? name),
+    keepWhole(id) || name === memberFallbackLabel(id)
+      ? name
+      : (firstNameOf(name) ?? name),
   );
   const clash = new Set(shortNames).size < shortNames.length;
   const names =

@@ -361,6 +361,23 @@ vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chapters")>()),
   useCurrentChapter: () => ({ data: undefined }),
 }));
+// Who is typing reads the roster's names and faces (`useTypingRow`): two
+// members by name, one by a nickname, anyone else as "Person <id>".
+const typistNames = vi.hoisted<Record<string, string>>(() => ({
+  u2: "Maya Kim",
+  u3: "Sam Whitlock",
+  u4: "Big Mike",
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useMemberDisplayNames: () => ({
+    typistLabelFor: (id: string) => typistNames[id] ?? `Person ${id}`,
+    nicknameFor: (id: string) => (id === "u4" ? "Big Mike" : null),
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
+  useRosterCatchUp: () => undefined,
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   // The season's flair reads the chapter (`row-people.spec.tsx`).
@@ -391,7 +408,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     isError: false,
     nameFor: (id: string) => `Person ${id}`,
     chatNameFor: (id: string) => `Person ${id}`,
-    typistLabelFor: (id: string) => `Person ${id}`,
     avatarFor: () => null,
     avatarTintFor: () => null,
     roleColorFor: () => null,
@@ -1641,6 +1657,15 @@ describe("older history (#7421)", () => {
     render(<Conversation channel={CHANNEL} />);
     expect(page.loadOlder).not.toHaveBeenCalled();
     expect(screen.getByText(CHANNEL_VIEW_WORDS.empty)).toBeTruthy();
+  });
+
+  it("says who is writing the first message of an empty conversation", () => {
+    page.drawn = false;
+    page.typingUsers = ["u2"];
+    const { container } = render(<Conversation channel={CHANNEL} />);
+    expect(screen.getByText(CHANNEL_VIEW_WORDS.empty)).toBeTruthy();
+    const row = container.querySelector('[data-slot="typing-row"]')!;
+    expect(row).toHaveTextContent("Maya Kim is typing");
   });
 });
 
@@ -2945,9 +2970,14 @@ describe("emoji in people's names (#6796)", () => {
     page.typingUsers = ["u2", "u3"];
     const { container } = render(<Conversation channel={CHANNEL} />);
     const row = container.querySelector('[data-slot="typing-row"]')!;
-    // The mocked names are "Person <id>", so first names are "Person" twice,
-    // and a shared first name names both in full.
-    expect(row).toHaveTextContent("Person u2 and Person u3 are typing");
+    expect(row).toHaveTextContent("Maya and Sam are typing");
+  });
+
+  it("keeps a typist's nickname whole", () => {
+    page.typingUsers = ["u4", "u2"];
+    const { container } = render(<Conversation channel={CHANNEL} />);
+    const row = container.querySelector('[data-slot="typing-row"]')!;
+    expect(row).toHaveTextContent("Big Mike and Maya are typing");
   });
 
   it("leaves a blocked member out of who is typing", () => {

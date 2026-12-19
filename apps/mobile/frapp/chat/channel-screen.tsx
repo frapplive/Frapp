@@ -998,6 +998,18 @@ function Conversation({
     );
   }
 
+  // Who is typing, under the last message (or the empty line), where their
+  // message will land. A one-to-one conversation's header already names the
+  // typist, so its row shows the face and dots alone.
+  const typing = (
+    <TypingRow
+      typingUsers={chat.typingUsers}
+      blockState={blockState}
+      viewerId={viewerId}
+      named={channel.type !== "DM"}
+    />
+  );
+
   const body =
     rows.length === 0 && thread.heldCount === 0 ? (
       chat.loadError ? (
@@ -1014,8 +1026,10 @@ function Conversation({
         (onlyDeletedLoaded && chat.isLoadingOlder) ? (
         <Waiting density={density} />
       ) : (
-        <InRoom>
+        <InRoom style={styles.emptyRoom}>
           <EmptyLine line={CHANNEL_VIEW_WORDS.empty} />
+          {/* Someone writing the first message still shows. */}
+          {typing}
         </InRoom>
       )
     ) : (
@@ -1052,17 +1066,7 @@ function Conversation({
                 (important.total > 0 && important.next !== null)
               }
               albumOffer={album.offer}
-              // Who is typing, under the last message, where their message
-              // will land. A one-to-one conversation's header already names
-              // the typist, so its row shows the face and dots alone.
-              typing={
-                <TypingRow
-                  typingUsers={chat.typingUsers}
-                  blockState={blockState}
-                  viewerId={viewerId}
-                  named={channel.type !== "DM"}
-                />
-              }
+              typing={typing}
             />
           </PickReactionContext.Provider>
         </SeeReactionsContext.Provider>
@@ -1218,6 +1222,8 @@ function Conversation({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   inset: { paddingHorizontal: size.screenInset },
+  // The empty line at the top, who is typing over the composer.
+  emptyRoom: { justifyContent: "space-between" },
   unavailable: {
     justifyContent: "center",
     paddingHorizontal: size.screenInset,

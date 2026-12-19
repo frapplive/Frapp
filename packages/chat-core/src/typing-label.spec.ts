@@ -47,6 +47,13 @@ describe("typingLine (#4014, #3785)", () => {
     );
   });
 
+  test("keeps a nickname whole, as above their messages", () => {
+    const withNick = (id: string) => (id === "n" ? "Big Mike" : nameOf(id));
+    expect(typingLine(["n", "s"], withNick, (id) => id === "n")?.spoken).toBe(
+      "Big Mike and Shawn are typing",
+    );
+  });
+
   test("marks each name, so a surface can set it apart", () => {
     expect(typingLine(["p", "s"], nameOf)?.parts).toEqual([
       { text: "Paul", name: true },

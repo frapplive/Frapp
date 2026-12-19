@@ -12,9 +12,8 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
-import { visibleTypingUsers, type BlockState } from "@repo/chat-core/blocks";
-import { typingLine } from "@repo/chat-core/typing-label";
-import { useMemberDisplayNames } from "@repo/hooks";
+import type { BlockState } from "@repo/chat-core/blocks";
+import { useTypingRow, type TypingFace } from "@repo/hooks";
 import { color, radius, size, space, text, typingDots } from "../theme";
 import { Face } from "../ui/face";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
@@ -25,7 +24,7 @@ import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
  * pick, 2026-12-18). It reads as a message on its way: the typist's face in
  * the avatar column, two faces stacked there for more than one, three dots
  * pulsing in a pill where a message's words start, then their names
- * (`typingLine`), less anyone the viewer blocked. In a one-to-one
+ * (`useTypingRow`). In a one-to-one
  * conversation the header already names them, so `named={false}` leaves the
  * words out; a screen reader still hears them.
  *
@@ -43,22 +42,10 @@ export function TypingRow({
   viewerId: string | null;
   named?: boolean;
 }) {
-  const { typistLabelFor, avatarFor, avatarTintFor } = useMemberDisplayNames();
-  const line = typingLine(
-    visibleTypingUsers(typingUsers, blockState, viewerId),
-    typistLabelFor,
-  );
-  const [first, second] = line?.typists ?? [];
-  const face = (
-    typist: { id: string; name: string },
-    step: "base" | "small",
-  ) => (
-    <Face
-      name={typist.name}
-      src={avatarFor(typist.id)}
-      tint={avatarTintFor(typist.id)}
-      size={step}
-    />
+  const { line, faces } = useTypingRow(typingUsers, blockState, viewerId);
+  const [first, second] = faces;
+  const face = (typist: TypingFace, step: "base" | "small") => (
+    <Face name={typist.name} src={typist.src} tint={typist.tint} size={step} />
   );
   return (
     <View

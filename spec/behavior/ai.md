@@ -554,7 +554,7 @@ Slack draws a slash command's reply this way ("Only visible to you"), and Discor
   It is read from the text (`askMentionQuestion` in `@repo/validation`), so a typed handle, a pasted one and a picked one behave the same.
 - **Said before it is sent.**
   While the draft names `@Frapp`, the line by the message box reads "Only you will see this question and Frapp's answer."
-  On the phone it takes the typing line's place, so nothing moves, and the send button is named "Send to Frapp Intelligence".
+  It is the message box's status line (`composer-model` in `@repo/chat-core`), and the send button is named "Send to Frapp Intelligence".
 - **Frapp in the `@` list** is offered only to a member with Ask, in a message box that can ask.
   It is the first row, on a bare `@` and once its name is being typed, as Slack lists an app above people, so a member who never knew they could ask in a channel finds Frapp the first time they mention anyone; its crest is drawn in the chapter's colour on the chapter's tint.
   Enter straight after `@` picks Frapp, which still sends nothing: the line by the message box says the draft is a question, and taking `@Frapp` out undoes it.

@@ -1555,6 +1555,18 @@ export function Conversation({
   // hidden under it, so going back finds the timeline where it was.
   const covered = narrow && sidePane !== null;
 
+  // Who is typing, under the last message (or the empty line), less anyone
+  // the viewer blocked. A one-to-one conversation's header already names
+  // the typist, so its row shows the face and dots alone.
+  const typing = (
+    <TypingRow
+      typingUsers={chat.typingUsers}
+      blockState={blockState}
+      viewerId={viewerId}
+      named={channel.type !== "DM"}
+    />
+  );
+
   return (
     // Around the timeline and the thread or pinned list beside it, so every
     // row reads its `@` words against the same names (#7602).
@@ -1711,8 +1723,10 @@ export function Conversation({
                 (onlyDeletedLoaded && chat.hasOlder && !chat.olderError) ? (
                 <ConversationSkeleton />
               ) : rows.length === 0 && thread.heldCount === 0 ? (
-                <div className="fr:flex fr:flex-1 fr:items-end fr:px-pane-pad fr:pb-4">
+                <div className="fr:flex fr:flex-1 fr:flex-col fr:justify-end fr:gap-3 fr:px-pane-pad fr:pb-4">
                   <EmptyLine>{CHANNEL_VIEW_WORDS.empty}</EmptyLine>
+                  {/* Someone writing the first message still shows. */}
+                  {typing}
                 </div>
               ) : (
                 <Timeline
@@ -1749,17 +1763,7 @@ export function Conversation({
                     jumping.notice !== null ||
                     (important.total > 0 && important.next !== null)
                   }
-                  footer={
-                    // Who is typing, less anyone the viewer blocked. A
-                    // one-to-one conversation's header already names the
-                    // typist, so its row shows the face and dots alone.
-                    <TypingRow
-                      typingUsers={chat.typingUsers}
-                      blockState={blockState}
-                      viewerId={viewerId}
-                      named={channel.type !== "DM"}
-                    />
-                  }
+                  footer={typing}
                 />
               )}
             </div>

@@ -175,10 +175,17 @@ vi.mock("./category-access-sheet", () => ({ CategoryAccessSheet: () => null }));
 vi.mock("./category-dialogs", () => ({ CategoryDialogs: () => null }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
-  // The Forward picker's names, read in the shared hook (#7062).
+  // The Forward picker's names, read in the shared hook (#7062), and who
+  // is typing's (`useTypingRow`).
   useMemberDisplayNames: () => ({
     byId: { u1: "Jordan Ellis", u2: "Sam Rivera", u3: "Ava Stone" },
+    typistLabelFor: (id: string) =>
+      ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+    nicknameFor: () => null,
+    avatarFor: () => null,
+    avatarTintFor: () => null,
   }),
+  useRosterCatchUp: () => undefined,
 }));
 // The crest is a bundled image, which only Metro reads.
 vi.mock("./system-avatar", () => ({ systemAvatar: () => 1 }));
@@ -270,6 +277,9 @@ vi.mock("@repo/hooks", async () => {
   const sidebarRules = await vi.importActual<
     typeof import("@repo/hooks/channel-sidebar")
   >("@repo/hooks/channel-sidebar");
+  const typing = await vi.importActual<
+    typeof import("@repo/hooks/use-typing-row")
+  >("@repo/hooks/use-typing-row");
   const words =
     await vi.importActual<typeof import("@repo/validation")>(
       "@repo/validation",
@@ -297,6 +307,7 @@ vi.mock("@repo/hooks", async () => {
     ...naming,
     ...rowActions,
     useChannelRowMenuModel: rowMenu.useChannelRowMenuModel,
+    useTypingRow: typing.useTypingRow,
     countsLookUnread: sidebarRules.countsLookUnread,
     sidebarUnreadCounts: sidebarRules.sidebarUnreadCounts,
     useCategories: () => ({ data: [] }),
@@ -371,8 +382,6 @@ vi.mock("@repo/hooks", async () => {
       nameFor: (id: string) =>
         ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
       chatNameFor: (id: string) =>
-        ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-      typistLabelFor: (id: string) =>
         ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
       avatarFor: () => null,
       avatarTintFor: () => null,
@@ -2106,6 +2115,14 @@ describe("a channel on the phone", () => {
     state.chat = { ...state.chat, messages: [] };
     await draw();
     expect(screenText(tree!)).toContain(CHANNEL_VIEW_WORDS.empty);
+  });
+
+  it("says who is writing the first message of an empty conversation", async () => {
+    state.chat = { ...state.chat, messages: [], typingUsers: ["u1"] };
+    await draw();
+    expect(screenText(tree!)).toContain(CHANNEL_VIEW_WORDS.empty);
+    const row = tree!.root.find((node) => node.props.testID === "typing-row");
+    expect(row.props.accessibilityLabel).toBe("Jordan Ellis is typing");
   });
 
   const byTestID = (testID: string) =>
