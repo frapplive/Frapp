@@ -408,6 +408,26 @@ describe("the tab bar", () => {
     expect(flat(word.props.style).color).toBe(accent.text);
   });
 
+  it("wears a tab's count, says it, and draws nothing at zero", async () => {
+    await draw(
+      <GlassTabBar
+        tabs={[
+          { ...tabs[0], count: { value: 120, spoken: "120 pings" } },
+          { ...tabs[1], count: { value: 0, spoken: "0 due" } },
+        ]}
+        current="chat"
+        onTab={vi.fn()}
+      />,
+    );
+    const counts = tree!.root.findAll(
+      (node) => node.props.testID === "unread-count",
+    );
+    expect(counts).toHaveLength(1);
+    expect(texts()).toContain("99+");
+    expect(pressable("Chat, 120 pings")).toBeTruthy();
+    expect(pressable("Calendar")).toBeTruthy();
+  });
+
   it("draws the plus only when it opens something", async () => {
     await draw(<GlassTabBar tabs={tabs} current="chat" onTab={vi.fn()} />);
     expect(

@@ -5,6 +5,7 @@ import {
   UNFOLD_ALL_LABEL,
   UNREAD_ONLY_LABEL,
   arrangeChannelSidebar,
+  chatTabCounts,
   channelListFilterMenu,
   compareLatestFirst,
   orderConversations,
@@ -880,5 +881,43 @@ describe("orderConversations", () => {
     ];
     orderConversations(rows, by);
     expect(rows.map((row) => row.id)).toEqual(["a", "b"]);
+  });
+});
+
+/** The phone's Chat and Messages tabs and web's Messages row (#8300). */
+describe("chatTabCounts", () => {
+  const channels = [
+    { id: "general", type: "PUBLIC" },
+    { id: "rush", type: "PRIVATE" },
+    { id: "social", type: "PUBLIC" },
+    { id: "alex", type: "DM" },
+    { id: "group", type: "GROUP_DM" },
+    { id: "quiet-dm", type: "DM" },
+  ];
+  const unread = new Map([
+    ["general", { unreadCount: 9, mentionCount: 2 }],
+    ["rush", { unreadCount: 1, mentionCount: 1 }],
+    ["social", { unreadCount: 40, mentionCount: 0 }],
+    ["alex", { unreadCount: 3, mentionCount: 0 }],
+    ["group", { unreadCount: 1, mentionCount: 1 }],
+    ["quiet-dm", { unreadCount: 0, mentionCount: 0 }],
+  ]);
+
+  it("counts channel pings and conversations with something new", () => {
+    expect(chatTabCounts(channels, unread)).toEqual({
+      pings: 3,
+      conversations: 2,
+    });
+  });
+
+  it("adds nothing for a channel that is only unread", () => {
+    expect(
+      chatTabCounts([{ id: "social", type: "PUBLIC" }], unread).pings,
+    ).toBe(0);
+  });
+
+  it("is 0 while the channels or the counts are unknown", () => {
+    expect(chatTabCounts(undefined, unread)).toEqual({ pings: 0, conversations: 0 });
+    expect(chatTabCounts(channels, undefined)).toEqual({ pings: 0, conversations: 0 });
   });
 });

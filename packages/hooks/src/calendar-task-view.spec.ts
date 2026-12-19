@@ -4,6 +4,7 @@ import type { AiSuggestion } from "./use-ai-suggestions";
 import type { MeetingSummary } from "./use-meetings";
 import {
   calendarTaskView,
+  dueTaskCount,
   taskNudgeBatches,
   taskViewScopeOf,
   taskViewScopes,
@@ -650,5 +651,45 @@ describe("Nudge all on Whole chapter's Overdue heading (#8003)", () => {
   it("puts no Nudge all on the viewer's own Overdue", () => {
     const sections = view("mine", [read("late", { due_date: day(-2) })]);
     expect(sections.some((s) => s.nudgeAll !== undefined)).toBe(false);
+  });
+});
+
+/** The Calendar tab's and row's count (#8300): Mine's Overdue and Today. */
+describe("dueTaskCount", () => {
+  const count = (rows: Record<string, unknown>[], viewer: string | null = "me") =>
+    dueTaskCount(readTaskRows(rows), viewer, NOW);
+
+  it("counts the viewer's open tasks overdue or due today", () => {
+    expect(
+      count([
+        read("late", { due_date: day(-2) }),
+        read("today", { due_date: day(0) }),
+        read("soon", { due_date: day(2) }),
+        read("open-ended", { due_date: null }),
+      ]),
+    ).toBe(2);
+  });
+
+  it("leaves out done tasks and other people's", () => {
+    expect(
+      count([
+        read("done", {
+          due_date: day(-1),
+          status: "COMPLETED",
+          stored_status: "COMPLETED",
+          completed_at: new Date(2026, 11, 2).toISOString(),
+        }),
+        read("theirs", { due_date: day(0), assignee_id: "someone" }),
+      ]),
+    ).toBe(0);
+  });
+
+  it("counts a task due at a time that has passed today", () => {
+    const at = new Date(2026, 11, 3, 9, 0).toISOString();
+    expect(count([read("morning", { due_date: null, due_at: at })])).toBe(1);
+  });
+
+  it("is 0 with no viewer", () => {
+    expect(count([read("late", { due_date: day(-2) })], null)).toBe(0);
   });
 });

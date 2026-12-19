@@ -4,8 +4,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { color, radius, size, space, text } from "../theme";
 import { IconButton } from "./button";
 import { Glass } from "./glass";
+import { pressTag } from "./press-name";
 import { useAccent } from "./provider";
 import { Symbol, type SymbolName } from "./symbol";
+import { UnreadCount } from "./unread-marks";
 import { PHONE_WORDS } from "./words";
 
 export type Tab<Key extends string = string> = {
@@ -14,6 +16,11 @@ export type Tab<Key extends string = string> = {
   symbol: SymbolName;
   /** Drawn in the symbol's place: Profile shows the member's own face. */
   glyph?: ReactNode;
+  /**
+   * The count it wears on its symbol's corner (#8300), drawn only above 0,
+   * and what a screen reader says for it after the tab's name ("3 pings").
+   */
+  count?: { value: number; spoken: string };
 };
 
 type GlassTabBarProps<Key extends string> = {
@@ -56,12 +63,16 @@ export function GlassTabBar<Key extends string>({
           {tabs.map((tab) => {
             const on = tab.key === current;
             const tint = on ? accent.text : color.textMuted;
+            const count = tab.count && tab.count.value > 0 ? tab.count : null;
             return (
               <Pressable
                 key={tab.key}
                 accessibilityRole="tab"
-                accessibilityLabel={tab.label}
+                accessibilityLabel={
+                  count ? `${tab.label}, ${count.spoken}` : tab.label
+                }
                 accessibilityState={{ selected: on }}
+                {...pressTag(`${tab.key} tab`)}
                 onPress={() => onTab(tab.key)}
                 style={({ pressed }) => [
                   styles.tab,
@@ -69,9 +80,16 @@ export function GlassTabBar<Key extends string>({
                   pressed && !on && styles.tabPressed,
                 ]}
               >
-                {tab.glyph ?? (
-                  <Symbol name={tab.symbol} size="large" tint={tint} />
-                )}
+                <View style={styles.glyph}>
+                  {tab.glyph ?? (
+                    <Symbol name={tab.symbol} size="large" tint={tint} />
+                  )}
+                  {count ? (
+                    <View style={styles.count}>
+                      <UnreadCount count={count.value} />
+                    </View>
+                  ) : null}
+                </View>
                 <Text style={[styles.label, { color: tint }]} numberOfLines={1}>
                   {tab.label}
                 </Text>
@@ -136,4 +154,15 @@ const styles = StyleSheet.create({
   tabOn: { backgroundColor: color.held },
   tabPressed: { backgroundColor: color.fillHover },
   label: { ...text("caption") },
+  glyph: { alignItems: "center", justifyContent: "center" },
+  // On the symbol's top corner, ringed in the bar's own grey so it reads as
+  // laid over the symbol rather than touching it (WhatsApp, Riot Mobile).
+  count: {
+    position: "absolute",
+    top: -space[1.5],
+    left: "60%",
+    borderRadius: radius.full,
+    borderWidth: 2,
+    borderColor: color.float,
+  },
 });

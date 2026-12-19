@@ -67,6 +67,16 @@ export const SHELL_WORDS = {
 } as const;
 
 /**
+ * What a screen reader says after a tab or sidebar row that wears a count
+ * (#8300): "Chat, 3 pings". The number on screen is the count itself.
+ */
+export const TAB_COUNT_WORDS = {
+  pings: (count: number) => `${count} ${count === 1 ? "ping" : "pings"}`,
+  due: (count: number) => `${count} due`,
+  new: (count: number) => `${count} new`,
+} as const;
+
+/**
  * What's new opening by itself in the new Frapp: its title and its one way
  * to the full list, the same words in web's dialog and the phone's sheet.
  */
