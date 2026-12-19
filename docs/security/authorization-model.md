@@ -52,7 +52,7 @@ instance keeps its own until the 5 s pass. What is shared, and under which key:
 Each request gets its own copy of a shared answer. A request that may write, a worker or a cron never joins the
 session, membership or role lookups of another request.
 
-Changed in #N by pdcarlson, 2026-12-19: `GET /v1/bootstrap` verifies locally only when every section in `include` is in `LOCAL_SAFE_BOOTSTRAP_SECTIONS`; any other section, or no `include`, still calls `getUser`.
+Changed in #8337 by pdcarlson, 2026-12-19: `GET /v1/bootstrap` verifies locally only when every section in `include` is in `LOCAL_SAFE_BOOTSTRAP_SECTIONS`; any other section, or no `include`, still calls `getUser`.
 
 _Within_ one request those reads happen once (`infrastructure/supabase/request-reads.ts`, #3728). Every
 read of the caller's membership row (`SupabaseMemberRepository.findByUserAndChapter`) and of roles by id
