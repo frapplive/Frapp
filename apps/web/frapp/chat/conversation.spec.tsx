@@ -391,6 +391,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     isError: false,
     nameFor: (id: string) => `Person ${id}`,
     chatNameFor: (id: string) => `Person ${id}`,
+    typistLabelFor: (id: string) => `Person ${id}`,
     avatarFor: () => null,
     avatarTintFor: () => null,
     roleColorFor: () => null,
@@ -2931,10 +2932,31 @@ describe("emoji in people's names (#6796)", () => {
   it("draws who is typing in Noto, keeping the characters", () => {
     // The mocked name is "Person <id>", so this typist reads "Person 🏈".
     page.typingUsers = ["🏈"];
-    render(<Conversation channel={CHANNEL} />);
-    const line = screen.getByText(/is typing/);
-    expect(line).toHaveTextContent("Person 🏈 is typing…");
-    expect(emojiSources(line)).toEqual([notoPath("🏈")]);
+    const { container } = render(<Conversation channel={CHANNEL} />);
+    const row = container.querySelector('[data-slot="typing-row"]')!;
+    expect(row).toHaveTextContent("Person 🏈 is typing");
+    const name = screen.getByText("Person", {
+      selector: ".fr\\:font-semibold",
+    });
+    expect(emojiSources(name)).toEqual([notoPath("🏈")]);
+  });
+
+  it("names two typists by first name, faces stacked", () => {
+    page.typingUsers = ["u2", "u3"];
+    const { container } = render(<Conversation channel={CHANNEL} />);
+    const row = container.querySelector('[data-slot="typing-row"]')!;
+    // The mocked names are "Person <id>", so first names are "Person" twice,
+    // and a shared first name names both in full.
+    expect(row).toHaveTextContent("Person u2 and Person u3 are typing");
+  });
+
+  it("leaves a blocked member out of who is typing", () => {
+    page.typingUsers = ["blocked-1"];
+    page.blockedIds = ["blocked-1"];
+    const { container } = render(<Conversation channel={CHANNEL} />);
+    const row = container.querySelector('[data-slot="typing-row"]')!;
+    expect(row).toHaveTextContent("");
+    expect(row.querySelectorAll('[data-slot="typing-dot"]')).toHaveLength(0);
   });
 });
 

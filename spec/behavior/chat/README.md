@@ -791,8 +791,8 @@ The #489 decision above, that a reply lands in the timeline, still holds for Rep
   Reading a channel clears its timeline pushes from the inbox, not its threads' (`data.target.threadRootId` set); reading a thread clears that thread's.
   On the phone, a channel at zero unread leaves its thread pushes in the tray.
   `GET /v1/channels/:id/threads/followed` lists your followed and muted threads in a channel with how many replies are new (zero when muted), for the parent's new-reply count and the channel's thread count.
-- **Typing** inside a thread names the typists (`Paul is typing…`, `Paul and Shawn are typing…`, `Paul, Shawn and Alex are typing…`, then `Several people are typing…`), never the viewer or a member they blocked, through the one typing-label helper (`typingLabel` in `@repo/chat-core/typing-label`) the channel lines use too.
-  A thread's typing broadcast rides the channel topic tagged with its root, and the realtime manager keeps it off the channel's own typing line.
+- **Typing** inside a thread shows the same typing row as the channel (§ Messages, "Typing indicators"), under the last reply, never naming the viewer or a member they blocked.
+  A thread's typing broadcast rides the channel topic tagged with its root, and the realtime manager keeps it off the channel's own typing row.
 - **Starting and opening a thread.**
   **Start thread** is offered on both apps on a message where threads are allowed (above), not on a deleted or imported message.
   Opening a thread keeps its channel within reach, as Discord's and Slack's do: where there is room the channel stays in view with its composer usable beside the thread (#4297, asked by Shawn); otherwise the thread takes the conversation's place and going back returns to the channel with its scroll kept.
@@ -1062,15 +1062,19 @@ This keeps ephemerality real — there's no third path that lets a sender unilat
 **Typing indicators:**
 
 - When a user starts typing in a channel, a lightweight ephemeral event is broadcast to other channel members via Supabase Realtime Broadcast (not persisted).
-- Names the typists, as Discord does and as the thread line does: `Paul is typing…`, `Paul and Shawn are typing…`, `Paul, Shawn and Alex are typing…`, then `Several people are typing…` (`typingLabel` in `@repo/chat-core/typing-label`).
-  A typist a loaded roster doesn't hold yet is left off the line, never shown as `Someone`, and so is not counted toward `Several people`;
+- Shows as a typing row under the last message, on web and the phone, in a channel and in a thread alike (Paul's pick, 2026-12-18, replacing the grey line over the composer; Messages and XChat draw the face and dots, Discord and Slack name the typists): the typist's face in the avatar column, two faces stacked there when more than one types, three dots pulsing in turn in a pill where a message's words start, then the names in bold (`TypingRow` in `apps/web/frapp/chat/typing-row.tsx` and `apps/mobile/frapp/chat/typing-row.tsx`).
+  On the phone it sits in the channel's list foot, so it scrolls with the messages instead of floating over them.
+  The dots hold still under reduced motion (`typingDots` in `@repo/theme/tokens`).
+- Names the typists: one in full, `Paul Carlson is typing`; more by first name, `Paul and Shawn are typing`, `Paul, Shawn and Alex are typing`, then `Paul, Shawn and 3 others are typing`; everyone in full when two would share a first name (`typingLine` in `@repo/chat-core/typing-label`).
+  In a one-to-one DM the header already names the other person, so the row shows the face and dots alone; a screen reader still hears the words.
+  A typist a loaded roster doesn't hold yet is left off the row, never shown as `Someone`, and so is not counted toward the others;
   one the roster holds with no name set reads as `Member 2f4a1c`, as above their messages, and so does every typist while no roster read has landed (`typistLabelFor`).
-  On meeting a typist or a message author it doesn't hold (someone who joined after it loaded), each chat surface (the channel, and the thread, whose replies the channel's cache doesn't hold) re-reads the roster, once per id per chapter across the app, again only if that re-read failed (`useRosterCatchUp` in `@repo/hooks`), so they are named a moment later on the line and above their messages (2026-11-12, #4493).
+  On meeting a typist or a message author it doesn't hold (someone who joined after it loaded), each chat surface (the channel, and the thread, whose replies the channel's cache doesn't hold) re-reads the roster, once per id per chapter across the app, again only if that re-read failed (`useRosterCatchUp` in `@repo/hooks`), so they are named a moment later on the row and above their messages (2026-11-12, #4493).
   A member the viewer has blocked never counts toward it (§ What a block does and does not hide).
 - Someone starting or stopping typing never moves the timeline or the composer.
 - A sender broadcasts at most once every 3 seconds while typing, and never for an empty box: clearing the composer after a send, or erasing the last character, is not typing.
   A typist expires 4 seconds after their last broadcast, and the indicator catches up on the next sweep of expired typists, which runs every 1.5 seconds, so it clears 4 to 5.5 seconds after that broadcast.
-  A message from a typist ends their typing at once, in the channel or the thread it lands in, so the line never says someone is typing under the message they just sent;
+  A message from a typist ends their typing at once, in the channel or the thread it lands in, so the row never says someone is typing under the message they just sent;
   the viewer's own message also resets their 3-second throttle, so starting the next message is announced straight away (`packages/chat-core/src/realtime-manager.ts`).
 - The viewer's own typing never counts, including typing from another of the viewer's devices, whose broadcasts do arrive.
 

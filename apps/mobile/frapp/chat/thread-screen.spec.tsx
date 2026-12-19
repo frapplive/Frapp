@@ -174,6 +174,8 @@ vi.mock("@repo/hooks", async () => {
         ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
       chatNameFor: (id: string) =>
         ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+      typistLabelFor: (id: string) =>
+        ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
       avatarFor: () => null,
       avatarTintFor: () => null,
       roleColorFor: () => null,

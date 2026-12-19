@@ -52,6 +52,7 @@ export {
   scrollbar,
   space,
   timing,
+  typingDots,
   wash,
 } from "@repo/theme/tokens";
 

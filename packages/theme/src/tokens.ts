@@ -433,6 +433,17 @@ export const size = {
    */
   liveDot: 12,
   /**
+   * Who is typing (the typing row): each of its three dots, and the pill
+   * they pulse in, which starts where a message's words start.
+   */
+  typingDot: 5,
+  typingPill: 26,
+  /**
+   * The phone's typing row: the height of its two faces stacked in the
+   * face's column, the second a little lower, and so the row's own.
+   */
+  typingFaces: 32,
+  /**
    * The notifications panel under the bell: its width, and the tallest it
    * grows before its list scrolls (R10Bell).
    */
@@ -1342,6 +1353,27 @@ export const gesture = {
 } as const;
 
 /**
+ * Who is typing's three dots, pulsing in turn while anyone types (the typing
+ * row, under the last message on web and the phone alike; Paul's pick,
+ * 2026-12-18). Opacity and a small rise only; under reduced motion the dots
+ * hold still at `still`. Their sizes are `size.typingDot` and
+ * `size.typingPill`.
+ */
+export const typingDots = {
+  /** One loop of all three dots, in ms. */
+  loop: 1200,
+  /** How far behind the dot before it each dot starts, in ms. */
+  stagger: 150,
+  /** How far a dot rises at its brightest, in px on web, points on the phone. */
+  rise: 2,
+  /** A dot's opacity at rest in the loop, and at its brightest. */
+  dim: 0.35,
+  bright: 1,
+  /** Every dot's opacity while motion is reduced. */
+  still: 0.7,
+} as const;
+
+/**
  * The house of rooms (#6559): its geometry, at the size `L-House2` draws it
  * (a 390 point phone), and its motion. In px on web, points on the phone.
  * The house is drawn at this size and scaled as one piece to fit where it
@@ -1454,6 +1486,7 @@ export const tokens = {
   float,
   scrollbar,
   house,
+  typingDots,
 } as const;
 
 export type Tokens = typeof tokens;

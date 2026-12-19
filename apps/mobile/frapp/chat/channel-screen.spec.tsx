@@ -372,6 +372,8 @@ vi.mock("@repo/hooks", async () => {
         ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
       chatNameFor: (id: string) =>
         ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+      typistLabelFor: (id: string) =>
+        ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
       avatarFor: () => null,
       avatarTintFor: () => null,
       roleColorFor: (id: string) => state.roleColors[id] ?? null,
@@ -1585,13 +1587,30 @@ describe("a channel on the phone", () => {
       ]);
     });
 
-    it("says who is typing over the composer, as the thread does (#7590)", async () => {
+    it("says who is typing under the last message, as the thread does", async () => {
       state.chat = { ...state.chat, typingUsers: ["u1"] };
       await draw();
-      const line = tree!.root.find(
-        (node) => node.props.testID === "typing-line",
+      const row = tree!.root.find((node) => node.props.testID === "typing-row");
+      expect(row.props.accessibilityLabel).toBe("Jordan Ellis is typing");
+      // In the list's foot, so it scrolls with the messages, not over them.
+      const foot = tree!.root.find(
+        (node) => node.props.testID === "conversation-foot",
       );
-      expect(String(line.props.children)).toMatch(/is typing/);
+      expect(
+        foot.findAll((node) => node.props.testID === "typing-row"),
+      ).toHaveLength(0);
+      expect(
+        row.findAll((node) => node.props.testID === "typing-dot"),
+      ).toHaveLength(3);
+    });
+
+    it("keeps the typing row's room while nobody types", async () => {
+      await draw();
+      const row = tree!.root.find((node) => node.props.testID === "typing-row");
+      expect(row.props.accessible).toBe(false);
+      expect(
+        row.findAll((node) => node.props.testID === "typing-dot"),
+      ).toHaveLength(0);
     });
 
     it("gives someone who can time out and mute those rows beside Report (#7590)", async () => {

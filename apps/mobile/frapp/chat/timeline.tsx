@@ -1,5 +1,6 @@
 import {
   Fragment,
+  type ReactNode,
   useCallback,
   useEffect,
   useMemo,
@@ -129,6 +130,7 @@ export function Timeline({
   onVisibleMessages,
   dayHidden = false,
   albumOffer = null,
+  typing = null,
 }: {
   channelId: string;
   /** The conversation's name, for a screen reader: "Brothers". */
@@ -191,6 +193,8 @@ export function Timeline({
    * under the row whose message id is `anchorId`, and no other.
    */
   albumOffer?: { anchorId: string; kit: AlbumOfferKit } | null;
+  /** Under the last message, in the list's foot: who is typing. */
+  typing?: ReactNode;
 }) {
   // Newest first: the inverted list's order.
   const items = useMemo(() => [...rows].reverse(), [rows]);
@@ -606,6 +610,7 @@ export function Timeline({
               }}
             >
               {movedInBefore(rows.length).tiles}
+              {typing}
               {room > 0 ? (
                 <View style={{ height: room }} testID="held-room" />
               ) : null}

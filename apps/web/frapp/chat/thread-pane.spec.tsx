@@ -87,6 +87,12 @@ vi.mock("@repo/hooks/use-scheduled-messages", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  // Who is typing reads the roster's names and faces itself.
+  useMemberDisplayNames: () => ({
+    typistLabelFor: (id: string) => `Person ${id}`,
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
   useGifAvailability: () => ({ available: gifs.available, provider: "KLIPY" }),
   // The `+` list's reads (#6450 step 3e), which need a query client.
   useRecordMentionsOn: () => ({
@@ -844,11 +850,13 @@ describe("a GIF in a thread's reply (#6450 step 3b)", () => {
 });
 it("draws who is typing in the thread in Noto, keeping the characters", () => {
   thread.current = { ...thread.current, typingUsers: ["🏈"] };
-  pane();
+  const { container } = pane();
   // The mocked name is "Person <id>", so this typist reads "Person 🏈".
-  const line = screen.getByText(/is typing/);
-  expect(line).toHaveTextContent("Person 🏈 is typing…");
-  expect(emojiSources(line)).toEqual([notoPath("🏈")]);
+  const row = container.querySelector('[data-slot="typing-row"]')!;
+  expect(row).toHaveTextContent("Person 🏈 is typing");
+  expect(row.querySelectorAll('[data-slot="typing-dot"]')).toHaveLength(3);
+  const name = screen.getByText("Person", { selector: ".fr\\:font-semibold" });
+  expect(emojiSources(name)).toEqual([notoPath("🏈")]);
 });
 
 describe("emoji in people's names (#6796)", () => {

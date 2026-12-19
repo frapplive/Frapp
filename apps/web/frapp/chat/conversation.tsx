@@ -42,7 +42,6 @@ import {
   takeStagedForward,
 } from "@repo/chat-core/staged-forward";
 import { takeStagedCard } from "@repo/chat-core/staged-card";
-import { typingLabel } from "@repo/chat-core/typing-label";
 import {
   chatMessagesKey,
   reactionActionType,
@@ -146,7 +145,6 @@ import {
 } from "../shell/open-channel";
 import { useChannelRowMenus } from "../shell/channel-menu";
 import { useWindowForm } from "../shell/use-window-form";
-import { EmojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu } from "../ui/menu";
@@ -235,6 +233,7 @@ import { NewEventPane } from "../events/event-form";
 import { ThreadPane, type ThreadTools } from "./thread-pane";
 import { useComposerMentions } from "./composer-mentions";
 import { Timeline } from "./timeline";
+import { TypingRow } from "./typing-row";
 
 /**
  * What closing a thread takes off the address: `thread=`, and the
@@ -1319,7 +1318,6 @@ export function Conversation({
     ],
   );
 
-  const typing = typingLabel(chat.typingUsers, (id) => names.nameFor(id));
   const otherLine = other ? presence.lineOf(other) : null;
 
   // In a narrow window the pane beside takes the conversation's place, and
@@ -1752,12 +1750,15 @@ export function Conversation({
                     (important.total > 0 && important.next !== null)
                   }
                   footer={
-                    <p
-                      aria-live="polite"
-                      className="fr:m-0 fr:h-5 fr:truncate fr:pl-14 fr:text-small fr:text-text-faint"
-                    >
-                      {typing ? <EmojiText text={typing} /> : null}
-                    </p>
+                    // Who is typing, less anyone the viewer blocked. A
+                    // one-to-one conversation's header already names the
+                    // typist, so its row shows the face and dots alone.
+                    <TypingRow
+                      typingUsers={chat.typingUsers}
+                      blockState={blockState}
+                      viewerId={viewerId}
+                      named={channel.type !== "DM"}
+                    />
                   }
                 />
               )}

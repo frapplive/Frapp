@@ -130,7 +130,7 @@ import { ChannelAskStage, useChannelAsk } from "../ask/ask-in-channel";
 import { useJumpRequests } from "./jump-request";
 import { useMessageActions } from "./message-actions";
 import { useRosterLookups } from "./roster-lookups";
-import { TypingLine } from "./typing-line";
+import { TypingRow } from "./typing-row";
 import { useMessageJump } from "./message-jump";
 import type { RowKit } from "./message-row";
 import { useReaderCount } from "./reader-count";
@@ -1052,24 +1052,27 @@ function Conversation({
                 (important.total > 0 && important.next !== null)
               }
               albumOffer={album.offer}
+              // Who is typing, under the last message, where their message
+              // will land. A one-to-one conversation's header already names
+              // the typist, so its row shows the face and dots alone.
+              typing={
+                <TypingRow
+                  typingUsers={chat.typingUsers}
+                  blockState={blockState}
+                  viewerId={viewerId}
+                  named={channel.type !== "DM"}
+                />
+              }
             />
           </PickReactionContext.Provider>
         </SeeReactionsContext.Provider>
       </MentionChipTargetsContext.Provider>
     );
 
-  // The composer, and who is typing over it, float over the messages'
-  // foot (#7834): the list scrolls under their glass.
+  // The composer floats over the messages' foot (#7834): the list scrolls
+  // under its glass.
   const foot = (
     <>
-      {/* Who is typing, over the composer, as the thread says it and
-          today's channel did (#7590). */}
-      <TypingLine
-        typingUsers={chat.typingUsers}
-        blockState={blockState}
-        viewerId={viewerId}
-        nameOf={(id) => people.nameOf?.(id) ?? ""}
-      />
       {/* What the member scheduled here, over the box, even where they
           can't post now, so it can still be changed (R15Messages). */}
       {capability.isAuditLog ? null : <ScheduledLine channelId={channel.id} />}

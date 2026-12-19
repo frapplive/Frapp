@@ -249,7 +249,7 @@ export interface MemberDisplayNames {
   /** Their nickname in this chapter, or `null` (none, or the chapter shows none). */
   nicknameFor: (userId: string) => string | null;
   /**
-   * The typing line's name for a member (#4493, for `typingLabel`): their
+   * The typing row's name for a member (#4493, for `typingLine`): their
    * name, or `Member 2f4a1c` when the roster holds them with no name set or
    * no roster read has landed, as the timeline names them then. `null` only
    * while a loaded roster doesn't hold them yet, so the line waits a moment
