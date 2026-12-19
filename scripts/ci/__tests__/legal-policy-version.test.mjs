@@ -95,6 +95,10 @@
 //   Naming the library for saving a chapter photo when the member taps Save
 //   (2026-12-04, #6772) was ruled non-material by the owner on his decision
 //   card that day, so it moved only the Privacy pin.
+//   Naming a photo attached to an Ask Frapp question (what Frapp sends, the
+//   chats paragraph, and the camera and photo library uses; 2026-12-19,
+//   #8327, wording the owner approved on his decision card) moved only the
+//   Privacy pin on the #4914 and #6464 precedents, pending his ruling in its PR.
 //
 // SCOPE. Reads source files, never the module, so the API specs' mocks of
 // `#domain/constants/legal` (`'test-version'`, `'current-version'`) can't
@@ -138,7 +142,7 @@ export const PINNED_PAGES = {
   privacy: {
     path: "apps/landing/app/privacy/page.tsx",
     lastUpdated: "November 2026",
-    fingerprint: "5f6455200d2b4b6e",
+    fingerprint: "67999088b4a321c8",
   },
   ferpa: {
     path: "apps/landing/app/ferpa/page.tsx",

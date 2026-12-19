@@ -71,6 +71,8 @@ vi.mock("@repo/hooks", async () => ({
     "@repo/hooks/ask-attach",
   )),
   useAskAttachKinds: () => ["channel", "event", "task"],
+  // The photo upload is the phone's own (`ask-photos.ts`), not drawn here.
+  useRequestAskPhotoUpload: () => ({ mutateAsync: vi.fn() }),
   // The record a screen's ⋯ opened Ask with (#7997), named by the shared
   // rule (its own spec in @repo/hooks).
   useAskOpenedRecord: (opened: { kind: string; id: string } | null) =>

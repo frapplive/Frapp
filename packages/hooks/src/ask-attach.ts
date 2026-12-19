@@ -110,14 +110,29 @@ let nextPhoto = 0;
  */
 export function useAskPhotos() {
   const [chips, setChips] = useState<readonly AskPhotoChip[]>([]);
-  // Uploads that finish after their chip's X, or after the question went,
-  // change nothing.
-  const live = useRef(new Set<string>());
+  // Each chip's upload, kept to try again. One that finishes after its
+  // chip's X, after the question went, or after a newer try, changes nothing.
+  const jobs = useRef(new Map<string, () => Promise<string>>());
+  const tries = useRef(new Map<string, number>());
   const full = chips.length >= ASK_PHOTOS_MAX;
-  const settle = (key: string, change: Partial<AskPhotoChip>) => {
-    if (!live.current.has(key)) return;
+  const patch = (key: string, change: Partial<AskPhotoChip>) =>
     setChips((now) =>
       now.map((chip) => (chip.key === key ? { ...chip, ...change } : chip)),
+    );
+  const run = (key: string) => {
+    const upload = jobs.current.get(key);
+    if (!upload) return;
+    const attempt = (tries.current.get(key) ?? 0) + 1;
+    tries.current.set(key, attempt);
+    const current = () =>
+      jobs.current.has(key) && tries.current.get(key) === attempt;
+    upload().then(
+      (storagePath) => {
+        if (current()) patch(key, { status: "ready", storagePath });
+      },
+      () => {
+        if (current()) patch(key, { status: "failed" });
+      },
     );
   };
   return {
@@ -141,18 +156,22 @@ export function useAskPhotos() {
     add: (url: string, upload: () => Promise<string>) => {
       if (chips.length >= ASK_PHOTOS_MAX) return;
       const key = `photo-${(nextPhoto += 1)}`;
-      live.current.add(key);
+      jobs.current.set(key, upload);
       setChips((now) => [
         ...now,
         { key, url, status: "uploading", storagePath: null },
       ]);
-      upload().then(
-        (storagePath) => settle(key, { status: "ready", storagePath }),
-        () => settle(key, { status: "failed" }),
-      );
+      run(key);
+    },
+    /** A photo that didn't go up, tried again (the phone's tap on it). */
+    retry: (key: string) => {
+      if (!jobs.current.has(key)) return;
+      patch(key, { status: "uploading" });
+      run(key);
     },
     remove: (key: string) => {
-      live.current.delete(key);
+      jobs.current.delete(key);
+      tries.current.delete(key);
       setChips((now) => now.filter((chip) => chip.key !== key));
     },
     /** The photos to send with the question: every one, once all are up. */
@@ -164,7 +183,8 @@ export function useAskPhotos() {
       ),
     /** The question went, and its photos with it. */
     sent: () => {
-      live.current.clear();
+      jobs.current.clear();
+      tries.current.clear();
       setChips([]);
     },
   };

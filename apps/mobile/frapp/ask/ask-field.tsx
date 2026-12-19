@@ -23,9 +23,11 @@ import { WriteBox } from "../ui/write-box";
 import {
   AskAttachedChips,
   AskAttachPlus,
+  AskFieldPhotos,
   AskAttachSheet,
   type AskAttachments,
 } from "./ask-attach";
+import { useAskPhotoPick } from "./ask-photos";
 
 /**
  * Frapp Intelligence's one field on the phone (R11Start, R11Answer): a
@@ -79,7 +81,13 @@ export function AskField({
 }) {
   const [picking, setPicking] = useState<AskAttachedKind | null>(null);
   const { anchor, show: say, node: reason } = useHoverWord();
-  holdHoverWord(unmet);
+  const photos = attach.photos;
+  // Send waits on a photo still going up, or one that didn't (#8327).
+  const waiting = unmet ?? photos.unmet;
+  holdHoverWord(waiting);
+  const pickPhotos = useAskPhotoPick(photos);
+  // A pick the library or camera refused says why, over the box.
+  const [refused, setRefused] = useState<string | null>(null);
   const cleanDictation = useCleanDictation();
   const voice = useFieldDictation({
     value,
@@ -95,17 +103,18 @@ export function AskField({
   };
   const heardSend = useSendWhenHeard({ voice, target: null, send });
   // While it listens, Send is ready: it stops and sends what was heard.
-  const blocked = unmet !== null || (!dictating && value.trim().length === 0);
+  const blocked =
+    waiting !== null || (!dictating && value.trim().length === 0);
 
   const sendButton = (
     <View key="send" ref={anchor} collapsable={false}>
       <SendButton
         label={ASK_COPY.send}
         ready={!blocked}
-        why={unmet}
+        why={waiting}
         glyph="send"
         onPress={() => {
-          if (unmet !== null) say(unmet);
+          if (waiting !== null) say(waiting);
           else if (dictating) heardSend.hold();
           else if (!blocked) send();
         }}
@@ -139,12 +148,21 @@ export function AskField({
           <AskAttachPlus
             kinds={attachKinds}
             full={attach.full}
+            photosFull={photos.full}
             onChoose={setPicking}
+            onPhoto={(source) => {
+              setRefused(null);
+              void pickPhotos(source).then(setRefused);
+            }}
           />
         }
         top={
-          attach.chips.length > 0 ? (
-            <AskAttachedChips chips={attach.chips} onRemove={attach.remove} />
+          attach.chips.length > 0 || photos.chips.length > 0 || refused ? (
+            <View style={styles.top}>
+              <AskAttachedChips chips={attach.chips} onRemove={attach.remove} />
+              <AskFieldPhotos photos={photos} />
+              {refused ? <Text style={styles.note}>{refused}</Text> : null}
+            </View>
           ) : null
         }
         mic={
@@ -212,4 +230,6 @@ export function AskField({
 const styles = StyleSheet.create({
   disclaimer: { ...text("meta"), color: color.textMuted, textAlign: "center" },
   fill: { flex: 1, minHeight: space[1] },
+  top: { gap: space[1.5] },
+  note: { ...text("meta"), color: color.textMuted },
 });

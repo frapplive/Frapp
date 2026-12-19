@@ -210,6 +210,23 @@ describe("useAskPhotos", () => {
     expect(result.current.unmet).toBeNull();
   });
 
+  it("tries a photo that didn't go up again", async () => {
+    const upload = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new Error("no"))
+      .mockResolvedValueOnce("c/u/one.jpg");
+    const { result } = renderHook(() => useAskPhotos());
+    act(() => result.current.add("file:one", upload));
+    await settled();
+    expect(result.current.chips[0]!.status).toBe("failed");
+    act(() => result.current.retry(result.current.chips[0]!.key));
+    expect(result.current.chips[0]!.status).toBe("uploading");
+    await settled();
+    expect(result.current.ready()).toEqual([
+      { url: "file:one", storagePath: "c/u/one.jpg" },
+    ]);
+  });
+
   it("takes at most one question's photos, and an upload after its X changes nothing", async () => {
     let finish: (path: string) => void = () => undefined;
     const { result } = renderHook(() => useAskPhotos());

@@ -42,6 +42,7 @@ const NO_ATTACHMENTS = {
     room: 4,
     unmet: null,
     add: () => undefined,
+    retry: () => undefined,
     remove: () => undefined,
     ready: () => [],
     sent: () => undefined,
