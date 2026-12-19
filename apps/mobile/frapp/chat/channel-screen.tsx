@@ -830,6 +830,11 @@ function Conversation({
   // The line floats where a jump's line does, so it waits under one; the
   // timeline's own "N hidden" count says it meanwhile.
   const blockLineShown = blockNotice !== null && jumping.notice === null;
+  const replyTo =
+    out === 0 &&
+    channelAllowsReplies({ can_post: canPost, is_read_only: channel.is_read_only })
+      ? startReply
+      : null;
   const kit = useMemo<RowKit>(
     () => ({
       viewerId,
@@ -837,6 +842,7 @@ function Conversation({
       ...people,
       quotes,
       jumpTo: jumping.jumpTo,
+      startReply: replyTo,
       openThread: threads ? openThread : null,
       canReact,
       blockState,
@@ -863,6 +869,7 @@ function Conversation({
       people,
       quotes,
       jumping.jumpTo,
+      replyTo,
       threads,
       openThread,
       canReact,

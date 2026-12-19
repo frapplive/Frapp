@@ -41,6 +41,11 @@ type HeaderProps = {
   /** What the lead does. Back by default, so the arrow and the swipe agree. */
   onLead?: () => void;
   /**
+   * The lead's name, where "Close" plus the title would misname it: a
+   * photo viewer's title is whose photo it is (#8280).
+   */
+  leadLabel?: string;
+  /**
    * The title is a door: a press opens what it names, and a chevron after
    * it says so (the chapter's name atop Chat opens the chapter's page,
    * R10Phones). `titleLabel` is what a screen reader hears in the title's
@@ -127,6 +132,7 @@ export function Header({
   lead = "none",
   backTo,
   onLead,
+  leadLabel: leadName,
   onTitle,
   titleLabel,
   titleCue = "expand",
@@ -154,13 +160,14 @@ export function Header({
   const titleLinePress = useGuardedBySwipe(onTitleLine) ?? undefined;
   const name = title ?? thing;
   const leadLabel =
-    lead === "close"
+    leadName ??
+    (lead === "close"
       ? name
         ? closeLabel(name)
         : CONTROL_WORDS.close
       : backTo
         ? backLabel(backTo)
-        : CONTROL_WORDS.back;
+        : CONTROL_WORDS.back);
   const onBack = onLead ?? (() => router.back());
   if (floating) {
     return (
@@ -412,7 +419,7 @@ function FloatingHeader({
                   </Pressable>
                 ) : null}
               </View>
-              {titleLine ? (
+              {titleLine && onTitleLine ? (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={titleLineLabel ?? titleLine}
@@ -424,6 +431,11 @@ function FloatingHeader({
                     {titleLine}
                   </Text>
                 </Pressable>
+              ) : titleLine ? (
+                // A line that opens nothing is only words (a photo's when).
+                <Text numberOfLines={1} style={styles.titleLineText}>
+                  {titleLine}
+                </Text>
               ) : null}
             </View>
           </Pressable>

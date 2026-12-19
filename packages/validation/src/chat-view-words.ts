@@ -133,6 +133,9 @@ export const MESSAGE_WORDS = {
   photoMore: "More for this photo",
   /** Its row that closes the viewer on the message the photo came in. */
   photoGoTo: "Go to message",
+  /** The phone viewer's Share (#8280): the system's share sheet, with the photo. */
+  photoShare: "Share",
+  photoShareFailed: "Couldn't share the photo. Try again.",
   /** A thumbnail under the photo viewer: "Photo 2 of 3". */
   showPhoto: (place: number, total: number) => `Photo ${place} of ${total}`,
   /** A link in a message's words, as a screen reader's action on the phone. */

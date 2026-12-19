@@ -30,8 +30,8 @@ import { color, opacity, radius, size, space, text } from "../theme";
 import { ActionBar } from "../ui/action-bar";
 import { Header } from "../ui/header";
 import { LongPress, type MenuEntry } from "../ui/menu";
-import { PhotoPages, PhotoPagesLead, type PhotoPage } from "../ui/photo-pages";
-import { PhotoSaveAction, PhotoSaveLine } from "../ui/photo-save";
+import { PhotoPages, type PhotoPage } from "../ui/photo-pages";
+import { PhotoSaveLine, savePhotoAction } from "../ui/photo-save";
 import { Screen } from "../ui/screen";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton } from "../ui/states";
@@ -393,14 +393,10 @@ function AlbumPage({
         openId={viewing}
         onShow={setViewing}
         onClose={() => setViewing(null)}
-        lead={<PhotoPagesLead title={album.title} />}
-        actions={
-          <PhotoSaveAction
-            saver={saver}
-            saveKey={shown?.id ?? null}
-            photos={shown ? [shown] : []}
-          />
-        }
+        title={album.title}
+        actions={[
+          savePhotoAction(saver, shown?.id ?? null, shown ? [shown] : []),
+        ].filter((action) => action !== null)}
         note={<PhotoSaveLine state={shown ? saver.stateFor(shown.id) : null} />}
       />
       <AddPhotosSheet

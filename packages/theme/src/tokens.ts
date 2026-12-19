@@ -1392,11 +1392,16 @@ export type FloatToken = keyof typeof float;
  * a press on a photo viewer steps to the next photo rather than being a tap
  * (iOS Photos and Google Photos step the same way). `drag`: any way, before
  * a mouse's press on a row that can be moved picks it up rather than being
- * a click (web's channel rail, #7833 follow-up).
+ * a click (web's channel rail, #7833 follow-up). `dismiss`: up or down,
+ * before letting go of a photo on the phone closes its viewer, with a tick
+ * at the point (#8280, as iOS Photos and WhatsApp close theirs); `fling` is
+ * the speed, in points a second, that closes it from short of that.
  */
 export const gesture = {
   swipe: 48,
   drag: 4,
+  dismiss: 100,
+  fling: 1000,
 } as const;
 
 /**

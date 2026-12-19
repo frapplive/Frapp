@@ -1,21 +1,71 @@
+import { useCallback, useEffect, useRef } from "react";
+import { viewableImageExtension } from "@repo/chat-core/attachments";
 import { formatDayTime } from "@repo/formatting";
 import type { MessageAttachment } from "@repo/hooks";
+import { MESSAGE_MENU_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
+import { safeFileStem, shareRemoteFile } from "@/lib/share-remote-file";
 import { useSavePhotos } from "@/lib/use-save-photos";
-import { PhotoPages, PhotoPagesLead, type PhotoPage } from "../ui/photo-pages";
-import { PhotoSaveAction, PhotoSaveLine } from "../ui/photo-save";
+import {
+  PhotoPages,
+  type PhotoAction,
+  type PhotoPage,
+} from "../ui/photo-pages";
+import { PhotoSaveLine, savePhotoAction } from "../ui/photo-save";
+import { toast } from "../ui/toast";
 
 /**
- * A message's photos full screen on the phone (#7570), web's `PhotoViewer`
- * (R15Messages) at its smallest: who sent them and when, "2 of 3", and a
- * close, over the photo at its own shape, in the frame an album's photos
- * open in too (`ui/photo-pages.tsx`).
+ * Hands a chat photo to the system's share sheet: downloaded first, named
+ * by its declared type's extension, never one a member typed
+ * (`share-remote-file.ts`). False when it couldn't be.
+ */
+function sharePhoto(
+  photo: MessageAttachment,
+  shouldPresent: () => boolean,
+): Promise<boolean> {
+  const extension = viewableImageExtension(photo.content_type);
+  if (!extension) return Promise.resolve(false);
+  return shareRemoteFile(
+    {
+      key: photo.id,
+      url: photo.download_url,
+      name: `${safeFileStem(photo.filename) || "photo"}.${extension}`,
+      mimeType: photo.content_type,
+    },
+    { folder: "chat-photos", dialogTitle: MESSAGE_WORDS.photoShare, shouldPresent },
+  );
+}
+
+/**
+ * Share for the photo shown: a share that lands after the viewer moved on
+ * (another photo, or closed) presents nothing, and one that fails says so.
+ */
+function usePhotoShare(shownId: string | null) {
+  const shown = useRef<string | null>(shownId);
+  useEffect(() => {
+    shown.current = shownId;
+  }, [shownId]);
+  return useCallback((photo: MessageAttachment) => {
+    void sharePhoto(photo, () => shown.current === photo.id).then(
+      (shared) => {
+        if (!shared) toast({ line: MESSAGE_WORDS.photoShareFailed });
+      },
+    );
+  }, []);
+}
+
+/**
+ * A message's photos full screen on the phone (#7570, #8280), in the frame
+ * an album's and a task's photos open in too (`ui/photo-pages.tsx`): who
+ * sent them, when and "2 of 3" over the photo, and Share, Save, Reply and Go
+ * to message in the glass bar, as WhatsApp's viewer offers Reply.
  *
  * It draws the links the row already read, so opening it mints none: the
  * original, with the preview the row drew under it while the original
- * loads. Save in the top bar puts the photo shown in the camera roll
- * (#6770), dated when its message was sent, as the row's long-press Save
- * dates it; a line under the bar says how it went.
+ * loads. Save puts the photo shown in the camera roll (#6770), dated when
+ * its message was sent, as the row's long-press Save dates it; a line under
+ * the top bar says how it went. Reply and Go to message close the viewer
+ * first.
  */
 export function PhotoViewer({
   photos,
@@ -24,6 +74,8 @@ export function PhotoViewer({
   onClose,
   sender,
   sentAt,
+  onReply,
+  onGoTo,
 }: {
   photos: readonly MessageAttachment[];
   /** The photo shown, or null while the viewer is closed. */
@@ -32,6 +84,10 @@ export function PhotoViewer({
   onClose: () => void;
   sender: string;
   sentAt: string;
+  /** Replies to the message, where the member can. */
+  onReply?: () => void;
+  /** Goes to the message in its conversation, where it can be found. */
+  onGoTo?: () => void;
 }) {
   const saver = useSavePhotos();
   const pages: PhotoPage[] = photos.map((photo) => ({
@@ -49,34 +105,55 @@ export function PhotoViewer({
       : null,
   }));
   const shown = openId ? photos.find((photo) => photo.id === openId) : null;
+  const share = usePhotoShare(shown?.id ?? null);
+  const actions: PhotoAction[] = [];
+  if (shown) {
+    actions.push({
+      symbol: "share",
+      label: MESSAGE_WORDS.photoShare,
+      onPress: () => share(shown),
+    });
+    const save = savePhotoAction(saver, shown.id, [
+      {
+        id: shown.id,
+        url: shown.download_url,
+        filename: shown.filename,
+        contentType: shown.content_type,
+        sentAt,
+      },
+    ]);
+    if (save) actions.push(save);
+  }
+  if (onReply) {
+    actions.push({
+      symbol: "reply",
+      label: MESSAGE_MENU_WORDS.reply,
+      onPress: () => {
+        onClose();
+        onReply();
+      },
+    });
+  }
+  if (onGoTo) {
+    actions.push({
+      symbol: "goTo",
+      label: MESSAGE_WORDS.photoGoTo,
+      onPress: () => {
+        onClose();
+        onGoTo();
+      },
+    });
+  }
+
   return (
     <PhotoPages
       pages={pages}
       openId={openId}
       onShow={onShow}
       onClose={onClose}
-      lead={
-        <PhotoPagesLead title={sender} meta={formatDayTime(sentAt) ?? ""} />
-      }
-      actions={
-        <PhotoSaveAction
-          saver={saver}
-          saveKey={shown?.id ?? null}
-          photos={
-            shown
-              ? [
-                  {
-                    id: shown.id,
-                    url: shown.download_url,
-                    filename: shown.filename,
-                    contentType: shown.content_type,
-                    sentAt,
-                  },
-                ]
-              : []
-          }
-        />
-      }
+      title={sender}
+      meta={formatDayTime(sentAt)}
+      actions={actions}
       note={<PhotoSaveLine state={shown ? saver.stateFor(shown.id) : null} />}
     />
   );

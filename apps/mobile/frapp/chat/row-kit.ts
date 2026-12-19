@@ -52,6 +52,11 @@ export type RowKit = {
    * can't (a thread).
    */
   jumpTo?: (messageId: string) => void;
+  /**
+   * Stages a reply to the message above the composer, where the member can
+   * reply: a photo viewer's Reply (#8280). Left out where the screen can't.
+   */
+  startReply?: ((message: ChatMessage) => void) | null;
   /** The Holiday season's flair, read once for the conversation. */
   flair: Flair;
   /**
