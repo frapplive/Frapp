@@ -4,12 +4,12 @@ import { useId, type RefObject } from "react";
 import { ASK_COPY, ASK_QUESTION_MAX_LENGTH } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { SendButton } from "../ui/send-button";
-import { S } from "../ui/symbol";
 
 /**
  * Frapp Intelligence's one field (R11Start, R11Answer): a question or a
  * request, typed in one place. On the start view it is the tall box under
- * the greeting, its spark and Send on a row under the words; under a
+ * the greeting, Send under the words at its end (no mark since Paul,
+ * 2026-12-19: "get this star out"); under a
  * conversation it is one row pinned under the thread, as every chat's is.
  * It grows with what is typed, up to the field's tallest (its owner calls
  * `growField` from `ui/grow-field`, since the owner holds the ref). Enter sends;
@@ -52,12 +52,6 @@ export function AskField({
       }}
     />
   );
-  const spark = (
-    <S.ask
-      aria-hidden="true"
-      className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
-    />
-  );
   const words = (
     <textarea
       ref={field}
@@ -80,11 +74,11 @@ export function AskField({
       }}
       className={cn(
         "fr:min-w-0 fr:resize-none fr:border-0 fr:bg-transparent fr:py-1.5 fr:text-body fr:text-text fr:outline-none fr:placeholder:truncate fr:placeholder:text-text-faint",
-        // The start box stacks its words over the spark and Send, so the
-        // words take the box's whole width from its top-left corner and grow
-        // downward. Centring them (as the one-row field centres its line
-        // between the spark and Send) shrank them to the textarea's own
-        // narrow default width in the middle of the box.
+        // The start box stacks its words over Send, so the words take the
+        // box's whole width from its top-left corner and grow downward.
+        // Centring them (as the one-row field centres its line beside Send)
+        // shrank them to the textarea's own narrow default width in the
+        // middle of the box.
         tall
           ? "fr:block fr:w-full fr:max-h-field-area-tall"
           : "fr:max-h-field-area fr:flex-1 fr:self-center",
@@ -104,16 +98,10 @@ export function AskField({
         {tall ? (
           <>
             {words}
-            <div className="fr:flex fr:items-center fr:justify-between">
-              {spark}
-              {send}
-            </div>
+            <div className="fr:flex fr:items-center fr:justify-end">{send}</div>
           </>
         ) : (
           <>
-            <span className="fr:flex fr:h-control fr:items-center">
-              {spark}
-            </span>
             {words}
             {send}
           </>

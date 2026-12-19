@@ -16,9 +16,9 @@ import {
   text,
 } from "../theme";
 import { type as typeRole } from "@repo/theme/tokens";
-import { COMPOSER_QUIET_INK, COMPOSER_QUIET_MARK } from "../ui/on-wash";
-import { Symbol } from "../ui/symbol";
-import { touchReach } from "../ui/touch";
+import { COMPOSER_QUIET_INK, COMPOSER_QUIET_MARK } from "./on-wash";
+import { Symbol } from "./symbol";
+import { touchReach } from "./touch";
 
 /** A control in the box answers a touch across 44, as the plus does. */
 const CONTROL_REACH = touchReach(anatomy.control, { width: anatomy.control });
@@ -29,7 +29,8 @@ const BAR_FLOOR = space[1];
 const BAR_SPAN = anatomy.control - space[3];
 
 /**
- * Dictation in the new tree's composer on the phone (#7628): today's app's
+ * Dictation on the phone: the chat composer's (#7628) and Ask's field's
+ * (#5276), one set of controls for both. First built for the composer from today's app's
  * behaviour (`components/dictation/dictation-controls.tsx`, #5772), drawn
  * in the new look from the composer's anatomy. The words are
  * `lib/dictation/dictation-words.ts`, shared with today's controls; the
@@ -52,11 +53,17 @@ export function DictationHeard({
   live,
   before,
   tidying,
+  fit = "composer",
 }: {
   live: DictationLive;
   /** What the field held when dictation began: the words join it. */
   before: string;
   tidying: boolean;
+  /**
+   * Where it sits: the composer's glass, or a `WriteBox` (Ask's field),
+   * which pads its own words and writes them in body type.
+   */
+  fit?: "composer" | "box";
 }) {
   const { words } = useDictationLive(live);
   const heard = words.trim();
@@ -64,7 +71,7 @@ export function DictationHeard({
   return (
     <View
       testID="composer-heard"
-      style={styles.heard}
+      style={[styles.heard, fit === "box" && styles.heardInBox]}
       accessibilityLiveRegion="polite"
       accessibilityLabel={
         tidying ? DICTATION_COPY.tidying : DICTATION_COPY.listening
@@ -74,7 +81,7 @@ export function DictationHeard({
         numberOfLines={anatomy.maxLines}
         // The newest words stay in view as the box fills.
         ellipsizeMode="head"
-        style={styles.words}
+        style={[styles.words, fit === "box" && styles.wordsInBox]}
       >
         {written}
         {written && heard ? " " : ""}
@@ -250,7 +257,9 @@ const styles = StyleSheet.create({
     minHeight: anatomy.control,
     paddingHorizontal: anatomy.fieldStart - anatomy.inset,
   },
+  heardInBox: { flex: 0, paddingHorizontal: 0, paddingVertical: space[1.5] },
   words: { ...text(anatomy.field), color: color.text },
+  wordsInBox: text("body"),
   // On the composer's glass: muted, not faint (#8087).
   wordsWaiting: { color: COMPOSER_QUIET_INK },
   level: {

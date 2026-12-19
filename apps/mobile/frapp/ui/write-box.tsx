@@ -13,6 +13,11 @@ import { color, composerAnatomy, radius, size, space, text } from "../theme";
  * `row` is one line with its mark before the words and Send after them,
  * Send staying at the foot as the words grow. `tall` is the start box: the words over a foot row that
  * holds the mark and Send.
+ *
+ * `mic` sits just before Send, as the chat composer's does. While dictation
+ * listens or tidies (`dictating`), the words give way to what was heard and
+ * the controls row under them (cancel, the voice line, Stop, Send), in
+ * both layouts, as the composer stacks while it listens.
  */
 export function WriteBox({
   field,
@@ -23,7 +28,9 @@ export function WriteBox({
   label,
   maxLength,
   mark,
+  mic,
   send,
+  dictating = null,
   autoFocus = false,
   onBlur,
 }: {
@@ -37,8 +44,12 @@ export function WriteBox({
   maxLength: number;
   /** A quiet mark that says what the box is: Ask's spark, a recording's dot. */
   mark?: ReactNode;
+  /** The dictation mic, before Send. */
+  mic?: ReactNode;
   /** The box's `SendButton`. */
   send: ReactNode;
+  /** While dictation listens or tidies: what was heard, and the controls under it. */
+  dictating?: { heard: ReactNode; tools: ReactNode } | null;
   /** Opened to be typed in at once: the keyboard comes up with it. */
   autoFocus?: boolean;
   /** The typing stopped: the keyboard went, or something else was pressed. */
@@ -66,18 +77,30 @@ export function WriteBox({
       ]}
     />
   );
+  if (dictating !== null) {
+    return (
+      <View style={[styles.box, styles.boxTall, !tall && styles.boxStacked]}>
+        {dictating.heard}
+        <View style={styles.tools}>{dictating.tools}</View>
+      </View>
+    );
+  }
   return tall ? (
     <View style={[styles.box, styles.boxTall]}>
       {words}
       <View style={styles.tallFoot}>
         {mark}
-        {send}
+        <View style={styles.footEnd}>
+          {mic}
+          {send}
+        </View>
       </View>
     </View>
   ) : (
     <View style={[styles.box, styles.boxRow, !mark && styles.boxRowBare]}>
       {mark ? <View style={styles.markSlot}>{mark}</View> : null}
       {words}
+      {mic}
       {send}
     </View>
   );
@@ -106,6 +129,8 @@ const styles = StyleSheet.create({
     paddingRight: space[1.5],
     paddingLeft: space[4],
   },
+  // A one-row box keeps its corner while it stacks to listen.
+  boxStacked: { borderRadius: radius.composer },
   // No mark: the words start where a composer's do with no plus before them.
   boxRowBare: { paddingLeft: composerAnatomy.fieldStart },
   // The gap keeps a mark that fills its room (a recording's level) off Send.
@@ -115,6 +140,14 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: space[2],
   },
+  // Mic and Send keep to the end whether or not a mark leads the row.
+  footEnd: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2],
+    marginLeft: "auto",
+  },
+  tools: { flexDirection: "row", alignItems: "center", gap: space[2] },
   markSlot: { height: size.control, justifyContent: "center" },
   words: {
     ...text("body"),
