@@ -1383,18 +1383,23 @@ Implemented in `apps/mobile/components/client-policy-gate.tsx` (`UPDATE_REQUIRED
 | No usable link | — | `Open your app store and update Frapp from there.` in place of the button |
 | The link didn't open | — | `Couldn't open the update link. Open your app store and update Frapp from there.` |
 
-### Frapp has moved (staging, global)
+### Your chapter has moved (staging, global)
 
-On a staging whose chapter moved to production (#7334, `MOVED_TO_PRODUCTION`): full screen over everything, signed in or not, on Frapp Staging (the update prompt's screen, above) and on the staging web and desktop (`apps/web/frapp/root/app-moved.tsx`). One home for the words: `APP_MOVED_WORDS` in `@repo/validation`.
+On a staging whose chapter moved to production (#7334, `MOVED_TO_PRODUCTION`): full screen over everything, signed in or not, on Frapp Staging (over the app, as the update prompt is) and on the staging web and desktop (`apps/web/frapp/root/app-moved.tsx`). Under the words, every device as a fold with its numbered steps, the one the notice is open on unfolded and marked `This device`; a step a link does carries it as a small button. The web and desktop leave out the Web row, since their main button opens the same page on production. One home for the words and steps: `APP_MOVED_WORDS` and `APP_MOVED_DEVICES` in `@repo/validation` (`app-moved.ts`). _(Changed 2026-12-19 by Paul's ask and his pick of the concept, https://claude.ai/artifact/Em9j1HLRjBtGm2fnEdj8BT: the notice was `Frapp has moved` with one store button on the phone and a line of four install links on the web.)_
 
 | State | Title | Description |
 |---|---|---|
-| Moved | `Frapp has moved` | `Your chapter is on the real Frapp app now. Get it and sign in with the same account you use here.` |
-| Phone primary | — | `Get Frapp`, to the store app's listing |
-| Phone, no usable link | — | `Search for Frapp in your app store.` |
-| Phone, the link didn't open | — | `Couldn't open the link. Search for Frapp in your app store.` |
+| Moved | `Your chapter has moved` | `It's on the real Frapp app now, and your chats, events, files and points came with it. Get the app and sign in with the same account you use here.` |
 | Web primary | — | `Open Frapp`, to the same page on production, so a link sent before the move (an invite, a bid, a withdraw link) still works |
-| Web install links | — | `Or get the app for iPhone, Android, Windows or Mac.`, each a link to the store app's listing or the production installer |
+| The link didn't open (phone) | — | `Couldn't open the link. Search for Frapp in your app store.` |
+
+| Device | Steps (button) |
+|---|---|
+| iPhone | 1. `Get Frapp from the App Store.` (App Store) 2. `Sign in with the same email, Google or Apple account you used here.` 3. `Delete Frapp Staging.` |
+| Android | `Frapp is a Google Play test for now, so Play shows it after two quick steps.` 1. `Join the Frapp testers group with the Google account on your phone.` (Join the group) 2. `Open the tester link and tap Become a tester.` (Become a tester) 3. `Install Frapp from Google Play.` (Google Play) 4. `Sign in with the same account you used here, then delete Frapp Staging.` |
+| Windows | 1. `Download Frapp for Windows.` (Download) 2. `Open the file to install it.` 3. `Sign in with the same account, then uninstall Frapp Staging.` |
+| Mac | 1. `Download Frapp for Mac.` (Download) 2. `Open it and drag Frapp into Applications.` 3. `Sign in with the same account, then move Frapp Staging to the Trash.` |
+| Web (phone only) | 1. `Open Frapp in your browser at app.frapp.live. Links people sent you before still work there.` (Open Frapp) |
 
 ### No access (pre-auth)
 

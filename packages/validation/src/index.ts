@@ -265,6 +265,9 @@ export * from "./name-parts";
 // shared so web's invite hand-off (`AppHandoff`), the API's update-screen
 // default and the app-link files name one app. See ./native-app.
 export * from "./native-app";
+// The notice a moved staging shows, and how to get the real app on each
+// device (#7334). See ./app-moved.
+export * from "./app-moved";
 // A member's nickname in one chapter (#8231).
 export * from "./nickname";
 // ── Notification categories (issue #564; mobile half shipped in C4 of #937) ──

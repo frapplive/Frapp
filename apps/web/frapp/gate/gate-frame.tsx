@@ -36,7 +36,7 @@ const GATE_LINK_CLASS =
 
 /**
  * A link in a gate's words that leaves the app, in a new tab: the Terms'
- * two documents, the moved notice's installers.
+ * two documents.
  */
 export function GateLink({
   href,
