@@ -324,7 +324,6 @@ function FormScreen() {
         open={qr !== null}
         onClose={() => setQr(null)}
         title={qr?.name ?? WORDS.form.defaultQr}
-        info
       >
         {qr ? (
           <View style={styles.qrSheet}>

@@ -6,6 +6,4 @@
 export const PHONE_WORDS = {
   /** The tab bar's plus. */
   plus: "New",
-  /** The link that closes a sheet with a title ("Sort by", "Status"). */
-  done: "Done",
 } as const;

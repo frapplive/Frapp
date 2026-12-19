@@ -193,9 +193,12 @@ describe("Sheet's body and its form", () => {
       );
     await draw({});
     expect(scroller()).not.toHaveLength(0);
-    // A sheet that is no form keeps its Done.
+    // A sheet that is no form closes by its glass X.
     expect(
-      tree!.root.findAll((node) => node.props.label === "Done"),
+      tree!.root.findAll(
+        (node) =>
+          node.props.symbol === "close" && node.props.surface === "glass",
+      ),
     ).not.toHaveLength(0);
     act(() => tree!.unmount());
     await draw({ scrolls: false });
@@ -284,6 +287,25 @@ describe("Sheet's slots", () => {
     expect(lower).not.toHaveBeenCalled();
   });
 
+  it("blurs the screen under its dim on an iPhone, but not under a short sheet, which keeps what was pressed readable", async () => {
+    const blurs = () =>
+      tree!.root.findAll((node) => node.props.testID === "layer-dim-blur");
+    await draw(
+      <Sheet open onClose={vi.fn()} title="Sort by">
+        <Text>Newest</Text>
+      </Sheet>,
+    );
+    expect(blurs()).toHaveLength(1);
+    act(() => tree!.unmount());
+    await draw(
+      <Sheet open onClose={vi.fn()} label="Message" height="short">
+        <Text>Reply</Text>
+      </Sheet>,
+    );
+    expect(dims()).toHaveLength(1);
+    expect(blurs()).toHaveLength(0);
+  });
+
   it("holds a form's commit at its foot, with no Done and no Cancel", async () => {
     const send = vi.fn();
     await draw(
@@ -318,10 +340,10 @@ describe("Sheet's slots", () => {
     ).toHaveLength(0);
   });
 
-  it("closes a sheet that only shows something by a round glass X, not Done", async () => {
+  it("closes any sheet that isn't a form by a round glass X, never Done (Paul, 2026-12-18)", async () => {
     const onClose = vi.fn();
     await draw(
-      <Sheet open onClose={onClose} title="What's new" info>
+      <Sheet open onClose={onClose} title="Sort by">
         <Text>Body</Text>
       </Sheet>,
     );

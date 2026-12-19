@@ -84,7 +84,7 @@ vi.mock("@repo/hooks/roles-page", async (importOriginal) => {
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FrappClientProvider } from "@repo/hooks";
-import { PRESIDENCY_CLAIM_WORDS } from "@repo/validation";
+import { CONTROL_WORDS, PRESIDENCY_CLAIM_WORDS } from "@repo/validation";
 import { rolePreviewStore } from "@/lib/role-preview-store";
 import { menuEntries } from "@/frapp/settings/roles-parts";
 import { RolesPageScreen } from "@/frapp/settings/roles-screen";
@@ -592,7 +592,7 @@ describe("the phone's Roles and permissions", () => {
       );
       expect(customRow().props.current).toBe(true);
       expect(state.updateRole).not.toHaveBeenCalled();
-      await press("Done");
+      await press(CONTROL_WORDS.close);
       expect(state.updateRole).toHaveBeenCalledTimes(1);
       const saved = vi.mocked(state.updateRole).mock.calls[0]![0] as {
         body: { color: string };

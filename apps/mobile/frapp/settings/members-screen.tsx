@@ -221,7 +221,6 @@ function JoinLinkRow() {
         open={open}
         onClose={() => setOpen(false)}
         title={WORDS.joinLink}
-        info
       >
         {link.on === null ? (
           link.read.isError ? (

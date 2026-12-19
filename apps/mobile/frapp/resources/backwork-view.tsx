@@ -291,7 +291,6 @@ function useBackworkMenu(
         onClose={() => setDetails(null)}
         title={details?.title ?? BACKWORK_WORDS.details}
         height="fit"
-        info
       >
         <View style={styles.lines}>
           {lines.map((line) => (
