@@ -146,8 +146,8 @@ These cause most of the iterations, so they come first.
 - **Text is centred in its box**, inputs included. On the phone a field never takes `text()` alone:
   one line takes `entryText`, several take `useEntryPad` (2026-12-19; `frapp-ui.md` § Field).
 - **Words for primary verbs only.** An icon says Download, Copy or Close; pickers and menus carry no
-  title (P3.6). Cancel is a word wherever the platform writes one: beside an iPhone search field, atop
-  a form sheet (Paul, 2026-12-19, retiring the rule that forbade it).
+  title (P3.6). Cancel is a word wherever the platform writes one: beside an iPhone search field,
+  after a form sheet's title (Paul, 2026-12-19, retiring the rule that forbade it).
 - **No heading that names the picked option** when the picked row already shows it.
 - **No helper sentence under a control** whose label already says it (P1.2).
 - **Show nothing for an option that's off.**
@@ -241,11 +241,13 @@ These cause most of the iterations, so they come first.
   ([`onboarding.md`](../../../spec/behavior/onboarding.md)).
 - **A profile or settings page is a pushed screen on the phone; a short pick or action is a sheet.**
   A sheet that already holds a few sections stays a sheet: more screens is more maintenance.
-- **A phone sheet holding a form leads with a worded Cancel at its head and commits with one centred
-  pill at its foot.** Pick and info sheets close by a trailing round glass X, never Done: a pick
-  saves as it is tapped. Every sheet (form, pick and untitled) also exposes its grabber as an
-  accessible `Close` button (activate-only, no finger-tap handler); a tap outside, a drag down,
-  escape or Back closes it too, asking `"Discard your changes?"` first on a changed form.
+- **Every phone sheet has one head: the title first, the way out after it.** A pick or info sheet
+  has the round glass X there, never Done: a pick saves as it is tapped. A form has a quiet Cancel
+  in the chapter's colour in the same place, never before the title and never an outlined button,
+  and commits with one centred pill at its foot. A form that already words its way out ("Not now",
+  "Keep it open") has no Cancel. The grabber closes every sheet for assistive technology and takes
+  no tap from a finger; a tap outside, a drag down, escape or Back closes it too, asking "Discard
+  your changes?" first on a changed form.
 - **A floating layer takes its look from the overlay kit** (`lift` in `tokens.ts`): one step lighter
   than what it sits on, with the light along its top edge. Never paint a fill, edge or shadow on
   something that floats by hand.

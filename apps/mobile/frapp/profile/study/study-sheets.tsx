@@ -119,6 +119,8 @@ export function PrimerSheet({
       open={open}
       onClose={onClose}
       title={STUDY_WORDS.primerTitle}
+      // Not now is this sheet's way out.
+      cancel={false}
       commit={commit}
       options={commit ? notNow : undefined}
     >

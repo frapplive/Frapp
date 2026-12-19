@@ -12,11 +12,20 @@ vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
+vi.mock("@repo/observability/identified-posthog", async (original) => ({
+  ...(await original<
+    typeof import("@repo/observability/identified-posthog")
+  >()),
+  captureUiEvent: vi.fn(),
+}));
 
+import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { CONTROL_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
 import { size } from "@/frapp/theme";
+import { Button } from "@/frapp/ui/button";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Group, Row } from "@/frapp/ui/row";
+import { LinkButton } from "@/frapp/ui/section-header";
 import { QuickActions, Sheet } from "@/frapp/ui/sheet";
 
 /**
@@ -498,7 +507,7 @@ describe("Sheet's in-modal close controls", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("renders a leading worded Cancel (not a glass X) and an accessible Close grabber inside the modal view on a form sheet", async () => {
+  it("puts a quiet Cancel after a form's title, where a pick sheet has its X (Paul, 2026-12-19)", async () => {
     const onClose = vi.fn();
     await draw(
       <Sheet open onClose={onClose} title="Invite to chapter" changed={false}>
@@ -516,13 +525,16 @@ describe("Sheet's in-modal close controls", () => {
     expect(grabbers).toHaveLength(1);
     expect(grabbers[0]!.props.onPress).toBeUndefined();
 
+    // The title is read first: Cancel is the link after it, in the
+    // chapter's colour, never an outlined button before it.
     const head = modal.findByProps({ testID: "sheet-head" });
-    const cancel = head.findAll(
-      (node) =>
-        node.props.label === CONTROL_WORDS.cancel &&
-        typeof node.props.onPress === "function",
-    );
+    expect(head.findAllByType(Button)).toHaveLength(0);
+    const cancel = head.findAllByType(LinkButton);
     expect(cancel).toHaveLength(1);
+    expect(cancel[0]!.props.label).toBe(CONTROL_WORDS.cancel);
+    expect(head.findAllByType(Text).map((node) => node.props.children)).toEqual(
+      ["Invite to chapter", CONTROL_WORDS.cancel],
+    );
 
     // Unchanged form closes immediately on Cancel.
     act(() => cancel[0]!.props.onPress());
@@ -531,6 +543,77 @@ describe("Sheet's in-modal close controls", () => {
     // Unchanged form also closes immediately on grabber activate.
     activate(grabbers[0]!);
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives a form's title a second line, since it often carries a name, and keeps a pick's to one", async () => {
+    const title = () =>
+      modalView().find(
+        (node) =>
+          node.type === Text && node.props.accessibilityRole === "header",
+      );
+    await draw(
+      <Sheet open onClose={vi.fn()} title="Mute Jordan in #general" changed>
+        <Text>Body</Text>
+      </Sheet>,
+    );
+    expect(title().props.numberOfLines).toBe(2);
+    act(() => tree!.unmount());
+    await draw(
+      <Sheet open onClose={vi.fn()} title="Sort by">
+        <Text>Body</Text>
+      </Sheet>,
+    );
+    expect(title().props.numberOfLines).toBe(1);
+  });
+
+  it("draws no Cancel on a form that words its own way out, and still closes by the grabber", async () => {
+    const onClose = vi.fn();
+    await draw(
+      <Sheet
+        open
+        onClose={onClose}
+        title="Meet Frapp Intelligence"
+        cancel={false}
+        commit={{ label: "Continue", onPress: vi.fn() }}
+        options={<Button size="base" label="Not now" onPress={vi.fn()} />}
+      >
+        <Text>Body</Text>
+      </Sheet>,
+    );
+    const head = modalView().findByProps({ testID: "sheet-head" });
+    expect(head.findAllByType(LinkButton)).toHaveLength(0);
+    expect(
+      head.findAll(
+        (node) =>
+          node.props.symbol === "close" && node.props.surface === "glass",
+      ),
+    ).toHaveLength(0);
+    activate(grabberInModal()[0]!);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("records Cancel as its own way of closing, and the grabber as the sheet's close control", async () => {
+    const closedHow = () =>
+      vi
+        .mocked(captureUiEvent)
+        .mock.calls.filter(([name]) => name === "sheet-closed")
+        .map(([, props]) => (props as { how: string }).how);
+    const form = (
+      <Sheet open onClose={vi.fn()} title="Invite to chapter" changed={false}>
+        <Text>Body</Text>
+      </Sheet>
+    );
+    vi.mocked(captureUiEvent).mockClear();
+    await draw(form);
+    act(() => modalView().findAllByType(LinkButton)[0]!.props.onPress());
+    act(() => tree!.unmount());
+    expect(closedHow()).toEqual(["cancel"]);
+
+    vi.mocked(captureUiEvent).mockClear();
+    await draw(form);
+    activate(grabberInModal()[0]!);
+    act(() => tree!.unmount());
+    expect(closedHow()).toEqual(["x"]);
   });
 
   it("asks 'Discard your changes?' before closing a changed form via Cancel or grabber activate", async () => {

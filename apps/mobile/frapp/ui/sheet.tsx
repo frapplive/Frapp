@@ -48,6 +48,7 @@ import { EdgeTaken } from "./edge";
 import { Layer } from "./layer";
 import { pressTag } from "./press-name";
 import { useUi } from "./provider";
+import { LinkButton } from "./section-header";
 import { Symbol, type SymbolName } from "./symbol";
 import { useUnsavedGuard } from "./unsaved-guard";
 
@@ -67,11 +68,13 @@ type SheetProps = {
   /**
    * The sheet's heading, in its one style at the head: what is picked
    * ("Sort by", "Status", R8Phones, R9bPhones) or what the form makes ("Log
-   * hours"). A form sheet leads with a worded Cancel; a sheet that isn't a
-   * form has the round glass X beside the title (Paul, 2026-12-17 and
-   * 2026-12-18): a pick saves as it is tapped, so there is nothing to
-   * finish. A sheet headed by its own thing (the plus, a file's menu)
-   * passes none, and `label` instead.
+   * hours"). The way out sits after it, so the title is read first (Paul,
+   * 2026-12-19): the round glass X on a sheet that isn't a form (Paul,
+   * 2026-12-17 and 2026-12-18: a pick saves as it is tapped, so there is
+   * nothing to finish), a quiet Cancel in the chapter's colour on a form.
+   * A form's title takes a second line when it needs one, since it often
+   * carries a name. A sheet headed by its own thing (the plus, a file's
+   * menu) passes none, and `label` instead.
    */
   title?: string;
   /** One quiet line under the title: whose, or for what ("Due Friday"). */
@@ -112,13 +115,19 @@ type SheetProps = {
   edge?: "inset" | "flush";
   /**
    * Set on a sheet that holds a form: whether it holds work that closing
-   * would throw away. The head then leads with a worded Cancel (no glass X),
-   * and Cancel, the grabber's Close action, a tap outside, a drag down or
+   * would throw away. The head then has Cancel in the X's place, and
+   * Cancel, the grabber's Close action, a tap outside, a drag down or
    * Android's back ask "Discard your changes?" before losing it (2026-12-14:
    * a close button shut four forms unsaved). Leave it out on a sheet where
    * picking is the commit.
    */
   changed?: boolean;
+  /**
+   * Pass false on a form that words its own way out beside its commit
+   * ("Not now", "Keep it open"): a Cancel as well would be a second way of
+   * saying no, and where the first one saves an answer, a different one.
+   */
+  cancel?: boolean;
   /**
    * The form's commit, at the sheet's foot: one main pill in the middle
    * with its options beside it, as the action bar draws a screen's
@@ -148,12 +157,12 @@ type SheetProps = {
  * - the body, at the sheet's one edge, scrolling;
  * - the foot: a form's commit, above the keyboard.
  *
- * It closes by Cancel at the leading side of a form's head, the glass X at
- * the trailing side of a pick sheet's head, the grabber's accessible Close
- * action on every sheet (with no finger-tap handler), a tap outside, a drag
- * down on its head, Android's back button, or a screen reader's escape
- * gesture. A form passes `changed`, so a close that would lose what was
- * typed asks first (Paul, 2026-12-17).
+ * It closes by the control after its title (a pick sheet's glass X, a
+ * form's Cancel), a tap outside, a drag down on its head, Android's back
+ * button, or a screen reader's escape gesture. Assistive technology can
+ * also activate the grabber, which is a Close button to it on every sheet
+ * and takes no tap from a finger. A form passes `changed`, so a close that
+ * would lose what was typed asks first (Paul, 2026-12-17).
  *
  * It looks lifted off the dim (`lift.onDim`, the `sheet` shadow and its
  * light along the top edge), and rises with a small settle past its rest
@@ -170,6 +179,7 @@ export function Sheet({
   scrolls = true,
   edge = "inset",
   changed,
+  cancel = true,
   commit,
   options,
   band = null,
@@ -320,26 +330,19 @@ export function Sheet({
                   accessibilityLabel={CONTROL_WORDS.close}
                   accessibilityActions={[{ name: "activate" }]}
                   onAccessibilityAction={(event) => {
-                    if (event.nativeEvent.actionName === "activate") close();
+                    if (event.nativeEvent.actionName === "activate")
+                      closeBy("x");
                   }}
                 >
                   <View style={styles.grab} />
                 </View>
                 {title ? (
                   <View style={styles.head}>
-                    {isForm ? (
-                      <Button
-                        size="base"
-                        label={CONTROL_WORDS.cancel}
-                        track="Cancel sheet"
-                        onPress={close}
-                      />
-                    ) : null}
                     <View style={styles.headWords}>
                       <Text
                         style={styles.title}
                         accessibilityRole="header"
-                        numberOfLines={1}
+                        numberOfLines={isForm ? 2 : 1}
                       >
                         {title}
                       </Text>
@@ -349,7 +352,15 @@ export function Sheet({
                         </Text>
                       ) : null}
                     </View>
-                    {isForm ? null : (
+                    {isForm ? (
+                      cancel ? (
+                        <LinkButton
+                          label={CONTROL_WORDS.cancel}
+                          track="Cancel sheet"
+                          onPress={() => closeBy("cancel")}
+                        />
+                      ) : null
+                    ) : (
                       <IconButton
                         surface="glass"
                         symbol="close"

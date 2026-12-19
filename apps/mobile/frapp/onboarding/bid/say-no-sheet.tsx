@@ -51,6 +51,8 @@ export function SayNoSheet({
       onClose={close}
       title={BID_WORDS.sayNoTitle(chapter)}
       changed={note.trim().length > 0}
+      // Keep it open is this sheet's way out.
+      cancel={false}
     >
       <View style={styles.body}>
         <Text style={styles.line}>{BID_WORDS.sayNoLine(extender)}</Text>
