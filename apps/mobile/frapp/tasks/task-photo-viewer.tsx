@@ -1,8 +1,8 @@
 import { useTaskPhotoUrl, type LiveTaskPhoto } from "@repo/hooks";
 import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
 import { useSavePhotos } from "@/lib/use-save-photos";
-import { PhotoPages, PhotoPagesLead, type PhotoPage } from "../ui/photo-pages";
-import { PhotoSaveAction, PhotoSaveLine } from "../ui/photo-save";
+import { PhotoPages, type PhotoPage } from "../ui/photo-pages";
+import { PhotoSaveLine, savePhotoAction } from "../ui/photo-save";
 
 /** A task photo's place in the image cache, so its link's signature is no part of it. */
 const cacheKeyOf = (photo: LiveTaskPhoto) => `task-photo:${photo.id}`;
@@ -10,7 +10,7 @@ const cacheKeyOf = (photo: LiveTaskPhoto) => `task-photo:${photo.id}`;
 /**
  * A task's handed-in photos full screen on the phone (#6770), in the frame
  * chat's and an album's photos open in (`ui/photo-pages.tsx`): the task's
- * title, "2 of 3", Save to the camera roll beside the close, and the line
+ * title, "2 of 3", Save to the camera roll in the glass bar, and the line
  * that says how a save went (`spec/behavior/photos.md` § What a member sees
  * and does, "Saving to the phone").
  *
@@ -51,20 +51,19 @@ export function TaskPhotoViewer({
   }));
   const saveKey = shown ? `task-photo:${shown.id}` : null;
   const shownLink = shown ? urlOf(shown) : "";
+  const save = savePhotoAction(
+    saver,
+    shownLink ? saveKey : null,
+    shown && shownLink ? [{ id: shown.id, url: shownLink }] : [],
+  );
   return (
     <PhotoPages
       pages={pages}
       openId={openId}
       onShow={onShow}
       onClose={onClose}
-      lead={<PhotoPagesLead title={title} />}
-      actions={
-        <PhotoSaveAction
-          saver={saver}
-          saveKey={shownLink ? saveKey : null}
-          photos={shown && shownLink ? [{ id: shown.id, url: shownLink }] : []}
-        />
-      }
+      title={title}
+      actions={save ? [save] : []}
       note={<PhotoSaveLine state={saveKey ? saver.stateFor(saveKey) : null} />}
     />
   );

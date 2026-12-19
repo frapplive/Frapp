@@ -930,6 +930,8 @@ const SentRow = memo(function SentRow({
           onClose={closeViewer}
           sender={author.name}
           sentAt={message.created_at}
+          onReply={kit.startReply ? () => kit.startReply?.(message) : undefined}
+          onGoTo={kit.jumpTo ? () => kit.jumpTo?.(message.id) : undefined}
         />
       ) : null}
     </Pressable>

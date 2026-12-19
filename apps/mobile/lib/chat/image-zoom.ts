@@ -1,9 +1,11 @@
+import { zoom } from "@repo/theme/tokens";
+
 /**
  * The zoom arithmetic behind the chat image viewer's pinch, pan and
  * double-tap (#2874), kept pure so it can be tested off the device.
  *
  * Every function here is a worklet: the gesture callbacks in
- * `components/chat/image-viewer.tsx` call them on the UI thread. Off the
+ * `frapp/ui/zoom-photo.tsx` call them on the UI thread. Off the
  * device the `"worklet"` directive is an inert string.
  *
  * The image is drawn with `translate(x, y) scale(scale)` about the centre of
@@ -18,16 +20,16 @@ export interface ZoomState {
 
 export const UNZOOMED: ZoomState = { scale: 1, x: 0, y: 0 };
 
-/** The closest a pinch can zoom in. */
-export const MAX_SCALE = 4;
+/** The closest a pinch can zoom in: web's zoom goes as far (#8280). */
+export const MAX_SCALE = zoom.max;
 /**
  * How far a pinch may shrink the image below its fitted size while the
  * fingers are down. It springs back to fitted on release: the give tells the
  * member the image is already as small as it goes.
  */
 export const MIN_PINCH_SCALE = 0.75;
-/** Where a double-tap on a fitted image zooms to. */
-export const DOUBLE_TAP_SCALE = 2.5;
+/** Where a double-tap on a fitted image zooms to: where web's click goes. */
+export const DOUBLE_TAP_SCALE = zoom.step;
 
 function clamp(value: number, min: number, max: number): number {
   "worklet";

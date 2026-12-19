@@ -9,7 +9,7 @@
  */
 
 import { MAX_GROUP_DM_MEMBERS } from "./chat-message";
-import { OFFLINE_WORD } from "./component-words";
+import { OFFLINE_WORD, moreLabel } from "./component-words";
 
 /**
  * The menu on a message (R6Menu, R15Messages): five rows, then More for the
@@ -75,6 +75,8 @@ export const REMINDER_WORDS = {
   needsBoth: "Day and time needed",
 } as const;
 
+const THIS_PHOTO = "this photo";
+
 /** A message in the conversation. */
 export const MESSAGE_WORDS = {
   /** Beside the time of a message its sender changed (R15Messages). */
@@ -129,10 +131,15 @@ export const MESSAGE_WORDS = {
   photoPlace: (place: number, total: number) => `${place} of ${total}`,
   previousPhoto: "Previous photo",
   nextPhoto: "Next photo",
+  /** What the phone viewer's close and "..." are named for (#8280). */
+  thisPhoto: THIS_PHOTO,
   /** The photo viewer's "..." (#8280): Reply and Go to message. */
-  photoMore: "More for this photo",
+  photoMore: moreLabel(THIS_PHOTO),
   /** Its row that closes the viewer on the message the photo came in. */
   photoGoTo: "Go to message",
+  /** The phone viewer's Share (#8280): the system's share sheet, with the photo. */
+  photoShare: "Share",
+  photoShareFailed: "Couldn't share the photo. Try again.",
   /** A thumbnail under the photo viewer: "Photo 2 of 3". */
   showPhoto: (place: number, total: number) => `Photo ${place} of ${total}`,
   /** A link in a message's words, as a screen reader's action on the phone. */

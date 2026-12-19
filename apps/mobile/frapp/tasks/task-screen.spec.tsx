@@ -652,7 +652,7 @@ describe("a task's screen on the phone", () => {
     await press(TASK_PAGE_WORDS.proofPhoto(1, 2));
     expect(screenText(tree!)).toContain("1 of 2");
     expect(screenText(tree!)).not.toContain("Saved to Photos");
-    await press("Close");
+    await press("Close this photo");
     expect(viewers()).toHaveLength(0);
   });
 

@@ -6,7 +6,7 @@ import {
   bulletSplit,
   bulletTextOf,
 } from "@repo/validation";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text, useEntryPad } from "../theme";
 import { useAccent } from "./provider";
 
 type Caret = { start: number; end: number };
@@ -39,6 +39,7 @@ export function BulletBox({
   placeholder?: string;
 }) {
   const accent = useAccent();
+  const pad = useEntryPad("body");
   // The lines as typed, a blank one under the caret included, which the
   // section's text would drop.
   const [lines, setLines] = useState(() => bulletLinesOf(value));
@@ -144,7 +145,8 @@ export function BulletBox({
             }}
             onFocus={() => setFocused(index)}
             onBlur={() => setFocused((was) => (was === index ? null : was))}
-            style={styles.input}
+            // Level with the bullet beside it.
+            style={[styles.input, pad]}
           />
         </View>
       ))}
@@ -167,7 +169,6 @@ const styles = StyleSheet.create({
   mark: { ...text("body"), color: color.textMuted },
   input: {
     flex: 1,
-    paddingVertical: 0,
     paddingHorizontal: 0,
     ...text("body"),
     color: color.text,
