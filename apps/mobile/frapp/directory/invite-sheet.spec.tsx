@@ -132,7 +132,7 @@ describe("inviting on the phone", () => {
 
   it("picks a base role and other roles in the sheet's place, and sends with them all (#8315)", async () => {
     await draw(<InviteSheet open onClose={vi.fn()} chapterName="Northfield" />);
-    await press(`${WORDS.joinsAs}, New Member`);
+    await press(/^New Member/);
     expect(text()).toContain(WORDS.baseRole);
     expect(text()).toContain(WORDS.inviteRoles);
     await press("Alumni");
@@ -153,7 +153,7 @@ describe("inviting on the phone", () => {
 
   it("joins with no base role as Everyone, the other roles beside it", async () => {
     await draw(<InviteSheet open onClose={vi.fn()} chapterName="Northfield" />);
-    await press(`${WORDS.joinsAs}, New Member`);
+    await press(/^New Member/);
     await press(WORDS.noBaseRole);
     await press("Social Chair");
     await press(WORDS.inviteTo("Northfield"));

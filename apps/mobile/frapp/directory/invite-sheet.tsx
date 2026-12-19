@@ -13,11 +13,12 @@ import { color, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { Radio } from "../ui/checkbox";
 import { Chip } from "../ui/chip";
-import { Field, TextField } from "../ui/field";
-import { PickerPill } from "../ui/picker";
-import { LinkButton } from "../ui/section-header";
+import { Group, Row } from "../ui/row";
+import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
+import { Symbol } from "../ui/symbol";
 import { toast, toastLine } from "../ui/toast";
+import { ToField } from "../ui/to-field";
 import { RoleTicks } from "./role-ticks";
 
 /**
@@ -118,88 +119,95 @@ export function InviteSheet({
         </View>
       ) : (
         <View style={styles.body}>
-          <Field label={WORDS.to}>
-            <View style={styles.to}>
-              {draft.emails.length > 0 ? (
-                <View style={styles.chips}>
-                  {draft.emails.map((email) => (
-                    <Chip
-                      key={email}
-                      label={email}
-                      wrong={draft.wrong(email)}
-                      onRemove={() => draft.remove(email)}
-                      removeLabel={WORDS.removeAddress(email)}
-                    />
-                  ))}
-                </View>
-              ) : null}
-              <TextField
-                accessibilityLabel={WORDS.inviteAddresses}
-                placeholder={
-                  draft.emails.length === 0 ? WORDS.inviteAddressesHint : ""
-                }
-                value={draft.typed}
-                onChangeText={onType}
-                onSubmitEditing={draft.takeTyped}
-                onBlur={draft.takeTyped}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-                submitBehavior="submit"
-              />
-              {draft.loud ? (
-                <Text style={styles.bad} accessibilityRole="alert">
-                  {draft.loud}
-                </Text>
-              ) : null}
-            </View>
-          </Field>
-          <Field label={WORDS.joinsAs}>
-            <PickerPill
-              shown={joinsAs.summary}
-              held={pickingRoles}
-              onPress={() => setPickingRoles(true)}
-            />
-          </Field>
-          <View style={styles.link}>
-            <Text style={styles.heading}>{WORDS.orShareLink}</Text>
-            <View style={styles.linkRow}>
-              <View style={styles.fill}>
-                <Text style={styles.linkTitle}>{WORDS.linkTitle}</Text>
-                {draft.linkLine ? (
-                  <Text style={styles.linkLine}>{draft.linkLine}</Text>
-                ) : null}
-              </View>
-              {link ? (
-                <>
-                  <IconButton
-                    surface="filled"
-                    symbol="copy"
-                    label={WORDS.copyLink}
-                    onPress={copyLink}
-                  />
-                  <IconButton
-                    surface="filled"
-                    symbol="share"
-                    label={WORDS.share}
-                    onPress={shareLink}
-                  />
-                </>
-              ) : (
-                <Button
-                  variant="quiet"
-                  label={WORDS.makeLink}
-                  pending={draft.makingLink}
-                  onPress={() =>
-                    draft.makeLink((error) =>
-                      toast({
-                        line: toastLine(WORDS.makeLinkFailed, errorCopy(error)),
-                      }),
-                    )
-                  }
+          <View style={styles.to}>
+            <ToField
+              label={WORDS.to}
+              inputLabel={WORDS.inviteAddresses}
+              chips={draft.emails.map((email) => (
+                <Chip
+                  key={email}
+                  label={email}
+                  wrong={draft.wrong(email)}
+                  onRemove={() => draft.remove(email)}
+                  removeLabel={WORDS.removeAddress(email)}
                 />
-              )}
-            </View>
+              ))}
+              placeholder={
+                draft.emails.length === 0 ? WORDS.inviteAddressesHint : ""
+              }
+              value={draft.typed}
+              onChangeText={onType}
+              onBackspaceEmpty={draft.dropLast}
+              onSubmitEditing={draft.takeTyped}
+              onBlur={draft.takeTyped}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              submitBehavior="submit"
+            />
+            {draft.loud ? (
+              <Text style={styles.bad} accessibilityRole="alert">
+                {draft.loud}
+              </Text>
+            ) : null}
+          </View>
+          <View style={styles.section}>
+            <SectionHeader title={WORDS.joinsAs} />
+            <Group>
+              <Row
+                title={joinsAs.summary}
+                wrap
+                onOpen={() => setPickingRoles(true)}
+                trailing={
+                  <Symbol name="open" size="small" tint={color.textFaint} />
+                }
+              />
+            </Group>
+          </View>
+          <View style={styles.section}>
+            <SectionHeader title={WORDS.orShareLink} />
+            <Group>
+              <Row
+                title={WORDS.linkTitle}
+                meta={draft.linkLine ?? undefined}
+                wrap
+                trailing={
+                  link ? (
+                    <View style={styles.linkButtons}>
+                      <IconButton
+                        surface="filled"
+                        symbol="copy"
+                        label={WORDS.copyLink}
+                        onPress={copyLink}
+                      />
+                      <IconButton
+                        surface="filled"
+                        symbol="share"
+                        label={WORDS.share}
+                        onPress={shareLink}
+                      />
+                    </View>
+                  ) : (
+                    <Button
+                      variant="quiet"
+                      size="small"
+                      label={WORDS.makeLink}
+                      pending={draft.makingLink}
+                      onPress={() =>
+                        draft.makeLink((error) =>
+                          toast({
+                            line: toastLine(
+                              WORDS.makeLinkFailed,
+                              errorCopy(error),
+                            ),
+                          }),
+                        )
+                      }
+                    />
+                  )
+                }
+              />
+            </Group>
           </View>
         </View>
       )}
@@ -223,7 +231,7 @@ function JoinsAsList({
     <>
       {roles.bases.length > 0 ? (
         <View style={styles.group}>
-          <Text style={styles.heading}>{WORDS.baseRole}</Text>
+          <SectionHeader title={WORDS.baseRole} />
           <View
             accessibilityRole="radiogroup"
             accessibilityLabel={WORDS.baseRole}
@@ -248,7 +256,7 @@ function JoinsAsList({
       ) : null}
       {roles.extras.length > 0 ? (
         <View style={styles.group}>
-          <Text style={styles.heading}>{WORDS.inviteRoles}</Text>
+          <SectionHeader title={WORDS.inviteRoles} />
           <RoleTicks
             rows={roles.extras.map((choice) => ({
               id: choice.id,
@@ -270,18 +278,8 @@ function JoinsAsList({
 const styles = StyleSheet.create({
   body: { gap: space[5], paddingBottom: space[2] },
   to: { gap: space[2] },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: space[1.5] },
   bad: { ...text("meta"), color: color.bad },
+  section: { gap: space[1] },
   group: { gap: space[1] },
-  heading: { ...text("label", "semibold"), color: color.textMuted },
-  link: {
-    gap: space[3],
-    paddingTop: space[4],
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: color.line,
-  },
-  linkRow: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  fill: { flex: 1, gap: space[0.5] },
-  linkTitle: { ...text("label", "semibold"), color: color.text },
-  linkLine: { ...text("meta"), color: color.textMuted },
+  linkButtons: { flexDirection: "row", gap: space[2] },
 });
