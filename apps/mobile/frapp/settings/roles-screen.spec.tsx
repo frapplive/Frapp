@@ -354,9 +354,11 @@ describe("the phone's Roles and permissions", () => {
       state.updateTier.mockRejectedValue(new Error("nope"));
       await draw(<RolesPageScreen view="tier" item="t-chairs" />);
       await flip("Manage roles for Chairs", true);
-      expect(toast).toHaveBeenCalledWith({
-        line: expect.stringMatching(/^Couldn't update Chairs\./),
-      });
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: expect.stringMatching(/^Couldn't update Chairs\./),
+        }),
+      );
       expect(switchOf("Manage roles for Chairs").props.value).toBe(false);
     });
 
@@ -535,9 +537,11 @@ describe("the phone's Roles and permissions", () => {
         id: "m-u-jordan",
         role_ids: ["r-vp", "r-new"],
       });
-      expect(toast).toHaveBeenCalledWith({
-        line: "Jordan Lee no longer holds Recruitment Chair",
-      });
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Jordan Lee no longer holds Recruitment Chair",
+        }),
+      );
     });
 
     it("offers no Remove to someone who can't change the role", async () => {

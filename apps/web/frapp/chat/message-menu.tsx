@@ -181,6 +181,7 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
       case "savePhotos":
         return {
           label: savePhotosLabel({ app: "web" }, photos.length),
+          track: "message-menu: save photos label",
           icon: <S.download />,
           onSelect: () => downloadPhotos(photos, input.sentAt ?? null),
         };
@@ -225,6 +226,7 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
       case "block":
         return {
           label: blockActionLabel(input.blockName ?? null),
+          track: "message-menu: block action label",
           icon: <S.block />,
           onSelect: on.block ?? noop,
           danger: isDangerRow(id),
@@ -241,6 +243,7 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
           submenu: [
             ...MESSAGE_REMINDER_PRESETS.map((preset): MenuEntry => ({
               label: preset.label,
+              track: "message-menu: preset label",
               icon: <S.remind />,
               onSelect: () => on.remind(messageReminderPresetTime(preset.id)),
             })),
@@ -301,6 +304,7 @@ function flagEntry(input: MessageMenuInput): MenuEntry {
               choice.kind === "remove"
                 ? MESSAGE_MENU_WORDS.removeFlag
                 : choice.label,
+            track: "message-menu: remove flag",
             icon: choice.kind === "remove" ? <S.close /> : <S.tag />,
             checked: choice.kind === "flag" ? choice.checked : undefined,
             onSelect: () => pick(flagPicked(current, choice)),

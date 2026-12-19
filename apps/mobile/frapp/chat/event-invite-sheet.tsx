@@ -62,6 +62,7 @@ export function EventInviteSheet({
   const commit = sheet.commit;
   return (
     <Sheet
+      track="event-invite-sheet: short title"
       open={open}
       onClose={onClose}
       title={sheet.shortTitle}
@@ -70,13 +71,17 @@ export function EventInviteSheet({
         commit
           ? {
               label: commit,
+              track: "event-invite-sheet: commit",
               pending: invite.isPending,
               onPress: () =>
                 invite.mutate(
                   { eventId, userIds: sheet.userIds, as: picked },
                   {
                     onSuccess: () => {
-                      toast({ line: EVENT_INVITE_WORDS.invited(sheet.who) });
+                      toast({
+                        line: EVENT_INVITE_WORDS.invited(sheet.who),
+                        track: "event-invite-sheet: invited",
+                      });
                       onClose();
                     },
                     onError: (error) =>

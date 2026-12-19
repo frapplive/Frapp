@@ -765,18 +765,27 @@ Where each answer comes from:
   product depends on it. Be precise about what emits it, because "it is PostHog" was
   wrong on both halves: the client path is `POST /v1/analytics/events` via
   `lib/analytics-provider.tsx`. Since 2026-11-06 (#3164) the client sends named
-  events through it from two places: chat's outbox lifecycle (`outbox-*`, attempt
-  counts and timings) and the push prompt's answer (`push-prompt-answered`), all
-  content-free ([`observability.md` § Outbox
+  events through it from these places: chat's outbox lifecycle (`outbox-*`, attempt
+  counts and timings), the push prompt's answer (`push-prompt-answered`), the meeting
+  recorder (`recorder-*`) and, since 2026-12-19, Settings search
+  (`settings-searched`: the search's length and counts and the fixed id of what was
+  opened, never the typed words), all content-free ([`observability.md` § Outbox
   Telemetry](../../../spec/behavior/observability.md#outbox-telemetry), [§ Push
-  Prompt Telemetry](../../../spec/behavior/observability.md#push-prompt-telemetry)).
+  Prompt Telemetry](../../../spec/behavior/observability.md#push-prompt-telemetry), [§
+  Recorder Telemetry](../../../spec/behavior/observability.md#recorder-telemetry), [§
+  Settings Search
+  Telemetry](../../../spec/behavior/observability.md#settings-search-telemetry)).
   The PostHog RN SDK (key present in
   `production` per #2415) sends `$identify`, `$groupidentify`,
   `$feature_flag_called` and, since #3382, one `$screen` per route visit (named by
   route template, never an id) plus the app lifecycle events
   (`captureAppLifecycleEvents` is on: Installed, Updated, Opened, Became Active,
   Backgrounded), all keyed to the same pseudonym and none while the chapter is opted
-  out. There is still no autocapture. So the row is justified by **server-side**
+  out. Since #8313 it also records presses (by the control's coded name only),
+  sheets opening and closing, toasts, copies and failed requests
+  ([`observability.md` § Interaction
+  events](../../../spec/behavior/observability.md#interaction-events)); still
+  product interaction, still Analytics, so the labels don't change. So the row is justified by **server-side**
   feature events, those client named events, **and** the SDK's screen and lifecycle
   events, all Analytics only; the declared category does not change ([`observability.md` § Route
   views](../../../spec/behavior/observability.md#route-views)).
@@ -854,7 +863,7 @@ Two of Play's definitions differ from Apple's, and they change answers:
 | Personal info → User IDs | Yes | No | Required | App functionality, Analytics | Kept as an anonymous tombstone; the analytics id is forgotten | Member and account ids; the pseudonymous analytics `distinct_id` (see *User ID carries Analytics* above) |
 | Messages → Other in-app messages | Yes | No | Optional | App functionality | **Kept, anonymised** | Chat channels and DMs |
 | Photos and videos → Photos | Yes | No | Optional | App functionality | **Mixed**: chat photos and service-hour proof photos are kept, anonymised, with their messages and entries; the profile photo is deleted; a chapter logo and document photos stay with the chapter | Chat photo attachments (`lib/chat/attachment-upload.ts`), kept with their messages; a photo a member attaches as proof to a service-hour entry (s20, `lib/more/service-proof.ts`), kept in the private service bucket with its entry: deleting a pending entry deletes its photo, but account deletion keeps the entry, anonymised, and its photo with it, since the deletion purge reaches only profile photos and generated reports ([`data-retention.md`](../../../spec/behavior/data-retention.md#individual-account-deletion); whether it should reach proof is [#3425](https://github.com/pdcarlson/Frapp/issues/3425)) (a photo uploaded for an entry that never saved stays unclaimed until [#2197](https://github.com/pdcarlson/Frapp/issues/2197)'s sweep); the chapter logo an officer adds in chapter setup (`lib/onboarding/chapter-wizard/chapter-logo.ts`, #3351), which belongs to the chapter and stays until an officer replaces or removes it; a photo a member holding `chapter_docs:upload` adds to the chapter's documents (`lib/more/document-upload.ts`, #3399), which is filed in the chapter's library and stays, attributed to "Deleted User" after its uploader's account is deleted, until an officer deletes the document; a photo an officer adds to a task, or an assignee adds as proof they finished it (`lib/tasks/task-photos.ts`, #4565), kept in the private tasks bucket with the task (#4611 named it in the privacy policy, 2026-11-16); and the member's profile photo (`lib/more/profile-photo.ts`, #2897), deleted when it is replaced or removed (best effort: a failed delete there is logged, not retried), when the member leaves the chapter, and on account deletion ([`data-retention.md`](../../../spec/behavior/data-retention.md#individual-account-deletion)). The owner entered this row in Play's Data safety form as written here, profile photo included, on 2026-11-05 (#2720, #2895). The camera takes a photo the member chooses to send in chat, add to an album or use as their profile photo (#6464, 2026-12-01), which then is a chat, album or profile photo like any other, so the answer to enter is unchanged. *2026-12-18:* the new look has no route to the in-app Scan code check-in scanner, so this row no longer names it (the 0.20.0 camera permission text dropped it, #8227); the answer to enter never changed |
-| App activity → App interactions | Yes | No | Required | Analytics | Forgotten (the analytics forget) | The server-side product events behind the App Store *Product Interaction* row, the client's named `outbox-*` and `push-prompt-answered` events (#3164), plus the SDK's `$screen` route views and app lifecycle events (#3382). Required because the only opt-out is a chapter setting, not the member's choice |
+| App activity → App interactions | Yes | No | Required | Analytics | Forgotten (the analytics forget) | The server-side product events behind the App Store *Product Interaction* row, the client's named `outbox-*` and `push-prompt-answered` events (#3164), plus the SDK's `$screen` route views and app lifecycle events (#3382), and presses, sheets, toasts, copies and failed requests (#8313). Required because the only opt-out is a chapter setting, not the member's choice |
 | App activity → In-app search history | Yes | **Yes** | Optional | App functionality | Nothing stored to delete | The directory and chapter-finder queries (`GET /v1/members/search`, `GET /v1/chapter-directory/search`). Ephemeral only while the App Store table's open question holds: if the API keeps query strings in its access logs, this answer is No |
 | App activity → Other user-generated content | Yes | No | Optional | App functionality | **Kept, anonymised** | Free text a member writes outside chat: service-hour entries, tasks they create, the details of a report they file (kept whole, as moderation history), and a chapter they create |
 | App activity → Other actions | Yes | No | Optional | App functionality | **Mixed**: event check-ins, task completions, poll votes and reactions are kept, anonymised; the Terms acceptance stays on the anonymised account record; study sessions, settings, notification preferences, read markers and the member's own blocks are deleted | Event check-ins (`event_attendance`), study sessions (`study_sessions`), task completions, poll votes, reactions, blocks, settings and notification preferences, read markers, and the Terms acceptance |

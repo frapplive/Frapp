@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet } from "react-native";
 import { color, composerAnatomy, sendCorner } from "../theme";
+import { pressTag } from "./press-name";
 import { Symbol } from "./symbol";
 import { touchReach } from "./touch";
 
@@ -23,6 +24,7 @@ const FILL = composerAnatomy.send;
  */
 export function SendButton({
   label,
+  track,
   ready,
   why,
   glyph,
@@ -33,6 +35,8 @@ export function SendButton({
   testID = "send-button",
 }: {
   label: string;
+  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  track?: string;
   ready: boolean;
   /** Why it is grey, read with it; null when it isn't. */
   why: string | null;
@@ -52,6 +56,7 @@ export function SendButton({
 }) {
   return (
     <Pressable
+      {...pressTag(track ?? label, ready ? undefined : "greyed")}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={why ?? undefined}

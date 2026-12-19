@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Fragment,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -17,6 +18,8 @@ import {
   chapterSettingsPages,
   isSettingsPath,
   searchSettingsPages,
+  settingsPageById,
+  useSettingsSearchReport,
   settingsAddress,
   settingNewWebPath,
   settingsMatchCount,
@@ -31,6 +34,7 @@ import {
   type SettingEntry,
   type SettingsArea,
   type SettingsMatchGroup,
+  type SettingsSearchOpened,
   type SettingsPage,
   type SettingsPageId,
   type SettingsPageView,
@@ -39,6 +43,8 @@ import {
 import { timing } from "@repo/theme/tokens";
 import { SHELL_WORDS } from "@repo/validation";
 import { goWithinPage } from "@/lib/address/address";
+import { AnalyticsContext } from "@/lib/providers/analytics-provider";
+import { lit, matchWords } from "../chat/search-pane";
 import { CHAT_PATH, shellPageFor } from "../shell/pages";
 import { usePrefetchPages } from "../shell/use-prefetch-pages";
 import { cn } from "../ui/cn";
@@ -286,6 +292,12 @@ export function SettingsWindow(props: {
     () => (typed ? searchSettingsPages(typed, context) : null),
     [typed, context],
   );
+  const reportSearch = useSettingsSearchReport({
+    typed,
+    found,
+    surface: "window",
+    send: useContext(AnalyticsContext),
+  });
   const title = found
     ? SETTINGS_WINDOW_WORDS.results(settingsMatchCount(found))
     : (page ?? (notYours ? settingsPageBySlug(area, slug) : undefined))?.title;
@@ -353,7 +365,9 @@ export function SettingsWindow(props: {
                 {found ? (
                   <SearchResults
                     found={found}
-                    onOpen={(href) => {
+                    words={matchWords(typed)}
+                    onOpen={(href, opened) => {
+                      reportSearch(opened);
                       // A match on the page already open would otherwise
                       // leave its results up: the address doesn't change.
                       setTyped("");
@@ -471,11 +485,12 @@ function PageList({
               onPointerLeave={resting.leave}
               onFocus={() => onIntent(page)}
               className={cn(
-                "fr:flex fr:h-nav-row-dense fr:w-full fr:cursor-pointer fr:items-center fr:rounded-control fr:border-0 fr:px-3 fr:text-left fr:text-body",
+                "fr:flex fr:h-nav-row-dense fr:w-full fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-control fr:border-0 fr:px-3 fr:text-left fr:text-body",
                 here ? LIST_ROW_CLASSES.current : LIST_ROW_CLASSES.rest,
                 FOCUS_CLASS,
               )}
             >
+              <PageSymbol page={page} />
               <span className="fr:truncate">{page.title}</span>
             </button>
           </Fragment>
@@ -485,33 +500,53 @@ function PageList({
   ));
 }
 
-/** A setting as a row that opens where it lives. */
+/**
+ * A page's symbol, leading its row in the list and in search, as the
+ * phone's lists lead theirs (2026-12-19; Outlook's and Discord's settings).
+ */
+function PageSymbol({ page }: { page: Pick<SettingsPage, "symbol"> }) {
+  const Icon = S[page.symbol];
+  return <Icon aria-hidden="true" className="fr:size-icon fr:shrink-0" />;
+}
+
+/** A setting as a row that opens where it lives, led by its page's symbol. */
 function SettingRow({
   entry,
   meta,
+  words = [],
   onOpen,
 }: {
   entry: SettingEntry;
   meta?: string;
+  /** The searched words, lit where they appear in its name. */
+  words?: readonly string[];
   /** In place of following its address: a search result clears the search. */
   onOpen?: (href: string) => void;
 }) {
   const href = settingHref(entry);
   return (
     <Row
-      title={entry.label}
+      lead={
+        <span className="fr:text-text-muted">
+          <PageSymbol page={settingsPageById(entry.home.page)} />
+        </span>
+      }
+      title={words.length > 0 ? lit(entry.label, words) : entry.label}
+      label={entry.label}
       meta={meta}
       href={onOpen ? undefined : href}
       onOpen={onOpen && href ? () => onOpen(href) : undefined}
-      trailing={
-        <S.open
-          aria-hidden="true"
-          className="fr:size-icon-small fr:text-text-faint"
-        />
-      }
+      trailing={OPENS}
     />
   );
 }
+
+const OPENS = (
+  <S.open
+    aria-hidden="true"
+    className="fr:size-icon-small fr:text-text-faint"
+  />
+);
 
 /** The open page, in its new look (every page is built since 3F10, #7452). */
 function OpenPage({
@@ -539,31 +574,54 @@ function OpenPage({
 }
 
 /**
- * Search settings, typed (R12Search): the matches under the two groups' names,
- * each with where it lives; the count is the window's title.
+ * Search settings, typed (R12Search): under Your settings and Chapter
+ * settings, the group with the best find first, the pages it names before
+ * the settings, each setting with where it lives, the typed words lit; the
+ * count is the window's title.
  */
 function SearchResults({
   found,
+  words,
   onOpen,
 }: {
   found: SettingsMatchGroup[];
-  onOpen: (href: string) => void;
+  words: readonly string[];
+  onOpen: (href: string, opened: SettingsSearchOpened) => void;
 }) {
   if (found.length === 0) {
     return <EmptyLine>{SETTINGS_WINDOW_WORDS.none}</EmptyLine>;
   }
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
-      {found.map(({ area, matches }) => (
+      {found.map(({ area, pages, matches }) => (
         <div key={area} className="fr:flex fr:flex-col fr:gap-1">
           <SectionHeader title={SETTINGS_WINDOW_WORDS.groups[area]} />
           <Group>
+            {pages.map((page) => (
+              <Row
+                key={page.id}
+                lead={
+                  <span className="fr:text-text-muted">
+                    <PageSymbol page={page} />
+                  </span>
+                }
+                title={lit(page.title, words)}
+                label={page.title}
+                onOpen={() =>
+                  onOpen(settingsPagePath(page), { kind: "page", id: page.id })
+                }
+                trailing={OPENS}
+              />
+            ))}
             {matches.map((match) => (
               <SettingRow
                 key={match.entry.id}
                 entry={match.entry}
                 meta={match.hint}
-                onOpen={onOpen}
+                words={words}
+                onOpen={(href) =>
+                  onOpen(href, { kind: "setting", id: match.entry.id })
+                }
               />
             ))}
           </Group>

@@ -64,6 +64,7 @@ export function ProspectDetailsSheet({
 }) {
   return (
     <Sheet
+      track="prospect-details-sheet: title"
       open={open}
       onClose={onClose}
       title={title}
@@ -224,6 +225,7 @@ function OwnerValue(props: RushProspectOwnerProps) {
         )}
         {only ? (
           <Button
+            track="prospect-details-sheet: only word"
             size="base"
             label={owner.onlyWord}
             pending={owner.pending}
@@ -352,6 +354,7 @@ function Rating({
     >
       {RUSH_RATING_STEPS.map((step) => (
         <IconButton
+          track="prospect-details-sheet: rate step"
           key={step}
           size="base"
           symbol="starred"
@@ -558,7 +561,11 @@ function SignUpForm({ candidateId }: { candidateId: string }) {
           return (
             <PropertyRow key={row.key} label={row.label}>
               {href ? (
-                <LinkButton label={row.value} onPress={() => open(href)} />
+                <LinkButton
+                  track="prospect-details-sheet: row value"
+                  label={row.value}
+                  onPress={() => open(href)}
+                />
               ) : (
                 <Value>{row.value}</Value>
               )}

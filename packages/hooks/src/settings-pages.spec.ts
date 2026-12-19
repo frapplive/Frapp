@@ -186,16 +186,25 @@ describe("the new Settings' pages", () => {
     );
   });
 
-  it("splits search into User and Chapter (R12Search)", () => {
+  it("splits search into User and Chapter, always in that order (R12Search)", () => {
     const found = searchSettingsPages("points", as(["*"]));
+    // Fixed, so the groups never swap places between keystrokes.
     expect(found.map((group) => group.area)).toEqual(["personal", "chapter"]);
     expect(found[0]!.matches.map((match) => match.entry.id)).toContain(
       "chapter-alerts",
     );
+    // The page it names comes before what's on it.
+    expect(found[1]!.pages.map((page) => page.id)).toEqual([
+      "points-and-hours",
+    ]);
     expect(found[1]!.matches[0]?.entry.id).toBe("module-points");
-    expect(found[1]!.matches[0]?.hint).toBe("Points and hours · Points");
+    // A tab the page's name already says isn't said twice.
+    expect(found[1]!.matches[0]?.hint).toBe("Points and hours");
     expect(settingsMatchCount(found)).toBe(
-      found[0]!.matches.length + found[1]!.matches.length,
+      found.reduce(
+        (sum, group) => sum + group.pages.length + group.matches.length,
+        0,
+      ),
     );
     expect(
       searchSettingsPages("points", as(["members:view"])).map((g) => g.area),
@@ -250,10 +259,29 @@ describe("the new Settings' pages", () => {
         ?.matches.map((match) => match.hint),
     ).toEqual(["Council profile"]);
     // Chapter matches a council can't change never take its places.
-    const all = searchSettingsPages("a", council).flatMap((group) =>
-      group.matches.map((match) => match.entry.id),
+    const its = new Set(
+      chapterSettingsPages(settingsPagesFor(council)).flatMap((page) =>
+        settingsOnPage(page.id, council).map((entry) => entry.id),
+      ),
     );
-    expect(all).toEqual(expect.arrayContaining(["accent", "logs"]));
+    for (const query of ["a", "l", "lo", "role", "color"]) {
+      const chapter = searchSettingsPages(query, council).find(
+        (group) => group.area === "chapter",
+      );
+      for (const match of chapter?.matches ?? []) {
+        expect(its).toContain(match.entry.id);
+      }
+    }
+    expect(
+      searchSettingsPages("a", council).flatMap((group) =>
+        group.matches.map((match) => match.entry.id),
+      ),
+    ).toContain("accent");
+    expect(
+      searchSettingsPages("logs", council).flatMap((group) =>
+        group.pages.map((page) => page.id),
+      ),
+    ).toContain("logs");
     // A delegate with no settings grants has no Chapter page at all.
     expect(
       chapterSettingsPages(

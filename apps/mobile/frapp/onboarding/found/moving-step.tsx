@@ -71,7 +71,8 @@ export function MovingStep({
                 ? "newFaces"
                 : "lit"
           }
-          width={width} height={height}
+          width={width}
+          height={height}
           chapter={{ ...mark, logoUrl }}
         />
       )}
@@ -97,6 +98,7 @@ export function MovingStep({
       panel={
         <>
           <Button
+            track="moving-step: open chapter"
             wide
             variant="main"
             label={FOUND_WORDS.openChapter(name)}

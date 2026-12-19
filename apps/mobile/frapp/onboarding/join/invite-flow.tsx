@@ -316,7 +316,9 @@ export function InviteFlow({ token }: { token: string }) {
               line={JOIN_WORDS.unknownLine}
             />
           }
-          house={(width, height) => <House state="outline" width={width} height={height} />}
+          house={(width, height) => (
+            <House state="outline" width={width} height={height} />
+          )}
           panel={<OtherLinkForm />}
         />
       );
@@ -325,7 +327,9 @@ export function InviteFlow({ token }: { token: string }) {
       <JoinFrame
         label={JOIN_WORDS.noChapterEyebrow}
         heading={null}
-        house={(width, height) => <House state="outline" width={width} height={height} />}
+        house={(width, height) => (
+          <House state="outline" width={width} height={height} />
+        )}
         panel={
           <ErrorCard
             error={details.error}
@@ -359,6 +363,7 @@ export function InviteFlow({ token }: { token: string }) {
           <PanelLine>{JOIN_WORDS.homeCount(counts.home, counts.of)}</PanelLine>
         ) : null}
         <Button
+          track="invite-flow: open"
           wide
           variant="main"
           label={JOIN_WORDS.open(invite.chapter_name)}
@@ -377,6 +382,7 @@ export function InviteFlow({ token }: { token: string }) {
       <>
         <PanelLine>{JOIN_WORDS.expiredLine(joinInvite.sharerName)}</PanelLine>
         <Button
+          track="invite-flow: text sharer"
           wide
           variant="main"
           label={JOIN_WORDS.textSharer(joinInvite.sharerName)}
@@ -425,6 +431,7 @@ export function InviteFlow({ token }: { token: string }) {
         {signedIn ? (
           <>
             <Button
+              track="invite-flow: joining"
               wide
               variant="main"
               label={
@@ -464,7 +471,8 @@ export function InviteFlow({ token }: { token: string }) {
           input={house.input}
           state={house.state}
           chapter={{ name: invite.mark_text ?? invite.chapter_name }}
-          width={width} height={height}
+          width={width}
+          height={height}
         />
       )}
       panel={panel}

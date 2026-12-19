@@ -172,9 +172,11 @@ describe("the phone's Signed-in devices", () => {
       onError: () => void;
     };
     onError();
-    expect(state.toast).toHaveBeenCalledWith({
-      line: "Couldn't sign out iPhone 13. Try again.",
-    });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't sign out iPhone 13. Try again.",
+      }),
+    );
   });
 
   it("asks before signing out everywhere else", async () => {

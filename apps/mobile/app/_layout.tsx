@@ -21,6 +21,7 @@ import { KeyboardProviderGuarded } from "@/lib/keyboard";
 import { FIGTREE_FACES, FrappThemeProvider, useFrappTheme } from "@/lib/theme";
 import { withPostHogSentryCorrelation } from "@repo/observability/identified-posthog";
 import { initMobilePostHog } from "@/lib/posthog/client";
+import { PressCapture } from "@/lib/posthog/press-capture";
 import { navigationThemeFor } from "@/lib/navigation-theme";
 import {
   buildMobileSentryOptions,
@@ -149,32 +150,35 @@ function RootProviders() {
     // floats reads safe-area insets, so both providers sit outside the
     // app-state providers.
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
-        <FrappThemeProvider>
-          {/*
+      {/* Every press, named by its control (#8313); see the component. */}
+      <PressCapture>
+        <SafeAreaProvider>
+          <FrappThemeProvider>
+            {/*
             AuthSessionProvider sits outside FrappProvider: the API client reads its
             resolved chapter id, and the auth session itself talks only to Supabase,
             so there is no cycle between them.
           */}
-          <AuthSessionProvider>
-            <FrappProvider>
-              <ObservabilityIdentityProvider>
-                <AnalyticsProvider>
-                  <KeyboardProviderGuarded>
-                    {/*
+            <AuthSessionProvider>
+              <FrappProvider>
+                <ObservabilityIdentityProvider>
+                  <AnalyticsProvider>
+                    <KeyboardProviderGuarded>
+                      {/*
                       Around everything that floats, so no open sheet can
                       draw over the update prompt (#2526); see the component.
                     */}
-                    <ClientPolicyGate>
-                      <RootLayoutContent />
-                    </ClientPolicyGate>
-                  </KeyboardProviderGuarded>
-                </AnalyticsProvider>
-              </ObservabilityIdentityProvider>
-            </FrappProvider>
-          </AuthSessionProvider>
-        </FrappThemeProvider>
-      </SafeAreaProvider>
+                      <ClientPolicyGate>
+                        <RootLayoutContent />
+                      </ClientPolicyGate>
+                    </KeyboardProviderGuarded>
+                  </AnalyticsProvider>
+                </ObservabilityIdentityProvider>
+              </FrappProvider>
+            </AuthSessionProvider>
+          </FrappThemeProvider>
+        </SafeAreaProvider>
+      </PressCapture>
     </GestureHandlerRootView>
   );
 }

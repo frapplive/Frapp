@@ -246,6 +246,7 @@ export function ResourcesScreen({
   } else if (headerShape === "menu") {
     more = resourcesHeaderEntries(headerActions, (action, label) => ({
       label,
+      track: "resources-screen: label",
       icon: HEADER_SYMBOLS[action],
       onSelect: () => runHeader(action),
     }));

@@ -91,6 +91,7 @@ export function ScheduledNewEventScreen({
                 FIND_TIME_LINK_FAILED_TITLE,
                 findTimeNotLinkedLine(name),
               ),
+              track: "find-time-schedule-screen: toast line",
             });
           }
           onLeave();

@@ -618,9 +618,11 @@ describe("the Directory's fraternal order on the phone", () => {
     await press("Edit order");
     await act(async () => sortable().props.onMove(2, 1));
     expect(drop).toHaveBeenCalledWith("u2", "c1", 0);
-    expect(toast).toHaveBeenCalledWith({
-      line: "Someone changed this order. Reload and try again.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Someone changed this order. Reload and try again.",
+      }),
+    );
   });
 
   it("moves a class by its heading's grip", async () => {

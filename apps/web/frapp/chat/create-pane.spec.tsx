@@ -283,10 +283,12 @@ describe("New event", () => {
     await user.click(main(EVENT_FORM_LABELS.create));
     await waitFor(() => expect(props.onClose).toHaveBeenCalled());
     // It stays until closed: missed, the event gets made twice.
-    expect(toast).toHaveBeenCalledWith({
-      line: CREATE_CARD_WORDS.eventUnconfirmed,
-      lasting: true,
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: CREATE_CARD_WORDS.eventUnconfirmed,
+        lasting: true,
+      }),
+    );
   });
 
   it("is held with the reason while the chapter's subscription doesn't allow it", async () => {
@@ -352,9 +354,11 @@ describe("New task", () => {
       title: "Book the venue",
       assignee_ids: ["u2", "u1"],
     });
-    expect(toast).toHaveBeenCalledWith({
-      line: TASK_FORM_LABELS.givenNoCard(2),
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: TASK_FORM_LABELS.givenNoCard(2),
+      }),
+    );
   });
 });
 

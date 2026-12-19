@@ -673,7 +673,7 @@ export function Composer({
           onDraftChange(words);
           mention.restorePicks(picks);
           setHeld(failure);
-        } else toast({ line: failure });
+        } else toast({ line: failure, track: "composer: failure" });
       })
       .finally(() => {
         slashOut.current = false;
@@ -951,7 +951,7 @@ export function Composer({
       },
       discard: () => staged.drop(taken),
       shown: () => mounted.current,
-      report: (line) => toast({ line, lasting: true }),
+      report: (line) => toast({ line, track: "composer: line", lasting: true }),
       scheduled: () => {
         staged.drop(taken);
         refreshTaskMentions(sent);
@@ -1133,6 +1133,7 @@ export function Composer({
       : []),
     ...createRows.map(({ kind, label, why }): MenuEntry => ({
       label,
+      track: "composer: label",
       icon: CREATE_ICONS[kind],
       detail:
         why ?? (create?.drafts.has(kind) ? CREATE_CARD_WORDS.draft : undefined),
@@ -1303,6 +1304,7 @@ export function Composer({
           <SendLater offered={laterShown} onPick={scheduleAt} />
         ) : null}
         <SendButton
+          track="composer: send label"
           label={model.send.label}
           blocked={model.send.state === "off"}
           reason={model.send.why}
@@ -1346,7 +1348,7 @@ export function Composer({
           <LinkButton onClick={submit}>{COMPOSER_CARD_WORDS.retry}</LinkButton>
         ) : (
           // Refused: sending it again would be refused again (#8279).
-          <LinkButton onClick={removeCard}>
+          <LinkButton track="composer: remove" onClick={removeCard}>
             {COMPOSER_CARD_WORDS.remove(composerCardThing(cardWaiting))}
           </LinkButton>
         )}

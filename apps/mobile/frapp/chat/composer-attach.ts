@@ -169,7 +169,10 @@ function usePhotoAttach({
           if (result.status === "picked") {
             stage(result.photos);
           } else if (result.status === "refused") {
-            toast({ line: result.reason });
+            toast({
+              line: result.reason,
+              track: "composer-attach: result reason",
+            });
           } else if (result.status === "blocked") {
             // The camera is off for Frapp and the OS won't ask again.
             offerCameraSettings(result.reason);
@@ -280,7 +283,7 @@ export function useComposerAttach(
       }).then((result) => {
         if (result.ok) return;
         reply?.giveBack();
-        toast({ line: result.error });
+        toast({ line: result.error, track: "composer-attach: result error" });
       });
     },
     [sendGif, provider, onSent, takeReply, stageGif],

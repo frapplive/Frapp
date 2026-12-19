@@ -397,7 +397,9 @@ describe("New event and Edit on the phone", () => {
       optional_role_ids: ["r1"],
     });
     expect(state.toasts).toEqual([
-      { line: EVENT_FORM_LABELS.created("Officers dinner") },
+      expect.objectContaining({
+        line: EVENT_FORM_LABELS.created("Officers dinner"),
+      }),
     ]);
     expect(onCreated).toHaveBeenCalledWith("e7", "Officers dinner");
   });
@@ -485,9 +487,9 @@ describe("New event and Edit on the phone", () => {
     expect(track.lost).toHaveBeenCalledTimes(1);
     expect(track.failed).not.toHaveBeenCalled();
     expect(state.toasts).toEqual([
-      {
+      expect.objectContaining({
         line: eventCardOutcomeCopy("Exec retreat", { cardLost: true }),
-      },
+      }),
     ]);
     expect(onCreated).toHaveBeenCalledWith("e7", "Exec retreat");
   });

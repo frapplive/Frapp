@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { timing } from "@repo/theme/tokens";
 import { MEMBER_CONTACT_COPY } from "@repo/validation";
+import { writeClipboard } from "./copy";
 import { IconButton } from "./icon-button";
 import { S } from "./symbol";
 import { toast } from "./toast";
@@ -19,11 +20,14 @@ export function CopyButton({
   value,
   label,
   word,
+  track,
   failed,
 }: {
   value: string;
   /** "Copy email". */
   label: string;
+  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  track?: string;
   /** The word on hover, when `label` names its thing too (`IconButton`). */
   word?: string;
   /** The toast's line when the clipboard refuses. */
@@ -40,12 +44,12 @@ export function CopyButton({
   const copy = () => {
     void (async () => {
       try {
-        await navigator.clipboard.writeText(value);
+        await writeClipboard(value, track ?? word ?? label);
         setCopied(true);
         if (timer.current) clearTimeout(timer.current);
         timer.current = setTimeout(() => setCopied(false), timing.copiedShown);
       } catch {
-        toast({ line: failed });
+        toast({ line: failed, track: "copy-button: failed" });
       }
     })();
   };
@@ -55,6 +59,7 @@ export function CopyButton({
         size="small"
         label={copied ? MEMBER_CONTACT_COPY.copied : label}
         word={copied ? undefined : word}
+        track={track ?? word ?? label}
         onClick={copy}
       >
         {copied ? (

@@ -72,7 +72,7 @@ export function ShareSheet({
       } catch (error) {
         // Closing the device's sheet is no failure: the founder is still here.
         if (!(error instanceof Error && error.name === "AbortError")) {
-          copyText(text, FOUND_WORDS.copied);
+          copyText(text, FOUND_WORDS.copied, "Copy chapter link");
           onDone();
         }
       } finally {
@@ -80,7 +80,7 @@ export function ShareSheet({
       }
       return;
     }
-    copyText(text, FOUND_WORDS.copied);
+    copyText(text, FOUND_WORDS.copied, "Copy chapter link");
     onDone();
   };
 
@@ -129,7 +129,7 @@ export function ShareSheet({
             unmet={link.url ? null : linkLine}
             onClick={() => {
               if (!link.url) return;
-              copyText(link.url, FOUND_WORDS.copied);
+              copyText(link.url, FOUND_WORDS.copied, "Copy chapter link");
               onDone();
             }}
           >

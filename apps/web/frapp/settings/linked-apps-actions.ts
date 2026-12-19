@@ -28,6 +28,7 @@ import {
   useRefreshDiscordThreads,
 } from "@/lib/linked-apps/returns";
 import { toast } from "../ui/toast";
+import { writeClipboard } from "../ui/copy";
 
 /**
  * What Settings › Linked apps does in the new Frapp (3F3, #7445), apart from
@@ -111,9 +112,7 @@ export function useCalendarLinkRow() {
     const url = link.data?.url ?? (await link.refetch()).data?.url;
     if (!url) return;
     try {
-      // Inside the try: without a secure context `navigator.clipboard` is
-      // undefined and the call throws before any promise exists.
-      await navigator.clipboard.writeText(url);
+      await writeClipboard(url, "Copy calendar link");
       toast({ line: CALENDAR_LINK_COPY.copied });
     } catch {
       toast({
@@ -156,7 +155,11 @@ export function useDiscordRow() {
   const refreshThreads = useRefreshDiscordThreads();
   const { confirming } = useDiscordLinkReturn(link.data, {
     returned: (kind) => toast({ line: DISCORD_LINK_RETURN_COPY[kind] }),
-    linked: (count) => toast({ line: discordLinkedMessage(count) }),
+    linked: (count) =>
+      toast({
+        line: discordLinkedMessage(count),
+        track: "linked-apps-actions: discord linked message",
+      }),
     confirmFailed: (error) =>
       toast({
         line: errorCopy(
@@ -193,7 +196,10 @@ export function useDiscordRow() {
     try {
       const result = await unlinkMutation.mutateAsync();
       refreshThreads(discordUserId === null ? null : [discordUserId]);
-      toast({ line: discordUnlinkedMessage(result?.messages_restored ?? 0) });
+      toast({
+        line: discordUnlinkedMessage(result?.messages_restored ?? 0),
+        track: "linked-apps-actions: discord unlinked message",
+      });
     } catch (error) {
       toast({
         line: errorCopy(

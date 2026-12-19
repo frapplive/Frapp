@@ -28,6 +28,7 @@ export {
 } from "./sentry-correlation";
 
 export {
+  APP_CLICK_CAPTURE_OPTIONS,
   POSTHOG_PROPERTY_DENYLIST,
   buildAnonymousPostHogBrowserOptions,
   sanitizeAnonymousPostHogCapture,

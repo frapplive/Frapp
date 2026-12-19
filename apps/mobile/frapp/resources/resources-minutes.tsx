@@ -77,6 +77,7 @@ export function ResourcesMinutes({
       toast({
         line:
           error instanceof MinutesStartError ? error.message : errorCopy(error),
+        track: "resources-minutes: message",
       });
     } finally {
       setStarting(null);
@@ -111,7 +112,9 @@ export function ResourcesMinutes({
         onOpen={() =>
           router.push(asRoute(minutesOpeningRoute(minutesRowOpening(row))))
         }
-        menu={row.kind === "posted" ? menu.fileEntries(index, row.doc) : undefined}
+        menu={
+          row.kind === "posted" ? menu.fileEntries(index, row.doc) : undefined
+        }
         menuAs="sheet"
         more
       />

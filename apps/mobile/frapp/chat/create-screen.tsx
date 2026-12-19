@@ -196,7 +196,13 @@ function CreateFrame({
       }
       bar={
         <ActionBar
-          main={{ label: actionLabel, onPress: onAction, unmet, pending }}
+          main={{
+            label: actionLabel,
+            track: "create-screen: action label",
+            onPress: onAction,
+            unmet,
+            pending,
+          }}
         />
       }
     >
@@ -286,7 +292,12 @@ function PollScreen({
       }
       // Posted, but this phone couldn't finish saving it: said until
       // closed, so nobody posts it twice.
-      if (result.warning) toast({ line: result.warning, lasting: true });
+      if (result.warning)
+        toast({
+          line: result.warning,
+          track: "create-screen: result warning",
+          lasting: true,
+        });
       return null;
     });
   };
@@ -346,6 +357,7 @@ function PollScreen({
             </View>
             {canRemovePollOption(draft) ? (
               <IconButton
+                track="create-screen: remove option"
                 symbol="close"
                 size="base"
                 label={CREATE_CARD_WORDS.removeOption(index + 1)}

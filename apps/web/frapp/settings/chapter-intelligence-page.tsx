@@ -93,6 +93,7 @@ export function ChapterIntelligencePage() {
               className={row.nested ? "fr:pl-10" : undefined}
               trailing={
                 <Switch
+                  track="chapter-intelligence-page: row label"
                   label={row.label}
                   checked={row.checked}
                   locked={
@@ -118,7 +119,7 @@ export function ChapterIntelligencePage() {
 }
 
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "chapter-intelligence-page: line" });
 }
 
 function Footnote({ children }: { children: string }) {

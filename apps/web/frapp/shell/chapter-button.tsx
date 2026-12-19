@@ -77,6 +77,7 @@ export function chapterMenuEntries({
       onSelect: () => undefined,
       submenu: others.map((chapter) => ({
         label: chapter.name,
+        track: "chapter-button: chapter name",
         detail: chapter.university ?? undefined,
         icon: <ChapterMark name={chapter.name} className="fr:size-icon" />,
         onSelect: () => onSwitch(chapter.id),

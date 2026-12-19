@@ -155,8 +155,7 @@ export function useEventRecorder({
   const meeting = useMeeting(meetingId);
   const permissionsRead = useMyPermissions();
   const permissions = permissionsRead.data?.permissions as
-    | readonly string[]
-    | undefined;
+    readonly string[] | undefined;
   const ai = useAiSurfaces();
   const draft = meeting.data?.status === "draft" && meeting.data.can_edit;
   const reads = !!draft && ai.meetingNotes;
@@ -261,7 +260,7 @@ export function useEventRecorder({
     if (press.current !== mine) return;
     if (refusal !== null) {
       close();
-      toast({ line: refusal });
+      toast({ line: refusal, track: "event-recorder: refusal" });
       return;
     }
     await run.current("record");
@@ -399,6 +398,7 @@ export function useEventRecorder({
           <View style={styles.actions}>
             {button ? (
               <Button
+                track="event-recorder: button label"
                 size="base"
                 label={button.label}
                 pending={row.busy}
@@ -407,6 +407,7 @@ export function useEventRecorder({
             ) : null}
             {quiet.map((action) => (
               <LinkButton
+                track="event-recorder: stop sending"
                 key={action.does}
                 label={
                   action.does === "cancel_upload"

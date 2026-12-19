@@ -55,9 +55,8 @@ export function useMinutesStartButton(page: Ready | null): {
     } catch (error) {
       toast({
         line:
-          error instanceof MinutesStartError
-            ? error.message
-            : errorCopy(error),
+          error instanceof MinutesStartError ? error.message : errorCopy(error),
+        track: "minutes-start: message",
       });
       return null;
     } finally {
@@ -75,7 +74,10 @@ export function useMinutesStartButton(page: Ready | null): {
       transcript: text,
     });
     // The page's minutes slot shows Drafting minutes once the draft is in.
-    toast({ line: sent.ok ? MEETING_TRANSCRIPT_COPY.sent : sent.problem });
+    toast({
+      line: sent.ok ? MEETING_TRANSCRIPT_COPY.sent : sent.problem,
+      track: "minutes-start: sent",
+    });
   }
   const picker = useTranscriptPicker((text) => void sendTranscript(text));
 

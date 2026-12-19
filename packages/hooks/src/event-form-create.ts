@@ -53,7 +53,7 @@ export async function createEventFromForm(
     cardIn: string | null;
     template?: EventFormTemplateOpening;
     create: (body: EventFormCreateBody) => Promise<unknown>;
-    toast: (note: { line: string; lasting?: boolean }) => void;
+    toast: (note: { line: string; track?: string; lasting?: boolean }) => void;
   },
 ): Promise<EventFormCreateOutcome> {
   const card = cardIn ? eventFormCardFor(body) : null;
@@ -79,6 +79,7 @@ export async function createEventFromForm(
           ? eventFormNoCardLine(body.name)
           : (eventCardOutcomeCopy(body.name, { cardLost }) ??
             EVENT_FORM_LABELS.created(body.name)),
+      track: "Event created",
     });
     return {
       problem: null,

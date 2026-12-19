@@ -56,7 +56,11 @@ function Frame({
   children: ReactNode;
 }) {
   return (
-    <Screen header={<Header lead="close" title={title} onLead={onClose} action={action} />}>
+    <Screen
+      header={
+        <Header lead="close" title={title} onLead={onClose} action={action} />
+      }
+    >
       <View style={styles.form}>{children}</View>
     </Screen>
   );
@@ -153,7 +157,8 @@ function FolderAccess({
       </Frame>
     );
   }
-  if (!options.data) return <Loading title={ACCESS_WORDS.title} onClose={onClose} />;
+  if (!options.data)
+    return <Loading title={ACCESS_WORDS.title} onClose={onClose} />;
   return (
     <FolderAccessForm
       key={folder.id}
@@ -193,7 +198,7 @@ function FolderAccessForm({
     save,
     reread: () => folders.refetch(),
     onSaved: (line) => {
-      toast({ line });
+      toast({ line, track: "resource-access-screen: line" });
       onClose();
     },
   });
@@ -224,7 +229,9 @@ function FolderAccessForm({
                   <Picker
                     label={row.name}
                     value={shownLevel(row, state.everyoneElse)}
-                    options={accessLevelOptions(rowLevels(row, state.everyoneElse))}
+                    options={accessLevelOptions(
+                      rowLevels(row, state.everyoneElse),
+                    )}
                     onChange={(level) => form.setRow(row.entry, level)}
                   />
                 )
@@ -283,6 +290,7 @@ function FolderAccessForm({
             title={ACCESS_WORDS.coversInside(inside)}
             trailing={
               <Switch
+                track="resource-access-screen: covers inside"
                 checked={covers}
                 onCheckedChange={form.setCovers}
                 label={ACCESS_WORDS.coversInside(inside)}
@@ -355,7 +363,7 @@ function FileAccessForm({
     locked,
     save: useSetDocumentAccess(),
     onSaved: (line) => {
-      toast({ line });
+      toast({ line, track: "resource-access-screen: line" });
       onClose();
     },
   });
@@ -386,10 +394,22 @@ function FileAccessForm({
           </Text>
         ) : null}
       </View>
-      <RadioGroup label={ACCESS_WORDS.fileTitle} value={mode} onChange={form.setMode}>
-        <RadioRow value="folder" title={ACCESS_WORDS.sameAsFolder} meta={ACCESS_WORDS.sameAsFolderLine} />
+      <RadioGroup
+        label={ACCESS_WORDS.fileTitle}
+        value={mode}
+        onChange={form.setMode}
+      >
+        <RadioRow
+          value="folder"
+          title={ACCESS_WORDS.sameAsFolder}
+          meta={ACCESS_WORDS.sameAsFolderLine}
+        />
         {canLimit ? (
-          <RadioRow value="only" title={ACCESS_WORDS.onlyThese} meta={ACCESS_WORDS.onlyTheseLine} />
+          <RadioRow
+            value="only"
+            title={ACCESS_WORDS.onlyThese}
+            meta={ACCESS_WORDS.onlyTheseLine}
+          />
         ) : null}
       </RadioGroup>
       {!canLimit ? (
@@ -400,6 +420,7 @@ function FileAccessForm({
         <View style={styles.checks}>
           {options.map((option) => (
             <Checkbox
+              track="resource-access-screen: option name"
               key={option.entry}
               checked={form.isPicked(option.entry)}
               disabled={form.isFixed(option.entry)}

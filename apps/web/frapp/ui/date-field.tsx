@@ -89,6 +89,7 @@ export function DateField({
   const today = now ?? new Date();
   return (
     <Popover
+      track="date-field: name"
       open={open}
       onOpenChange={setOpen}
       width="content"
@@ -146,9 +147,7 @@ function Month({
   useEffect(() => {
     if (!follow.current) return;
     follow.current = false;
-    grid.current
-      ?.querySelector<HTMLElement>(`[data-day="${cursor}"]`)
-      ?.focus();
+    grid.current?.querySelector<HTMLElement>(`[data-day="${cursor}"]`)?.focus();
   }, [cursor]);
 
   const move = (day: string, focus: boolean) => {
@@ -256,7 +255,9 @@ function Month({
                   aria-selected={picked}
                   aria-current={isToday ? "date" : undefined}
                   aria-disabled={can ? undefined : true}
-                  aria-label={formatWeekdayDay(day, fromIso(today) ?? at) ?? day}
+                  aria-label={
+                    formatWeekdayDay(day, fromIso(today) ?? at) ?? day
+                  }
                   onClick={() => {
                     if (can) onPick(day);
                   }}

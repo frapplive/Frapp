@@ -151,6 +151,7 @@ function RoleAddPicker({
   };
   return (
     <Popover
+      track="role-pills: label"
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -162,7 +163,12 @@ function RoleAddPicker({
       label={label}
       className="fr:min-w-menu"
       trigger={
-        <IconButton size="small" label={label} disabled={disabled}>
+        <IconButton
+          track="role-pills: label"
+          size="small"
+          label={label}
+          disabled={disabled}
+        >
           <S.plus aria-hidden="true" />
         </IconButton>
       }

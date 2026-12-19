@@ -171,6 +171,7 @@ export function ConfirmDialog({
   const running = useRef(false);
   return (
     <Dialog
+      track="album-dialogs: ask title"
       open={ask !== null}
       title={ask?.title ?? ""}
       line={ask?.body}
@@ -184,6 +185,7 @@ export function ConfirmDialog({
             onPress={onClose}
           />
           <Button
+            track="album-dialogs: ask action"
             variant="danger"
             size="base"
             label={ask?.action ?? ""}

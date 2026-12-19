@@ -286,9 +286,11 @@ describe("New event", () => {
     );
     expect(track.lost).toHaveBeenCalledTimes(1);
     expect(track.failed).not.toHaveBeenCalled();
-    expect(toast).toHaveBeenCalledWith({
-      line: eventCardOutcomeCopy("Exec retreat", { cardLost: true }),
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: eventCardOutcomeCopy("Exec retreat", { cardLost: true }),
+      }),
+    );
   });
 
   it("takes back a Schedule's waiting card when the create's answer is lost (#7590)", async () => {

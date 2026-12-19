@@ -86,6 +86,7 @@ export function useOwnDetailRows(): {
               {field.label}
             </Text>
             <Switch
+              track="own-details: field label"
               label={field.label}
               checked={field.value === "true"}
               disabled={update.isPending}
@@ -196,6 +197,7 @@ function NicknameDialog({
   };
   return (
     <Dialog
+      track="own-details: row label"
       open={open}
       onClose={onClose}
       title={row.label}
@@ -257,6 +259,7 @@ function PickSheet({
     : [];
   return (
     <Sheet
+      track="own-details: field label"
       scrolls={false}
       edge="flush"
       open={field !== null}
@@ -329,6 +332,7 @@ function TypeDialog({
   };
   return (
     <Dialog
+      track="own-details: field label"
       open={field !== null}
       onClose={onClose}
       title={field?.label ?? WORDS.moreDetails}

@@ -62,18 +62,14 @@ import { Button } from "../ui/button";
 import { Header } from "../ui/header";
 import { MenuSheet } from "../ui/menu";
 import { LockedValue, ViewOnly } from "../ui/locked";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { Choice } from "../ui/segments";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
-import {
-  FeaturePageScreen,
-  Footnote,
-  type FeatureTabParts,
-} from "./feature-page-screen";
+import { FeaturePageScreen, type FeatureTabParts } from "./feature-page-screen";
 import { appAlert } from "@/lib/ask";
 
 /**
@@ -236,7 +232,7 @@ export function ReportQueueScreen({
 function ReportQueue({ channelId }: { channelId?: string }) {
   const { status, setStatus, tab, statusOptions, actions } = useReportQueue({
     timeline: reportedMessageTimeline,
-    tell: (line) => toast({ line }),
+    tell: (line) => toast({ line, track: "chapter-chat-screen: line" }),
   });
   return (
     <View style={styles.groups}>
@@ -392,6 +388,7 @@ function ReportItem({
             {reportItemActions({ gone, auditLogEntry, subject, reason }).map(
               ({ action, label, accessibilityLabel }) => (
                 <Button
+                  track="chapter-chat-screen: label"
                   key={action}
                   size="base"
                   variant={action === "remove" ? "quietDanger" : undefined}
@@ -474,7 +471,7 @@ function BirthdayPosts() {
           />
         </Group>
       )}
-      <Footnote>{line}</Footnote>
+      <GroupNote>{line}</GroupNote>
       <MenuSheet
         open={picking}
         onClose={() => setPicking(false)}
@@ -489,6 +486,7 @@ function BirthdayPosts() {
           },
           ...channels.map((channel) => ({
             label: `#${channel.name}`,
+            track: "chapter-chat-screen: channel name",
             icon: "channel" as const,
             checked: channel.id === channelId,
             onSelect: () => save(channel.id),
@@ -567,9 +565,15 @@ function ReportAttachments({
       () => sharing.current === key,
     )
       .then((shared) => {
-        if (!shared && sharing.current === key) toast({ line: words.error });
+        if (!shared && sharing.current === key)
+          toast({
+            line: words.error,
+            track: "chapter-chat-screen: words error",
+          });
       })
-      .catch(() => toast({ line: words.error }))
+      .catch(() =>
+        toast({ line: words.error, track: "chapter-chat-screen: words error" }),
+      )
       .finally(() => {
         if (sharing.current === key) sharing.current = null;
       });
@@ -596,6 +600,7 @@ function ReportAttachments({
         title={words.error}
         trailing={
           <Button
+            track="chapter-chat-screen: retry"
             size="base"
             label={words.retry}
             onPress={() => void query.refetch()}
@@ -631,6 +636,7 @@ function ReportAttachments({
       {open && !shown ? (
         <View style={styles.actions}>
           <Button
+            track="chapter-chat-screen: show"
             size="base"
             label={words.show}
             accessibilityLabel={chatReportActionLabel.showAttachments(

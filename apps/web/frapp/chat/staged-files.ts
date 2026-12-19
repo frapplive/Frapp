@@ -175,6 +175,7 @@ export function useStagedFiles(
             });
             toast({
               line: `${COMPOSER_WORDS.uploadFailed(file.name)}. ${uploadFailureDescription(error)}`,
+              track: "staged-files: upload failed",
             });
           },
         );
@@ -187,7 +188,8 @@ export function useStagedFiles(
         refused === "type" ? COMPOSER_WORDS.wrongType : null,
         allowed > room ? COMPOSER_WORDS.tooMany(CHAT_FILE_LIMIT) : null,
       ].filter((line): line is string => line !== null);
-      if (said.length > 0) toast({ line: said.join(". ") });
+      if (said.length > 0)
+        toast({ line: said.join(". "), track: "staged-files: join" });
     },
     [channelId, scope, forThread, mint, put],
   );

@@ -69,7 +69,10 @@ export function useOwnDetailRows(): {
     });
     const problem = problems[field.field_id];
     if (problem) {
-      toast({ line: `${COPY.saveFailed}. ${problem}` });
+      toast({
+        line: `${COPY.saveFailed}. ${problem}`,
+        track: "own-details: save failed",
+      });
       return;
     }
     if (values.length === 0) return;
@@ -109,6 +112,7 @@ export function useOwnDetailRows(): {
   const editors =
     fields.length > 0 ? (
       <Dialog
+        track="own-details: typed label"
         open={typed !== null}
         onOpenChange={(open) => (open ? undefined : setEditing(null))}
         title={typed?.label ?? WORDS.moreDetails}
@@ -135,7 +139,12 @@ export function useOwnDetailRows(): {
     editors: (
       <>
         {editors}
-        <Dialog open={naming} onOpenChange={setNaming} title={nickname.label}>
+        <Dialog
+          track="own-details: nickname label"
+          open={naming}
+          onOpenChange={setNaming}
+          title={nickname.label}
+        >
           {naming ? (
             <NicknameForm row={nickname} onClose={() => setNaming(false)} />
           ) : null}
@@ -210,6 +219,7 @@ function InlineFact({
   const control =
     field.type === "boolean" ? (
       <Switch
+        track="own-details: field label"
         label={field.label}
         checked={field.value === "true"}
         disabled={disabled}

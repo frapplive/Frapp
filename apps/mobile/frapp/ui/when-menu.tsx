@@ -103,12 +103,18 @@ export function WhenMenu({
   const entries: MenuEntry[] = [
     ...presets(opened ?? new Date()).map((preset): MenuEntry => ({
       label: preset.label,
+      track: "when-menu: preset label",
       icon: "remind",
       onSelect: () =>
         void Promise.resolve(onPick(preset.at())).catch(() => undefined),
     })),
     "separator",
-    { label: words.pick, icon: "calendar", onSelect: () => onStep("pick") },
+    {
+      label: words.pick,
+      track: "when-menu: pick",
+      icon: "calendar",
+      onSelect: () => onStep("pick"),
+    },
   ];
   // The menu stands over its control when the control is low on the screen
   // (the composer's Send), under it otherwise, its corner at the control's.
@@ -136,6 +142,7 @@ export function WhenMenu({
                     variant="main"
                     size="base"
                     label={words.commit}
+                    track="When commit"
                     pending={commit.pending}
                     unmet={commit.unmet}
                     onPress={commit.onPress}
@@ -145,12 +152,14 @@ export function WhenMenu({
             </Beside>
           ) : (
             <Sheet
+              track="when-menu: form title"
               open
               onClose={close}
               title={words.formTitle ?? words.title}
               changed={commit.changed}
               commit={{
                 label: words.commit,
+                track: "when-menu: words commit",
                 pending: commit.pending,
                 unmet: commit.unmet,
                 onPress: commit.onPress,
@@ -183,6 +192,7 @@ export function WhenMenu({
         />
       ) : (
         <MenuSheet
+          track="when-menu: words title"
           open={step === "times"}
           entries={entries}
           onClose={close}

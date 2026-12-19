@@ -50,6 +50,7 @@ export function SendLater({
   const entries = (): MenuEntry[] => [
     ...sendLaterPresets(new Date()).map((preset): MenuEntry => ({
       label: preset.label,
+      track: "send-later: preset label",
       icon: <S.time />,
       onSelect: () => void onPick(preset.at).catch(() => undefined),
     })),

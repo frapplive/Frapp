@@ -56,7 +56,7 @@ import { NumberField } from "../ui/number-field";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
 import { LockedValue, ViewOnly } from "../ui/locked";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { Choice } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
@@ -67,7 +67,6 @@ import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { ReasonSheet } from "../tasks/task-sheets";
 import type { MenuEntry } from "../ui/menu";
-import { Footnote } from "./feature-page-screen";
 
 /**
  * The three tools of Settings › Chapter › Points and hours on the phone
@@ -84,7 +83,7 @@ import { Footnote } from "./feature-page-screen";
 const PAGE = featurePage("points-and-hours");
 
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "points-tools: line" });
 }
 
 function useOpenView() {
@@ -148,11 +147,11 @@ export function PointsLedgerScreen() {
 
   let body: ReactNode;
   if (!ledger.canView) {
-    body = <Footnote>{POINTS_LEDGER_WORDS.cantView(words)}</Footnote>;
+    body = <GroupNote>{POINTS_LEDGER_WORDS.cantView(words)}</GroupNote>;
   } else {
     body = (
       <View style={styles.stack}>
-        {ledger.policyLine ? <Footnote>{ledger.policyLine}</Footnote> : null}
+        {ledger.policyLine ? <GroupNote>{ledger.policyLine}</GroupNote> : null}
         <View style={styles.filters}>
           <Picker<PointCategory | "ALL">
             size="chip"
@@ -179,6 +178,7 @@ export function PointsLedgerScreen() {
         {ledger.canAdjust ? (
           <View testID={settingTestId("adjust-points")}>
             <Button
+              track="points-tools: adjust"
               variant="quiet"
               size="base"
               symbol="plus"
@@ -295,6 +295,7 @@ export function AdjustSheet({
   const unmet = hold ?? form.unmet;
   return (
     <Sheet
+      track="points-tools: title"
       open
       onClose={onClose}
       title={title}
@@ -376,7 +377,7 @@ export function ServiceHistoryScreen() {
 
   let body: ReactNode;
   if (!history.canView) {
-    body = <Footnote>{SERVICE_HISTORY_WORDS.cantView}</Footnote>;
+    body = <GroupNote>{SERVICE_HISTORY_WORDS.cantView}</GroupNote>;
   } else if (query.isError && query.data === undefined) {
     body = (
       <ErrorCard
@@ -391,7 +392,7 @@ export function ServiceHistoryScreen() {
   } else {
     body = (
       <View style={styles.stack}>
-        <Footnote>{SERVICE_HISTORY_WORDS.line}</Footnote>
+        <GroupNote>{SERVICE_HISTORY_WORDS.line}</GroupNote>
         {history.reviewed.length > 0 ? (
           <View style={styles.filters}>
             <Picker<string>
@@ -512,7 +513,7 @@ export function ServiceReviewScreen() {
 
   let body: ReactNode;
   if (!queue.canReview) {
-    body = <Footnote>{SERVICE_HISTORY_WORDS.cantView}</Footnote>;
+    body = <GroupNote>{SERVICE_HISTORY_WORDS.cantView}</GroupNote>;
   } else if (query.isError && query.data === undefined) {
     body = (
       <ErrorCard
@@ -528,7 +529,7 @@ export function ServiceReviewScreen() {
   } else {
     body = (
       <View style={styles.stack}>
-        <Footnote>{SERVICE_REVIEW_WORDS.line}</Footnote>
+        <GroupNote>{SERVICE_REVIEW_WORDS.line}</GroupNote>
         {queue.pending.length === 0 ? (
           <EmptyLine line={SERVICE_REVIEW_WORDS.none} />
         ) : (
@@ -672,6 +673,7 @@ export function StudyZonesScreen() {
                 trailing={
                   zones.canManage ? (
                     <Switch
+                      track="points-tools: zone name"
                       label={`${zone.name}: ${STUDY_ZONES_WORDS.on}`}
                       checked={zone.active}
                       disabled={Boolean(hold)}
@@ -690,7 +692,7 @@ export function StudyZonesScreen() {
           </Group>
         )}
         {zones.canManage ? (
-          <Footnote>{STUDY_ZONES_WORDS.onWeb}</Footnote>
+          <GroupNote>{STUDY_ZONES_WORDS.onWeb}</GroupNote>
         ) : null}
       </View>
     );
@@ -781,8 +783,9 @@ function ZoneForm({
             />
           ))}
         </Group>
-        <Footnote>{STUDY_ZONES_WORDS.earnsLine}</Footnote>
+        <GroupNote>{STUDY_ZONES_WORDS.earnsLine}</GroupNote>
         <Dialog
+          track="points-tools: delete title"
           open={confirming}
           title={STUDY_ZONES_WORDS.deleteTitle(zone.name)}
           line={STUDY_ZONES_WORDS.deleteLine}

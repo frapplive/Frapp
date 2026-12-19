@@ -89,6 +89,7 @@ function CloseDialog({
 }) {
   return (
     <Dialog
+      track="close-poll-dialog: question title"
       open={message !== null}
       onOpenChange={(open) => (open ? undefined : onClose())}
       title={question.title}
@@ -99,6 +100,7 @@ function CloseDialog({
             {CONTROL_WORDS.cancel}
           </Button>
           <Button
+            track="close-poll-dialog: confirm"
             variant="main"
             onClick={() => {
               onClose();

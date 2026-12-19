@@ -205,6 +205,7 @@ function MakeAlbumForm({
             onPress={onClose}
           />
           <Button
+            track="album-offer: press words"
             variant="main"
             size="base"
             label={form.pressWords}

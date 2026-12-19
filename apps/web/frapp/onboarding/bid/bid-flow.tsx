@@ -426,6 +426,7 @@ export function BidFlow({ token }: { token: string | null }) {
             .filter((each) => each.bid_id !== (bid as MyBid).bid_id)
             .map((each) => (
               <Button
+                track="bid-flow: chapter name"
                 key={each.bid_id}
                 size="small"
                 onClick={() => {
@@ -487,6 +488,7 @@ export function BidFlow({ token }: { token: string | null }) {
               line(BID_WORDS.askReopenHint(extenderFirst), "status")
             ) : (
               <Button
+                track="bid-flow: ask reopen"
                 variant="main"
                 className="fr:w-full"
                 onClick={() => setAskedReopen(true)}
@@ -517,6 +519,7 @@ export function BidFlow({ token }: { token: string | null }) {
           panel={
             signedIn ? (
               <Button
+                track="bid-flow: open chapter"
                 variant="main"
                 className="fr:w-full"
                 pending={busy}

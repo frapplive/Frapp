@@ -5,6 +5,12 @@ import {
 import { isPseudonymHex, type AnalyticsIdentity } from "./correlation";
 import { validatedChapterGroupId, validatedDistinctId } from "./identity";
 import { analyticsRouteTemplate } from "./analytics-path";
+import {
+  type FailedRequestReport,
+  pickUiEventProperties,
+  type UiEventName,
+  type UiEventProperties,
+} from "./ui-events";
 
 /**
  * The surface tests fake and production wraps. Specs bind a memory adapter
@@ -361,4 +367,35 @@ export function captureSentryErrorCorrelated(
     SENTRY_ERROR_CORRELATED_EVENT,
     pickSentryErrorCorrelatedProperties(properties),
   );
+}
+
+/**
+ * One interface event (`./ui-events.ts`): a sheet, a toast, a copy, a failed
+ * request. Only the event's own keys leave, and nothing while the chapter is
+ * opted out or before PostHog is up.
+ */
+/**
+ * Records a failed API call (#8313): give it as the shared client's
+ * `onFailedRequest`. A call with no answer is `status: "none"`. The route
+ * is the contract's pattern, which holds no ids.
+ */
+export function recordFailedRequest(failure: FailedRequestReport): void {
+  captureUiEvent("request-failed", {
+    // Without its leading `/v1/`, so the sanitizer keeps the pattern as
+    // written (`channels/{id}`) instead of reading it as a page's path.
+    route: failure.route.replace(/^\/v1\//, ""),
+    method: failure.method,
+    status: failure.status ?? "none",
+    code: failure.code ?? undefined,
+  });
+}
+
+export function captureUiEvent(
+  event: UiEventName,
+  properties: UiEventProperties = {},
+): void {
+  if (optedOut) return;
+  const adapter = currentAdapter();
+  if (!adapter) return;
+  adapter.capture(event, pickUiEventProperties(event, properties));
 }

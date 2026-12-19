@@ -215,10 +215,21 @@ describe("every setting has a home in the new Settings", () => {
   it.each(SETTINGS_INDEX.map((entry) => [entry.id, entry] as const))(
     "%s is found by its own name",
     (_id, entry) => {
-      const found = searchSettingsPages(entry.label, EVERYONE).flatMap(
-        (group) => group.matches,
+      const groups = searchSettingsPages(entry.label, EVERYONE);
+      const settings = groups.flatMap((group) =>
+        group.matches.map((match) => match.entry.id),
       );
-      expect(found.map((match) => match.entry.id)).toContain(entry.id);
+      // A setting named as its page ("Logs") is found as the page.
+      const pages = groups.flatMap((group) =>
+        group.pages
+          .filter(
+            (page) => page.id === entry.home.page && page.title === entry.label,
+          )
+          .map((page) => page.id),
+      );
+      expect([...settings, ...pages]).toContain(
+        pages.length > 0 ? entry.home.page : entry.id,
+      );
     },
   );
 

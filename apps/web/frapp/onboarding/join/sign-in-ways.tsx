@@ -118,7 +118,10 @@ export function SignInWays({
       }
     } catch (error) {
       reportAuthFailure({ flow: "oauth_start", screen, error });
-      toast({ line: describeOAuthKickoffError(error) });
+      toast({
+        line: describeOAuthKickoffError(error),
+        track: "sign-in-ways: describe oauth kickoff error",
+      });
       setPending(null);
     }
   }
@@ -530,7 +533,10 @@ function CodeStep({
         />
       </div>
       {error ? (
-        <p role="alert" className="fr:m-0 fr:text-center fr:text-meta fr:text-bad">
+        <p
+          role="alert"
+          className="fr:m-0 fr:text-center fr:text-meta fr:text-bad"
+        >
           {error}
         </p>
       ) : null}

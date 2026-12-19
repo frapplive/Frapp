@@ -219,7 +219,10 @@ export function RecruitmentSignups({
             ))}
             {signups.length > shown.length ? (
               <div role="listitem" className="fr:px-4 fr:py-2.5">
-                <LinkButton onClick={() => setShowAll(true)}>
+                <LinkButton
+                  track="signups: show all"
+                  onClick={() => setShowAll(true)}
+                >
                   {WORDS.showAll(signups.length)}
                 </LinkButton>
               </div>

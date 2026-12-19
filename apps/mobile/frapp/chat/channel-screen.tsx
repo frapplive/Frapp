@@ -421,7 +421,7 @@ function Conversation({
   // so once, then clear it so the next refusal is heard too.
   useEffect(() => {
     if (!reactionError) return;
-    toast({ line: reactionError });
+    toast({ line: reactionError, track: "channel-screen: reaction error" });
     clearReactionError();
   }, [reactionError, clearReactionError]);
 
@@ -430,7 +430,7 @@ function Conversation({
   // once, then clear it, as the reaction's refusal is.
   useEffect(() => {
     if (!actionError) return;
-    toast({ line: actionError });
+    toast({ line: actionError, track: "channel-screen: action error" });
     clearActionError();
   }, [actionError, clearActionError]);
 
@@ -987,7 +987,7 @@ function Conversation({
       send,
       composerEmpty: () => !draftNow.current.trim(),
       putInComposer: setDraft,
-      toast: (line) => toast({ line }),
+      toast: (line) => toast({ line, track: "channel-screen: line" }),
     });
   }, [channelId, canSend, viewerId, send, setDraft]);
   const composerMentions = useComposerMentions(channel.id);
@@ -1167,7 +1167,11 @@ function Conversation({
                 throw composerCardSendError(answer);
               }
               if ("warning" in answer && answer.warning) {
-                toast({ line: answer.warning, lasting: true });
+                toast({
+                  line: answer.warning,
+                  track: "channel-screen: answer warning",
+                  lasting: true,
+                });
               }
               setWaitingCard(null);
             },

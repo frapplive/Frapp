@@ -102,6 +102,7 @@ export function QuestionField({
             const checked = picked.includes(option.id);
             return (
               <Checkbox
+                track="question-field: option label"
                 key={option.id}
                 checked={checked}
                 onCheckedChange={() => {

@@ -116,6 +116,11 @@ the route's template (`analyticsRouteTemplate`: path-only, record-id
 segments as `[id]`), never a raw id. Mobile also turns on app lifecycle
 events. Both stay inside the chapter opt-out; `capture_pageview` and
 autocapture stay off. Rule: `spec/behavior/observability.md` § Route views.
+**Correction (2026-12-19):** autocapture is now on in web and mobile, for
+presses only, each named by the kit control's coded name and stripped of its
+element list and text; sheets, toasts, copies and failed requests are named
+events (#8313, Paul's ask). `capture_pageview` and replay stay off. Rule:
+`spec/behavior/observability.md` § Interaction events.
 **Correction (2026-09-09):** `apps/landing` initializes anonymous Sentry
 (`NEXT_PUBLIC_LANDING_SENTRY_DSN` → `frapp-landing`) and PostHog JS for
 path-only pageviews and CTA clicks. No identity call, no alias, no chapter

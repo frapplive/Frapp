@@ -113,7 +113,9 @@ describe("Frapp Intelligence", () => {
       within(dialog).getByRole("button", { name: "Delete" }),
     );
     expect(state.deleteAll).toHaveBeenCalled();
-    expect(toast).toHaveBeenCalledWith({ line: "Deleted 3 chats" });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: "Deleted 3 chats" }),
+    );
   });
 
   it("says when deleting your History failed", async () => {

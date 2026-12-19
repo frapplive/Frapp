@@ -38,6 +38,7 @@ export function MoveResourceSheet({
   const open = files.length > 0;
   return (
     <Sheet
+      track="resource-move: move resource title"
       open={open}
       onClose={onClose}
       height="tall"

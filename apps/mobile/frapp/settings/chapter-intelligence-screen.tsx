@@ -7,16 +7,15 @@ import { AI_SETTINGS_COPY } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { space } from "../theme";
 import { Header } from "../ui/header";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
-import { Footnote } from "./feature-page-screen";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "chapter-intelligence-screen: line" });
 }
 
 /**
@@ -76,6 +75,7 @@ export function ChapterIntelligenceScreen({
                 emphasis={row.muted ? "read" : "normal"}
                 trailing={
                   <Switch
+                    track="chapter-intelligence-screen: row label"
                     label={row.label}
                     checked={row.checked}
                     disabled={ai.pending || isOffline || row.waits}
@@ -96,7 +96,7 @@ export function ChapterIntelligenceScreen({
             );
           })}
         </Group>
-        {ai.footnote ? <Footnote>{ai.footnote}</Footnote> : null}
+        {ai.footnote ? <GroupNote>{ai.footnote}</GroupNote> : null}
       </View>
     );
   }

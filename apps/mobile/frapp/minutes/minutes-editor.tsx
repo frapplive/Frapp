@@ -142,6 +142,7 @@ export function useMinutesFailureToast(
     if (!failure) return;
     toast({
       line: toastLine(failureTitle(failure.kind), errorCopy(failure.error)),
+      track: "minutes-editor: toast line",
     });
     if (failure.kind !== "save") clearFailure.current?.();
   }, [failure]);
@@ -335,6 +336,7 @@ function EditorBody({
           action={
             lone ? (
               <IconButton
+                track="minutes-editor: lone label"
                 size="base"
                 symbol={lone.icon}
                 label={lone.label}
@@ -592,6 +594,7 @@ function DecisionRow({
         </Pressable>
       </View>
       <IconButton
+        track="minutes-editor: remove decision"
         symbol="close"
         size="base"
         label={MINUTES_PAGE_EDITOR_COPY.removeDecision(n)}
@@ -649,6 +652,7 @@ function TaskRow({
         </View>
       </View>
       <IconButton
+        track="minutes-editor: remove task"
         symbol="close"
         size="base"
         label={MINUTES_PAGE_EDITOR_COPY.removeTask(n)}
@@ -680,6 +684,7 @@ function TabledRow({
         />
       </View>
       <IconButton
+        track="minutes-editor: remove tabled"
         symbol="close"
         size="base"
         label={MINUTES_PAGE_EDITOR_COPY.removeTabled(n)}
@@ -743,6 +748,7 @@ function VoteSheet({
         ))}
         {decision?.vote ? (
           <LinkButton
+            track="minutes-editor: remove vote"
             label={words.removeVote}
             onPress={() => {
               onVote(null);

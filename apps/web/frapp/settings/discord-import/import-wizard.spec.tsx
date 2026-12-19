@@ -328,7 +328,9 @@ describe("the Discord import wizard (#7697)", () => {
     );
     await userEvent.click(screen.getByText("I posted it"));
     await userEvent.click(continueButton());
-    expect(toast).toHaveBeenCalledWith({ line: expect.any(String) });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: expect.any(String) }),
+    );
     await userEvent.click(continueButton());
     expect(state.create).toHaveBeenCalledTimes(1);
     expect(state.discover).toHaveBeenCalledTimes(2);

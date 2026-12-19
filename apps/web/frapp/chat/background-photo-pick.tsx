@@ -35,7 +35,7 @@ export function useBackgroundPick<T extends string>(
 } {
   const { isOffline } = useNetwork();
   const refuseOffline = chapterProfileOfflineRefusal(isOffline, (line) =>
-    toast({ line }),
+    toast({ line, track: "background-photo-pick: line" }),
   );
   const input = useRef<HTMLInputElement | null>(null);
   const [picking, setPicking] = useState<T | null>(null);
@@ -44,7 +44,10 @@ export function useBackgroundPick<T extends string>(
     setPicking(value);
     save(value, photo)
       .catch((error: unknown) =>
-        toast({ line: chatBackgroundErrorCopy(error) }),
+        toast({
+          line: chatBackgroundErrorCopy(error),
+          track: "background-photo-pick: chat background error copy",
+        }),
       )
       .finally(() => setPicking(null));
   };

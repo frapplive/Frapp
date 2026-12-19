@@ -281,6 +281,7 @@ export function ChannelList({
       ? entry
       : {
           label: entry.label,
+          track: `Channel filter: ${entry.kind}`,
           icon: FILTER_ICON[entry.kind],
           checked: entry.checked,
           onSelect: entry.onSelect,
@@ -354,6 +355,7 @@ export function ChannelList({
       >
         {UNREAD_ONLY_LABEL}
         <LinkButton
+          track="channel-list: show all label"
           size="meta"
           onClick={() => setFilter.mutate({ unread_only: false })}
         >

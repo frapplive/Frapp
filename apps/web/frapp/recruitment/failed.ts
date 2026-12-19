@@ -7,5 +7,6 @@ import { toast } from "../ui/toast";
  * recruitment screen says a failure this one way.
  */
 export function failed(title: string) {
-  return (error: unknown) => toast({ line: `${title}. ${errorCopy(error)}` });
+  return (error: unknown) =>
+    toast({ line: `${title}. ${errorCopy(error)}`, track: "failed: title" });
 }

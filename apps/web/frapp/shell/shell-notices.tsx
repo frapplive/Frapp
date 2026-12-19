@@ -243,7 +243,7 @@ function PresidencyClaimBar() {
   const claim = async () => {
     setAsking(false);
     const { line } = await presidency.claim();
-    toast({ line });
+    toast({ line, track: "shell-notices: line" });
   };
   return (
     <>
@@ -256,6 +256,7 @@ function PresidencyClaimBar() {
           </span>
         </p>
         <Button
+          track="shell-notices: claim"
           size="small"
           variant="main"
           pending={presidency.pending}
@@ -265,6 +266,7 @@ function PresidencyClaimBar() {
         </Button>
       </Glass>
       <Dialog
+        track="shell-notices: confirm title"
         open={asking}
         onOpenChange={setAsking}
         title={words.confirmTitle}
@@ -274,7 +276,11 @@ function PresidencyClaimBar() {
             <Button variant="quiet" onClick={() => setAsking(false)}>
               {CONTROL_WORDS.cancel}
             </Button>
-            <Button variant="main" onClick={() => void claim()}>
+            <Button
+              track="shell-notices: claim"
+              variant="main"
+              onClick={() => void claim()}
+            >
               {words.claim}
             </Button>
           </>

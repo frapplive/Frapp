@@ -99,7 +99,10 @@ export function ResourcesTopView({
             title={RESOURCES_WORDS.changedLately}
             action={
               top.changed.length > CHANGED_LATELY_SHOWN ? (
-                <LinkButton onClick={() => setAllChanged(!allChanged)}>
+                <LinkButton
+                  track="resources-top: show fewer"
+                  onClick={() => setAllChanged(!allChanged)}
+                >
                   {allChanged
                     ? RESOURCES_WORDS.showFewer
                     : RESOURCES_WORDS.showAll(top.changed.length)}
@@ -159,7 +162,10 @@ export function ResourcesTopView({
 
       {top.files.length > 0 ? (
         <section className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1">
-          <SectionHeader title={RESOURCES_WORDS.files} count={top.files.length} />
+          <SectionHeader
+            title={RESOURCES_WORDS.files}
+            count={top.files.length}
+          />
           <Group>
             {top.files.map((doc) => (
               <ResourceRow

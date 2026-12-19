@@ -64,7 +64,7 @@ export function CalendarFilters({
             align="end"
             label={CALENDAR_WORDS.filter}
             trigger={
-              <LinkButton size="meta">
+              <LinkButton track="calendar-filters: types shown" size="meta">
                 {CALENDAR_WORDS.typesShown(shown, types.length)}
               </LinkButton>
             }

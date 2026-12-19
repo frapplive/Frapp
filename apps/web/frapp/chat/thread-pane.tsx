@@ -291,7 +291,11 @@ export function ThreadPane({
   const sendLater = useComposerSendLater(channelId, isOffline, rootId);
   // A reply that didn't send stays as a row with Retry; the toast says why.
   const notSent = useCallback((error: string | null) => {
-    if (error) toast({ line: `${SIDE_PANE_WORDS.replyNotSent} ${error}` });
+    if (error)
+      toast({
+        line: `${SIDE_PANE_WORDS.replyNotSent} ${error}`,
+        track: "thread-pane: reply not sent",
+      });
   }, []);
   const {
     authorOf,

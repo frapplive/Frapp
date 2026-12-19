@@ -49,6 +49,7 @@ const failed = (what: string, error: unknown) =>
       ),
       null,
     ),
+    track: "album-pane: toast line",
   });
 
 /**
