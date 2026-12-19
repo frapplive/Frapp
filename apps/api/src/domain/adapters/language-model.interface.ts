@@ -46,6 +46,17 @@ export type LanguageModelEffort = 'low' | 'medium' | 'high';
 export interface LanguageModelMessage {
   role: 'user' | 'assistant';
   content: string;
+  /**
+   * Photos the member attached, read ahead of `content` (#8327). A user
+   * message's only: the question they were sent with.
+   */
+  images?: readonly LanguageModelImage[];
+}
+
+/** A photo a model is shown: its bytes, base64, and the type they sniffed as. */
+export interface LanguageModelImage {
+  mediaType: 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp';
+  data: string;
 }
 
 /** One source a `cited` request may quote. `id` is Frapp's id for it. */

@@ -2,11 +2,12 @@ import * as FileSystem from "expo-file-system/legacy";
 import { ImageManipulator } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PHOTO_MAX_EDGE } from "@repo/validation";
 import {
   CHAT_PHOTO_LIMIT,
   PHOTO_JPEG_QUALITY,
-  PHOTO_MAX_EDGE,
   pickChatPhotos,
+  pickImages,
   recoverChatPhotos,
   resolveUploadable,
   takeChatPhoto,
@@ -264,6 +265,41 @@ describe("resolveUploadable", () => {
 
     expect(result.contentType).toBe("image/jpeg");
     expect(result.filename.endsWith(".jpg")).toBe(true);
+  });
+});
+
+describe("pickImages — jpeg (Ask's photos, #8327)", () => {
+  it("re-encodes a tall PNG screenshot as a shrunk JPEG", async () => {
+    grantedLibrary();
+    picked({
+      uri: "file:///shot.png",
+      fileName: "shot.png",
+      mimeType: "image/png",
+      width: 1080,
+      height: 9000,
+    });
+
+    const result = await pickImages(
+      {
+        kind: "image",
+        jpeg: true,
+        copy: { askAccess: "a", settingsAccess: "s", type: "t", size: "z" },
+      },
+      4,
+    );
+
+    expect(result.status).toBe("picked");
+    if (result.status !== "picked") return;
+    expect(result.images[0]).toEqual(
+      expect.objectContaining({
+        filename: "shot.jpg",
+        contentType: "image/jpeg",
+      }),
+    );
+    const context = manipulator.manipulate.mock.results.at(-1)?.value as {
+      resize: ReturnType<typeof vi.fn>;
+    };
+    expect(context.resize).toHaveBeenCalledWith({ height: PHOTO_MAX_EDGE });
   });
 });
 
@@ -1247,5 +1283,51 @@ describe("counting uploads in flight", () => {
     } as never);
     const blocked = await pickUploadAndConfirmImage(options);
     expect(blocked.status).toBe("refused");
+  });
+});
+
+describe("uploadChatPhoto for_thread flag", () => {
+  it("passes for_thread: true when uploading for a thread reply and omits it otherwise", async () => {
+    grantedLibrary();
+    picked({
+      uri: "file:///reply.jpg",
+      fileName: "reply.jpg",
+      mimeType: "image/jpeg",
+      fileSize: 1024,
+      width: 100,
+      height: 100,
+    });
+    const pick = await pickChatPhotos();
+    expect(pick.status).toBe("picked");
+    if (pick.status !== "picked") return;
+    const requestUploadUrl = vi.fn().mockResolvedValue(TICKET);
+
+    const threadResult = await uploadChatPhoto(
+      "ch-ann",
+      pick.photos[0]!,
+      requestUploadUrl,
+      undefined,
+      { forThread: true },
+    );
+    expect(threadResult.status).toBe("attached");
+    expect(requestUploadUrl).toHaveBeenLastCalledWith({
+      id: "ch-ann",
+      body: expect.objectContaining({
+        filename: "reply.jpg",
+        for_thread: true,
+      }),
+    });
+
+    const channelResult = await uploadChatPhoto(
+      "ch-ann",
+      pick.photos[0]!,
+      requestUploadUrl,
+    );
+    expect(channelResult.status).toBe("attached");
+    const lastBody = requestUploadUrl.mock.calls.at(-1)?.[0]?.body as Record<
+      string,
+      unknown
+    >;
+    expect(lastBody.for_thread).toBeUndefined();
   });
 });

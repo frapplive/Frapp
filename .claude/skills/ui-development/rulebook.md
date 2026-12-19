@@ -241,10 +241,11 @@ These cause most of the iterations, so they come first.
   ([`onboarding.md`](../../../spec/behavior/onboarding.md)).
 - **A profile or settings page is a pushed screen on the phone; a short pick or action is a sheet.**
   A sheet that already holds a few sections stays a sheet: more screens is more maintenance.
-- **A phone sheet holding a form commits with one centred pill at its foot.** It may carry a Cancel,
-  as iOS forms do; a tap outside, a drag down or Back closes it too, asking first when work would be
-  lost. Every other sheet
-  closes by a round glass X, never Done: a pick saves as it is tapped.
+- **A phone sheet holding a form leads with a worded Cancel at its head and commits with one centred
+  pill at its foot.** Pick and info sheets close by a trailing round glass X, never Done: a pick
+  saves as it is tapped. Every sheet (form, pick and untitled) also exposes its grabber as an
+  accessible `Close` button (activate-only, no finger-tap handler); a tap outside, a drag down,
+  escape or Back closes it too, asking `"Discard your changes?"` first on a changed form.
 - **A floating layer takes its look from the overlay kit** (`lift` in `tokens.ts`): one step lighter
   than what it sits on, with the light along its top edge. Never paint a fill, edge or shadow on
   something that floats by hand.

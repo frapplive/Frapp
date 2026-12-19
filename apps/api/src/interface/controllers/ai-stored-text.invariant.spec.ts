@@ -504,6 +504,8 @@ function build(model: ILanguageModel, captured: Captured) {
     } as never,
     // Dictation's cleanup is not asked here.
     {} as never,
+    // These asks attach no photos.
+    {} as never,
   );
 }
 

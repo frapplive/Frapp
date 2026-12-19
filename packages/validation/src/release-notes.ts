@@ -129,6 +129,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Attach a chat, an event or a task to a question for Frapp Intelligence with the plus in its field.",
       "Settings shows a face beside each of your blocked members.",
       "Settings search finds pages by name and words like dark or invite, and every row has its symbol.",
+      "Thread replies can carry photos, and files on the web.",
     ],
     web: [
       "Chat videos play again: press one to open it full screen, where it plays with its controls.",

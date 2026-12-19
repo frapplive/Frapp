@@ -17,7 +17,8 @@ import type {
   LinkReadFailure,
 } from '#domain/adapters/link-preview.interface';
 import { fetchableUrl, isPublicAddress, publicUrl } from './link-title-guards';
-import { pagePreviewFromHtml, sniffImageType } from './page-preview';
+import { sniffImageType } from '#domain/utils/image-type';
+import { pagePreviewFromHtml } from './page-preview';
 import { headIsComplete, pageTitleFromHtml } from './page-title';
 
 /** The whole read, redirects included, ends here. */

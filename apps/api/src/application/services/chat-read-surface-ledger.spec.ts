@@ -1109,6 +1109,8 @@ const BUCKET_WRITERS = new Set([
   // and its `file_size_limit` goes to 100 MB. An `update` that does not name
   // `public`, so the bucket stays private.
   '20261208092804_chat_video.sql',
+  // Creates the private `ask-photos` bucket for Ask's photos (#8327); never `chat`.
+  '20261219151213_ask_photos.sql',
 ]);
 
 // ── Readers ──────────────────────────────────────────────────────────────

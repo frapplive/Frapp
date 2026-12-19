@@ -457,6 +457,7 @@ export {
   MAX_VIDEO_UPLOAD_LABEL,
   mimeForUploadFile,
   normalizeExtension,
+  PHOTO_MAX_EDGE,
   type UploadKind,
 } from "./upload-allowlists";
 export * from "./video-embed";

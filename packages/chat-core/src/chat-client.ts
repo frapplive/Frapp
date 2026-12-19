@@ -179,6 +179,15 @@ export interface ChatActionContext {
   track?: (event: string, properties?: AnalyticsProperties) => void;
 }
 
+/** Serializes uploaded attachment claims for `POST /v1/channels/{id}/messages`. */
+export function messageAttachmentsBody(
+  attachments: readonly OutboxAttachment[] | null | undefined,
+) {
+  return attachments?.length
+    ? attachments.map(attachmentRequestBody)
+    : undefined;
+}
+
 function patchCache(
   qc: QueryClient,
   channelId: string,
@@ -687,9 +696,7 @@ export async function sendMessage(
           kind: args.kind ?? "text",
           payload: (args.payload ?? undefined) as unknown as undefined,
           reply_to_id: args.replyToId ?? undefined,
-          attachments: attachments?.length
-            ? attachments.map(attachmentRequestBody)
-            : undefined,
+          attachments: messageAttachmentsBody(attachments),
           gif: args.gif ? gifRequestBody(args.gif) : undefined,
           mention_picks: intent.mentionPicks ?? undefined,
           role_picks: intent.rolePicks ?? undefined,

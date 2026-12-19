@@ -1,12 +1,17 @@
 "use client";
 
 import { useRef, type ReactElement } from "react";
-import { useAskAttachChoices, type useAskAttachments } from "@repo/hooks";
+import {
+  useAskAttachChoices,
+  type AskPhotoAttached,
+  type useAskAttachments,
+} from "@repo/hooks";
 import {
   ASK_ATTACH_COPY,
   type AskAttachedKind,
   type AskAttachedShown,
 } from "@repo/validation";
+import { ComposerUploads } from "../chat/composer-uploads";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { IconButton } from "../ui/icon-button";
@@ -73,24 +78,101 @@ export function AskAttachedChips({
 }
 
 /**
+ * The photos on the field (#8327), as the chat composer's waiting photos
+ * are drawn (`ComposerUploads`): grey with a ring while one goes up, grey
+ * without one when it didn't, each with its X.
+ */
+export function AskFieldPhotos({
+  photos,
+}: {
+  photos: AskAttachments["photos"];
+}) {
+  if (photos.chips.length === 0) return null;
+  return (
+    <ComposerUploads
+      under="words"
+      files={photos.chips.map((chip) => ({
+        key: chip.key,
+        filename: ASK_ATTACH_COPY.photoName.toLowerCase(),
+        previewUrl: chip.url,
+        progress: 0,
+        attachment: chip.status === "ready" ? chip.storagePath : null,
+        failed: chip.status === "failed",
+      }))}
+      onRemove={photos.remove}
+    />
+  );
+}
+
+/**
+ * The photos a question went with, over it (#8327), each opening at full
+ * size in a new tab. A kept chat's are links that work for an hour.
+ */
+export function AskQuestionPhotos({
+  photos,
+}: {
+  photos: readonly AskPhotoAttached[] | undefined;
+}) {
+  if (!photos?.length) return null;
+  return (
+    <ul
+      aria-label={ASK_ATTACH_COPY.attached}
+      className="fr:m-0 fr:ml-auto fr:flex fr:max-w-4/5 fr:list-none fr:flex-wrap fr:justify-end fr:gap-1.5 fr:p-0"
+    >
+      {photos.map((photo) => (
+        <li key={photo.url} className="fr:flex">
+          <a
+            href={photo.url}
+            target="_blank"
+            rel="noreferrer"
+            className="fr:block fr:size-composer-upload-tile fr:overflow-hidden fr:rounded-tile fr:border fr:border-line-strong fr:bg-fill-active"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- a blob: URL or a signed storage link, which Next's image optimiser can't load. */}
+            <img
+              src={photo.url}
+              alt={ASK_ATTACH_COPY.photoName}
+              className="fr:block fr:size-full fr:object-cover"
+            />
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
  * The field's plus (Paul, 2026-12-19: "let user ... attach chats or events
- * as they want"): Chat, Event and Task, each opening its searchable list
- * over the field (`AskAttachPicker`), as the composer's plus opens its GIF
- * picker. Once the field holds all one question carries, its rows say so.
+ * as they want", "let user send images"): Photo, then Chat, Event and Task,
+ * each opening its searchable list over the field (`AskAttachPicker`), as
+ * the composer's plus opens its GIF picker. Photo opens the file picker.
+ * Once the field holds all one question carries, its rows say so.
  */
 export function AskAttachPlus({
   kinds,
   full,
+  photosFull,
   onChoose,
+  onPhoto,
 }: {
   /** What it offers (`useAskAttachKinds`): no Event or Task with that part off. */
   kinds: readonly AskAttachedKind[];
   full: boolean;
+  /** The question holds its most photos. */
+  photosFull: boolean;
   /** A row was picked: open that kind's list once the menu has closed. */
   onChoose: (kind: AskAttachedKind) => void;
+  /** Photo was picked: open the file picker. */
+  onPhoto: () => void;
 }) {
   const chosen = useRef<AskAttachedKind | null>(null);
-  const entries: MenuEntry[] = kinds.map((kind) => {
+  const photo: MenuEntry = {
+    label: ASK_ATTACH_COPY.photo,
+    icon: <S.photo />,
+    disabled: photosFull,
+    ...(photosFull ? { detail: ASK_ATTACH_COPY.photosFull } : {}),
+    onSelect: onPhoto,
+  };
+  const entries: MenuEntry[] = [photo, ...kinds.map((kind) => {
     const Symbol = ATTACH_SYMBOL[kind];
     return {
       label: ASK_ATTACH_COPY.kind[kind],
@@ -101,7 +183,7 @@ export function AskAttachPlus({
         chosen.current = kind;
       },
     };
-  });
+  })];
   return (
     <Menu
       side="top"

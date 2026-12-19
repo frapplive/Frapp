@@ -1,0 +1,220 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { OutboxAttachment } from "@repo/chat-core/adapters";
+import { nextUploadProgress } from "@repo/chat-core/attachments";
+import type {
+  AttachmentPickResult,
+  UploadProgress,
+} from "./attachment-upload";
+
+/** How many photo uploads run at once: enough to fill LTE, few enough to finish in order. */
+const PHOTO_UPLOAD_CONCURRENCY = 3;
+
+/** A photo just picked, with the upload that turns it into a claim. */
+export interface NewStagedPhoto {
+  previewUri: string;
+  width: number | null;
+  height: number | null;
+  /**
+   * Never rejects (`uploadChatPhoto`); `cancelled` reads as failed. Tells
+   * `onProgress` how much has gone up as it goes.
+   */
+  upload: (onProgress: UploadProgress) => Promise<AttachmentPickResult>;
+}
+
+/**
+ * A photo waiting in the composer for the next send (#8179). It goes up as
+ * soon as it is picked, and Send waits until every one is `ready`: a
+ * message never leaves before its photos.
+ */
+export interface StagedPhoto {
+  key: string;
+  previewUri: string;
+  width: number | null;
+  height: number | null;
+  status: "uploading" | "ready" | "failed";
+  /** How much has gone up, from 0 to 1: the ring over the photo. */
+  progress: number;
+  attachment: OutboxAttachment | null;
+  /** Why it failed, in a sentence. */
+  reason: string | null;
+}
+
+interface PhotoJob {
+  upload: NewStagedPhoto["upload"];
+  /** Which attempt this is: a queued attempt whose job was replaced or removed is skipped. */
+  token: object;
+}
+
+/** Couldn't upload, with no reason given back. */
+const PHOTO_FAILED = "A photo didn't upload. Tap it to try again.";
+
+let photoKeySeq = 0;
+
+/**
+ * Staged photo upload queue shared by channel (`useChatChannel`) and thread
+ * (`useThreadAttach`) composers. Runs up to three uploads at once, tracks
+ * throttled progress for each tile's ring, supports per-photo retry/remove,
+ * and drops pending work whenever `resetKey` changes.
+ */
+export function useStagedPhotos(
+  resetKey: string | null,
+  options?: {
+    onMutate?: () => void;
+    onRetry?: () => void;
+  },
+) {
+  const [photos, setPhotos] = useState<StagedPhoto[]>([]);
+  const [trackedKey, setTrackedKey] = useState(resetKey);
+  if (trackedKey !== resetKey) {
+    setTrackedKey(resetKey);
+    if (photos.length > 0) setPhotos([]);
+  }
+
+  const photoJobsRef = useRef(new Map<string, PhotoJob>());
+  const photoQueueRef = useRef<(() => void)[]>([]);
+  const photoRunningRef = useRef(0);
+  const onMutateRef = useRef(options?.onMutate);
+  const onRetryRef = useRef(options?.onRetry);
+  useEffect(() => {
+    onMutateRef.current = options?.onMutate;
+    onRetryRef.current = options?.onRetry;
+  }, [options?.onMutate, options?.onRetry]);
+
+  // Photos left in a composer are abandoned when switching channel/thread:
+  // drop their jobs, so queued ones never start and in-flight ones land nowhere.
+  useEffect(() => {
+    photoJobsRef.current.clear();
+  }, [resetKey]);
+
+  const updatePhoto = useCallback(
+    (key: string, patch: Partial<StagedPhoto>) => {
+      setPhotos((current) =>
+        current.map((photo) =>
+          photo.key === key ? { ...photo, ...patch } : photo,
+        ),
+      );
+    },
+    [],
+  );
+
+  const pumpPhotoQueue = useCallback(() => {
+    while (
+      photoRunningRef.current < PHOTO_UPLOAD_CONCURRENCY &&
+      photoQueueRef.current.length > 0
+    ) {
+      const next = photoQueueRef.current.shift()!;
+      photoRunningRef.current += 1;
+      next();
+    }
+  }, []);
+
+  const startPhotoJob = useCallback(
+    (key: string, upload: NewStagedPhoto["upload"]) => {
+      const token = {};
+      photoQueueRef.current.push(() => {
+        if (photoJobsRef.current.get(key)?.token !== token) {
+          photoRunningRef.current -= 1;
+          pumpPhotoQueue();
+          return;
+        }
+        let shown = 0;
+        const onProgress: UploadProgress = (sent) => {
+          if (photoJobsRef.current.get(key)?.token !== token) return;
+          const now = nextUploadProgress(shown, sent);
+          if (now === null) return;
+          shown = now;
+          updatePhoto(key, { progress: now });
+        };
+        void upload(onProgress)
+          .then((result) => {
+            if (photoJobsRef.current.get(key)?.token !== token) return;
+            if (result.status === "attached") {
+              updatePhoto(key, {
+                status: "ready",
+                progress: 1,
+                attachment: result.attachment,
+                reason: null,
+              });
+            } else {
+              updatePhoto(key, {
+                status: "failed",
+                reason:
+                  result.status === "refused" ? result.reason : PHOTO_FAILED,
+              });
+            }
+          })
+          .finally(() => {
+            photoRunningRef.current -= 1;
+            pumpPhotoQueue();
+          });
+      });
+      photoJobsRef.current.set(key, { upload, token });
+      pumpPhotoQueue();
+    },
+    [pumpPhotoQueue, updatePhoto],
+  );
+
+  const addPhotos = useCallback(
+    (picked: NewStagedPhoto[]) => {
+      const staged = picked.map<StagedPhoto>((photo) => ({
+        key: `photo-${++photoKeySeq}`,
+        previewUri: photo.previewUri,
+        width: photo.width,
+        height: photo.height,
+        status: "uploading",
+        progress: 0,
+        attachment: null,
+        reason: null,
+      }));
+      onMutateRef.current?.();
+      setPhotos((current) => [...current, ...staged]);
+      staged.forEach((photo, index) =>
+        startPhotoJob(photo.key, picked[index]!.upload),
+      );
+    },
+    [startPhotoJob],
+  );
+
+  const removePhoto = useCallback((key: string) => {
+    onMutateRef.current?.();
+    photoJobsRef.current.delete(key);
+    setPhotos((current) => current.filter((photo) => photo.key !== key));
+  }, []);
+
+  const retryPhoto = useCallback(
+    (key: string) => {
+      const job = photoJobsRef.current.get(key);
+      if (!job) return;
+      onRetryRef.current?.();
+      updatePhoto(key, { status: "uploading", progress: 0, reason: null });
+      startPhotoJob(key, job.upload);
+    },
+    [startPhotoJob, updatePhoto],
+  );
+
+  const forgetJobs = useCallback((keys: readonly string[]) => {
+    for (const key of keys) photoJobsRef.current.delete(key);
+  }, []);
+
+  const takeReady = useCallback((): OutboxAttachment[] => {
+    const ready = photos.filter(
+      (photo): photo is StagedPhoto & { attachment: OutboxAttachment } =>
+        photo.status === "ready" && photo.attachment !== null,
+    );
+    if (ready.length === 0) return [];
+    const takenKeys = new Set(ready.map((photo) => photo.key));
+    for (const key of takenKeys) photoJobsRef.current.delete(key);
+    setPhotos((current) => current.filter((photo) => !takenKeys.has(photo.key)));
+    return ready.map((photo) => photo.attachment);
+  }, [photos]);
+
+  return {
+    photos,
+    setPhotos,
+    addPhotos,
+    removePhoto,
+    retryPhoto,
+    forgetJobs,
+    takeReady,
+  };
+}

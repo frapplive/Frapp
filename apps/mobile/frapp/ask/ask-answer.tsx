@@ -47,7 +47,7 @@ import {
   CitationMarker,
   useAskOpeners,
 } from "./ask-sources";
-import { AskAttachedChips } from "./ask-attach";
+import { AskAttachedChips, AskQuestionPhotos } from "./ask-attach";
 import { AskSteps } from "./ask-steps";
 import { ReportAnswerSheet } from "./report-answer-sheet";
 
@@ -220,6 +220,7 @@ export function AskTurn({
         {quoted ? null : (
           <View style={styles.asked}>
             {/* What went with the question, over it (the canvas's screen 17). */}
+            <AskQuestionPhotos photos={exchange.photos} />
             <AskAttachedChips chips={exchange.attached ?? []} end />
             <AskQuestionBubble>{exchange.question}</AskQuestionBubble>
           </View>

@@ -47,6 +47,11 @@ import {
 } from "@repo/hooks/channel-meeting";
 import { errorCopy } from "@repo/hooks/error-copy";
 import type { ForwardDestination } from "@repo/hooks/forward-destinations";
+import type {
+  BlockTarget,
+  ModerationTarget,
+  MuteTarget,
+} from "@repo/hooks/moderation-forms";
 import {
   reminderSetDescription,
   useSetMessageReminder,
@@ -80,9 +85,6 @@ import {
   BlockDialog,
   MuteSheet,
   TimeOutSheet,
-  type BlockTarget,
-  type ModerationTarget,
-  type MuteTarget,
 } from "./moderation-sheets";
 import { ReportSheet } from "./report-sheet";
 

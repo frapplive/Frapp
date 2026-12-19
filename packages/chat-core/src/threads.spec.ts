@@ -5,6 +5,7 @@ import {
   applyThreadRealtimeRow,
   backfillThreadReplies,
   chatThreadRepliesKey,
+  discardThreadReply,
   fetchThread,
   fetchThreadUnread,
   loadThreadReplies,
@@ -324,6 +325,197 @@ describe("sendThreadReply (#3785)", () => {
       clientMessageId: "client-1",
     });
     expect(result.error).toBe(expected);
+  });
+
+  test("serializes attachments and marks attachmentCount on the optimistic row, including attachment-only replies", async () => {
+    const queryClient = new QueryClient();
+    let optimisticCount: number | undefined;
+    const POST = vi.fn(
+      async (_path: string, init: { body: { client_message_id: string } }) => {
+        optimisticCount =
+          cacheOf(queryClient)?.byId[init.body.client_message_id]
+            ?.attachment_count;
+        return {
+          data: {
+            message: reply("server-att", {
+              client_message_id: init.body.client_message_id,
+              sender_id: "me",
+              content: "",
+            }),
+          },
+          error: undefined,
+        };
+      },
+    );
+    const api = { POST } as unknown as FrappApiClient;
+    const result = await sendThreadReply(queryClient, api, {
+      channelId: CH,
+      rootId: ROOT,
+      senderId: "me",
+      content: "",
+      attachments: [
+        {
+          storagePath: "chapters/ch/file.png",
+          filename: "file.png",
+          contentType: "image/png",
+          byteSize: 2048,
+          width: 400,
+          height: 300,
+        },
+      ],
+    });
+    expect(result.error).toBeNull();
+    expect(optimisticCount).toBe(1);
+    expect(POST.mock.calls[0]?.[1]).toMatchObject({
+      body: {
+        content: "",
+        thread_root_id: ROOT,
+        attachments: [
+          {
+            storage_path: "chapters/ch/file.png",
+            filename: "file.png",
+            content_type: "image/png",
+            byte_size: 2048,
+            width: 400,
+            height: 300,
+          },
+        ],
+      },
+    });
+  });
+
+  test("holds failed reply mentionPicks, rolePicks, and attachments in chat-core for Retry under the same client_message_id and clears on success or Discard", async () => {
+    const queryClient = new QueryClient();
+    const attachment = {
+      storagePath: "chapters/ch/retry.png",
+      filename: "retry.png",
+      contentType: "image/png",
+      byteSize: 1024,
+    };
+    const mentionPick = {
+      user_id: "00000000-0000-0000-0000-000000000001",
+      label: "Alex",
+    };
+    const rolePick = {
+      kind: "role" as const,
+      id: "00000000-0000-0000-0000-000000000002",
+      label: "Officers",
+    };
+    let attempt = 0;
+    const POST = vi.fn(
+      async (_path: string, init: { body: { client_message_id: string } }) => {
+        attempt += 1;
+        if (attempt === 1) {
+          return {
+            data: undefined,
+            error: { message: "offline" },
+            response: { status: 503 },
+          };
+        }
+        return {
+          data: {
+            message: reply("server-retry-ok", {
+              client_message_id: init.body.client_message_id,
+              sender_id: "me",
+              content: "@Alex @Officers",
+            }),
+          },
+          error: undefined,
+        };
+      },
+    );
+    const api = { POST } as unknown as FrappApiClient;
+
+    const first = await sendThreadReply(queryClient, api, {
+      channelId: CH,
+      rootId: ROOT,
+      senderId: "me",
+      content: "@Alex @Officers",
+      clientMessageId: "retry-cid-1",
+      mentionPicks: [mentionPick],
+      rolePicks: [rolePick],
+      attachments: [attachment],
+    });
+    expect(first.error).toBeTruthy();
+
+    // Retry with the same clientMessageId and no picks/roles/attachments arguments resends all held metadata.
+    const retried = await sendThreadReply(queryClient, api, {
+      channelId: CH,
+      rootId: ROOT,
+      senderId: "me",
+      content: "@Alex @Officers",
+      clientMessageId: "retry-cid-1",
+    });
+    expect(retried.error).toBeNull();
+    expect(POST.mock.calls[1]?.[1]).toMatchObject({
+      body: {
+        client_message_id: "retry-cid-1",
+        mention_picks: [mentionPick],
+        role_picks: [rolePick],
+        attachments: [
+          {
+            storage_path: "chapters/ch/retry.png",
+            filename: "retry.png",
+            content_type: "image/png",
+            byte_size: 1024,
+          },
+        ],
+      },
+    });
+
+    // After success, the hold is cleared so reusing the id does not carry stale metadata.
+    await sendThreadReply(queryClient, api, {
+      channelId: CH,
+      rootId: ROOT,
+      senderId: "me",
+      content: "after-success",
+      clientMessageId: "retry-cid-1",
+    });
+    const afterSuccessBody = (
+      POST.mock.calls[2]?.[1] as {
+        body: {
+          mention_picks?: unknown;
+          role_picks?: unknown;
+          attachments?: unknown;
+        };
+      }
+    ).body;
+    expect(afterSuccessBody.mention_picks).toBeUndefined();
+    expect(afterSuccessBody.role_picks).toBeUndefined();
+    expect(afterSuccessBody.attachments).toBeUndefined();
+
+    // Discard clears held picks, roles, and attachments so a future send with that id doesn't carry them.
+    attempt = 0;
+    await sendThreadReply(queryClient, api, {
+      channelId: CH,
+      rootId: ROOT,
+      senderId: "me",
+      content: "@Alex @Officers",
+      clientMessageId: "discard-cid-2",
+      mentionPicks: [mentionPick],
+      rolePicks: [rolePick],
+      attachments: [attachment],
+    });
+    discardThreadReply(queryClient, CH, ROOT, "discard-cid-2");
+    await sendThreadReply(queryClient, api, {
+      channelId: CH,
+      rootId: ROOT,
+      senderId: "me",
+      content: "fresh",
+      clientMessageId: "discard-cid-2",
+    });
+    const afterDiscardBody = (
+      POST.mock.calls[4]?.[1] as {
+        body: {
+          mention_picks?: unknown;
+          role_picks?: unknown;
+          attachments?: unknown;
+        };
+      }
+    ).body;
+    expect(afterDiscardBody.mention_picks).toBeUndefined();
+    expect(afterDiscardBody.role_picks).toBeUndefined();
+    expect(afterDiscardBody.attachments).toBeUndefined();
   });
 });
 

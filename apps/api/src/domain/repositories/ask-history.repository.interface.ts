@@ -147,4 +147,32 @@ export interface IAskHistoryRepository {
     sealed: string,
     chatAuthorIds: readonly string[],
   ): Promise<void>;
+
+  /**
+   * Writes which chat keeps each photo of a saved turn (#8327). A path
+   * already kept stays with the chat that kept it first: a question asked
+   * again with the same photo is the same photo.
+   */
+  keepPhotos(
+    rows: readonly {
+      storagePath: string;
+      conversationId: string;
+      owner: AskConversationOwner;
+    }[],
+  ): Promise<void>;
+
+  /**
+   * The photo paths kept by one of the owner's chats, all of the owner's
+   * chats in the chapter, or all of a person's chats, read before they are
+   * deleted so their objects go at once.
+   */
+  photoPathsOf(
+    filter:
+      | { conversationId: string; owner: AskConversationOwner }
+      | { owner: AskConversationOwner }
+      | { userId: string },
+  ): Promise<string[]>;
+
+  /** Which of these photo paths a saved chat still keeps. */
+  photoPathsStillKept(paths: readonly string[]): Promise<string[]>;
 }

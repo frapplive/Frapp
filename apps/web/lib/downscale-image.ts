@@ -33,10 +33,19 @@ const QUALITY = 0.85;
  *   when the re-encode would not be smaller.
  * - A file the browser can't decode is uploaded as it is, so a downscale that
  *   fails never blocks an upload the type gate already accepted.
+ * - A photo for an Ask question (#8327) passes `maxEdge: PHOTO_MAX_EDGE`,
+ *   the phone's bound for photos, so the words in it stay legible.
  */
 export async function downscaleImage(
   image: PreparedImage,
-  { keepAlpha }: { keepAlpha: boolean },
+  {
+    keepAlpha,
+    maxEdge = AVATAR_MAX_EDGE,
+  }: {
+    keepAlpha: boolean;
+    /** The longest edge kept: an avatar's by default, a photo's for Ask. */
+    maxEdge?: number;
+  },
 ): Promise<PreparedImage> {
   let bitmap: ImageBitmap;
   try {
@@ -50,13 +59,13 @@ export async function downscaleImage(
   try {
     const edge = Math.max(bitmap.width, bitmap.height);
     if (
-      edge <= AVATAR_MAX_EDGE &&
+      edge <= maxEdge &&
       image.contentType !== "image/gif" &&
       image.body.size <= KEEP_AS_IS_BYTES
     ) {
       return image;
     }
-    const scale = Math.min(1, AVATAR_MAX_EDGE / edge);
+    const scale = Math.min(1, maxEdge / edge);
     const width = Math.max(1, Math.round(bitmap.width * scale));
     const height = Math.max(1, Math.round(bitmap.height * scale));
     const canvas = document.createElement("canvas");

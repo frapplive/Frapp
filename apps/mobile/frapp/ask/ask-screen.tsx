@@ -259,13 +259,15 @@ function AskConversation({
     // The field's chips: the record this page was opened from, until its
     // X (#7997), and what the plus attached.
     attached: attach.chips,
+    // Its photos, once each is up (#8327).
+    photos: attach.photos.ready(),
     gate: ensureConsent,
     // Ask's own page keeps its turns in the member's History (#7369).
     save: true,
   });
 
   function send() {
-    if (!draft.trim() || working) return;
+    if (!draft.trim() || working || attach.photos.unmet) return;
     const words = draft;
     const sending = options();
     setDraft("");
@@ -275,7 +277,8 @@ function AskConversation({
   }
 
   function pick(suggestion: AskSuggestion) {
-    if (working) return;
+    // A photo still going up would be dropped by the send.
+    if (working || attach.photos.unmet) return;
     // A question can name a record someone else wrote, so it is sent as a
     // suggestion; the one request holds none and goes like typed words.
     const sending = { ...options(), suggested: !suggestion.request };

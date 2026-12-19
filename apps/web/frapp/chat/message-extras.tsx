@@ -29,6 +29,11 @@ import {
   useGifFavorites,
   useToggleMessageGifFavorite,
 } from "@repo/hooks";
+import type {
+  BlockTarget,
+  ModerationTarget,
+  MuteTarget,
+} from "@repo/hooks/moderation-forms";
 import { can, type ChatMessageFlag } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
 import { toast } from "../ui/toast";
@@ -37,9 +42,6 @@ import {
   BlockDialog,
   MuteDialog,
   TimeOutDialog,
-  type BlockTarget,
-  type ModerationTarget,
-  type MuteTarget,
 } from "./moderation-dialogs";
 
 /** The rows `useMessageExtras` adds to a message's menu. */

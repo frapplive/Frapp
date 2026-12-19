@@ -16,6 +16,7 @@ import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
 import {
   AVATAR_MAX_EDGE,
   MAX_UPLOAD_LABEL,
+  PHOTO_MAX_EDGE,
   inspectUploadFile,
   isAllowedUploadExtension,
   isAllowedUploadMime,
@@ -105,6 +106,7 @@ export type RequestUploadUrl = (args: {
     content_type: string;
     size_bytes?: number;
     with_preview?: boolean;
+    for_thread?: boolean;
   };
 }) => Promise<unknown>;
 
@@ -214,6 +216,19 @@ export async function resolveUploadable(
   // Nothing allowlisted matched — HEIC from the iOS library is the case this
   // exists for. Re-encode so the bytes match what we are about to declare,
   // shrunk on the way like any other camera photo.
+  return asJpeg(asset, filename);
+}
+
+/**
+ * Any picked photo re-encoded as a JPEG at most {@link PHOTO_MAX_EDGE} on its
+ * long side, renamed to match. HEIC takes this road above; a photo that is
+ * read rather than kept as sent (Ask's, #8327) takes it whatever its type,
+ * so a tall PNG screenshot is shrunk like a camera photo.
+ */
+async function asJpeg(
+  asset: Parameters<typeof encodeJpeg>[0],
+  filename: string,
+): Promise<{ uri: string; filename: string; contentType: string }> {
   const jpeg = await encodeJpeg(asset);
   const base = filename.replace(/\.[^.]*$/, "");
   return {
@@ -222,17 +237,6 @@ export async function resolveUploadable(
     contentType: "image/jpeg",
   };
 }
-
-/**
- * The longest edge, in pixels, a picked camera photo is uploaded at.
- *
- * A phone photo is 12 to 48 MP. Re-encoded at full size and quality 1.0, as
- * the HEIC transcode used to, it came to 4 MB and more, every byte of it sent
- * before the member saw anything happen. 2560 px is sharper than any screen
- * Frapp draws it on and keeps a photographed page of minutes legible when
- * zoomed, at a few hundred KB. Chat apps send smaller still.
- */
-export const PHOTO_MAX_EDGE = 2560;
 
 /** JPEG quality for a re-encoded photo: no visible loss at this size. */
 export const PHOTO_JPEG_QUALITY = 0.8;
@@ -418,6 +422,12 @@ export interface ImagePickOptions {
    * a profile photo encodes JPEG, a chapter logo PNG or JPEG.
    */
   avatar?: "photo" | "logo";
+  /**
+   * Re-encode every pick as a shrunk JPEG, PNG, GIF and WebP too (Ask's
+   * photos, #8327): a photo the model reads, where a transparent edge or an
+   * animation is worth less than a size the model takes.
+   */
+  jpeg?: boolean;
   /** The sentences a refusal reads as, in the caller's own words. */
   copy: {
     /** Library access was refused and the prompt can be shown again. */
@@ -621,7 +631,12 @@ async function preparePickedAsset(
   try {
     uploadable = options.avatar
       ? await encodeAvatar(asset, options.avatar)
-      : await resolveUploadable(asset, kind);
+      : options.jpeg
+        ? await asJpeg(
+            asset,
+            safeBasename(asset.fileName ?? asset.uri, "photo.jpg"),
+          )
+        : await resolveUploadable(asset, kind);
   } catch {
     return { status: "refused", reason: copy.type };
   }
@@ -1113,6 +1128,8 @@ export async function uploadChatPhoto(
   requestUploadUrl: RequestUploadUrl,
   /** Told how much of the photo has gone up, 0 to 1, for its ring. */
   onProgress?: UploadProgress,
+  /** Pass `{ forThread: true }` when uploading for a thread reply. */
+  options?: { forThread?: boolean },
 ): Promise<AttachmentPickResult> {
   let prepared: Awaited<ReturnType<typeof preparePickedAsset>>;
   try {
@@ -1131,9 +1148,14 @@ export async function uploadChatPhoto(
     prepared.image.uri,
     prepared.image.contentType,
   );
+  const forThread = options?.forThread === true;
   const result = await uploadPickedImage(
     prepared.image,
-    (body) => requestUploadUrl({ id: channelId, body }),
+    (body) =>
+      requestUploadUrl({
+        id: channelId,
+        body: forThread ? { ...body, for_thread: true } : body,
+      }),
     described.previewUri,
     undefined,
     onProgress,

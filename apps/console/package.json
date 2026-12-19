@@ -9,7 +9,7 @@
     "draw:mark": "node scripts/draw-mark.mjs",
     "lint": "eslint . --max-warnings 0",
     "check-types": "tsc --noEmit && tsc --noEmit -p web",
-    "test": "vitest run",
+    "test": "vitest run --project web && vitest run --project server",
     "test:cov": "vitest run --coverage"
   },
   "dependencies": {
