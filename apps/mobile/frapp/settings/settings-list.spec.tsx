@@ -1,6 +1,7 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRouter } from "expo-router";
+import { Platform } from "react-native";
 
 const state = vi.hoisted(() => ({
   permissions: ["members:view"] as string[] | undefined,
@@ -415,6 +416,18 @@ describe("the phone's Settings lists", () => {
     expect(names()).not.toContain("Cancel");
   });
 
+  it("draws no Cancel on Android, whose search has none", async () => {
+    const was = Platform.OS;
+    Platform.OS = "android";
+    try {
+      await draw(<SettingsListScreen area="personal" />);
+      await type("quiet");
+      expect(names()).not.toContain("Cancel");
+    } finally {
+      Platform.OS = was;
+    }
+  });
+
   it("reports each search once it ends, by its shape only", async () => {
     await draw(<SettingsListScreen area="personal" />);
     await type("q");
@@ -432,6 +445,12 @@ describe("the phone's Settings lists", () => {
         zero_result: false,
       }),
     );
+    // Back on the same results, another open is a report of its own, and
+    // Cancel after it adds no "nothing".
+    await press("Quiet hours");
+    expect(tracked).toHaveBeenCalledTimes(2);
+    await press("Cancel");
+    expect(tracked).toHaveBeenCalledTimes(2);
     // A search cleared on nothing is reported as opening nothing.
     await type("zzzz");
     await press("Cancel");

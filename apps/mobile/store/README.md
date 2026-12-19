@@ -765,11 +765,16 @@ Where each answer comes from:
   product depends on it. Be precise about what emits it, because "it is PostHog" was
   wrong on both halves: the client path is `POST /v1/analytics/events` via
   `lib/analytics-provider.tsx`. Since 2026-11-06 (#3164) the client sends named
-  events through it from two places: chat's outbox lifecycle (`outbox-*`, attempt
-  counts and timings) and the push prompt's answer (`push-prompt-answered`), all
-  content-free ([`observability.md` § Outbox
+  events through it from these places: chat's outbox lifecycle (`outbox-*`, attempt
+  counts and timings), the push prompt's answer (`push-prompt-answered`), the meeting
+  recorder (`recorder-*`) and, since 2026-12-19, Settings search
+  (`settings-searched`: the search's length and counts and the fixed id of what was
+  opened, never the typed words), all content-free ([`observability.md` § Outbox
   Telemetry](../../../spec/behavior/observability.md#outbox-telemetry), [§ Push
-  Prompt Telemetry](../../../spec/behavior/observability.md#push-prompt-telemetry)).
+  Prompt Telemetry](../../../spec/behavior/observability.md#push-prompt-telemetry), [§
+  Recorder Telemetry](../../../spec/behavior/observability.md#recorder-telemetry), [§
+  Settings Search
+  Telemetry](../../../spec/behavior/observability.md#settings-search-telemetry)).
   The PostHog RN SDK (key present in
   `production` per #2415) sends `$identify`, `$groupidentify`,
   `$feature_flag_called` and, since #3382, one `$screen` per route visit (named by

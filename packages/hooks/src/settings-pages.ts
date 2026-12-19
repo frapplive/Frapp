@@ -668,8 +668,16 @@ function bestFirst<T>(items: readonly T[], score: (item: T) => number): T[] {
 }
 
 /**
+ * A find this far below the search's best is left out: "logs" lists the
+ * Logs page, not Account through "log out" beside it. Relative, so a
+ * search whose best is only a keyword still lists what it found.
+ */
+const WEAK_FIND = 0.25;
+
+/**
  * Search settings in the window and the lists (R12Search): best first under
- * Your settings and Chapter settings, the pages it finds before the
+ * Your settings and Chapter settings, always in that order so the groups
+ * never swap places between keystrokes, the pages it finds before the
  * settings, as iOS Settings and Outlook's settings search list a page
  * above what is on it. A setting that is its page by name ("Logs") is
  * drawn once, as the page. `links` adds the phone's own rows.
@@ -679,36 +687,6 @@ export function searchSettingsPages(
   ctx: SettingsPagesContext,
   options: { links?: readonly SettingsLink[] } = {},
 ): SettingsMatchGroup[] {
-  const pages = bestFirst(settingsPagesFor(ctx), (page) =>
-    scoreWords(
-      { label: settingsPageTitle(page, ctx), keywords: page.keywords },
-      query,
-    ),
-  );
-  // A setting named as its own page ("Logs" on Logs) is drawn as the page.
-  const named = new Set(
-    pages.map(
-      (page) =>
-        `${page.id} ${normalizeSettingText(settingsPageTitle(page, ctx))}`,
-    ),
-  );
-  // Filtered before the cut, so a council's leftover chapter matches never
-  // take the places its own would have had.
-  const matches = withHomeHints(
-    searchSettings(query, ctx, Number.POSITIVE_INFINITY)
-      .filter((match) => listedHere(match.entry, ctx))
-      .filter(
-        (match) =>
-          !named.has(
-            `${match.entry.home.page} ${normalizeSettingText(match.entry.label)}`,
-          ),
-      )
-      .slice(0, SETTINGS_SEARCH_LIMIT),
-    ctx,
-  );
-  const links = bestFirst(options.links ?? [], (link) =>
-    scoreWords({ label: link.title, keywords: link.keywords }, query),
-  );
   const pageScore = (page: SettingsPage) =>
     scoreWords(
       { label: settingsPageTitle(page, ctx), keywords: page.keywords },
@@ -716,15 +694,40 @@ export function searchSettingsPages(
     );
   const linkScore = (link: SettingsLink) =>
     scoreWords({ label: link.title, keywords: link.keywords }, query);
-  // The group holding the best find comes first, so "logs" opens on the
-  // Logs page, not on Account's "log out" (ties keep Your settings first).
-  const best = (group: SettingsMatchGroup) =>
-    Math.max(
-      0,
-      ...group.pages.map(pageScore),
-      ...group.matches.map((match) => scoreSetting(match.entry, query)),
-      ...group.links.map(linkScore),
+  const foundPages = bestFirst(settingsPagesFor(ctx), pageScore);
+  // A setting named as its own page ("Logs" on Logs) is drawn as the page.
+  const named = new Set(
+    foundPages.map(
+      (page) =>
+        `${page.id} ${normalizeSettingText(settingsPageTitle(page, ctx))}`,
+    ),
+  );
+  // Filtered before the cut, so a council's leftover chapter matches never
+  // take the places its own would have had.
+  const foundMatches = searchSettings(query, ctx, Number.POSITIVE_INFINITY)
+    .filter((match) => listedHere(match.entry, ctx))
+    .filter(
+      (match) =>
+        !named.has(
+          `${match.entry.home.page} ${normalizeSettingText(match.entry.label)}`,
+        ),
     );
+  const foundLinks = bestFirst(options.links ?? [], linkScore);
+  const best = Math.max(
+    0,
+    ...foundPages.map(pageScore),
+    ...foundMatches.map((match) => scoreSetting(match.entry, query)),
+    ...foundLinks.map(linkScore),
+  );
+  const strong = (score: number) => score >= best * WEAK_FIND;
+  const pages = foundPages.filter((page) => strong(pageScore(page)));
+  const matches = withHomeHints(
+    foundMatches
+      .filter((match) => strong(scoreSetting(match.entry, query)))
+      .slice(0, SETTINGS_SEARCH_LIMIT),
+    ctx,
+  );
+  const links = foundLinks.filter((link) => strong(linkScore(link)));
   return (["personal", "chapter"] as const)
     .map((area) => ({
       area,
@@ -735,10 +738,7 @@ export function searchSettingsPages(
     .filter(
       (group) =>
         group.pages.length + group.matches.length + group.links.length > 0,
-    )
-    .map((group, index) => ({ group, index, score: best(group) }))
-    .sort((a, b) => b.score - a.score || a.index - b.index)
-    .map(({ group }) => group);
+    );
 }
 
 /** How many finds a search's groups hold: the window's title. */

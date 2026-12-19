@@ -186,19 +186,20 @@ describe("the new Settings' pages", () => {
     );
   });
 
-  it("splits search into User and Chapter, the best find's group first (R12Search)", () => {
+  it("splits search into User and Chapter, always in that order (R12Search)", () => {
     const found = searchSettingsPages("points", as(["*"]));
-    expect(found.map((group) => group.area)).toEqual(["chapter", "personal"]);
-    // The page it names comes before what's on it.
-    expect(found[0]!.pages.map((page) => page.id)).toEqual([
-      "points-and-hours",
-    ]);
-    expect(found[0]!.matches[0]?.entry.id).toBe("module-points");
-    // A tab the page's name already says isn't said twice.
-    expect(found[0]!.matches[0]?.hint).toBe("Points and hours");
-    expect(found[1]!.matches.map((match) => match.entry.id)).toContain(
+    // Fixed, so the groups never swap places between keystrokes.
+    expect(found.map((group) => group.area)).toEqual(["personal", "chapter"]);
+    expect(found[0]!.matches.map((match) => match.entry.id)).toContain(
       "chapter-alerts",
     );
+    // The page it names comes before what's on it.
+    expect(found[1]!.pages.map((page) => page.id)).toEqual([
+      "points-and-hours",
+    ]);
+    expect(found[1]!.matches[0]?.entry.id).toBe("module-points");
+    // A tab the page's name already says isn't said twice.
+    expect(found[1]!.matches[0]?.hint).toBe("Points and hours");
     expect(settingsMatchCount(found)).toBe(
       found.reduce(
         (sum, group) => sum + group.pages.length + group.matches.length,

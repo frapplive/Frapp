@@ -1881,12 +1881,14 @@ function haystacksFor(words: SearchableWords): Haystack[] {
 }
 
 /**
- * How short a search reads only names (Paul, 2026-12-19: "b" listed twelve
- * settings, most through a word nobody sees). A letter or two finds what
- * is named with it, as iOS Settings' and Discord's searches do; the other
- * words for a thing count from the third letter.
+ * How much of a thing a short search reads (Paul, 2026-12-19: "b" listed
+ * twelve settings, most through a word nobody sees). One letter finds what
+ * is named with it, as iOS Settings' and Discord's searches do; two read
+ * its other words too ("ai", "qr", "pa" on the way to "password"); a
+ * setting's rail row counts from the third.
  */
-const NAME_ONLY_LENGTH = 2;
+const NAME_ONLY_LENGTH = 1;
+const NO_RAIL_LENGTH = 2;
 
 /**
  * How well a thing fits the query, or 0 when a typed word matches nothing:
@@ -1897,7 +1899,12 @@ export function scoreWords(words: SearchableWords, query: string): number {
   if (!needle) return 0;
   const tokens = needle.split(" ");
   const all = haystacksFor(words);
-  const haystacks = needle.length <= NAME_ONLY_LENGTH ? all.slice(0, 1) : all;
+  const haystacks =
+    needle.length <= NAME_ONLY_LENGTH
+      ? all.slice(0, 1)
+      : needle.length <= NO_RAIL_LENGTH
+        ? all.slice(0, 2)
+        : all;
   let total = 0;
   for (const token of tokens) {
     let best = 0;

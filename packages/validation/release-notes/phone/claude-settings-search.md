@@ -1,1 +1,1 @@
-Settings keeps its title over its search, with Cancel beside the field.
+Settings keeps its title over its search, and on iPhone a Cancel sits beside the field.

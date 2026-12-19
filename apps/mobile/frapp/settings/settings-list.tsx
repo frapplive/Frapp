@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Keyboard, StyleSheet, View } from "react-native";
+import {
+  AccessibilityInfo,
+  Keyboard,
+  Platform,
+  StyleSheet,
+  View,
+} from "react-native";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import {
@@ -11,6 +17,7 @@ import {
   isSettingsPageBuilt,
   searchSettingsPages,
   settingPhoneTarget,
+  settingsMatchCount,
   settingsPageById,
   useSettingsPages,
   useSettingsSearchReport,
@@ -134,9 +141,10 @@ export function SettingRow({
 }
 
 /**
- * Search settings over a list: the field, and Cancel beside it while it is
- * in use, which empties it and puts the keyboard away, as every iPhone
- * search field has (Paul, 2026-12-19, retiring the "no Cancel" rule).
+ * Search settings over a list: the field, and on an iPhone Cancel beside it
+ * while it is in use, which empties it and puts the keyboard away, as every
+ * iPhone search field has (Paul, 2026-12-19, retiring the "no Cancel"
+ * rule). Android's search has none: Back and the field's own clear do it.
  */
 function SettingsSearchBar({
   value,
@@ -157,7 +165,7 @@ function SettingsSearchBar({
           placeholder={SETTINGS_WINDOW_WORDS.search}
         />
       </View>
-      {focused || value !== "" ? (
+      {Platform.OS === "ios" && (focused || value !== "") ? (
         <Button
           size="base"
           variant="plain"
@@ -223,6 +231,18 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
         : null,
     [typed, context],
   );
+  // No count line, but a screen reader still hears how many it found, as
+  // the line it replaced said (and only when the number changes).
+  const count = found ? settingsMatchCount(found) : null;
+  useEffect(() => {
+    if (count !== null) {
+      AccessibilityInfo.announceForAccessibility(
+        count === 0
+          ? SETTINGS_WINDOW_WORDS.none
+          : SETTINGS_WINDOW_WORDS.results(count),
+      );
+    }
+  }, [count]);
   const reportSearch = useSettingsSearchReport({
     typed,
     found,

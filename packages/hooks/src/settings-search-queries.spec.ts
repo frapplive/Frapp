@@ -49,7 +49,22 @@ describe("Search settings, as members type it", () => {
   it("finds a page by its name before what is on it", () => {
     expect(drawn(search("notifications"))[0]).toBe("page:notifications");
     expect(drawn(search("roles"))[0]).toBe("page:roles");
-    expect(drawn(search("logs"))[0]).toBe("page:logs");
+    // Account's "log out" is far weaker than the Logs page: left out.
+    expect(drawn(search("logs"))).toEqual(["page:logs"]);
+  });
+
+  it("reads other words from the second letter, so acronyms work", () => {
+    expect(drawn(search("ai"))).toContain("page:intelligence");
+    expect(drawn(search("qr"))).toContain("interest-form");
+    // No empty step on the way to a word ("pa" for "password").
+    expect(drawn(search("pa")).length).toBeGreaterThan(0);
+  });
+
+  it("keeps Your settings above Chapter settings while typing", () => {
+    for (const query of ["t", "th", "the", "them", "theme"]) {
+      const areas = search(query).map((group) => group.area);
+      if (areas.length === 2) expect(areas).toEqual(["personal", "chapter"]);
+    }
   });
 
   it("draws a setting named as its page once, as the page", () => {

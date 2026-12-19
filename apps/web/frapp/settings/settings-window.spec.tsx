@@ -361,15 +361,11 @@ describe("the Settings window", () => {
     );
     const title = screen.getByRole("heading", { level: 1 });
     expect(title.textContent).toMatch(/^\d+ results$/);
-    expect(
-      screen.getByRole("heading", { name: "Your settings" }),
-    ).toBeInTheDocument();
+    const yours = screen.getByRole("heading", { name: "Your settings" });
     const chapter = screen.getByRole("heading", { name: "Chapter settings" });
-    // The best find's group leads, and its page leads the group.
+    // The groups keep one order while typing, and the page leads its group.
     expect(
-      chapter.compareDocumentPosition(
-        screen.getByRole("heading", { name: "Your settings" }),
-      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+      yours.compareDocumentPosition(chapter) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     const rows = screen
       .getAllByRole("button")
