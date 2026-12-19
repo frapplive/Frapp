@@ -67,8 +67,7 @@ function texts(renderer: ReactTestRenderer): string[] {
 
 /**
  * The gate's View wrapping the app: the first host View above the app's own
- * Text that the gate blocks, past the overlay layer's own wrapper inside it
- * (`overlay-layer.tsx`).
+ * Text that the gate blocks.
  */
 function appWrapper(renderer: ReactTestRenderer) {
   let node = renderer.root.findByProps({ testID: "app" }).parent!;

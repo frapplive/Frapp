@@ -87,15 +87,6 @@ export default [
               message:
                 "Draw a sheet, menu or dialog through Layer (frapp/ui/layer.tsx), or use the kit's Sheet, Menu or Dialog. A Modal is its own native window and draws over the update prompt.",
             },
-            {
-              // FRAPP-MOBILE-10: the library's scroll lock re-enters itself
-              // through Reanimated's synchronous scrollTo until the stack
-              // runs out. The guarded copies stop that once, for every sheet.
-              name: "@gorhom/bottom-sheet",
-              importNames: ["BottomSheetScrollView", "BottomSheetFlatList"],
-              message:
-                "Draw a sheet with Sheet from frapp/ui/sheet.tsx. Legacy code only: import these from @/lib/sheet-scrollables, because the library's own scroll lock can recurse until the app crashes (FRAPP-MOBILE-10).",
-            },
           ],
           patterns: [
             {

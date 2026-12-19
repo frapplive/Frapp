@@ -22,7 +22,6 @@ import { useClientPolicy } from "@/lib/client-policy";
 import { launchGate } from "@/lib/launch/launch-gate";
 import { OnboardingPrimaryButton } from "@/components/onboarding/onboarding-primary-button";
 import { DisclosureGlyph } from "@/components/control-glyphs";
-import { OverlayLayer } from "@/components/overlay-layer";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 
 /** `spec/ui/design-system/writing.md` § Update required (mobile, global). */
@@ -41,15 +40,11 @@ export const UPDATE_REQUIRED_COPY = {
  * nothing behind it can be reached.
  *
  * It wraps the app rather than being a route, for two reasons. A route can be
- * left by a deep link or a push tap, and this must not be leavable. And it has
- * to sit above `BottomSheetModalProvider`, whose portal would otherwise draw an
- * open sheet over it; `app/_layout.tsx` mounts it just outside that provider.
+ * left by a deep link or a push tap, and this must not be leavable. And
+ * everything that floats (the new tree's layer, `frapp/ui/layer.tsx`) is
+ * drawn inside what it wraps, so no open sheet or menu can paint over it.
  * While it blocks, the app underneath stays mounted (so push and auth keep
  * their state) but takes no touches and is hidden from screen readers.
- *
- * The app's overlay layer (`overlay-layer.tsx`) is mounted here, inside what
- * the prompt covers, so no overlay drawn there can paint over the prompt or
- * take a touch it blocks (patterns.md § Overlays).
  *
  * On a staging whose chapter moved to production the cover says so instead
  * (`moved`, #7334), and lists how to get the real app on each device, this
@@ -72,7 +67,7 @@ export function ClientPolicyGate({ children }: { children: ReactNode }) {
           updateRequired ? "no-hide-descendants" : "auto"
         }
       >
-        <OverlayLayer>{children}</OverlayLayer>
+        {children}
       </View>
       {updateRequired ? (
         moved ? (

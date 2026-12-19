@@ -28,10 +28,7 @@ export const reactNativeStub = {
   Alert: {
     alert: vi.fn(),
   },
-  // The app's own glass menu (`openItemMenu` in
-  // `components/item-actions-menu.tsx`) opens a third of the way down the
-  // window when a press gives it no point: the same iPhone 17 window as
-  // `useWindowDimensions` below.
+  // The same iPhone 17 window as `useWindowDimensions` below.
   Dimensions: {
     get: vi.fn(() => ({ width: 402, height: 874, scale: 3, fontScale: 1 })),
     addEventListener: vi.fn(() => ({ remove: vi.fn() })),

@@ -1,14 +1,12 @@
 // @vitest-environment jsdom
 import React, { act } from "react";
 import { create } from "react-test-renderer";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { useBottomSheetInternal } from "@gorhom/bottom-sheet";
+import { describe, expect, it } from "vitest";
 import { signetDarkTokens } from "@repo/theme/signet";
 import { FrappThemeProvider } from "@/lib/theme";
 import {
   pageSurfaces,
   type RaisedSurfaces,
-  sheetSurfaces,
   useRaisedSurfaces,
 } from "@/lib/surfaces";
 
@@ -44,10 +42,6 @@ function read(): RaisedSurfaces {
   return captured;
 }
 
-afterEach(() => {
-  vi.mocked(useBottomSheetInternal).mockReturnValue(null);
-});
-
 describe("pageSurfaces", () => {
   // The owner's read of a card two steps above the page, on 2026-11-12:
   // "almost too much contrast" (#4682).
@@ -70,29 +64,8 @@ describe("pageSurfaces", () => {
   });
 });
 
-describe("sheetSurfaces", () => {
-  it("leaves a sheet's cards where they were, one step under the sheet's own fill", () => {
-    const sheet = sheetSurfaces(signetDarkTokens);
-    expect(sheet.card).toBe(surface.card);
-    expect(sheet.raised).toBe(surface.popover);
-  });
-});
-
 describe("useRaisedSurfaces", () => {
-  it("gives a screen's steps outside a sheet", () => {
+  it("gives a screen's steps", () => {
     expect(read()).toEqual(pageSurfaces(signetDarkTokens));
-  });
-
-  // Without `true` the sheet library throws outside a sheet ("cannot be used
-  // out of the BottomSheet"), which is every screen that draws a list.
-  it("asks the sheet library for null, not a throw, outside a sheet", () => {
-    vi.mocked(useBottomSheetInternal).mockClear();
-    read();
-    expect(useBottomSheetInternal).toHaveBeenCalledWith(true);
-  });
-
-  it("gives a sheet's steps to anything drawn inside one", () => {
-    vi.mocked(useBottomSheetInternal).mockReturnValue({} as never);
-    expect(read()).toEqual(sheetSurfaces(signetDarkTokens));
   });
 });

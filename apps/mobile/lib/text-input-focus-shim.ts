@@ -7,25 +7,18 @@ import { Platform, TextInput } from "react-native";
  *
  * ## Why
  *
- * `@gorhom/bottom-sheet`'s `BottomSheetTextInput` (5.2.14, the latest release)
- * calls `TextInput.State.currentlyFocusedInput()` when a field blurs, to tell
- * whether focus moved to another field in the same sheet. react-native-web's
- * `TextInput.State` only has the older `currentlyFocusedField()`, so on the
- * Expo web build every sheet with a text field threw
- * `currentlyFocusedInput is not a function` as soon as focus left a field.
- * expo-router's stack keyboard manager calls the same method when a swipe-back
- * begins.
+ * expo-router's stack keyboard manager calls
+ * `TextInput.State.currentlyFocusedInput()` when a swipe-back begins.
+ * react-native-web's `TextInput.State` only has the older
+ * `currentlyFocusedField()`, so on the Expo web build that threw
+ * `currentlyFocusedInput is not a function`. (`@gorhom/bottom-sheet`'s text
+ * input called it too, until the old sheets went, #8284.)
  *
  * ## What it does
  *
- * Both readers want the focused field (or `null`), and react-native-web's
+ * The reader wants the focused field (or `null`), and react-native-web's
  * `currentlyFocusedField()` returns that DOM node, so the shim delegates to
  * it. expo-router calls `.blur()` / `.focus()` on it, which a DOM input has.
- * The sheet reads it inside `onBlur`, by which point react-native-web has
- * already cleared the focused node, so on web it always gets `null` there: it
- * clears its keyboard target, and the next field's `onFocus` sets it again.
- * That is harmless on web, where no keyboard lifts the sheet. One shim at app
- * start covers every sheet, instead of a wrapper imported in each.
  *
  * It only fills a gap: when `currentlyFocusedInput` already exists it is left
  * alone, and it is installed only when `Platform.OS === "web"`, so iOS and

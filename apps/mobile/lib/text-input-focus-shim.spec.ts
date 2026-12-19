@@ -41,9 +41,9 @@ describe("installTextInputFocusShim (#5061)", () => {
   });
 
   // The gap this shim fills, read from the installed packages: if either side
-  // changes (react-native-web adds the method, or the sheet stops calling it),
-  // this fails and the shim can be reconsidered or deleted.
-  it("is still needed: react-native-web lacks the method the bottom sheet calls", () => {
+  // changes (react-native-web adds the method, or expo-router stops calling
+  // it), this fails and the shim can be reconsidered or deleted.
+  it("is still needed: react-native-web lacks the method expo-router's stack calls", () => {
     const rnwModule = require("react-native-web/dist/cjs/modules/TextInputState");
     const rnwState = (rnwModule.default ?? rnwModule) as Record<
       string,
@@ -52,18 +52,18 @@ describe("installTextInputFocusShim (#5061)", () => {
     expect(typeof rnwState.currentlyFocusedField).toBe("function");
     expect(rnwState.currentlyFocusedInput).toBeUndefined();
 
-    const sheetInput = readFileSync(
+    const keyboardManager = readFileSync(
       join(
-        require.resolve("@gorhom/bottom-sheet/package.json"),
+        require.resolve("expo-router/package.json"),
         "..",
-        "lib/commonjs/components/bottomSheetTextInput/BottomSheetTextInput.js",
+        "build/react-navigation/stack/utils/useKeyboardManager.js",
       ),
       "utf8",
     );
-    expect(sheetInput).toContain("State.currentlyFocusedInput()");
+    expect(keyboardManager).toContain("currentlyFocusedInput()");
   });
 
-  it("is imported by the root layout, so every sheet gets it", () => {
+  it("is imported by the root layout, so every screen gets it", () => {
     const layout = readFileSync(join(__dirname, "../app/_layout.tsx"), "utf8");
     expect(layout).toMatch(/^import "@\/lib\/text-input-focus-shim";$/m);
   });

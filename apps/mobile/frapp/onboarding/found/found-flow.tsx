@@ -26,7 +26,7 @@ import { FOUND_WORDS } from "@repo/validation";
 import type { PickedImage } from "@/lib/chat/attachment-upload";
 import { useAuthSession } from "@/lib/auth-session";
 import { useHoldSwipeBack } from "@/lib/back-target";
-import { useBackToClose } from "@/lib/overlay";
+import { useBackToClose } from "@/lib/back-to-close";
 import { onboardedChapterId } from "@/lib/onboarding/chapter-wizard/invite-link";
 import {
   pickChapterLogo,

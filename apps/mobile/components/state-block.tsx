@@ -29,7 +29,7 @@ import { useReduceMotion } from "@/lib/use-reduce-motion";
 import { SignetTokens, type SignetTypeRole } from "@repo/theme/signet";
 import { InlineNote } from "@/components/inline-note";
 import { tint, typeRole, useFrappTheme } from "@/lib/theme";
-import { useInSheet, useRaisedSurfaces } from "@/lib/surfaces";
+import { useRaisedSurfaces } from "@/lib/surfaces";
 
 /**
  * The skeleton / empty / error family, in one place.
@@ -110,7 +110,6 @@ export function SkeletonLines({
 }) {
   const { tokens } = useFrappTheme();
   const surfaces = useRaisedSurfaces();
-  const inSheet = useInSheet();
   const styles = createStyles(tokens);
   // `as const` so each stays a percentage literal — RN's `DimensionValue`
   // accepts `` `${number}%` ``, not a widened `string`.
@@ -130,10 +129,9 @@ export function SkeletonLines({
         tone === "list" ? styles.listCard : null,
       ]}
     >
-      {/* Left-aligned inside the centred card, as the rows they stand for.
-          In a sheet the card has no fill, so its bars sit on the sheet's. */}
+      {/* Left-aligned inside the centred card, as the rows they stand for. */}
       <SkeletonPulse>
-        <SkeletonGroundContext.Provider value={inSheet}>
+        <SkeletonGroundContext.Provider value={false}>
           <View style={styles.skeletonStack}>
             {Array.from({ length: lines }, (_, index) => (
               <SkeletonBlock

@@ -16,7 +16,7 @@ import {
 import { ARCHETYPES, type ArchetypeKey } from "@repo/org-archetypes";
 import { FOUND_WORDS } from "@repo/validation";
 import { useHoldSwipeBack } from "@/lib/back-target";
-import { useBackToClose } from "@/lib/overlay";
+import { useBackToClose } from "@/lib/back-to-close";
 import { color, opacity, radius, size, space, text, timing } from "../../theme";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";

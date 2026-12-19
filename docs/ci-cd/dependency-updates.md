@@ -171,8 +171,8 @@ upgrade, closed `completed` by PR #927; #2329 is the open tracker for the next o
 if it is either (a) exact-version-locked to React (`react`, `react-dom`, `react-test-renderer`) or
 (b) a native module whose binary must match the Expo SDK's prebuilt set (`react-native*`, the
 `expo-*` client packages, `@expo/*`, `@react-native-async-storage/*`). JS-only libraries on caret
-ranges stay updatable even when they look RN-adjacent — `@react-navigation/native` and
-`@gorhom/bottom-sheet` are deliberately **not** ignored, because a bad bump there fails
+ranges stay updatable even when they look RN-adjacent — `@react-navigation/native` is
+deliberately **not** ignored, because a bad bump there fails
 `check-types` or a test rather than dying silently on a device.
 
 That `check-types` safety net is the reason JS-only libraries stay updatable, and it **does not
