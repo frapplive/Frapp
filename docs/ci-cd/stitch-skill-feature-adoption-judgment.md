@@ -1,4 +1,4 @@
-<!-- Pasted into Stitch Loop as the workspace skill "feature-adoption-judgment" (Skills tab), attached only to the loop "Drive sustained feature adoption". In Stitch its frontmatter description reads: "How to judge whether a Frapp feature deserves more use before suggesting ways to promote it. Use on every suggestion about adoption, engagement or usage." How it is used and how to change it: stitch.md, "The rules Stitch is given". -->
+<!-- Synced into Stitch Loop by `node scripts/stitch-loop.mjs sync-skill` as the workspace skill "feature-adoption-judgment" (Skills tab), attached only to the loop "Drive sustained feature adoption". In Stitch its frontmatter description reads: "How to judge whether a Frapp feature deserves more use before suggesting ways to promote it. Use on every suggestion about adoption, engagement or usage." How it is used and how to change it: stitch.md, "The rules Stitch is given". -->
 
 # Feature adoption judgment
 

@@ -1,0 +1,286 @@
+#!/usr/bin/env node
+/**
+ * Stitch Loop from a session: read its suggestions, start a task on Paul's go, message a running task.
+ * The skill that says when and how: .claude/skills/stitch-loop/SKILL.md.
+ *
+ *   node scripts/stitch-loop.mjs loops
+ *   node scripts/stitch-loop.mjs suggestions [--loop <id>] [--all] [--json]
+ *   node scripts/stitch-loop.mjs show <insight-id>
+ *   node scripts/stitch-loop.mjs tasks [--active] [--json]
+ *   node scripts/stitch-loop.mjs start <solution-id> --title "<title>" --brief <file> --approved "<link to Paul's go>" [--dry-run]
+ *   node scripts/stitch-loop.mjs message <task-id> --file <file> [--dry-run]
+ *   node scripts/stitch-loop.mjs dismiss <insight-id> --reason "<why>" [--dry-run]
+ *   node scripts/stitch-loop.mjs skills
+ *   node scripts/stitch-loop.mjs sync-skill <skill-id> [--dry-run]
+ *
+ * The key. In a Claude Code cloud session it is a network secret on the environment: the proxy adds
+ * `X-Goog-Api-Key` to every request to stitch.googleapis.com, so this script sends a placeholder and
+ * never sees the key. Elsewhere, set STITCH_API_KEY. Either way the key is never printed.
+ *
+ * Stitch's names differ from its UI's: a suggestion is an insight, a solution is an assessment, a loop
+ * is a goal, and pressing Start creates a task. API: https://stitch.googleapis.com/v2alpha, the endpoint
+ * list Google's own CLI ships (`npx @google/stitch api --schema`).
+ */
+
+import { readFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+export const BASE = "https://stitch.googleapis.com/v2alpha";
+export const REPO = "frapplive/Frapp";
+const PLACEHOLDER = "supplied-by-the-session-proxy";
+
+/** `--name value` and `--flag` options after the positional arguments. */
+export function parseArgs(argv) {
+  const positional = [];
+  const options = {};
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (!arg.startsWith("--")) {
+      positional.push(arg);
+      continue;
+    }
+    const name = arg.slice(2);
+    const next = argv[i + 1];
+    if (next === undefined || next.startsWith("--")) options[name] = true;
+    else {
+      options[name] = next;
+      i++;
+    }
+  }
+  return { positional, options };
+}
+
+/** The last segment of a resource name (`workspaces/w/insights/abc` → `abc`); a bare id stays as it is. */
+export const idOf = (name) => String(name ?? "").split("/").pop();
+
+/** A resource name under the workspace from a bare id or a full name. */
+export function nameIn(workspace, kind, id) {
+  return String(id).startsWith("workspaces/") ? id : `${workspace}/${kind}/${id}`;
+}
+
+/**
+ * Open suggestions with their loop and solutions, P1 first. `insights`, `solutions` and `loops` are the
+ * API's own objects; a suggestion that is RESOLVED or DISMISSED is left out unless `all`.
+ */
+export function suggestionRows({ insights, solutions, loops }, { loop, all = false } = {}) {
+  const loopTitle = new Map(loops.map((g) => [g.name, g.title || g.objective || idOf(g.name)]));
+  const solutionsOf = new Map();
+  for (const s of solutions)
+    for (const insight of s.insights ?? []) {
+      const list = solutionsOf.get(insight) ?? [];
+      list.push(s);
+      solutionsOf.set(insight, list);
+    }
+  return insights
+    .filter((i) => all || i.state === "ACTIVE")
+    .filter((i) => !loop || (i.goals ?? []).some((g) => idOf(g) === loop))
+    .map((i) => ({
+      id: idOf(i.name),
+      priority: i.priority?.value ?? "P?",
+      state: i.state,
+      title: i.title ?? "",
+      loop: (i.goals ?? []).map((g) => loopTitle.get(g) ?? idOf(g)).join(", "),
+      solutions: (solutionsOf.get(i.name) ?? [])
+        .sort((a, b) => (a.solutionSetInfo?.recommendedRank ?? 99) - (b.solutionSetInfo?.recommendedRank ?? 99))
+        .map((s) => ({ id: idOf(s.name), title: s.title ?? "", rank: s.solutionSetInfo?.recommendedRank ?? null })),
+      updated: i.updateTime ?? "",
+    }))
+    .sort((a, b) => a.priority.localeCompare(b.priority) || b.updated.localeCompare(a.updated));
+}
+
+/**
+ * The body that starts Stitch's work on a solution: what the Start button sends, with the brief as the
+ * task's description (the briefs Paul pasted into Stitch's Start box arrive the same way). Refuses
+ * without a link to Paul's go, a title or a brief.
+ */
+export function startBody(workspace, solutionId, { title, brief, approved }) {
+  if (!approved || approved === true) throw new Error("Pass --approved with a link to Paul's go on this suggestion: a task starts only on his word.");
+  if (!title || title === true) throw new Error("Pass --title: a short title for the task.");
+  if (!brief || !brief.trim()) throw new Error("Pass --brief: a file holding the corrected brief.");
+  return { title, description: brief.trim(), assessment: nameIn(workspace, "assessments", solutionId) };
+}
+
+/** Stitch workspace skills kept in this repository: docs/ci-cd/stitch-skill-<id>.md. */
+export const SKILL_FILE = (id) => `docs/ci-cd/stitch-skill-${id}.md`;
+
+/** A skill file's text as Stitch holds it: without the repository's own `<!-- … -->` note lines. */
+export function skillContent(fileText) {
+  return fileText
+    .split("\n")
+    .filter((line) => !/^<!--.*-->\s*$/.test(line))
+    .join("\n")
+    .trim();
+}
+
+/** The skill ids this repository keeps, from `git ls-tree` of origin/main. */
+function repoSkillIds() {
+  const names = execFileSync("git", ["ls-tree", "--name-only", "origin/main", "docs/ci-cd/"], { encoding: "utf8" }).split("\n");
+  return names.map((n) => /^docs\/ci-cd\/stitch-skill-(.+)\.md$/.exec(n)?.[1]).filter(Boolean);
+}
+
+/** A skill's text on origin/main, never the working tree: only what has merged reaches Stitch. */
+function mainSkillContent(id) {
+  execFileSync("git", ["fetch", "-q", "origin", "main"]);
+  return skillContent(execFileSync("git", ["show", `origin/main:${SKILL_FILE(id)}`], { encoding: "utf8" }));
+}
+
+/** An insight's description is plain text or `{ segments: [{ text, referenceIds }] }`. */
+export function descriptionText(description) {
+  if (!description) return "";
+  if (typeof description === "string") return description;
+  return (description.segments ?? []).map((s) => s.text ?? "").join("");
+}
+
+/** Stitch's pull request branches end in the task's id (`stitch/<slug>-<task-id>`). */
+export function taskIdOfBranch(branch) {
+  const m = /^stitch\/.*-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.exec(branch ?? "");
+  return m ? m[1] : null;
+}
+
+async function call(method, path, body) {
+  const res = await fetch(path.startsWith("https://") ? path : `${BASE}/${path}`, {
+    method,
+    headers: { "X-Goog-Api-Key": process.env.STITCH_API_KEY || PLACEHOLDER, ...(body ? { "content-type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : {};
+  if (!res.ok) {
+    const hint =
+      res.status === 401 || res.status === 403
+        ? " The key is missing or refused: in a cloud session it is the stitch.googleapis.com network secret on the environment (header X-Goog-Api-Key, no prefix)."
+        : "";
+    throw new Error(`Stitch ${method} ${path}: ${res.status} ${data.error?.message ?? text.slice(0, 200)}${hint}`);
+  }
+  return data;
+}
+
+async function listAll(path, key) {
+  const out = [];
+  let token = "";
+  do {
+    const sep = path.includes("?") ? "&" : "?";
+    const page = await call("GET", `${path}${sep}pageSize=100${token ? `&pageToken=${encodeURIComponent(token)}` : ""}`);
+    out.push(...(page[key] ?? []));
+    token = page.nextPageToken ?? "";
+  } while (token);
+  return out;
+}
+
+/** The workspace bound to this repository, or STITCH_WORKSPACE. */
+async function workspace() {
+  const pinned = process.env.STITCH_WORKSPACE;
+  if (pinned) return pinned.startsWith("workspaces/") ? pinned : `workspaces/${pinned}`;
+  const all = await listAll("workspaces", "workspaces");
+  const ours = all.filter((w) => (w.repositories ?? []).some((r) => (r.url ?? r) === REPO));
+  if (ours.length !== 1) throw new Error(`Expected one Stitch workspace for ${REPO}, found ${ours.length}. Set STITCH_WORKSPACE.`);
+  return ours[0].name;
+}
+
+const print = (value) => process.stdout.write(`${typeof value === "string" ? value : JSON.stringify(value, null, 2)}\n`);
+const oneLine = (s, n = 140) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+
+async function main(argv) {
+  const { positional, options } = parseArgs(argv);
+  const [command, id] = positional;
+  const dry = Boolean(options["dry-run"]);
+  if (!command || options.help) return print(readFileSync(fileURLToPath(import.meta.url), "utf8").split("*/")[0]);
+  const ws = await workspace();
+
+  switch (command) {
+    case "loops": {
+      const loops = await listAll(`${ws}/goals`, "goals");
+      return print(loops.map((g) => `${idOf(g.name)}  ${g.autonomyLevel}  ${g.title ?? ""}\n    ${oneLine(g.objective, 200)}`).join("\n"));
+    }
+    case "suggestions": {
+      const [insights, solutions, loops] = await Promise.all([
+        listAll(`${ws}/insights`, "insights"),
+        listAll(`${ws}/assessments`, "assessments"),
+        listAll(`${ws}/goals`, "goals"),
+      ]);
+      const rows = suggestionRows({ insights, solutions, loops }, { loop: options.loop, all: Boolean(options.all) });
+      if (options.json) return print(rows);
+      return print(
+        `${rows.length} suggestions\n` +
+          rows.map((r) => `${r.priority}  ${r.id}  ${r.title}\n    loop: ${oneLine(r.loop, 80)} · solutions: ${r.solutions.map((s) => s.id).join(", ") || "none yet"}`).join("\n"),
+      );
+    }
+    case "show": {
+      if (!id) throw new Error("show needs an insight id.");
+      const insight = await call("GET", nameIn(ws, "insights", id));
+      const solutions = (await listAll(`${ws}/assessments`, "assessments")).filter((s) => (s.insights ?? []).includes(insight.name));
+      const lines = [
+        `# ${insight.title}`,
+        `${insight.priority?.value ?? ""} · ${insight.state} · updated ${insight.updateTime}`,
+        insight.priority?.justification ? `Why: ${insight.priority.justification}` : "",
+        "",
+        descriptionText(insight.description),
+      ];
+      for (const s of solutions)
+        lines.push("", `## Solution ${idOf(s.name)}${s.solutionSetInfo?.recommendedRank ? ` (rank ${s.solutionSetInfo.recommendedRank})` : ""}: ${s.title}`, s.spec?.summary ?? "", "", s.spec?.specMarkdown ?? "");
+      return print(lines.join("\n"));
+    }
+    case "tasks": {
+      const tasks = (await listAll(`${ws}/tasks`, "tasks")).filter((t) => !options.active || t.state !== "COMPLETED");
+      if (options.json) return print(tasks);
+      return print(tasks.map((t) => `${t.state}  ${idOf(t.name)}  ${oneLine(t.title, 90)}\n    solution: ${idOf(t.assessment) || "none"} · started ${t.createTime}`).join("\n"));
+    }
+    case "start": {
+      if (!id) throw new Error("start needs a solution id.");
+      const brief = typeof options.brief === "string" ? readFileSync(options.brief, "utf8") : "";
+      const body = startBody(ws, id, { title: options.title, brief, approved: options.approved });
+      if (dry) return print({ dryRun: true, method: "POST", path: `${ws}/tasks`, body });
+      const task = await call("POST", `${ws}/tasks`, body);
+      return print({ started: idOf(task.name), state: task.state, title: task.title, approved: options.approved });
+    }
+    case "message": {
+      if (!id || typeof options.file !== "string") throw new Error("message needs a task id and --file.");
+      const body = { userMessaged: { userMessage: readFileSync(options.file, "utf8").trim() } };
+      if (dry) return print({ dryRun: true, method: "POST", path: `${nameIn(ws, "tasks", id)}/activities`, body });
+      await call("POST", `${nameIn(ws, "tasks", id)}/activities`, body);
+      return print(`Sent to task ${idOf(id)}.`);
+    }
+    case "dismiss": {
+      if (!id || typeof options.reason !== "string") throw new Error("dismiss needs an insight id and --reason.");
+      const path = `${nameIn(ws, "insights", id)}:dismiss`;
+      if (dry) return print({ dryRun: true, method: "POST", path, body: { dismissReason: options.reason } });
+      await call("POST", path, { dismissReason: options.reason });
+      return print(`Dismissed ${idOf(id)}. Undo: POST ${nameIn(ws, "insights", id)}:undismiss`);
+    }
+    case "skills": {
+      execFileSync("git", ["fetch", "-q", "origin", "main"]);
+      const live = new Map((await listAll(`${ws}/skills`, "skills")).map((k) => [idOf(k.name), k]));
+      const rows = repoSkillIds().map((sid) => {
+        const stitch = live.get(sid);
+        const state = !stitch ? "missing in Stitch" : (stitch.content ?? "").trim() === mainSkillContent(sid) ? "in sync" : "differs: run sync-skill";
+        return `${sid}  ${state}`;
+      });
+      const custom = [...live.values()].filter((k) => k.isSystemDefault !== true && !repoSkillIds().includes(idOf(k.name)));
+      for (const k of custom) rows.push(`${idOf(k.name)}  in Stitch only, not kept in this repository`);
+      return print(rows.join("\n"));
+    }
+    case "sync-skill": {
+      if (!id) throw new Error("sync-skill needs a skill id (the <id> of docs/ci-cd/stitch-skill-<id>.md).");
+      const content = mainSkillContent(id);
+      const path = `${nameIn(ws, "skills", id)}?updateMask=content`;
+      if (dry) return print({ dryRun: true, method: "PATCH", path, chars: content.length });
+      await call("PATCH", path, { content });
+      return print(`Stitch's skill ${id} now holds ${SKILL_FILE(id)} as it is on main.`);
+    }
+    default:
+      throw new Error(`Unknown command ${command}. Run with --help.`);
+  }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  // Node's fetch ignores HTTPS_PROXY unless told; a cloud session reaches Stitch (and its key) only through it.
+  if (process.env.HTTPS_PROXY && !process.env.NODE_USE_ENV_PROXY) {
+    const child = spawnSync(process.execPath, ["--disable-warning=UNDICI-EHPA", ...process.argv.slice(1)], { stdio: "inherit", env: { ...process.env, NODE_USE_ENV_PROXY: "1" } });
+    process.exit(child.status ?? 1);
+  }
+  main(process.argv.slice(2)).catch((error) => {
+    process.stderr.write(`${error.message}\n`);
+    process.exit(1);
+  });
+}

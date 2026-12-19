@@ -21,6 +21,14 @@ APIs before proposing changes. Sessions carry no GitHub token: how they reach Gi
 | `INFISICAL_SERVICE_TOKEN` | Infisical service token (`st.*` format — scoped at mint time; per [#1279](https://github.com/pdcarlson/Frapp/issues/1279) minted `dev` + `staging` **read-only**, never `prod`, and confirmed so against `GET /api/v2/service-token` on 2026-08-27). The Infisical CLI reads it as `INFISICAL_TOKEN`: `export INFISICAL_TOKEN="$INFISICAL_SERVICE_TOKEN"` |
 | `INFISICAL_PROJECT_ID` | Infisical project (workspace) id — same value as `workspaceId` in `.infisical.json` |
 
+**Stitch Loop's key is a network secret, not a variable.** The *Frapp default* environment carries one
+for `stitch.googleapis.com` (header `X-Goog-Api-Key`, no prefix; Paul, 2026-12-19): the proxy adds it to
+every request to that host, so no session can read it, and [`scripts/stitch-loop.mjs`](../../../scripts/stitch-loop.mjs)
+sends a placeholder ([`stitch-loop`](../../../.claude/skills/stitch-loop/SKILL.md)). A 401 "API keys are not
+supported by this API" means the secret is missing or wrong: Google answers any bad key that way. It is
+changed in the organization's admin settings (Claude Code, Cloud environments, *Frapp default*), not in
+Infisical, which holds the app's secrets.
+
 **Vercel and Supabase go through their MCP connectors, not a key.** A session reads
 them with the `mcp__Vercel__*` and `mcp__Supabase__*` tools, which don't pass
 through the sandbox allowlist. A key would buy nothing, because the sandbox blocks both
