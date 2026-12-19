@@ -28,7 +28,7 @@ import {
   withActionItemWho,
 } from "@repo/validation";
 import { PLACE_PATHS, eventPath } from "../shell/places";
-import { color, entryPad, size, space, text } from "../theme";
+import { color, size, space, text, useEntryPad } from "../theme";
 import { type EventRecorder, useEventRecorder } from "../events/event-recorder";
 import { ActionBar } from "../ui/action-bar";
 import { BulletBox } from "../ui/bullet-box";
@@ -539,6 +539,7 @@ function RowInput({
   label: string;
 }) {
   const accent = useAccent();
+  const pad = useEntryPad("body");
   return (
     <TextInput
       value={value}
@@ -550,7 +551,7 @@ function RowInput({
       selectionColor={accent.text}
       multiline
       submitBehavior="blurAndSubmit"
-      style={styles.rowInput}
+      style={[styles.rowInput, pad]}
     />
   );
 }
@@ -778,7 +779,6 @@ const styles = StyleSheet.create({
   rowInput: {
     paddingHorizontal: 0,
     ...text("body", "semibold"),
-    ...entryPad("body"),
     color: color.text,
   },
   voteLine: {

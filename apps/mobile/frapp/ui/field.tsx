@@ -21,13 +21,13 @@ import {
 import { CONTROL_WORDS } from "@repo/validation";
 import {
   color,
-  entryPad,
   entryText,
   opacity,
   radius,
   size,
   space,
   text,
+  useEntryPad,
 } from "../theme";
 import type { ControlSize } from "./control-size";
 import { SEARCH_FLOOR_ON_WASH } from "./on-wash";
@@ -225,6 +225,7 @@ export function TextArea({
   ...props
 }: Omit<TextFieldProps, "size"> & { ref?: Ref<TextInput> }) {
   const control = useControl(props);
+  const pad = useEntryPad("body", space[3]);
   return (
     <TextInput
       accessibilityLabelledBy={control.labelId}
@@ -239,6 +240,7 @@ export function TextArea({
       style={[
         styles.input,
         styles.area,
+        pad,
         control.edge,
         disabled && styles.disabled,
       ]}
@@ -362,7 +364,6 @@ const styles = StyleSheet.create({
   area: {
     minHeight: size.fieldArea,
     ...text("body"),
-    ...entryPad("body", space[3]),
     // Several lines are a box, not a stretched capsule.
     borderRadius: radius.control,
   },

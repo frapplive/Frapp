@@ -895,7 +895,7 @@ export const fontFamily = "Figtree";
  * descender (0.25), with no gap between lines. A role's line height is
  * taller, and where a platform does not centre words in that taller line
  * itself (an iPhone's text field), the difference is what puts them back
- * (`entryPad` in the phone's theme).
+ * (`entryText` and `useEntryPad` in the phone's theme).
  */
 export const fontFaceLine = 1.2;
 

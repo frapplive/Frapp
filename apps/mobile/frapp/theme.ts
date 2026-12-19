@@ -1,4 +1,9 @@
-import { Platform, type TextStyle, type ViewStyle } from "react-native";
+import {
+  Platform,
+  useWindowDimensions,
+  type TextStyle,
+  type ViewStyle,
+} from "react-native";
 import { Figtree_300Light } from "@expo-google-fonts/figtree/300Light";
 import { Figtree_400Regular } from "@expo-google-fonts/figtree/400Regular";
 import { Figtree_400Regular_Italic } from "@expo-google-fonts/figtree/400Regular_Italic";
@@ -154,14 +159,13 @@ export function text(
  * than the face's own; a text field gets the tall line and no lift, so its
  * words sit at the line's foot, 2 points low at `body` (Paul, 2026-12-19:
  * "Text is NOT ALIGNED in any of the text boxes across the entire app").
- * Android centres both, so there it is 0. It is in points for the app's own
- * type size: at a larger phone text size the words still come most of the
- * way back.
+ * Android centres both, so there it is 0. The line and the face both grow
+ * with the phone's text size (`scale`), so the drop does too.
  */
-function entryDrop(role: TypeRoleName): number {
+function entryDrop(role: TypeRoleName, scale: number): number {
   if (Platform.OS !== "ios") return 0;
   const { size: fontSize, lineHeight } = typeRoles[role];
-  return Math.max(0, (lineHeight - fontSize * fontFaceLine) / 2);
+  return Math.max(0, ((lineHeight - fontSize * fontFaceLine) / 2) * scale);
 }
 
 /**
@@ -189,17 +193,28 @@ export function entryText(
  * its role's line height (`text`) so its lines stay a line apart. `pad` is
  * the room the field wants on each side; on an iPhone what `entryDrop`
  * measures moves from above the words to below them, so they sit where a
- * `Text` with that room would. A field with no room of its own is moved up
- * whole instead, which is only right for one that draws no edge or fill.
+ * `Text` with that room would. A field with less room than that is moved up
+ * whole instead, which is only right for one that draws no edge or fill of
+ * its own. `scale` is the phone's text size; a field reads it through
+ * `useEntryPad`.
  */
 export function entryPad(
   role: TypeRoleName,
   pad = 0,
+  scale = 1,
 ): Pick<ViewStyle, "paddingTop" | "paddingBottom" | "top"> {
-  const drop = entryDrop(role);
+  const drop = entryDrop(role, scale);
   return pad >= drop
     ? { paddingTop: pad - drop, paddingBottom: pad + drop }
     : { paddingTop: pad, paddingBottom: pad, top: -drop };
+}
+
+/**
+ * `entryPad` at the phone's text size: every `multiline` `TextInput` takes
+ * this as a style, after its own.
+ */
+export function useEntryPad(role: TypeRoleName, pad = 0) {
+  return entryPad(role, pad, useWindowDimensions().fontScale);
 }
 
 /** A layer's shadow as a style. Panes cast none; only a floating layer does. */
