@@ -24,6 +24,7 @@ import {
   ASK_EFFORTS,
   ASK_HISTORY_ANSWER_MAX_LENGTH,
   ASK_HISTORY_MAX_TURNS,
+  ASK_PHOTO_MAX_BYTES,
   ASK_PHOTOS_MAX,
   ASK_PHOTO_PATH_PATTERN,
   ASK_PHOTO_TYPES,
@@ -270,6 +271,7 @@ export class AskPhotoUploadRequestDto {
   @ApiProperty({ description: 'The photo’s size in bytes, at most 5 MB.' })
   @IsInt()
   @Min(1)
+  @Max(ASK_PHOTO_MAX_BYTES)
   size_bytes!: number;
 
   @ApiPropertyOptional({

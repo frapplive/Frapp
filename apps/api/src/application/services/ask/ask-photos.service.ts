@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   ASK_ATTACH_COPY,
+  ASK_PHOTO_MAX_BYTES,
   ASK_PHOTOS_MAX,
   type AskPhotoType,
 } from '@repo/validation';
@@ -21,12 +22,6 @@ import { reportCaughtFailure } from '../../../infrastructure/observability/repor
 
 /** The private bucket Ask's photos are uploaded to (`20261219151213_ask_photos.sql`). */
 export const ASK_PHOTOS_BUCKET = 'ask-photos';
-
-/**
- * The bucket's own cap, so a refusal comes before the upload starts: the
- * most the model reads in one image. Both apps shrink a photo well under it.
- */
-export const ASK_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 
 /** The types the bucket takes, by the extension its path carries. */
 const EXTENSION: Record<AskPhotoType, string> = {

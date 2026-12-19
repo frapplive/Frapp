@@ -1,12 +1,12 @@
-import { ASK_ATTACH_COPY, ASK_PHOTOS_MAX } from '@repo/validation';
+import {
+  ASK_ATTACH_COPY,
+  ASK_PHOTO_MAX_BYTES,
+  ASK_PHOTOS_MAX,
+} from '@repo/validation';
 import { InvalidInputError } from '#domain/errors/domain-error';
 import type { IStorageProvider } from '#domain/adapters/storage.interface';
 import type { IAskHistoryRepository } from '#domain/repositories/ask-history.repository.interface';
-import {
-  ASK_PHOTOS_BUCKET,
-  ASK_PHOTO_MAX_BYTES,
-  AskPhotosService,
-} from './ask-photos.service';
+import { ASK_PHOTOS_BUCKET, AskPhotosService } from './ask-photos.service';
 
 const OWNER = { chapterId: 'chapter-a', userId: 'user-1' };
 const MINE = 'chapter-a/user-1/photo-1.jpg';

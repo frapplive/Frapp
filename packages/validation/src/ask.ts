@@ -134,6 +134,12 @@ export type AskAttachedShown = z.infer<typeof AskAttachedShownSchema>;
  */
 export const ASK_PHOTOS_MAX = 4;
 /**
+ * The most one attached photo may weigh (#8327): the model's own limit for
+ * one image, and the `ask-photos` bucket's. Both apps shrink a photo well
+ * under it.
+ */
+export const ASK_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+/**
  * A photo's upload path, as `POST /v1/ai/ask/photos` returned it: the
  * chapter's id, the member's id, the photo's own id and its type.
  */
