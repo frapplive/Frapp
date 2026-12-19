@@ -3,7 +3,10 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useIsFocused } from "expo-router";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { classifyMessage } from "@repo/chat-core/blocks";
-import type { ComposerTarget } from "@repo/chat-core/composer-target";
+import {
+  type ComposerTarget,
+  editTargetFor,
+} from "@repo/chat-core/composer-target";
 import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
 import { decorateThread } from "@repo/chat-core/grouping";
 import { channelAllowsThreadReplies } from "@repo/chat-core/message-actions";
@@ -242,12 +245,7 @@ function Thread({
   > | null>(null);
   const [out, setOut] = useState(0);
   const startEdit = useCallback(
-    (message: ChatMessage) =>
-      setEditing({
-        kind: "edit",
-        messageId: message.id,
-        text: message.content,
-      }),
+    (message: ChatMessage) => setEditing(editTargetFor(message)),
     [],
   );
   // A message deleted underneath its edit takes the strip with it.

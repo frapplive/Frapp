@@ -8,6 +8,7 @@ import { visibleReactions, withForwardedMasked } from "@repo/chat-core/blocks";
 import {
   replyTarget,
   type ComposerTarget,
+  editTargetFor,
 } from "@repo/chat-core/composer-target";
 import { setChannelLocked } from "@repo/chat-core/density";
 import {
@@ -979,12 +980,7 @@ export function Conversation({
           addToAgenda: () => addToAgenda(message),
           reply: () => startReply(message),
           thread: () => openThread(message),
-          edit: () =>
-            setTarget({
-              kind: "edit",
-              messageId: message.id,
-              text: message.content,
-            }),
+          edit: () => setTarget(editTargetFor(message)),
           copyText: () =>
             copyWords(
               copyText ?? "",

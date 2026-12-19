@@ -27,6 +27,7 @@ import {
   draftWithTaskPick,
   mentionPickerRows,
   mentionPicksIn,
+  pickedMentionSpans,
   mentionRoleHint,
   NO_DRAFT_PICKS,
   peopleCountLabel,
@@ -194,7 +195,13 @@ export function useMentionList({
    * shown as their labels (`recordTokensAsLabels`), so an unchanged mention
    * saves as the same token. Taken once each time it changes.
    */
-  seed?: { scope: string; tasks: RecordMentionPick[] } | null;
+  seed?: {
+    scope: string;
+    tasks: RecordMentionPick[];
+    /** The people and roles its words already reach (`editMentionPicks`, #8371). */
+    people?: readonly MentionPick[];
+    roles?: readonly MentionRolePick[];
+  } | null;
   /**
    * The new message's picks, where its words are kept beyond this composer
    * (a channel's draft, a thread's): whatever keeps the words keeps the picks
@@ -243,6 +250,11 @@ export function useMentionList({
     setSeedWas(seed);
     if (seed) {
       setTaskPicks((held) => ({ ...held, [seed.scope]: seed.tasks }));
+      setPicks((held) => ({ ...held, [seed.scope]: [...(seed.people ?? [])] }));
+      setRolePicks((held) => ({
+        ...held,
+        [seed.scope]: [...(seed.roles ?? [])],
+      }));
     }
   }
   // Where the cursor goes once a pick's text has reached the field.
@@ -387,6 +399,12 @@ export function useMentionList({
     pick,
     /** The picks `content` still writes, for its send (`mentionPicksIn`). */
     picksFor: (content: string) => mentionPicksIn(content, scopePeople),
+    /**
+     * Where `content` writes its picks whole, for the field to draw them as
+     * chips (`FieldChips`), read as the phone's field reads them (#8370).
+     */
+    chipsIn: (content: string) =>
+      pickedMentionSpans(content, scopePeople, scopeRoles),
     /** The role picks `content` still writes, for its send (`rolePicksIn`). */
     rolePicksFor: (content: string) => rolePicksIn(content, scopeRoles),
     /**

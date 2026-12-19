@@ -736,4 +736,49 @@ describe("Frapp in the phone's @ list", () => {
       false,
     );
   });
+  it("opens an edit with the people and roles its message reached as chips, and keeps them on save (#8371)", async () => {
+    const onSaveEdit = vi.fn(async () => undefined);
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <Composer
+            placeholder="Message # general"
+            draft=""
+            onDraft={vi.fn()}
+            onSend={vi.fn()}
+            canSend
+            error={null}
+            mentions={MENTIONS}
+            target={{
+              kind: "edit",
+              messageId: "m3",
+              text: "@Maya Kim and @Cabinet at 7",
+              mentioned: ["u3"],
+              rolePicks: [{ kind: "role", id: CABINET, label: "Cabinet" }],
+            }}
+            onCancelTarget={vi.fn()}
+            onSaveEdit={onSaveEdit}
+          />
+        </FrappUi>,
+      );
+    });
+    expect(chips()).toEqual([
+      { words: "@Maya Kim", color: accent.text },
+      { words: "@Cabinet", color: "#8FA8FF" },
+    ]);
+    await focus();
+    await type("@Maya Kim and @Cabinet at 7!");
+    const save = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        node.props.accessibilityLabel === COMPOSER_WORDS.saveEdit,
+    );
+    await act(async () => save.props.onPress());
+    expect(onSaveEdit).toHaveBeenCalledWith(
+      "m3",
+      "@Maya Kim and @Cabinet at 7!",
+      [{ user_id: "u3", label: "Maya Kim" }],
+      [{ kind: "role", id: CABINET, label: "Cabinet" }],
+    );
+  });
 });

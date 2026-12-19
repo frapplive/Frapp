@@ -43,6 +43,7 @@ import {
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   COMPOSER_WORDS,
   CREATE_CARD_WORDS,
+  editMentionPicks,
   recordTokensAsLabels,
   tooLongRefusal,
   type AskAccess,
@@ -427,6 +428,8 @@ export function Composer({
     opened: string;
     text: string;
     links: readonly RecordMentionPick[];
+    people: readonly MentionPick[];
+    roles: readonly MentionRolePick[];
   } | null>(null);
   const editingId = editing?.messageId ?? null;
   if (editing && edit?.of !== editingId) {
@@ -438,6 +441,12 @@ export function Composer({
       opened: shown.text,
       text: shown.text,
       links: shown.picks,
+      // The people and roles it already reached stay picks (#8371).
+      ...editMentionPicks(
+        shown.text,
+        { mentioned: editing.mentioned, rolePicks: editing.rolePicks },
+        { members: mentions?.members ?? [], roles: mentions?.roles ?? [] },
+      ),
     });
   } else if (!editing && edit) {
     setEdit(null);
@@ -466,7 +475,14 @@ export function Composer({
     mentions,
     draftPicks,
     onDraftPicksChange,
-    edit: editNow ? { key: editNow.of, links: editNow.links } : null,
+    edit: editNow
+      ? {
+          key: editNow.of,
+          links: editNow.links,
+          people: editNow.people,
+          roles: editNow.roles,
+        }
+      : null,
     // Frapp's row, where Send would ask it (#7370).
     offersAsk:
       Boolean(ask?.send) &&

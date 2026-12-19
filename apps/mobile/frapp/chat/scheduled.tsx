@@ -28,7 +28,11 @@ import {
   type ScheduledMessage,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { mentionPicksIn, recordTokensAsLabels } from "@repo/validation";
+import {
+  editMentionPicks,
+  mentionPicksIn,
+  recordTokensAsLabels,
+} from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -316,11 +320,16 @@ function EditScheduled({
       setValue(next);
     },
     mentions,
-    // The people it already picked stay picks: drawn as chips, kept on save.
+    // The people and roles it already picked stay picks: drawn as chips,
+    // kept on save (#8371).
     edit: {
       key: `scheduled:${row.id}`,
       links: opened.links,
-      people: row.mention_picks ?? [],
+      ...editMentionPicks(
+        opened.text,
+        { people: row.mention_picks },
+        { members: mentions?.members ?? [], roles: mentions?.roles ?? [] },
+      ),
     },
   });
   // Its picked @s drawn as the chips the message draws, as in the composer.
