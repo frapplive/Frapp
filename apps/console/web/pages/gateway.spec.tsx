@@ -84,6 +84,9 @@ async function opened(at: string, write?: Write, gateway: GatewayData = GATEWAY)
   const asked = answer(reads, 200, write);
   const stream = liveStream();
   const drawn = drawApp(at);
+  // The shell opens the stream in an effect, which can run after the page is
+  // already on screen: a change sent before then reaches no one (#7701).
+  await waitFor(() => expect(stream.opened).toBe(1));
   return { asked, reads, stream, ...drawn };
 }
 
