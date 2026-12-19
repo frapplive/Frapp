@@ -361,7 +361,7 @@ Forward to is also the one dialog that holds a list, as Search is: a search line
 
 ### Viewer
 
-One thing opened large over the whole window, bare on the ground with no dim or frame around it: a recruitment QR code (`recruitment/code-card.tsx`), and photos, through `MediaViewer` (`ui/media-viewer.tsx`, #8280): a message's (`chat/photo-viewer.tsx`, R15Messages "A photo opened large", #6770), an album's (`photos/album-viewer.tsx`, #7694) and a task's proof photo (`tasks/task-photo-viewer.tsx`, #6770).
+One thing opened large over the whole window, bare on the ground with no dim or frame around it: a recruitment QR code (`recruitment/code-card.tsx`), and photos, through `MediaViewer` (`ui/media-viewer.tsx`, #8280): a message's photos and videos (`chat/photo-viewer.tsx`, R15Messages "A photo opened large", #6770), an album's (`photos/album-viewer.tsx`, #7694) and a task's proof photo (`tasks/task-photo-viewer.tsx`, #6770).
 The screen draws what is open and its top bar inside it; the viewer owns the surface, the focus and closing.
 
 - It takes the focus itself on opening, so the arrow keys work at once and the first Escape closes it, not a hover word.
@@ -375,6 +375,7 @@ The screen draws what is open and its top bar inside it; the viewer owns the sur
 - A click on the photo zooms in at the pointer, to 2.5 times or the photo's own full size where that is larger, up to 4 (`zoom` in `@repo/theme/tokens`); moving the pointer shows the rest (a finger drags it), and a click again fits it; a press that moved is a drag, never a click. A trackpad pinch, + and −, and the pill of Zoom out and Zoom in at the foot go in steps; 0 or Escape fits it, Escape closing only once it fits. Ctrl or ⌘ with + − 0 stays the browser's own zoom. A new photo, a reopened one, or a window that changes size is fitted.
 - Once the mouse rests for two seconds (`timing.viewerControlsRest`) the controls and the pointer fade, leaving the photo; any move or key brings them back. They stay while the pointer is on one, the "..." is open or one has the keyboard's focus; a touch screen keeps them.
 - Chat's draws the message's other photos as thumbnails under the photo; an album's and a task's don't.
+- A video plays where a photo would show, with the browser's own controls; it doesn't zoom, and a press on it is the player's, never a swipe. It starts by itself only when its tile's Play opened the viewer. Space plays and pauses it, M mutes it and F fills the screen with it. Its tile is its first frame with the round play mark a video link's card has (`ui/play-mark.tsx`) and its length; its thumbnail in the strip has the mark, smaller. The sides and thumbnails say Video where what they lead to is one. Arrows and Space on the focused player are the player's (a seek, the volume); a video it stepped back to waits for its play button.
 
 On the phone every photo viewer is `PhotoPages` (`ui/photo-pages.tsx`, #8280; iOS Photos, WhatsApp and Telegram were the comparables):
 

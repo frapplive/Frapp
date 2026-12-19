@@ -45,15 +45,15 @@ export function isViewableImage(contentType: string | null): boolean {
 
 /**
  * True when an attachment's declared content type is a video a client plays
- * in place (#3478): exactly what live chat accepts, the `video` upload kind,
+ * (#3478; on web in the viewer, #8280): exactly what live chat accepts, the `video` upload kind,
  * read from `@repo/validation` so the two can't drift. An imported archive
  * also carries `avi` and `mkv`, which no browser and neither phone plays, so
  * those stay file rows.
  *
  * A rendering choice, as {@link isViewableImage} is, and under the same rule:
  * the type is the sender's word, so a client hands the URL only to a video
- * element, which never runs a response as a document, and falls back to the
- * file row when the element can't decode what it was given.
+ * element, which never runs a response as a document, and says so when the
+ * element can't decode what it was given (web's viewer, with its Download).
  */
 export function isPlayableVideo(contentType: string | null): boolean {
   const base = baseType(contentType);
