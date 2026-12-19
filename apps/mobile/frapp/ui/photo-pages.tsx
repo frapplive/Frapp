@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -17,10 +23,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { gesture } from "@repo/theme/tokens";
-import {
-  MESSAGE_WORDS,
-  PHOTO_LOAD_FAILED,
-} from "@repo/validation";
+import { MESSAGE_WORDS, PHOTO_LOAD_FAILED } from "@repo/validation";
 import type { Size } from "@/lib/chat/image-zoom";
 import { pressHaptic } from "@/lib/haptics";
 import { PhotoImage, type PhotoSource } from "@/lib/photo-image";
