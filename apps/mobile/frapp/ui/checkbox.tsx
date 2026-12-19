@@ -69,6 +69,40 @@ export function Checkbox({
   );
 }
 
+/**
+ * One answer of several where only one is picked: the round mark, the
+ * same row as a `Checkbox`. Its group is a `radiogroup` view around them.
+ * First needed by the invite's base role (#8315), where it sits over the
+ * roles' ticks so the two read as one list.
+ */
+export function Radio({
+  checked,
+  onPick,
+  children,
+}: {
+  checked: boolean;
+  onPick: () => void;
+  /** The words it answers. */
+  children: string;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityLabel={children}
+      accessibilityState={{ checked }}
+      onPress={() => {
+        if (checked) return;
+        selectionHaptic();
+        onPick();
+      }}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    >
+      <ChoiceMark shape="round" checked={checked} />
+      <Text style={styles.words}>{children}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   row: {
     flexDirection: "row",

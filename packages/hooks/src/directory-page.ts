@@ -877,15 +877,28 @@ export const DIRECTORY_WORDS = {
   notAddresses: (count: number) => `${count} addresses unfinished`,
   tooManyAddresses: (max: number) => `Over ${max} addresses`,
   addAddressFirst: "Address needed",
-  asRole: (role: string) => `As ${role}`,
-  send: (count: number) => (count > 0 ? `Send ${count}` : "Send"),
+  /** The invite's address line's label (#8315). */
+  to: "To",
+  /** The roles a new member joins with, and the picker it opens (#8315). */
+  joinsAs: "Joins as",
+  baseRole: "Base role",
+  inviteRoles: "Roles",
+  noBaseRole: "No base role",
+  send: (count: number) =>
+    count === 0
+      ? "Send"
+      : count === 1
+        ? "Send 1 invite"
+        : `Send ${count} invites`,
   sent: (count: number) =>
     count === 1 ? "Invite sent" : `${count} invites sent`,
   sendFailed: "Couldn't send the invites",
   someNotSent: (count: number) =>
     count === 1 ? "1 invite wasn't sent" : `${count} invites weren't sent`,
-  linkTitle: "A link anyone can join with",
-  linkLine: (role: string, until: string) => `${role} · ${until}`,
+  /** The other way in, under the addresses (#8315). */
+  orShareLink: "Or share a link",
+  linkTitle: "Invite link",
+  linkLine: (roles: string, until: string) => `Joins as ${roles} · ${until}`,
   makeLink: "Make a link",
   makeLinkFailed: "Couldn't make the link",
   removeAddress: (email: string) => `Remove ${email}`,

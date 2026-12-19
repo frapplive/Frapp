@@ -1,24 +1,16 @@
 "use client";
 
-import { useState, type KeyboardEvent } from "react";
+import { useId, useState, type KeyboardEvent } from "react";
 import {
-  chapterLinkExpiryLabel,
   DIRECTORY_WORDS as WORDS,
-  useChapterLinkPicker,
-  useChapterLinks,
-  useCreateChapterLink,
-  useEmailInvites,
-  useInviteRoleChoices,
+  useInviteDraft,
+  type useInviteJoinsAs,
+  type useInviteRoleChoices,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
-import {
-  dedupeEmails,
-  isInviteEmail,
-  MAX_INVITE_EMAILS,
-  mintJoinUrl,
-  splitAddresses,
-} from "@repo/validation";
+import { mintJoinUrl, splitAddresses } from "@repo/validation";
 import { Button } from "../ui/button";
+import { Checkbox, Radio } from "../ui/checkbox";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { copyText } from "../ui/copy";
@@ -28,17 +20,26 @@ import {
   FILLED_FOCUS_WITHIN_CLASS,
   FILLED_HOVER_WITHIN_CLASS,
 } from "../ui/filled-field";
-import { Picker } from "../ui/picker";
+import { IconButton } from "../ui/icon-button";
+import { PickerPill } from "../ui/picker";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 /**
- * Inviting (R15Directory's "Inviting"; R8Exec's Invite in the header): a
- * short dialog. Addresses become chips as they are typed or pasted; one that
- * is not an address turns red and Send waits, saying why. The role it joins
- * at sits beside Send ("As New Member"), from the roles the viewer may
- * invite into. Under it, the other way in: the chapter's link for that
- * role, with when it stops working and Copy link, or Make a link when the
- * role has none. Nobody is ever handed a token (rulebook § 4).
+ * Inviting (#8315; the phone's `directory/invite-sheet.tsx` as a dialog).
+ * Three things, top to bottom, as Slack's and Notion's invite dialogs lay
+ * them out:
+ *
+ * - To: addresses become chips as they are typed or pasted; one that is
+ *   not an address turns red and Send waits, saying why.
+ * - Joins as: a dropdown drawn as a button, which opens the roles in the
+ *   dialog's place: one base role or none, and any other roles as ticks
+ *   (Paul, 2026-12-19: "select multiple roles if desired").
+ * - Or share a link: the chapter's link that grants those same roles, with
+ *   when it stops working and Copy, or Make a link when no link grants
+ *   them. Nobody is ever handed a token (rulebook § 4).
+ *
+ * Send is the dialog's one commit, saying how many go ("Send 3 invites").
  */
 export function InviteDialog({
   open,
@@ -49,91 +50,53 @@ export function InviteDialog({
   onOpenChange: (open: boolean) => void;
   chapterName: string | null;
 }) {
-  const [emails, setEmails] = useState<string[]>([]);
-  const [typed, setTyped] = useState("");
-  const roles = useInviteRoleChoices();
-  const [role, setRole] = useState<string | null>(null);
-  const picked =
-    role && roles.choices.some((choice) => choice.name === role)
-      ? role
-      : (roles.defaultRole ?? null);
-  const send = useEmailInvites();
-  const linksRead = useChapterLinks({ enabled: open });
-  const links = useChapterLinkPicker(linksRead.data, roles);
-  const makeLink = useCreateChapterLink();
-  const link =
-    links.links.find(
-      (entry) => entry.role === picked && entry.status === "pending",
-    ) ?? null;
+  const draft = useInviteDraft({ open });
+  const [pickingRoles, setPickingRoles] = useState(false);
+  const { joinsAs, link } = draft;
+  const toId = useId();
+  const title = WORDS.inviteTo(chapterName ?? WORDS.title);
 
-  const take = (text: string) => {
-    const parts = splitAddresses(text);
-    if (parts.length === 0) return;
-    setEmails((current) =>
-      // Kept whole, never cut: past the cap Send waits and says so.
-      dedupeEmails([...current, ...parts]),
-    );
-  };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter" || event.key === "," || event.key === " ") {
-      if (typed.trim()) {
+      if (draft.typed.trim()) {
         event.preventDefault();
-        take(typed);
-        setTyped("");
+        draft.takeTyped();
       } else if (event.key === "Enter") {
         event.preventDefault();
       }
-    } else if (event.key === "Backspace" && !typed && emails.length > 0) {
-      setEmails((current) => current.slice(0, -1));
+    } else if (
+      event.key === "Backspace" &&
+      !draft.typed &&
+      draft.emails.length > 0
+    ) {
+      draft.dropLast();
     }
   };
-
-  const all = typed.trim()
-    ? dedupeEmails([...emails, ...splitAddresses(typed)])
-    : emails;
-  const bad = all.filter((email) => !isInviteEmail(email));
-  const unmet =
-    all.length === 0
-      ? WORDS.addAddressFirst
-      : bad.length === 1
-        ? WORDS.notAnAddress
-        : bad.length > 1
-          ? WORDS.notAddresses(bad.length)
-          : all.length > MAX_INVITE_EMAILS
-            ? WORDS.tooManyAddresses(MAX_INVITE_EMAILS)
-            : null;
-  // What Send waits for that is worth saying out loud: an unfinished
-  // address, or more than the cap.
-  const loud = bad.length > 0 || all.length > MAX_INVITE_EMAILS;
-  const roleLabel = picked ? links.label(picked) : "";
-
   const close = (next: boolean) => {
     if (!next) {
-      setEmails([]);
-      setTyped("");
+      draft.reset();
+      setPickingRoles(false);
     }
     onOpenChange(next);
   };
-  const submit = () => {
-    if (unmet || !picked) return;
-    send.mutate(
-      { role: picked, emails: all },
-      {
-        onSuccess: (answer) => {
-          const missed = answer.failed.length;
-          const made = all.length - missed;
-          toast({
-            line:
-              missed > 0
-                ? `${WORDS.sent(made)}. ${WORDS.someNotSent(missed)}`
-                : WORDS.sent(made),
-          });
-          close(false);
-        },
-        onError: (error) =>
-          toast({ line: `${WORDS.sendFailed}. ${errorCopy(error)}` }),
+  const submit = () =>
+    draft.send(
+      (line) => {
+        toast({ line });
+        close(false);
       },
+      (error) => toast({ line: `${WORDS.sendFailed}. ${errorCopy(error)}` }),
     );
+  const copyLink = () => {
+    if (!link) return;
+    let url: string;
+    try {
+      url = mintJoinUrl(window.location.origin, link.token);
+    } catch {
+      toast({ line: WORDS.copyLinkFailed });
+      return;
+    }
+    copyText(url, WORDS.linkCopied, WORDS.copyLinkFailed);
   };
 
   return (
@@ -141,135 +104,194 @@ export function InviteDialog({
       open={open}
       onOpenChange={close}
       size="wide"
-      title={WORDS.inviteTo(chapterName ?? WORDS.title)}
-    >
-      <div className="fr:flex fr:flex-col fr:gap-4">
-        <div
-          className={cn(
-            "fr:flex fr:min-h-control-large fr:flex-wrap fr:items-center fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5 fr:px-control-inset fr:py-1.5",
-            FILLED_FIELD_CLASS,
-            FILLED_HOVER_WITHIN_CLASS,
-            FILLED_FOCUS_WITHIN_CLASS,
-          )}
-        >
-          {emails.map((email) => {
-            const wrong = !isInviteEmail(email);
-            return (
-              <Chip
-                key={email}
-                wrong={wrong}
-                onRemove={() =>
-                  setEmails((current) => current.filter((e) => e !== email))
-                }
-                removeLabel={WORDS.removeAddress(email)}
-              >
-                {email}
-              </Chip>
-            );
-          })}
-          <input
-            type="email"
-            aria-label={WORDS.inviteAddresses}
-            placeholder={emails.length === 0 ? WORDS.inviteAddressesHint : ""}
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-            onKeyDown={onKeyDown}
-            onBlur={() => {
-              if (typed.trim()) {
-                take(typed);
-                setTyped("");
-              }
-            }}
-            onPaste={(event) => {
-              const text = event.clipboardData.getData("text");
-              if (splitAddresses(text).length > 1) {
-                event.preventDefault();
-                take(`${typed} ${text}`);
-                setTyped("");
-              }
-            }}
-            className={cn(
-              "fr:min-w-0 fr:flex-1 fr:basis-1/3 fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:text-body fr:text-text fr:outline-none fr:placeholder:text-text-faint",
-            )}
-          />
-        </div>
-        <div className="fr:flex fr:items-center fr:gap-2.5">
-          <span
-            className={cn(
-              "fr:min-w-0 fr:flex-1 fr:truncate fr:text-meta",
-              loud ? "fr:text-bad" : "fr:text-text-muted",
-            )}
-            role={loud ? "alert" : undefined}
-          >
-            {loud ? unmet : ""}
-          </span>
-          <Picker
-            label={WORDS.asRole(roleLabel)}
-            value={picked}
-            onChange={setRole}
-            options={roles.choices.map((choice) => ({
-              value: choice.name,
-              label: choice.label,
-            }))}
-            says={(option) => WORDS.asRole(option.label)}
-            align="end"
-          />
+      title={pickingRoles ? WORDS.joinsAs : title}
+      actions={
+        pickingRoles ? (
+          <Button onClick={() => setPickingRoles(false)}>{WORDS.done}</Button>
+        ) : (
           <Button
             variant="main"
-            size="small"
-            unmet={unmet}
-            pending={send.isPending}
+            unmet={draft.unmet}
+            pending={draft.sending}
             onClick={submit}
           >
-            {WORDS.send(bad.length === 0 ? all.length : 0)}
+            {draft.sendLabel}
           </Button>
-        </div>
-        <div className="fr:flex fr:items-center fr:gap-3 fr:border-t fr:border-line fr:pt-4">
-          <div className="fr:min-w-0 fr:flex-1">
-            <p className="fr:m-0 fr:text-label fr:font-semibold fr:text-text">
-              {WORDS.linkTitle}
-            </p>
-            {link ? (
-              <p className="fr:m-0 fr:truncate fr:text-meta fr:text-text-muted">
-                {WORDS.linkLine(roleLabel, chapterLinkExpiryLabel(link))}
-              </p>
+        )
+      }
+    >
+      {pickingRoles ? (
+        <JoinsAsList roles={draft.roles} joinsAs={joinsAs} />
+      ) : (
+        <div className="fr:flex fr:flex-col fr:gap-5">
+          <div className="fr:flex fr:flex-col fr:gap-1.5">
+            <span id={toId} className="fr:text-meta fr:text-text-muted">
+              {WORDS.to}
+            </span>
+            <div
+              className={cn(
+                "fr:flex fr:min-h-control-large fr:flex-wrap fr:items-center fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5 fr:px-control-inset fr:py-1.5",
+                FILLED_FIELD_CLASS,
+                FILLED_HOVER_WITHIN_CLASS,
+                FILLED_FOCUS_WITHIN_CLASS,
+              )}
+            >
+              {draft.emails.map((email) => (
+                <Chip
+                  key={email}
+                  wrong={draft.wrong(email)}
+                  onRemove={() => draft.remove(email)}
+                  removeLabel={WORDS.removeAddress(email)}
+                >
+                  {email}
+                </Chip>
+              ))}
+              <input
+                type="email"
+                aria-label={WORDS.inviteAddresses}
+                aria-describedby={toId}
+                placeholder={
+                  draft.emails.length === 0 ? WORDS.inviteAddressesHint : ""
+                }
+                value={draft.typed}
+                onChange={(event) => draft.setTyped(event.target.value)}
+                onKeyDown={onKeyDown}
+                onBlur={draft.takeTyped}
+                onPaste={(event) => {
+                  const pasted = event.clipboardData.getData("text");
+                  if (splitAddresses(pasted).length > 1) {
+                    event.preventDefault();
+                    draft.take(`${draft.typed} ${pasted}`);
+                    draft.setTyped("");
+                  }
+                }}
+                className="fr:min-w-0 fr:flex-1 fr:basis-1/3 fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:text-body fr:text-text fr:outline-none fr:placeholder:text-text-faint"
+              />
+            </div>
+            {draft.loud ? (
+              <span role="alert" className="fr:text-meta fr:text-bad">
+                {draft.loud}
+              </span>
             ) : null}
           </div>
-          {link ? (
-            <Button
-              size="small"
-              onClick={() => {
-                let url: string;
-                try {
-                  url = mintJoinUrl(window.location.origin, link.token);
-                } catch {
-                  toast({ line: WORDS.copyLinkFailed });
-                  return;
-                }
-                copyText(url, WORDS.linkCopied, WORDS.copyLinkFailed);
-              }}
-            >
-              {WORDS.copyLink}
-            </Button>
-          ) : (
-            <Button
-              size="small"
-              pending={makeLink.isPending}
-              disabled={!picked}
-              onClick={() =>
-                makeLink.mutate(picked ? { role: picked } : undefined, {
-                  onError: (error) =>
-                    toast({
-                      line: `${WORDS.makeLinkFailed}. ${errorCopy(error)}`,
-                    }),
-                })
-              }
-            >
-              {WORDS.makeLink}
-            </Button>
-          )}
+          <div className="fr:flex fr:flex-col fr:items-start fr:gap-1.5">
+            <span className="fr:text-meta fr:text-text-muted">
+              {WORDS.joinsAs}
+            </span>
+            <PickerPill
+              size="base"
+              shown={joinsAs.summary}
+              label={WORDS.joinsAs}
+              onClick={() => setPickingRoles(true)}
+            />
+          </div>
+          <div className="fr:flex fr:flex-col fr:gap-3 fr:border-t fr:border-line fr:pt-4">
+            <p className="fr:m-0 fr:text-label fr:font-semibold fr:text-text-muted">
+              {WORDS.orShareLink}
+            </p>
+            <div className="fr:flex fr:items-center fr:gap-2">
+              <div className="fr:min-w-0 fr:flex-1">
+                <p className="fr:m-0 fr:text-label fr:font-semibold fr:text-text">
+                  {WORDS.linkTitle}
+                </p>
+                {draft.linkLine ? (
+                  <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+                    {draft.linkLine}
+                  </p>
+                ) : null}
+              </div>
+              {link ? (
+                <IconButton
+                  surface="filled"
+                  label={WORDS.copyLink}
+                  onClick={copyLink}
+                >
+                  <S.copy aria-hidden="true" />
+                </IconButton>
+              ) : (
+                <Button
+                  pending={draft.makingLink}
+                  onClick={() =>
+                    draft.makeLink((error) =>
+                      toast({
+                        line: `${WORDS.makeLinkFailed}. ${errorCopy(error)}`,
+                      }),
+                    )
+                  }
+                >
+                  {WORDS.makeLink}
+                </Button>
+              )}
+            </div>
+          </div>
         </div>
-      </div>
+      )}
     </Dialog>
+  );
+}
+
+/**
+ * The roles a new member joins with: the base role as one answer of several
+ * (or none), then every other role the viewer may invite into as a tick.
+ */
+function JoinsAsList({
+  roles,
+  joinsAs,
+}: {
+  roles: ReturnType<typeof useInviteRoleChoices>;
+  joinsAs: ReturnType<typeof useInviteJoinsAs>;
+}) {
+  const group = useId();
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-5">
+      {roles.bases.length > 0 ? (
+        <div
+          role="radiogroup"
+          aria-label={WORDS.baseRole}
+          className="fr:flex fr:flex-col fr:gap-3"
+        >
+          <p className="fr:m-0 fr:text-label fr:font-semibold fr:text-text-muted">
+            {WORDS.baseRole}
+          </p>
+          {roles.bases.map((choice) => (
+            <Radio
+              key={choice.id}
+              name={group}
+              checked={joinsAs.base === choice.name}
+              onPick={() => joinsAs.setBase(choice.name)}
+            >
+              {choice.label}
+            </Radio>
+          ))}
+          <Radio
+            name={group}
+            checked={joinsAs.base === null}
+            onPick={() => joinsAs.setBase(null)}
+          >
+            {WORDS.noBaseRole}
+          </Radio>
+        </div>
+      ) : null}
+      {roles.extras.length > 0 ? (
+        <div
+          role="group"
+          aria-label={WORDS.inviteRoles}
+          className="fr:flex fr:max-h-picker-list fr:flex-col fr:gap-3 fr:overflow-y-auto"
+        >
+          <p className="fr:m-0 fr:text-label fr:font-semibold fr:text-text-muted">
+            {WORDS.inviteRoles}
+          </p>
+          {roles.extras.map((choice) => (
+            <Checkbox
+              key={choice.id}
+              checked={joinsAs.extras.includes(choice.name)}
+              onCheckedChange={(next) => joinsAs.toggle(choice.name, next)}
+            >
+              {choice.label}
+            </Checkbox>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }

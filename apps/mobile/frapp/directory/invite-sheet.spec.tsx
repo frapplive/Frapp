@@ -5,13 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * Inviting and who hasn't joined yet, on the phone (#6454 step 3D4;
  * R15Directory), web's `invite-dialog.spec.tsx` and `invited-list.spec.tsx`
  * as a sheet and a list: addresses become chips and a wrong one holds
- * Send; Send names the role; the link is copied, never shown; the Invited
- * rows say what happened, and Take it back asks first.
+ * Send; Joins as picks a base role and other roles (#8315); the link that
+ * grants those roles is copied, never shown; the Invited rows say what
+ * happened, and Take it back asks first.
  */
 const state = vi.hoisted(() => ({
   send: vi.fn(),
   revoke: vi.fn(),
   resend: vi.fn(),
+  makeLink: vi.fn(),
   links: [] as Record<string, unknown>[],
 }));
 
@@ -26,16 +28,26 @@ vi.mock("@/frapp/face-paint", () => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,
-  useInviteRoleChoices: () => ({
-    choices: [
-      { id: "nm", name: "New Member", label: "New Member" },
-      { id: "al", name: "Alumni", label: "Alumni" },
-    ],
-    defaultRole: "New Member",
-  }),
-  useChapterLinks: () => ({ data: { links: state.links } }),
-  useCreateChapterLink: () => ({ mutate: vi.fn(), isPending: false }),
 }));
+vi.mock("@repo/hooks/invite-role-choices", async (importOriginal) => {
+  const NM = { id: "nm", name: "New Member", label: "New Member" };
+  const AL = { id: "al", name: "Alumni", label: "Alumni" };
+  const SC = { id: "sc", name: "Social Chair", label: "Social Chair" };
+  const EV = { id: "ev", name: "Everyone", label: "No role" };
+  const roles = {
+    choices: [EV, AL, NM, SC],
+    defaultRole: "New Member",
+    everyone: EV,
+    bases: [NM, AL],
+    extras: [SC],
+  };
+  return {
+    ...(await importOriginal<
+      typeof import("@repo/hooks/invite-role-choices")
+    >()),
+    useInviteRoleChoices: () => roles,
+  };
+});
 // The invite writes are mocked where they live, so the Invited list's shared
 // hook (`@repo/hooks/invited-list`) gets them too.
 vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
@@ -48,6 +60,8 @@ vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
     isPending: false,
   }),
   useRevokeInvite: () => ({ mutate: state.revoke, isPending: false }),
+  useChapterLinks: () => ({ data: { links: state.links } }),
+  useCreateChapterLink: () => ({ mutate: state.makeLink, isPending: false }),
 }));
 
 import { Share } from "react-native";
@@ -97,7 +111,7 @@ afterEach(() => {
 });
 
 describe("inviting on the phone", () => {
-  it("turns typed addresses into chips, holds Send on a wrong one, and sends at the role", async () => {
+  it("turns typed addresses into chips, holds Send on a wrong one, and sends at the default role", async () => {
     await draw(<InviteSheet open onClose={vi.fn()} chapterName="Northfield" />);
     expect(text()).toContain(WORDS.inviteTo("Northfield"));
     await act(async () => field().props.onChangeText("owen@example.edu "));
@@ -108,25 +122,82 @@ describe("inviting on the phone", () => {
     expect(state.send).not.toHaveBeenCalled();
 
     await press(WORDS.removeAddress("liam.ortiz@"));
-    expect(text()).toContain(WORDS.asRole("New Member"));
+    expect(text()).toContain("New Member");
     await press(WORDS.send(1));
     expect(state.send).toHaveBeenCalledWith(
-      { role: "New Member", emails: ["owen@example.edu"] },
+      { role: "New Member", extraRoles: [], emails: ["owen@example.edu"] },
       expect.anything(),
     );
   });
 
-  it("picks the role in the sheet's place", async () => {
+  it("picks a base role and other roles in the sheet's place, and sends with them all (#8315)", async () => {
     await draw(<InviteSheet open onClose={vi.fn()} chapterName="Northfield" />);
-    await press(/^As New Member/);
+    await press(`${WORDS.joinsAs}, New Member`);
+    expect(text()).toContain(WORDS.baseRole);
+    expect(text()).toContain(WORDS.inviteRoles);
     await press("Alumni");
-    expect(text()).toContain(WORDS.asRole("Alumni"));
+    await press("Social Chair");
+    await press(WORDS.inviteTo("Northfield"));
+    expect(text()).toContain("Alumni, Social Chair");
+    await act(async () => field().props.onChangeText("owen@example.edu "));
+    await press(WORDS.send(1));
+    expect(state.send).toHaveBeenCalledWith(
+      {
+        role: "Alumni",
+        extraRoles: ["Social Chair"],
+        emails: ["owen@example.edu"],
+      },
+      expect.anything(),
+    );
+  });
+
+  it("joins with no base role as Everyone, the other roles beside it", async () => {
+    await draw(<InviteSheet open onClose={vi.fn()} chapterName="Northfield" />);
+    await press(`${WORDS.joinsAs}, New Member`);
+    await press(WORDS.noBaseRole);
+    await press("Social Chair");
+    await press(WORDS.inviteTo("Northfield"));
+    expect(text()).toContain("Social Chair");
+    await act(async () => field().props.onChangeText("owen@example.edu "));
+    await press(WORDS.send(1));
+    expect(state.send).toHaveBeenCalledWith(
+      {
+        role: "Everyone",
+        extraRoles: ["Social Chair"],
+        emails: ["owen@example.edu"],
+      },
+      expect.anything(),
+    );
+  });
+
+  it("offers to make a link when no link grants these roles, and makes it with them", async () => {
+    state.links = [
+      {
+        role: "New Member",
+        extraRoles: ["Social Chair"],
+        status: "pending",
+        token: "secret-token",
+        expires_at: "2026-12-14T00:00:00Z",
+      },
+    ];
+    await draw(<InviteSheet open onClose={vi.fn()} chapterName="Northfield" />);
+    expect(
+      tree!.root.findAll(
+        (each) => each.props.accessibilityLabel === WORDS.copyLink,
+      ),
+    ).toHaveLength(0);
+    await press(WORDS.makeLink);
+    expect(state.makeLink).toHaveBeenCalledWith(
+      { role: "New Member", extraRoles: [] },
+      expect.anything(),
+    );
   });
 
   it("copies the role's link, and never shows its token", async () => {
     state.links = [
       {
         role: "New Member",
+        extraRoles: [],
         status: "pending",
         token: "secret-token",
         expires_at: "2026-12-14T00:00:00Z",
@@ -144,6 +215,7 @@ describe("inviting on the phone", () => {
     state.links = [
       {
         role: "New Member",
+        extraRoles: [],
         status: "pending",
         token: "secret-token",
         expires_at: "2026-12-14T00:00:00Z",
