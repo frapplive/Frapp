@@ -993,6 +993,57 @@ describe("a channel on the phone", () => {
     expect(padded.paddingBottom).toBe(space[2] + 100 + space[2]);
   });
 
+  it("leaves the @ list out of the messages' room, so its rows never move them (#8369)", async () => {
+    await draw();
+    const byTestId = (id: string) =>
+      tree!.root.findAll(
+        (node) => typeof node.type === "string" && node.props.testID === id,
+      )[0]!;
+    const padding = () => {
+      const list = tree!.root.findAll(
+        (node) =>
+          node.props.inverted === true && node.props.contentContainerStyle,
+      )[0]!;
+      return (
+        Object.assign(
+          {},
+          ...[list.props.contentContainerStyle].flat(Infinity).filter(Boolean),
+        ) as { paddingTop?: number }
+      ).paddingTop;
+    };
+    const blur = () =>
+      (
+        Object.assign(
+          {},
+          ...[byTestId("edge-blur-bottom").props.style]
+            .flat(Infinity)
+            .filter(Boolean),
+        ) as { height?: number }
+      ).height;
+    // The list opens: the foot grows by it and the gap under it, and the
+    // list says how much of that floats.
+    await act(async () => {
+      byTestId("conversation-foot").props.onLayout({
+        nativeEvent: { layout: { height: 90 + 200 + space[2] } },
+      });
+      byTestId("composer-list-over").props.onLayout({
+        nativeEvent: { layout: { height: 200 } },
+      });
+    });
+    expect(padding()).toBe(90);
+    expect(blur()).toBe(90);
+    // It closes: the foot and the list shrink in the same pass.
+    await act(async () => {
+      byTestId("conversation-foot").props.onLayout({
+        nativeEvent: { layout: { height: 90 } },
+      });
+      byTestId("composer-list-over").props.onLayout({
+        nativeEvent: { layout: { height: 0 } },
+      });
+    });
+    expect(padding()).toBe(90);
+  });
+
   it("blurs what scrolls under the composer, as under the header (#8185)", async () => {
     await draw();
     const byTestId = (id: string) =>

@@ -43,6 +43,7 @@ import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { useComposerMentions } from "./composer-mentions";
 import { MentionList } from "./mention-list";
 import { useMentionList } from "./use-mention-list";
+import { useFieldChips } from "./field-chips";
 
 /** Which of the line's sheets is open, and for which message. */
 type Step =
@@ -315,8 +316,15 @@ function EditScheduled({
       setValue(next);
     },
     mentions,
-    edit: { key: `scheduled:${row.id}`, links: opened.links },
+    // The people it already picked stay picks: drawn as chips, kept on save.
+    edit: {
+      key: `scheduled:${row.id}`,
+      links: opened.links,
+      people: row.mention_picks ?? [],
+    },
   });
+  // Its picked @s drawn as the chips the message draws, as in the composer.
+  const fieldWords = useFieldChips(value, list.chipsIn(value), mentions);
   // Only both empty: a failed message sends as soon as it is saved.
   const sendAtOnce = failed && !date && !time;
   const at = scheduleAtParts(date, time);
@@ -384,7 +392,7 @@ function EditScheduled({
         <Field label={SCHEDULE_COPY.message}>
           <TextArea
             ref={field}
-            value={value}
+            {...fieldWords}
             {...list.fieldProps}
             disabled={update.isPending}
           />

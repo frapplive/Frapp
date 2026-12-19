@@ -79,7 +79,7 @@ import { ScheduledLine } from "@/frapp/chat/scheduled";
 import { DateField, TimeField } from "@/frapp/ui/date-field";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Row } from "@/frapp/ui/row";
-import { screenText } from "@/test/screen-text";
+import { drawnText, screenText } from "@/test/screen-text";
 
 function row(over: Partial<ScheduledMessage>): ScheduledMessage {
   return {
@@ -260,7 +260,11 @@ describe("the scheduled line and its list on the phone", () => {
         (node.type as unknown) === "Pressable",
     );
     await act(async () => role.props.onPress());
-    expect(field().props.value).toBe("dues close friday @Cabinet ");
+    // The picked role is drawn as its chip: the field's words are runs then.
+    expect(drawnText(field())).toBe("dues close friday @Cabinet ");
+    expect(
+      field().findAll((node) => node.props.testID === "composer-chip"),
+    ).not.toHaveLength(0);
     await press(SCHEDULE_COPY.save);
     expect(hooks.update).toHaveBeenCalledWith(
       {
@@ -271,6 +275,30 @@ describe("the scheduled line and its list on the phone", () => {
       },
       expect.anything(),
     );
+  });
+
+  it("draws the people it already picked as chips when its edit opens (#8369)", async () => {
+    hooks.rows = [
+      row({
+        id: "a",
+        content: "@Jordan Ellis dues close friday",
+        mention_picks: [{ user_id: "u-jordan", label: "Jordan Ellis" }],
+      }),
+    ];
+    await draw();
+    await openRow(0);
+    await press(SCHEDULE_COPY.edit);
+    const field = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "TextInput" &&
+        node.props.accessibilityLabel === SCHEDULE_COPY.message,
+    );
+    expect(drawnText(field)).toBe("@Jordan Ellis dues close friday");
+    expect(
+      field
+        .findAll((node) => node.props.testID === "composer-chip")
+        .map((node) => drawnText(node)),
+    ).toContain("@Jordan Ellis");
   });
 
   it("opens one that didn't send with its time empty, which sends it as it is saved", async () => {
