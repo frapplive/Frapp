@@ -112,7 +112,11 @@ export function ResourcesScreen({
     query,
     now,
   });
-  const minutesFilters = minutesFilterRows(minutesList, minutesFilter, setMinutesFilter);
+  const minutesFilters = minutesFilterRows(
+    minutesList,
+    minutesFilter,
+    setMinutesFilter,
+  );
   const mayUpload = mayUploadDocuments(data.viewer);
 
   let body;
@@ -174,25 +178,25 @@ export function ResourcesScreen({
           />
         </>
       ) : query.trim() ? (
-      <ResourcesSearch
-        index={data.index}
-        library={library}
-        place={place ?? null}
-        query={query}
-        menu={menu}
-        now={now}
-      />
-    ) : place ? (
-      <ResourcesPlaceList
-        place={place}
-        data={data}
-        menu={menu}
-        selecting={selecting}
-        onDoneSelecting={() => setSelecting(false)}
-      />
-    ) : (
-      <ResourcesTopView index={data.index} data={data} menu={menu} />
-    );
+        <ResourcesSearch
+          index={data.index}
+          library={library}
+          place={place ?? null}
+          query={query}
+          menu={menu}
+          now={now}
+        />
+      ) : place ? (
+        <ResourcesPlaceList
+          place={place}
+          data={data}
+          menu={menu}
+          selecting={selecting}
+          onDoneSelecting={() => setSelecting(false)}
+        />
+      ) : (
+        <ResourcesTopView index={data.index} data={data} menu={menu} />
+      );
     // The field keeps its place in the tree whatever shows under it, so
     // typing the first letter never takes the focus away from it.
     body = (
@@ -248,6 +252,7 @@ export function ResourcesScreen({
   }
   return (
     <Screen
+      refreshable
       header={
         <Header
           lead="back"
@@ -282,7 +287,9 @@ export function ResourcesScreen({
                 size="base"
                 label={RESOURCES_WORDS.upload}
                 onPress={() =>
-                  router.push(asRoute(resourceUploadPath(place?.folder?.name ?? null)))
+                  router.push(
+                    asRoute(resourceUploadPath(place?.folder?.name ?? null)),
+                  )
                 }
               />
             ) : undefined

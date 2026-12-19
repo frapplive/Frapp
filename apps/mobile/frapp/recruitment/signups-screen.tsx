@@ -67,6 +67,7 @@ export function SignupsScreen() {
 
   return (
     <Screen
+      refreshable
       header={
         <Header
           lead="back"

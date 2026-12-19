@@ -254,6 +254,7 @@ export function RecruitmentListScreen() {
   const working = data !== undefined && entry.show && candidates.length > 0;
   return (
     <Screen
+      refreshable
       header={
         <Header
           lead="back"

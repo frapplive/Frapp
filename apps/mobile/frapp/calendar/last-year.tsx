@@ -40,8 +40,7 @@ export function LastYearRowView({
   const accept = useAcceptAiSuggestion();
   const decide = useLastYearDecide();
   const granted = useMyPermissions().data?.permissions as
-    | readonly string[]
-    | undefined;
+    readonly string[] | undefined;
   // Add to calendar only for who may create events (an officer may edit
   // events without it); the rest still decide it from the "...".
   const opens =
@@ -73,7 +72,10 @@ export function LastYearRowView({
               row.what === "event"
                 ? LAST_YEAR_COPY.addEvent
                 : LAST_YEAR_COPY.createTask,
-            icon: row.what === "event" ? ("addToCalendar" as const) : ("plus" as const),
+            icon:
+              row.what === "event"
+                ? ("addToCalendar" as const)
+                : ("plus" as const),
             onSelect: open,
           },
         ]
@@ -133,7 +135,7 @@ export function LastYearEventScreen({
   }, [failure]);
   if (form.status !== "ready") {
     return (
-      <Screen header={<Header lead="back" onLead={onLeave} />}>
+      <Screen refreshable header={<Header lead="back" onLead={onLeave} />}>
         <Skeleton label={LAST_YEAR_COPY.loading}>
           <SkeletonLine />
           <SkeletonRow />

@@ -897,6 +897,15 @@ export type FontWeightToken = keyof typeof fontWeight;
 export const fontFamily = "Figtree";
 
 /**
+ * Figtree's own line as a share of its size: its ascender (0.95) and its
+ * descender (0.25), with no gap between lines. A role's line height is
+ * taller, and where a platform does not centre words in that taller line
+ * itself (an iPhone's text field), the difference is what puts them back
+ * (`entryText` and `useEntryPad` in the phone's theme).
+ */
+export const fontFaceLine = 1.2;
+
+/**
  * Code in a message: the system's own monospace, which every platform has,
  * so nothing extra loads for it.
  */
@@ -1392,11 +1401,16 @@ export type FloatToken = keyof typeof float;
  * a press on a photo viewer steps to the next photo rather than being a tap
  * (iOS Photos and Google Photos step the same way). `drag`: any way, before
  * a mouse's press on a row that can be moved picks it up rather than being
- * a click (web's channel rail, #7833 follow-up).
+ * a click (web's channel rail, #7833 follow-up). `dismiss`: up or down,
+ * before letting go of a photo on the phone closes its viewer, with a tick
+ * at the point (#8280, as iOS Photos and WhatsApp close theirs); `fling` is
+ * the speed, in points a second, that closes it from short of that.
  */
 export const gesture = {
   swipe: 48,
   drag: 4,
+  dismiss: 100,
+  fling: 1000,
 } as const;
 
 /**

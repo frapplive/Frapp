@@ -1,6 +1,14 @@
 import type { ReactNode, RefObject } from "react";
 import { StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
-import { color, composerAnatomy, radius, size, space, text } from "../theme";
+import {
+  color,
+  composerAnatomy,
+  radius,
+  size,
+  space,
+  text,
+  useEntryPad,
+} from "../theme";
 
 /**
  * A box to write more than a line in and send: Frapp Intelligence's field,
@@ -68,6 +76,7 @@ export function WriteBox({
   const tall = layout === "tall";
   // The tallest it grows is set in points for the app's own type size.
   const scale = Math.max(1, useWindowDimensions().fontScale);
+  const pad = useEntryPad("body", space[1.5]);
   const words = (
     <TextInput
       ref={field}
@@ -83,6 +92,7 @@ export function WriteBox({
       style={[
         styles.words,
         tall ? styles.wordsTall : styles.wordsRow,
+        pad,
         { maxHeight: (tall ? size.fieldAreaTall : size.fieldArea) * scale },
       ]}
     />
@@ -196,7 +206,6 @@ const styles = StyleSheet.create({
   words: {
     ...text("body"),
     color: color.text,
-    paddingVertical: space[1.5],
     textAlignVertical: "top",
   },
   // The start box: about two lines tall at least (web's two rows), and the

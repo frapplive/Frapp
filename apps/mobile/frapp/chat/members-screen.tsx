@@ -111,6 +111,7 @@ export function MembersScreen({ channelId }: { channelId: string }) {
 
   return (
     <Screen
+      refreshable
       header={
         <Header
           lead="back"

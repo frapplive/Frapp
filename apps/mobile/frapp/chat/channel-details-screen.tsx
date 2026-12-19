@@ -33,7 +33,7 @@ export function ChannelDetailsScreen({ channelId }: { channelId: string }) {
   const nav = useShellNav();
   const title = channel ? `# ${channel.name}` : SIDE_PANE_WORDS.details;
   return (
-    <Screen header={<Header lead="back" title={title} />}>
+    <Screen refreshable header={<Header lead="back" title={title} />}>
       {channel ? (
         <>
           <ChannelDetails

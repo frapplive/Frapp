@@ -19,7 +19,16 @@ import {
   View,
 } from "react-native";
 import { CONTROL_WORDS } from "@repo/validation";
-import { color, opacity, radius, size, space, text } from "../theme";
+import {
+  color,
+  entryText,
+  opacity,
+  radius,
+  size,
+  space,
+  text,
+  useEntryPad,
+} from "../theme";
 import type { ControlSize } from "./control-size";
 import { SEARCH_FLOOR_ON_WASH } from "./on-wash";
 import { useAccent } from "./provider";
@@ -197,7 +206,8 @@ export function TextField({
       onBlur={control.onBlur}
       style={[
         styles.input,
-        step === "base" && styles.inputBase,
+        styles.line,
+        step === "base" && styles.lineBase,
         control.edge,
         disabled && styles.disabled,
       ]}
@@ -215,6 +225,7 @@ export function TextArea({
   ...props
 }: Omit<TextFieldProps, "size"> & { ref?: Ref<TextInput> }) {
   const control = useControl(props);
+  const pad = useEntryPad("body", space[3]);
   return (
     <TextInput
       accessibilityLabelledBy={control.labelId}
@@ -229,6 +240,7 @@ export function TextArea({
       style={[
         styles.input,
         styles.area,
+        pad,
         control.edge,
         disabled && styles.disabled,
       ]}
@@ -332,23 +344,26 @@ const styles = StyleSheet.create({
   // `meta`, muted, as the boards' `.pfl` and web draw it (#6681).
   fieldLabel: { ...text("meta"), color: color.textMuted },
   fieldError: { ...text("meta"), color: color.bad },
+  // What one line and several share: the edge, the fill and the ink.
   input: {
-    height: size.controlLarge,
     paddingHorizontal: size.controlInset,
-    paddingVertical: 0,
     // Round, as the buttons beside it are (#7947).
     borderRadius: radius.field,
     borderWidth: 1,
     borderColor: color.fieldEdge,
     backgroundColor: color.fillField,
-    ...text("body"),
     color: color.text,
   },
-  inputBase: { height: size.control, ...text("label") },
+  // One line, centred in the control's height (`entryText`).
+  line: {
+    height: size.controlLarge,
+    paddingVertical: 0,
+    ...entryText("body"),
+  },
+  lineBase: { height: size.control, ...entryText("label") },
   area: {
-    height: "auto",
     minHeight: size.fieldArea,
-    paddingVertical: space[3],
+    ...text("body"),
     // Several lines are a box, not a stretched capsule.
     borderRadius: radius.control,
   },
@@ -379,10 +394,10 @@ const styles = StyleSheet.create({
     flex: 1,
     height: "100%",
     paddingVertical: 0,
-    ...text("body"),
+    ...entryText("body"),
     color: color.text,
   },
-  searchBaseText: { ...text("label") },
+  searchBaseText: { ...entryText("label") },
   clear: {
     width: CLEAR,
     height: CLEAR,

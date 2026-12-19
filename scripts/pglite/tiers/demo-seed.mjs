@@ -169,13 +169,32 @@ console.log("\n=== demo seed load (#2308) ===");
     );
     await db.exec(`delete from chapter_directory_requests where university = 'Demo University';`);
 
-    // What the account owns outright goes with it: a push token or settings row is no reason to refuse.
+    // What the account owns outright goes with it: a push token or settings row is no reason
+    // to refuse, and nor are the two rows every sign-in writes (which app it last used, and
+    // its signed-in device). Those two refused every re-seed of a chapter someone had signed
+    // in to while the guard named its exceptions in a list (#8316).
+    const OWNED_SESSION_ID = "0a0a0a0a-0000-4000-8000-00000000b001";
     await db.exec(`insert into push_tokens (user_id, token) values ('${reviewerLogin}', 'demo-token');`);
     await db.exec(`insert into user_settings (user_id) values ('${reviewerLogin}');`);
+    await db.exec(
+      `insert into member_app_seen (user_id, app, platform, version, build, last_seen_on) values ('${reviewerLogin}', 'mobile', 'ios', '0.20.0', 34, current_date);`,
+    );
+    await db.exec(`insert into auth.sessions (id, user_id) values ('${OWNED_SESSION_ID}', '${REVIEWER_AUTH_ID}');`);
+    await db.exec(
+      `insert into member_devices (session_id, user_id, app, platform, label) values ('${OWNED_SESSION_ID}', '${reviewerLogin}', 'mobile', 'ios', 'iPhone');`,
+    );
+    // The re-seed's own reset guard is the copy that refused on production...
+    await db.exec(reviewerSql);
+    // ...and `sql --remove` carries the same one.
+    await db.exec(
+      `insert into member_app_seen (user_id, app, last_seen_on) values ('${reviewerLogin}', 'mobile', current_date);`,
+    );
+    await db.exec(seedDemo.renderRemoveSql({ namespace: seedDemo.REVIEWER_NAMESPACE }));
     await db.exec(reviewerSql);
     const ownedLeft = await n(
-      `select (select count(*) from push_tokens where user_id = '${reviewerLogin}') + (select count(*) from user_settings where user_id = '${reviewerLogin}') as n`,
+      `select (select count(*) from push_tokens where user_id = '${reviewerLogin}') + (select count(*) from user_settings where user_id = '${reviewerLogin}') + (select count(*) from member_app_seen where user_id = '${reviewerLogin}') + (select count(*) from member_devices where user_id = '${reviewerLogin}') as n`,
     );
+    await db.exec(`delete from auth.sessions where id = '${OWNED_SESSION_ID}';`);
 
     // The marketing variant seeds an unmarked account's email unlinked.
     await db.exec(render(seedDemo.TEMPLATE_NAMESPACE, STRANGER_EMAIL, false));
@@ -185,6 +204,10 @@ console.log("\n=== demo seed load (#2308) ===");
     // the next seed adopts it.
     await db.exec(seedDemo.renderRemoveSql({ namespace: seedDemo.REVIEWER_NAMESPACE }));
     await db.exec(`insert into users (supabase_auth_id, email) values ('${REVIEWER_AUTH_ID}', '${REVIEWER_EMAIL}');`);
+    // That sign-in also recorded the app it came from, which is the shell's own and no sign of use.
+    await db.exec(
+      `insert into member_app_seen (user_id, app, last_seen_on) select id, 'mobile', current_date from users where supabase_auth_id = '${REVIEWER_AUTH_ID}';`,
+    );
     await db.exec(reviewerSql);
     const adopted = await snapshot(seedDemo.REVIEWER_NAMESPACE);
     const shells = await n(`select count(*)::int as n from users where supabase_auth_id = '${REVIEWER_AUTH_ID}'`);
@@ -269,7 +292,7 @@ console.log("\n=== demo seed load (#2308) ===");
       [refusedOtherNs && same(afterOtherNs, reviewer), "a login marked for another namespace is never linked: the reviewer re-seed raises"],
       [refusedCrossReseed && refusedCrossRemove && crossKept === 1 && same(afterCross, reviewer), "a seeded account in another chapter makes the re-seed and sql --remove refuse, and that membership survives"],
       [refusedLeftRows && leftRowsKept === 1, "rows a seeded account left in another chapter, with no membership there, also make the re-seed refuse"],
-      [Number(ownedLeft) === 0, "a push token and a settings row go with the account, without a refusal"],
+      [Number(ownedLeft) === 0, "what an account owns outright (push token, settings, the app it last used, its signed-in device) goes with it, without a refusal"],
       [refusedNullable && requestKept === 1, "a reference the delete would only null (a directory request) refuses too, and is left intact"],
       [adopted.loginAuthId === REVIEWER_AUTH_ID && shells === 1, `a chapterless row from an early sign-in is adopted (linked ${adopted.loginAuthId}, ${shells} row on the auth id)`],
       [refusedInUse && inUseKept === 1, "a row on the login's auth id that is a member of a chapter is refused, not taken over"],

@@ -62,6 +62,7 @@ import {
   size,
   space,
   text,
+  useEntryPad,
 } from "../theme";
 import { IconButton } from "../ui/button";
 import { emojiText } from "../ui/emoji";
@@ -497,6 +498,7 @@ export function Composer({
   // Whether the field has focus, and whether its words run past one line:
   // the box's shape follows them (#7627).
   const [focused, setFocused] = useState(false);
+  const fieldPad = useEntryPad(anatomy.field, anatomy.fieldPad);
   // The field's words wrapped, and how long they were when they did. The
   // field is wider in two rows than in one, so a line that wraps in one row
   // fits in two: the box stays two rows until the words get shorter than
@@ -1007,6 +1009,8 @@ export function Composer({
           accessibilityState={{ busy: model.fieldLocked }}
           style={[
             styles.field,
+            // Typed words level with the placeholder's, which is a `Text`.
+            fieldPad,
             model.shape === "stacked" && styles.fieldStacked,
             busy && styles.fieldBusy,
           ]}

@@ -24,8 +24,10 @@ type HeaderProps = {
    */
   title?: string;
   /**
-   * What the page is, when it draws no title, so its buttons still have a
-   * name: "this event" reads "More for this event".
+   * What the page is, which names its buttons in the title's place: a page
+   * that draws no title ("this event" reads "More for this event"), or one
+   * whose title would misname them (a photo viewer's is whose photo it is,
+   * #8280).
    */
   thing?: string;
   /**
@@ -152,7 +154,7 @@ export function Header({
   // title is the swipe's, never a tap (`lib/swipe-claim.ts`).
   const titlePress = useGuardedBySwipe(onTitle) ?? undefined;
   const titleLinePress = useGuardedBySwipe(onTitleLine) ?? undefined;
-  const name = title ?? thing;
+  const name = thing ?? title;
   const leadLabel =
     lead === "close"
       ? name
@@ -412,7 +414,7 @@ function FloatingHeader({
                   </Pressable>
                 ) : null}
               </View>
-              {titleLine ? (
+              {titleLine && onTitleLine ? (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={titleLineLabel ?? titleLine}
@@ -424,6 +426,11 @@ function FloatingHeader({
                     {titleLine}
                   </Text>
                 </Pressable>
+              ) : titleLine ? (
+                // A line that opens nothing is only words (a photo's when).
+                <Text numberOfLines={1} style={styles.titleLineText}>
+                  {titleLine}
+                </Text>
               ) : null}
             </View>
           </Pressable>

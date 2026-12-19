@@ -44,6 +44,14 @@ type Layers = {
 const LayerContext = createContext<Layers | null>(null);
 
 /**
+ * True inside what a layer draws. A header there (a photo viewer's) draws
+ * no status marks: `over` already shows them above every layer, and a mark
+ * pressed there would open its screen under the layer, the case `over`
+ * takes no touches for.
+ */
+export const InLayer = createContext(false);
+
+/**
  * `over` is what stays over everything, an open sheet, menu or dialog
  * included: the connection and recording pills. It is drawn after every
  * layer and never hidden from a screen reader, so a member with a sheet open
@@ -128,7 +136,7 @@ export function LayerHost({
               importantForAccessibility={under ? "no-hide-descendants" : "auto"}
               testID={entry.passive ? "passive-layer" : "layer"}
             >
-              {entry.node}
+              <InLayer value>{entry.node}</InLayer>
             </View>
           );
           // The dim goes under its layer, and from a screen reader with it.

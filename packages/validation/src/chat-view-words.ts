@@ -9,7 +9,7 @@
  */
 
 import { MAX_GROUP_DM_MEMBERS } from "./chat-message";
-import { OFFLINE_WORD } from "./component-words";
+import { OFFLINE_WORD, moreLabel } from "./component-words";
 
 /**
  * The menu on a message (R6Menu, R15Messages): five rows, then More for the
@@ -75,6 +75,8 @@ export const REMINDER_WORDS = {
   needsBoth: "Day and time needed",
 } as const;
 
+const THIS_PHOTO = "this photo";
+
 /** A message in the conversation. */
 export const MESSAGE_WORDS = {
   /** Beside the time of a message its sender changed (R15Messages). */
@@ -125,16 +127,31 @@ export const MESSAGE_WORDS = {
   mentionsYou: "Mentions you",
   /** A photo's tile, which opens it in the photo viewer. */
   openPhoto: (name: string) => `Open ${name}`,
+  /** A video's tile, which opens it in the viewer and plays it (#8280). */
+  playVideo: (name: string, length: string | null) =>
+    length ? `Play ${name}, ${length}` : `Play ${name}`,
+  /** In the viewer, where a video that can't play would be. */
+  videoFailed: "Couldn't play this video. Download it instead.",
   /** The photo viewer's place among a message's photos: "2 of 3". */
   photoPlace: (place: number, total: number) => `${place} of ${total}`,
   previousPhoto: "Previous photo",
   nextPhoto: "Next photo",
+  /** The web viewer's sides, when what they step to is a video (#8280). */
+  previousVideo: "Previous video",
+  nextVideo: "Next video",
+  /** What the phone viewer's close and "..." are named for (#8280). */
+  thisPhoto: THIS_PHOTO,
   /** The photo viewer's "..." (#8280): Reply and Go to message. */
-  photoMore: "More for this photo",
+  photoMore: moreLabel(THIS_PHOTO),
   /** Its row that closes the viewer on the message the photo came in. */
   photoGoTo: "Go to message",
+  /** The phone viewer's Share (#8280): the system's share sheet, with the photo. */
+  photoShare: "Share",
+  photoShareFailed: "Couldn't share the photo. Try again.",
   /** A thumbnail under the photo viewer: "Photo 2 of 3". */
   showPhoto: (place: number, total: number) => `Photo ${place} of ${total}`,
+  /** The same, for a video's thumbnail (#8280). */
+  showVideo: (place: number, total: number) => `Video ${place} of ${total}`,
   /** A link in a message's words, as a screen reader's action on the phone. */
   openLink: (words: string) => `Open ${words}`,
   /** Files that didn't load beside their message. */

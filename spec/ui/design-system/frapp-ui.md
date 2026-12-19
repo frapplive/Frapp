@@ -361,7 +361,7 @@ Forward to is also the one dialog that holds a list, as Search is: a search line
 
 ### Viewer
 
-One thing opened large over the whole window, bare on the ground with no dim or frame around it: a recruitment QR code (`recruitment/code-card.tsx`), and photos, through `MediaViewer` (`ui/media-viewer.tsx`, #8280): a message's (`chat/photo-viewer.tsx`, R15Messages "A photo opened large", #6770), an album's (`photos/album-viewer.tsx`, #7694) and a task's proof photo (`tasks/task-photo-viewer.tsx`, #6770).
+One thing opened large over the whole window, bare on the ground with no dim or frame around it: a recruitment QR code (`recruitment/code-card.tsx`), and photos, through `MediaViewer` (`ui/media-viewer.tsx`, #8280): a message's photos and videos (`chat/photo-viewer.tsx`, R15Messages "A photo opened large", #6770), an album's (`photos/album-viewer.tsx`, #7694) and a task's proof photo (`tasks/task-photo-viewer.tsx`, #6770).
 The screen draws what is open and its top bar inside it; the viewer owns the surface, the focus and closing.
 
 - It takes the focus itself on opening, so the arrow keys work at once and the first Escape closes it, not a hover word.
@@ -375,7 +375,15 @@ The screen draws what is open and its top bar inside it; the viewer owns the sur
 - A click on the photo zooms in at the pointer, to 2.5 times or the photo's own full size where that is larger, up to 4 (`zoom` in `@repo/theme/tokens`); moving the pointer shows the rest (a finger drags it), and a click again fits it; a press that moved is a drag, never a click. A trackpad pinch, + and −, and the pill of Zoom out and Zoom in at the foot go in steps; 0 or Escape fits it, Escape closing only once it fits. Ctrl or ⌘ with + − 0 stays the browser's own zoom. A new photo, a reopened one, or a window that changes size is fitted.
 - Once the mouse rests for two seconds (`timing.viewerControlsRest`) the controls and the pointer fade, leaving the photo; any move or key brings them back. They stay while the pointer is on one, the "..." is open or one has the keyboard's focus; a touch screen keeps them.
 - Chat's draws the message's other photos as thumbnails under the photo; an album's and a task's don't.
-- On web only so far; the phone's comes with #8280's phone step.
+- A video plays where a photo would show, with the browser's own controls; it doesn't zoom, and a press on it is the player's, never a swipe. It starts by itself only when its tile's Play opened the viewer. Space plays and pauses it, M mutes it and F fills the screen with it. Its tile is its first frame with the round play mark a video link's card has (`ui/play-mark.tsx`) and its length; its thumbnail in the strip has the mark, smaller. The sides and thumbnails say Video where what they lead to is one. Arrows and Space on the focused player are the player's (a seek, the volume); a video it stepped back to waits for its play button.
+
+On the phone every photo viewer is `PhotoPages` (`ui/photo-pages.tsx`, #8280; iOS Photos, WhatsApp and Telegram were the comparables):
+
+- The photo fills the screen on the ground. Over it float the floating header's glass (the close at the top left, whose and when with "2 of 3" in the middle, the `⋯` at the right) and the photo's actions in the floating bar at the foot (`FloatingBar`): Share, Save, Reply and Go to message in chat; Save in an album and a task. The close and `⋯` are named for the photo ("Close this photo"), not for whose it is. Share and Save are busy while they run. How a save went shows in a small glass line over the bar, which stays while the glass is hidden. The viewer's header draws none of the app's status marks: those stay over every layer.
+- A swipe pages. A tap hides the glass and leaves the photo; another brings it back. A photo that couldn't load keeps the glass up, and still drags away.
+- Pinch to `zoom.max`, double-tap to `zoom.step` where tapped and again to fit, and a zoomed drag looks around (`ui/zoom-photo.tsx`, the one home of those gestures, which Resources' photo uses too). Zoomed, the pager holds still until the photo fits.
+- Dragging a fitted photo up or down moves it and thins the dark, showing where it came from; past `gesture.dismiss` (100) a selection tick says letting go closes it, and a flick away faster than `gesture.fling` closes it from short of that. Short, or flicked back towards the middle, it springs back.
+- A long press opens the same actions as the menu at the finger, with the firm tap a long press has everywhere.
 
 ## Forms
 
@@ -386,6 +394,7 @@ The screen draws what is open and its top bar inside it; the viewer owns the sur
 - An error shows on leaving the field or on submit, never while typing (P4.5).
 - A screen reader hears an error once, when it appears, on web and on both phones, and again with the control when it lands there ([#6682](https://github.com/frapplive/Frapp/issues/6682)). A date and a time take their `Field`'s label and error the same way, on both apps, and their pill wears the error's edge ([#6906](https://github.com/frapplive/Frapp/issues/6906)); on the phone the search field doesn't read its `Field` yet.
 - No helper line under a control whose label already says it (P1.2).
+- What is typed sits in the middle of its box, as a label beside it does. An iPhone sets a text field's words at the foot of a line taller than the face's own, where it centres a `Text`'s, so on the phone a field of one line takes its type from `entryText` (no line height there; the field centres its words in its own height) and a field of several lines keeps its line height and takes the room above and below its words from `useEntryPad`, which follows the phone's text size (`apps/mobile/frapp/theme.ts`). This holds for every `TextInput` in the new tree, the kit's and a screen's own: `theme-entry.spec.ts` reads each one's styles and fails on a one-line field that takes `text`, and on a file with a `multiline` field that never takes `useEntryPad`. Web centres a line's words itself. Paul, 2026-12-19: "Text is NOT ALIGNED in any of the text boxes across the entire app" ([#8297](https://github.com/frapplive/Frapp/issues/8297)).
 - A text field, a text area, the search field, a number field, a code's boxes, a bullet box and a box of chips (New message's To, an invite's addresses) are filled, as Material 3's filled text field is drawn: a faint tint with rounded top corners and a line under it, never an outline or a glow (`apps/web/frapp/ui/filled-field.ts`). At rest the line is `field-edge`, so it still clears 3:1; under the pointer the tint deepens and the line is `control-mark`; while it is typed in the tint is `fill-active` and the line is the chapter's `accent-primary`; with an error the line is `bad-edge`. The event page's in-place lines take the same shape and rest untinted ([`../../behavior/events.md`](../../behavior/events.md)). The composers (chat, Frapp Intelligence, a prospect's notes) keep their own box. Web only for now; the phone's fields are still outlined pills ([#8144](https://github.com/frapplive/Frapp/issues/8144)). Changed 2026-12-16 by Paul (#8139): a field was an outlined pill, or a rounded box for several lines, whose edge turned the chapter's colour with a glow while typed in.
 - A date or a time is picked, never typed into a native input, and reads in full words (P7.6, principle 9).
 
@@ -514,6 +523,7 @@ A screen reads the chapter's colour from it, never from the chapter's record.
 
 The frame of one phone screen: its header, its content, and the bar at its foot.
 Content never sits under the notch, the home indicator or the tab bar (P7.2).
+A screen people read and browse (the four tabs, a record's page, a list, the loading screen) is `refreshable`: a pull at the top fetches every read showing again and starts over one that hangs, which is how a member gets past a stuck load on a weak signal. Forms and editors aren't, and a conversation isn't, because its messages arrive live (`PullToRefresh`, #8305).
 
 ### Header
 
@@ -562,8 +572,22 @@ A sheet looks lifted off the dim, and every other floating layer off what it sit
 
 ### LongPress
 
-`LongPress` and `useMenu`: a long press, with a haptic, opens the same `Menu` the "..." button opens.
-The phone has no other menu, and never the system's action sheet.
+`LongPress` and `useMenu`: a long press, with a haptic, opens the same entries the "..." button opens. Without `head` they open as the `Menu` at the finger; with `head` (or a `Row`'s `menuAs="sheet"`) as a `MenuSheet` headed by the thing.
+Never the system's action sheet.
+
+### MenuSheet
+
+The same entries as `Menu`, as a short sheet headed by the thing they act on (#8199). It is the menu only where an anchored one can't stand:
+
+- **Press and hold on a thing that should stay in view while its actions are read**: a chat message, whose sheet adds its reaction row and keeps the message readable above it; a file or folder; a photo or album; an Ask conversation. Its "..." still opens the anchored `Menu`.
+- **The next step of a menu**, since a phone menu has no submenu: Remind me's times, Flag's choices.
+- **A choice made from a row of a sheet** that closes as it is pressed.
+
+A short pick from a pill or a row on a screen opens beside it instead (`Beside`; Paul, 2026-12-11). The settings screens' picks that are still sheets move in #8290.
+
+### WhenMenu
+
+A message's "when", one component for Send later and Remind me (#8284): a few ready times, a line, then "Pick a day and time", which opens a day and a time of the member's own (`WhenFields`, which a scheduled message's edit uses too). Beside its control it is a `Menu` that grows from the control and then a bubble in the same place (Send later, beside Send); opened from a sheet's row, whose sheet has closed, it is a `MenuSheet` and then a form sheet (Remind me). Either way, leaving a changed day or time asks first. A task's Due date is still its own `MenuSheet` (#8290). What each asks (its words, ready times, limits and why a time can't be taken) is one object (`chat/when-times.ts`).
 
 ### Symbol
 

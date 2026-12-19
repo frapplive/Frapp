@@ -7,6 +7,7 @@ import {
   useEffect,
   useSyncExternalStore,
 } from "react";
+import { InLayer } from "./layer";
 
 /**
  * The app's status marks (connection, recording, an update, a vacant
@@ -72,7 +73,10 @@ function useInFront(): boolean {
  */
 export function useHeaderMarks(): ReactNode | null {
   const marks = useContext(HeaderMarks);
-  const focused = useInFront();
+  const inFront = useInFront();
+  // A header in a layer draws none (`InLayer`), and isn't counted.
+  const inLayer = useContext(InLayer);
+  const focused = inFront && !inLayer;
   useEffect(() => {
     if (!focused) return;
     hostStore.change(1);

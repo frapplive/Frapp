@@ -1,5 +1,13 @@
 import { StyleSheet, Text, TextInput, View } from "react-native";
-import { color, opacity, radius, size, space, text } from "../theme";
+import {
+  color,
+  entryText,
+  opacity,
+  radius,
+  size,
+  space,
+  text,
+} from "../theme";
 import { entryPaint, useControl } from "./field";
 import { touchReach } from "./touch";
 
@@ -118,10 +126,10 @@ const styles = StyleSheet.create({
     backgroundColor: color.fillField,
     textAlign: "right",
     fontVariant: ["tabular-nums"],
-    ...text("label"),
+    ...entryText("label"),
     color: color.text,
   },
-  boxChip: { height: size.chip, ...text("meta") },
+  boxChip: { height: size.chip, ...entryText("meta") },
   invalid: { borderColor: color.badEdge },
   disabled: { opacity: opacity.disabled },
   unit: { ...text("label"), color: color.textMuted },

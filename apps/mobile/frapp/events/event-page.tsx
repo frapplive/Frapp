@@ -292,6 +292,7 @@ export function EventScreen({
 
   return (
     <Screen
+      refreshable
       scrollRef={scrollRef}
       bar={
         // The recorder holds the bar from the press on Record until the
@@ -343,7 +344,7 @@ export function EventScreen({
         ) : startNow ? (
           <ActionBar main={startNow} />
         ) : (
-          (draft ? (
+          ((draft ? (
             <ActionBar
               summary={{ title: MINUTES_DRAFT_COPY.barTitle }}
               options={
@@ -374,7 +375,7 @@ export function EventScreen({
               summary={attend.summary}
               main={{ label: attendLabel, onPress: openPeople }}
             />
-          ) : undefined)
+          ) : undefined))
         ))
       }
       header={
@@ -749,10 +750,7 @@ function NotPostedFlag({
   meeting: Pick<MeetingMinutes, "id">;
 }) {
   return (
-    <View
-      accessibilityLabel={EVENT_PAGE_WORDS.notPosted}
-      style={styles.flag}
-    >
+    <View accessibilityLabel={EVENT_PAGE_WORDS.notPosted} style={styles.flag}>
       <Text style={styles.flagWord}>{EVENT_PAGE_WORDS.notPosted}</Text>
       <Text numberOfLines={1} style={[styles.meta, styles.grow]}>
         {saved ?? ""}
