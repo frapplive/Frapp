@@ -131,6 +131,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Settings search finds pages by name and words like dark or invite, and every row has its symbol.",
       "Thread replies can carry photos, and files on the web.",
       "Attach photos to a question for Frapp Intelligence, and find them again in its History.",
+      "Search results now open the exact message, event, channel, or document you picked.",
     ],
     web: [
       "Chat videos play again: press one to open it full screen, where it plays with its controls.",
