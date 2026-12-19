@@ -10,6 +10,8 @@ import {
   type AskDoor,
   type AskEffort,
   type AskEntity,
+  type AskAttached,
+  type AskAttachedShown,
   type AskFrom,
   type AskHistoryTurn,
   type AskSource,
@@ -178,6 +180,8 @@ interface AskRun {
    * (#7425): what the member had open, and the channels the answer may name.
    */
   contextReads?: readonly AskHistoryRead[];
+  /** The records the member attached that were read, as History's chips name them. */
+  attached?: readonly AskAttachedShown[];
 }
 
 /**
@@ -218,6 +222,11 @@ export interface AskInput {
    * (`AskFromService`). Read by the tool loop only.
    */
   from?: AskFrom;
+  /**
+   * Records the member attached to the question (the field's chips), read
+   * as `from` is. Read by the tool loop only.
+   */
+  attached?: readonly AskAttached[];
   /** How hard to work on it (`AGENT_LIMITS`). Read by the tool loop only. */
   effort?: AskEffort;
   /** Where the member asked from. Counted in the turn's trace, never read. */
@@ -892,7 +901,7 @@ export class AskService {
     // and, when they may get cards, how members changed this chapter's
     // recent ones (2026-12-01, `ask-edits-lessons.ts`).
     const [openAt, edits] = await Promise.all([
-      this.from.read(input.from, toolContext),
+      this.from.read(input.from, toolContext, input.attached),
       proposable.length > 0 ? this.editsSource(input, now, proposable) : null,
     ]);
     if (input.signal?.aborted) return;
@@ -1053,6 +1062,9 @@ export class AskService {
       task: 'ask.agent',
       promptVersion: ASK_AGENT_PROMPT_VERSION,
       tools: [...ran],
+      attached: openAt.flatMap((part) =>
+        part.attached ? [part.attached] : [],
+      ),
       contextReads: [
         // What the member had open, read beside the question.
         ...openAt.flatMap((part) => (part.read ? [part.read] : [])),
@@ -1502,6 +1514,7 @@ export class AskService {
     // what it read (`AskInput.onSourcesRead`).
     input.onSourcesRead?.({
       authorIds: [...new Set(entries.flatMap((entry) => entry.authorIds))],
+      ...(run.attached?.length ? { attached: run.attached } : {}),
       reads: uniqueReads([
         ...entries.flatMap((entry) => (entry.read ? [entry.read] : [])),
         ...(run.contextReads ?? []),

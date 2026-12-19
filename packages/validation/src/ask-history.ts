@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AskAnswerSchema } from "./ask";
+import { AskAnswerSchema, AskAttachedShownSchema } from "./ask";
 
 /**
  * Ask History (#7363, #7364; Paul's picks on #4704, 2026-11-22;
@@ -136,6 +136,12 @@ export const AskConversationTurnSchema = z.object({
    * reason, so it never says which kind of thing went.
    */
   removed: z.boolean(),
+  /**
+   * The records attached to the question, named as the server read them
+   * when it was asked. Absent on turns from before attaching, and on a
+   * turn whose answer was taken out (`removed`): a name is content too.
+   */
+  attached: z.array(AskAttachedShownSchema).optional(),
   created_at: z.string(),
 });
 export type AskConversationTurn = z.infer<typeof AskConversationTurnSchema>;

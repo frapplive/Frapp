@@ -47,6 +47,7 @@ import {
   CitationMarker,
   useAskOpeners,
 } from "./ask-sources";
+import { AskAttachedChips } from "./ask-attach";
 import { AskSteps } from "./ask-steps";
 import { ReportAnswerSheet } from "./report-answer-sheet";
 
@@ -217,7 +218,11 @@ export function AskTurn({
     <AskSourceOwner value={exchange.id}>
       <View style={styles.turn}>
         {quoted ? null : (
-          <AskQuestionBubble>{exchange.question}</AskQuestionBubble>
+          <View style={styles.asked}>
+            {/* What went with the question, over it (the canvas's screen 17). */}
+            <AskAttachedChips chips={exchange.attached ?? []} end />
+            <AskQuestionBubble>{exchange.question}</AskQuestionBubble>
+          </View>
         )}
         <View accessibilityLiveRegion="polite" style={styles.reply}>
           {exchange.keptCard ? (
@@ -754,6 +759,7 @@ function AnswerActions({
 }
 
 const styles = StyleSheet.create({
+  asked: { gap: space[1.5] },
   turn: { gap: space[3] },
   reply: { gap: space[3] },
   question: {

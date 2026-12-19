@@ -124,6 +124,7 @@ export function ChapterPage() {
 
   return (
     <Screen
+      refreshable
       header={
         <Header
           lead="back"

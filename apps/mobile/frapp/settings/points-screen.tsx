@@ -15,13 +15,13 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space } from "../theme";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
-import { FeaturePageScreen, Footnote } from "./feature-page-screen";
+import { FeaturePageScreen } from "./feature-page-screen";
 import { SavedNumberRow } from "./saved-field";
 import {
   PointsLedgerRow,
@@ -175,7 +175,7 @@ function PointsRulesGroup() {
           onSave={(value) => rules.saveLimit("flag", value)}
         />
       </Group>
-      <Footnote>{rulesFootnote(WORDS.pointsLead(rules.term))}</Footnote>
+      <GroupNote>{rulesFootnote(WORDS.pointsLead(rules.term))}</GroupNote>
     </View>
   );
 }
@@ -223,8 +223,8 @@ function ServiceRulesGroup() {
         )}
       </Group>
       {/* The rate's worked example is two sentences: under the group. */}
-      <Footnote>{WORDS.rateLine(rules.rules.rate, rules.term)}</Footnote>
-      <Footnote>{rulesFootnote()}</Footnote>
+      <GroupNote>{WORDS.rateLine(rules.rules.rate, rules.term)}</GroupNote>
+      <GroupNote>{rulesFootnote()}</GroupNote>
     </View>
   );
 }

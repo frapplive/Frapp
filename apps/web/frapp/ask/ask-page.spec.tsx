@@ -5,6 +5,14 @@ import type { AskExchange } from "@repo/hooks";
 import type { AskAnswer, AskSuggestion } from "@repo/validation";
 
 const state = vi.hoisted(() => ({
+  attachKinds: ["channel", "event", "task"] as string[],
+  choices: [] as {
+    kind: "channel" | "event" | "task";
+    id: string;
+    name: string;
+    detail: string | null;
+    section: "coming" | "earlier" | null;
+  }[],
   access: "yes" as "yes" | "no" | "unknown",
   exchanges: [] as AskExchange[],
   working: false,
@@ -91,6 +99,14 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   // The card fold's words and links are the real ones.
   askCardResolutionLine: (await importOriginal<typeof import("@repo/hooks")>())
     .askCardResolutionLine,
+  // The field's chips are the real ones; only the lists the plus offers are set here.
+  useAskAttachments: (await importOriginal<typeof import("@repo/hooks")>())
+    .useAskAttachments,
+  useAskAttachKinds: () => state.attachKinds,
+  useAskAttachChoices: (kind: string | null) => ({
+    rows: state.choices.filter((row) => row.kind === kind),
+    loading: false,
+  }),
   ASK_STARTER_KEY_PREFIX: { web: "web-prefix" },
   askStarterStore: (options: { keyPrefix: string }) => ({
     keyPrefix: options.keyPrefix,
@@ -197,6 +213,8 @@ const send = () => screen.getByRole("button", { name: "Send" });
 
 describe("New and Frapp Intelligence (3E4)", () => {
   beforeEach(() => {
+    state.attachKinds = ["channel", "event", "task"];
+    state.choices = [];
     state.access = "yes";
     state.exchanges = [];
     state.working = false;
@@ -833,14 +851,121 @@ describe("New and Frapp Intelligence (3E4)", () => {
     expect(state.push).toHaveBeenCalledWith("/chat");
   });
 
+  describe("the plus (Paul, 2026-12-19)", () => {
+    beforeEach(() => {
+      state.choices = [
+        {
+          kind: "event",
+          id: "e1",
+          name: "Formal",
+          detail: "Saturday, February 6 · 8:00 PM",
+          section: "coming",
+        },
+        {
+          kind: "event",
+          id: "e0",
+          name: "Rush week",
+          detail: "Monday, September 7 · 6:00 PM",
+          section: "earlier",
+        },
+        {
+          kind: "channel",
+          id: "c1",
+          name: "general",
+          detail: null,
+          section: null,
+        },
+      ];
+    });
+
+    async function attach(kind: string, name: string) {
+      await userEvent.click(screen.getByRole("button", { name: "Attach" }));
+      await userEvent.click(
+        await screen.findByRole("menuitem", { name: kind }),
+      );
+      await userEvent.click(
+        await screen.findByRole("option", { name: new RegExp(name) }),
+      );
+    }
+
+    it("attaches an event and a chat, sends them with the question, then clears", async () => {
+      render(<AskPage />);
+      await attach("Event", "Formal");
+      await attach("Chat", "general");
+      expect(
+        screen.getByRole("button", { name: "Remove Formal" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Remove general" }),
+      ).toBeInTheDocument();
+      await userEvent.type(field(), "who needs a ride{Enter}");
+      expect(state.ask.mock.calls[0]?.[1]).toMatchObject({
+        attached: [
+          expect.objectContaining({ kind: "event", id: "e1", name: "Formal" }),
+          expect.objectContaining({
+            kind: "channel",
+            id: "c1",
+            name: "general",
+          }),
+        ],
+      });
+      expect(
+        screen.queryByRole("button", { name: "Remove Formal" }),
+      ).toBeNull();
+    });
+
+    it("lists events coming up, then earlier ones, under their headings", async () => {
+      render(<AskPage />);
+      await userEvent.click(screen.getByRole("button", { name: "Attach" }));
+      await userEvent.click(
+        await screen.findByRole("menuitem", { name: "Event" }),
+      );
+      expect(await screen.findByText("Coming up")).toBeInTheDocument();
+      expect(screen.getByText("Earlier")).toBeInTheDocument();
+      const names = screen.getAllByRole("option").map((row) => row.textContent);
+      expect(names[0]).toContain("Formal");
+      expect(names[1]).toContain("Rush week");
+    });
+
+    it("offers no Event or Task while the chapter has that part off", async () => {
+      state.attachKinds = ["channel"];
+      render(<AskPage />);
+      await userEvent.click(screen.getByRole("button", { name: "Attach" }));
+      expect(
+        await screen.findByRole("menuitem", { name: "Chat" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("menuitem", { name: "Event" })).toBeNull();
+      expect(screen.queryByRole("menuitem", { name: "Task" })).toBeNull();
+    });
+
+    it("takes a chip off with its X before sending", async () => {
+      render(<AskPage />);
+      await attach("Event", "Formal");
+      await userEvent.click(
+        screen.getByRole("button", { name: "Remove Formal" }),
+      );
+      await userEvent.type(field(), "anything new{Enter}");
+      expect(state.ask.mock.calls[0]?.[1]).toMatchObject({ attached: [] });
+    });
+
+    it("shows what went with a question over its bubble", () => {
+      state.exchanges = [
+        turn({ attached: [{ kind: "event", id: "e1", name: "Formal" }] }),
+      ];
+      render(<AskPage />);
+      expect(screen.getByRole("list", { name: "Attached" })).toHaveTextContent(
+        "Formal",
+      );
+    });
+  });
+
   describe("beside a page (#7997)", () => {
     const fullPage = vi.fn();
     const close = vi.fn();
-    const from = {
-      key: "event:e1",
-      from: { event_id: "e1" },
-      label: "Work Week Day 1",
+    const opened = {
       kind: "event" as const,
+      id: "e1",
+      name: "Work Week Day 1",
     };
     const panel = (
       over: Partial<
@@ -849,7 +974,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
     ) => (
       <AskConversationPane
         onClose={close}
-        panel={{ from, onFullPage: fullPage, back: null, ...over }}
+        panel={{ opened, onFullPage: fullPage, back: null, ...over }}
       />
     );
 
@@ -858,14 +983,14 @@ describe("New and Frapp Intelligence (3E4)", () => {
       expect(screen.getByText("Work Week Day 1")).toBeInTheDocument();
       await userEvent.type(field(), "add the fan to this{Enter}");
       expect(state.ask.mock.calls[0]?.[1]).toMatchObject({
-        from: { event_id: "e1" },
+        attached: [opened],
       });
       await userEvent.click(
         screen.getByRole("button", { name: "Remove Work Week Day 1" }),
       );
       expect(screen.queryByText("Work Week Day 1")).toBeNull();
       await userEvent.type(field(), "and the lights{Enter}");
-      expect(state.ask.mock.calls[1]?.[1]).not.toHaveProperty("from");
+      expect(state.ask.mock.calls[1]?.[1]).toMatchObject({ attached: [] });
     });
 
     it("brings a removed chip back once another record was opened", async () => {
@@ -874,12 +999,11 @@ describe("New and Frapp Intelligence (3E4)", () => {
         screen.getByRole("button", { name: "Remove Work Week Day 1" }),
       );
       const other = {
-        key: "event:e2",
-        from: { event_id: "e2" },
-        label: "Work Week Day 2",
         kind: "event" as const,
+        id: "e2",
+        name: "Work Week Day 2",
       };
-      rerender(panel({ from: other }));
+      rerender(panel({ opened: other }));
       expect(screen.getByText("Work Week Day 2")).toBeInTheDocument();
       rerender(panel());
       expect(screen.getByText("Work Week Day 1")).toBeInTheDocument();

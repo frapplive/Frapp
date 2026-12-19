@@ -24,8 +24,10 @@ type HeaderProps = {
    */
   title?: string;
   /**
-   * What the page is, when it draws no title, so its buttons still have a
-   * name: "this event" reads "More for this event".
+   * What the page is, which names its buttons in the title's place: a page
+   * that draws no title ("this event" reads "More for this event"), or one
+   * whose title would misname them (a photo viewer's is whose photo it is,
+   * #8280).
    */
   thing?: string;
   /**
@@ -71,6 +73,13 @@ type HeaderProps = {
   field?: ReactNode;
   /** The page's views: one `ViewSwitch`, on its own line under the title. */
   views?: ReactNode;
+  /**
+   * A search over the screen's own list, on its own line under the title,
+   * as iOS Settings and Outlook's settings keep their name over the field
+   * (Settings and Chapter settings, 2026-12-19). A screen that is only a
+   * search puts its field in the title's place instead (`field`).
+   */
+  searchBar?: ReactNode;
   /**
    * The trailing controls, always in this order, the same as web's page
    * header: search, filter, the one action, then More.
@@ -135,6 +144,7 @@ export function Header({
   titleLineLabel,
   field,
   views,
+  searchBar,
   search,
   filter,
   status,
@@ -152,7 +162,7 @@ export function Header({
   // title is the swipe's, never a tap (`lib/swipe-claim.ts`).
   const titlePress = useGuardedBySwipe(onTitle) ?? undefined;
   const titleLinePress = useGuardedBySwipe(onTitleLine) ?? undefined;
-  const name = title ?? thing;
+  const name = thing ?? title;
   const leadLabel =
     lead === "close"
       ? name
@@ -299,6 +309,7 @@ export function Header({
     <View>
       {row}
       {views ? <View style={styles.views}>{views}</View> : null}
+      {searchBar ? <View style={styles.views}>{searchBar}</View> : null}
     </View>
   );
 }
@@ -415,7 +426,7 @@ function FloatingHeader({
                   </Pressable>
                 ) : null}
               </View>
-              {titleLine ? (
+              {titleLine && onTitleLine ? (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={titleLineLabel ?? titleLine}
@@ -427,6 +438,11 @@ function FloatingHeader({
                     {titleLine}
                   </Text>
                 </Pressable>
+              ) : titleLine ? (
+                // A line that opens nothing is only words (a photo's when).
+                <Text numberOfLines={1} style={styles.titleLineText}>
+                  {titleLine}
+                </Text>
               ) : null}
             </View>
           </Pressable>

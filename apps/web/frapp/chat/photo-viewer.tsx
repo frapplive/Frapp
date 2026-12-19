@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { formatDayTime, formatTimestampFull } from "@repo/formatting";
+import { isPlayableVideo } from "@repo/chat-core/attachments";
 import type { MessageAttachment } from "@repo/hooks";
 import {
   MESSAGE_MENU_WORDS,
@@ -22,9 +23,10 @@ export const PHOTO_TILE_ATTRIBUTE = "data-photo-tile";
 export type PhotoSender = ReturnType<RowKit["authorOf"]>;
 
 /**
- * A message's photos opened large (R15Messages, "A photo opened large"), in
- * the shared `MediaViewer`: who sent it and when, Download, a "..." with
- * Reply and Go to message (#8280), and the others as thumbnails underneath.
+ * A message's photos and videos opened large (R15Messages, "A photo opened
+ * large"), in the shared `MediaViewer`: who sent it and when, Download, a
+ * "..." with Reply and Go to message (#8280), and the others as thumbnails
+ * underneath. A video plays there (#8280).
  *
  * Download is a link to the photo's signed URL, which the server sends with
  * `Content-Disposition: attachment`, so following it saves the photo. Its
@@ -43,6 +45,7 @@ export function PhotoViewer({
   sentAt,
   onReply,
   onGoTo,
+  refresh,
 }: {
   photos: readonly MessageAttachment[];
   /** The photo shown, or null while the viewer is closed. */
@@ -56,6 +59,8 @@ export function PhotoViewer({
   onReply?: () => void;
   /** Goes to the message in its conversation. */
   onGoTo?: () => void;
+  /** Re-reads the message's links: a video's fresh one when it fails. */
+  refresh?: (id: string) => Promise<string | null>;
 }) {
   const index = openId ? photos.findIndex((photo) => photo.id === openId) : -1;
   const photo = index === -1 ? undefined : photos[index];
@@ -88,7 +93,9 @@ export function PhotoViewer({
         src: each.download_url,
         alt: each.filename,
         thumb: each.preview_url || undefined,
+        video: isPlayableVideo(each.content_type),
       }))}
+      refresh={refresh}
       index={index === -1 ? null : index}
       onIndex={(place) => onShow(photos[place]!.id)}
       onClose={onClose}

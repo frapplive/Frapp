@@ -228,19 +228,8 @@ function SwitchGroup({
   );
 }
 
-/** A section's footnote, under its group. */
-export function Footnote({ children }: { children: ReactNode }) {
-  return <Text style={styles.footnote}>{children}</Text>;
-}
-
 const styles = StyleSheet.create({
   groups: { gap: space[4] },
   trailing: { flexDirection: "row", alignItems: "center", gap: space[2] },
   value: { ...text("label"), color: color.textMuted },
-  footnote: {
-    ...text("meta"),
-    color: color.textMuted,
-    paddingHorizontal: space[1],
-    marginTop: space[1],
-  },
 });

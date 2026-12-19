@@ -10,13 +10,13 @@ import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space, text } from "../theme";
 import { Header } from "../ui/header";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
-import { FeaturePageScreen, Footnote } from "./feature-page-screen";
+import { FeaturePageScreen } from "./feature-page-screen";
 
 /**
  * Settings › Chapter › Meetings on the phone (3F8, #7450; R12Phones): the
@@ -112,7 +112,7 @@ export function MeetingSectionsScreen() {
             />
           ))}
         </Group>
-        <Footnote>{WORDS.footnote}</Footnote>
+        <GroupNote>{WORDS.footnote}</GroupNote>
       </View>
     );
   }

@@ -45,7 +45,15 @@ import {
 import { useConnection } from "@/lib/connection/use-connection";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { channelPath } from "../shell/places";
-import { color, radius, scrollbar, size, space, text } from "../theme";
+import {
+  color,
+  entryText,
+  radius,
+  scrollbar,
+  size,
+  space,
+  text,
+} from "../theme";
 import { Chip } from "../ui/chip";
 import { Face } from "../ui/face";
 import { Header, TitleMark } from "../ui/header";
@@ -508,7 +516,7 @@ const styles = StyleSheet.create({
     minWidth: "30%",
     height: size.chip,
     padding: 0,
-    ...text("body"),
+    ...entryText("body"),
     color: color.text,
   },
   list: { gap: space[2], paddingBottom: space[3] },

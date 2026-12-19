@@ -76,6 +76,43 @@ export function Group({
   );
 }
 
+/**
+ * A short line under a group (or over a screen that can't change), on the
+ * group's own edge, as iOS Settings sets a section's footer: what a
+ * setting does, why it can't be changed, what failed. Until 2026-12-19
+ * each Settings page drew its own at 4 pt from the screen's edge, ten pt
+ * left of the group above it (Paul's recording).
+ */
+export function GroupNote({
+  children,
+  tone = "muted",
+  role = "meta",
+  alert = false,
+}: {
+  children: ReactNode;
+  /** `bad` for what failed, in red. */
+  tone?: "muted" | "bad";
+  /** `label` for a line that must be read before the group (a plan's banner). */
+  role?: "meta" | "label";
+  /** Said at once by a screen reader as it appears. */
+  alert?: boolean;
+}) {
+  const inset = useOwnInset(size.screenInset);
+  return (
+    <Text
+      accessibilityRole={alert ? "alert" : undefined}
+      style={[
+        styles.note,
+        role === "label" && styles.noteLabel,
+        tone === "bad" && styles.noteBad,
+        { paddingHorizontal: inset },
+      ]}
+    >
+      {children}
+    </Text>
+  );
+}
+
 export type RowSize = "large" | "base" | "compact";
 export type RowEmphasis = "normal" | "unread" | "read";
 
@@ -520,6 +557,9 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.line },
+  note: { ...text("meta"), color: color.textMuted, marginTop: space[1] },
+  noteLabel: text("label"),
+  noteBad: { color: color.bad },
   row: {
     flexDirection: "row",
     alignItems: "stretch",

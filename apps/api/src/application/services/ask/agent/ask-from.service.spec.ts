@@ -43,8 +43,9 @@ const task = (over: Record<string, unknown> = {}) => ({
 function build(
   over: {
     channels?: Array<{ id: string; name: string; description: null }>;
-    event?: () => Promise<unknown>;
+    event?: (id: string) => Promise<unknown>;
     task?: () => Promise<unknown>;
+    follows?: readonly string[];
   } = {},
 ) {
   const scope = {
@@ -54,7 +55,22 @@ function build(
     ),
   };
   const events = { findById: jest.fn(over.event ?? (async () => event())) };
-  const tasks = { findById: jest.fn(over.task ?? (async () => task())) };
+  const tasks = {
+    findById: jest.fn(over.task ?? (async () => task())),
+    // The task page's rule (#5473), with the follow entries `over` gives.
+    mayRead: jest.fn(
+      async (
+        found: { assignee_id: string | null; followed_by?: string | null },
+        _chapter: string,
+        userId: string,
+        isAdmin: boolean,
+      ) =>
+        found.assignee_id === userId ||
+        isAdmin ||
+        (!!found.followed_by &&
+          (over.follows ?? []).includes(found.followed_by)),
+    ),
+  };
   const service = new AskFromService(
     scope as never,
     events as never,
@@ -191,6 +207,15 @@ describe('AskFromService (where the member asked from, #4899)', () => {
       }),
     );
     expect(part.source.text).toContain('It is assigned to someone else.');
+
+    // A follower reads it too, as on the task page (#5473).
+    const follower = build({
+      task: async () => task({ assignee_id: 'user-2', followed_by: 'role:r1' }),
+      follows: ['role:r1'],
+    });
+    await expect(
+      follower.service.read({ task_id: TASK }, context()),
+    ).resolves.toHaveLength(1);
   });
 
   it('reads nothing for a member who cannot open the chapter, or a module that is off', async () => {
@@ -220,5 +245,71 @@ describe('AskFromService (where the member asked from, #4899)', () => {
       'from:channel',
       'from:event',
     ]);
+  });
+
+  // Paul, 2026-12-19: the field's + attaches chats, events and tasks.
+  describe('records attached to the question', () => {
+    const EVENT_2 = '44444444-4444-4444-8444-444444444444';
+
+    it('reads each attached record as the asker, numbering a second of a kind', async () => {
+      const { service } = build({
+        event: async (id) =>
+          event({ id, name: id === EVENT ? 'Winter formal' : 'Rush dinner' }),
+      });
+      const parts = await service.read(null, context(), [
+        { kind: 'event', id: EVENT },
+        { kind: 'event', id: EVENT_2 },
+        { kind: 'channel', id: CHANNEL },
+      ]);
+      expect(parts.map((part) => part.source.id)).toEqual([
+        'from:event',
+        'from:event:2',
+        'from:channel',
+      ]);
+      expect(parts.map((part) => part.attached)).toEqual([
+        { kind: 'event', id: EVENT, name: 'Winter formal' },
+        { kind: 'event', id: EVENT_2, name: 'Rush dinner' },
+        { kind: 'channel', id: CHANNEL, name: 'general' },
+      ]);
+      expect(parts[0].source.text).toContain('attached this event');
+      expect(parts[0].source.text).not.toContain('"This event" means it');
+      expect(parts[2].source.text).toBe(
+        'The member attached the channel #general to their question.',
+      );
+      expect(parts.map((part) => part.label)).toEqual([
+        'An event you attached',
+        'An event you attached',
+        'A channel you attached',
+      ]);
+    });
+
+    it('reads a record once, sent both as open and attached', async () => {
+      const { service, events } = build();
+      const parts = await service.read({ event_id: EVENT }, context(), [
+        { kind: 'event', id: EVENT },
+      ]);
+      expect(parts).toHaveLength(1);
+      expect(parts[0].attached).toBeUndefined();
+      expect(events.findById).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops an attached task the asker may not open, with no chip', async () => {
+      const { service } = build({
+        task: async () => task({ assignee_id: 'someone-else' }),
+      });
+      await expect(
+        service.read(null, context(), [{ kind: 'task', id: TASK }]),
+      ).resolves.toEqual([]);
+    });
+
+    it('reads no attached record for a member who cannot open the chapter', async () => {
+      const { service, scope } = build();
+      await expect(
+        service.read(null, context({ permissions: new Set() }), [
+          { kind: 'channel', id: CHANNEL },
+        ]),
+      ).resolves.toEqual([]);
+      expect(scope.openChannels).not.toHaveBeenCalled();
+    });
   });
 });

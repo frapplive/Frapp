@@ -122,8 +122,8 @@ type SheetProps = {
    * The form's commit, at the sheet's foot: one main pill in the middle
    * with its options beside it, as the action bar draws a screen's
    * (principle 12; Paul, 2026-12-17). It stays outside the scroll and above
-   * the keyboard. There is no Cancel beside it: the ways out of the sheet
-   * are its Cancel.
+   * the keyboard. The ways out of the sheet give the form up; Paul retired
+   * the rule that a form has no Cancel on 2026-12-19, so one may be added.
    */
   commit?: SheetCommit;
   /** Quiet buttons beside the commit, at its leading side. */
@@ -151,8 +151,7 @@ type SheetProps = {
  * It closes by a tap outside, a drag down on its head, Android's back
  * button, a screen reader's escape gesture, or the glass X at the head of
  * any sheet that isn't a form. A form passes `changed`, so a close that
- * would lose what was typed asks first, and carries no Cancel (Paul,
- * 2026-12-17).
+ * would lose what was typed asks first (Paul, 2026-12-17).
  *
  * It looks lifted off the dim (`lift.onDim`, the `sheet` shadow and its
  * light along the top edge), and rises with a small settle past its rest

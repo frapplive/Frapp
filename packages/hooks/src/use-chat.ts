@@ -1347,7 +1347,8 @@ export interface MessageAttachment {
   download_url: string;
   /**
    * Signed URL of the photo's smaller copy, for the timeline; open
-   * `download_url` full screen. Null or absent: draw `download_url`.
+   * `download_url` full screen. Null or absent: draw `download_url` for a
+   * photo; a video's is its first frame, and with none its tile draws none.
    */
   preview_url?: string | null;
   /** A video's length in whole seconds, as its sender declared it (#3478). */

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import {
   BLOCKED_MEMBERS_EMPTY_TITLE,
   BLOCKED_MEMBERS_ERROR_TITLE,
@@ -30,17 +30,18 @@ import { AskFirst } from "../chat/moderation-sheets";
 import { useUnblockAsk } from "@repo/hooks/ask-first";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, space, text } from "../theme";
+import { color, space } from "../theme";
 import { Button } from "../ui/button";
 import { Header } from "../ui/header";
 import { MenuSheet } from "../ui/menu";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
+import { Face } from "../ui/face";
 
 /**
  * Settings › Chat on the phone (3F2, #7444; R12Phones): the same rows in
@@ -83,9 +84,7 @@ export function ChatScreen() {
               onOpen={() => setDensitySheet(true)}
             />
           </Group>
-          <Text style={styles.footnote}>
-            {CHAT_PAGE_WORDS.densityLine.phone}
-          </Text>
+          <GroupNote>{CHAT_PAGE_WORDS.densityLine.phone}</GroupNote>
         </View>
         <Group>
           <SwitchRow
@@ -185,7 +184,7 @@ function SwitchRow({
  */
 export function BlockedMembersScreen() {
   const blocked = useBlockedUserIds();
-  const { nameFor } = useMemberDisplayNames();
+  const { nameFor, avatarFor, avatarTintFor } = useMemberDisplayNames();
   const [asking, setAsking] = useState<{ userId: string; name: string } | null>(
     null,
   );
@@ -225,6 +224,16 @@ export function BlockedMembersScreen() {
               <Row
                 key={row.id}
                 size="compact"
+                // Each one's face, as a member's row reads everywhere else
+                // (Paul's recording, 2026-12-19: names alone).
+                lead={
+                  <Face
+                    size="small"
+                    name={row.name}
+                    src={avatarFor(row.id)}
+                    tint={avatarTintFor(row.id)}
+                  />
+                }
                 title={row.name}
                 trailing={
                   <Button
@@ -240,11 +249,11 @@ export function BlockedMembersScreen() {
             ))}
           </Group>
         )}
-        <Text style={styles.footnote}>
+        <GroupNote>
           {blocked.status === "unavailable" && rows.length > 0
             ? BLOCKED_MEMBERS_STALE
             : BLOCKED_MEMBERS_SCOPE}
-        </Text>
+        </GroupNote>
       </View>
       {/* The same ask a member's page makes (`UnblockDialog`, #7529). */}
       <AskFirst
@@ -258,10 +267,4 @@ export function BlockedMembersScreen() {
 
 const styles = StyleSheet.create({
   groups: { gap: space[4] },
-  footnote: {
-    ...text("meta"),
-    color: color.textMuted,
-    paddingHorizontal: space[1],
-    marginTop: space[1],
-  },
 });

@@ -81,6 +81,7 @@ export function DevicesScreen() {
   const list = devices.data;
   return (
     <Screen
+      refreshable
       header={
         <Header
           lead="back"

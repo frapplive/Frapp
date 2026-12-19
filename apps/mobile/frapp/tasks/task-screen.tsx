@@ -165,6 +165,7 @@ export function TaskScreen({ taskId }: { taskId: string }) {
 
   return (
     <Screen
+      refreshable
       header={
         <Header
           lead="back"

@@ -8,14 +8,13 @@ import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
-import { Footnote } from "./feature-page-screen";
 
 /**
  * One screen for a settings list of a chapter's kinds of thing on the phone
@@ -131,7 +130,7 @@ export function TypesListScreen<T extends ListedType>({
   } else {
     body = (
       <View style={styles.stack}>
-        {line ? <Footnote>{line}</Footnote> : null}
+        {line ? <GroupNote>{line}</GroupNote> : null}
         {canManage ? (
           <Button
             variant="quiet"

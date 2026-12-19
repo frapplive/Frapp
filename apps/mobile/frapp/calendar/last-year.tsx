@@ -135,7 +135,7 @@ export function LastYearEventScreen({
   }, [failure]);
   if (form.status !== "ready") {
     return (
-      <Screen header={<Header lead="back" onLead={onLeave} />}>
+      <Screen refreshable header={<Header lead="back" onLead={onLeave} />}>
         <Skeleton label={LAST_YEAR_COPY.loading}>
           <SkeletonLine />
           <SkeletonRow />

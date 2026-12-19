@@ -999,7 +999,7 @@ describe("the Ask hooks", () => {
   });
 
   describe("asked beside a page (#7997)", () => {
-    it("sends what the page has open on Ask's own door, and keeps it for Try again", async () => {
+    it("sends what the field attached on Ask's own door, and keeps it for Try again", async () => {
       const POST = vi
         .fn()
         .mockImplementation(() =>
@@ -1008,17 +1008,19 @@ describe("the Ask hooks", () => {
       const { result } = renderHook(() => useAsk(), {
         wrapper: wrapper({ POST }),
       });
-      await act(() =>
-        result.current.ask("Add the fan to this", {
-          from: { event_id: "e1" },
-        }),
-      );
+      const attached = [{ kind: "event" as const, id: "e1", name: "Formal" }];
+      await act(() => result.current.ask("Add the fan to this", { attached }));
       await act(() => result.current.retry(result.current.exchanges[0]!.id));
       for (const [, init] of POST.mock.calls) {
-        expect(init.body).toMatchObject({ from: { event_id: "e1" } });
+        // The ids go; the names are the chips' own.
+        expect(init.body).toMatchObject({
+          attached: [{ kind: "event", id: "e1" }],
+        });
+        expect(init.body.attached[0]).not.toHaveProperty("name");
+        expect(init.body).not.toHaveProperty("from");
         expect(init.body).not.toHaveProperty("door");
       }
-      expect(result.current.exchanges[0]!.from).toEqual({ event_id: "e1" });
+      expect(result.current.exchanges[0]!.attached).toEqual(attached);
     });
   });
 

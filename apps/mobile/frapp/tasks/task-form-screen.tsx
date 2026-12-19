@@ -108,7 +108,7 @@ import { WhenRow } from "../calendar/when-row";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { calendarFormKey } from "@repo/chat-core/event-form";
-import { color, size, space, text } from "../theme";
+import { color, entryText, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { Header } from "../ui/header";
 import { useAccent } from "../ui/provider";
@@ -1101,7 +1101,7 @@ const styles = StyleSheet.create({
     color: color.text,
   },
   step: {
-    ...text("label"),
+    ...entryText("label"),
     color: color.text,
     padding: 0,
     flex: 1,

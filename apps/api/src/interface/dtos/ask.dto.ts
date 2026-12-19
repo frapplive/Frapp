@@ -16,6 +16,8 @@ import {
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ASK_ATTACHED_KINDS,
+  ASK_ATTACHED_MAX,
   ASK_DICTATION_MAX_LENGTH,
   ASK_DOORS,
   ASK_EFFORTS,
@@ -23,6 +25,7 @@ import {
   ASK_HISTORY_MAX_TURNS,
   ASK_PROPOSALS_MAX,
   ASK_QUESTION_MAX_LENGTH,
+  type AskAttachedKind,
   type AskDoor,
   type AskEffort,
 } from '@repo/validation';
@@ -94,6 +97,19 @@ export class AskFromDto {
   @IsOptional()
   @IsUUID()
   task_id?: string;
+}
+
+export class AskAttachedDto {
+  @ApiProperty({
+    enum: ASK_ATTACHED_KINDS,
+    description: 'What kind of record: a channel, an event or a task.',
+  })
+  @IsIn(ASK_ATTACHED_KINDS)
+  kind!: AskAttachedKind;
+
+  @ApiProperty({ format: 'uuid', description: 'The record’s id.' })
+  @IsUUID()
+  id!: string;
 }
 
 export class AskRequestDto {
@@ -201,6 +217,19 @@ export class AskRequestDto {
   @ValidateNested()
   @Type(() => AskFromDto)
   from?: AskFromDto | null;
+
+  @ApiPropertyOptional({
+    type: [AskAttachedDto],
+    maxItems: ASK_ATTACHED_MAX,
+    description:
+      'Records attached to the question with the field’s +, the record a screen opened Ask with first. Each is looked up as the caller, as `from` is, and one they cannot open is dropped. A saved turn keeps them, named as the server read them (`attached` on a History turn). A build that sends these sends no `from`.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(ASK_ATTACHED_MAX)
+  @ValidateNested({ each: true })
+  @Type(() => AskAttachedDto)
+  attached?: AskAttachedDto[];
 
   @ApiPropertyOptional({
     enum: ASK_EFFORTS,

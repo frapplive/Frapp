@@ -235,6 +235,7 @@ export function ProfileScreen({
   if (!profile) {
     return (
       <Screen
+        refreshable
         header={
           <Header
             title={WORDS.title}
@@ -372,6 +373,7 @@ export function ProfileScreen({
 
   return (
     <Screen
+      refreshable
       headerFloats
       bleed={typeof photoSrc === "string"}
       header={

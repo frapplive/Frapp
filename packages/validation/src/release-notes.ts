@@ -123,6 +123,22 @@ export function releaseNoteLineCount(note: ReleaseNote): number {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-12-19",
+    title: "New in this update",
+    changes: [
+      "Attach a chat, an event or a task to a question for Frapp Intelligence with the plus in its field.",
+    ],
+    web: [
+      "Chat videos play again: press one to open it full screen, where it plays with its controls.",
+    ],
+    phone: [
+      "Chat photos: drag one down to close it, pinch or double-tap to zoom, and share or reply from under it.",
+      "On the phone, pull down on any tab or list to load it again.",
+      "On iPhone, what you type sits in the middle of every text box, not a little low.",
+      "Ask Frapp Intelligence out loud: tap the mic beside Send, and Frapp tidies what you said.",
+    ],
+  },
+  {
     date: "2026-12-18",
     title: "New in this update",
     changes: [
@@ -135,9 +151,11 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     web: [
       "Backwork's Clean up list now shows named courses, so you can rename a course or delete its name.",
       "The desktop app keeps its notification count and alerts current while it's closed to the tray or Dock.",
+      "Chat photos open full screen: click off one to close it, click it to zoom, and reply from its ⋯ menu.",
     ],
     phone: [
       "Sheets and menus now lift off the screen, and every sheet closes with a round X.",
+      "Send later's times now open right beside Send, adding a note-taker opens under its link, and long role lists can be searched.",
     ],
   },
   {

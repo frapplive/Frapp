@@ -24,11 +24,11 @@ import { PRIVACY_LINK } from "@/lib/more/legal";
 import { useMeetGate } from "../ask/meet-sheet";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, font, space, text } from "../theme";
+import { color, font, space } from "../theme";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Header } from "../ui/header";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -164,7 +164,7 @@ function IntelligenceRows({
             />
           ) : null}
         </Group>
-        <Text style={styles.footnote}>
+        <GroupNote>
           {FRAPP_AI_COPY.settingsFootnote}{" "}
           <Text
             accessibilityRole="link"
@@ -178,7 +178,7 @@ function IntelligenceRows({
             {FRAPP_AI_COPY.privacyLink}
           </Text>
           .
-        </Text>
+        </GroupNote>
       </View>
       {officer && chapterAi.data ? (
         <View>
@@ -229,12 +229,6 @@ function IntelligenceRows({
 
 const styles = StyleSheet.create({
   groups: { gap: space[4] },
-  footnote: {
-    ...text("meta"),
-    color: color.textMuted,
-    paddingHorizontal: space[1],
-    marginTop: space[1],
-  },
   link: {
     fontFamily: font.semibold,
     color: color.text,

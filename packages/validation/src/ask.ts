@@ -99,6 +99,76 @@ export const AskFromSchema = z.object({
 });
 export type AskFrom = z.infer<typeof AskFromSchema>;
 
+/**
+ * What a member can attach to a question with the field's + (Paul,
+ * 2026-12-19: "attach chats or events as they want"), and the record a
+ * screen opened Ask with, which rides as the first attachment.
+ */
+export const ASK_ATTACHED_KINDS = ["channel", "event", "task"] as const;
+export type AskAttachedKind = (typeof ASK_ATTACHED_KINDS)[number];
+/** The most records one question carries. */
+export const ASK_ATTACHED_MAX = 5;
+
+/**
+ * One record attached to a question. The server looks each up as the asker,
+ * as it does `from`, and drops one they cannot open.
+ */
+export const AskAttachedSchema = z.object({
+  kind: z.enum(ASK_ATTACHED_KINDS),
+  id: z.string().uuid(),
+});
+export type AskAttached = z.infer<typeof AskAttachedSchema>;
+
+/** An attached record as a question's chip names it: its name as the server read it. */
+export const AskAttachedShownSchema = AskAttachedSchema.extend({
+  name: z.string(),
+});
+export type AskAttachedShown = z.infer<typeof AskAttachedShownSchema>;
+
+/**
+ * The words of the field's + and its pickers, web's and the phone's (Paul's
+ * pick on the Voice in Ask canvas, 2026-12-19).
+ */
+export const ASK_ATTACH_COPY = {
+  /** The + itself, for a screen reader and its hover label. */
+  attach: "Attach",
+  /** The chips a field or a question holds, for a screen reader. */
+  attached: "Attached",
+  /** The menu's rows. A channel reads as a chat, as the canvas has it. */
+  kind: { channel: "Chat", event: "Event", task: "Task" },
+  /** Each picker's title. */
+  title: {
+    channel: "Attach a chat",
+    event: "Attach an event",
+    task: "Attach a task",
+  },
+  /** Each picker's search field. */
+  search: {
+    channel: "Search chats",
+    event: "Search events",
+    task: "Search tasks",
+  },
+  /** The event picker's two groups. */
+  coming: "Coming up",
+  earlier: "Earlier",
+  /** A kind with nothing in it yet. */
+  empty: {
+    channel: "No chats yet.",
+    event: "No events yet.",
+    task: "No tasks yet.",
+  },
+  /** Why the + is greyed: the field holds as many as one question carries. */
+  full: `That's all one question can carry.`,
+  /** A chip's X, the opened record's chip too. */
+  remove: (name: string) => `Remove ${name}`,
+} as const satisfies {
+  kind: Record<AskAttachedKind, string>;
+  title: Record<AskAttachedKind, string>;
+  search: Record<AskAttachedKind, string>;
+  empty: Record<AskAttachedKind, string>;
+  [key: string]: unknown;
+};
+
 /** `POST /v1/ai/ask`. */
 export const AskRequestSchema = z.object({
   question: z.string().trim().min(1).max(ASK_QUESTION_MAX_LENGTH),
@@ -153,10 +223,17 @@ export const AskRequestSchema = z.object({
   /**
    * What the member had open ({@link AskFromSchema}), so "this channel" and
    * "this event" mean something. Unlike `door` it is read, by a server that
-   * answers through the tool loop (#4899, `AskFromService`). No build sends
-   * it yet (#4904 adds it), and Ask's own screen never will.
+   * answers through the tool loop (#4899, `AskFromService`). A channel's
+   * `@Frapp` sends it; Ask's page and panel sent it for the record beside
+   * them until `attached` (2026-12-19), so builds from before then still do.
    */
   from: AskFromSchema.nullish(),
+  /**
+   * Records attached to the question ({@link AskAttachedSchema}): the field's
+   * chips, the record a screen opened Ask with first. Read like `from`, and
+   * kept with the turn in History. A build that sends these sends no `from`.
+   */
+  attached: z.array(AskAttachedSchema).max(ASK_ATTACHED_MAX).optional(),
   /** {@link ASK_EFFORTS}. Left out means `default`. */
   effort: z.enum(ASK_EFFORTS).optional(),
 });
@@ -834,8 +911,6 @@ export const ASK_COPY = {
   new_conversation: "New conversation",
   /** The panel beside a page (#7997): the same thread as its own page. */
   full_page: "Full page",
-  /** The X on the chip naming what the page beside has open. */
-  remove_from: (name: string) => `Remove ${name}`,
   /** An event's, task's or channel's ⋯ on the phone: Ask with it attached. */
   ask_here: "Ask Frapp Intelligence",
   consent_action: "Turn on Frapp Intelligence",

@@ -101,6 +101,7 @@ export function ChatTab() {
   );
   return swipe.area(
     <Screen
+      refreshable
       scrollRef={scrollRef}
       onScroll={unread.onScroll}
       overlay={pills}

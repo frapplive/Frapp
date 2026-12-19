@@ -18853,6 +18853,18 @@ export interface components {
              */
             task_id?: string;
         };
+        AskAttachedDto: {
+            /**
+             * @description What kind of record: a channel, an event or a task.
+             * @enum {string}
+             */
+            kind: "channel" | "event" | "task";
+            /**
+             * Format: uuid
+             * @description The record’s id.
+             */
+            id: string;
+        };
         AskRequestDto: {
             /**
              * @description The question, in the member’s own words.
@@ -18885,6 +18897,8 @@ export interface components {
             conversation_id?: string;
             /** @description What the member had open when they asked, so "this channel" or "this event" means something. Each id is looked up as the caller, and one they cannot open is dropped. Read by the tool loop: a channel’s `@Frapp` sends its channel, the web’s Frapp Intelligence beside a page sends the event, task or channel that page has open, and the phone’s sends the event, task or channel whose ⋯ opened it. */
             from?: components["schemas"]["AskFromDto"] | null;
+            /** @description Records attached to the question with the field’s +, the record a screen opened Ask with first. Each is looked up as the caller, as `from` is, and one they cannot open is dropped. A saved turn keeps them, named as the server read them (`attached` on a History turn). A build that sends these sends no `from`. */
+            attached?: components["schemas"]["AskAttachedDto"][];
             /**
              * @description How hard to work on the question: `default`, or `more` when the member asked Frapp to think harder. Accepted from any client; not read yet.
              * @enum {string}
@@ -18937,6 +18951,14 @@ export interface components {
             /** @description The suggestion the card was, when one was made (`proposed`). Read it back by listing the caller’s waiting requests; one that is gone is no longer waiting. */
             suggestion_id: string | null;
         };
+        AskAttachedShownDto: {
+            /** @enum {string} */
+            kind: "channel" | "event" | "task";
+            /** Format: uuid */
+            id: string;
+            /** @description Its name when it was asked about. */
+            name: string;
+        };
         AskConversationTurnDto: {
             position: number;
             /** @description What the member asked, as they asked it. */
@@ -18949,6 +18971,8 @@ export interface components {
             card: components["schemas"]["AskConversationCardDto"] | null;
             /** @description The answer was taken out: it used channel messages whose author no longer shares them with AI, or, when the chat was opened, something the caller can no longer open (a channel, a message, a document, minutes, backwork, a live read their role no longer allows, or a member they have blocked). Its text is empty and it has no sources; the question and any card ids stay. A client shows `ASK_HISTORY_COPY.removedAnswer` in its place. When a check could not be read (a database error), the answer comes back the same way in that response only, and a later open may show it again. */
             removed: boolean;
+            /** @description The records attached to the question, named as they were when it was asked. Absent on turns from before attaching and on a turn whose answer was taken out. */
+            attached?: components["schemas"]["AskAttachedShownDto"][];
             /** Format: date-time */
             created_at: string;
         };

@@ -129,7 +129,7 @@ import { DIRECTORY_WORDS as WORDS, FrappClientProvider } from "@repo/hooks";
 import { directoryRowFacts } from "@repo/hooks/directory-views";
 import { DirectoryScreen } from "@/frapp/directory/directory-screen";
 import { FrappUi } from "@/frapp/ui/provider";
-import { screenText } from "@/test/screen-text";
+import { screenText, treeJson } from "@/test/screen-text";
 
 const row = directoryRowFixture;
 
@@ -720,14 +720,14 @@ describe("the Directory's header, by web's rule (#7898 row 13)", () => {
       can: { invite: true, giveRole: false, seesPhoneReach: false },
     });
     await draw(<DirectoryScreen inviteOnArrival />);
-    expect(JSON.stringify(tree!.toJSON())).toContain("invite stand-in");
+    expect(treeJson(tree!)).toContain("invite stand-in");
     // The one-shot mark is taken off, so coming back doesn't open it again.
     expect(router.setParams).toHaveBeenCalledWith({ new: undefined });
   });
 
   it("opens no Invite for someone who can't invite, whatever the address asks", async () => {
     await draw(<DirectoryScreen inviteOnArrival />);
-    expect(JSON.stringify(tree!.toJSON())).not.toContain("invite stand-in");
+    expect(treeJson(tree!)).not.toContain("invite stand-in");
   });
 
   it("draws a lone Invite off Actives as its own button", async () => {

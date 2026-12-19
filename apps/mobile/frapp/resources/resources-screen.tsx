@@ -253,6 +253,7 @@ export function ResourcesScreen({
   }
   return (
     <Screen
+      refreshable
       header={
         <Header
           lead="back"

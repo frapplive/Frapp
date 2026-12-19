@@ -211,6 +211,7 @@ export function DirectoryScreen({
 
   return (
     <Screen
+      refreshable
       header={
         // In the give-a-role mode the way back leaves the mode, and in Edit
         // order it closes the mode, as Done does.

@@ -171,11 +171,6 @@ export function ColorDot({ hex }: { hex: string | null | undefined }) {
   );
 }
 
-/** One muted line under a group, or above a screen that can't change. */
-export function Footnote({ children }: { children: ReactNode }) {
-  return <Text style={styles.footnote}>{children}</Text>;
-}
-
 /** A loading screen, in the loaded shape. */
 export function ScreenSkeleton({ rows = 5 }: { rows?: number }) {
   return (
@@ -396,10 +391,4 @@ const styles = StyleSheet.create({
   value: { ...text("label"), color: color.textMuted, flexShrink: 1 },
   dot: { width: size.dot, height: size.dot, borderRadius: size.dot },
   dotNone: { borderWidth: StyleSheet.hairlineWidth, borderColor: color.line },
-  footnote: {
-    ...text("meta"),
-    color: color.textMuted,
-    paddingHorizontal: space[1],
-    marginTop: space[1],
-  },
 });

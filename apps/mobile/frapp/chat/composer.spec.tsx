@@ -2061,6 +2061,18 @@ describe("the phone composer's mic, camera and two rows", () => {
       composerAnatomy.maxLines * 22 + 2 * composerAnatomy.fieldPad,
     );
   });
+
+  it("sets typed words level with the placeholder's (an iPhone sets a field's low)", async () => {
+    await draw();
+    const style = Object.assign(
+      {},
+      ...[byId("composer-field")[0]!.props.style].flat(3),
+    );
+    // 16 on 22: the face's own line is 19.2, so the words sat 1.4 low.
+    expect(style.paddingTop).toBeCloseTo(composerAnatomy.fieldPad - 1.4);
+    expect(style.paddingBottom).toBeCloseTo(composerAnatomy.fieldPad + 1.4);
+    expect(style.lineHeight).toBe(22);
+  });
 });
 
 /**

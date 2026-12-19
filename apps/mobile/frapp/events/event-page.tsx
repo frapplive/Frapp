@@ -292,6 +292,7 @@ export function EventScreen({
 
   return (
     <Screen
+      refreshable
       scrollRef={scrollRef}
       bar={
         // The recorder holds the bar from the press on Record until the

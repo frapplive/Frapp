@@ -4,7 +4,7 @@ import type { DictationNotice } from "./use-dictation";
  * Dictation's words on the phone (#5276 Ask, #5772 today's chat, #7628 the
  * new tree's composer), once: today's controls
  * (`components/dictation/dictation-controls.tsx`) and the new tree's
- * (`frapp/chat/composer-dictation.tsx`) both say these. Phone only: web has
+ * (`frapp/ui/dictation.tsx`) both say these. Phone only: web has
  * no mic.
  */
 export const DICTATION_COPY = {

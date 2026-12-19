@@ -66,6 +66,8 @@ vi.mock("@repo/hooks", async () => {
     useMemberDisplayNames: () => ({
       nameFor: (id: string) =>
         ({ u1: "Devin Okafor", u2: "Sam Whitlock" })[id] ?? null,
+      avatarFor: () => null,
+      avatarTintFor: () => null,
     }),
     useUnblockMember: () => ({
       mutateAsync: state.unblock,
@@ -166,8 +168,12 @@ describe("Chat", () => {
       screen.getByRole("button", { name: "Blocked members" }),
     );
     const names = screen.getAllByRole("listitem").map((row) => row.textContent);
-    expect(names[0]).toMatch(/^Devin Okafor/);
-    expect(names[1]).toMatch(/^Sam Whitlock/);
+    // Each row leads with the member's face, then their name.
+    expect(names[0]).toMatch(/^DODevin Okafor/);
+    expect(names[1]).toMatch(/^SWSam Whitlock/);
+    expect(
+      screen.getAllByRole("img").map((face) => face.getAttribute("aria-label")),
+    ).toEqual(expect.arrayContaining(["Devin Okafor", "Sam Whitlock"]));
     await userEvent.click(
       screen.getAllByRole("button", { name: "Unblock" })[0]!,
     );

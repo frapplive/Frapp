@@ -41,6 +41,7 @@ import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
+import { Face } from "../ui/face";
 
 /**
  * Settings › Chat in the new Frapp (3F2, #7444; R12You): how the thread
@@ -197,7 +198,7 @@ function BlockedRow({ onOpen }: { onOpen: () => void }) {
  */
 function BlockedMembers({ onBack }: { onBack: () => void }) {
   const blocked = useBlockedUserIds();
-  const { nameFor } = useMemberDisplayNames();
+  const { nameFor, avatarFor, avatarTintFor } = useMemberDisplayNames();
   const [asking, setAsking] = useState<{ userId: string; name: string } | null>(
     null,
   );
@@ -240,6 +241,15 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
             <Row
               key={row.id}
               size="compact"
+              // Each one's face, as a member's row reads everywhere else.
+              lead={
+                <Face
+                  size="small"
+                  name={row.name}
+                  src={avatarFor(row.id)}
+                  tint={avatarTintFor(row.id)}
+                />
+              }
               title={row.name}
               trailing={
                 <Button

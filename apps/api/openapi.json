@@ -56339,6 +56339,29 @@
           }
         }
       },
+      "AskAttachedDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "channel",
+              "event",
+              "task"
+            ],
+            "description": "What kind of record: a channel, an event or a task."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The record’s id."
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ]
+      },
       "AskRequestDto": {
         "type": "object",
         "properties": {
@@ -56402,6 +56425,14 @@
                 "$ref": "#/components/schemas/AskFromDto"
               }
             ]
+          },
+          "attached": {
+            "maxItems": 5,
+            "description": "Records attached to the question with the field’s +, the record a screen opened Ask with first. Each is looked up as the caller, as `from` is, and one they cannot open is dropped. A saved turn keeps them, named as the server read them (`attached` on a History turn). A build that sends these sends no `from`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AskAttachedDto"
+            }
           },
           "effort": {
             "type": "string",
@@ -56529,6 +56560,32 @@
           "suggestion_id"
         ]
       },
+      "AskAttachedShownDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "channel",
+              "event",
+              "task"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name when it was asked about."
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ]
+      },
       "AskConversationTurnDto": {
         "type": "object",
         "properties": {
@@ -56559,6 +56616,13 @@
           "removed": {
             "type": "boolean",
             "description": "The answer was taken out: it used channel messages whose author no longer shares them with AI, or, when the chat was opened, something the caller can no longer open (a channel, a message, a document, minutes, backwork, a live read their role no longer allows, or a member they have blocked). Its text is empty and it has no sources; the question and any card ids stay. A client shows `ASK_HISTORY_COPY.removedAnswer` in its place. When a check could not be read (a database error), the answer comes back the same way in that response only, and a later open may show it again."
+          },
+          "attached": {
+            "description": "The records attached to the question, named as they were when it was asked. Absent on turns from before attaching and on a turn whose answer was taken out.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AskAttachedShownDto"
+            }
           },
           "created_at": {
             "type": "string",

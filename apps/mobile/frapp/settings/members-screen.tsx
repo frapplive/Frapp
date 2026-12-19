@@ -34,7 +34,7 @@ import { Button } from "../ui/button";
 import { copyText } from "../ui/copy";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
@@ -44,7 +44,6 @@ import { toast } from "../ui/toast";
 import { PledgeClassesScreen } from "./members-classes";
 import { MemberFieldsScreen } from "./members-fields";
 import {
-  Footnote,
   membersStyles as styles,
   opens,
   useRefuseOffline,
@@ -261,7 +260,7 @@ function JoinLinkRow() {
                 />
               ))}
             </Group>
-            <Footnote>{WORDS.joinLinkLine}</Footnote>
+            <GroupNote>{WORDS.joinLinkLine}</GroupNote>
           </View>
         )}
       </Sheet>

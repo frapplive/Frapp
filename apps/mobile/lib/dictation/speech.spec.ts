@@ -360,10 +360,7 @@ describe("startDictation", () => {
 
 describe("the platform split", () => {
   it("keeps the package's name out of the web half", () => {
-    const web = readFileSync(
-      path.join(__dirname, "speech-module.ts"),
-      "utf8",
-    );
+    const web = readFileSync(path.join(__dirname, "speech-module.ts"), "utf8");
     expect(web).not.toMatch(/require\(|from "expo-speech-recognition"/);
   });
 });

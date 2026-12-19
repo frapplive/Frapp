@@ -1,7 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
+  ASK_ATTACHED_MAX,
   eventLimitsAudience,
   isModuleEnabled,
+  type AskAttached,
+  type AskAttachedKind,
+  type AskAttachedShown,
   type AskFrom,
 } from '@repo/validation';
 import type { LanguageModelSource } from '#domain/adapters/language-model.interface';
@@ -18,6 +22,13 @@ import { eventHeadline } from './tools-chapter/event-lines';
 import { dueWords } from './tools-chapter/task-lines';
 import { ConversationScope } from './tools-conversations/conversation-scope';
 
+/** What a post held back says of a record the member attached, by kind. */
+const ATTACHED_LABEL: Record<AskAttachedKind, string> = {
+  channel: 'A channel you attached',
+  event: 'An event you attached',
+  task: 'A task you attached',
+};
+
 /** One thing the member had open, as the model reads it. */
 export interface AskFromPart {
   /** Read beside the question like the asker block: never cited. */
@@ -26,8 +37,70 @@ export interface AskFromPart {
   ref: AskGivenRef;
   /** What the asker is shown when it holds a post back. */
   label: string;
+  /** The record's own name: a channel's without its `#`, an event's, a task's title. */
+  name: string;
   /** What Ask History checks again on each open of a kept answer (#7425). */
   read: AskHistoryRead;
+  /** Set when the member attached it: the chip History shows with the question. */
+  attached?: AskAttachedShown;
+}
+
+/** How a record came with the question: the screen it was asked from, or the field's +. */
+type AskFromHow = 'open' | 'attached';
+
+/** One record to look up, and the block id it gets. */
+interface AskFromWanted extends AskAttached {
+  how: AskFromHow;
+  /** `from:event`, then `from:event:2` for a second event, and so on. */
+  sourceId: string;
+}
+
+/**
+ * The records a question came with, in order: what the screen had open
+ * (`from`, sent by builds from before attaching), then each attached one
+ * (`attached`, the field's chips). The same record twice is read once, and
+ * at most {@link ASK_ATTACHED_MAX} plus the open one are read.
+ */
+export function askFromWanted(
+  from: AskFrom | null | undefined,
+  attached: readonly AskAttached[] | null | undefined,
+): AskFromWanted[] {
+  const listed: { kind: AskAttachedKind; id: string; how: AskFromHow }[] = [
+    ...(from?.channel_id
+      ? [
+          {
+            kind: 'channel' as const,
+            id: from.channel_id,
+            how: 'open' as const,
+          },
+        ]
+      : []),
+    ...(from?.event_id
+      ? [{ kind: 'event' as const, id: from.event_id, how: 'open' as const }]
+      : []),
+    ...(from?.task_id
+      ? [{ kind: 'task' as const, id: from.task_id, how: 'open' as const }]
+      : []),
+    ...(attached ?? [])
+      .slice(0, ASK_ATTACHED_MAX)
+      .map((item) => ({ ...item, how: 'attached' as const })),
+  ];
+  const seen = new Set<string>();
+  const ofKind = new Map<AskAttachedKind, number>();
+  const wanted: AskFromWanted[] = [];
+  for (const item of listed) {
+    const key = `${item.kind}:${item.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const count = (ofKind.get(item.kind) ?? 0) + 1;
+    ofKind.set(item.kind, count);
+    wanted.push({
+      ...item,
+      sourceId:
+        count === 1 ? `from:${item.kind}` : `from:${item.kind}:${count}`,
+    });
+  }
+  return wanted;
 }
 
 /**
@@ -62,34 +135,38 @@ export class AskFromService {
   async read(
     from: AskFrom | null | undefined,
     context: AgentToolContext,
+    attached?: readonly AskAttached[] | null,
   ): Promise<AskFromPart[]> {
     const held = context.permissions;
     // Every screen an id can come from is behind `members:view`.
-    if (
-      !from ||
-      (!held.has(WILDCARD) && !held.has(SystemPermissions.MEMBERS_VIEW))
-    ) {
+    if (!held.has(WILDCARD) && !held.has(SystemPermissions.MEMBERS_VIEW)) {
       return [];
     }
-    const parts = await Promise.all([
-      this.part('channel', from.channel_id, () =>
-        this.channel(from.channel_id!, context),
-      ),
-      this.part(
-        'event',
-        isModuleEnabled(context.enabledModules, 'events')
-          ? from.event_id
-          : undefined,
-        () => this.event(from.event_id!, context),
-      ),
-      this.part(
-        'task',
-        isModuleEnabled(context.enabledModules, 'tasks')
-          ? from.task_id
-          : undefined,
-        () => this.task(from.task_id!, context),
-      ),
-    ]);
+    const on = {
+      channel: true,
+      event: isModuleEnabled(context.enabledModules, 'events'),
+      task: isModuleEnabled(context.enabledModules, 'tasks'),
+    } satisfies Record<AskAttachedKind, boolean>;
+    const parts = await Promise.all(
+      askFromWanted(from, attached)
+        .filter((wanted) => on[wanted.kind])
+        .map((wanted) =>
+          this.part(wanted.kind, wanted.id, async () => {
+            const part =
+              wanted.kind === 'channel'
+                ? await this.channel(wanted, context)
+                : wanted.kind === 'event'
+                  ? await this.event(wanted, context)
+                  : await this.task(wanted, context);
+            if (part === null || wanted.how === 'open') return part;
+            return {
+              ...part,
+              attached: { kind: wanted.kind, id: wanted.id, name: part.name },
+              label: ATTACHED_LABEL[wanted.kind],
+            };
+          }),
+        ),
+    );
     return parts.flatMap((part) => part ?? []);
   }
 
@@ -114,11 +191,11 @@ export class AskFromService {
   }
 
   private async channel(
-    id: string,
+    wanted: AskFromWanted,
     context: AgentToolContext,
   ): Promise<AskFromPart | null> {
     const channel = (await this.scope.openChannels(context)).find(
-      (open) => open.id === id,
+      (open) => open.id === wanted.id,
     );
     // A name is its channel's managers' to choose, so it loses the quotes
     // that would let it end this line's own and start another.
@@ -129,32 +206,40 @@ export class AskFromService {
     if (!channel || !name) return null;
     return {
       source: {
-        id: 'from:channel',
+        id: wanted.sourceId,
         title: `${ASK_FROM_SOURCE_TITLE}: a channel`,
-        text: `The member is asking from the channel #${name}. "This channel" and "here" mean #${name}.`,
+        text:
+          wanted.how === 'open'
+            ? `The member is asking from the channel #${name}. "This channel" and "here" mean #${name}.`
+            : `The member attached the channel #${name} to their question.`,
       },
       // Everyone who reads that channel knows its name; nobody else is
       // taken to.
       ref: { type: 'channel', id: channel.id },
       label: 'The channel you asked from',
+      name,
       read: channelRead(channel.id),
     };
   }
 
   private async event(
-    id: string,
+    wanted: AskFromWanted,
     context: AgentToolContext,
   ): Promise<AskFromPart | null> {
     const event = await this.events.findById(
-      id,
+      wanted.id,
       context.chapterId,
       context.userId,
     );
+    const said =
+      wanted.how === 'open'
+        ? `The member has this event open: ${eventHeadline(event, context)}. "This event" means it.`
+        : `The member attached this event to their question: ${eventHeadline(event, context)}.`;
     return {
       source: {
-        id: 'from:event',
+        id: wanted.sourceId,
         title: `${ASK_FROM_SOURCE_TITLE}: an event`,
-        text: `The member has this event open: ${eventHeadline(event, context)}. "This event" means it. To read more of it, open the event with the id event:${event.id}.`,
+        text: `${said} To read more of it, open the event with the id event:${event.id}.`,
       },
       ref: {
         type: 'tool',
@@ -163,36 +248,43 @@ export class AskFromService {
         ...(eventLimitsAudience(event) ? { events: [event.id] } : {}),
       },
       label: 'The event you had open',
+      name: oneLine(event.name),
       read: { type: 'event', event_id: event.id },
     };
   }
 
   private async task(
-    id: string,
+    wanted: AskFromWanted,
     context: AgentToolContext,
   ): Promise<AskFromPart | null> {
-    const task = await this.tasks.findById(id, context.chapterId);
+    const task = await this.tasks.findById(wanted.id, context.chapterId);
     const held = context.permissions;
-    if (
-      task.assignee_id !== context.userId &&
-      !held.has(WILDCARD) &&
-      !held.has(SystemPermissions.TASKS_MANAGE)
-    ) {
-      return null;
-    }
+    // The one rule for who reads a task (#5473), the task page's: a
+    // follower reads it too, so a followed task the + listed is read.
+    const readable = await this.tasks.mayRead(
+      task,
+      context.chapterId,
+      context.userId,
+      held.has(WILDCARD) || held.has(SystemPermissions.TASKS_MANAGE),
+    );
+    if (!readable) return null;
     const whose =
       task.assignee_id === context.userId
         ? 'It is their own task.'
         : 'It is assigned to someone else.';
     return {
       source: {
-        id: 'from:task',
+        id: wanted.sourceId,
         title: `${ASK_FROM_SOURCE_TITLE}: a task`,
-        text: `The member has this task open: ${quoted(task.title)}, ${dueWords(task, context.timeZone)}. ${whose} "This task" means it.`,
+        text:
+          wanted.how === 'open'
+            ? `The member has this task open: ${quoted(task.title)}, ${dueWords(task, context.timeZone)}. ${whose} "This task" means it.`
+            : `The member attached this task to their question: ${quoted(task.title)}, ${dueWords(task, context.timeZone)}. ${whose}`,
       },
       // A task is its assignee's and the officers', never the channel's.
       ref: { type: 'tool', name: 'from:task', reach: 'asker' },
       label: 'The task you had open',
+      name: oneLine(task.title),
       read: { type: 'task', task_id: task.id },
     };
   }

@@ -8,6 +8,7 @@ import {
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { gesture, timing, zoom } from "@repo/theme/tokens";
 import { CONTROL_WORDS, MESSAGE_WORDS } from "@repo/validation";
@@ -15,18 +16,21 @@ import { cn } from "./cn";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { IconButton } from "./icon-button";
 import { MoreMenu, type MenuEntry } from "./menu";
+import { PlayMark } from "./play-mark";
 import { FLOAT_SURFACE_CLASS } from "./popover";
 import { S } from "./symbol";
 import { Viewer, ViewerClose } from "./viewer";
 
-/** One photo a media viewer steps through. */
+/** One photo or video a media viewer steps through. */
 export type MediaItem = {
   id: string;
-  /** What it draws; null while its link is still coming. */
+  /** What it draws or plays; null while its link is still coming. */
   src: string | null;
   alt: string;
-  /** Its small copy, for the strip of thumbnails. */
+  /** Its small copy, for the strip of thumbnails; a video's first frame. */
   thumb?: string;
+  /** A video: it plays with the browser's own controls, and doesn't zoom. */
+  video?: boolean;
 };
 
 /** A row of the viewer's "...": the photo's own actions, past its top bar. */
@@ -105,8 +109,15 @@ const clampScale = (scale: number): number =>
  *   key brings them back; they stay while the pointer is on one, the menu
  *   is open, or one has the keyboard's focus. A touch screen keeps them.
  *
- * Each photo is a plain `<img>` of its link: an image element never runs a
- * response as a page, and Next's optimiser would drop a link's signature.
+ * - A video (#8280) plays in the same place with the browser's own
+ *   controls, as Slack's and Discord's viewers play one. It starts by itself
+ *   only when its tile opened the viewer, which was the press on Play; one
+ *   stepped to waits for its play button, so nothing of it loads before.
+ *   Space plays and pauses it, M mutes it and F fills the screen with it.
+ *
+ * Each photo is a plain `<img>` of its link and each video a `<video>`:
+ * neither element runs a response as a page, and Next's optimiser would
+ * drop a link's signature.
  */
 export function MediaViewer({
   items,
@@ -119,6 +130,7 @@ export function MediaViewer({
   more,
   strip = false,
   tileAttribute,
+  refresh,
 }: {
   items: readonly MediaItem[];
   /** The open photo's place, or null while the viewer is closed. */
@@ -141,6 +153,11 @@ export function MediaViewer({
    * opened it where there is one.
    */
   tileAttribute: string;
+  /**
+   * A fresh link to an item, or null when there is none: asked once when a
+   * video stops on an error (its link expired while it sat paused).
+   */
+  refresh?: (id: string) => Promise<string | null>;
 }) {
   const total = items.length;
   const item = index === null ? undefined : items[index];
@@ -151,6 +168,7 @@ export function MediaViewer({
   // so the pinch's listener waits for it.
   const [stageBox, setStageBox] = useState<HTMLDivElement | null>(null);
   const photo = useRef<HTMLImageElement | null>(null);
+  const player = useRef<HTMLVideoElement | null>(null);
   // The press in progress: where it started, where it was last, and
   // whether it has moved past a tap. `dragged` keeps the last one's answer
   // for the click that follows its release.
@@ -178,11 +196,18 @@ export function MediaViewer({
   });
   const scale = zoomOf.id === showing ? zoomOf.zoom : FIT;
   const zoomed = scale.scale > 1;
+  // What the viewer opened on, until it steps away: a video there was
+  // opened by its Play, so it plays; once left, it waits like any other.
+  // "" is stepped away.
+  const [openedOn, setOpenedOn] = useState<string | null>(null);
+  if (showing !== null && openedOn === null) setOpenedOn(showing);
+  if (showing !== null && openedOn && showing !== openedOn) setOpenedOn("");
 
   // Closed, it forgets: the next open is fitted, with its controls shown.
-  if (showing === null && (zoomOf.id !== null || resting)) {
+  if (showing === null && (zoomOf.id !== null || resting || openedOn !== null)) {
     setZoomOf({ id: null, zoom: FIT });
     setResting(false);
+    setOpenedOn(null);
   }
   useEffect(() => {
     if (showing === null) window.clearTimeout(restTimer.current);
@@ -331,10 +356,13 @@ export function MediaViewer({
     wake();
     // Ctrl or ⌘ with + − 0 is the browser's own zoom, the page's to keep.
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    // The "..."'s rows take their own arrows.
+    // The "..."'s rows take their own arrows, and a focused player its
+    // arrows (a seek, the volume) and Space.
     if (
       event.target instanceof Element &&
-      event.target.closest('[role="menu"]')
+      (event.target.closest('[role="menu"]') ||
+        (event.target.closest("video") &&
+          (event.key.startsWith("Arrow") || event.key === " ")))
     ) {
       return;
     }
@@ -344,6 +372,8 @@ export function MediaViewer({
     } else if (event.key === "ArrowRight") {
       event.preventDefault();
       step(1);
+    } else if (item?.video) {
+      videoKey(event);
     } else if (event.key === "+" || event.key === "=") {
       event.preventDefault();
       zoomBy(zoom.key);
@@ -353,6 +383,32 @@ export function MediaViewer({
     } else if (event.key === "0") {
       event.preventDefault();
       setScale(FIT);
+    }
+  }
+
+  /** Space, M and F on a video, as a video player's own keys. */
+  function videoKey(event: KeyboardEvent) {
+    const video = player.current;
+    if (!video) return;
+    // A focused button or the player answers its own Space.
+    const ownSpace =
+      event.target instanceof Element &&
+      event.target.closest("button, a, video") !== null;
+    if (event.key === " " && !ownSpace) {
+      event.preventDefault();
+      if (video.paused) tryPlay(video);
+      else video.pause();
+    } else if (event.key === "m" || event.key === "M") {
+      event.preventDefault();
+      video.muted = !video.muted;
+    } else if (event.key === "f" || event.key === "F") {
+      event.preventDefault();
+      // A refused full screen (a frame that doesn't allow it) stays put.
+      if (document.fullscreenElement) {
+        void document.exitFullscreen().catch(() => {});
+      } else {
+        void video.requestFullscreen?.().catch(() => {});
+      }
     }
   }
 
@@ -463,10 +519,11 @@ export function MediaViewer({
             onPointerDown={(event) => {
               dragged.current = false;
               // A press on a control is the control's: a swipe across a
-              // side's Next would step twice.
+              // side's Next would step twice, and one along a video's
+              // scrubber is a seek.
               const onControl =
                 event.target instanceof Element &&
-                event.target.closest(`button, ${CHROME}`) !== null;
+                event.target.closest(`button, video, ${CHROME}`) !== null;
               press.current = onControl
                 ? null
                 : {
@@ -489,7 +546,17 @@ export function MediaViewer({
             )}
           >
             <div className="fr:absolute fr:inset-0 fr:flex fr:items-center fr:justify-center fr:px-viewer-side fr:py-3.5 fr:@max-two-up:px-control">
-              {item.src ? (
+              {item.video && item.src ? (
+                <ViewerVideo
+                  key={item.id}
+                  ref={player}
+                  src={item.src}
+                  poster={item.thumb}
+                  label={item.alt}
+                  autoPlay={item.id === openedOn}
+                  refresh={refresh ? () => refresh(item.id) : undefined}
+                />
+              ) : item.src ? (
                 // eslint-disable-next-line @next/next/no-img-element -- a signed storage URL that expires within the hour; Next's optimiser would cache it past that and drop its signature.
                 <img
                   key={item.id}
@@ -520,13 +587,21 @@ export function MediaViewer({
               <>
                 <SideStep
                   side="start"
-                  label={MESSAGE_WORDS.previousPhoto}
+                  label={
+                    items[(index - 1 + total) % total]?.video
+                      ? MESSAGE_WORDS.previousVideo
+                      : MESSAGE_WORDS.previousPhoto
+                  }
                   onStep={() => step(-1)}
                   className={chromeClass}
                 />
                 <SideStep
                   side="end"
-                  label={MESSAGE_WORDS.nextPhoto}
+                  label={
+                    items[(index + 1) % total]?.video
+                      ? MESSAGE_WORDS.nextVideo
+                      : MESSAGE_WORDS.nextPhoto
+                  }
                   onStep={() => step(1)}
                   className={chromeClass}
                 />
@@ -569,18 +644,22 @@ export function MediaViewer({
                 <button
                   key={thumb.id}
                   type="button"
-                  aria-label={MESSAGE_WORDS.showPhoto(place + 1, total)}
+                  aria-label={
+                    thumb.video
+                      ? MESSAGE_WORDS.showVideo(place + 1, total)
+                      : MESSAGE_WORDS.showPhoto(place + 1, total)
+                  }
                   aria-current={place === index ? "true" : undefined}
                   onClick={() => onIndex(place)}
                   className={cn(
-                    "fr:size-control-large fr:cursor-pointer fr:overflow-hidden fr:rounded-chip fr:border fr:bg-fill-active fr:p-0",
+                    "fr:relative fr:size-control-large fr:cursor-pointer fr:overflow-hidden fr:rounded-chip fr:border fr:bg-fill-active fr:p-0",
                     place === index
                       ? "fr:border-text"
                       : "fr:border-line fr:hover:border-line-strong",
                     FOCUS_CLASS,
                   )}
                 >
-                  {thumb.thumb || thumb.src ? (
+                  {thumb.thumb || (!thumb.video && thumb.src) ? (
                     // eslint-disable-next-line @next/next/no-img-element -- a signed storage URL, as above.
                     <img
                       src={thumb.thumb || thumb.src || undefined}
@@ -588,6 +667,7 @@ export function MediaViewer({
                       className="fr:block fr:size-full fr:object-cover"
                     />
                   ) : null}
+                  {thumb.video ? <PlayMark small /> : null}
                 </button>
               ))}
             </div>
@@ -595,6 +675,97 @@ export function MediaViewer({
         </div>
       ) : null}
     </Viewer>
+  );
+}
+
+/** Plays a video, letting a refused play (no press to allow it) pass. */
+function tryPlay(video: HTMLVideoElement) {
+  void video.play()?.catch(() => {});
+}
+
+/**
+ * A video in the viewer: the browser's own player on the link it started
+ * with, so a refetch that mints a new link never restarts it. When it stops
+ * on an error (a link that expired while it sat paused, or a file this
+ * browser can't decode), it asks `refresh` for a fresh link once and goes on
+ * from where it stopped; when there is none, the same one, or the fresh one
+ * fails too, it says so, and the top bar's Download still has the file.
+ */
+function ViewerVideo({
+  ref,
+  src,
+  poster,
+  label,
+  autoPlay,
+  refresh,
+}: {
+  ref: RefObject<HTMLVideoElement | null>;
+  src: string;
+  poster?: string;
+  label: string;
+  autoPlay: boolean;
+  refresh?: () => Promise<string | null>;
+}) {
+  const [playing, setPlaying] = useState(src);
+  const [failed, setFailed] = useState(false);
+  // Where it stopped when it failed: set while the one retry runs.
+  const retry = useRef<{ at: number } | null>(null);
+  // A fresh link goes on playing: it was playing, or pressed, when it
+  // failed, and a video stepped to has no autoplay to start it again.
+  useEffect(() => {
+    if (playing !== src && retry.current) {
+      if (ref.current) tryPlay(ref.current);
+    }
+  }, [playing, src, ref]);
+  if (failed) {
+    return (
+      <p
+        role="status"
+        data-viewer-hold
+        className="fr:m-0 fr:text-meta fr:text-text-muted"
+      >
+        {MESSAGE_WORDS.videoFailed}
+      </p>
+    );
+  }
+  return (
+    <video
+      ref={ref}
+      src={playing}
+      poster={poster}
+      aria-label={label}
+      controls
+      autoPlay={autoPlay}
+      playsInline
+      // Nothing of a video loads until it is asked to play.
+      preload={autoPlay ? "auto" : "none"}
+      onLoadedMetadata={(event) => {
+        const at = retry.current?.at;
+        if (at != null && at > 0) event.currentTarget.currentTime = at;
+      }}
+      onPlaying={() => {
+        retry.current = null;
+      }}
+      onError={(event) => {
+        if (retry.current || !refresh) {
+          setFailed(true);
+          return;
+        }
+        retry.current = { at: event.currentTarget.currentTime };
+        void refresh()
+          .then((fresh) => {
+            if (!fresh || fresh === playing) setFailed(true);
+            else setPlaying(fresh);
+          })
+          .catch(() => setFailed(true));
+      }}
+      // With no first frame and nothing loaded it has no size of its own,
+      // so it takes the stage rather than a small black strip.
+      className={cn(
+        "fr:block fr:max-h-full fr:max-w-full fr:rounded-tile fr:bg-ground",
+        poster ? null : "fr:size-full",
+      )}
+    />
   );
 }
 

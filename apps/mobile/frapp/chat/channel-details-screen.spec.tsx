@@ -59,7 +59,7 @@ import { SIDE_PANE_WORDS } from "@repo/validation";
 import { ChannelDetailsScreen } from "@/frapp/chat/channel-details-screen";
 import { channelDetailsPath, membersPath } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
-import { screenText } from "@/test/screen-text";
+import { screenText, treeJson } from "@/test/screen-text";
 
 describe("a channel's details screen on the phone", () => {
   let tree: ReactTestRenderer | undefined;
@@ -94,7 +94,7 @@ describe("a channel's details screen on the phone", () => {
     await draw();
     const lines = screenText(tree!).split("\n");
     expect(lines[0]).toBe("# general");
-    const drawn = JSON.stringify(tree!.toJSON());
+    const drawn = treeJson(tree!);
     expect(drawn.indexOf("channel details")).toBeGreaterThan(-1);
     expect(drawn.indexOf("channel details")).toBeLessThan(
       drawn.indexOf(SIDE_PANE_WORDS.members),

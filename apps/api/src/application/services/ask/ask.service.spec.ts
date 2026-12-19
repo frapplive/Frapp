@@ -3119,6 +3119,7 @@ describe('AskService', () => {
           },
           ref: { type: 'channel', id: CHANNEL },
           label: 'The channel you asked from',
+          name: 'general',
           read: { type: 'message', channel_id: CHANNEL, message_id: null },
         },
       ];
@@ -3151,6 +3152,7 @@ describe('AskService', () => {
         expect(from.read).toHaveBeenCalledWith(
           { channel_id: CHANNEL },
           expect.objectContaining({ chapterId: CHAPTER, userId: USER }),
+          undefined,
         );
         const given = (loop.run.mock.calls as unknown[][])[0][0] as {
           context: { title: string }[];

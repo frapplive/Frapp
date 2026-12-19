@@ -41,7 +41,7 @@ import { Field, TextField } from "../ui/field";
 import { NumberField } from "../ui/number-field";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { AddLine, Sortable } from "../ui/sortable";
@@ -52,7 +52,6 @@ import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { color } from "../theme";
 import {
-  Footnote,
   OpenName,
   membersStyles as styles,
   useRefuseOffline,
@@ -169,11 +168,11 @@ function FieldListScreen() {
             />
           </Sortable>
         )}
-        <Footnote>
+        <GroupNote>
           {read.data !== undefined && saved.length === 0
             ? MEMBER_FIELDS_COPY.empty
             : MEMBER_FIELDS_COPY.footnote}
-        </Footnote>
+        </GroupNote>
       </View>
       {remove.dialog}
     </Screen>
