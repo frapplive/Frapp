@@ -250,6 +250,11 @@ type IconButtonProps = {
   /** Its menu or panel is open. */
   held?: boolean;
   /**
+   * What it started is still running (a photo's save or share): it looks
+   * held, says it is busy, and takes no second press.
+   */
+  busy?: boolean;
+  /**
    * `large` is the touch size, 44. `base` is 36, for a row's own control;
    * its touch area still reaches 44. `bar` is the tab bar's plus, the size
    * of the bar it sits beside.
@@ -266,6 +271,7 @@ export function IconButton({
   surface = "plain",
   tone = "plain",
   held = false,
+  busy = false,
   size: step = "large",
 }: IconButtonProps) {
   const accent = useAccent();
@@ -281,7 +287,7 @@ export function IconButton({
   const tint =
     tone === "on"
       ? accent.text
-      : surface !== "plain" || held
+      : surface !== "plain" || held || busy
         ? color.text
         : color.textMuted;
   const face = (
@@ -289,13 +295,16 @@ export function IconButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={hint}
-      accessibilityState={{ expanded: held || undefined }}
+      accessibilityState={{
+        expanded: held || undefined,
+        busy: busy || undefined,
+      }}
       hitSlop={step === "base" ? BASE_ICON_REACH : undefined}
-      onPress={press}
+      onPress={busy ? undefined : press}
       style={({ pressed }) => [
         shape,
         styles.iconCentre,
-        (pressed || held) && styles.iconHeld,
+        (pressed || held || busy) && styles.iconHeld,
       ]}
     >
       <Symbol

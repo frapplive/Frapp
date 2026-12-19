@@ -375,7 +375,14 @@ The screen draws what is open and its top bar inside it; the viewer owns the sur
 - A click on the photo zooms in at the pointer, to 2.5 times or the photo's own full size where that is larger, up to 4 (`zoom` in `@repo/theme/tokens`); moving the pointer shows the rest (a finger drags it), and a click again fits it; a press that moved is a drag, never a click. A trackpad pinch, + and −, and the pill of Zoom out and Zoom in at the foot go in steps; 0 or Escape fits it, Escape closing only once it fits. Ctrl or ⌘ with + − 0 stays the browser's own zoom. A new photo, a reopened one, or a window that changes size is fitted.
 - Once the mouse rests for two seconds (`timing.viewerControlsRest`) the controls and the pointer fade, leaving the photo; any move or key brings them back. They stay while the pointer is on one, the "..." is open or one has the keyboard's focus; a touch screen keeps them.
 - Chat's draws the message's other photos as thumbnails under the photo; an album's and a task's don't.
-- On web only so far; the phone's comes with #8280's phone step.
+
+On the phone every photo viewer is `PhotoPages` (`ui/photo-pages.tsx`, #8280; iOS Photos, WhatsApp and Telegram were the comparables):
+
+- The photo fills the screen on the ground. Over it float the floating header's glass (the close at the top left, whose and when with "2 of 3" in the middle, the `⋯` at the right) and the photo's actions in the floating bar at the foot (`FloatingBar`): Share, Save, Reply and Go to message in chat; Save in an album and a task. The close and `⋯` are named for the photo ("Close this photo"), not for whose it is. Share and Save are busy while they run. How a save went shows in a small glass line over the bar, which stays while the glass is hidden. The viewer's header draws none of the app's status marks: those stay over every layer.
+- A swipe pages. A tap hides the glass and leaves the photo; another brings it back. A photo that couldn't load keeps the glass up, and still drags away.
+- Pinch to `zoom.max`, double-tap to `zoom.step` where tapped and again to fit, and a zoomed drag looks around (`ui/zoom-photo.tsx`, the one home of those gestures, which Resources' photo uses too). Zoomed, the pager holds still until the photo fits.
+- Dragging a fitted photo up or down moves it and thins the dark, showing where it came from; past `gesture.dismiss` (100) a selection tick says letting go closes it, and a flick away faster than `gesture.fling` closes it from short of that. Short, or flicked back towards the middle, it springs back.
+- A long press opens the same actions as the menu at the finger, with the firm tap a long press has everywhere.
 
 ## Forms
 

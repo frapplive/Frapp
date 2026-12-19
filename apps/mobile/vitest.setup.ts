@@ -450,6 +450,7 @@ vi.mock("react-native-gesture-handler", () => {
       "runOnJS",
       "minDistance",
       "activeOffsetX",
+      "activeOffsetY",
       "failOffsetX",
       "failOffsetY",
       "enabled",
@@ -475,7 +476,9 @@ vi.mock("react-native-gesture-handler", () => {
       Pinch: () => builder("pinch"),
       Pan: () => builder("pan"),
       Tap: () => builder("tap"),
+      LongPress: () => builder("longPress"),
       Race: (...gestures: unknown[]) => ({ kind: "race", gestures }),
+      Exclusive: (...gestures: unknown[]) => ({ kind: "exclusive", gestures }),
       Simultaneous: (...gestures: unknown[]) => ({
         kind: "simultaneous",
         gestures,

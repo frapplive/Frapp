@@ -335,13 +335,13 @@ describe("a message's photos and files on the phone (#7570)", () => {
     const close = drawn.root.findAll(
       (node) =>
         typeof node.type === "string" &&
-        node.props.accessibilityLabel === "Close",
+        node.props.accessibilityLabel === "Close this photo",
     )[0]!;
     act(() => close.props.onPress());
     expect(byTestId(drawn, "photo-viewer")).toHaveLength(0);
   });
 
-  it("saves the photo shown to Photos from the viewer's top bar, dated when it was sent (#6770)", async () => {
+  it("saves the photo shown to Photos from the viewer's glass bar, dated when it was sent (#6770)", async () => {
     state.result = {
       isPending: false,
       data: [file("a", "IMG_1.jpg"), file("b", "IMG_2.jpg")],
