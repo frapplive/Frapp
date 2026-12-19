@@ -129,6 +129,13 @@ export const MESSAGE_WORDS = {
   photoPlace: (place: number, total: number) => `${place} of ${total}`,
   previousPhoto: "Previous photo",
   nextPhoto: "Next photo",
+  /** The photo viewer's zoom (#8280): its pill, and + and − on web. */
+  zoomIn: "Zoom in",
+  zoomOut: "Zoom out",
+  /** The photo viewer's "..." (#8280): Reply and Go to message. */
+  photoMore: "More for this photo",
+  /** Its row that closes the viewer on the message the photo came in. */
+  photoGoTo: "Go to message",
   /** A thumbnail under the photo viewer: "Photo 2 of 3". */
   showPhoto: (place: number, total: number) => `Photo ${place} of ${total}`,
   /** A link in a message's words, as a screen reader's action on the phone. */

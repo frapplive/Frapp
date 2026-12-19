@@ -925,7 +925,7 @@ function Viewers() {
   const [open, setOpen] = useState(false);
   return (
     <Samples>
-      <Sample label="Viewer: one thing opened large over the window. Escape, the close or a press on the dim closes it.">
+      <Sample label="Viewer: one thing opened large over the whole window. Escape, the close or a press anywhere off it closes it; photos open in MediaViewer, built on it.">
         <Button size="small" onClick={() => setOpen(true)}>
           Open a viewer
         </Button>

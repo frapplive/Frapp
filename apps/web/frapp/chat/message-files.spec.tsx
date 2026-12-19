@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -10,13 +11,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { formatDayTime } from "@repo/formatting";
 import type { MessageAttachment } from "@repo/hooks";
-import { CONTROL_WORDS, MESSAGE_WORDS, PHOTOS_COPY } from "@repo/validation";
+import {
+  CONTROL_WORDS,
+  MESSAGE_MENU_WORDS,
+  MESSAGE_WORDS,
+  PHOTOS_COPY,
+} from "@repo/validation";
 import { MessageFiles } from "./message-files";
 
 /**
  * A message's photos open in the photo viewer (R15Messages, "A photo opened
- * large"), with Download beside the close (#6770): the arrows and the arrow
- * keys step and wrap, Escape closes, and Download is the signed URL.
+ * large"), with Download beside the close (#6770) and Reply and Go to
+ * message under its "..." (#8280): the arrows and the arrow keys step and
+ * wrap, Escape closes, and Download is the signed URL.
  */
 const attachments = vi.hoisted(() => ({
   data: [] as MessageAttachment[],
@@ -235,6 +242,52 @@ describe("MessageFiles' photo viewer", () => {
     expect(
       within(dialog).getByRole("link", { name: PHOTOS_COPY.download }),
     ).toBeTruthy();
+  });
+
+  it("holds Reply and Go to message under the \"...\", each run once it closes", async () => {
+    attachments.data = [photo("p1", "one.jpg")];
+    const onReply = vi.fn();
+    const onGoTo = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <MessageFiles
+        message={message}
+        confirmed
+        sender={sender}
+        onReply={onReply}
+        onGoTo={onGoTo}
+      />,
+    );
+    const open = () =>
+      user.click(
+        screen.getByRole("button", {
+          name: MESSAGE_WORDS.openPhoto("one.jpg"),
+        }),
+      );
+    const frame = () =>
+      act(() => new Promise((done) => requestAnimationFrame(done)));
+
+    await open();
+    await user.click(
+      screen.getByRole("button", { name: MESSAGE_WORDS.photoMore }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: MESSAGE_MENU_WORDS.reply }),
+    );
+    await frame();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(onReply).toHaveBeenCalledTimes(1);
+
+    await open();
+    await user.click(
+      screen.getByRole("button", { name: MESSAGE_WORDS.photoMore }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: MESSAGE_WORDS.photoGoTo }),
+    );
+    await frame();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(onGoTo).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the photos through a failed background refetch", () => {

@@ -1,15 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useState } from "react";
 import { viewableImageExtension } from "@repo/chat-core/attachments";
 import { useTaskPhotoUrl, type LiveTaskPhoto } from "@repo/hooks";
 import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
-import { CONTROL_WORDS, MESSAGE_WORDS, PHOTOS_COPY } from "@repo/validation";
+import { PHOTOS_COPY } from "@repo/validation";
 import { downloadBlob } from "../download";
 import { IconButton } from "../ui/icon-button";
+import { MediaViewer } from "../ui/media-viewer";
 import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
-import { Viewer, ViewerClose } from "../ui/viewer";
 
 /** Marks a task photo's thumbnail with its id, so closing can find it. */
 export const TASK_PHOTO_ATTRIBUTE = "data-task-photo";
@@ -44,11 +44,10 @@ export async function downloadTaskPhoto(link: string): Promise<boolean> {
 }
 
 /**
- * A task's photos opened large (#6770), in the `Viewer` chat's and an
- * album's photos open in: the task's title, which one of how many,
- * Download and the close in the top bar, and arrows at the sides that wrap
- * at the ends, as the chat viewer's do. The photo shown draws
- * `useTaskPhotoUrl`'s link, the one its thumbnail already holds.
+ * A task's photos opened large (#6770), in the shared `MediaViewer` chat's
+ * and an album's photos open in: the task's title and Download in the top
+ * bar. The photo shown draws `useTaskPhotoUrl`'s link, the one its
+ * thumbnail already holds; the others draw as each is shown.
  */
 export function TaskPhotoViewer({
   taskId,
@@ -71,27 +70,6 @@ export function TaskPhotoViewer({
   const total = photos.length;
   const link = useTaskPhotoUrl(taskId, photo).data;
   const [saving, setSaving] = useState(false);
-  // What it showed last, for closing: by then nothing is open.
-  const shown = useRef<string | null>(null);
-  const showing = photo?.id ?? null;
-  useEffect(() => {
-    if (showing) shown.current = showing;
-  }, [showing]);
-
-  function step(delta: -1 | 1) {
-    if (index === -1 || total < 2) return;
-    onShow(photos[(index + delta + total) % total]!.id);
-  }
-
-  function onKeyDown(event: KeyboardEvent) {
-    if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      step(-1);
-    } else if (event.key === "ArrowRight") {
-      event.preventDefault();
-      step(1);
-    }
-  }
 
   async function download() {
     if (!link || saving) return;
@@ -105,79 +83,32 @@ export function TaskPhotoViewer({
     }
   }
 
-  const name = TASK_PAGE_WORDS.proofPhoto(index + 1, total);
   return (
-    <Viewer
-      open={photo !== null}
+    <MediaViewer
+      items={photos.map((each, place) => ({
+        id: each.id,
+        src: place === index ? (link ?? null) : null,
+        alt: TASK_PAGE_WORDS.proofPhoto(place + 1, total),
+      }))}
+      index={index === -1 ? null : index}
+      onIndex={(place) => onShow(photos[place]!.id)}
       onClose={onClose}
-      label={name}
-      onKeyDown={onKeyDown}
-      // Back to the thumbnail of the photo it was showing, which may not be
-      // the one that opened it, beside that one.
-      returnFocus={(opener) =>
-        shown.current
-          ? (opener?.parentElement?.querySelector<HTMLElement>(
-              `[${TASK_PHOTO_ATTRIBUTE}="${shown.current}"]`,
-            ) ?? null)
-          : null
+      label={TASK_PAGE_WORDS.proofPhoto(index + 1, total)}
+      tileAttribute={TASK_PHOTO_ATTRIBUTE}
+      lead={
+        <div className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-body fr:font-semibold">
+          {title}
+        </div>
       }
-    >
-      {photo ? (
-        <>
-          <header className="fr:flex fr:shrink-0 fr:items-center fr:gap-3 fr:pt-3.5 fr:pr-3.5 fr:pl-5">
-            <div className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-body fr:font-semibold">
-              {title}
-            </div>
-            {total > 1 ? (
-              <span className="fr:mr-2 fr:text-meta fr:text-text-muted fr:tabular-nums">
-                {MESSAGE_WORDS.photoPlace(index + 1, total)}
-              </span>
-            ) : null}
-            <IconButton
-              label={PHOTOS_COPY.download}
-              disabled={!link || saving}
-              onClick={() => void download()}
-            >
-              <S.download aria-hidden="true" />
-            </IconButton>
-            <ViewerClose asChild>
-              <IconButton label={CONTROL_WORDS.close}>
-                <S.close aria-hidden="true" />
-              </IconButton>
-            </ViewerClose>
-          </header>
-          <div className="fr:flex fr:min-h-0 fr:flex-1 fr:items-center fr:gap-4.5 fr:px-4.5 fr:py-3.5">
-            {total > 1 ? (
-              <IconButton
-                label={MESSAGE_WORDS.previousPhoto}
-                onClick={() => step(-1)}
-              >
-                <S.back aria-hidden="true" />
-              </IconButton>
-            ) : null}
-            <div className="fr:flex fr:size-full fr:min-w-0 fr:items-center fr:justify-center">
-              {link ? (
-                // A signed link on the storage origin, not a Next image asset.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  key={photo.id}
-                  src={link}
-                  alt={name}
-                  className="fr:block fr:max-h-full fr:max-w-full fr:rounded-tile fr:object-contain"
-                />
-              ) : null}
-            </div>
-            {total > 1 ? (
-              <IconButton
-                label={MESSAGE_WORDS.nextPhoto}
-                onClick={() => step(1)}
-              >
-                <S.open aria-hidden="true" />
-              </IconButton>
-            ) : null}
-          </div>
-        </>
-      ) : null}
-    </Viewer>
+      actions={
+        <IconButton
+          label={PHOTOS_COPY.download}
+          disabled={!link || saving}
+          onClick={() => void download()}
+        >
+          <S.download aria-hidden="true" />
+        </IconButton>
+      }
+    />
   );
 }

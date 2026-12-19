@@ -647,9 +647,10 @@ Both renderers apply it, from `packages/chat-core/src/markdown-parse-budget.ts`.
 - **An image opens in a viewer, not as a download** (#2874).
   An attachment whose declared type is on `isViewableImage`'s raster list (`@repo/chat-core/attachments`: JPEG, PNG, GIF, WebP, BMP) previews inline, and clicking or tapping it opens it large, on both apps (#6450, #7570).
   The viewer shows the image itself, not its filename, which stays its accessible name; it shows who sent it and when, and its place among the message's photos ("2 of 3").
-  An image is shown whole, fitted to the screen, and the member can zoom in (pinch, pan and double-tap on the phone; while zoomed a drag pans, and once it fits again a swipe pages, as Apple Photos does).
-  The member steps through the message's other images: the arrow keys on web, wrapping at the ends; a sideways swipe on the phone; and Previous photo and Next photo actions for a screen reader, each image read as "Photo 2 of 3".
-  Esc, a press outside the image (one that starts and ends there), the close control or Android's back closes it.
+  An image is shown whole, fitted to the screen, and the member can zoom in (pinch, pan and double-tap on the phone; while zoomed a drag pans, and once it fits again a swipe pages, as Apple Photos does; on web a click zooms in at the pointer and moving it pans, with a trackpad pinch, + and − too, [`frapp-ui.md` § Viewer](../../ui/design-system/frapp-ui.md#viewer), #8280).
+  The member steps through the message's other images: the arrow keys, the sides of the window and a swipe on web, wrapping at the ends; a sideways swipe on the phone; and Previous photo and Next photo actions for a screen reader, each image read as "Photo 2 of 3".
+  Esc, a press anywhere outside the image and its controls (one that starts there and doesn't move), the close control or Android's back closes it; on web a zoomed image's Esc fits it first.
+  On web its "..." holds Reply, where the member can reply, and Go to message, which close it and reply to or go to its message (Paul, 2026-12-19, #8280).
   On web focus stays inside while it is open and returns to the image it was showing, when that row is still on the page.
   It opens on the photo's preview and sharpens to the original, and draws the links its row already read, so opening it mints none.
   An image that can't load says "Couldn't load this photo." (`PHOTO_LOAD_FAILED`, `@repo/validation`).

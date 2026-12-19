@@ -634,6 +634,12 @@ export const size = {
   /** A message's only photo, at its longest edge. */
   photoAlone: 320,
   /**
+   * Web: a photo viewer's whole-height zone at each side that steps to the
+   * previous or next photo (#8280), as Google Photos' are: the photo sits
+   * between the two.
+   */
+  viewerSide: 120,
+  /**
    * A sign-up code's QR beside Recruitment's Sign-ups (R14Signups): big
    * enough for a phone across a table to read.
    */
@@ -1308,6 +1314,12 @@ export const timing = {
    */
   importLandingWindow: 7 * 24 * 60 * 60 * 1000,
   importLandingWait: 1000,
+  /**
+   * Web: how long the pointer rests on a photo viewer before its bar, side
+   * arrows and thumbnails fade, leaving the photo (#8280). Any movement or
+   * key brings them back.
+   */
+  viewerControlsRest: 2000,
 } as const;
 
 export type TimingToken = keyof typeof timing;
@@ -1339,6 +1351,21 @@ export type FloatToken = keyof typeof float;
 export const gesture = {
   swipe: 48,
   drag: 4,
+} as const;
+
+/**
+ * How far a photo zooms in a viewer (#8280), on both apps: `max` is the
+ * closest a pinch, a wheel or a key goes, in times its fitted size; `step` is
+ * where a click on web or a double-tap on the phone goes from fitted (web
+ * goes further when the photo's own pixels are larger, to show it at full
+ * size); `key` is what one press of + or − multiplies it by; `wheel` is how
+ * much one pixel of a trackpad pinch (a wheel with Ctrl) changes it.
+ */
+export const zoom = {
+  max: 4,
+  step: 2.5,
+  key: 1.5,
+  wheel: 0.01,
 } as const;
 
 /**
@@ -1452,6 +1479,7 @@ export const tokens = {
   curve,
   timing,
   float,
+  zoom,
   scrollbar,
   house,
 } as const;

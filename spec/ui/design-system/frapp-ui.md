@@ -361,13 +361,21 @@ Forward to is also the one dialog that holds a list, as Search is: a search line
 
 ### Viewer
 
-One thing opened large over the whole window, on a dialog's dim: a message's photo (`chat/photo-viewer.tsx`, R15Messages "A photo opened large", #6770), an album's photo (`photos/album-viewer.tsx`, #7694), and a task's proof photo (`tasks/task-photo-viewer.tsx`, #6770).
-The screen draws what is open and its top bar inside it; the viewer owns the dim, the surface, the focus and closing.
+One thing opened large over the whole window, bare on the ground with no dim or frame around it: a recruitment QR code (`recruitment/code-card.tsx`), and photos, through `MediaViewer` (`ui/media-viewer.tsx`, #8280): a message's (`chat/photo-viewer.tsx`, R15Messages "A photo opened large", #6770), an album's (`photos/album-viewer.tsx`, #7694) and a task's proof photo (`tasks/task-photo-viewer.tsx`, #6770).
+The screen draws what is open and its top bar inside it; the viewer owns the surface, the focus and closing.
 
 - It takes the focus itself on opening, so the arrow keys work at once and the first Escape closes it, not a hover word.
-- Escape, the close and a press on the dim that starts and ends there close it; on closing the focus goes back to the thing it was showing.
+- Escape, the close and a click anywhere that isn't the thing shown or a control close it, the dark beside a photo and the empty bar included (Paul, 2026-12-19, #8280: "I don't like hunting for the x button"). A press that starts on the photo and ends off it, or that moved on the way (a swipe), doesn't. On closing the focus goes back to the thing it was showing.
 - Its keys, presses and right clicks stop at its edge: a right click inside gets the browser's own menu, never the menu of the row it was opened from.
-- On web only so far; the phone's comes with its photos slice (#6450).
+
+`MediaViewer` is every photo viewer on web, so they behave as one (#8280, before and after: <https://claude.ai/artifact/1cG7UVDrw7mLSSAP346VRX>; Google Photos, Slack and Medium were the comparables):
+
+- The top bar: whose and when, or the album's or task's name; "2 of 3"; Download; a "..." for the photo's other actions (Reply and Go to message in chat, each run once the viewer has closed); the close at the right edge. Icon buttons as anywhere else on web, never the phone's glass.
+- The whole height of each side is the Previous or Next button, its arrow drawn as an icon button in its middle; the arrow keys and a sideways swipe step too, all wrapping at the ends.
+- A click on the photo zooms in at the pointer, to 2.5 times or the photo's own full size where that is larger, up to 4 (`zoom` in `@repo/theme/tokens`); moving the pointer shows the rest, and a click again fits it. A trackpad pinch, + and −, and the pill of Zoom out and Zoom in at the foot go in steps; 0 or Escape fits it, Escape closing only once it fits. A new photo, or a window that changes size, opens fitted.
+- Once the mouse rests for two seconds (`timing.viewerControlsRest`) the controls and the pointer fade, leaving the photo; any move or key brings them back. They stay while the pointer is on one, the "..." is open or one has the keyboard's focus; a touch screen keeps them.
+- Chat's draws the message's other photos as thumbnails under the photo; an album's and a task's don't.
+- On web only so far; the phone's comes with #8280's phone step.
 
 ## Forms
 

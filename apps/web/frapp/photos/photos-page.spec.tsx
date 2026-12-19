@@ -72,7 +72,6 @@ vi.mock("../shell/use-shell-access", () => ({
 }));
 
 const { PhotosPage } = await import("./photos-page");
-const { swipeStep } = await import("./album-viewer");
 
 const cover = (id: string) => ({
   url: `https://storage.test/${id}.jpg`,
@@ -547,13 +546,7 @@ describe("an album (#7694)", () => {
     ).toHaveAttribute("aria-disabled", "true");
   });
 
-  it("steps by a sideways swipe: left to the next photo, right to the one before", async () => {
-    expect(swipeStep({ x: 200, y: 0 }, { x: 100, y: 10 })).toBe(1);
-    expect(swipeStep({ x: 100, y: 0 }, { x: 200, y: 10 })).toBe(-1);
-    // A tap, or a mostly vertical move, is no step.
-    expect(swipeStep({ x: 100, y: 0 }, { x: 110, y: 0 })).toBeNull();
-    expect(swipeStep({ x: 100, y: 0 }, { x: 160, y: 200 })).toBeNull();
-
+  it("steps by a sideways swipe on the open photo", async () => {
     state.albumRead = {
       data: fullAlbum(),
       isPending: false,
@@ -564,7 +557,7 @@ describe("an album (#7694)", () => {
     renderPage();
     await userEvent.click(screen.getByRole("button", { name: "Photo 1 of 3" }));
     const viewer = await screen.findByRole("dialog", { name: "Spring formal" });
-    const surface = within(viewer).getByTestId("album-photo-swipe");
+    const surface = within(viewer).getByTestId("media-viewer-stage");
     fireEvent.pointerDown(surface, { clientX: 300, clientY: 100 });
     fireEvent.pointerUp(surface, { clientX: 150, clientY: 110 });
     expect(within(viewer).getByText("2 of 3")).toBeInTheDocument();
