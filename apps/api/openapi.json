@@ -56524,7 +56524,7 @@
           },
           "size_bytes": {
             "type": "number",
-            "description": "The photo’s size in bytes, at most 10 MB."
+            "description": "The photo’s size in bytes, at most 5 MB."
           },
           "filename": {
             "type": "string",

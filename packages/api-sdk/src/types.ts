@@ -18933,7 +18933,7 @@ export interface components {
              * @enum {string}
              */
             content_type: "image/jpeg" | "image/png" | "image/webp" | "image/gif";
-            /** @description The photo’s size in bytes, at most 10 MB. */
+            /** @description The photo’s size in bytes, at most 5 MB. */
             size_bytes: number;
             /** @description The file’s name on the device. Not stored. */
             filename?: string;
