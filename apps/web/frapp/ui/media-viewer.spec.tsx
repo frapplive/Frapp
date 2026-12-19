@@ -325,6 +325,39 @@ describe("MediaViewer", () => {
       expect(playerOf()).toBeDefined();
     });
 
+    it("leaves the arrows on its focused player to the player", () => {
+      render(<VideoHarness start={1} />);
+      fireEvent.keyDown(playerOf(), { key: "ArrowRight" });
+      expect(playerOf()).toBeDefined();
+      expect(screen.queryByRole("img", { name: "Photo A" })).toBeNull();
+    });
+
+    it("waits for its play button when stepped back to, though it opened the viewer", () => {
+      render(<VideoHarness start={1} />);
+      const dialog = screen.getByRole("dialog");
+      fireEvent.keyDown(dialog, { key: "ArrowRight" });
+      fireEvent.keyDown(dialog, { key: "ArrowLeft" });
+      expect(playerOf().autoplay).toBe(false);
+      expect(playerOf().getAttribute("preload")).toBe("none");
+    });
+
+    it("goes on playing from a fresh link, even one stepped to", async () => {
+      const play = vi
+        .spyOn(HTMLMediaElement.prototype, "play")
+        .mockResolvedValue(undefined);
+      const refresh = vi
+        .fn<(id: string) => Promise<string | null>>()
+        .mockResolvedValue("https://signed.test/v2");
+      render(<VideoHarness start={0} refresh={refresh} />);
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "ArrowRight" });
+      await act(async () => {
+        fireEvent.error(playerOf());
+      });
+      expect(playerOf().getAttribute("src")).toBe("https://signed.test/v2");
+      expect(play).toHaveBeenCalled();
+      play.mockRestore();
+    });
+
     it("goes on from a fresh link once when it fails, then says it can't play", async () => {
       const refresh = vi
         .fn<(id: string) => Promise<string | null>>()
@@ -339,7 +372,9 @@ describe("MediaViewer", () => {
         fireEvent.error(playerOf());
       });
       expect(refresh).toHaveBeenCalledTimes(1);
-      expect(screen.getByText(MESSAGE_WORDS.videoFailed)).toBeDefined();
+      expect(screen.getByRole("status").textContent).toBe(
+        MESSAGE_WORDS.videoFailed,
+      );
     });
   });
 });

@@ -136,6 +136,9 @@ export const MESSAGE_WORDS = {
   photoPlace: (place: number, total: number) => `${place} of ${total}`,
   previousPhoto: "Previous photo",
   nextPhoto: "Next photo",
+  /** The web viewer's sides, when what they step to is a video (#8280). */
+  previousVideo: "Previous video",
+  nextVideo: "Next video",
   /** What the phone viewer's close and "..." are named for (#8280). */
   thisPhoto: THIS_PHOTO,
   /** The photo viewer's "..." (#8280): Reply and Go to message. */
@@ -147,6 +150,8 @@ export const MESSAGE_WORDS = {
   photoShareFailed: "Couldn't share the photo. Try again.",
   /** A thumbnail under the photo viewer: "Photo 2 of 3". */
   showPhoto: (place: number, total: number) => `Photo ${place} of ${total}`,
+  /** The same, for a video's thumbnail (#8280). */
+  showVideo: (place: number, total: number) => `Video ${place} of ${total}`,
   /** A link in a message's words, as a screen reader's action on the phone. */
   openLink: (words: string) => `Open ${words}`,
   /** Files that didn't load beside their message. */

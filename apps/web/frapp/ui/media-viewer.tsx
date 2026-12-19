@@ -8,7 +8,7 @@ import {
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
-  type Ref,
+  type RefObject,
 } from "react";
 import { gesture, timing, zoom } from "@repo/theme/tokens";
 import { CONTROL_WORDS, MESSAGE_WORDS } from "@repo/validation";
@@ -196,9 +196,12 @@ export function MediaViewer({
   });
   const scale = zoomOf.id === showing ? zoomOf.zoom : FIT;
   const zoomed = scale.scale > 1;
-  // What the viewer opened on: a video there was opened by its Play.
+  // What the viewer opened on, until it steps away: a video there was
+  // opened by its Play, so it plays; once left, it waits like any other.
+  // "" is stepped away.
   const [openedOn, setOpenedOn] = useState<string | null>(null);
   if (showing !== null && openedOn === null) setOpenedOn(showing);
+  if (showing !== null && openedOn && showing !== openedOn) setOpenedOn("");
 
   // Closed, it forgets: the next open is fitted, with its controls shown.
   if (showing === null && (zoomOf.id !== null || resting || openedOn !== null)) {
@@ -347,10 +350,13 @@ export function MediaViewer({
     wake();
     // Ctrl or ⌘ with + − 0 is the browser's own zoom, the page's to keep.
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    // The "..."'s rows take their own arrows.
+    // The "..."'s rows take their own arrows, and a focused player its
+    // arrows (a seek, the volume) and Space.
     if (
       event.target instanceof Element &&
-      event.target.closest('[role="menu"]')
+      (event.target.closest('[role="menu"]') ||
+        (event.target.closest("video") &&
+          (event.key.startsWith("Arrow") || event.key === " ")))
     ) {
       return;
     }
@@ -384,15 +390,19 @@ export function MediaViewer({
       event.target.closest("button, a, video") !== null;
     if (event.key === " " && !ownSpace) {
       event.preventDefault();
-      if (video.paused) void video.play().catch(() => {});
+      if (video.paused) tryPlay(video);
       else video.pause();
     } else if (event.key === "m" || event.key === "M") {
       event.preventDefault();
       video.muted = !video.muted;
     } else if (event.key === "f" || event.key === "F") {
       event.preventDefault();
-      if (document.fullscreenElement) void document.exitFullscreen();
-      else void video.requestFullscreen?.();
+      // A refused full screen (a frame that doesn't allow it) stays put.
+      if (document.fullscreenElement) {
+        void document.exitFullscreen().catch(() => {});
+      } else {
+        void video.requestFullscreen?.().catch(() => {});
+      }
     }
   }
 
@@ -570,13 +580,21 @@ export function MediaViewer({
               <>
                 <SideStep
                   side="start"
-                  label={MESSAGE_WORDS.previousPhoto}
+                  label={
+                    items[(index - 1 + total) % total]?.video
+                      ? MESSAGE_WORDS.previousVideo
+                      : MESSAGE_WORDS.previousPhoto
+                  }
                   onStep={() => step(-1)}
                   className={chromeClass}
                 />
                 <SideStep
                   side="end"
-                  label={MESSAGE_WORDS.nextPhoto}
+                  label={
+                    items[(index + 1) % total]?.video
+                      ? MESSAGE_WORDS.nextVideo
+                      : MESSAGE_WORDS.nextPhoto
+                  }
                   onStep={() => step(1)}
                   className={chromeClass}
                 />
@@ -619,7 +637,11 @@ export function MediaViewer({
                 <button
                   key={thumb.id}
                   type="button"
-                  aria-label={MESSAGE_WORDS.showPhoto(place + 1, total)}
+                  aria-label={
+                    thumb.video
+                      ? MESSAGE_WORDS.showVideo(place + 1, total)
+                      : MESSAGE_WORDS.showPhoto(place + 1, total)
+                  }
                   aria-current={place === index ? "true" : undefined}
                   onClick={() => onIndex(place)}
                   className={cn(
@@ -649,6 +671,11 @@ export function MediaViewer({
   );
 }
 
+/** Plays a video, letting a refused play (no press to allow it) pass. */
+function tryPlay(video: HTMLVideoElement) {
+  void video.play()?.catch(() => {});
+}
+
 /**
  * A video in the viewer: the browser's own player on the link it started
  * with, so a refetch that mints a new link never restarts it. When it stops
@@ -665,7 +692,7 @@ function ViewerVideo({
   autoPlay,
   refresh,
 }: {
-  ref: Ref<HTMLVideoElement>;
+  ref: RefObject<HTMLVideoElement | null>;
   src: string;
   poster?: string;
   label: string;
@@ -676,9 +703,20 @@ function ViewerVideo({
   const [failed, setFailed] = useState(false);
   // Where it stopped when it failed: set while the one retry runs.
   const retry = useRef<{ at: number } | null>(null);
+  // A fresh link goes on playing: it was playing, or pressed, when it
+  // failed, and a video stepped to has no autoplay to start it again.
+  useEffect(() => {
+    if (playing !== src && retry.current) {
+      if (ref.current) tryPlay(ref.current);
+    }
+  }, [playing, src, ref]);
   if (failed) {
     return (
-      <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+      <p
+        role="status"
+        data-viewer-hold
+        className="fr:m-0 fr:text-meta fr:text-text-muted"
+      >
         {MESSAGE_WORDS.videoFailed}
       </p>
     );
@@ -707,12 +745,19 @@ function ViewerVideo({
           return;
         }
         retry.current = { at: event.currentTarget.currentTime };
-        void refresh().then((fresh) => {
-          if (!fresh || fresh === playing) setFailed(true);
-          else setPlaying(fresh);
-        });
+        void refresh()
+          .then((fresh) => {
+            if (!fresh || fresh === playing) setFailed(true);
+            else setPlaying(fresh);
+          })
+          .catch(() => setFailed(true));
       }}
-      className="fr:block fr:max-h-full fr:max-w-full fr:rounded-tile fr:bg-ground"
+      // With no first frame and nothing loaded it has no size of its own,
+      // so it takes the stage rather than a small black strip.
+      className={cn(
+        "fr:block fr:max-h-full fr:max-w-full fr:rounded-tile fr:bg-ground",
+        poster ? null : "fr:size-full",
+      )}
     />
   );
 }
