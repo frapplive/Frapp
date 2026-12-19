@@ -8,6 +8,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import { composerModel } from "@repo/chat-core/composer-model";
 import {
   composerTargetKey,
@@ -75,7 +76,7 @@ import {
 } from "../ui/menu";
 import { COMPOSER_QUIET_INK } from "../ui/on-wash";
 import { SendButton } from "../ui/send-button";
-import type { SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "../ui/symbol";
 import { Face } from "../ui/face";
 import { toast } from "../ui/toast";
 import { type Box, openBeside } from "../ui/beside";
@@ -222,9 +223,9 @@ export type ComposerSend = {
  * The model decides the shape (focus, more than one line, a reply, edit or
  * forward over the field, or photos or a card waiting in the box); the
  * field keeps its place in one keyed row that wraps, so it never remounts and keeps its focus as the box changes. The
- * change animates unless the member asked their phone for less motion; the
- * timeline is inverted, so a taller box lifts it from the foot and the
- * newest message stays where it was.
+ * change is not animated, so the box never leaves its place over the
+ * keyboard (#8369); the timeline is inverted, so a taller box lifts it from
+ * the foot and the newest message stays where it was.
  *
  * The mic (#7628) is today's app's dictation, on the same hook
  * (`useFieldDictation`): while it listens the box is cancel, the words as
@@ -1450,6 +1451,44 @@ export function ComposerRefusal({ line }: { line: string }) {
   );
 }
 
+/**
+ * The box in the composer's place while the member is timed out or muted
+ * where they are (#8299, `composerHold`): the composer's glass box, with
+ * what holds it and how long is left, and no plus or Send. The draft stays
+ * with the screen, so it is back in the box when this goes. Web's is
+ * `ComposerHeld` in its composer.
+ */
+export function ComposerHeld({ hold }: { hold: ComposerHold }) {
+  return (
+    <ScreenBottomEdge
+      gap={anatomy.edge}
+      pointerEvents="box-none"
+      style={styles.wrap}
+    >
+      <View
+        accessible
+        accessibilityRole="text"
+        accessibilityLabel={hold.label}
+        testID="composer-held"
+      >
+        <Glass style={styles.held}>
+          <Symbol
+            name={hold.kind === "timeout" ? "time" : "mute"}
+            size="small"
+            tint={color.textMuted}
+          />
+          <Text style={styles.heldTitle} numberOfLines={1}>
+            {hold.title}
+          </Text>
+          {hold.detail ? (
+            <Text style={styles.heldLeft}>{hold.detail}</Text>
+          ) : null}
+        </Glass>
+      </View>
+    </ScreenBottomEdge>
+  );
+}
+
 // Every size, gap and colour here is the composer's anatomy
 // (`composerAnatomy`), the same values web's stylesheet is written from.
 const styles = StyleSheet.create({
@@ -1562,5 +1601,20 @@ const styles = StyleSheet.create({
     ...text("meta"),
     color: color.textMuted,
     textAlign: "center",
+  },
+  held: {
+    minHeight: anatomy.height,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: anatomy.gap,
+    paddingHorizontal: anatomy.fieldStart,
+    paddingVertical: anatomy.inset,
+    borderRadius: radius[anatomy.corner],
+  },
+  heldTitle: { ...text("body", "semibold"), color: color.text, flex: 1 },
+  heldLeft: {
+    ...text("body"),
+    color: color.textMuted,
+    fontVariant: ["tabular-nums"],
   },
 });

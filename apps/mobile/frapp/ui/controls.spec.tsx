@@ -13,7 +13,7 @@ const palette = vi.hoisted(() => ({
 }));
 
 import { CONTROL_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
-import { accent, color, space } from "@/frapp/theme";
+import { accent, color, size, space } from "@/frapp/theme";
 import { ActionBar } from "@/frapp/ui/action-bar";
 import { Button } from "@/frapp/ui/button";
 import { GlassTabBar } from "@/frapp/ui/glass-tab-bar";
@@ -431,6 +431,35 @@ describe("the tab bar", () => {
       .find((t) => t.props.children === "Chat")!;
     expect(word.props.maxFontSizeMultiplier).toBe(1.3);
     expect(pressable("Calendar")).toBeTruthy();
+  });
+
+  it("keeps the count on its own symbol's corner, inside its tab", async () => {
+    // Paul's iPhone, 2026-12-19: a percentage put Calendar's count past its
+    // tab, under the Messages tab beside it, where it read as Messages'.
+    await draw(
+      <GlassTabBar
+        tabs={[tabs[0], { ...tabs[1], count: { value: 3, spoken: "3 due" } }]}
+        current="chat"
+        onTab={vi.fn()}
+      />,
+    );
+    let corner = tree!.root.find(
+      (node) => node.props.testID === "unread-count",
+    );
+    while (flat(corner.props.style)?.position !== "absolute") {
+      corner = corner.parent!;
+    }
+    let holder = corner.parent!;
+    while (!flat(holder.props.style)?.width) holder = holder.parent!;
+    const box = flat(holder.props.style);
+    const place = flat(corner.props.style);
+    expect(box).toMatchObject({
+      width: size.iconLarge,
+      height: size.iconLarge,
+    });
+    expect(typeof place.left).toBe("number");
+    expect(place.left).toBeGreaterThan(0);
+    expect(place.left).toBeLessThan(size.iconLarge);
   });
 
   it("draws the plus only when it opens something", async () => {

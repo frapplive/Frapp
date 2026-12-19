@@ -221,6 +221,7 @@ function tools(overrides: Partial<ThreadTools> = {}): ThreadTools {
     canManage: false,
     canReply: true,
     canPost: true,
+    held: null,
     isAuditLog: false,
     react: vi.fn(async () => undefined),
     unreact: vi.fn(async () => undefined),
@@ -507,6 +508,29 @@ describe("the thread pane", () => {
     expect(
       screen.getByText(COMPOSER_WORDS.readOnly("Brothers")),
     ).toBeInTheDocument();
+  });
+
+  // #8299: a timeout or mute holds the thread's box as it does the channel's.
+  it("draws the held box in the composer's place while timed out", () => {
+    pane({
+      tools: tools({
+        canReply: false,
+        held: {
+          kind: "timeout",
+          title: "Timed out",
+          detail: "42 minutes left",
+          label: "Timed out, 42 minutes left",
+          endsAt: Date.now() + 42 * 60_000,
+        },
+      }),
+    });
+    expect(
+      screen.getByRole("status", { name: "Timed out, 42 minutes left" }),
+    ).toHaveTextContent("Timed out42 minutes left");
+    expect(screen.queryByText(COMPOSER_WORDS.readOnly("Brothers"))).toBeNull();
+    expect(
+      screen.queryByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder),
+    ).toBeNull();
   });
 
   it("offers earlier replies, and says when they didn't load", async () => {
@@ -897,9 +921,8 @@ describe("files and photos in a thread's reply", () => {
   it("uploads with for_thread: true, enables attachment-only send, and forwards attachments", async () => {
     const user = userEvent.setup();
     const { container } = pane({ rootId: "root-attach-1" });
-    const input = container.querySelector<HTMLInputElement>(
-      'input[type="file"]',
-    )!;
+    const input =
+      container.querySelector<HTMLInputElement>('input[type="file"]')!;
     const file = new File(["hello-pixels"], "shot.png", { type: "image/png" });
     await user.upload(input, file);
 
@@ -979,9 +1002,8 @@ describe("files and photos in a thread's reply", () => {
   it("keeps staged files isolated between different threads in the same channel", async () => {
     const user = userEvent.setup();
     const view = pane({ rootId: "root-a" });
-    const input = view.container.querySelector<HTMLInputElement>(
-      'input[type="file"]',
-    )!;
+    const input =
+      view.container.querySelector<HTMLInputElement>('input[type="file"]')!;
     const file = new File(["a"], "only-in-a.png", { type: "image/png" });
     await user.upload(input, file);
     await waitFor(() =>
@@ -1003,9 +1025,8 @@ describe("files and photos in a thread's reply", () => {
       rootId: "root-ann",
       tools: tools({ canPost: false, canReply: true }),
     });
-    const input = container.querySelector<HTMLInputElement>(
-      'input[type="file"]',
-    )!;
+    const input =
+      container.querySelector<HTMLInputElement>('input[type="file"]')!;
     const file = new File(["announce-pic"], "flyer.png", { type: "image/png" });
     await user.upload(input, file);
 
@@ -1064,9 +1085,8 @@ describe("files and photos in a thread's reply", () => {
         />
       </>,
     );
-    const input = view.container.querySelector<HTMLInputElement>(
-      'input[type="file"]',
-    )!;
+    const input =
+      view.container.querySelector<HTMLInputElement>('input[type="file"]')!;
     await user.upload(
       input,
       new File(["thread-only"], "thread.png", { type: "image/png" }),
@@ -1084,9 +1104,8 @@ describe("files and photos in a thread's reply", () => {
     sendLaterMock.schedule.mockClear();
     const user = userEvent.setup();
     const { container } = pane({ rootId: "root-later" });
-    const input = container.querySelector<HTMLInputElement>(
-      'input[type="file"]',
-    )!;
+    const input =
+      container.querySelector<HTMLInputElement>('input[type="file"]')!;
     await user.upload(
       input,
       new File(["later-pic"], "later.png", { type: "image/png" }),
@@ -1105,7 +1124,9 @@ describe("files and photos in a thread's reply", () => {
       screen.getByRole("menuitem", { name: SCHEDULE_COPY.inAnHour }),
     );
 
-    await waitFor(() => expect(sendLaterMock.schedule).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(sendLaterMock.schedule).toHaveBeenCalledTimes(1),
+    );
     expect(sendLaterMock.schedule).toHaveBeenCalledWith(
       expect.objectContaining({
         attachments: [

@@ -8,6 +8,8 @@
  */
 
 import { useEffect, useSyncExternalStore } from "react";
+import { AppState } from "react-native";
+import { useQueryClient } from "@tanstack/react-query";
 import { connectionMonitor } from "./monitor";
 import { bindQueryConnectivity } from "./query-connectivity";
 import { writeBlockedReason, type ConnectionState } from "./state";
@@ -49,9 +51,14 @@ export function useConnection(): Connection {
  * a state that resolves after this effect runs reaches every reader on its own.
  */
 export function useConnectionRuntime(): void {
+  const queryClient = useQueryClient();
   useEffect(() => {
     connectionMonitor.start();
-    const unbind = bindQueryConnectivity();
+    const unbind = bindQueryConnectivity(
+      connectionMonitor,
+      AppState,
+      queryClient,
+    );
     return () => {
       // Stop first: a return to the foreground still waiting on its probe is
       // released by `stop()`, and only a bound listener hands focus back
@@ -59,5 +66,5 @@ export function useConnectionRuntime(): void {
       connectionMonitor.stop();
       unbind();
     };
-  }, []);
+  }, [queryClient]);
 }

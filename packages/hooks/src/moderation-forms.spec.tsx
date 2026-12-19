@@ -40,7 +40,7 @@ describe("TIMEOUT_DURATION_CHOICES", () => {
 });
 
 describe("useTimeOutForm", () => {
-  it("submits timeout with chosen duration and reason, closes, and toasts", async () => {
+  it("submits timeout with chosen duration, closes, and toasts", async () => {
     const onClose = vi.fn();
     const toasts = makeToasts();
     const mutateAsync = vi.fn(async () => undefined);
@@ -66,7 +66,6 @@ describe("useTimeOutForm", () => {
 
     act(() => {
       result.current.setDuration("1d");
-      result.current.setReason("Spamming");
     });
     expect(result.current.changed).toBe(true);
 
@@ -78,12 +77,11 @@ describe("useTimeOutForm", () => {
     expect(mutateAsync).toHaveBeenCalledWith({
       memberId: "mem-sam",
       duration: "1d",
-      reason: "Spamming",
     });
     expect(toasts.say).toHaveBeenCalledWith(CHAT_TIMEOUT_COPY.done("Sam"));
   });
 
-  it("resets duration, reason, and failure when the target changes", async () => {
+  it("resets duration and failure when the target changes", async () => {
     const mutateAsync = vi.fn(async () => {
       throw { status: 403, message: "Server refused" };
     });
@@ -104,14 +102,12 @@ describe("useTimeOutForm", () => {
 
     act(() => {
       result.current.setDuration("1w");
-      result.current.setReason("Flood");
       result.current.submit();
     });
     await waitFor(() => expect(result.current.failure).toBe("Server refused"));
 
     rerender({ target: ALEX });
     expect(result.current.duration).toBe("1h");
-    expect(result.current.reason).toBe("");
     expect(result.current.failure).toBeNull();
   });
 
@@ -128,7 +124,6 @@ describe("useTimeOutForm", () => {
             id: "mem-sam",
             viewer_can_timeout: false,
             chat_timeout_until: ACTIVE_UNTIL,
-            chat_timeout_reason: "Loud",
           },
         },
         now: NOW,
@@ -140,7 +135,7 @@ describe("useTimeOutForm", () => {
 
     expect(result.current.allowed).toBe(false);
     expect(result.current.outOfReach).toBe(true);
-    expect(result.current.running).toContain("Loud");
+    expect(result.current.running).toMatch(/^Timed out, .* left$/);
     expect(result.current.canLift).toBe(false);
 
     act(() => {
@@ -168,18 +163,20 @@ describe("useTimeOutForm", () => {
             id: "mem-sam",
             viewer_can_timeout: true,
             chat_timeout_until: ACTIVE_UNTIL,
-            chat_timeout_reason: "Flooding",
           },
         },
         now: NOW,
-        timeOut: { isPending: false, mutateAsync: vi.fn(async () => undefined) },
+        timeOut: {
+          isPending: false,
+          mutateAsync: vi.fn(async () => undefined),
+        },
         lift: { isPending: false, mutateAsync: liftAsync },
         toasts,
       }),
     );
 
     expect(result.current.canLift).toBe(true);
-    expect(result.current.running).toContain("Flooding");
+    expect(result.current.running).toMatch(/^Timed out, .* left$/);
 
     act(() => {
       result.current.liftTimeout();
@@ -273,7 +270,7 @@ describe("useMuteForm", () => {
     expect(result.current.title).toBe(CHAT_MUTE_COPY.title("Sam", "general"));
   });
 
-  it("resets scope, reason, and failure when the composite user+channel key changes", async () => {
+  it("resets scope and failure when the composite user+channel key changes", async () => {
     const muteAsync = vi.fn(async () => {
       throw new Error("boom");
     });
@@ -296,7 +293,6 @@ describe("useMuteForm", () => {
 
     act(() => {
       result.current.setScope("everywhere");
-      result.current.setReason("Off topic");
       result.current.submit();
     });
     await waitFor(() =>
@@ -306,7 +302,6 @@ describe("useMuteForm", () => {
 
     rerender({ target: announcementsTarget });
     expect(result.current.scope).toBe("channel");
-    expect(result.current.reason).toBe("");
     expect(result.current.failure).toBeNull();
     expect(result.current.changed).toBe(false);
   });
@@ -324,7 +319,7 @@ describe("useMuteForm", () => {
           data: {
             id: "mem-sam",
             viewer_can_mute: true,
-            chat_mutes: [{ channel_id: "c1", reason: "Spam" }],
+            chat_mutes: [{ channel_id: "c1" }],
           },
         },
         mute: { isPending: false, mutateAsync: vi.fn(async () => undefined) },
@@ -334,9 +329,7 @@ describe("useMuteForm", () => {
     );
 
     expect(result.current.canUnmute).toBe(true);
-    expect(result.current.currentLine).toBe(
-      CHAT_MUTE_COPY.mutedIn("general", "Spam"),
-    );
+    expect(result.current.currentLine).toBe(CHAT_MUTE_COPY.mutedIn("general"));
 
     act(() => result.current.setScope("everywhere"));
     expect(result.current.canUnmute).toBe(false);
@@ -368,7 +361,7 @@ describe("useMuteForm", () => {
           data: {
             id: "mem-sam",
             viewer_can_mute: false,
-            chat_mutes: [{ channel_id: "c1", reason: null }],
+            chat_mutes: [{ channel_id: "c1" }],
           },
         },
         mute: { isPending: true, mutateAsync: muteAsync },
@@ -428,8 +421,8 @@ describe("useBlockForm", () => {
       say: vi.fn(() => order.push("toast")),
       sayFailed: vi.fn(),
     };
-    const mutate = vi.fn(
-      (_id: string, opts?: { onSuccess?: () => void }) => opts?.onSuccess?.(),
+    const mutate = vi.fn((_id: string, opts?: { onSuccess?: () => void }) =>
+      opts?.onSuccess?.(),
     );
 
     const { result } = renderHook(() =>

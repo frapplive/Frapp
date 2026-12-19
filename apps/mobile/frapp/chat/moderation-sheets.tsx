@@ -22,15 +22,11 @@ import {
   type ModerationToasts,
   type MuteTarget,
 } from "@repo/hooks/moderation-forms";
-import {
-  CHAT_MUTE_REASON_MAX,
-  CHAT_TIMEOUT_REASON_MAX,
-  CONTROL_WORDS,
-} from "@repo/validation";
+import { CONTROL_WORDS } from "@repo/validation";
 import { color, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
-import { Field, TextField } from "../ui/field";
+import { Field } from "../ui/field";
 import { Choice } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
 import { toast, toastLine } from "../ui/toast";
@@ -51,8 +47,8 @@ const BLOCK_TOASTS: ModerationToasts = {
 
 /**
  * Time a member out from a message's sheet (#6006), web's dialog as a sheet
- * (`moderation-dialogs.tsx` there): how long, an optional reason they see,
- * and Lift timeout while one runs. The profile read says first when they
+ * (`moderation-dialogs.tsx` there): how long, and Lift timeout while one
+ * runs (no reason since #8299). The profile read says first when they
  * rank too high (`viewer_can_timeout`); the server checks again.
  */
 export function TimeOutSheet({
@@ -111,24 +107,14 @@ export function TimeOutSheet({
             {CHAT_TIMEOUT_COPY.outOfReach}
           </Text>
         ) : (
-          <>
-            <Field label={CHAT_TIMEOUT_COPY.duration}>
-              <Choice
-                options={TIMEOUT_DURATION_CHOICES}
-                value={form.duration}
-                onChange={form.setDuration}
-                label={CHAT_TIMEOUT_COPY.duration}
-              />
-            </Field>
-            <Field label={CHAT_TIMEOUT_COPY.reason}>
-              <TextField
-                value={form.reason}
-                maxLength={CHAT_TIMEOUT_REASON_MAX}
-                placeholder={CHAT_TIMEOUT_COPY.reasonPlaceholder}
-                onChangeText={form.setReason}
-              />
-            </Field>
-          </>
+          <Field label={CHAT_TIMEOUT_COPY.duration}>
+            <Choice
+              options={TIMEOUT_DURATION_CHOICES}
+              value={form.duration}
+              onChange={form.setDuration}
+              label={CHAT_TIMEOUT_COPY.duration}
+            />
+          </Field>
         )}
         {form.failure ? (
           <Text accessibilityRole="alert" style={styles.failure}>
@@ -142,8 +128,8 @@ export function TimeOutSheet({
 
 /**
  * Mute a member from a message's sheet (#6334), web's dialog as a sheet:
- * this channel or all channels, an optional reason they see, and Unmute
- * where they already are (`viewer_can_mute` says first when they can't be).
+ * this channel or all channels, and Unmute where they already are (no
+ * reason since #8299) (`viewer_can_mute` says first when they can't be).
  */
 export function MuteSheet({
   target,
@@ -199,28 +185,16 @@ export function MuteSheet({
           <Text accessibilityRole="alert" style={styles.line}>
             {CHAT_MUTE_COPY.outOfReach}
           </Text>
-        ) : (
-          <>
-            {form.scopes ? (
-              <Field label={CHAT_MUTE_COPY.where}>
-                <Choice
-                  options={form.scopes}
-                  value={form.scope}
-                  onChange={form.setScope}
-                  label={CHAT_MUTE_COPY.where}
-                />
-              </Field>
-            ) : null}
-            <Field label={CHAT_MUTE_COPY.reason}>
-              <TextField
-                value={form.reason}
-                maxLength={CHAT_MUTE_REASON_MAX}
-                placeholder={CHAT_MUTE_COPY.reasonPlaceholder}
-                onChangeText={form.setReason}
-              />
-            </Field>
-          </>
-        )}
+        ) : form.scopes ? (
+          <Field label={CHAT_MUTE_COPY.where}>
+            <Choice
+              options={form.scopes}
+              value={form.scope}
+              onChange={form.setScope}
+              label={CHAT_MUTE_COPY.where}
+            />
+          </Field>
+        ) : null}
         {form.failure ? (
           <Text accessibilityRole="alert" style={styles.failure}>
             {form.failure}

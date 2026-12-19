@@ -374,12 +374,13 @@ said "cached channel readable" therefore measured a network round trip, which it
 **The "last active channel id" half of the clause is built as of 2026-11-05.** `1s` says "channel
 list + last active channel id from cache". Chat now opens on the member's last channel, remembered
 per browser, member and chapter ([`spec/behavior/chat/README.md` § Where Chat opens](../../behavior/chat/README.md#where-chat-opens)),
-and the cache keeps the tails of the three most recently read channels plus, pinned against
+and the cache keeps the tails of the ten most recently read channels (three until 2026-12-19,
+`FIRST_CHUNK_CHANNEL_LIMIT`) plus, pinned against
 eviction, the channel a cold load lands on (`landingChannelId` in
 [`packages/hooks/src/landing-channel.ts`](../../../packages/hooks/src/landing-channel.ts), which
 `chat-shell.tsx` and the cache's eviction both read, because a disagreement evicts exactly the tail
 the next reload asks for). The consequence to keep in mind when reading the numbers below: a member
-whose landing channel is outside those four pays the cold number, not the warm one.
+whose landing channel is outside those eleven pays the cold number, not the warm one.
 
 [`apps/web/lib/chat/first-chunk-cache.ts`](../../../apps/web/lib/chat/first-chunk-cache.ts) holds it
 in an IndexedDB database of its own, keyed by Supabase auth uid + chapter id; the layer, its wipe
