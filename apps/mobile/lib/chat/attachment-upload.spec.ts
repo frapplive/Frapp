@@ -2,10 +2,10 @@ import * as FileSystem from "expo-file-system/legacy";
 import { ImageManipulator } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PHOTO_MAX_EDGE } from "@repo/validation";
 import {
   CHAT_PHOTO_LIMIT,
   PHOTO_JPEG_QUALITY,
-  PHOTO_MAX_EDGE,
   pickChatPhotos,
   recoverChatPhotos,
   resolveUploadable,

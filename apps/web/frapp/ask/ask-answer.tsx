@@ -55,7 +55,7 @@ import {
   CitationMarker,
   SourceOpened,
 } from "./ask-sources";
-import { AskAttachedChips } from "./ask-attach";
+import { AskAttachedChips, AskQuestionPhotos } from "./ask-attach";
 
 /** An answer with no sources to fold. */
 const NO_SOURCES: readonly AskSource[] = [];
@@ -221,6 +221,7 @@ export function AskTurn({
       {quoted ? null : (
         <div className="fr:flex fr:flex-col fr:gap-1.5">
           {/* What went with the question, over it (the canvas's screen 17). */}
+          <AskQuestionPhotos photos={exchange.photos} />
           <AskAttachedChips
             chips={exchange.attached ?? []}
             className="fr:ml-auto fr:max-w-4/5 fr:justify-end"

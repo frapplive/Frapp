@@ -11,6 +11,17 @@ import type { StagedFile } from "./staged-files";
 const RemoveGlyph = COMPOSER_GLYPH[composerAnatomy.glyph.remove];
 
 /**
+ * What a tile draws: a photo or file staged in a chat's composer, or a
+ * photo on Ask's field (#8327), which goes up the same way. `attachment` is
+ * set once it is in; `failed` marks one that didn't go up, which stays grey
+ * with no ring until its X takes it off.
+ */
+export type UploadTileFile = Pick<
+  StagedFile,
+  "key" | "filename" | "previewUrl" | "progress"
+> & { attachment: unknown; failed?: boolean };
+
+/**
  * The photos and files waiting for the next send, inside the composer's box
  * over the words (#8179; Paul, 2026-12-17, after ChatGPT's, Gemini's and
  * X's composers), the phone's `ComposerUploads` on web. Each is a square
@@ -24,7 +35,7 @@ export function ComposerUploads({
   onRemove,
   under,
 }: {
-  files: readonly StagedFile[];
+  files: readonly UploadTileFile[];
   onRemove: (key: string) => void;
   /** The plus comes first in the row under: the tiles start level with the words. */
   under: "plus" | "words";
@@ -54,10 +65,11 @@ function UploadTile({
   file,
   onRemove,
 }: {
-  file: StagedFile;
+  file: UploadTileFile;
   onRemove: () => void;
 }) {
-  const uploading = !file.attachment;
+  const waiting = !file.attachment;
+  const uploading = waiting && !file.failed;
   const percent = Math.round(file.progress * 100);
   return (
     <li
@@ -95,7 +107,7 @@ function UploadTile({
           aria-hidden={!uploading || undefined}
           className={cn(
             "fr:absolute fr:inset-0 fr:grid fr:place-items-center fr:bg-scrim fr:transition-opacity fr:duration-standard fr:motion-reduce:transition-none",
-            uploading
+            waiting
               ? "fr:opacity-shown"
               : "fr:pointer-events-none fr:opacity-hidden",
           )}

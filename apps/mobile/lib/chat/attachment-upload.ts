@@ -16,6 +16,7 @@ import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
 import {
   AVATAR_MAX_EDGE,
   MAX_UPLOAD_LABEL,
+  PHOTO_MAX_EDGE,
   inspectUploadFile,
   isAllowedUploadExtension,
   isAllowedUploadMime,
@@ -222,17 +223,6 @@ export async function resolveUploadable(
     contentType: "image/jpeg",
   };
 }
-
-/**
- * The longest edge, in pixels, a picked camera photo is uploaded at.
- *
- * A phone photo is 12 to 48 MP. Re-encoded at full size and quality 1.0, as
- * the HEIC transcode used to, it came to 4 MB and more, every byte of it sent
- * before the member saw anything happen. 2560 px is sharper than any screen
- * Frapp draws it on and keeps a photographed page of minutes legible when
- * zoomed, at a few hundred KB. Chat apps send smaller still.
- */
-export const PHOTO_MAX_EDGE = 2560;
 
 /** JPEG quality for a re-encoded photo: no visible loss at this size. */
 export const PHOTO_JPEG_QUALITY = 0.8;

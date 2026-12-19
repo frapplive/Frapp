@@ -1,8 +1,11 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { formatEventRelativeWhen } from "@repo/formatting";
 import {
+  ASK_ATTACH_COPY,
   ASK_ATTACHED_KINDS,
   ASK_ATTACHED_MAX,
+  ASK_PHOTOS_MAX,
   isDirectChannel,
   isModuleEnabled,
   type AskAttachedKind,
@@ -12,6 +15,7 @@ import { asRows } from "./chapter-channels";
 import { taskDueLine } from "./task-card";
 import { useCurrentChapter } from "./use-chapters";
 import { useChannels } from "./use-chat";
+import { useFrappClient } from "./use-frapp-client";
 import { useEvent, useEvents } from "./use-events";
 import { useTask, useTasks } from "./use-tasks";
 
@@ -28,6 +32,7 @@ import { useTask, useTasks } from "./use-tasks";
  */
 export function useAskAttachments(opened: AskAttachedShown | null) {
   const [picked, setPicked] = useState<readonly AskAttachedShown[]>([]);
+  const photos = useAskPhotos();
   const [dropped, setDropped] = useState<string | null>(null);
   const openedKey = opened ? attachedKey(opened) : null;
   // Opening another record clears the X, so coming back to the first one
@@ -68,8 +73,123 @@ export function useAskAttachments(opened: AskAttachedShown | null) {
       setPicked((now) => now.filter((chip) => attachedKey(chip) !== key));
     },
     /** The question went: what the + attached goes with it. */
-    sent: () => setPicked([]),
+    sent: () => {
+      setPicked([]);
+      photos.sent();
+    },
+    photos,
   };
+}
+
+/**
+ * A photo the + attached to a question (#8327; Paul, 2026-12-19: "let user
+ * send images"): drawn from `url`, a link on the device until the question
+ * goes, then sent by `storagePath` once its upload finished.
+ */
+export interface AskPhotoAttached {
+  url: string;
+  /** Absent on a kept turn read back from History, which is never re-sent. */
+  storagePath?: string;
+}
+
+/** One photo on the field, while its upload runs and after. */
+export interface AskPhotoChip {
+  key: string;
+  url: string;
+  status: "uploading" | "ready" | "failed";
+  storagePath: string | null;
+}
+
+let nextPhoto = 0;
+
+/**
+ * The field's photos (#8327). Each app picks a photo its own way and hands
+ * its upload here, so both fields keep the same chips and the same rule for
+ * Send: it waits while one is still going up, and while one failed, until
+ * its X takes it off.
+ */
+export function useAskPhotos() {
+  const [chips, setChips] = useState<readonly AskPhotoChip[]>([]);
+  // Uploads that finish after their chip's X, or after the question went,
+  // change nothing.
+  const live = useRef(new Set<string>());
+  const full = chips.length >= ASK_PHOTOS_MAX;
+  const settle = (key: string, change: Partial<AskPhotoChip>) => {
+    if (!live.current.has(key)) return;
+    setChips((now) =>
+      now.map((chip) => (chip.key === key ? { ...chip, ...change } : chip)),
+    );
+  };
+  return {
+    chips,
+    full,
+    /** How many more one question takes. */
+    room: Math.max(0, ASK_PHOTOS_MAX - chips.length),
+    /**
+     * Why Send waits on the photos, or null: one still going up, or one
+     * that didn't (its chip says so too).
+     */
+    unmet: chips.some((chip) => chip.status === "failed")
+      ? ASK_ATTACH_COPY.photoNotUp
+      : chips.some((chip) => chip.status === "uploading")
+        ? ASK_ATTACH_COPY.photoUploading
+        : null,
+    /**
+     * Put a picked photo on the field, drawn from `url` at once, and run its
+     * upload, which resolves the path to send it by.
+     */
+    add: (url: string, upload: () => Promise<string>) => {
+      if (chips.length >= ASK_PHOTOS_MAX) return;
+      const key = `photo-${(nextPhoto += 1)}`;
+      live.current.add(key);
+      setChips((now) => [
+        ...now,
+        { key, url, status: "uploading", storagePath: null },
+      ]);
+      upload().then(
+        (storagePath) => settle(key, { status: "ready", storagePath }),
+        () => settle(key, { status: "failed" }),
+      );
+    },
+    remove: (key: string) => {
+      live.current.delete(key);
+      setChips((now) => now.filter((chip) => chip.key !== key));
+    },
+    /** The photos to send with the question: every one, once all are up. */
+    ready: (): AskPhotoAttached[] =>
+      chips.flatMap((chip) =>
+        chip.status === "ready" && chip.storagePath
+          ? [{ url: chip.url, storagePath: chip.storagePath }]
+          : [],
+      ),
+    /** The question went, and its photos with it. */
+    sent: () => {
+      live.current.clear();
+      setChips([]);
+    },
+  };
+}
+
+/**
+ * Mints the link a photo for a question is uploaded to (#8327), and the
+ * path it is then sent by. Each app PUTs to it its own way.
+ */
+export function useRequestAskPhotoUpload() {
+  const client = useFrappClient();
+  return useMutation({
+    mutationKey: ["ask", "photo-upload-url"],
+    mutationFn: async (body: {
+      content_type: "image/jpeg" | "image/png" | "image/webp" | "image/gif";
+      size_bytes: number;
+      filename?: string;
+    }) => {
+      const { data, error } = await client.POST("/v1/ai/ask/photos", {
+        body,
+      });
+      if (error) throw error;
+      return data;
+    },
+  });
 }
 
 type AskAttached = Pick<AskAttachedShown, "kind" | "id">;

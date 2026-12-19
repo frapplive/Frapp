@@ -103,6 +103,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useAskAttachments: (await importOriginal<typeof import("@repo/hooks")>())
     .useAskAttachments,
   useAskAttachKinds: () => state.attachKinds,
+  useRequestAskPhotoUpload: () => ({ mutateAsync: vi.fn() }),
   useAskAttachChoices: (kind: string | null) => ({
     rows: state.choices.filter((row) => row.kind === kind),
     loading: false,

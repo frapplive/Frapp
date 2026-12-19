@@ -169,10 +169,16 @@ export const ASK_ATTACH_COPY = {
   /** A photo's chip, for a screen reader, and its X. */
   photoName: "Photo",
   removePhoto: "Remove photo",
-  /** A photo that didn't go up: its chip says so, and Send waits. */
+  /** A photo that didn't go up, said under the photos; the API's refusal too. */
   photoFailed: `That photo didn't upload. Remove it and try again.`,
-  /** Send waits while a photo is still going up. */
-  photoUploading: "Waiting for the photo to upload",
+  /** Send's hover label while a photo is still going up. */
+  photoUploading: "Photo uploading",
+  /** Send's hover label while a photo that didn't go up is on the field. */
+  photoNotUp: "Photo didn't upload",
+  /** A pick or paste held a file Ask doesn't take as a photo. */
+  photoRefused: "Use a JPEG, PNG, GIF or WebP photo.",
+  /** Why the photo rows are greyed: the question holds its most. */
+  photosFull: `Up to ${ASK_PHOTOS_MAX} photos on one question.`,
   /** Each picker's title. */
   title: {
     channel: "Attach a chat",

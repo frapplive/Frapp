@@ -1,8 +1,30 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { createRef } from "react";
-import { afterEach, describe, expect, it } from "vitest";
-import { ASK_COPY } from "@repo/validation";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { useAskPhotos } from "@repo/hooks";
+import { ASK_ATTACH_COPY, ASK_COPY } from "@repo/validation";
 import { AskField } from "./ask-field";
+
+// The upload itself is the browser's; here each one waits for the test.
+const uploads = vi.hoisted(() => ({
+  finish: [] as ((path: string) => void)[],
+}));
+vi.mock("./ask-photo-upload", async (load) => ({
+  ...(await load<typeof import("./ask-photo-upload")>()),
+  useAskPhotoUpload: () => (file: File) =>
+    file.type.startsWith("image/") && file.type !== "image/heic"
+      ? () =>
+          new Promise<string>((resolve) => {
+            uploads.finish.push(resolve);
+          })
+      : null,
+}));
 
 afterEach(cleanup);
 
@@ -14,6 +36,16 @@ const NO_ATTACHMENTS = {
   add: () => undefined,
   remove: () => undefined,
   sent: () => undefined,
+  photos: {
+    chips: [],
+    full: false,
+    room: 4,
+    unmet: null,
+    add: () => undefined,
+    remove: () => undefined,
+    ready: () => [],
+    sent: () => undefined,
+  },
 };
 
 /** The classes from the field's words up to the page. */
@@ -96,4 +128,46 @@ describe("Ask's field", () => {
       expect(box?.nextElementSibling).toBe(line);
     },
   );
+});
+
+// Paul, 2026-12-19: "let user send images" (#8327).
+describe("Ask's field with photos", () => {
+  function Field() {
+    const photos = useAskPhotos();
+    return (
+      <AskField
+        field={createRef()}
+        value="What is this?"
+        onChange={() => undefined}
+        onSend={() => undefined}
+        unmet={null}
+        tall
+        attach={{ ...NO_ATTACHMENTS, photos }}
+        attachKinds={[]}
+      />
+    );
+  }
+  const paste = (file: File) =>
+    fireEvent.paste(screen.getByPlaceholderText(ASK_COPY.placeholder), {
+      clipboardData: { files: [file] },
+    });
+
+  it("puts a pasted image on the field, and Send waits until it is up", async () => {
+    globalThis.URL.createObjectURL = () => "blob:pasted";
+    uploads.finish = [];
+    render(<Field />);
+    paste(new File(["x"], "flyer.png", { type: "image/png" }));
+    expect(screen.getByAltText("photo, uploading")).toBeTruthy();
+    const send = screen.getByRole("button", { name: ASK_COPY.send });
+    expect(send.getAttribute("aria-disabled")).toBe("true");
+    await act(async () => uploads.finish[0]!("c/u/flyer.png"));
+    expect(send.getAttribute("aria-disabled")).not.toBe("true");
+  });
+
+  it("says why a file it can't take stays off the field", () => {
+    render(<Field />);
+    paste(new File(["x"], "photo.heic", { type: "image/heic" }));
+    expect(screen.getByText(ASK_ATTACH_COPY.photoRefused)).toBeTruthy();
+    expect(screen.queryByAltText(/photo/)).toBeNull();
+  });
 });

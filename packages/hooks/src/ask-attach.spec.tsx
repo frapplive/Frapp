@@ -1,12 +1,18 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { ASK_ATTACHED_MAX, type AskAttachedShown } from "@repo/validation";
+import {
+  ASK_ATTACH_COPY,
+  ASK_ATTACHED_MAX,
+  ASK_PHOTOS_MAX,
+  type AskAttachedShown,
+} from "@repo/validation";
 import {
   channelChoices,
   eventChoices,
   taskChoices,
   useAskAttachments,
   useAskOpenedRecord,
+  useAskPhotos,
 } from "./ask-attach";
 
 const reads = vi.hoisted(() => ({
@@ -21,6 +27,7 @@ vi.mock("./use-events", () => ({
   }),
   useEvents: () => ({ data: [] }),
 }));
+vi.mock("./use-frapp-client", () => ({ useFrappClient: () => ({}) }));
 vi.mock("./use-tasks", () => ({
   useTask: (id: string) => ({
     data: id ? { id, title: "Fix the fan" } : undefined,
@@ -163,5 +170,75 @@ describe("useAskOpenedRecord", () => {
     ];
     expect(named({ kind: "channel", id: "d1" })).toBeNull();
     expect(named({ kind: "channel", id: "g1" })).toBeNull();
+  });
+});
+
+// Paul, 2026-12-19: "let user send images" (#8327).
+describe("useAskPhotos", () => {
+  const settled = () => act(() => Promise.resolve());
+
+  it("draws a photo at once, and lets Send go only once it is up", async () => {
+    let finish: (path: string) => void = () => undefined;
+    const { result } = renderHook(() => useAskPhotos());
+    act(() =>
+      result.current.add(
+        "blob:one",
+        () => new Promise<string>((resolve) => (finish = resolve)),
+      ),
+    );
+    expect(result.current.chips).toMatchObject([
+      { url: "blob:one", status: "uploading" },
+    ]);
+    expect(result.current.unmet).toBe(ASK_ATTACH_COPY.photoUploading);
+    expect(result.current.ready()).toEqual([]);
+    await act(async () => finish("c/u/one.jpg"));
+    expect(result.current.unmet).toBeNull();
+    expect(result.current.ready()).toEqual([
+      { url: "blob:one", storagePath: "c/u/one.jpg" },
+    ]);
+  });
+
+  it("holds Send on a photo that didn't go up until its X", async () => {
+    const { result } = renderHook(() => useAskPhotos());
+    act(() =>
+      result.current.add("blob:one", () => Promise.reject(new Error("no"))),
+    );
+    await settled();
+    expect(result.current.chips[0]!.status).toBe("failed");
+    expect(result.current.unmet).toBe(ASK_ATTACH_COPY.photoNotUp);
+    act(() => result.current.remove(result.current.chips[0]!.key));
+    expect(result.current.unmet).toBeNull();
+  });
+
+  it("takes at most one question's photos, and an upload after its X changes nothing", async () => {
+    let finish: (path: string) => void = () => undefined;
+    const { result } = renderHook(() => useAskPhotos());
+    act(() =>
+      result.current.add(
+        "blob:0",
+        () => new Promise<string>((resolve) => (finish = resolve)),
+      ),
+    );
+    for (let n = 1; n <= ASK_PHOTOS_MAX; n += 1) {
+      act(() => result.current.add(`blob:${n}`, async () => `c/u/${n}.jpg`));
+    }
+    await settled();
+    expect(result.current.chips).toHaveLength(ASK_PHOTOS_MAX);
+    expect(result.current.full).toBe(true);
+    act(() => result.current.remove(result.current.chips[0]!.key));
+    await act(async () => finish("c/u/0.jpg"));
+    expect(result.current.chips.map((chip) => chip.url)).toEqual([
+      "blob:1",
+      "blob:2",
+      "blob:3",
+    ]);
+  });
+
+  it("clears with the question that took them", async () => {
+    const { result } = renderHook(() => useAskAttachments(null));
+    act(() => result.current.photos.add("blob:one", async () => "c/u/one.jpg"));
+    await settled();
+    act(() => result.current.sent());
+    expect(result.current.photos.chips).toEqual([]);
   });
 });

@@ -4,7 +4,8 @@
 -- `<chapter id>/<user id>/<photo id>.<ext>`, then sent by that path with the
 -- question. The model sees it with that question only.
 --
--- 1. `ask-photos` bucket: private, images only, 10 MB each. The API mints
+-- 1. `ask-photos` bucket: private, images only, 5 MB each (the most the
+--    model reads). The API mints
 --    every upload URL and reads every object with the service role.
 -- 2. `ai_ask_photos`: which saved chat keeps which photo. A row is written
 --    when the turn is saved to History, and cascades with its chat, so a
@@ -45,7 +46,7 @@ begin
     'ask-photos',
     false,
     array['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
-    10485760
+    5242880
   )
   on conflict (id) do update
     set public = excluded.public,

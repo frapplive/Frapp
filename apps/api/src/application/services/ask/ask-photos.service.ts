@@ -22,8 +22,11 @@ import { reportCaughtFailure } from '../../../infrastructure/observability/repor
 /** The private bucket Ask's photos are uploaded to (`20261219151213_ask_photos.sql`). */
 export const ASK_PHOTOS_BUCKET = 'ask-photos';
 
-/** The bucket's own cap, so a refusal comes before the upload starts. */
-export const ASK_PHOTO_MAX_BYTES = 10 * 1024 * 1024;
+/**
+ * The bucket's own cap, so a refusal comes before the upload starts: the
+ * most the model reads in one image. Both apps shrink a photo well under it.
+ */
+export const ASK_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 
 /** The types the bucket takes, by the extension its path carries. */
 const EXTENSION: Record<AskPhotoType, string> = {
@@ -102,7 +105,9 @@ export class AskPhotosService {
       [...new Set(paths)].map(async (path) => {
         const bytes = await this.storage.downloadFile(ASK_PHOTOS_BUCKET, path);
         const mediaType = bytes ? sniffImageType(bytes) : null;
-        if (!bytes || !mediaType) throw photoFailed();
+        if (!bytes || !mediaType || bytes.length > ASK_PHOTO_MAX_BYTES) {
+          throw photoFailed();
+        }
         return { mediaType, data: Buffer.from(bytes).toString('base64') };
       }),
     );

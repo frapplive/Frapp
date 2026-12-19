@@ -102,6 +102,18 @@ export const MAX_UPLOAD_LABEL = "25 MB";
 export const AVATAR_MAX_EDGE = 512;
 
 /**
+ * The longest edge, in pixels, a photo is uploaded at: a chat photo and a
+ * photo for an Ask question on the phone, and an Ask photo on web too.
+ *
+ * A phone photo is 12 to 48 MP. Re-encoded at full size and quality 1.0, as
+ * the HEIC transcode used to, it came to 4 MB and more, every byte of it sent
+ * before the member saw anything happen. 2560 px is sharper than any screen
+ * Frapp draws it on and keeps a photographed page of minutes legible when
+ * zoomed, at a few hundred KB. Chat apps send smaller still.
+ */
+export const PHOTO_MAX_EDGE = 2560;
+
+/**
  * Backwork's own ceiling, the one member-upload surface above
  * `MAX_UPLOAD_BYTES`. Scanned exams run large, and the owner set 100 MB per
  * file, the hosted projects' global storage limit (#3487; 50 MB until

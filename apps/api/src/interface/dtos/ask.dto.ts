@@ -267,7 +267,7 @@ export class AskPhotoUploadRequestDto {
   @IsIn(ASK_PHOTO_TYPES)
   content_type!: (typeof ASK_PHOTO_TYPES)[number];
 
-  @ApiProperty({ description: 'The photo’s size in bytes, at most 10 MB.' })
+  @ApiProperty({ description: 'The photo’s size in bytes, at most 5 MB.' })
   @IsInt()
   @Min(1)
   size_bytes!: number;
