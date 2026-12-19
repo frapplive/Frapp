@@ -1,16 +1,6 @@
 import { Image } from "expo-image";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { useEffect } from "react";
-import Animated, {
-  cancelAnimation,
-  Easing,
-  FadeIn,
-  FadeOut,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from "react-native-reanimated";
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import Svg, { Circle } from "react-native-svg";
 import { COMPOSER_WORDS } from "@repo/validation";
 import type { StagedPhoto } from "@/lib/chat/use-chat-channel";
@@ -44,9 +34,10 @@ export const uploadName = (index: number) =>
  * tries it again.
  *
  * While the library or the camera is open, and while the phone copies the
- * photos out of it after it closes, one grey tile with its ring holds their
- * place at the end (`pending`; Paul, 2026-12-19: the pick was slow to show).
- * The photos take its place as they land.
+ * photos out of it after it closes, one grey tile with its ring at its start
+ * holds their place at the end (`pending`; Paul, 2026-12-19: the pick was
+ * slow to show). The ring stays still, as every wait does (design system
+ * §7). The photos take its place as they land.
  */
 export function ComposerUploads({
   photos,
@@ -153,7 +144,7 @@ export function ComposerUploads({
           testID="composer-upload-pending"
         >
           <View style={styles.grey}>
-            <WaitingRing still={reduceMotion} />
+            <UploadRing progress={0} />
           </View>
         </Animated.View>
       ) : null}
@@ -201,37 +192,6 @@ function UploadRing({ progress }: { progress: number }) {
         transform={`rotate(-90 ${RING / 2} ${RING / 2})`}
       />
     </Svg>
-  );
-}
-
-/** The share of the waiting ring drawn: enough to read as it turns. */
-const WAITING_SHARE = 0.25;
-
-/**
- * The ring over the tile that holds a pick's place: a quarter of it, turning
- * once in `motion.signature`'s time until the photos land, since nothing has
- * gone up yet to fill it. Still, at a quarter, with Reduce Motion.
- */
-function WaitingRing({ still }: { still: boolean }) {
-  const turn = useSharedValue(0);
-  useEffect(() => {
-    if (still) return;
-    turn.value = withRepeat(
-      withTiming(360, {
-        duration: motion.signature.duration,
-        easing: Easing.linear,
-      }),
-      -1,
-    );
-    return () => cancelAnimation(turn);
-  }, [still, turn]);
-  const turning = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${turn.value}deg` }],
-  }));
-  return (
-    <Animated.View style={turning}>
-      <UploadRing progress={WAITING_SHARE} />
-    </Animated.View>
   );
 }
 

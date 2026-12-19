@@ -3,8 +3,13 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
+const askPick = vi.hoisted(() => ({ landed: 0 }));
 vi.mock("./ask-photos", () => ({
-  useAskPhotoPick: () => ({ pick: async () => null, pending: false }),
+  useAskPhotoPick: () => ({
+    pick: async () => null,
+    pending: false,
+    landed: askPick.landed,
+  }),
 }));
 
 import { ASK_ATTACH_COPY, ASK_COPY } from "@repo/validation";
@@ -26,7 +31,7 @@ const NO_ATTACHMENTS: AskAttachments = {
     full: false,
     room: 4,
     unmet: null,
-    add: () => undefined,
+    add: () => null,
     retry: () => undefined,
     remove: () => undefined,
     ready: () => [],
@@ -202,9 +207,10 @@ describe("Ask's field with photos on the phone", () => {
     expect(send().props.accessibilityState).toMatchObject({ disabled: true });
   });
 
-  it("brings the keyboard up when a picked photo lands on the field", () => {
+  it("brings the keyboard up when a pick's photos land on the field (#8354)", () => {
     const focus = vi.fn();
-    const ui = (chips: typeof NO_ATTACHMENTS.photos.chips) => (
+    askPick.landed = 0;
+    const ui = () => (
       <FrappUi>
         <AskField
           field={createRef()}
@@ -213,26 +219,21 @@ describe("Ask's field with photos on the phone", () => {
           onSend={() => undefined}
           unmet={null}
           tall
-          attach={{
-            ...NO_ATTACHMENTS,
-            photos: { ...NO_ATTACHMENTS.photos, chips },
-          }}
+          attach={NO_ATTACHMENTS}
           attachKinds={[]}
         />
       </FrappUi>
     );
     act(() => {
-      tree = create(ui([]), { createNodeMock: () => ({ focus }) });
+      tree = create(ui(), { createNodeMock: () => ({ focus }) });
     });
     expect(focus).not.toHaveBeenCalled();
+    askPick.landed = 1;
     act(() => {
-      tree!.update(
-        ui([
-          { key: "p1", url: "file:one", status: "uploading", storagePath: null },
-        ]),
-      );
+      tree!.update(ui());
     });
     expect(focus).toHaveBeenCalledOnce();
+    askPick.landed = 0;
   });
 
   it("tries a photo that didn't go up again on a tap", () => {

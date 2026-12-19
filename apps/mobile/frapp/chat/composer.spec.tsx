@@ -723,15 +723,18 @@ describe("the composer's plus on the phone", () => {
     expect(byLabel(COMPOSER_WORDS.uploading(uploadName(0)))).toHaveLength(1);
   });
 
-  it("brings the keyboard up when picked photos land in the box (Paul, 2026-12-19)", async () => {
+  it("brings the keyboard up when a pick's photos land in the box, and only then (#8354)", async () => {
     focusField.mockClear();
-    await draw({ attach: attachOf() });
+    await draw({ attach: attachOf({ landed: 0 }) });
     expect(focusField).not.toHaveBeenCalled();
-    await draw({ attach: attachOf({ photos: [photo("p1", "uploading")] }) });
+    // Photos put back after a send that didn't go aren't a pick.
+    await draw({ attach: attachOf({ landed: 0, photos: [photo("p1")] }) });
+    expect(focusField).not.toHaveBeenCalled();
+    await draw({
+      attach: attachOf({ landed: 1, photos: [photo("p1"), photo("p2")] }),
+    });
     expect(focusField).toHaveBeenCalledOnce();
-    // Not again as it uploads, or as one goes.
-    await draw({ attach: attachOf({ photos: [photo("p1")] }) });
-    await draw({ attach: attachOf() });
+    await draw({ attach: attachOf({ landed: 1, photos: [photo("p1")] }) });
     expect(focusField).toHaveBeenCalledOnce();
   });
 
@@ -948,7 +951,18 @@ describe("what the plus adds (useComposerAttach)", () => {
       }),
     );
     expect(seen!.picking).toBe(false);
+    expect(seen!.landed).toBe(1);
     expect(chat.addPhotos).toHaveBeenCalledOnce();
+  });
+
+  it("waits Photo and the camera while a pick's photos are still coming", async () => {
+    state.pick = new Promise(() => undefined);
+    await act(async () => {
+      tree = create(<Probe chat={chatOf()} />);
+    });
+    await act(async () => seen!.pickPhotos!());
+    expect(seen!.photoOff).toBe(COMPOSER_WORDS.photosComing);
+    expect(seen!.cameraOff).toBe(COMPOSER_WORDS.photosComing);
   });
 
   it("says why a pick was refused", async () => {

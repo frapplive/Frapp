@@ -47,12 +47,16 @@ describe("Ask's photo pick on the phone (Paul, 2026-12-19: slow to show)", () =>
   }
   const photosOf = () => {
     const added: { url: string; upload: () => Promise<string> }[] = [];
+    const removed: string[] = [];
     const photos = {
       room: 4,
-      add: (url: string, upload: () => Promise<string>) =>
-        added.push({ url, upload }),
+      add: (url: string, upload: () => Promise<string>) => {
+        added.push({ url, upload });
+        return `chip-${added.length}`;
+      },
+      remove: (key: string) => removed.push(key),
     } as unknown as Photos;
-    return { photos, added };
+    return { photos, added, removed };
   };
   beforeEach(() => {
     state.prepared = [];
@@ -90,6 +94,7 @@ describe("Ask's photo pick on the phone (Paul, 2026-12-19: slow to show)", () =>
       await picked;
     });
     expect(seen!.pending).toBe(false);
+    expect(seen!.landed).toBe(1);
     // On the field from the picker's own file, before anything is encoded.
     expect(added.map((photo) => photo.url)).toEqual(["file:///a.heic"]);
     expect(state.prepared).toEqual([]);
@@ -97,8 +102,8 @@ describe("Ask's photo pick on the phone (Paul, 2026-12-19: slow to show)", () =>
     expect(state.prepared).toEqual(["file:///a.heic"]);
   });
 
-  it("says why when the gate turns a photo away after it showed", async () => {
-    const { photos, added } = photosOf();
+  it("takes a photo the gate turns away off the field, and says why", async () => {
+    const { photos, added, removed } = photosOf();
     const onRefused = vi.fn();
     state.pick = {
       status: "picked",
@@ -113,6 +118,7 @@ describe("Ask's photo pick on the phone (Paul, 2026-12-19: slow to show)", () =>
     });
     await expect(added[0]!.upload()).rejects.toThrow("That photo is too big.");
     expect(onRefused).toHaveBeenCalledWith("That photo is too big.");
+    expect(removed).toEqual(["chip-1"]);
   });
 
   it("hands back why the library was refused", async () => {

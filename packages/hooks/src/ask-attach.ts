@@ -151,10 +151,11 @@ export function useAskPhotos() {
         : null,
     /**
      * Put a picked photo on the field, drawn from `url` at once, and run its
-     * upload, which resolves the path to send it by.
+     * upload, which resolves the path to send it by. Returns the chip's key,
+     * or null when the field holds no more.
      */
-    add: (url: string, upload: () => Promise<string>) => {
-      if (chips.length >= ASK_PHOTOS_MAX) return;
+    add: (url: string, upload: () => Promise<string>): string | null => {
+      if (chips.length >= ASK_PHOTOS_MAX) return null;
       const key = `photo-${(nextPhoto += 1)}`;
       jobs.current.set(key, upload);
       setChips((now) => [
@@ -162,6 +163,7 @@ export function useAskPhotos() {
         { key, url, status: "uploading", storagePath: null },
       ]);
       run(key);
+      return key;
     },
     /** A photo that didn't go up, tried again (the phone's tap on it). */
     retry: (key: string) => {

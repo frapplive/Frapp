@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useState } from "react";
 import { StyleSheet, Text, type TextInput, View } from "react-native";
 import { useCleanDictation } from "@repo/hooks/use-ask-dictation";
 import {
@@ -10,6 +10,7 @@ import {
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 import { useFieldDictation } from "@/lib/dictation/use-field-dictation";
 import { useSendWhenHeard } from "@/lib/dictation/use-send-when-heard";
+import { useFocusWhenPicked } from "@/lib/photo-pick";
 import { color, composerAnatomy as anatomy, space, text } from "../theme";
 import {
   DictationControl,
@@ -102,15 +103,9 @@ export function AskField({
   });
   const phase = voice.dictation.phase;
   const dictating = phase !== "idle";
-  // Photos landing on the field bring the keyboard up for the question
-  // that goes with them, as the chat composer's do (Paul, 2026-12-19).
-  const photoCount = photos.chips.length;
-  const seenPhotos = useRef(photoCount);
-  useEffect(() => {
-    const landed = photoCount > seenPhotos.current;
-    seenPhotos.current = photoCount;
-    if (landed && !dictating) field.current?.focus();
-  }, [photoCount, dictating, field]);
+  // A pick's photos landing on the field bring the keyboard up for the
+  // question that goes with them, as in the chat composer (#8354).
+  useFocusWhenPicked(photoPick.landed, field, !dictating);
   const send = () => {
     voice.sent();
     onSend();

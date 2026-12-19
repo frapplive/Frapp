@@ -84,6 +84,7 @@ import { type Box, openBeside } from "../ui/beside";
 import { WhenMenu, type WhenStep } from "../ui/when-menu";
 import { SEND_LATER_TIMES } from "./when-times";
 import { ScreenBottomEdge } from "@/lib/keyboard";
+import { useFocusWhenPicked } from "@/lib/photo-pick";
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 import {
   dictationCleanup,
@@ -531,7 +532,8 @@ export function Composer({
   const formRows = create
     ? plusCreateRows(create.context, {
         replying: target?.kind === "reply",
-        photosStaged: staged.length,
+        // Photos still coming count: a card never goes with photos.
+        photosStaged: staged.length + (picking ? 1 : 0),
         cardWaiting: cardWaiting ? composerCardThing(cardWaiting) : null,
       })
     : [];
@@ -583,18 +585,12 @@ export function Composer({
     dictated: voice.dictation.notice !== null || voice.original !== null,
   });
   const photos = model.wordsOnly ? [] : staged;
-  // Photos landing in the box from the library or the camera bring the
-  // keyboard up, ready for the words that go with them (Paul, 2026-12-19).
-  // A shot Android stranded behind the camera, brought back as the box
-  // opens, does the same: it was taken to be sent.
-  const stagedCount = staged.length;
-  const seenStaged = useRef(stagedCount);
-  const fieldLocked = model.fieldLocked;
-  useEffect(() => {
-    const landed = stagedCount > seenStaged.current;
-    seenStaged.current = stagedCount;
-    if (landed && !fieldLocked && !dictating) field.current?.focus();
-  }, [stagedCount, fieldLocked, dictating]);
+  // A pick's photos landing in the box bring the keyboard up (#8354).
+  useFocusWhenPicked(
+    attach?.landed ?? 0,
+    field,
+    !model.fieldLocked && !dictating,
+  );
   const createRows = model.adds ? formRows : [];
   const gifAdds =
     model.addsCards || (model.adds && cardWaiting?.kind === "gif");

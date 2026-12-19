@@ -1,11 +1,9 @@
-import { useRef, useState } from "react";
 import { useRequestAskPhotoUpload, type useAskPhotos } from "@repo/hooks";
 import {
   ASK_ATTACH_COPY,
   MAX_UPLOAD_LABEL,
   type AskPhotoType,
 } from "@repo/validation";
-import { offerCameraSettings } from "@/lib/camera-settings";
 import {
   pickPhotos,
   preparePickedPhoto,
@@ -14,7 +12,7 @@ import {
   type ImagePickOptions,
   type PickedChatPhoto,
 } from "@/lib/chat/attachment-upload";
-import { recordPhotoPick } from "@/lib/photo-pick-event";
+import { usePhotoPick } from "@/lib/photo-pick";
 
 /**
  * Photos for an Ask question on the phone (#8327; Paul, 2026-12-19: "let user
@@ -44,64 +42,55 @@ const PICK_OPTIONS: ImagePickOptions = {
 };
 
 /**
- * Pick or take photos and put each on the field. `pick` resolves the sentence
- * to show when the library or camera was refused, or null; a photo the gate
- * turns away after it showed says why through `onRefused`, and its tile
- * reads as not uploaded. Never rejects; a second press while the picker is
- * up does nothing. `pending` holds while the picker is open and its photos
- * are still coming, for the tile that holds their place.
+ * Pick or take photos and put each on the field (`usePhotoPick`, shared with
+ * the chat composer). `pick` resolves the sentence to show when the library
+ * or camera was refused, or null; a photo the gate turns away after it
+ * showed comes off the field and says why through `onRefused`. Never
+ * rejects; a second press while the picker is up does nothing. `pending`
+ * holds while the picker is open and its photos are still coming, for the
+ * tile that holds their place; `landed` counts picks that reached the field.
  */
 export function useAskPhotoPick(
   photos: ReturnType<typeof useAskPhotos>,
   onRefused: (reason: string) => void,
 ) {
   const request = useRequestAskPhotoUpload();
-  const picking = useRef(false);
-  const [pending, setPending] = useState(false);
-  const upload = (photo: PickedChatPhoto) => async () => {
-    const prepared = await preparePickedPhoto(photo, PICK_OPTIONS);
-    if (prepared.status !== "picked") {
-      onRefused(prepared.reason);
-      throw new Error(prepared.reason);
-    }
-    const result = await uploadPickedImage(prepared.image, (body) =>
-      request.mutateAsync({
-        // The picker gates on the `image` kind: these four types only.
-        content_type: body.content_type as AskPhotoType,
-        size_bytes: body.size_bytes,
-        filename: body.filename,
-      }),
-    );
-    if (result.status !== "uploaded") throw new Error(ASK_ATTACH_COPY.photoFailed);
-    return result.image.storagePath;
-  };
-  const pick = async (source: "library" | "camera"): Promise<string | null> => {
-    if (picking.current || photos.room === 0) return null;
-    picking.current = true;
-    setPending(true);
-    const openedAt = Date.now();
-    try {
-      const result =
-        source === "camera"
-          ? await takeChatPhoto()
-          : await pickPhotos(PICK_OPTIONS, photos.room);
-      recordPhotoPick("ask", source, openedAt, result);
-      if (result.status === "picked") {
-        for (const photo of result.photos) {
-          photos.add(photo.previewUri, upload(photo));
-        }
-      } else if (result.status === "blocked") {
-        offerCameraSettings(result.reason);
-      } else if (result.status === "refused") {
-        return result.reason;
+  const photoPick = usePhotoPick("ask");
+  const put = (photo: PickedChatPhoto) => {
+    // The photo's chip, known once it is on the field. A photo the gate
+    // turns away comes off again and the note over the box says why, so a
+    // refused photo never sits on the field as one to try again.
+    let chip: string | null = null;
+    chip = photos.add(photo.previewUri, async () => {
+      const prepared = await preparePickedPhoto(photo, PICK_OPTIONS);
+      if (prepared.status !== "picked") {
+        onRefused(prepared.reason);
+        if (chip) photos.remove(chip);
+        throw new Error(prepared.reason);
       }
-      return null;
-    } finally {
-      picking.current = false;
-      // In the same batch as the photos added above: no gap between the
-      // tile that held their place and the photos.
-      setPending(false);
-    }
+      const result = await uploadPickedImage(prepared.image, (body) =>
+        request.mutateAsync({
+          // The picker gates on the `image` kind: these four types only.
+          content_type: body.content_type as AskPhotoType,
+          size_bytes: body.size_bytes,
+          filename: body.filename,
+        }),
+      );
+      if (result.status !== "uploaded") {
+        throw new Error(ASK_ATTACH_COPY.photoFailed);
+      }
+      return result.image.storagePath;
+    });
   };
-  return { pick, pending };
+  const pick = (source: "library" | "camera"): Promise<string | null> => {
+    if (photos.room === 0) return Promise.resolve(null);
+    return photoPick.run(
+      source,
+      source === "camera"
+        ? takeChatPhoto
+        : () => pickPhotos(PICK_OPTIONS, photos.room),
+      (picked) => picked.forEach(put),
+    );
+  };
+  return { pick, pending: photoPick.pending, landed: photoPick.landed };
 }
