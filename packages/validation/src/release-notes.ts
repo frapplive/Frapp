@@ -129,6 +129,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Setting up your profile when you join shows your photo full size, with your name and class on it.",
       "Sign in is redrawn: Apple and Google logos, no scrolling, and the keyboard never hides your email.",
       "The chapter AI switch for tasks is now called More time on tasks, since that's all it covers.",
+      "Events that leave some people out can now be sent in chat; anyone not invited sees a private event.",
+      "In chat, who is typing now shows their face and moving dots under the last message.",
     ],
     web: [
       "Backwork's Clean up list now shows named courses, so you can rename a course or delete its name.",
