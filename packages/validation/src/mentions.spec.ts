@@ -10,6 +10,7 @@ import {
   mentionLabelFor,
   mentionPickLabel,
   mentionPicksIn,
+  pickedMentionSpans,
   readMentionPicks,
   withMentionPick,
   MAX_MENTION_PICKS,
@@ -1902,5 +1903,47 @@ describe("a composer's role picks (#7614)", () => {
     ];
     expect(rolePicksIn("@Social Chairs meet at 7", picks)).toEqual([picks[0]]);
     expect(rolePicksIn("@Social meet at 7", picks)).toEqual([]);
+  });
+});
+
+describe("pickedMentionSpans", () => {
+  const people: MentionPick[] = [
+    { user_id: "u-jordan", label: "Jordan Ellis" },
+  ];
+  const roles = [{ kind: "role" as const, id: "r-cabinet", label: "Cabinet" }];
+
+  it("places each picked @ the draft still writes whole", () => {
+    expect(
+      pickedMentionSpans("@Jordan Ellis and @Cabinet, see you", people, roles),
+    ).toEqual([
+      {
+        start: 0,
+        end: 13,
+        token: "Jordan Ellis",
+        pick: "person",
+        id: "u-jordan",
+      },
+      { start: 18, end: 26, token: "Cabinet", pick: "role", id: "r-cabinet" },
+    ]);
+  });
+
+  it("leaves a typed @ that was never picked, or a pick cut short, as words", () => {
+    expect(pickedMentionSpans("@Jordan Ell hi @Sam", people, roles)).toEqual(
+      [],
+    );
+    expect(pickedMentionSpans("@jordan ellis", people, roles)).toEqual([]);
+    expect(pickedMentionSpans("@Cabinets", people, roles)).toEqual([]);
+  });
+
+  it("gives a label a person and a role share to the role, as the message draws it", () => {
+    const rush = [{ user_id: "u-rush", label: "Rush" }];
+    const rushRole = [{ kind: "role" as const, id: "r-rush", label: "Rush" }];
+    expect(pickedMentionSpans("@Rush tonight", rush, rushRole)).toEqual([
+      { start: 0, end: 5, token: "Rush", pick: "role", id: "r-rush" },
+    ]);
+  });
+
+  it("draws nothing with no picks", () => {
+    expect(pickedMentionSpans("@Jordan Ellis", [], [])).toEqual([]);
   });
 });

@@ -2603,3 +2603,40 @@ describe("the picks in a draft (#6844)", () => {
     );
   });
 });
+
+describe("a channel kept from an earlier visit (FRAPP-MOBILE-2C)", () => {
+  function keptFor(ageMs: number) {
+    const queryClient = newQueryClient();
+    queryClient.setQueryData(
+      chatMessagesKey(CHANNEL),
+      upsertOptimistic(emptyCache(), {
+        id: "kept-1",
+        channel_id: CHANNEL,
+        sender_id: "user-1",
+        content: "kept",
+        created_at: "2026-12-19T18:00:00.000Z",
+      } as never),
+      { updatedAt: Date.now() - ageMs },
+    );
+    const GET = vi.fn(async () => ({ data: [], error: null }));
+    const { result } = renderHook(() => useChatChannel(CHANNEL), {
+      wrapper: createWrapper(createClient(GET), queryClient),
+    });
+    const messageReads = () =>
+      GET.mock.calls.filter((call) =>
+        String((call as unknown[])[0]).includes("messages"),
+      ).length;
+    return { result, messageReads };
+  }
+
+  it("is read again behind its rows once it is older than half an hour", async () => {
+    const { messageReads } = keptFor(2 * 60 * 60_000);
+    await waitFor(() => expect(messageReads()).toBe(1));
+  });
+
+  it("is not read again when it was kept a moment ago", async () => {
+    const { result, messageReads } = keptFor(60_000);
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+    expect(messageReads()).toBe(0);
+  });
+});

@@ -757,7 +757,8 @@ describe("a thread on the phone", () => {
         (node.type as unknown) === "Pressable",
     );
     await act(async () => row.props.onPress());
-    expect(field().props.value).toBe("ride? @Jordan Ellis ");
+    // A picked @ is drawn as a chip: the field's words are its runs then.
+    expect(drawnText(field())).toBe("ride? @Jordan Ellis ");
     await act(async () => sendButton().props.onPress());
     expect(state.thread.send).toHaveBeenCalledWith(
       "ride? @Jordan Ellis",

@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import {
   type GestureResponderEvent,
+  type LayoutChangeEvent,
   Platform,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
-import Animated, { LinearTransition } from "react-native-reanimated";
 import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import { composerModel } from "@repo/chat-core/composer-model";
 import {
@@ -56,7 +56,6 @@ import {
 import {
   color,
   composerAnatomy as anatomy,
-  motion,
   opacity,
   radius,
   replyAnatomy,
@@ -80,7 +79,6 @@ import { SendButton } from "../ui/send-button";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { Face } from "../ui/face";
 import { toast } from "../ui/toast";
-import { useUi } from "../ui/provider";
 import { type Box, openBeside } from "../ui/beside";
 import { WhenMenu, type WhenStep } from "../ui/when-menu";
 import { SEND_LATER_TIMES } from "./when-times";
@@ -102,6 +100,8 @@ import {
 } from "../ui/dictation";
 import { GifPicker } from "./gif-picker";
 import { MentionList } from "./mention-list";
+import { useFieldChips } from "./field-chips";
+import { useFootFloat } from "./screen-channel";
 import { ComposerUploads } from "./composer-uploads";
 import { WaitingCard } from "./composer-card";
 import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
@@ -223,9 +223,9 @@ export type ComposerSend = {
  * The model decides the shape (focus, more than one line, a reply, edit or
  * forward over the field, or photos or a card waiting in the box); the
  * field keeps its place in one keyed row that wraps, so it never remounts and keeps its focus as the box changes. The
- * change animates unless the member asked their phone for less motion; the
- * timeline is inverted, so a taller box lifts it from the foot and the
- * newest message stays where it was.
+ * change is not animated, so the box never leaves its place over the
+ * keyboard (#8369); the timeline is inverted, so a taller box lifts it from
+ * the foot and the newest message stays where it was.
  *
  * The mic (#7628) is today's app's dictation, on the same hook
  * (`useFieldDictation`): while it listens the box is cancel, the words as
@@ -514,7 +514,12 @@ export function Composer({
   // The field goes while dictation listens or tidies, and an unmounted
   // field says no blur: it comes back let go.
   if (dictating && focused) setFocused(false);
-  const { reduceMotion } = useUi();
+  // The picks the words still write, drawn as the chips the message will.
+  const fieldWords = useFieldChips(text, list.chipsIn(text), mentions);
+  // The list floats over the messages (`useFootFloat`).
+  const listOpen = list.open && !dictating;
+  const floatOver = useFootFloat();
+  useEffect(() => () => floatOver(0), [floatOver]);
   // Said over the box once Send was pressed without it, until it is met.
   const [needsSaid, setNeedsSaid] = useState(false);
   if (!needs && needsSaid) setNeedsSaid(false);
@@ -992,7 +997,7 @@ export function Composer({
         <TextInput
           ref={field}
           testID="composer-field"
-          value={text}
+          {...fieldWords}
           {...list.fieldProps}
           onChangeText={(body) => {
             list.fieldProps.onChangeText(body);
@@ -1328,22 +1333,12 @@ export function Composer({
       </Text>
     ),
     box: (
-      <View key="box" testID="composer-box" style={styles.lines}>
-        {list.open && !dictating ? (
-          <MentionList
-            rows={list.rows}
-            mentions={mentions}
-            onPick={list.pick}
-          />
-        ) : null}
-        <Animated.View
-          // The field never moves between one row and two: only what is
-          // around it comes and goes, so it keeps its focus (#7627).
-          layout={
-            reduceMotion
-              ? undefined
-              : LinearTransition.duration(motion.standard.duration)
-          }
+      <View key="box" testID="composer-box">
+        {/* A plain view: an animated frame would grow from its top while
+            the box stands on its foot, lifting the box off the keyboard, or
+            sinking it under, until the animation caught up (Paul,
+            2026-12-19). */}
+        <View
           style={[
             styles.bar,
             (hasPlus || model.shape === "stacked" || dictating) &&
@@ -1356,7 +1351,7 @@ export function Composer({
               shape's corner clips its blur. */}
           <Glass style={styles.glass} />
           {drawBox()}
-        </Animated.View>
+        </View>
       </View>
     ),
   };
@@ -1371,14 +1366,40 @@ export function Composer({
       style={styles.wrap}
       testID="composer"
     >
-      {over.length > 0 ? (
-        // What is read over the box sits on a solid card, since the
-        // messages pass under the composer (the glass rule, #6445).
-        <View style={[menuParts.surface, styles.over]} testID="composer-over">
-          {over.map((part) => parts[part])}
+      <View pointerEvents="box-none" style={styles.stack}>
+        {over.length > 0 ? (
+          // What is read over the box sits on a solid card, since the
+          // messages pass under the composer (the glass rule, #6445).
+          <View style={[menuParts.surface, styles.over]} testID="composer-over">
+            {over.map((part) => parts[part])}
+          </View>
+        ) : null}
+        {/* The @ and + list stands on the box, in the foot's flow so it
+            stays inside the foot's bounds (a list drawn outside them can't
+            be scrolled on Android), but it floats over the messages: the
+            conversation leaves it out of their room, so its rows coming and
+            going never move them, and the box never moves (#8369). */}
+        {/* Always there, so its height reaches the conversation in the same
+            layout pass as the foot's when the list opens or closes: closed,
+            it is empty and gives back the gap the stack puts under it. */}
+        <View
+          onLayout={(event: LayoutChangeEvent) => {
+            const height = Math.ceil(event.nativeEvent.layout.height);
+            floatOver(height > 0 ? height + anatomy.lines : 0);
+          }}
+          style={listOpen ? undefined : styles.listShut}
+          testID="composer-list-over"
+        >
+          {listOpen ? (
+            <MentionList
+              rows={list.rows}
+              mentions={mentions}
+              onPick={list.pick}
+            />
+          ) : null}
         </View>
-      ) : null}
-      {parts.box}
+        {parts.box}
+      </View>
       <Menu
         at={plusAt}
         entries={entries}
@@ -1474,9 +1495,10 @@ const styles = StyleSheet.create({
   wrap: {
     paddingHorizontal: size.screenInset,
     paddingTop: anatomy.above,
-    gap: anatomy.lines,
   },
-  lines: { gap: anatomy.lines },
+  stack: { gap: anatomy.lines },
+  // The closed list takes no room: it gives back the gap above the box.
+  listShut: { marginBottom: -anatomy.lines },
   error: { ...text("small"), color: color.bad },
   retry: { ...text("small", "semibold"), color: color.text },
   hold: { ...text("small"), color: color.textMuted },

@@ -6,6 +6,7 @@ import {
   LINK_DOWN_GRACE_MS,
   type MonitorDeps,
   CONFIRM_RETRY_MS,
+  FAILING_RECHECK_MS,
 } from "./monitor";
 import type { ConnectionState } from "./state";
 
@@ -919,5 +920,85 @@ describe("connection monitor", () => {
     fetchMock.mockClear();
     await monitor.probeOnce();
     expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  describe("rechecks every 5s while failing (FRAPP-MOBILE-2C)", () => {
+    /**
+     * 2026-12-19: an iPhone back from the background reached no host for
+     * about 75s. On the 30s poll alone the monitor called it OFFLINE only as
+     * it ended, and saw the end up to 30s late.
+     */
+    it("calls a dead network OFFLINE on rechecks, without waiting for the poll", async () => {
+      const { monitor, fetchMock, elapse } = harness();
+      fetchMock.mockRejectedValue(new Error("timeout"));
+      monitor.start();
+      await settle();
+      elapse(CONFIRM_RETRY_MS);
+      await settle();
+      expect(monitor.get()).toBe("DEGRADED");
+
+      elapse(FAILING_RECHECK_MS);
+      await settle();
+      elapse(FAILING_RECHECK_MS);
+      await settle();
+      expect(monitor.get()).toBe("OFFLINE");
+    });
+
+    it("sees the network return within one recheck, and stops rechecking", async () => {
+      const { monitor, fetchMock, elapse, pendingTimers } = harness();
+      fetchMock.mockRejectedValue(new Error("timeout"));
+      monitor.start();
+      await settle();
+      elapse(CONFIRM_RETRY_MS);
+      await settle();
+      expect(monitor.get()).toBe("DEGRADED");
+      expect(pendingTimers()).toBe(1);
+
+      fetchMock.mockResolvedValue(OK);
+      elapse(FAILING_RECHECK_MS);
+      await settle();
+      expect(monitor.get()).toBe("ONLINE");
+      // Healthy again: back to the 30s poll alone.
+      expect(pendingTimers()).toBe(0);
+    });
+
+    it("keeps one recheck at a time, however many probes fail", async () => {
+      const { monitor, fetchMock, elapse, pendingTimers } = harness();
+      fetchMock.mockRejectedValue(new Error("timeout"));
+      monitor.start();
+      await settle();
+      elapse(CONFIRM_RETRY_MS);
+      await settle();
+      // Two poll ticks fail while a recheck is already waiting.
+      await monitor.probeOnce();
+      await monitor.probeOnce();
+      expect(monitor.get()).toBe("OFFLINE");
+      expect(pendingTimers()).toBe(1);
+    });
+
+    it("drops the recheck in the background, where a probe is not evidence", async () => {
+      const { monitor, fetchMock, elapse, appState, pendingTimers } =
+        harness();
+      fetchMock.mockRejectedValue(new Error("timeout"));
+      monitor.start();
+      await settle();
+      elapse(CONFIRM_RETRY_MS);
+      await settle();
+      expect(pendingTimers()).toBe(1);
+      appState("background");
+      expect(pendingTimers()).toBe(0);
+    });
+
+    it("drops the recheck on stop", async () => {
+      const { monitor, fetchMock, elapse, pendingTimers } = harness();
+      fetchMock.mockRejectedValue(new Error("timeout"));
+      monitor.start();
+      await settle();
+      elapse(CONFIRM_RETRY_MS);
+      await settle();
+      expect(pendingTimers()).toBe(1);
+      monitor.stop();
+      expect(pendingTimers()).toBe(0);
+    });
   });
 });

@@ -89,6 +89,7 @@ import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
 import { menuParts } from "@/frapp/ui/menu";
 import { Symbol } from "@/frapp/ui/symbol";
 import { FrappUi } from "@/frapp/ui/provider";
+import { accent } from "@/frapp/theme";
 import { drawnText } from "@/test/screen-text";
 
 /**
@@ -237,6 +238,28 @@ const draw = async (ask: ComposerAsk | null = null) => {
 };
 const field = () =>
   tree!.root.find((node) => (node.type as unknown) === "TextInput");
+/**
+ * The field's words: its `value`, or its runs while a picked `@` is drawn
+ * in them as a chip.
+ */
+const words = () =>
+  (field().props.value as string | undefined) ?? drawnText(field());
+/** The `@`s the field draws as chips, and the colour each is drawn in. */
+const chips = () =>
+  tree!.root
+    .findAll(
+      (node) =>
+        node.props.testID === "composer-chip" &&
+        (node.type as unknown) === "Text",
+    )
+    .map((node) => ({
+      words: drawnText(node),
+      color: (
+        Object.assign({}, ...[node.props.style].flat(3)) as {
+          color?: string;
+        }
+      ).color,
+    }));
 const focus = async () => act(async () => field().props.onFocus());
 const blur = async () => act(async () => field().props.onBlur());
 /** Typing: the keyboard writes the words, the caret at their end. */
@@ -297,6 +320,43 @@ describe("the phone composer's @ list (R6Composer)", () => {
     expect(options()).toEqual([`everyone${mentionRoleHint("everyone")}`]);
   });
 
+  it("draws a typed @ that was never picked, or a pick cut short, as words", async () => {
+    await draw();
+    await focus();
+    await type("@Ben Castillo");
+    expect(chips()).toEqual([]);
+    expect(field().props.value).toBe("@Ben Castillo");
+    await type("ride with @be");
+    await pickRow(0);
+    expect(chips()).toHaveLength(1);
+    await type("ride with @Ben Castil");
+    expect(chips()).toEqual([]);
+    expect(field().props.value).toBe("ride with @Ben Castil");
+  });
+
+  it("stands the list on the box, out of the box, inside the foot so it scrolls on Android", async () => {
+    await draw();
+    await focus();
+    await type("ride with @be");
+    const over = tree!.root.findAll(
+      (node) => node.props.testID === "composer-list-over",
+    )[0]!;
+    // In flow, not drawn outside the foot's bounds, where Android's own
+    // touch handling never reaches a scroll view.
+    expect(
+      Object.assign({}, ...[over.props.style].flat(3).filter(Boolean)),
+    ).not.toHaveProperty("position");
+    expect(
+      over.findAll((node) => node.props.testID === "mention-list"),
+    ).not.toHaveLength(0);
+    const box = tree!.root.findAll(
+      (node) => node.props.testID === "composer-box",
+    )[0]!;
+    expect(
+      box.findAll((node) => node.props.testID === "mention-list"),
+    ).toHaveLength(0);
+  });
+
   it("narrows as the name is typed, and isn't drawn when nothing matches", async () => {
     await draw();
     await focus();
@@ -311,8 +371,11 @@ describe("the phone composer's @ list (R6Composer)", () => {
     await focus();
     await type("ride with @be");
     await pickRow(0);
-    expect(field().props.value).toBe("ride with @Ben Castillo ");
+    expect(words()).toBe("ride with @Ben Castillo ");
     expect(list()).toBeNull();
+    // Drawn in the box as its message will draw it: a chip in the chapter's
+    // colour (Paul, 2026-12-19).
+    expect(chips()).toEqual([{ words: "@Ben Castillo", color: accent.text }]);
     await type("ride with @Ben Castillo tomorrow");
     await send();
     expect(onSend).toHaveBeenCalledWith({
@@ -328,7 +391,9 @@ describe("the phone composer's @ list (R6Composer)", () => {
     await focus();
     await type("@cab");
     await pickRow(0);
-    expect(field().props.value).toBe("@Cabinet ");
+    expect(words()).toBe("@Cabinet ");
+    // In the role's own colour, as its chip in the message.
+    expect(chips()).toEqual([{ words: "@Cabinet", color: "#8FA8FF" }]);
     await send();
     expect(onSend).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -394,7 +459,7 @@ describe("the phone composer's @ list (R6Composer)", () => {
     ]);
 
     await draw();
-    expect(field().props.value).toBe("@Cole Hartman ");
+    expect(words()).toBe("@Cole Hartman ");
     await send();
     expect(onSend).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -414,7 +479,7 @@ describe("the phone composer's @ list (R6Composer)", () => {
     });
     expect(options()).toEqual(["BCBen Castillo"]);
     await pickRow(0);
-    expect(field().props.value).toBe("@Ben Castillo hi");
+    expect(words()).toBe("@Ben Castillo hi");
   });
 
   it("isn't offered inside an email address", async () => {
@@ -463,9 +528,7 @@ describe("the phone composer's + list (R6Composer)", () => {
     await focus();
     await type("read this before saturday +ri");
     await pickRow(0);
-    expect(field().props.value).toBe(
-      "read this before saturday +Ride list for formal ",
-    );
+    expect(words()).toBe("read this before saturday +Ride list for formal ");
     expect(list()).toBeNull();
     // Typing on after a pick never reopens the list on the pick's `+`.
     await type("read this before saturday +Ride list for formal list");
@@ -502,7 +565,7 @@ describe("the phone composer's + list (R6Composer)", () => {
     ]);
 
     await draw();
-    expect(field().props.value).toBe("+Ride list for formal ");
+    expect(words()).toBe("+Ride list for formal ");
     await send();
     expect(onSend).toHaveBeenCalledWith(
       expect.objectContaining({ body: taskMentionToken(RIDE) }),
@@ -590,10 +653,10 @@ describe("events and documents in the phone's + list (#6843)", () => {
     await focus();
     await type("+risk c");
     await pickRow(0);
-    expect(field().props.value).toBe("+Risk committee meeting ");
+    expect(words()).toBe("+Risk committee meeting ");
     await type("+Risk committee meeting see +risk man");
     await pickRow(0);
-    expect(field().props.value).toBe(
+    expect(words()).toBe(
       "+Risk committee meeting see +Risk management policy ",
     );
     await send();
@@ -625,9 +688,9 @@ describe("Send later keeps the @ picks", () => {
     await focus();
     await type("@ben");
     await pickRow(0);
-    await type(`${field().props.value as string}and @cab`);
+    await type(`${words()}and @cab`);
     await pickRow(0);
-    await type(`${field().props.value as string}bring chairs`);
+    await type(`${words()}bring chairs`);
     const later = async () => {
       const button = tree!.root.find(
         (node) =>
@@ -643,7 +706,7 @@ describe("Send later keeps the @ picks", () => {
       await act(async () => row!.props.onPress());
     };
     await later();
-    expect(field().props.value).toBe("@Ben Castillo and @Cabinet bring chairs");
+    expect(words()).toBe("@Ben Castillo and @Cabinet bring chairs");
     expect(kept.picks.roles).toHaveLength(1);
     await later();
     expect(schedule).toHaveBeenCalledTimes(2);

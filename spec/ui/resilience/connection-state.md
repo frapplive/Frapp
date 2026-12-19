@@ -55,7 +55,9 @@ type ConnectionState = 'ONLINE' | 'DEGRADED' | 'OFFLINE';
 > online*. The mobile equivalent of the clause is an `expo-network` read, and the
 > banner takes only the **link** half of it (`isConnected === false`). Everything
 > else in this section reads the same on both surfaces: one link signal, one
-> `/health` poll (30s, 5s timeout), three consecutive failures.
+> `/health` poll (30s, 5s timeout), three consecutive failures. The one
+> difference is how soon a failure is asked again: mobile rechecks every 5s
+> while failing, web waits for the next poll (below, FRAPP-MOBILE-2C).
 >
 > **`isInternetReachable === false` is suspicion, not proof.** The mobile
 > outbox reads this same monitor (#1072), so folding it into OFFLINE would
@@ -94,6 +96,22 @@ type ConnectionState = 'ONLINE' | 'DEGRADED' | 'OFFLINE';
 > and counts only if the retry fails too. The return-to-foreground retry above
 > is the same mechanism. A real outage reaches DEGRADED 2s later than it used
 > to and OFFLINE on the same three strikes.
+>
+> **On mobile a counted failure is asked again in 5s, not on the next poll**
+> (2026-12-19, FRAPP-MOBILE-2C: an iPhone back from two minutes in the
+> background could reach no host at all, the API, Sentry and PostHog alike,
+> for about 75s, while the API answered everyone else in half a second). On
+> the 30s poll the monitor took that long to call it OFFLINE and up to 30s more
+> to see it end. While failing and in the foreground it re-probes every 5s
+> (`FAILING_RECHECK_MS`), so the three strikes land within about half a
+> minute and the network's return is seen within one recheck. On that return
+> (DEGRADED or OFFLINE back to ONLINE) a screen with nothing to show gets its
+> read sent again at once if that read has been out 5s or more
+> (`STUCK_READ_MS`), or failed with no answer (`resendStuckReads` in
+> `apps/mobile/lib/connection/query-connectivity.ts`), rather than waiting out
+> its 15s limit on a connection that will never answer. A read sent a moment
+> ago is left to answer, and a screen showing rows keeps them while its read
+> runs out. A healthy app still polls every 30s.
 
 **Two inputs, not one.** A device link is not reachability, which is why `DEGRADED`
 exists at all: an API that is up, routable and failing leaves the member connected

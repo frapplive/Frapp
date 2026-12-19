@@ -18,16 +18,22 @@ import type { FetchStatus, Query, QueryClient } from "@tanstack/react-query";
  *
  * The cancel reverts each to what it was before the fetch, so a refetch after
  * it sends a new first try.
+ *
+ * `include` narrows the pick further: the phone's recovery from a network
+ * outage takes only reads out long enough to be stuck on it, not one a
+ * working connection is still answering (FRAPP-MOBILE-2C).
  */
 export async function cancelUnloadedReads(
   queryClient: QueryClient,
   states: readonly FetchStatus[],
+  include: (query: Query) => boolean = () => true,
 ): Promise<Query[]> {
   const stuck = queryClient.getQueryCache().findAll({
     predicate: (query) =>
       states.includes(query.state.fetchStatus) &&
       query.state.data === undefined &&
-      query.isActive(),
+      query.isActive() &&
+      include(query),
   });
   await Promise.all(stuck.map((query) => query.cancel({ revert: true })));
   return stuck;
