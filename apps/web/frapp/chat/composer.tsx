@@ -96,10 +96,12 @@ import {
 import { S } from "../ui/symbol";
 import { ComposerUploads } from "./composer-uploads";
 import { WaitingCard } from "./composer-card";
+import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
 import {
   composerCardKey,
   composerCardFailure,
   composerCardThing,
+  type ComposerCardFailure,
 } from "@repo/chat-core/composer-card";
 import { LinkButton } from "../ui/section-header";
 import { useStagedFiles, type StagedFile } from "./staged-files";
@@ -230,8 +232,8 @@ export type ComposerSlash = {
 export type ComposerCardControls = {
   /** Its form is open again: Send waits for Update. */
   editing: boolean;
-  /** A document's "2 of 30 here can't open this". */
-  warn?: string | null;
+  /** Who here won't see it whole, and the button that fixes it (#8279). */
+  warn?: WaitingCardWarn | null;
   onEdit: () => void;
   onRemove: () => void;
   /** Sends the card with the words as its note. Rejects to keep both. */
@@ -430,9 +432,17 @@ export function Composer({
   const carrying = forwarding;
   // The words go as a note with what waits: never a command or a question.
   const noting = carrying !== null || cardWaiting !== null;
-  // Why the card didn't go, in red over the box with Retry (#8187).
-  const [cardFailed, setCardFailed] = useState<string | null>(null);
+  // Why the card didn't go, in red over the box with Retry (#8187), or
+  // Remove when it was refused and would be again (#8279).
+  const [cardFailed, setCardFailed] = useState<ComposerCardFailure | null>(
+    null,
+  );
   if (!cardWaiting && cardFailed) setCardFailed(null);
+  const removeCard = () => {
+    setCardFailed(null);
+    card?.onRemove();
+    field.current?.focus();
+  };
   const askAccess = useChannelAskAccess();
   const askNames = mentions?.spacedNames ?? NO_NAMES;
   // While editing, the field holds the message being changed; the draft
@@ -527,7 +537,7 @@ export function Composer({
     warned: Boolean(answer && askPost?.warned),
     held,
     said,
-    error: cardFailed,
+    error: cardFailed?.line ?? null,
     dragging,
     adds: {
       photos: Boolean(uploadTo),
@@ -561,6 +571,18 @@ export function Composer({
   useEffect(() => {
     if (takesFocus) field.current?.focus();
   }, [targetKey, takesFocus]);
+  // The line under a waiting card clears once its Invite worked (#8279). Its
+  // button held the focus, and a removed button hands it to the page, so it
+  // comes back to the box.
+  const warnShown = Boolean(card?.warn);
+  const warnWasShown = useRef(warnShown);
+  useEffect(() => {
+    const gone = warnWasShown.current && !warnShown;
+    warnWasShown.current = warnShown;
+    if (gone && document.activeElement === document.body) {
+      field.current?.focus();
+    }
+  }, [warnShown]);
   // What waits now, for a send's answer to read: another message can be
   // picked while one is on its way.
   const waitingKey = useRef(targetKey);
@@ -1197,11 +1219,7 @@ export function Composer({
             // Change GIF picks another in place of this one.
             cardWaiting.kind === "gif" ? setPickingGif(true) : card?.onEdit()
           }
-          onRemove={() => {
-            setCardFailed(null);
-            card?.onRemove();
-            field.current?.focus();
-          }}
+          onRemove={removeCard}
         />
       ) : null}
       {model.uploads ? (
@@ -1317,8 +1335,15 @@ export function Composer({
         role="alert"
         className="fr:m-0 fr:mb-composer-lines fr:flex fr:items-baseline fr:gap-2 fr:pl-5 fr:text-meta fr:text-bad"
       >
-        {cardFailed}
-        <LinkButton onClick={submit}>{COMPOSER_CARD_WORDS.retry}</LinkButton>
+        {cardFailed.line}
+        {cardFailed.retry || !cardWaiting ? (
+          <LinkButton onClick={submit}>{COMPOSER_CARD_WORDS.retry}</LinkButton>
+        ) : (
+          // Refused: sending it again would be refused again (#8279).
+          <LinkButton onClick={removeCard}>
+            {COMPOSER_CARD_WORDS.remove(composerCardThing(cardWaiting))}
+          </LinkButton>
+        )}
       </p>
     ) : null,
     // Web has no mic (#5276; Paul, 2026-11-21), so nothing is dictated here.

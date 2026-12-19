@@ -128,6 +128,27 @@ export class SupabaseChatMessageRepository implements IChatMessageRepository {
     return data ?? [];
   }
 
+  async findLiveEventCards(
+    chapterId: string,
+    eventIds: readonly string[],
+  ): Promise<ChatMessage[]> {
+    if (eventIds.length === 0) return [];
+    // Through the channel's chapter, as `findPollsByChapter` reads it: the
+    // row carries no chapter of its own. `idx_chat_messages_event_cards`
+    // (#8279) answers the event lookup.
+    const { data, error } = await this.supabase
+      .from('chat_messages')
+      .select(
+        `${CHAT_MESSAGE_COLUMNS}, chat_channels!chat_messages_channel_id_fkey!inner(chapter_id)`,
+      )
+      .eq('kind', 'event')
+      .eq('is_deleted', false)
+      .in('payload->>event_id', [...eventIds])
+      .eq('chat_channels.chapter_id', chapterId);
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
   async findLatestPerChannel(
     chapterId: string,
     userId: string,

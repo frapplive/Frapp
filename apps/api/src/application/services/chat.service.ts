@@ -1777,6 +1777,58 @@ export class ChatService {
     return { ...masked, deduplicated };
   }
 
+  /**
+   * An edit has left people out of these events (#8279): each live
+   * `kind:"event"` card posted for one of them becomes the event's record
+   * mention, as {@link sendRecordMention} would have sent it, so the
+   * snapshot of its name, times, place and points leaves the row. The
+   * sender's note stays under the token; a card that carried only its own
+   * line keeps the token alone. The row keeps its id, sender and time, and
+   * is not marked edited: nobody changed what was said.
+   *
+   * The in-app rows the card produced quote its old line (#4418), so they
+   * are rewritten too, for every member of the chapter: what replaces it
+   * ("an event", then the note) tells nobody more than they were sent. A
+   * push already on a phone can't be called back. Returns how many cards
+   * changed.
+   */
+  async privatizeEventCards(
+    chapterId: string,
+    eventIds: readonly string[],
+  ): Promise<number> {
+    const cards = await this.messageRepo.findLiveEventCards(
+      chapterId,
+      eventIds,
+    );
+    if (cards.length === 0) return 0;
+    const members = await this.memberRepo.findByChapter(chapterId);
+    const memberIds = members.map((member) => member.user_id);
+    for (const card of cards) {
+      const payload = (card.payload ?? {}) as Record<string, unknown>;
+      const eventId = payload.event_id;
+      if (typeof eventId !== 'string') continue;
+      const token = recordMentionToken('event', eventId);
+      const note =
+        payload.content_is_label === false ? typedCardNote(card.content) : null;
+      // A note that filled the row leaves room for the token first.
+      const room = CHAT_MESSAGE_CONTENT_MAX_LENGTH - token.length - 1;
+      const content =
+        note === null ? token : `${token}\n${note.slice(0, Math.max(room, 0))}`;
+      const changed = await this.messageRepo.update(card.id, {
+        kind: 'text',
+        payload: null,
+        content,
+      });
+      await this.notifications.rewriteChatMessagePreview(
+        chapterId,
+        changed.id,
+        chatPushPreview(changed),
+        memberIds,
+      );
+    }
+    return cards.length;
+  }
+
   /** The copy a forward of `source` carries, or a 400 when it can't be forwarded. */
   private async forwardedCopyOf(
     source: ChatMessage,

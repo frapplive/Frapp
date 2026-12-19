@@ -1190,9 +1190,10 @@ function shareTaskCard(
 
 /**
  * Share an existing event's card into `channelId` with the note typed above
- * it (#8187, `POST /v1/events/{id}/share`). The server refuses an event it
- * wouldn't post a card for (one only some roles are asked to, a dated or
- * calendar-only one), and one the sender can't read.
+ * it (#8187, `POST /v1/events/{id}/share`). The server refuses a dated or
+ * calendar-only event, and one the sender can't read. One that leaves people
+ * out goes as its record mention, a private card to whoever it doesn't
+ * invite (#8279).
  */
 export function shareEvent(
   ctx: ChatActionContext,
@@ -1384,9 +1385,8 @@ async function dispatchEvent(
 
 /**
  * What {@link postEvent} creates: the one-liner's fields, read or typed, or
- * the whole New event form's (`checkEventForm`'s body, #7008), timed and
- * open to the chapter, since only such an event's card can be posted
- * (`eventFormCardFor`).
+ * the whole New event form's (`checkEventForm`'s body, #7008), timed, since
+ * only a timed event's card can be posted (`eventFormCardFor`).
  */
 export interface EventInput {
   name: string;
@@ -1405,6 +1405,9 @@ export interface EventInput {
   optional_role_ids?: string[];
   required_user_ids?: string[];
   optional_user_ids?: string[];
+  /** Who it leaves out: such an event posts a private card (#8279). */
+  excluded_role_ids?: string[];
+  excluded_user_ids?: string[];
   recurrence_rule?: string;
   event_type_id?: string;
 }
@@ -1480,22 +1483,17 @@ export async function postEvent(
 }
 
 /**
- * What a create from chat says when its event card isn't in the thread: kept
- * out because the event is only for some roles (none is asked for), or lost
- * (`card_posted: false`). `null` when the card is there. Web's event form and
- * the phone's New event sheet both say it.
+ * What a create from chat says when its event card couldn't be posted
+ * (`card_posted: false`), or `null` when the card is there. Web's event form
+ * and the phone's New event sheet both say it.
  */
 export function eventCardOutcomeCopy(
   name: string,
-  card: { cardKeptOut: boolean; cardLost: boolean },
+  card: { cardLost: boolean },
 ): string | null {
-  if (card.cardKeptOut) {
-    return `${name} is on the calendar. It isn't posted in chat because it's only for some roles.`;
-  }
-  if (card.cardLost) {
-    return `${name} is on the calendar, but its card couldn't be posted in chat.`;
-  }
-  return null;
+  return card.cardLost
+    ? `${name} is on the calendar, but its card couldn't be posted in chat.`
+    : null;
 }
 
 /**

@@ -21,9 +21,11 @@ import {
   type ComposerState,
 } from "@repo/chat-core/composer-states";
 import { composerAnatomy, size } from "@repo/theme/tokens";
+import { composerCardSendError } from "@repo/chat-core/composer-card";
 import {
   ASK_COPY,
   ASK_POST_COPY,
+  COMPOSER_CARD_WORDS,
   COMPOSER_WORDS,
   CREATE_CARD_WORDS,
   GIF_PICKER_WORDS,
@@ -1212,5 +1214,81 @@ describe("asking Frapp from a channel's composer", () => {
     await user.click(screen.getByRole("button", { name: COMPOSER_WORDS.send }));
     expect(onSend).not.toHaveBeenCalled();
     expect(screen.getByRole("status")).toHaveTextContent(ASK_COPY.not_in_new);
+  });
+});
+
+describe("a waiting card's foot and its failed Send (#8279)", () => {
+  const drawCard = (
+    onSend: () => Promise<void>,
+    warn: {
+      line: string;
+      action?: { label: string; onPress: () => void };
+    } | null = null,
+  ) => {
+    const onRemove = vi.fn();
+    render(
+      <Composer
+        placeholder="Message # general"
+        draft="Anything is useful"
+        onDraftChange={() => undefined}
+        target={composerStateTarget("card")}
+        onCancelTarget={() => undefined}
+        onSaveEdit={() => Promise.resolve()}
+        onTyping={() => undefined}
+        onSend={vi.fn()}
+        card={{ editing: false, warn, onEdit: vi.fn(), onRemove, onSend }}
+      />,
+    );
+    return { onRemove };
+  };
+
+  it("draws who isn't invited at the card's foot, with its own Invite", async () => {
+    const onPress = vi.fn();
+    drawCard(async () => undefined, {
+      line: COMPOSER_CARD_WORDS.personNotInvited("Zach Hill"),
+      action: { label: COMPOSER_CARD_WORDS.invite, onPress },
+    });
+    expect(
+      screen.getByText(COMPOSER_CARD_WORDS.personNotInvited("Zach Hill")),
+    ).toBeTruthy();
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: COMPOSER_CARD_WORDS.invite }));
+    expect(onPress).toHaveBeenCalledOnce();
+  });
+
+  it("offers Remove, never Retry, when the API refused the card", async () => {
+    const { onRemove } = drawCard(() =>
+      Promise.reject(
+        composerCardSendError({
+          error: "You can't post in this channel",
+          cause: { statusCode: 403, message: "You can't post in this channel" },
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: COMPOSER_WORDS.send }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("You can't post in this channel.");
+    expect(
+      within(alert).queryByRole("button", { name: COMPOSER_CARD_WORDS.retry }),
+    ).toBeNull();
+    await user.click(within(alert).getByRole("button", { name: /^Remove/ }));
+    expect(onRemove).toHaveBeenCalledOnce();
+  });
+
+  it("keeps Retry when the send may go through next time", async () => {
+    drawCard(() =>
+      Promise.reject(
+        composerCardSendError({ error: "", cause: { statusCode: 503 } }),
+      ),
+    );
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: COMPOSER_WORDS.send }));
+    const alert = await screen.findByRole("alert");
+    expect(
+      within(alert).getByRole("button", { name: COMPOSER_CARD_WORDS.retry }),
+    ).toBeTruthy();
   });
 });

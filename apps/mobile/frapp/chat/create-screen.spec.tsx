@@ -165,7 +165,6 @@ import type { ComposerCard } from "@repo/chat-core/composer-card";
 import {
   EVENT_FORM_LABELS,
   EVENT_FORM_WORDS,
-  eventFormNoCardLine,
 } from "@repo/chat-core/event-form";
 import { TASK_FORM_LABELS, TASK_FORM_WORDS } from "@repo/chat-core/task-form";
 import {
@@ -569,17 +568,16 @@ describe("the plus's Event on the phone", () => {
     expect(keptCreateDraft("u1", "c1", "event")).toBeUndefined();
   });
 
-  it("makes an event only for some people without a card, and says so", async () => {
+  it("puts an event only for some people in the box too: it goes as a private card (#8279)", async () => {
     await ui.draw();
     await ui.type(EVENT_FORM_LABELS.name, "Officers dinner");
     await ui.pressRow(EVENT_FORM_LABELS.who);
     await ui.press("Sam Ortiz");
-    await ui.press(EVENT_FORM_LABELS.create);
-    expect(state.postEvent).not.toHaveBeenCalled();
-    expect(state.createEvent).toHaveBeenCalledTimes(1);
-    expect(state.toasts).toEqual([
-      { line: eventFormNoCardLine("Officers dinner", "keptOut") },
-    ]);
+    await ui.press(COMPOSER_CARD_WORDS.addToMessage);
+    expect(state.createEvent).not.toHaveBeenCalled();
+    const card = keptWaitingCard<ComposerCard>("u1", "c1")!;
+    expect(card.kind).toBe("event");
+    expect(card.face.title).toBe("Officers dinner");
     expect(useRouter().back).toHaveBeenCalledTimes(1);
   });
 

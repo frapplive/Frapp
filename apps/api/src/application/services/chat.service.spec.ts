@@ -5518,6 +5518,80 @@ describe('ChatService', () => {
     });
   });
 
+  describe('privatizeEventCards (#8279)', () => {
+    const EVENT = '11111111-2222-4333-8444-666666666666';
+    const TOKEN = `https://app.frapp.live/events?event=${EVENT}`;
+    const card = (payload: Record<string, unknown>, content: string) => ({
+      ...baseMessage,
+      id: `card-${content.length}`,
+      kind: 'event',
+      content,
+      payload: { event_id: EVENT, name: 'Officers dinner', ...payload },
+    });
+
+    beforeEach(() => {
+      mockMemberRepo.findByChapter.mockResolvedValue([
+        { user_id: 'user-1' },
+        { user_id: 'user-2' },
+      ]);
+      mockMessageRepo.update.mockImplementation(async (id, data) => ({
+        ...baseMessage,
+        id,
+        ...data,
+      }));
+    });
+
+    it('turns a card into the token, keeping the sender’s note', async () => {
+      mockMessageRepo.findLiveEventCards.mockResolvedValue([
+        card({ content_is_label: false }, 'Bring a jacket'),
+      ] as never);
+      await expect(service.privatizeEventCards('ch-1', [EVENT])).resolves.toBe(
+        1,
+      );
+      expect(mockMessageRepo.findLiveEventCards).toHaveBeenCalledWith('ch-1', [
+        EVENT,
+      ]);
+      expect(mockMessageRepo.update).toHaveBeenCalledWith('card-14', {
+        kind: 'text',
+        payload: null,
+        content: `${TOKEN}\nBring a jacket`,
+      });
+    });
+
+    it('drops the card’s own line, which names the event', async () => {
+      mockMessageRepo.findLiveEventCards.mockResolvedValue([
+        card(
+          { content_is_label: true },
+          '"Officers dinner" — Dec 20, 2026, 7:00 PM UTC',
+        ),
+      ] as never);
+      await service.privatizeEventCards('ch-1', [EVENT]);
+      expect(mockMessageRepo.update).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ content: TOKEN }),
+      );
+    });
+
+    it('rewrites the in-app rows for every member, naming no event', async () => {
+      mockMessageRepo.findLiveEventCards.mockResolvedValue([
+        card({ content_is_label: true }, 'Paul scheduled "Officers dinner"'),
+      ] as never);
+      await service.privatizeEventCards('ch-1', [EVENT]);
+      const [, , preview, readers] =
+        mockNotificationService.rewriteChatMessagePreview.mock.calls[0];
+      expect(preview).not.toContain('Officers dinner');
+      expect(readers).toEqual(['user-1', 'user-2']);
+    });
+
+    it('reads no members when there is no card', async () => {
+      await expect(service.privatizeEventCards('ch-1', [EVENT])).resolves.toBe(
+        0,
+      );
+      expect(mockMessageRepo.update).not.toHaveBeenCalled();
+      expect(mockMemberRepo.findByChapter).not.toHaveBeenCalled();
+    });
+  });
+
   describe('sendRecordMention (#8187)', () => {
     const DOC = '11111111-2222-4333-8444-555555555555';
     const TOKEN = `https://app.frapp.live/documents?document=${DOC}`;

@@ -136,6 +136,7 @@ export * from "./settings-page-reads";
 export * from "./settings-pages";
 export * from "./settings-search";
 export * from "./settings-user-pages";
+export * from "./shared-event";
 export * from "./sign-in";
 export * from "./similar-tasks";
 // Standings: the chapter ranked by points or service hours, in the Directory
@@ -210,6 +211,7 @@ export * from "./use-documents";
 export * from "./use-event-agenda";
 export * from "./use-event-excuses";
 export * from "./use-event-invitees";
+export * from "./use-event-reach";
 export * from "./use-event-types";
 export * from "./use-events";
 export * from "./use-events-now";

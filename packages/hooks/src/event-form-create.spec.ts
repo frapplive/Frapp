@@ -65,10 +65,7 @@ describe("createEventFromForm (#7590)", () => {
     expect(track.failed).not.toHaveBeenCalled();
     expect(outcome).toEqual({ problem: null, eventId: "e7" });
     expect(toast).toHaveBeenCalledWith({
-      line: eventCardOutcomeCopy("Exec retreat", {
-        cardKeptOut: false,
-        cardLost: true,
-      }),
+      line: eventCardOutcomeCopy("Exec retreat", { cardLost: true }),
     });
   });
 

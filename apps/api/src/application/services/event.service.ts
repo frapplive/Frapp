@@ -31,6 +31,7 @@ import {
   type EventCardSend,
 } from './event-announcement.service';
 import { assertCardNoteHasChannel } from '#domain/utils/card-note';
+import { isRefusal } from '#domain/errors/domain-error';
 import { SystemPermissions } from '#domain/constants/permissions';
 import {
   actingCreatorOf,
@@ -51,7 +52,6 @@ import {
   checkInWindowBounds,
   checkSeriesLength,
   isRepeatRule,
-  eventLimitsAudience,
   eventCarriesOfficerSettings,
   eventIsDated,
   eventOthersInvited,
@@ -111,6 +111,41 @@ export type EventCreatedListener = (
  * live in `EventSeriesService` and the pushes and chat card that follow a write
  * in `EventAnnouncementService` (#3270).
  */
+/** How Invite names people on an event (#8279). */
+export type EventInviteAs = 'optional' | 'required';
+
+/**
+ * The one people list an Invite sends: the chosen list with `userIds` added.
+ * An update that sends one list takes whoever it names off the other two
+ * (`peopleUpdate`), as any PATCH does.
+ */
+export function invitePatch(
+  event: Pick<Event, 'required_user_ids' | 'optional_user_ids'>,
+  userIds: readonly string[],
+  as: EventInviteAs,
+): Pick<UpdateEventInput, 'required_user_ids' | 'optional_user_ids'> {
+  const named = new Set(userIds.map((userId) => userId.toLowerCase()));
+  const key = as === 'required' ? 'required_user_ids' : 'optional_user_ids';
+  const kept = (event[key] ?? []).filter(
+    (userId) => !named.has(userId.toLowerCase()),
+  );
+  return { [key]: [...kept, ...named] };
+}
+
+/**
+ * The fields that say who an event invites: an edit to any of them may leave
+ * people out, and an event that does posts no card they could read (#8279).
+ */
+const AUDIENCE_KEYS = [
+  'others_invited',
+  'required_role_ids',
+  'optional_role_ids',
+  'excluded_role_ids',
+  'required_user_ids',
+  'optional_user_ids',
+  'excluded_user_ids',
+] as const satisfies readonly (keyof UpdateEventInput)[];
+
 @Injectable()
 export class EventService {
   private readonly logger = new Logger(EventService.name);
@@ -346,11 +381,11 @@ export class EventService {
   /**
    * Post an event's card into a channel (#8187): `POST /v1/events/{id}/share`.
    * The sender must be able to read the event (a 404 otherwise, as a read
-   * answers), and the card must be one a create could post: it is broadcast
-   * to everyone who reads the channel, so an event that leaves anyone out is
-   * refused (the #1463 gate `create` keeps), and so is an all-day, time-TBD
-   * or calendar-only one, whose times the card would misstate (#6098). The
-   * channel's own rules apply as to any send.
+   * answers). An all-day, time-TBD or calendar-only one is refused, since
+   * the card would misstate its times (#6098). An event that leaves anyone
+   * out goes as its record mention, which each reader names for themselves
+   * (#8279, `EventAnnouncementService.postEventCard`). The channel's own rules
+   * apply as to any send.
    */
   async shareToChat(
     id: string,
@@ -364,23 +399,86 @@ export class EventService {
         "An all-day, time-TBD or calendar-only event can't be posted in chat yet.",
       );
     }
-    if (
-      eventLimitsAudience({
-        others_invited: event.others_invited ?? null,
-        required_role_ids: event.required_role_ids,
-        excluded_role_ids: event.excluded_role_ids,
-        excluded_user_ids: event.excluded_user_ids,
-      })
-    ) {
-      throw new BadRequestException(
-        "An event that leaves anyone out can't be posted in chat: the card would show it to everyone in the channel.",
-      );
-    }
     await this.announcements.shareEventCard(event, {
       ...card,
       chapter_id: chapterId,
       sender_id: senderId,
     });
+  }
+
+  /**
+   * `POST /v1/events/{id}/invite` (#8279): adds members to the event one by
+   * one, as Invite in the composer does for the people a share would leave
+   * out. `as` "optional" names them in `optional_user_ids`, "required" in
+   * `required_user_ids`; either way they leave the other two lists, since a
+   * member's own pick wins over their roles (#6304). Held to the same rule
+   * as an edit that sends those lists (`assertMayUpdate`), after the read
+   * gate (a 404 for an event the caller can't see). The members newly
+   * named hear about it as the event's invitees did when it was made.
+   */
+  async invite(
+    id: string,
+    chapterId: string,
+    actorId: string,
+    userIds: readonly string[],
+    as: EventInviteAs,
+  ): Promise<Event> {
+    const event = await this.findById(id, chapterId, actorId);
+    const ids = [...new Set(userIds.map((userId) => userId.toLowerCase()))];
+    const patch = invitePatch(event, ids, as);
+    await this.assertMayUpdate(id, chapterId, actorId, patch);
+    const updated = await this.update(
+      id,
+      chapterId,
+      patch,
+      'instance',
+      actorId,
+    );
+    const named = new Set(
+      [
+        ...(event.required_user_ids ?? []),
+        ...(event.optional_user_ids ?? []),
+      ].map((userId) => userId.toLowerCase()),
+    );
+    await this.announcements.notifyInvited(
+      chapterId,
+      updated,
+      ids.filter((userId) => !named.has(userId)),
+      actorId,
+    );
+    return updated;
+  }
+
+  /**
+   * Whether `actorId` may invite `userIds` to `event` as optional, and as
+   * required (#8279), by the rule {@link invite} holds them to, so the
+   * composer offers only what will be taken.
+   */
+  async inviteRights(
+    event: Event,
+    chapterId: string,
+    actorId: string,
+    userIds: readonly string[],
+  ): Promise<{ optional: boolean; required: boolean }> {
+    const may = async (as: EventInviteAs) => {
+      try {
+        await this.assertMayUpdate(
+          event.id,
+          chapterId,
+          actorId,
+          invitePatch(event, userIds, as),
+        );
+        return true;
+      } catch (error) {
+        if (isRefusal(error) && error.getStatus() === 403) return false;
+        throw error;
+      }
+    };
+    const [optional, required] = await Promise.all([
+      may('optional'),
+      may('required'),
+    ]);
+    return { optional, required };
   }
 
   async findByChapter(
@@ -562,51 +660,14 @@ export class EventService {
       if (problem) throw new BadRequestException(problem);
     }
 
-    // An event that leaves anyone out must not be broadcast as a chat card. #1463 made
-    // `required_role_ids` gate read access — list, detail, search and the
-    // event notifications all restrict a targeted event to members holding one
-    // of its roles — but the `kind:"event"` card bypassed all of it: it embeds
-    // name / start / end / location / point_value into a message row that
-    // Realtime fans out to every reader of the channel, so an ineligible
-    // member saw in chat exactly what `GET /v1/events/:id` 404s to hide.
-    //
-    // Refusing is the only option the current architecture actually supports.
-    // The card is a *snapshot*, not a live window — the renderer draws the
-    // embedded payload, never a re-read of the event (it reads the event only
-    // to judge its check-in window and zone, #3766, where an ineligible
-    // member's 404 shows nothing; and the `events:update`-gated attendance
-    // roster, whose holders are exempt from the role gate anyway; see
-    // `apps/web/components/chat/renderers/event-card.tsx`), so the details are
-    // already in the row before any client-side check could run. Redacting
-    // per viewer would mean the server withholding payload fields per
-    // recipient, which one broadcast row cannot do. And there is no channel to
-    // scope it to instead: channels gate on `required_permissions` (permission
-    // strings), events on `required_role_ids` (RBAC role ids), so "post it
-    // only in a channel gated to these roles" is not expressible.
-    //
-    // This costs no shipped behavior: `/event` cannot set `required_role_ids`
-    // (`dispatchEvent` in `packages/chat-core/src/dispatch.ts` sends no such
-    // key and the parser has no syntax for one), so only a direct
-    // `POST /v1/events` reaches this branch. Thrown before the repo write, so
-    // a refused create leaves no event row behind. An event that invites
-    // everyone, whatever it asks of some roles, posts its card as before.
-    //
-    // Either chat key alone is refused, not just the pair. Neither half posts
-    // a card on its own today (the mismatch is warned about in
-    // `EventAnnouncementService.tryPostEventCard`), but
-    // accepting one piecemeal would make the guard depend on which key a
-    // caller happened to omit.
+    // An event that leaves anyone out posts its record mention rather than
+    // the card (#8279, `EventAnnouncementService.postEventCard`), so its
+    // details never reach a reader of the channel it doesn't invite.
     //
     // `others_invited` is stored as sent; omitted, it stays null and reads
     // with the older meaning of `required_role_ids` (`eventOthersInvited`).
     const others_invited = input.others_invited ?? null;
     const people = normalizePeople(input);
-    const limitsAudience = eventLimitsAudience({
-      others_invited,
-      required_role_ids: input.required_role_ids,
-      excluded_role_ids: input.excluded_role_ids,
-      excluded_user_ids: people.excluded_user_ids,
-    });
     // A chat card is a snapshot of start and end times (#1717), which a
     // dated or calendar-only event would misstate; `/event` can make
     // neither, so only a direct POST reaches this (#6098).
@@ -616,13 +677,6 @@ export class EventService {
     ) {
       throw new BadRequestException(
         'An all-day, time-TBD or calendar-only event cannot post a chat card yet. Create it without channel_id/client_message_id.',
-      );
-    }
-    if (limitsAudience && (input.channel_id || input.client_message_id)) {
-      throw new BadRequestException(
-        'An event that leaves anyone out cannot post a chat card: the card ' +
-          'would show the event to everyone in the channel. Create it without ' +
-          'channel_id/client_message_id.',
       );
     }
 
@@ -982,6 +1036,80 @@ export class EventService {
     chapterId: string,
     rawInput: UpdateEventInput,
     scope: EventMutationScope = 'instance',
+    actorId?: string,
+    requestZone?: string | null,
+  ): Promise<Event> {
+    const touchesAudience = AUDIENCE_KEYS.some(
+      (key) => rawInput[key] !== undefined,
+    );
+    // A series edit that moves its times replaces its upcoming meetings with
+    // new rows, so the ones it had are read first: a card of a meeting it
+    // deletes is judged with the series too.
+    const formerIds =
+      touchesAudience && scope === 'series'
+        ? await this.seriesIdsOf(id, chapterId)
+        : [];
+    const updated = await this.applyUpdate(
+      id,
+      chapterId,
+      rawInput,
+      scope,
+      actorId,
+      requestZone,
+    );
+    if (touchesAudience) {
+      await this.privatizeAfterEdit(chapterId, updated, scope, formerIds);
+    }
+    return updated;
+  }
+
+  /** A series' rows by id, head first; `[]` when they can't be read. */
+  private async seriesIdsOf(id: string, chapterId: string): Promise<string[]> {
+    try {
+      const row = await this.eventRepo.findById(id, chapterId);
+      if (!row) return [];
+      const headId = row.parent_event_id ?? row.id;
+      const children = await this.eventRepo.findChildren(headId, chapterId);
+      return [headId, ...children.map((child) => child.id)];
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * An edit that may have left people out (#8279): its posted cards stop
+   * showing them its details. The rows the edit wrote are read back, the
+   * series' too, so whatever the series path did is what is judged; a
+   * meeting the edit replaced goes with its series. Best-effort: the edit
+   * has landed, so a failed read here never fails it.
+   */
+  private async privatizeAfterEdit(
+    chapterId: string,
+    updated: Event,
+    scope: EventMutationScope,
+    formerIds: readonly string[],
+  ): Promise<void> {
+    let rows: Event[] = [updated];
+    if (scope === 'series') {
+      try {
+        rows = [
+          updated,
+          ...(await this.eventRepo.findChildren(updated.id, chapterId)),
+        ];
+      } catch {
+        // Judged by the head alone below.
+      }
+    }
+    const current = new Set(rows.map((row) => row.id));
+    const replaced = formerIds.filter((formerId) => !current.has(formerId));
+    await this.announcements.privatizeCards(chapterId, rows, replaced);
+  }
+
+  private async applyUpdate(
+    id: string,
+    chapterId: string,
+    rawInput: UpdateEventInput,
+    scope: EventMutationScope,
     actorId?: string,
     requestZone?: string | null,
   ): Promise<Event> {

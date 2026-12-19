@@ -660,39 +660,33 @@ describe('EventAnnouncementService', () => {
     // #1469: the card is broadcast to every reader of the channel, so it would
     // show an ineligible member exactly what #1463 made `GET /v1/events/:id`
     // 404 to hide. Refused before the write, so no event row is orphaned.
-    describe('role-targeted events (#1469)', () => {
-      it('refuses to create a role-targeted event that asks for a card', async () => {
-        await expect(
-          service.create({ ...chatInput, required_role_ids: ['role-officer'] }),
-        ).rejects.toThrow(BadRequestException);
+    describe('role-targeted events (#1469, #8279)', () => {
+      it('posts a role-targeted event as its record mention, never its card', async () => {
+        const targeted = {
+          ...baseEvent,
+          required_role_ids: ['role-officer'],
+          others_invited: false,
+        };
+        mockEventRepo.create.mockResolvedValue(targeted);
 
-        expect(mockEventRepo.create).not.toHaveBeenCalled();
-        expect(mockChatService.sendMessage).not.toHaveBeenCalled();
-      });
-
-      // Neither half posts a card on its own today, but accepting the pair
-      // piecemeal would make the guard depend on which key a caller omitted.
-      // `it.each` rather than a loop so a regression on one key names that key
-      // instead of aborting the other case.
-      it.each([
-        ['channel_id only', { channel_id: 'chan-1' }],
-        ['client_message_id only', { client_message_id: 'cmid-1' }],
-      ])('refuses a role-targeted event with %s', async (_label, chatKeys) => {
         await expect(
           service.create({
-            chapter_id: 'ch-1',
-            name: 'Exec Review',
-            start_time: baseEvent.start_time,
-            end_time: baseEvent.end_time,
-            created_by: 'user-1',
+            ...chatInput,
             required_role_ids: ['role-officer'],
             others_invited: false,
-            ...chatKeys,
+            content: 'Officers only',
           }),
-        ).rejects.toThrow(BadRequestException);
+        ).resolves.toMatchObject({ card_posted: true });
 
-        expect(mockEventRepo.create).not.toHaveBeenCalled();
         expect(mockChatService.sendMessage).not.toHaveBeenCalled();
+        expect(mockChatService.sendRecordMention).toHaveBeenCalledWith(
+          expect.objectContaining({
+            record: { kind: 'event', id: 'evt-1' },
+            channel_id: 'chan-1',
+            client_message_id: 'cmid-1',
+            content: 'Officers only',
+          }),
+        );
       });
 
       // An event required for one role but open to everyone else hides
@@ -712,11 +706,14 @@ describe('EventAnnouncementService', () => {
         expect(mockChatService.sendMessage).toHaveBeenCalledTimes(1);
       });
 
-      it('refuses a card for an event that leaves a role out', async () => {
-        await expect(
-          service.create({ ...chatInput, excluded_role_ids: ['role-new'] }),
-        ).rejects.toThrow(BadRequestException);
-        expect(mockEventRepo.create).not.toHaveBeenCalled();
+      it('sends an event that leaves a role out as its record mention', async () => {
+        mockEventRepo.create.mockResolvedValue({
+          ...baseEvent,
+          excluded_role_ids: ['role-new'],
+        });
+        await service.create({ ...chatInput, excluded_role_ids: ['role-new'] });
+        expect(mockChatService.sendMessage).not.toHaveBeenCalled();
+        expect(mockChatService.sendRecordMention).toHaveBeenCalledTimes(1);
       });
 
       it('still posts a card when required_role_ids is an empty array', async () => {
@@ -733,8 +730,8 @@ describe('EventAnnouncementService', () => {
       });
 
       it('still creates a role-targeted event with no card requested', async () => {
-        // The dashboard path — role targeting is a supported feature; only the
-        // broadcast surface is refused. The stub must return a *targeted* row:
+        // The dashboard path: no chat fields, so nothing goes to chat. The
+        // stub must return a *targeted* row:
         // `create` feeds the returned row's `required_role_ids` into
         // `notifyEligibleMembers`, so resolving the untargeted `baseEvent`
         // here would silently exercise the chapter-wide notification branch.
@@ -871,12 +868,6 @@ describe('EventAnnouncementService', () => {
     });
 
     it.each([
-      [
-        'leaves a role out',
-        { others_invited: false, required_role_ids: ['r'] },
-      ],
-      ['excludes a role', { excluded_role_ids: ['r'] }],
-      ['excludes a person', { excluded_user_ids: ['user-3'] }],
       ['is all day', { timing: 'all_day', start_date: '2026-12-01' }],
       ['is on the calendar only', { calendar_only: true }],
     ] as Array<[string, Partial<Event>]>)(
@@ -889,6 +880,38 @@ describe('EventAnnouncementService', () => {
           service.shareToChat('evt-1', 'ch-1', 'user-1', card),
         ).rejects.toThrow(BadRequestException);
         expect(mockChatService.sendMessage).not.toHaveBeenCalled();
+        expect(mockChatService.sendRecordMention).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      [
+        'leaves a role out',
+        { others_invited: false, required_role_ids: ['r'] },
+      ],
+      ['excludes a role', { excluded_role_ids: ['r'] }],
+      ['excludes a person', { excluded_user_ids: ['user-3'] }],
+    ] as Array<[string, Partial<Event>]>)(
+      'sends an event that %s as its record mention, never its details (#8279)',
+      async (_label, fields) => {
+        mockEventRepo.findById.mockResolvedValue({ ...baseEvent, ...fields });
+        mockRbacService.memberHasAnyPermission.mockResolvedValue(true);
+        const picks = [{ user_id: 'user-2', label: 'Sam Lee' }];
+        await service.shareToChat('evt-1', 'ch-1', 'user-1', {
+          ...card,
+          content: 'Come early @Sam Lee',
+          mention_picks: picks,
+        });
+        expect(mockChatService.sendMessage).not.toHaveBeenCalled();
+        expect(mockChatService.sendRecordMention).toHaveBeenCalledWith({
+          record: { kind: 'event', id: 'evt-1' },
+          chapter_id: 'ch-1',
+          channel_id: 'chan-1',
+          sender_id: 'user-1',
+          content: 'Come early @Sam Lee',
+          client_message_id: 'cmid-7',
+          mention_picks: picks,
+        });
       },
     );
   });

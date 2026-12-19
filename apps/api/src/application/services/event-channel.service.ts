@@ -13,8 +13,12 @@ import {
 } from '@repo/validation';
 import type { Event } from '#domain/entities/event.entity';
 import { SystemPermissions } from '#domain/constants/permissions';
+import { NotFoundError, isRefusal } from '#domain/errors/domain-error';
+import type { ChatChannel } from '#domain/entities/chat.entity';
 import { nextMeetingByChannel } from '#domain/utils/event-channel';
+import { ChannelAccessService } from './channel-access.service';
 import { ChatService } from './chat.service';
+import { isEventVisibleWith } from './event-role-targeting';
 import { assertAgendaOpen, EventService } from './event.service';
 import { FrappLinkChecker } from './frapp-link/frapp-link-checker.service';
 import { RbacService } from './rbac.service';
@@ -22,6 +26,21 @@ import { RbacService } from './rbac.service';
 /** How far ahead a channel's header looks for its next meeting. */
 const NEXT_MEETING_WINDOW_DAYS = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Who in a conversation an event leaves out, before it is shared there
+ * (#8279), and whether the caller may invite them.
+ */
+export interface EventChannelReach {
+  /** Everyone who reads the conversation, the caller included. */
+  members: number;
+  /** The readers the event doesn't show itself to, by user id. */
+  left_out: string[];
+  /** Whether the caller may invite them as optional. */
+  can_invite: boolean;
+  /** Whether the caller may invite them as required. */
+  can_require: boolean;
+}
 
 /**
  * A channel's next meeting, and adding to its agenda from chat (#7689,
@@ -38,7 +57,69 @@ export class EventChannelService {
     private readonly chat: ChatService,
     private readonly rbac: RbacService,
     private readonly links: FrappLinkChecker,
+    private readonly channelAccess: ChannelAccessService,
   ) {}
+
+  /**
+   * `GET /v1/events/{id}/channel-reach` (#8279): of everyone who reads
+   * `channelId`, who the event leaves out, so the composer can say so before
+   * Send and offer Invite. Sharing changes no one's access: a reader it
+   * leaves out sees "Private event". The caller must see the event and read
+   * the channel; either refused is a 404, so neither's existence leaks.
+   * Nothing here tells the caller more than the event's own page does: who
+   * it invites is on it.
+   *
+   * One chapter-wide resolve however many read the channel
+   * (`channelReaders`), and the event's own read gate
+   * (`isEventVisibleWith`) on each.
+   */
+  async reach(
+    chapterId: string,
+    userId: string,
+    eventId: string,
+    channelId: string,
+  ): Promise<EventChannelReach> {
+    const event = await this.events.findById(eventId, chapterId, userId);
+    const channel = await this.readableChannel(chapterId, userId, channelId);
+    const readers = await this.channelAccess.channelReaders(channel, chapterId);
+    const leftOut = readers
+      .filter(
+        (reader) =>
+          reader.user_id !== userId && !isEventVisibleWith(event, reader),
+      )
+      .map((reader) => reader.user_id);
+    const rights =
+      leftOut.length > 0
+        ? await this.events.inviteRights(event, chapterId, userId, leftOut)
+        : { optional: false, required: false };
+    return {
+      members: readers.length,
+      left_out: leftOut,
+      can_invite: rights.optional,
+      can_require: rights.required,
+    };
+  }
+
+  /** The channel, when the caller reads it; a 404 otherwise. */
+  private async readableChannel(
+    chapterId: string,
+    userId: string,
+    channelId: string,
+  ): Promise<ChatChannel> {
+    try {
+      return await this.channelAccess.assertChannelAccess(
+        channelId,
+        chapterId,
+        userId,
+        'read',
+      );
+    } catch (error) {
+      if (isRefusal(error) && error.getStatus() === 403) {
+        throw new NotFoundError('Channel not found');
+      }
+      throw error;
+    }
+  }
 
   /**
    * Refuses a "Shows in" channel the event can't name: one the member

@@ -7,6 +7,7 @@ import { Event } from '#domain/entities/event.entity';
 import {
   EVENT_TENTATIVE_LABEL,
   eventIsDated,
+  eventLimitsAudience,
   eventTiming,
   isRepeatRule,
   memberLabel,
@@ -230,28 +231,29 @@ export class EventAnnouncementService {
    * for an event the member can already read, as a task's is linked
    * (`TaskService.shareToChat`). The same card `/event` posts, sent as the
    * member who shared it. The caller has checked the member may read the
-   * event and that it invites everyone (`EventService.shareToChat`); channel
-   * access is re-checked by `ChatService.sendMessage`, and a retry with the
-   * same `client_message_id` posts nothing new.
+   * event (`EventService.shareToChat`); channel access is re-checked by
+   * `ChatService.sendMessage`, and a retry with the same `client_message_id`
+   * posts nothing new.
    */
   async shareEventCard(event: Event, card: EventCardSend): Promise<void> {
     await this.postEventCard(event, { ...card, linked: true });
   }
 
   /**
-   * Post the `kind:"event"` card for an event. The creator's name is
-   * resolved here and the details embedded in the payload so the snapshot stays
-   * a correct record even if the event is later edited. The card carries the
-   * event id; the renderer reads the live attendance count back through the
-   * attendance query (the chat message row is never mutated). Posts as the
-   * sender into the channel they asked for; channel access is re-checked by
-   * `ChatService.sendMessage`.
+   * Post an event into a channel, in the one of two shapes its audience
+   * allows (#8279, `spec/behavior/events.md` § An event that leaves anyone out):
    *
-   * Only ever reached for an event that invites everyone: `create` rejects
-   * one that limits its audience (`eventLimitsAudience`) and asks for a card
-   * before writing the row, and a share refuses one, because this payload is
-   * broadcast to every reader of the channel and would bypass the read gate
-   * #1463 installed.
+   * - An event that invites everyone posts the `kind:"event"` card. The
+   *   creator's name is resolved here and the details embedded in the payload
+   *   so the snapshot stays a correct record even if the event is later
+   *   edited; each reader's client brings it up to date from its own read.
+   * - An event that leaves anyone out posts its record mention instead: the
+   *   event's token, then the note (`ChatService.sendRecordMention`), as a
+   *   document sent with Send in chat goes. The row carries no name, time or
+   *   place, so the message, its push, a notification row and a search over
+   *   it never tell a member the event leaves out what it is. Each reader's
+   *   client reads the event for itself and draws its card, or "Private
+   *   event" to one the read gate (#1463) turns away.
    *
    * With a note (#8187) the note is the message's text and the payload says
    * `content_is_label: false`; with none, the text is the line below and it
@@ -261,6 +263,18 @@ export class EventAnnouncementService {
     event: Event,
     card: EventCardSend & { linked?: boolean },
   ): Promise<void> {
+    if (eventLimitsAudience(event)) {
+      await this.chatService.sendRecordMention({
+        record: { kind: 'event', id: event.id },
+        chapter_id: card.chapter_id,
+        channel_id: card.channel_id,
+        sender_id: card.sender_id,
+        content: card.content,
+        client_message_id: card.client_message_id,
+        mention_picks: card.mention_picks,
+      });
+      return;
+    }
     const note = typedCardNote(card.content);
     const payload = {
       event_id: event.id,
@@ -296,6 +310,79 @@ export class EventAnnouncementService {
       mention_picks: note === null ? null : (card.mention_picks ?? null),
       system_originated: true,
     });
+  }
+
+  /**
+   * An edit has left people out of these events (#8279): their posted
+   * `kind:"event"` cards, snapshots of details every reader of the channel
+   * was shown, turn into the events' record mentions, which each reader's
+   * client names only to someone the event still invites. Best-effort, as
+   * every announcement is: the edit has landed, and a card left as it was
+   * is what happened before this existed.
+   */
+  async privatizeCards(
+    chapterId: string,
+    events: Event[],
+    /**
+     * Rows a series edit replaced (#8279): gone now, they are judged by the
+     * series they belonged to, the first of `events`.
+     */
+    replacedIds: readonly string[] = [],
+  ): Promise<void> {
+    const ids = events
+      .filter((event) => eventLimitsAudience(event))
+      .map((event) => event.id);
+    if (events[0] && eventLimitsAudience(events[0])) ids.push(...replacedIds);
+    if (ids.length === 0) return;
+    try {
+      await this.chatService.privatizeEventCards(chapterId, ids);
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'error',
+        site: 'event-cards-privatize-failed',
+        message: `Failed to make the posted cards of events left out of their audience private (chapter ${chapterId}, events ${ids.join(', ')})`,
+        error,
+      });
+    }
+  }
+
+  /**
+   * Tell the members just invited to an event one by one (#8279, Invite from
+   * the composer): the new-event push, to them alone, so the event reaches
+   * them as it reached everyone it invited when it was made. Best-effort.
+   */
+  async notifyInvited(
+    chapterId: string,
+    event: Event,
+    userIds: readonly string[],
+    actorId: string,
+  ): Promise<void> {
+    if (userIds.length === 0) return;
+    try {
+      await this.notifyAudience(
+        chapterId,
+        event,
+        actorId,
+        'NORMAL',
+        (copy) => ({
+          title: event.name,
+          body: joinFacts(
+            "You're invited",
+            ...statusFacts(event, copy.attendance),
+            copy.when,
+            event.location,
+          ),
+        }),
+        new Set(userIds),
+      );
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'error',
+        site: 'event-invited-announce-failed',
+        message: `Failed to send the invite push (event ${event.id}, chapter ${chapterId})`,
+        error,
+      });
+    }
   }
 
   /**
@@ -409,6 +496,8 @@ export class EventAnnouncementService {
       title: string;
       body: string;
     },
+    /** Only these members, of those the event is for. */
+    only?: ReadonlySet<string>,
   ): Promise<void> {
     const [members, alumniRoleId, actorZone] = await Promise.all([
       this.memberRepo.findByChapter(chapterId),
@@ -421,6 +510,7 @@ export class EventAnnouncementService {
     const attendanceByUser = new Map<string, EventAttendance>();
     for (const member of members) {
       if (member.user_id === actorId) continue;
+      if (only && !only.has(member.user_id)) continue;
       const attendance = memberAttendance(
         event,
         member.role_ids,

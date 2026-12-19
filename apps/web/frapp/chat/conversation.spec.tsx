@@ -69,6 +69,7 @@ import {
 import { forgetCreateDrafts } from "@repo/hooks/create-drafts";
 import {
   sharedDocumentCard,
+  sharedEventCard,
   sharedTaskCard,
 } from "@repo/hooks/composer-form-cards";
 import { stageCard, takeStagedCard } from "@repo/chat-core/staged-card";
@@ -356,6 +357,37 @@ vi.mock("@repo/hooks/use-documents", async (importOriginal) => ({
   useDocumentChannelReach: (documentId: string | null) => ({
     data: documentId ? reach.value : undefined,
   }),
+}));
+// A shared event's reach line (#8279) reads the API; set per test.
+const eventReach = vi.hoisted(() => ({
+  value: undefined as
+    | {
+        members: number;
+        left_out: string[];
+        can_invite: boolean;
+        can_require: boolean;
+      }
+    | undefined,
+}));
+vi.mock("@repo/hooks/use-event-reach", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-event-reach")>()),
+  useEventChannelReach: (eventId: string | null) => ({
+    data: eventId ? eventReach.value : undefined,
+  }),
+}));
+// The Invite dialog writes through the API; its props are what's checked.
+const invite = vi.hoisted(() => ({
+  props: null as { open: boolean; eventId: string; eventName: string } | null,
+}));
+vi.mock("./event-invite-dialog", () => ({
+  EventInviteDialog: (props: {
+    open: boolean;
+    eventId: string;
+    eventName: string;
+  }) => {
+    invite.props = props;
+    return null;
+  },
 }));
 vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chapters")>()),
@@ -2684,12 +2716,80 @@ describe("a task, event or document sent here from its own menu (#8187)", () => 
       sharedDocumentCard({ id: "doc-1", name: "Bylaws", folder: null }),
     );
     const { unmount } = render(<Conversation channel={CHANNEL} />);
-    expect(controls().warn).toBe(COMPOSER_CARD_WORDS.cantOpen(2, 30));
+    expect(controls().warn).toEqual({
+      line: COMPOSER_CARD_WORDS.cantOpen(2, 30),
+    });
     unmount();
     reach.value = { members: 30, cant_open: 0 };
     render(<Conversation channel={CHANNEL} />);
     expect(controls().warn).toBeNull();
     reach.value = undefined;
+  });
+
+  describe("an event that leaves someone here out (#8279)", () => {
+    const event = {
+      id: "ev-1",
+      name: "Work Week Day 1",
+      start_time: "2027-01-09T17:00:00.000Z",
+      end_time: "2027-01-09T23:00:00.000Z",
+    };
+    afterEach(() => {
+      eventReach.value = undefined;
+      invite.props = null;
+    });
+
+    it("names the one person left out, and Invite opens the dialog for a sender who may add them", () => {
+      eventReach.value = {
+        members: 2,
+        left_out: ["u2"],
+        can_invite: true,
+        can_require: false,
+      };
+      stageCard("c1", sharedEventCard(event, new Date()));
+      render(<Conversation channel={CHANNEL} />);
+      const warn = controls().warn as unknown as {
+        line: string;
+        action: { label: string; onPress: () => void } | null;
+      };
+      expect(warn.line).toMatch(
+        /isn't invited, so it shows as a private event\.$/,
+      );
+      expect(warn.action?.label).toBe(COMPOSER_CARD_WORDS.invite);
+      expect(invite.props).toMatchObject({ open: false, eventId: "ev-1" });
+      act(() => warn.action!.onPress());
+      expect(invite.props).toMatchObject({
+        open: true,
+        eventId: "ev-1",
+        eventName: "Work Week Day 1",
+      });
+    });
+
+    it("counts several left out, offers See who, and says nothing when all are invited", () => {
+      eventReach.value = {
+        members: 31,
+        left_out: ["u2", "u3", "u4", "u5"],
+        can_invite: false,
+        can_require: false,
+      };
+      stageCard("c1", sharedEventCard(event, new Date()));
+      const { unmount } = render(<Conversation channel={CHANNEL} />);
+      const warn = controls().warn as unknown as {
+        line: string;
+        action: { label: string } | null;
+      };
+      expect(warn.line).toBe(COMPOSER_CARD_WORDS.someNotInvited(4, 31));
+      expect(warn.action?.label).toBe(COMPOSER_CARD_WORDS.seeWho);
+      unmount();
+      eventReach.value = {
+        members: 31,
+        left_out: [],
+        can_invite: true,
+        can_require: true,
+      };
+      stageCard("c1", sharedEventCard(event, new Date()));
+      render(<Conversation channel={CHANNEL} />);
+      expect(controls().warn).toBeNull();
+    });
   });
 
   it("opens the item's own page from its card, never a form", () => {

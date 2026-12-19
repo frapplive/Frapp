@@ -3115,9 +3115,46 @@ export interface paths {
         put?: never;
         /**
          * Post an existing event's card into a chat channel
-         * @description The chat composer's event card (#8187). Any member who can read the event may share it; the card is sent as them, and channel access is checked as for any message. An event that leaves anyone out, or an all-day, time-TBD or calendar-only one, is a 400, as on a create. With `content`, the member's note is the message's text and the card says `content_is_label: false`; without, the text is the card's own line and it says `content_is_label: true`. A retry with the same `client_message_id` posts nothing new.
+         * @description The chat composer's event card (#8187). Any member who can read the event may share it; the card is sent as them, and channel access is checked as for any message. An all-day, time-TBD or calendar-only event is a 400, as on a create. An event that invites everyone posts the `kind:"event"` card: with `content`, the member's note is the message's text and the card says `content_is_label: false`; without, the text is the card's own line and it says `content_is_label: true`. An event that leaves anyone out posts its record mention instead (#8279): a text message whose first line is the event's address and whose next lines are the note, which each reader's client names only to someone the event shows itself to. A retry with the same `client_message_id` posts nothing new.
          */
         post: operations["EventController_share_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{id}/channel-reach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who in a channel or DM an event leaves out, before it is shared there, and whether the caller may invite them. 404 when the caller can’t see the event or read the channel */
+        get: operations["EventController_channelReach_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{id}/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite members to an event one by one
+         * @description Invite from the chat composer (#8279): names `user_ids` on the event as optional or required, taking them off its other people lists. Held to the same rule as an edit that sends those lists (403 `event.requirements_officers_only` for a creator without `events:update` asking for required, and the rest as `PATCH /v1/events/{id}` answers); 404 when the caller can't see the event. The members newly named get the event's invite push.
+         */
+        post: operations["EventController_invite_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12834,6 +12871,25 @@ export interface components {
         ShareEventToChatResponseDto: {
             /** @description True once the card is in the channel. The route answers 4xx instead of `false` when it could not post. */
             card_posted: boolean;
+        };
+        EventChannelReachDto: {
+            /** @description Everyone who reads the conversation, the caller included. */
+            members: number;
+            /** @description The readers the event leaves out, by user id: shared there, it reads to them as a private event. Never the caller. */
+            left_out: string[];
+            /** @description Whether the caller may invite them as optional (`POST /v1/events/{id}/invite`). */
+            can_invite: boolean;
+            /** @description Whether the caller may invite them as required. */
+            can_require: boolean;
+        };
+        InviteToEventDto: {
+            /** @description The members to invite, by user id. */
+            user_ids: string[];
+            /**
+             * @description Whether the event asks them to come (`required`) or only invites them (`optional`).
+             * @enum {string}
+             */
+            as: "optional" | "required";
         };
         UpdateEventDto: {
             name?: string;
@@ -26782,6 +26838,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShareEventToChatResponseDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    EventController_channelReach_v1: {
+        parameters: {
+            query: {
+                /** @description The channel or DM the event would be shared in. */
+                channel_id: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventChannelReachDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    EventController_invite_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteToEventDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventResponseDto"];
                 };
             };
             /** @description Error */

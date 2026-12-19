@@ -8,12 +8,14 @@ import {
   markComposerCardLanded,
   type ComposerCard,
 } from "@repo/chat-core/composer-card";
+import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
 import { composerAnatomy, curve, motion } from "@repo/theme/tokens";
 import { COMPOSER_CARD_WORDS } from "@repo/validation";
 import { useEffect, useRef } from "react";
 import { eventColorOf } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { COMPOSER_GLYPH } from "../ui/composer-glyphs";
+import { Button } from "../ui/button";
 import { EmojiText } from "../ui/emoji";
 import { IconButton } from "../ui/icon-button";
 import { EVENT_COLOR_CLASSES } from "../ui/chip";
@@ -59,8 +61,8 @@ export function WaitingCard({
   editing: boolean;
   /** On its way with Send. */
   sending: boolean;
-  /** A document's "2 of 30 here can't open this", in the warn colour. */
-  warn?: string | null;
+  /** Who here won't see it whole, under a rule at its foot. */
+  warn?: WaitingCardWarn | null;
   onEdit: () => void;
   onRemove: () => void;
 }) {
@@ -140,33 +142,71 @@ export function WaitingCard({
           onClick={onEdit}
           className="fr:absolute fr:inset-0 fr:cursor-pointer fr:rounded-group fr:border-0 fr:bg-transparent fr:p-0 fr:disabled:cursor-default"
         />
-        {/* Drawing only: a press on it reaches the card's own button. */}
-        <div className="fr:pointer-events-none fr:min-w-0 fr:flex-1">
-          <CardFace card={card} colour={colour} warn={warn} />
-        </div>
-        <div className="fr:relative fr:flex fr:shrink-0 fr:gap-1 fr:p-1.5">
-          <IconButton
-            label={editLabel}
-            size="small"
-            aria-disabled={sending || undefined}
-            onClick={sending ? undefined : onEdit}
-          >
-            {card.made ? (
-              <S.edit aria-hidden="true" />
-            ) : (
-              <S.opens aria-hidden="true" />
-            )}
-          </IconButton>
-          <IconButton
-            label={COMPOSER_CARD_WORDS.remove(thing)}
-            size="small"
-            aria-disabled={sending || undefined}
-            onClick={sending ? undefined : onRemove}
-          >
-            <RemoveGlyph aria-hidden="true" />
-          </IconButton>
+        <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col">
+          <div className="fr:flex fr:items-start">
+            {/* Drawing only: a press on it reaches the card's own button. */}
+            <div className="fr:pointer-events-none fr:min-w-0 fr:flex-1">
+              <CardFace card={card} colour={colour} />
+            </div>
+            <div className="fr:relative fr:flex fr:shrink-0 fr:gap-1 fr:p-1.5">
+              <IconButton
+                label={editLabel}
+                size="small"
+                aria-disabled={sending || undefined}
+                onClick={sending ? undefined : onEdit}
+              >
+                {card.made ? (
+                  <S.edit aria-hidden="true" />
+                ) : (
+                  <S.opens aria-hidden="true" />
+                )}
+              </IconButton>
+              <IconButton
+                label={COMPOSER_CARD_WORDS.remove(thing)}
+                size="small"
+                aria-disabled={sending || undefined}
+                onClick={sending ? undefined : onRemove}
+              >
+                <RemoveGlyph aria-hidden="true" />
+              </IconButton>
+            </div>
+          </div>
+          {warn ? <WarnRow warn={warn} disabled={sending} /> : null}
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The foot of a waiting card that some here won't see whole: a lock, the
+ * line in the warn colour, and its button. Above the card's own press, so
+ * Invite is Invite and not the pencil.
+ */
+function WarnRow({
+  warn,
+  disabled,
+}: {
+  warn: WaitingCardWarn;
+  disabled: boolean;
+}) {
+  return (
+    <div
+      data-part="card-warn"
+      className="fr:relative fr:mx-3.5 fr:mb-3 fr:flex fr:items-center fr:gap-2.5 fr:border-t fr:border-line fr:pt-2.5"
+    >
+      <S.lock
+        aria-hidden="true"
+        className="fr:size-icon fr:shrink-0 fr:text-warn"
+      />
+      <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-meta fr:text-warn">
+        {warn.line}
+      </p>
+      {warn.action ? (
+        <Button size="small" disabled={disabled} onClick={warn.action.onPress}>
+          {warn.action.label}
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -175,11 +215,9 @@ export function WaitingCard({
 function CardFace({
   card,
   colour,
-  warn,
 }: {
   card: ComposerCard;
   colour: ReturnType<typeof eventColorOf>;
-  warn: string | null;
 }) {
   const { face } = card;
   if (card.kind === "gif" && face.picture) {
@@ -251,9 +289,6 @@ function CardFace({
             <p className="fr:m-0 fr:mt-1 fr:text-meta fr:text-text-muted">
               {face.meta}
             </p>
-          ) : null}
-          {warn ? (
-            <p className="fr:m-0 fr:mt-1 fr:text-meta fr:text-warn">{warn}</p>
           ) : null}
         </div>
       </div>

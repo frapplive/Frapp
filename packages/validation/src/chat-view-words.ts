@@ -307,6 +307,29 @@ export const COMPOSER_CARD_WORDS = {
   privateDocument: "Private document",
   /** A sent document card's link, for a reader who can open it. */
   openDocument: "Open",
+  /**
+   * A shared event's card for a reader it doesn't invite (#8279): a lock, no
+   * name, day, place or points.
+   */
+  privateEvent: "Private event",
+  notInvited: "You aren't invited to this one",
+  /**
+   * Over a waiting event that leaves someone here out (#8279): who, then
+   * what they'll see. One person is named; more are counted.
+   */
+  personNotInvited: (name: string) =>
+    `${name} isn't invited, so it shows as a private event.`,
+  someNotInvited: (count: number, of: number) =>
+    `${count} of ${of} here aren't invited and will see a private event.`,
+  /**
+   * Over an event made here that leaves people out: it doesn't exist yet,
+   * so who isn't known, only that some may see it as private.
+   */
+  madeNotInvited: "Anyone here it doesn't invite will see a private event.",
+  /** The line's button for a member who may add people to the event. */
+  invite: "Invite",
+  /** The line's button when several are left out: their names, and Invite. */
+  seeWho: "See who",
   noAccess: "You don't have access",
   /** The row beside Copy link on every Frapp item (#8187). */
   sendInChat: "Send in chat",
@@ -314,6 +337,43 @@ export const COMPOSER_CARD_WORDS = {
   pickerTitle: "Send to",
   /** A card that can't wait here (the member can't post in the chat picked). */
   unavailable: "You can't send that here.",
+} as const;
+
+/**
+ * The sheet a waiting event's Invite opens (#8279): who isn't invited, and
+ * how to add them. Required only for a member who may set requirements.
+ */
+export const EVENT_INVITE_WORDS = {
+  title: (who: string, event: string) => `Invite ${who} to ${event}?`,
+  /** The phone sheet's one-line head, with the event under it. */
+  titleShort: (who: string) => `Invite ${who}?`,
+  /** The people left out, counted: "3 people". */
+  people: (count: number) => (count === 1 ? "1 person" : `${count} people`),
+  /** Under the title: what Invite does. */
+  line: (who: string, many: boolean) =>
+    many
+      ? `${who} are added to the event's invite list and get the usual invite.`
+      : `${who} is added to the event's invite list and gets the usual invite.`,
+  /** Who the people are, when there are several: "Ana, Ben and 2 more". */
+  names: (list: string) => `Not invited: ${list}`,
+  /** The list for a member who can't invite: who will see it as private. */
+  seeOnlyTitle: (count: number) =>
+    count === 1
+      ? "1 person here isn't invited"
+      : `${count} people here aren't invited`,
+  seeOnlyLine: "They'll see a private event: no name, day, place or points.",
+  /** What the Optional and Required choice answers, for a screen reader. */
+  inviteAs: "Invite as",
+  optional: "Optional",
+  optionalLine: "Can come; no points lost for missing it",
+  required: "Required",
+  requiredLine: "Counts like it does for the rest of the list",
+  inviteWho: (who: string) => `Invite ${who}`,
+  notNow: "Not now",
+  done: "Done",
+  /** After the write; the line under the card clears on its own. */
+  invited: (who: string) => `Invited ${who}`,
+  failed: "Couldn't invite them. Try again.",
 } as const;
 
 /** The emoji picker, for a reaction or the composer. */

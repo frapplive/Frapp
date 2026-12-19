@@ -25,7 +25,6 @@ import {
   eventEditPatch,
   eventIsDated,
   eventLastDay,
-  eventLimitsAudience,
   eventRequiresAnyone,
   eventCarriesOfficerSettings,
   eventEditKeepsAttendance,
@@ -1327,16 +1326,13 @@ export function eventFormSave(
 
 /**
  * Whether a new event made from a conversation can post its card there:
- * `card`, or why it is made without one. One that keeps anyone out can't be
- * broadcast (`keptOut`), and a card is a snapshot of start and end times,
- * which an all-day or calendar-only event would misstate (`notPostable`);
- * the API refuses a card for either, so none is asked for (as today's
- * forms do).
+ * `card`, or `notPostable` when it is made without one. A card is a snapshot
+ * of start and end times, which an all-day or calendar-only event would
+ * misstate, so the API refuses one and none is asked for. An event that
+ * leaves people out still gets one: it goes as its record mention, which
+ * each reader names only if the event shows itself to them (#8279).
  */
-export function eventFormCardFor(
-  body: EventFormBody,
-): "card" | "keptOut" | "notPostable" {
-  if (eventLimitsAudience(body)) return "keptOut";
+export function eventFormCardFor(body: EventFormBody): "card" | "notPostable" {
   if (body.timing !== undefined || body.calendar_only === true) {
     return "notPostable";
   }
@@ -1344,13 +1340,8 @@ export function eventFormCardFor(
 }
 
 /** What New event says once an event made from chat has no card there. */
-export function eventFormNoCardLine(
-  name: string,
-  why: "keptOut" | "notPostable",
-): string {
-  return why === "keptOut"
-    ? `${name} is on the calendar. It isn't posted in chat because it's only for some people.`
-    : `${name} is on the calendar. All-day, time-to-be-decided and calendar-only events aren't posted in chat.`;
+export function eventFormNoCardLine(name: string): string {
+  return `${name} is on the calendar. All-day, time-to-be-decided and calendar-only events aren't posted in chat.`;
 }
 
 /**

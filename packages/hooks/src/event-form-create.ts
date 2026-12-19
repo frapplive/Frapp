@@ -75,14 +75,10 @@ export async function createEventFromForm(
     if (cardLost) tracked.lost();
     toast({
       line:
-        card && card !== "card"
-          ? eventFormNoCardLine(body.name, card)
-          : ((cardLost
-              ? eventCardOutcomeCopy(body.name, {
-                  cardKeptOut: false,
-                  cardLost: true,
-                })
-              : null) ?? EVENT_FORM_LABELS.created(body.name)),
+        card === "notPostable"
+          ? eventFormNoCardLine(body.name)
+          : (eventCardOutcomeCopy(body.name, { cardLost }) ??
+            EVENT_FORM_LABELS.created(body.name)),
     });
     return {
       problem: null,

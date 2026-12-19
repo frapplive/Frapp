@@ -1,3 +1,4 @@
+import { isRetryableFailure, statusOf } from "@repo/api-sdk";
 import { formatEndsLabel } from "@repo/formatting";
 import {
   CHAT_CARD_WORDS,
@@ -385,16 +386,46 @@ export function composerCardOfflineHold(card: ComposerCard): string | null {
     : PLUS_MENU_RECONNECT;
 }
 
+/** The line over the box when a card's Send failed, and what it offers. */
+export interface ComposerCardFailure {
+  /** "Couldn't send", with the reason the write gave when it gave one. */
+  line: string;
+  /**
+   * Whether sending it again as it is could go through: a lost answer, a
+   * busy server, a throttle. A refusal (a 4xx the API meant, #8279) will be refused
+   * again, so the box offers Remove there, never a Retry that can't work.
+   */
+  retry: boolean;
+}
+
 /**
- * The line over the box when a card's Send failed (#8187): "Couldn't send",
- * with the reason the write gave when it gave one.
+ * Why a card's Send failed (#8187), from the error the host's send threw:
+ * its message is the reason, its `cause` the API's answer
+ * ({@link composerCardSendError}).
  */
-export function composerCardFailure(error: unknown): string {
+export function composerCardFailure(error: unknown): ComposerCardFailure {
   const reason =
     error instanceof Error ? error.message.trim().replace(/\.$/, "") : "";
-  return reason
-    ? `${COMPOSER_CARD_WORDS.couldntSend}. ${reason}.`
-    : COMPOSER_CARD_WORDS.couldntSend;
+  const cause = error instanceof Error ? error.cause : undefined;
+  return {
+    line: reason
+      ? `${COMPOSER_CARD_WORDS.couldntSend}. ${reason}.`
+      : COMPOSER_CARD_WORDS.couldntSend,
+    // A throttled send goes through once the minute is up.
+    retry: isRetryableFailure(cause) || statusOf(cause) === 429,
+  };
+}
+
+/**
+ * The error a host's card send throws for a failed answer, carrying the
+ * API's answer as its `cause` so {@link composerCardFailure} can tell a
+ * refusal from a send worth trying again.
+ */
+export function composerCardSendError(answer: {
+  error?: string;
+  cause?: unknown;
+}): Error {
+  return new Error(answer.error ?? "", { cause: answer.cause });
 }
 
 /** What a send through the outbox answers, read as a dispatch's answer. */

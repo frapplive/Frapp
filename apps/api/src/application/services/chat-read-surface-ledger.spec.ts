@@ -857,8 +857,10 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
   },
   // The event-name pushes, split three ways with the service (#3270): the
   // emitters themselves, and the two callers that hand them a written row.
+  // The fourth is Invite from the composer (#8279): the event's name, to
+  // only the members it newly invites, who can now read it.
   'application/services/event-announcement.service.ts': {
-    calls: 3,
+    calls: 4,
     entries: [MEMBER_TEXT],
   },
   // `notifyChapter` is `notifyMembers` over the whole roster: the one call is
@@ -932,8 +934,10 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     calls: 3,
     entries: [MEMBER_TEXT],
   },
+  // The third hands Invite's newly invited members to `notifyInvited`
+  // (#8279), which names the event only to them.
   'application/services/event.service.ts': {
-    calls: 2,
+    calls: 3,
     entries: [MEMBER_TEXT],
   },
   // Only the Stripe webhook's paid and declined pushes are left (member

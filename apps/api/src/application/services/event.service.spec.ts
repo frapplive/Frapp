@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { CreateKeyTakenError } from '#domain/repositories/create-key-taken.error';
 import { Event } from '#domain/entities/event.entity';
+import { EventSeriesService } from './event-series.service';
 import {
   baseEvent,
   createEventServiceFixture,
@@ -20,6 +21,7 @@ describe('EventService', () => {
   let mockEventTypeRepo: EventServiceFixture['mockEventTypeRepo'];
   let mockScreenRepo: EventServiceFixture['mockScreenRepo'];
   let mockChatService: EventServiceFixture['mockChatService'];
+  let mockNotificationService: EventServiceFixture['mockNotificationService'];
 
   beforeEach(async () => {
     ({
@@ -30,6 +32,7 @@ describe('EventService', () => {
       mockEventTypeRepo,
       mockScreenRepo,
       mockChatService,
+      mockNotificationService,
     } = await createEventServiceFixture());
   });
 
@@ -597,19 +600,6 @@ describe('EventService', () => {
       expect(heard).toEqual([]);
     });
 
-    it('still refuses a card-carrying create that leaves anyone out, before the lookup', async () => {
-      mockEventRepo.findByClientMessageId.mockResolvedValue({
-        ...baseEvent,
-        created_by: 'user-officer',
-        client_message_id: KEY,
-      });
-
-      await expect(
-        keyedCreate({ required_role_ids: ['role-exec'] }),
-      ).rejects.toThrow(BadRequestException);
-      expect(mockEventRepo.findByClientMessageId).not.toHaveBeenCalled();
-    });
-
     it('refuses a key on an event someone else made with a 409', async () => {
       mockEventRepo.findByClientMessageId.mockResolvedValue({
         ...baseEvent,
@@ -822,15 +812,232 @@ describe('EventService', () => {
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
-    it('refuses a chat card for an event that leaves a person out', async () => {
+    it('posts an event that leaves a person out as its record mention (#8279)', async () => {
       mockRbacService.memberHasAnyPermission.mockResolvedValue(true);
+      mockEventRepo.create.mockResolvedValue({
+        ...baseEvent,
+        excluded_user_ids: ['user-b'],
+      });
       await expect(
         create({
           excluded_user_ids: ['user-b'],
           channel_id: 'chan-1',
           client_message_id: 'msg-1',
         }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).resolves.toMatchObject({ card_posted: true });
+      expect(mockChatService.sendMessage).not.toHaveBeenCalled();
+      expect(mockChatService.sendRecordMention).toHaveBeenCalledWith(
+        expect.objectContaining({ record: { kind: 'event', id: 'evt-1' } }),
+      );
+    });
+  });
+
+  describe('an edit that leaves people out (#8279)', () => {
+    beforeEach(() => {
+      mockRbacService.memberHasAnyPermission.mockResolvedValue(true);
+      mockMemberRepo.findByChapter.mockResolvedValue([
+        { user_id: 'user-a', role_ids: [] },
+        { user_id: 'user-b', role_ids: [] },
+      ]);
+      mockEventRepo.findById.mockResolvedValue(baseEvent);
+    });
+
+    it('makes the event’s posted cards private', async () => {
+      mockEventRepo.update.mockResolvedValue({
+        ...baseEvent,
+        excluded_user_ids: ['user-b'],
+      });
+      await service.update('evt-1', 'ch-1', { excluded_user_ids: ['user-b'] });
+      expect(mockChatService.privatizeEventCards).toHaveBeenCalledWith('ch-1', [
+        'evt-1',
+      ]);
+    });
+
+    it('leaves the cards of an event that still invites everyone', async () => {
+      mockEventRepo.update.mockResolvedValue({
+        ...baseEvent,
+        required_user_ids: ['user-a'],
+      });
+      await service.update('evt-1', 'ch-1', { required_user_ids: ['user-a'] });
+      expect(mockChatService.privatizeEventCards).not.toHaveBeenCalled();
+    });
+
+    it('reads nothing more for an edit that names nobody', async () => {
+      mockEventRepo.update.mockResolvedValue({ ...baseEvent, name: 'Renamed' });
+      await service.update('evt-1', 'ch-1', { name: 'Renamed' });
+      expect(mockChatService.privatizeEventCards).not.toHaveBeenCalled();
+    });
+
+    describe('across a series', () => {
+      const head = {
+        ...baseEvent,
+        id: 'head-1',
+        recurrence_rule: 'FREQ=WEEKLY',
+        others_invited: false,
+        required_role_ids: ['role-exec'],
+      };
+      beforeEach(() => {
+        mockEventRepo.findById.mockResolvedValue(head);
+        jest
+          .spyOn(
+            (service as unknown as { series: EventSeriesService }).series,
+            'updateSeries',
+          )
+          .mockResolvedValue(head);
+      });
+
+      it('judges a meeting the edit replaced with its series', async () => {
+        mockEventRepo.findChildren
+          .mockResolvedValueOnce([
+            { ...head, id: 'old-2', parent_event_id: 'head-1' },
+          ])
+          .mockResolvedValueOnce([
+            { ...head, id: 'new-2', parent_event_id: 'head-1' },
+          ]);
+        await service.update(
+          'head-1',
+          'ch-1',
+          { others_invited: false },
+          'series',
+          'user-officer',
+        );
+        expect(mockChatService.privatizeEventCards).toHaveBeenCalledWith(
+          'ch-1',
+          ['head-1', 'new-2', 'old-2'],
+        );
+      });
+
+      it('keeps the edit when its meetings can’t be read back', async () => {
+        mockEventRepo.findChildren
+          .mockResolvedValueOnce([])
+          .mockRejectedValueOnce(new Error('db down'));
+        await expect(
+          service.update(
+            'head-1',
+            'ch-1',
+            { others_invited: false },
+            'series',
+            'user-officer',
+          ),
+        ).resolves.toEqual(head);
+        expect(mockChatService.privatizeEventCards).toHaveBeenCalledWith(
+          'ch-1',
+          ['head-1'],
+        );
+      });
+    });
+
+    it('keeps the edit when the cards can’t be changed', async () => {
+      const limited = { ...baseEvent, excluded_user_ids: ['user-b'] };
+      mockEventRepo.update.mockResolvedValue(limited);
+      mockChatService.privatizeEventCards.mockRejectedValueOnce(
+        new Error('db down'),
+      );
+      await expect(
+        service.update('evt-1', 'ch-1', { excluded_user_ids: ['user-b'] }),
+      ).resolves.toEqual(limited);
+    });
+  });
+
+  describe('invite (#8279)', () => {
+    const limited = {
+      ...baseEvent,
+      others_invited: false,
+      required_role_ids: ['role-exec'],
+      optional_user_ids: ['user-a'],
+      excluded_user_ids: ['user-b'],
+    };
+
+    beforeEach(() => {
+      mockRbacService.memberHasAnyPermission.mockResolvedValue(true);
+      mockMemberRepo.findByChapter.mockResolvedValue([
+        { user_id: 'user-a', role_ids: [] },
+        { user_id: 'user-b', role_ids: [] },
+        { user_id: 'user-c', role_ids: [] },
+      ]);
+      mockEventRepo.findById.mockResolvedValue(limited);
+      mockEventRepo.update.mockImplementation(
+        async (_id: string, _chapter: string, data: Partial<Event>) => ({
+          ...limited,
+          ...data,
+        }),
+      );
+    });
+
+    it('names them optional, taking them off the other lists', async () => {
+      await service.invite(
+        'evt-1',
+        'ch-1',
+        'user-officer',
+        ['user-b', 'user-c'],
+        'optional',
+      );
+      expect(mockEventRepo.update).toHaveBeenCalledWith(
+        'evt-1',
+        'ch-1',
+        expect.objectContaining({
+          required_user_ids: [],
+          optional_user_ids: ['user-a', 'user-b', 'user-c'],
+          excluded_user_ids: [],
+        }),
+      );
+    });
+
+    it('names them required, out of the optional list', async () => {
+      await service.invite(
+        'evt-1',
+        'ch-1',
+        'user-officer',
+        ['user-a'],
+        'required',
+      );
+      expect(mockEventRepo.update).toHaveBeenCalledWith(
+        'evt-1',
+        'ch-1',
+        expect.objectContaining({
+          required_user_ids: ['user-a'],
+          optional_user_ids: [],
+          excluded_user_ids: ['user-b'],
+        }),
+      );
+    });
+
+    it('tells only the members it newly names', async () => {
+      await service.invite(
+        'evt-1',
+        'ch-1',
+        'user-officer',
+        ['user-a', 'user-c'],
+        'optional',
+      );
+      expect(mockNotificationService.notifyMembers).toHaveBeenCalledWith(
+        'ch-1',
+        ['user-c'],
+        expect.objectContaining({ category: 'events' }),
+      );
+    });
+
+    it('is a 404 for an event the caller can’t see, writing nothing', async () => {
+      mockRbacService.memberHasAnyPermission.mockResolvedValue(false);
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue({ role_ids: [] });
+      await expect(
+        service.invite('evt-1', 'ch-1', 'user-other', ['user-c'], 'optional'),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockEventRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('says what the caller may invite as', async () => {
+      await expect(
+        service.inviteRights(limited as Event, 'ch-1', 'user-officer', [
+          'user-c',
+        ]),
+      ).resolves.toEqual({ optional: true, required: true });
+      mockRbacService.memberHasAnyPermission.mockResolvedValue(false);
+      await expect(
+        service.inviteRights(limited as Event, 'ch-1', 'user-other', [
+          'user-c',
+        ]),
+      ).resolves.toEqual({ optional: false, required: false });
     });
   });
 

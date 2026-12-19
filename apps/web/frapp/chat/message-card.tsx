@@ -15,6 +15,7 @@ import type { RowKit } from "./row-kit";
 import { PollCard } from "./poll-card";
 import { RolePickerCard } from "./role-picker-card";
 import { RushCard } from "./rush-card";
+import { SharedEventCard } from "./shared-event-card";
 import { SignupCard } from "./signup-card";
 import { TaskCard } from "./task-card";
 
@@ -24,8 +25,9 @@ import { TaskCard } from "./task-card";
  * channel (#7285), and the kinds today's chat draws as cards (#7590): a
  * sign-up, Find a time, a form, a posted Frapp Intelligence answer, a
  * points change, logged service hours, a role picker, a recruitment
- * candidate and an announcement; and a document sent with Send in chat
- * (#8187). A kind no card draws (dues, loading, the
+ * candidate and an announcement; a document sent with Send in chat
+ * (#8187); and an event that leaves people out, sent as its address and
+ * drawn from each reader's own read (#8279). A kind no card draws (dues, loading, the
  * audit log's own line), and one whose payload doesn't read, keeps its one
  * line (`Words`). Minutes draw the note their sender typed above the card;
  * the row does that (`minutesCardNote`).
@@ -78,5 +80,7 @@ export function MessageCard({
       return <AnnouncementCard message={message} body={card.payload.body} />;
     case "document":
       return <DocumentCard payload={card.payload} />;
+    case "shared_event":
+      return <SharedEventCard payload={card.payload} kit={kit} />;
   }
 }

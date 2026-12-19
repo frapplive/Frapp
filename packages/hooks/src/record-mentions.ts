@@ -155,54 +155,69 @@ export function recordMentionShown(
   };
 }
 
-/** How a sent document's card reads for one reader, on both apps. */
-export interface SharedDocumentShown {
+/** How a sent document's or event's card reads for one reader, on both apps. */
+export interface SharedRecordShown {
   /**
-   * `ok`: its name, its folder and Open. `hidden`: a lock and "Private
-   * document", never the name. `removed`: deleted since. `loading`: its
-   * kind's word, quiet.
+   * `ok`: its name (a document adds its folder and Open; an event draws its
+   * whole card). `hidden`: a lock and "Private document" or "Private
+   * event", never the name. `removed`: deleted since. `loading`: its kind's
+   * word, quiet.
    */
   state: "loading" | "ok" | "hidden" | "removed";
   title: string;
-  /** The folder it sits in ("Chapter Files" at the top), only when `ok`. */
+  /**
+   * The line under the title: a document's folder ("Chapter Files" at the
+   * top) when `ok`; "You aren't invited to this one" on a hidden event.
+   */
   line: string | null;
 }
 
+/** What each kind's shared card says when it can't say the record's name. */
+const SHARED_RECORD_WORDS = {
+  document: {
+    loading: COMPOSER_CARD_WORDS.document,
+    hidden: COMPOSER_CARD_WORDS.privateDocument,
+    hiddenLine: null,
+  },
+  event: {
+    loading: RECORD_MENTION_KIND_NAMES.event,
+    hidden: COMPOSER_CARD_WORDS.privateEvent,
+    hiddenLine: COMPOSER_CARD_WORDS.notInvited,
+  },
+} as const;
+
 /**
- * A document sent with Send in chat, as its card in the conversation
- * (#8187, the Send in chat design, board "The document card"): a reader who
- * may open it reads its name and folder; one who can't reads "Private
- * document" with a lock, and the name never reaches them, since the resolve
- * answers it only to a reader who may open it.
+ * A document (#8187, board "The document card") or an event that leaves
+ * people out (#8279) sent to a conversation, as its card there: a reader who
+ * may open it reads its name; one who can't reads "Private document" or
+ * "Private event" with a lock, and the name never reaches them, since the
+ * resolve answers it only to a reader who may open it.
  */
-export function sharedDocumentShown(
+export function sharedRecordShown(
+  kind: "document" | "event",
   resolved: FrappLinkResolved | null | undefined,
-): SharedDocumentShown {
+): SharedRecordShown {
+  const words = SHARED_RECORD_WORDS[kind];
   if (resolved === undefined) {
-    return {
-      state: "loading",
-      title: COMPOSER_CARD_WORDS.document,
-      line: null,
-    };
+    return { state: "loading", title: words.loading, line: null };
   }
   if (resolved === null || resolved.state === "removed") {
     return {
       state: "removed",
-      title: RECORD_MENTION_REMOVED_LABELS.document,
+      title: RECORD_MENTION_REMOVED_LABELS[kind],
       line: null,
     };
   }
   if (resolved.state !== "ok" || !resolved.title) {
-    return {
-      state: "hidden",
-      title: COMPOSER_CARD_WORDS.privateDocument,
-      line: null,
-    };
+    return { state: "hidden", title: words.hidden, line: words.hiddenLine };
   }
   return {
     state: "ok",
     title: resolved.title,
-    line: resolved.folder?.trim() || FRAPP_LINK_COPY.chapterFiles,
+    line:
+      kind === "document"
+        ? resolved.folder?.trim() || FRAPP_LINK_COPY.chapterFiles
+        : null,
   };
 }
 

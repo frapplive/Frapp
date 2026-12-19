@@ -96,10 +96,12 @@ import { MentionList } from "./mention-list";
 import { SendLaterSheets, type SendLaterStep } from "./send-later";
 import { ComposerUploads } from "./composer-uploads";
 import { WaitingCard } from "./composer-card";
+import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
 import {
   composerCardKey,
   composerCardFailure,
   composerCardThing,
+  type ComposerCardFailure,
 } from "@repo/chat-core/composer-card";
 import { type ComposerMentions, useMentionList } from "./use-mention-list";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
@@ -248,8 +250,8 @@ export type ComposerSend = {
  */
 /** What the box needs for the card waiting in it (#8187). */
 export type ComposerCardControls = {
-  /** A document's "2 of 30 here can't open this". */
-  warn?: string | null;
+  /** Who here won't see it whole, and the button that fixes it (#8279). */
+  warn?: WaitingCardWarn | null;
   onEdit: () => void;
   onRemove: () => void;
   /** Sends the card with the words as its note. Rejects to keep both. */
@@ -359,9 +361,16 @@ export function Composer({
   const cardWaiting = target?.kind === "card" ? target.card : null;
   // The words go as a note with what waits: never a question for Frapp.
   const noting = passing !== null || cardWaiting !== null;
-  // Why the card didn't go, in red over the box with Retry (#8187).
-  const [cardFailed, setCardFailed] = useState<string | null>(null);
+  // Why the card didn't go, in red over the box with Retry (#8187), or
+  // Remove when it was refused and would be again (#8279).
+  const [cardFailed, setCardFailed] = useState<ComposerCardFailure | null>(
+    null,
+  );
   if (!cardWaiting && cardFailed) setCardFailed(null);
+  const removeCard = () => {
+    setCardFailed(null);
+    card?.onRemove();
+  };
   const askNames = mentions?.spacedNames ?? NO_NAMES;
   // Why a forward didn't go or an edit didn't save, said until the words
   // change or it is given up; kept with the message it is about, so the
@@ -542,7 +551,7 @@ export function Composer({
     warned: Boolean(answer && askPost?.warned),
     held: heldLine,
     said,
-    error: error ?? cardFailed,
+    error: error ?? cardFailed?.line ?? null,
     dragging: false,
     adds: {
       photos: Boolean(attach?.pickPhotos),
@@ -1165,10 +1174,7 @@ export function Composer({
           // Change GIF picks another in place of this one.
           cardWaiting.kind === "gif" ? setPickingGif(true) : card?.onEdit()
         }
-        onRemove={() => {
-          setCardFailed(null);
-          card?.onRemove();
-        }}
+        onRemove={removeCard}
       />
     ) : null;
   const uploads =
@@ -1219,11 +1225,17 @@ export function Composer({
         accessibilityRole="alert"
         style={styles.error}
       >
-        {error ?? cardFailed}
+        {error ?? cardFailed?.line}
         {cardFailed && !error ? (
-          <Text accessibilityRole="button" onPress={send} style={styles.retry}>
+          <Text
+            accessibilityRole="button"
+            onPress={cardFailed.retry ? send : removeCard}
+            style={styles.retry}
+          >
             {"  "}
-            {COMPOSER_CARD_WORDS.retry}
+            {cardFailed.retry || !cardWaiting
+              ? COMPOSER_CARD_WORDS.retry
+              : COMPOSER_CARD_WORDS.remove(composerCardThing(cardWaiting))}
           </Text>
         ) : null}
       </Text>

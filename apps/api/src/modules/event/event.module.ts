@@ -19,6 +19,7 @@ import { NotificationModule } from '../notification/notification.module';
 import { ChatModule } from '../chat/chat.module';
 import { AuthModule } from '../auth/auth.module';
 import { RbacModule } from '../rbac/rbac.module';
+import { ChannelAccessModule } from '../channel-access/channel-access.module';
 
 @Module({
   imports: [
@@ -26,6 +27,8 @@ import { RbacModule } from '../rbac/rbac.module';
     ChatModule,
     AuthModule,
     RbacModule,
+    // Who in a conversation an event leaves out (#8279).
+    ChannelAccessModule,
     // An event's attachments must be the chapter's own records (#4934).
     FrappLinkCheckModule,
   ],

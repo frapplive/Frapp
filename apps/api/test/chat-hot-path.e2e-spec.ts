@@ -178,6 +178,7 @@ describe('Chat hot path (e2e)', () => {
   const messageRepoMock: jest.Mocked<IChatMessageRepository> = {
     findById: jest.fn(),
     findDeletedAmong: jest.fn().mockResolvedValue([]),
+    findLiveEventCards: jest.fn().mockResolvedValue([]),
     findByChannel: jest.fn(),
     findPinnedByChannel: jest.fn(),
     updateIfLiveAndUnscheduled: jest.fn(),

@@ -1,4 +1,7 @@
-import { sharedDocumentCard } from "@repo/hooks/composer-form-cards";
+import {
+  sharedDocumentCard,
+  sharedEventCard,
+} from "@repo/hooks/composer-form-cards";
 import { stageCard, takeStagedCard } from "@repo/chat-core/staged-card";
 import { minutesComposerCard } from "@repo/chat-core/composer-card";
 import { minutesArrivalRoute } from "../resources/open-file";
@@ -232,6 +235,33 @@ vi.mock("@repo/hooks/use-documents", async (importOriginal) => ({
   useDocumentChannelReach: (documentId: string | null) => ({
     data: documentId ? reach.value : undefined,
   }),
+}));
+// A shared event's reach line (#8279) reads the API; set per test.
+const eventReach = vi.hoisted(() => ({
+  value: undefined as
+    | {
+        members: number;
+        left_out: string[];
+        can_invite: boolean;
+        can_require: boolean;
+      }
+    | undefined,
+}));
+vi.mock("@repo/hooks/use-event-reach", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-event-reach")>()),
+  useEventChannelReach: (eventId: string | null) => ({
+    data: eventId ? eventReach.value : undefined,
+  }),
+}));
+// The Invite sheet writes through the API; its props are what's checked.
+const invite = vi.hoisted(() => ({
+  props: null as { open: boolean; eventId: string } | null,
+}));
+vi.mock("./event-invite-sheet", () => ({
+  EventInviteSheet: (props: { open: boolean; eventId: string }) => {
+    invite.props = props;
+    return null;
+  },
 }));
 vi.mock("@repo/hooks/use-chat-background", async () => ({
   ...(await vi.importActual<typeof import("@repo/hooks/use-chat-background")>(
@@ -2678,6 +2708,36 @@ describe("a channel on the phone", () => {
       await draw();
       expect(screenText(tree!)).toContain(COMPOSER_CARD_WORDS.cantOpen(2, 30));
       reach.value = undefined;
+    });
+
+    it("says who here an event leaves out, and Invite opens the sheet (#8279)", async () => {
+      eventReach.value = {
+        members: 2,
+        left_out: ["u2"],
+        can_invite: true,
+        can_require: true,
+      };
+      stageCard(
+        "ch1",
+        sharedEventCard(
+          {
+            id: "ev-1",
+            name: "Work Week Day 1",
+            start_time: "2027-01-09T17:00:00.000Z",
+            end_time: "2027-01-09T23:00:00.000Z",
+          },
+          new Date(),
+        ),
+      );
+      await draw();
+      expect(screenText(tree!)).toContain(
+        "isn't invited, so it shows as a private event.",
+      );
+      expect(invite.props).toMatchObject({ open: false, eventId: "ev-1" });
+      await press(COMPOSER_CARD_WORDS.invite);
+      expect(invite.props).toMatchObject({ open: true, eventId: "ev-1" });
+      eventReach.value = undefined;
+      invite.props = null;
     });
 
     it("opens the document's own screen from its card", async () => {

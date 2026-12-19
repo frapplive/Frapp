@@ -84,8 +84,19 @@ function eventShapeOf(
  */
 export function readEventPayload(message: ChatMessage): EventPayload | null {
   const r = recordOf(message);
+  return r ? eventPayloadOf(r) : null;
+}
+
+/**
+ * An event's card fields off any record that carries them: a posted card's
+ * payload, or the event itself as `GET /v1/events/{id}` serves it with its
+ * `id` as `event_id`, which is how a shared event's card (#8279) draws from
+ * the reader's own read. `null` without the id, name and both times.
+ */
+export function eventPayloadOf(
+  r: Record<string, unknown>,
+): EventPayload | null {
   if (
-    !r ||
     typeof r.event_id !== "string" ||
     typeof r.name !== "string" ||
     typeof r.start_time !== "string" ||

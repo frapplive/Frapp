@@ -278,6 +278,12 @@ const EVENT_ROUTES: Record<string, Coverage> = {
     excluded:
       "Posts an event's card into a chat channel from the composer (#8187), as a member's own message; Ask posts no cards.",
   },
+  'GET :id/channel-reach': {
+    excluded:
+      'Who in a conversation an event leaves out, for the composer to say before a card is sent (#8279); Ask sends no cards.',
+  },
+  // Inviting people one by one edits the event's lists (#8279).
+  'POST :id/invite': { gap: EDIT_DELETE_EVENT },
 };
 
 const OPEN_TASK_ROUTES: Record<string, Coverage> = {

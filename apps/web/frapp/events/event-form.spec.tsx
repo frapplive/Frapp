@@ -287,10 +287,7 @@ describe("New event", () => {
     expect(track.lost).toHaveBeenCalledTimes(1);
     expect(track.failed).not.toHaveBeenCalled();
     expect(toast).toHaveBeenCalledWith({
-      line: eventCardOutcomeCopy("Exec retreat", {
-        cardKeptOut: false,
-        cardLost: true,
-      }),
+      line: eventCardOutcomeCopy("Exec retreat", { cardLost: true }),
     });
   });
 

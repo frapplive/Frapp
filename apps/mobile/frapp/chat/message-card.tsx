@@ -14,6 +14,7 @@ import type { RowKit } from "./row-kit";
 import { PollCard } from "./poll-card";
 import { RolePickerCard } from "./role-picker-card";
 import { RushCard } from "./rush-card";
+import { SharedEventCard } from "./shared-event-card";
 import { SignupCard } from "./signup-card";
 import { TaskCard } from "./task-card";
 
@@ -22,7 +23,9 @@ import { TaskCard } from "./task-card";
  * on web: an event, a poll, a task or posted minutes, and the kinds today's
  * chat draws as cards (#7590): a sign-up, a Find a time, a form, a posted
  * Frapp answer, a points change, logged hours, a role picker, a rush
- * candidate and an announcement (`readDrawnCard`). Every other kind, and one
+ * candidate and an announcement (`readDrawnCard`); a document sent with Send
+ * in chat (#8187); and an event that leaves people out, drawn from each
+ * reader's own read (#8279). Every other kind, and one
  * of these whose payload doesn't read, keeps its one line. Minutes are the
  * one card that draws the sender's note above it (`minutesCardNote`, in the
  * row).
@@ -84,5 +87,7 @@ export function MessageCard({
       );
     case "document":
       return <DocumentCard payload={card.payload} />;
+    case "shared_event":
+      return <SharedEventCard payload={card.payload} kit={kit} />;
   }
 }

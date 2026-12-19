@@ -202,6 +202,7 @@ import type { ComposerSendLater } from "@repo/hooks/composer-send-later";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { flatStyle } from "@/test/flat-style";
 import { Composer } from "./composer";
+import { composerCardSendError } from "@repo/chat-core/composer-card";
 import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
 import { type ReactElement, useState } from "react";
 import { Symbol } from "@/frapp/ui/symbol";
@@ -2606,5 +2607,32 @@ describe("the card waiting in the phone's box", () => {
     expect(onSend).toHaveBeenCalledTimes(2);
     expect(screenText(tree!)).not.toContain(COMPOSER_CARD_WORDS.couldntSend);
     expect(field().props.value).toBe("");
+  });
+
+  it("offers Remove, never Retry, when the API refused the card (#8279)", async () => {
+    const onRemove = vi.fn();
+    const onSend = vi.fn<(note: string) => Promise<void>>(() =>
+      Promise.reject(
+        composerCardSendError({
+          error: "You can't post in this channel",
+          cause: { statusCode: 403 },
+        }),
+      ),
+    );
+    await draw({ onSend, onRemove });
+    await act(async () => sendButton().props.onPress());
+    const said = screenText(tree!);
+    expect(said).toContain("You can't post in this channel.");
+    expect(said).not.toContain(COMPOSER_CARD_WORDS.retry);
+    const remove = tree!.root
+      .find((node) => node.props.testID === "composer-error")
+      .find(
+        (node) =>
+          node.props.accessibilityRole === "button" &&
+          typeof node.props.onPress === "function",
+      );
+    await act(async () => remove.props.onPress());
+    expect(onRemove).toHaveBeenCalledOnce();
+    expect(onSend).toHaveBeenCalledOnce();
   });
 });

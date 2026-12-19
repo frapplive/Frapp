@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
-import { sharedDocumentShown, useRecordMention } from "@repo/hooks";
-import type { SharedDocumentPayload } from "@repo/chat-core/card-lines";
+import { sharedRecordShown, useRecordMention } from "@repo/hooks";
+import type { SharedRecordPayload } from "@repo/chat-core/card-lines";
 import { COMPOSER_CARD_WORDS, recordMentionToken } from "@repo/validation";
 import { color, space, text } from "../theme";
 import {
@@ -24,9 +24,9 @@ import { openBodyLink } from "./open-link";
  *
  * Open goes where the document's pill goes (`openBodyLink` on its token).
  */
-export function DocumentCard({ payload }: { payload: SharedDocumentPayload }) {
-  const read = useRecordMention({ kind: "document", id: payload.document_id });
-  const shown = sharedDocumentShown(read.data);
+export function DocumentCard({ payload }: { payload: SharedRecordPayload }) {
+  const read = useRecordMention({ kind: "document", id: payload.record_id });
+  const shown = sharedRecordShown("document", read.data);
   const ok = shown.state === "ok";
   return (
     <CardShell>
@@ -57,7 +57,7 @@ export function DocumentCard({ payload }: { payload: SharedDocumentPayload }) {
           <CardLink
             label={COMPOSER_CARD_WORDS.openDocument}
             onPress={() =>
-              openBodyLink(recordMentionToken("document", payload.document_id))
+              openBodyLink(recordMentionToken("document", payload.record_id))
             }
           />
         ) : null}
