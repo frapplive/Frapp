@@ -502,7 +502,7 @@ describe('AskHistoryService', () => {
       const saved = await saveAnswer(ME, { attached });
       expect(memory.turns[0].sealed).not.toContain('Winter formal');
       const chat = await service.read(saved!.id, ME, NOW, null);
-      expect(chat.turns[0]!.attached).toEqual(attached);
+      expect(chat.turns[0].attached).toEqual(attached);
     });
 
     it('adds the next turn to the chat it names, in order', async () => {

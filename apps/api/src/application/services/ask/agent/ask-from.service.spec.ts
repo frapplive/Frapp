@@ -271,9 +271,9 @@ describe('AskFromService (where the member asked from, #4899)', () => {
         { kind: 'event', id: EVENT_2, name: 'Rush dinner' },
         { kind: 'channel', id: CHANNEL, name: 'general' },
       ]);
-      expect(parts[0]!.source.text).toContain('attached this event');
-      expect(parts[0]!.source.text).not.toContain('"This event" means it');
-      expect(parts[2]!.source.text).toBe(
+      expect(parts[0].source.text).toContain('attached this event');
+      expect(parts[0].source.text).not.toContain('"This event" means it');
+      expect(parts[2].source.text).toBe(
         'The member attached the channel #general to their question.',
       );
       expect(parts.map((part) => part.label)).toEqual([
@@ -289,7 +289,7 @@ describe('AskFromService (where the member asked from, #4899)', () => {
         { kind: 'event', id: EVENT },
       ]);
       expect(parts).toHaveLength(1);
-      expect(parts[0]!.attached).toBeUndefined();
+      expect(parts[0].attached).toBeUndefined();
       expect(events.findById).toHaveBeenCalledTimes(1);
     });
 
