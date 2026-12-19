@@ -26,6 +26,8 @@ import { readFileSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
+import { isInvokedDirectly } from "./ci/lib/invoked-directly.mjs";
+
 export const BASE = "https://stitch.googleapis.com/v2alpha";
 export const REPO = "frapplive/Frapp";
 const PLACEHOLDER = "supplied-by-the-session-proxy";
@@ -318,7 +320,7 @@ async function main(argv) {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isInvokedDirectly(import.meta.url)) {
   // Node's fetch ignores HTTPS_PROXY unless told; a cloud session reaches Stitch (and its key) only through it.
   if (process.env.HTTPS_PROXY && !process.env.NODE_USE_ENV_PROXY) {
     const child = spawnSync(process.execPath, ["--disable-warning=UNDICI-EHPA", ...process.argv.slice(1)], { stdio: "inherit", env: { ...process.env, NODE_USE_ENV_PROXY: "1" } });
