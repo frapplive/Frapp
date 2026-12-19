@@ -23,7 +23,7 @@ export function RolesSheet({
   onAddRole?: () => void;
 }) {
   return (
-    <Sheet open={open} onClose={onClose} title={WORDS.roles} info>
+    <Sheet open={open} onClose={onClose} title={WORDS.roles}>
       <Group>
         {roles.map((role) => (
           <Row key={role.id} size="base" title={role.name} />

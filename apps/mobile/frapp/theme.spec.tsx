@@ -42,9 +42,16 @@ describe("the phone's type", () => {
 });
 
 describe("the phone's shadows", () => {
-  it("writes a floating layer's shadow from its token", () => {
-    const { y, blur, color } = shadow.float;
+  it("writes a floating layer's shadow from its token, its light first", () => {
+    const { y, blur, color, shine } = shadow.float;
     expect(elevation("float")).toEqual({
+      boxShadow: `inset 0px 1px 0px ${shine}, 0px ${y}px ${blur}px ${color}`,
+    });
+  });
+
+  it("writes a shadow with no light as the shadow alone", () => {
+    const { y, blur, color } = shadow.bar;
+    expect(elevation("bar")).toEqual({
       boxShadow: `0px ${y}px ${blur}px ${color}`,
     });
   });

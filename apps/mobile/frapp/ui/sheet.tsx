@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
+  Easing,
   FadeIn,
   FadeOut,
   ReduceMotion,
@@ -23,16 +24,25 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CONTROL_WORDS } from "@repo/validation";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
-import { color, motion, radius, scrollbar, size, space, text } from "../theme";
+import {
+  color,
+  curve,
+  lift,
+  lifted,
+  motion,
+  radius,
+  scrollbar,
+  size,
+  space,
+  text,
+} from "../theme";
 import type { MainAction } from "./action-bar";
 import { Button, IconButton } from "./button";
 import { EdgeTaken } from "./edge";
 import { Layer } from "./layer";
 import { useUi } from "./provider";
-import { LinkButton } from "./section-header";
 import { Symbol, type SymbolName } from "./symbol";
 import { useUnsavedGuard } from "./unsaved-guard";
-import { PHONE_WORDS } from "./words";
 
 /** How far down a drag must go, or how fast, before letting go closes the sheet. */
 const CLOSE_DISTANCE = size.floatingBar;
@@ -50,19 +60,15 @@ type SheetProps = {
   /**
    * The sheet's heading, in its one style at the head: what is picked
    * ("Sort by", "Status", R8Phones, R9bPhones) or what the form makes ("Log
-   * hours"). A pick sheet has Done beside it; a form has none. A sheet
-   * headed by its own thing (the plus, a file's menu) passes none, and
-   * `label` instead.
+   * hours"). A sheet that isn't a form has the round glass X beside it
+   * (Paul, 2026-12-17 and 2026-12-18): a pick saves as it is tapped, so
+   * there is nothing to finish. A form has none; its commit is the way on.
+   * A sheet headed by its own thing (the plus, a file's menu) passes none,
+   * and `label` instead.
    */
   title?: string;
   /** One quiet line under the title: whose, or for what ("Due Friday"). */
   meta?: string;
-  /**
-   * A sheet that only shows something (a file's details, What's new, who
-   * reacted): its head closes with a round glass X, not Done, which is for
-   * finishing a pick (Paul, 2026-12-17).
-   */
-  info?: boolean;
   /** What the sheet is, for a screen reader, when it has no title: "New". */
   label?: string;
   /**
@@ -93,10 +99,10 @@ type SheetProps = {
   edge?: "inset" | "flush";
   /**
    * Set on a sheet that holds a form: whether it holds work that closing
-   * would throw away. The head then has no Done (the commit saves), and a
+   * would throw away. The head then has no X (the commit saves), and a
    * tap outside, a drag down or Android's back ask "Discard your changes?"
-   * before losing it (2026-12-14: Done closed four forms unsaved). Leave it
-   * out on a sheet where picking is the commit.
+   * before losing it (2026-12-14: a close button shut four forms unsaved).
+   * Leave it out on a sheet where picking is the commit.
    */
   changed?: boolean;
   /**
@@ -130,17 +136,20 @@ type SheetProps = {
  * - the foot: a form's commit, above the keyboard.
  *
  * It closes by a tap outside, a drag down on its head, Android's back
- * button, a screen reader's escape gesture, Done on a pick sheet, or the
- * glass X on one that only shows something (`info`). A form
- * passes `changed`, so a close that would lose what was typed asks first,
- * and carries no Cancel (Paul, 2026-12-17).
+ * button, a screen reader's escape gesture, or the glass X at the head of
+ * any sheet that isn't a form. A form passes `changed`, so a close that
+ * would lose what was typed asks first, and carries no Cancel (Paul,
+ * 2026-12-17).
+ *
+ * It looks lifted off the dim (`lift.onDim`, the `sheet` shadow and its
+ * light along the top edge), and rises with a small settle past its rest
+ * (`curve.pop`); Reduce Motion fades it instead (Paul, 2026-12-18).
  */
 export function Sheet({
   open,
   onClose,
   title,
   meta,
-  info = false,
   label,
   height = "fit",
   scrolls = true,
@@ -231,7 +240,6 @@ export function Sheet({
           <Animated.View
             style={[
               styles.sheet,
-              band !== null && styles.banded,
               height !== "fit" && HEIGHT[height],
               {
                 paddingBottom: typing
@@ -243,9 +251,15 @@ export function Sheet({
             // Less motion asked for: the sheet fades in place instead of
             // travelling. The provider's setting is live; Reanimated's own is
             // the one the app launched with.
-            entering={(reduceMotion ? FadeIn : SlideInDown)
-              .duration(motion.context.duration)
-              .reduceMotion(ReduceMotion.Never)}
+            entering={
+              reduceMotion
+                ? FadeIn.duration(motion.context.duration).reduceMotion(
+                    ReduceMotion.Never,
+                  )
+                : SlideInDown.duration(motion.context.duration)
+                    .easing(Easing.bezier(...curve.pop))
+                    .reduceMotion(ReduceMotion.Never)
+            }
             exiting={
               reduceMotion
                 ? FadeOut.duration(motion.standard.duration).reduceMotion(
@@ -260,7 +274,7 @@ export function Sheet({
             <GestureDetector gesture={drag}>
               <View
                 testID="sheet-head"
-                style={band !== null && { backgroundColor: band }}
+                style={band !== null && [styles.band, { backgroundColor: band }]}
               >
                 <View style={styles.handle}>
                   <View style={styles.grab} />
@@ -281,15 +295,13 @@ export function Sheet({
                         </Text>
                       ) : null}
                     </View>
-                    {isForm ? null : info ? (
+                    {isForm ? null : (
                       <IconButton
                         surface="glass"
                         symbol="close"
                         label={CONTROL_WORDS.close}
                         onPress={close}
                       />
-                    ) : (
-                      <LinkButton label={PHONE_WORDS.done} onPress={close} />
                     )}
                   </View>
                 ) : null}
@@ -331,6 +343,9 @@ export function Sheet({
                 />
               </View>
             ) : null}
+            {/* The sheet's fill carried on below the screen's edge, so its
+                settle past rest never shows the dim under its foot. */}
+            <View style={styles.skirt} pointerEvents="none" />
           </Animated.View>
         </KeyboardAvoidingArea>
       </Layer>
@@ -405,13 +420,26 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
     borderTopWidth: 1,
-    borderColor: color.lineStrong,
-    backgroundColor: color.raised,
+    ...lifted("onDim", "sheet"),
     // A long list scrolls inside the sheet; the screen's top stays in view.
     maxHeight: "85%",
   },
-  // A band runs to the sheet's rounded top edge, so its corners clip it.
-  banded: { overflow: "hidden" },
+  // A band runs to the sheet's rounded top edge, in its corners. Not by
+  // clipping the sheet: that would clip its skirt and its shadow too.
+  band: {
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+  },
+  // `curve.pop` overshoots by about 4% of the distance it travels, the
+  // sheet's own height, so a tenth of it is room to spare.
+  skirt: {
+    position: "absolute",
+    top: "100%",
+    left: 0,
+    right: 0,
+    height: "10%",
+    backgroundColor: lift.onDim.fill,
+  },
   // Sized by what is in it, shrinking to fit under the sheet's 85%.
   body: { flexGrow: 0, flexShrink: 1 },
   // A body that scrolls by itself still shrinks under the 85%, and a sheet

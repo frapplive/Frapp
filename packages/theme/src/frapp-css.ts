@@ -10,14 +10,16 @@ import {
   fontFamily,
   fontWeight,
   glass,
-  monoFontFamily,
   layer,
+  lift,
+  monoFontFamily,
   motion,
   opacity,
   radius,
   replyAnatomy,
   scrollbar,
   shadow,
+  type Shadow,
   size,
   space,
   type,
@@ -64,6 +66,12 @@ export function accentRuntimeVar(role: string): string {
   return `--accent-${tokenName(role)}`;
 }
 
+/** A shadow as CSS: its light along the top edge first, if it has one. */
+function shadowCss(value: Shadow): string {
+  const cast = `0 ${px(value.y)} ${px(value.blur)} ${value.color}`;
+  return value.shine ? `inset 0 1px 0 ${value.shine}, ${cast}` : cast;
+}
+
 type Line = readonly [name: string, value: string];
 
 function section(title: string, lines: readonly Line[]): string {
@@ -104,6 +112,13 @@ export function frappThemeVars(): readonly (readonly [
       faceTint.flatMap((tint, index) => [
         [`--color-face-${index + 1}`, tint.fill] as const,
         [`--color-on-face-${index + 1}`, tint.text] as const,
+      ]),
+    ],
+    [
+      "Lift: a floating layer, one step lighter than what it sits on",
+      Object.entries(lift).flatMap(([key, level]) => [
+        [`--color-lift-${tokenName(key)}`, level.fill] as const,
+        [`--color-lift-${tokenName(key)}-edge`, level.edge] as const,
       ]),
     ],
     [
@@ -241,7 +256,7 @@ export function frappThemeVars(): readonly (readonly [
         ([key, value]) =>
           [
             `--shadow-${tokenName(key)}`,
-            `0 ${px(value.y)} ${px(value.blur)} ${value.color}`,
+            shadowCss(value),
           ] as const,
       ),
     ],

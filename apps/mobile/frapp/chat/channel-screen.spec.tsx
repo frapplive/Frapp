@@ -714,7 +714,6 @@ import { color, radius, space } from "@/frapp/theme";
 import { Face } from "@/frapp/ui/face";
 import { timing } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
-import { PHONE_WORDS } from "@/frapp/ui/words";
 import { screenText } from "@/test/screen-text";
 import { expectSettles } from "@/test/settles";
 import { drawnSymbols } from "@/test/symbols";
@@ -2530,8 +2529,8 @@ describe("a channel on the phone", () => {
       await draw();
       await holdOn("Who's driving Friday?");
       await press(MESSAGE_MENU_WORDS.forward);
-      // The sheet's Done.
-      await press(PHONE_WORDS.done);
+      // The sheet's glass X.
+      await press(CONTROL_WORDS.close);
       expect(screenText(tree!)).not.toContain(FORWARD_SHEET_TITLE);
       expect(strip()).toHaveLength(0);
       expect(push()).not.toHaveBeenCalled();

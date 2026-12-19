@@ -193,9 +193,12 @@ describe("Sheet's body and its form", () => {
       );
     await draw({});
     expect(scroller()).not.toHaveLength(0);
-    // A sheet that is no form keeps its Done.
+    // A sheet that is no form closes by its glass X.
     expect(
-      tree!.root.findAll((node) => node.props.label === "Done"),
+      tree!.root.findAll(
+        (node) =>
+          node.props.symbol === "close" && node.props.surface === "glass",
+      ),
     ).not.toHaveLength(0);
     act(() => tree!.unmount());
     await draw({ scrolls: false });
@@ -318,10 +321,10 @@ describe("Sheet's slots", () => {
     ).toHaveLength(0);
   });
 
-  it("closes a sheet that only shows something by a round glass X, not Done", async () => {
+  it("closes any sheet that isn't a form by a round glass X, never Done (Paul, 2026-12-18)", async () => {
     const onClose = vi.fn();
     await draw(
-      <Sheet open onClose={onClose} title="What's new" info>
+      <Sheet open onClose={onClose} title="Sort by">
         <Text>Body</Text>
       </Sheet>,
     );

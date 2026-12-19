@@ -100,6 +100,12 @@
   --color-face-6: #3a3320;
   --color-on-face-6: #e9c46a;
 
+  /* Lift: a floating layer, one step lighter than what it sits on */
+  --color-lift-on-dim: #1c1b21;
+  --color-lift-on-dim-edge: rgba(255, 255, 255, 0.16);
+  --color-lift-on-page: #211f27;
+  --color-lift-on-page-edge: rgba(255, 255, 255, 0.16);
+
   /* Glass, for chrome only */
   --color-chrome-glass: rgba(21, 20, 25, 0.56);
   --color-chrome-glass-solid: rgba(21, 20, 25, 0.92);
@@ -335,8 +341,9 @@
 
   /* Shadows: only a layer above the page casts one */
   --shadow-bar: 0 8px 24px rgba(0, 0, 0, 0.45);
-  --shadow-float: 0 18px 50px rgba(0, 0, 0, 0.55);
-  --shadow-dialog: 0 30px 90px rgba(0, 0, 0, 0.6);
+  --shadow-float: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 18px 50px rgba(0, 0, 0, 0.55);
+  --shadow-dialog: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 30px 90px rgba(0, 0, 0, 0.6);
+  --shadow-sheet: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 -16px 44px rgba(0, 0, 0, 0.5);
   --shadow-card-waiting: 0 14px 34px rgba(0, 0, 0, 0.55);
   --shadow-room-glow: 0 0px 16px rgba(255, 196, 120, 0.16);
   --shadow-door-glow: 0 0px 22px rgba(255, 200, 130, 0.14);
@@ -365,6 +372,7 @@
   --transition-duration-signature: 900ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-pop: cubic-bezier(0.34, 1.36, 0.64, 1);
   --default-transition-duration: 120ms;
   --default-transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 }

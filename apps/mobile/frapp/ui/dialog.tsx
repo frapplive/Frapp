@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { Keyboard, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
-import { color, elevation, motion, radius, size, space, text } from "../theme";
+import { color, lifted, motion, radius, size, space, text } from "../theme";
 import { Layer } from "./layer";
 
 type DialogProps = {
@@ -103,9 +103,7 @@ const styles = StyleSheet.create({
     paddingBottom: space[5],
     borderRadius: radius.pane,
     borderWidth: 1,
-    borderColor: color.lineStrong,
-    backgroundColor: color.raised,
-    ...elevation("dialog"),
+    ...lifted("onDim", "dialog"),
   },
   title: { ...text("heading"), color: color.text },
   line: { ...text("label"), color: color.textMuted, marginTop: space[1] },

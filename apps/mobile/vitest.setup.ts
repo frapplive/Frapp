@@ -503,6 +503,8 @@ vi.mock("react-native-reanimated", () => {
     duration: (ms: number) => entering({ ...config, durationMs: ms }),
     reduceMotion: (mode: string) =>
       entering({ ...config, reduceMotionMode: mode }),
+    // Which curve it moves on is the kit's; a spec reads only that it has one.
+    easing: () => entering({ ...config, eased: true }),
   });
   return {
     default: { Image: "Animated.Image", View: "Animated.View" },

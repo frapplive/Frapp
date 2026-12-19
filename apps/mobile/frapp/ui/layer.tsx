@@ -8,10 +8,20 @@ import {
   useRef,
   useState,
 } from "react";
-import { BackHandler, Pressable, StyleSheet, View } from "react-native";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import { BackHandler, Platform, Pressable, StyleSheet, View } from "react-native";
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeOut,
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
+import { BlurView } from "expo-blur";
 import { CONTROL_WORDS } from "@repo/validation";
-import { color, motion } from "../theme";
+import { color, curve, glass, motion } from "../theme";
+import { useUi } from "./provider";
 
 /**
  * Where the new Frapp draws what floats over a screen: a sheet, a menu, a
@@ -144,7 +154,14 @@ export function LayerHost({
   );
 }
 
-/** The host's one dim: a tap on it is a tap outside the top layer. */
+/**
+ * The host's one dim: a tap on it is a tap outside the top layer. On an
+ * iPhone it softens the screen under it too (`glass.scrimBlur`, web's dim
+ * since #6446), so what floats over it reads as lifted off it (Paul,
+ * 2026-12-18). Android draws blur only into a target it is handed
+ * (`ui/glass.tsx`), and the host has none, so its dim stays plain; so does
+ * anyone's with Reduce Transparency on.
+ */
 function Dim({
   onPress,
   hidden = false,
@@ -153,6 +170,8 @@ function Dim({
   /** Under a layer that takes the screen (a menu over a sheet). */
   hidden?: boolean;
 }) {
+  const { reduceTransparency } = useUi();
+  const blurs = Platform.OS === "ios" && !reduceTransparency;
   return (
     <Animated.View
       style={styles.dim}
@@ -162,6 +181,16 @@ function Dim({
       exiting={FadeOut.duration(motion.standard.duration)}
       testID="layer-dim"
     >
+      {blurs ? (
+        <BlurView
+          style={StyleSheet.absoluteFill}
+          tint="dark"
+          // expo-blur's intensity is 0 to 100; twice the radius, as glass.
+          intensity={glass.scrimBlur * 2}
+          testID="layer-dim-blur"
+        />
+      ) : null}
+      <View style={[StyleSheet.absoluteFill, styles.scrim]} />
       <Pressable
         style={StyleSheet.absoluteFill}
         accessibilityRole="button"
@@ -240,6 +269,48 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: color.scrim,
   },
+  scrim: { backgroundColor: color.scrim },
 });
+
+/** How far under its size a menu or a bubble starts before it grows. */
+const GROW_FROM = 0.92;
+
+/**
+ * How a menu or a bubble opens: once it is `ready` (placed, measured) it
+ * grows out of the control it came from, with a small settle past its size
+ * (`curve.pop`), fading in as it does. Its view sets `transformOrigin` to
+ * the corner nearest the control. Reduce Motion fades it in place instead
+ * (Paul, 2026-12-18).
+ */
+export function useGrow(ready: boolean) {
+  const { reduceMotion } = useUi();
+  const shown = useSharedValue(0);
+  useEffect(() => {
+    // Closed, or not placed yet: small and clear, ready to grow next time.
+    if (!ready) {
+      shown.set(0);
+      return;
+    }
+    shown.set(
+      withTiming(1, {
+        duration: reduceMotion
+          ? motion.micro.duration
+          : motion.standard.duration,
+        easing: reduceMotion ? undefined : Easing.bezier(...curve.pop),
+        reduceMotion: ReduceMotion.Never,
+      }),
+    );
+  }, [ready, reduceMotion, shown]);
+  return useAnimatedStyle(() => {
+    const grown = shown.get();
+    // The curve passes 1 on its way to rest; the fade never does.
+    const opacity = Math.min(1, grown * 2);
+    return reduceMotion
+      ? { opacity }
+      : {
+          opacity,
+          transform: [{ scale: GROW_FROM + (1 - GROW_FROM) * grown }],
+        };
+  });
+}

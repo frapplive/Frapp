@@ -161,7 +161,6 @@ export function ScheduledLine({
         onClose={close}
         title={SCHEDULE_COPY.list}
         height={rows.length > 4 ? "tall" : "fit"}
-        info
       >
         <ScrollView contentContainerStyle={styles.list}>
           {problem ? (

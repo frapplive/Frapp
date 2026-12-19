@@ -69,7 +69,6 @@ export function ReactorsSheet({
       title={REACTORS_WORDS.title}
       height="tall"
       edge="flush"
-      info
     >
       <ScrollView
         horizontal

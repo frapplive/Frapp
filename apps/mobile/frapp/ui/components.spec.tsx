@@ -37,6 +37,7 @@ import {
   accent,
   color,
   faceTint,
+  lift,
   opacity,
   radius,
   scrollbar,
@@ -46,7 +47,7 @@ import {
 } from "@/frapp/theme";
 import { Button, IconButton, NewButton } from "@/frapp/ui/button";
 import { Chip } from "@/frapp/ui/chip";
-import { besidePosition } from "@/frapp/ui/beside";
+import { Beside, besidePosition } from "@/frapp/ui/beside";
 import { DateField, formatTimeLabel, TimeField } from "@/frapp/ui/date-field";
 import { Dialog } from "@/frapp/ui/dialog";
 import { Face } from "@/frapp/ui/face";
@@ -54,7 +55,7 @@ import { Field, SearchField, TextArea, TextField } from "@/frapp/ui/field";
 import { FilterButton } from "@/frapp/ui/filter-button";
 import { Header, TitleMark } from "@/frapp/ui/header";
 import { wordPosition } from "@/frapp/ui/hover-word";
-import { LongPress, MoreMenu } from "@/frapp/ui/menu";
+import { LongPress, Menu, MoreMenu } from "@/frapp/ui/menu";
 import { matchingOptions, Picker, PICKER_SEARCH_PAST } from "@/frapp/ui/picker";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Group, RadioGroup, RadioRow, Row } from "@/frapp/ui/row";
@@ -808,7 +809,8 @@ describe("a picker", () => {
     );
     act(() => pressable("Role, Role 0").props.onPress());
     expect(tree!.root.findByType(Sheet).props.open).toBe(true);
-    expect(texts()).toEqual(expect.arrayContaining(["Role", PHONE_WORDS.done]));
+    expect(texts()).toEqual(expect.arrayContaining(["Role"]));
+    expect(texts()).not.toContain(PHONE_WORDS.done);
   });
 
   it("with nothing picked it is a dashed pill showing its placeholder", async () => {
@@ -1350,9 +1352,7 @@ describe("the Filter button", () => {
     });
     expect(texts()).toEqual([CONTROL_WORDS.filter, "2"]);
     act(() => button.props.onPress());
-    expect(texts()).toEqual(
-      expect.arrayContaining(["The filters", PHONE_WORDS.done]),
-    );
+    expect(texts()).toEqual(expect.arrayContaining(["The filters"]));
   });
 
   it("with none on it is quiet, and in a header it is a round button", async () => {
@@ -2229,5 +2229,64 @@ describe("the shared words", () => {
     ]);
     act(() => pressable(UNSAVED_CHANGES_WORDS.discard).props.onPress());
     expect(onDiscard).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * Every floating layer takes its look from `lift` (Paul, 2026-12-18): one
+ * step lighter than what it sits on, its edge, and its shadow with the light
+ * along its top edge. This checks the kit, not each sheet, so a new sheet,
+ * menu or bubble is held to it for free.
+ */
+describe("the overlay kit's lift", () => {
+  const lifted = (fill: string) => (style: Record<string, unknown>) =>
+    style.backgroundColor === fill &&
+    style.borderColor === lift.onDim.edge &&
+    typeof style.boxShadow === "string" &&
+    style.boxShadow.startsWith("inset 0px 1px 0px");
+  const modal = () =>
+    tree!.root
+      .findAll((node) => node.props.accessibilityViewIsModal === true)
+      .map((node) => drawnStyle(node));
+
+  it("lifts a sheet and a dialog off the dim", async () => {
+    await draw(
+      <>
+        <Sheet open onClose={vi.fn()} title="Sort by">
+          <Text>Newest</Text>
+        </Sheet>
+        <Dialog
+          open
+          title="Delete this?"
+          actions={null}
+          onClose={vi.fn()}
+        />
+      </>,
+    );
+    const styles = modal();
+    expect(styles).toHaveLength(2);
+    expect(styles.every(lifted(lift.onDim.fill))).toBe(true);
+  });
+
+  it("lifts a menu and a bubble off the page", async () => {
+    await draw(
+      <>
+        <Menu
+          at={{ x: 20, y: 40 }}
+          entries={[{ label: "Message", icon: "message", onSelect: vi.fn() }]}
+          onClose={vi.fn()}
+        />
+        <Beside
+          at={{ x: 20, y: 40, width: 80, height: 32 }}
+          label="Time"
+          onClose={vi.fn()}
+        >
+          <Text>6:00 PM</Text>
+        </Beside>
+      </>,
+    );
+    const styles = modal();
+    expect(styles).toHaveLength(2);
+    expect(styles.every(lifted(lift.onPage.fill))).toBe(true);
   });
 });
