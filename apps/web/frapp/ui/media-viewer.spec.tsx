@@ -242,4 +242,104 @@ describe("MediaViewer", () => {
     act(() => vi.advanceTimersByTime(timing.viewerControlsRest));
     expect(bar.className).not.toContain("fr:opacity-hidden");
   });
+
+  describe("a video", () => {
+    const VIDEOS = [
+      { id: "a", src: "https://signed.test/a", alt: "Photo A" },
+      {
+        id: "v",
+        src: "https://signed.test/v1",
+        alt: "Clip.mov",
+        thumb: "https://signed.test/v-poster",
+        video: true,
+      },
+    ];
+    function VideoHarness({
+      start,
+      refresh,
+    }: {
+      start: number;
+      refresh?: (id: string) => Promise<string | null>;
+    }) {
+      const [index, setIndex] = useState<number | null>(start);
+      return (
+        <MediaViewer
+          items={VIDEOS}
+          index={index}
+          onIndex={setIndex}
+          onClose={() => setIndex(null)}
+          label="Clip"
+          lead={<span>Clip</span>}
+          tileAttribute="data-tile"
+          refresh={refresh}
+        />
+      );
+    }
+    const playerOf = () =>
+      screen.getByLabelText("Clip.mov") as HTMLVideoElement;
+
+    it("plays by itself when its Play opened the viewer, with the browser's controls", () => {
+      render(<VideoHarness start={1} />);
+      const player = playerOf();
+      expect(player.tagName).toBe("VIDEO");
+      expect(player.controls).toBe(true);
+      expect(player.autoplay).toBe(true);
+      expect(player.getAttribute("poster")).toBe("https://signed.test/v-poster");
+    });
+
+    it("waits for its play button, loading nothing, when stepped to", () => {
+      render(<VideoHarness start={0} />);
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "ArrowRight" });
+      const player = playerOf();
+      expect(player.autoplay).toBe(false);
+      expect(player.getAttribute("preload")).toBe("none");
+    });
+
+    it("plays and pauses on Space, mutes on M, and doesn't zoom", () => {
+      const play = vi
+        .spyOn(HTMLMediaElement.prototype, "play")
+        .mockResolvedValue(undefined);
+      const pause = vi
+        .spyOn(HTMLMediaElement.prototype, "pause")
+        .mockImplementation(() => {});
+      render(<VideoHarness start={1} />);
+      const dialog = screen.getByRole("dialog");
+      fireEvent.keyDown(dialog, { key: " " });
+      expect(play).toHaveBeenCalledTimes(1);
+      fireEvent.keyDown(dialog, { key: "m" });
+      expect(playerOf().muted).toBe(true);
+      fireEvent.keyDown(dialog, { key: "+" });
+      expect(
+        screen.queryByRole("button", { name: CONTROL_WORDS.zoomOut }),
+      ).toBeNull();
+      play.mockRestore();
+      pause.mockRestore();
+    });
+
+    it("doesn't step on a drag along its own controls", () => {
+      render(<VideoHarness start={1} />);
+      const player = playerOf();
+      fireEvent.pointerDown(player, { clientX: 400, clientY: 300 });
+      fireEvent.pointerMove(player, { clientX: 200, clientY: 300 });
+      fireEvent.pointerUp(player, { clientX: 200, clientY: 300 });
+      expect(playerOf()).toBeDefined();
+    });
+
+    it("goes on from a fresh link once when it fails, then says it can't play", async () => {
+      const refresh = vi
+        .fn<(id: string) => Promise<string | null>>()
+        .mockResolvedValue("https://signed.test/v2");
+      render(<VideoHarness start={1} refresh={refresh} />);
+      await act(async () => {
+        fireEvent.error(playerOf());
+      });
+      expect(refresh).toHaveBeenCalledWith("v");
+      expect(playerOf().getAttribute("src")).toBe("https://signed.test/v2");
+      await act(async () => {
+        fireEvent.error(playerOf());
+      });
+      expect(refresh).toHaveBeenCalledTimes(1);
+      expect(screen.getByText(MESSAGE_WORDS.videoFailed)).toBeDefined();
+    });
+  });
 });

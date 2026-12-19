@@ -127,6 +127,11 @@ export const MESSAGE_WORDS = {
   mentionsYou: "Mentions you",
   /** A photo's tile, which opens it in the photo viewer. */
   openPhoto: (name: string) => `Open ${name}`,
+  /** A video's tile, which opens it in the viewer and plays it (#8280). */
+  playVideo: (name: string, length: string | null) =>
+    length ? `Play ${name}, ${length}` : `Play ${name}`,
+  /** In the viewer, where a video that can't play would be. */
+  videoFailed: "Couldn't play this video. Download it instead.",
   /** The photo viewer's place among a message's photos: "2 of 3". */
   photoPlace: (place: number, total: number) => `${place} of ${total}`,
   previousPhoto: "Previous photo",

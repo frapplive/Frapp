@@ -36,6 +36,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     isPending: false,
     isError: attachments.isError,
     data: attachments.data,
+    refetch: async () => ({ data: attachments.data }),
   }),
 }));
 
@@ -314,5 +315,44 @@ describe("MessageFiles' photo viewer", () => {
         name: MESSAGE_WORDS.openPhoto("dues.pdf"),
       }),
     ).toBeNull();
+  });
+
+  it("draws a video as its first frame with Play and its length, and plays it in the viewer", async () => {
+    const user = userEvent.setup();
+    attachments.data = [
+      photo("p1", "one.jpg"),
+      {
+        ...photo("v1", "clip.mov"),
+        content_type: "video/quicktime",
+        duration_seconds: 48,
+      },
+    ];
+    renderFiles();
+    const tile = screen.getByRole("button", {
+      name: MESSAGE_WORDS.playVideo("clip.mov", "0:48"),
+    });
+    // Its tile is the poster, never the video itself.
+    expect(tile.querySelector("img")?.getAttribute("src")).toBe(
+      "https://signed.test/v1-preview",
+    );
+    await user.click(tile);
+    const dialog = screen.getByRole("dialog");
+    const player = within(dialog).getByLabelText("clip.mov");
+    expect(player.tagName).toBe("VIDEO");
+    expect((player as HTMLVideoElement).autoplay).toBe(true);
+    expect(player.getAttribute("src")).toBe(
+      "https://signed.test/v1?token=abc",
+    );
+  });
+
+  it("leaves a video no browser plays (an imported AVI) as a file row", () => {
+    attachments.data = [
+      {
+        ...photo("v1", "old.avi"),
+        content_type: "video/x-msvideo",
+      },
+    ];
+    renderFiles();
+    expect(screen.getByRole("link", { name: /old\.avi/ })).toBeTruthy();
   });
 });
