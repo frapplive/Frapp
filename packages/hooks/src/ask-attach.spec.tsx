@@ -1,0 +1,128 @@
+import { act, renderHook } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { ASK_ATTACHED_MAX, type AskAttachedShown } from "@repo/validation";
+import {
+  channelChoices,
+  eventChoices,
+  matchChoices,
+  taskChoices,
+  useAskAttachments,
+} from "./ask-attach";
+
+// Paul, 2026-12-19: Ask's + attaches chats, events and tasks, one model for
+// web and the phone.
+const FORMAL: AskAttachedShown = { kind: "event", id: "e1", name: "Formal" };
+const GENERAL: AskAttachedShown = {
+  kind: "channel",
+  id: "c1",
+  name: "general",
+};
+const record = (n: number): AskAttachedShown => ({
+  kind: "task",
+  id: `t${n}`,
+  name: `Task ${n}`,
+});
+
+describe("useAskAttachments", () => {
+  it("leads with the opened record, adds picks once each, and caps them", () => {
+    const { result } = renderHook(() => useAskAttachments(FORMAL));
+    act(() => result.current.add(GENERAL));
+    act(() => result.current.add(GENERAL));
+    act(() => result.current.add(FORMAL));
+    expect(result.current.chips).toEqual([FORMAL, GENERAL]);
+    for (let n = 0; n < ASK_ATTACHED_MAX; n += 1) {
+      act(() => result.current.add(record(n)));
+    }
+    expect(result.current.chips).toHaveLength(ASK_ATTACHED_MAX);
+    expect(result.current.full).toBe(true);
+  });
+
+  it("keeps the opened record after a send, and drops the picks", () => {
+    const { result } = renderHook(() => useAskAttachments(FORMAL));
+    act(() => result.current.add(GENERAL));
+    act(() => result.current.sent());
+    expect(result.current.chips).toEqual([FORMAL]);
+  });
+
+  it("takes the opened record off with its X until another record opens", () => {
+    const { result, rerender } = renderHook(
+      ({ opened }: { opened: AskAttachedShown | null }) =>
+        useAskAttachments(opened),
+      { initialProps: { opened: FORMAL } },
+    );
+    act(() => result.current.remove(FORMAL));
+    expect(result.current.chips).toEqual([]);
+    rerender({ opened: GENERAL });
+    expect(result.current.chips).toEqual([GENERAL]);
+    rerender({ opened: FORMAL });
+    expect(result.current.chips).toEqual([FORMAL]);
+  });
+});
+
+describe("what the + offers", () => {
+  const now = new Date("2026-12-19T17:00:00.000Z");
+
+  it("lists channels by name, never a direct message or the audit log", () => {
+    expect(
+      channelChoices([
+        { id: "c2", name: "rush", type: "TEXT" },
+        { id: "c1", name: "general", type: "TEXT" },
+        { id: "d1", name: "dm", type: "DM" },
+        { id: "a1", name: "audit", type: "TEXT", is_audit_log: true },
+      ]).map((row) => row.name),
+    ).toEqual(["general", "rush"]);
+  });
+
+  it("lists events coming up soonest first, then earlier ones latest first", () => {
+    const event = (id: string, start: string, end: string) => ({
+      id,
+      name: id,
+      start_time: start,
+      end_time: end,
+    });
+    const rows = eventChoices(
+      [
+        event("past-1", "2026-12-01T23:00:00Z", "2026-12-02T01:00:00Z"),
+        event("later", "2027-01-08T02:00:00Z", "2027-01-08T04:00:00Z"),
+        event("past-2", "2026-12-10T23:00:00Z", "2026-12-11T01:00:00Z"),
+        event("soon", "2026-12-20T23:00:00Z", "2026-12-21T01:00:00Z"),
+      ],
+      now,
+    );
+    expect(rows.map((row) => [row.id, row.section])).toEqual([
+      ["soon", "coming"],
+      ["later", "coming"],
+      ["past-2", "earlier"],
+      ["past-1", "earlier"],
+    ]);
+    expect(rows[0]!.detail).toBeTruthy();
+  });
+
+  it("lists open tasks first, soonest due", () => {
+    const rows = taskChoices(
+      [
+        {
+          id: "done",
+          title: "Done",
+          status: "COMPLETED",
+          due_date: "2026-12-01",
+        },
+        { id: "later", title: "Later", status: "TODO", due_date: "2027-01-10" },
+        { id: "soon", title: "Soon", status: "TODO", due_date: "2026-12-21" },
+      ],
+      now,
+    );
+    expect(rows.map((row) => row.id)).toEqual(["soon", "later", "done"]);
+  });
+
+  it("matches every word typed, in any case", () => {
+    const rows = channelChoices([
+      { id: "c1", name: "rush-dinner", type: "TEXT" },
+      { id: "c2", name: "general", type: "TEXT" },
+    ]);
+    expect(matchChoices(rows, "DINNER rush").map((row) => row.id)).toEqual([
+      "c1",
+    ]);
+    expect(matchChoices(rows, "")).toHaveLength(2);
+  });
+});

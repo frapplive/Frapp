@@ -230,6 +230,7 @@ export class AskController {
         cardShapes: dto.card_shapes === true,
         cardEdits: dto.card_edits === true,
         ...(dto.from ? { from: dto.from } : {}),
+        ...(dto.attached?.length ? { attached: dto.attached } : {}),
         ...(dto.effort === undefined ? {} : { effort: dto.effort }),
         ...(dto.door === undefined ? {} : { door: dto.door }),
         enabledModules,

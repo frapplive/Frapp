@@ -11,7 +11,7 @@ import { ASK_EDITS_SOURCE_TITLE } from './ask-edits-lessons';
  * everything a tool returns, travel as data beside the question, never in
  * here (`docs/security/ai-prompt-injection.md` C1).
  */
-export const ASK_AGENT_PROMPT_VERSION = 'ask.agent@v18';
+export const ASK_AGENT_PROMPT_VERSION = 'ask.agent@v19';
 
 /**
  * The title every "where the member asked from" block starts with
@@ -55,7 +55,7 @@ export function askAgentSystem(
       : []),
     ...(beside.from
       ? [
-          `A block whose title starts "${ASK_FROM_SOURCE_TITLE}" says what the member had open when they asked. "This channel", "here", "this event" and "this task" mean that. It only tells you what they mean: read it with a tool before you state anything about it, and do not cite the block.`,
+          `A block whose title starts "${ASK_FROM_SOURCE_TITLE}" says what the member had open when they asked, or a record they attached to the question. "This channel", "here", "this event" and "this task" mean the one of that kind, and "these" or "them" the records attached. It only tells you what they mean: read it with a tool before you state anything about it, and do not cite the block.`,
         ]
       : []),
     ...(beside.cards

@@ -1,6 +1,10 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { NotFoundException } from '@nestjs/common';
-import { ASK_HISTORY_COPY, type AskAnswer } from '@repo/validation';
+import {
+  ASK_HISTORY_COPY,
+  type AskAnswer,
+  type AskAttachedShown,
+} from '@repo/validation';
 import type {
   AskConversationRow,
   AskConversationTurnRow,
@@ -405,6 +409,7 @@ function build() {
       leansOn?: boolean;
       answer?: AskAnswer;
       at?: Date;
+      attached?: AskAttachedShown[];
     } = {},
   ) =>
     service.save({
@@ -414,6 +419,7 @@ function build() {
       outcome: { answer: over.answer ?? ANSWER },
       chatAuthorIds: over.authors ?? [],
       reads: over.reads ?? [],
+      ...(over.attached ? { attached: over.attached } : {}),
       leansOn: over.leansOn,
       now: over.at ?? NOW,
     });
@@ -473,6 +479,22 @@ describe('AskHistoryService', () => {
         proposal_notes: null,
         ask_id: null,
       });
+    });
+
+    // Paul, 2026-12-19: what the field's + attached shows with the question.
+    it('keeps the records attached to the question, sealed, with the turn', async () => {
+      const { service, saveAnswer, memory } = build();
+      const attached: AskAttachedShown[] = [
+        {
+          kind: 'event',
+          id: '22222222-2222-4222-8222-222222222222',
+          name: 'Winter formal',
+        },
+      ];
+      const saved = await saveAnswer(ME, { attached });
+      expect(memory.turns[0].sealed).not.toContain('Winter formal');
+      const chat = await service.read(saved!.id, ME, NOW, null);
+      expect(chat.turns[0]!.attached).toEqual(attached);
     });
 
     it('adds the next turn to the chat it names, in order', async () => {

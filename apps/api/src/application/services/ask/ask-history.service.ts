@@ -17,6 +17,7 @@ import {
   type AskConversationListItem,
   type AskConversationSummary,
   type AskConversationTurn,
+  type AskAttachedShown,
 } from '@repo/validation';
 import type {
   AskConversationRow,
@@ -59,6 +60,8 @@ export interface AskHistoryTurnRecord {
    * which are checked by the sources they cite (`readsOfOldAnswer`).
    */
   reads?: AskHistoryRead[];
+  /** The records attached to the question, as its chips named them. */
+  attached?: AskAttachedShown[];
 }
 
 /** How a finished turn ended: an answer, or a card in its place. */
@@ -148,6 +151,7 @@ function takenOut(record: AskHistoryTurnRecord): AskHistoryTurnRecord {
     card: record.card,
     removed: true,
     reads: [],
+    // A record's name is content too, and goes with the answer.
   };
 }
 
@@ -213,6 +217,8 @@ export class AskHistoryService implements OnModuleInit {
     chatAuthorIds: readonly string[];
     /** What the answer read (`AskSourcesRead.reads`). */
     reads: readonly AskHistoryRead[];
+    /** The records attached to the question (`AskSourcesRead.attached`). */
+    attached?: readonly AskAttachedShown[];
     /**
      * The question was sent with earlier answers' words (`history`), so its
      * answer may restate them. It is then kept as having read what those
@@ -274,6 +280,7 @@ export class AskHistoryService implements OnModuleInit {
         card: 'card' in input.outcome ? input.outcome.card : null,
         removed: false,
         reads: [...input.reads, ...inherited],
+        ...(input.attached?.length ? { attached: [...input.attached] } : {}),
       };
       const saved = await this.store.appendTurn({
         conversation,
@@ -761,6 +768,9 @@ export class AskHistoryService implements OnModuleInit {
       answer: record.answer,
       card: record.card,
       removed: record.removed,
+      ...(record.attached?.length && !record.removed
+        ? { attached: record.attached }
+        : {}),
       created_at: row.created_at,
     };
   }
