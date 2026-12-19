@@ -31,7 +31,10 @@ import { toast } from "../ui/toast";
 function useWhoCanHere() {
   const onError = useCallback(
     (holder: { name: string }) =>
-      toast({ line: permissionToggleFailed(holder) }),
+      toast({
+        line: permissionToggleFailed(holder),
+        track: "who-can: permission toggle failed",
+      }),
     [],
   );
   return useWhoCan(onError);
@@ -124,6 +127,7 @@ export function PermissionScreen({
                 title={tier.name}
                 trailing={
                   <Switch
+                    track="who-can: tier name"
                     label={tier.name}
                     checked={held}
                     locked={view.canEdit ? reason : true}
@@ -150,6 +154,7 @@ export function PermissionScreen({
                   trailing={
                     removable && !pending ? (
                       <IconButton
+                        track="who-can: take away"
                         symbol="close"
                         size="base"
                         label={WHO_CAN_WORDS.takeAway(role.name)}
@@ -179,6 +184,7 @@ export function PermissionScreen({
         label={WHO_CAN_WORDS.addRole}
         entries={view.addable.map((role) => ({
           label: role.name,
+          track: "who-can: role name",
           icon: "people" as const,
           onSelect: () => view.add(role),
         }))}

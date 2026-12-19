@@ -53,11 +53,7 @@ import {
   RenameResourceDialog,
 } from "./resource-dialogs";
 import { MoveResourceDialog } from "./resource-move";
-import {
-  accessPath,
-  folderPath,
-  uploadPath,
-} from "./resource-paths";
+import { accessPath, folderPath, uploadPath } from "./resource-paths";
 
 /** Each row's symbol (R4Menus). */
 const ICONS: Record<ResourceMenuAction, ReactNode> = {
@@ -88,6 +84,7 @@ export function menuEntries(
 ): MenuEntry[] {
   return resourceMenuEntries(rows, act, (row, onSelect) => ({
     label: row.label,
+    track: "resource-menu: row label",
     icon: ICONS[row.action],
     onSelect,
     trailing:
@@ -103,6 +100,7 @@ function copyLink(path: string) {
   copyText(
     `${window.location.origin}${path}`,
     RESOURCES_WORDS.linkCopied,
+    "Copy file link",
     RESOURCES_WORDS.copyFailed,
   );
 }
@@ -137,7 +135,9 @@ export function useResourceMenu(
   const replaceFile = useReplaceDocumentFile();
   // Which meeting each minutes row files, for where a press on it goes:
   // read only where some minutes are in the library.
-  const minutesMeetings = useMinutesMeetings({ enabled: libraryHasMinutes(data) });
+  const minutesMeetings = useMinutesMeetings({
+    enabled: libraryHasMinutes(data),
+  });
   const menu = useResourceMenuState({
     minutes: minutesMeetings,
     setPin: useSetDocumentPin(),
@@ -162,18 +162,24 @@ export function useResourceMenu(
     if (versioning.current) return;
     const inspected = inspectDocumentFile(file);
     if (!inspected.ok) {
-      toast({ line: toastLine(UPLOAD_WORDS.cantNewVersion, inspected.description) });
+      toast({
+        line: toastLine(UPLOAD_WORDS.cantNewVersion, inspected.description),
+        track: "resource-menu: toast line",
+      });
       return;
     }
     versioning.current = true;
     try {
-      const storagePath = await putDocumentFile(file, inspected.contentType, () =>
-        requestVersionUrl.mutateAsync({
-          id: doc.id,
-          filename: file.name,
-          content_type: inspected.contentType,
-          size_bytes: file.size,
-        }),
+      const storagePath = await putDocumentFile(
+        file,
+        inspected.contentType,
+        () =>
+          requestVersionUrl.mutateAsync({
+            id: doc.id,
+            filename: file.name,
+            content_type: inspected.contentType,
+            size_bytes: file.size,
+          }),
       );
       await replaceFile.mutateAsync({
         id: doc.id,
@@ -225,7 +231,9 @@ export function useResourceMenu(
         link.click();
       },
       (error: unknown) =>
-        toast({ line: toastLine(RESOURCES_WORDS.cantDownload, errorCopy(error)) }),
+        toast({
+          line: toastLine(RESOURCES_WORDS.cantDownload, errorCopy(error)),
+        }),
     );
   };
 
@@ -263,12 +271,12 @@ export function useResourceMenu(
         ),
       }),
       (action) =>
-      menu.folderAction(place, action, {
-        open: (at) => router.push(folderPath(at.folder?.name ?? at.key)),
-        uploadHere: (folder) => router.push(uploadPath(folder.name)),
-        access: (folder) => router.push(accessPath(folder.id, folder.name)),
-      }),
-  );
+        menu.folderAction(place, action, {
+          open: (at) => router.push(folderPath(at.folder?.name ?? at.key)),
+          uploadHere: (folder) => router.push(uploadPath(folder.name)),
+          access: (folder) => router.push(accessPath(folder.id, folder.name)),
+        }),
+    );
 
   const sending = menu.shown.sendInChat;
   const dialogs = (
@@ -318,7 +326,9 @@ export function useResourceMenu(
           // Deleting the folder the page stands in steps out of it.
           if (place.key === standingKey) {
             const parent = place.parent;
-            router.replace(folderPath(parent?.folder?.name ?? parent?.key ?? null));
+            router.replace(
+              folderPath(parent?.folder?.name ?? parent?.key ?? null),
+            );
           }
         }}
       />

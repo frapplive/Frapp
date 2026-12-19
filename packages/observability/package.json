@@ -28,6 +28,11 @@
       "types": "./testing/message-title-suite.ts",
       "import": "./testing/message-title-suite.ts",
       "default": "./testing/message-title-suite.ts"
+    },
+    "./testing/press-names": {
+      "types": "./testing/press-names.ts",
+      "import": "./testing/press-names.ts",
+      "default": "./testing/press-names.ts"
     }
   },
   "scripts": {

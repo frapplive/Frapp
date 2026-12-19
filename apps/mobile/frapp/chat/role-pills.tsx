@@ -96,6 +96,7 @@ export function RolePills({
       {onChange ? (
         <>
           <IconButton
+            track="role-pills: add to"
             symbol="plus"
             size="base"
             label={CHANNEL_EDIT_WORDS.addTo(question)}
@@ -105,6 +106,7 @@ export function RolePills({
             }}
           />
           <Sheet
+            track="role-pills: add to"
             scrolls={false}
             edge="flush"
             open={adding}

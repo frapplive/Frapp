@@ -222,7 +222,10 @@ export function NewTaskPane({
       void kept.send(async () => {
         try {
           await createOpen.mutateAsync(open);
-          toast({ line: TASK_FORM_LABELS.posted(open.title) });
+          toast({
+            line: TASK_FORM_LABELS.posted(open.title),
+            track: "task-form: posted",
+          });
           return null;
         } catch (error) {
           return errorCopy(error, CREATE_CARD_WORDS.postFailed);
@@ -253,7 +256,8 @@ export function NewTaskPane({
               Sentry.captureException(error, {
                 tags: { plus_menu_form: "task" },
               }),
-            lasting: (line) => toast({ line, lasting: true }),
+            lasting: (line) =>
+              toast({ line, track: "task-form: line", lasting: true }),
           },
         ),
       );
@@ -268,6 +272,7 @@ export function NewTaskPane({
             chat && body.assignee_ids
               ? TASK_FORM_LABELS.givenNoCard(body.assignee_ids.length)
               : TASK_FORM_LABELS.given(body.title),
+          track: "task-form: given no card",
         });
         return null;
       } catch (error) {
@@ -455,7 +460,10 @@ function SeededTaskPane({
     setProblem(null);
     setFailure(null);
     try {
-      toast({ line: await save(checked.value, draft) });
+      toast({
+        line: await save(checked.value, draft),
+        track: "task-form: name",
+      });
       onCreated();
     } catch (error) {
       setFailure(refusal(error));
@@ -829,79 +837,79 @@ function TaskFormFrame({
       }
     >
       {rows.people ? (
-      <PropertyRow
-        label={TASK_FORM_LABELS.people}
-        problem={problemOf("people")}
-      >
-        {draft.audience === "invited" ? (
-          // A suggested task's meeting invitees, kept until a pick (#7533).
-          <Chip
-            onRemove={() => update(withoutTaskFormAudience(draft))}
-            removeLabel={TASK_FORM_LABELS.removePerson(
-              TASK_FORM_LABELS.everyoneInvited,
-            )}
-          >
-            {TASK_FORM_LABELS.everyoneInvited}
-          </Chip>
-        ) : null}
-        {set ? (
-          // A set in place of people: the chapter, a tier, a role or a class.
-          <Chip
-            onRemove={() => update(withoutTaskFormAudience(draft))}
-            removeLabel={TASK_FORM_LABELS.removePerson(
-              taskWhoSetLabel(set, who.directory, grabs),
-            )}
-          >
-            {taskWhoSetLabel(set, who.directory, grabs)}
-          </Chip>
-        ) : null}
-        {draft.assigneeIds.map((id) => {
-          const name = who.personName(id);
-          return (
-            <Chip
-              key={id}
-              lead={
-                <Face
-                  name={name}
-                  src={avatarFor(id)}
-                  tint={avatarTintFor(id)}
-                  size="small"
-                />
-              }
-              onRemove={() => update(withoutTaskFormPerson(draft, id))}
-              removeLabel={TASK_FORM_LABELS.removePerson(name)}
-            >
-              {name}
-            </Chip>
-          );
-        })}
-        <WhoFinder
-          defaultOpen={openWho}
-          peopleOnly={!rows.peopleSets}
-          words={
-            rows.peopleSets
-              ? {
-                  search: TASK_WHO_FINDER_WORDS.search,
-                  none: TASK_WHO_FINDER_WORDS.none,
-                }
-              : undefined
-          }
+        <PropertyRow
           label={TASK_FORM_LABELS.people}
-          choices={who.choices}
-          loading={who.loading}
-          picked={(choice) => taskFormWhoPicked(draft, choice)}
-          onToggle={(choice, on) =>
-            update(toggleTaskFormWho(draft, choice, on, mode === "edit"))
-          }
-          trigger={<Button size="small">{TASK_FORM_LABELS.addPeople}</Button>}
-        />
-        {set && !grabs ? (
-          // How many copies go out, before Give task sends them.
-          <p className="fr:m-0 fr:basis-full fr:text-right fr:text-meta fr:text-text-muted">
-            {taskWhoSetHint(set, who.directory, false)}
-          </p>
-        ) : null}
-      </PropertyRow>
+          problem={problemOf("people")}
+        >
+          {draft.audience === "invited" ? (
+            // A suggested task's meeting invitees, kept until a pick (#7533).
+            <Chip
+              onRemove={() => update(withoutTaskFormAudience(draft))}
+              removeLabel={TASK_FORM_LABELS.removePerson(
+                TASK_FORM_LABELS.everyoneInvited,
+              )}
+            >
+              {TASK_FORM_LABELS.everyoneInvited}
+            </Chip>
+          ) : null}
+          {set ? (
+            // A set in place of people: the chapter, a tier, a role or a class.
+            <Chip
+              onRemove={() => update(withoutTaskFormAudience(draft))}
+              removeLabel={TASK_FORM_LABELS.removePerson(
+                taskWhoSetLabel(set, who.directory, grabs),
+              )}
+            >
+              {taskWhoSetLabel(set, who.directory, grabs)}
+            </Chip>
+          ) : null}
+          {draft.assigneeIds.map((id) => {
+            const name = who.personName(id);
+            return (
+              <Chip
+                key={id}
+                lead={
+                  <Face
+                    name={name}
+                    src={avatarFor(id)}
+                    tint={avatarTintFor(id)}
+                    size="small"
+                  />
+                }
+                onRemove={() => update(withoutTaskFormPerson(draft, id))}
+                removeLabel={TASK_FORM_LABELS.removePerson(name)}
+              >
+                {name}
+              </Chip>
+            );
+          })}
+          <WhoFinder
+            defaultOpen={openWho}
+            peopleOnly={!rows.peopleSets}
+            words={
+              rows.peopleSets
+                ? {
+                    search: TASK_WHO_FINDER_WORDS.search,
+                    none: TASK_WHO_FINDER_WORDS.none,
+                  }
+                : undefined
+            }
+            label={TASK_FORM_LABELS.people}
+            choices={who.choices}
+            loading={who.loading}
+            picked={(choice) => taskFormWhoPicked(draft, choice)}
+            onToggle={(choice, on) =>
+              update(toggleTaskFormWho(draft, choice, on, mode === "edit"))
+            }
+            trigger={<Button size="small">{TASK_FORM_LABELS.addPeople}</Button>}
+          />
+          {set && !grabs ? (
+            // How many copies go out, before Give task sends them.
+            <p className="fr:m-0 fr:basis-full fr:text-right fr:text-meta fr:text-text-muted">
+              {taskWhoSetHint(set, who.directory, false)}
+            </p>
+          ) : null}
+        </PropertyRow>
       ) : null}
       <PropertyRow label={TASK_FORM_LABELS.due} problem={problemOf("due")}>
         <DateField
@@ -913,31 +921,31 @@ function TaskFormFrame({
         {draft.due ? (
           <>
             {rows.dueTime ? (
-            <TimeField
-              label={TASK_FORM_LABELS.addTime}
-              placeholder={TASK_FORM_LABELS.addTime}
-              value={draft.dueTime}
-              onChange={(dueTime) => update({ ...draft, dueTime })}
-            />
+              <TimeField
+                label={TASK_FORM_LABELS.addTime}
+                placeholder={TASK_FORM_LABELS.addTime}
+                value={draft.dueTime}
+                onChange={(dueTime) => update({ ...draft, dueTime })}
+              />
             ) : null}
             {draft.dueTime || rows.clearDue ? (
-            <IconButton
-              size="small"
-              label={
-                draft.dueTime
-                  ? TASK_FORM_LABELS.clearTime
-                  : TASK_FORM_LABELS.clearDue
-              }
-              onClick={() =>
-                update(
+              <IconButton
+                size="small"
+                label={
                   draft.dueTime
-                    ? { ...draft, dueTime: null }
-                    : withTaskFormDue(draft, null),
-                )
-              }
-            >
-              <S.close aria-hidden="true" />
-            </IconButton>
+                    ? TASK_FORM_LABELS.clearTime
+                    : TASK_FORM_LABELS.clearDue
+                }
+                onClick={() =>
+                  update(
+                    draft.dueTime
+                      ? { ...draft, dueTime: null }
+                      : withTaskFormDue(draft, null),
+                  )
+                }
+              >
+                <S.close aria-hidden="true" />
+              </IconButton>
             ) : null}
           </>
         ) : null}
@@ -1074,6 +1082,7 @@ function StepsField({
             {step}
           </span>
           <IconButton
+            track="task-form: remove step"
             size="small"
             label={TASK_FORM_LABELS.removeStep(step)}
             onClick={() => onChange(steps.filter((_, at) => at !== index))}

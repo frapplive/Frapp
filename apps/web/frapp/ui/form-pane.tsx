@@ -172,6 +172,7 @@ export function FormPane({
         {after}
         <div className="fr:flex fr:items-center fr:gap-2">
           <Button
+            track="form-pane: action label"
             variant="main"
             unmet={unmet}
             pending={pending}
@@ -198,6 +199,7 @@ export function FormPane({
         back={back}
         action={
           <Button
+            track="form-pane: action label"
             variant="main"
             size="small"
             unmet={unmet}

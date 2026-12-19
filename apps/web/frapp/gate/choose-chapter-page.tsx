@@ -99,6 +99,7 @@ export function ChooseChapterPage({
           ) : null}
           {selectedRow ? (
             <Button
+              track="choose-chapter-page: open"
               variant="main"
               pending={opening !== null}
               onClick={() => void open(selectedRow.chapter_id)}

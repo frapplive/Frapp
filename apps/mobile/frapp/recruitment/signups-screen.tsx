@@ -244,6 +244,7 @@ function TodaySignups({ onOpen }: { onOpen: (candidateId: string) => void }) {
           {signups.length > shown.length ? (
             <View style={styles.showAll}>
               <LinkButton
+                track="signups-screen: show all"
                 label={WORDS.showAll(signups.length)}
                 onPress={() => setShowAll(true)}
               />

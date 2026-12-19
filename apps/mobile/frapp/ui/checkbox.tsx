@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text } from "react-native";
 import { selectionHaptic } from "@/lib/haptics";
 import { color, opacity, size, space, text } from "../theme";
 import { ChoiceMark } from "./choice-mark";
+import { pressTag } from "./press-name";
 
 /**
  * A checkbox: one thing agreed to or picked, with its words beside it (the
@@ -19,6 +20,7 @@ export function Checkbox({
   disabled = false,
   lead,
   children,
+  track,
   wordless = false,
   struck = false,
   testID,
@@ -30,6 +32,8 @@ export function Checkbox({
   lead?: ReactNode;
   /** The words it answers. */
   children: string;
+  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  track?: string;
   /**
    * The words are its name only, not drawn: a box at the head of a row that
    * names it already (the Directory's give-a-role mode, R8Bulk).
@@ -45,6 +49,7 @@ export function Checkbox({
 }) {
   return (
     <Pressable
+      {...pressTag(track ?? children, disabled ? "greyed" : undefined)}
       accessibilityRole="checkbox"
       accessibilityLabel={children}
       accessibilityState={{ checked, disabled }}

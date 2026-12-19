@@ -185,6 +185,7 @@ export function ScheduledLine({
         </ScrollView>
       </Sheet>
       <MenuSheet
+        track="scheduled: format scheduled for"
         open={step?.kind === "row"}
         entries={picked ? entriesFor(picked) : []}
         // Back to the list, as a phone's menu over a list goes.

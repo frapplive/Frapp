@@ -116,6 +116,8 @@ export type MemberMenuIcon =
 /** One "..." entry, with the icon each app draws for it. */
 export type MemberMenuAction<I> = {
   label: string;
+  /** Its recorded name in analytics, when the label is built at runtime (#8313). */
+  track?: string;
   icon: I;
   danger?: true;
   onSelect: () => void;
@@ -150,7 +152,7 @@ export type MemberModeration = {
  */
 export type MemberPlainActions = {
   message?: () => void;
-  copy?: { label: string; onSelect: () => void };
+  copy?: { label: string; track?: string; onSelect: () => void };
 };
 
 /**
@@ -204,15 +206,20 @@ export function memberMenuActions<I>({
     label: string,
     icon: I,
     onSelect: () => void,
-  ): MemberMenuAction<I> => ({ label, icon, onSelect });
+    /** Its recorded name, wherever `label` is built at runtime (#8313). */
+    track?: string,
+  ): MemberMenuAction<I> => ({ label, track, icon, onSelect });
   const officer: MemberMenuAction<I>[] = [
     ...(dir.can.giveRole && givable.length > 0
       ? [entry(WORDS.roles, icons.role, () => ask("role"))]
       : []),
     ...(canAdjust
       ? [
-          entry(POINTS_LEDGER_WORDS.adjust(dir.pointWords), icons.adjust, () =>
-            ask("adjust"),
+          entry(
+            POINTS_LEDGER_WORDS.adjust(dir.pointWords),
+            icons.adjust,
+            () => ask("adjust"),
+            "Adjust points",
           ),
         ]
       : []),
@@ -240,15 +247,21 @@ export function memberMenuActions<I>({
       : []),
     ...(canMute && !mutedEverywhere
       ? [
-          entry(CHAT_MUTE_COPY.action(null), icons.mute, () =>
-            ask("muteEverywhere"),
+          entry(
+            CHAT_MUTE_COPY.action(null),
+            icons.mute,
+            () => ask("muteEverywhere"),
+            "Mute everywhere",
           ),
         ]
       : []),
     ...(canMute
       ? moderation!.mutes.map((mute) =>
-          entry(CHAT_MUTE_COPY.unmute(mute.channelName), icons.mute, () =>
-            moderation!.onUnmute(mute),
+          entry(
+            CHAT_MUTE_COPY.unmute(mute.channelName),
+            icons.mute,
+            () => moderation!.onUnmute(mute),
+            "Unmute",
           ),
         )
       : []),
@@ -262,7 +275,14 @@ export function memberMenuActions<I>({
             ? [entry(WORDS.message, icons.message, plain.message)]
             : []),
           ...(plain?.copy
-            ? [entry(plain.copy.label, icons.copy, plain.copy.onSelect)]
+            ? [
+                entry(
+                  plain.copy.label,
+                  icons.copy,
+                  plain.copy.onSelect,
+                  plain.copy.track,
+                ),
+              ]
             : []),
         ];
   const last: MemberMenuAction<I>[] = [
@@ -276,6 +296,7 @@ export function memberMenuActions<I>({
               )
             : {
                 label: blockActionLabel(moderation!.name || null),
+                track: "member-page: block action label",
                 icon: icons.block,
                 danger: true as const,
                 onSelect: () => ask("block"),
@@ -286,6 +307,7 @@ export function memberMenuActions<I>({
       ? [
           {
             label: WORDS.removeFrom(dir.chapterName ?? WORDS.title),
+            track: "member-page: remove from",
             icon: icons.remove,
             danger: true as const,
             onSelect: () => ask("remove"),

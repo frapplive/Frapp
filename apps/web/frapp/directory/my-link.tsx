@@ -38,7 +38,7 @@ export function useMyLinkItem(canInvite: boolean) {
         toast({ line: WORDS.copyLinkFailed });
         return;
       }
-      copyText(url, WORDS.linkCopied, WORDS.copyLinkFailed);
+      copyText(url, WORDS.linkCopied, "Copy my link", WORDS.copyLinkFailed);
     },
   };
 }

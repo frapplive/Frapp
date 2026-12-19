@@ -86,7 +86,14 @@ export function CardLink({
   /** What a press does, for a screen reader, where the label doesn't say. */
   hint?: string;
 }) {
-  return <LinkButton label={label} onPress={onPress} hint={hint} />;
+  return (
+    <LinkButton
+      track="message-card: label"
+      label={label}
+      onPress={onPress}
+      hint={hint}
+    />
+  );
 }
 
 const styles = StyleSheet.create({

@@ -38,7 +38,7 @@ export function NewMinutesScreen() {
   const actions = useNewMinutesActions(choices, {
     onStarted: (id) => router.replace(asRoute(minutesPath(id))),
     onOpen: (opening) => router.replace(asRoute(minutesOpeningRoute(opening))),
-    onFailed: (line) => toast({ line }),
+    onFailed: (line) => toast({ line, track: "new-minutes-screen: line" }),
   });
 
   let body;
@@ -68,11 +68,18 @@ export function NewMinutesScreen() {
           title={WORDS.pick}
           action={
             hidden > 0 ? (
-              <LinkButton label={WORDS.showOlder} onPress={() => setOlder(true)} />
+              <LinkButton
+                label={WORDS.showOlder}
+                onPress={() => setOlder(true)}
+              />
             ) : undefined
           }
         />
-        <RadioGroup label={WORDS.pick} value={choices.picked} onChange={actions.pick}>
+        <RadioGroup
+          label={WORDS.pick}
+          value={choices.picked}
+          onChange={actions.pick}
+        >
           {shown.map((row) => (
             <RadioRow
               key={row.eventId}

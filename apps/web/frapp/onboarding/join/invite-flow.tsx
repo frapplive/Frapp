@@ -414,6 +414,7 @@ export function InviteFlow({ token }: { token: string }) {
           ? countLine(JOIN_WORDS.homeCount(counts.home, counts.of))
           : null}
         <Button
+          track="invite-flow: open"
           variant="main"
           className="fr:w-full"
           pending={busy}
@@ -500,6 +501,7 @@ export function InviteFlow({ token }: { token: string }) {
         {signedIn ? (
           <>
             <Button
+              track="invite-flow: joining"
               variant="main"
               className="fr:w-full"
               pending={busy}
@@ -727,6 +729,7 @@ function DeadPanel({
     <>
       {line}
       <Button
+        track="invite-flow: ask"
         variant="main"
         className="fr:w-full"
         pending={asking}

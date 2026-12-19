@@ -1,0 +1,180 @@
+/**
+ * What the apps record about a member's own use of the interface (#8313):
+ * which control was pressed, which sheet opened and closed, which toast
+ * showed, whether a copy reached the clipboard, which request failed. Paul,
+ * 2026-12-19: "every event should be collected. we NEED data and context
+ * around it."
+ *
+ * The rule that keeps it private: **a control is recorded by a name written
+ * in code, never by what it shows.** A kit control's name is its `track`
+ * prop, or else its label when the label is fixed wording in code. Each
+ * app's `ui/press-name-coverage.spec.ts` fails a label built at runtime that
+ * has no `track`, so a member's name, a document title or a message can
+ * never become a name. Typed text, element text and element attributes are
+ * never sent (`spec/behavior/observability.md` § Interaction events).
+ *
+ * Browser-safe and DOM-free: the phone and web share it.
+ */
+
+/**
+ * The prop a phone control carries its name in. PostHog's React Native touch
+ * capture reads it off the pressed component or the nearest one above it
+ * (`customLabelProp`), whether or not the component passes it on.
+ */
+export const PHONE_PRESS_NAME_PROP = "ph-label";
+
+/**
+ * The name PostHog's own provider puts on the view it wraps the app in. It
+ * names no control, so a press that reaches only it stays unnamed.
+ */
+const PHONE_PROVIDER_NAME = "PostHogProvider";
+
+/** The phone prop that says a control was held back when pressed. */
+export const PHONE_PRESS_STATE_PROP = "ph-state";
+
+/**
+ * The attribute a web control carries its name in. posthog-js copies every
+ * `data-ph-capture-attribute-<key>` on the clicked element and its parents
+ * into the click event as `<key>`, the clicked element's first.
+ */
+export const WEB_PRESS_NAME_ATTRIBUTE = "data-ph-capture-attribute-target";
+
+/** The web attribute that says a control was held back when clicked. */
+export const WEB_PRESS_STATE_ATTRIBUTE =
+  "data-ph-capture-attribute-target_state";
+
+/** Why a pressed control did not act: greyed until something is done, or busy. */
+export type PressState = "greyed" | "busy";
+
+/** The longest name kept; a longer one is cut, never sent whole. */
+const NAME_MAX = 60;
+
+/**
+ * A press name as it is sent: one line, trimmed, at most {@link NAME_MAX}
+ * characters. Anything that reads as an address, a link or a long number is
+ * dropped rather than cut, because no fixed wording looks like one.
+ */
+export function pressName(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const line = value.replace(/\s+/g, " ").trim();
+  if (!line) return undefined;
+  if (/@|:\/\/|\d{4,}/.test(line)) return undefined;
+  return line.length > NAME_MAX ? line.slice(0, NAME_MAX) : line;
+}
+
+/**
+ * Element-level properties the SDKs attach to an autocaptured press. They
+ * hold the element's text, its attributes and the link it opens, so none of
+ * them leaves; the press keeps only the name the control carried.
+ */
+export const AUTOCAPTURE_ELEMENT_KEYS = [
+  "$elements",
+  "$elements_chain",
+  "$el_text",
+  "$external_click_url",
+  "$element_selectors",
+] as const;
+
+/**
+ * Fold a phone press's element list into the press's own `target` (and
+ * `target_state`), from the innermost element that carries a name, then drop
+ * the list. The web press already arrives with `target` from its attribute,
+ * the clicked element's first; this only drops its element list there.
+ *
+ * Innermost wins because a named button inside a named row is the button's
+ * press, not the row's.
+ */
+export function foldPressTarget(
+  properties: Record<string, unknown>,
+): Record<string, unknown> {
+  const next: Record<string, unknown> = { ...properties };
+  const elements = properties.$elements;
+  if (Array.isArray(elements)) {
+    const named = elements.find(
+      (element): element is Record<string, unknown> =>
+        element !== null &&
+        typeof element === "object" &&
+        typeof (element as Record<string, unknown>)[
+          `attr__${PHONE_PRESS_NAME_PROP}`
+        ] === "string" &&
+        (element as Record<string, unknown>)[
+          `attr__${PHONE_PRESS_NAME_PROP}`
+        ] !== PHONE_PROVIDER_NAME,
+    );
+    const name = pressName(named?.[`attr__${PHONE_PRESS_NAME_PROP}`]);
+    if (name) next.target = name;
+    const state = named?.[`attr__${PHONE_PRESS_STATE_PROP}`];
+    if (state === "greyed" || state === "busy") next.target_state = state;
+  }
+  if ("target" in next) {
+    const name = pressName(next.target);
+    if (name) next.target = name;
+    else delete next.target;
+  }
+  for (const key of AUTOCAPTURE_ELEMENT_KEYS) delete next[key];
+  return next;
+}
+
+/**
+ * The interface events the apps send themselves, beside PostHog's own press
+ * capture, and the only properties each may carry. A property not listed is
+ * dropped, so a caller can't widen what leaves by passing more.
+ */
+export const UI_EVENTS = {
+  /** A sheet or dialog came up. `sheet` is its name. */
+  "sheet-opened": ["sheet"],
+  /**
+   * A sheet or dialog went away, and how: `drag`, `x`, `outside`, `back`
+   * (the phone's back or Escape), or `app` (its own button, or the screen
+   * closed it).
+   */
+  "sheet-closed": ["sheet", "how"],
+  /** A toast showed. `toast` is its fixed line or name; `tone` plain or action. */
+  "toast-shown": ["toast", "tone"],
+  /** A copy to the clipboard, and whether the clipboard took it. */
+  copied: ["target", "ok"],
+  /**
+   * A request to Frapp's API failed. `route` is its pattern as the contract
+   * writes it, less `/v1/` (`channels/{id}`), `status` the answer's status, or
+   * `none` when no answer came (offline, timed out, cut off), and `code`
+   * the API's error code or what the call failed with.
+   */
+  "request-failed": ["route", "method", "status", "code"],
+} as const;
+
+export type UiEventName = keyof typeof UI_EVENTS;
+
+export type UiEventProperties = Record<
+  string,
+  string | number | boolean | null | undefined
+>;
+
+/** Keep only the event's own keys, as strings, numbers or booleans, names cleaned. */
+export function pickUiEventProperties(
+  event: UiEventName,
+  properties: UiEventProperties,
+): Record<string, string | number | boolean> {
+  const picked: Record<string, string | number | boolean> = {};
+  for (const key of UI_EVENTS[event] as readonly string[]) {
+    const value = properties[key];
+    if (typeof value === "boolean") picked[key] = value;
+    else if (typeof value === "number" && Number.isFinite(value)) {
+      picked[key] = value;
+    } else if (typeof value === "string") {
+      const clean =
+        key === "sheet" || key === "toast" || key === "target"
+          ? pressName(value)
+          : value.slice(0, NAME_MAX);
+      if (clean) picked[key] = clean;
+    }
+  }
+  return picked;
+}
+
+/** A failed API call, as the shared client reports it (`onFailedRequest`). */
+export type FailedRequestReport = {
+  route: string;
+  method: string;
+  status: number | null;
+  code: string | null;
+};

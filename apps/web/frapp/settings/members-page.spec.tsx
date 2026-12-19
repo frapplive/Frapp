@@ -290,9 +290,11 @@ describe("Members and invites", () => {
       within(dialog).getByRole("switch", { name: "Join link" }),
     );
     await vi.waitFor(() =>
-      expect(toast).toHaveBeenCalledWith({
-        line: "Couldn't turn the join link on",
-      }),
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Couldn't turn the join link on",
+        }),
+      ),
     );
   });
 

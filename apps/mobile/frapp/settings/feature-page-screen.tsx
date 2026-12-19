@@ -89,6 +89,7 @@ export function FeaturePageScreen({
         body(tab)
       ) : (
         <Tabs<SettingsTabId>
+          track="feature-page-screen: tabs"
           label={FEATURE_PAGE_WORDS.tabs(page.title)}
           value={tab.id!}
           onChange={(next) => setTab(featureTabFrom(page, next))}
@@ -188,6 +189,7 @@ function SwitchGroup({
           ) : !module.canManage ? (
             // A role that can't turn it reads it as a fact, with a lock.
             <Switch
+              track="feature-page-screen: settings label"
               label={settings.label}
               checked={module.on}
               locked={FEATURE_PAGE_WORDS.cantSwitch}
@@ -199,6 +201,7 @@ function SwitchGroup({
                 {module.on ? FEATURE_PAGE_WORDS.on : FEATURE_PAGE_WORDS.off}
               </Text>
               <Switch
+                track="feature-page-screen: settings label"
                 label={settings.label}
                 checked={module.on}
                 disabled={module.pending}
@@ -211,6 +214,7 @@ function SwitchGroup({
                           settings.label,
                           next,
                         ),
+                        track: "feature-page-screen: switch failed",
                       });
                     }
                   })

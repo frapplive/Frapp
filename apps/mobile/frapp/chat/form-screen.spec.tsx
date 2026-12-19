@@ -204,7 +204,9 @@ describe("the form to answer", () => {
     await press(only("radio", "Pasta"));
     await press(only("button", FORM_PAGE_WORDS.send));
     expect(data.put).toHaveBeenCalledWith({ q1: "Jordan", q2: "o2" });
-    expect(data.toast).toHaveBeenCalledWith({ line: FORM_PAGE_WORDS.sent });
+    expect(data.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: FORM_PAGE_WORDS.sent }),
+    );
     expect(vi.mocked(useRouter().back)).toHaveBeenCalled();
   });
 
@@ -213,7 +215,9 @@ describe("the form to answer", () => {
     await draw("fill");
     expect(input(/^Question 1: Name/).props.value).toBe("Jordan");
     await press(only("button", FORM_PAGE_WORDS.update));
-    expect(data.toast).toHaveBeenCalledWith({ line: FORM_PAGE_WORDS.updated });
+    expect(data.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: FORM_PAGE_WORDS.updated }),
+    );
   });
 
   it("shows a closed form's answers read-only, with nothing to send", async () => {

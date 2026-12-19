@@ -97,6 +97,7 @@ export function NotificationsScreen() {
   const levelEntries: MenuEntry[] = CHAT_CHAPTER_LEVEL_OPTIONS.map(
     (option) => ({
       label: option.label,
+      track: "notifications-screen: option label",
       detail: option.description,
       icon: "notifications" as const,
       checked: option.level === shownLevel,
@@ -245,6 +246,7 @@ export function NotificationsScreen() {
                   title={row.label}
                   trailing={
                     <Switch
+                      track="notifications-screen: row label"
                       label={row.label}
                       checked={sync.categories[row.key]}
                       disabled={loading || !sync.categoriesEditable}
@@ -510,12 +512,14 @@ function ConversationLevelRow({ row }: { row: ChangedConversation }) {
         onOpen={notify.known ? () => setOpen(true) : undefined}
       />
       <MenuSheet
+        track="notifications-screen: row title"
         open={open}
         onClose={() => setOpen(false)}
         title={row.title}
         label={row.title}
         entries={notify.levels.map((option) => ({
           label: option.label,
+          track: "notifications-screen: option label",
           detail: option.detail,
           icon: "notifications" as const,
           checked: option.value === notify.picked,

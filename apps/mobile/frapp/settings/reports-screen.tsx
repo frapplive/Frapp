@@ -27,10 +27,12 @@ import { ReportScreen } from "./reports-report";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
 /** Reports' own switch, which no feature page draws (#7900). */
-const REPORTS_MODULE = MODULE_SETTINGS.find((module) => module.key === "reports");
+const REPORTS_MODULE = MODULE_SETTINGS.find(
+  (module) => module.key === "reports",
+);
 
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "reports-screen: line" });
 }
 
 /**

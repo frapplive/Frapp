@@ -128,6 +128,7 @@ export function ChatScreen() {
         label={CHAT_PAGE_WORDS.density}
         entries={CHAT_DENSITY_OPTIONS.map((option) => ({
           label: option.label,
+          track: "chat-screen: option label",
           detail: option.description,
           icon: "chat" as const,
           checked: option.value === density,
@@ -155,7 +156,8 @@ function SwitchRow({
 }) {
   const failed = setting.failed;
   useEffect(() => {
-    if (failed) toast({ line: copy.saveFailed });
+    if (failed)
+      toast({ line: copy.saveFailed, track: "chat-screen: save failed" });
   }, [failed, copy.saveFailed]);
   if (!setting.ready) return null;
   return (
@@ -165,6 +167,7 @@ function SwitchRow({
       meta={copy.description}
       trailing={
         <Switch
+          track="chat-screen: copy label"
           label={copy.label}
           checked={setting.enabled}
           disabled={setting.pending}
@@ -228,7 +231,9 @@ export function BlockedMembersScreen() {
                     size="base"
                     label={CHAT_PAGE_WORDS.unblock}
                     accessibilityLabel={`${CHAT_PAGE_WORDS.unblock} ${row.name}`}
-                    onPress={() => setAsking({ userId: row.id, name: row.name })}
+                    onPress={() =>
+                      setAsking({ userId: row.id, name: row.name })
+                    }
                   />
                 }
               />

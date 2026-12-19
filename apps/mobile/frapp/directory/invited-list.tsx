@@ -1,5 +1,4 @@
 import { StyleSheet, View } from "react-native";
-import * as Clipboard from "expo-clipboard";
 import {
   DIRECTORY_WORDS as WORDS,
   invitedRowLine,
@@ -21,6 +20,7 @@ import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { toast, toastLine } from "../ui/toast";
+import { writeClipboard } from "../ui/copy";
 
 /**
  * Who has not joined yet, on the phone (R15Directory's "Who has not joined
@@ -33,10 +33,10 @@ import { toast, toastLine } from "../ui/toast";
 export function InvitedList({ dir }: { dir: Directory }) {
   const { invited } = dir;
   const list = useInvitedList({
-    toast: (line) => toast({ line }),
+    toast: (line) => toast({ line, track: "invited-list: line" }),
     failedLine: (title, error) => toastLine(title, errorCopy(error)),
     copyLink: (row) =>
-      void Clipboard.setStringAsync(webJoinUrl(row.token)).then(
+      void writeClipboard(webJoinUrl(row.token), "Copy invite link").then(
         () => toast({ line: WORDS.linkCopied }),
         () => toast({ line: WORDS.copyLinkFailed }),
       ),
@@ -113,6 +113,7 @@ export function InvitedList({ dir }: { dir: Directory }) {
       {section(WORDS.waitingSection, invited.waiting)}
       {section(WORDS.recentSection, invited.recent)}
       <Dialog
+        track="invited-list: ask title"
         open={list.asking}
         onClose={list.cancel}
         title={list.askTitle}

@@ -586,6 +586,7 @@ export function Timeline({
       ) : awayFromBottom ? (
         <div className="fr:pointer-events-none fr:absolute fr:inset-x-0 fr:bottom-2 fr:flex fr:justify-center">
           <Button
+            track="timeline: jump to latest label"
             size="small"
             variant="quiet"
             onClick={toLatest}

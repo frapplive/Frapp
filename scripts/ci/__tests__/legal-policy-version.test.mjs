@@ -95,6 +95,10 @@
 //   Naming the library for saving a chapter photo when the member taps Save
 //   (2026-12-04, #6772) was ruled non-material by the owner on his decision
 //   card that day, so it moved only the Privacy pin.
+//   Saying that Frapp records which buttons, screens and menus a member uses
+//   and what happened next (2026-12-19, #8313; wording Paul approved that
+//   day) moved only the Privacy pin, pending his material-or-not ruling in
+//   its PR.
 //
 // SCOPE. Reads source files, never the module, so the API specs' mocks of
 // `#domain/constants/legal` (`'test-version'`, `'current-version'`) can't
@@ -138,7 +142,7 @@ export const PINNED_PAGES = {
   privacy: {
     path: "apps/landing/app/privacy/page.tsx",
     lastUpdated: "November 2026",
-    fingerprint: "5f6455200d2b4b6e",
+    fingerprint: "825a65b8b8f42b74",
   },
   ferpa: {
     path: "apps/landing/app/ferpa/page.tsx",

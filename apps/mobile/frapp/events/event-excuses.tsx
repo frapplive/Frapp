@@ -42,7 +42,7 @@ export function EventExcuses({
   const { busy, pending, decide } = useEventExcuseDecisions(
     useDecideEventExcuse(),
     eventId,
-    (line) => toast({ line }),
+    (line) => toast({ line, track: "event-excuses: line" }),
   );
 
   function onDecide(row: EventPageExcuse, decision: "APPROVED" | "DECLINED") {
@@ -114,7 +114,7 @@ export function MyExcuse({
   onAsk: () => void;
 }) {
   const withdraw = withdrawMyExcuse(useWithdrawEventExcuse(), eventId, (line) =>
-    toast({ line }),
+    toast({ line, track: "event-excuses: line" }),
   );
   if (mine.kind === "none") return null;
   if (mine.kind === "offer") {
@@ -199,6 +199,7 @@ export function AskExcuseSheet({
 
   return (
     <Sheet
+      track="event-excuses: title"
       open={open}
       onClose={close}
       title={title}
@@ -208,6 +209,7 @@ export function AskExcuseSheet({
       changed={false}
       commit={{
         label: ask.submitLabel,
+        track: "event-excuses: submit label",
         unmet: trimmed ? null : EVENT_PAGE_WORDS.askUnmet,
         pending: write.isPending,
         onPress: submit,

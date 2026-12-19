@@ -85,6 +85,7 @@ export function ResourcesSearch({
         action={
           rows.length > shown.length ? (
             <LinkButton
+              track="resources-search: show all"
               label={RESOURCES_WORDS.showAll(rows.length)}
               onPress={() => setAll(true)}
             />

@@ -42,6 +42,7 @@ describe("CodeCard", () => {
     expect(state.copyText).toHaveBeenCalledWith(
       url,
       "Link copied",
+      "Copy sign-up link",
       "Couldn't copy the link",
     );
   });

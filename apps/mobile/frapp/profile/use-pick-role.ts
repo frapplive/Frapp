@@ -28,6 +28,7 @@ export function usePickRole() {
                 ? MORE_CARD_WORDS.joinFailed(name)
                 : MORE_CARD_WORDS.leaveFailed(name),
             ),
+            track: "use-pick-role: error copy",
           }),
         onSettled: () => setTapped(null),
       },

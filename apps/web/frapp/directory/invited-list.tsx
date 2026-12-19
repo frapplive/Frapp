@@ -43,7 +43,12 @@ export function InvitedList({ dir }: { dir: Directory }) {
         toast({ line: WORDS.copyLinkFailed });
         return;
       }
-      copyText(link, WORDS.linkCopied, WORDS.copyLinkFailed);
+      copyText(
+        link,
+        WORDS.linkCopied,
+        "Copy invite link",
+        WORDS.copyLinkFailed,
+      );
     },
   });
 
@@ -121,6 +126,7 @@ export function InvitedList({ dir }: { dir: Directory }) {
       {section(WORDS.waitingSection, invited.waiting)}
       {section(WORDS.recentSection, invited.recent)}
       <Dialog
+        track="invited-list: ask title"
         open={list.asking}
         onOpenChange={(open) => {
           if (!open) list.cancel();

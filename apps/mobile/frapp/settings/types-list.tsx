@@ -89,7 +89,7 @@ export type UseTypeForm<T extends ListedType> = (args: {
 }) => TypeFormView;
 
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "types-list: line" });
 }
 
 export function TypesListScreen<T extends ListedType>({
@@ -215,6 +215,7 @@ function TypeForm<T extends ListedType>({
       changed={form.changed}
       commit={{
         label: type ? SHARED.save : words.add,
+        track: "types-list: save",
         pending: form.saving,
         unmet,
         onPress: save,
@@ -222,6 +223,7 @@ function TypeForm<T extends ListedType>({
       options={
         type ? (
           <Button
+            track="types-list: delete"
             variant="quietDanger"
             size="base"
             label={words.delete}
@@ -246,6 +248,7 @@ function TypeForm<T extends ListedType>({
         {form.fields?.(save)}
         {confirming && type ? (
           <Dialog
+            track="types-list: delete title"
             open
             title={SHARED.deleteTitle(type.name)}
             line={form.deleteLine}

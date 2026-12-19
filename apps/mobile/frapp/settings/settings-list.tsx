@@ -225,6 +225,7 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
         label={SETTINGS_WINDOW_WORDS.legal}
         entries={LEGAL_LINKS.map((link) => ({
           label: link.label,
+          track: "settings-list: link label",
           icon: "link" as const,
           opens: true,
           onSelect: () => {

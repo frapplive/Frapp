@@ -161,7 +161,7 @@ function ClassSwitches({
     members,
     groups: groups.data,
     setMentionable: useSetGroupMentionable(),
-    say: (line) => toast({ line }),
+    say: (line) => toast({ line, track: "members-classes: line" }),
   });
   return (
     <Group>
@@ -177,6 +177,7 @@ function ClassSwitches({
             trailing={
               mention ? (
                 <Switch
+                  track="members-classes: switch label"
                   label={CLASS_MENTION_COPY.switchLabel(entry.name)}
                   checked={mention.mentionable}
                   disabled={rows.mentionPending || isOffline}
@@ -210,11 +211,12 @@ function FirstClassLine({ classTerm }: { classTerm: string }) {
           onAdd={(typed) => {
             const name = typed.trim();
             if (!name || refuseOffline()) return false;
-            create
-              .mutateAsync(name)
-              .catch((error: unknown) =>
-                toast({ line: errorCopy(error, WORDS.addFailed(name)) }),
-              );
+            create.mutateAsync(name).catch((error: unknown) =>
+              toast({
+                line: errorCopy(error, WORDS.addFailed(name)),
+                track: "members-classes: error copy",
+              }),
+            );
             return true;
           }}
         />

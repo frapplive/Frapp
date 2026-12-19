@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Share, StyleSheet, Text, View } from "react-native";
-import * as Clipboard from "expo-clipboard";
 import {
   chapterLinkExpiryLabel,
   DIRECTORY_WORDS as WORDS,
@@ -26,6 +25,7 @@ import { PickerList, PickerPill } from "../ui/picker";
 import { LinkButton } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { toast, toastLine } from "../ui/toast";
+import { writeClipboard } from "../ui/copy";
 
 /**
  * Inviting, on the phone (R15Directory's "Inviting"; the Invited list's
@@ -123,6 +123,7 @@ export function InviteSheet({
               missed > 0
                 ? `${WORDS.sent(made)}. ${WORDS.someNotSent(missed)}`
                 : WORDS.sent(made),
+            track: "invite-sheet: sent",
           });
           close();
         },
@@ -140,7 +141,7 @@ export function InviteSheet({
   };
   const copyLink = () => {
     if (!link) return;
-    Clipboard.setStringAsync(webJoinUrl(link.token)).then(
+    writeClipboard(webJoinUrl(link.token), "Copy link").then(
       () => toast({ line: WORDS.linkCopied }),
       () => toast({ line: WORDS.copyLinkFailed }),
     );
@@ -149,6 +150,7 @@ export function InviteSheet({
   return (
     <Sheet
       // The role list scrolls itself; the invite around it scrolls here.
+      track="invite-sheet: as role"
       scrolls={!pickingRole}
       // The role list's rows carry the sheet's edge themselves.
       edge={pickingRole ? "flush" : "inset"}
@@ -160,6 +162,7 @@ export function InviteSheet({
           ? undefined
           : {
               label: WORDS.send(bad.length === 0 ? all.length : 0),
+              track: "invite-sheet: send",
               unmet,
               pending: send.isPending,
               onPress: submit,
@@ -185,6 +188,7 @@ export function InviteSheet({
         <>
           <View style={styles.inset}>
             <LinkButton
+              track="invite-sheet: invite to"
               size="meta"
               label={WORDS.inviteTo(chapterName ?? WORDS.title)}
               onPress={() => setPickingRole(false)}

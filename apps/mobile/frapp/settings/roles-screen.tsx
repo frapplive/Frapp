@@ -226,6 +226,7 @@ function Overview({ data }: { data: RolesPageData }) {
       {list.addsTier ? (
         <View>
           <LinkButton
+            track="roles-screen: add tier"
             label={ROLES_PAGE_WORDS.addTier(words.singular)}
             disabled={isOffline}
             onPress={() => list.setAddingTier(true)}
@@ -371,6 +372,7 @@ export function GroupsScreen() {
                     meta={memberCountLabel(group.member_ids.length)}
                     trailing={
                       <Switch
+                        track="roles-screen: switch label"
                         label={CLASS_MENTION_COPY.switchLabel(group.name)}
                         checked={group.mentionable}
                         disabled={disabled}
@@ -438,7 +440,7 @@ function TransferBody({ data }: { data: RolesPageData }) {
   const flow = usePresidencyTransfer(data, {
     failed,
     onTransferred: (line) => {
-      toast({ line });
+      toast({ line, track: "roles-screen: line" });
       router.back();
     },
   });
@@ -495,6 +497,7 @@ function TransferBody({ data }: { data: RolesPageData }) {
         />
       </Group>
       <Dialog
+        track="roles-screen: confirm words title"
         open={asking !== null}
         title={confirmWords.title}
         line={confirmWords.body}
@@ -508,6 +511,7 @@ function TransferBody({ data }: { data: RolesPageData }) {
               onPress={() => setAsking(null)}
             />
             <Button
+              track="roles-screen: confirm words action"
               label={confirmWords.action}
               variant="danger"
               size="base"

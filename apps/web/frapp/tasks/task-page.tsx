@@ -190,6 +190,7 @@ export function TaskPage({
               ) : null}
               {lone ? (
                 <IconButton
+                  track="task-page: lone label"
                   label={lone.label}
                   disabled={lone.disabled}
                   onClick={lone.onSelect}
@@ -269,7 +270,10 @@ export function TaskPage({
                 {
                   onSuccess: () => {
                     setOpen(null);
-                    toast({ line: TASK_PAGE_WORDS.takenOff(name) });
+                    toast({
+                      line: TASK_PAGE_WORDS.takenOff(name),
+                      track: "task-page: taken off",
+                    });
                     // The copy on the page was theirs: nothing is left here.
                     if (copyId === taskId) back();
                   },
@@ -409,6 +413,7 @@ function TaskSteps({
     struck: step.done,
     title: (
       <Checkbox
+        track="task-page: step title"
         checked={step.done}
         disabled={!steps.canTick || !writable}
         onCheckedChange={(done) =>
@@ -627,6 +632,7 @@ function MyMoves({ page, onAskMore }: { page: Ready; onAskMore: () => void }) {
         line:
           taskProofRefusal(error) ??
           `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`,
+        track: "task-page: task proof refusal",
       });
     } finally {
       setSending(false);

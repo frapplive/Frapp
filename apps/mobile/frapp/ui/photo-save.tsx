@@ -28,6 +28,7 @@ export function PhotoSaveAction({
     <IconButton
       symbol="download"
       label={`Save to ${CAMERA_ROLL_NAME}`}
+      track="Save photo"
       held={saver.stateFor(saveKey)?.status === "saving"}
       onPress={() => void saver.save(saveKey, photos)}
     />

@@ -197,6 +197,7 @@ export function DirectoryScreen({
       ? [
           {
             label: addPledgeClassLabel(dir.classWord),
+            track: "directory-screen: add pledge class label",
             icon: "plus" as const,
             onSelect: () => setAddingClass(true),
           },
@@ -263,6 +264,7 @@ export function DirectoryScreen({
                 ) : null}
                 {lone ? (
                   <IconButton
+                    track="directory-screen: lone label"
                     surface="glass"
                     symbol={lone.icon}
                     label={lone.label}
@@ -573,6 +575,7 @@ function FilterSheetButton({
         onPress={() => setOpen(true)}
       />
       <Sheet
+        track="directory-screen: sort by"
         scrolls={false}
         edge="flush"
         open={open}

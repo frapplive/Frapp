@@ -794,9 +794,11 @@ describe("the task card", () => {
       { onError: (error: unknown) => void },
     ];
     options.onError(new Error("boom"));
-    expect(data.toast).toHaveBeenCalledWith({
-      line: CHAT_CARD_WORDS.startFailed,
-    });
+    expect(data.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: CHAT_CARD_WORDS.startFailed,
+      }),
+    );
   });
 
   it("holds the buttons on a message still sending", () => {

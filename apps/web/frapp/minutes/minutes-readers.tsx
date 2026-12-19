@@ -109,7 +109,7 @@ function ReadersPicker({
   const [open, setOpen] = useState(false);
   const toggle = async (entry: string) => {
     const failure = await picker.toggle(entry);
-    if (failure) toast({ line: failure });
+    if (failure) toast({ line: failure, track: "minutes-readers: failure" });
   };
   return (
     <Popover
@@ -153,7 +153,11 @@ function ReadersPicker({
           {view.folderLine}
         </p>
         {onEditFolder ? (
-          <LinkButton size="meta" className="fr:shrink-0" onClick={onEditFolder}>
+          <LinkButton
+            size="meta"
+            className="fr:shrink-0"
+            onClick={onEditFolder}
+          >
             {C.editFolder}
           </LinkButton>
         ) : null}
@@ -265,7 +269,9 @@ function FiledIn({
         {shown}
       </span>
       {draft ? (
-        <span className="fr:text-meta fr:text-text-muted">{C.filedInDraft}</span>
+        <span className="fr:text-meta fr:text-text-muted">
+          {C.filedInDraft}
+        </span>
       ) : null}
     </span>
   );

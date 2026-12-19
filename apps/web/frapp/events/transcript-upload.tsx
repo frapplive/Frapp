@@ -44,7 +44,11 @@ export function useTranscriptPicker(onText: (text: string) => void): {
             read: () => file.text(),
           });
           if (read.ok) onText(read.text);
-          else toast({ line: read.problem });
+          else
+            toast({
+              line: read.problem,
+              track: "transcript-upload: read problem",
+            });
         }}
       />
     ),

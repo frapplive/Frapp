@@ -52,7 +52,7 @@ import {
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
 function say(line: string) {
-  toast({ line });
+  toast({ line, track: "members-screen: line" });
 }
 
 /**
@@ -217,11 +217,7 @@ function JoinLinkRow() {
         trailing={opens}
         onOpen={() => setOpen(true)}
       />
-      <Sheet
-        open={open}
-        onClose={() => setOpen(false)}
-        title={WORDS.joinLink}
-      >
+      <Sheet open={open} onClose={() => setOpen(false)} title={WORDS.joinLink}>
         {link.on === null ? (
           link.read.isError ? (
             <ErrorCard

@@ -22,10 +22,13 @@ vi.mock("../ui/toast", () => ({ toast }));
 vi.mock("@repo/chat-core/blocks", () => ({ refreshMaskedCopies }));
 // The Unblock ask reads these at their own paths (`@repo/hooks/ask-first`);
 // `use-frapp-client` is a .tsx module the package's `./*` export doesn't map.
-vi.mock("../../../../packages/hooks/src/use-frapp-client", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  useFrappClient: () => ({}),
-}));
+vi.mock(
+  "../../../../packages/hooks/src/use-frapp-client",
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    useFrappClient: () => ({}),
+  }),
+);
 vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat-safety")>()),
   useUnblockMember: () => ({ mutateAsync: state.unblock, isPending: false }),
@@ -150,9 +153,11 @@ describe("Chat", () => {
   it("says a failed save", () => {
     state.receipts = { ...state.receipts, failed: true };
     render(<ChatPage />);
-    expect(toast).toHaveBeenCalledWith({
-      line: "Couldn't change read receipts. Try again.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't change read receipts. Try again.",
+      }),
+    );
   });
 
   it("lists blocked members by name inside the window, and unblocks after asking", async () => {

@@ -176,12 +176,17 @@ export function WhenRow({
           ) : null}
           {clearTime && time ? (
             <View style={styles.clear}>
-              <LinkButton label={clearTime.label} onPress={clearTime.onPress} />
+              <LinkButton
+                track="when-row: clear time label"
+                label={clearTime.label}
+                onPress={clearTime.onPress}
+              />
             </View>
           ) : null}
           {clear ? (
             <View style={styles.clear}>
               <LinkButton
+                track="when-row: clear label"
                 label={clear.label}
                 onPress={() => {
                   clear.onPress();

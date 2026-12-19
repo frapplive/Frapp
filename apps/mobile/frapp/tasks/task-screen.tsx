@@ -175,6 +175,7 @@ export function TaskScreen({ taskId }: { taskId: string }) {
               <View style={styles.actions}>
                 {lone ? (
                   <IconButton
+                    track="task-screen: lone label"
                     size="base"
                     symbol={lone.icon}
                     label={lone.label}
@@ -260,7 +261,10 @@ export function TaskScreen({ taskId }: { taskId: string }) {
                 {
                   onSuccess: () => {
                     close();
-                    toast({ line: TASK_PAGE_WORDS.takenOff(name) });
+                    toast({
+                      line: TASK_PAGE_WORDS.takenOff(name),
+                      track: "task-screen: taken off",
+                    });
                     if (copyId === taskId) leave();
                   },
                   onError: failed,
@@ -363,7 +367,6 @@ function TaskScreenBody({
   }
 }
 
-
 /** A person row's ⋯ symbols, web's `PERSON_ICONS`. */
 const PERSON_SYMBOLS: Record<TaskPersonMenuKey, SymbolName> = {
   nudge: "nudge",
@@ -460,6 +463,7 @@ function TaskSteps({
           <View key={step.id} style={styles.stepRow}>
             <View style={styles.stepBox}>
               <Checkbox
+                track="task-screen: step title"
                 checked={step.done}
                 struck={step.done}
                 disabled={!steps.canTick || !writable}
@@ -475,6 +479,7 @@ function TaskSteps({
             </View>
             {steps.canEdit && writable ? (
               <IconButton
+                track="task-screen: remove step"
                 size="base"
                 symbol="close"
                 label={TASK_PAGE_WORDS.removeStep(step.title)}
@@ -538,6 +543,7 @@ function HandedIn({
       {handedIn.link?.opens ? (
         <View style={styles.linkLine}>
           <LinkButton
+            track="task-screen: link text"
             label={handedIn.link.text}
             onPress={() => {
               const opens = handedIn.link?.opens;
@@ -711,6 +717,7 @@ function TaskBar({
       line:
         taskProofRefusal(error) ??
         `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`,
+      track: "task-screen: task proof refusal",
     });
   const sentBack = page.sentBack !== null;
   const proofDraft = {
@@ -735,7 +742,7 @@ function TaskBar({
           TASK_PHOTO_GATE_COPY.proof,
         );
         if (up.status !== "uploaded") {
-          toast({ line: up.reason });
+          toast({ line: up.reason, track: "task-screen: up reason" });
           return;
         }
         photoPaths = up.paths;

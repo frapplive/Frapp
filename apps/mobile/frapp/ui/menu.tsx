@@ -16,11 +16,21 @@ import Animated, { FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CONTROL_WORDS, menuOrder } from "@repo/validation";
 import { pressHaptic } from "@/lib/haptics";
-import { color, lifted, motion, radius, scrollbar, size, space, text } from "../theme";
+import {
+  color,
+  lifted,
+  motion,
+  radius,
+  scrollbar,
+  size,
+  space,
+  text,
+} from "../theme";
 import { IconButton } from "./button";
 import type { ControlSize } from "./control-size";
 import { useGrow } from "./grow";
 import { Layer } from "./layer";
+import { pressTag } from "./press-name";
 import { Sheet } from "./sheet";
 import { Symbol, type SymbolName } from "./symbol";
 
@@ -38,6 +48,11 @@ export type MenuEntry =
   | {
       /** What it does. Sentence case, no ellipsis. */
       label: string;
+      /**
+       * The name its presses are recorded under (#8313), when the label is
+       * built at runtime. Fixed wording needs none (`press-name.ts`).
+       */
+      track?: string;
       /** Its symbol. Required: a symbol on every row (principle 15). */
       icon: SymbolName;
       onSelect: () => void;
@@ -112,6 +127,10 @@ function Rows({
         return (
           <Pressable
             key={`${index}-${entry.label}`}
+            {...pressTag(
+              entry.track ?? entry.label,
+              entry.disabled ? "greyed" : undefined,
+            )}
             accessibilityRole="menuitem"
             accessibilityLabel={
               entry.detail ? `${entry.label}. ${entry.detail}` : entry.label
@@ -222,6 +241,7 @@ export function Menu({
   return (
     <Layer onBack={onClose}>
       <Pressable
+        {...pressTag("Close menu")}
         style={StyleSheet.absoluteFill}
         accessibilityRole="button"
         accessibilityLabel={CONTROL_WORDS.close}
@@ -269,6 +289,8 @@ type MenuSheetProps = {
   title?: string;
   /** What the sheet is, for a screen reader: the thing's name. */
   label: string;
+  /** Its recorded name (#8313), when its title or label is built at runtime. */
+  track?: string;
   /** How tall the sheet stands (`Sheet`'s `height`). */
   height?: "fit" | "short";
 };
@@ -285,6 +307,7 @@ export function MenuSheet({
   head,
   title,
   label,
+  track,
   height = "fit",
 }: MenuSheetProps) {
   return (
@@ -295,6 +318,7 @@ export function MenuSheet({
       onClose={onClose}
       title={title}
       label={label}
+      track={track}
       height={height}
     >
       {title ? null : <View style={styles.sheetHead}>{head}</View>}
@@ -341,6 +365,8 @@ type MoreMenuProps = {
    * settings icon instead of a ... icon").
    */
   symbol?: Extract<SymbolName, "more" | "settings">;
+  /** Its recorded name (#8313); "More" unless the page names it. */
+  track?: string;
 };
 
 /**
@@ -354,6 +380,7 @@ export function MoreMenu({
   surface = "plain",
   size: step = "large",
   symbol = "more",
+  track = "More",
 }: MoreMenuProps) {
   const menu = useMenu();
   if (entries.length === 0) return null;
@@ -362,6 +389,7 @@ export function MoreMenu({
       <IconButton
         symbol={symbol}
         label={label}
+        track={track}
         surface={surface}
         size={step}
         held={menu.at !== null}
@@ -436,6 +464,7 @@ export function useThingMenu(
     node:
       !entries || !has ? null : head ? (
         <MenuSheet
+          track="menu: label"
           open={at !== null}
           entries={entries}
           onClose={close}
@@ -455,6 +484,8 @@ type LongPressProps = {
   onPress?: () => void;
   /** What the thing is, for a screen reader. */
   label: string;
+  /** Its recorded name (#8313): its label is the thing's own words, so never that. */
+  track?: string;
   /**
    * The thing itself, to head a sheet. With it the long press opens the
    * menu as a sheet and the thing stays in view; without it, as the short
@@ -474,6 +505,7 @@ export function LongPress({
   entries,
   onPress,
   label,
+  track,
   head,
   style,
   children,
@@ -482,6 +514,7 @@ export function LongPress({
   return (
     <>
       <Pressable
+        {...pressTag(track)}
         accessibilityRole="button"
         accessibilityLabel={label}
         {...menu.actions}

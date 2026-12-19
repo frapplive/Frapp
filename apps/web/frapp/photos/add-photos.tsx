@@ -188,6 +188,7 @@ export function AddPhotosPane({
         back={{ to: albumTitle, onBack }}
         action={
           <Button
+            track="add-photos: uploading"
             variant="main"
             pending={busy}
             unmet={count === 0 ? PHOTOS_COPY.addPhotos : null}
@@ -291,6 +292,7 @@ function UploadPicks({
           <PhotoSquare photo={{ url: upload.previewUrl }}>
             <span className="fr:absolute fr:top-1 fr:right-1 fr:rounded-control fr:bg-scrim">
               <IconButton
+                track="add-photos: Remove"
                 label={`Remove ${upload.file.name}`}
                 size="small"
                 disabled={busy}

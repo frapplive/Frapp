@@ -413,7 +413,9 @@ describe("New task and Edit on the phone", () => {
       assignee_id: "u2",
     });
     expect(state.toasts).toEqual([
-      { line: TASK_FORM_LABELS.given("Take out the recycling") },
+      expect.objectContaining({
+        line: TASK_FORM_LABELS.given("Take out the recycling"),
+      }),
     ]);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -586,7 +588,9 @@ describe("New task and Edit on the phone", () => {
           due_date: "2020-12-10",
         },
       });
-      expect(state.toasts).toContainEqual({ line: AI_SUGGESTION_COPY.created });
+      expect(state.toasts).toContainEqual(
+        expect.objectContaining({ line: AI_SUGGESTION_COPY.created }),
+      );
       expect(onClose).toHaveBeenCalledTimes(1);
     });
   });

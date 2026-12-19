@@ -61,7 +61,7 @@ export function PostingScreen({ postingId }: { postingId: string }) {
   };
   // A posting that became a task opens that task in the posting's place.
   const moves = usePostingMoves({
-    say: (line) => toast({ line }),
+    say: (line) => toast({ line, track: "posting-screen: line" }),
     openTask: (taskId) => {
       if (taskId) router.replace(asRoute(taskPath(taskId)));
       else leave();
@@ -258,7 +258,7 @@ function WhoCanClaim({
   // Read once the bubble is put away, which can follow a tick at once.
   const picked = useRef(false);
   const held = () => {
-    if (hold) toast({ line: hold });
+    if (hold) toast({ line: hold, track: "posting-screen: hold" });
     return hold !== null || busy;
   };
 

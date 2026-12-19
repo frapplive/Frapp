@@ -40,14 +40,13 @@ export function LastYearRowView({
   const accept = useAcceptAiSuggestion();
   const decide = useLastYearDecide();
   const granted = useMyPermissions().data?.permissions as
-    | readonly string[]
-    | undefined;
+    readonly string[] | undefined;
   // Add to calendar only for who may create events (an officer may edit
   // events without it); the rest still decide it from the "...".
   const opens =
     row.what === "task" || canAll(EVENT_CREATE_PERMISSIONS, granted);
   const say = async (outcome: Promise<{ line: string }>) =>
-    toast({ line: (await outcome).line });
+    toast({ line: (await outcome).line, track: "last-year: line" });
   const open = () => {
     if (row.what === "event") {
       router.push(asRoute(lastYearEventPath(row.suggestionId)));
@@ -73,7 +72,10 @@ export function LastYearRowView({
               row.what === "event"
                 ? LAST_YEAR_COPY.addEvent
                 : LAST_YEAR_COPY.createTask,
-            icon: row.what === "event" ? ("addToCalendar" as const) : ("plus" as const),
+            icon:
+              row.what === "event"
+                ? ("addToCalendar" as const)
+                : ("plus" as const),
             onSelect: open,
           },
         ]
@@ -128,7 +130,7 @@ export function LastYearEventScreen({
   const failure = form.status === "failed" ? form.line : null;
   useEffect(() => {
     if (!failure) return;
-    toast({ line: failure });
+    toast({ line: failure, track: "last-year: failure" });
     leave.current();
   }, [failure]);
   if (form.status !== "ready") {

@@ -353,6 +353,7 @@ export function ChannelDetails({
                 />
                 {editing && !matches ? (
                   <LinkButton
+                    track="channel-details: match category label"
                     size="meta"
                     label={matchCategoryLabel(category.name)}
                     disabled={edit.busy}
@@ -626,7 +627,8 @@ function BackgroundRow({ channelId }: { channelId: string }) {
         set.mutateAsync({ channelId, background, storagePath }),
     });
     setPicking(null);
-    if (result.status === "refused") toast({ line: result.reason });
+    if (result.status === "refused")
+      toast({ line: result.reason, track: "channel-details: result reason" });
   };
   return (
     <>

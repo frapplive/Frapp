@@ -91,7 +91,8 @@ export function GoalView({ metric }: { metric: GoalMetric }) {
                   disabled={locked}
                   onClick={() =>
                     void goal.removeRole(row).then((landed) => {
-                      if (landed !== true) toast({ line: landed });
+                      if (landed !== true)
+                        toast({ line: landed, track: "goal-view: landed" });
                     })
                   }
                 >

@@ -164,17 +164,24 @@ export function OrderEditor({ dir }: { dir: Directory }) {
         if (!undo) return;
         toast({
           line: ORDER_WORDS.moved(row.name),
+          track: "order-view: moved",
           action: {
             label: TOAST_UNDO_WORD,
             onAction: () =>
               void undo().catch((error: unknown) =>
-                toast({ line: failLine(error, ORDER_WORDS.undoFailed) }),
+                toast({
+                  line: failLine(error, ORDER_WORDS.undoFailed),
+                  track: "order-view: fail line",
+                }),
               ),
           },
         });
       })
       .catch((error: unknown) =>
-        toast({ line: failLine(error, ORDER_WORDS.moveFailed(row.name)) }),
+        toast({
+          line: failLine(error, ORDER_WORDS.moveFailed(row.name)),
+          track: "order-view: fail line",
+        }),
       )
       .finally(() => setPending(null));
   };
@@ -262,6 +269,7 @@ export function OrderEditor({ dir }: { dir: Directory }) {
               "separator" as const,
               {
                 label: `Delete ${entry.name}`,
+                track: "order-view: Delete",
                 icon: "delete",
                 danger: true,
                 disabled: isOffline,
@@ -328,11 +336,12 @@ export function OrderEditor({ dir }: { dir: Directory }) {
             onAdd={(typed) => {
               const name = typed.trim();
               if (!name || refuseOffline()) return false;
-              create
-                .mutateAsync(name)
-                .catch(() =>
-                  toast({ line: MEMBERS_PAGE_WORDS.addFailed(name) }),
-                );
+              create.mutateAsync(name).catch(() =>
+                toast({
+                  line: MEMBERS_PAGE_WORDS.addFailed(name),
+                  track: "order-view: add failed",
+                }),
+              );
               return true;
             }}
           />
@@ -373,14 +382,16 @@ function RenameDialog({
     const name = value.trim();
     close();
     if (!name || name === entry.name) return;
-    rename
-      .mutateAsync({ id: entry.id, name })
-      .catch(() =>
-        toast({ line: MEMBERS_PAGE_WORDS.renameFailed(entry.name) }),
-      );
+    rename.mutateAsync({ id: entry.id, name }).catch(() =>
+      toast({
+        line: MEMBERS_PAGE_WORDS.renameFailed(entry.name),
+        track: "order-view: rename failed",
+      }),
+    );
   };
   return (
     <Dialog
+      track="order-view: rename title"
       open={entry !== null}
       onClose={close}
       title={ORDER_WORDS.renameTitle(entry?.name ?? "")}
@@ -436,14 +447,16 @@ function DeleteClassDialog({
       toast({ line: MEMBERS_PAGE_WORDS.offline });
       return;
     }
-    del
-      .mutateAsync(entry.id)
-      .catch(() =>
-        toast({ line: MEMBERS_PAGE_WORDS.deleteFailed(entry.name) }),
-      );
+    del.mutateAsync(entry.id).catch(() =>
+      toast({
+        line: MEMBERS_PAGE_WORDS.deleteFailed(entry.name),
+        track: "order-view: delete failed",
+      }),
+    );
   };
   return (
     <Dialog
+      track="order-view: words title"
       open={entry !== null}
       onClose={onClose}
       title={words.title}
@@ -457,6 +470,7 @@ function DeleteClassDialog({
             onPress={onClose}
           />
           <Button
+            track="order-view: words action"
             size="base"
             variant="danger"
             label={words.action}
@@ -501,10 +515,16 @@ export function AddClassDialog({
     create
       .mutateAsync(name)
       .then(onAdded)
-      .catch(() => toast({ line: MEMBERS_PAGE_WORDS.addFailed(name) }));
+      .catch(() =>
+        toast({
+          line: MEMBERS_PAGE_WORDS.addFailed(name),
+          track: "order-view: add failed",
+        }),
+      );
   };
   return (
     <Dialog
+      track="order-view: add pledge class label"
       open={open}
       onClose={close}
       title={addPledgeClassLabel(classWord)}

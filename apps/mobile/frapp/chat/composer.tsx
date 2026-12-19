@@ -879,7 +879,7 @@ export function Composer({
         list.restorePicks(picks);
       },
       shown: () => mounted.current,
-      report: (line) => toast({ line, lasting: true }),
+      report: (line) => toast({ line, track: "composer: line", lasting: true }),
       scheduled: () => {
         for (const photo of photosSent) attach?.removePhoto(photo.key);
         refreshTaskMentions(sentText);
@@ -931,6 +931,7 @@ export function Composer({
             : []),
           ...createRows.map(({ kind, label, why }): MenuEntry => ({
             label,
+            track: "composer: label",
             icon: CREATE_SYMBOLS[kind],
             detail:
               why ??
@@ -1087,7 +1088,7 @@ export function Composer({
         off={cameraOff}
         onPress={() => {
           if (cameraOff !== null) {
-            toast({ line: cameraOff });
+            toast({ line: cameraOff, track: "composer: camera off" });
             return;
           }
           takePhoto();
@@ -1140,6 +1141,7 @@ export function Composer({
     send: (
       <View key="send" ref={sendBox} collapsable={false}>
         <SendButton
+          track="composer: send label"
           label={model.send.label}
           ready={model.send.state === "ready"}
           why={model.send.why}

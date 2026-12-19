@@ -135,6 +135,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
       case "markDone":
         return {
           label: markDoneLabel(TASK_PAGE_WORDS.markDone, task.proofKind),
+          track: "task-menu: mark done label",
           icon: <S.check />,
           disabled: held,
           onSelect: () =>
@@ -201,6 +202,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
           submenu: [
             ...taskQuickDues(new Date(nowMs)).map((choice): MenuEntry => ({
               label: choice.label,
+              track: "task-menu: choice label",
               detail: choice.detail,
               icon: <S.calendar />,
               checked: task.dueDay === choice.day,
@@ -260,6 +262,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
               // and the new look sends on to the task's page.
               recordMentionAddress("task", task.id, window.location.origin),
               TASK_PAGE_WORDS.linkCopied,
+              "Copy task link",
               TASK_PAGE_WORDS.copyFailed,
             ),
         };

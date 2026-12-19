@@ -169,7 +169,9 @@ describe("the form to answer", () => {
     await userEvent.click(send!);
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(data.put).toHaveBeenCalledWith({ q1: "Jordan", q2: "o2" });
-    expect(data.toast).toHaveBeenCalledWith({ line: FORM_PAGE_WORDS.sent });
+    expect(data.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: FORM_PAGE_WORDS.sent }),
+    );
   });
 
   it("updates answers sent before", async () => {
@@ -181,9 +183,11 @@ describe("the form to answer", () => {
     });
     await userEvent.click(update!);
     await waitFor(() =>
-      expect(data.toast).toHaveBeenCalledWith({
-        line: FORM_PAGE_WORDS.updated,
-      }),
+      expect(data.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: FORM_PAGE_WORDS.updated,
+        }),
+      ),
     );
   });
 

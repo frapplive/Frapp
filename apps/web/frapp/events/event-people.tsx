@@ -92,7 +92,10 @@ export function EventPeople({ page }: { page: Ready }) {
           })}
           {list.moreLabel ? (
             <div className="fr:border-t fr:border-line fr:px-control-inset fr:py-3">
-              <LinkButton onClick={list.toggleMore}>
+              <LinkButton
+                track="event-people: more label"
+                onClick={list.toggleMore}
+              >
                 {list.moreLabel}
               </LinkButton>
             </div>

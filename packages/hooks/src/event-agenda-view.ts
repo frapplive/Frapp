@@ -102,6 +102,7 @@ export function agendaMenu<Icon>(
       ? "separator"
       : {
           label: entry.label,
+          track: "event-agenda-view: entry label",
           icon: icons[entry.key],
           danger: entry.danger,
           disabled: entry.disabled,

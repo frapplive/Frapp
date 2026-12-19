@@ -126,7 +126,9 @@ export function ChooseChapterScreen() {
     <JoinFrame
       label={CHAPTER_STREET_WORDS.eyebrow}
       keepHouse
-      heading={<JoinHeading eyebrow={CHAPTER_STREET_WORDS.eyebrow} title={title} />}
+      heading={
+        <JoinHeading eyebrow={CHAPTER_STREET_WORDS.eyebrow} title={title} />
+      }
       house={(width) =>
         chapters.isError ? (
           <ErrorCard
@@ -168,6 +170,7 @@ export function ChooseChapterScreen() {
           ) : null}
           {selectedRow ? (
             <Button
+              track="choose-chapter-screen: open"
               wide
               variant="main"
               label={CHAPTER_STREET_WORDS.open(selectedRow.chapter.name)}

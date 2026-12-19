@@ -30,16 +30,18 @@ export function PresidencyClaimSheet({
   const claim = async () => {
     onClose();
     const { line } = await presidency.claim();
-    toast({ line });
+    toast({ line, track: "presidency-claim: line" });
   };
   return (
     <Sheet
+      track="presidency-claim: confirm title"
       open={open}
       onClose={onClose}
       title={words.confirmTitle}
       height="fit"
       commit={{
         label: words.claim,
+        track: "presidency-claim: claim",
         pending: presidency.pending,
         onPress: () => void claim(),
       }}

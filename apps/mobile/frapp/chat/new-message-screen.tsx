@@ -267,6 +267,7 @@ export function NewMessageScreen() {
             picked.length === 1
               ? errorCopy(error, NEW_MESSAGE_WORDS.startFailed)
               : newGroupFailedBody(error, NEW_MESSAGE_WORDS.startFailed),
+          track: "new-message-screen: error copy",
         });
       }
     })();

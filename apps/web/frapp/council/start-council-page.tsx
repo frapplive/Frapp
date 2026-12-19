@@ -215,6 +215,7 @@ export function StartCouncilPage() {
 
   const action = (
     <Button
+      track="start-council-page: open"
       variant="main"
       pending={busy}
       // Greyed with what it waits on; once only the Terms are left, that.

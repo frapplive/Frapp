@@ -37,7 +37,9 @@ export {
    */
   isProductFlagEnabled,
   captureSentryErrorCorrelated,
+  captureUiEvent,
   createRouteViewRecorder,
+  recordFailedRequest,
 } from "./posthog-adapter";
 
 export {

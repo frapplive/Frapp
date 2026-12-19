@@ -3,6 +3,7 @@ import { LOCKED_WORDS } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
 import { color } from "../theme";
 import { LockedValue } from "./locked";
+import { pressTag } from "./press-name";
 import { useAccent } from "./provider";
 
 /**
@@ -26,6 +27,7 @@ export function Switch({
   checked,
   onCheckedChange,
   label,
+  track,
   disabled = false,
   locked,
 }: {
@@ -33,6 +35,8 @@ export function Switch({
   onCheckedChange: (checked: boolean) => void;
   /** What it turns on, for a screen reader: the words of its row. */
   label: string;
+  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  track?: string;
   disabled?: boolean;
   /** The viewer can't change it: why, or `true` for the plain reason. */
   locked?: string | boolean | null;
@@ -47,6 +51,7 @@ export function Switch({
   }
   return (
     <NativeSwitch
+      {...pressTag(track ?? label)}
       accessibilityRole="switch"
       accessibilityLabel={label}
       accessibilityState={{ checked, disabled }}

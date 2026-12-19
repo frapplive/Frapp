@@ -152,6 +152,7 @@ function FieldListScreen() {
               // Its one action is a button, not a one-item menu (#7900).
               trailing: isOffline ? undefined : (
                 <IconButton
+                  track="members-fields: delete field"
                   size="base"
                   symbol="delete"
                   label={`${MEMBER_FIELDS_COPY.deleteField}: ${field.label}`}
@@ -193,12 +194,18 @@ function useDeleteField(onDeleted: () => void) {
     del
       .mutateAsync(field.id)
       .then(onDeleted)
-      .catch(() => toast({ line: WORDS.deleteFailed(field.label) }));
+      .catch(() =>
+        toast({
+          line: WORDS.deleteFailed(field.label),
+          track: "members-fields: delete failed",
+        }),
+      );
   };
   return {
     ask: setAsking,
     dialog: (
       <Dialog
+        track="members-fields: words title"
         open={asking !== null}
         onClose={() => setAsking(null)}
         title={words.title}
@@ -212,6 +219,7 @@ function useDeleteField(onDeleted: () => void) {
               onPress={() => setAsking(null)}
             />
             <Button
+              track="members-fields: words action"
               size="base"
               variant="danger"
               label={words.action}
@@ -248,7 +256,7 @@ function FieldScreen({ id }: { id: string }) {
     if (!field || refuseOffline()) return;
     update
       .mutateAsync({ id: field.id, body })
-      .catch(() => toast({ line: failed }));
+      .catch(() => toast({ line: failed, track: "members-fields: failed" }));
   };
   /** A typed field's save: its failure is said under the field. */
   const saveTyped = (
@@ -411,6 +419,7 @@ function SwitchRow({
       title={label}
       trailing={
         <Switch
+          track="members-fields: label"
           label={label}
           checked={checked}
           disabled={disabled}
@@ -461,6 +470,7 @@ function OptionsList({
           trailing:
             disabled || (keepOne && choices.length <= 1) ? undefined : (
               <IconButton
+                track="members-fields: remove"
                 size="base"
                 symbol="close"
                 label={WORDS.remove(choice)}

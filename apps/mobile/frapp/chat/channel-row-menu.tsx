@@ -140,7 +140,7 @@ export function useChannelRowMenus({
   );
 
   const categoryActions = useCategoryActions(categories, (line) =>
-    toast({ line }),
+    toast({ line, track: "channel-row-menu: line" }),
   );
   const editing = useCategoryEditing(categoryActions.remove);
   const [accessOf, setAccessOf] = useState<ChapterCategoryRow | null>(null);
@@ -158,6 +158,7 @@ export function useChannelRowMenus({
         copyText(
           channelLinkUrl(webAppOrigin(), channel.id),
           MESSAGE_MENU_WORDS.linkCopied,
+          "Copy channel link",
         ),
       newChannel: (categoryId) => setCreatingIn(categoryId),
       delete: setDeleting,
@@ -180,6 +181,7 @@ export function useChannelRowMenus({
 
   const toEntry = (row: ChannelRowMenuRow): MenuEntry => ({
     label: row.label,
+    track: "channel-row-menu: row label",
     icon: rowIcon(row.key, row.on),
     detail: row.detail,
     disabled: row.disabled,

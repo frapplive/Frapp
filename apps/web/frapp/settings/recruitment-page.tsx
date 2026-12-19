@@ -94,7 +94,7 @@ function recruitmentView(
 }
 
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "recruitment-page: line" });
 }
 
 function recruitmentParts(

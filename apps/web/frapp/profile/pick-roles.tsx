@@ -72,6 +72,7 @@ function PickRolesList() {
               ? MORE_CARD_WORDS.joinFailed(role.name)
               : MORE_CARD_WORDS.leaveFailed(role.name),
           ),
+          track: "pick-roles: error copy",
         }),
       )
       .finally(() => mark(id, false));

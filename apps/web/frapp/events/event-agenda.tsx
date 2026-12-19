@@ -61,7 +61,10 @@ export function EventAgenda({ page }: { page: Ready }) {
 export function useEventAgendaHere(page: Ready): EventAgenda {
   const hold = usePaidWriteHold();
   return useEventAgendaOnPage(page, hold.hold, (title, detail) =>
-    toast({ line: detail ? `${title}. ${detail}` : title }),
+    toast({
+      line: detail ? `${title}. ${detail}` : title,
+      track: "event-agenda: title",
+    }),
   );
 }
 
@@ -219,6 +222,7 @@ function agendaRow(agenda: EventAgenda, row: AgendaRowView): SortableRow {
     lead = undefined;
     title = (
       <Checkbox
+        track="event-agenda: item text"
         checked={item.done}
         disabled={agenda.waiting}
         onCheckedChange={(done) => agenda.setDone(item.id, done)}

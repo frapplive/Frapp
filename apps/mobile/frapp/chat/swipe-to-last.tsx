@@ -78,6 +78,7 @@ export function useSwipeToLast(
       : channel.name;
     return {
       label: returnToLabel(name, direct),
+      track: "swipe-to-last: return to label",
       onSelect: () => open(channel.id),
     };
   }, [lastId, channels, viewerId, byId, open]);

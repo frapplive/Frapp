@@ -436,9 +436,11 @@ describe("the sign-up card's Export (#7590)", () => {
       screen.getByRole("menuitem", { name: REPORTS_PAGE_WORDS.sheets }),
     );
     await waitFor(() =>
-      expect(data.toast).toHaveBeenCalledWith({
-        line: REPORTS_PAGE_WORDS.copied(2),
-      }),
+      expect(data.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: REPORTS_PAGE_WORDS.copied(2),
+        }),
+      ),
     );
     data.exportRows.mockRejectedValueOnce(new Error("denied"));
     await userEvent.click(exportButton()!);

@@ -114,6 +114,7 @@ function LogContactSheet({
 
   return (
     <Sheet
+      track="log-contact-sheet: log title"
       open
       onClose={onClose}
       title={WORDS.logTitle(candidate.display_name)}

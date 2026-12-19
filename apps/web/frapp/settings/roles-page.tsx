@@ -267,6 +267,7 @@ function Overview({
       {list.addsTier ? (
         <div className="fr:px-1">
           <LinkButton
+            track="roles-page: add tier"
             disabled={isOffline}
             onClick={() => list.setAddingTier(true)}
           >
@@ -457,6 +458,7 @@ function GroupsView({
                     meta={memberCountLabel(group.member_ids.length)}
                     trailing={
                       <Switch
+                        track="roles-page: switch label"
                         label={CLASS_MENTION_COPY.switchLabel(group.name)}
                         checked={group.mentionable}
                         disabled={disabled}
@@ -520,7 +522,7 @@ function TransferBody({
   const flow = usePresidencyTransfer(data, {
     failed,
     onTransferred: (line) => {
-      toast({ line });
+      toast({ line, track: "roles-page: line" });
       onDone();
     },
   });
@@ -589,6 +591,7 @@ function TransferBody({
         />
       </Group>
       <Dialog
+        track="roles-page: confirm words title"
         open={confirming}
         onOpenChange={setConfirming}
         title={confirmWords.title}
@@ -598,7 +601,11 @@ function TransferBody({
             <Button variant="quiet" onClick={() => setConfirming(false)}>
               {CONTROL_WORDS.cancel}
             </Button>
-            <Button variant="danger" onClick={confirm}>
+            <Button
+              track="roles-page: confirm words action"
+              variant="danger"
+              onClick={confirm}
+            >
               {confirmWords.action}
             </Button>
           </>

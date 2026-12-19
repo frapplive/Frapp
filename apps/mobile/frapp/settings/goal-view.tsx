@@ -87,12 +87,14 @@ export function GoalScreen({ metric }: { metric: GoalMetric }) {
               trailing={
                 goal.access.manages && !locked ? (
                   <IconButton
+                    track="goal-view: remove role"
                     symbol="close"
                     size="base"
                     label={WORDS.removeRole(row.name, goal.label)}
                     onPress={() =>
                       void goal.removeRole(row).then((landed) => {
-                        if (landed !== true) toast({ line: landed });
+                        if (landed !== true)
+                          toast({ line: landed, track: "goal-view: landed" });
                       })
                     }
                   />

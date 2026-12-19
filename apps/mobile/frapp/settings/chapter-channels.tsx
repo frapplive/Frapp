@@ -148,7 +148,7 @@ export function ChannelsView({
 }
 
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "chapter-channels: line" });
 }
 
 function Categories({

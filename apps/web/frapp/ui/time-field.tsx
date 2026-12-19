@@ -120,6 +120,7 @@ export function TimeField({
   const name = label ?? field?.label;
   return (
     <Popover
+      track="time-field: name"
       open={open}
       onOpenChange={setOpen}
       width="content"

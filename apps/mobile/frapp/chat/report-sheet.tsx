@@ -60,6 +60,7 @@ export function ReportSheet({
         onError: (error) =>
           toast({
             line: toastLine(REPORT_FAILED_TITLE, reportFailureBody(error)),
+            track: "report-sheet: toast line",
           }),
       },
     );

@@ -203,6 +203,8 @@ export function Header({
           surface="glass"
           symbol={lead}
           label={leadLabel}
+          // Named for what it does: its label carries the page's own name.
+          track={lead === "close" ? "Close" : "Back"}
           onPress={onBack}
         />
       )}
@@ -366,6 +368,7 @@ function FloatingHeader({
               surface="inGlass"
               symbol={lead === "cancel" ? "close" : lead}
               label={leadLabel}
+              track={lead === "back" ? "Back" : "Close"}
               onPress={onBack}
             />
           </Glass>

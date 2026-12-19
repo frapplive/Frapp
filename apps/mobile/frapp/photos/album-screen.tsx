@@ -173,6 +173,7 @@ function AlbumPage({
         PHOTOS_WRITE_FAILED[what],
         errorCopy(error, undefined, { serverWritesForMembers: true }),
       ),
+      track: "album-screen: photos failure",
     });
 
   async function makeCover(photo: AlbumPhoto) {
@@ -442,7 +443,7 @@ function useSaveToasts(states: readonly (SaveState | null)[]) {
       }
       if (said.current.get(saveKey) === message) continue;
       said.current.set(saveKey, message);
-      toast({ line: message });
+      toast({ line: message, track: "album-screen: message" });
     }
   }, [key]);
 }

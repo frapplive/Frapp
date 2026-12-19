@@ -84,7 +84,7 @@ import { Footnote } from "./feature-page-screen";
 const PAGE = featurePage("points-and-hours");
 
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "points-tools: line" });
 }
 
 function useOpenView() {
@@ -179,6 +179,7 @@ export function PointsLedgerScreen() {
         {ledger.canAdjust ? (
           <View testID={settingTestId("adjust-points")}>
             <Button
+              track="points-tools: adjust"
               variant="quiet"
               size="base"
               symbol="plus"
@@ -295,6 +296,7 @@ export function AdjustSheet({
   const unmet = hold ?? form.unmet;
   return (
     <Sheet
+      track="points-tools: title"
       open
       onClose={onClose}
       title={title}
@@ -672,6 +674,7 @@ export function StudyZonesScreen() {
                 trailing={
                   zones.canManage ? (
                     <Switch
+                      track="points-tools: zone name"
                       label={`${zone.name}: ${STUDY_ZONES_WORDS.on}`}
                       checked={zone.active}
                       disabled={Boolean(hold)}
@@ -783,6 +786,7 @@ function ZoneForm({
         </Group>
         <Footnote>{STUDY_ZONES_WORDS.earnsLine}</Footnote>
         <Dialog
+          track="points-tools: delete title"
           open={confirming}
           title={STUDY_ZONES_WORDS.deleteTitle(zone.name)}
           line={STUDY_ZONES_WORDS.deleteLine}

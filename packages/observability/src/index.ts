@@ -116,3 +116,14 @@ export type {
   StallRecord,
   StallWatch,
 } from "./move-timer";
+
+export {
+  AUTOCAPTURE_ELEMENT_KEYS,
+  PHONE_PRESS_NAME_PROP,
+  PHONE_PRESS_STATE_PROP,
+  WEB_PRESS_NAME_ATTRIBUTE,
+  WEB_PRESS_STATE_ATTRIBUTE,
+  foldPressTarget,
+  pressName,
+} from "./ui-events";
+export type { PressState, UiEventName } from "./ui-events";

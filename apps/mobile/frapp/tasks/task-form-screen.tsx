@@ -218,7 +218,10 @@ export function NewTaskScreen({
       void kept.send(async () => {
         try {
           await createOpen.mutateAsync(open);
-          toast({ line: TASK_FORM_LABELS.posted(open.title) });
+          toast({
+            line: TASK_FORM_LABELS.posted(open.title),
+            track: "task-form-screen: posted",
+          });
           return null;
         } catch (error) {
           return errorCopy(error, CREATE_CARD_WORDS.postFailed);
@@ -249,7 +252,8 @@ export function NewTaskScreen({
               Sentry.captureException(error, {
                 tags: { plus_menu_form: "task" },
               }),
-            lasting: (line) => toast({ line, lasting: true }),
+            lasting: (line) =>
+              toast({ line, track: "task-form-screen: line", lasting: true }),
           },
         ),
       );
@@ -264,6 +268,7 @@ export function NewTaskScreen({
             chat && body.assignee_ids
               ? TASK_FORM_LABELS.givenNoCard(body.assignee_ids.length)
               : TASK_FORM_LABELS.given(body.title),
+          track: "task-form-screen: given no card",
         });
         return null;
       } catch (error) {
@@ -427,7 +432,10 @@ function SeededTaskScreen({
     setFailure(null);
     setPending(true);
     try {
-      toast({ line: await save(checked.value, sent) });
+      toast({
+        line: await save(checked.value, sent),
+        track: "task-form-screen: name",
+      });
       onClose();
     } catch (error) {
       setFailure(refusal(error));
@@ -869,6 +877,7 @@ function TaskFormFrame({
           onLead={() => guard.attempt(onClose)}
           action={
             <Button
+              track="task-form-screen: action label"
               variant="main"
               size="base"
               label={actionLabel}
@@ -904,46 +913,46 @@ function TaskFormFrame({
         </View>
         <Group>
           {rows.people ? (
-          <PickRow
-            title={TASK_FORM_LABELS.people}
-            value={who}
-            placeholder={TASK_FORM_LABELS.addPeople}
-          >
-            <WhoFinder
-              peopleOnly={!rows.peopleSets}
-              words={
-                rows.peopleSets
-                  ? {
-                      search: TASK_WHO_FINDER_WORDS.search,
-                      none: TASK_WHO_FINDER_WORDS.none,
-                    }
-                  : undefined
-              }
-              label={TASK_FORM_LABELS.people}
-              choices={people.choices}
-              loading={people.loading}
-              // A suggested task's meeting invitees (#7533) are a line of
-              // their own, kept until a pick replaces them.
-              everyone={
-                mode === "suggestion"
-                  ? {
-                      label: TASK_FORM_LABELS.everyoneInvited,
-                      on: invited,
-                      onToggle: (on) =>
-                        update(
-                          on
-                            ? withTaskFormAudience(draft)
-                            : withoutTaskFormAudience(draft),
-                        ),
-                    }
-                  : undefined
-              }
-              picked={(choice) => taskFormWhoPicked(draft, choice)}
-              onToggle={(choice, on) =>
-                update(toggleTaskFormWho(draft, choice, on, mode === "edit"))
-              }
-            />
-          </PickRow>
+            <PickRow
+              title={TASK_FORM_LABELS.people}
+              value={who}
+              placeholder={TASK_FORM_LABELS.addPeople}
+            >
+              <WhoFinder
+                peopleOnly={!rows.peopleSets}
+                words={
+                  rows.peopleSets
+                    ? {
+                        search: TASK_WHO_FINDER_WORDS.search,
+                        none: TASK_WHO_FINDER_WORDS.none,
+                      }
+                    : undefined
+                }
+                label={TASK_FORM_LABELS.people}
+                choices={people.choices}
+                loading={people.loading}
+                // A suggested task's meeting invitees (#7533) are a line of
+                // their own, kept until a pick replaces them.
+                everyone={
+                  mode === "suggestion"
+                    ? {
+                        label: TASK_FORM_LABELS.everyoneInvited,
+                        on: invited,
+                        onToggle: (on) =>
+                          update(
+                            on
+                              ? withTaskFormAudience(draft)
+                              : withoutTaskFormAudience(draft),
+                          ),
+                      }
+                    : undefined
+                }
+                picked={(choice) => taskFormWhoPicked(draft, choice)}
+                onToggle={(choice, on) =>
+                  update(toggleTaskFormWho(draft, choice, on, mode === "edit"))
+                }
+              />
+            </PickRow>
           ) : null}
           <WhenRow
             title={TASK_FORM_LABELS.due}
@@ -985,34 +994,34 @@ function TaskFormFrame({
         </Group>
         <ProblemLine problem={problemOf("people", "due", "repeat")} />
         {rows.proof || rows.points || rows.details ? (
-        <Group>
-          {rows.proof ? (
-            <ChoiceRow<TaskProofKind>
-              title={TASK_FORM_LABELS.proof}
-              value={draft.proof}
-              options={TASK_FORM_PROOF_CHOICES}
-              onChange={(proof) => update({ ...draft, proof })}
-            />
-          ) : null}
-          {rows.points ? (
-            <TypeRow
-              numeric
-              title={TASK_FORM_LABELS.points(words)}
-              placeholder="0"
-              value={draft.pointsInput}
-              onChange={(pointsInput) => update({ ...draft, pointsInput })}
-            />
-          ) : null}
-          {rows.details ? (
-            <TypeRow
-              long
-              title={TASK_FORM_LABELS.details}
-              placeholder={TASK_FORM_LABELS.detailsPlaceholder}
-              value={draft.description}
-              onChange={(description) => update({ ...draft, description })}
-            />
-          ) : null}
-        </Group>
+          <Group>
+            {rows.proof ? (
+              <ChoiceRow<TaskProofKind>
+                title={TASK_FORM_LABELS.proof}
+                value={draft.proof}
+                options={TASK_FORM_PROOF_CHOICES}
+                onChange={(proof) => update({ ...draft, proof })}
+              />
+            ) : null}
+            {rows.points ? (
+              <TypeRow
+                numeric
+                title={TASK_FORM_LABELS.points(words)}
+                placeholder="0"
+                value={draft.pointsInput}
+                onChange={(pointsInput) => update({ ...draft, pointsInput })}
+              />
+            ) : null}
+            {rows.details ? (
+              <TypeRow
+                long
+                title={TASK_FORM_LABELS.details}
+                placeholder={TASK_FORM_LABELS.detailsPlaceholder}
+                value={draft.description}
+                onChange={(description) => update({ ...draft, description })}
+              />
+            ) : null}
+          </Group>
         ) : null}
         <ProblemLine problem={problemOf("points")} />
         {rows.steps || rows.from || rows.fixedDeadline || rows.upForGrabs ? (
@@ -1086,7 +1095,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: size.screenInset,
   },
   // As a type row's name (`calendar/form-rows.tsx`): it never gives way.
-  stepName: { flexShrink: 0, ...text("bodyLarge", "semibold"), color: color.text },
+  stepName: {
+    flexShrink: 0,
+    ...text("bodyLarge", "semibold"),
+    color: color.text,
+  },
   step: {
     ...text("label"),
     color: color.text,
@@ -1138,6 +1151,7 @@ function StepsRows({
           title={step}
           trailing={
             <IconButton
+              track="task-form-screen: remove step"
               symbol="close"
               size="base"
               label={TASK_FORM_LABELS.removeStep(step)}

@@ -269,9 +269,11 @@ describe("the phone's Chapter profile", () => {
     await draw(<ChapterProfilePageScreen view="accent" />);
     await press("Crimson");
     expect(state.update).toHaveBeenCalledWith({ accent_color: "#A6192E" });
-    expect(toast).toHaveBeenCalledWith({
-      line: "Couldn't save the accent color. Try again.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't save the accent color. Try again.",
+      }),
+    );
   });
 
   it("saves a background at once", async () => {
@@ -298,8 +300,10 @@ describe("the phone's Chapter profile", () => {
     });
     await draw(<ChapterProfilePageScreen view="mark" />);
     await press("Upload logo");
-    expect(toast).toHaveBeenCalledWith({
-      line: "Couldn't upload the logo. Logos can be JPEG, PNG, GIF or WebP.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't upload the logo. Logos can be JPEG, PNG, GIF or WebP.",
+      }),
+    );
   });
 });

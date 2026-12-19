@@ -126,7 +126,7 @@ export function TypeScreen({ settings }: { settings: ChapterProfileSettings }) {
   const typeSwitch = useChapterTypeSwitch({
     settings,
     patch,
-    say: (line) => toast({ line }),
+    say: (line) => toast({ line, track: "chapter-profile-about: line" }),
     keepWhileClosing: false,
   });
   const { next } = typeSwitch;
@@ -144,6 +144,7 @@ export function TypeScreen({ settings }: { settings: ChapterProfileSettings }) {
           />
         </View>
         <Dialog
+          track="chapter-profile-about: type confirm title"
           open={typeSwitch.open}
           onClose={typeSwitch.close}
           title={CHAPTER_TAB_COPY.typeConfirmTitle(next)}

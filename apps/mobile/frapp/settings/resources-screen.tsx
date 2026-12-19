@@ -64,7 +64,7 @@ export function ResourcesScreen({
 const RESOURCES_TITLE = featurePage("resources").title;
 
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "resources-screen: line" });
 }
 
 function resourcesParts(tab: FeatureTab): FeatureTabParts {
@@ -229,6 +229,7 @@ export function DriveScreen() {
       />
       {confirming && connection ? (
         <Dialog
+          track="resources-screen: disconnect title"
           open
           title={WORDS.disconnectTitle(connection.folder_name)}
           line={WORDS.disconnectLine}

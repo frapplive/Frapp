@@ -32,7 +32,10 @@ export function SignedInCard({ hidden }: { hidden: boolean }) {
 
 function OwedCard({ cardFor, hidden }: { cardFor: string; hidden: boolean }) {
   const card = useSignedInCard(cardFor, useViewerUserId(), (label) => {
-    toast({ line: SIGNED_IN_CARD_WORDS.signedOut(label) });
+    toast({
+      line: SIGNED_IN_CARD_WORDS.signedOut(label),
+      track: "signed-in-card: signed out",
+    });
     settleSignedInCard();
   });
   if (hidden || !card.ready) return null;

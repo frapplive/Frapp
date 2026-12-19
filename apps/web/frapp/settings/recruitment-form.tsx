@@ -61,7 +61,7 @@ import { SavedField } from "./saved-field";
  * `apps/mobile/frapp/settings/recruitment-form.tsx`.
  */
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "recruitment-form: line" });
 }
 
 /** A form link in full, on this app's own origin. */
@@ -502,6 +502,7 @@ function QuestionStep({
                 onBlur={() => question.commit(draft)}
               />
               <IconButton
+                track="recruitment-form: remove option"
                 size="small"
                 label={WORDS.removeOption(at + 1)}
                 disabled={locked || question.options.length <= 1}

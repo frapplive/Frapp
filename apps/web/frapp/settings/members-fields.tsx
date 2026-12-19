@@ -246,7 +246,12 @@ function useDeleteField(onDeleted: () => void) {
     del
       .mutateAsync(field.id)
       .then(onDeleted)
-      .catch(() => toast({ line: WORDS.deleteFailed(field.label) }));
+      .catch(() =>
+        toast({
+          line: WORDS.deleteFailed(field.label),
+          track: "members-fields: delete failed",
+        }),
+      );
   };
   return {
     ask: (field: ChapterCustomField) => {
@@ -255,6 +260,7 @@ function useDeleteField(onDeleted: () => void) {
     },
     dialog: (
       <Dialog
+        track="members-fields: words title"
         open={open}
         onOpenChange={setOpen}
         title={words.title}
@@ -264,7 +270,11 @@ function useDeleteField(onDeleted: () => void) {
             <Button variant="quiet" onClick={() => setOpen(false)}>
               {CONTROL_WORDS.cancel}
             </Button>
-            <Button variant="danger" onClick={confirm}>
+            <Button
+              track="members-fields: words action"
+              variant="danger"
+              onClick={confirm}
+            >
               {words.action}
             </Button>
           </>
@@ -303,7 +313,7 @@ function FieldEditor({
     if (refuseOffline()) return;
     update
       .mutateAsync({ id: field.id, body })
-      .catch(() => toast({ line: failed }));
+      .catch(() => toast({ line: failed, track: "members-fields: failed" }));
   };
   // What a field that saves on its own sends: it says its own failure.
   const saveText = (body: UpdateCustomFieldInput, failed: string) =>
@@ -426,6 +436,7 @@ function SwitchRow({
       title={label}
       trailing={
         <Switch
+          track="members-fields: label"
           label={label}
           checked={checked}
           disabled={disabled}

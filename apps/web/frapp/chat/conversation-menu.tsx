@@ -31,6 +31,7 @@ export function LeaveConversationDialog({
 }) {
   return (
     <Dialog
+      track="conversation-menu: leave title"
       open={open}
       onOpenChange={(next) => (next ? undefined : onClose())}
       title={

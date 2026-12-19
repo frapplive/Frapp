@@ -632,9 +632,11 @@ describe("a member's card on the phone", () => {
       await press(/^More for/);
       await press(WORDS.restoreExtension);
       expect(state.restore).toHaveBeenCalledWith("u1", expect.anything());
-      expect(state.toast).toHaveBeenCalledWith({
-        line: TASK_EXTENSION_COPY.restored,
-      });
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: TASK_EXTENSION_COPY.restored,
+        }),
+      );
     });
 
     it("offers no Restore, and reads no blocked list, to a viewer without tasks:manage", async () => {
@@ -726,9 +728,11 @@ describe("a member's card on the phone", () => {
       expect(state.lift).not.toHaveBeenCalled();
       await press("Lift timeout");
       expect(state.lift).toHaveBeenCalledWith({ memberId: "m-u1" });
-      expect(state.toast).toHaveBeenCalledWith({
-        line: "Cole Hartman's timeout is lifted",
-      });
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Cole Hartman's timeout is lifted",
+        }),
+      );
     });
 
     it("mutes in all channels with no channel to pick", async () => {
@@ -745,9 +749,11 @@ describe("a member's card on the phone", () => {
         channelId: null,
         reason: "",
       });
-      expect(state.toast).toHaveBeenCalledWith({
-        line: "Cole Hartman is muted in all channels",
-      });
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Cole Hartman is muted in all channels",
+        }),
+      );
     });
 
     it("times out from the sheet chat uses, and says so", async () => {
@@ -768,9 +774,11 @@ describe("a member's card on the phone", () => {
       expect(state.timeOut).toHaveBeenCalledWith(
         expect.objectContaining({ memberId: "m-u1" }),
       );
-      expect(state.toast).toHaveBeenCalledWith({
-        line: "Cole Hartman is timed out",
-      });
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Cole Hartman is timed out",
+        }),
+      );
     });
 
     it("asks before unmuting in one channel, and unmutes there only", async () => {
@@ -798,9 +806,11 @@ describe("a member's card on the phone", () => {
       expect(text()).toContain("Block Cole Hartman?");
       await press("Block");
       expect(state.block).toHaveBeenCalledWith("u1", expect.anything());
-      expect(state.toast).toHaveBeenCalledWith({
-        line: "Cole Hartman is blocked",
-      });
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Cole Hartman is blocked",
+        }),
+      );
       act(() => tree!.unmount());
       state.blockIds = new Set(["u1"]);
       state.unblock.mockResolvedValue({});

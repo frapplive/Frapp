@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo } from "react-native";
-import * as Clipboard from "expo-clipboard";
 import { timing } from "@repo/theme/tokens";
 import { MEMBER_CONTACT_COPY } from "@repo/validation";
 import { IconButton } from "./button";
+import { writeClipboard } from "./copy";
 import { toast } from "./toast";
 
 /**
@@ -17,11 +17,14 @@ import { toast } from "./toast";
 export function CopyButton({
   value,
   label,
+  track,
   failed,
 }: {
   value: string;
   /** "Copy email". */
   label: string;
+  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  track?: string;
   /** The toast's line when the clipboard refuses. */
   failed: string;
 }) {
@@ -34,7 +37,7 @@ export function CopyButton({
     [],
   );
   const copy = () => {
-    Clipboard.setStringAsync(value).then(
+    writeClipboard(value, track ?? "Copy value").then(
       () => {
         setCopied(true);
         AccessibilityInfo.announceForAccessibility?.(
@@ -43,7 +46,7 @@ export function CopyButton({
         if (timer.current) clearTimeout(timer.current);
         timer.current = setTimeout(() => setCopied(false), timing.copiedShown);
       },
-      () => toast({ line: failed }),
+      () => toast({ line: failed, track: "copy-button: failed" }),
     );
   };
   return (
@@ -51,6 +54,7 @@ export function CopyButton({
       size="base"
       symbol={copied ? "check" : "copy"}
       label={copied ? MEMBER_CONTACT_COPY.copied : label}
+      track={track ?? label}
       onPress={copy}
     />
   );

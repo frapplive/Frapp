@@ -54,7 +54,7 @@ import { Footnote } from "./feature-page-screen";
 export const RECRUITMENT_TITLE = featurePage("recruitment").title;
 
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "recruitment-lists: line" });
 }
 
 export function StagesScreen() {
@@ -78,12 +78,14 @@ export function StagesScreen() {
             trailing: manage ? (
               <View style={styles.stageTools}>
                 <IconButton
+                  track="recruitment-lists: rename stage label"
                   size="base"
                   symbol="edit"
                   label={renameStageLabel(draft.label)}
                   onPress={() => setRenaming(draft)}
                 />
                 <Switch
+                  track="recruitment-lists: show"
                   label={WORDS.stages.show(draft.label)}
                   checked={!draft.hidden}
                   onCheckedChange={(shown) =>
@@ -223,6 +225,7 @@ export function TagsScreen() {
       {body}
       <NameSheet {...nameEditor} />
       <Dialog
+        track="recruitment-lists: delete title"
         open={deleting !== null}
         title={deleting ? WORDS.tags.deleteTitle(deleting.label) : ""}
         line={WORDS.tags.deleteBody}
@@ -272,6 +275,7 @@ function NameForm({
   };
   return (
     <Sheet
+      track="recruitment-lists: title"
       open
       onClose={onClose}
       title={title}

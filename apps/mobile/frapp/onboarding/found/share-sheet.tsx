@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { Share, StyleSheet, Text, View } from "react-native";
-import * as Clipboard from "expo-clipboard";
 import {
   houseInputFrom,
   useFounderChapterLink,
@@ -16,6 +15,7 @@ import { Sheet } from "../../ui/sheet";
 import { toast } from "../../ui/toast";
 import { House } from "../house";
 import { PanelLine } from "../join/join-frame";
+import { writeClipboard } from "../../ui/copy";
 
 /** The preview card's house is drawn at this share of the sheet's width. */
 const PREVIEW_HOUSE_SHARE = 0.6;
@@ -104,7 +104,7 @@ export function ShareSheet({
 
   const copy = () => {
     if (!link.url) return;
-    Clipboard.setStringAsync(link.url).then(
+    writeClipboard(link.url, "Copy chapter link").then(
       () => {
         toast({ line: FOUND_WORDS.copied });
         onCopied();

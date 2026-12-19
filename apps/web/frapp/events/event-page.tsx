@@ -149,8 +149,7 @@ export function EventPage({
   // Beside the list, leaving closes the panel over the list as it was; the
   // event's own page goes back to Calendar.
   const closePanel = useClosePanel();
-  const leave = () =>
-    side ? closePanel() : router.push(PLACE_PATHS.calendar);
+  const leave = () => (side ? closePanel() : router.push(PLACE_PATHS.calendar));
   const params = useSearchParams();
   const page = useEventPage(eventId);
   const minutes = useEventMinutes(eventId);
@@ -269,6 +268,7 @@ export function EventPage({
   const lone = loneEntry(more);
   const loneButton = lone ? (
     <IconButton
+      track="event-page: lone label"
       label={lone.label}
       disabled={lone.disabled}
       onClick={lone.onSelect}
@@ -557,11 +557,7 @@ function ReadyBody({
       {page.excuses && page.excuses.rows.length > 0 ? (
         <EventExcuses eventId={page.event.id} excuses={page.excuses} />
       ) : null}
-      <MyExcuse
-        eventId={page.event.id}
-        mine={page.myExcuse}
-        onAsk={onAsk}
-      />
+      <MyExcuse eventId={page.event.id} mine={page.myExcuse} onAsk={onAsk} />
       <EventTabs
         eventName={page.event.name}
         agenda={agenda}
@@ -704,7 +700,10 @@ function EventHead({
             }
           />
         ) : page.event.location?.trim() ? (
-          <InPlaceLine icon={S.place} textClassName="fr:text-label fr:text-text-muted">
+          <InPlaceLine
+            icon={S.place}
+            textClassName="fr:text-label fr:text-text-muted"
+          >
             {page.event.location.trim()}
           </InPlaceLine>
         ) : null}
@@ -805,7 +804,11 @@ function LiveSide({
         <div className="fr:flex fr:flex-wrap fr:items-center fr:justify-end fr:gap-2">
           {start}
           {action ? (
-            <Button variant="main" onClick={onAttend}>
+            <Button
+              track="event-page: action"
+              variant="main"
+              onClick={onAttend}
+            >
               {action}
             </Button>
           ) : null}

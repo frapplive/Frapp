@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from "react";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
-import * as Clipboard from "expo-clipboard";
 import { useRouter } from "expo-router";
 import {
   DIRECTORY_WORDS as WORDS,
@@ -70,6 +69,7 @@ import { Symbol, type SymbolName } from "../ui/symbol";
 import { toast, toastLine } from "../ui/toast";
 import { MemberRoleLine } from "./member-role-line";
 import { MemberRolesSheet } from "./member-roles-sheet";
+import { writeClipboard } from "../ui/copy";
 
 /**
  * A member's card on the phone (Paul, 2026-12-17: one card, no full
@@ -168,6 +168,7 @@ export function MemberCard({
   return (
     <>
       <Sheet
+        track="member-card: name"
         open
         onClose={onClose}
         label={name || WORDS.title}
@@ -278,7 +279,7 @@ export const MEMBER_MENU_ICONS = {
 
 /** The phone's toasts: the title, then why (`toastLine`). */
 export const MEMBER_SAY: MemberPageSay = {
-  toast: (line) => toast({ line }),
+  toast: (line) => toast({ line, track: "member-card: line" }),
   failedLine: (title, error) => toastLine(title, errorCopy(error)),
 };
 
@@ -293,10 +294,11 @@ function useContactCopy(
   if (!contact) return null;
   return {
     label: contact.label,
+    track: "Copy contact",
     onSelect: () => {
-      Clipboard.setStringAsync(contact.value).then(
+      writeClipboard(contact.value, "Copy contact").then(
         () => toast({ line: MEMBER_CONTACT_COPY.copied }),
-        () => toast({ line: contact.failed }),
+        () => toast({ line: contact.failed, track: "member-card: failed" }),
       );
     },
   };
@@ -653,11 +655,12 @@ function FactRow({ fact }: { fact: MemberFact }) {
             ]),
         {
           label: copy.label,
+          track: "member-card: copy label",
           icon: "copy",
           onSelect: () => {
-            Clipboard.setStringAsync(value).then(
+            writeClipboard(value, "Copy contact").then(
               () => toast({ line: MEMBER_CONTACT_COPY.copied }),
-              () => toast({ line: copy.failed }),
+              () => toast({ line: copy.failed, track: "member-card: failed" }),
             );
           },
         },
@@ -792,6 +795,7 @@ function RemoveDialog({
   });
   return (
     <Dialog
+      track="member-card: remove title"
       open={open}
       onClose={onClose}
       title={WORDS.removeTitle(name, chapterName)}

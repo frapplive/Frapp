@@ -44,6 +44,7 @@ export function MoveResourceDialog({
   const open = files.length > 0;
   return (
     <Dialog
+      track="resource-move: move resource title"
       open={open}
       onOpenChange={(next) => (next ? undefined : onClose())}
       title={moveResourceTitle(files)}
@@ -74,14 +75,15 @@ function MoveList({
   onClose: () => void;
   onMoved?: () => void;
 }) {
-  const { query, setQuery, error, nowhere, shown, meta, pick } = useMoveResource({
-    files,
-    data,
-    onClose,
-    onMoved,
-    move: useMoveDocuments(),
-    toasts: RESOURCE_TOASTS,
-  });
+  const { query, setQuery, error, nowhere, shown, meta, pick } =
+    useMoveResource({
+      files,
+      data,
+      onClose,
+      onMoved,
+      move: useMoveDocuments(),
+      toasts: RESOURCE_TOASTS,
+    });
 
   if (nowhere) {
     return <EmptyLine>{RESOURCES_WORDS.nowhereToMove}</EmptyLine>;

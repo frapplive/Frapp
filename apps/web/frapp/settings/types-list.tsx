@@ -113,7 +113,7 @@ export function TypesRow({
 }
 
 function tell(line: string) {
-  toast({ line });
+  toast({ line, track: "types-list: line" });
 }
 
 /** The list, opened as a view inside the window. */
@@ -292,7 +292,11 @@ function TypeForm<T extends ListedType>({
       {form.fields}
       <div className="fr:flex fr:items-center fr:gap-2">
         {type ? (
-          <Button variant="quiet" onClick={() => setConfirming(true)}>
+          <Button
+            track="types-list: delete"
+            variant="quiet"
+            onClick={() => setConfirming(true)}
+          >
             {words.delete}
           </Button>
         ) : null}
@@ -301,6 +305,7 @@ function TypeForm<T extends ListedType>({
           {CONTROL_WORDS.cancel}
         </Button>
         <Button
+          track="types-list: save"
           type="submit"
           variant="main"
           unmet={unmet ?? undefined}

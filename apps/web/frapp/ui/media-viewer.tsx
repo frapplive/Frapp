@@ -222,8 +222,14 @@ export function MediaViewer({
     const box = stage.current;
     const img = photo.current;
     if (current.scale <= 1 || !box || !img) return current;
-    const overX = Math.max(0, img.offsetWidth * current.scale - box.clientWidth);
-    const overY = Math.max(0, img.offsetHeight * current.scale - box.clientHeight);
+    const overX = Math.max(
+      0,
+      img.offsetWidth * current.scale - box.clientWidth,
+    );
+    const overY = Math.max(
+      0,
+      img.offsetHeight * current.scale - box.clientHeight,
+    );
     const clamp = (value: number, over: number) =>
       Math.min(over / 2, Math.max(-over / 2, value));
     const x = clamp(current.x + dx, overX);
@@ -381,6 +387,7 @@ export function MediaViewer({
 
   const moreEntries: MenuEntry[] = (more ?? []).map((action) => ({
     label: action.label,
+    track: "media-viewer: action label",
     icon: action.icon,
     onSelect: () => {
       onClose();
