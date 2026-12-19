@@ -39,7 +39,10 @@ export const FIRST_CHUNK_MESSAGE_LIMIT = 30;
  * Ten since 2026-12-19 (FRAPP-MOBILE-2C): a phone back from the background can
  * have no working network for a minute or more, and a channel with no kept
  * tail opens as a skeleton for all of it. Ten covers the channels a member
- * moves between in a day; at 30 rows each it stays a few hundred kilobytes.
+ * moves between in a day. The phone keeps them in one storage value and
+ * drops the oldest past `KEPT_TAILS_MAX_CHARS`
+ * (`apps/mobile/lib/launch/first-paint-cache.ts`), since ten channels of long
+ * messages can weigh megabytes.
  */
 export const FIRST_CHUNK_CHANNEL_LIMIT = 10;
 

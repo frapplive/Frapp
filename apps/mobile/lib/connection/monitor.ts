@@ -7,8 +7,9 @@
  * starts it; `use-connection.ts` is how components read it.
  *
  * Mirrors `apps/web/lib/providers/network-provider.tsx` — same 30s poll, same
- * 5s probe timeout, same three-consecutive-failure threshold — with two
- * deliberate differences:
+ * 5s probe timeout, same three-consecutive-failure threshold — with three
+ * deliberate differences (the third, a 5s recheck while failing, is
+ * `FAILING_RECHECK_MS` below):
  *
  * 1. **The link signal is `expo-network`, not `navigator.onLine`.** React Native
  *    defines `navigator` but never sets `onLine`, so the browser probe reports

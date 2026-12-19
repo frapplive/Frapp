@@ -55,7 +55,9 @@ type ConnectionState = 'ONLINE' | 'DEGRADED' | 'OFFLINE';
 > online*. The mobile equivalent of the clause is an `expo-network` read, and the
 > banner takes only the **link** half of it (`isConnected === false`). Everything
 > else in this section reads the same on both surfaces: one link signal, one
-> `/health` poll (30s, 5s timeout), three consecutive failures.
+> `/health` poll (30s, 5s timeout), three consecutive failures. The one
+> difference is how soon a failure is asked again: mobile rechecks every 5s
+> while failing, web waits for the next poll (below, FRAPP-MOBILE-2C).
 >
 > **`isInternetReachable === false` is suspicion, not proof.** The mobile
 > outbox reads this same monitor (#1072), so folding it into OFFLINE would
@@ -103,11 +105,13 @@ type ConnectionState = 'ONLINE' | 'DEGRADED' | 'OFFLINE';
 > to see it end. While failing and in the foreground it re-probes every 5s
 > (`FAILING_RECHECK_MS`), so the three strikes land within about half a
 > minute and the network's return is seen within one recheck. On that return
-> (DEGRADED or OFFLINE back to ONLINE) every read a mounted screen is still
-> waiting on, or that failed with no answer, is sent again at once
-> (`resendStuckReads` in `apps/mobile/lib/connection/query-connectivity.ts`),
-> rather than each waiting out its 15s limit on a connection that will never
-> answer. A healthy app still polls every 30s.
+> (DEGRADED or OFFLINE back to ONLINE) a screen with nothing to show gets its
+> read sent again at once if that read has been out 5s or more
+> (`STUCK_READ_MS`), or failed with no answer (`resendStuckReads` in
+> `apps/mobile/lib/connection/query-connectivity.ts`), rather than waiting out
+> its 15s limit on a connection that will never answer. A read sent a moment
+> ago is left to answer, and a screen showing rows keeps them while its read
+> runs out. A healthy app still polls every 30s.
 
 **Two inputs, not one.** A device link is not reachability, which is why `DEGRADED`
 exists at all: an API that is up, routable and failing leaves the member connected

@@ -26,6 +26,17 @@ import { getSupabaseClient } from "@/lib/supabase";
 export const CHANNEL_MESSAGES_GC_TIME = 4 * 60 * 60_000;
 
 /**
+ * A kept channel older than this is read again behind its rows when its
+ * thread opens (`use-chat-channel.ts`). Nothing keeps a channel current while
+ * no thread shows it, and the join's backfill adds only newer rows, so votes,
+ * reactions, reply counts and pins on kept rows go stale. Thirty minutes is
+ * the age past which such a channel used to be dropped and read cold
+ * (`CHANNEL_MESSAGES_GC_TIME` until 2026-12-19); now the kept rows show while
+ * the read runs.
+ */
+export const CHANNEL_REREAD_AFTER_MS = 30 * 60_000;
+
+/**
  * At most this many unread channels are read ahead when chat home shows
  * (`usePrefetchUnreadChannels`): enough for the ones a member is likely to
  * open next, without a chapter of 100 channels reading them all on launch.

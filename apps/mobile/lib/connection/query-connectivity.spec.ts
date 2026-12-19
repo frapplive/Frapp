@@ -516,6 +516,35 @@ describe("bindQueryConnectivity when the network comes back (FRAPP-MOBILE-2C)", 
     expect(refused).toHaveBeenCalledTimes(1);
   });
 
+  it("leaves a read sent a moment before the network answered to answer", async () => {
+    const network = await failingNetwork();
+    // The recheck is due 5s after the failure; this read goes out 4.5s in,
+    // on a network that may already work, and is not restarted.
+    await vi.advanceTimersByTimeAsync(4_500);
+    const queryFn = vi.fn(() => new Promise<unknown>(() => undefined));
+    watch({ queryKey: ["fresh"], queryFn });
+    await vi.advanceTimersByTimeAsync(0);
+    network.recover();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(network.monitor.get()).toBe("ONLINE");
+    expect(queryFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a screen that already shows rows on them while its read runs", async () => {
+    const network = await failingNetwork();
+    queryClient.setQueryData(["warm"], ["kept"]);
+    const queryFn = vi.fn(() => new Promise<unknown>(() => undefined));
+    const observer = watch({ queryKey: ["warm"], queryFn });
+    void observer.refetch();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(queryFn).toHaveBeenCalledTimes(1);
+    network.recover();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(network.monitor.get()).toBe("ONLINE");
+    expect(queryFn).toHaveBeenCalledTimes(1);
+    expect(observer.getCurrentResult().data).toEqual(["kept"]);
+  });
+
   it("leaves reads alone while the network stays healthy", async () => {
     const { appState } = fakeAppState("active");
     const monitor = createConnectionMonitor({
