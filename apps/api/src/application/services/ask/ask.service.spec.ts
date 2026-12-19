@@ -818,6 +818,70 @@ describe('AskService', () => {
   });
 
   describe('no answer without a source', () => {
+    describe('with photos (#8327)', () => {
+      const images = [{ mediaType: 'image/png' as const, data: 'aGk=' }];
+
+      it('asks the model when nothing was found, and lets an answer about the photo stand', async () => {
+        const { service, gateway } = build({
+          passages: [],
+          answer: ok({
+            text: 'The flyer says Formal is Friday.',
+            citations: [],
+          }),
+        });
+        const { answer } = await run(service, { images });
+        expect(gateway.streamCited).toHaveBeenCalled();
+        const [, request] = gateway.streamCited.mock.calls[0] as unknown as [
+          string,
+          { system: string },
+        ];
+        expect(request.system).toContain('attached photos');
+        expect(answer).toEqual(
+          expect.objectContaining({
+            status: 'answered',
+            text: 'The flyer says Formal is Friday.',
+            own_words: true,
+            sources: [],
+          }),
+        );
+      });
+
+      it('still answers from the photo when the search is down', async () => {
+        const { service, gateway } = build({
+          retrieved: { status: 'unavailable', reason: 'provider_error' },
+          answer: ok({
+            text: 'It is a receipt for 40 dollars.',
+            citations: [],
+          }),
+        });
+        const { answer } = await run(service, { images });
+        expect(gateway.streamCited).toHaveBeenCalled();
+        expect(answer.status).toBe('answered');
+      });
+
+      it('keeps "not found" when the model tried to cite the chapter and every quote was dropped', async () => {
+        const { service } = build({
+          passages: [passage()],
+          answer: ok({
+            text: 'Quorum is half.',
+            citations: [],
+            droppedCitations: 1,
+          }),
+        });
+        expect((await run(service, { images })).answer.status).toBe(
+          'not_found',
+        );
+      });
+
+      it('never lets an uncited answer stand without photos', async () => {
+        const { service } = build({
+          passages: [passage()],
+          answer: ok({ text: 'Quorum is half.', citations: [] }),
+        });
+        expect((await run(service)).answer.status).toBe('not_found');
+      });
+    });
+
     it('answers "couldn’t find that" without calling a model when nothing was found', async () => {
       const { service, gateway } = build({ passages: [] });
       const { events, answer } = await run(service);

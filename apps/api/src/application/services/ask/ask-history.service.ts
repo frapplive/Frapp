@@ -40,6 +40,7 @@ import {
   AskHistoryAccessService,
   type AskHistoryVerdict,
 } from './ask-history-access.service';
+import { AskPhotosService } from './ask-photos.service';
 import { readsOfOldAnswer, type AskHistoryRead } from './ask-history-reads';
 import { ServerError } from '#domain/errors/domain-error';
 
@@ -62,6 +63,11 @@ export interface AskHistoryTurnRecord {
   reads?: AskHistoryRead[];
   /** The records attached to the question, as its chips named them. */
   attached?: AskAttachedShown[];
+  /**
+   * The photos attached to the question, by upload path (#8327). The
+   * member's own, so they stay when the answer is taken out.
+   */
+  photos?: string[];
 }
 
 /** How a finished turn ended: an answer, or a card in its place. */
@@ -152,6 +158,7 @@ function takenOut(record: AskHistoryTurnRecord): AskHistoryTurnRecord {
     removed: true,
     reads: [],
     // A record's name is content too, and goes with the answer.
+    ...(record.photos?.length ? { photos: record.photos } : {}),
   };
 }
 
@@ -190,6 +197,7 @@ export class AskHistoryService implements OnModuleInit {
     @Inject(MEMBER_REPOSITORY) private readonly members: IMemberRepository,
     private readonly consent: AiConsentService,
     private readonly access: AskHistoryAccessService,
+    private readonly photos: AskPhotosService,
   ) {}
 
   onModuleInit(): void {
@@ -197,7 +205,9 @@ export class AskHistoryService implements OnModuleInit {
     // out of everyone else's. Safe to run twice, as the consent service
     // requires.
     this.consent.onConsentWithdrawn(async (userId) => {
-      await this.store.deleteConversationsByUser(userId);
+      await this.photos.removing({ userId }, () =>
+        this.store.deleteConversationsByUser(userId),
+      );
       await this.takeOutAuthor(userId);
     });
   }
@@ -219,6 +229,8 @@ export class AskHistoryService implements OnModuleInit {
     reads: readonly AskHistoryRead[];
     /** The records attached to the question (`AskSourcesRead.attached`). */
     attached?: readonly AskAttachedShown[];
+    /** The question's photos, by upload path, kept with the chat (#8327). */
+    photos?: readonly string[];
     /**
      * The question was sent with earlier answers' words (`history`), so its
      * answer may restate them. It is then kept as having read what those
@@ -281,6 +293,7 @@ export class AskHistoryService implements OnModuleInit {
         removed: false,
         reads: [...input.reads, ...inherited],
         ...(input.attached?.length ? { attached: [...input.attached] } : {}),
+        ...(input.photos?.length ? { photos: [...input.photos] } : {}),
       };
       const saved = await this.store.appendTurn({
         conversation,
@@ -294,6 +307,9 @@ export class AskHistoryService implements OnModuleInit {
         now,
       });
       if (!saved) return null;
+      if (input.photos?.length) {
+        await this.photos.keep(owner, conversation.id, input.photos);
+      }
       // A No on the AI sheet while the answer was being written has already
       // deleted this member's chats; this turn landed after. Read their
       // answer again and take it back out.
@@ -478,12 +494,17 @@ export class AskHistoryService implements OnModuleInit {
         await this.saveTakenOut(row, out);
       }),
     ]);
+    const records = opened.map(({ row, record }) => ({
+      row,
+      record: shown.get(row.id) ?? record,
+    }));
+    const links = await this.photos.links(
+      records.flatMap(({ record }) => record.photos ?? []),
+    );
     return {
       ...summary,
       last_opened_at: now.toISOString(),
-      turns: opened.map(({ row, record }) =>
-        this.turn(row, shown.get(row.id) ?? record),
-      ),
+      turns: records.map(({ row, record }) => this.turn(row, record, links)),
     };
   }
 
@@ -564,12 +585,18 @@ export class AskHistoryService implements OnModuleInit {
 
   /** Deletes one of the member's chats. */
   async remove(id: string, owner: AskConversationOwner): Promise<void> {
-    if (!(await this.store.deleteConversation(id, owner))) throw notFound();
+    const removed = await this.photos.removing(
+      { conversationId: id, owner },
+      () => this.store.deleteConversation(id, owner),
+    );
+    if (!removed) throw notFound();
   }
 
   /** Deletes all of the member's chats in this chapter. Returns how many. */
   removeAll(owner: AskConversationOwner): Promise<number> {
-    return this.store.deleteConversations(owner);
+    return this.photos.removing({ owner }, () =>
+      this.store.deleteConversations(owner),
+    );
   }
 
   /**
@@ -581,7 +608,18 @@ export class AskHistoryService implements OnModuleInit {
     const deleted = await this.store.deleteConversationsOpenedBefore(
       askHistoryCutoff(now),
     );
-    return { deleted, takenOut: await this.reconcileAuthors() };
+    const takenOut = await this.reconcileAuthors();
+    // The photos those chats kept, and any never saved, a day on (#8327).
+    // Its own failure is reported, and costs the rest of the sweep nothing.
+    await this.photos.sweep(now).catch((error: unknown) => {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'ask-photos-sweep',
+        message: 'Ask photos: the sweep stopped early',
+        error,
+      });
+    });
+    return { deleted, takenOut };
   }
 
   /**
@@ -761,7 +799,11 @@ export class AskHistoryService implements OnModuleInit {
   private turn(
     row: AskConversationTurnRow,
     record: AskHistoryTurnRecord,
+    links: Readonly<Record<string, string>>,
   ): AskConversationTurn {
+    const photos = (record.photos ?? []).flatMap((path) =>
+      links[path] ? [{ url: links[path] }] : [],
+    );
     return {
       position: row.position,
       question: record.question,
@@ -771,6 +813,7 @@ export class AskHistoryService implements OnModuleInit {
       ...(record.attached?.length && !record.removed
         ? { attached: record.attached }
         : {}),
+      ...(photos.length ? { photos } : {}),
       created_at: row.created_at,
     };
   }

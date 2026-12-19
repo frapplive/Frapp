@@ -1,11 +1,17 @@
+import { Image } from "expo-image";
 import { StyleSheet, View } from "react-native";
-import { useAskAttachChoices, type useAskAttachments } from "@repo/hooks";
+import {
+  useAskAttachChoices,
+  type AskPhotoAttached,
+  type useAskAttachments,
+} from "@repo/hooks";
 import {
   ASK_ATTACH_COPY,
   type AskAttachedKind,
   type AskAttachedShown,
 } from "@repo/validation";
-import { color, space } from "../theme";
+import { ComposerUploads } from "../chat/composer-uploads";
+import { color, composerAnatomy, radius, space } from "../theme";
 import { Chip } from "../ui/chip";
 import {
   FieldPlus,
@@ -72,29 +78,108 @@ export function AskAttachedChips({
 }
 
 /**
+ * The photos on the field (#8327), drawn as the chat composer's waiting
+ * photos are (`ComposerUploads`): grey with a ring while one goes up, the
+ * retry symbol on one that didn't, which a tap tries again, each with its X.
+ */
+export function AskFieldPhotos({
+  photos,
+}: {
+  photos: AskAttachments["photos"];
+}) {
+  if (photos.chips.length === 0) return null;
+  return (
+    <ComposerUploads
+      photos={photos.chips.map((chip) => ({
+        key: chip.key,
+        previewUri: chip.url,
+        width: null,
+        height: null,
+        status: chip.status,
+        progress: 0,
+        attachment: null,
+        reason: chip.status === "failed" ? ASK_ATTACH_COPY.photoFailed : null,
+      }))}
+      onRemove={photos.remove}
+      onRetry={photos.retry}
+    />
+  );
+}
+
+/** The photos a question went with, over it (#8327), as small squares. */
+export function AskQuestionPhotos({
+  photos,
+}: {
+  photos: readonly AskPhotoAttached[] | undefined;
+}) {
+  if (!photos?.length) return null;
+  return (
+    <View
+      accessibilityLabel={ASK_ATTACH_COPY.attached}
+      style={[styles.chips, styles.chipsEnd]}
+    >
+      {photos.map((photo) => (
+        <Image
+          key={photo.url}
+          source={{ uri: photo.url }}
+          style={styles.photo}
+          contentFit="cover"
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel={ASK_ATTACH_COPY.photoName}
+        />
+      ))}
+    </View>
+  );
+}
+
+/**
  * The field's plus (Paul, 2026-12-19: "let user ... attach chats or events
- * as they want"): Chat, Event and Task over it, as the chat composer's plus
- * opens its menu, each opening its searchable sheet (`AskAttachSheet`).
- * Once the field holds all one question carries, its rows say so.
+ * as they want", "let user send images"): Photo, Take a photo, then Chat,
+ * Event and Task over it, as the chat composer's plus opens its menu. The
+ * photo rows open the library and the camera; the others each open their
+ * searchable sheet (`AskAttachSheet`). Once the field holds all one question
+ * carries, its rows say so.
  */
 export function AskAttachPlus({
   kinds,
   full,
+  photosFull,
   onChoose,
+  onPhoto,
 }: {
   /** What it offers (`useAskAttachKinds`): no Event or Task with that part off. */
   kinds: readonly AskAttachedKind[];
   full: boolean;
+  /** The question holds its most photos. */
+  photosFull: boolean;
   onChoose: (kind: AskAttachedKind) => void;
+  onPhoto: (source: "library" | "camera") => void;
 }) {
   const menu = useMenuOverKeyboard();
-  const entries: MenuEntry[] = kinds.map((kind) => ({
-    label: ASK_ATTACH_COPY.kind[kind],
-    icon: ATTACH_SYMBOL[kind],
-    disabled: full,
-    ...(full ? { detail: ASK_ATTACH_COPY.full } : {}),
-    onSelect: () => onChoose(kind),
-  }));
+  const photoRow = (
+    label: string,
+    icon: SymbolName,
+    source: "library" | "camera",
+  ): MenuEntry => ({
+    label,
+    track: `ask-attach: ${source === "camera" ? "Take a photo" : "Photo"}`,
+    icon,
+    disabled: photosFull,
+    ...(photosFull ? { detail: ASK_ATTACH_COPY.photosFull } : {}),
+    onSelect: () => onPhoto(source),
+  });
+  const entries: MenuEntry[] = [
+    photoRow(ASK_ATTACH_COPY.photo, "photo", "library"),
+    photoRow(ASK_ATTACH_COPY.takePhoto, "camera", "camera"),
+    ...kinds.map((kind) => ({
+      label: ASK_ATTACH_COPY.kind[kind],
+      icon: ATTACH_SYMBOL[kind],
+      disabled: full,
+      ...(full ? { detail: ASK_ATTACH_COPY.full } : {}),
+      onSelect: () => onChoose(kind),
+    })),
+  ];
   return (
     <>
       <FieldPlus
@@ -184,4 +269,12 @@ function AttachList({
 const styles = StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space[1.5] },
   chipsEnd: { justifyContent: "flex-end", alignSelf: "flex-end" },
+  photo: {
+    width: composerAnatomy.uploadTile,
+    height: composerAnatomy.uploadTile,
+    borderRadius: radius.tile,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.lineStrong,
+    backgroundColor: color.fillActive,
+  },
 });

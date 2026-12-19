@@ -111,6 +111,15 @@ function build(
         'When is the chapter meeting Friday?',
     ),
   };
+  const photos = {
+    load: jest.fn(async (_owner: unknown, paths: readonly string[]) =>
+      paths.map(() => ({ mediaType: 'image/jpeg' as const, data: 'aGk=' })),
+    ),
+    uploadUrl: jest.fn(async () => ({
+      upload_url: 'https://storage.test/upload',
+      storage_path: 'p',
+    })),
+  };
   const controller = new AskController(
     askService as never,
     conversation as never,
@@ -118,6 +127,7 @@ function build(
     suggestions as never,
     analytics as never,
     dictation as never,
+    photos as never,
   );
   const response = new FakeResponse();
   const ask = (
@@ -144,6 +154,7 @@ function build(
     suggestions,
     analytics,
     dictation,
+    photos,
     response,
     ask,
   };
@@ -271,6 +282,64 @@ describe('AskController', () => {
     expect(kept).toEqual([false, true]);
   });
 
+  it('loads the attached photos before answering and hands them to the answer (#8327)', async () => {
+    const { ask, conversation, photos } = build(async function* () {
+      yield done;
+    });
+    await ask(undefined, { photos: ['c/u/one.jpg', 'c/u/two.png'] });
+    expect(photos.load).toHaveBeenCalledWith(
+      { chapterId: 'chapter-a', userId: 'user-1' },
+      ['c/u/one.jpg', 'c/u/two.png'],
+    );
+    const [input] = conversation.converse.mock.calls[0] as unknown as [
+      { images?: unknown[]; photoPaths?: string[] },
+    ];
+    expect(input.images).toHaveLength(2);
+    expect(input.photoPaths).toEqual(['c/u/one.jpg', 'c/u/two.png']);
+  });
+
+  it('sends no photos for a question from a channel, and none when there are none (#8327)', async () => {
+    const { ask, conversation, photos } = build(async function* () {
+      yield done;
+    });
+    await ask(undefined, { door: 'chat_private', photos: ['c/u/one.jpg'] });
+    await ask(undefined, {});
+    expect(photos.load).not.toHaveBeenCalled();
+    for (const call of conversation.converse.mock.calls) {
+      const [input] = call as unknown as [{ images?: unknown }];
+      expect(input.images).toBeUndefined();
+    }
+  });
+
+  it('refuses a question whose photo cannot be read, before the answer starts (#8327)', async () => {
+    const { ask, conversation, photos, response } = build(async function* () {
+      yield done;
+    });
+    photos.load.mockRejectedValueOnce(new Error('photo failed'));
+    await expect(ask(undefined, { photos: ['c/u/one.jpg'] })).rejects.toThrow(
+      'photo failed',
+    );
+    expect(conversation.converse).not.toHaveBeenCalled();
+    expect(response.flushed).toBe(false);
+  });
+
+  it('gives an upload link only to a member who may ask (#8327)', async () => {
+    const { controller, askService, photos } = build(async function* () {
+      yield done;
+    });
+    const link = await controller.photoUploadUrl('chapter-a', 'user-1', {
+      content_type: 'image/jpeg',
+      size_bytes: 1000,
+    });
+    expect(askService.assertMayAsk).toHaveBeenCalledWith('chapter-a', 'user-1');
+    expect(photos.uploadUrl).toHaveBeenCalledWith(
+      { chapterId: 'chapter-a', userId: 'user-1' },
+      'image/jpeg',
+      1000,
+    );
+    expect(link.storage_path).toBe('p');
+  });
+
   it('saves to History only when asked, and never a question from a channel (#7363)', async () => {
     const { ask, conversation } = build(async function* () {
       yield done;
@@ -318,6 +387,8 @@ describe('AskController', () => {
     expect(options.properties).toEqual({
       door: 'chat_private',
       is_follow_up: true,
+      attached_count: 0,
+      photo_count: 0,
     });
     expect(() =>
       assertContentFreeProperties({ name, properties: options.properties }),
@@ -334,7 +405,12 @@ describe('AskController', () => {
       string,
       { properties: Record<string, unknown> },
     ];
-    expect(options.properties).toEqual({ door: 'ask', is_follow_up: false });
+    expect(options.properties).toEqual({
+      door: 'ask',
+      is_follow_up: false,
+      attached_count: 0,
+      photo_count: 0,
+    });
   });
 
   it('answers all the same when the count cannot be sent', async () => {

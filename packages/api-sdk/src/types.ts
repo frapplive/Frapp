@@ -8310,6 +8310,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ai/ask/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a link to upload a photo for a question
+         * @description A photo attached to an Ask question (#8327) is uploaded first: PUT it to `upload_url` with its Content-Type, then send `storage_path` in the question’s `photos`. Stored privately, for this member only. A photo a saved chat keeps is deleted with the chat; one no saved chat keeps is deleted a day after its upload.
+         */
+        post: operations["AskController_photoUploadUrl_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ai/ask/dictation": {
         parameters: {
             query?: never;
@@ -18904,6 +18924,25 @@ export interface components {
              * @enum {string}
              */
             effort?: "default" | "more";
+            /** @description Photos attached to the question, each by the `storage_path` `POST /v1/ai/ask/photos` returned once its upload finished. Only the caller’s own photos are read; one that is not theirs, never arrived or is not an image refuses the question with 400 before the stream opens. The model sees them with this question only. A saved turn keeps them with its chat (`photos` on a History turn) until the chat is deleted. */
+            photos?: string[];
+        };
+        AskPhotoUploadRequestDto: {
+            /**
+             * @description The photo’s type. A HEIC is turned into a JPEG first.
+             * @enum {string}
+             */
+            content_type: "image/jpeg" | "image/png" | "image/webp" | "image/gif";
+            /** @description The photo’s size in bytes, at most 5 MB. */
+            size_bytes: number;
+            /** @description The file’s name on the device. Not stored. */
+            filename?: string;
+        };
+        AskPhotoUploadResponseDto: {
+            /** @description PUT the photo here, with its Content-Type. */
+            upload_url: string;
+            /** @description Send this in `photos` with the question. */
+            storage_path: string;
         };
         AskDictationRequestDto: {
             /**
@@ -18959,6 +18998,10 @@ export interface components {
             /** @description Its name when it was asked about. */
             name: string;
         };
+        AskConversationPhotoDto: {
+            /** @description A link to the photo that works for an hour. */
+            url: string;
+        };
         AskConversationTurnDto: {
             position: number;
             /** @description What the member asked, as they asked it. */
@@ -18973,6 +19016,8 @@ export interface components {
             removed: boolean;
             /** @description The records attached to the question, named as they were when it was asked. Absent on turns from before attaching and on a turn whose answer was taken out. */
             attached?: components["schemas"]["AskAttachedShownDto"][];
+            /** @description Photos attached to the question (#8327), shown over it. Each link works for an hour. Absent on turns with none; a photo whose link could not be made is left out. */
+            photos?: components["schemas"]["AskConversationPhotoDto"][];
             /** Format: date-time */
             created_at: string;
         };
@@ -38246,6 +38291,52 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AskSuggestionsDto"];
                 };
+            };
+            /** @description AI is off on this server (`ai.not_available`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AskController_photoUploadUrl_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskPhotoUploadRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskPhotoUploadResponseDto"];
+                };
+            };
+            /** @description The caller has not said yes on the AI sheet (`ai.consent.required`), or the president has Ask turned off (`ai.chapter_off`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description AI is off on this server (`ai.not_available`). */
             404: {

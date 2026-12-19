@@ -233,13 +233,14 @@ export function AskConversationPane({
     actions: mayAct,
     cardEdits: true,
     attached: attach.chips,
+    photos: attach.photos.ready(),
     gate: ensureConsent,
     // Ask's own page keeps its conversation in History (#7369).
     save: true,
   });
 
   function send() {
-    if (!draft.trim() || working) return;
+    if (!draft.trim() || working || attach.photos.unmet) return;
     const text = draft;
     const sending = options();
     setDraft("");
@@ -248,7 +249,8 @@ export function AskConversationPane({
   }
 
   function pick(suggestion: AskSuggestion) {
-    if (working) return;
+    // A photo still going up would be dropped by the send.
+    if (working || attach.photos.unmet) return;
     // A question can name a record someone else wrote, so it is sent as a
     // suggestion; the one request holds none and goes like typed words.
     const sending = { ...options(), suggested: !suggestion.request };

@@ -169,6 +169,7 @@ export class AskConversationService {
           chatAuthorIds: read.authorIds,
           reads: read.reads,
           ...(read.attached ? { attached: read.attached } : {}),
+          ...(input.photoPaths?.length ? { photos: input.photoPaths } : {}),
           // Earlier answers' words went with the question (#7369).
           leansOn: (input.history ?? []).some(
             (turn) => turn.answer.trim() !== '',

@@ -1024,6 +1024,45 @@ describe("the Ask hooks", () => {
     });
   });
 
+  describe("with photos (#8327)", () => {
+    it("sends each photo by its path, draws it from the device, and keeps it for Try again", async () => {
+      const POST = vi
+        .fn()
+        .mockImplementation(() =>
+          Promise.resolve(streamed([{ v, type: "done", answer: ANSWER }])),
+        );
+      const { result } = renderHook(() => useAsk(), {
+        wrapper: wrapper({ POST }),
+      });
+      const photos = [{ url: "blob:one", storagePath: "c/u/one.jpg" }];
+      await act(() => result.current.ask("What is this flyer?", { photos }));
+      await act(() => result.current.retry(result.current.exchanges[0]!.id));
+      for (const [, init] of POST.mock.calls) {
+        expect(init.body.photos).toEqual(["c/u/one.jpg"]);
+      }
+      expect(result.current.exchanges[0]!.photos).toEqual(photos);
+    });
+
+    it("sends none from a channel", async () => {
+      const POST = vi
+        .fn()
+        .mockImplementation(() =>
+          Promise.resolve(streamed([{ v, type: "done", answer: ANSWER }])),
+        );
+      const { result } = renderHook(() => useAsk(), {
+        wrapper: wrapper({ POST }),
+      });
+      await act(() =>
+        result.current.ask("And this?", {
+          channelId: "c1",
+          photos: [{ url: "blob:one", storagePath: "c/u/one.jpg" }],
+        }),
+      );
+      expect(POST.mock.calls[0]![1].body).not.toHaveProperty("photos");
+      expect(result.current.exchanges[0]!.photos).toBeUndefined();
+    });
+  });
+
   describe("asked from a channel (#4713)", () => {
     const answering = () =>
       vi

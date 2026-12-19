@@ -1,4 +1,5 @@
-import { pagePreviewFromHtml, sniffImageType } from './page-preview';
+import { sniffImageType } from '#domain/utils/image-type';
+import { pagePreviewFromHtml } from './page-preview';
 
 const PAGE = new URL('https://news.example.com/story');
 

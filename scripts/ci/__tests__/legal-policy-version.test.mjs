@@ -99,6 +99,10 @@
 //   and what happened next (2026-12-19, #8313; wording Paul approved that
 //   day) moved only the Privacy pin, pending his material-or-not ruling in
 //   its PR.
+//   Naming a photo attached to an Ask Frapp question (what Frapp sends, the
+//   chats paragraph, and the camera and photo library uses; 2026-12-19,
+//   #8327, wording the owner approved on his decision card) moved only the
+//   Privacy pin on the #4914 and #6464 precedents, pending his ruling in its PR.
 //
 // SCOPE. Reads source files, never the module, so the API specs' mocks of
 // `#domain/constants/legal` (`'test-version'`, `'current-version'`) can't
@@ -142,7 +146,7 @@ export const PINNED_PAGES = {
   privacy: {
     path: "apps/landing/app/privacy/page.tsx",
     lastUpdated: "November 2026",
-    fingerprint: "825a65b8b8f42b74",
+    fingerprint: "036f508c2b8f9ede",
   },
   ferpa: {
     path: "apps/landing/app/ferpa/page.tsx",

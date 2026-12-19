@@ -237,7 +237,13 @@ export class GoogleLanguageModel implements ILanguageModel {
   private params(request: OneShotRequest): GenerateContentParameters {
     const contents: Content[] = request.messages.map((message) => ({
       role: message.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: message.content }],
+      // Photos the member attached go ahead of the words (#8327).
+      parts: [
+        ...(message.images ?? []).map((image) => ({
+          inlineData: { mimeType: image.mediaType, data: image.data },
+        })),
+        { text: message.content },
+      ],
     }));
 
     const config: GenerateContentConfig = {

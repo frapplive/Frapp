@@ -18,6 +18,7 @@ import type {
   AskDiagnosticsExchange,
   AskDiagnosticsWindow,
   AskFeedbackRow,
+  AskPhotoRow,
   AskTraceRow,
   AskTraceStepRow,
   AttendanceMark,
@@ -254,6 +255,7 @@ export interface Database {
       ai_ask_conversation_turns: TableDefinition<AskConversationTurnRow>;
       ai_ask_conversations: TableDefinition<AskConversationRow>;
       ai_ask_feedback: TableDefinition<AskFeedbackRow>;
+      ai_ask_photos: TableDefinition<AskPhotoRow>;
       ai_ask_trace_steps: TableDefinition<AskTraceStepRow>;
       ai_ask_traces: TableDefinition<AskTraceRow>;
       ai_diagnostics_exchanges: TableDefinition<AskDiagnosticsExchange>;

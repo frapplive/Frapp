@@ -28,6 +28,7 @@ import {
   type AskSuggestion,
   type AskWorkStep,
 } from "@repo/validation";
+import type { AskPhotoAttached } from "./ask-attach";
 import { errorCopy } from "./error-copy";
 import type { ActResponse } from "./use-act";
 import type { AiSuggestion } from "./use-ai-suggestions";
@@ -276,6 +277,12 @@ export interface AskExchange {
    * (#7997; Paul, 2026-12-19: the + attaches chats, events and tasks).
    */
   attached?: readonly AskAttachedShown[];
+  /**
+   * Photos attached to the question (#8327), drawn over it: from the device
+   * in this sitting, or by a link that works for an hour once read back
+   * from History.
+   */
+  photos?: readonly AskPhotoAttached[];
   /** `more` when this is the answer to Think harder (#4904). */
   effort?: AskEffort;
   /**
@@ -488,6 +495,12 @@ export interface AskOptions {
    */
   attached?: readonly AskAttachedShown[];
   /**
+   * Photos attached to the question (#8327), each sent by the path its
+   * upload resolved. Not with `channelId`: a question from a channel carries
+   * none. A turn asked again keeps what it was first asked with.
+   */
+  photos?: readonly AskPhotoAttached[];
+  /**
    * `more` for Think harder (#4904): passed to `retry`, it asks the turn's
    * question again in its place with more effort, and counts the tap against
    * the answer it replaces. A turn asked again later keeps it.
@@ -519,6 +532,7 @@ export function exchangesOfKept(chat: AskConversationRead): AskExchange[] {
     kept: true,
     ...(turn.removed ? { removed: true } : {}),
     ...(turn.attached?.length ? { attached: turn.attached } : {}),
+    ...(turn.photos?.length ? { photos: turn.photos } : {}),
     ...(turn.card
       ? { keptCard: { suggestionId: turn.card.suggestion_id } }
       : {}),
@@ -794,6 +808,18 @@ function useAskConversation(): AskConversation {
           : options?.attached?.length
             ? options.attached
             : undefined;
+      // A turn asked again keeps its photos; one read back from History has
+      // no path to send them by, and is never asked again.
+      const photos = origin
+        ? undefined
+        : again
+          ? again.photos
+          : options?.photos?.length
+            ? options.photos
+            : undefined;
+      const photoPaths = photos?.flatMap((photo) =>
+        photo.storagePath ? [photo.storagePath] : [],
+      );
       // Kept only from Ask's own page: a turn from a channel never is. A
       // turn asked again (Try again, Think harder) is answered in its place,
       // but the server only adds turns at the end, so it is kept only when
@@ -837,6 +863,7 @@ function useAskConversation(): AskConversation {
           failure: null,
           ...(origin ? { origin } : {}),
           ...(attached ? { attached } : {}),
+          ...(photos ? { photos } : {}),
           ...(effort === "more" ? { effort } : {}),
         },
         ...later,
@@ -913,6 +940,8 @@ function useAskConversation(): AskConversation {
               : attached
                 ? { attached: attached.map(({ kind, id }) => ({ kind, id })) }
                 : {}),
+            // Photos (#8327): only ever sent by a build whose API takes them.
+            ...(photoPaths?.length ? { photos: photoPaths } : {}),
             // Only ever sent from an answer the tool loop wrote, so the
             // server that gets it knows the field.
             ...(effort === "more" ? { effort } : {}),

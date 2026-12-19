@@ -26915,6 +26915,60 @@
         ]
       }
     },
+    "/v1/ai/ask/photos": {
+      "post": {
+        "description": "A photo attached to an Ask question (#8327) is uploaded first: PUT it to `upload_url` with its Content-Type, then send `storage_path` in the question’s `photos`. Stored privately, for this member only. A photo a saved chat keeps is deleted with the chat; one no saved chat keeps is deleted a day after its upload.",
+        "operationId": "AskController_photoUploadUrl_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskPhotoUploadRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskPhotoUploadResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller has not said yes on the AI sheet (`ai.consent.required`), or the president has Ask turned off (`ai.chapter_off`)."
+          },
+          "404": {
+            "description": "AI is off on this server (`ai.not_available`)."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a link to upload a photo for a question",
+        "tags": [
+          "AI"
+        ]
+      }
+    },
     "/v1/ai/ask/dictation": {
       "post": {
         "description": "The words the phone’s own speech recogniser heard, tidied for the member to read, edit and send themselves (#5276, `spec/behavior/ai.md` § Frapp Intelligence, Dictation): filler words and false starts out, only the last version of a self-correction kept, punctuation and capitalisation in, times and counts as digits. Never answered, and no fact, name or meaning changed. The words go to Frapp Intelligence’s model provider to be tidied; nothing is stored or logged, and nothing is posted or sent as a question. A provider refusal, a reply the model got wrong, a provider failure, a spend cap, or a cleanup that comes back empty or much longer than what was said all answer 200 with the words as sent, trimmed, so nothing the member said is lost.",
@@ -56441,10 +56495,63 @@
               "more"
             ],
             "description": "How hard to work on the question: `default`, or `more` when the member asked Frapp to think harder. Accepted from any client; not read yet."
+          },
+          "photos": {
+            "maxItems": 4,
+            "description": "Photos attached to the question, each by the `storage_path` `POST /v1/ai/ask/photos` returned once its upload finished. Only the caller’s own photos are read; one that is not theirs, never arrived or is not an image refuses the question with 400 before the stream opens. The model sees them with this question only. A saved turn keeps them with its chat (`photos` on a History turn) until the chat is deleted.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
           "question"
+        ]
+      },
+      "AskPhotoUploadRequestDto": {
+        "type": "object",
+        "properties": {
+          "content_type": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp",
+              "image/gif"
+            ],
+            "description": "The photo’s type. A HEIC is turned into a JPEG first."
+          },
+          "size_bytes": {
+            "type": "number",
+            "description": "The photo’s size in bytes, at most 5 MB."
+          },
+          "filename": {
+            "type": "string",
+            "description": "The file’s name on the device. Not stored.",
+            "maxLength": 255
+          }
+        },
+        "required": [
+          "content_type",
+          "size_bytes"
+        ]
+      },
+      "AskPhotoUploadResponseDto": {
+        "type": "object",
+        "properties": {
+          "upload_url": {
+            "type": "string",
+            "description": "PUT the photo here, with its Content-Type."
+          },
+          "storage_path": {
+            "type": "string",
+            "description": "Send this in `photos` with the question."
+          }
+        },
+        "required": [
+          "upload_url",
+          "storage_path"
         ]
       },
       "AskDictationRequestDto": {
@@ -56586,6 +56693,18 @@
           "name"
         ]
       },
+      "AskConversationPhotoDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "A link to the photo that works for an hour."
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
       "AskConversationTurnDto": {
         "type": "object",
         "properties": {
@@ -56622,6 +56741,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AskAttachedShownDto"
+            }
+          },
+          "photos": {
+            "description": "Photos attached to the question (#8327), shown over it. Each link works for an hour. Absent on turns with none; a photo whose link could not be made is left out.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AskConversationPhotoDto"
             }
           },
           "created_at": {

@@ -8,6 +8,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -23,6 +24,10 @@ import {
   ASK_EFFORTS,
   ASK_HISTORY_ANSWER_MAX_LENGTH,
   ASK_HISTORY_MAX_TURNS,
+  ASK_PHOTO_MAX_BYTES,
+  ASK_PHOTOS_MAX,
+  ASK_PHOTO_PATH_PATTERN,
+  ASK_PHOTO_TYPES,
   ASK_PROPOSALS_MAX,
   ASK_QUESTION_MAX_LENGTH,
   type AskAttachedKind,
@@ -239,6 +244,54 @@ export class AskRequestDto {
   @IsOptional()
   @IsIn(ASK_EFFORTS)
   effort?: AskEffort;
+
+  @ApiPropertyOptional({
+    type: [String],
+    maxItems: ASK_PHOTOS_MAX,
+    description:
+      'Photos attached to the question, each by the `storage_path` `POST /v1/ai/ask/photos` returned once its upload finished. Only the caller’s own photos are read; one that is not theirs, never arrived or is not an image refuses the question with 400 before the stream opens. The model sees them with this question only. A saved turn keeps them with its chat (`photos` on a History turn) until the chat is deleted.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(ASK_PHOTOS_MAX)
+  @IsString({ each: true })
+  @Matches(ASK_PHOTO_PATH_PATTERN, { each: true })
+  photos?: string[];
+}
+
+/** `POST /v1/ai/ask/photos`. */
+export class AskPhotoUploadRequestDto {
+  @ApiProperty({
+    enum: ASK_PHOTO_TYPES,
+    description: 'The photo’s type. A HEIC is turned into a JPEG first.',
+  })
+  @IsIn(ASK_PHOTO_TYPES)
+  content_type!: (typeof ASK_PHOTO_TYPES)[number];
+
+  @ApiProperty({ description: 'The photo’s size in bytes, at most 5 MB.' })
+  @IsInt()
+  @Min(1)
+  @Max(ASK_PHOTO_MAX_BYTES)
+  size_bytes!: number;
+
+  @ApiPropertyOptional({
+    description: 'The file’s name on the device. Not stored.',
+    maxLength: 255,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  filename?: string;
+}
+
+export class AskPhotoUploadResponseDto {
+  @ApiProperty({ description: 'PUT the photo here, with its Content-Type.' })
+  upload_url!: string;
+
+  @ApiProperty({
+    description: 'Send this in `photos` with the question.',
+  })
+  storage_path!: string;
 }
 
 export class AskDiagnosticsDto {

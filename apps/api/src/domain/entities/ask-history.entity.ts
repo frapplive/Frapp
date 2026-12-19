@@ -38,3 +38,16 @@ export interface AskConversationTurnRow {
   suggestion_ids: string[];
   created_at: string;
 }
+
+/**
+ * A row of `ai_ask_photos` (`20261219151213_ask_photos.sql`, #8327): a photo
+ * attached to a saved turn, kept until its chat goes.
+ */
+export interface AskPhotoRow {
+  /** The object's path in the `ask-photos` bucket. */
+  storage_path: string;
+  conversation_id: string;
+  chapter_id: string;
+  user_id: string;
+  created_at: string;
+}

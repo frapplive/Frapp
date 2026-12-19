@@ -97,6 +97,12 @@ export class AskAttachedShownDto implements AskAttachedShown {
   name: string;
 }
 
+/** A photo kept with a saved question (#8327). */
+export class AskConversationPhotoDto {
+  @ApiProperty({ description: 'A link to the photo that works for an hour.' })
+  url: string;
+}
+
 export class AskConversationTurnDto implements AskConversationTurn {
   @ApiProperty({ minimum: 0 })
   position: number;
@@ -132,6 +138,13 @@ export class AskConversationTurnDto implements AskConversationTurn {
       'The records attached to the question, named as they were when it was asked. Absent on turns from before attaching and on a turn whose answer was taken out.',
   })
   attached?: AskAttachedShownDto[];
+
+  @ApiPropertyOptional({
+    type: [AskConversationPhotoDto],
+    description:
+      'Photos attached to the question (#8327), shown over it. Each link works for an hour. Absent on turns with none; a photo whose link could not be made is left out.',
+  })
+  photos?: AskConversationPhotoDto[];
 
   @ApiProperty({ format: 'date-time' })
   created_at: string;

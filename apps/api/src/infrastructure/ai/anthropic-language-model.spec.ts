@@ -222,6 +222,40 @@ describe('AnthropicLanguageModel', () => {
       ]);
     });
 
+    it('sends a question’s photos as image blocks ahead of its words (#8327)', async () => {
+      const { create, model } = clientReturning(
+        message({ content: [{ type: 'text', text: 'A flyer.' }] }),
+      );
+      await model.generate({
+        ...cited,
+        sources: [],
+        messages: [
+          {
+            role: 'user',
+            content: 'What is this?',
+            images: [{ mediaType: 'image/png', data: 'iVBOR' }],
+          },
+        ],
+      });
+      const [params] = create.mock.calls[0] as [{ messages: unknown[] }];
+      expect(params.messages).toEqual([
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'image',
+              source: {
+                type: 'base64',
+                media_type: 'image/png',
+                data: 'iVBOR',
+              },
+            },
+            { type: 'text', text: 'What is this?' },
+          ],
+        },
+      ]);
+    });
+
     it('maps each citation back to the source it indexes', async () => {
       const { model } = clientReturning(
         message({
@@ -457,6 +491,34 @@ describe('AnthropicLanguageModel', () => {
           },
         ],
       });
+    });
+
+    it('puts a question’s photos after what Frapp knows and before its words (#8327)', async () => {
+      const { create, model } = clientReturning(
+        message({ content: [{ type: 'text', text: 'ok' }] }),
+      );
+      const last = { role: 'user' as const, content: 'What do I owe for it?' };
+      await model.generate({
+        ...agent,
+        messages: [
+          ...agent.messages.slice(0, -1),
+          { ...last, images: [{ mediaType: 'image/jpeg', data: '/9j/' }] },
+        ],
+      });
+      const [params] = create.mock.calls[0] as [
+        { messages: { content: unknown }[] },
+      ];
+      expect(params.messages.at(-1)?.content).toEqual([
+        {
+          type: 'text',
+          text: 'The member asking\nThe member asking this question is Jordan Lee.',
+        },
+        {
+          type: 'image',
+          source: { type: 'base64', media_type: 'image/jpeg', data: '/9j/' },
+        },
+        { type: 'text', text: 'What do I owe for it?' },
+      ]);
     });
 
     it('marks a call that was not run, and never sends an empty result', async () => {

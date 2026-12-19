@@ -14,6 +14,7 @@ import {
 import {
   ApiBearerAuth,
   ApiConflictResponse,
+  ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -38,6 +39,7 @@ import { AskConversationService } from '../../application/services/ask/ask-conve
 import { AskDictationService } from '../../application/services/ask/ask-dictation.service';
 import { AskSuggestionsService } from '../../application/services/ask/ask-suggestions.service';
 import { AskService } from '../../application/services/ask/ask.service';
+import { AskPhotosService } from '../../application/services/ask/ask-photos.service';
 import { AnalyticsService } from '../../application/services/analytics.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import {
@@ -53,6 +55,8 @@ import {
   AskDiagnosticsDto,
   AskDictationRequestDto,
   AskDictationResponseDto,
+  AskPhotoUploadRequestDto,
+  AskPhotoUploadResponseDto,
   AskRequestDto,
   AskStatusDto,
   AskSuggestionsDto,
@@ -107,6 +111,7 @@ export class AskController {
     private readonly suggestions: AskSuggestionsService,
     private readonly analytics: AnalyticsService,
     private readonly dictation: AskDictationService,
+    private readonly photos: AskPhotosService,
   ) {}
 
   @Get()
@@ -185,6 +190,13 @@ export class AskController {
   ): Promise<void> {
     // Before any header is sent, so these arrive as ordinary errors.
     await this.askService.assertMayAsk(chapterId, userId);
+    // A photo that isn't the member's, never arrived or isn't an image is
+    // refused here too, before the answer starts (#8327).
+    const photoPaths = dto.door === 'chat_private' ? [] : (dto.photos ?? []);
+    const images =
+      photoPaths.length > 0
+        ? await this.photos.load({ chapterId, userId }, photoPaths)
+        : [];
 
     // A question the member was allowed to ask, counted by its door. Not a
     // feature event: Ask belongs to no module. Never awaited and never in
@@ -195,6 +207,8 @@ export class AskController {
         properties: {
           door: dto.door ?? 'ask',
           is_follow_up: (dto.history?.length ?? 0) > 0,
+          attached_count: dto.attached?.length ?? 0,
+          photo_count: photoPaths.length,
         },
         app: requestApp(request),
         appVersion: requestAppVersion(request),
@@ -231,6 +245,7 @@ export class AskController {
         cardEdits: dto.card_edits === true,
         ...(dto.from ? { from: dto.from } : {}),
         ...(dto.attached?.length ? { attached: dto.attached } : {}),
+        ...(images.length > 0 ? { images, photoPaths } : {}),
         ...(dto.effort === undefined ? {} : { effort: dto.effort }),
         ...(dto.door === undefined ? {} : { door: dto.door }),
         enabledModules,
@@ -304,6 +319,33 @@ export class AskController {
       clearInterval(keepalive);
       response.end();
     }
+  }
+
+  @Post('photos')
+  @HttpCode(201)
+  @ThrottleFanOutWrite()
+  @ApiOperation({
+    summary: 'Get a link to upload a photo for a question',
+    description:
+      'A photo attached to an Ask question (#8327) is uploaded first: PUT it to `upload_url` with its Content-Type, then send `storage_path` in the question’s `photos`. Stored privately, for this member only. A photo a saved chat keeps is deleted with the chat; one no saved chat keeps is deleted a day after its upload.',
+  })
+  @ApiCreatedResponse({ type: AskPhotoUploadResponseDto })
+  @ApiForbiddenResponse({
+    description:
+      'The caller has not said yes on the AI sheet (`ai.consent.required`), or the president has Ask turned off (`ai.chapter_off`).',
+  })
+  @ApiNotFoundResponse(AI_OFF)
+  async photoUploadUrl(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: AskPhotoUploadRequestDto,
+  ): Promise<AskPhotoUploadResponseDto> {
+    await this.askService.assertMayAsk(chapterId, userId);
+    return this.photos.uploadUrl(
+      { chapterId, userId },
+      dto.content_type,
+      dto.size_bytes,
+    );
   }
 
   @Post('dictation')

@@ -1,7 +1,9 @@
 "use client";
 
-import { useId, useState, type RefObject } from "react";
+import { useId, useRef, useState, type RefObject } from "react";
 import {
+  acceptAttribute,
+  ASK_ATTACH_COPY,
   ASK_COPY,
   ASK_QUESTION_MAX_LENGTH,
   type AskAttachedKind,
@@ -12,8 +14,11 @@ import {
   AskAttachedChips,
   AskAttachPicker,
   AskAttachPlus,
+  AskFieldPhotos,
   type AskAttachments,
 } from "./ask-attach";
+import { filesFromClipboard } from "@/lib/chat/clipboard-files";
+import { imageFilesOf, useAskPhotoUpload } from "./ask-photo-upload";
 
 /**
  * Frapp Intelligence's one field (R11Start, R11Answer): a question or a
@@ -31,7 +36,9 @@ import {
  * Its plus attaches chats, events and tasks (Paul, 2026-12-19), which sit
  * as chips at the top of the box with the record the page beside opened it
  * on (`useAskAttachments`); the plus leads the foot of the start box and
- * the one row, as the chat composer's does.
+ * the one row, as the chat composer's does. Its Photo row, or a pasted
+ * image, puts photos over the words as the composer's waiting photos are
+ * drawn (#8327), and Send waits until they are up.
  *
  * Under the box, one muted line says answers can be wrong (#7739), in both
  * layouts. Its owner's field block spaces the two.
@@ -61,13 +68,28 @@ export function AskField({
 }) {
   const reasonId = useId();
   const [picking, setPicking] = useState<AskAttachedKind | null>(null);
-  const blocked = unmet !== null || value.trim().length === 0;
+  const filePicker = useRef<HTMLInputElement>(null);
+  const uploadOf = useAskPhotoUpload();
+  // A pick or paste that held a file Ask can't take says so, under the photos.
+  const [refused, setRefused] = useState(false);
+  const photos = attach.photos;
+  const waiting = unmet ?? photos.unmet;
+  const blocked = waiting !== null || value.trim().length === 0;
+  const addPhotos = (files: readonly File[]) => {
+    let refusedOne = false;
+    for (const file of files.slice(0, photos.room)) {
+      const upload = uploadOf(file);
+      if (upload) photos.add(URL.createObjectURL(file), upload);
+      else refusedOne = true;
+    }
+    setRefused(refusedOne);
+  };
 
   const send = (
     <SendButton
       label={ASK_COPY.send}
       blocked={blocked}
-      reason={unmet}
+      reason={waiting}
       reasonId={reasonId}
       onClick={() => {
         if (!blocked) onSend();
@@ -84,6 +106,15 @@ export function AskField({
       placeholder={ASK_COPY.placeholder}
       aria-label={ASK_COPY.placeholder}
       onChange={(event) => onChange(event.target.value)}
+      onPaste={(event) => {
+        // A pasted image goes on the field as a photo; pasted words as
+        // words. The chat composer's reading of a paste decides which it is
+        // (named, from items, and text the member meant wins).
+        const images = imageFilesOf(filesFromClipboard(event.clipboardData));
+        if (images.length === 0) return;
+        event.preventDefault();
+        addPhotos(images);
+      }}
       onKeyDown={(event) => {
         if (
           event.key === "Enter" &&
@@ -111,12 +142,26 @@ export function AskField({
     <AskAttachPlus
       kinds={attachKinds}
       full={attach.full}
+      photosFull={photos.full}
       onChoose={setPicking}
+      onPhoto={() => filePicker.current?.click()}
     />
   );
+  const note = refused
+    ? ASK_ATTACH_COPY.photoRefused
+    : photos.unmet === ASK_ATTACH_COPY.photoNotUp
+      ? ASK_ATTACH_COPY.photoFailed
+      : null;
   const chips = (
-    <AskAttachedChips chips={attach.chips} onRemove={attach.remove} />
+    <>
+      <AskAttachedChips chips={attach.chips} onRemove={attach.remove} />
+      <AskFieldPhotos photos={photos} />
+      {note ? (
+        <p className="fr:m-0 fr:text-meta fr:text-text-muted">{note}</p>
+      ) : null}
+    </>
   );
+  const hasChips = attach.chips.length > 0 || photos.chips.length > 0;
   const box = (
     <div
       className={cn(
@@ -137,8 +182,10 @@ export function AskField({
         </>
       ) : (
         <>
-          {attach.chips.length > 0 ? (
-            <div className="fr:px-1.5 fr:pt-1">{chips}</div>
+          {hasChips || note ? (
+            <div className="fr:flex fr:flex-col fr:gap-1.5 fr:px-1.5 fr:pt-1">
+              {chips}
+            </div>
           ) : null}
           <div className="fr:flex fr:items-end fr:gap-2.5">
             {plus}
@@ -148,8 +195,21 @@ export function AskField({
         </>
       )}
       <span id={reasonId} hidden>
-        {unmet}
+        {waiting}
       </span>
+      <input
+        ref={filePicker}
+        type="file"
+        multiple
+        hidden
+        accept={acceptAttribute("image")}
+        onChange={(event) => {
+          addPhotos(imageFilesOf(event.target.files));
+          // The same photo can be picked again after its X.
+          event.target.value = "";
+          field.current?.focus();
+        }}
+      />
     </div>
   );
   return (

@@ -2,11 +2,12 @@ import * as FileSystem from "expo-file-system/legacy";
 import { ImageManipulator } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PHOTO_MAX_EDGE } from "@repo/validation";
 import {
   CHAT_PHOTO_LIMIT,
   PHOTO_JPEG_QUALITY,
-  PHOTO_MAX_EDGE,
   pickChatPhotos,
+  pickImages,
   recoverChatPhotos,
   resolveUploadable,
   takeChatPhoto,
@@ -264,6 +265,41 @@ describe("resolveUploadable", () => {
 
     expect(result.contentType).toBe("image/jpeg");
     expect(result.filename.endsWith(".jpg")).toBe(true);
+  });
+});
+
+describe("pickImages — jpeg (Ask's photos, #8327)", () => {
+  it("re-encodes a tall PNG screenshot as a shrunk JPEG", async () => {
+    grantedLibrary();
+    picked({
+      uri: "file:///shot.png",
+      fileName: "shot.png",
+      mimeType: "image/png",
+      width: 1080,
+      height: 9000,
+    });
+
+    const result = await pickImages(
+      {
+        kind: "image",
+        jpeg: true,
+        copy: { askAccess: "a", settingsAccess: "s", type: "t", size: "z" },
+      },
+      4,
+    );
+
+    expect(result.status).toBe("picked");
+    if (result.status !== "picked") return;
+    expect(result.images[0]).toEqual(
+      expect.objectContaining({
+        filename: "shot.jpg",
+        contentType: "image/jpeg",
+      }),
+    );
+    const context = manipulator.manipulate.mock.results.at(-1)?.value as {
+      resize: ReturnType<typeof vi.fn>;
+    };
+    expect(context.resize).toHaveBeenCalledWith({ height: PHOTO_MAX_EDGE });
   });
 });
 
