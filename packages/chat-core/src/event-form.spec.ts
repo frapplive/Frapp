@@ -736,17 +736,14 @@ describe("eventFormCardFor", () => {
     expect(eventFormCardFor(body)).toBe("card");
   });
 
-  it("posts none for an event only some are invited to", () => {
+  it("posts a card for an event only some are invited to (#8279)", () => {
     expect(
       eventFormCardFor({
         ...body,
         others_invited: false,
         optional_role_ids: ["role-1"],
       }),
-    ).toBe("keptOut");
-    expect(eventFormNoCardLine("Alumni dinner", "keptOut")).toContain(
-      "only for some people",
-    );
+    ).toBe("card");
   });
 
   it("posts none for an all-day or calendar-only event", () => {
@@ -756,6 +753,7 @@ describe("eventFormCardFor", () => {
     expect(eventFormCardFor({ ...body, calendar_only: true })).toBe(
       "notPostable",
     );
+    expect(eventFormNoCardLine("Alumni dinner")).toContain("calendar-only");
   });
 });
 

@@ -210,6 +210,7 @@ export * from "./use-documents";
 export * from "./use-event-agenda";
 export * from "./use-event-excuses";
 export * from "./use-event-invitees";
+export * from "./use-event-reach";
 export * from "./use-event-types";
 export * from "./use-events";
 export * from "./use-events-now";

@@ -257,6 +257,15 @@ export interface IChatMessageRepository {
     ids: string[],
   ): Promise<{ id: string; channel_id: string }[]>;
   /**
+   * The chapter's live `kind:"event"` cards for any of `eventIds` (#8279):
+   * the snapshots an edit that leaves people out turns into record
+   * mentions. Deleted rows are left out; their payload is gone already.
+   */
+  findLiveEventCards(
+    chapterId: string,
+    eventIds: readonly string[],
+  ): Promise<ChatMessage[]>;
+  /**
    * Each channel's latest message in a chapter, for one viewer, through the
    * `get_channel_latest_messages` RPC: deleted rows and members the viewer
    * blocked are skipped. Rows for every channel, readable or not, as with

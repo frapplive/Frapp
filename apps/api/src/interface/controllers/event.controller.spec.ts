@@ -111,3 +111,44 @@ describe('EventController.share', () => {
     ).rejects.toThrow('Event not found');
   });
 });
+
+// #8279: who a share would leave out, and Invite from the composer.
+describe('EventController reach and invite', () => {
+  it('answers the channel reach from the event and channel asked about', async () => {
+    const reach = jest.fn().mockResolvedValue({
+      members: 2,
+      left_out: ['user-2'],
+      can_invite: true,
+      can_require: false,
+    });
+    const controller = new EventController(
+      {} as unknown as EventService,
+      { reach } as unknown as EventChannelService,
+    );
+    await expect(
+      controller.channelReach('ch-1', 'user-1', 'evt-1', {
+        channel_id: 'chan-1',
+      }),
+    ).resolves.toMatchObject({ left_out: ['user-2'] });
+    expect(reach).toHaveBeenCalledWith('ch-1', 'user-1', 'evt-1', 'chan-1');
+  });
+
+  it('invites as asked', async () => {
+    const invite = jest.fn().mockResolvedValue({ id: 'evt-1' });
+    const controller = new EventController(
+      { invite } as unknown as EventService,
+      CHANNELS,
+    );
+    await controller.invite('ch-1', 'user-1', 'evt-1', {
+      user_ids: ['user-2'],
+      as: 'optional',
+    });
+    expect(invite).toHaveBeenCalledWith(
+      'evt-1',
+      'ch-1',
+      'user-1',
+      ['user-2'],
+      'optional',
+    );
+  });
+});

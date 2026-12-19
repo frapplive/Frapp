@@ -306,7 +306,7 @@ const SentRow = memo(function SentRow({
   const note =
     card?.kind === "minutes"
       ? minutesCardNote(message, card.payload)
-      : card?.kind === "document"
+      : card?.kind === "document" || card?.kind === "shared_event"
         ? card.payload.note
         : // A poll, task or event sent with words over it (#8187).
           card

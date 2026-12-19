@@ -108,8 +108,15 @@ export async function createEventServiceFixture() {
     findByUserAndChapter: jest.fn().mockResolvedValue(null),
     findByChapter: jest.fn().mockResolvedValue([]),
   };
-  const mockChatService: { sendMessage: jest.Mock } = {
+  const mockChatService: {
+    sendMessage: jest.Mock;
+    sendRecordMention: jest.Mock;
+    privatizeEventCards: jest.Mock;
+  } = {
     sendMessage: jest.fn().mockResolvedValue(undefined),
+    // An event that leaves anyone out goes as its record mention (#8279).
+    sendRecordMention: jest.fn().mockResolvedValue(undefined),
+    privatizeEventCards: jest.fn().mockResolvedValue(0),
   };
   const mockRbacService: {
     memberHasAnyPermission: jest.Mock;

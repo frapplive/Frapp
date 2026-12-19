@@ -9815,7 +9815,7 @@
     },
     "/v1/events/{id}/share": {
       "post": {
-        "description": "The chat composer's event card (#8187). Any member who can read the event may share it; the card is sent as them, and channel access is checked as for any message. An event that leaves anyone out, or an all-day, time-TBD or calendar-only one, is a 400, as on a create. With `content`, the member's note is the message's text and the card says `content_is_label: false`; without, the text is the card's own line and it says `content_is_label: true`. A retry with the same `client_message_id` posts nothing new.",
+        "description": "The chat composer's event card (#8187). Any member who can read the event may share it; the card is sent as them, and channel access is checked as for any message. An all-day, time-TBD or calendar-only event is a 400, as on a create. An event that invites everyone posts the `kind:\"event\"` card: with `content`, the member's note is the message's text and the card says `content_is_label: false`; without, the text is the card's own line and it says `content_is_label: true`. An event that leaves anyone out posts its record mention instead (#8279): a text message whose first line is the event's address and whose next lines are the note, which each reader's client names only to someone the event shows itself to. A retry with the same `client_message_id` posts nothing new.",
         "operationId": "EventController_share_v1",
         "parameters": [
           {
@@ -9865,6 +9865,119 @@
           }
         ],
         "summary": "Post an existing event's card into a chat channel",
+        "tags": [
+          "Events"
+        ]
+      }
+    },
+    "/v1/events/{id}/channel-reach": {
+      "get": {
+        "operationId": "EventController_channelReach_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel_id",
+            "required": true,
+            "in": "query",
+            "description": "The channel or DM the event would be shared in.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventChannelReachDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Who in a channel or DM an event leaves out, before it is shared there, and whether the caller may invite them. 404 when the caller can’t see the event or read the channel",
+        "tags": [
+          "Events"
+        ]
+      }
+    },
+    "/v1/events/{id}/invite": {
+      "post": {
+        "description": "Invite from the chat composer (#8279): names `user_ids` on the event as optional or required, taking them off its other people lists. Held to the same rule as an edit that sends those lists (403 `event.requirements_officers_only` for a creator without `events:update` asking for required, and the rest as `PATCH /v1/events/{id}` answers); 404 when the caller can't see the event. The members newly named get the event's invite push.",
+        "operationId": "EventController_invite_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteToEventDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Invite members to an event one by one",
         "tags": [
           "Events"
         ]
@@ -39856,6 +39969,65 @@
         },
         "required": [
           "card_posted"
+        ]
+      },
+      "EventChannelReachDto": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Everyone who reads the conversation, the caller included."
+          },
+          "left_out": {
+            "description": "The readers the event leaves out, by user id: shared there, it reads to them as a private event. Never the caller.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "can_invite": {
+            "type": "boolean",
+            "description": "Whether the caller may invite them as optional (`POST /v1/events/{id}/invite`)."
+          },
+          "can_require": {
+            "type": "boolean",
+            "description": "Whether the caller may invite them as required."
+          }
+        },
+        "required": [
+          "members",
+          "left_out",
+          "can_invite",
+          "can_require"
+        ]
+      },
+      "InviteToEventDto": {
+        "type": "object",
+        "properties": {
+          "user_ids": {
+            "minItems": 1,
+            "maxItems": 500,
+            "description": "The members to invite, by user id.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "as": {
+            "type": "string",
+            "enum": [
+              "optional",
+              "required"
+            ],
+            "description": "Whether the event asks them to come (`required`) or only invites them (`optional`)."
+          }
+        },
+        "required": [
+          "user_ids",
+          "as"
         ]
       },
       "UpdateEventDto": {

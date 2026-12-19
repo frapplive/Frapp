@@ -106,6 +106,24 @@ const pollCard = (
   ...overrides,
 });
 
+// Event cards (#8279), one per chapter, naming the same event id so only the
+// chapter filter can tell them apart, and one deleted.
+const EVENT_ID = '0e000000-0000-4000-8000-000000000190';
+const EVENT_CARD_A = '0a000000-0000-4000-8000-000000000191';
+const EVENT_CARD_B = '0b000000-0000-4000-8000-000000000191';
+const EVENT_CARD_B_DELETED = '0b000000-0000-4000-8000-000000000192';
+const eventCard = (
+  id: string,
+  channelId: string,
+  chapterId: string,
+  overrides: Record<string, unknown> = {},
+) =>
+  pollCard(id, channelId, chapterId, {
+    kind: 'event',
+    payload: { event_id: EVENT_ID, name: 'Officers dinner' },
+    ...overrides,
+  });
+
 const seed = () => ({
   chat_channels: [
     inA({ id: CHANNEL_A, name: 'general', type: 'PUBLIC' }),
@@ -149,6 +167,11 @@ const seed = () => ({
     pollCard(CARD_A_DELETED, CHANNEL_A2, CHAPTER_A, { is_deleted: true }),
     pollCard(CARD_B_DELETED, CHANNEL_B2, CHAPTER_B, { is_deleted: true }),
     pollCard(SIGNUP_B, CHANNEL_B2, CHAPTER_B, { kind: 'signup' }),
+    eventCard(EVENT_CARD_A, CHANNEL_A2, CHAPTER_A),
+    eventCard(EVENT_CARD_B, CHANNEL_B2, CHAPTER_B),
+    eventCard(EVENT_CARD_B_DELETED, CHANNEL_B2, CHAPTER_B, {
+      is_deleted: true,
+    }),
   ],
 });
 
@@ -168,6 +191,12 @@ describe('SupabaseChatMessageRepository — tenant scope', () => {
       },
     });
     repo = new SupabaseChatMessageRepository(harness.client);
+  });
+
+  it('findLiveEventCards reads only the chapter’s own live cards (#8279)', async () => {
+    const cards = await repo.findLiveEventCards(CHAPTER_B, [EVENT_ID]);
+    expect(cards.map((row) => row.id)).toEqual([EVENT_CARD_B]);
+    await expect(repo.findLiveEventCards(CHAPTER_B, [])).resolves.toEqual([]);
   });
 
   it('findPollsByChapter filters through the channel join', async () => {

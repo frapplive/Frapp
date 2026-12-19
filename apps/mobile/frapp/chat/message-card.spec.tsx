@@ -1228,3 +1228,57 @@ describe("the minutes card (#7285)", () => {
     expect(controls("button", MINUTES_CARD_WORDS.open)).toEqual([]);
   });
 });
+
+describe("an event that leaves people out, sent here (#8279)", () => {
+  const EVENT = "7c2e4b7e-8d2a-4c3e-9f10-2a6b7c8d9e02";
+  const sent = (note?: string) =>
+    message({
+      content: `${recordMentionToken("event", EVENT)}${note ? `\n${note}` : ""}`,
+    });
+  const read = (extra: Record<string, unknown>) => ({
+    key: `event:${EVENT}`,
+    state: "ok",
+    title: null,
+    date: null,
+    author: null,
+    ...extra,
+  });
+
+  it("draws the whole event card, from the reader's own read, for a reader it invites", () => {
+    data.documentRead = read({ title: "Work Week Day 1", date: "2027-01-09" });
+    data.event = {
+      data: {
+        id: EVENT,
+        name: "Work Week Day 1",
+        start_time: "2027-01-09T17:00:00.000Z",
+        end_time: "2027-01-09T23:00:00.000Z",
+        location: null,
+        point_value: 200,
+      },
+      error: null,
+    };
+    draw(sent("Anything is useful"));
+    expect(text()).toContain("Work Week Day 1");
+    expect(text()).toContain("200 points");
+    expect(text()).toContain("Anything is useful");
+    expect(text()).not.toContain("frapp.live");
+  });
+
+  it("says Private event with a lock, and nothing of it, to a reader it doesn't invite", () => {
+    data.documentRead = read({ state: "hidden" });
+    data.event = { data: undefined, error: { status: 404 } };
+    draw(sent("Anything is useful"));
+    expect(text()).toContain("Private event");
+    expect(text()).toContain("You aren't invited to this one");
+    expect(text()).toContain("Anything is useful");
+    expect(
+      tree!.root.findAllByProps({ testID: "shared-event-card-hidden" }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("says Removed event once it is gone", () => {
+    data.documentRead = read({ state: "removed" });
+    draw(sent());
+    expect(text()).toContain("Removed event");
+  });
+});

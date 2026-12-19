@@ -53,6 +53,7 @@ import {
 import { type CreateKind, useWaitingCard } from "@repo/hooks/create-drafts";
 import {
   composerCardOfflineHold,
+  composerCardSendError,
   gifComposerCard,
   type ComposerCard,
 } from "@repo/chat-core/composer-card";
@@ -93,6 +94,10 @@ import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { blockListNotice } from "@repo/chat-core/block-copy";
 import { takeStagedCard } from "@repo/chat-core/staged-card";
 import { useDocumentChannelReach } from "@repo/hooks/use-documents";
+import {
+  eventReachNotice,
+  useEventChannelReach,
+} from "@repo/hooks/use-event-reach";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { asRoute } from "@/lib/href";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
@@ -120,6 +125,8 @@ import { useConversationBackground } from "@repo/hooks/conversation-background";
 import { ChatBackground } from "./chat-background";
 import { useConnection } from "@/lib/connection/use-connection";
 import { Composer, ComposerRefusal, type ComposerSend } from "./composer";
+import type { WaitingCardWarn } from "./composer-card";
+import { EventInviteSheet } from "./event-invite-sheet";
 import { useComposerAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
 import { ScheduledLine } from "./scheduled";
@@ -656,9 +663,29 @@ function Conversation({
     waitingCard?.kind === "document" ? waitingCard.recordId : null,
     channel.id,
   ).data;
-  const cardWarn =
-    reach && reach.cant_open > 0
-      ? COMPOSER_CARD_WORDS.cantOpen(reach.cant_open, reach.members)
+  // An event's "Zach isn't invited, so it shows as a private event." (#8279),
+  // with Invite for a sender who may add them.
+  const sharedEventId =
+    waitingCard?.send.via === "shareEvent" ? waitingCard.send.eventId : null;
+  const eventReach = useEventChannelReach(sharedEventId, channel.id).data;
+  const nameOfMember = (id: string) => people.nameOf?.(id) ?? "";
+  const eventNotice = eventReachNotice(eventReach, nameOfMember);
+  const [inviting, setInviting] = useState(false);
+  const cardWarn: WaitingCardWarn | null = eventNotice
+    ? {
+        line: eventNotice.line,
+        action: eventNotice.action
+          ? {
+              label:
+                eventNotice.action === "invite"
+                  ? COMPOSER_CARD_WORDS.invite
+                  : COMPOSER_CARD_WORDS.seeWho,
+              onPress: () => setInviting(true),
+            }
+          : null,
+      }
+    : reach && reach.cant_open > 0
+      ? { line: COMPOSER_CARD_WORDS.cantOpen(reach.cant_open, reach.members) }
       : null;
   const composerTarget: ComposerTarget | null =
     target ?? (waitingCard ? { kind: "card", card: waitingCard } : null);
@@ -1134,7 +1161,7 @@ function Conversation({
                     tags: { chat_send: "composer_card" },
                   });
                 }
-                throw new Error(answer.error);
+                throw composerCardSendError(answer);
               }
               if ("warning" in answer && answer.warning) {
                 toast({ line: answer.warning, lasting: true });
@@ -1208,6 +1235,16 @@ function Conversation({
         onClose={album.closeDialog}
         onMade={album.onMade}
       />
+      {sharedEventId && eventReach ? (
+        <EventInviteSheet
+          open={inviting && eventNotice !== null}
+          onClose={() => setInviting(false)}
+          eventId={sharedEventId}
+          eventName={waitingCard?.face.title ?? ""}
+          reach={eventReach}
+          nameOf={nameOfMember}
+        />
+      ) : null}
     </KeyboardAvoidingArea>
   );
 }

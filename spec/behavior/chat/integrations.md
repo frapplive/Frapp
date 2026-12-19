@@ -159,7 +159,7 @@ A lost answer, or a write whose card didn't post, closes the sheet and says so i
     A repeating task keeps the key on its first copy and an event series on its head; their other copies carry none.
     The key matches only a row the same member made (`created_by`, or a service entry's `user_id`); on anyone else's it answers `409`, as points does for a mismatched adjustment.
     The member's own row answers whatever the repeat's other fields say: a resend carries what was saved.
-    The key is looked up after the request's own checks, so a request that couldn't carry a key (a task for everyone, an event that leaves anyone out) is still refused.
+    The key is looked up after the request's own checks, so a request that couldn't carry a key (a task for everyone) is still refused.
     A repeat tells nobody again (no assignment, approver or event push, no created-listener) and posts no chat card again, so `card_posted` is **absent** from its answer, as on a points replay with no stored origin.
     Unlike points, these rows keep no origin channel, and a card is a snapshot: re-posting the stored row could drop a card into a channel the first request never named, or broadcast an event that has limited its audience since (#1463).
     A client replaying a key therefore reads an absent `card_posted` as "the row exists, the card's fate unknown", never as a failure.

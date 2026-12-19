@@ -9,7 +9,7 @@ import {
   pollCardFacts,
   pollCardType,
   readDrawnCard,
-  readSharedDocument,
+  readSharedRecord,
   taskCardFacts,
 } from "./card-lines";
 import { recordMentionToken } from "@repo/validation";
@@ -388,42 +388,50 @@ describe("cardNote (#8187)", () => {
   });
 });
 
-describe("readSharedDocument (#8187)", () => {
+describe("readSharedRecord (#8187, #8279)", () => {
   const DOC = "5b1f4b7e-8d2a-4c3e-9f10-2a6b7c8d9e01";
   const text = (content: string, extra: Partial<ChatMessage> = {}) =>
     ({ kind: "text", content, is_deleted: false, ...extra }) as ChatMessage;
   const token = recordMentionToken("document", DOC);
+  const eventToken = recordMentionToken("event", DOC);
 
   it("reads a message that is the token alone, or the token then a note, as the document's card", () => {
-    expect(readSharedDocument(text(token))).toEqual({
-      document_id: DOC,
-      note: null,
+    expect(readSharedRecord(text(token))).toEqual({
+      kind: "document",
+      payload: { record_id: DOC, note: null },
     });
     expect(
-      readSharedDocument(text(`${token}\nRead section 4\nby Sunday`)),
-    ).toEqual({
-      document_id: DOC,
-      note: "Read section 4\nby Sunday",
-    });
+      readSharedRecord(text(`${token}\nRead section 4\nby Sunday`))?.payload,
+    ).toEqual({ record_id: DOC, note: "Read section 4\nby Sunday" });
     expect(readDrawnCard(text(`${token}\nRead it`))).toEqual({
       kind: "document",
-      payload: { document_id: DOC, note: "Read it" },
+      payload: { record_id: DOC, note: "Read it" },
     });
   });
 
-  it("leaves a token in running words, another kind's token, and a deleted message alone", () => {
-    expect(readSharedDocument(text(`see ${token}`))).toBeNull();
-    expect(readSharedDocument(text(`${token} today`))).toBeNull();
+  it("reads an event's token alone as a shared event, drawn from each reader's own read", () => {
+    expect(readDrawnCard(text(`${eventToken}\nAnything helps`))).toEqual({
+      kind: "shared_event",
+      payload: { record_id: DOC, note: "Anything helps" },
+    });
+    expect(readDrawnCard(text(eventToken))).toEqual({
+      kind: "shared_event",
+      payload: { record_id: DOC, note: null },
+    });
+  });
+
+  it("leaves a token in running words, a task's token, and a deleted message alone", () => {
+    expect(readSharedRecord(text(`see ${token}`))).toBeNull();
+    expect(readSharedRecord(text(`${token} today`))).toBeNull();
+    expect(readSharedRecord(text(`${eventToken} at 5`))).toBeNull();
+    expect(readSharedRecord(text(recordMentionToken("task", DOC)))).toBeNull();
+    expect(readSharedRecord(text(token, { is_deleted: true }))).toBeNull();
     expect(
-      readSharedDocument(text(recordMentionToken("event", DOC))),
-    ).toBeNull();
-    expect(readSharedDocument(text(token, { is_deleted: true }))).toBeNull();
-    expect(
-      readSharedDocument(text(token, { kind: "poll" } as Partial<ChatMessage>)),
+      readSharedRecord(text(token, { kind: "poll" } as Partial<ChatMessage>)),
     ).toBeNull();
   });
 
   it("draws no note for a note of only spaces", () => {
-    expect(readSharedDocument(text(`${token}\n   `))?.note).toBeNull();
+    expect(readSharedRecord(text(`${token}\n   `))?.payload.note).toBeNull();
   });
 });

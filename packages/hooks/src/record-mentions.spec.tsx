@@ -5,7 +5,7 @@ import type { FrappLinkResolved } from "@repo/validation";
 import {
   recordMentionKeys,
   recordMentionShown,
-  sharedDocumentShown,
+  sharedRecordShown,
   useRecordMention,
   useRecordMentionLabelFor,
 } from "./record-mentions";
@@ -151,34 +151,60 @@ describe("recordMentionShown", () => {
   });
 });
 
-describe("sharedDocumentShown (#8187)", () => {
+describe("sharedRecordShown (#8187, #8279)", () => {
   it("names the document and its folder only for a reader who may open it", () => {
     expect(
-      sharedDocumentShown(answer("d", { title: "Bylaws", folder: "Exec" })),
+      sharedRecordShown(
+        "document",
+        answer("d", { title: "Bylaws", folder: "Exec" }),
+      ),
     ).toEqual({ state: "ok", title: "Bylaws", line: "Exec" });
     expect(
-      sharedDocumentShown(answer("d", { title: "Bylaws", folder: null })),
+      sharedRecordShown(
+        "document",
+        answer("d", { title: "Bylaws", folder: null }),
+      ),
     ).toEqual({ state: "ok", title: "Bylaws", line: "Chapter Files" });
   });
 
   it("says Private document, never a name, to a reader who can't open it", () => {
     expect(
-      sharedDocumentShown(answer("d", { state: "hidden", title: null })),
+      sharedRecordShown(
+        "document",
+        answer("d", { state: "hidden", title: null }),
+      ),
     ).toEqual({ state: "hidden", title: "Private document", line: null });
   });
 
   it("says Removed document once it is gone, and Document while it is read", () => {
-    expect(sharedDocumentShown(answer("d", { state: "removed" }))).toEqual({
+    expect(
+      sharedRecordShown("document", answer("d", { state: "removed" })),
+    ).toEqual({
       state: "removed",
       title: "Removed document",
       line: null,
     });
-    expect(sharedDocumentShown(null).state).toBe("removed");
-    expect(sharedDocumentShown(undefined)).toEqual({
+    expect(sharedRecordShown("document", null).state).toBe("removed");
+    expect(sharedRecordShown("document", undefined)).toEqual({
       state: "loading",
       title: "Document",
       line: null,
     });
+  });
+
+  it("says Private event, and that the reader isn't invited, for an event that hides itself (#8279)", () => {
+    expect(
+      sharedRecordShown("event", answer("e", { state: "hidden", title: null })),
+    ).toEqual({
+      state: "hidden",
+      title: "Private event",
+      line: "You aren't invited to this one",
+    });
+    expect(
+      sharedRecordShown("event", answer("e", { title: "Work Week Day 1" })),
+    ).toEqual({ state: "ok", title: "Work Week Day 1", line: null });
+    expect(sharedRecordShown("event", null).title).toBe("Removed event");
+    expect(sharedRecordShown("event", undefined).title).toBe("Event");
   });
 });
 

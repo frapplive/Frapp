@@ -1057,3 +1057,71 @@ describe("emoji in people's names (#6796)", () => {
     expect(emojiSources(line)).toEqual([notoPath("🏈")]);
   });
 });
+
+describe("an event that leaves people out, sent here (#8279)", () => {
+  const EVENT = "7c2e4b7e-8d2a-4c3e-9f10-2a6b7c8d9e02";
+  const sent = (note?: string) =>
+    message({
+      content: `${recordMentionToken("event", EVENT)}${note ? `\n${note}` : ""}`,
+    });
+
+  it("draws the whole event card, from the reader's own read, for a reader it invites", () => {
+    data.documentRead = {
+      key: `event:${EVENT}`,
+      state: "ok",
+      title: "Work Week Day 1",
+      date: "2027-01-09",
+      author: null,
+    };
+    data.event = {
+      data: {
+        id: EVENT,
+        name: "Work Week Day 1",
+        start_time: "2027-01-09T17:00:00.000Z",
+        end_time: "2027-01-09T23:00:00.000Z",
+        location: null,
+        point_value: 200,
+      },
+      error: null,
+    };
+    draw(sent("Anything is useful"));
+    const row = screen.getByRole("listitem");
+    expect(within(row).getByText("Work Week Day 1")).toBeTruthy();
+    expect(within(row).getByText(/200 points/)).toBeTruthy();
+    expect(within(row).getByText("Anything is useful")).toBeTruthy();
+    expect(row.textContent).not.toContain("frapp.live");
+  });
+
+  it("says Private event with a lock, and nothing of it, to a reader it doesn't invite", () => {
+    data.documentRead = {
+      key: `event:${EVENT}`,
+      state: "hidden",
+      title: null,
+      date: null,
+      author: null,
+    };
+    data.event = { data: undefined, error: { status: 404 } };
+    draw(sent("Anything is useful"));
+    const row = screen.getByRole("listitem");
+    expect(within(row).getByText("Private event")).toBeTruthy();
+    expect(
+      within(row).getByText("You aren't invited to this one"),
+    ).toBeTruthy();
+    expect(row.querySelector("[data-shared-event='hidden']")).not.toBeNull();
+    expect(within(row).queryByRole("link")).toBeNull();
+    // The sender's note is theirs to share; the event's details aren't.
+    expect(within(row).getByText("Anything is useful")).toBeTruthy();
+  });
+
+  it("says Removed event once it is gone", () => {
+    data.documentRead = {
+      key: `event:${EVENT}`,
+      state: "removed",
+      title: null,
+      date: null,
+      author: null,
+    };
+    draw(sent());
+    expect(screen.getByText("Removed event")).toBeTruthy();
+  });
+});

@@ -1261,3 +1261,71 @@ export class ShareEventToChatResponseDto {
   })
   card_posted: boolean;
 }
+
+/** `GET /v1/events/{id}/channel-reach`'s query (#8279). */
+export class EventChannelReachQueryDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'The channel or DM the event would be shared in.',
+  })
+  @IsUUID()
+  channel_id: string;
+}
+
+/**
+ * Who in a conversation an event leaves out, before it is shared there
+ * (#8279), so the composer can say so before Send and offer Invite.
+ */
+export class EventChannelReachDto {
+  @ApiProperty({
+    type: Number,
+    minimum: 0,
+    description: 'Everyone who reads the conversation, the caller included.',
+  })
+  members: number;
+
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    description:
+      'The readers the event leaves out, by user id: shared there, it reads to them as a private event. Never the caller.',
+  })
+  left_out: string[];
+
+  @ApiProperty({
+    type: Boolean,
+    description:
+      'Whether the caller may invite them as optional (`POST /v1/events/{id}/invite`).',
+  })
+  can_invite: boolean;
+
+  @ApiProperty({
+    type: Boolean,
+    description: 'Whether the caller may invite them as required.',
+  })
+  can_require: boolean;
+}
+
+/** `POST /v1/events/{id}/invite`'s body (#8279). */
+export class InviteToEventDto {
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    minItems: 1,
+    maxItems: EVENT_USER_IDS_MAX,
+    description: 'The members to invite, by user id.',
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(EVENT_USER_IDS_MAX)
+  @IsUUID('all', { each: true })
+  user_ids: string[];
+
+  @ApiProperty({
+    enum: ['optional', 'required'],
+    description:
+      'Whether the event asks them to come (`required`) or only invites them (`optional`).',
+  })
+  @IsIn(['optional', 'required'])
+  as: 'optional' | 'required';
+}

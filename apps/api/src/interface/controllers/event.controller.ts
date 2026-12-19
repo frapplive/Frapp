@@ -4,6 +4,8 @@ import {
   Delete,
   Get,
   Headers,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -40,8 +42,11 @@ import {
   CreateEventDto,
   CreateEventResponseDto,
   DeleteEventQueryDto,
+  EventChannelReachDto,
+  EventChannelReachQueryDto,
   EventDetailResponseDto,
   EventResponseDto,
+  InviteToEventDto,
   ShareEventToChatDto,
   ShareEventToChatResponseDto,
   UpdateEventDto,
@@ -163,7 +168,7 @@ export class EventController {
   @ApiOperation({
     summary: "Post an existing event's card into a chat channel",
     description:
-      "The chat composer's event card (#8187). Any member who can read the event may share it; the card is sent as them, and channel access is checked as for any message. An event that leaves anyone out, or an all-day, time-TBD or calendar-only one, is a 400, as on a create. With `content`, the member's note is the message's text and the card says `content_is_label: false`; without, the text is the card's own line and it says `content_is_label: true`. A retry with the same `client_message_id` posts nothing new.",
+      "The chat composer's event card (#8187). Any member who can read the event may share it; the card is sent as them, and channel access is checked as for any message. An all-day, time-TBD or calendar-only event is a 400, as on a create. An event that invites everyone posts the `kind:\"event\"` card: with `content`, the member's note is the message's text and the card says `content_is_label: false`; without, the text is the card's own line and it says `content_is_label: true`. An event that leaves anyone out posts its record mention instead (#8279): a text message whose first line is the event's address and whose next lines are the note, which each reader's client names only to someone the event shows itself to. A retry with the same `client_message_id` posts nothing new.",
   })
   @ApiCreatedResponse({ type: ShareEventToChatResponseDto })
   async share(
@@ -179,6 +184,47 @@ export class EventController {
       mention_picks: dto.mention_picks,
     });
     return { card_posted: true };
+  }
+
+  @Get(':id/channel-reach')
+  @ApiOperation({
+    summary:
+      'Who in a channel or DM an event leaves out, before it is shared there, and whether the caller may invite them. 404 when the caller can’t see the event or read the channel',
+  })
+  @ApiOkResponse({ type: EventChannelReachDto })
+  async channelReach(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: EventChannelReachQueryDto,
+  ): Promise<EventChannelReachDto> {
+    return this.eventChannels.reach(chapterId, userId, id, query.channel_id);
+  }
+
+  // No `events:update` on the route, as on an edit: `invite` holds the
+  // caller to `assertMayUpdate` with the lists it would write.
+  @Post(':id/invite')
+  @HttpCode(HttpStatus.OK)
+  @ThrottleFanOutWrite()
+  @ApiOperation({
+    summary: 'Invite members to an event one by one',
+    description:
+      "Invite from the chat composer (#8279): names `user_ids` on the event as optional or required, taking them off its other people lists. Held to the same rule as an edit that sends those lists (403 `event.requirements_officers_only` for a creator without `events:update` asking for required, and the rest as `PATCH /v1/events/{id}` answers); 404 when the caller can't see the event. The members newly named get the event's invite push.",
+  })
+  @ApiOkResponse({ type: EventResponseDto })
+  async invite(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') actorId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: InviteToEventDto,
+  ) {
+    return this.eventService.invite(
+      id,
+      chapterId,
+      actorId,
+      dto.user_ids,
+      dto.as,
+    );
   }
 
   // No `events:update` on the route: whoever made the event edits it too

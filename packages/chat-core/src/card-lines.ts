@@ -76,8 +76,14 @@ export type DrawnCard =
   | { kind: "rush"; payload: RushPayload }
   /** An announcement's body, the words it posts (`readAnnouncementBody`). */
   | { kind: "announcement"; payload: { body: string } }
-  /** A document sent with Send in chat (#8187, {@link readSharedDocument}). */
-  | { kind: "document"; payload: SharedDocumentPayload };
+  /** A document sent with Send in chat (#8187, {@link readSharedRecord}). */
+  | { kind: "document"; payload: SharedRecordPayload }
+  /**
+   * An event that leaves anyone out, sent to a conversation (#8279,
+   * {@link readSharedRecord}): each reader draws it from their own read, so
+   * one it doesn't invite sees "Private event" and never its details.
+   */
+  | { kind: "shared_event"; payload: SharedRecordPayload };
 
 /**
  * The card a message draws, or `null` for every other message: a plain one,
@@ -103,37 +109,46 @@ export function readDrawnCard(message: ChatMessage): DrawnCard | null {
     const payload = readMinutesCardPayload(message.payload);
     return payload ? { kind: "minutes", payload } : null;
   }
-  const document = readSharedDocument(message);
-  if (document) return { kind: "document", payload: document };
+  const shared = readSharedRecord(message);
+  if (shared) {
+    return shared.kind === "document"
+      ? { kind: "document", payload: shared.payload }
+      : { kind: "shared_event", payload: shared.payload };
+  }
   return readOtherCard(message);
 }
 
-/** A document sent with Send in chat: which one, and the note under it. */
-export interface SharedDocumentPayload {
-  document_id: string;
+/** A record sent with Send in chat: which one, and the note under it. */
+export interface SharedRecordPayload {
+  record_id: string;
   /** The words the sender typed with it, or `null`. */
   note: string | null;
 }
 
 /**
- * A document sent with Send in chat (#8187): the server writes a plain
- * message whose first line is the document's token alone and whose other
- * lines are the note (`ChatService.sendRecordMention`). Such a message draws
- * as the document's card, which each reader names for themselves: a reader
- * who can't open it never learns its name. Any other message, a token in
- * running words among them, keeps its words and the token's pill.
+ * A document (#8187) or an event that leaves anyone out (#8279) sent to a
+ * conversation: the server writes a plain message whose first line is the
+ * record's token alone and whose other lines are the note
+ * (`ChatService.sendRecordMention`), so the row carries no name, day or
+ * place. Such a message draws as the record's card, which each reader names
+ * for themselves: a reader who can't open it never learns its name. Any other
+ * message, a token in running words among them, keeps its words and the
+ * token's pill. A task's token stays a pill: tasks have no shared card.
  */
-export function readSharedDocument(
+export function readSharedRecord(
   message: Pick<ChatMessage, "kind" | "content" | "is_deleted">,
-): SharedDocumentPayload | null {
+): { kind: "document" | "event"; payload: SharedRecordPayload } | null {
   if (message.is_deleted || (message.kind ?? "text") !== "text") return null;
   const content = message.content ?? "";
   const lineEnd = content.indexOf("\n");
   const first = lineEnd === -1 ? content : content.slice(0, lineEnd);
   const target = recordOfMentionHref(first);
-  if (target?.kind !== "document") return null;
+  if (target?.kind !== "document" && target?.kind !== "event") return null;
   const note = lineEnd === -1 ? "" : content.slice(lineEnd + 1);
-  return { document_id: target.id, note: note.trim() ? note : null };
+  return {
+    kind: target.kind,
+    payload: { record_id: target.id, note: note.trim() ? note : null },
+  };
 }
 
 /** The cards #7590 brought over from today's chat, by kind. */

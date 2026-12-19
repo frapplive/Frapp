@@ -73,13 +73,28 @@ function build(event: Event = meeting(), canEdit = false) {
   const links = {
     checked: jest.fn(async (_chapter: string, list: unknown[]) => list),
   };
+  const channelAccess = {
+    assertChannelAccess: jest.fn(async (id: string) => ({
+      id,
+      type: 'DM',
+      member_ids: [ME, OTHER],
+    })),
+    channelReaders: jest.fn(async () => [
+      { user_id: ME, permissions: new Set<string>(), role_ids: [ROLE] },
+      { user_id: OTHER, permissions: new Set<string>(), role_ids: [] },
+    ]),
+  };
+  Object.assign(events, {
+    inviteRights: jest.fn(async () => ({ optional: true, required: false })),
+  });
   const service = new EventChannelService(
     events as never,
     chat as never,
     rbac as never,
     links as never,
+    channelAccess as never,
   );
-  return { service, events, chat, rbac, links };
+  return { service, events, chat, rbac, links, channelAccess };
 }
 
 describe('EventChannelService (#7689)', () => {
@@ -106,6 +121,57 @@ describe('EventChannelService (#7689)', () => {
         }),
       );
       await expect(service.nextMeetings(CHAPTER, ME, NOW)).resolves.toEqual([]);
+    });
+  });
+
+  describe('reach (#8279)', () => {
+    it('names the readers the event leaves out, never the caller, and what the caller may do', async () => {
+      const { service, events, channelAccess } = build();
+      await expect(service.reach(CHAPTER, ME, EVENT, CHANNEL)).resolves.toEqual(
+        { members: 2, left_out: [OTHER], can_invite: true, can_require: false },
+      );
+      expect(events.findById).toHaveBeenCalledWith(EVENT, CHAPTER, ME);
+      expect(channelAccess.assertChannelAccess).toHaveBeenCalledWith(
+        CHANNEL,
+        CHAPTER,
+        ME,
+        'read',
+      );
+    });
+
+    it('asks nothing of the invite rule when everyone here can see it', async () => {
+      const { service, events } = build(meeting({ others_invited: true }));
+      await expect(service.reach(CHAPTER, ME, EVENT, CHANNEL)).resolves.toEqual(
+        { members: 2, left_out: [], can_invite: false, can_require: false },
+      );
+      expect(
+        (events as unknown as { inviteRights: jest.Mock }).inviteRights,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('counts a reader who manages events as seeing it', async () => {
+      const { service, channelAccess } = build();
+      channelAccess.channelReaders.mockResolvedValue([
+        { user_id: ME, permissions: new Set<string>(), role_ids: [ROLE] },
+        {
+          user_id: OTHER,
+          permissions: new Set(['events:update']),
+          role_ids: [],
+        },
+      ]);
+      await expect(
+        service.reach(CHAPTER, ME, EVENT, CHANNEL),
+      ).resolves.toMatchObject({ left_out: [] });
+    });
+
+    it('is a 404 for a channel the caller can’t read', async () => {
+      const { service, channelAccess } = build();
+      channelAccess.assertChannelAccess.mockRejectedValue(
+        new ForbiddenException(),
+      );
+      await expect(
+        service.reach(CHAPTER, ME, EVENT, CHANNEL),
+      ).rejects.toMatchObject({ status: 404 });
     });
   });
 

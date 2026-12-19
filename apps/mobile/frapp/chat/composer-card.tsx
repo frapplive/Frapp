@@ -30,11 +30,22 @@ import {
   space,
   text,
 } from "../theme";
-import { IconButton } from "../ui/button";
+import { Button, IconButton } from "../ui/button";
 import { emojiText } from "../ui/emoji";
 import { useAccent, useUi } from "../ui/provider";
 import { ChoiceMark } from "../ui/choice-mark";
 import { Symbol } from "../ui/symbol";
+
+/**
+ * The line under a waiting card about who here won't see it whole: a
+ * document's "2 of 30 here can't open this" (#8187), an event's "Zach isn't
+ * invited, so it shows as a private event." (#8279), with the button that
+ * fixes it where the sender may (Invite, See who). Web's `WaitingCardWarn`.
+ */
+export type WaitingCardWarn = {
+  line: string;
+  action?: { label: string; onPress: () => void } | null;
+};
 
 const SETTLE = Easing.bezier(...curve[motion.signature.curve]);
 const OUT = Easing.bezier(...curve[motion.micro.curve]);
@@ -70,8 +81,8 @@ export function WaitingCard({
   sending: boolean;
   /** Runs once as the card lands: the words field takes the focus. */
   onLand?: () => void;
-  /** A document's "2 of 30 here can't open this", in the warn colour. */
-  warn?: string | null;
+  /** Who here won't see it whole, under a rule at its foot. */
+  warn?: WaitingCardWarn | null;
   onEdit: () => void;
   onRemove: () => void;
 }) {
@@ -195,11 +206,25 @@ export function WaitingCard({
                 </View>
               ) : null}
               {face.meta ? <Text style={styles.meta}>{face.meta}</Text> : null}
-              {warn ? <Text style={styles.warn}>{warn}</Text> : null}
             </View>
           </View>
         )}
       </Pressable>
+      {warn ? (
+        <View testID="composer-card-warn" style={styles.warnRow}>
+          <Symbol name="lock" tint={color.warn} />
+          <Text style={styles.warn}>{warn.line}</Text>
+          {warn.action ? (
+            <Button
+              size="base"
+              label={warn.action.label}
+              onPress={() => {
+                if (!sending) warn.action?.onPress();
+              }}
+            />
+          ) : null}
+        </View>
+      ) : null}
       <View style={styles.buttons}>
         <IconButton
           symbol={card.made ? "edit" : "opens"}
@@ -270,7 +295,17 @@ const styles = StyleSheet.create({
   option: { flexDirection: "row", alignItems: "center", gap: space[2] },
   optionWords: { ...text("meta"), color: color.text, flexShrink: 1 },
   meta: { ...text("meta"), color: color.textMuted, marginTop: space[1] },
-  warn: { ...text("meta"), color: color.warn, marginTop: space[1] },
+  warnRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2.5],
+    marginHorizontal: space[3.5],
+    marginBottom: space[3],
+    paddingTop: space[2.5],
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: color.line,
+  },
+  warn: { ...text("meta"), color: color.warn, flex: 1, minWidth: 0 },
   buttons: {
     position: "absolute",
     top: space[1.5],

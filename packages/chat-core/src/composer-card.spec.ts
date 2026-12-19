@@ -3,6 +3,7 @@ import { COMPOSER_CARD_WORDS } from "@repo/validation";
 import {
   composerCardEditLabel,
   composerCardFailure,
+  composerCardSendError,
   composerCardKey,
   composerCardLanded,
   composerCardOfflineHold,
@@ -203,12 +204,30 @@ describe("what the review of the waiting card caught (#8187)", () => {
   });
 
   it("says why a card didn't send when the write gave a reason", () => {
-    expect(composerCardFailure(new Error(""))).toBe(
+    expect(composerCardFailure(new Error("")).line).toBe(
       COMPOSER_CARD_WORDS.couldntSend,
     );
     expect(
-      composerCardFailure(new Error("That member left the chapter.")),
+      composerCardFailure(new Error("That member left the chapter.")).line,
     ).toBe(`${COMPOSER_CARD_WORDS.couldntSend}. That member left the chapter.`);
+  });
+
+  it("offers Retry only where sending again could go through (#8279)", () => {
+    const refused = composerCardSendError({
+      error: "You can't post here",
+      cause: { statusCode: 403, message: "You can't post here" },
+    });
+    expect(composerCardFailure(refused)).toEqual({
+      line: `${COMPOSER_CARD_WORDS.couldntSend}. You can't post here.`,
+      retry: false,
+    });
+    expect(
+      composerCardFailure(
+        composerCardSendError({ error: "", cause: { statusCode: 503 } }),
+      ).retry,
+    ).toBe(true);
+    // No answer at all: the network dropped it, so it may go next time.
+    expect(composerCardFailure(new Error("Network")).retry).toBe(true);
   });
 
   it("pops a card once, as it lands: a kept one shows as it is", () => {

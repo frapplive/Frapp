@@ -486,10 +486,7 @@ describe("New event and Edit on the phone", () => {
     expect(track.failed).not.toHaveBeenCalled();
     expect(state.toasts).toEqual([
       {
-        line: eventCardOutcomeCopy("Exec retreat", {
-          cardKeptOut: false,
-          cardLost: true,
-        }),
+        line: eventCardOutcomeCopy("Exec retreat", { cardLost: true }),
       },
     ]);
     expect(onCreated).toHaveBeenCalledWith("e7", "Exec retreat");

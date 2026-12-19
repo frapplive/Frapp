@@ -1,7 +1,7 @@
 "use client";
 
-import { sharedDocumentShown, useRecordMention } from "@repo/hooks";
-import type { SharedDocumentPayload } from "@repo/chat-core/card-lines";
+import { sharedRecordShown, useRecordMention } from "@repo/hooks";
+import type { SharedRecordPayload } from "@repo/chat-core/card-lines";
 import { COMPOSER_CARD_WORDS, documentWebHref } from "@repo/validation";
 import { cn } from "../ui/cn";
 import {
@@ -22,9 +22,9 @@ import { S } from "../ui/symbol";
  * once it is gone. Sending it changed no one's access. The note the sender
  * typed is the row's, drawn with the card as any card's note is.
  */
-export function DocumentCard({ payload }: { payload: SharedDocumentPayload }) {
-  const read = useRecordMention({ kind: "document", id: payload.document_id });
-  const shown = sharedDocumentShown(read.data);
+export function DocumentCard({ payload }: { payload: SharedRecordPayload }) {
+  const read = useRecordMention({ kind: "document", id: payload.record_id });
+  const shown = sharedRecordShown("document", read.data);
   const ok = shown.state === "ok";
   const Mark = shown.state === "hidden" ? S.lock : S.document;
   return (
@@ -61,7 +61,7 @@ export function DocumentCard({ payload }: { payload: SharedDocumentPayload }) {
         </div>
         {ok ? (
           <div className="fr:self-center">
-            <CardLink href={documentWebHref(payload.document_id)}>
+            <CardLink href={documentWebHref(payload.record_id)}>
               {COMPOSER_CARD_WORDS.openDocument}
             </CardLink>
           </div>
