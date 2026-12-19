@@ -127,6 +127,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     title: "New in this update",
     changes: [
       "Attach a chat, an event or a task to a question for Frapp Intelligence with the plus in its field.",
+      "Settings shows a face beside each of your blocked members.",
+      "Settings search finds pages by name and words like dark or invite, and every row has its symbol.",
     ],
     web: [
       "Chat videos play again: press one to open it full screen, where it plays with its controls.",
@@ -136,6 +138,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "On the phone, pull down on any tab or list to load it again.",
       "On iPhone, what you type sits in the middle of every text box, not a little low.",
       "Ask Frapp Intelligence out loud: tap the mic beside Send, and Frapp tidies what you said.",
+      "Settings keeps its title over its search, and on iPhone a Cancel sits beside the field.",
     ],
   },
   {
