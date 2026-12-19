@@ -90,50 +90,27 @@ export class ChatChannelOpenService {
     userId: string,
   ): Promise<ChannelOpenView> {
     return runWithSharedReads(async () => {
-      // First and alone: a caller who can't read the channel is refused here,
-      // before any other part is read.
+      // Stage 1 — first and alone: a caller who can't read the channel is
+      // refused here, before any other part is read.
       const channel = await this.chat.getChannel(channelId, chapterId, userId);
-      const [messages, members, mentionRoles, background, blocked] =
-        await Promise.all([
-          this.chat.getMessages(channelId, chapterId, userId, {
-            limit: CHANNEL_OPEN_PAGE_LIMIT,
-          }),
-          this.chat.listChannelMembers(channelId, chapterId, userId),
-          this.mentions.listMentionRoles(chapterId, userId, channelId, {
-            useSharedRoster: true,
-          }),
-          this.backgrounds.getForChannel(channelId, chapterId, userId),
-          this.chatBlocks.listBlockedUserIds(chapterId, userId),
-        ]);
 
-      const withFiles = messages
-        .filter((message) => attachmentCount(message) > 0)
-        .map((message) => message.id);
-      const withImages = messages
-        .filter(
-          (message) => !message.is_deleted && message.link_preview?.has_image,
-        )
-        .map((message) => message.id);
-      const [actions, attachments, linkPreviewImages] = await Promise.all([
-        this.actionRepo.findEveryActionOnMessages(
-          messages.map((message) => message.id),
-        ),
-        withFiles.length
-          ? this.attachments.listAttachmentsForMessages(
-              channelId,
-              chapterId,
-              userId,
-              withFiles,
-            )
-          : {},
-        withImages.length
-          ? this.linkPreviews.imageUrls(
-              channelId,
-              chapterId,
-              userId,
-              withImages,
-            )
-          : {},
+      // Stage 2 — chain the message-dependent enrichment reads (actions,
+      // attachments, link preview images) off `getMessages` alone and run that
+      // chain beside the four unrelated channel metadata reads in one join.
+      const [
+        { messages, actions, attachments, linkPreviewImages },
+        members,
+        mentionRoles,
+        background,
+        blocked,
+      ] = await Promise.all([
+        this.readMessagesWithEnrichment(channelId, chapterId, userId),
+        this.chat.listChannelMembers(channelId, chapterId, userId),
+        this.mentions.listMentionRoles(chapterId, userId, channelId, {
+          useSharedRoster: true,
+        }),
+        this.backgrounds.getForChannel(channelId, chapterId, userId),
+        this.chatBlocks.listBlockedUserIds(chapterId, userId),
       ]);
 
       return {
@@ -147,6 +124,46 @@ export class ChatChannelOpenService {
         background,
       };
     });
+  }
+
+  private async readMessagesWithEnrichment(
+    channelId: string,
+    chapterId: string,
+    userId: string,
+  ): Promise<{
+    messages: MaskedChatMessage[];
+    actions: ChatMessageAction[];
+    attachments: Record<string, ChatMessageAttachmentWithUrl[]>;
+    linkPreviewImages: Record<string, string | null>;
+  }> {
+    const messages = await this.chat.getMessages(channelId, chapterId, userId, {
+      limit: CHANNEL_OPEN_PAGE_LIMIT,
+    });
+    const withFiles = messages
+      .filter((message) => attachmentCount(message) > 0)
+      .map((message) => message.id);
+    const withImages = messages
+      .filter(
+        (message) => !message.is_deleted && message.link_preview?.has_image,
+      )
+      .map((message) => message.id);
+    const [actions, attachments, linkPreviewImages] = await Promise.all([
+      this.actionRepo.findEveryActionOnMessages(
+        messages.map((message) => message.id),
+      ),
+      withFiles.length
+        ? this.attachments.listAttachmentsForMessages(
+            channelId,
+            chapterId,
+            userId,
+            withFiles,
+          )
+        : {},
+      withImages.length
+        ? this.linkPreviews.imageUrls(channelId, chapterId, userId, withImages)
+        : {},
+    ]);
+    return { messages, actions, attachments, linkPreviewImages };
   }
 }
 
