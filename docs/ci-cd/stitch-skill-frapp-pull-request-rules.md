@@ -1,4 +1,4 @@
-<!-- Pasted into Stitch Loop as the workspace skill "frapp-pull-request-rules" (Skills tab). How it is used and how to change it: stitch.md, "The rules Stitch is given". -->
+<!-- Synced into Stitch Loop by `node scripts/stitch-loop.mjs sync-skill` as the workspace skill "frapp-pull-request-rules" (Skills tab). How it is used and how to change it: stitch.md, "The rules Stitch is given". -->
 
 # Frapp pull request rules
 
