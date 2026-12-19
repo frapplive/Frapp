@@ -66,7 +66,6 @@ export function EventInviteSheet({
       onClose={onClose}
       title={sheet.shortTitle}
       meta={eventName}
-      info={commit === null}
       commit={
         commit
           ? {
