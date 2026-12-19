@@ -5,6 +5,7 @@ import {
   applyThreadRealtimeRow,
   backfillThreadReplies,
   chatThreadRepliesKey,
+  discardThreadReply,
   fetchThread,
   fetchThreadUnread,
   loadThreadReplies,
@@ -381,6 +382,99 @@ describe("sendThreadReply (#3785)", () => {
         ],
       },
     });
+  });
+
+  test("holds failed reply attachments in chat-core for Retry under the same client_message_id and clears on Discard", async () => {
+    const queryClient = new QueryClient();
+    const attachment = {
+      storagePath: "chapters/ch/retry.png",
+      filename: "retry.png",
+      contentType: "image/png",
+      byteSize: 1024,
+    };
+    let attempt = 0;
+    const POST = vi.fn(
+      async (_path: string, init: { body: { client_message_id: string } }) => {
+        attempt += 1;
+        if (attempt === 1) {
+          return {
+            data: undefined,
+            error: { message: "offline" },
+            response: { status: 503 },
+          };
+        }
+        return {
+          data: {
+            message: reply("server-retry-ok", {
+              client_message_id: init.body.client_message_id,
+              sender_id: "me",
+              content: "",
+            }),
+          },
+          error: undefined,
+        };
+      },
+    );
+    const api = { POST } as unknown as FrappApiClient;
+
+    const first = await sendThreadReply(queryClient, api, {
+      channelId: CH,
+      rootId: ROOT,
+      senderId: "me",
+      content: "",
+      clientMessageId: "retry-cid-1",
+      attachments: [attachment],
+    });
+    expect(first.error).toBeTruthy();
+
+    // Retry with the same clientMessageId and no attachments argument resends held attachments.
+    const retried = await sendThreadReply(queryClient, api, {
+      channelId: CH,
+      rootId: ROOT,
+      senderId: "me",
+      content: "",
+      clientMessageId: "retry-cid-1",
+    });
+    expect(retried.error).toBeNull();
+    expect(POST.mock.calls[1]?.[1]).toMatchObject({
+      body: {
+        client_message_id: "retry-cid-1",
+        attachments: [
+          {
+            storage_path: "chapters/ch/retry.png",
+            filename: "retry.png",
+            content_type: "image/png",
+            byte_size: 1024,
+          },
+        ],
+      },
+    });
+
+    // Discard clears held attachments so a future send with that id doesn't carry them.
+    attempt = 0;
+    await sendThreadReply(queryClient, api, {
+      channelId: CH,
+      rootId: ROOT,
+      senderId: "me",
+      content: "",
+      clientMessageId: "discard-cid-2",
+      attachments: [attachment],
+    });
+    discardThreadReply(queryClient, CH, ROOT, "discard-cid-2");
+    await sendThreadReply(queryClient, api, {
+      channelId: CH,
+      rootId: ROOT,
+      senderId: "me",
+      content: "fresh",
+      clientMessageId: "discard-cid-2",
+    });
+    expect(
+      (
+        POST.mock.calls[3]?.[1] as {
+          body: { attachments?: unknown };
+        }
+      ).body.attachments,
+    ).toBeUndefined();
   });
 });
 

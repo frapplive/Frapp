@@ -48,6 +48,10 @@ const state = vi.hoisted(() => ({
       preview_url: null,
     },
   ],
+  requestUploadUrl: vi.fn(),
+  sendLaterSchedule: vi.fn(),
+  pickChatPhotos: vi.fn(),
+  uploadChatPhoto: vi.fn(),
 }));
 
 /** The channel's next meeting (#7689), and its "Add to agenda". */
@@ -117,7 +121,10 @@ vi.mock("@repo/hooks", async () => {
     ...gates,
     useTypingRow: typing.useTypingRow,
     // Send later's hook schedules through the API (`scheduled.spec.tsx`).
-    useComposerSendLater: () => ({ offline: false, schedule: vi.fn() }),
+    useComposerSendLater: () => ({
+      offline: false,
+      schedule: state.sendLaterSchedule,
+    }),
     useChapterAccent: () => null,
     useCurrentChapter: () => ({
       data: state.chapter,
@@ -140,11 +147,7 @@ vi.mock("@repo/hooks", async () => {
     useUnmuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
     useBlockMember: () => ({ isPending: false, mutate: vi.fn() }),
     useRequestChatUploadUrl: () => ({
-      mutateAsync: vi.fn(async () => ({
-        upload_url: "https://upload.test/put",
-        upload_token: "tok",
-        storage_key: "k1",
-      })),
+      mutateAsync: state.requestUploadUrl,
     }),
     // The reply's plus opens the photo + GIF menu.
     useGifAvailability: () => ({
@@ -248,6 +251,13 @@ vi.mock("@/lib/chat/use-message-thread", () => ({
 vi.mock("@/lib/chat/use-thread-row-writes", () => ({
   useThreadRowWrites: () => state.writes,
 }));
+vi.mock("@/lib/chat/attachment-upload", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/chat/attachment-upload")>()),
+  pickChatPhotos: (...args: unknown[]) => state.pickChatPhotos(...args),
+  uploadChatPhoto: (...args: unknown[]) => state.uploadChatPhoto(...args),
+  takeChatPhotoFor: vi.fn(async () => ({ ok: false, reason: "cancelled" })),
+  recoverChatPhotos: vi.fn(async () => []),
+}));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),
 }));
@@ -276,6 +286,7 @@ import {
   REACTORS_WORDS,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
+import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
 import * as expoRouter from "expo-router";
 import { takeStagedForward } from "@repo/chat-core/staged-forward";
 import { ThreadScreen } from "@/frapp/chat/thread-screen";
@@ -349,6 +360,66 @@ describe("a thread on the phone", () => {
     state.toasts = [];
     state.refreshedMentions = [];
     state.forwardPicker = null;
+    state.requestUploadUrl = vi.fn(async () => ({
+      upload_url: "https://upload.test/put",
+      upload_token: "tok",
+      storage_key: "k1",
+    }));
+    state.sendLaterSchedule = vi.fn(async () => undefined);
+    state.pickChatPhotos = vi.fn(async () => ({
+      status: "picked" as const,
+      photos: [
+        {
+          uri: "file:///tmp/thread-shot.jpg",
+          previewUri: "file:///tmp/thread-shot.jpg",
+          filename: "thread-shot.jpg",
+          contentType: "image/jpeg",
+          byteSize: 2048,
+          width: 800,
+          height: 600,
+        },
+      ],
+    }));
+    state.uploadChatPhoto = vi.fn(
+      async (
+        channelId: string,
+        photo: {
+          filename: string;
+          contentType: string;
+          byteSize: number;
+          width: number | null;
+          height: number | null;
+        },
+        requestUrl: (arg: {
+          channelId: string;
+          filename: string;
+          contentType: string;
+          byteSize: number;
+          forThread?: boolean;
+        }) => Promise<{ storage_key: string; upload_token: string }>,
+        _onProgress?: (fraction: number) => void,
+        options?: { forThread?: boolean },
+      ) => {
+        const minted = await requestUrl({
+          channelId,
+          filename: photo.filename,
+          contentType: photo.contentType,
+          byteSize: photo.byteSize,
+          forThread: options?.forThread,
+        });
+        return {
+          status: "attached" as const,
+          attachment: {
+            storagePath: minted.storage_key,
+            filename: photo.filename,
+            contentType: photo.contentType,
+            byteSize: photo.byteSize,
+            width: photo.width ?? undefined,
+            height: photo.height ?? undefined,
+          },
+        };
+      },
+    );
     state.writes = {
       react: vi.fn(async () => undefined),
       unreact: vi.fn(async () => undefined),
@@ -1138,5 +1209,65 @@ describe("a thread on the phone", () => {
       );
     expect(option?.props.disabled).toBe(true);
     expect(actOnCard).not.toHaveBeenCalled();
+  });
+
+  it("uploads a photo with forThread in a read-only announcement channel's thread and sends it", async () => {
+    state.channels = [
+      {
+        id: "ch1",
+        name: "announcements",
+        type: "ANNOUNCEMENT",
+        is_read_only: true,
+        can_post: false,
+        allow_thread_replies: true,
+      },
+    ];
+    await draw();
+    await press(COMPOSER_WORDS.add);
+    await press(COMPOSER_WORDS.photo);
+    expect(state.requestUploadUrl).toHaveBeenCalledWith(
+      expect.objectContaining({
+        channelId: "ch1",
+        forThread: true,
+      }),
+    );
+    await act(async () => sendButton().props.onPress());
+    expect(state.thread.send).toHaveBeenCalledWith(
+      "",
+      undefined,
+      [],
+      undefined,
+      [],
+      [
+        expect.objectContaining({
+          storagePath: "k1",
+          filename: "thread-shot.jpg",
+        }),
+      ],
+    );
+  });
+
+  it("carries staged photos when Send later schedules a thread reply", async () => {
+    await draw();
+    await press(COMPOSER_WORDS.add);
+    await press(COMPOSER_WORDS.photo);
+    await type("Check this photo later");
+    await act(async () => sendButton().props.onLongPress());
+    const inAnHour = tree!.root
+      .findAll((node) => (node.type as unknown) === "Pressable")
+      .find((node) => drawnText(node).includes(SCHEDULE_COPY.inAnHour));
+    expect(inAnHour).toBeDefined();
+    await act(async () => inAnHour!.props.onPress());
+    expect(state.sendLaterSchedule).toHaveBeenCalledWith(
+      expect.objectContaining({
+        text: "Check this photo later",
+        attachments: [
+          expect.objectContaining({
+            storagePath: "k1",
+            filename: "thread-shot.jpg",
+          }),
+        ],
+      }),
+    );
   });
 });

@@ -59,7 +59,7 @@ export type ComposerAttach = {
   photos: readonly StagedPhoto[];
   /**
    * Opens the library for as many photos as the message still holds;
-   * `null` where the composer takes no photos (a thread's reply).
+   * `null` where the composer takes no photos.
    */
   pickPhotos: (() => void) | null;
   /**
@@ -366,7 +366,7 @@ export function useThreadAttach({
 } {
   const { isOffline } = useConnection();
   const gifs = useGifAvailability();
-  const scope = `${channelId}:${rootId}`;
+  const scope = `${channelId}|${rootId}`;
   const staged = useStagedPhotos(scope);
   const photoAttach = usePhotoAttach({
     channelId,

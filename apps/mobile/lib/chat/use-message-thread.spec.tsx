@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   loadThreadReplies: vi.fn(async () => ({ hasMore: false })),
   markThreadRead: vi.fn(async () => undefined),
   sendThreadReply: vi.fn(async () => ({ error: null })),
+  discardThreadReply: vi.fn(),
   backfillThreadReplies: vi.fn(async () => undefined),
   statusListeners: new Set<(status: string) => void>(),
   /** Each `onThreadReply` listener's removal, to prove the hook calls it. */
@@ -58,6 +59,7 @@ vi.mock("@repo/chat-core/threads", async (importOriginal) => ({
   loadThreadReplies: mocks.loadThreadReplies,
   markThreadRead: mocks.markThreadRead,
   sendThreadReply: mocks.sendThreadReply,
+  discardThreadReply: mocks.discardThreadReply,
   backfillThreadReplies: mocks.backfillThreadReplies,
 }));
 
@@ -260,7 +262,7 @@ describe("useMessageThread's parent and retry on the phone", () => {
     );
   });
 
-  it("keeps a failed reply's attachments for Retry and clears them on Discard", async () => {
+  it("forwards attachments to sendThreadReply and delegates Retry and Discard to chat-core", async () => {
     mocks.fetchThread.mockResolvedValue({
       root: ROOT,
       follow_state: "following",
@@ -307,13 +309,6 @@ describe("useMessageThread's parent and retry on the phone", () => {
         attachments,
       );
     });
-    mocks.sendThreadReply.mockClear();
-    mocks.sendThreadReply.mockResolvedValueOnce({
-      error: "Still offline",
-    } as unknown as { error: null });
-    await act(async () => {
-      await result.current.retry("c-att");
-    });
     expect(mocks.sendThreadReply).toHaveBeenCalledWith(
       queryClient,
       {},
@@ -323,25 +318,10 @@ describe("useMessageThread's parent and retry on the phone", () => {
       }),
     );
 
-    act(() => {
-      result.current.discard("c-att");
-    });
-    queryClient.setQueryData(
-      chatThreadRepliesKey("c1", "root"),
-      cacheFromPage(
-        [
-          {
-            ...ROOT,
-            id: "r-att",
-            client_message_id: "c-att",
-            content: "",
-            thread_root_id: "root",
-          } as RawChatMessage,
-        ],
-        [],
-      ),
-    );
     mocks.sendThreadReply.mockClear();
+    mocks.sendThreadReply.mockResolvedValueOnce({
+      error: null,
+    } as unknown as { error: null });
     await act(async () => {
       await result.current.retry("c-att");
     });
@@ -350,8 +330,17 @@ describe("useMessageThread's parent and retry on the phone", () => {
       {},
       expect.objectContaining({
         clientMessageId: "c-att",
-        attachments: undefined,
       }),
+    );
+
+    act(() => {
+      result.current.discard("c-att");
+    });
+    expect(mocks.discardThreadReply).toHaveBeenCalledWith(
+      queryClient,
+      "c1",
+      "root",
+      "c-att",
     );
   });
 

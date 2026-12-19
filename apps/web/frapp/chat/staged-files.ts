@@ -81,7 +81,7 @@ function scopeKey(
   threadRootId: string | null,
 ): string | null {
   if (!channelId) return null;
-  return threadRootId ? `${channelId}:${threadRootId}` : channelId;
+  return threadRootId ? `${channelId}|${threadRootId}` : channelId;
 }
 
 /**

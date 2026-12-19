@@ -164,7 +164,10 @@ vi.mock("@/lib/chat/attachment-upload", () => ({
     state.shots.push(channelId);
     return state.shot;
   },
-  recoverChatPhotos: async () => state.recovered,
+  recoverChatPhotos: async (scope: string) => {
+    state.shots.push(`recover:${scope}`);
+    return state.recovered;
+  },
   pickChatPhotos: async (limit: number) => {
     state.picks.push(limit);
     return state.pick;
@@ -1553,6 +1556,54 @@ describe("a thread reply's attach (useThreadAttach)", () => {
       }),
     ]);
     expect(seen!.attach.photos).toHaveLength(0);
+  });
+
+  it("scopes camera capture and recovery to channelId|rootId and greys offline with Reconnect first", async () => {
+    state.shots = [];
+    state.uploads = [];
+    state.shot = { status: "cancelled" };
+    state.recovered = [
+      {
+        uri: "file:///recovered-thread.jpg",
+        previewUri: "file:///recovered-thread.jpg",
+        fileName: "recovered-thread.jpg",
+        mimeType: "image/jpeg",
+        fileSize: 512,
+        width: 100,
+        height: 100,
+      },
+    ];
+    await act(async () => {
+      tree = create(
+        <Probe sendGif={vi.fn()} onSent={vi.fn()} notSent={vi.fn()} />,
+      );
+    });
+    await act(async () => {
+      await seen!.attach.takePhoto!();
+    });
+    expect(state.shots).toContain("ch-1|root-1");
+
+    await act(async () => {
+      await seen!.attach.recoverShot!();
+    });
+    expect(state.shots).toContain("recover:ch-1|root-1");
+    expect(state.uploads).toContainEqual({
+      channelId: "ch-1",
+      uri: "file:///recovered-thread.jpg",
+      forThread: true,
+    });
+    expect(seen!.attach.photos).toHaveLength(1);
+
+    // Offline greys Photo, camera, and GIF with "Reconnect first", as in channels.
+    state.offline = true;
+    await act(async () => {
+      tree!.update(
+        <Probe sendGif={vi.fn()} onSent={vi.fn()} notSent={vi.fn()} />,
+      );
+    });
+    expect(seen!.attach.photoOff).toBe("Reconnect first");
+    expect(seen!.attach.cameraOff).toBe("Reconnect first");
+    expect(seen!.attach.gif!.off).toBe("Reconnect first");
   });
 });
 

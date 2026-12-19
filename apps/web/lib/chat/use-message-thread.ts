@@ -51,8 +51,6 @@ import { getRealtimeClient } from "@/lib/realtime/supabase-realtime";
 const failedReplyPicks = new Map<string, readonly MentionPick[]>();
 /** The roles a failed reply was sent with, for its Retry (#7614). */
 const failedReplyRoles = new Map<string, readonly MentionRolePick[]>();
-/** The uploaded attachment claims a failed reply was sent with, for its Retry. */
-const failedReplyAttachments = new Map<string, readonly OutboxAttachment[]>();
 
 /**
  * One open message thread (#3785): its parent, its replies, the viewer's
@@ -296,8 +294,6 @@ export function useMessageThread(
       if (picks?.length) failedReplyPicks.set(clientId, picks);
       const roles = rolePicks ?? failedReplyRoles.get(clientId);
       if (roles?.length) failedReplyRoles.set(clientId, roles);
-      const files = attachments ?? failedReplyAttachments.get(clientId);
-      if (files?.length) failedReplyAttachments.set(clientId, files);
       const result = await sendThreadReply(queryClient, api, {
         channelId,
         rootId,
@@ -306,13 +302,12 @@ export function useMessageThread(
         clientMessageId: clientId,
         mentionPicks: picks,
         rolePicks: roles,
-        attachments: files,
+        attachments,
         gif,
       });
       if (!result.error) {
         failedReplyPicks.delete(clientId);
         failedReplyRoles.delete(clientId);
-        failedReplyAttachments.delete(clientId);
       }
       // Replying follows the thread (the server's rule); show it now.
       if (!result.error && !meta.data?.follow_state) patchFollow("following");
@@ -350,7 +345,6 @@ export function useMessageThread(
     (clientMessageId: string) => {
       failedReplyPicks.delete(clientMessageId);
       failedReplyRoles.delete(clientMessageId);
-      failedReplyAttachments.delete(clientMessageId);
       discardThreadReply(queryClient, channelId, rootId, clientMessageId);
     },
     [queryClient, channelId, rootId],

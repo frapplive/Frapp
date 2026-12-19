@@ -18,6 +18,7 @@ import {
   UNREACHABLE_COPY,
 } from "@repo/chat-core/jump";
 import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
+import { SCHEDULE_COPY } from "@repo/hooks";
 import {
   COMPOSER_WORDS,
   CONTROL_WORDS,
@@ -31,7 +32,7 @@ import {
 import { scrollWithin } from "../ui/scroll-within";
 import { ThreadPane, type ThreadTools } from "./thread-pane";
 import type { ComposerMentions } from "./mention-list";
-import { resetStagedFilesForTests } from "./staged-files";
+import { resetStagedFilesForTests, useStagedFiles } from "./staged-files";
 import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**
@@ -85,11 +86,17 @@ const { taskLabelForStub, refreshTaskMentionsStub } = vi.hoisted(() => ({
 vi.mock("./scheduled", () => ({
   ScheduledLine: () => null,
 }));
+const sendLaterMock = vi.hoisted(() => ({
+  schedule: vi.fn(async () => undefined),
+}));
 vi.mock("@repo/hooks/use-scheduled-messages", async (importOriginal) => ({
   ...(await importOriginal<
     typeof import("@repo/hooks/use-scheduled-messages")
   >()),
-  useComposerSendLater: () => ({ offline: false, schedule: async () => {} }),
+  useComposerSendLater: () => ({
+    offline: network.isOffline,
+    schedule: sendLaterMock.schedule,
+  }),
 }));
 // Who is typing reads the roster's names and faces (`useTypingRow`).
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
@@ -982,6 +989,166 @@ describe("files and photos in a thread's reply", () => {
     expect(
       screen.getByRole("button", { name: COMPOSER_WORDS.send }),
     ).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("uploads with for_thread: true and sends in a read-only announcement channel's thread", async () => {
+    const user = userEvent.setup();
+    const { container } = pane({
+      rootId: "root-ann",
+      tools: tools({ canPost: false, canReply: true }),
+    });
+    const input = container.querySelector<HTMLInputElement>(
+      'input[type="file"]',
+    )!;
+    const file = new File(["announce-pic"], "flyer.png", { type: "image/png" });
+    await user.upload(input, file);
+
+    await waitFor(() =>
+      expect(uploads.mint).toHaveBeenCalledWith({
+        id: "c1",
+        body: expect.objectContaining({
+          filename: "flyer.png",
+          for_thread: true,
+        }),
+      }),
+    );
+
+    const sendButton = screen.getByRole("button", {
+      name: COMPOSER_WORDS.send,
+    });
+    await waitFor(() =>
+      expect(sendButton).not.toHaveAttribute("aria-disabled", "true"),
+    );
+    await user.click(sendButton);
+
+    expect(thread.current.send).toHaveBeenCalledWith(
+      "",
+      undefined,
+      [],
+      undefined,
+      [],
+      [
+        expect.objectContaining({
+          storagePath: "chapters/c1/thread-photo.png",
+          filename: "flyer.png",
+        }),
+      ],
+    );
+  });
+
+  it("keeps thread staging and channel staging isolated from each other", async () => {
+    const user = userEvent.setup();
+    let channelCount = 0;
+    function ChannelProbe() {
+      const staged = useStagedFiles("c1");
+      channelCount = staged.files.length;
+      return <div data-testid="channel-staged">{staged.files.length}</div>;
+    }
+    const view = render(
+      <>
+        <ChannelProbe />
+        <ThreadPane
+          channelId="c1"
+          name="Brothers"
+          direct={false}
+          rootId="root-iso"
+          heldRoot={null}
+          tools={tools()}
+          onClose={vi.fn()}
+        />
+      </>,
+    );
+    const input = view.container.querySelector<HTMLInputElement>(
+      'input[type="file"]',
+    )!;
+    await user.upload(
+      input,
+      new File(["thread-only"], "thread.png", { type: "image/png" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: COMPOSER_WORDS.send }),
+      ).not.toHaveAttribute("aria-disabled", "true"),
+    );
+    expect(channelCount).toBe(0);
+    expect(screen.getByTestId("channel-staged")).toHaveTextContent("0");
+  });
+
+  it("carries staged files when using Send later in a thread", async () => {
+    sendLaterMock.schedule.mockClear();
+    const user = userEvent.setup();
+    const { container } = pane({ rootId: "root-later" });
+    const input = container.querySelector<HTMLInputElement>(
+      'input[type="file"]',
+    )!;
+    await user.upload(
+      input,
+      new File(["later-pic"], "later.png", { type: "image/png" }),
+    );
+    const sendButton = screen.getByRole("button", {
+      name: COMPOSER_WORDS.send,
+    });
+    await waitFor(() =>
+      expect(sendButton).not.toHaveAttribute("aria-disabled", "true"),
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: SCHEDULE_COPY.sendLater }),
+    );
+    await user.click(
+      screen.getByRole("menuitem", { name: SCHEDULE_COPY.inAnHour }),
+    );
+
+    await waitFor(() => expect(sendLaterMock.schedule).toHaveBeenCalledTimes(1));
+    expect(sendLaterMock.schedule).toHaveBeenCalledWith(
+      expect.objectContaining({
+        attachments: [
+          expect.objectContaining({
+            storagePath: "chapters/c1/thread-photo.png",
+            filename: "later.png",
+          }),
+        ],
+      }),
+    );
+  });
+
+  it("refuses drops on the thread pane while offline or editing a reply", async () => {
+    const file = new File(["refused"], "blocked.png", { type: "image/png" });
+
+    // Offline
+    network.isOffline = true;
+    const offlineView = pane({ rootId: "root-offline-drop" });
+    const offlineRegion = screen.getByRole("region", {
+      name: SIDE_PANE_WORDS.thread,
+    });
+    fireEvent.drop(offlineRegion, {
+      dataTransfer: { types: ["Files"], files: [file] },
+    });
+    expect(uploads.mint).not.toHaveBeenCalled();
+    offlineView.unmount();
+
+    // Editing
+    network.isOffline = false;
+    const user = userEvent.setup();
+    pane({ rootId: "root-edit-drop" });
+    const editRow = screen
+      .getByText("yes")
+      .closest<HTMLElement>("[data-message-id]")!;
+    await user.click(
+      within(editRow).getByRole("button", {
+        name: MESSAGE_MENU_WORDS.menuLabel,
+      }),
+    );
+    await user.click(
+      screen.getByRole("menuitem", { name: MESSAGE_MENU_WORDS.edit }),
+    );
+    const editRegion = screen.getByRole("region", {
+      name: SIDE_PANE_WORDS.thread,
+    });
+    fireEvent.drop(editRegion, {
+      dataTransfer: { types: ["Files"], files: [file] },
+    });
+    expect(uploads.mint).not.toHaveBeenCalled();
   });
 });
 it("draws who is typing in the thread in Noto, keeping the characters", () => {

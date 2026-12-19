@@ -179,6 +179,22 @@ export interface ChatActionContext {
   track?: (event: string, properties?: AnalyticsProperties) => void;
 }
 
+/** Attachment count stamped on an optimistic message row. */
+export function optimisticAttachmentCount(
+  attachments: readonly OutboxAttachment[] | null | undefined,
+): number {
+  return attachments?.length ?? 0;
+}
+
+/** Serializes uploaded attachment claims for `POST /v1/channels/{id}/messages`. */
+export function messageAttachmentsBody(
+  attachments: readonly OutboxAttachment[] | null | undefined,
+) {
+  return attachments?.length
+    ? attachments.map(attachmentRequestBody)
+    : undefined;
+}
+
 function patchCache(
   qc: QueryClient,
   channelId: string,
@@ -614,7 +630,7 @@ export async function sendMessage(
     kind: args.kind,
     payload: args.payload,
     replyToId: args.replyToId ?? null,
-    attachmentCount: args.attachments?.length ?? 0,
+    attachmentCount: optimisticAttachmentCount(args.attachments),
     gif: args.gif ?? null,
     rolePicks: args.rolePicks ?? null,
   });
@@ -687,9 +703,7 @@ export async function sendMessage(
           kind: args.kind ?? "text",
           payload: (args.payload ?? undefined) as unknown as undefined,
           reply_to_id: args.replyToId ?? undefined,
-          attachments: attachments?.length
-            ? attachments.map(attachmentRequestBody)
-            : undefined,
+          attachments: messageAttachmentsBody(attachments),
           gif: args.gif ? gifRequestBody(args.gif) : undefined,
           mention_picks: intent.mentionPicks ?? undefined,
           role_picks: intent.rolePicks ?? undefined,
@@ -1102,7 +1116,7 @@ export async function hydrateOutboxIntoCache(
         replyToId: row.replyToId ?? null,
         // So a queued photo or GIF redraws as itself after a reload, not as
         // an empty bubble.
-        attachmentCount: row.attachments?.length ?? 0,
+        attachmentCount: optimisticAttachmentCount(row.attachments),
         gif: row.gif ?? null,
         rolePicks: row.rolePicks ?? null,
       });

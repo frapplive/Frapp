@@ -19,10 +19,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { codeOf, randomClientId, statusOf } from "@repo/api-sdk";
 import type { MentionPick, MentionRolePick } from "@repo/validation";
-import {
-  attachmentRequestBody,
-  type OutboxAttachment,
-} from "./adapters";
+import type { OutboxAttachment } from "./adapters";
 import { firstName } from "./channel-preview";
 import { replyPreviewText } from "./reply-preview";
 import { TOMBSTONE_TEXT } from "./block-copy";
@@ -53,6 +50,8 @@ import {
 } from "./cache";
 import {
   classifyChatError,
+  messageAttachmentsBody,
+  optimisticAttachmentCount,
   refreshTimeoutIfRefused,
   RATE_LIMITED_COPY,
   type FrappApiClient,
@@ -329,6 +328,19 @@ export function applyThreadRealtimeRow(
   );
 }
 
+/**
+ * Uploaded attachment claims held for a failed thread reply by its
+ * `client_message_id` (#8195), so Retry resends them under the same id and
+ * success or Discard clears them. Held in `chat-core` so web and mobile
+ * `useMessageThread` share one store instead of duplicating it.
+ */
+const failedReplyAttachments = new Map<string, readonly OutboxAttachment[]>();
+
+/** Test seam: drops held attachments for failed thread replies. */
+export function resetFailedReplyAttachmentsForTests(): void {
+  failedReplyAttachments.clear();
+}
+
 export interface SendThreadReplyArgs {
   channelId: string;
   rootId: string;
@@ -360,6 +372,10 @@ export async function sendThreadReply(
   args: SendThreadReplyArgs,
 ): Promise<{ error: string | null }> {
   const clientId = args.clientMessageId ?? randomClientId();
+  const attachments = args.attachments ?? failedReplyAttachments.get(clientId);
+  if (attachments?.length) {
+    failedReplyAttachments.set(clientId, attachments);
+  }
   const key = chatThreadRepliesKey(args.channelId, args.rootId);
   const optimistic = {
     ...optimisticMessage({
@@ -367,7 +383,7 @@ export async function sendThreadReply(
       channelId: args.channelId,
       senderId: args.senderId,
       content: args.content,
-      attachmentCount: args.attachments?.length ?? 0,
+      attachmentCount: optimisticAttachmentCount(attachments),
       gif: args.gif ?? null,
       rolePicks: args.rolePicks ?? null,
     }),
@@ -388,15 +404,14 @@ export async function sendThreadReply(
           ? [...args.mentionPicks]
           : undefined,
         role_picks: args.rolePicks?.length ? [...args.rolePicks] : undefined,
-        attachments: args.attachments?.length
-          ? args.attachments.map(attachmentRequestBody)
-          : undefined,
+        attachments: messageAttachmentsBody(attachments),
         gif: args.gif ? gifRequestBody(args.gif) : undefined,
       },
     });
     if (error || !data) throw apiError(error, "Couldn't send reply");
     const message = (data as { message?: RawChatMessage }).message;
     if (!message) throw new Error("thread reply returned no message");
+    failedReplyAttachments.delete(clientId);
     writeConversationCache(queryClient, key, (prev) =>
       mergeServerRow(prev, message),
     );
@@ -435,6 +450,7 @@ export function discardThreadReply(
   rootId: string,
   clientMessageId: string,
 ): void {
+  failedReplyAttachments.delete(clientMessageId);
   queryClient.setQueryData<ChannelCache>(
     chatThreadRepliesKey(channelId, rootId),
     (prev) => removeMessage(prev ?? emptyCache(), clientMessageId),
