@@ -570,6 +570,22 @@ Like Outbox Telemetry above, `search-completed` carries no dedicated Frapp-owned
 
 **This instrumentation enables but does not itself complete the acceptance criterion that findings inform the mobile search UI's scope** — no chapter has used this yet, so there is no data to analyze. That is a downstream product decision for whoever reviews the report once real usage accumulates, the same posture the Outbox Telemetry section takes toward its own p50/failure-rate report.
 
+## Settings Search Telemetry
+
+Search settings (the phone's two lists, web's Settings window) sends one client event, `settings-searched`, through `AnalyticsContext` `track` once a search ends: a find is opened, or the search is cleared, cancelled or left (Paul, 2026-12-19: a search that finds nothing has to show up in the data). Both apps build it in one place, `settingsSearchedProperties` in `packages/hooks/src/settings-pages.ts` and `useSettingsSearchReport` beside it.
+
+| Property           | Meaning                                                                                      |
+| ------------------ | -------------------------------------------------------------------------------------------- |
+| `surface`          | `list` (the phone's Settings or Chapter settings) or `window` (web)                          |
+| `query_length`     | Letters in the search, as normalized for matching                                            |
+| `query_word_count` | Words in it                                                                                  |
+| `result_count`     | Pages, settings and rows it found                                                            |
+| `zero_result`      | `true` when it found nothing                                                                 |
+| `opened_kind`      | `page`, `setting`, `link` (the phone's What's new or Terms and privacy) or `none`            |
+| `opened_id`        | The opened page's, setting's or row's fixed id (`quiet-hours`, `members`); `null` for `none` |
+
+As with [§ Search Telemetry](#search-telemetry), the typed words are never sent, only their shape, and the ids come from the settings index, a closed set. The misses worth reading are `zero_result = true`, and `opened_kind = none` with results, broken down by `query_length`.
+
 ## Push Prompt Telemetry
 
 Mobile asks for notification permission only after the member taps "Turn on", on onboarding's notifications step, the chat home's one reminder, or s16 Settings' push row ([`patterns.md` § Push notifications](../ui/mobile/patterns.md#push-notifications)). Whether members say yes decides whether chat pushes reach anyone, and the server sees only the phone's current answer, not the prompt that produced it: every `POST /push-tokens` carries `notifications_enabled`, stored on the device's `push_tokens` row for the Directory's Phone app filter. So mobile sends one client event, `push-prompt-answered` (defined in `apps/mobile/lib/notifications/push-analytics.ts`), through `AnalyticsContext` `track`, once per answer:

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useUpdateUserSettings, useUserSettings } from "@repo/hooks";
 import {
   parseShape,
@@ -9,9 +9,9 @@ import {
 } from "@repo/theme/tokens";
 import { SHAPE_WORDS, SHELL_WORDS } from "@repo/validation";
 import { chooseShape, readShape, SHAPE_IN_FORCE } from "../shape";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, space } from "../theme";
 import { Header } from "../ui/header";
-import { RadioGroup, RadioRow } from "../ui/row";
+import { RadioGroup, RadioRow, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { toast } from "../ui/toast";
@@ -112,7 +112,7 @@ export function AppearanceScreen() {
           />
         ))}
       </RadioGroup>
-      <Text style={styles.restarts}>{SHAPE_WORDS.restarts}</Text>
+      <GroupNote>{SHAPE_WORDS.restarts}</GroupNote>
     </Screen>
   );
 }
@@ -144,12 +144,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: color.fieldEdge,
     backgroundColor: color.fillField,
-  },
-  // A hint line starts on the screen's one left edge (#6706).
-  restarts: {
-    ...text("meta"),
-    color: color.textMuted,
-    marginHorizontal: size.screenInset,
-    marginTop: space[2],
   },
 });

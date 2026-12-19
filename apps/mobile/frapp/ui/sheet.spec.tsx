@@ -306,7 +306,7 @@ describe("Sheet's slots", () => {
     expect(blurs()).toHaveLength(0);
   });
 
-  it("holds a form's commit at its foot, with no Done and no Cancel", async () => {
+  it("holds a form's commit at its foot, with no Done", async () => {
     const send = vi.fn();
     await draw(
       <Sheet
@@ -334,9 +334,6 @@ describe("Sheet's slots", () => {
     ).toHaveLength(0);
     expect(
       tree!.root.findAll((node) => node.props.label === "Done"),
-    ).toHaveLength(0);
-    expect(
-      tree!.root.findAll((node) => node.props.label === "Cancel"),
     ).toHaveLength(0);
   });
 

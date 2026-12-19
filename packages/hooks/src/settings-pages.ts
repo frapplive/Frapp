@@ -1,9 +1,12 @@
-import { COUNCIL_SETTINGS_COPY } from "@repo/validation";
+import { COUNCIL_SETTINGS_COPY, SHELL_WORDS } from "@repo/validation";
 import {
   SETTINGS_INDEX,
   SETTINGS_PAGE_VIEWS,
   SETTINGS_SEARCH_COPY,
   isSettingListed,
+  normalizeSettingText,
+  scoreSetting,
+  scoreWords,
   searchSettings,
   settingEntryById,
   settingWebPath,
@@ -43,8 +46,44 @@ export type SettingsPage = {
    * rule sat between them (R12You), which Paul found hard to scan.
    */
   cluster: number;
+  /** Its symbol on every list row and search result, the same on web and the phone. */
+  symbol: SettingsPageSymbol;
+  /**
+   * Other words a member reaches it by, so search finds the page itself
+   * (Paul, 2026-12-19: "dark" and "invite" found nothing).
+   */
+  keywords: readonly string[];
   tabs?: readonly { id: SettingsTabId; title: string }[];
 };
+
+/**
+ * The symbols the pages draw (`@repo/theme`'s `SYMBOLS`; each app's
+ * `Symbol` type-checks the name). Spelled here because hooks don't read the
+ * theme, the way Microsoft Outlook's and Discord's settings lists give every
+ * row its own symbol.
+ */
+export type SettingsPageSymbol =
+  | "notifications"
+  | "chat"
+  | "appearance"
+  | "link"
+  | "ask"
+  | "profile"
+  | "phoneApp"
+  | "home"
+  | "remindAt"
+  | "billing"
+  | "roles"
+  | "people"
+  | "calendar"
+  | "points"
+  | "minutes"
+  | "folder"
+  | "recruitment"
+  | "records"
+  | "reports"
+  | "news"
+  | "document";
 
 /**
  * The twenty-one pages, in the list's order (R12You, R12Phones). Appearance
@@ -60,14 +99,43 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     slug: "notifications",
     title: "Notifications",
     cluster: 0,
+    symbol: "notifications",
+    keywords: ["alerts", "push", "mute", "sounds", "quiet"],
   },
-  { id: "chat", area: "personal", slug: "chat", title: "Chat", cluster: 0 },
+  {
+    id: "chat",
+    area: "personal",
+    slug: "chat",
+    title: "Chat",
+    cluster: 0,
+    symbol: "chat",
+    keywords: [
+      "messages",
+      "read receipts",
+      "blocked",
+      "block",
+      "gifs",
+      "density",
+    ],
+  },
   {
     id: "appearance",
     area: "personal",
     slug: "appearance",
     title: "Appearance",
     cluster: 0,
+    symbol: "appearance",
+    keywords: [
+      "dark",
+      "light",
+      "theme",
+      "mode",
+      "display",
+      "look",
+      "font",
+      "text size",
+      "density",
+    ],
   },
   {
     id: "linked-apps",
@@ -75,6 +143,15 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     slug: "linked-apps",
     title: "Linked apps",
     cluster: 0,
+    symbol: "link",
+    keywords: [
+      "google",
+      "drive",
+      "calendar sync",
+      "connect",
+      "integrations",
+      "apps",
+    ],
   },
   {
     id: "intelligence",
@@ -82,6 +159,8 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     slug: "intelligence",
     title: "Frapp Intelligence",
     cluster: 0,
+    symbol: "ask",
+    keywords: ["ai", "assistant", "ask", "history"],
   },
   {
     id: "account",
@@ -89,6 +168,15 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     slug: "account",
     title: "Account",
     cluster: 0,
+    symbol: "profile",
+    keywords: [
+      "email",
+      "password",
+      "sign in",
+      "sign out",
+      "log out",
+      "delete account",
+    ],
   },
   {
     // Beside Account (#6564): where a lost phone gets signed out, as
@@ -98,6 +186,8 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     slug: "devices",
     title: "Signed-in devices",
     cluster: 0,
+    symbol: "phoneApp",
+    keywords: ["sessions", "phones", "logged in", "sign out everywhere"],
   },
   {
     id: "chapter-profile",
@@ -105,6 +195,16 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     slug: "profile",
     title: "Chapter profile",
     cluster: 0,
+    symbol: "home",
+    keywords: [
+      "chapter name",
+      "logo",
+      "colors",
+      "accent",
+      "letters",
+      "school",
+      "about",
+    ],
   },
   {
     id: "semester",
@@ -112,6 +212,8 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     slug: "semester",
     title: "Semester",
     cluster: 0,
+    symbol: "remindAt",
+    keywords: ["new semester", "academic year", "dates"],
   },
   {
     id: "billing",
@@ -119,6 +221,8 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     slug: "billing",
     title: "Plan and billing",
     cluster: 0,
+    symbol: "billing",
+    keywords: ["plan", "subscription", "payment", "upgrade", "pricing"],
   },
   {
     id: "roles",
@@ -126,6 +230,15 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     slug: "roles",
     title: "Roles and permissions",
     cluster: 1,
+    symbol: "roles",
+    keywords: [
+      "permissions",
+      "officers",
+      "admin",
+      "positions",
+      "exec",
+      "tiers",
+    ],
   },
   {
     id: "members",
@@ -133,6 +246,16 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     slug: "members",
     title: "Members and invites",
     cluster: 1,
+    symbol: "people",
+    keywords: [
+      "invite",
+      "invites",
+      "join link",
+      "roster",
+      "new members",
+      "pledge class",
+      "member fields",
+    ],
   },
   {
     id: "chapter-chat",
@@ -142,6 +265,8 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     // tell the two apart).
     title: "Chapter chat",
     cluster: 2,
+    symbol: "chat",
+    keywords: ["channels", "announcements", "polls", "discord"],
     tabs: [
       { id: "chat", title: "Chat" },
       { id: "announcements", title: "Announcements" },
@@ -154,6 +279,8 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     slug: "calendar",
     title: "Calendar",
     cluster: 2,
+    symbol: "calendar",
+    keywords: ["events", "tasks", "rsvp", "attendance", "event types"],
     tabs: [
       { id: "events", title: "Events" },
       { id: "tasks", title: "Tasks" },
@@ -165,6 +292,8 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     slug: "points",
     title: "Points and hours",
     cluster: 2,
+    symbol: "points",
+    keywords: ["service hours", "study hours", "leaderboard", "goals"],
     tabs: [
       { id: "points", title: "Points" },
       { id: "service", title: "Service hours" },
@@ -177,6 +306,8 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     slug: "meetings",
     title: "Meetings",
     cluster: 2,
+    symbol: "minutes",
+    keywords: ["minutes", "agenda", "sections"],
   },
   {
     id: "resources",
@@ -184,6 +315,8 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     slug: "resources",
     title: "Resources",
     cluster: 2,
+    symbol: "folder",
+    keywords: ["documents", "files", "backwork", "docs", "drive"],
     tabs: [
       { id: "documents", title: "Documents" },
       { id: "backwork", title: "Backwork" },
@@ -195,6 +328,8 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     slug: "recruitment",
     title: "Recruitment",
     cluster: 2,
+    symbol: "recruitment",
+    keywords: ["rush", "pnm", "bids", "interest form"],
   },
   {
     id: "chapter-intelligence",
@@ -203,14 +338,26 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     // Beside your own Frapp Intelligence, as Chapter chat is (#7573).
     title: "Chapter Intelligence",
     cluster: 2,
+    symbol: "ask",
+    keywords: ["ai", "assistant"],
   },
-  { id: "logs", area: "chapter", slug: "logs", title: "Logs", cluster: 3 },
+  {
+    id: "logs",
+    area: "chapter",
+    slug: "logs",
+    title: "Logs",
+    cluster: 3,
+    symbol: "records",
+    keywords: ["audit", "history", "activity"],
+  },
   {
     id: "reports",
     area: "chapter",
     slug: "reports",
     title: "Reports and data",
     cluster: 3,
+    symbol: "reports",
+    keywords: ["export", "data", "download", "csv"],
   },
 ];
 
@@ -436,7 +583,11 @@ export function chapterSettingsPages(
   return pages.filter((page) => page.area === "chapter");
 }
 
-/** "Points and hours · Service hours": where a setting lives, as the list names it. */
+/**
+ * "Points and hours · Service hours": where a setting lives, as the list
+ * names it. A tab the page's name already says is left off: "Chapter chat",
+ * never "Chapter chat · Chat" (Paul's recording, 2026-12-19).
+ */
 export function settingHomeHint(
   entry: SettingEntry,
   ctx?: Pick<SettingsPagesContext, "council">,
@@ -444,7 +595,12 @@ export function settingHomeHint(
   const page = settingsPageById(entry.home.page);
   const title = settingsPageTitle(page, ctx);
   const tab = page.tabs?.find((candidate) => candidate.id === entry.home.tab);
-  return tab ? `${title} · ${tab.title}` : title;
+  if (!tab) return title;
+  const said = new Set(normalizeSettingText(title).split(" "));
+  const repeats = normalizeSettingText(tab.title)
+    .split(" ")
+    .every((word) => said.has(word));
+  return repeats ? title : `${title} · ${tab.title}`;
 }
 
 /**
@@ -462,44 +618,173 @@ export function withHomeHints(
   }));
 }
 
-/** How many matches Search settings shows, as `searchSettings` cuts them. */
+/** How many settings Search settings shows, after the pages it finds. */
 const SETTINGS_SEARCH_LIMIT = 12;
 
-/** A search's matches under the two groups' names, an empty group left out. */
-export type SettingsMatchGroup = {
-  area: SettingsArea;
-  matches: SettingMatch[];
+/**
+ * The phone's two rows under Your settings that aren't pages of settings:
+ * What's new and Terms and privacy. Search finds them as it finds a page.
+ */
+export type SettingsLink = {
+  id: "whats-new" | "legal";
+  title: string;
+  symbol: SettingsPageSymbol;
+  keywords: readonly string[];
 };
 
+export const SETTINGS_PHONE_LINKS: readonly SettingsLink[] = [
+  {
+    id: "whats-new",
+    title: SHELL_WORDS.whatsNew,
+    symbol: "news",
+    keywords: ["release notes", "updates", "changelog", "new features"],
+  },
+  {
+    id: "legal",
+    title: SETTINGS_WINDOW_WORDS.legal,
+    symbol: "document",
+    keywords: ["terms", "privacy policy", "ferpa", "legal"],
+  },
+];
+
 /**
- * Search settings in the window and the lists (R12Search): the matches,
- * best first, under User and Chapter, each with where it lives.
+ * A search's finds under one of the two groups' names, an empty group left
+ * out: the pages it names first, then its settings, then (on the phone) the
+ * rows beside them.
+ */
+export type SettingsMatchGroup = {
+  area: SettingsArea;
+  pages: SettingsPage[];
+  matches: SettingMatch[];
+  links: SettingsLink[];
+};
+
+function bestFirst<T>(items: readonly T[], score: (item: T) => number): T[] {
+  return items
+    .map((item, index) => ({ item, index, score: score(item) }))
+    .filter((row) => row.score > 0)
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .map((row) => row.item);
+}
+
+/**
+ * A find this far below the search's best is left out: "logs" lists the
+ * Logs page, not Account through "log out" beside it. Relative, so a
+ * search whose best is only a keyword still lists what it found.
+ */
+const WEAK_FIND = 0.25;
+
+/**
+ * Search settings in the window and the lists (R12Search): best first under
+ * Your settings and Chapter settings, always in that order so the groups
+ * never swap places between keystrokes, the pages it finds before the
+ * settings, as iOS Settings and Outlook's settings search list a page
+ * above what is on it. A setting that is its page by name ("Logs") is
+ * drawn once, as the page. `links` adds the phone's own rows.
  */
 export function searchSettingsPages(
   query: string,
   ctx: SettingsPagesContext,
+  options: { links?: readonly SettingsLink[] } = {},
 ): SettingsMatchGroup[] {
+  const pageScore = (page: SettingsPage) =>
+    scoreWords(
+      { label: settingsPageTitle(page, ctx), keywords: page.keywords },
+      query,
+    );
+  const linkScore = (link: SettingsLink) =>
+    scoreWords({ label: link.title, keywords: link.keywords }, query);
+  const foundPages = bestFirst(settingsPagesFor(ctx), pageScore);
+  // A setting named as its own page ("Logs" on Logs) is drawn as the page.
+  const named = new Set(
+    foundPages.map(
+      (page) =>
+        `${page.id} ${normalizeSettingText(settingsPageTitle(page, ctx))}`,
+    ),
+  );
   // Filtered before the cut, so a council's leftover chapter matches never
   // take the places its own would have had.
+  const foundMatches = searchSettings(query, ctx, Number.POSITIVE_INFINITY)
+    .filter((match) => listedHere(match.entry, ctx))
+    .filter(
+      (match) =>
+        !named.has(
+          `${match.entry.home.page} ${normalizeSettingText(match.entry.label)}`,
+        ),
+    );
+  const foundLinks = bestFirst(options.links ?? [], linkScore);
+  const best = Math.max(
+    0,
+    ...foundPages.map(pageScore),
+    ...foundMatches.map((match) => scoreSetting(match.entry, query)),
+    ...foundLinks.map(linkScore),
+  );
+  const strong = (score: number) => score >= best * WEAK_FIND;
+  const pages = foundPages.filter((page) => strong(pageScore(page)));
   const matches = withHomeHints(
-    searchSettings(query, ctx, Number.POSITIVE_INFINITY)
-      .filter((match) => listedHere(match.entry, ctx))
+    foundMatches
+      .filter((match) => strong(scoreSetting(match.entry, query)))
       .slice(0, SETTINGS_SEARCH_LIMIT),
     ctx,
   );
+  const links = foundLinks.filter((link) => strong(linkScore(link)));
   return (["personal", "chapter"] as const)
     .map((area) => ({
       area,
+      pages: pages.filter((page) => page.area === area),
       matches: matches.filter((match) => match.entry.area === area),
+      links: area === "personal" ? links : [],
     }))
-    .filter((group) => group.matches.length > 0);
+    .filter(
+      (group) =>
+        group.pages.length + group.matches.length + group.links.length > 0,
+    );
 }
 
-/** How many matches a search's groups hold: the window's title. */
+/** How many finds a search's groups hold: the window's title. */
 export function settingsMatchCount(
   groups: readonly SettingsMatchGroup[],
 ): number {
-  return groups.reduce((sum, group) => sum + group.matches.length, 0);
+  return groups.reduce(
+    (sum, group) =>
+      sum + group.pages.length + group.matches.length + group.links.length,
+    0,
+  );
+}
+
+/**
+ * Each Settings search, to PostHog (Paul, 2026-12-19: a search that finds
+ * nothing must show up in the data). Sent once a search ends: a find is
+ * opened, or the search is cleared or left. Its shape only, never the typed
+ * words (`spec/behavior/observability.md` § Settings Search Telemetry).
+ */
+export const SETTINGS_SEARCHED_EVENT = "settings-searched";
+
+/** What a search ended on: a page, a setting, a phone row, or nothing. */
+export type SettingsSearchOpened =
+  | { kind: "page"; id: SettingsPageId }
+  | { kind: "setting"; id: string }
+  | { kind: "link"; id: SettingsLink["id"] }
+  | { kind: "none" };
+
+export function settingsSearchedProperties(input: {
+  query: string;
+  groups: readonly SettingsMatchGroup[];
+  opened: SettingsSearchOpened;
+  surface: "list" | "window";
+}): Record<string, string | number | boolean | null> {
+  const words = normalizeSettingText(input.query);
+  const count = settingsMatchCount(input.groups);
+  return {
+    surface: input.surface,
+    query_length: words.length,
+    query_word_count: words ? words.split(" ").length : 0,
+    result_count: count,
+    zero_result: count === 0,
+    opened_kind: input.opened.kind,
+    // A page's, a setting's or a row's fixed id, never the member's words.
+    opened_id: input.opened.kind === "none" ? null : input.opened.id,
+  };
 }
 
 /** Where the Settings window is, as its address names it. */
