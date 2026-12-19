@@ -117,11 +117,25 @@ export function scheduleTimeProblem(at: Date, now: Date): string | null {
  * words, while the field's error keeps the sentence.
  */
 export function scheduleTimeWord(at: Date, now: Date): string | null {
-  if (Number.isNaN(at.getTime())) return "Date and time needed";
+  return pickedTimeWord(at, now, {
+    needs: "Date and time needed",
+    aheadMs: SCHEDULE_MAX_DAYS * 86_400_000,
+    over: `Over ${SCHEDULE_MAX_DAYS} days away`,
+  });
+}
+
+/**
+ * A picked time's hover word, for any "when" with a limit ahead: Send
+ * later's and Remind me's. An empty day or time arrives as an invalid date.
+ */
+export function pickedTimeWord(
+  at: Date,
+  now: Date,
+  limit: { needs: string; aheadMs: number; over: string },
+): string | null {
+  if (Number.isNaN(at.getTime())) return limit.needs;
   if (at.getTime() <= now.getTime()) return "Time already passed";
-  if (at.getTime() > now.getTime() + SCHEDULE_MAX_DAYS * 86_400_000) {
-    return `Over ${SCHEDULE_MAX_DAYS} days away`;
-  }
+  if (at.getTime() > now.getTime() + limit.aheadMs) return limit.over;
   return null;
 }
 

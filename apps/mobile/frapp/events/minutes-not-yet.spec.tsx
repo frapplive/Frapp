@@ -19,7 +19,8 @@ const state = vi.hoisted(() => ({
   push: vi.fn(),
   toast: vi.fn(),
   onRecord: vi.fn<(minutes: Promise<string | null>) => void>(),
-  picked: null as null | { ok: true; text: string } | { ok: false; problem: string },
+  picked: null as
+    null | { ok: true; text: string } | { ok: false; problem: string },
 }));
 
 vi.mock("@/frapp/minutes/transcript-file", () => ({
@@ -51,21 +52,16 @@ vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
   useCurrentChapter: () => ({ data: undefined }),
   useViewerUserId: () => "me",
-  useMeetingRecorderAvailability: () => ({ data: state.recorder }),
-}));
-vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
-  useWhoChoices: () => ({
-    choices: [
-      { kind: "person", id: "me", name: "Me Myself" },
-      { kind: "person", id: "u2", name: "Tess Vaughn" },
-      { kind: "person", id: "u3", name: "Ana Ortiz" },
+  useChapterRoster: () => ({
+    isLoading: false,
+    isSuccess: true,
+    data: [
+      { user_id: "me", display_name: "Me Myself", title: null },
+      { user_id: "u2", display_name: "Tess Vaughn", title: "Secretary" },
+      { user_id: "u3", display_name: "Ana Ortiz", title: null },
     ],
-    memberCount: 3,
-    nameOf: (_kind: string, id: string) => id,
-    loading: false,
-    failed: false,
   }),
+  useMeetingRecorderAvailability: () => ({ data: state.recorder }),
 }));
 
 import {
@@ -322,6 +318,18 @@ describe("a meeting with no minutes yet, on the phone", () => {
     expect(tree!.root.findAllByType(WhoFinder)).toHaveLength(0);
   });
 
+  it("offers no Add note-taker once everyone else takes notes, as web", async () => {
+    state.slot = {
+      status: "start",
+      meetingId: "m1",
+      role: "author",
+      authorName: null,
+    };
+    state.card = card({ takerIds: ["u2", "u3"] });
+    await draw();
+    expect(labelled(MINUTES_NOT_YET_COPY.addNoteTaker)).toHaveLength(0);
+  });
+
   it("gives a note-taker the notes box only, under whose minutes they are", async () => {
     state.slot = {
       status: "start",
@@ -391,15 +399,24 @@ describe("a meeting with no minutes yet, on the phone", () => {
     state.picked = { ok: true, text: "Tess: Call to order" };
     await draw();
     await press(MINUTES_NOT_YET_COPY.uploadTranscript);
-    expect(state.card.addTranscript).toHaveBeenCalledWith("Tess: Call to order");
+    expect(state.card.addTranscript).toHaveBeenCalledWith(
+      "Tess: Call to order",
+    );
     state.picked = { ok: false, problem: MEETING_TRANSCRIPT_COPY.wrongType };
     await press(MINUTES_NOT_YET_COPY.uploadTranscript);
-    expect(state.toast).toHaveBeenCalledWith({ line: MEETING_TRANSCRIPT_COPY.wrongType });
+    expect(state.toast).toHaveBeenCalledWith({
+      line: MEETING_TRANSCRIPT_COPY.wrongType,
+    });
     expect(state.card.addTranscript).toHaveBeenCalledTimes(1);
   });
 
   it("holds Upload a meeting transcript grey with Draft's word when drafting is off", async () => {
-    state.slot = { status: "start", meetingId: "m1", role: "author", authorName: null };
+    state.slot = {
+      status: "start",
+      meetingId: "m1",
+      role: "author",
+      authorName: null,
+    };
     state.card = card({ canAddTranscript: false });
     await draw();
     const [upload] = tree!.root.findAll(

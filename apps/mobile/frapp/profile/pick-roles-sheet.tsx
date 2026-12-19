@@ -35,10 +35,11 @@ export function PickRolesSheet({
           name: role.name,
           held: role.held,
           // Until your own roles are read every role would read as one to
-          // join, so the ticks wait.
+          // join, so the ticks wait; and one write is out at a time, so
+          // every tick waits for it rather than drop a second tap unseen.
           disabled:
             !pickable.heldKnown ||
-            tapped === role.id ||
+            tapped !== null ||
             (!role.joinable && !role.held),
         }))}
         onToggle={(row, join) => pick(row.id, row.name, join)}

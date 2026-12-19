@@ -11,6 +11,7 @@ import { DateField, TimeField } from "./date-field";
 import { Field } from "./field";
 import { Menu, type MenuEntry, MenuSheet } from "./menu";
 import { Sheet } from "./sheet";
+import { useUnsavedGuard } from "./unsaved-guard";
 
 /**
  * One ready time: "Tomorrow at 9:00 AM". `at` is worked out as the row is
@@ -124,7 +125,9 @@ export function WhenMenu({
             <Beside
               at={beside}
               label={words.formTitle ?? words.title}
-              onClose={close}
+              // Nothing is taken until the commit, so leaving asks first,
+              // as the sheet below does.
+              onClose={commit.leave}
             >
               <View style={styles.bubble}>
                 {fields}
@@ -193,6 +196,8 @@ export function WhenMenu({
 }
 
 type Commit = {
+  /** Leaves, asking first when a day or time was changed. */
+  leave: () => void;
   pending: boolean;
   unmet: string | null;
   changed: boolean;
@@ -270,12 +275,20 @@ function WhenForm({
       ) : null}
     </View>
   );
-  return render(fields, {
-    pending: busy,
-    unmet: found ? word(at, now) : null,
-    changed: date !== initial.parts.date || time !== initial.parts.time,
-    onPress: take,
-  });
+  const changed = date !== initial.parts.date || time !== initial.parts.time;
+  const guard = useUnsavedGuard({ changed });
+  return (
+    <>
+      {render(fields, {
+        leave: () => guard.attempt(onClose),
+        pending: busy,
+        unmet: found ? word(at, now) : null,
+        changed,
+        onPress: take,
+      })}
+      {guard.dialog}
+    </>
+  );
 }
 
 /**

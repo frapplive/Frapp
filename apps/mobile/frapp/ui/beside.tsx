@@ -85,7 +85,9 @@ export function openBeside(node: View | null, setAt: (box: Box) => void): void {
     done = true;
     hidden.remove();
     clearTimeout(fallback);
-    measure();
+    // A frame on, once what the keyboard's going moved (a sheet's foot
+    // grows back as its field lets go) has been laid out.
+    requestAnimationFrame(() => requestAnimationFrame(measure));
   };
   const hidden = Keyboard.addListener("keyboardDidHide", once);
   const fallback = setTimeout(once, timing.sheetSettle);

@@ -1,18 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { useMeetingRecorderAvailability, useViewerUserId } from "@repo/hooks";
+import {
+  useChapterRoster,
+  useMeetingRecorderAvailability,
+  useViewerUserId,
+} from "@repo/hooks";
 import {
   useMinutesNotYet,
   useMinutesStartCard,
   type MinutesNotYet as MinutesNotYetState,
 } from "@repo/hooks/minutes-not-yet";
-import { useWhoChoices } from "@repo/hooks/event-who-choices";
+import type { WhoChoice } from "@repo/hooks/event-who-choices";
 import {
   MEETING_DRAFT_OFF_WORD,
   MEETING_NOTES_COPY,
   MINUTES_NOT_YET_COPY,
   MINUTES_REQUEST_COPY,
+  memberLabel,
   notesSaveStatusLine,
 } from "@repo/validation";
 import { minutesPath } from "../shell/places";
@@ -267,6 +272,10 @@ function StartCard({
   // Where "Add note-taker" stood as it was pressed: the people open there.
   const addTaker = useRef<View>(null);
   const [picking, setPicking] = useState<Box | null>(null);
+  const takers = useNoteTakerChoices(
+    author && card.canAddNoteTaker,
+    card.takerIds,
+  );
 
   const unsaved = card.unsaved;
   useEffect(() => {
@@ -366,7 +375,8 @@ function StartCard({
           <Text style={styles.meta} numberOfLines={1}>
             {`${MINUTES_NOT_YET_COPY.noteTakers} · ${card.noteTakersLine}`}
           </Text>
-          {card.canAddNoteTaker ? (
+          {/* As web: offered while there is someone left to add. */}
+          {card.canAddNoteTaker && !takers.none ? (
             <View ref={addTaker} collapsable={false}>
               <LinkButton
                 size="meta"
@@ -381,7 +391,8 @@ function StartCard({
         <NoteTakerFinder
           at={picking}
           onClose={() => setPicking(null)}
-          leaveOut={card.takerIds}
+          choices={takers.choices}
+          loading={takers.loading}
           onPick={async (userId) => {
             setPicking(null);
             await card.addNoteTaker(userId);
@@ -393,30 +404,55 @@ function StartCard({
 }
 
 /**
- * Add a note-taker: the chapter's members, but you and whoever already
- * takes notes, found right under the link as every people finder opens
- * under its row (Paul, 2026-12-14). A pick adds them and closes it.
+ * Who can be added as a note-taker: the chapter's members, but you and
+ * whoever already takes notes, by name from the roster, which carries no
+ * contact details (#1000), as web's picker reads it.
+ */
+function useNoteTakerChoices(
+  enabled: boolean,
+  leaveOut: readonly string[],
+): { choices: WhoChoice[]; loading: boolean; none: boolean } {
+  const roster = useChapterRoster({ enabled });
+  const viewerId = useViewerUserId();
+  const choices = useMemo<WhoChoice[]>(
+    () =>
+      (roster.data ?? [])
+        .filter(
+          (member) =>
+            member.user_id !== viewerId && !leaveOut.includes(member.user_id),
+        )
+        .map((member) => ({
+          kind: "person" as const,
+          id: member.user_id,
+          name: memberLabel(member.display_name, member.user_id),
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [roster.data, viewerId, leaveOut],
+  );
+  return {
+    choices,
+    loading: roster.isLoading,
+    none: roster.isSuccess && choices.length === 0,
+  };
+}
+
+/**
+ * Add a note-taker, found right under the link as every people finder
+ * opens under its row (Paul, 2026-12-14). A pick adds them and closes it.
  */
 function NoteTakerFinder({
   at,
   onClose,
-  leaveOut,
+  choices,
+  loading,
   onPick,
 }: {
   at: Box | null;
   onClose: () => void;
-  leaveOut: readonly string[];
+  choices: readonly WhoChoice[];
+  loading: boolean;
   onPick: (userId: string) => void;
 }) {
-  const people = useWhoChoices({ roles: false, enabled: at !== null });
-  const viewerId = useViewerUserId();
-  const choices = useMemo(
-    () =>
-      people.choices.filter(
-        (choice) => choice.id !== viewerId && !leaveOut.includes(choice.id),
-      ),
-    [people.choices, viewerId, leaveOut],
-  );
   return (
     <Beside
       wide
@@ -428,7 +464,7 @@ function NoteTakerFinder({
         label={MINUTES_NOT_YET_COPY.addNoteTaker}
         peopleOnly
         choices={choices}
-        loading={people.loading}
+        loading={loading}
         picked={() => false}
         onToggle={(choice, on) => {
           if (on) onPick(choice.id);

@@ -24,6 +24,7 @@ import {
   CONTROL_WORDS,
   MESSAGE_MENU_WORDS,
   REMINDER_WORDS,
+  UNSAVED_CHANGES_WORDS,
 } from "@repo/validation";
 import { REMIND_TIMES, SEND_LATER_TIMES } from "@/frapp/chat/when-times";
 import type { Box } from "@/frapp/ui/beside";
@@ -205,6 +206,16 @@ describe("a day and time of your own to send at", () => {
     ).toBeTruthy();
     await act(async () => pressable(SCHEDULE_COPY.schedule).props.onPress());
     expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it("asks before a tap outside the bubble drops a changed day and time", async () => {
+    await draw("pick", vi.fn(), { beside: SEND });
+    await act(async () =>
+      tree!.root.findByType(TimeField).props.onChange("19:30"),
+    );
+    await act(async () => pressable(CONTROL_WORDS.close).props.onPress());
+    expect(screenText(tree!)).toContain(UNSAVED_CHANGES_WORDS.title);
+    expect(tree!.root.findAllByType(TimeField)).toHaveLength(1);
   });
 
   it("closes from the dim, with no Cancel of its own", async () => {
