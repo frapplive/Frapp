@@ -165,13 +165,22 @@ const styles = StyleSheet.create({
   tabOn: { backgroundColor: color.held },
   tabPressed: { backgroundColor: color.fillHover },
   label: { ...text("caption") },
-  glyph: { alignItems: "center", justifyContent: "center" },
+  // A fixed box the size of the symbol (and of the Profile face), so the
+  // count's place is measured from the symbol itself. A percentage here
+  // put Calendar's count past its own tab, under the Messages tab beside it
+  // (Paul's iPhone, 2026-12-19).
+  glyph: {
+    width: size.iconLarge,
+    height: size.iconLarge,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   // On the symbol's top corner, ringed in the bar's own grey so it reads as
   // laid over the symbol rather than touching it (WhatsApp, Riot Mobile).
   count: {
     position: "absolute",
     top: -space[1.5],
-    left: "60%",
+    left: size.iconLarge - space[2.5],
     borderRadius: radius.full,
     borderWidth: 2,
     borderColor: color.float,
