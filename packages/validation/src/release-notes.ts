@@ -144,6 +144,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Ask Frapp Intelligence out loud: tap the mic beside Send, and Frapp tidies what you said.",
       "Settings keeps its title over its search, and on iPhone a Cancel sits beside the field.",
       "Sheets you fill in now have a Cancel at the top right.",
+      "Photos you pick for a chat message show in the box right away, and the keyboard comes up for your words.",
     ],
   },
   {
