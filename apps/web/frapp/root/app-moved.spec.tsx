@@ -1,7 +1,33 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { APP_MOVED_WORDS, STORE_LISTING_URLS } from "@repo/validation";
-import { AppMoved, productionAddress, readMoved } from "./app-moved";
+import {
+  ANDROID_TEST_GROUP_URL,
+  APP_MOVED_WORDS,
+  STORE_LISTING_URLS,
+} from "@repo/validation";
+import {
+  AppMoved,
+  movedDeviceOf,
+  productionAddress,
+  readMoved,
+} from "./app-moved";
+
+const WINDOWS_UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
+const MAC_UA =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
+const IPHONE_UA =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+const ANDROID_UA =
+  "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36";
+const LINUX_UA =
+  "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
 
 function answer(body: unknown, ok = true): Response {
   return { ok, json: () => Promise.resolve(body) } as Response;
@@ -30,6 +56,7 @@ describe("AppMoved", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     Object.defineProperty(window, "location", {
       configurable: true,
       value: originalLocation,
@@ -52,7 +79,18 @@ describe("AppMoved", () => {
     }
   });
 
+  it("names the device it is open on, and no other", () => {
+    expect(movedDeviceOf(WINDOWS_UA, 0)).toBe("windows");
+    expect(movedDeviceOf(MAC_UA, 0)).toBe("mac");
+    expect(movedDeviceOf(IPHONE_UA, 5)).toBe("ios");
+    expect(movedDeviceOf(ANDROID_UA, 5)).toBe("android");
+    // An iPad says Mac, and Linux has no row.
+    expect(movedDeviceOf(MAC_UA, 5)).toBeNull();
+    expect(movedDeviceOf(LINUX_UA, 0)).toBeNull();
+  });
+
   it("stands in place of the page once the API says the chapter moved", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(WINDOWS_UA);
     fetchMock.mockResolvedValue(answer({ moved: true }));
     render(
       <AppMoved>
@@ -64,17 +102,52 @@ describe("AppMoved", () => {
     expect(
       screen.getByRole("link", { name: APP_MOVED_WORDS.openWeb }),
     ).toHaveProperty("href", "https://app.frapp.live/");
+    // The web's own button opens Frapp on the web, so it lists no Web row.
+    const folds = screen
+      .getAllByRole("button")
+      .map((button) => button.textContent);
+    expect(folds).toEqual([
+      "iPhone",
+      "Android",
+      `Windows${APP_MOVED_WORDS.thisDevice}`,
+      "Mac",
+    ]);
+    // This computer's row is open, with its download; the rest are folded.
     expect(
-      screen.getByRole("link", { name: APP_MOVED_WORDS.places.ios }),
-    ).toHaveProperty("href", STORE_LISTING_URLS.ios);
-    expect(
-      screen.getByRole("link", { name: APP_MOVED_WORDS.places.windows }),
-    ).toHaveProperty(
+      screen
+        .getByRole("button", { name: /Windows/ })
+        .getAttribute("aria-expanded"),
+    ).toBe("true");
+    expect(screen.getByRole("link", { name: "Download" })).toHaveProperty(
       "href",
       "https://api.frapp.live/v1/desktop/downloads/windows",
     );
+    expect(screen.queryByRole("link", { name: "App Store" })).toBeNull();
     expect(String(fetchMock.mock.calls[0]?.[0])).toMatch(
       /\/v1\/client-policy$/,
+    );
+  });
+
+  it("unfolds another device's steps on a click", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(LINUX_UA);
+    fetchMock.mockResolvedValue(answer({ moved: true }));
+    render(
+      <AppMoved>
+        <p>the page</p>
+      </AppMoved>,
+    );
+    const iphone = await screen.findByRole("button", { name: "iPhone" });
+    expect(iphone.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(iphone);
+    expect(iphone.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("link", { name: "App Store" })).toHaveProperty(
+      "href",
+      STORE_LISTING_URLS.ios,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Android" }));
+    expect(screen.getByRole("link", { name: "Join the group" })).toHaveProperty(
+      "href",
+      ANDROID_TEST_GROUP_URL,
     );
   });
 

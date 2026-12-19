@@ -25,6 +25,7 @@ export {
 // `isModuleEnabled`, and `subscriptionWriteState`.
 export * from "./analytics-opt-out";
 export * from "./api-error-codes";
+export * from "./app-moved";
 // Frapp Intelligence (#450): the request, the versioned stream format, and its copy.
 export * from "./ask";
 // People and channels named in an Ask answer (#4904).

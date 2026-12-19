@@ -280,6 +280,8 @@ Outside a signature moment, motion MUST remain subtle and functional. Every clas
 
 *Changed in #6559, 2026-12-11:* the house of rooms' empty room kept for someone holding an invite breathes the same way (opacity alone, `house.breathe`, 2.4s a loop), behind the screen's words and still under reduced motion. The boards draw it (`L-House2`'s `.me`, `O-Paths`).
 
+*Changed in #8283 by pdcarlson, 2026-12-18:* who is typing pulses its three dots in turn for as long as someone types (opacity and a 2px rise, `typingDots` in `@repo/theme/tokens`, 1.2s a loop), the one status loop beside the ambient ones, because a still row read as a stray label (Paul's pick from the concept). It is still under reduced motion. Nothing else that waits loops: a loading state stays still.
+
 ### Signature moments
 
 *Added 2026-11-06 (#3493).* A signature moment is the one deliberate, fun animation a flow may have, there to make an accomplishment feel like one and to set Frapp apart. The owner asked for a few of them, built consistently across the app. Every moment follows the same rules:

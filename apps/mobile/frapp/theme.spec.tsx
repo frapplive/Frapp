@@ -1,10 +1,16 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useFonts } from "expo-font";
-import { fontWeight, shadow, type as typeRoles } from "@repo/theme/tokens";
+import {
+  fontWeight,
+  lift,
+  liftShine,
+  shadow,
+  type as typeRoles,
+} from "@repo/theme/tokens";
 
 import { FrappFonts } from "./fonts";
-import { elevation, font, fontFaces, text } from "./theme";
+import { elevation, font, fontFaces, lifted, text } from "./theme";
 
 /**
  * The phone's half of the tokens (#6444): everything comes from
@@ -47,6 +53,19 @@ describe("the phone's shadows", () => {
     expect(elevation("float")).toEqual({
       boxShadow: `0px ${y}px ${blur}px ${color}`,
     });
+  });
+
+  it("lifts a layer with its level's fill, edge and shadow, the light first", () => {
+    const { y, blur, color } = shadow.float;
+    expect(lifted("onPage")).toEqual({
+      backgroundColor: lift.onPage.fill,
+      borderColor: lift.onPage.edge,
+      boxShadow: `inset 0px 1px 0px ${liftShine}, 0px ${y}px ${blur}px ${color}`,
+    });
+    // A sheet casts its own shadow, upward.
+    expect(lifted("onDim", "sheet").boxShadow).toContain(
+      `0px ${shadow.sheet.y}px`,
+    );
   });
 });
 

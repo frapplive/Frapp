@@ -171,7 +171,7 @@ export function Toaster() {
           onOpenChange={(open) => {
             if (!open && current?.id === shown.id) publish(null);
           }}
-          className="fr:pointer-events-auto fr:flex fr:max-w-toast fr:items-center fr:gap-4 fr:rounded-group fr:border fr:border-line-strong fr:bg-float fr:py-2.5 fr:pr-3 fr:pl-4 fr:font-sans fr:text-label fr:font-medium fr:text-text fr:shadow-float fr:transition-opacity fr:duration-standard fr:starting:opacity-hidden fr:motion-reduce:transition-none"
+          className="fr:pointer-events-auto fr:flex fr:max-w-toast fr:items-center fr:gap-4 fr:rounded-group fr:border fr:border-lift-on-page-edge fr:bg-lift-on-page fr:py-2.5 fr:pr-3 fr:pl-4 fr:font-sans fr:text-label fr:font-medium fr:text-text fr:shadow-lift-on-page fr:transition-opacity fr:duration-standard fr:starting:opacity-hidden fr:motion-reduce:transition-none"
         >
           <RadixToast.Description
             className="fr:min-w-0 fr:flex-1"

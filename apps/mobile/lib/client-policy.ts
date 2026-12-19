@@ -57,8 +57,8 @@ export interface ClientPolicy {
   updateUrl: string | null;
   /**
    * The chapter moved from staging to production (#7334): the block is the
-   * "Frapp has moved" notice, and its link is the store app. Only ever true
-   * alongside `updateRequired`.
+   * "Your chapter has moved" notice, which lists how to get the real app on
+   * each device. Only ever true alongside `updateRequired`.
    */
   moved: boolean;
 }

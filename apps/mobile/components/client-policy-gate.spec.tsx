@@ -12,7 +12,7 @@ import {
 } from "react-native";
 import * as Linking from "expo-linking";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { APP_MOVED_WORDS } from "@repo/validation";
+import { APP_MOVED_WORDS, STORE_LISTING_URLS } from "@repo/validation";
 import { FrappThemeProvider } from "@/lib/theme";
 import type { ClientPolicy } from "@/lib/client-policy";
 import { flatStyle } from "@/test/flat-style";
@@ -111,36 +111,64 @@ describe("ClientPolicyGate", () => {
     expect(Keyboard.dismiss).toHaveBeenCalled();
   });
 
-  it("says Frapp has moved, and opens the store app, once the chapter moved", async () => {
+  it("says the chapter moved, with this phone's steps open, once the chapter moved", async () => {
     policy.current = {
       updateRequired: true,
       updateUrl: "https://apps.apple.com/app/id6812025642",
       moved: true,
     };
     const renderer = render();
+    // The test platform is iOS: its row is open and marked, the rest folded.
     expect(texts(renderer)).toEqual([
       "the app",
       APP_MOVED_WORDS.title,
       APP_MOVED_WORDS.line,
-      APP_MOVED_WORDS.getApp,
+      "iPhone",
+      APP_MOVED_WORDS.thisDevice,
+      "1.",
+      "Get Frapp from the App Store.",
+      "App Store",
+      "2.",
+      "Sign in with the same email, Google or Apple account you used here.",
+      "3.",
+      "Delete Frapp Staging.",
+      "Android",
+      "Windows",
+      "Mac",
+      "Web",
     ]);
     expect(appWrapper(renderer).props.pointerEvents).toBe("none");
     expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(
       APP_MOVED_WORDS.title,
     );
-    const button = renderer.root.findByType(OnboardingPrimaryButton);
+    const appStore = renderer.root.findAll(
+      (node) =>
+        node.type === Pressable && node.props.accessibilityRole === "link",
+    )[0]!;
     await act(async () => {
-      await button.props.onPress();
+      await appStore.props.onPress();
     });
-    expect(Linking.openURL).toHaveBeenCalledWith(
-      "https://apps.apple.com/app/id6812025642",
-    );
+    expect(Linking.openURL).toHaveBeenCalledWith(STORE_LISTING_URLS.ios);
   });
 
-  it("names the app store when a moved notice has no link", () => {
+  it("unfolds another device on a press", () => {
     policy.current = { updateRequired: true, updateUrl: null, moved: true };
     const renderer = render();
-    expect(texts(renderer)).toContain(APP_MOVED_WORDS.noLink);
+    const fold = (name: string) =>
+      renderer.root.find(
+        (node) =>
+          node.type === Pressable && node.props.accessibilityLabel === name,
+      );
+    expect(fold("Android").props.accessibilityState).toEqual({
+      expanded: false,
+    });
+    act(() => {
+      fold("Android").props.onPress();
+    });
+    expect(fold("Android").props.accessibilityState).toEqual({
+      expanded: true,
+    });
+    expect(texts(renderer)).toContain("Join the group");
     expect(texts(renderer)).not.toContain(UPDATE_REQUIRED_COPY.title);
   });
 

@@ -8,10 +8,11 @@ import {
   useRef,
   useState,
 } from "react";
-import { BackHandler, Pressable, StyleSheet, View } from "react-native";
+import { BackHandler, Platform, Pressable, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import { BlurView } from "expo-blur";
 import { CONTROL_WORDS } from "@repo/validation";
-import { color, motion } from "../theme";
+import { color, glass, motion } from "../theme";
 
 /**
  * Where the new Frapp draws what floats over a screen: a sheet, a menu, a
@@ -27,15 +28,16 @@ import { color, motion } from "../theme";
  * colour, the accessibility settings), not the context of the screen that
  * opened it.
  */
-type Entry = { node: ReactNode; passive: boolean; dim?: () => void };
+type Entry = {
+  node: ReactNode;
+  passive: boolean;
+  dim?: () => void;
+  /** The dim under it stays sharp (`Layer`'s `sharp`). */
+  sharp: boolean;
+};
 
 type Layers = {
-  put: (
-    id: string,
-    node: ReactNode,
-    passive: boolean,
-    dim?: () => void,
-  ) => void;
+  put: (id: string, entry: Entry) => void;
   drop: (id: string) => void;
 };
 
@@ -54,9 +56,12 @@ const LayerContext = createContext<Layers | null>(null);
 export function LayerHost({
   children,
   over,
+  plainDim = false,
 }: {
   children: ReactNode;
   over?: ReactNode;
+  /** Draw the dim without blur: the member asked for less transparency. */
+  plainDim?: boolean;
 }) {
   // Insertion order is drawing order: the layer opened last is on top.
   const [layers, setLayers] = useState<ReadonlyMap<string, Entry>>(
@@ -64,10 +69,10 @@ export function LayerHost({
   );
   const api = useMemo<Layers>(
     () => ({
-      put: (id, node, passive, dim) =>
+      put: (id, entry) =>
         setLayers((before) => {
           const next = new Map(before);
-          next.set(id, { node, passive, dim });
+          next.set(id, entry);
           return next;
         }),
       drop: (id) =>
@@ -93,6 +98,7 @@ export function LayerHost({
     if (entry.dim) dimmed = index;
   });
   const dim = dimmed === -1 ? undefined : entries[dimmed]![1].dim;
+  const sharp = plainDim || (dimmed !== -1 && entries[dimmed]![1].sharp);
   return (
     <LayerContext value={api}>
       <View style={styles.fill}>
@@ -127,7 +133,10 @@ export function LayerHost({
           );
           // The dim goes under its layer, and from a screen reader with it.
           return index === dimmed && dim
-            ? [<Dim key="dim" onPress={dim} hidden={under} />, layer]
+            ? [
+                <Dim key="dim" onPress={dim} hidden={under} sharp={sharp} />,
+                layer,
+              ]
             : [layer];
         })}
         {over ? (
@@ -144,15 +153,26 @@ export function LayerHost({
   );
 }
 
-/** The host's one dim: a tap on it is a tap outside the top layer. */
+/**
+ * The host's one dim: a tap on it is a tap outside the top layer. On an
+ * iPhone it softens the screen under it too (`glass.scrimBlur`, web's dim
+ * since #6446), so what floats over it reads as lifted off it (Paul,
+ * 2026-12-18). Android draws blur only into a target it is handed
+ * (`ui/glass.tsx`), and the host has none, so its dim stays plain; so does
+ * anyone's with Reduce Transparency on, and the dim under a layer that
+ * keeps what is above it readable (`sharp`).
+ */
 function Dim({
   onPress,
   hidden = false,
+  sharp = false,
 }: {
   onPress: () => void;
   /** Under a layer that takes the screen (a menu over a sheet). */
   hidden?: boolean;
+  sharp?: boolean;
 }) {
+  const blurs = Platform.OS === "ios" && !sharp;
   return (
     <Animated.View
       style={styles.dim}
@@ -162,6 +182,16 @@ function Dim({
       exiting={FadeOut.duration(motion.standard.duration)}
       testID="layer-dim"
     >
+      {blurs ? (
+        <BlurView
+          style={StyleSheet.absoluteFill}
+          tint="dark"
+          // expo-blur's intensity is 0 to 100; twice the radius, as glass.
+          intensity={glass.scrimBlur * 2}
+          testID="layer-dim-blur"
+        />
+      ) : null}
+      <View style={[StyleSheet.absoluteFill, styles.scrim]} />
       <Pressable
         style={StyleSheet.absoluteFill}
         accessibilityRole="button"
@@ -183,24 +213,28 @@ function Dim({
  *
  * `onOutside` asks for the host's dim under the layer (a sheet, a dialog),
  * and is what a tap on it does. The host draws one dim, under the top layer
- * that asks, so a layer never draws its own.
+ * that asks, so a layer never draws its own. `sharp` keeps that dim from
+ * blurring, for a layer whose point is what stays readable above it (a
+ * message's press-and-hold sheet, which keeps the message in view).
  */
 export function Layer({
   children,
   onBack,
   onOutside,
   passive = false,
+  sharp = false,
 }: {
   children: ReactNode;
   onBack?: () => void;
   onOutside?: () => void;
   passive?: boolean;
+  sharp?: boolean;
 }) {
   const host = useContext(LayerContext);
   const id = useId();
   useEffect(() => {
-    host?.put(id, children, passive, onOutside);
-  }, [host, id, children, passive, onOutside]);
+    host?.put(id, { node: children, passive, dim: onOutside, sharp });
+  }, [host, id, children, passive, onOutside, sharp]);
   useEffect(() => () => host?.drop(id), [host, id]);
   // One subscription for the layer's life, reading the latest `onBack`.
   // Android calls the handler registered last first, so the layer opened
@@ -225,7 +259,7 @@ export function Layer({
   // No host (a component drawn outside the provider, as a spec may): in place.
   return host ? null : (
     <>
-      {onOutside ? <Dim onPress={onOutside} /> : null}
+      {onOutside ? <Dim onPress={onOutside} sharp={sharp} /> : null}
       {children}
     </>
   );
@@ -240,6 +274,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: color.scrim,
   },
+  scrim: { backgroundColor: color.scrim },
 });

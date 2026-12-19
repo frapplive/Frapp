@@ -240,8 +240,11 @@ These cause most of the iterations, so they come first.
 - **A profile or settings page is a pushed screen on the phone; a short pick or action is a sheet.**
   A sheet that already holds a few sections stays a sheet: more screens is more maintenance.
 - **A phone sheet holding a form has no Cancel.** Its commit is one centred pill at its foot; a tap
-  outside, a drag down or Back closes it, asking first when work would be lost. A sheet that only
-  shows something closes by a round glass X, not Done.
+  outside, a drag down or Back closes it, asking first when work would be lost. Every other sheet
+  closes by a round glass X, never Done: a pick saves as it is tapped.
+- **A floating layer takes its look from the overlay kit** (`lift` in `tokens.ts`): one step lighter
+  than what it sits on, with the light along its top edge. Never paint a fill, edge or shadow on
+  something that floats by hand.
 - **Standard affordances everywhere:** right-click, long-press, share sheet, pull to refresh, drag a
   file onto chat (P7).
 

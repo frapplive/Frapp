@@ -238,8 +238,8 @@ export function ConversationFrame({
 
 /**
  * A conversation under its chrome (#7834): what scrolls fills the whole
- * area, and the `foot` (who is typing and the composer, or the line in the
- * composer's place) floats over its bottom edge. The foot is measured, and
+ * area, and the `foot` (the composer, or the line in the composer's place)
+ * floats over its bottom edge. The foot is measured, and
  * its height is the room the list keeps at its foot (`useConversationRoom`),
  * so the newest message rests just over the composer and older ones pass
  * under its glass, blurred under the whole foot as they are under the

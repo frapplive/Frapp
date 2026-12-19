@@ -130,7 +130,7 @@ import { ChannelAskStage, useChannelAsk } from "../ask/ask-in-channel";
 import { useJumpRequests } from "./jump-request";
 import { useMessageActions } from "./message-actions";
 import { useRosterLookups } from "./roster-lookups";
-import { TypingLine } from "./typing-line";
+import { TypingRow } from "./typing-row";
 import { useMessageJump } from "./message-jump";
 import type { RowKit } from "./message-row";
 import { useReaderCount } from "./reader-count";
@@ -998,6 +998,18 @@ function Conversation({
     );
   }
 
+  // Who is typing, under the last message (or the empty line), where their
+  // message will land. A one-to-one conversation's header already names the
+  // typist, so its row shows the face and dots alone.
+  const typing = (
+    <TypingRow
+      typingUsers={chat.typingUsers}
+      blockState={blockState}
+      viewerId={viewerId}
+      named={channel.type !== "DM"}
+    />
+  );
+
   const body =
     rows.length === 0 && thread.heldCount === 0 ? (
       chat.loadError ? (
@@ -1014,8 +1026,10 @@ function Conversation({
         (onlyDeletedLoaded && chat.isLoadingOlder) ? (
         <Waiting density={density} />
       ) : (
-        <InRoom>
+        <InRoom style={styles.emptyRoom}>
           <EmptyLine line={CHANNEL_VIEW_WORDS.empty} />
+          {/* Someone writing the first message still shows. */}
+          {typing}
         </InRoom>
       )
     ) : (
@@ -1052,24 +1066,17 @@ function Conversation({
                 (important.total > 0 && important.next !== null)
               }
               albumOffer={album.offer}
+              typing={typing}
             />
           </PickReactionContext.Provider>
         </SeeReactionsContext.Provider>
       </MentionChipTargetsContext.Provider>
     );
 
-  // The composer, and who is typing over it, float over the messages'
-  // foot (#7834): the list scrolls under their glass.
+  // The composer floats over the messages' foot (#7834): the list scrolls
+  // under its glass.
   const foot = (
     <>
-      {/* Who is typing, over the composer, as the thread says it and
-          today's channel did (#7590). */}
-      <TypingLine
-        typingUsers={chat.typingUsers}
-        blockState={blockState}
-        viewerId={viewerId}
-        nameOf={(id) => people.nameOf?.(id) ?? ""}
-      />
       {/* What the member scheduled here, over the box, even where they
           can't post now, so it can still be changed (R15Messages). */}
       {capability.isAuditLog ? null : <ScheduledLine channelId={channel.id} />}
@@ -1215,6 +1222,8 @@ function Conversation({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   inset: { paddingHorizontal: size.screenInset },
+  // The empty line at the top, who is typing over the composer.
+  emptyRoom: { justifyContent: "space-between" },
   unavailable: {
     justifyContent: "center",
     paddingHorizontal: size.screenInset,

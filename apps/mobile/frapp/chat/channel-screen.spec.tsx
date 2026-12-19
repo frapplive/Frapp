@@ -175,10 +175,17 @@ vi.mock("./category-access-sheet", () => ({ CategoryAccessSheet: () => null }));
 vi.mock("./category-dialogs", () => ({ CategoryDialogs: () => null }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
-  // The Forward picker's names, read in the shared hook (#7062).
+  // The Forward picker's names, read in the shared hook (#7062), and who
+  // is typing's (`useTypingRow`).
   useMemberDisplayNames: () => ({
     byId: { u1: "Jordan Ellis", u2: "Sam Rivera", u3: "Ava Stone" },
+    typistLabelFor: (id: string) =>
+      ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+    nicknameFor: () => null,
+    avatarFor: () => null,
+    avatarTintFor: () => null,
   }),
+  useRosterCatchUp: () => undefined,
 }));
 // The crest is a bundled image, which only Metro reads.
 vi.mock("./system-avatar", () => ({ systemAvatar: () => 1 }));
@@ -270,6 +277,9 @@ vi.mock("@repo/hooks", async () => {
   const sidebarRules = await vi.importActual<
     typeof import("@repo/hooks/channel-sidebar")
   >("@repo/hooks/channel-sidebar");
+  const typing = await vi.importActual<
+    typeof import("@repo/hooks/use-typing-row")
+  >("@repo/hooks/use-typing-row");
   const words =
     await vi.importActual<typeof import("@repo/validation")>(
       "@repo/validation",
@@ -297,6 +307,7 @@ vi.mock("@repo/hooks", async () => {
     ...naming,
     ...rowActions,
     useChannelRowMenuModel: rowMenu.useChannelRowMenuModel,
+    useTypingRow: typing.useTypingRow,
     countsLookUnread: sidebarRules.countsLookUnread,
     sidebarUnreadCounts: sidebarRules.sidebarUnreadCounts,
     useCategories: () => ({ data: [] }),
@@ -714,7 +725,6 @@ import { color, radius, space } from "@/frapp/theme";
 import { Face } from "@/frapp/ui/face";
 import { timing } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
-import { PHONE_WORDS } from "@/frapp/ui/words";
 import { screenText } from "@/test/screen-text";
 import { expectSettles } from "@/test/settles";
 import { drawnSymbols } from "@/test/symbols";
@@ -1585,13 +1595,30 @@ describe("a channel on the phone", () => {
       ]);
     });
 
-    it("says who is typing over the composer, as the thread does (#7590)", async () => {
+    it("says who is typing under the last message, as the thread does", async () => {
       state.chat = { ...state.chat, typingUsers: ["u1"] };
       await draw();
-      const line = tree!.root.find(
-        (node) => node.props.testID === "typing-line",
+      const row = tree!.root.find((node) => node.props.testID === "typing-row");
+      expect(row.props.accessibilityLabel).toBe("Jordan Ellis is typing");
+      // In the list's foot, so it scrolls with the messages, not over them.
+      const foot = tree!.root.find(
+        (node) => node.props.testID === "conversation-foot",
       );
-      expect(String(line.props.children)).toMatch(/is typing/);
+      expect(
+        foot.findAll((node) => node.props.testID === "typing-row"),
+      ).toHaveLength(0);
+      expect(
+        row.findAll((node) => node.props.testID === "typing-dot"),
+      ).toHaveLength(3);
+    });
+
+    it("keeps the typing row's room while nobody types", async () => {
+      await draw();
+      const row = tree!.root.find((node) => node.props.testID === "typing-row");
+      expect(row.props.accessible).toBe(false);
+      expect(
+        row.findAll((node) => node.props.testID === "typing-dot"),
+      ).toHaveLength(0);
     });
 
     it("gives someone who can time out and mute those rows beside Report (#7590)", async () => {
@@ -2089,6 +2116,14 @@ describe("a channel on the phone", () => {
     expect(screenText(tree!)).toContain(CHANNEL_VIEW_WORDS.empty);
   });
 
+  it("says who is writing the first message of an empty conversation", async () => {
+    state.chat = { ...state.chat, messages: [], typingUsers: ["u1"] };
+    await draw();
+    expect(screenText(tree!)).toContain(CHANNEL_VIEW_WORDS.empty);
+    const row = tree!.root.find((node) => node.props.testID === "typing-row");
+    expect(row.props.accessibilityLabel).toBe("Jordan Ellis is typing");
+  });
+
   const byTestID = (testID: string) =>
     tree!.root.findAll(
       (node) =>
@@ -2530,8 +2565,8 @@ describe("a channel on the phone", () => {
       await draw();
       await holdOn("Who's driving Friday?");
       await press(MESSAGE_MENU_WORDS.forward);
-      // The sheet's Done.
-      await press(PHONE_WORDS.done);
+      // The sheet's glass X.
+      await press(CONTROL_WORDS.close);
       expect(screenText(tree!)).not.toContain(FORWARD_SHEET_TITLE);
       expect(strip()).toHaveLength(0);
       expect(push()).not.toHaveBeenCalled();

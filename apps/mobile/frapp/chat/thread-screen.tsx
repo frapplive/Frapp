@@ -61,7 +61,7 @@ import { useMessageActions } from "./message-actions";
 import { useForwardFromThread } from "./use-forward";
 import { useReaderCount } from "./reader-count";
 import { useRosterLookups } from "./roster-lookups";
-import { TypingLine } from "./typing-line";
+import { TypingRow } from "./typing-row";
 import { useReactorsSheet } from "./reactors-sheet";
 import { reactionToggle, useMentionTargets, useRowPeople } from "./row-people";
 
@@ -553,11 +553,10 @@ function Thread({
                       kit={kit}
                     />
                   ))}
-                  <TypingLine
+                  <TypingRow
                     typingUsers={thread.typingUsers}
                     blockState={blockState}
                     viewerId={viewerId}
-                    nameOf={(id) => people.nameOf?.(id) ?? ""}
                   />
                 </ScrollView>
               )}

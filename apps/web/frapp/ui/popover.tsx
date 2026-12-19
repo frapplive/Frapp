@@ -24,7 +24,7 @@ import { useFloatLayerClass, useLayerHost } from "./layer-host";
  * page or pane.
  */
 export const FLOAT_SURFACE_CLASS =
-  "fr:rounded-group fr:border fr:border-line-strong fr:bg-float fr:font-sans fr:text-label fr:text-text fr:shadow-float fr:outline-none";
+  "fr:rounded-group fr:border fr:border-lift-on-page-edge fr:bg-lift-on-page fr:font-sans fr:text-label fr:text-text fr:shadow-lift-on-page fr:outline-none";
 
 /**
  * A float never runs past the window: it is no taller than the room Radix
