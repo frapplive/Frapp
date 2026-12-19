@@ -14,6 +14,7 @@ import {
   type CalculateViewLocation,
   type GroupedVirtuosoHandle,
 } from "react-virtuoso";
+import { space, type as typeRoles } from "@repo/theme/tokens";
 import {
   EMOJI_COLUMNS,
   FREQUENT_EMOJI_HEADING,
@@ -104,26 +105,27 @@ function layout(sections: { emojis: string[] }[]) {
 }
 
 /**
+ * The height of a section's name, which stays over the top of the list:
  * Virtuoso counts a line as in view once its top passes the list's top, so
- * a line sitting behind the sticky section name would stay hidden as the
- * arrows reach it. Measuring the rendered section name lets the offset
- * scale with the browser's default text size instead of assuming 16px.
+ * a line under the name would stay hidden as the arrows reach it. The sum of
+ * what draws the name in `groupContent` below (its `fr:pt-2`, a caption's
+ * line, its `fr:pb-1`): change one, change the other.
  */
-export function belowSectionName(sectionHeight: number): CalculateViewLocation {
-  return ({
-    itemTop,
-    itemBottom,
-    viewportTop,
-    viewportBottom,
-    locationParams,
-  }) => {
-    if (itemTop < viewportTop + sectionHeight) {
-      return { ...locationParams, align: "start" };
-    }
-    if (itemBottom > viewportBottom) return { ...locationParams, align: "end" };
-    return null;
-  };
-}
+const SECTION_NAME_HEIGHT = space[2] + typeRoles.caption.lineHeight + space[1];
+
+const belowSectionName: CalculateViewLocation = ({
+  itemTop,
+  itemBottom,
+  viewportTop,
+  viewportBottom,
+  locationParams,
+}) => {
+  if (itemTop < viewportTop + SECTION_NAME_HEIGHT) {
+    return { ...locationParams, align: "start" };
+  }
+  if (itemBottom > viewportBottom) return { ...locationParams, align: "end" };
+  return null;
+};
 
 /** The line holding flat index `at`. */
 function lineOf(lines: readonly Line[], at: number): number {
@@ -150,7 +152,6 @@ export function EmojiGrid({
   const frequent = useFrequentEmoji();
   const tone = useSkinTone();
   const list = useRef<GroupedVirtuosoHandle>(null);
-  const listBox = useRef<HTMLDivElement>(null);
   const header = useRef<HTMLDivElement>(null);
   const id = useId();
   const sections = useMemo(
@@ -198,14 +199,10 @@ export function EmojiGrid({
   const move = (to: number) => {
     const next = Math.max(0, Math.min(total - 1, to));
     setActive(next);
-    const sectionHeight =
-      listBox.current
-        ?.querySelector<HTMLElement>("[data-section-name]")
-        ?.getBoundingClientRect().height ?? 0;
     // eslint-disable-next-line no-restricted-syntax -- Virtuoso's own scrollIntoView, not the DOM's: it scrolls only the list's scroller, to a line by index, so nothing around the picker moves.
     list.current?.scrollIntoView({
       index: lineOf(lines, next),
-      calculateViewLocation: belowSectionName(sectionHeight),
+      calculateViewLocation: belowSectionName,
     });
   };
 
@@ -320,7 +317,6 @@ export function EmojiGrid({
         // Virtuoso writes `height: 100%` inline on its own scroller, which
         // beats a class there (#6725).
         <div
-          ref={listBox}
           id={`${id}-list`}
           role="listbox"
           aria-label={CHAT_PICKER_WORDS.emoji}
@@ -335,7 +331,6 @@ export function EmojiGrid({
             groupContent={(index) => (
               <p
                 role="presentation"
-                data-section-name=""
                 className="fr:m-0 fr:bg-float fr:px-1 fr:pt-2 fr:pb-1 fr:text-caption fr:text-text-faint"
               >
                 {sections[index]?.name || CHAT_PICKER_WORDS.searchResults}

@@ -8,7 +8,6 @@ import { FREQUENT_EMOJI_STORAGE_KEY } from "@repo/chat-core/emoji-frequent";
 import { SKIN_TONE_STORAGE_KEY } from "@repo/chat-core/emoji-skin";
 import { CHAT_PICKER_WORDS } from "@repo/validation";
 import { resetEmojiChoicesForTests } from "./emoji-choices";
-import { belowSectionName } from "./emoji-grid";
 import { EmojiPicker } from "./emoji-picker";
 
 /**
@@ -206,45 +205,6 @@ describe("EmojiPicker", () => {
       .getAllByRole("option")
       .find((cell) => cell.getAttribute("aria-selected") === "true");
     expect(active?.getAttribute("aria-label")).toBe("chequered flag");
-  });
-
-  it("scrolls lines clear of the measured section header height at any root text size", async () => {
-    const locate = belowSectionName(40);
-    const locationParams = { index: 2 };
-    expect(
-      locate({
-        itemTop: 139,
-        itemBottom: 175,
-        viewportTop: 100,
-        viewportBottom: 388,
-        locationParams,
-      }),
-    ).toEqual({ index: 2, align: "start" });
-    expect(
-      locate({
-        itemTop: 140,
-        itemBottom: 176,
-        viewportTop: 100,
-        viewportBottom: 388,
-        locationParams,
-      }),
-    ).toBeNull();
-    expect(
-      locate({
-        itemTop: 360,
-        itemBottom: 396,
-        viewportTop: 100,
-        viewportBottom: 388,
-        locationParams,
-      }),
-    ).toEqual({ index: 2, align: "end" });
-
-    await openPicker();
-    const header = document.querySelector<HTMLElement>("[data-section-name]");
-    expect(header).not.toBeNull();
-    const spy = vi.spyOn(header!, "getBoundingClientRect");
-    await userEvent.keyboard("{ArrowDown}");
-    expect(spy).toHaveBeenCalled();
   });
 });
 
