@@ -12,7 +12,7 @@ import {
 import { gesture, timing, zoom } from "@repo/theme/tokens";
 import { CONTROL_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { cn } from "./cn";
-import { FOCUS_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { IconButton } from "./icon-button";
 import { MoreMenu, type MenuEntry } from "./menu";
 import { FLOAT_SURFACE_CLASS } from "./popover";
@@ -618,6 +618,8 @@ function SideStep({
       className={cn(
         "fr:group fr:absolute fr:inset-y-0 fr:grid fr:w-viewer-side fr:cursor-pointer fr:@max-two-up:w-control fr:place-items-center fr:border-0 fr:bg-transparent fr:p-0 fr:text-text-muted fr:outline-none",
         side === "start" ? "fr:left-0" : "fr:right-0",
+        // Narrowed to its arrow's 36, a finger still gets 44.
+        REACH_CLASS,
         className,
       )}
     >
