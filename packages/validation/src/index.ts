@@ -176,6 +176,8 @@ export {
 // The bounds a client or a schema here reads. The API-only ones are in
 // `apps/api/src/domain/constants/field-limits.ts` (#3268).
 export * from "./field-limits";
+// Find your chapter: signed in with no chapter, web and the phone (#8311).
+export * from "./find-chapter-words";
 export * from "./found-words";
 export * from "./frapp-link";
 // The fraternal order: one comparator for the Directory, the house and the

@@ -29,9 +29,12 @@ import {
 } from "./chapter-identity";
 import type { ChapterDirectoryResult } from "./use-chapter-directory";
 
-/** The five screens, in order. "Not listed" is a turn inside `find`. */
+/**
+ * The founder's screens, in order. They start from a choice made on Find
+ * your chapter (`holdFoundingChoice`), which is the page before them, not
+ * one of them (#8311).
+ */
 export const FOUND_STEPS = [
-  "find",
   "colour",
   "open",
   "share",
@@ -47,6 +50,36 @@ export type FoundStep = (typeof FOUND_STEPS)[number];
  * key on it.
  */
 export const FOUND_PATH = "/found";
+
+/**
+ * The choice Find your chapter hands the founder's path: picked there (a
+ * directory row's Start, or Add your chapter), read by `/found` when it
+ * opens. Kept for the session, never stored: `/found` opened with nothing
+ * held goes back to Find your chapter. Cleared once the chapter is made.
+ */
+let heldChoice: FoundingChoice | null = null;
+
+export function holdFoundingChoice(choice: FoundingChoice | null): void {
+  heldChoice = choice;
+}
+
+export function heldFoundingChoice(): FoundingChoice | null {
+  return heldChoice;
+}
+
+/**
+ * What Add your chapter opens with as the organization: what was searched
+ * for. A search is typed without capitals (its field doesn't add them), so
+ * words typed all in lower case get theirs; anything typed with a capital
+ * is kept as it was typed.
+ */
+export function organizationFromSearch(typed: string): string {
+  const words = typed.trim().replace(/\s+/g, " ");
+  if (words !== words.toLowerCase()) return words;
+  return words.replace(/(^|[\s-])(\p{Ll})/gu, (_, before, letter) =>
+    `${before}${letter.toUpperCase()}`,
+  );
+}
 
 /**
  * The API's refusal to found a chapter whose directory row a chapter on
@@ -70,6 +103,21 @@ export function directoryRowName(row: ChapterDirectoryResult): string {
     row.org_name ||
     (orgHidesGreekLetters(row.org_name) ? "" : (row.org_letters ?? ""));
   return [org, row.chapter_designation].filter(Boolean).join(" · ");
+}
+
+/**
+ * That name as a results row draws it, where it may take a second line: the
+ * only place it breaks after the organization's words is before the
+ * chapter, which stays whole ("Kappa Tau Gamma ·" over "Eta Tau", never
+ * "Eta" over "Tau"). The words are `directoryRowName`'s; only the spaces
+ * that may not break differ.
+ */
+export function directoryRowTitle(row: ChapterDirectoryResult): string {
+  const name = directoryRowName(row);
+  const at = name.lastIndexOf(" · ");
+  if (at < 0) return name;
+  const chapter = name.slice(at + 3).replace(/ /g, "\u00A0");
+  return `${name.slice(0, at)}\u00A0· ${chapter}`;
 }
 
 /**
@@ -135,7 +183,7 @@ export function choiceFromDirectoryRow(
 }
 
 /**
- * The founder's choice from "Not listed": the organization, chapter and
+ * The founder's choice from Add your chapter: the organization, chapter and
  * school typed by hand. A name that names an organization fills its short
  * name and letters rule as typing it would (`withOrgName`), and its own
  * first colour is the starting colour.

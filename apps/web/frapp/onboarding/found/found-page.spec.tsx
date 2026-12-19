@@ -7,39 +7,45 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { accentSwatchGroups, houseKey } from "@repo/hooks";
-import { FOUNDING_HOUSE_REREAD_MS } from "@repo/hooks/founding";
+import {
+  CHAPTER_DIRECTORY_KEY,
+  accentSwatchGroups,
+  houseKey,
+  type ChapterDirectoryResult,
+} from "@repo/hooks";
+import {
+  FOUNDING_HOUSE_REREAD_MS,
+  choiceByHand,
+  choiceFromDirectoryRow,
+  heldFoundingChoice,
+  holdFoundingChoice,
+} from "@repo/hooks/founding";
 import { FOUND_WORDS } from "@repo/validation";
 
 /**
  * Founding a chapter on web (Cutover 4.4, #6562; `M-Found`, `mf1` to
- * `mf4`): Find your chapter, its colour, the house opening, Bring them in,
- * and the rooms lighting.
+ * `mf4`): the colour of the chapter picked on Find your chapter (#8311),
+ * the house opening, Bring them in, and the rooms lighting.
  */
 const OPENED_AFTER = "2099-01-01T00:00:00.000Z";
 
-const row = (over: Record<string, unknown> = {}) => ({
-  id: "dir-1",
-  org_letters: "ΦΓΔ",
-  org_name: "Phi Gamma Delta",
-  archetype: "ifc",
-  chapter_designation: "Northfield",
-  university: "State University",
-  university_short: "State",
-  founded_year: 1990,
-  default_colors: null,
-  website: null,
-  on_frapp: false,
-  ...over,
-});
+const row = (over: Record<string, unknown> = {}) =>
+  ({
+    id: "dir-1",
+    org_letters: "ΦΓΔ",
+    org_name: "Phi Gamma Delta",
+    archetype: "ifc",
+    chapter_designation: "Northfield",
+    university: "State University",
+    university_short: "State",
+    founded_year: 1990,
+    default_colors: null,
+    website: null,
+    on_frapp: false,
+    ...over,
+  }) as ChapterDirectoryResult;
 
 const state = vi.hoisted(() => ({
-  rows: [] as unknown[],
-  searchError: false,
-  // No answer yet, or an earlier query's answer kept while this one's is out.
-  searchPending: false,
-  searchStale: false,
-  refetch: vi.fn(),
   onboard: vi.fn<(body: unknown) => Promise<{ id: string }>>(async () => ({
     id: "c1",
   })),
@@ -52,10 +58,16 @@ const state = vi.hoisted(() => ({
   houseQueries: [] as { refetchInterval?: unknown; enabled?: boolean }[],
   realtime: vi.fn(),
   replace: vi.fn(),
+  back: vi.fn(),
+  invalidate: vi.fn(async () => undefined),
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: state.replace, push: state.replace }),
+  useRouter: () => ({
+    replace: state.replace,
+    push: state.replace,
+    back: state.back,
+  }),
 }));
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-query")>()),
@@ -69,19 +81,10 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
       ? { data: state.house }
       : { data: undefined };
   },
+  useQueryClient: () => ({ invalidateQueries: state.invalidate }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
-  useDebouncedValue: (value: string) => value,
-  useChapterDirectorySearch: () => ({
-    data: state.searchError || state.searchPending ? undefined : state.rows,
-    isError: state.searchError,
-    isPending: state.searchPending,
-    isFetching: state.searchPending || state.searchStale,
-    isPlaceholderData: state.searchStale,
-    error: state.searchError ? new Error("down") : null,
-    refetch: state.refetch,
-  }),
   useCurrentUser: () => ({ data: { display_name: "Marcus Hale" } }),
   useOnboardChapter: () => ({ mutateAsync: state.onboard }),
   useUploadChapterLogo: () => ({ mutateAsync: state.upload }),
@@ -126,10 +129,7 @@ const founderHouse = (extra: unknown[] = []) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  state.rows = [row()];
-  state.searchError = false;
-  state.searchPending = false;
-  state.searchStale = false;
+  holdFoundingChoice(null);
   state.house = undefined;
   state.channels = [
     { id: "ch-ann", name: "announcements", type: "PUBLIC", is_read_only: true },
@@ -145,19 +145,10 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-async function search(text = "North") {
-  await userEvent.type(
-    screen.getByRole("searchbox", { name: FOUND_WORDS.findLabel }),
-    text,
-  );
-}
-
+/** As Find your chapter leaves it: a directory row's Start. */
 async function toColour() {
+  holdFoundingChoice(choiceFromDirectoryRow(row(), null));
   render(<FoundPage />);
-  await search();
-  await userEvent.click(
-    screen.getByRole("button", { name: /Phi Gamma Delta · Northfield/ }),
-  );
 }
 
 async function toOpen() {
@@ -171,133 +162,94 @@ async function toOpen() {
   });
 }
 
-describe("Find your chapter", () => {
-  it("speaks in gold over the blueprint and lists the directory's rows", async () => {
-    render(<FoundPage />);
-    expect(
-      screen.getByRole("heading", { name: FOUND_WORDS.findTitle }),
-    ).toBeInTheDocument();
-    expect(
-      document.querySelector('[data-house-state="blueprint"]'),
-    ).not.toBeNull();
-    await search();
-    expect(
-      screen.getByText(FOUND_WORDS.rowLine("State University", false)),
-    ).toBeInTheDocument();
-  });
+/** How many entries the tab's history says it has. */
+function historyOf(length: number) {
+  return vi.spyOn(window.history, "length", "get").mockReturnValue(length);
+}
 
-  it("leads a row already on Frapp to joining, never to founding", async () => {
-    state.rows = [row({ on_frapp: true })];
-    render(<FoundPage />);
-    await search();
-    expect(
-      screen.getByText(FOUND_WORDS.rowLine("State University", true)),
-    ).toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole("button", { name: /Phi Gamma Delta · Northfield/ }),
-    );
-    expect(
-      screen.getByRole("heading", {
-        name: FOUND_WORDS.onFrappTitle("Phi Gamma Delta · Northfield"),
-      }),
-    ).toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole("button", { name: FOUND_WORDS.pasteLink }),
-    );
-    expect(screen.getByRole("textbox")).toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole("button", { name: FOUND_WORDS.backToSearch }),
-    );
-    expect(
-      screen.getByRole("heading", { name: FOUND_WORDS.findTitle }),
-    ).toBeInTheDocument();
+describe("Where it starts", () => {
+  it("opened with no chapter picked, goes to Find your chapter and draws nothing", () => {
+    const { container } = render(<FoundPage />);
+    expect(state.replace).toHaveBeenCalledWith("/join");
+    expect(container).toBeEmptyDOMElement();
     expect(state.onboard).not.toHaveBeenCalled();
   });
 
-  it("draws row-shaped bars before the first answer, never a line that grows into the list (#3436)", async () => {
-    state.searchPending = true;
-    render(<FoundPage />);
-    await search();
-    const loading = screen.getByRole("status", { name: FOUND_WORDS.searching });
-    expect(loading).toHaveAttribute("aria-busy", "true");
-    expect(loading.querySelectorAll('[role="listitem"]')).toHaveLength(2);
-    expect(
-      screen.queryByRole("list", { name: FOUND_WORDS.findTitle }),
-    ).toBeNull();
-  });
-
-  it("keeps the last answer on screen, dimmed, while the next one loads (#3436)", async () => {
-    state.searchStale = true;
-    render(<FoundPage />);
-    await search();
-    const list = screen.getByRole("list", { name: FOUND_WORDS.findTitle });
-    expect(list).toHaveAttribute("aria-busy", "true");
-    expect(list.className).toContain("fr:opacity-in-flight");
-    expect(
-      screen.getByRole("button", { name: /Phi Gamma Delta · Northfield/ }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("status", { name: FOUND_WORDS.searching }),
-    ).toBeNull();
-  });
-
-  it("states nothing found for a query only once it is answered, not from an earlier empty answer", async () => {
-    state.rows = [];
-    state.searchStale = true;
-    const { rerender } = render(<FoundPage />);
-    await search("Zeta");
-    const line = screen.getByText(FOUND_WORDS.nothingFound("Zeta"));
-    expect(line).toHaveAttribute("aria-hidden", "true");
-    expect(line.className).toContain("fr:invisible");
-
-    state.searchStale = false;
-    rerender(<FoundPage />);
-    const answered = screen.getByText(FOUND_WORDS.nothingFound("Zeta"));
-    expect(answered).not.toHaveAttribute("aria-hidden");
-    expect(answered.className).not.toContain("fr:invisible");
-  });
-
-  it("drops the dim once the answer is this query's", async () => {
-    render(<FoundPage />);
-    await search();
-    const list = screen.getByRole("list", { name: FOUND_WORDS.findTitle });
-    expect(list).toHaveAttribute("aria-busy", "false");
-    expect(list.className).not.toContain("fr:opacity-in-flight");
-  });
-
-  it("says when the search fails, with a retry", async () => {
-    state.searchError = true;
-    render(<FoundPage />);
-    await search();
-    expect(screen.getByText(FOUND_WORDS.searchFailed)).toBeInTheDocument();
-  });
-
-  it("describes a chapter that isn't listed by hand, then lands on its colour", async () => {
-    render(<FoundPage />);
-    await search("Tau");
-    await userEvent.click(
-      screen.getByRole("button", { name: FOUND_WORDS.notListed }),
-    );
-    const next = screen.getByRole("button", { name: FOUND_WORDS.next });
-    expect(next).toBeDisabled();
-    const org = screen.getByRole("textbox", { name: FOUND_WORDS.orgLabel });
-    expect(org).toHaveValue("Tau");
-    await userEvent.clear(org);
-    await userEvent.type(org, "Sigma Nu");
-    await userEvent.type(
-      screen.getByRole("textbox", { name: FOUND_WORDS.chapterLabel }),
-      "Beta Rho",
-    );
-    await userEvent.type(
-      screen.getByRole("textbox", { name: FOUND_WORDS.schoolLabel }),
-      "Lakeview College",
-    );
-    await userEvent.click(next);
+  it("starts at the colour step of the chapter picked on Find, with no search of its own", async () => {
+    await toColour();
     expect(
       screen.getByRole("heading", {
-        name: FOUND_WORDS.colourTitle("Beta Rho"),
+        name: FOUND_WORDS.colourTitle("Northfield"),
       }),
     ).toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(state.replace).not.toHaveBeenCalled();
+  });
+
+  it("opens a chapter added by hand, with no directory row", async () => {
+    holdFoundingChoice(
+      choiceByHand({
+        org: "Sigma Nu",
+        chapter: "Beta Rho",
+        school: "Lakeview College",
+        archetype: "ifc",
+      }),
+    );
+    render(<FoundPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: FOUND_WORDS.open("Beta Rho") }),
+    );
+    await waitFor(() => expect(state.onboard).toHaveBeenCalledTimes(1));
+    const body = state.onboard.mock.calls[0]![0] as Record<string, unknown>;
+    expect(body).toMatchObject({
+      name: "Sigma Nu",
+      university: "Lakeview College",
+      org_archetype: "ifc",
+    });
+    expect(body).not.toHaveProperty("directory_id");
+  });
+
+  it("Back from the colour step leaves for the Find it was pushed from", async () => {
+    const history = historyOf(3);
+    await toColour();
+    await userEvent.click(
+      screen.getByRole("button", { name: FOUND_WORDS.back }),
+    );
+    expect(state.back).toHaveBeenCalledTimes(1);
+    expect(state.replace).not.toHaveBeenCalled();
+    // Find still has the chapter, for a row picked over it.
+    expect(heldFoundingChoice()).not.toBeNull();
+    history.mockRestore();
+  });
+
+  it("Back from the colour step goes to /join when nothing is behind it", async () => {
+    const history = historyOf(1);
+    await toColour();
+    await userEvent.click(
+      screen.getByRole("button", { name: FOUND_WORDS.back }),
+    );
+    expect(state.back).not.toHaveBeenCalled();
+    expect(state.replace).toHaveBeenCalledWith("/join");
+    history.mockRestore();
+  });
+
+  it("holds the way back while the chapter is being made", async () => {
+    let made: (value: { id: string }) => void = () => undefined;
+    state.onboard.mockImplementationOnce(
+      () => new Promise((resolve) => (made = resolve)),
+    );
+    await toColour();
+    await userEvent.click(
+      screen.getByRole("button", { name: FOUND_WORDS.open("Northfield") }),
+    );
+    expect(
+      screen.getByRole("button", { name: FOUND_WORDS.back }),
+    ).toBeDisabled();
+    state.house = founderHouse();
+    made({ id: "c1" });
+    await screen.findByRole("heading", {
+      name: FOUND_WORDS.openTitle("Northfield"),
+    });
   });
 });
 
@@ -353,7 +305,42 @@ describe("The colour", () => {
     expect(state.select).not.toHaveBeenCalled();
   });
 
-  it("sends the founder back to Find when the row opened meanwhile", async () => {
+  it("holds the choice until the chapter is made, then clears it for the next visit to Find", async () => {
+    await toColour();
+    expect(heldFoundingChoice()).not.toBeNull();
+    state.house = founderHouse();
+    await userEvent.click(
+      screen.getByRole("button", { name: FOUND_WORDS.open("Northfield") }),
+    );
+    await screen.findByRole("heading", {
+      name: FOUND_WORDS.openTitle("Northfield"),
+    });
+    expect(heldFoundingChoice()).toBeNull();
+  });
+
+  it("clears the choice for a chapter that was made but couldn't be switched into", async () => {
+    state.select.mockResolvedValueOnce(false);
+    await toColour();
+    await userEvent.click(
+      screen.getByRole("button", { name: FOUND_WORDS.open("Northfield") }),
+    );
+    await waitFor(() => expect(state.replace).toHaveBeenCalledWith("/chat"));
+    expect(heldFoundingChoice()).toBeNull();
+  });
+
+  it("keeps the choice to try again when the chapter doesn't open", async () => {
+    state.onboard.mockRejectedValueOnce({ message: "boom" });
+    await toColour();
+    await userEvent.click(
+      screen.getByRole("button", { name: FOUND_WORDS.open("Northfield") }),
+    );
+    await screen.findByRole("alert");
+    expect(heldFoundingChoice()).not.toBeNull();
+    expect(state.back).not.toHaveBeenCalled();
+  });
+
+  it("sends a row someone founded meanwhile back to Find, saying so, its choice cleared", async () => {
+    const history = historyOf(3);
     state.onboard.mockRejectedValueOnce({ code: "chapter.already_on_frapp" });
     await toColour();
     await userEvent.click(
@@ -362,9 +349,26 @@ describe("The colour", () => {
     expect(
       await screen.findByText(FOUND_WORDS.alreadyOnFrapp),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: FOUND_WORDS.findTitle }),
-    ).toBeInTheDocument();
+    expect(state.back).toHaveBeenCalledTimes(1);
+    expect(heldFoundingChoice()).toBeNull();
+    expect(state.select).not.toHaveBeenCalled();
+    // The directory's answers are stale: Find's row stops offering Start.
+    expect(state.invalidate).toHaveBeenCalledWith({
+      queryKey: CHAPTER_DIRECTORY_KEY,
+    });
+    history.mockRestore();
+  });
+
+  it("sends that founder to /join when nothing is behind the page", async () => {
+    const history = historyOf(1);
+    state.onboard.mockRejectedValueOnce({ code: "chapter.already_on_frapp" });
+    await toColour();
+    await userEvent.click(
+      screen.getByRole("button", { name: FOUND_WORDS.open("Northfield") }),
+    );
+    await waitFor(() => expect(state.replace).toHaveBeenCalledWith("/join"));
+    expect(state.back).not.toHaveBeenCalled();
+    history.mockRestore();
   });
 });
 

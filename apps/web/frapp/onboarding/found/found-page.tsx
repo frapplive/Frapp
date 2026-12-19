@@ -1,9 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
 import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+} from "react";
+import { useRouter } from "next/navigation";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  CHAPTER_DIRECTORY_KEY,
   houseKey,
   houseQuery,
   useChannels,
@@ -20,9 +27,11 @@ import {
   FOUNDING_HOUSE_REREAD_MS,
   foundChapterBody,
   foundingChannelNames,
-  isAlreadyOnFrapp,
   foundingChapterName,
   foundingChoiceIsComplete,
+  heldFoundingChoice,
+  holdFoundingChoice,
+  isAlreadyOnFrapp,
   type FoundStep,
   type FoundingChoice,
 } from "@repo/hooks/founding";
@@ -31,11 +40,11 @@ import { announcementsChannelOf } from "@repo/hooks/chapter-chat-model";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { downscaleImage } from "@/lib/downscale-image";
 import { useRealtimeTable } from "@/lib/realtime/use-realtime-table";
+import { JOIN_PATH } from "../../routes";
 import { chatAddress } from "../../shell/open-channel";
 import { CHAT_PATH } from "../../shell/pages";
 import { toast } from "../../ui/toast";
 import { ColourStep } from "./colour-step";
-import { FindStep } from "./find-step";
 import { foundingMark, pickedAccentStyle } from "./found-look";
 import { FoundHouse, MovingScreen, OpenScreen } from "./house-steps";
 import { ShareSheet, useFoundingLink } from "./share-sheet";
@@ -49,30 +58,39 @@ type Channel = {
 
 /**
  * Founding a chapter on the web (Cutover 4.4, #6562; `M-Found` and the
- * "Marcus founding" lane of `O-Paths`): Find your chapter, its colour, the
- * house opening, Bring them in, and their rooms lighting as they join.
- * Served at `/found`, which `/join`'s Start a chapter opens. One page with
- * the steps as state (`FOUND_STEPS`), as today's wizard is, because opening
- * the chapter switches the account into it halfway through. Billing is off
- * for the beta, so the flow ends at the chapter, in its Announcements.
+ * "Marcus founding" lane of `O-Paths`): the chapter's colour, the house
+ * opening, Bring them in, and their rooms lighting as they join. The
+ * phone's `found-flow.tsx`, on the same steps (`FOUND_STEPS`). Served at
+ * `/found`. It starts from the chapter picked on Find your chapter
+ * (`heldFoundingChoice`, #8311), the page before it; opened with nothing
+ * picked (a link straight here, a reload), it goes back there.
+ *
+ * One page with the steps as state, because opening the chapter switches
+ * the account into it halfway through. Billing is off for the beta, so the
+ * flow ends at the chapter, in its Announcements.
+ *
+ * Back from the colour step leaves for Find your chapter. While the chapter
+ * is being made the way back is held, since it may exist a moment later.
  *
  * The officer checklist that follows founding is #6563's, not built yet.
  */
 export function FoundPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const me = useCurrentUser();
   const onboard = useOnboardChapter();
   const selectChapter = useSelectChapter();
   const uploadLogo = useUploadChapterLogo();
   const client = useFrappClient();
 
-  const [step, setStep] = useState<FoundStep>("find");
-  const [choice, setChoice] = useState<FoundingChoice | null>(null);
+  const [step, setStep] = useState<FoundStep>("colour");
+  const [choice, setChoice] = useState<FoundingChoice | null>(
+    heldFoundingChoice,
+  );
   const [logo, setLogo] = useState<ChapterLogoUpload | null>(null);
   const logoUrl = useObjectUrl(logo?.body ?? null);
   const [opening, setOpening] = useState(false);
   const [openError, setOpenError] = useState<string | null>(null);
-  const [findNotice, setFindNotice] = useState<string | null>(null);
   const [chapterId, setChapterId] = useState<string | null>(null);
   const [openedAt, setOpenedAt] = useState<string | null>(null);
   // Whether Bring them in has been through once: the sheet then stands
@@ -110,6 +128,16 @@ export function FoundPage() {
     Array.isArray(channels.data) ? channels.data : []
   ) as Channel[];
 
+  /** Back to Find your chapter, the page this one is pushed from. */
+  const toFind = useCallback(() => {
+    if (window.history.length > 1) router.back();
+    else router.replace(JOIN_PATH);
+  }, [router]);
+  // Opened with no chapter picked (a link straight here): pick one first.
+  useEffect(() => {
+    if (!choice) router.replace(JOIN_PATH);
+  }, [choice, router]);
+
   /** Into the app, in the chapter's Announcements (or chat, without one). */
   const goInside = () => {
     const announcements = announcementsChannelOf(listed);
@@ -126,16 +154,20 @@ export function FoundPage() {
     } catch (error) {
       setOpening(false);
       if (isAlreadyOnFrapp(error)) {
-        // Someone founded this row while the founder was on the colour step.
-        setChoice(null);
-        setLogo(null);
-        setFindNotice(FOUND_WORDS.alreadyOnFrapp);
-        setStep("find");
+        // Someone founded this row while the founder picked a colour: back
+        // to Find, where its row now leads to joining once the search is
+        // asked again.
+        holdFoundingChoice(null);
+        void queryClient.invalidateQueries({ queryKey: CHAPTER_DIRECTORY_KEY });
+        toast({ line: FOUND_WORDS.alreadyOnFrapp });
+        toFind();
         return;
       }
       setOpenError(errorCopy(error));
       return;
     }
+    // The chapter is made: the next visit to Find starts clean.
+    holdFoundingChoice(null);
     // The chapter exists either way. If it couldn't be made the active one,
     // everything after this (the logo, the house, the link, the channels)
     // would act on whichever chapter still is, so go into the app instead,
@@ -163,20 +195,7 @@ export function FoundPage() {
     setStep("open");
   };
 
-  if (step === "find" || !choice) {
-    return (
-      <FindStep
-        previous={choice}
-        notice={findNotice}
-        onChoose={(next) => {
-          setChoice(next);
-          setFindNotice(null);
-          setOpenError(null);
-          setStep("colour");
-        }}
-      />
-    );
-  }
+  if (!choice) return null;
 
   const chapterName = foundingChapterName(choice.identity);
   const mark = foundingMark(choice, logoUrl);
@@ -197,7 +216,7 @@ export function FoundPage() {
           })
         }
         onLogo={setLogo}
-        onBack={() => setStep("find")}
+        onBack={toFind}
         onOpen={() => void open()}
       />
     );

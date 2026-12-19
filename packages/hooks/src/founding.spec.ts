@@ -4,6 +4,7 @@ import {
   choiceByHand,
   choiceFromDirectoryRow,
   directoryRowName,
+  directoryRowTitle,
   foundingChannelNames,
   foundingMarkChapter,
   foundingMarkInk,
@@ -15,7 +16,10 @@ import {
   foundingChapterName,
   foundingChoiceIsComplete,
   foundingShareText,
+  heldFoundingChoice,
+  holdFoundingChoice,
   identityFromDirectoryRow,
+  organizationFromSearch,
 } from "./founding";
 import type { ChapterDirectoryResult } from "./use-chapter-directory";
 
@@ -56,6 +60,35 @@ describe("identityFromDirectoryRow", () => {
       matchedOrgName: null,
     });
     expect(identity.showGreekLetters).toBe(false);
+  });
+});
+
+describe("organizationFromSearch", () => {
+  it("gives a search typed in lower case its capitals", () => {
+    expect(organizationFromSearch("kappa tau gamma")).toBe("Kappa Tau Gamma");
+    expect(organizationFromSearch("  omega   chi delta ")).toBe(
+      "Omega Chi Delta",
+    );
+    expect(organizationFromSearch("tri-pi")).toBe("Tri-Pi");
+  });
+
+  it("keeps anything typed with a capital as it was typed", () => {
+    expect(organizationFromSearch("Kappa tau gamma")).toBe("Kappa tau gamma");
+    expect(organizationFromSearch("ZBZ")).toBe("ZBZ");
+    expect(organizationFromSearch("FarmHouse of iowa")).toBe(
+      "FarmHouse of iowa",
+    );
+  });
+});
+
+describe("the choice held between Find your chapter and the founder's path", () => {
+  it("is what was last held, until it is let go", () => {
+    expect(heldFoundingChoice()).toBeNull();
+    const choice = choiceFromDirectoryRow(ROW, null);
+    holdFoundingChoice(choice);
+    expect(heldFoundingChoice()).toBe(choice);
+    holdFoundingChoice(null);
+    expect(heldFoundingChoice()).toBeNull();
   });
 });
 
@@ -198,6 +231,20 @@ describe("the pieces both apps share (#6562 review)", () => {
     expect(
       directoryRowName({ ...ROW, org_name: "", org_letters: "ΣΧ", chapter_designation: null }),
     ).toBe("ΣΧ");
+  });
+
+  it("draws a row's name so it only breaks before the chapter, which stays whole", () => {
+    const title = directoryRowTitle({
+      ...ROW,
+      org_name: "Kappa Kappa Gamma",
+      chapter_designation: "Eta Tau",
+    });
+    expect(title).toBe("Kappa Kappa Gamma\u00A0· Eta\u00A0Tau");
+    // The same words as the name, whatever the spaces.
+    expect(title.replace(/\u00A0/g, " ")).toBe("Kappa Kappa Gamma · Eta Tau");
+    expect(directoryRowTitle({ ...ROW, chapter_designation: null })).toBe(
+      "Phi Gamma Delta",
+    );
   });
 
   it("tells the 409 that sends the founder back to Find", () => {

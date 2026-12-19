@@ -1,8 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { extractInviteToken, JOIN_WORDS } from "@repo/validation";
+import {
+  extractInviteToken,
+  FIND_CHAPTER_WORDS,
+  JOIN_WORDS,
+} from "@repo/validation";
 import { JOIN_PATH } from "../../routes";
 import { Button } from "../../ui/button";
 import { Field, TextField } from "../../ui/field";
@@ -10,24 +14,24 @@ import { Field, TextField } from "../../ui/field";
 /**
  * Paste a link: another invite opened right here. It only opens the link,
  * so it works signed out too; the invite does the rest. A pasted raw token
- * or a whole join link both work (`extractInviteToken`). Each new
- * `focusRequest` puts the cursor back in the field, for a page whose other
- * rows lead here while it's already open.
+ * or a whole join link both work (`extractInviteToken`).
+ *
+ * On a page it is the field over its one wide button. In a dialog (Find
+ * your chapter's Paste an invite link, #8311) pass `onClose`: the field is
+ * the dialog's size and the buttons are a dialog's, Close then Open, compact
+ * at the trailing edge.
  */
 export function OtherLinkForm({
   autoFocus = false,
-  focusRequest = 0,
+  onClose,
 }: {
   autoFocus?: boolean;
-  focusRequest?: number;
+  /** In a dialog: closes it. */
+  onClose?: () => void;
 }) {
   const router = useRouter();
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const field = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (focusRequest > 0) field.current?.focus();
-  }, [focusRequest]);
   return (
     <form
       noValidate
@@ -44,7 +48,7 @@ export function OtherLinkForm({
     >
       <Field label={JOIN_WORDS.pasteLabel} error={error}>
         <TextField
-          ref={field}
+          size={onClose ? "base" : "large"}
           value={value}
           autoFocus={autoFocus}
           placeholder={JOIN_WORDS.pastePlaceholder}
@@ -54,9 +58,20 @@ export function OtherLinkForm({
           }}
         />
       </Field>
-      <Button type="submit" variant="main" className="fr:w-full">
-        {JOIN_WORDS.pasteOpen}
-      </Button>
+      {onClose ? (
+        <div className="fr:flex fr:flex-wrap fr:justify-end fr:gap-2">
+          <Button size="small" onClick={onClose}>
+            {FIND_CHAPTER_WORDS.close}
+          </Button>
+          <Button type="submit" size="small" variant="main">
+            {JOIN_WORDS.pasteOpen}
+          </Button>
+        </div>
+      ) : (
+        <Button type="submit" variant="main" className="fr:w-full">
+          {JOIN_WORDS.pasteOpen}
+        </Button>
+      )}
     </form>
   );
 }

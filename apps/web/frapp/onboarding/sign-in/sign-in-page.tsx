@@ -41,7 +41,7 @@ function signInPlace(): SignInPlace {
  * today's `/sign-up` comes here at the flip.
  * Nothing else stands on it (Paul, 2026-12-18): an invite link opens its own
  * house, and an account with no chapter is offered the paste after sign-in
- * (`no-chapter.tsx`). The old phone's code (`M-Phone`, `N-PhoneStates` 2 and
+ * (`find-chapter.tsx`). The old phone's code (`M-Phone`, `N-PhoneStates` 2 and
  * 3) waits on #6565 and is not drawn.
  *
  * Today's sign-in's jobs, kept: `redirectTo` (open-redirect guarded, the

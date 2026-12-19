@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { Group, RadioGroup, RadioRow } from "./row";
+import { Group, RadioGroup, RadioRow, Row } from "./row";
 
 type Which = "this" | "upcoming";
 
@@ -55,6 +55,42 @@ describe("Group", () => {
       </Group>,
     );
     expect(screen.getByRole("list").className).toContain("fr:shrink-0");
+  });
+});
+
+/**
+ * A row's words stay on one line and cut off (P5.1), unless it asks for a
+ * second: the same for a row that is pressed as for one that isn't, as the
+ * phone's `Row` has it (#8311: a chapter's name was cut before the part
+ * that tells it from the next).
+ */
+describe("Row's title", () => {
+  it("keeps to one line, pressed or not", () => {
+    render(
+      <Group>
+        <Row title="Plain" />
+        <Row title="Pressed" onOpen={() => {}} />
+        <Row title="Linked" href="/chat" />
+      </Group>,
+    );
+    for (const title of ["Plain", "Pressed", "Linked"]) {
+      expect(screen.getByText(title).className).toContain("fr:truncate");
+      expect(screen.getByText(title).className).not.toContain("fr:line-clamp-2");
+    }
+  });
+
+  it("takes a second line with wrap, pressed or not", () => {
+    render(
+      <Group>
+        <Row wrap title="Plain" />
+        <Row wrap title="Pressed" onOpen={() => {}} />
+        <Row wrap title="Linked" href="/chat" />
+      </Group>,
+    );
+    for (const title of ["Plain", "Pressed", "Linked"]) {
+      expect(screen.getByText(title).className).toContain("fr:line-clamp-2");
+      expect(screen.getByText(title).className).not.toContain("fr:truncate");
+    }
   });
 });
 

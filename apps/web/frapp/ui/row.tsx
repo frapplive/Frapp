@@ -76,9 +76,9 @@ const rowTitleClass = (emphasis: RowEmphasis, wrap = false) =>
  * rounded to sit inside a group's: a square ring was cut off by the group's
  * corners on a first or last row (Paul, 2026-12-16, "Change which events?").
  */
-const rowTargetClass = (emphasis: RowEmphasis) =>
+const rowTargetClass = (emphasis: RowEmphasis, wrap = false) =>
   cn(
-    rowTitleClass(emphasis),
+    rowTitleClass(emphasis, wrap),
     "fr:w-full fr:cursor-pointer fr:rounded-none fr:border-0 fr:bg-transparent fr:p-0 fr:outline-none fr:after:absolute fr:after:inset-0 fr:focus-visible:after:outline-3 fr:focus-visible:after:-outline-offset-3 fr:focus-visible:after:rounded-tile fr:focus-visible:after:outline-focus",
   );
 
@@ -220,10 +220,11 @@ export function Row({
   /** This row's thing is the one open beside the list. */
   current?: boolean;
   /**
-   * A plain row's title and meta line may each take two lines: a settings
-   * row whose title is a sentence beside a number box at its end, in a
-   * column of a two-up page (#7573), as the phone's `Row` has. Every other
-   * row keeps one line (P5.1).
+   * The title and the meta line may each take two lines, pressable or not:
+   * a settings row whose title is a sentence beside a number box at its
+   * end, in a column of a two-up page (#7573), or a name whose end is what
+   * tells it from the next row (Find your chapter's results, #8311), as the
+   * phone's `Row` has. Every other row keeps one line (P5.1).
    */
   wrap?: boolean;
   /**
@@ -252,7 +253,7 @@ export function Row({
   label?: string;
   className?: string;
 }) {
-  const targetClass = rowTargetClass(emphasis);
+  const targetClass = rowTargetClass(emphasis, wrap);
   return (
     <RowFrame
       menu={menu ? { entries: menu, label: menuLabel ?? "" } : undefined}

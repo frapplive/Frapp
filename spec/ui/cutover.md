@@ -544,8 +544,9 @@ The flip deletes today's `app/(auth)/start-council/` with the rest of today's co
 today's join pages with theirs, or their addresses collide with these once the `/x` prefix goes.
 
 Since Cutover 4.4 ([#6562](https://github.com/frapplive/Frapp/issues/6562)) founding a chapter is
-one of them too: `/found`, which `/join`'s Start a chapter opens. Its steps (Find your chapter, the
-colour, the house opening, Bring them in, the rooms lighting) are state on one page, because opening
+one of them too: `/found`, which `/join`'s Find your chapter opens with the chapter picked or added
+there (#8311; until then `/found` had its own search step). Its steps (the colour, the house
+opening, Bring them in, the rooms lighting) are state on one page, because opening
 the chapter switches the account's chapter mid-flow. Today's app has no page at `/found` (its
 chapter wizard opens over chat), so without the switch, or marked for today's app, the address goes
 to that wizard (`FOUND_TODAY` in `frapp/preview.js`), and the address walk names `/x/found` in

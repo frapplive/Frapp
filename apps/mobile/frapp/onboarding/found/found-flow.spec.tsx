@@ -1,19 +1,12 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRouter } from "expo-router";
-import { BackHandler, Share, StyleSheet } from "react-native";
+import { BackHandler, Share } from "react-native";
 import { NavigationContext } from "expo-router/react-navigation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const state = vi.hoisted(() => ({
   active: null as string | null,
-  search: {
-    data: [] as unknown[] | undefined,
-    isPending: false,
-    isError: false,
-    isFetching: false,
-    isPlaceholderData: false,
-  },
   onboard: vi.fn<(body: unknown) => Promise<unknown>>(async () => ({
     id: "ch-north",
   })),
@@ -28,7 +21,7 @@ const state = vi.hoisted(() => ({
   houseLive: vi.fn(),
   pickLogo: vi.fn(async (): Promise<unknown> => ({ status: "cancelled" })),
   setLogo: vi.fn(async (): Promise<unknown> => ({ status: "updated" })),
-  searched: [] as string[],
+  toast: vi.fn(),
 }));
 
 vi.mock("@repo/hooks", async () => {
@@ -37,11 +30,6 @@ vi.mock("@repo/hooks", async () => {
   return {
     ...actual,
     useChapterAccent: () => null,
-    useDebouncedValue: <T,>(value: T) => value,
-    useChapterDirectorySearch: (query: string) => {
-      state.searched.push(query);
-      return state.search;
-    },
     useCurrentUser: () => ({
       data: { display_name: "Marcus Hale" },
       isPending: false,
@@ -85,21 +73,34 @@ vi.mock("@/lib/select-chapter", () => ({
   },
 }));
 vi.mock("@/lib/supabase", () => ({ getSupabaseClient: () => null }));
+vi.mock("../../ui/toast", async () => ({
+  ...(await vi.importActual<typeof import("../../ui/toast")>("../../ui/toast")),
+  toast: state.toast,
+}));
 vi.mock("@/lib/onboarding/chapter-wizard/chapter-logo", () => ({
   pickChapterLogo: () => state.pickLogo(),
   setPickedChapterLogo: () => state.setLogo(),
 }));
 
+import { CHAPTER_DIRECTORY_KEY } from "@repo/hooks";
+import {
+  choiceByHand,
+  choiceFromDirectoryRow,
+  foundingChapterName,
+  heldFoundingChoice,
+  holdFoundingChoice,
+} from "@repo/hooks/founding";
 import { CONTROL_WORDS, FOUND_WORDS, JOIN_WORDS } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
-import { opacity } from "../../theme";
 import { FrappUi } from "../../ui/provider";
 import { FoundFlow } from "./found-flow";
 
 /**
- * The founder's path on the phone (Cutover 4.4, #6562). Chapters and people
- * are made up: Northfield at State University, founded by Marcus Hale.
+ * The founder's path on the phone (Cutover 4.4, #6562), from the chapter
+ * picked on Find your chapter (#8311), whose own spec is
+ * `find/find-chapter.spec.tsx`. Chapters and people are made up: Northfield
+ * at State University, founded by Marcus Hale.
  */
 const NORTHFIELD = {
   id: "dir-north",
@@ -113,13 +114,6 @@ const NORTHFIELD = {
   default_colors: null,
   website: null,
   on_frapp: false,
-};
-const LAKEVIEW = {
-  ...NORTHFIELD,
-  id: "dir-lake",
-  chapter_designation: "Lakeview",
-  university: "Lakeview College",
-  on_frapp: true,
 };
 const JUST_NOW = new Date(Date.now() + 60_000).toISOString();
 function newHouse(withChris = false) {
@@ -160,24 +154,19 @@ describe("the phone's founder's path", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.active = null;
-    state.search = {
-      data: [],
-      isPending: false,
-      isError: false,
-      isFetching: false,
-      isPlaceholderData: false,
-    };
     state.house = undefined;
     state.channels = [];
     state.link = { token: "tok-marcus", state: "ready" };
     state.linkThrows = false;
-    state.searched = [];
+    vi.mocked(router.canGoBack).mockReturnValue(false);
     state.onboard.mockImplementation(async () => ({ id: "ch-north" }));
     state.select.mockImplementation(async () => true);
   });
   afterEach(() => {
     act(() => tree?.unmount());
     tree = undefined;
+    // The choice is the session's (`holdFoundingChoice`): none for the next.
+    holdFoundingChoice(null);
   });
 
   // The flow's screen on the stack, for the iOS swipe it holds.
@@ -188,8 +177,10 @@ describe("the phone's founder's path", () => {
     isFocused: () => true,
     addListener: () => () => undefined,
   };
+  /** The drawn flow's query cache. */
+  let client: QueryClient;
   function draw() {
-    const client = new QueryClient();
+    client = new QueryClient();
     act(() => {
       tree = create(
         <NavigationContext.Provider value={navigation as never}>
@@ -234,146 +225,58 @@ describe("the phone's founder's path", () => {
   /** The last word `useHouseLive` got, on the last render. */
   const houseLiveNow = () => state.houseLive.mock.calls.at(-1);
   const words = () => screenText(tree!);
-  async function type(label: string, value: string) {
-    const [field] = tree!.root.findAll(
-      (node) =>
-        node.props.accessibilityLabel === label &&
-        typeof node.props.onChangeText === "function",
-    );
-    if (!field) throw new Error(`No field named ${label}`);
-    await act(async () => field.props.onChangeText(value));
-  }
+  /** The colour step, as Find your chapter's Start on Northfield leaves it. */
   async function toColour() {
-    state.search.data = [NORTHFIELD, LAKEVIEW];
+    holdFoundingChoice(choiceFromDirectoryRow(NORTHFIELD as never, null));
     draw();
-    await type(FOUND_WORDS.findLabel, "North");
-    await press.press(/Phi Gamma Delta · Northfield/);
   }
+  /** What `toast` was last asked to say. */
+  const toasted = () => state.toast.mock.calls.map(([message]) => message.line);
 
-  it("opens on Find your chapter, Frapp speaking over the blueprint", () => {
-    const text = draw();
-    expect(text).toContain(FOUND_WORDS.eyebrow);
-    expect(text).toContain(FOUND_WORDS.findTitle);
-    expect(text).toContain(FOUND_WORDS.notListed);
-    expect(
-      tree!.root.findAll((n) => n.props.testID === "house-blueprint"),
-    ).not.toHaveLength(0);
+  it("opened with no chapter picked, goes to Find your chapter and draws nothing", () => {
+    draw();
+    expect(router.replace).toHaveBeenCalledWith("/join");
+    expect(tree!.root.findByType(FoundFlow).children).toHaveLength(0);
+    expect(words()).toBe("");
+    expect(state.onboard).not.toHaveBeenCalled();
   });
 
-  it("lists the directory's rows with whether each is on Frapp", async () => {
-    state.search.data = [NORTHFIELD, LAKEVIEW];
-    draw();
-    await type(FOUND_WORDS.findLabel, "North");
-    expect(state.searched).toContain("North");
-    expect(words()).toContain(FOUND_WORDS.rowLine("State University", false));
-    expect(words()).toContain(FOUND_WORDS.rowLine("Lakeview College", true));
-  });
-
-  /** The results under the search, as drawn. */
-  const results = () =>
-    tree!.root.findAll((node) => node.props.testID === "found-results")[0]!;
-
-  it("draws row-shaped bars before the first answer, never a line that grows into the list (#3436)", async () => {
-    state.search = {
-      ...state.search,
-      data: undefined,
-      isPending: true,
-      isFetching: true,
-    };
-    draw();
-    await type(FOUND_WORDS.findLabel, "North");
-    const loading = tree!.root.findAll(
-      (node) =>
-        node.props.accessibilityRole === "progressbar" &&
-        node.props.accessibilityLabel === FOUND_WORDS.searching,
-    );
-    expect(loading.length).toBeGreaterThan(0);
+  it("starts at the colour step of the chapter picked on Find, with no search of its own", async () => {
+    await toColour();
+    expect(words()).toContain(FOUND_WORDS.eyebrow);
+    expect(words()).toContain(FOUND_WORDS.colourTitle("Northfield"));
+    expect(router.replace).not.toHaveBeenCalled();
     expect(
-      tree!.root.findAll((node) => node.props.testID === "found-results"),
+      tree!.root.findAll(
+        (node) => typeof node.props.onChangeText === "function",
+      ),
     ).toHaveLength(0);
+    // Still held: leaving and coming back finds the same chapter.
+    expect(heldFoundingChoice()?.directoryId).toBe("dir-north");
   });
 
-  it("keeps the last answer on screen, dimmed, while the next one loads (#3436)", async () => {
-    state.search = {
-      ...state.search,
-      data: [NORTHFIELD, LAKEVIEW],
-      isFetching: true,
-      isPlaceholderData: true,
-    };
-    draw();
-    await type(FOUND_WORDS.findLabel, "North");
-    expect(words()).toContain(FOUND_WORDS.rowLine("State University", false));
-    expect(results().props.accessibilityState).toEqual({ busy: true });
-    expect(StyleSheet.flatten(results().props.style)).toMatchObject({
-      opacity: opacity.inFlight,
+  it("opens a chapter added by hand, with no directory row", async () => {
+    const choice = choiceByHand({
+      org: "Ridge Club",
+      chapter: "",
+      school: "Ridge State",
+      archetype: "service",
     });
-    expect(words()).not.toContain(FOUND_WORDS.searching);
-
-    // This query's answer in: the dim goes.
-    state.search = {
-      ...state.search,
-      isFetching: false,
-      isPlaceholderData: false,
-    };
-    await type(FOUND_WORDS.findLabel, "North ");
-    expect(results().props.accessibilityState).toEqual({ busy: false });
-    expect(StyleSheet.flatten(results().props.style)?.opacity).toBeUndefined();
-  });
-
-  it("states nothing found for a query only once it is answered, not from an earlier empty answer", async () => {
-    state.search = {
-      ...state.search,
-      data: [],
-      isFetching: true,
-      isPlaceholderData: true,
-    };
+    const name = foundingChapterName(choice.identity);
+    holdFoundingChoice(choice);
     draw();
-    await type(FOUND_WORDS.findLabel, "Zeta");
-    const nothing = () =>
-      tree!.root.find((node) => node.props.testID === "found-nothing");
-    expect(StyleSheet.flatten(nothing().props.style)).toMatchObject({
-      opacity: 0,
+    expect(words()).toContain(FOUND_WORDS.colourTitle(name));
+    state.house = newHouse();
+    await press.press(FOUND_WORDS.open(name));
+    const body = state.onboard.mock.calls[0]![0] as Record<string, unknown>;
+    expect(body).toMatchObject({
+      name: "Ridge Club",
+      university: "Ridge State",
+      org_archetype: "service",
+      accept_terms_privacy: true,
     });
-    expect(nothing().props.accessibilityElementsHidden).toBe(true);
-
-    state.search = {
-      ...state.search,
-      isFetching: false,
-      isPlaceholderData: false,
-    };
-    await type(FOUND_WORDS.findLabel, "Zeta ");
-    expect(StyleSheet.flatten(nothing().props.style)?.opacity).toBeUndefined();
-    expect(nothing().props.accessibilityElementsHidden).toBe(false);
-    expect(words()).toContain(FOUND_WORDS.nothingFound("Zeta"));
-  });
-
-  it("leads a row already on Frapp to joining, never founding", async () => {
-    state.search.data = [LAKEVIEW];
-    draw();
-    await type(FOUND_WORDS.findLabel, "Lake");
-    await press.press(/Phi Gamma Delta · Lakeview/);
-    expect(words()).toContain(
-      FOUND_WORDS.onFrappTitle("Phi Gamma Delta · Lakeview"),
-    );
-    expect(words()).toContain(FOUND_WORDS.onFrappLine);
-    expect(words()).not.toContain(FOUND_WORDS.colourTitle("Lakeview"));
-    await press.press(FOUND_WORDS.pasteLink);
-    expect(words()).not.toContain(FOUND_WORDS.pasteLink);
-    await press.press(FOUND_WORDS.backToSearch);
-    expect(words()).toContain(FOUND_WORDS.findTitle);
-  });
-
-  it("turns Not listed into the by-hand form, which asks for what it needs", async () => {
-    draw();
-    await press.press(FOUND_WORDS.notListed);
-    expect(words()).toContain(FOUND_WORDS.byHandTitle);
-    await press.press(FOUND_WORDS.next);
-    expect(words()).not.toContain(FOUND_WORDS.colourTitle("Ridge"));
-    await type(FOUND_WORDS.orgLabel, "Ridge Club");
-    await type(FOUND_WORDS.schoolLabel, "Ridge State");
-    // Still no kind of organization picked.
-    await press.press(FOUND_WORDS.next);
-    expect(words()).toContain(FOUND_WORDS.byHandTitle);
+    expect(body).not.toHaveProperty("directory_id");
+    expect(words()).toContain(FOUND_WORDS.openTitle(name));
   });
 
   it("picks a row's colour step, and Open makes, activates and opens the chapter", async () => {
@@ -473,7 +376,16 @@ describe("the phone's founder's path", () => {
     expect(state.setLogo).toHaveBeenCalledTimes(1);
   });
 
-  it("sends a row someone founded meanwhile back to Find, saying so", async () => {
+  it("holds the choice until the chapter is made, then clears it for the next visit to Find", async () => {
+    await toColour();
+    expect(heldFoundingChoice()).not.toBeNull();
+    state.house = newHouse();
+    await press.press(FOUND_WORDS.open("Northfield"));
+    expect(words()).toContain(FOUND_WORDS.openTitle("Northfield"));
+    expect(heldFoundingChoice()).toBeNull();
+  });
+
+  it("sends a row someone founded meanwhile back to Find, saying so, its choice cleared", async () => {
     state.onboard.mockRejectedValueOnce({
       statusCode: 409,
       code: "chapter.already_on_frapp",
@@ -481,9 +393,64 @@ describe("the phone's founder's path", () => {
     });
     await toColour();
     await press.press(FOUND_WORDS.open("Northfield"));
-    expect(words()).toContain(FOUND_WORDS.findTitle);
-    expect(words()).toContain(FOUND_WORDS.alreadyOnFrapp);
+    expect(heldFoundingChoice()).toBeNull();
+    expect(toasted()).toEqual([FOUND_WORDS.alreadyOnFrapp]);
+    // Nothing behind a link straight here: Find is `/join`.
+    expect(router.replace).toHaveBeenCalledWith("/join");
+    expect(router.back).not.toHaveBeenCalled();
     expect(state.select).not.toHaveBeenCalled();
+    expect(words()).not.toContain(FOUND_WORDS.openTitle("Northfield"));
+  });
+
+  it("marks the directory's answers stale then, so Find's row stops offering Start", async () => {
+    state.onboard.mockRejectedValueOnce({
+      statusCode: 409,
+      code: "chapter.already_on_frapp",
+      message: "Already on Frapp",
+    });
+    await toColour();
+    const asked = [...CHAPTER_DIRECTORY_KEY, "search", "north", null];
+    client.setQueryData(asked, []);
+    client.setQueryData(["house"], {});
+    await press.press(FOUND_WORDS.open("Northfield"));
+    expect(client.getQueryState(asked)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(["house"])?.isInvalidated).toBe(false);
+  });
+
+  it("lets go of the choice once the chapter is made, even when it can't be made the active one", async () => {
+    state.select.mockImplementation(async () => false);
+    await toColour();
+    await press.press(FOUND_WORDS.open("Northfield"));
+    expect(state.onboard).toHaveBeenCalledTimes(1);
+    expect(heldFoundingChoice()).toBeNull();
+  });
+
+  it("goes back to the Find it was pushed from when a row was founded meanwhile", async () => {
+    vi.mocked(router.canGoBack).mockReturnValue(true);
+    state.onboard.mockRejectedValueOnce({
+      statusCode: 409,
+      code: "chapter.already_on_frapp",
+      message: "Already on Frapp",
+    });
+    await toColour();
+    await press.press(FOUND_WORDS.open("Northfield"));
+    expect(router.back).toHaveBeenCalledTimes(1);
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it("says another failure on the colour step, and keeps the choice to try again", async () => {
+    state.onboard.mockRejectedValueOnce(new Error("offline"));
+    await toColour();
+    await press.press(FOUND_WORDS.open("Northfield"));
+    expect(words()).toContain(FOUND_WORDS.colourTitle("Northfield"));
+    expect(heldFoundingChoice()?.directoryId).toBe("dir-north");
+    expect(toasted()).toEqual([]);
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(router.back).not.toHaveBeenCalled();
+    // The second press opens it.
+    state.house = newHouse();
+    await press.press(FOUND_WORDS.open("Northfield"));
+    expect(words()).toContain(FOUND_WORDS.openTitle("Northfield"));
   });
 
   it("Later goes into the chapter's Announcements, the flow ended", async () => {
@@ -563,27 +530,48 @@ describe("the phone's founder's path", () => {
     expect(Share.share).not.toHaveBeenCalled();
   });
 
-  it("holds the swipe on the colour step, and back steps back to Find", async () => {
+  it("Back from the colour step leaves for the Find it was pushed from", async () => {
+    vi.mocked(router.canGoBack).mockReturnValue(true);
     await toColour();
-    expect(swipeHeld()).toBe(true);
-    await pressBack();
-    expect(words()).toContain(FOUND_WORDS.findTitle);
-    expect(swipeHeld()).toBe(false);
+    await press.press(FOUND_WORDS.back);
+    expect(router.back).toHaveBeenCalledTimes(1);
+    expect(router.replace).not.toHaveBeenCalled();
+    // Find still holds the search, and the choice, to come back with.
+    expect(heldFoundingChoice()?.directoryId).toBe("dir-north");
   });
 
-  it("steps back from the by-hand form and an on-Frapp row to the search", async () => {
-    state.search.data = [LAKEVIEW];
-    draw();
-    await press.press(FOUND_WORDS.notListed);
+  it("Back from the colour step goes to /join when nothing is behind it", async () => {
+    await toColour();
+    await press.press(FOUND_WORDS.back);
+    expect(router.replace).toHaveBeenCalledWith("/join");
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
+  it("leaves Android's back and the swipe to the navigator on the colour step", async () => {
+    await toColour();
+    // Neither is held: both pop this page, which is the way back to Find.
+    expect(swipeHeld()).toBe(false);
+    await expect(pressBack()).rejects.toThrow("Nothing answers back");
+  });
+
+  it("holds every way back while the chapter is being made", async () => {
+    let made: (value: unknown) => void = () => undefined;
+    state.onboard.mockImplementationOnce(
+      () => new Promise((resolve) => (made = resolve)),
+    );
+    vi.mocked(router.canGoBack).mockReturnValue(true);
+    await toColour();
+    state.house = newHouse();
+    await press.press(FOUND_WORDS.open("Northfield"));
+    expect(words()).toContain(FOUND_WORDS.opening("Northfield"));
     expect(swipeHeld()).toBe(true);
     await pressBack();
-    expect(words()).toContain(FOUND_WORDS.notListed);
-    expect(words()).not.toContain(FOUND_WORDS.byHandTitle);
-    await type(FOUND_WORDS.findLabel, "Lake");
-    await press.press(/Phi Gamma Delta · Lakeview/);
-    await pressBack();
-    expect(words()).not.toContain(FOUND_WORDS.onFrappLine);
-    expect(swipeHeld()).toBe(false);
+    await press.press(FOUND_WORDS.back);
+    expect(router.back).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
+    // It exists a moment later: the flow goes on from where it was.
+    await act(async () => made({ id: "ch-north" }));
+    expect(words()).toContain(FOUND_WORDS.openTitle("Northfield"));
   });
 
   it("once the chapter exists, back goes into the app at it, the flow ended", async () => {

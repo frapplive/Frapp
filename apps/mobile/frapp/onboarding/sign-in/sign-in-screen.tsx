@@ -19,7 +19,7 @@ const NOT_CONFIGURED =
  * Frapp's mark over the title, the house's lights coming on one by one
  * (`lightsOn`), and the ways in on the sheet at the foot, with nothing else
  * there: an invite link opens its own house, and an account with no chapter
- * is offered the paste after sign-in (`no-chapter.tsx`). The old phone's code
+ * is offered the paste after sign-in (`find/find-chapter.tsx`). The old phone's code
  * (`M-Phone`'s Use your old phone, `N-PhoneStates` 2 and 3) waits on #6565
  * and is not drawn.
  *

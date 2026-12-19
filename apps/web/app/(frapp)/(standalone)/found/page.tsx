@@ -5,8 +5,8 @@ export const metadata: Metadata = { title: "Start a chapter" };
 
 /**
  * Founding a chapter in the new Frapp (Cutover 4.4, #6562), served at
- * `/found`: Find your chapter, its
- * colour, the house opening, Bring them in, and the rooms lighting.
+ * `/found`: the colour of the chapter picked on Find your chapter (`/join`,
+ * #8311), the house opening, Bring them in, and the rooms lighting.
  */
 export default function NewFrappFoundPage() {
   return <FoundPage />;

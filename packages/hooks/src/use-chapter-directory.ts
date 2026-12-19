@@ -29,6 +29,9 @@ export interface ChapterDirectoryResult {
   on_frapp?: boolean;
 }
 
+/** Every directory read's key starts with this: invalidate it when a row's state changed. */
+export const CHAPTER_DIRECTORY_KEY = ["chapter-directory"] as const;
+
 /** Minimum query length before we hit the directory endpoint. */
 export const DIRECTORY_MIN_QUERY_LENGTH = 2;
 
@@ -51,7 +54,7 @@ export function useChapterDirectorySearch(
   const keepable = useRef(false);
 
   const result = useQuery({
-    queryKey: ["chapter-directory", "search", q, university ?? null],
+    queryKey: [...CHAPTER_DIRECTORY_KEY, "search", q, university ?? null],
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/chapter-directory/search", {
         signal,

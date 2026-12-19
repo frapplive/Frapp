@@ -80,7 +80,9 @@ These cause most of the iterations, so they come first.
 - **No overlay side cards, ever.** A record or a form docks in place; a short question is a centred
   dialog; a quick list is a dropdown under its button; a name opens a profile popout.
 - **Rare controls sit behind ⋯**, never on the header or the row: settings, mute, rename, move, report.
-  A rare action never gets a loud button (P3.4, P3.5).
+  A rare action never gets a loud button (P3.4, P3.5). Sign out and Delete account are rare too: on a
+  screen outside the shell they are the bar's ⋯ and never buttons on the page, though there are only
+  two of them. (12-19)
 - **A thing has one page, and every action on it lives there**, however you arrive. A row only opens it
   and keeps at most its one most-used action.
 - **Destructive actions never sit in a record's body or footer.** An action aimed at a person lives in
@@ -103,6 +105,10 @@ These cause most of the iterations, so they come first.
   picture, words and a few buttons sizes the picture to the height left and scrolls only when it truly
   can't fit; a field sits in `KeyboardAvoidingArea` and decoration steps aside while the keyboard is up
   (the onboarding frames, `join-frame.tsx`, do both). (12-18)
+- **A search stays where it is while its answers change.** The field is pinned above what scrolls and
+  the answers come and go under it; it asks once typing pauses (`timing.searchDebounce`), never on
+  every key; the last answer stays, dimmed, while the next loads. A way in that needs typing opens
+  with the cursor in the field and the keyboard up. (12-19)
 
 ## 3. Lists and rows
 
@@ -114,6 +120,8 @@ These cause most of the iterations, so they come first.
   pip. Messages' conversation rows are the exception: last line and when, WhatsApp-style.
 - **Every row with actions has a menu:** right-click on web, long-press with a haptic on the phone, in
   Frapp's own menu. No hover-only controls. Delete is red and last (P7.4).
+- **A row that leaves the app says so:** its line names where it goes ("In your browser") and it ends in
+  the opens-elsewhere symbol, never a chevron. (12-19)
 - **Reorder by dragging with feel** (the row lifts, rows slide apart, a slot shows where it lands).
   Never up and down arrows.
 - **Real scale:** 150 members, 109 roles with 28-character names, 38 channels, 4,000 messages in one
@@ -174,6 +182,8 @@ These cause most of the iterations, so they come first.
 - **Plain-words errors:** what happened and what to do, never a permission key, status code or raw
   provider error (P2.3).
 - **No fake or placeholder identity:** real names and faces; a photo shows as the photo (P2.4).
+- **An example in an empty field is never a real chapter or school,** Paul's included: Kappa Tau Gamma
+  at Cyprus-Rhodes University, from the TV show Greek (`FIND_CHAPTER_WORDS`). (12-19)
 
 ## 6. Words and dates
 
