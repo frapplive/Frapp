@@ -33,7 +33,7 @@ import { toast } from "../ui/toast";
 export function InvitedList({ dir }: { dir: Directory }) {
   const { invited } = dir;
   const list = useInvitedList({
-    toast: (line) => toast({ line }),
+    toast: (line) => toast({ line, track: "Invited list" }),
     failedLine: (title, error) => `${title}. ${errorCopy(error)}`,
     copyLink: (row) => {
       let link: string;

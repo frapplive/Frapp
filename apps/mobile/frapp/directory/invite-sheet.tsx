@@ -25,7 +25,7 @@ import { PickerList, PickerPill } from "../ui/picker";
 import { LinkButton } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { toast, toastLine } from "../ui/toast";
-import { writeClipboard } from "../ui/copy";
+import { copyText } from "../ui/copy";
 
 /**
  * Inviting, on the phone (R15Directory's "Inviting"; the Invited list's
@@ -141,9 +141,11 @@ export function InviteSheet({
   };
   const copyLink = () => {
     if (!link) return;
-    writeClipboard(webJoinUrl(link.token), "Copy link").then(
-      () => toast({ line: WORDS.linkCopied }),
-      () => toast({ line: WORDS.copyLinkFailed }),
+    copyText(
+      webJoinUrl(link.token),
+      WORDS.linkCopied,
+      "Copy link",
+      WORDS.copyLinkFailed,
     );
   };
 

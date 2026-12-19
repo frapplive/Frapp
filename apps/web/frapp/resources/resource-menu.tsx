@@ -84,7 +84,7 @@ export function menuEntries(
 ): MenuEntry[] {
   return resourceMenuEntries(rows, act, (row, onSelect) => ({
     label: row.label,
-    track: "resource-menu: row label",
+    track: `Resource menu: ${row.action}`,
     icon: ICONS[row.action],
     onSelect,
     trailing:

@@ -733,6 +733,22 @@ describe("createFrappClient onFailedRequest (#8313)", () => {
     });
   });
 
+  it("says nothing for a call the app cancelled itself", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new DOMException("The operation was aborted.", "AbortError");
+      }),
+    );
+    const onFailedRequest = vi.fn();
+    const client = createFrappClient({
+      baseUrl: "http://api.test",
+      onFailedRequest,
+    });
+    await expect(client.GET("/health")).rejects.toThrow();
+    expect(onFailedRequest).not.toHaveBeenCalled();
+  });
+
   it("says nothing for a call that worked", async () => {
     vi.stubGlobal(
       "fetch",

@@ -51,15 +51,28 @@ const NAME_MAX = 60;
 
 /**
  * A press name as it is sent: one line, trimmed, at most {@link NAME_MAX}
- * characters. Anything that reads as an address, a link or a long number is
- * dropped rather than cut, because no fixed wording looks like one.
+ * characters. Anything that reads as an address, a link, a long number or a
+ * record id (a UUID, a run of hex) is dropped rather than cut, because no
+ * fixed wording looks like one.
  */
 export function pressName(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
   const line = value.replace(/\s+/g, " ").trim();
   if (!line) return undefined;
   if (/@|:\/\/|\d{4,}/.test(line)) return undefined;
+  if (/[0-9a-f]{8}-[0-9a-f]{4}|[0-9a-f]{12,}/i.test(line)) return undefined;
   return line.length > NAME_MAX ? line.slice(0, NAME_MAX) : line;
+}
+
+/**
+ * A value written in code as a word (`weekly`, `all-members`), usable as a
+ * press name; `undefined` for anything else, such as a record id or an
+ * option id (`opt_3`), which is data. Lets a choice be named by its value
+ * only when the value can't be data.
+ */
+export function codeWordName(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  return /^[a-z][a-z-]{0,39}$/.test(value) ? value : undefined;
 }
 
 /**

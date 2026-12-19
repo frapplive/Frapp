@@ -179,6 +179,7 @@ export function PointsLedgerView() {
         {ledger.canAdjust ? (
           <Button
             {...settingMark("adjust-points")}
+            track="Adjust points"
             unmet={hold}
             onClick={() => setAdjusting(true)}
           >

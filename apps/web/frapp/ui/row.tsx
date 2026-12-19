@@ -1,4 +1,5 @@
 "use client";
+import { codeWordName } from "@repo/observability";
 
 import Link from "next/link";
 import {
@@ -435,8 +436,9 @@ export function RadioRow({
       }
       target={
         <button
-          // Its value is written in code; its title may be a member's words.
-          {...pressAttributes(value)}
+          // Named by its value only where that is a word written in code:
+          // some groups hold record ids, and a title may be a member's words.
+          {...pressAttributes(codeWordName(value) ?? "Radio option")}
           type="button"
           role="radio"
           aria-checked={checked}

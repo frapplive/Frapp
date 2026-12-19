@@ -37,7 +37,7 @@ export function CopyButton({
     [],
   );
   const copy = () => {
-    writeClipboard(value, track ?? "Copy value").then(
+    writeClipboard(value, track ?? label).then(
       () => {
         setCopied(true);
         AccessibilityInfo.announceForAccessibility?.(

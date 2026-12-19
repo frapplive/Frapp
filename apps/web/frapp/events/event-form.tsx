@@ -636,6 +636,7 @@ function EventFormFrame({
 
   return (
     <FormPane
+      track="Event form submit"
       heading={heading}
       actionLabel={actionLabel}
       unmet={unmet}

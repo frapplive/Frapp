@@ -69,7 +69,7 @@ import { Symbol, type SymbolName } from "../ui/symbol";
 import { toast, toastLine } from "../ui/toast";
 import { MemberRoleLine } from "./member-role-line";
 import { MemberRolesSheet } from "./member-roles-sheet";
-import { writeClipboard } from "../ui/copy";
+import { copyText } from "../ui/copy";
 
 /**
  * A member's card on the phone (Paul, 2026-12-17: one card, no full
@@ -296,9 +296,11 @@ function useContactCopy(
     label: contact.label,
     track: "Copy contact",
     onSelect: () => {
-      writeClipboard(contact.value, "Copy contact").then(
-        () => toast({ line: MEMBER_CONTACT_COPY.copied }),
-        () => toast({ line: contact.failed, track: "member-card: failed" }),
+      copyText(
+        contact.value,
+        MEMBER_CONTACT_COPY.copied,
+        "Copy contact",
+        contact.failed,
       );
     },
   };
@@ -658,9 +660,11 @@ function FactRow({ fact }: { fact: MemberFact }) {
           track: "member-card: copy label",
           icon: "copy",
           onSelect: () => {
-            writeClipboard(value, "Copy contact").then(
-              () => toast({ line: MEMBER_CONTACT_COPY.copied }),
-              () => toast({ line: copy.failed, track: "member-card: failed" }),
+            copyText(
+              value,
+              MEMBER_CONTACT_COPY.copied,
+              "Copy contact",
+              copy.failed,
             );
           },
         },

@@ -206,12 +206,15 @@ export function memberMenuActions<I>({
     label: string,
     icon: I,
     onSelect: () => void,
-    /** Its recorded name, wherever `label` is built at runtime (#8313). */
-    track?: string,
+    /**
+     * Its recorded name (#8313), always given: a label here is often built
+     * from a member's name, so the row is never named by its words.
+     */
+    track: string,
   ): MemberMenuAction<I> => ({ label, track, icon, onSelect });
   const officer: MemberMenuAction<I>[] = [
     ...(dir.can.giveRole && givable.length > 0
-      ? [entry(WORDS.roles, icons.role, () => ask("role"))]
+      ? [entry(WORDS.roles, icons.role, () => ask("role"), "Roles")]
       : []),
     ...(canAdjust
       ? [
@@ -225,23 +228,39 @@ export function memberMenuActions<I>({
       : []),
     ...(canRestore
       ? [
-          entry(WORDS.restoreExtension, icons.restore, () =>
-            ask("restoreExtension"),
+          entry(
+            WORDS.restoreExtension,
+            icons.restore,
+            () => ask("restoreExtension"),
+            "Restore extension requests",
           ),
         ]
       : []),
     ...(profile?.viewer_can_edit_profile
-      ? [entry(WORDS.editNameAndYear, icons.edit, () => ask("edit"))]
+      ? [
+          entry(
+            WORDS.editNameAndYear,
+            icons.edit,
+            () => ask("edit"),
+            "Edit name and year",
+          ),
+        ]
       : []),
     // Moderation, before the removal it stops short of.
     ...(canTimeOut
       ? [
           moderation!.timeoutRunning
-            ? entry(CHAT_TIMEOUT_COPY.lift, icons.timeOut, () =>
-                ask("liftTimeout"),
+            ? entry(
+                CHAT_TIMEOUT_COPY.lift,
+                icons.timeOut,
+                () => ask("liftTimeout"),
+                "Lift timeout",
               )
-            : entry(CHAT_TIMEOUT_COPY.action, icons.timeOut, () =>
-                ask("timeOut"),
+            : entry(
+                CHAT_TIMEOUT_COPY.action,
+                icons.timeOut,
+                () => ask("timeOut"),
+                "Time out",
               ),
         ]
       : []),
@@ -272,7 +291,7 @@ export function memberMenuActions<I>({
       ? officer
       : [
           ...(plain?.message
-            ? [entry(WORDS.message, icons.message, plain.message)]
+            ? [entry(WORDS.message, icons.message, plain.message, "Message")]
             : []),
           ...(plain?.copy
             ? [
@@ -280,7 +299,7 @@ export function memberMenuActions<I>({
                   plain.copy.label,
                   icons.copy,
                   plain.copy.onSelect,
-                  plain.copy.track,
+                  plain.copy.track ?? "Copy contact",
                 ),
               ]
             : []),
@@ -293,10 +312,11 @@ export function memberMenuActions<I>({
                 unblockActionLabel(moderation!.name || null),
                 icons.block,
                 () => ask("unblock"),
+                "Unblock",
               )
             : {
                 label: blockActionLabel(moderation!.name || null),
-                track: "member-page: block action label",
+                track: "Block",
                 icon: icons.block,
                 danger: true as const,
                 onSelect: () => ask("block"),

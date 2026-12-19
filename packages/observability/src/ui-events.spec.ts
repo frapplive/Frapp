@@ -6,8 +6,31 @@ import {
   recordFailedRequest,
   applyAnalyticsOptOut,
 } from "./posthog-adapter";
-import { foldPressTarget, pickUiEventProperties, pressName } from "./ui-events";
+import {
+  codeWordName,
+  foldPressTarget,
+  pickUiEventProperties,
+  pressName,
+} from "./ui-events";
 import { sanitizeIdentifiedPostHogCapture } from "../next/posthog-options";
+
+describe("pressName and codeWordName on ids", () => {
+  it("drops a record id, whatever its digits", () => {
+    expect(pressName("3f2acbde-9fab-4cde-abcd-ef0123abcdef")).toBeUndefined();
+    expect(pressName("abcdefabcdef12")).toBeUndefined();
+    expect(pressName("Copy link")).toBe("Copy link");
+  });
+
+  it("names a choice by its value only when it is a code word", () => {
+    expect(codeWordName("weekly")).toBe("weekly");
+    expect(codeWordName("all-members")).toBe("all-members");
+    expect(codeWordName("opt_3")).toBeUndefined();
+    expect(
+      codeWordName("3f2acbde-9fab-4cde-abcd-ef0123abcdef"),
+    ).toBeUndefined();
+    expect(codeWordName("Maya Kim")).toBeUndefined();
+  });
+});
 
 describe("pressName", () => {
   it("keeps fixed wording on one line", () => {

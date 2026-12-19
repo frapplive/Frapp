@@ -1,3 +1,4 @@
+import { codeWordName } from "@repo/observability";
 import {
   Children,
   createContext,
@@ -455,8 +456,9 @@ export function RadioRow({
   return (
     <RowView
       radio
-      // Its value is written in code; its title may be a member's words.
-      track={value}
+      // Named by its value only where that is a word written in code: some
+      // groups hold record ids, and a title may be a member's words.
+      track={codeWordName(value) ?? "Radio option"}
       lead={lead}
       title={title}
       meta={meta}

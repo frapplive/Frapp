@@ -395,7 +395,12 @@ export const createFrappClient = (config: FrappClientConfig) => {
           told(null, "response-cut-off");
           throw new ResponseCutOffError(error);
         }
-        told(null, error instanceof Error ? error.name : null);
+        // A call the app cancelled itself (a screen left mid-load, a
+        // query cancelled before an optimistic write) failed for no one:
+        // it is not recorded. One this client gave up on is a timeout.
+        if (isRequestTimeout(error)) told(null, "timeout");
+        else if (!(error instanceof Error && error.name === "AbortError"))
+          told(null, error instanceof Error ? error.name : null);
         throw error;
       }
       if (result.response.ok) return result;

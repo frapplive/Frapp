@@ -20,12 +20,7 @@ import { Symbol, type SymbolName } from "./symbol";
 import { touchReach } from "./touch";
 
 type ButtonVariant =
-  | "main"
-  | "quiet"
-  | "danger"
-  | "quietOn"
-  | "quietDanger"
-  | "plain";
+  "main" | "quiet" | "danger" | "quietOn" | "quietDanger" | "plain";
 
 export type ButtonProps = {
   /** The words: a verb and its thing ("Mark done", "New event"). */
@@ -137,13 +132,13 @@ export function Button({
       ? color.text
       : variant === "plain"
         ? color.textMuted
-      : variant === "quietDanger"
-        ? color.bad
-        : variant === "quietOn"
-          ? accent.text
-          : variant === "danger"
-            ? color.onBad
-            : color.onMainButton;
+        : variant === "quietDanger"
+          ? color.bad
+          : variant === "quietOn"
+            ? accent.text
+            : variant === "danger"
+              ? color.onBad
+              : color.onMainButton;
 
   const press = (event: GestureResponderEvent) => {
     if (pending) return;
@@ -236,7 +231,14 @@ export function NewButton({
   thing: string;
 }) {
   // Its name is fixed wording whenever `thing` is (the coverage spec checks).
-  return <Button variant="main" label={newThingLabel(thing)} {...props} />;
+  return (
+    <Button
+      variant="main"
+      label={newThingLabel(thing)}
+      {...props}
+      track={props.track ?? newThingLabel(thing)}
+    />
+  );
 }
 
 type IconButtonProps = {

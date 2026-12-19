@@ -11,8 +11,8 @@ import {
  * (#8313), spread onto the control's own element. posthog-js copies each
  * `data-ph-capture-attribute-<key>` on the clicked element, and on the ones
  * around it, into the click as `<key>`; nothing else about the element
- * leaves (`buildAnonymousPostHogBrowserOptions` masks its text and
- * attributes). The name is the control's `track`, or its words where they
+ * leaves (`APP_CLICK_CAPTURE_OPTIONS` in `@repo/observability/next` masks
+ * its text and attributes, and `before_send` drops the element list). The name is the control's `track`, or its words where they
  * are fixed wording in code (`press-name-coverage.spec.ts` holds every
  * caller to that). A control with no name gets none, and is recorded
  * unnamed.

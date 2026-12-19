@@ -393,14 +393,14 @@ export function useMessageActions(input: MessageActionsInput): {
         line: toastLine(title, errorCopy(error)),
         track: "message-actions: toast line",
       });
-    const copy = (text: string, done: string) =>
-      copyToClipboard(text, done, "Copy message");
+    const copy = (text: string, done: string, target: string) =>
+      copyToClipboard(text, done, target);
     const on: MessageSheetHandlers = {
       reply: startReply ? () => startReply(acting) : undefined,
       edit: startEdit ? () => startEdit(acting) : undefined,
       replyInThread: openThread ? () => openThread(acting) : undefined,
       copyText: copyText
-        ? () => copy(copyText, MESSAGE_MENU_WORDS.copied)
+        ? () => copy(copyText, MESSAGE_MENU_WORDS.copied, "Copy message")
         : undefined,
       savePhotos: () => void savePhotosOf(acting, actingPhotos),
       pin: () =>
@@ -420,6 +420,7 @@ export function useMessageActions(input: MessageActionsInput): {
         copy(
           messageLinkUrl(webAppOrigin(), { channelId, messageId: id }),
           MESSAGE_MENU_WORDS.linkCopied,
+          "Copy message link",
         ),
       report: () => setReportingId(id),
       delete: () => setDeleting(id),

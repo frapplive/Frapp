@@ -57,7 +57,7 @@ export function useMinutesMenuModel<E>({
   const entryFor = (key: MinutesMenuKey, meeting: MeetingMinutes): E =>
     make(key, {
       label: minutesMenuLabel(key, view),
-      track: "minutes-menu-model: minutes menu label",
+      track: `Minutes menu: ${key}`,
       danger: key === "delete",
       onSelect: () =>
         key === "details"

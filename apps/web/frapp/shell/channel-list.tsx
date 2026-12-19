@@ -281,7 +281,7 @@ export function ChannelList({
       ? entry
       : {
           label: entry.label,
-          track: "channel-list: entry label",
+          track: `Channel filter: ${entry.kind}`,
           icon: FILTER_ICON[entry.kind],
           checked: entry.checked,
           onSelect: entry.onSelect,

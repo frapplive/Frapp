@@ -119,6 +119,7 @@ export function FindTimePane({
 
   return (
     <FormPane
+      track="Find a time: send"
       heading={FIND_TIME_FORM_WORDS.title}
       actionLabel={FIND_TIME_FORM_WORDS.send}
       unmet={null}

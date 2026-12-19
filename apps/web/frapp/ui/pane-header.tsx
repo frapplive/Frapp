@@ -601,7 +601,13 @@ export function NewButton({
   thing: string;
 }) {
   return (
-    <Button variant="main" glyph={<S.plus aria-hidden="true" />} {...props}>
+    <Button
+      variant="main"
+      glyph={<S.plus aria-hidden="true" />}
+      {...props}
+      // `thing` is fixed wording at every caller (the coverage spec checks).
+      track={props.track ?? newThingLabel(thing)}
+    >
       {newThingLabel(thing)}
     </Button>
   );

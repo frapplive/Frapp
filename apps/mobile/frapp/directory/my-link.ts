@@ -1,7 +1,6 @@
 import { DIRECTORY_WORDS as WORDS, useMyChapterLinkShare } from "@repo/hooks";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
-import { toast } from "../ui/toast";
-import { writeClipboard } from "../ui/copy";
+import { copyText } from "../ui/copy";
 
 /**
  * A member's own copy of the chapter link (#6560), for someone who can't
@@ -22,9 +21,11 @@ export function useMyLinkItem(canInvite: boolean): {
     label: WORDS.copyLink,
     icon: "link",
     onSelect: () => {
-      writeClipboard(webJoinUrl(token), "Copy my link").then(
-        () => toast({ line: WORDS.linkCopied }),
-        () => toast({ line: WORDS.copyLinkFailed }),
+      copyText(
+        webJoinUrl(token),
+        WORDS.linkCopied,
+        "Copy my link",
+        WORDS.copyLinkFailed,
       );
     },
   };

@@ -181,7 +181,7 @@ export function useChannelRowMenus({
 
   const toEntry = (row: ChannelRowMenuRow): MenuEntry => ({
     label: row.label,
-    track: "channel-row-menu: row label",
+    track: `Channel menu: ${row.key}`,
     icon: rowIcon(row.key, row.on),
     detail: row.detail,
     disabled: row.disabled,

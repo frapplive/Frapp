@@ -20,7 +20,7 @@ import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { toast, toastLine } from "../ui/toast";
-import { writeClipboard } from "../ui/copy";
+import { copyText } from "../ui/copy";
 
 /**
  * Who has not joined yet, on the phone (R15Directory's "Who has not joined
@@ -36,9 +36,11 @@ export function InvitedList({ dir }: { dir: Directory }) {
     toast: (line) => toast({ line, track: "invited-list: line" }),
     failedLine: (title, error) => toastLine(title, errorCopy(error)),
     copyLink: (row) =>
-      void writeClipboard(webJoinUrl(row.token), "Copy invite link").then(
-        () => toast({ line: WORDS.linkCopied }),
-        () => toast({ line: WORDS.copyLinkFailed }),
+      copyText(
+        webJoinUrl(row.token),
+        WORDS.linkCopied,
+        "Copy invite link",
+        WORDS.copyLinkFailed,
       ),
   });
 

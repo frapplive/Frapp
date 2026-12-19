@@ -217,6 +217,7 @@ function PollForm({
 
   return (
     <FormPane
+      track="Create in chat: submit"
       heading={
         editing
           ? COMPOSER_CARD_WORDS.editTitle.poll

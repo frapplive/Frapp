@@ -303,7 +303,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
             ? [
                 ...taskQuickDues(new Date(nowMs)).map((choice): MenuEntry => ({
                   label: choice.label,
-                  track: "task-menu: choice label",
+                  track: `Due: ${choice.key}`,
                   detail: choice.detail,
                   icon: "calendar",
                   checked: open.task.dueDay === choice.day,

@@ -63,7 +63,7 @@ export function useRoleRowMenus(
         .map((option) => ({
           key: option.value,
           label: option.label,
-          track: "role-row-menu: option label",
+          track: "Move role to tier",
           onSelect: () =>
             void updateRole
               .mutateAsync({

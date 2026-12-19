@@ -18,8 +18,8 @@ import ts from "typescript";
 export type PressNameRules = {
   /**
    * Kit elements, and where each takes its name: a prop, or `children`.
-   * An element with a `track` prop, or with props spread into it (checked
-   * where the object is written), is passed.
+   * An element with a `track` prop is passed. Props spread into it don't
+   * pass it: the name it is given here is still checked.
    */
   elements: Readonly<Record<string, readonly string[]>>;
   /** The toast function's name: its `line` is the toast's name. */
@@ -67,23 +67,42 @@ function rootIsConstant(node: ts.Expression): boolean {
 /**
  * The file's `const` bindings, by name: a name bound to fixed wording (`const
  * title = INVITE_WORDS.copyLink`) is fixed wording too. A name bound more
- * than once is fixed only where every binding is.
+ * than once is fixed only where every binding is, and a name also bound some
+ * other way (a parameter, a `let`, a destructured name) is never fixed: the
+ * lookup doesn't follow scope, so a parameter `line` would otherwise borrow
+ * an unrelated `const line` elsewhere in the file. `null` marks such a
+ * binding.
  */
-type Consts = Map<string, ts.Expression[]>;
+type Consts = Map<string, (ts.Expression | null)[]>;
+
+function namesIn(name: ts.BindingName, out: string[]): string[] {
+  if (ts.isIdentifier(name)) out.push(name.text);
+  else
+    for (const element of name.elements) {
+      if (ts.isBindingElement(element)) namesIn(element.name, out);
+    }
+  return out;
+}
 
 function constsOf(source: ts.SourceFile): Consts {
   const consts: Consts = new Map();
+  const bind = (name: string, value: ts.Expression | null) => {
+    const list = consts.get(name) ?? [];
+    list.push(value);
+    consts.set(name, list);
+  };
   const visit = (node: ts.Node) => {
-    if (
-      ts.isVariableDeclaration(node) &&
-      ts.isIdentifier(node.name) &&
-      node.initializer &&
-      ts.isVariableDeclarationList(node.parent) &&
-      node.parent.flags & ts.NodeFlags.Const
-    ) {
-      const list = consts.get(node.name.text) ?? [];
-      list.push(node.initializer);
-      consts.set(node.name.text, list);
+    if (ts.isVariableDeclaration(node)) {
+      const isConst =
+        ts.isVariableDeclarationList(node.parent) &&
+        (node.parent.flags & ts.NodeFlags.Const) !== 0;
+      if (isConst && ts.isIdentifier(node.name) && node.initializer) {
+        bind(node.name.text, node.initializer);
+      } else {
+        for (const name of namesIn(node.name, [])) bind(name, null);
+      }
+    } else if (ts.isParameter(node) || ts.isBindingElement(node)) {
+      for (const name of namesIn(node.name, [])) bind(name, null);
     }
     ts.forEachChild(node, visit);
   };
@@ -151,7 +170,7 @@ export function isFixed(
     const bound = consts.get(node.text);
     if (!bound || seen.has(node.text)) return false;
     seen.add(node.text);
-    const all = bound.every((value) => fixed(value));
+    const all = bound.every((value) => fixed(value ?? undefined));
     seen.delete(node.text);
     return all;
   }
@@ -264,10 +283,9 @@ export function findBuiltPressNames(
       if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
         const tag = node.tagName.getText();
         const sources = rules.elements[tag];
-        const spread = node.attributes.properties.some(ts.isJsxSpreadAttribute);
         const firstProp =
           node.attributes.properties[0]?.getStart() ?? node.tagName.getEnd();
-        if (sources && !attribute(node, "track") && !spread) {
+        if (sources && !attribute(node, "track")) {
           for (const from of sources) {
             if (from === "children") {
               const kids = childrenOf(node);
