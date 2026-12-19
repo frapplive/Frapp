@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { descriptionText, idOf, nameIn, parseArgs, skillContent, startBody, suggestionRows, taskIdOfBranch } from "../../stitch-loop.mjs";
+import { checkOptions, descriptionText, idOf, isRunning, nameIn, parseArgs, skillContent, startBody, suggestionRows, taskIdOfBranch } from "../../stitch-loop.mjs";
 
 const WS = "workspaces/w1";
 
@@ -11,6 +11,17 @@ describe("parseArgs", () => {
       positional: ["start", "abc"],
       options: { title: "Fix it", "dry-run": true, brief: "b.md" },
     });
+    assert.deepEqual(parseArgs(["dismiss", "i1", "--reason=dup"]).options, { reason: "dup" });
+  });
+});
+
+describe("checkOptions", () => {
+  it("refuses a mistyped or valued --dry-run, so a write never goes out by accident", () => {
+    assert.throws(() => checkOptions("dismiss", parseArgs(["--reason", "r", "--dryrun"]).options), /takes no --dryrun/);
+    assert.throws(() => checkOptions("message", parseArgs(["--file", "f", "--dry-run=true"]).options), /--dry-run takes no value/);
+    assert.throws(() => checkOptions("sync-skill", parseArgs(["--dry"]).options), /takes no --dry/);
+    assert.throws(() => checkOptions("launch", {}), /Unknown command/);
+    assert.doesNotThrow(() => checkOptions("start", parseArgs(["--title", "t", "--brief", "b", "--approved", "https://x", "--dry-run"]).options));
   });
 });
 
@@ -50,19 +61,19 @@ describe("suggestionRows", () => {
 });
 
 describe("startBody", () => {
-  it("builds what Start sends, with the brief as the description", () => {
-    assert.deepEqual(startBody(WS, "s1", { title: "Do it", brief: "  the brief \n", approved: "https://claude.ai/x" }), {
-      title: "Do it",
-      description: "the brief",
-      assessment: `${WS}/assessments/s1`,
-    });
+  it("builds what Start sends, with the brief as the description and the solution's suggestions and loops", () => {
+    assert.deepEqual(
+      startBody(WS, "s1", { title: "Do it", brief: "  the brief \n", approved: "https://claude.ai/x", insights: [`${WS}/insights/i1`], goals: [`${WS}/goals/g1`, `${WS}/goals/g1`] }),
+      { title: "Do it", description: "the brief", assessment: `${WS}/assessments/s1`, insights: [`${WS}/insights/i1`], goals: [`${WS}/goals/g1`] },
+    );
   });
 
   it("refuses without Paul's go, a title or a brief", () => {
     assert.throws(() => startBody(WS, "s1", { title: "t", brief: "b" }), /Paul's go/);
     assert.throws(() => startBody(WS, "s1", { title: "t", brief: "b", approved: true }), /Paul's go/);
-    assert.throws(() => startBody(WS, "s1", { brief: "b", approved: "x" }), /--title/);
-    assert.throws(() => startBody(WS, "s1", { title: "t", brief: " ", approved: "x" }), /--brief/);
+    assert.throws(() => startBody(WS, "s1", { title: "t", brief: "b", approved: "yes" }), /link/);
+    assert.throws(() => startBody(WS, "s1", { brief: "b", approved: "https://x" }), /--title/);
+    assert.throws(() => startBody(WS, "s1", { title: "t", brief: " ", approved: "https://x" }), /--brief/);
   });
 });
 
@@ -87,5 +98,14 @@ describe("taskIdOfBranch", () => {
 describe("skillContent", () => {
   it("drops the repository's note lines and trims, as Stitch holds the skill", () => {
     assert.equal(skillContent("<!-- Kept in sync by scripts/stitch-loop.mjs. -->\n\n# Rules\n\nDo <!-- not --> this.\n"), "# Rules\n\nDo <!-- not --> this.");
+  });
+});
+
+describe("isRunning", () => {
+  it("treats completed, failed, cancelled and archived tasks as finished", () => {
+    assert.equal(isRunning({ state: "ACTIVE" }), true);
+    assert.equal(isRunning({ state: "QUEUED" }), true);
+    for (const state of ["COMPLETED", "FAILED", "CANCELED"]) assert.equal(isRunning({ state }), false);
+    assert.equal(isRunning({ state: "ACTIVE", archived: true }), false);
   });
 });

@@ -30,7 +30,20 @@ export const BASE = "https://stitch.googleapis.com/v2alpha";
 export const REPO = "frapplive/Frapp";
 const PLACEHOLDER = "supplied-by-the-session-proxy";
 
-/** `--name value` and `--flag` options after the positional arguments. */
+/** The options each command takes. Any other is refused, so a mistyped `--dry-run` never sends a write. */
+export const OPTIONS = {
+  loops: [],
+  suggestions: ["loop", "all", "json"],
+  show: [],
+  tasks: ["active", "json"],
+  start: ["title", "brief", "approved", "dry-run"],
+  message: ["file", "dry-run"],
+  dismiss: ["reason", "dry-run"],
+  skills: [],
+  "sync-skill": ["dry-run"],
+};
+
+/** `--name value`, `--name=value` and `--flag` options after the positional arguments. */
 export function parseArgs(argv) {
   const positional = [];
   const options = {};
@@ -38,6 +51,11 @@ export function parseArgs(argv) {
     const arg = argv[i];
     if (!arg.startsWith("--")) {
       positional.push(arg);
+      continue;
+    }
+    const eq = arg.indexOf("=");
+    if (eq > 2) {
+      options[arg.slice(2, eq)] = arg.slice(eq + 1);
       continue;
     }
     const name = arg.slice(2);
@@ -49,6 +67,15 @@ export function parseArgs(argv) {
     }
   }
   return { positional, options };
+}
+
+/** Throws on a command this script lacks, or an option it doesn't take; `--dry-run` must be bare. */
+export function checkOptions(command, options) {
+  const allowed = OPTIONS[command];
+  if (!allowed) throw new Error(`Unknown command ${command}. Run with --help.`);
+  for (const name of Object.keys(options))
+    if (name !== "help" && !allowed.includes(name)) throw new Error(`${command} takes no --${name}${allowed.length ? ` (it takes ${allowed.map((a) => `--${a}`).join(", ")})` : ""}.`);
+  if ("dry-run" in options && options["dry-run"] !== true) throw new Error("--dry-run takes no value.");
 }
 
 /** The last segment of a resource name (`workspaces/w/insights/abc` → `abc`); a bare id stays as it is. */
@@ -94,11 +121,16 @@ export function suggestionRows({ insights, solutions, loops }, { loop, all = fal
  * task's description (the briefs Paul pasted into Stitch's Start box arrive the same way). Refuses
  * without a link to Paul's go, a title or a brief.
  */
-export function startBody(workspace, solutionId, { title, brief, approved }) {
-  if (!approved || approved === true) throw new Error("Pass --approved with a link to Paul's go on this suggestion: a task starts only on his word.");
+export function startBody(workspace, solutionId, { title, brief, approved, insights = [], goals = [] }) {
+  if (typeof approved !== "string" || !/^https:\/\/\S+$/.test(approved))
+    throw new Error("Pass --approved with a link (https://…) to Paul's go on this suggestion: a task starts only on his word.");
   if (!title || title === true) throw new Error("Pass --title: a short title for the task.");
   if (!brief || !brief.trim()) throw new Error("Pass --brief: a file holding the corrected brief.");
-  return { title, description: brief.trim(), assessment: nameIn(workspace, "assessments", solutionId) };
+  const body = { title, description: brief.trim(), assessment: nameIn(workspace, "assessments", solutionId) };
+  // Tasks started from Stitch's own Start carry the suggestions and loops too (all 31 read on 2026-12-19).
+  if (insights.length) body.insights = insights;
+  if (goals.length) body.goals = [...new Set(goals)];
+  return body;
 }
 
 /** Stitch workspace skills kept in this repository: docs/ci-cd/stitch-skill-<id>.md. */
@@ -115,7 +147,7 @@ export function skillContent(fileText) {
 
 /** The skill ids this repository keeps, from `git ls-tree` of origin/main. */
 function repoSkillIds() {
-  const names = execFileSync("git", ["ls-tree", "--name-only", "origin/main", "docs/ci-cd/"], { encoding: "utf8" }).split("\n");
+  const names = execFileSync("git", ["ls-tree", "--full-tree", "--name-only", "origin/main", "docs/ci-cd/"], { encoding: "utf8" }).split("\n");
   return names.map((n) => /^docs\/ci-cd\/stitch-skill-(.+)\.md$/.exec(n)?.[1]).filter(Boolean);
 }
 
@@ -132,6 +164,9 @@ export function descriptionText(description) {
   return (description.segments ?? []).map((s) => s.text ?? "").join("");
 }
 
+/** A task still working: not finished (Google's CLI counts COMPLETED and FAILED as finished), cancelled or archived. */
+export const isRunning = (task) => !["COMPLETED", "FAILED", "CANCELED", "CANCELLED"].includes(task.state) && !task.archived;
+
 /** Stitch's pull request branches end in the task's id (`stitch/<slug>-<task-id>`). */
 export function taskIdOfBranch(branch) {
   const m = /^stitch\/.*-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.exec(branch ?? "");
@@ -145,15 +180,20 @@ async function call(method, path, body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const text = await res.text();
-  const data = text ? JSON.parse(text) : {};
   if (!res.ok) {
+    let message = text.replace(/\s+/g, " ").slice(0, 200);
+    try {
+      message = JSON.parse(text).error?.message ?? message;
+    } catch {
+      // An HTML or plain-text error: a route Stitch doesn't serve, or the proxy refusing the request.
+    }
     const hint =
-      res.status === 401 || res.status === 403
-        ? " The key is missing or refused: in a cloud session it is the stitch.googleapis.com network secret on the environment (header X-Goog-Api-Key, no prefix)."
+      res.status === 401 || res.status === 403 || res.status === 407
+        ? " The key is missing or refused: see docs/internal/environment/AGENT_CREDENTIALS.md (Stitch Loop's key)."
         : "";
-    throw new Error(`Stitch ${method} ${path}: ${res.status} ${data.error?.message ?? text.slice(0, 200)}${hint}`);
+    throw new Error(`Stitch ${method} ${path}: ${res.status} ${message}${hint}`);
   }
-  return data;
+  return text ? JSON.parse(text) : {};
 }
 
 async function listAll(path, key) {
@@ -184,8 +224,9 @@ const oneLine = (s, n = 140) => String(s ?? "").replace(/\s+/g, " ").trim().slic
 async function main(argv) {
   const { positional, options } = parseArgs(argv);
   const [command, id] = positional;
-  const dry = Boolean(options["dry-run"]);
   if (!command || options.help) return print(readFileSync(fileURLToPath(import.meta.url), "utf8").split("*/")[0]);
+  checkOptions(command, options);
+  const dry = options["dry-run"] === true;
   const ws = await workspace();
 
   switch (command) {
@@ -222,14 +263,18 @@ async function main(argv) {
       return print(lines.join("\n"));
     }
     case "tasks": {
-      const tasks = (await listAll(`${ws}/tasks`, "tasks")).filter((t) => !options.active || t.state !== "COMPLETED");
+      const tasks = (await listAll(`${ws}/tasks`, "tasks")).filter((t) => !options.active || isRunning(t));
       if (options.json) return print(tasks);
       return print(tasks.map((t) => `${t.state}  ${idOf(t.name)}  ${oneLine(t.title, 90)}\n    solution: ${idOf(t.assessment) || "none"} · started ${t.createTime}`).join("\n"));
     }
     case "start": {
       if (!id) throw new Error("start needs a solution id.");
       const brief = typeof options.brief === "string" ? readFileSync(options.brief, "utf8") : "";
-      const body = startBody(ws, id, { title: options.title, brief, approved: options.approved });
+      startBody(ws, id, { title: options.title, brief, approved: options.approved }); // refuse before any call
+      const solution = await call("GET", nameIn(ws, "assessments", id));
+      const insights = solution.insights ?? [];
+      const goals = (await Promise.all(insights.map((name) => call("GET", name)))).flatMap((i) => i.goals ?? []);
+      const body = startBody(ws, id, { title: options.title, brief, approved: options.approved, insights, goals });
       if (dry) return print({ dryRun: true, method: "POST", path: `${ws}/tasks`, body });
       const task = await call("POST", `${ws}/tasks`, body);
       return print({ started: idOf(task.name), state: task.state, title: task.title, approved: options.approved });
@@ -264,7 +309,7 @@ async function main(argv) {
       if (!id) throw new Error("sync-skill needs a skill id (the <id> of docs/ci-cd/stitch-skill-<id>.md).");
       const content = mainSkillContent(id);
       const path = `${nameIn(ws, "skills", id)}?updateMask=content`;
-      if (dry) return print({ dryRun: true, method: "PATCH", path, chars: content.length });
+      if (dry) return print(`PATCH ${path} (dry run, nothing sent), with this content from origin/main:\n\n${content}`);
       await call("PATCH", path, { content });
       return print(`Stitch's skill ${id} now holds ${SKILL_FILE(id)} as it is on main.`);
     }
