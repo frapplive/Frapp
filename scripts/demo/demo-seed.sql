@@ -58,7 +58,17 @@ BEGIN
       JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
      WHERE c.contype = 'f' AND c.confrelid = 'public.users'::regclass
        AND array_length(c.conkey, 1) = 1
-       AND t.relname NOT IN ('users', 'push_tokens', 'user_settings')
+       AND t.relname <> 'users'
+       AND NOT (c.confdeltype = 'c'
+         AND NOT EXISTS (
+             SELECT 1 FROM pg_attribute x
+              WHERE x.attrelid = c.conrelid AND x.attname = 'chapter_id' AND NOT x.attisdropped)
+         AND NOT EXISTS (
+             SELECT 1 FROM pg_constraint o
+               JOIN pg_class k ON k.oid = o.confrelid
+               JOIN pg_namespace n ON n.oid = k.relnamespace
+              WHERE o.conrelid = c.conrelid AND o.contype = 'f' AND o.oid <> c.oid
+                AND NOT (o.confdeltype = 'c' AND n.nspname = 'auth' AND k.relname = 'sessions')))
   LOOP
     EXECUTE format('SELECT EXISTS (SELECT 1 FROM %s WHERE %I::text LIKE %L)', r.tbl, r.col, 'c0ffee00-0000-4000-8000-1000%') INTO hit;
     IF hit THEN
@@ -241,7 +251,17 @@ BEGIN
       JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
      WHERE c.contype = 'f' AND c.confrelid = 'public.users'::regclass
        AND array_length(c.conkey, 1) = 1
-       AND t.relname NOT IN ('users', 'push_tokens', 'user_settings')
+       AND t.relname <> 'users'
+       AND NOT (c.confdeltype = 'c'
+         AND NOT EXISTS (
+             SELECT 1 FROM pg_attribute x
+              WHERE x.attrelid = c.conrelid AND x.attname = 'chapter_id' AND NOT x.attisdropped)
+         AND NOT EXISTS (
+             SELECT 1 FROM pg_constraint o
+               JOIN pg_class k ON k.oid = o.confrelid
+               JOIN pg_namespace n ON n.oid = k.relnamespace
+              WHERE o.conrelid = c.conrelid AND o.contype = 'f' AND o.oid <> c.oid
+                AND NOT (o.confdeltype = 'c' AND n.nspname = 'auth' AND k.relname = 'sessions')))
     LOOP
       EXECUTE format('SELECT EXISTS (SELECT 1 FROM %s WHERE %I = %L)', r.tbl, r.col, v_owner) INTO hit;
       IF hit THEN

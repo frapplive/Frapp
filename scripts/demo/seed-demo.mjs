@@ -179,10 +179,17 @@ export function renderSeedSql({ template, namespace, loginEmail, reviewer = fals
  * The foreign keys onto `users` that deleting an account would act on, whatever the action:
  * cascade takes the referencing rows with it, restrict fails the delete, and set null rewrites
  * the row, which in another chapter means its audit log losing the actor or its legal
- * acceptance losing who accepted, with no error. So every one counts, except the tables a
- * user owns outright, `push_tokens` and `user_settings`, which go with the account. Read from
- * the catalog, so a table added later is covered with no edit. demo-seed.sql uses this query
- * twice (the reset guard and the login adoption), and a test holds its copies to this one.
+ * acceptance losing who accepted, with no error. So every one counts, except a table whose
+ * rows an account owns outright, which go with the account: its key onto `users` cascades, it
+ * has no `chapter_id` column, and its only other foreign key, if any, cascades onto
+ * `auth.sessions` (the account's own session, as `member_devices` has). `push_tokens`,
+ * `user_settings`, `member_app_seen` and `gif_favorites` are such tables. A sign-in writes two
+ * of them, so naming them in a list here refused every re-seed of a chapter someone had
+ * signed in to once a new one was added (#8316). The rule is read from the catalog and errs
+ * toward refusing: a new table tied to anything else is guarded with no edit, and one that
+ * ties a row to another person or chapter without a foreign key needs a look here.
+ * demo-seed.sql uses this query twice (the reset guard and the login adoption), and a test
+ * holds its copies to this one.
  */
 export const USER_REF_FKS_SQL =
   `    SELECT c.conrelid::regclass AS tbl, a.attname AS col\n` +
@@ -191,7 +198,17 @@ export const USER_REF_FKS_SQL =
   `      JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]\n` +
   `     WHERE c.contype = 'f' AND c.confrelid = 'public.users'::regclass\n` +
   `       AND array_length(c.conkey, 1) = 1\n` +
-  `       AND t.relname NOT IN ('users', 'push_tokens', 'user_settings')\n`;
+  `       AND t.relname <> 'users'\n` +
+  `       AND NOT (c.confdeltype = 'c'\n` +
+  `         AND NOT EXISTS (\n` +
+  `             SELECT 1 FROM pg_attribute x\n` +
+  `              WHERE x.attrelid = c.conrelid AND x.attname = 'chapter_id' AND NOT x.attisdropped)\n` +
+  `         AND NOT EXISTS (\n` +
+  `             SELECT 1 FROM pg_constraint o\n` +
+  `               JOIN pg_class k ON k.oid = o.confrelid\n` +
+  `               JOIN pg_namespace n ON n.oid = k.relnamespace\n` +
+  `              WHERE o.conrelid = c.conrelid AND o.contype = 'f' AND o.oid <> c.oid\n` +
+  `                AND NOT (o.confdeltype = 'c' AND n.nspname = 'auth' AND k.relname = 'sessions')))\n`;
 
 /**
  * The check that runs between the demo chapter's delete and its people's (#2308).

@@ -118,8 +118,10 @@ for production is `prod`.
   another chapter (the App Review login founding one, say), whether deleting the
   account would delete that row, fail on it, or null its reference, which would
   strip another chapter's audit log of its actor. A directory request the login
-  filed counts too; clear it by hand. Only what the account owns outright (its
-  push tokens and settings) goes with it. Either way the whole seed is one transaction, so a failed re-seed leaves the chapter it
+  filed counts too; clear it by hand. Only what the account owns outright goes
+  with it: rows in a table whose only tie is to the account itself, such as its
+  push tokens, its settings, the app it last used and its signed-in devices.
+  The seed reads that from the schema, so a sign-in never blocks a re-seed. Either way the whole seed is one transaction, so a failed re-seed leaves the chapter it
   was replacing exactly as it was.
 
 ### Production (App Review)
