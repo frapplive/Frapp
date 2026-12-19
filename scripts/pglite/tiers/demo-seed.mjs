@@ -183,6 +183,12 @@ console.log("\n=== demo seed load (#2308) ===");
     await db.exec(
       `insert into member_devices (session_id, user_id, app, platform, label) values ('${OWNED_SESSION_ID}', '${reviewerLogin}', 'mobile', 'ios', 'iPhone');`,
     );
+    // The re-seed's own reset guard is the copy that refused on production...
+    await db.exec(reviewerSql);
+    // ...and `sql --remove` carries the same one.
+    await db.exec(
+      `insert into member_app_seen (user_id, app, last_seen_on) values ('${reviewerLogin}', 'mobile', current_date);`,
+    );
     await db.exec(seedDemo.renderRemoveSql({ namespace: seedDemo.REVIEWER_NAMESPACE }));
     await db.exec(reviewerSql);
     const ownedLeft = await n(
