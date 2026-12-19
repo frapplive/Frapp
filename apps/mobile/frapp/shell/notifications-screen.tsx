@@ -6,9 +6,12 @@ import {
   useMemberDisplayNames,
   useNotifications,
 } from "@repo/hooks";
+import { errorCopy } from "@repo/hooks/error-copy";
 import {
   groupNotificationsBySource,
   notificationBadgeLook,
+  notificationChatTarget,
+  notificationItemTarget,
   notificationKindLabel,
   notificationLook,
   notificationNoticeGlyph,
@@ -33,12 +36,17 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
+import { toast } from "../ui/toast";
 import { CHAT_REPORTS_HOME } from "@repo/hooks/settings-old-links";
 import { minutesArrivalRoute } from "../resources/open-file";
 import {
   CALENDAR_TASKS_PATH,
+  calendarPostingPath,
+  channelPath,
+  eventPath,
   notificationTargetPath,
   settingsPageRoute,
+  taskPath,
 } from "./places";
 import { useShellAccess } from "./use-shell-access";
 import { useShellNav } from "./use-shell-nav";
@@ -55,6 +63,8 @@ type NotificationRow = {
   title: string;
   body?: string | null;
   data?: unknown;
+  /** The chat message a chat row is about, kept in its own column. */
+  chat_message_id?: string | null;
   read_at?: string | null;
   created_at: string;
 };
@@ -177,14 +187,27 @@ export function NotificationsScreen() {
               notificationTarget(row, (id) => Object.hasOwn(names.byId, id)),
               places,
             );
+            const chat = page ? notificationChatTarget(row) : null;
+            const item = page ? notificationItemTarget(row) : null;
             const path =
               look.kind === "reports"
                 ? REPORT_QUEUE_PATH
-                : suggestions && page
-                  ? suggestions.meetingId
-                    ? minutesArrivalRoute(suggestions.meetingId)
-                    : CALENDAR_TASKS_PATH
-                  : page;
+                : chat
+                  ? channelPath(
+                      chat.channelId,
+                      chat.threadRootId ?? chat.messageId ?? undefined,
+                    )
+                  : item
+                    ? item.kind === "event"
+                      ? eventPath(item.eventId)
+                      : item.kind === "task"
+                        ? taskPath(item.taskId)
+                        : calendarPostingPath(item.postingId)
+                    : suggestions && page
+                      ? suggestions.meetingId
+                        ? minutesArrivalRoute(suggestions.meetingId)
+                        : CALENDAR_TASKS_PATH
+                      : page;
             const kind = notificationKindLabel(look.kind, words);
             return (
               <Row
@@ -259,7 +282,14 @@ export function NotificationsScreen() {
             <LinkButton
               label={NOTIFICATIONS_WORDS.markAllRead}
               disabled={unreadCount === 0 || markAllRead.isPending}
-              onPress={() => markAllRead.mutate(undefined)}
+              onPress={() =>
+                markAllRead.mutate(undefined, {
+                  onError: (error) =>
+                    toast({
+                      line: `${NOTIFICATIONS_WORDS.markAllReadFailed} ${errorCopy(error)}`,
+                    }),
+                })
+              }
             />
           }
           views={
