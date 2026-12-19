@@ -13,7 +13,7 @@ import { CHAT_MUTE_COPY } from "@repo/chat-core/chat-mute";
 import { CHAT_TIMEOUT_COPY } from "@repo/chat-core/chat-timeout";
 import { CHAT_TIMEOUT_DURATIONS } from "@repo/validation";
 import {
-  TIMEOUT_DURATIONS,
+  TIMEOUT_DURATION_CHOICES,
   useBlockForm,
   useMuteForm,
   useTimeOutForm,
@@ -31,9 +31,9 @@ function makeToasts() {
   return { say: vi.fn(), sayFailed: vi.fn() };
 }
 
-describe("TIMEOUT_DURATIONS", () => {
+describe("TIMEOUT_DURATION_CHOICES", () => {
   it("maps every validation timeout duration key and label", () => {
-    expect(TIMEOUT_DURATIONS).toEqual(
+    expect(TIMEOUT_DURATION_CHOICES).toEqual(
       CHAT_TIMEOUT_DURATIONS.map((d) => ({ value: d.key, label: d.label })),
     );
   });
@@ -61,7 +61,7 @@ describe("useTimeOutForm", () => {
     expect(result.current.open).toBe(true);
     expect(result.current.duration).toBe("1h");
     expect(result.current.changed).toBe(false);
-    expect(result.current.unmet).toBeNull();
+    expect(result.current.allowed).toBe(true);
     expect(result.current.outOfReach).toBe(false);
 
     act(() => {
@@ -140,7 +140,6 @@ describe("useTimeOutForm", () => {
 
     expect(result.current.allowed).toBe(false);
     expect(result.current.outOfReach).toBe(true);
-    expect(result.current.unmet).toBe(CHAT_TIMEOUT_COPY.outOfReachWord);
     expect(result.current.running).toContain("Loud");
     expect(result.current.canLift).toBe(false);
 
@@ -378,8 +377,8 @@ describe("useMuteForm", () => {
       }),
     );
 
+    expect(result.current.allowed).toBe(false);
     expect(result.current.outOfReach).toBe(true);
-    expect(result.current.unmet).toBe(CHAT_MUTE_COPY.outOfReachWord);
     expect(result.current.canUnmute).toBe(false);
 
     act(() => {

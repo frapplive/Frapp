@@ -14,7 +14,7 @@ import {
 } from "@repo/hooks";
 import { useAskFirst, type AskFirstWords } from "@repo/hooks/ask-first";
 import {
-  TIMEOUT_DURATIONS,
+  TIMEOUT_DURATION_CHOICES,
   useBlockForm,
   useMuteForm,
   useTimeOutForm,
@@ -34,8 +34,6 @@ import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { Choice } from "../ui/segments";
 import { toast } from "../ui/toast";
-
-export type { BlockTarget, ModerationTarget, MuteTarget };
 
 const TOASTS: ModerationToasts = {
   say: (line) => toast({ line }),
@@ -92,7 +90,7 @@ export function TimeOutDialog({
           </Button>
           <Button
             variant="main"
-            unmet={form.unmet}
+            unmet={form.allowed ? null : CHAT_TIMEOUT_COPY.outOfReachWord}
             pending={form.timeOutPending}
             onClick={form.submit}
           >
@@ -113,7 +111,7 @@ export function TimeOutDialog({
           <>
             <Field label={CHAT_TIMEOUT_COPY.duration}>
               <Choice
-                options={TIMEOUT_DURATIONS}
+                options={TIMEOUT_DURATION_CHOICES}
                 value={form.duration}
                 onChange={form.setDuration}
                 label={CHAT_TIMEOUT_COPY.duration}
@@ -188,7 +186,7 @@ export function MuteDialog({
           </Button>
           <Button
             variant="main"
-            unmet={form.unmet}
+            unmet={form.allowed ? null : CHAT_MUTE_COPY.outOfReachWord}
             pending={form.mutePending}
             onClick={form.submit}
           >

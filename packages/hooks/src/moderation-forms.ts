@@ -61,10 +61,12 @@ export type ModerationToasts = {
   sayFailed: (title: string, reason: string) => void;
 };
 
-export const TIMEOUT_DURATIONS = CHAT_TIMEOUT_DURATIONS.map((duration) => ({
-  value: duration.key,
-  label: duration.label,
-}));
+export const TIMEOUT_DURATION_CHOICES = CHAT_TIMEOUT_DURATIONS.map(
+  (duration) => ({
+    value: duration.key,
+    label: duration.label,
+  }),
+);
 
 type TimeOutMemberProfile = {
   id?: string | null;
@@ -170,7 +172,6 @@ export function useTimeOutForm({
     liftPending: lift.isPending,
     allowed,
     outOfReach: Boolean(member && !allowed),
-    unmet: allowed ? null : CHAT_TIMEOUT_COPY.outOfReachWord,
     running,
     canLift: Boolean(running && allowed),
     changed: duration !== "1h" || reason !== "",
@@ -283,7 +284,6 @@ export function useMuteForm({
     unmutePending: unmute.isPending,
     allowed,
     outOfReach: Boolean(member && !allowed),
-    unmet: allowed ? null : CHAT_MUTE_COPY.outOfReachWord,
     changed: reason !== "" || scope !== openingScope,
     close,
     submit: () => {

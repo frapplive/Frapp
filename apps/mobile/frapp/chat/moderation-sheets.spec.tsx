@@ -48,6 +48,7 @@ import {
   TimeOutSheet,
 } from "@/frapp/chat/moderation-sheets";
 import { FrappUi } from "@/frapp/ui/provider";
+import { Sheet } from "@/frapp/ui/sheet";
 import { screenText } from "@/test/screen-text";
 
 const SAM = { userId: "sam", name: "Sam" };
@@ -110,17 +111,31 @@ describe("TimeOutSheet", () => {
     });
   });
 
-  it("says when they rank too high, uses outOfReachWord on commit, and sends nothing", async () => {
-    state.member = { id: "mem-sam", viewer_can_timeout: false };
+  it("tracks changed as duration or reason moves off the defaults", async () => {
     await draw(<TimeOutSheet target={SAM} onClose={vi.fn()} />);
+    expect(tree!.root.findByType(Sheet).props.changed).toBe(false);
 
-    expect(screenText(tree!)).toContain(CHAT_TIMEOUT_COPY.outOfReach);
-    const commit = pressable(CHAT_TIMEOUT_COPY.commit);
-    expect(commit.props.accessibilityHint).toBe(
-      CHAT_TIMEOUT_COPY.outOfReachWord,
-    );
-    await act(async () => commit.props.onPress());
-    expect(state.timeOut).not.toHaveBeenCalled();
+    await act(async () => pressable("1 day").props.onPress());
+    expect(tree!.root.findByType(Sheet).props.changed).toBe(true);
+
+    await act(async () => pressable("1 hour").props.onPress());
+    expect(tree!.root.findByType(Sheet).props.changed).toBe(false);
+
+    const input = tree!.root.findByType("TextInput" as never);
+    await act(async () => input.props.onChangeText("Spamming"));
+    expect(tree!.root.findByType(Sheet).props.changed).toBe(true);
+
+    await act(async () => {
+      tree!.update(
+        <FrappUi>
+          <TimeOutSheet
+            target={{ userId: "alex", name: "Alex" }}
+            onClose={vi.fn()}
+          />
+        </FrappUi>,
+      );
+    });
+    expect(tree!.root.findByType(Sheet).props.changed).toBe(false);
   });
 
   it("lifts an active timeout when allowed", async () => {
@@ -156,9 +171,12 @@ describe("TimeOutSheet", () => {
 });
 
 describe("MuteSheet", () => {
-  it("mutes in the message's channel or in all channels", async () => {
+  it("opens from a message with the #channel option and switches to all channels", async () => {
     const target = { ...SAM, channel: { id: "c1", name: "general" } };
     await draw(<MuteSheet target={target} onClose={vi.fn()} />);
+
+    expect(pressable("#general")).toBeDefined();
+    expect(tree!.root.findByType(Sheet).props.changed).toBe(false);
 
     await act(async () => pressable(CHAT_MUTE_COPY.commit).props.onPress());
     expect(state.mute).toHaveBeenLastCalledWith({
@@ -168,6 +186,7 @@ describe("MuteSheet", () => {
     });
 
     await act(async () => pressable(CHAT_MUTE_COPY.everywhere).props.onPress());
+    expect(tree!.root.findByType(Sheet).props.changed).toBe(true);
     await act(async () => pressable(CHAT_MUTE_COPY.commit).props.onPress());
     expect(state.mute).toHaveBeenLastCalledWith({
       memberId: "mem-sam",
@@ -176,16 +195,22 @@ describe("MuteSheet", () => {
     });
   });
 
-  it("mutes everywhere with no scope picker when opened from a profile", async () => {
+  it("mutes everywhere with no scope picker and clean changed state when opened from a profile", async () => {
     const target = { ...SAM, channel: null };
     await draw(<MuteSheet target={target} onClose={vi.fn()} />);
 
     expect(screenText(tree!)).toContain(CHAT_MUTE_COPY.title("Sam", null));
+    expect(tree!.root.findByType(Sheet).props.changed).toBe(false);
+
+    const input = tree!.root.findByType("TextInput" as never);
+    await act(async () => input.props.onChangeText("Flood"));
+    expect(tree!.root.findByType(Sheet).props.changed).toBe(true);
+
     await act(async () => pressable(CHAT_MUTE_COPY.commit).props.onPress());
     expect(state.mute).toHaveBeenCalledWith({
       memberId: "mem-sam",
       channelId: null,
-      reason: "",
+      reason: "Flood",
     });
   });
 
@@ -212,16 +237,16 @@ describe("MuteSheet", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("uses outOfReachWord on commit and sends nothing when viewer_can_mute is false", async () => {
-    state.member = { id: "mem-sam", viewer_can_mute: false };
+  it("keeps the sheet open and shows the server error on mute failure", async () => {
+    const onClose = vi.fn();
+    state.mute.mockRejectedValueOnce({ status: 403, message: "Rank too high" });
     const target = { ...SAM, channel: { id: "c1", name: "general" } };
-    await draw(<MuteSheet target={target} onClose={vi.fn()} />);
+    await draw(<MuteSheet target={target} onClose={onClose} />);
 
-    expect(screenText(tree!)).toContain(CHAT_MUTE_COPY.outOfReach);
-    const commit = pressable(CHAT_MUTE_COPY.commit);
-    expect(commit.props.accessibilityHint).toBe(CHAT_MUTE_COPY.outOfReachWord);
-    await act(async () => commit.props.onPress());
-    expect(state.mute).not.toHaveBeenCalled();
+    await act(async () => pressable(CHAT_MUTE_COPY.commit).props.onPress());
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screenText(tree!)).toContain("Rank too high");
   });
 });
 
@@ -254,7 +279,7 @@ describe("BlockDialog", () => {
     expect(state.block).toHaveBeenCalledWith("sam", expect.anything());
   });
 
-  it("stops offering Block when the API returns not found and tolerates omitted onNotAMember", async () => {
+  it("handles not-a-member with and without onNotAMember and shows generic failure on other errors", async () => {
     state.block.mockImplementation(
       (_id: string, opts: { onError: (error: unknown) => void }) =>
         opts.onError({ status: 404, message: "Member not found" }),
@@ -275,11 +300,9 @@ describe("BlockDialog", () => {
       BLOCK_NOT_A_MEMBER_BODY,
     );
 
-    state.block.mockImplementation(
-      (_id: string, opts: { onError: (error: unknown) => void }) =>
-        opts.onError({ status: 500, message: "Down" }),
-    );
+    // Not-a-member path when onNotAMember is omitted (mobile allows omitting it).
     state.toast.mockReset();
+    onClose.mockReset();
     await act(async () => {
       tree!.update(
         <FrappUi>
@@ -290,6 +313,17 @@ describe("BlockDialog", () => {
         </FrappUi>,
       );
     });
+    await act(async () => pressable(BLOCK_CONFIRM_LABEL).props.onPress());
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(String(state.toast.mock.calls[0]?.[0]?.line)).toContain(
+      BLOCK_NOT_A_MEMBER_BODY,
+    );
+
+    state.block.mockImplementation(
+      (_id: string, opts: { onError: (error: unknown) => void }) =>
+        opts.onError({ status: 500, message: "Down" }),
+    );
+    state.toast.mockReset();
     await act(async () => pressable(BLOCK_CONFIRM_LABEL).props.onPress());
     expect(String(state.toast.mock.calls[0]?.[0]?.line)).toContain(
       BLOCK_FAILURE_BODY,

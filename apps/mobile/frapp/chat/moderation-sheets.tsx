@@ -13,7 +13,7 @@ import {
 } from "@repo/hooks";
 import { useAskFirst, type AskFirstWords } from "@repo/hooks/ask-first";
 import {
-  TIMEOUT_DURATIONS,
+  TIMEOUT_DURATION_CHOICES,
   useBlockForm,
   useMuteForm,
   useTimeOutForm,
@@ -34,8 +34,6 @@ import { Field, TextField } from "../ui/field";
 import { Choice } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
 import { toast, toastLine } from "../ui/toast";
-
-export type { BlockTarget, ModerationTarget, MuteTarget };
 
 const TOASTS: ModerationToasts = {
   say: (line) => toast({ line }),
@@ -77,7 +75,7 @@ export function TimeOutSheet({
       changed={form.changed}
       commit={{
         label: CHAT_TIMEOUT_COPY.commit,
-        unmet: form.unmet,
+        unmet: form.allowed ? null : CHAT_TIMEOUT_COPY.outOfReach,
         pending: form.timeOutPending,
         onPress: form.submit,
       }}
@@ -106,7 +104,7 @@ export function TimeOutSheet({
           <>
             <Field label={CHAT_TIMEOUT_COPY.duration}>
               <Choice
-                options={TIMEOUT_DURATIONS}
+                options={TIMEOUT_DURATION_CHOICES}
                 value={form.duration}
                 onChange={form.setDuration}
                 label={CHAT_TIMEOUT_COPY.duration}
@@ -164,7 +162,7 @@ export function MuteSheet({
       changed={form.changed}
       commit={{
         label: CHAT_MUTE_COPY.commit,
-        unmet: form.unmet,
+        unmet: form.allowed ? null : CHAT_MUTE_COPY.outOfReach,
         pending: form.mutePending,
         onPress: form.submit,
       }}
