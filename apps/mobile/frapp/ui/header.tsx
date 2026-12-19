@@ -72,6 +72,13 @@ type HeaderProps = {
   /** The page's views: one `ViewSwitch`, on its own line under the title. */
   views?: ReactNode;
   /**
+   * A search over the screen's own list, on its own line under the title,
+   * as iOS Settings and Outlook's settings keep their name over the field
+   * (Settings and Chapter settings, 2026-12-19). A screen that is only a
+   * search puts its field in the title's place instead (`field`).
+   */
+  searchBar?: ReactNode;
+  /**
    * The trailing controls, always in this order, the same as web's page
    * header: search, filter, the one action, then More.
    */
@@ -135,6 +142,7 @@ export function Header({
   titleLineLabel,
   field,
   views,
+  searchBar,
   search,
   filter,
   status,
@@ -297,6 +305,7 @@ export function Header({
     <View>
       {row}
       {views ? <View style={styles.views}>{views}</View> : null}
+      {searchBar ? <View style={styles.views}>{searchBar}</View> : null}
     </View>
   );
 }

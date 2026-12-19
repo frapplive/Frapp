@@ -338,7 +338,7 @@ A row is a lead, a title and one meta line; the picked one sits on the held grey
 
 Picks one value.
 It shows the current value, opens a list with a check on it, and adds a search line once the list is long.
-No Save, no Cancel and no title: the pick is the commit.
+No Save and no title: the pick is the commit.
 A filter names itself on its pill while its list reads the plain choices (`says`): "From" over "Anyone", "From Ravi Shah" over "Ravi Shah" (R15Messages).
 
 ### Popover
@@ -555,7 +555,7 @@ It fits what is in it, up to 85% of the screen. `height="short"` stands it at 37
 - **The body**, which scrolls, at the sheet's one 14 pt edge: a field, a line of words, a `Group`, a `SectionHeader` and an `ErrorCard` all start under the title, the last three adding no inset of their own inside it. `edge="flush"` is for rows that reach the sheet's sides and carry the inset inside themselves (a menu's, a picker's, a grid).
 - **The foot**: a form's `commit`, one centred main pill with its quiet `options` beside it, as the action bar draws a screen's. It stays outside the scroll and above the keyboard.
 
-A form has no Cancel. A tap outside, a drag down or Android's back closes any sheet; a form passes `changed`, and those ask "Discard your changes?" first when work would be lost. A form that keeps its draft through a close passes `changed={false}`.
+A form may carry a Cancel, as iOS forms do (Paul, 2026-12-19: the rule that it had none is gone). A tap outside, a drag down or Android's back closes any sheet; a form passes `changed`, and those ask "Discard your changes?" first when work would be lost. A form that keeps its draft through a close passes `changed={false}`.
 The layer host draws one dim, under the top layer that asks for one, so two sheets, or a sheet and its question, darken the screen once, and a swap from one sheet to the next doesn't flicker.
 
 A sheet looks lifted off the dim, and every other floating layer off what it sits on, one step lighter than what is under it (`lift` in `tokens.ts`, Paul, 2026-12-18, from the Send in chat board he picked on 2026-12-17): a sheet and a dialog take `lift.onDim`, a menu, a bubble beside its control and a toast take `lift.onPage`, and each casts its level's shadow (a sheet its own, upward) with a 1 px light along its top edge (`liftShine`); a shadow alone (a held row, a colour thumb) has none. The overlay kit reads `lift` (and on web, Find and a file's toolbar, which float on their own); a screen never paints a floating thing by hand. On an iPhone the dim blurs the screen under it as web's does (`glass.scrimBlur`), except under a `short` sheet, which keeps what was pressed readable above it; Android's dim stays plain, since Android blurs only a target it is handed, and so does anyone's with Reduce Transparency on. A sheet rises, and a menu or a bubble grows out of the control it came from, on `curve.pop`, a small settle past rest; Reduce Motion fades them in place.

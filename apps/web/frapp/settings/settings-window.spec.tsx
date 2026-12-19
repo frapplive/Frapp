@@ -119,6 +119,7 @@ vi.mock("./chat-page", async () => {
 });
 
 import { BUILT_SETTINGS_PAGES } from "@repo/hooks";
+import { AnalyticsContext } from "@/lib/providers/analytics-provider";
 import { BUILT_PAGE_VIEWS, SettingsWindow } from "./settings-window";
 
 const MEMBER = ["members:view"];
@@ -351,7 +352,7 @@ describe("the Settings window", () => {
     ).toBeInTheDocument();
   });
 
-  it("searches settings, titled by the count, under User and Chapter (R12Search)", async () => {
+  it("searches settings, titled by the count, the pages it names first (R12Search)", async () => {
     state.permissions = ["*"];
     render(<SettingsWindow area="personal" />);
     await userEvent.type(
@@ -363,12 +364,46 @@ describe("the Settings window", () => {
     expect(
       screen.getByRole("heading", { name: "Your settings" }),
     ).toBeInTheDocument();
+    const chapter = screen.getByRole("heading", { name: "Chapter settings" });
+    // The best find's group leads, and its page leads the group.
     expect(
-      screen.getByRole("heading", { name: "Chapter settings" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getAllByText("Points and hours · Points").length,
-    ).toBeGreaterThan(0);
+      chapter.compareDocumentPosition(
+        screen.getByRole("heading", { name: "Your settings" }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const rows = screen
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label") ?? button.textContent);
+    expect(rows.indexOf("Points and hours")).toBeLessThan(
+      rows.indexOf("Points goal"),
+    );
+    // A tab the page's name already says isn't said twice.
+    expect(screen.queryByText("Points and hours · Points")).toBeNull();
+  });
+
+  it("reports each search once it ends, by its shape only", async () => {
+    const track = vi.fn();
+    render(
+      <AnalyticsContext.Provider value={track}>
+        <SettingsWindow area="personal" />
+      </AnalyticsContext.Provider>,
+    );
+    await userEvent.type(
+      screen.getByPlaceholderText("Search settings"),
+      "quiet",
+    );
+    expect(track).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: /Quiet hours/ }));
+    expect(track).toHaveBeenCalledTimes(1);
+    expect(track).toHaveBeenCalledWith(
+      "settings-searched",
+      expect.objectContaining({
+        surface: "window",
+        query_length: 5,
+        opened_kind: "setting",
+        opened_id: "quiet-hours",
+      }),
+    );
   });
 
   // #7573: the search stays put while the list scrolls under it.

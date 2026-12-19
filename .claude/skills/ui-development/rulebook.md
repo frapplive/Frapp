@@ -90,7 +90,7 @@ These cause most of the iterations, so they come first.
   or press shows they can be (a fill, a pencil and the part's word).
 - **Scope a panel to what opened it.** Chat admin opened on a channel is about that channel.
 - **Create forms are a borderless title plus property rows**, each opening its menu in place, in framed
-  groups, identical on web and phone. No "More options", no Cancel/Create footer.
+  groups, identical on web and phone. No "More options" row.
 - **Record pages read top-down in the order people use them, and follow the clock.** Before an event
   it shows who is expected and the excuses; while it is on, who is here and who is missing, with Take
   attendance as the organizer's one main button; afterwards, who came. A section nobody can act on yet
@@ -145,7 +145,8 @@ These cause most of the iterations, so they come first.
 - **Validate on blur or submit, never per keystroke.** Don't ask for the same thing twice (P4.5).
 - **Text is centred in its box**, inputs included.
 - **Words for primary verbs only.** An icon says Download, Copy or Close; pickers and menus carry no
-  Cancel and no title (P3.6).
+  title (P3.6). Cancel is a word wherever the platform writes one: beside an iPhone search field, atop
+  a form sheet (Paul, 2026-12-19, retiring the rule that forbade it).
 - **No heading that names the picked option** when the picked row already shows it.
 - **No helper sentence under a control** whose label already says it (P1.2).
 - **Show nothing for an option that's off.**
@@ -239,8 +240,9 @@ These cause most of the iterations, so they come first.
   ([`onboarding.md`](../../../spec/behavior/onboarding.md)).
 - **A profile or settings page is a pushed screen on the phone; a short pick or action is a sheet.**
   A sheet that already holds a few sections stays a sheet: more screens is more maintenance.
-- **A phone sheet holding a form has no Cancel.** Its commit is one centred pill at its foot; a tap
-  outside, a drag down or Back closes it, asking first when work would be lost. Every other sheet
+- **A phone sheet holding a form commits with one centred pill at its foot.** It may carry a Cancel,
+  as iOS forms do; a tap outside, a drag down or Back closes it too, asking first when work would be
+  lost. Every other sheet
   closes by a round glass X, never Done: a pick saves as it is tapped.
 - **A floating layer takes its look from the overlay kit** (`lift` in `tokens.ts`): one step lighter
   than what it sits on, with the light along its top edge. Never paint a fill, edge or shadow on
@@ -254,8 +256,8 @@ There were once 57 patterns on web and 44 on the phone for five jobs, and Paul c
 overwhelming for it. Each job has one component per app, listed in
 [`frapp-ui.md`](../../../spec/ui/design-system/frapp-ui.md). Build with it, and never draw another way.
 
-- **Picking a value:** the picker. The field shows its value; search appears past 8 options; no Save or
-  Cancel. A segmented choice only for 2 to 4 short choices inside a form, neutral, never the accent.
+- **Picking a value:** the picker. The field shows its value; search appears past 8 options; the tap is
+  the choice, so it needs no Save. A segmented choice only for 2 to 4 short choices inside a form, neutral, never the accent.
   Never a hand-drawn radio list or filter chips used as a picker.
 - **Acting on a thing:** one action menu, the same entries from right-click, long-press and the ⋯.
   Most used first, at most three groups, Delete red, last and confirmed. Right-click and long-press are

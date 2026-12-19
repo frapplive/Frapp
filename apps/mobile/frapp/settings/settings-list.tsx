@@ -1,39 +1,50 @@
 import { useEffect, useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Keyboard, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import {
   SETTINGS_CLUSTER_NAMES,
+  SETTINGS_PHONE_LINKS,
   SETTINGS_SEARCH_COPY,
   SETTINGS_WINDOW_WORDS,
   chapterSettingsPages,
   isSettingsPageBuilt,
   searchSettingsPages,
   settingPhoneTarget,
-  settingsMatchCount,
+  settingsPageById,
   useSettingsPages,
+  useSettingsSearchReport,
   useWarmSettingsOnOpen,
   useWarmSettingsPages,
   type SettingEntry,
   type SettingsArea,
+  type SettingsLink,
   type SettingsMatchGroup,
   type SettingsPage,
+  type SettingsSearchOpened,
 } from "@repo/hooks";
-import { SHELL_PLACE_NAMES, SHELL_WORDS } from "@repo/validation";
+import {
+  CONTROL_WORDS,
+  SHELL_PLACE_NAMES,
+  SHELL_WORDS,
+} from "@repo/validation";
 import { LEGAL_LINKS } from "@/lib/more/legal";
 import { openSetting } from "@/lib/settings/settings-search";
 import { useIsCouncil } from "@/lib/tenant-kind";
+import { useLatestTrack } from "@/lib/use-latest-track";
 import { SHELL_PATHS, settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, space, text } from "../theme";
+import { color, space } from "../theme";
+import { Button } from "../ui/button";
 import { SearchField } from "../ui/field";
 import { Header } from "../ui/header";
+import { matchWords } from "../ui/lit";
 import { MenuSheet } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol, type SymbolName } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 /** Each list's title: Profile › Settings, the chapter's page › Chapter settings. */
@@ -76,13 +87,28 @@ export function openNewSetting(
   });
 }
 
-/** A row that opens a setting where it lives: its new page, or today's, lit at it. */
+/** A page's symbol, leading its row on the lists and in search. */
+function PageMark({ name }: { name: SymbolName }) {
+  return <Symbol name={name} tint={color.textMuted} />;
+}
+
+/**
+ * A row that opens a setting where it lives: its new page, or today's, lit
+ * at it. It leads with its page's symbol, so a search's settings read as
+ * belonging to the pages above them.
+ */
 export function SettingRow({
   entry,
   meta,
+  lit,
+  onOpened,
 }: {
   entry: SettingEntry;
   meta?: string;
+  /** The searched words, lit where they appear in its name. */
+  lit?: readonly string[];
+  /** Told as it opens: the lists report the search it ended. */
+  onOpened?: () => void;
 }) {
   const router = useRouter();
   const open = useShellNav();
@@ -94,11 +120,55 @@ export function SettingRow({
   return (
     <Row
       size={meta || !here ? "base" : "compact"}
+      lead={<PageMark name={settingsPageById(entry.home.page).symbol} />}
       title={entry.label}
+      lit={lit}
       meta={here ? meta : SETTINGS_SEARCH_COPY.onWeb}
       trailing={opens}
-      onOpen={() => openNewSetting(router, entry, { chapterFeatures, open })}
+      onOpen={() => {
+        onOpened?.();
+        openNewSetting(router, entry, { chapterFeatures, open });
+      }}
     />
+  );
+}
+
+/**
+ * Search settings over a list: the field, and Cancel beside it while it is
+ * in use, which empties it and puts the keyboard away, as every iPhone
+ * search field has (Paul, 2026-12-19, retiring the "no Cancel" rule).
+ */
+function SettingsSearchBar({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={styles.searchBar}>
+      <View style={styles.searchField}>
+        <SearchField
+          onWash
+          value={value}
+          onChange={onChange}
+          onFocusChange={setFocused}
+          placeholder={SETTINGS_WINDOW_WORDS.search}
+        />
+      </View>
+      {focused || value !== "" ? (
+        <Button
+          size="base"
+          variant="plain"
+          label={CONTROL_WORDS.cancel}
+          onPress={() => {
+            onChange("");
+            Keyboard.dismiss();
+          }}
+        />
+      ) : null}
+    </View>
   );
 }
 
@@ -110,8 +180,10 @@ export function SettingRow({
  * holds Chapter's, in the same named clusters web draws (#7573). A chair
  * whose Chapter group is one page goes straight to it: no list of one.
  *
- * Search settings sits over the list and lists its matches under Your
- * settings and Chapter settings in place of the pages, each with where it lives, as web's does.
+ * The title stays; Search settings sits under it (2026-12-19: the field
+ * had taken the title's place) and lists its finds under Your settings and
+ * Chapter settings in place of the pages, each with where it lives, as
+ * web's does. Every row leads with its page's symbol.
  */
 export function SettingsListScreen({ area }: { area: SettingsArea }) {
   const router = useRouter();
@@ -142,9 +214,25 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
   }, [onlyPageId, router]);
 
   const found = useMemo(
-    () => (typed ? searchSettingsPages(typed, context) : null),
+    () =>
+      typed
+        ? searchSettingsPages(typed, context, {
+            // What's new and Terms and privacy are rows of Your settings.
+            links: SETTINGS_PHONE_LINKS,
+          })
+        : null,
     [typed, context],
   );
+  const reportSearch = useSettingsSearchReport({
+    typed,
+    found,
+    surface: "list",
+    send: useLatestTrack(),
+  });
+  const openLink = (link: SettingsLink) => {
+    if (link.id === "whats-new") open(SHELL_PATHS.whatsNew);
+    else setLegal(true);
+  };
   const clusters = inArea.reduce<SettingsPage[][]>((out, page, index) => {
     if (index === 0 || page.cluster !== inArea[index - 1]!.cluster) {
       out.push([]);
@@ -159,20 +247,19 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
         <Header
           lead="back"
           title={SETTINGS_LIST_TITLES[area]}
-          field={
-            <SearchField
-              onWash
-              value={typed}
-              onChange={setTyped}
-              placeholder={SETTINGS_WINDOW_WORDS.search}
-            />
-          }
+          searchBar={<SettingsSearchBar value={typed} onChange={setTyped} />}
         />
       }
     >
       <View style={styles.groups}>
         {found ? (
-          <SearchResults found={found} />
+          <SearchResults
+            found={found}
+            lit={matchWords(typed)}
+            onOpened={reportSearch}
+            onPage={(page) => open(settingsPageRoute(page))}
+            onLink={openLink}
+          />
         ) : area === "chapter" && failed !== undefined ? (
           // The Chapter pages come from the permissions read; when it failed
           // the list says so instead of drawing no rows (#7838).
@@ -191,6 +278,7 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
                   <Row
                     key={page.id}
                     size="compact"
+                    lead={<PageMark name={page.symbol} />}
                     title={page.title}
                     trailing={opens}
                     onPressIn={() => warm([page.id])}
@@ -203,18 +291,16 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
         )}
         {!found && area === "personal" ? (
           <Group>
-            <Row
-              size="compact"
-              title={SHELL_WORDS.whatsNew}
-              trailing={opens}
-              onOpen={() => open(SHELL_PATHS.whatsNew)}
-            />
-            <Row
-              size="compact"
-              title={SETTINGS_WINDOW_WORDS.legal}
-              trailing={opens}
-              onOpen={() => setLegal(true)}
-            />
+            {SETTINGS_PHONE_LINKS.map((link) => (
+              <Row
+                key={link.id}
+                size="compact"
+                lead={<PageMark name={link.symbol} />}
+                title={link.title}
+                trailing={opens}
+                onOpen={() => openLink(link)}
+              />
+            ))}
           </Group>
         ) : null}
       </View>
@@ -238,25 +324,71 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
   );
 }
 
-/** Search settings, typed: the matches under the two groups' names (R12Search). */
-function SearchResults({ found }: { found: SettingsMatchGroup[] }) {
+/**
+ * Search settings, typed: under Your settings and Chapter settings, the
+ * group with the best find first, the pages it names, then the settings,
+ * each with where it lives (R12Search), the typed words lit. No count line:
+ * the list itself says how many.
+ */
+function SearchResults({
+  found,
+  lit,
+  onOpened,
+  onPage,
+  onLink,
+}: {
+  found: SettingsMatchGroup[];
+  lit: readonly string[];
+  onOpened: (opened: SettingsSearchOpened) => void;
+  onPage: (page: SettingsPage) => void;
+  onLink: (link: SettingsLink) => void;
+}) {
   if (found.length === 0) {
     return <EmptyLine line={SETTINGS_WINDOW_WORDS.none} />;
   }
   return (
     <>
-      <Text accessibilityLiveRegion="polite" style={styles.count}>
-        {SETTINGS_WINDOW_WORDS.results(settingsMatchCount(found))}
-      </Text>
-      {found.map(({ area, matches }) => (
+      {found.map(({ area, pages, matches, links }) => (
         <View key={area}>
           <SectionHeader title={SETTINGS_WINDOW_WORDS.groups[area]} />
           <Group>
+            {pages.map((page) => (
+              <Row
+                key={page.id}
+                size="compact"
+                lead={<PageMark name={page.symbol} />}
+                title={page.title}
+                lit={lit}
+                trailing={opens}
+                onOpen={() => {
+                  onOpened({ kind: "page", id: page.id });
+                  onPage(page);
+                }}
+              />
+            ))}
             {matches.map((match) => (
               <SettingRow
                 key={match.entry.id}
                 entry={match.entry}
                 meta={match.hint}
+                lit={lit}
+                onOpened={() =>
+                  onOpened({ kind: "setting", id: match.entry.id })
+                }
+              />
+            ))}
+            {links.map((link) => (
+              <Row
+                key={link.id}
+                size="compact"
+                lead={<PageMark name={link.symbol} />}
+                title={link.title}
+                lit={lit}
+                trailing={opens}
+                onOpen={() => {
+                  onOpened({ kind: "link", id: link.id });
+                  onLink(link);
+                }}
               />
             ))}
           </Group>
@@ -268,5 +400,6 @@ function SearchResults({ found }: { found: SettingsMatchGroup[] }) {
 
 const styles = StyleSheet.create({
   groups: { gap: space[4] },
-  count: { ...text("label"), color: color.textMuted },
+  searchBar: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  searchField: { flex: 1 },
 });

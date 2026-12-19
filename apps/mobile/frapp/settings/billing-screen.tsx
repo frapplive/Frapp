@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import {
   PLAN_BILLING_WORDS as WORDS,
   subscriptionStatusLabel,
@@ -8,9 +8,9 @@ import {
 } from "@repo/hooks/plan-billing-settings";
 import type { SettingsPageView } from "@repo/hooks";
 import { useConnection } from "@/lib/connection/use-connection";
-import { color, space, text } from "../theme";
+import { space } from "../theme";
 import { Header } from "../ui/header";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
@@ -96,7 +96,11 @@ function PlanScreen({ plan, straight }: { plan: Plan; straight: boolean }) {
       }
     >
       <View style={styles.groups}>
-        {plan.banner ? <Text style={styles.banner}>{plan.banner}</Text> : null}
+        {plan.banner ? (
+          <GroupNote role="label" tone="bad">
+            {plan.banner}
+          </GroupNote>
+        ) : null}
         {plan.loading ? (
           <Skeleton label={WORDS.loading}>
             <Group>
@@ -126,9 +130,9 @@ function PlanScreen({ plan, straight }: { plan: Plan; straight: boolean }) {
             </Group>
             {/* A fact, not a row that looks pressable but does nothing
                 (#7900): plan changes are the web dashboard's. */}
-            <Text style={styles.footnote}>{WORDS.manageOnWebMeta}</Text>
+            <GroupNote>{WORDS.manageOnWebMeta}</GroupNote>
             {plan.statusReadFailed ? (
-              <Text style={styles.footnote}>{WORDS.statusReadFailed}</Text>
+              <GroupNote>{WORDS.statusReadFailed}</GroupNote>
             ) : null}
           </View>
         )}
@@ -139,15 +143,4 @@ function PlanScreen({ plan, straight }: { plan: Plan; straight: boolean }) {
 
 const styles = StyleSheet.create({
   groups: { gap: space[4] },
-  banner: {
-    ...text("label"),
-    color: color.bad,
-    paddingHorizontal: space[1],
-  },
-  footnote: {
-    ...text("meta"),
-    color: color.textMuted,
-    paddingHorizontal: space[1],
-    marginTop: space[1],
-  },
 });

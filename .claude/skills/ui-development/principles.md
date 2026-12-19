@@ -105,7 +105,7 @@ Each action, title and setting appears once, at the depth that matches how often
 | P3.3 | A surface has more than one main button (the white filled one, principle 25), or a rare action wears it (principle 11). |
 | P3.4 | A setting, or the state a setting is in, sits on a header or a row rather than a couple of taps away behind `⋯`. |
 | P3.5 | Every option is out at once: more than about five actions or filters visible in one row, where a menu would hold the rare ones. |
-| P3.6 | Chrome is heavier than the job: a card around every list row, a box around media, a worded button whose glyph already says it, a Cancel on a picker. |
+| P3.6 | Chrome is heavier than the job: a card around every list row, a box around media, a worded button whose glyph already says it. |
 | P3.7 | Two screens do the same job by different routes, so a member can't tell which is the real one. |
 
 ### P4. Controls confirm their state, and nothing jumps

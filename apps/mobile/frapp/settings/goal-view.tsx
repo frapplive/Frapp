@@ -12,11 +12,10 @@ import { space } from "../theme";
 import { IconButton } from "../ui/button";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
-import { Group } from "../ui/row";
+import { Group, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { ErrorCard, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
-import { Footnote } from "./feature-page-screen";
 import { SavedNumberRow } from "./saved-field";
 
 const PAGE_TITLE = featurePage("points-and-hours").title;
@@ -57,7 +56,7 @@ export function GoalScreen({ metric }: { metric: GoalMetric }) {
     const max = goalTypedMax(metric);
     body = (
       <View style={styles.stack}>
-        <Footnote>{WORDS.goalLine}</Footnote>
+        <GroupNote>{WORDS.goalLine}</GroupNote>
         <Group>
           <SavedNumberRow
             title={WORDS.everyone}
@@ -101,7 +100,7 @@ export function GoalScreen({ metric }: { metric: GoalMetric }) {
             />
           ))}
         </Group>
-        {goal.rows.length > 0 ? <Footnote>{WORDS.roleEmpty}</Footnote> : null}
+        {goal.rows.length > 0 ? <GroupNote>{WORDS.roleEmpty}</GroupNote> : null}
         {goal.canAdd ? (
           <View style={styles.start}>
             <Picker<string>
