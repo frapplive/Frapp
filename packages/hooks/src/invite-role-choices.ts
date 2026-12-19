@@ -1,5 +1,9 @@
 import { useMemo, useState } from "react";
-import { EVERYONE_ROLE_NAME } from "@repo/validation";
+import {
+  BASE_ROLE_SYSTEM_KEYS,
+  EVERYONE_ROLE_NAME,
+  isBaseRole,
+} from "@repo/validation";
 import { parseChapterRoles, toRoleOptions } from "./chapter-roles";
 import { useInvitableRoleIds, type ChapterLinkView } from "./use-invites";
 import { useCurrentChapter } from "./use-chapters";
@@ -43,10 +47,24 @@ export type InviteRoleChoice = {
  *   them) that would be Alumni, and hand new members its restrictions. Only
  *   with neither does it take the first. The config read is officer-only
  *   (`chapter-config:view`); without it the default is Everyone.
+ *
+ * The same choices split for a picker that gives several roles (#8315): the
+ * invite's own role is one base role or none, and any number of others ride
+ * beside it.
+ *
+ * - `everyone`: the Everyone choice (`No role`), or undefined when it isn't
+ *   offered.
+ * - `bases`: the base roles on offer, in base order (New Member, Actives,
+ *   Alumni), whatever the chapter renamed them.
+ * - `extras`: every other choice, neither a base role nor Everyone, by name:
+ *   what may ride beside the invite's own role (`extraRoles`).
  */
 export function useInviteRoleChoices(): {
   choices: InviteRoleChoice[];
   defaultRole: string | undefined;
+  everyone: InviteRoleChoice | undefined;
+  bases: InviteRoleChoice[];
+  extras: InviteRoleChoice[];
 } {
   const rolesQuery = useRoles();
   const invitableQuery = useInvitableRoleIds();
@@ -59,9 +77,9 @@ export function useInviteRoleChoices(): {
   const configuredId = configQuery.data?.default_invite_role_id;
 
   const value = useMemo(() => {
-    const everyoneId = parseChapterRoles(rolesQuery.data).find(
-      (role) => role.everyone,
-    )?.id;
+    const parsed = parseChapterRoles(rolesQuery.data);
+    const everyoneId = parsed.find((role) => role.everyone)?.id;
+    const roleById = new Map(parsed.map((role) => [role.id, role]));
     const allowed = invitableQuery.data ? new Set(invitableQuery.data) : null;
     const choices: InviteRoleChoice[] = toRoleOptions(rolesQuery.data, "keep", {
       dropLocked: true,
@@ -82,7 +100,19 @@ export function useInviteRoleChoices(): {
       choices.find((choice) => choice.id === everyoneId)?.name ??
       choices.find((choice) => choice.name === LEGACY_MEMBER_ROLE_NAME)?.name ??
       choices[0]?.name;
-    return { choices, defaultRole };
+    const everyone = choices.find((choice) => choice.id === everyoneId);
+    const baseRank = (choice: InviteRoleChoice) =>
+      (BASE_ROLE_SYSTEM_KEYS as readonly (string | null | undefined)[]).indexOf(
+        roleById.get(choice.id)?.system_key,
+      );
+    const bases = choices
+      .filter((choice) => isBaseRole(roleById.get(choice.id)))
+      .sort((first, second) => baseRank(first) - baseRank(second));
+    const extras = choices.filter(
+      (choice) =>
+        choice.id !== everyoneId && !isBaseRole(roleById.get(choice.id)),
+    );
+    return { choices, defaultRole, everyone, bases, extras };
   }, [rolesQuery.data, invitableQuery.data, configuredId]);
 
   return value;

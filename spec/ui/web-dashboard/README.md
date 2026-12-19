@@ -408,7 +408,7 @@ It holds no account avatar: the member's row is the drawer's foot, and one menu 
   The sidebar's first row, New, opens `/ask` ([§ Navigation map](#navigation-map)), and the floating Ask bar (`ask-bar.tsx`) is deleted; `/` still lands on chat's last channel.
   For a member with Frapp Intelligence the page opens on the day and a greeting, the field ("What do you need?"), then what New starts, under the field, then the suggestions.
   The actions are New minutes, New event, New task, New message, Log hours and Upload: `WEB_NEW_ACTIONS` in `@repo/validation`'s `sections.ts`, in its shared order and words, each shown only when `availableNewActions` allows it, the one rule the phone's + panel reads too (`new-actions.tsx`).
-  They are quiet outlined buttons, each led by its place's glyph, so the eye lands on the field first, as ChatGPT's, Claude's and Notion's home screens hang their shortcuts under the field; a member whose role starts none of them gets no row.
+  They are quiet buttons (the grey fill, no outline since #8315), each led by its place's glyph, so the eye lands on the field first, as ChatGPT's, Claude's and Notion's home screens hang their shortcuts under the field; a member whose role starts none of them gets no row.
   Each links to its page with `?new=1`, and the page opens the form its own button opens (`new-intent.ts`): one form per job, reachable from two places, and the mark comes off the address once the form opens, so a reload or Back does not open it again.
   Without Frapp Intelligence the page is titled "New" and holds the day, the greeting and the actions, with no field; it no longer sends the member to chat.
   The conversation itself, its header, its Escape rule and its centred 720px column are as the bullet above says.

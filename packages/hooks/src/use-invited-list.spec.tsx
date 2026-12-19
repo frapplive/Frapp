@@ -15,6 +15,7 @@ const WAITING: InvitedListDto["waiting"][number] = {
   id: "inv-1",
   token: "tok-1",
   role: "New Member",
+  extra_roles: ["Photographer"],
   email: "rush@example.edu",
   reusable: false,
   status: "pending",
@@ -57,7 +58,20 @@ describe("useInvitedList", () => {
     expect(GET).toHaveBeenCalledWith("/v1/invites/invited", {
       signal: expect.any(AbortSignal),
     });
-    expect(result.current.data).toEqual(INVITED);
+    // Each row's other roles also read as `extraRoles` (#8315).
+    expect(result.current.data).toEqual({
+      waiting: INVITED.waiting.map((row) => ({
+        ...row,
+        extraRoles: row.extra_roles,
+      })),
+      recent: INVITED.recent.map((row) => ({
+        ...row,
+        extraRoles: row.extra_roles,
+      })),
+    });
+    expect(result.current.data?.waiting[0]?.extraRoles).toEqual([
+      "Photographer",
+    ]);
   });
 
   it("asks nothing when disabled (a viewer who can't invite)", () => {

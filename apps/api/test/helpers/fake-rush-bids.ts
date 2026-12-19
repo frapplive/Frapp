@@ -71,6 +71,7 @@ export function seat(id = 'inv-seat'): Invite {
     chapter_id: CHAPTER,
     role: 'New member',
     role_id: 'role-new-member',
+    extra_role_ids: [],
     expires_at: '2026-12-31T00:00:00.000Z',
     created_by: MEMBER,
     used_at: null,

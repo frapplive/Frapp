@@ -64,7 +64,8 @@ These cause most of the iterations, so they come first.
   A create row appears only after New is pressed.
 - **No switcher over a list.** A different list is a different row or page. A page's two or three views
   are one small rounded switch in the header, the current view on the held grey, never the chapter's
-  colour.
+  colour. Lists too many for a switch at a phone's width are one picker with each list's count, first
+  in the row under the search (the Directory's Lists). (12-19, #8315)
 - **One create control, one look.** Every "New …" action is the same component with the same icon and
   wording ("New event", "New task"): the white filled main button. A phone screen's create is its
   header's or tab bar's "+".
@@ -211,6 +212,19 @@ These cause most of the iterations, so they come first.
 - **One left edge, one inset inside a control, one height per size,** all by token and held in the
   components, never fixed screen by screen
   ([`frapp-ui.md` § Edges and heights](../../../spec/ui/design-system/frapp-ui.md#edges-and-heights)).
+- **Two heights on the phone.** 44 (`large`, every control's default) for a control that stands on
+  its own: a header button, search, a list picker, Filter, a sheet's buttons, a field, the commit. 32
+  (`small`) only inside a row or a line of chips. No 36 or 26 control on the phone; a chip that only
+  labels stays 26. Web keeps its desktop 32 and 36, and fields of 44 on a pane. (12-19, #8315)
+- **Three looks.** White fill for the screen's one main action; the grey fill (`fillControl`) for
+  every other control, quiet buttons, dropdowns, search, the phone's fields and toggle chips, with
+  no outline at rest; glass only for the round buttons of a phone header and the tab bar. On is
+  the chapter's tint with no edge; the delete confirm is red. Copy, Share and Close standing alone are
+  a symbol in a 44 grey circle (`surface="filled"`). Web's text fields keep their filled look
+  ([`frapp-ui.md` § Three looks](../../../spec/ui/design-system/frapp-ui.md#three-looks)). (12-19, #8315)
+- **A dropdown is a button with a chevron:** the height, fill and weight of words of the button beside
+  it, its words at the button's inset. Empty, it is a dashed edge with no fill. (12-19, #8315)
+- **lint** **Controls side by side are one height** (`frapp/controls-share-a-size`). (12-19, #8315)
 - **"You are here" is a held-grey lens with the chapter's colour on its symbol and word,** never a
   coloured fill. A selected channel keeps the chapter's fill, as the boards draw it.
 - **Status colours and shapes match across apps** (P6.2).

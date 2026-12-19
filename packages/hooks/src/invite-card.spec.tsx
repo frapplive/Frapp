@@ -29,6 +29,7 @@ const DETAILS: InviteDetails = {
   accent_color: null,
   invited_by: "Paul Carlson",
   role: null,
+  extra_roles: [],
   expires_at: "2026-11-26T20:00:00.000Z",
   state: "live",
   chapter_id: "00000000-0000-4000-8000-000000000001",

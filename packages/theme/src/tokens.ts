@@ -76,10 +76,11 @@ export const color = {
    */
   fieldEdge: "rgba(255, 255, 255, 0.36)",
   /**
-   * The outline of a quiet button or a chip. Brighter than the boards'
-   * `.btn.gh` (white at .26, about 2.3:1) so a quiet button's edge clears
-   * 3:1 against every surface it sits on, as `fieldEdge` does for a field
-   * (#6912; .341 is the floor, on `held`).
+   * The dashed edge of an empty picker pill, and of a control that marks a
+   * place rather than a value. Quiet buttons and chips took `fillControl`
+   * instead (#8315). Brighter than the boards' `.btn.gh` (white at .26,
+   * about 2.3:1) so the edge clears 3:1 against every surface it sits on,
+   * as `fieldEdge` does for a field (#6912; .341 is the floor, on `held`).
    */
   controlEdge: "rgba(255, 255, 255, 0.36)",
   /**

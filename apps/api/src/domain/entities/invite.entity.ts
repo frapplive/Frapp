@@ -16,6 +16,15 @@ export interface Invite {
    * role was deleted (`on delete set null`).
    */
   role_id: string | null;
+  /**
+   * Roles the invite grants beside its own and Everyone, by id (#8315):
+   * never a base role, Everyone, or a role carrying `*`. Not foreign-keyed,
+   * so a deleted role's id can linger; the API drops any id that no longer
+   * names a role, and re-checks each against the sender's reach at redeem.
+   * `[]` for an invite that gives no others, which every invite made before
+   * the column existed reads.
+   */
+  extra_role_ids: string[];
   expires_at: string;
   created_by: string;
   used_at: string | null;

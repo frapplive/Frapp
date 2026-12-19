@@ -55,6 +55,11 @@ export const CLIENT_CONTRACT_ERROR_CODES = [
   // seeded Everyone role (once Member): the chapter's rows are missing what every chapter is
   // created with.
   "invite.role_unresolved",
+  // An invite's other roles (#8315): Everyone, a base role or the invite's own
+  // role named beside it, or more than the cap. The pickers
+  // (`useInviteRoleChoices().extras`) offer none of those and cap the count.
+  "invite.extra_role_invalid",
+  "invite.extra_roles_too_many",
   // A config PATCH switching off an always-on module. Chapter settings draws
   // those locked and never sends it (#4073).
   "chapter.config.module_always_on",

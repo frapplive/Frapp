@@ -69,7 +69,7 @@ describe('InviteController', () => {
     it('should call inviteService.create with correct arguments', async () => {
       const chapterId = 'chapter-1';
       const userId = 'user-1';
-      const dto: CreateInviteDto = { role: 'Member' };
+      const dto: CreateInviteDto = { role: 'Member', extra_roles: ['Chair'] };
       const expectedResult = { token: 'invite-token-1' };
 
       jest
@@ -82,6 +82,7 @@ describe('InviteController', () => {
         chapterId,
         userId,
         dto.role,
+        ['Chair'],
       );
       expect(result).toEqual(expectedResult);
     });
@@ -117,12 +118,14 @@ describe('InviteController', () => {
 
       await controller.createChapterLink('chapter-1', 'user-1', {
         role: 'Pledge',
+        extra_roles: ['Social'],
       });
 
       expect(inviteService.createChapterLink).toHaveBeenCalledWith(
         'chapter-1',
         'user-1',
         'Pledge',
+        ['Social'],
       );
     });
 
@@ -136,6 +139,7 @@ describe('InviteController', () => {
       expect(inviteService.createChapterLink).toHaveBeenCalledWith(
         'chapter-1',
         'user-1',
+        undefined,
         undefined,
       );
     });
@@ -162,6 +166,7 @@ describe('InviteController', () => {
         userId,
         dto.role,
         dto.count,
+        undefined,
       );
       expect(result).toEqual(expectedResult);
     });
@@ -191,6 +196,7 @@ describe('InviteController', () => {
         userId,
         dto.role,
         dto.emails,
+        undefined,
       );
       expect(result).toEqual(expectedResult);
     });

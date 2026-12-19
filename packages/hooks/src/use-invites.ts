@@ -164,10 +164,17 @@ export function useCreateInvite() {
   });
 }
 
+/**
+ * A chapter link as `useChapterLinks` reads it: the API's row, plus the other
+ * roles it grants beside `role` (#8315) as `extraRoles`, by their current
+ * names.
+ */
+export type ChapterLink = InviteListItem & { extraRoles: string[] };
+
 /** What `useChapterLinks` reads (#5633). */
 export type ChapterLinkView = {
   /** Live and expired, at most one per role, newest first. */
-  links: InviteListItem[];
+  links: ChapterLink[];
   /**
    * The role a link made with no role gets, as the API resolves it for the
    * caller; null when they can invite into none. The pickers start on it.
@@ -188,7 +195,10 @@ export function chapterLinksQuery(
       });
       if (error) throw error;
       return {
-        links: data.links,
+        links: data.links.map((link): ChapterLink => ({
+          ...link,
+          extraRoles: link.extra_roles ?? [],
+        })),
         defaultRole: data.default_role,
       } satisfies ChapterLinkView;
     },
@@ -214,9 +224,25 @@ export function useChapterLinks(options?: { enabled?: boolean }) {
   });
 }
 
+/**
+ * One row of the Directory's Invited list: the API's row, plus the other
+ * roles it grants beside `role` (#8315) as `extraRoles`, by their current
+ * names.
+ */
+export type InvitedRow = components["schemas"]["InvitedRowDto"] & {
+  extraRoles: string[];
+};
+
 /** `GET /v1/invites/invited`: the Directory's Invited list (#6454). */
-export type InvitedListResponse = components["schemas"]["InvitedListDto"];
-export type InvitedRow = components["schemas"]["InvitedRowDto"];
+export type InvitedListResponse = {
+  waiting: InvitedRow[];
+  recent: InvitedRow[];
+};
+
+/** A row with its other roles under the name the hooks read (#8315). */
+function invitedRowOf(row: components["schemas"]["InvitedRowDto"]): InvitedRow {
+  return { ...row, extraRoles: row.extra_roles ?? [] };
+}
 
 /** The read useInvitedList makes, for a screen that loads it ahead (#7605). */
 export function invitedListQuery(
@@ -230,7 +256,10 @@ export function invitedListQuery(
         signal,
       });
       if (error) throw error;
-      return data;
+      return {
+        waiting: data.waiting.map(invitedRowOf),
+        recent: data.recent.map(invitedRowOf),
+      };
     },
     staleTime: 60_000,
   });
@@ -267,7 +296,9 @@ export const CHAPTER_LINK_HINT =
 /**
  * A new chapter link for `role` (the chapter's default invite role when
  * left out); that role's link before it stops working at once, and other
- * roles' links are untouched (#5633).
+ * roles' links are untouched (#5633). `extraRoles` are other roles joining
+ * with it grants beside `role` (#8315), by name; sent only when there are
+ * some, so a body-less make still reads as before.
  */
 export function useCreateChapterLink() {
   const client = useFrappClient();
@@ -275,9 +306,14 @@ export function useCreateChapterLink() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: ["invites", "create-chapter-link"],
-    mutationFn: async (input?: { role?: string }) => {
+    mutationFn: async (input?: { role?: string; extraRoles?: string[] }) => {
       const { data, error } = await client.POST("/v1/invites/chapter-link", {
-        body: input?.role ? { role: input.role } : {},
+        body: {
+          ...(input?.role ? { role: input.role } : {}),
+          ...(input?.extraRoles?.length
+            ? { extra_roles: input.extraRoles }
+            : {}),
+        },
       });
       if (error) throw error;
       return data;
@@ -328,14 +364,33 @@ export function chapterLinkExpiryLabel(
   return link.status === "expired" ? `Expired ${date}` : `Works until ${date}`;
 }
 
+/**
+ * Email each address an invite at `role` (the chapter's default invite role
+ * when left out), plus `extraRoles`, other roles joining grants beside it
+ * (#8315), by name. `extra_roles` is sent only when there are some.
+ */
 export function useEmailInvites() {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: ["invites", "email-invites"],
-    mutationFn: async (body: { role?: string; emails: string[] }) => {
-      const { data, error } = await client.POST("/v1/invites/email", { body });
+    mutationFn: async ({
+      role,
+      extraRoles,
+      emails,
+    }: {
+      role?: string;
+      extraRoles?: string[];
+      emails: string[];
+    }) => {
+      const { data, error } = await client.POST("/v1/invites/email", {
+        body: {
+          ...(role !== undefined ? { role } : {}),
+          ...(extraRoles?.length ? { extra_roles: extraRoles } : {}),
+          emails,
+        },
+      });
       if (error) throw error;
       return data;
     },
@@ -444,8 +499,7 @@ export function useInviteDetails(token: string | null) {
 }
 
 /** The caller's own copy of the chapter link (#6560), or null when there is none to copy. */
-export type ChapterLinkShare =
-  components["schemas"]["ChapterLinkShareDto"];
+export type ChapterLinkShare = components["schemas"]["ChapterLinkShareDto"];
 
 /** Under the chapter's invites, so making or turning off a link reads it again. */
 export const myChapterLinkShareQueryKey = (chapterId: string | null) =>

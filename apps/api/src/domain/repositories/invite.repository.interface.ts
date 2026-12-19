@@ -9,6 +9,8 @@ export interface EmailedInviteBatch {
     token: string;
     role: string;
     role_id: string | null;
+    /** The invite's other roles (#8315), by id. */
+    extra_role_ids: string[];
     expires_at: string;
     email: string;
   }[];

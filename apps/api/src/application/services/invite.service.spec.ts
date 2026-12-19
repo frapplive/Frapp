@@ -315,6 +315,7 @@ describe('InviteService', () => {
       chapter_id: 'ch-1',
       role: 'Member',
       role_id: null,
+      extra_role_ids: [],
       expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
       created_by: 'user-1',
       used_at: null,
@@ -342,6 +343,7 @@ describe('InviteService', () => {
       created_by: data.created_by!,
       email: data.email ?? null,
       reusable: data.reusable ?? false,
+      extra_role_ids: data.extra_role_ids ?? [],
     });
   }
 
@@ -1005,6 +1007,7 @@ describe('InviteService', () => {
         // "Member" isn't a role here, so the redeem would grant only the
         // Everyone role, which no card names (#4191).
         role: null,
+        extra_roles: [],
         expires_at: LIVE_UNTIL,
       });
       expect(mockInviteRepo.markUsedAtomically).not.toHaveBeenCalled();
@@ -1115,6 +1118,7 @@ describe('InviteService', () => {
           accent_color: '#5b2c83',
           invited_by: 'Paul Carlson',
           role: null,
+          extra_roles: [],
           expires_at: LIVE_UNTIL,
           state: 'live',
           chapter_id: 'ch-1',
@@ -1365,6 +1369,7 @@ describe('InviteService', () => {
           invited_by: 'Paul Carlson',
           // An invite into the Everyone role names no role (#4191).
           role: null,
+          extra_roles: [],
           expires_at: LIVE_UNTIL,
           // Which chapter, so the paper bid confirm can find its seat (#6561).
           chapter_id: 'ch-1',
@@ -2289,6 +2294,7 @@ describe('InviteService', () => {
         id: 'inv-1',
         token: 'token-1',
         role: 'Member',
+        extra_roles: [],
         email: null,
         status: 'expired',
         expires_at: '2024-01-02',
@@ -4269,6 +4275,7 @@ describe('InviteService', () => {
         ).resolves.toEqual({
           token: 'share-token',
           role: LINK_ROLE.name,
+          extra_roles: [],
           expires_at: link.expires_at,
         });
         expect(mockInviteRepo.findOrCreateShare).toHaveBeenCalledWith(
@@ -4383,6 +4390,384 @@ describe('InviteService', () => {
         ['user-1'],
         expect.objectContaining({ title: 'Jordan Lee joined' }),
       );
+    });
+  });
+  describe('other roles beside the invite role (#8315)', () => {
+    const EVERYONE = 'role-everyone';
+    const PHOTOGRAPHER = 'role-photographer';
+    const HISTORIAN = 'role-historian';
+
+    /**
+     * The tiered chapter as `userId` sees it, plus its Everyone role, two
+     * roles ranked with the brothers that a chair may give (Photographer,
+     * Historian), and Associate made the New Member base role. `photographerTier`
+     * moves Photographer, for a role ranked up since an invite went out.
+     */
+    function chapterContext(
+      userId: string,
+      photographerTier: string = TIER.brothers,
+    ): RankContext {
+      const context = tieredRankContext(userId);
+      const brothers =
+        context.tiers.find((tier) => tier.id === TIER.brothers)?.permissions ??
+        [];
+      return {
+        ...context,
+        roles: [
+          ...context.roles.map((role) =>
+            role.id === ROLE.pledge
+              ? { ...role, system_key: 'NEW_MEMBER' }
+              : role,
+          ),
+          roleFixture({
+            id: EVERYONE,
+            chapter_id: CHAPTER_ID,
+            name: 'Everyone',
+            system_key: SystemRoleKeys.EVERYONE,
+            is_system: true,
+            tier_id: TIER.brothers,
+            permissions: ['members:view'],
+          }),
+          roleFixture({
+            id: PHOTOGRAPHER,
+            chapter_id: CHAPTER_ID,
+            name: 'Photographer',
+            tier_id: photographerTier,
+            permissions: brothers,
+          }),
+          roleFixture({
+            id: HISTORIAN,
+            chapter_id: CHAPTER_ID,
+            name: 'Historian',
+            tier_id: TIER.brothers,
+            permissions: brothers,
+          }),
+        ],
+      };
+    }
+
+    function asChair(photographerTier?: string): void {
+      mockRbac.getRankContext.mockResolvedValue(
+        chapterContext(USER.riskChair, photographerTier),
+      );
+    }
+
+    beforeEach(() => {
+      mockInviteRepo.create.mockImplementation((data) =>
+        Promise.resolve(storedInvite(data, 'inv-new')),
+      );
+      mockInviteRepo.createMany.mockImplementation((data) =>
+        Promise.resolve(data.map((d, i) => storedInvite(d, `inv-${i + 1}`))),
+      );
+    });
+
+    describe('at create', () => {
+      it('stores them by id, each once, and answers their names', async () => {
+        asChair();
+        const item = await service.create(
+          CHAPTER_ID,
+          USER.riskChair,
+          'Associate',
+          ['Photographer', ' Photographer ', 'Historian'],
+        );
+        expect(mockInviteRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            role_id: ROLE.pledge,
+            extra_role_ids: [PHOTOGRAPHER, HISTORIAN],
+          }),
+        );
+        expect(item.role).toBe('Associate');
+        expect(item.extra_roles).toEqual(['Photographer', 'Historian']);
+      });
+
+      it('stores none when none are named, as every invite before', async () => {
+        asChair();
+        const item = await service.create(
+          CHAPTER_ID,
+          USER.riskChair,
+          'Associate',
+        );
+        expect(mockInviteRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({ extra_role_ids: [] }),
+        );
+        expect(item.extra_roles).toEqual([]);
+      });
+
+      it.each([
+        [
+          'a role the chapter has no role for',
+          ['Grand Poobah'],
+          'invite.role_unknown',
+        ],
+        ['the Everyone role', ['Everyone'], 'invite.extra_role_invalid'],
+        ['a base role', ['Associate'], 'invite.extra_role_invalid'],
+        ['the invite role itself', ['Brother'], 'invite.extra_role_invalid'],
+      ])('refuses %s with 400', async (_case, extras, code) => {
+        asChair();
+        const error = await service
+          .create(CHAPTER_ID, USER.riskChair, 'Brother', extras)
+          .catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(BadRequestException);
+        expect(error).toMatchObject({ response: { code } });
+        expect(mockInviteRepo.create).not.toHaveBeenCalled();
+      });
+
+      it('refuses more than 20 after duplicates are dropped', async () => {
+        asChair();
+        const many = Array.from({ length: 21 }, (_, i) => `Role ${i}`);
+        await expect(
+          service.create(CHAPTER_ID, USER.riskChair, 'Brother', many),
+        ).rejects.toMatchObject({
+          response: { code: 'invite.extra_roles_too_many' },
+        });
+        // Twenty-one copies of one name is one role.
+        await service.create(
+          CHAPTER_ID,
+          USER.riskChair,
+          'Brother',
+          Array.from({ length: 21 }, () => 'Photographer'),
+        );
+        expect(mockInviteRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({ extra_role_ids: [PHOTOGRAPHER] }),
+        );
+      });
+
+      it.each([
+        ['a peer’s role', 'Social chair', /ranked below your own/],
+        [
+          'a role carrying permissions they lack',
+          'Treasury assistant',
+          /billing:view/,
+        ],
+        ['the President’s role', 'President', /President role/],
+      ])(
+        'refuses %s with 403, as for the invite role',
+        async (_case, extra, message) => {
+          asChair();
+          const error = await service
+            .create(CHAPTER_ID, USER.riskChair, 'Brother', [extra])
+            .catch((e: unknown) => e);
+          expect(error).toBeInstanceOf(ForbiddenException);
+          expect((error as ForbiddenException).message).toMatch(message);
+          expect(mockInviteRepo.create).not.toHaveBeenCalled();
+        },
+      );
+
+      it('puts them on a chapter link, replacing that role’s old link', async () => {
+        asChair();
+        mockInviteRepo.findChapterLinks.mockResolvedValue([
+          inviteRow({
+            id: 'old-link',
+            chapter_id: CHAPTER_ID,
+            role: 'Associate',
+            role_id: ROLE.pledge,
+            reusable: true,
+          }),
+        ]);
+        const item = await service.createChapterLink(
+          CHAPTER_ID,
+          USER.riskChair,
+          'Associate',
+          ['Historian'],
+        );
+        expect(mockInviteRepo.markRevoked).toHaveBeenCalledWith('old-link');
+        expect(mockInviteRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            reusable: true,
+            role_id: ROLE.pledge,
+            extra_role_ids: [HISTORIAN],
+          }),
+        );
+        expect(item.extra_roles).toEqual(['Historian']);
+      });
+
+      it('sends them with each emailed invite', async () => {
+        asChair();
+        const result = await service.createWithEmails(
+          CHAPTER_ID,
+          USER.riskChair,
+          'Associate',
+          ['a@example.com', 'b@example.com'],
+          ['Photographer'],
+        );
+        const batch = mockInviteRepo.createEmailed.mock.calls[0][0];
+        expect(batch.invites.map((i) => i.extra_role_ids)).toEqual([
+          [PHOTOGRAPHER],
+          [PHOTOGRAPHER],
+        ]);
+        expect(result.invites.map((i) => i.extra_roles)).toEqual([
+          ['Photographer'],
+          ['Photographer'],
+        ]);
+      });
+    });
+
+    describe('at redeem', () => {
+      const liveInvite = (extraRoleIds: string[]): Invite =>
+        inviteRow({
+          id: 'inv-extra',
+          token: 'extra-token',
+          chapter_id: CHAPTER_ID,
+          role: 'Associate',
+          role_id: ROLE.pledge,
+          extra_role_ids: extraRoleIds,
+          expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+          created_by: USER.riskChair,
+        });
+
+      beforeEach(() => {
+        arrangeRedeem({
+          member: memberFixture({
+            id: 'member-joiner',
+            user_id: 'user-joiner',
+            chapter_id: CHAPTER_ID,
+          }),
+        });
+      });
+
+      it('grants the invite role, Everyone, and each other role', async () => {
+        mockInviteRepo.findByToken.mockResolvedValue(
+          liveInvite([PHOTOGRAPHER, HISTORIAN]),
+        );
+        asChair();
+        await service.redeem('extra-token', 'user-joiner');
+        expect(mockMemberRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            role_ids: [ROLE.pledge, EVERYONE, PHOTOGRAPHER, HISTORIAN],
+          }),
+        );
+      });
+
+      it('drops, without refusing the join, each one that no longer passes', async () => {
+        mockInviteRepo.findByToken.mockResolvedValue(
+          liveInvite([
+            'role-deleted',
+            ROLE.socialChair, // a peer of the sender's now
+            ROLE.president, // carries `*`
+            ROLE.pledge, // the invite role again
+            EVERYONE,
+            HISTORIAN,
+            HISTORIAN.toUpperCase(), // the same role, once
+          ]),
+        );
+        asChair();
+        await service.redeem('extra-token', 'user-joiner');
+        expect(mockMemberRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            role_ids: [ROLE.pledge, EVERYONE, HISTORIAN],
+          }),
+        );
+      });
+
+      it('drops one made a base role since', async () => {
+        mockInviteRepo.findByToken.mockResolvedValue(liveInvite([HISTORIAN]));
+        const context = chapterContext(USER.riskChair);
+        mockRbac.getRankContext.mockResolvedValue({
+          ...context,
+          roles: context.roles.map((role) =>
+            role.id === HISTORIAN ? { ...role, system_key: 'ALUMNI' } : role,
+          ),
+        });
+        await service.redeem('extra-token', 'user-joiner');
+        expect(mockMemberRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({ role_ids: [ROLE.pledge, EVERYONE] }),
+        );
+      });
+
+      it("drops one ranked up past the sender's reach since, by the sender's roles now", async () => {
+        mockInviteRepo.findByToken.mockResolvedValue(
+          liveInvite([PHOTOGRAPHER, HISTORIAN]),
+        );
+        // Photographer moved up to the chairs' tier: the chair's peer now.
+        asChair(TIER.chairs);
+        await service.redeem('extra-token', 'user-joiner');
+        expect(mockRbac.getRankContext).toHaveBeenCalledWith(
+          CHAPTER_ID,
+          USER.riskChair,
+        );
+        expect(mockMemberRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            role_ids: [ROLE.pledge, EVERYONE, HISTORIAN],
+          }),
+        );
+      });
+
+      it('names on the card only the ones the redeem would grant', async () => {
+        mockInviteRepo.findByToken.mockResolvedValue(
+          liveInvite([PHOTOGRAPHER, HISTORIAN, 'role-deleted']),
+        );
+        mockChapterRepo.findById.mockResolvedValue({
+          id: CHAPTER_ID,
+          name: 'Tau Nu',
+          university: 'State',
+          accent_color: null,
+          branding: {},
+        } as unknown as Chapter);
+        mockUserRepo.findById.mockResolvedValue(
+          userFixture({ id: USER.riskChair, display_name: 'Risk Chair' }),
+        );
+        asChair(TIER.chairs);
+        await expect(service.preview('extra-token')).resolves.toMatchObject({
+          role: 'Associate',
+          extra_roles: ['Historian'],
+        });
+      });
+    });
+
+    describe('in the lists', () => {
+      it("reads each one's current name and leaves out a deleted one", async () => {
+        mockInviteRepo.findByChapter.mockResolvedValue([
+          inviteRow({
+            id: 'inv-listed',
+            chapter_id: CHAPTER_ID,
+            role: 'Associate',
+            role_id: ROLE.pledge,
+            extra_role_ids: ['role-deleted', HISTORIAN],
+            created_by: USER.riskChair,
+          }),
+        ]);
+        const context = chapterContext(USER.riskChair);
+        mockRbac.getRankContext.mockResolvedValue({
+          ...context,
+          roles: context.roles.map((role) =>
+            role.id === HISTORIAN ? { ...role, name: 'Archivist' } : role,
+          ),
+        });
+        const [row] = await service.findByChapter(CHAPTER_ID, USER.riskChair);
+        expect(row.extra_roles).toEqual(['Archivist']);
+      });
+
+      it('hides from an officer an invite whose other role is above them', async () => {
+        mockInviteRepo.findByChapter.mockResolvedValue([
+          inviteRow({
+            id: 'inv-mine',
+            chapter_id: CHAPTER_ID,
+            role: 'Associate',
+            role_id: ROLE.pledge,
+            extra_role_ids: [HISTORIAN],
+          }),
+          inviteRow({
+            id: 'inv-higher',
+            chapter_id: CHAPTER_ID,
+            role: 'Associate',
+            role_id: ROLE.pledge,
+            extra_role_ids: [ROLE.socialChair],
+            created_by: USER.president,
+          }),
+          // A role the redeem drops whoever sent it hides nothing.
+          inviteRow({
+            id: 'inv-dropped',
+            chapter_id: CHAPTER_ID,
+            role: 'Associate',
+            role_id: ROLE.pledge,
+            extra_role_ids: [ROLE.president],
+            created_by: USER.president,
+          }),
+        ]);
+        asChair();
+        const rows = await service.findByChapter(CHAPTER_ID, USER.riskChair);
+        expect(rows.map((row) => row.id)).toEqual(['inv-mine', 'inv-dropped']);
+      });
     });
   });
 });

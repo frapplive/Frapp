@@ -85,7 +85,12 @@ export class InviteController {
     @CurrentUser('id') userId: string,
     @Body() dto: CreateInviteDto,
   ): Promise<InviteListItemDto> {
-    return this.inviteService.create(chapterId, userId, dto.role);
+    return this.inviteService.create(
+      chapterId,
+      userId,
+      dto.role,
+      dto.extra_roles,
+    );
   }
 
   @Get('chapter-link')
@@ -161,7 +166,12 @@ export class InviteController {
     @CurrentUser('id') userId: string,
     @Body() body: CreateChapterLinkDto = {},
   ): Promise<InviteListItemDto> {
-    return this.inviteService.createChapterLink(chapterId, userId, body?.role);
+    return this.inviteService.createChapterLink(
+      chapterId,
+      userId,
+      body?.role,
+      body?.extra_roles,
+    );
   }
 
   @Post('batch')
@@ -188,6 +198,7 @@ export class InviteController {
       userId,
       dto.role,
       dto.count,
+      dto.extra_roles,
     );
   }
 
@@ -220,6 +231,7 @@ export class InviteController {
       userId,
       dto.role,
       dto.emails,
+      dto.extra_roles,
     );
   }
 
