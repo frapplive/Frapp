@@ -29,6 +29,7 @@ import { INT4_MAX } from '#domain/constants/field-limits';
 import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { splitIdList } from './id-list-query';
+import { RequestPresignedUploadUrlDto } from './presigned-upload-url.dto';
 
 const SEMESTERS = ['Spring', 'Summer', 'Fall', 'Winter'] as const;
 const ASSIGNMENT_TYPES = [
@@ -45,27 +46,7 @@ const ASSIGNMENT_TYPES = [
 ] as const;
 const DOCUMENT_VARIANTS = ['Student Copy', 'Blank Copy', 'Answer Key'] as const;
 
-export class RequestBackworkUploadUrlDto {
-  @ApiProperty({ description: 'Original filename' })
-  @IsString()
-  @MaxLength(255)
-  filename: string;
-
-  @ApiProperty({ description: 'MIME content type (e.g. application/pdf)' })
-  @IsString()
-  content_type: string;
-
-  @ApiPropertyOptional({
-    description:
-      'File size in bytes, if known. Rejected server-side against the upload size ceiling when present.',
-  })
-  // Omitted is "size unknown"; `null` is not a size. `@IsOptional` would
-  // let it through to the ceiling check, which then called it too large (#2913).
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsInt()
-  @Min(0)
-  size_bytes?: number;
-}
+export class RequestBackworkUploadUrlDto extends RequestPresignedUploadUrlDto {}
 
 export class BackworkUploadUrlResponseDto {
   @ApiProperty({
