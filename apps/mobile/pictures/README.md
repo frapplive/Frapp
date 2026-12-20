@@ -15,7 +15,7 @@ It exists because tests written with the code can't see a phone screen
 | --- | --- |
 | `flow.yaml` | The walk (Maestro). One `takeScreenshot` per picture. |
 | `recordings.json` | The answers the walk is served: recorded from the real local stack with the demo chapter. |
-| `entry.js` | The app's entry for this check only: sets the app's clock to the recording's time. |
+| `entry.ts`, `picture-clock.ts` | The app's entry for this check only: sets the app's clock to the recording's time, then starts the app. |
 | `approved/` | The approved pictures, at half size (603 px wide). |
 
 The scripts are in `scripts/phone-pictures/`: `walk-on-mac.sh` is the check

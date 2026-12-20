@@ -1185,7 +1185,7 @@ jobs:
           echo "APP=$app" >> "$GITHUB_ENV"
           clock="$(node -e 'const r=require("./pictures/recordings.json");const t=Math.max(...r.exchanges.map(e=>Date.parse(e.at)));console.log(new Date(t+60000).toISOString())')"
           EXPO_PUBLIC_PICTURE_CLOCK="$clock" npx expo export:embed --platform ios --dev false --minify true \
-            --entry-file pictures/entry.js \
+            --entry-file pictures/entry.ts \
             --bundle-output "$app/main.jsbundle" --assets-dest "$app"
 
       - name: Install Maestro

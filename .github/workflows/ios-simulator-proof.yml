@@ -153,7 +153,7 @@ jobs:
           echo "picture clock: $clock"
           ls -l "$app/main.jsbundle"
           EXPO_PUBLIC_PICTURE_CLOCK="$clock" npx expo export:embed --platform ios --dev false --minify true \
-            --entry-file pictures/entry.js \
+            --entry-file pictures/entry.ts \
             --bundle-output "$app/main.jsbundle" --assets-dest "$app"
           ls -l "$app/main.jsbundle"
           echo "js_bundle_s=$(( $(date +%s) - started )) cache_hit=${{ steps.appcache.outputs.cache-hit || 'false' }}" | tee -a "$RESULTS/timings.txt"
