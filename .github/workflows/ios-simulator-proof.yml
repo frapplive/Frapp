@@ -12,6 +12,8 @@ on:
 
 permissions:
   contents: read
+  # To find and download an app an earlier run built from the same native inputs.
+  actions: read
 
 jobs:
   proof:
@@ -55,12 +57,48 @@ jobs:
       - name: Build shared packages
         uses: ./.github/actions/turbo-packages-build
 
-      - name: Restore the built app (native inputs unchanged)
-        id: appcache
-        uses: actions/cache@v6
+      # The built app is kept as an artifact named by Expo's fingerprint of the
+      # app's native inputs, not in the Actions cache, which evicted it within
+      # two hours (run 4). A JS-only change finds it and skips the 35-minute build.
+      - name: Fingerprint the app's native inputs
+        id: fp
+        working-directory: apps/mobile
+        run: |
+          set -euo pipefail
+          hash="$(npx fingerprint fingerprint:generate --platform ios | node -e 'console.log(JSON.parse(require("fs").readFileSync(0, "utf8")).hash)')"
+          echo "hash=$hash" | tee -a "$GITHUB_OUTPUT" "$RESULTS/timings.txt"
+
+      - name: Find an app already built from these inputs
+        id: built
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: phone-sim-app-${{ steps.fp.outputs.hash }}
+          REPO_ID: ${{ github.repository_id }}
+        run: |
+          set -euo pipefail
+          # Only an artifact this repository's own branches made: a fork's
+          # pull request can upload one under the same name.
+          run_id="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$NAME&per_page=20" \
+            --jq "[.artifacts[] | select(.expired == false and .workflow_run.head_repository_id == $REPO_ID)][0].workflow_run.id // empty")"
+          echo "run_id=$run_id" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Download that app
+        if: steps.built.outputs.run_id != ''
+        uses: actions/download-artifact@v8
         with:
-          path: ${{ runner.temp }}/app-cache
-          key: ios-sim-app-v1-${{ hashFiles('package-lock.json', 'apps/mobile/package.json', 'apps/mobile/app.config.js', 'apps/mobile/plugins/**') }}
+          name: phone-sim-app-${{ steps.fp.outputs.hash }}
+          path: ${{ runner.temp }}/app-download
+          run-id: ${{ steps.built.outputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Unpack that app
+        id: appcache
+        if: steps.built.outputs.run_id != ''
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/app-cache"
+          tar -xzf "$RUNNER_TEMP/app-download/app.tgz" -C "$RUNNER_TEMP/app-cache"
+          echo "cache-hit=true" >> "$GITHUB_OUTPUT"
 
       - name: Generate the iOS project (expo prebuild, pods)
         if: steps.appcache.outputs.cache-hit != 'true'
@@ -85,8 +123,19 @@ jobs:
             -quiet build
           echo "build_s=$(( $(date +%s) - started ))" | tee -a "$RESULTS/timings.txt"
           app="$(ls -d "$PWD"/build/Build/Products/Release-iphonesimulator/*.app | head -n 1)"
-          mkdir -p "$RUNNER_TEMP/app-cache"
+          mkdir -p "$RUNNER_TEMP/app-cache" "$RUNNER_TEMP/app-upload"
           cp -R "$app" "$RUNNER_TEMP/app-cache/"
+          # An artifact keeps no file modes, and the app's binary must stay executable.
+          tar -czf "$RUNNER_TEMP/app-upload/app.tgz" -C "$RUNNER_TEMP/app-cache" "$(basename "$app")"
+
+      - name: Keep the built app for the next run with these native inputs
+        if: steps.appcache.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: phone-sim-app-${{ steps.fp.outputs.hash }}
+          path: ${{ runner.temp }}/app-upload/app.tgz
+          retention-days: 30
+          if-no-files-found: error
 
       # The fast path a JS-only change would take: keep the cached native app,
       # bundle this tree's JavaScript and drop it into the app. A visible word
