@@ -1,0 +1,48 @@
+# The phone picture check's walk (#8381). Every step here must also be in
+# scripts/phone-pictures/record-walk.mjs, which records the answers this walk
+# is served: a step only here asks for something nobody recorded.
+appId: live.frapp.mobile
+---
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: deny
+- extendedWaitUntil:
+    visible: "Have a password\\?"
+    timeout: 60000
+- tapOn: "Have a password\\?"
+- inputText: "marcus.ellison@example.com"
+- pressKey: Enter
+- inputText: "DemoShowcase!2026"
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Welcome back.*|Message.*"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "Welcome back.*"
+    commands:
+      - takeScreenshot: welcome-back
+      - tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Not now|Dismiss|Message.*"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Not now"
+    commands:
+      - tapOn: "Not now"
+- extendedWaitUntil:
+    visible:
+      id: "composer-field"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: channel
+- takeScreenshot: channel-again
+- tapOn:
+    id: "composer-field"
+- inputText: "Picking up the keys at 6"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: composer-keyboard-up

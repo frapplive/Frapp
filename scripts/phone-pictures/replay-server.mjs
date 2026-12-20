@@ -1,0 +1,130 @@
+#!/usr/bin/env node
+/**
+ * Answers the phone app from recorded answers, for the phone picture check
+ * (#8381): the iPhone simulator on a GitHub Mac runner has no Docker, so no
+ * local stack, and recorded answers make every run's pictures the same.
+ *
+ *   API       :REPLAY_API_PORT (3001)
+ *   Supabase  :REPLAY_SUPABASE_PORT (54321), Realtime included
+ *
+ * The recordings come from record-proxy.mjs walking the real local stack.
+ * A request is matched by backend, method, path, query and whether it
+ * carries a signed-in user's token; a key recorded more than once answers
+ * with its last recording. Supabase Realtime is answered by its protocol:
+ * every join succeeds and nothing is ever pushed, as on a quiet chapter.
+ *
+ * A request with no recording gets a 404 and is written to REPLAY_MISSES
+ * (default /tmp/phone-pictures-misses.txt), which the check reads: a screen
+ * drawn from a 404 would be a picture of an error, so a miss fails the run
+ * and names what to record.
+ *
+ *   node scripts/phone-pictures/replay-server.mjs apps/mobile/pictures/recordings.json
+ */
+import http from "node:http";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { WebSocketServer } from "ws";
+
+const file = process.argv[2] ?? "apps/mobile/pictures/recordings.json";
+const MISSES = process.env.REPLAY_MISSES ?? "/tmp/phone-pictures-misses.txt";
+const { exchanges } = JSON.parse(readFileSync(file, "utf8"));
+writeFileSync(MISSES, "");
+
+/** Query keys in a fixed order, so `?a=1&b=2` and `?b=2&a=1` match. */
+function keyOf(backend, method, url, signedIn) {
+  const u = new URL(url, "http://replay");
+  const params = [...u.searchParams.entries()]
+    // The anon key rides in the query on some Supabase calls; it differs per stack.
+    .filter(([k]) => k !== "apikey")
+    .sort(([a], [b]) => a.localeCompare(b));
+  const query = new URLSearchParams(params).toString();
+  return `${backend} ${method} ${u.pathname}${query ? `?${query}` : ""} ${signedIn ? "user" : "anon"}`;
+}
+
+function isUserToken(authorization) {
+  const token = authorization?.replace(/^Bearer /, "");
+  if (!token) return false;
+  try {
+    const claims = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
+    return Boolean(claims.sub);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A sign-in token with the recorded claims. Nothing checks its signature:
+ * every answer is recorded, and the app only reads the claims.
+ */
+function tokenFor(claims) {
+  const part = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  return `${part({ alg: "ES256", typ: "JWT" })}.${part(claims)}.picture-check`;
+}
+
+const answers = new Map();
+for (const e of exchanges) answers.set(keyOf(e.backend, e.method, e.url, e.signedIn), e);
+
+const CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-headers": "*",
+  "access-control-allow-methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+};
+
+function serve(backend, port) {
+  const server = http.createServer((req, res) => {
+    req.resume();
+    req.on("end", () => {
+      if (req.method === "OPTIONS") return res.writeHead(204, CORS).end();
+      const key = keyOf(backend, req.method, req.url, isUserToken(req.headers.authorization));
+      const e = answers.get(key);
+      if (!e) {
+        appendFileSync(MISSES, `${key}\n`);
+        console.log(`[replay] MISS ${key}`);
+        return res.writeHead(404, { ...CORS, "content-type": "application/json" }).end(
+          JSON.stringify({ message: "not in the phone picture recordings", key }),
+        );
+      }
+      const json = e.accessTokenClaims ? { ...e.json, access_token: tokenFor(e.accessTokenClaims) } : e.json;
+      const body = json !== undefined ? Buffer.from(JSON.stringify(json)) : Buffer.from(e.base64 ?? "", "base64");
+      res.writeHead(e.status, { ...CORS, ...(e.contentType ? { "content-type": e.contentType } : {}) });
+      res.end(body);
+    });
+  });
+
+  if (backend === "supabase") {
+    const wss = new WebSocketServer({ server, path: "/realtime/v1/websocket" });
+    wss.on("connection", (ws) => {
+      let id = 1000;
+      ws.on("message", (data) => {
+        let msg;
+        try {
+          msg = JSON.parse(data.toString());
+        } catch {
+          return;
+        }
+        // realtime-js 2.x speaks Phoenix's array form: [join_ref, ref, topic, event, payload].
+        const [joinRef, ref, topic, event, payload] = msg;
+        const send = (frame) => ws.send(JSON.stringify(frame));
+        if (event === "phx_join") {
+          const changes = (payload?.config?.postgres_changes ?? []).map((c) => ({ id: ++id, ...c }));
+          send([joinRef, ref, topic, "phx_reply", { status: "ok", response: { postgres_changes: changes } }]);
+          if (payload?.config?.presence?.enabled) send([joinRef, null, topic, "presence_state", {}]);
+          if (changes.length) {
+            send([joinRef, null, topic, "system", {
+              message: "Subscribed to PostgreSQL",
+              status: "ok",
+              extension: "postgres_changes",
+              channel: topic.replace(/^realtime:/, ""),
+            }]);
+          }
+          return;
+        }
+        if (ref != null) send([joinRef, ref, topic, "phx_reply", { status: "ok", response: {} }]);
+      });
+    });
+  }
+
+  server.listen(port, "127.0.0.1", () => console.log(`[replay] ${backend} on :${port}`));
+}
+
+serve("api", Number(process.env.REPLAY_API_PORT ?? 3001));
+serve("supabase", Number(process.env.REPLAY_SUPABASE_PORT ?? 54321));

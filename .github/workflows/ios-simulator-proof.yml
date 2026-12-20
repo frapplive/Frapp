@@ -99,9 +99,12 @@ jobs:
           app="$(ls -d "$RUNNER_TEMP"/app-cache/*.app | head -n 1)"
           echo "APP=$app" >> "$GITHUB_ENV"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist" | tee "$RESULTS/bundle-id.txt"
-          grep -rl --include='*.js' --include='*.ts' --include='*.mjs' --include='*.cjs' "Have a password?" ../../packages/hooks | grep -v node_modules | xargs sed -i '' 's/Have a password?/Have a password? Proof two/'
+          # The app's clock starts a minute after the last recorded answer.
+          clock="$(node -e 'const r=require("./pictures/recordings.json");const t=Math.max(...r.exchanges.map(e=>Date.parse(e.at)));console.log(new Date(t+60000).toISOString())')"
+          echo "picture clock: $clock"
           ls -l "$app/main.jsbundle"
-          npx expo export:embed --platform ios --dev false --minify true \
+          EXPO_PUBLIC_PICTURE_CLOCK="$clock" npx expo export:embed --platform ios --dev false --minify true \
+            --entry-file pictures/entry.js \
             --bundle-output "$app/main.jsbundle" --assets-dest "$app"
           ls -l "$app/main.jsbundle"
           echo "js_bundle_s=$(( $(date +%s) - started )) cache_hit=${{ steps.appcache.outputs.cache-hit || 'false' }}" | tee -a "$RESULTS/timings.txt"
@@ -118,6 +121,7 @@ jobs:
           echo "UDID=$udid" >> "$GITHUB_ENV"
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
+          xcrun simctl spawn "$udid" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true || true
           xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
           # Use the on-screen keyboard, as a phone does, not a hardware one.
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false || true
@@ -136,43 +140,24 @@ jobs:
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
 
-      - name: Walk the first screen with the keyboard up
+      - name: Start the replay server
+        run: |
+          nohup node scripts/phone-pictures/replay-server.mjs apps/mobile/pictures/recordings.json > "$RESULTS/replay.log" 2>&1 &
+          for _ in $(seq 1 20); do nc -z 127.0.0.1 3001 && nc -z 127.0.0.1 54321 && break; sleep 0.5; done
+          cat "$RESULTS/replay.log"
+
+      - name: Walk the screens and take pictures
         run: |
           set -euo pipefail
           started=$(date +%s)
           appid="$(cat "$RESULTS/bundle-id.txt")"
-          cat > "$RUNNER_TEMP/flow.yaml" <<'EOF'
-          appId: APP_ID
-          ---
-          - launchApp:
-              clearState: true
-              permissions:
-                notifications: deny
-          - extendedWaitUntil:
-              visible:
-                text: ".*Have a password.*|Continue with email|Chat|Sign in|Welcome"
-              timeout: 60000
-          - assertVisible: ".*Have a password. Proof.*"
-          - takeScreenshot: 01-first-screen
-          - stopApp
-          - launchApp
-          - extendedWaitUntil:
-              visible: ".*Have a password. Proof.*"
-              timeout: 60000
-          - takeScreenshot: 01b-first-screen-again
-          - tapOn: ".*Have a password. Proof.*"
-          - inputText: "proof@example.com"
-          - takeScreenshot: 02-keyboard-up
-          - hideKeyboard
-          - takeScreenshot: 03-keyboard-down
-          EOF
-          sed -i '' "s/APP_ID/${appid}/" "$RUNNER_TEMP/flow.yaml"
-          cat "$RUNNER_TEMP/flow.yaml"
+          sed "s/^appId: .*/appId: ${appid}/" apps/mobile/pictures/flow.yaml > "$RUNNER_TEMP/flow.yaml"
           mkdir -p "$RESULTS/shots"
           maestro --device "$UDID" test "$RUNNER_TEMP/flow.yaml" --test-output-dir "$RESULTS/shots" --debug-output "$RESULTS/maestro" || echo "maestro_exit=$?" | tee -a "$RESULTS/timings.txt"
-          xcrun simctl io "$UDID" screenshot "$RESULTS/shots/04-simctl.png" || true
+          xcrun simctl io "$UDID" screenshot "$RESULTS/shots/zz-simctl.png" || true
           echo "walk_s=$(( $(date +%s) - started ))" | tee -a "$RESULTS/timings.txt"
           echo "total_s=$(( $(date +%s) - JOB_START ))" | tee -a "$RESULTS/timings.txt"
+          echo "misses:"; sort /tmp/phone-pictures-misses.txt | uniq -c || true
           cat "$RESULTS/timings.txt" >> "$GITHUB_STEP_SUMMARY"
 
       # Artifacts can't be read from the session that asked for this proof,
@@ -182,8 +167,8 @@ jobs:
         run: |
           set -uo pipefail
           find "$RESULTS" -name '*.png' | sort
-          a="$(find "$RESULTS" -name '01-first-screen.png' | head -n 1)"
-          b="$(find "$RESULTS" -name '01b-first-screen-again.png' | head -n 1)"
+          a="$(find "$RESULTS" -name 'channel.png' | head -n 1)"
+          b="$(find "$RESULTS" -name 'channel-again.png' | head -n 1)"
           if [ -n "$a" ] && [ -n "$b" ]; then
             shasum "$a" "$b"
             if command -v magick >/dev/null; then echo "differing_pixels=$(magick compare -metric AE "$a" "$b" null: 2>&1)"; fi
