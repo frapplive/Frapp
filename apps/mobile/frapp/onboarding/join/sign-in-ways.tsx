@@ -396,6 +396,7 @@ function EmailWays({
     <View style={styles.form}>
       <Field label={JOIN_WORDS.emailLabel} error={withPassword ? null : error}>
         <TextField
+          testID="sign-in-email"
           value={email}
           autoFocus
           autoCapitalize="none"
@@ -419,6 +420,7 @@ function EmailWays({
         <Field label={SIGN_IN_WORDS.passwordLabel} error={error}>
           <TextField
             ref={passwordField}
+            testID="sign-in-password"
             value={secret}
             autoCapitalize="none"
             autoComplete="current-password"

@@ -216,6 +216,7 @@ Why neither review setting is enabled: [`CONTRIBUTING.md` § PR review requireme
 | `chapter-directory-seed` | Required (path-gated) |
 | `mobile-validate` | Required (path-gated) |
 | `mobile-tests-tokyo` | Required (path-gated) |
+| `phone-pictures` | Required (path-gated on `changes.phone_pictures`; macOS, iPhone simulator, #8381) |
 | `ci-scripts-tests` | Required (includes PR/queue `parked` hold guard) |
 | `dependency-audit` | Required (path-gated on `changes.deps`, #6571) |
 | `secret-scan` | Required |
@@ -345,7 +346,7 @@ Paul chose the merge queue on 2026-11-14 ([#4795](https://github.com/pdcarlson/F
 | --- | --- | --- |
 | Merge method | Squash | Matches how PRs merge today; linear history forbids merge commits |
 | Only merge non-failing pull requests | On (`ALLGREEN`) | A red entry never merges on a later entry's green |
-| Status check timeout | 60 minutes | Outlasts `migration-replay`, the slowest required job (50-minute timeout). It does not cover a runner backlog: on a day when jobs wait an hour for a runner, entries time out and drop, and need re-queueing |
+| Status check timeout | 100 minutes | Outlasts `phone-pictures`, the slowest required job (90-minute timeout: a cold build of the phone app and its walk). It does not cover a runner backlog: on a day when jobs wait an hour for a runner, entries time out and drop, and need re-queueing |
 | Build concurrency, group sizes, wait time | GitHub's defaults | Tuning, not correctness; not checked by `--verify` |
 
 Then run `npm run configure:branch-protection:verify` and confirm the merge queue line reads `Live merge queue matches the roster.`
