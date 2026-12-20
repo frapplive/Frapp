@@ -14044,6 +14044,18 @@
         "operationId": "TaskController_list_v1",
         "parameters": [
           {
+            "name": "scope",
+            "required": false,
+            "in": "query",
+            "description": "Narrow the list to the caller's own open bare task rows (not `COMPLETED`), regardless of permissions.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mine_open"
+              ]
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",

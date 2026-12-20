@@ -58,6 +58,16 @@ export function useNow(): number {
 }
 
 /**
+ * Read a value derived from the 30s clock. React compares the returned
+ * snapshot with `Object.is` on every tick and re-renders the caller only when
+ * the selected value changes, sharing the same single interval as {@link useNow}.
+ */
+export function useNowSelect<T>(select: (nowMs: number) => T): T {
+  const getSnapshot = () => select(getNow());
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
+/**
  * The same clock as a `Date`, for callers whose selectors take one. The
  * instance changes only on a tick, so it is safe as a memo dependency.
  *

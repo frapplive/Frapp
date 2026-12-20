@@ -184,6 +184,7 @@ export class SupabaseTaskRepository implements ITaskRepository {
     }
     if (query.createdBy) q = q.eq('created_by', query.createdBy);
     if (query.status) q = q.eq('status', query.status);
+    if (query.open) q = q.neq('status', TaskStatus.COMPLETED);
     if (query.confirmed === true) q = q.not('confirmed_at', 'is', null);
     if (query.confirmed === false) q = q.is('confirmed_at', null);
     if (query.completedSince) q = q.gte('completed_at', query.completedSince);

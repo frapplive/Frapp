@@ -29632,6 +29632,8 @@ export interface operations {
     TaskController_list_v1: {
         parameters: {
             query?: {
+                /** @description Narrow the list to the caller's own open bare task rows (not `COMPLETED`), regardless of permissions. */
+                scope?: "mine_open";
                 /** @description Page size. Integers outside 1–200 are rejected. Sending `limit` or `before` pages the list (default 50); sending neither returns every task. */
                 limit?: number;
                 /** @description Cursor: the `created_at` of the last task of the previous page, fed back exactly as received. Tasks come newest first, by `created_at` then `id`. Requires `before_id`. */

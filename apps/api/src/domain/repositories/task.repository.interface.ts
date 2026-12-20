@@ -44,6 +44,8 @@ export interface TaskListFilter {
   createdBy?: string;
   /** Only tasks in this stored status. */
   status?: TaskStatus;
+  /** Only tasks whose stored status is not `COMPLETED`. */
+  open?: boolean;
   /** `true`: only confirmed tasks; `false`: only unconfirmed ones. */
   confirmed?: boolean;
   /** Only tasks marked done at or after this instant (`completed_at`). */

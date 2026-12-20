@@ -1527,6 +1527,26 @@ export class TaskService {
     return toDisplayStatusList(tasks);
   }
 
+  /**
+   * The caller's own open tasks as bare rows (`GET /v1/tasks?scope=mine_open`,
+   * #8448): every task assigned to `userId` whose stored status is not
+   * `COMPLETED`, for every caller whatever their permissions.
+   */
+  async listOwnOpen(
+    chapterId: string,
+    userId: string,
+    options: TaskListOptions = {},
+  ): Promise<TaskView[]> {
+    instantOrThrow('before', options.after?.created_at);
+    const tasks = await this.taskRepo.findByChapter(chapterId, {
+      ...options,
+      // Last, so no option can widen the read past the caller's own open rows.
+      assigneeId: userId,
+      open: true,
+    });
+    return toDisplayStatusList(tasks);
+  }
+
   /** How many tasks {@link list} would return with no `limit`, counted in SQL. */
   async count(
     chapterId: string,

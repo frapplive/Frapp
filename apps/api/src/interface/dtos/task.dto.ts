@@ -89,11 +89,23 @@ const TASK_FOLLOWED_BY_MESSAGE =
 
 const TASK_FOLLOWER_PATTERN_SOURCE = CHANNEL_ACCESS_ENTRY_PATTERN.source;
 
+const TASK_LIST_SCOPES = ['mine_open'] as const;
+export type TaskListScope = (typeof TASK_LIST_SCOPES)[number];
+
 /**
  * `GET /v1/tasks` (#4037). Every parameter is optional, and a request with
  * none still gets the whole list, which is what shipped mobile builds send.
  */
 export class ListTasksQueryDto {
+  @ApiPropertyOptional({
+    enum: TASK_LIST_SCOPES,
+    description:
+      "Narrow the list to the caller's own open bare task rows (not `COMPLETED`), regardless of permissions.",
+  })
+  @IsOptional()
+  @IsIn(TASK_LIST_SCOPES)
+  scope?: TaskListScope;
+
   @ApiPropertyOptional({
     description:
       'Page size. Integers outside 1–200 are rejected. Sending `limit` or `before` pages the list (default 50); sending neither returns every task.',

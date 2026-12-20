@@ -42,6 +42,13 @@ export const taskKeys = {
   /** Prefix for every task-scoped entry, across chapters. */
   all: ["tasks"] as const,
   lists: (chapterId: string | null) => ["tasks", chapterId, "list"] as const,
+  /**
+   * The caller's own open tasks (`GET /v1/tasks?scope=mine_open`, #8448).
+   * Sits under `lists(chapterId)` on purpose so every existing list
+   * invalidation and cancellation covers it with no new call site.
+   */
+  ownOpen: (chapterId: string | null) =>
+    ["tasks", chapterId, "list", "own-open"] as const,
   detail: (chapterId: string | null, id: string) =>
     ["tasks", chapterId, "detail", id] as const,
   /** A chat chip's read of a mentioned task (#6485, `useTaskMention`). */
@@ -160,7 +167,11 @@ function asCachedTask(value: unknown): CachedTask | null {
   return typeof row.id === "string" ? row : null;
 }
 
-/** The cached task with this id, from the detail entry or the list, if either holds it. */
+function taskListKeys(chapterId: string | null) {
+  return [taskKeys.lists(chapterId), taskKeys.ownOpen(chapterId)] as const;
+}
+
+/** The cached task with this id, from the detail entry or either list, if any holds it. */
 function readCachedTask(
   queryClient: QueryClient,
   chapterId: string | null,
@@ -170,11 +181,13 @@ function readCachedTask(
     queryClient.getQueryData(taskKeys.detail(chapterId, id)),
   );
   if (fromDetail) return fromDetail;
-  const list = queryClient.getQueryData(taskKeys.lists(chapterId));
-  if (!Array.isArray(list)) return null;
-  for (const row of list) {
-    const task = asCachedTask(row);
-    if (task?.id === id) return task;
+  for (const key of taskListKeys(chapterId)) {
+    const list = queryClient.getQueryData(key);
+    if (!Array.isArray(list)) continue;
+    for (const row of list) {
+      const task = asCachedTask(row);
+      if (task?.id === id) return task;
+    }
   }
   return null;
 }
@@ -188,14 +201,17 @@ interface TaskWriteContext {
    * What each entry held beforehand, captured **per entry**. A key absent from
    * one of these was absent on that row.
    *
-   * Per entry rather than once, because the detail and the list can legitimately
+   * Per entry rather than once, because the detail and the lists can legitimately
    * disagree: `invalidateQueries` defaults to `refetchType: "active"`, so an
    * unmounted board's list entry goes stale while a mounted chat card refetches
    * the detail. Replaying one entry's history into the other on rollback would
    * write a row neither the server nor that entry ever held.
    */
   detailRestore: TaskPatch | null;
-  listRestore: TaskPatch | null;
+  listRestores: readonly {
+    key: readonly unknown[];
+    restore: TaskPatch;
+  }[];
   /** False when nothing was written, so `onError` must not touch the cache. */
   wrote: boolean;
 }
@@ -235,7 +251,7 @@ function applyTaskPatch(
   patch: TaskPatch,
 ): TaskWriteContext {
   let detailRestore: TaskPatch | null = null;
-  let listRestore: TaskPatch | null = null;
+  const listRestores: { key: readonly unknown[]; restore: TaskPatch }[] = [];
 
   // `asCachedTask` is what enforces the never-resolved rule for this entry: it
   // returns null for `undefined`, so an unfetched detail is skipped here rather
@@ -247,20 +263,19 @@ function applyTaskPatch(
     queryClient.setQueryData(detailKey, mergePatch(detailRow, patch));
   }
 
-  const listKey = taskKeys.lists(chapterId);
-  const list = queryClient.getQueryData(listKey);
-  if (Array.isArray(list)) {
+  for (const listKey of taskListKeys(chapterId)) {
+    const list = queryClient.getQueryData(listKey);
+    if (!Array.isArray(list)) continue;
     const target = list.map(asCachedTask).find((row) => row?.id === id);
-    if (target) {
-      listRestore = captureRestore(target, patch);
-      queryClient.setQueryData(
-        listKey,
-        list.map((row) => {
-          const task = asCachedTask(row);
-          return task?.id === id ? mergePatch(task, patch) : row;
-        }),
-      );
-    }
+    if (!target) continue;
+    listRestores.push({ key: listKey, restore: captureRestore(target, patch) });
+    queryClient.setQueryData(
+      listKey,
+      list.map((row) => {
+        const task = asCachedTask(row);
+        return task?.id === id ? mergePatch(task, patch) : row;
+      }),
+    );
   }
 
   return {
@@ -268,8 +283,8 @@ function applyTaskPatch(
     id,
     patch,
     detailRestore,
-    listRestore,
-    wrote: detailRestore !== null || listRestore !== null,
+    listRestores,
+    wrote: detailRestore !== null || listRestores.length > 0,
   };
 }
 
@@ -288,7 +303,7 @@ function revertTaskPatch(
   queryClient: QueryClient,
   context: TaskWriteContext,
 ): void {
-  const { chapterId, id, patch, detailRestore, listRestore } = context;
+  const { chapterId, id, patch, detailRestore, listRestores } = context;
 
   const undo = (row: CachedTask, restore: TaskPatch): CachedTask => {
     const next: CachedTask = { ...row };
@@ -311,13 +326,12 @@ function revertTaskPatch(
     });
   }
 
-  if (listRestore) {
-    const listKey = taskKeys.lists(chapterId);
+  for (const { key: listKey, restore } of listRestores) {
     queryClient.setQueryData(listKey, (current: unknown) => {
       if (!Array.isArray(current)) return current;
       return current.map((row) => {
         const task = asCachedTask(row);
-        return task?.id === id ? undo(task, listRestore) : row;
+        return task?.id === id ? undo(task, restore) : row;
       });
     });
   }
@@ -368,18 +382,19 @@ export function invalidateTask(
 /**
  * The chapter's tasks, as the server scopes them.
  *
- * There is deliberately **no assignee argument**. An earlier signature took one,
- * put it in the cache key, and never sent it — `GET /v1/tasks` accepts no query
- * parameters — so it was a parameter that changed the cache key and nothing
- * else, which is strictly worse than no parameter: two callers asking for
- * different assignees got two entries holding identical data.
+ * There is deliberately **no assignee argument**. `GET /v1/tasks` accepts
+ * paging parameters (`limit`, `before`, `before_id`) and `scope`, and
+ * `useTasks` sends no `scope`: an earlier signature took an assignee argument,
+ * put it in the cache key, and never sent it, which gave two callers asking for
+ * different assignees two entries holding identical data.
  *
  * The list is read in pages ({@link readAllTaskPages}) but cached whole.
  *
  * Assignee scoping is the server's, and no client argument can reproduce or
  * override it: `TaskService.list` returns the chapter's whole task set to a
  * `tasks:manage` holder and only the caller's own rows to everyone else. A
- * surface drawn as a personal board therefore has to filter by assignee itself.
+ * surface drawn as a personal board therefore has to filter by assignee itself,
+ * or read {@link useOwnOpenTasks} when it only needs the caller's own open rows.
  */
 export function useTasks(options: { enabled?: boolean } = {}) {
   const client = useFrappClient();
@@ -389,6 +404,27 @@ export function useTasks(options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: taskKeys.lists(chapterId),
     queryFn: ({ signal }) => readAllTaskPages(client, signal),
+    staleTime: 30_000,
+    enabled: scope === "chapter" && (options.enabled ?? true),
+  });
+}
+
+/**
+ * The caller's own open tasks (`GET /v1/tasks?scope=mine_open`, #8448): bare
+ * rows whose stored status is not `COMPLETED`, for every caller whatever their
+ * permissions. Cached under {@link taskKeys.ownOpen} (a child of
+ * {@link taskKeys.lists}), so every existing task list invalidation and
+ * cancellation refreshes it too.
+ */
+export function useOwnOpenTasks(options: { enabled?: boolean } = {}) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  // No chapter-scoped read without a chapter to scope it to (#4094).
+  const scope = useChapterScope();
+  return useQuery({
+    queryKey: taskKeys.ownOpen(chapterId),
+    queryFn: ({ signal }) =>
+      readAllTaskPages(client, signal, { scope: "mine_open" }),
     staleTime: 30_000,
     enabled: scope === "chapter" && (options.enabled ?? true),
   });
@@ -423,6 +459,7 @@ const TASK_PAGE_CEILING = 500;
 export async function readAllTaskPages(
   client: ReturnType<typeof useFrappClient>,
   signal?: AbortSignal,
+  extraQuery?: { scope?: "mine_open" },
 ): Promise<unknown[]> {
   const rows: unknown[] = [];
   let cursor: { before: string; before_id: string } | undefined;
@@ -431,7 +468,7 @@ export async function readAllTaskPages(
       throw new Error("The task list did not end; stopped paging.");
     }
     const { data, error } = await client.GET("/v1/tasks", {
-      params: { query: { limit: TASK_PAGE_SIZE, ...cursor } },
+      params: { query: { ...extraQuery, limit: TASK_PAGE_SIZE, ...cursor } },
       signal,
     });
     if (error) throw error;
