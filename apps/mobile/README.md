@@ -11,7 +11,8 @@ npm run start -w apps/mobile
 ```
 
 Then scan the QR code in Expo Go (same local network).
-This app cannot be tested in a headless cloud VM — it requires Expo Go on a physical device or a local emulator.
+Running the app needs Expo Go or an installed build on a phone or emulator, which a headless cloud VM cannot host.
+The Vitest unit tests run headless (including in CI); see [`docs/mobile/testing.md` § Unit tests](../../docs/mobile/testing.md#unit-tests).
 
 ## Environment
 
@@ -33,13 +34,16 @@ npm run lint -w apps/mobile
 
 # Type check
 npm run check-types -w apps/mobile
+
+# Unit tests
+npm run test -w apps/mobile
+npm run test:cov -w apps/mobile
 ```
 
 ## Build/submit configuration
 
 - EAS profiles: `apps/mobile/eas.json`
 - Expo app metadata: `apps/mobile/app.json` (static), extended by `apps/mobile/app.config.js` for
-  fields that cannot be static — Firebase's `android.googleServicesFile` (set only when the file
-  exists; an EAS production Android build fails during config evaluation when it is absent) and
-  the EAS production public-env fences. See
+  the Google services path, the fences on public values, and the staging variant (each explained in
+  its opening comment). See
   [`ENV_REFERENCE.md`](../../docs/internal/environment/ENV_REFERENCE.md) § apps/mobile.
