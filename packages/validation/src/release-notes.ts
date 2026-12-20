@@ -136,6 +136,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "On the phone, a mention you pick shows in your message box in its colour, and the @ list no longer pushes the box under the keyboard.",
       "Timed out in chat? Your message box now shows how much time is left, and timeouts no longer carry a reason.",
       "Notifications for events, tasks and messages now open the item itself instead of the whole tab.",
+      "In chat on the web, a mention you pick shows in your message box in its colour, and editing a message keeps its mentions.",
     ],
     web: [
       "Chat videos play again: press one to open it full screen, where it plays with its controls.",
