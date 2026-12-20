@@ -87,6 +87,10 @@ const report = [
 writeFileSync(path.join(outDir, "report.md"), `${report}\n`);
 console.log(report);
 
+if (!fresh.length) {
+  console.log("\nThe walk took no pictures: nothing was checked.");
+  process.exit(1);
+}
 const off = rows.filter((r) => r.verdict !== "same");
 if (off.length) {
   console.log(`\n${off.length} of ${rows.length} pictures differ from the approved ones.`);

@@ -69,7 +69,7 @@ note "walk_s=$(( $(date +%s) - started ))"
 if [ "$failed" = 1 ]; then
   echo "::error::The walk failed. What the iPhone showed when it stopped:"
   maestro --device "$udid" hierarchy --compact 2>/dev/null \
-    | grep -oE '"(text|accessibilityText|resource-id)":"[^"]{1,80}"' | sort -u | head -n 80 || true
+    | grep -oE '"(text|accessibilityText|title|resource-id)" *: *"[^"]{1,80}"' | sort -u | head -n 80 || true
   xcrun simctl io "$udid" screenshot "$results/shots/zz-when-it-stopped.png" || true
 fi
 
@@ -81,8 +81,8 @@ fi
 
 # Half size (603 px wide): plenty to see a layout by, and a fifth of the
 # bytes in the repository's history.
-for f in "$results"/shots/*.png; do
-  [ -e "$f" ] || continue
+# Maestro writes them into a folder named by the time it started.
+find "$results/shots" -name '*.png' | while read -r f; do
   case "$(basename "$f")" in zz-*) continue ;; esac
   sips --resampleWidth 603 "$f" --out "$results/half/$(basename "$f")" >/dev/null
 done

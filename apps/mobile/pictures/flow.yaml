@@ -87,7 +87,10 @@ appId: live.frapp.mobile
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: composer-plus-menu
-- tapOn: "Close"
+# The menu's backdrop covers the screen and hides from accessibility while
+# the menu is open, so it is tapped by place.
+- tapOn:
+    point: "50%,30%"
 - waitForAnimationToEnd:
     timeout: 3000
 # The Chat tab under the channel, with the tab bar and its counts (12-19:

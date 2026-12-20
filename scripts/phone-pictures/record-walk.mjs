@@ -35,6 +35,10 @@ const page = await browser.newPage({
   viewport: { width: 402, height: 874 },
   isMobile: true,
   hasTouch: true,
+  // The sign-in is recorded as the iPhone's own: the app names the device a
+  // member signed in on ("Signed in on this iPhone").
+  userAgent:
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
 });
 const step = (what) => console.log(`[walk] ${what}`);
 
