@@ -2,65 +2,121 @@ import { describe, expect, it, vi } from "vitest";
 import { MAX_VIEWER_BYTES, readPdfBase64 } from "./read-file";
 
 describe("reading a PDF for the viewer (#7300)", () => {
-  const read = (size = 1024) => ({
-    readAsStringAsync: vi.fn(async () => "JVBERi0="),
-    deleteAsync: vi.fn(async () => undefined),
-    // The legacy module's union of file info, narrowed to what is read.
-    getInfoAsync: vi.fn(async () => ({ exists: true, size }) as never),
+  const makeFile = (size = 1024, exists = true) => ({
+    exists,
+    size,
+    base64: vi.fn(async () => "JVBERi0="),
+    delete: vi.fn(),
   });
 
   it("downloads it into the cache, reads it as base64 and drops the copy", async () => {
-    const fs = read();
+    const cached = makeFile();
+    const open = vi.fn(() => cached);
     const download = vi.fn(async () => ({
       uri: "file:///cache/documents-view/doc-1/file.pdf",
       headers: {},
     }));
     await expect(
-      readPdfBase64({ key: "doc-1", url: "https://signed" }, fs, download),
+      readPdfBase64({ key: "doc-1", url: "https://signed" }, open, download),
     ).resolves.toBe("JVBERi0=");
     expect(download).toHaveBeenCalledWith(
       { key: "doc-1", url: "https://signed", name: "file.pdf" },
       "documents-view",
     );
-    expect(fs.readAsStringAsync).toHaveBeenCalledWith(
+    expect(open).toHaveBeenCalledWith(
       "file:///cache/documents-view/doc-1/file.pdf",
-      { encoding: "base64" },
     );
-    expect(fs.deleteAsync).toHaveBeenCalledWith(
-      "file:///cache/documents-view/doc-1/file.pdf",
-      { idempotent: true },
-    );
+    expect(cached.base64).toHaveBeenCalledTimes(1);
+    expect(cached.delete).toHaveBeenCalledTimes(1);
   });
 
-  it("is null when the download fails (an expired link) or the read does", async () => {
-    const fs = read();
+  it("is null when the download fails (an expired link) and opens nothing", async () => {
+    const open = vi.fn(() => makeFile());
     await expect(
-      readPdfBase64({ key: "doc-1", url: "https://old" }, fs, vi.fn(async () => null)),
+      readPdfBase64(
+        { key: "doc-1", url: "https://old" },
+        open,
+        vi.fn(async () => null),
+      ),
     ).resolves.toBeNull();
-    expect(fs.readAsStringAsync).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+  });
 
-    const broken = read();
-    broken.readAsStringAsync.mockRejectedValueOnce(new Error("disk"));
+  it("is null when opening the downloaded path throws", async () => {
+    const open = vi.fn(() => {
+      throw new Error("bad path");
+    });
     await expect(
       readPdfBase64(
         { key: "doc-1", url: "https://signed" },
-        broken,
+        open,
+        vi.fn(async () => ({ uri: "not-a-uri", headers: {} })),
+      ),
+    ).resolves.toBeNull();
+  });
+
+  it("is null when reading base64 rejects and still deletes the copy", async () => {
+    const broken = makeFile();
+    broken.base64.mockRejectedValueOnce(new Error("disk"));
+    await expect(
+      readPdfBase64(
+        { key: "doc-1", url: "https://signed" },
+        vi.fn(() => broken),
         vi.fn(async () => ({ uri: "file:///x.pdf", headers: {} })),
       ),
     ).resolves.toBeNull();
-    expect(broken.deleteAsync).toHaveBeenCalled();
+    expect(broken.delete).toHaveBeenCalledTimes(1);
   });
 
-  it("is too large past the cap, checked on the downloaded file, and not read", async () => {
-    const fs = read(MAX_VIEWER_BYTES + 1);
+  it("is too large past the cap, checked on the downloaded file, not read, and deleted", async () => {
+    const cached = makeFile(MAX_VIEWER_BYTES + 1);
     await expect(
       readPdfBase64(
         { key: "doc-1", url: "https://signed" },
-        fs,
+        vi.fn(() => cached),
         vi.fn(async () => ({ uri: "file:///x.pdf", headers: {} })),
       ),
     ).resolves.toBe("too-large");
-    expect(fs.readAsStringAsync).not.toHaveBeenCalled();
-    expect(fs.deleteAsync).toHaveBeenCalled();
+    expect(cached.base64).not.toHaveBeenCalled();
+    expect(cached.delete).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps its result when deleting the cached copy throws", async () => {
+    const ok = makeFile();
+    ok.delete.mockImplementationOnce(() => {
+      throw new Error("missing");
+    });
+    await expect(
+      readPdfBase64(
+        { key: "doc-1", url: "https://signed" },
+        vi.fn(() => ok),
+        vi.fn(async () => ({ uri: "file:///x.pdf", headers: {} })),
+      ),
+    ).resolves.toBe("JVBERi0=");
+
+    const tooLarge = makeFile(MAX_VIEWER_BYTES + 1);
+    tooLarge.delete.mockImplementationOnce(() => {
+      throw new Error("missing");
+    });
+    await expect(
+      readPdfBase64(
+        { key: "doc-1", url: "https://signed" },
+        vi.fn(() => tooLarge),
+        vi.fn(async () => ({ uri: "file:///x.pdf", headers: {} })),
+      ),
+    ).resolves.toBe("too-large");
+
+    const failed = makeFile();
+    failed.base64.mockRejectedValueOnce(new Error("disk"));
+    failed.delete.mockImplementationOnce(() => {
+      throw new Error("missing");
+    });
+    await expect(
+      readPdfBase64(
+        { key: "doc-1", url: "https://signed" },
+        vi.fn(() => failed),
+        vi.fn(async () => ({ uri: "file:///x.pdf", headers: {} })),
+      ),
+    ).resolves.toBeNull();
   });
 });
