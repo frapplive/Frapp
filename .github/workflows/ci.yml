@@ -1040,6 +1040,174 @@ jobs:
           TZ: Asia/Tokyo
         run: npm run test -w apps/mobile
 
+  # ── Phone picture check (#8381) ─────────────────────────────────────────
+  # Builds the phone app for the iPhone simulator, walks it through the screens
+  # in apps/mobile/pictures/flow.yaml against recorded answers (no server) and
+  # fails when a picture differs from the approved one in
+  # apps/mobile/pictures/approved/, until the change commits the new picture.
+  # So every change to how a phone screen looks shows, as a picture, in the
+  # pull request's diff (Paul, 2026-12-19: tests written with the code don't
+  # check it). How to approve and re-record: apps/mobile/pictures/README.md.
+  #
+  # The built app is kept as an artifact named by Expo's fingerprint of its
+  # native inputs, so a JS-only change takes about 12 minutes; a change to a
+  # native input builds it again (about 50). Mac minutes are free on a public
+  # repository.
+  phone-pictures:
+    needs: changes
+    if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.mobile == 'true') }}
+    runs-on: macos-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      # To find and download an app an earlier run built from the same native inputs.
+      actions: read
+    env:
+      EXPO_NO_TELEMETRY: "1"
+      MAESTRO_CLI_NO_ANALYTICS: "1"
+      SENTRY_DISABLE_AUTO_UPLOAD: "true"
+      # The replay server's ports (scripts/phone-pictures/replay-server.mjs).
+      EXPO_PUBLIC_API_URL: http://localhost:3001
+      EXPO_PUBLIC_SUPABASE_URL: http://localhost:54321
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: phone-pictures
+      RESULTS: ${{ github.workspace }}/phone-pictures
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Use the newest stable Xcode 26
+        run: |
+          set -euo pipefail
+          mkdir -p "$RESULTS"
+          newest="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -viE 'beta|release_candidate|_rc' | sort -V | tail -n 1 || true)"
+          [ -n "$newest" ] || { echo "::error::This runner has no Xcode 26."; exit 1; }
+          sudo xcode-select -s "$newest/Contents/Developer"
+          xcodebuild -version
+
+      - name: Setup Node and install dependencies
+        uses: ./.github/actions/node-setup
+        with:
+          install: ci
+
+      - name: Build shared packages
+        uses: ./.github/actions/turbo-packages-build
+
+      - name: Fingerprint the app's native inputs
+        id: fp
+        working-directory: apps/mobile
+        run: |
+          set -euo pipefail
+          hash="$(npx fingerprint fingerprint:generate --platform ios | node -e 'console.log(JSON.parse(require("fs").readFileSync(0, "utf8")).hash)')"
+          echo "hash=$hash" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Find an app already built from these inputs
+        id: built
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: phone-sim-app-${{ steps.fp.outputs.hash }}
+          REPO_ID: ${{ github.repository_id }}
+        run: |
+          set -euo pipefail
+          # Only an artifact this repository's own branches made: a fork's
+          # pull request can upload one under the same name.
+          run_id="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$NAME&per_page=20" \
+            --jq "[.artifacts[] | select(.expired == false and .workflow_run.head_repository_id == $REPO_ID)][0].workflow_run.id // empty")"
+          echo "run_id=$run_id" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Download that app
+        if: steps.built.outputs.run_id != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: phone-sim-app-${{ steps.fp.outputs.hash }}
+          path: ${{ runner.temp }}/app-download
+          run-id: ${{ steps.built.outputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Unpack that app
+        if: steps.built.outputs.run_id != ''
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/app"
+          tar -xzf "$RUNNER_TEMP/app-download/app.tgz" -C "$RUNNER_TEMP/app"
+
+      - name: Generate the iOS project (expo prebuild, pods)
+        if: steps.built.outputs.run_id == ''
+        working-directory: apps/mobile
+        run: npx expo prebuild --clean --platform ios
+
+      - name: Build a Release app for the simulator
+        if: steps.built.outputs.run_id == ''
+        working-directory: apps/mobile/ios
+        run: |
+          set -euo pipefail
+          ws="$(ls -d *.xcworkspace | head -n 1)"
+          xcodebuild -workspace "$ws" -scheme "${ws%.xcworkspace}" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            -quiet build
+          app="$(ls -d "$PWD"/build/Build/Products/Release-iphonesimulator/*.app | head -n 1)"
+          mkdir -p "$RUNNER_TEMP/app" "$RUNNER_TEMP/app-upload"
+          cp -R "$app" "$RUNNER_TEMP/app/"
+          # An artifact keeps no file modes, and the app's binary must stay executable.
+          tar -czf "$RUNNER_TEMP/app-upload/app.tgz" -C "$RUNNER_TEMP/app" "$(basename "$app")"
+
+      - name: Keep the built app for the next run with these native inputs
+        if: steps.built.outputs.run_id == ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: phone-sim-app-${{ steps.fp.outputs.hash }}
+          path: ${{ runner.temp }}/app-upload/app.tgz
+          retention-days: 30
+          if-no-files-found: error
+
+      # This tree's JavaScript, bundled into the built app: what a JS-only
+      # change needs, and the app's clock set to the recordings' time.
+      - name: Bundle this tree's JavaScript into the app
+        working-directory: apps/mobile
+        run: |
+          set -euo pipefail
+          app="$(ls -d "$RUNNER_TEMP"/app/*.app | head -n 1)"
+          echo "APP=$app" >> "$GITHUB_ENV"
+          clock="$(node -e 'const r=require("./pictures/recordings.json");const t=Math.max(...r.exchanges.map(e=>Date.parse(e.at)));console.log(new Date(t+60000).toISOString())')"
+          EXPO_PUBLIC_PICTURE_CLOCK="$clock" npx expo export:embed --platform ios --dev false --minify true \
+            --entry-file pictures/entry.js \
+            --bundle-output "$app/main.jsbundle" --assets-dest "$app"
+
+      - name: Install Maestro
+        env:
+          MAESTRO_VERSION: "2.9.0"
+          MAESTRO_SHA256: 855bb2ce1399d82f4f4a73d84a4d945f70b0d43eb86127e027af82809f63f0bd
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/maestro.zip" \
+            "https://github.com/mobile-dev-inc/maestro/releases/download/cli-${MAESTRO_VERSION}/maestro.zip"
+          echo "${MAESTRO_SHA256}  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Walk the screens and compare the pictures
+        run: bash scripts/phone-pictures/walk-on-mac.sh "$APP" "$RESULTS"
+
+      - name: Say which pictures changed
+        if: always()
+        run: |
+          {
+            echo "### Phone pictures"
+            cat "$RESULTS/compare/report.md" 2>/dev/null || echo "The walk took no pictures."
+            echo
+            echo "Look at and approve them: \`node scripts/phone-pictures/pictures-from-log.mjs ${{ github.run_id }}\` (apps/mobile/pictures/README.md)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: phone-pictures
+          path: phone-pictures/
+          if-no-files-found: ignore
+
   # ── Deploy-gate script unit tests ───────────────────────────────────────
   ci-scripts-tests:
     needs: changes

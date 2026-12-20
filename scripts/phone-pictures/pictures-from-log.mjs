@@ -5,7 +5,9 @@
  * check prints each picture it took as base64 between `BEGIN_PNG <name>` and
  * `END_PNG <name>`.
  *
- *   node scripts/phone-pictures/pictures-from-log.mjs <job id> [out dir]
+ *   node scripts/phone-pictures/pictures-from-log.mjs <run id> [out dir]
+ *
+ * The run id is the number after /actions/runs/ in the check's link.
  *
  * Needs `gh` signed in to this repository. Approving: look at every picture
  * it wrote, then copy the ones you mean into apps/mobile/pictures/approved/.
@@ -14,12 +16,20 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-const [jobId, outDir = "phone-pictures-from-ci"] = process.argv.slice(2);
-if (!/^\d+$/.test(jobId ?? "")) {
-  console.error("usage: pictures-from-log.mjs <job id> [out dir]");
+const [runId, outDir = "phone-pictures-from-ci"] = process.argv.slice(2);
+if (!/^\d+$/.test(runId ?? "")) {
+  console.error("usage: pictures-from-log.mjs <run id> [out dir]");
   process.exit(2);
 }
 const repo = process.env.GITHUB_REPOSITORY ?? "frapplive/Frapp";
+const gh = (route) => execFileSync("gh", ["api", route], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+const jobs = JSON.parse(gh(`repos/${repo}/actions/runs/${runId}/jobs?per_page=100`)).jobs;
+const job = jobs.find((j) => j.name === "phone-pictures") ?? jobs.find((j) => /phone-pictures|proof/.test(j.name));
+if (!job) {
+  console.error(`run ${runId} has no phone-pictures job`);
+  process.exit(1);
+}
+const jobId = job.id;
 const log = execFileSync("gh", ["api", `repos/${repo}/actions/jobs/${jobId}/logs`], {
   encoding: "utf8",
   maxBuffer: 256 * 1024 * 1024,
