@@ -6,6 +6,7 @@ import {
   inspectUploadFile,
   isAllowedUploadExtension,
   isAllowedUploadMime,
+  keptVideoSeconds,
   MAX_UPLOAD_BYTES,
   MAX_VIDEO_UPLOAD_BYTES,
   uploadMimeList,
@@ -92,5 +93,16 @@ describe("the video upload kind", () => {
         MAX_VIDEO_UPLOAD_BYTES,
       ),
     ).toEqual({ ok: false, reason: "size" });
+  });
+
+  it("keeps any whole number of seconds from 1 up within Postgres integer range", () => {
+    expect(keptVideoSeconds(1)).toBe(1);
+    expect(keptVideoSeconds(600)).toBe(600);
+    expect(keptVideoSeconds(2_147_483_647)).toBe(2_147_483_647);
+    expect(keptVideoSeconds(2_147_483_648)).toBeNull();
+    expect(keptVideoSeconds(0)).toBeNull();
+    expect(keptVideoSeconds(-5)).toBeNull();
+    expect(keptVideoSeconds(41.5)).toBeNull();
+    expect(keptVideoSeconds("600")).toBeNull();
   });
 });

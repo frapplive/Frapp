@@ -1,4 +1,4 @@
-import * as FileSystem from "expo-file-system/legacy";
+import { File } from "expo-file-system";
 import {
   MEETING_TRANSCRIPT_MIME_TYPES,
   readMeetingTranscriptFile,
@@ -29,11 +29,13 @@ export async function pickMeetingTranscript(): Promise<MeetingTranscriptFile | n
     return await readMeetingTranscriptFile({
       name: asset.name ?? asset.uri,
       size: typeof asset.size === "number" ? asset.size : null,
-      read: () => FileSystem.readAsStringAsync(asset.uri),
+      read: () => new File(asset.uri).text(),
     });
   } finally {
-    void FileSystem.deleteAsync(asset.uri, { idempotent: true }).catch(
-      () => undefined,
-    );
+    try {
+      new File(asset.uri).delete();
+    } catch {
+      // Cached copy cleanup is best-effort; nothing may escape finally.
+    }
   }
 }
