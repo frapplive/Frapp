@@ -203,6 +203,31 @@ describe("useStagedFiles video path", () => {
     );
   });
 
+  it("stages and uploads a video at exactly MAX_VIDEO_UPLOAD_BYTES", async () => {
+    const prepared = makePrepared({ seconds: 120 });
+    const attachment = makeAttachment({
+      filename: "exact.mp4",
+      contentType: "video/mp4",
+      byteSize: MAX_VIDEO_UPLOAD_BYTES,
+      durationSeconds: 120,
+    });
+    mocks.prepareChatVideo.mockResolvedValue(prepared);
+    mocks.uploadChatVideo.mockResolvedValue(attachment);
+
+    const { result } = renderHook(() => useStagedFiles("c1"));
+    const clip = makeFile("exact.mp4", "video/mp4", MAX_VIDEO_UPLOAD_BYTES);
+
+    act(() => {
+      result.current.add([clip]);
+    });
+
+    expect(result.current.files).toHaveLength(1);
+    await waitFor(() => expect(result.current.ready).toEqual([attachment]));
+    expect(mocks.prepareChatVideo).toHaveBeenCalledWith(clip, "video/mp4");
+    expect(mocks.uploadChatVideo).toHaveBeenCalled();
+    expect(mocks.toast).not.toHaveBeenCalled();
+  });
+
   it("refuses a 101 MB video before prepareChatVideo or uploadChatVideo is called", () => {
     const { result } = renderHook(() => useStagedFiles("c1"));
     act(() => {

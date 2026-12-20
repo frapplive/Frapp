@@ -99,10 +99,11 @@ function scopeKey(
 
 /**
  * The files waiting for the next send in one conversation or thread. A pick,
- * a paste and a drop share one path: the same type and size checks as today's
- * composer (`inspectUploadFile("document")`), the same limit per message
- * (`CHAT_FILE_LIMIT`), and a toast for what was left out. Removing one drops
- * it from the message; one still uploading is forgotten when it lands.
+ * a paste and a drop share the same staging queue, per-message limit
+ * (`CHAT_FILE_LIMIT`), and refusal toasts: photos and documents check
+ * `inspectUploadFile("document")`, while a video takes its own path with the
+ * `video` kind and its own size limit. Removing one drops it from the message;
+ * one still uploading is forgotten when it lands.
  *
  * Passing `threadRootId` isolates staged thread files from the parent channel
  * and passes `for_thread: true` when minting signed upload URLs so read-only

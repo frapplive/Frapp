@@ -443,8 +443,8 @@ export class ChatAttachmentService {
    * readers draw it the way they draw a photo from before previews. A 400
    * here would fail the whole message over a blur. (A 30000 px panorama is a
    * real photo; its size is simply not recorded.) A video's length is kept
-   * the same way, and only on a video; one over the cap was refused above,
-   * because that is a rule and not a display field.
+   * the same way, and only on a video, whenever it is a whole number of
+   * seconds of 1 or more.
    *
    * The preview path is the one location rule, for the same reason
    * `storage_path` has one: it is signed for readers, and the purge deletes

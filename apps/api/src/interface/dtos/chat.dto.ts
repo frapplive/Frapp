@@ -624,7 +624,7 @@ export class MessageAttachmentDto {
 
   @ApiPropertyOptional({
     description:
-      'A video’s length in whole seconds, as the client measured it. Kept only on a video, where one over 180 refuses the message and one under 1 is dropped; dropped on any other file.',
+      'A video’s length in whole seconds, as the client measured it. Kept on a video when it is 1 or more and dropped under 1; dropped on any other file.',
   })
   // The column's range only, like `width`: what is kept, dropped and refused
   // is `ChatAttachmentService.validateAttachmentInputs`'s to say.
@@ -1153,7 +1153,7 @@ export class RequestChatUploadUrlDto {
 
   @ApiPropertyOptional({
     description:
-      'A video’s length in whole seconds, as the client measured it. Required for a video, with size_bytes, and refused under 1 or over 180; ignored for any other file.',
+      'A video’s length in whole seconds, as the client measured it. Required for a video, with size_bytes, and refused under 1; ignored for any other file.',
   })
   // Bounded at the column's range here; what a video's length may be is the
   // service's, so its 400 can say what the limit is and a file that is not a
