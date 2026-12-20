@@ -63,7 +63,7 @@ vi.mock("./use-user", () => ({
 }));
 
 import { useCalendarTaskView, useDueTaskCount } from "./calendar-task-view";
-import { TASK_PAGE_SIZE } from "./use-tasks";
+import { TASK_PAGE_SIZE, taskKeys, useUpdateTaskStatus } from "./use-tasks";
 
 const SUGGESTION = {
   id: "s1",
@@ -305,6 +305,205 @@ describe("useDueTaskCount (#8448)", () => {
     });
     expect(result.current).toBe(1);
     expect(renders).toBe(rendersAtZero + 1);
+    unmount();
+  });
+
+  it("raises the count immediately on Undo after a refetch drops the completed row from ownOpen", async () => {
+    const today = localDay(
+      new Date().getFullYear(),
+      new Date().getMonth(),
+      new Date().getDate(),
+    );
+    const task = taskRow("t1", { due_date: today });
+    const queryClient = createTestQueryClient();
+    // Seed the full list alongside own-open so Undo can read the completed row
+    // even after own-open refetches without it.
+    queryClient.setQueryData(taskKeys.lists("chapter-1"), [{ ...task }]);
+
+    const GET = vi
+      .fn()
+      .mockResolvedValueOnce({ data: [{ ...task }], error: undefined })
+      .mockResolvedValue({ data: [], error: undefined });
+
+    let resolveUndo: ((value: { data: unknown; error: unknown }) => void) | null =
+      null;
+    const PATCH = vi
+      .fn()
+      .mockResolvedValueOnce({ data: { ok: true }, error: null })
+      .mockImplementationOnce(
+        () =>
+          new Promise<{ data: unknown; error: unknown }>((resolve) => {
+            resolveUndo = resolve;
+          }),
+      );
+
+    const { result, unmount } = renderHook(
+      () => ({
+        count: useDueTaskCount(),
+        updateStatus: useUpdateTaskStatus(),
+      }),
+      {
+        wrapper: createHookWrapper({
+          client: { GET, PATCH },
+          queryClient,
+          chapterId: "chapter-1",
+        }),
+      },
+    );
+
+    await waitFor(() => expect(result.current.count).toBe(1));
+
+    // Mark done: count drops at once, PATCH succeeds, and ownOpen refetches to [].
+    act(() => {
+      result.current.updateStatus.mutate({
+        id: "t1",
+        body: { status: "COMPLETED" },
+      });
+    });
+
+    await waitFor(() => {
+      expect(result.current.count).toBe(0);
+      expect(GET).toHaveBeenCalledTimes(2);
+    });
+    expect(queryClient.getQueryData(taskKeys.ownOpen("chapter-1"))).toEqual([]);
+
+    // Undo while the PATCH is still in flight: count must rise immediately.
+    act(() => {
+      result.current.updateStatus.mutate({
+        id: "t1",
+        body: { status: "IN_PROGRESS" },
+      });
+    });
+
+    await waitFor(() => expect(resolveUndo).not.toBeNull());
+    expect(result.current.count).toBe(1);
+
+    await act(async () => {
+      resolveUndo!({ data: { ok: true }, error: null });
+    });
+    unmount();
+  });
+
+  it("drops the count back and removes the inserted row from ownOpen when Undo fails", async () => {
+    const today = localDay(
+      new Date().getFullYear(),
+      new Date().getMonth(),
+      new Date().getDate(),
+    );
+    const completedTask = taskRow("t1", {
+      due_date: today,
+      status: "COMPLETED",
+      stored_status: "COMPLETED",
+      completed_at: new Date().toISOString(),
+    });
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryData(taskKeys.lists("chapter-1"), [
+      { ...completedTask },
+    ]);
+
+    const GET = vi.fn().mockResolvedValue({ data: [], error: undefined });
+    let resolveUndo: ((value: { data: unknown; error: unknown }) => void) | null =
+      null;
+    const PATCH = vi.fn(
+      () =>
+        new Promise<{ data: unknown; error: unknown }>((resolve) => {
+          resolveUndo = resolve;
+        }),
+    );
+
+    const { result, unmount } = renderHook(
+      () => ({
+        count: useDueTaskCount(),
+        updateStatus: useUpdateTaskStatus(),
+      }),
+      {
+        wrapper: createHookWrapper({
+          client: { GET, PATCH },
+          queryClient,
+          chapterId: "chapter-1",
+        }),
+      },
+    );
+
+    await waitFor(() => expect(GET).toHaveBeenCalledTimes(1));
+    expect(result.current.count).toBe(0);
+
+    act(() => {
+      result.current.updateStatus.mutate({
+        id: "t1",
+        body: { status: "IN_PROGRESS" },
+      });
+    });
+
+    await waitFor(() => expect(resolveUndo).not.toBeNull());
+    expect(result.current.count).toBe(1);
+
+    await act(async () => {
+      resolveUndo!({ data: null, error: new Error("Network down") });
+    });
+
+    await waitFor(() => expect(result.current.count).toBe(0));
+    expect(queryClient.getQueryData(taskKeys.ownOpen("chapter-1"))).toEqual([]);
+    unmount();
+  });
+
+  it("does not insert another member's task into ownOpen when marking it not done", async () => {
+    const today = localDay(
+      new Date().getFullYear(),
+      new Date().getMonth(),
+      new Date().getDate(),
+    );
+    const otherTask = taskRow("t-other", {
+      assignee_id: "someone-else",
+      due_date: today,
+      status: "COMPLETED",
+      stored_status: "COMPLETED",
+    });
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryData(taskKeys.lists("chapter-1"), [{ ...otherTask }]);
+
+    const GET = vi.fn().mockResolvedValue({ data: [], error: undefined });
+    let resolvePatch:
+      | ((value: { data: unknown; error: unknown }) => void)
+      | null = null;
+    const PATCH = vi.fn(
+      () =>
+        new Promise<{ data: unknown; error: unknown }>((resolve) => {
+          resolvePatch = resolve;
+        }),
+    );
+
+    const { result, unmount } = renderHook(
+      () => ({
+        count: useDueTaskCount(),
+        updateStatus: useUpdateTaskStatus(),
+      }),
+      {
+        wrapper: createHookWrapper({
+          client: { GET, PATCH },
+          queryClient,
+          chapterId: "chapter-1",
+        }),
+      },
+    );
+
+    await waitFor(() => expect(GET).toHaveBeenCalledTimes(1));
+    expect(result.current.count).toBe(0);
+
+    act(() => {
+      result.current.updateStatus.mutate({
+        id: "t-other",
+        body: { status: "IN_PROGRESS" },
+      });
+    });
+
+    await waitFor(() => expect(resolvePatch).not.toBeNull());
+    expect(result.current.count).toBe(0);
+    expect(queryClient.getQueryData(taskKeys.ownOpen("chapter-1"))).toEqual([]);
+
+    await act(async () => {
+      resolvePatch!({ data: { ok: true }, error: null });
+    });
     unmount();
   });
 });

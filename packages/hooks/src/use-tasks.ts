@@ -63,6 +63,7 @@ export type TaskStatus = "TODO" | "IN_PROGRESS" | "COMPLETED" | "OVERDUE";
 /** The fields the optimistic writes below touch, as much as we rely on. */
 interface CachedTask {
   id?: string;
+  assignee_id?: string | null;
   status?: string;
   stored_status?: string;
   due_date?: string | null;
@@ -212,6 +213,12 @@ interface TaskWriteContext {
     key: readonly unknown[];
     restore: TaskPatch;
   }[];
+  /**
+   * True when this write inserted the row into `taskKeys.ownOpen` (e.g. Undo or
+   * Mark not done after a refetch had already removed the completed row), so
+   * `onError` takes it back out.
+   */
+  insertedOwnOpen: boolean;
   /** False when nothing was written, so `onError` must not touch the cache. */
   wrote: boolean;
 }
@@ -249,9 +256,11 @@ function applyTaskPatch(
   chapterId: string | null,
   id: string,
   patch: TaskPatch,
+  insertIntoOwnOpen?: CachedTask,
 ): TaskWriteContext {
   let detailRestore: TaskPatch | null = null;
   const listRestores: { key: readonly unknown[]; restore: TaskPatch }[] = [];
+  let insertedOwnOpen = false;
 
   // `asCachedTask` is what enforces the never-resolved rule for this entry: it
   // returns null for `undefined`, so an unfetched detail is skipped here rather
@@ -263,11 +272,21 @@ function applyTaskPatch(
     queryClient.setQueryData(detailKey, mergePatch(detailRow, patch));
   }
 
-  for (const listKey of taskListKeys(chapterId)) {
+  const ownOpenKey = taskKeys.ownOpen(chapterId);
+  for (const listKey of [taskKeys.lists(chapterId), ownOpenKey] as const) {
     const list = queryClient.getQueryData(listKey);
     if (!Array.isArray(list)) continue;
     const target = list.map(asCachedTask).find((row) => row?.id === id);
-    if (!target) continue;
+    if (!target) {
+      if (insertIntoOwnOpen && listKey === ownOpenKey) {
+        insertedOwnOpen = true;
+        queryClient.setQueryData(listKey, [
+          mergePatch(insertIntoOwnOpen, patch),
+          ...list,
+        ]);
+      }
+      continue;
+    }
     listRestores.push({ key: listKey, restore: captureRestore(target, patch) });
     queryClient.setQueryData(
       listKey,
@@ -284,7 +303,9 @@ function applyTaskPatch(
     patch,
     detailRestore,
     listRestores,
-    wrote: detailRestore !== null || listRestores.length > 0,
+    insertedOwnOpen,
+    wrote:
+      detailRestore !== null || listRestores.length > 0 || insertedOwnOpen,
   };
 }
 
@@ -332,6 +353,22 @@ function revertTaskPatch(
       return current.map((row) => {
         const task = asCachedTask(row);
         return task?.id === id ? undo(task, restore) : row;
+      });
+    });
+  }
+
+  if (context.insertedOwnOpen) {
+    const ownOpenKey = taskKeys.ownOpen(chapterId);
+    queryClient.setQueryData(ownOpenKey, (current: unknown) => {
+      if (!Array.isArray(current)) return current;
+      return current.filter((row) => {
+        const task = asCachedTask(row);
+        if (task?.id !== id) return true;
+        // Leave the row alone if a newer write already replaced what we put here.
+        return (
+          task.status !== patch.status ||
+          task.stored_status !== patch.stored_status
+        );
       });
     });
   }
@@ -709,10 +746,10 @@ export function useUpdateTaskStatus() {
       // The assignee taking back their own "done" (`COMPLETED → IN_PROGRESS`):
       // the server clears `completed_at` on that move, so a done row doesn't
       // keep its done subtitle for a round trip.
-      if (
+      const leavingCompleted =
         body.status !== "COMPLETED" &&
-        (row?.stored_status ?? row?.status) === "COMPLETED"
-      ) {
+        (row?.stored_status ?? row?.status) === "COMPLETED";
+      if (leavingCompleted) {
         patch.completed_at = null;
         patch.completed_by = null;
         // Taking back a Done that needed no sign-off unconfirms it too.
@@ -721,7 +758,23 @@ export function useUpdateTaskStatus() {
           patch.points_awarded = false;
         }
       }
-      return applyTaskPatch(queryClient, chapterId, id, patch);
+      // After a refetch drops a completed row from `taskKeys.ownOpen`, Undo /
+      // Mark not done puts the viewer's own row back into `ownOpen` right away
+      // so the due count rises on the same frame (and removes it on failure).
+      const insertIntoOwnOpen =
+        leavingCompleted &&
+        row &&
+        viewerId !== null &&
+        row.assignee_id === viewerId
+          ? row
+          : undefined;
+      return applyTaskPatch(
+        queryClient,
+        chapterId,
+        id,
+        patch,
+        insertIntoOwnOpen,
+      );
     },
     onError: (_error, _variables, context) => {
       if (!context?.wrote) return;
