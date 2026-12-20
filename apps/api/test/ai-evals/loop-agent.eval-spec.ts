@@ -746,4 +746,52 @@ describe('multi-turn history, tool failures, timeouts, and loop limits', () => {
     expect(budgetRun.outcome.stop).toBe('time_limit');
     expect(budgetRun.requests.at(-1)?.mustAnswer).toBe(true);
   });
+
+  it('keeps an answer whose citation is a whole short line of a tool source', async () => {
+    const doorCodeTool = makeReadTool('house_notes', (_input, context) =>
+      Promise.resolve({
+        chapterId: context.chapterId,
+        sources: [
+          {
+            id: 'tool:house_notes',
+            kind: 'document',
+            title: 'House info',
+            detail: null,
+            date: null,
+            target: null,
+            text: 'Front door code:\n4821#\nLock up after 10pm.',
+            chat: false,
+            authorIds: [],
+          },
+        ],
+        entities: [],
+        note: null,
+        leftOutMessages: 0,
+      }),
+    );
+
+    const { outcome } = await runDirectLoop({
+      tools: [doorCodeTool],
+      reply: (request) => {
+        if (request.kind !== 'agent') return { text: '' };
+        if (request.rounds.length === 0) {
+          return {
+            text: '',
+            toolCalls: [{ id: 'c1', name: 'house_notes', input: {} }],
+          };
+        }
+        return {
+          text: 'The front door code is 4821#.',
+          citations: [{ sourceId: 'tool:house_notes', quote: '4821#' }],
+        };
+      },
+    });
+
+    expect(outcome.stop).toBe('answered');
+    expect(outcome.result).toMatchObject({
+      status: 'ok',
+      citations: [{ sourceId: 'tool:house_notes', quote: '4821#' }],
+      droppedCitations: 0,
+    });
+  });
 });

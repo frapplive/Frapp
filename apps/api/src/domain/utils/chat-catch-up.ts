@@ -7,7 +7,7 @@ import {
 import type { LanguageModelMessage } from '../adapters/language-model.interface';
 import { normalizeCorpusText } from './corpus-chunker';
 import { chatLineKind } from './corpus-chat';
-import { isQuoteGrounded } from './quote-grounding';
+import { CITATION_QUOTE_MIN_CHARS, isQuoteGrounded } from './quote-grounding';
 
 /**
  * Catch me up (#3946, `spec/behavior/ai.md` § Catch me up): the prompt, and
@@ -45,11 +45,6 @@ export const CATCH_UP_MESSAGE_MAX_CHARS = 1_200;
 /** The most conversation text one summary sends: about 12,000 tokens. */
 export const CATCH_UP_TRANSCRIPT_MAX_CHARS = 48_000;
 const POINT_TEXT_MAX_CHARS = 280;
-/**
- * A quote shorter than this proves nothing: one letter is "in" any message.
- * A message shorter than this is quoted whole.
- */
-export const CATCH_UP_QUOTE_MIN_CHARS = 10;
 
 /** One message a summary may read: its author said yes, and it has words. */
 export interface CatchUpMessage {
@@ -234,7 +229,7 @@ export function checkCatchUpPoints(
       !line ||
       !text ||
       quote.trim().length <
-        Math.min(CATCH_UP_QUOTE_MIN_CHARS, line.text.length) ||
+        Math.min(CITATION_QUOTE_MIN_CHARS, line.text.length) ||
       !isQuoteGrounded(quote, line.text)
     ) {
       dropped += 1;

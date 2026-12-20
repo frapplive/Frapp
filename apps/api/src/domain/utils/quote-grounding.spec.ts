@@ -1,4 +1,8 @@
-import { isQuoteGrounded, verifyCitations } from './quote-grounding';
+import {
+  isQuoteGrounded,
+  isWholeLineOfSource,
+  verifyCitations,
+} from './quote-grounding';
 
 const sources = [
   { id: 'bylaws', text: 'Dues are $450 per semester. Late fees are $25.' },
@@ -68,5 +72,51 @@ describe('verifyCitations', () => {
       page: 3,
     };
     expect(verifyCitations([citation], sources).kept).toEqual([citation]);
+  });
+
+  it('keeps a short quote when it is a whole line of its source, with or without a trailing line break', () => {
+    const doorSources = [
+      { id: 'door', text: 'Front door code:\n4821#\nLock up after 10pm.' },
+    ];
+    const bare = { sourceId: 'door', quote: '4821#' };
+    const withNewline = { sourceId: 'door', quote: '4821#\n' };
+
+    expect(verifyCitations([bare, withNewline], doorSources)).toEqual({
+      kept: [bare, withNewline],
+      dropped: 0,
+    });
+  });
+
+  it('drops a short fragment taken from inside a longer line and counts it as dropped', () => {
+    const result = verifyCitations(
+      [
+        { sourceId: 'minutes', quote: 'the' },
+        { sourceId: 'bylaws', quote: '$25' },
+      ],
+      sources,
+    );
+    expect(result).toEqual({ kept: [], dropped: 2 });
+  });
+
+  it('drops a whitespace-only quote even when the source contains blank lines', () => {
+    const blankSources = [{ id: 'notes', text: 'Line one\n\n   \nLine two' }];
+    const result = verifyCitations(
+      [
+        { sourceId: 'notes', quote: '\n' },
+        { sourceId: 'notes', quote: '   ' },
+      ],
+      blankSources,
+    );
+    expect(result).toEqual({ kept: [], dropped: 2 });
+  });
+});
+
+describe('isWholeLineOfSource', () => {
+  it('matches a trimmed quote against any trimmed line of the source', () => {
+    const source = 'Front door code:\r\n  4821#  \r\nLock up.';
+    expect(isWholeLineOfSource('4821#', source)).toBe(true);
+    expect(isWholeLineOfSource('4821#\r\n', source)).toBe(true);
+    expect(isWholeLineOfSource('4821', source)).toBe(false);
+    expect(isWholeLineOfSource('   ', source)).toBe(false);
   });
 });

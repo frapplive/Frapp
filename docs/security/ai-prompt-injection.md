@@ -255,7 +255,11 @@ text can still do is stop the model from citing at all, and a claim with no surv
 shown as unsupported or removed, never dressed up. (Changed 2026-11-11,
 [ADR-28](../../spec/architecture/adr/adr-28.md) decision 4. This control used to require the
 provider's native citations, on the argument that they live outside the token stream. Only one
-provider offers them for sources Frapp retrieves itself.)
+provider offers them for sources Frapp retrieves itself.) (Changed 2026-12-20, #8388: a quote
+shorter than the 10-character minimum now passes when, trimmed, it equals a whole trimmed line of
+its source, so a short standalone line like a door code can be cited. What this gives up: a source
+whose whole line is one short word can be cited, and a model that writes its own quotes can stand a
+claim on such a line.)
 
 **C7 — Refusal is the default on silence.** "I don't know" when retrieval returns nothing above
 threshold, and conflicts surfaced rather than synthesised — both asserted in the eval suite, not
