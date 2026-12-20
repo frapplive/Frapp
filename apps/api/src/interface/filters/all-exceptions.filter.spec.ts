@@ -1065,24 +1065,29 @@ describe('AllExceptionsFilter', () => {
       },
     );
 
-    it('writes no error log, sends nothing to Sentry, and adds no error-log row for aborted', () => {
+    it('treats aborted on a writable response as a 500 logged and reported at error level', () => {
       new AllExceptionsFilter().catch(
         new LanguageModelError('aborted', 'anthropic'),
         host(),
       );
 
-      expect(captured.error).toHaveLength(0);
-      expect(captured.warn).toHaveLength(0);
-      expect(Sentry.captureException).not.toHaveBeenCalled();
-      expect(captureSentryErrorCorrelated).not.toHaveBeenCalled();
-      expect(enqueueSanitizedLog).not.toHaveBeenCalled();
-      expect(captured.status).toBe(499);
+      expect(captured.status).toBe(500);
       expect(captured.json).toEqual({
-        statusCode: 499,
-        error: 'Client Closed Request',
-        message: 'Request aborted',
+        statusCode: 500,
+        error: 'INTERNAL_SERVER_ERROR',
+        message: 'Internal server error',
         requestId: 'req-abc',
       });
+      expect(captured.error).toHaveLength(1);
+      expect(captured.warn).toHaveLength(0);
+      expect(reportedContext().level).toBe('error');
+      expect(reportedContext().tags?.status_code).toBe('500');
+      expect(enqueueSanitizedLog).toHaveBeenCalledWith(
+        expect.objectContaining({
+          body: 'error',
+          severity: 'ERROR',
+        }),
+      );
     });
 
     it.each([
@@ -1090,7 +1095,7 @@ describe('AllExceptionsFilter', () => {
       ['writableEnded', { writableEnded: true }],
       ['destroyed', { destroyed: true }],
     ])(
-      'does not write a response for aborted when %s is true',
+      'writes and reports nothing for aborted when %s is true',
       (_flag, responseOverrides) => {
         new AllExceptionsFilter().catch(
           new LanguageModelError('aborted', 'anthropic'),
@@ -1100,7 +1105,9 @@ describe('AllExceptionsFilter', () => {
         expect(captured.status).toBeUndefined();
         expect(captured.json).toBeUndefined();
         expect(captured.error).toHaveLength(0);
+        expect(captured.warn).toHaveLength(0);
         expect(Sentry.captureException).not.toHaveBeenCalled();
+        expect(captureSentryErrorCorrelated).not.toHaveBeenCalled();
         expect(enqueueSanitizedLog).not.toHaveBeenCalled();
       },
     );

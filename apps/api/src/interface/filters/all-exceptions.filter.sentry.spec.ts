@@ -65,7 +65,14 @@ describe('AllExceptionsFilter → Sentry, for a rethrown 5xx (#2131)', () => {
     await Sentry.close(2000);
   });
 
-  function report(exception: unknown): void {
+  function report(
+    exception: unknown,
+    responseOverrides: {
+      headersSent?: boolean;
+      writableEnded?: boolean;
+      destroyed?: boolean;
+    } = {},
+  ): void {
     const request = {
       requestId: 'req-2131',
       method: 'POST',
@@ -76,6 +83,7 @@ describe('AllExceptionsFilter → Sentry, for a rethrown 5xx (#2131)', () => {
       switchToHttp: () => ({
         getRequest: () => request,
         getResponse: () => ({
+          ...responseOverrides,
           status: () => ({
             json: (body: unknown) => {
               bodies.push(body);
@@ -241,11 +249,27 @@ describe('AllExceptionsFilter → Sentry, for a rethrown 5xx (#2131)', () => {
     },
   );
 
-  it('sends nothing to Sentry for an aborted LanguageModelError (#8387)', async () => {
+  it('ships aborted LanguageModelError on a writable response to Sentry at error with 500 (#8387)', async () => {
     report(new LanguageModelError('aborted', 'anthropic'));
     await Sentry.flush(2000);
 
+    expect(sent).toHaveLength(1);
+    expect(sent[0].level).toBe('error');
+    expect(sent[0].tags?.status_code).toBe('500');
+    expect(bodies[0]).toEqual({
+      statusCode: 500,
+      error: 'INTERNAL_SERVER_ERROR',
+      message: 'Internal server error',
+      requestId: 'req-2131',
+    });
+  });
+
+  it('writes and reports nothing for an aborted LanguageModelError on a destroyed response (#8387)', async () => {
+    report(new LanguageModelError('aborted', 'anthropic'), { destroyed: true });
+    await Sentry.flush(2000);
+
     expect(sent).toHaveLength(0);
+    expect(bodies).toHaveLength(0);
   });
 
   it.each([

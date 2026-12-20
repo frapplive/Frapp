@@ -155,26 +155,15 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const requestId = request.requestId ?? getRequestId() ?? 'unknown';
 
     // The caller went away before the provider finished: write no error log,
-    // send nothing to Sentry, add no error-log row, and answer only if the
-    // response can still be written.
+    // send nothing to Sentry, add no error-log row, and do not write to a
+    // closed response. An `aborted` error on a still-writable response came
+    // from a server-side deadline (e.g. `boundedFillSignal`), not a departed
+    // caller, so it falls through to the 500 error path below.
     if (
       exception instanceof LanguageModelError &&
-      exception.kind === 'aborted'
+      exception.kind === 'aborted' &&
+      (response.headersSent || response.writableEnded || response.destroyed)
     ) {
-      if (
-        !response.headersSent &&
-        !response.writableEnded &&
-        !response.destroyed
-      ) {
-        const abortedStatus = 499;
-        const body: ApiErrorResponseDto = {
-          statusCode: abortedStatus,
-          error: 'Client Closed Request',
-          message: 'Request aborted',
-          requestId,
-        };
-        response.status(abortedStatus).json(body);
-      }
       return;
     }
 
