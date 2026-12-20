@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# The phone picture check's walk (#8381), on a GitHub macOS runner with the
+# app already built for the simulator: boots an iPhone, serves the recorded
+# answers, walks apps/mobile/pictures/flow.yaml, halves the pictures and
+# compares them with apps/mobile/pictures/approved/.
+#
+#   bash scripts/phone-pictures/walk-on-mac.sh <Frapp.app> <results dir>
+#
+# Exits 0 when every picture matches its approved one, 1 when a picture is
+# new, changed or missing, the walk failed, or it asked for an answer nobody
+# recorded. Every picture it took is printed between BEGIN_PNG and END_PNG,
+# so a session that can't download artifacts can still look at and approve
+# them (pictures-from-log.mjs).
+set -euo pipefail
+
+app="${1:?usage: walk-on-mac.sh <Frapp.app> <results dir>}"
+results="${2:?usage: walk-on-mac.sh <Frapp.app> <results dir>}"
+here="$(cd "$(dirname "$0")" && pwd)"
+pictures="$here/../../apps/mobile/pictures"
+mkdir -p "$results/shots" "$results/half" "$results/compare"
+misses="$results/misses.txt"
+failed=0
+
+note() { echo "$*" | tee -a "$results/timings.txt"; }
+
+# An iPhone Pro, the newest the runner has.
+udid="$(xcrun simctl list devices available -j | node -e '
+  const d = JSON.parse(require("fs").readFileSync(0, "utf8")).devices;
+  const all = Object.entries(d).filter(([r]) => r.includes("iOS")).flatMap(([, v]) => v);
+  const pick = all.find((x) => /iPhone 1[6-9] Pro$/.test(x.name)) || all.find((x) => /^iPhone/.test(x.name));
+  console.log(pick.udid);')"
+started=$(date +%s)
+xcrun simctl boot "$udid"
+xcrun simctl bootstatus "$udid" -b
+# Reduce Motion stills the season's snow and other motion between pictures.
+xcrun simctl spawn "$udid" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
+xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+# The on-screen keyboard, as a phone has, not the Mac's.
+defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+xcrun simctl install "$udid" "$app"
+note "boot_install_s=$(( $(date +%s) - started ))"
+
+REPLAY_MISSES="$misses" node "$here/replay-server.mjs" "$pictures/recordings.json" > "$results/replay.log" 2>&1 &
+replay=$!
+trap 'kill "$replay" 2>/dev/null || true' EXIT
+for _ in $(seq 1 40); do nc -z 127.0.0.1 3001 && nc -z 127.0.0.1 54321 && break; sleep 0.5; done
+
+bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
+sed "s/^appId: .*/appId: ${bundle_id}/" "$pictures/flow.yaml" > "$results/flow.yaml"
+
+# Maestro's iOS driver sometimes misses its start window on a cold runner:
+# that is the machine, not the app, so that one error gets one more go.
+export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
+walk() {
+  maestro --device "$udid" test "$results/flow.yaml" \
+    --test-output-dir "$results/shots" --debug-output "$results/maestro" 2>&1 | tee "$results/walk.log"
+  return "${PIPESTATUS[0]}"
+}
+started=$(date +%s)
+if ! walk; then
+  if grep -q "iOS driver not ready in time" "$results/walk.log"; then
+    note "driver_retry=1"
+    walk || failed=1
+  else
+    failed=1
+  fi
+fi
+note "walk_s=$(( $(date +%s) - started ))"
+if [ "$failed" = 1 ]; then
+  echo "::error::The walk failed. What the iPhone showed when it stopped:"
+  maestro --device "$udid" hierarchy --compact 2>/dev/null \
+    | grep -oE '"(text|accessibilityText|resource-id)":"[^"]{1,80}"' | sort -u | head -n 80 || true
+  xcrun simctl io "$udid" screenshot "$results/shots/zz-when-it-stopped.png" || true
+fi
+
+if [ -s "$misses" ]; then
+  echo "::error::The walk asked for answers nobody recorded. Re-record (apps/mobile/pictures/README.md):"
+  sort "$misses" | uniq -c
+  failed=1
+fi
+
+# Half size (603 px wide): plenty to see a layout by, and a fifth of the
+# bytes in the repository's history.
+for f in "$results"/shots/*.png; do
+  [ -e "$f" ] || continue
+  case "$(basename "$f")" in zz-*) continue ;; esac
+  sips --resampleWidth 603 "$f" --out "$results/half/$(basename "$f")" >/dev/null
+done
+node "$here/compare.mjs" "$results/half" "$pictures/approved" "$results/compare" || failed=1
+
+for f in "$results"/half/*.png; do
+  [ -e "$f" ] || continue
+  n="$(basename "$f" .png)"
+  echo "BEGIN_PNG $n"
+  base64 -i "$f" | fold -w 1000
+  echo "END_PNG $n"
+done
+exit "$failed"

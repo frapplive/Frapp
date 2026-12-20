@@ -158,25 +158,6 @@ jobs:
           ls -l "$app/main.jsbundle"
           echo "js_bundle_s=$(( $(date +%s) - started )) cache_hit=${{ steps.appcache.outputs.cache-hit || 'false' }}" | tee -a "$RESULTS/timings.txt"
 
-      - name: Boot an iPhone simulator and install the app
-        run: |
-          set -euo pipefail
-          started=$(date +%s)
-          udid="$(xcrun simctl list devices available -j | node -e '
-            const d = JSON.parse(require("fs").readFileSync(0, "utf8")).devices;
-            const all = Object.entries(d).filter(([r]) => r.includes("iOS")).flatMap(([, v]) => v);
-            const pick = all.find((x) => /iPhone 1[6-9] Pro$/.test(x.name)) || all.find((x) => /^iPhone/.test(x.name));
-            console.log(pick.udid);')"
-          echo "UDID=$udid" >> "$GITHUB_ENV"
-          xcrun simctl boot "$udid"
-          xcrun simctl bootstatus "$udid" -b
-          xcrun simctl spawn "$udid" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true || true
-          xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
-          # Use the on-screen keyboard, as a phone does, not a hardware one.
-          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false || true
-          xcrun simctl install "$udid" "$APP"
-          echo "boot_install_s=$(( $(date +%s) - started ))" | tee -a "$RESULTS/timings.txt"
-
       - name: Install Maestro
         env:
           MAESTRO_VERSION: "2.9.0"
@@ -189,68 +170,19 @@ jobs:
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
 
-      - name: Start the replay server
+      - name: Walk the screens and compare the pictures
         run: |
-          nohup node scripts/phone-pictures/replay-server.mjs apps/mobile/pictures/recordings.json > "$RESULTS/replay.log" 2>&1 &
-          for _ in $(seq 1 20); do nc -z 127.0.0.1 3001 && nc -z 127.0.0.1 54321 && break; sleep 0.5; done
-          cat "$RESULTS/replay.log"
-
-      - name: Walk the screens and take pictures
-        run: |
-          set -euo pipefail
-          started=$(date +%s)
-          appid="$(cat "$RESULTS/bundle-id.txt")"
-          sed "s/^appId: .*/appId: ${appid}/" apps/mobile/pictures/flow.yaml > "$RUNNER_TEMP/flow.yaml"
-          mkdir -p "$RESULTS/shots"
-          # The XCUITest driver Maestro installs sometimes misses its start
-          # window on a cold runner (run 50578295285): that is the machine,
-          # not the app, so a driver timeout alone gets one more go.
-          export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
-          walk() { maestro --device "$UDID" test "$RUNNER_TEMP/flow.yaml" --test-output-dir "$RESULTS/shots" --debug-output "$RESULTS/maestro" 2>&1 | tee "$RESULTS/walk.log"; return "${PIPESTATUS[0]}"; }
-          walk || { grep -q "iOS driver not ready in time" "$RESULTS/walk.log" && echo "driver_retry=1" | tee -a "$RESULTS/timings.txt" && walk; } || { echo "maestro_exit=$?" | tee -a "$RESULTS/timings.txt"; maestro --device "$UDID" hierarchy --compact 2>/dev/null | grep -oE '"(text|accessibilityText|resource-id)":"[^"]{1,80}"' | sort -u | head -n 80 || true; }
-          xcrun simctl io "$UDID" screenshot "$RESULTS/shots/zz-simctl.png" || true
-          echo "walk_s=$(( $(date +%s) - started ))" | tee -a "$RESULTS/timings.txt"
+          bash scripts/phone-pictures/walk-on-mac.sh "$APP" "$RESULTS" || echo "check_exit=$?" | tee -a "$RESULTS/timings.txt"
           echo "total_s=$(( $(date +%s) - JOB_START ))" | tee -a "$RESULTS/timings.txt"
-          echo "misses:"; sort /tmp/phone-pictures-misses.txt | uniq -c || true
+          cat "$RESULTS/compare/report.md" >> "$GITHUB_STEP_SUMMARY" || true
           cat "$RESULTS/timings.txt" >> "$GITHUB_STEP_SUMMARY"
-
-      # Pictures are kept at half size (603 px wide): plenty to see a layout
-      # by, and a fifth of the bytes in the repository's history.
-      - name: Compare the pictures with the approved ones
-        if: always()
-        run: |
-          set -uo pipefail
-          mkdir -p "$RESULTS/half" "$RESULTS/compare"
-          for f in "$RESULTS"/shots/*.png; do
-            [ -e "$f" ] || continue
-            n="$(basename "$f")"
-            case "$n" in zz-*) continue ;; esac
-            sips --resampleWidth 603 "$f" --out "$RESULTS/half/$n" >/dev/null
-          done
-          node scripts/phone-pictures/compare.mjs "$RESULTS/half" apps/mobile/pictures/approved "$RESULTS/compare"
-          echo "compare_exit=$?" | tee -a "$RESULTS/timings.txt"
-          cat "$RESULTS/compare/report.md" | tee -a "$GITHUB_STEP_SUMMARY"
-          python3 -c 'import sys;a=open(sys.argv[1],"rb").read();b=open(sys.argv[2],"rb").read();print("half_bytes_equal=",a==b)' "$RESULTS/half/channel.png" "$RESULTS/half/channel-again.png" || true
-          for f in "$RESULTS"/half/*.png; do
-            n="$(basename "$f" .png)"
-            echo "BEGIN_PNG $n"; base64 -i "$f" | fold -w 1000; echo "END_PNG $n"
-          done
 
       # Artifacts can't be read from the session that asked for this proof,
       # so the pictures go into the log, shrunk, as base64.
-      - name: Print the pictures and whether two shots of one screen match
+      - name: Print the pictures small, to look at
         if: always()
         run: |
-          set -uo pipefail
-          find "$RESULTS" -name '*.png' | sort
-          a="$(find "$RESULTS" -name 'channel.png' | head -n 1)"
-          b="$(find "$RESULTS" -name 'channel-again.png' | head -n 1)"
-          if [ -n "$a" ] && [ -n "$b" ]; then
-            shasum "$a" "$b"
-            if command -v magick >/dev/null; then echo "differing_pixels=$(magick compare -metric AE "$a" "$b" null: 2>&1)"; fi
-            python3 -c 'import sys;a=open(sys.argv[1],"rb").read();b=open(sys.argv[2],"rb").read();print("png_bytes_equal=",a==b,len(a),len(b))' "$a" "$b"
-          fi
-          for f in $(find "$RESULTS" -name '*.png' | sort); do
+          for f in $(find "$RESULTS/half" -name '*.png' | sort) $(find "$RESULTS/shots" -name 'zz-*.png'); do
             n="$(basename "$f" .png)"
             sips -s format jpeg -s formatOptions 60 --resampleWidth 390 "$f" --out "$RUNNER_TEMP/$n.jpg" >/dev/null
             echo "BEGIN_SHOT $n"

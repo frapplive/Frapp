@@ -57,7 +57,6 @@ appId: live.frapp.mobile
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: channel
-- takeScreenshot: channel-again
 - tapOn:
     id: "composer-field"
 - waitForAnimationToEnd:
