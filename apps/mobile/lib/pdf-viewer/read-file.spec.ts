@@ -1,3 +1,4 @@
+import { File } from "expo-file-system";
 import { describe, expect, it, vi } from "vitest";
 import { MAX_VIEWER_BYTES, readPdfBase64 } from "./read-file";
 
@@ -28,6 +29,30 @@ describe("reading a PDF for the viewer (#7300)", () => {
     );
     expect(cached.base64).toHaveBeenCalledTimes(1);
     expect(cached.delete).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the downloaded URI with expo-file-system File by default, reads base64, and deletes the copy", async () => {
+    const base64 = vi.mocked(File.prototype.base64);
+    const deleteFile = vi.mocked(File.prototype.delete);
+    base64.mockClear();
+    deleteFile.mockClear();
+    base64.mockResolvedValueOnce("JVBERi0=");
+
+    const uri = "file:///cache/documents-view/doc-1/file.pdf";
+    const download = vi.fn(async () => ({ uri, headers: {} }));
+
+    await expect(
+      readPdfBase64(
+        { key: "doc-1", url: "https://signed" },
+        undefined,
+        download,
+      ),
+    ).resolves.toBe("JVBERi0=");
+
+    expect(base64).toHaveBeenCalledTimes(1);
+    expect((base64.mock.contexts[0] as File).uri).toBe(uri);
+    expect(deleteFile).toHaveBeenCalledTimes(1);
+    expect((deleteFile.mock.contexts[0] as File).uri).toBe(uri);
   });
 
   it("is null when the download fails (an expired link) and opens nothing", async () => {
