@@ -1036,8 +1036,8 @@ export class TaskService {
 
   /**
    * Marks the tasks the reader is assigned with whether they can't ask for
-   * more time (#6096): one read of their membership, only when the list
-   * holds one of their own.
+   * more time (#6096): reads their membership row (reusing the request store
+   * on a read request, #8402), only when the list holds one of their own.
    */
   async withViewerStanding<T extends TaskView>(
     chapterId: string,
@@ -1046,10 +1046,13 @@ export class TaskService {
   ): Promise<T[]> {
     if (!views.some((view) => view.assignee_id === userId)) return views;
     // Unknown counts as able to ask: the API still refuses a blocked ask.
-    const standing = await this.extensionRepo
-      .standing(chapterId, userId)
-      .catch(() => null);
-    const blocked = !!standing?.blocked_at;
+    let member: { extension_requests_blocked_at?: string | null } | null = null;
+    try {
+      member = await this.memberRepo.findByUserAndChapter(userId, chapterId);
+    } catch {
+      member = null;
+    }
+    const blocked = !!member?.extension_requests_blocked_at;
     return views.map((view) =>
       view.assignee_id === userId
         ? { ...view, extension_requests_blocked: blocked }
