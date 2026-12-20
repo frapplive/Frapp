@@ -473,7 +473,7 @@ Every error response has one body, written only by `AllExceptionsFilter` (`apps/
 - **Testing:** TDD encouraged. `apps/api` line coverage is measured (`npm run test:cov -w apps/api`,
   currently ~80%) but not CI-gated — a deliberate decision, not an oversight; see
   [`quality-gates.md` § Coverage](../../docs/ci-cd/quality-gates.md#coverage).
-- **Linting:** ESLint (shared config), Prettier for formatting.
+- **Linting:** ESLint (shared config). Formatting uses Prettier with one root config (`.prettierrc.json`) plus `apps/api/.prettierrc` for the API (`npm run format` formats and `npm run format:check` checks the files your branch changed); only `apps/api` enforces formatting today through its lint (`prettier/prettier` is an error there), and `apps/console` and `apps/desktop` are held out.
 - **Type safety:** TypeScript strict mode across apps and packages, with one recorded exception:
   `apps/api` sets `"strict": false` and opts into `strictNullChecks` / `noImplicitAny` /
   `strictBindCallApply` only. Nest DTO class fields are assigned by class-validator, not
