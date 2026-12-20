@@ -1,4 +1,6 @@
 import { SupabaseTaskExtensionRequestRepository } from './supabase-task-extension-request.repository';
+import type { FrappSupabaseClient } from '../database.types';
+import * as requestContextCache from '../request-context-cache';
 import {
   CHAPTER_A,
   CHAPTER_B,
@@ -178,5 +180,83 @@ describe('SupabaseTaskExtensionRequestRepository — tenant scope', () => {
       members.find((row) => row.id === 'member-a')
         ?.extension_requests_blocked_at,
     ).toBeNull();
+  });
+
+  describe('held request context invalidation (#8402)', () => {
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('drops the chapter request context after a successful block', async () => {
+      const forget = jest.spyOn(requestContextCache, 'forgetRequestContext');
+      harness = createTenantHarness({
+        tables: {
+          members: [
+            inA({
+              id: 'member-a',
+              ...member,
+              extension_requests_blocked_at: null,
+            }),
+            inB({
+              id: 'member-b',
+              ...member,
+              extension_requests_blocked_at: null,
+            }),
+          ],
+        },
+      });
+      repo = new SupabaseTaskExtensionRequestRepository(harness.client);
+
+      await repo.block(CHAPTER_B, USER_SHARED, '2026-11-26T03:00:00.000Z');
+
+      expect(forget).toHaveBeenCalledTimes(1);
+      expect(forget).toHaveBeenCalledWith(CHAPTER_B);
+    });
+
+    it('drops the chapter request context after a successful restore', async () => {
+      const forget = jest.spyOn(requestContextCache, 'forgetRequestContext');
+
+      const restored = await repo.restore(
+        CHAPTER_B,
+        USER_SHARED,
+        '2026-11-26T02:00:00.000Z',
+      );
+
+      expect(restored).toBe(true);
+      expect(forget).toHaveBeenCalledTimes(1);
+      expect(forget).toHaveBeenCalledWith(CHAPTER_B);
+    });
+
+    it('does not drop the request context when block or restore fails', async () => {
+      const forget = jest.spyOn(requestContextCache, 'forgetRequestContext');
+      const answer = () =>
+        Promise.resolve({
+          data: null,
+          error: { message: 'db down', code: 'XX000' },
+        });
+      const chain: Record<string, unknown> = {};
+      for (const method of ['update', 'eq', 'is', 'not', 'select']) {
+        chain[method] = () => chain;
+      }
+      chain.then = (
+        resolve: (value: unknown) => unknown,
+        reject: (reason: unknown) => unknown,
+      ) => answer().then(resolve, reject);
+      const failingClient = {
+        from: () => chain,
+      } as unknown as FrappSupabaseClient;
+      const failingRepo = new SupabaseTaskExtensionRequestRepository(
+        failingClient,
+      );
+
+      await expect(
+        failingRepo.block(CHAPTER_B, USER_SHARED, '2026-11-26T03:00:00.000Z'),
+      ).rejects.toThrow('db down');
+      await expect(
+        failingRepo.restore(CHAPTER_B, USER_SHARED, '2026-11-26T02:00:00.000Z'),
+      ).rejects.toThrow('db down');
+
+      expect(forget).not.toHaveBeenCalled();
+    });
   });
 });

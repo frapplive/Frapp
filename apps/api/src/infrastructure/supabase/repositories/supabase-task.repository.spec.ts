@@ -324,6 +324,81 @@ describe('SupabaseTaskRepository — tenant scope', () => {
     });
   });
 
+  describe('findByChapter capped reads (#8402)', () => {
+    const pairedTasks = (count: number) =>
+      Array.from({ length: count }, (_, index) => {
+        const n = String(index).padStart(12, '0');
+        const createdAt = new Date(
+          Date.UTC(2026, 0, 1, 0, 0, index),
+        ).toISOString();
+        return [inA, inB].map((scope, side) =>
+          scope({
+            id: `0${side === 0 ? 'a' : 'b'}000000-0000-4000-8000-${n}`,
+            title: `Task ${index}`,
+            description: null,
+            assignee_id: USER_SHARED,
+            created_by: USER_SHARED,
+            due_date: '2026-09-01',
+            status: 'TODO',
+            point_reward: null,
+            points_awarded: 0,
+            completed_at: null,
+            confirmed_at: null,
+            created_at: createdAt,
+          }),
+        );
+      }).flat();
+
+    it('reads 40 matching rows under limit 200 in one request', async () => {
+      harness = createTenantHarness({
+        tables: { tasks: pairedTasks(40) },
+        maxRows: 1000,
+      });
+      repo = new SupabaseTaskRepository(harness.client);
+
+      const tasks = await repo.findByChapter(CHAPTER_B, { limit: 200 });
+
+      expect(tasks).toHaveLength(40);
+      expect(harness.ops).toHaveLength(1);
+    });
+
+    it('reads 200 of 500 matching rows under limit 200 in one request', async () => {
+      harness = createTenantHarness({
+        tables: { tasks: pairedTasks(500) },
+        maxRows: 1000,
+      });
+      repo = new SupabaseTaskRepository(harness.client);
+
+      const tasks = await repo.findByChapter(CHAPTER_B, { limit: 200 });
+
+      expect(tasks).toHaveLength(200);
+      expect(harness.ops).toHaveLength(1);
+    });
+
+    it('keeps the chapter predicate and cursor with before/before_id and a limit in one request', async () => {
+      harness = createTenantHarness({
+        tables: { tasks: pairedTasks(40) },
+        maxRows: 1000,
+      });
+      repo = new SupabaseTaskRepository(harness.client);
+
+      const firstPage = await repo.findByChapter(CHAPTER_B, { limit: 10 });
+      const pivot = firstPage[firstPage.length - 1];
+      harness.ops.length = 0;
+
+      const rest = await harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.findByChapter(CHAPTER_B, {
+          after: { created_at: pivot.created_at, id: pivot.id },
+          limit: 200,
+        }),
+      );
+
+      expect(rest).toHaveLength(30);
+      expect(rest.every((t) => t.created_at < pivot.created_at)).toBe(true);
+      expect(harness.ops).toHaveLength(1);
+    });
+  });
+
   it('update refuses an id belonging to another chapter', async () => {
     await expect(
       harness.expectTenantScoped(CHAPTER_B, () =>
