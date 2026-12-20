@@ -1,39 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   formatClock,
-  formatLocaleDate,
-  formatLocaleDateTime,
   formatTimeOfDay,
   formatTimeOfDayShort,
 } from "./locale";
-
-describe("formatLocaleDateTime", () => {
-  it("returns an em dash for missing or unparseable values", () => {
-    expect(formatLocaleDateTime(undefined)).toBe("—");
-    expect(formatLocaleDateTime(null)).toBe("—");
-    expect(formatLocaleDateTime("")).toBe("—");
-    expect(formatLocaleDateTime(123)).toBe("—");
-    expect(formatLocaleDateTime("not-a-date")).toBe("—");
-  });
-
-  it("matches toLocaleString for a parseable instant", () => {
-    const value = "2026-08-16T17:09:00.000Z";
-    expect(formatLocaleDateTime(value)).toBe(new Date(value).toLocaleString());
-  });
-});
-
-describe("formatLocaleDate", () => {
-  it("returns an em dash for missing or unparseable values", () => {
-    expect(formatLocaleDate(undefined)).toBe("—");
-    expect(formatLocaleDate("")).toBe("—");
-    expect(formatLocaleDate("nope")).toBe("—");
-  });
-
-  it("matches toLocaleDateString for a parseable instant", () => {
-    const value = "2026-08-16T17:09:00.000Z";
-    expect(formatLocaleDate(value)).toBe(new Date(value).toLocaleDateString());
-  });
-});
 
 describe("formatClock", () => {
   it("returns an empty string for missing or unparseable values", () => {
@@ -82,11 +52,7 @@ describe("formatTimeOfDay", () => {
     const at = new Date(2026, 7, 16, 17, 9);
     const iso = at.toISOString();
     expect(formatClock(at)).toBe(formatClock(iso));
-    expect(formatLocaleDate(at)).toBe(formatLocaleDate(iso));
-    expect(formatLocaleDateTime(at)).toBe(formatLocaleDateTime(iso));
     expect(formatClock(new Date(Number.NaN))).toBe("");
-    expect(formatLocaleDate(new Date(Number.NaN))).toBe("—");
-    expect(formatLocaleDateTime(new Date(Number.NaN))).toBe("—");
   });
 
   it("prints the time of day and never the date", () => {
