@@ -448,7 +448,12 @@ export class AiGatewayService {
       }
     } catch (error) {
       settled = true;
-      await this.settle(admitted, startedAt, failure(error, kind, true));
+      await this.settleBestEffort(
+        admitted,
+        startedAt,
+        failure(error, kind, true),
+        'a failed call',
+      );
       throw sanitized(error, admitted.entry);
     } finally {
       // The consumer stopped reading (a closed connection) before the end.
@@ -456,25 +461,22 @@ export class AiGatewayService {
       // What the provider charged for the part it wrote is not known here:
       // the counts arrive with the end of the stream, which never came.
       if (final === null && !settled) {
-        await this.settle(admitted, startedAt, {
-          outcome: 'error',
-          errorKind: 'aborted',
-          usage: NO_USAGE,
-          shape: {
-            kind,
-            streamed: true,
-            citationsKept: 0,
-            citationsDropped: 0,
+        await this.settleBestEffort(
+          admitted,
+          startedAt,
+          {
+            outcome: 'error',
+            errorKind: 'aborted',
+            usage: NO_USAGE,
+            shape: {
+              kind,
+              streamed: true,
+              citationsKept: 0,
+              citationsDropped: 0,
+            },
           },
-        }).catch((error: unknown) => {
-          // Nobody is left to throw to. Say so, without the error's message:
-          // a reservation that was not settled is the ledger's to release.
-          this.logger.warn(
-            `AI usage record failed for an abandoned stream (task ${admitted.call.task}, ${
-              error instanceof Error ? error.name : 'unknown error'
-            })`,
-          );
-        });
+          'an abandoned stream',
+        );
       }
     }
 
@@ -640,7 +642,12 @@ export class AiGatewayService {
       try {
         finished = await run();
       } catch (error) {
-        await this.settle(admitted, startedAt, failure(error, kind));
+        await this.settleBestEffort(
+          admitted,
+          startedAt,
+          failure(error, kind),
+          'a failed call',
+        );
         throw sanitized(error, admitted.entry);
       }
       await this.settle(admitted, startedAt, {
@@ -650,6 +657,26 @@ export class AiGatewayService {
         shape: shapeOf(kind, finished.value),
       });
       return finished.value;
+    });
+  }
+
+  /**
+   * Step 6 on an error or abandoned-stream path: a failed usage record is
+   * logged without its message and never replaces the provider's error. A
+   * reservation that was not settled expires by the ledger's own rule.
+   */
+  private async settleBestEffort(
+    admitted: Admitted<AiTokenCatalogEntry>,
+    startedAt: number,
+    summary: CallSummary,
+    reason: 'an abandoned stream' | 'a failed call',
+  ): Promise<void> {
+    await this.settle(admitted, startedAt, summary).catch((error: unknown) => {
+      this.logger.warn(
+        `AI usage record failed for ${reason} (task ${admitted.call.task}, ${
+          error instanceof Error ? error.name : 'unknown error'
+        })`,
+      );
     });
   }
 
