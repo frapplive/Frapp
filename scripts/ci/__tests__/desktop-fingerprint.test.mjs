@@ -225,10 +225,16 @@ test("desktop-build.yml pull_request and push paths cover every fingerprint inpu
     const paths = triggerPaths(workflow, event);
     assert.ok(paths.length > 0, `desktop-build.yml ${event}.paths is empty or unreadable`);
     assert.deepEqual(uncoveredDesktopBuildInputs(paths), [], `uncovered in desktop-build.yml ${event}.paths`);
-    const withoutTokens = paths.filter((entry) => entry !== "packages/theme/src/tokens.ts");
-    assert.ok(
-      uncoveredDesktopBuildInputs(withoutTokens).includes("packages/theme/src/tokens.ts"),
-      `removing packages/theme/src/tokens.ts from ${event}.paths must be reported`,
-    );
   }
+
+  // Negative case on a fixed list so widening the live workflow's globs cannot break it.
+  const uncovered = uncoveredDesktopBuildInputs(["apps/desktop/**"]);
+  assert.ok(
+    uncovered.includes("packages/theme/src/tokens.ts"),
+    "missing packages/theme/src/tokens.ts must be reported as uncovered",
+  );
+  assert.ok(
+    uncovered.includes("packages/typescript-config/base.json"),
+    "missing packages/typescript-config/base.json must be reported as uncovered",
+  );
 });
