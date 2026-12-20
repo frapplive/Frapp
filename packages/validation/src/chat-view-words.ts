@@ -573,7 +573,12 @@ export const COMPOSER_WORDS = {
   dropHere: "Drop to add to the message",
   uploadFailed: (name: string) => `${name} didn't upload`,
   tooLarge: (limit: string) => `Photos and files can be up to ${limit}`,
-  wrongType: "Chat takes photos, PDFs, Office files, text and CSV",
+  videoTooLarge: (limit: string) => `Videos can be up to ${limit}`,
+  videoUnplayable:
+    "This browser can't play this video, so it can't be sent",
+  videoUnprepared:
+    "Frapp couldn't remove where this video was filmed, so it wasn't sent",
+  wrongType: "Chat takes photos, videos, PDFs, Office files, text and CSV",
   /** More picked than a message holds: the first ones are kept. */
   tooMany: (limit: number) => `A message holds up to ${limit} photos and files`,
   /**
