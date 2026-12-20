@@ -11,8 +11,15 @@ appId: live.frapp.mobile
     visible: "Have a password\\?"
     timeout: 60000
 - tapOn: "Have a password\\?"
+# The email field takes the focus on arrival; typing while the keyboard is
+# still rising drops letters, so the walk waits for it first.
+- waitForAnimationToEnd:
+    timeout: 5000
 - inputText: "marcus.ellison@example.com"
+- assertVisible: "marcus.ellison@example.com"
 - pressKey: Enter
+- waitForAnimationToEnd:
+    timeout: 3000
 - inputText: "DemoShowcase!2026"
 - tapOn: "Sign in"
 - extendedWaitUntil:
