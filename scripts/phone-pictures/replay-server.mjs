@@ -110,13 +110,14 @@ function serve(backend, port) {
       }
       const boot = backend === "api" && req.method === "GET" && !answers.has(key) ? bootstrapAnswer(req.url, signedIn) : null;
       if (boot?.json) {
+        console.log(`[replay] 200 ${key} (by section)`);
         return res.writeHead(200, { ...CORS, "content-type": "application/json" }).end(JSON.stringify(boot.json));
       }
       const e = answers.get(key);
+      console.log(`[replay] ${e ? e.status : 404} ${key}`);
       if (!e) {
         if (boot?.missing?.length) console.log(`[replay] bootstrap sections never recorded: ${boot.missing.join(", ")}`);
         appendFileSync(MISSES, `${key}\n`);
-        console.log(`[replay] MISS ${key}`);
         return res.writeHead(404, { ...CORS, "content-type": "application/json" }).end(
           JSON.stringify({ message: "not in the phone picture recordings", key }),
         );

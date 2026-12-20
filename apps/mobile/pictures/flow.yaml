@@ -33,6 +33,11 @@ appId: live.frapp.mobile
     id: "sign-in-password"
 - inputText: "DemoShowcase!2026"
 - tapOn: "Sign in"
+# Let the move to the next screen finish before Maestro reads the screen's
+# elements: reading them mid-move has stopped its iOS driver (runs
+# 50589133369, 50592847525, both here).
+- waitForAnimationToEnd:
+    timeout: 10000
 - extendedWaitUntil:
     visible: "Welcome back.*|Message.*"
     timeout: 60000

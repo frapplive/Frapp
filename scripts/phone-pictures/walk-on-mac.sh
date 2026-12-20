@@ -63,6 +63,9 @@ if ! walk; then
   note "walk_retry=1 ($(grep -m1 -oE 'iOS driver not ready in time|FAILED.*|Assert that.*' "$results/walk.log" | tail -n 1 || true))"
   echo "--- Maestro's log from the failed go:"
   find "$results/maestro" -name 'maestro.log' -exec tail -n 40 {} \; 2>/dev/null || true
+  echo "--- What the replay server answered on the failed go:"
+  cat "$results/replay.log"
+  : > "$results/replay.log"
   rm -rf "$results/shots" && mkdir -p "$results/shots"
   xcrun simctl io "$udid" screenshot "$results/shots/zz-first-go-stopped.png" >/dev/null 2>&1 || true
   walk || failed=1
@@ -76,6 +79,8 @@ if [ "$failed" = 1 ]; then
   xcrun simctl io "$udid" screenshot "$results/shots/zz-when-it-stopped.png" || true
 fi
 
+echo "--- What the replay server answered:"
+cat "$results/replay.log"
 if [ -s "$misses" ]; then
   echo "::error::The walk asked for answers nobody recorded. Re-record (apps/mobile/pictures/README.md):"
   sort "$misses" | uniq -c
