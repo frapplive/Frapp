@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
   useDecideEventExcuse,
@@ -26,6 +27,7 @@ import { SectionHeader } from "../ui/section-header";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
+import { DraftRestored } from "../ui/unsaved-guard";
 
 /**
  * The organizer's excuses (R3Phones, the third phone), web's
@@ -176,6 +178,16 @@ export function AskExcuseSheet({
 }) {
   const ask = useAskExcuse(useSendEventExcuse(), useEditEventExcuse(), editing);
   const { write, trimmed, title } = ask;
+  const [wasOpen, setWasOpen] = useState(open);
+  const [restored, setRestored] = useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setRestored(
+        editing === null ? trimmed !== "" : ask.reason !== editing,
+      );
+    }
+  }
 
   const close = () => {
     if (write.isPending) return;
@@ -216,6 +228,14 @@ export function AskExcuseSheet({
       }}
     >
       <View style={styles.sheet}>
+        {restored ? (
+          <DraftRestored
+            onDiscard={() => {
+              ask.sent();
+              setRestored(false);
+            }}
+          />
+        ) : null}
         <TextArea
           value={ask.reason}
           autoFocus

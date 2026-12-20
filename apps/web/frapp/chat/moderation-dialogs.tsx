@@ -26,7 +26,7 @@ import {
 import { CONTROL_WORDS } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
 import { Button } from "../ui/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog, DialogCancel } from "../ui/dialog";
 import { Field } from "../ui/field";
 import { Choice } from "../ui/segments";
 import { toast } from "../ui/toast";
@@ -78,6 +78,7 @@ export function TimeOutDialog({
       track="moderation-dialogs: title"
       open={form.open}
       onOpenChange={(open) => (open ? undefined : form.close())}
+      changed={form.changed}
       title={form.title}
       line={CHAT_TIMEOUT_COPY.effect}
       actions={
@@ -91,9 +92,7 @@ export function TimeOutDialog({
               {CHAT_TIMEOUT_COPY.lift}
             </Button>
           ) : null}
-          <Button variant="quiet" onClick={form.close}>
-            {CONTROL_WORDS.cancel}
-          </Button>
+          <DialogCancel />
           <Button
             variant="main"
             unmet={form.allowed ? null : CHAT_TIMEOUT_COPY.outOfReachWord}
@@ -165,6 +164,7 @@ export function MuteDialog({
       track="moderation-dialogs: title"
       open={form.open}
       onOpenChange={(open) => (open ? undefined : form.close())}
+      changed={form.changed}
       title={form.title}
       line={form.effect}
       actions={
@@ -179,9 +179,7 @@ export function MuteDialog({
               {form.unmuteLabel}
             </Button>
           ) : null}
-          <Button variant="quiet" onClick={form.close}>
-            {CONTROL_WORDS.cancel}
-          </Button>
+          <DialogCancel />
           <Button
             variant="main"
             unmet={form.allowed ? null : CHAT_MUTE_COPY.outOfReachWord}

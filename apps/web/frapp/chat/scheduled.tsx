@@ -37,7 +37,7 @@ import {
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
-import { Dialog } from "../ui/dialog";
+import { Dialog, DialogCancel, useDialogChanged } from "../ui/dialog";
 import { Field, TextArea } from "../ui/field";
 import { FOCUS_CLASS } from "../ui/focus";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
@@ -347,6 +347,7 @@ function EditScheduled({
   const at = scheduleAtParts(date, time);
   const problem = sendAtOnce ? null : scheduleTimeProblem(at, new Date());
   const timeChanged = date !== opened.parts.date || time !== opened.parts.time;
+  useDialogChanged(text !== opened.text || timeChanged);
   // Files go with or without words; the words are all a text message has.
   const empty = text.trim() === "" && row.attachments.length === 0;
 
@@ -472,9 +473,7 @@ function EditScheduled({
         </p>
       ) : null}
       <div className="fr:flex fr:justify-end fr:gap-2">
-        <Button type="button" variant="quiet" onClick={onClose}>
-          {SCHEDULE_COPY.cancel}
-        </Button>
+        <DialogCancel>{SCHEDULE_COPY.cancel}</DialogCancel>
         <Button
           type="submit"
           variant="main"

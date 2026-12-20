@@ -100,4 +100,27 @@ describe("InviteDialog", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/New Member · Works until/)).toBeInTheDocument();
   });
+
+  it("closes on Escape when untouched and asks before discarding typed addresses", async () => {
+    const onOpenChange = vi.fn();
+    const { rerender } = render(
+      <InviteDialog open onOpenChange={onOpenChange} chapterName="Northfield" />,
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+
+    onOpenChange.mockReset();
+    rerender(
+      <InviteDialog open onOpenChange={onOpenChange} chapterName="Northfield" />,
+    );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Email addresses" }),
+      "owen@example.edu",
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("dialog", { name: "Discard your changes?" }),
+    ).toBeInTheDocument();
+  });
 });

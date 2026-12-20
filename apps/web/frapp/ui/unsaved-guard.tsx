@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { useLeaveGuard } from "@repo/hooks/unsaved-guard";
 import { UNSAVED_CHANGES_WORDS } from "@repo/validation";
-import { Button } from "./button";
 import { cn } from "./cn";
-import { Dialog } from "./dialog";
+import { DiscardDialog } from "./dialog";
 import { LinkButton } from "./section-header";
 
 /**
@@ -36,40 +36,13 @@ export function useUnsavedGuard({
   attempt: (leave: () => void) => void;
   dialog: ReactNode;
 } {
-  const [leaving, setLeaving] = useState<(() => void) | null>(null);
-  const attempt = useCallback(
-    (leave: () => void) => {
-      if (changed) setLeaving(() => leave);
-      else leave();
-    },
-    [changed],
-  );
+  const { leaving, attempt, keep, discard } = useLeaveGuard({ changed });
   const dialog = (
-    <Dialog
-      open={leaving !== null}
-      onOpenChange={(open) => {
-        if (!open) setLeaving(null);
-      }}
-      title={UNSAVED_CHANGES_WORDS.title}
+    <DiscardDialog
+      open={leaving}
       line={line}
-      actions={
-        <>
-          <Button size="small" onClick={() => setLeaving(null)}>
-            {UNSAVED_CHANGES_WORDS.keep}
-          </Button>
-          <Button
-            size="small"
-            variant="quietDanger"
-            onClick={() => {
-              const leave = leaving;
-              setLeaving(null);
-              leave?.();
-            }}
-          >
-            {UNSAVED_CHANGES_WORDS.discard}
-          </Button>
-        </>
-      }
+      onKeep={keep}
+      onDiscard={discard}
     />
   );
   return { attempt, dialog };

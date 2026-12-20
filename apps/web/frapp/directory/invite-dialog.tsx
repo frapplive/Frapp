@@ -142,6 +142,7 @@ export function InviteDialog({
       track="invite-dialog: invite to"
       open={open}
       onOpenChange={close}
+      changed={emails.length > 0 || typed.trim() !== ""}
       size="wide"
       title={WORDS.inviteTo(chapterName ?? WORDS.title)}
     >

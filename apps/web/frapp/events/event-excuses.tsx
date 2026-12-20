@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   useDecideEventExcuse,
   useMemberDisplayNames,
@@ -27,6 +28,7 @@ import { Group, Row } from "../ui/row";
 import { StatusSymbol } from "../ui/status-symbol";
 import { SectionHeader } from "../ui/section-header";
 import { toast } from "../ui/toast";
+import { DraftRestored } from "../ui/unsaved-guard";
 
 /**
  * The organizer's excuses (R3Event): "Excuses · 1 to decide", each with its
@@ -192,6 +194,16 @@ export function AskExcuseDialog({
 }) {
   const ask = useAskExcuse(useSendEventExcuse(), useEditEventExcuse(), editing);
   const { write, trimmed } = ask;
+  const [wasOpen, setWasOpen] = useState(open);
+  const [restored, setRestored] = useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setRestored(
+        editing === null ? trimmed !== "" : ask.reason !== editing,
+      );
+    }
+  }
 
   async function submit() {
     if (!trimmed || write.isPending) return;
@@ -243,11 +255,20 @@ export function AskExcuseDialog({
     >
       <form
         id="event-ask-excuse"
+        className="fr:flex fr:flex-col fr:gap-3"
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
         }}
       >
+        {restored ? (
+          <DraftRestored
+            onDiscard={() => {
+              ask.sent();
+              setRestored(false);
+            }}
+          />
+        ) : null}
         <Field label={EVENT_PAGE_WORDS.askPlaceholder} error={ask.problem}>
           <TextArea
             value={ask.reason}

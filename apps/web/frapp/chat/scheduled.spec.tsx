@@ -271,4 +271,44 @@ describe("the scheduled line and its list", () => {
       ),
     );
   });
+
+  it("closes Edit on Escape when untouched and asks before discarding edited words", async () => {
+    const user = userEvent.setup();
+    hooks.rows = [row({ id: "s1", content: "dues close friday" })];
+    render(<ScheduledLine channelId="c1" />);
+    const list = await openList(user);
+
+    await user.click(
+      within(list).getByRole("button", { name: SCHEDULE_COPY.moreFor }),
+    );
+    await user.click(
+      screen.getByRole("menuitem", { name: SCHEDULE_COPY.edit }),
+    );
+    await screen.findByRole("dialog", { name: SCHEDULE_COPY.editTitle });
+    await user.keyboard("{Escape}");
+    expect(
+      screen.queryByRole("dialog", { name: SCHEDULE_COPY.editTitle }),
+    ).not.toBeInTheDocument();
+
+    const listAgain =
+      screen.queryByRole("dialog", { name: SCHEDULE_COPY.list }) ??
+      (await openList(user));
+    await user.click(
+      within(listAgain).getByRole("button", { name: SCHEDULE_COPY.moreFor }),
+    );
+    await user.click(
+      screen.getByRole("menuitem", { name: SCHEDULE_COPY.edit }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: SCHEDULE_COPY.editTitle,
+    });
+    await user.type(
+      within(dialog).getByRole("textbox", { name: SCHEDULE_COPY.message }),
+      " night",
+    );
+    await user.keyboard("{Escape}");
+    expect(
+      screen.getByRole("dialog", { name: "Discard your changes?" }),
+    ).toBeInTheDocument();
+  });
 });

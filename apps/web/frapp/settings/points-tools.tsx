@@ -44,7 +44,7 @@ import { goWithinPage } from "@/lib/address/address";
 import { downloadBlob } from "../download";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "../ui/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog, DialogCancel, useDialogChanged } from "../ui/dialog";
 import { Field, TextArea, TextField } from "../ui/field";
 import { Picker } from "../ui/picker";
 import { MoreMenu } from "../ui/menu";
@@ -281,6 +281,7 @@ export function AdjustForm({
   const form = useAdjustPointsForm({ tell, member });
   const { hold } = usePaidWriteHold();
   const unmet = hold ?? form.unmet;
+  useDialogChanged(form.changed);
   const categories = [
     { value: "MANUAL", label: ADJUST_WORDS.adjustment },
     { value: "FINE", label: ADJUST_WORDS.fine },
@@ -335,9 +336,7 @@ export function AdjustForm({
         />
       </Field>
       <div className="fr:flex fr:items-center fr:justify-end fr:gap-2">
-        <Button variant="quiet" onClick={onClose}>
-          {ADJUST_WORDS.cancel}
-        </Button>
+        <DialogCancel>{ADJUST_WORDS.cancel}</DialogCancel>
         <Button
           type="submit"
           variant="main"

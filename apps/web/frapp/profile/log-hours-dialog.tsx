@@ -36,7 +36,7 @@ import { Field, TextField } from "../ui/field";
 import { DateField } from "../ui/date-field";
 import { Picker } from "../ui/picker";
 import { toast } from "../ui/toast";
-import { useUnsavedGuard } from "../ui/unsaved-guard";
+import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 
 /** A proof picked on this visit, and where its bytes went once they're up. */
 type Proof = { file: File; contentType: string; path: string | null };
@@ -60,12 +60,21 @@ export function useLogHours() {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<LogHoursDraft>(() => emptyLogDraft());
   const [proof, setProof] = useState<Proof | null>(null);
+  const [restored, setRestored] = useState(false);
+  const empty = () => {
+    setDraft(emptyLogDraft());
+    setProof(null);
+    setRestored(false);
+  };
   return {
     /** Opens the form, on `from` when it is a new start ("Log it again"). */
     open: (from?: LogHoursDraft) => {
       if (from) {
         setDraft(from);
         setProof(null);
+        setRestored(false);
+      } else {
+        setRestored(draft.description.trim() !== "" || proof !== null);
       }
       setOpen(true);
     },
@@ -77,10 +86,11 @@ export function useLogHours() {
         onDraft={setDraft}
         proof={proof}
         onProof={setProof}
+        restored={restored}
+        onDiscard={empty}
         onSent={() => {
           setOpen(false);
-          setDraft(emptyLogDraft());
-          setProof(null);
+          empty();
         }}
       />
     ),
@@ -94,6 +104,8 @@ function LogHoursDialog({
   onDraft,
   proof,
   onProof,
+  restored,
+  onDiscard,
   onSent,
 }: {
   open: boolean;
@@ -102,6 +114,9 @@ function LogHoursDialog({
   onDraft: (draft: LogHoursDraft) => void;
   proof: Proof | null;
   onProof: (proof: Proof | null) => void;
+  /** It opened on a kept draft: offer to throw it away. */
+  restored: boolean;
+  onDiscard: () => void;
   onSent: () => void;
 }) {
   const permissions = usePermissionList();
@@ -218,6 +233,7 @@ function LogHoursDialog({
         }
       >
         <div className="fr:flex fr:flex-col fr:gap-4">
+          {restored ? <DraftRestored onDiscard={onDiscard} /> : null}
           <Field label={WORDS.what}>
             <TextField
               size="base"

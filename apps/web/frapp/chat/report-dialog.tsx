@@ -15,10 +15,9 @@ import {
   reportFailureBody,
 } from "@repo/chat-core/report-copy";
 import { CHAT_REPORT_DETAILS_MAX_LENGTH, useReportMessage } from "@repo/hooks";
-import { CONTROL_WORDS } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
 import { Button } from "../ui/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog, DialogCancel } from "../ui/dialog";
 import { Field, TextArea } from "../ui/field";
 import { Picker } from "../ui/picker";
 import { toast } from "../ui/toast";
@@ -76,12 +75,11 @@ export function ReportDialog({
     <Dialog
       open={messageId !== null}
       onOpenChange={(open) => (open ? undefined : close())}
+      changed={reason !== null || details !== ""}
       title={REPORT_FORM_TITLE}
       actions={
         <>
-          <Button variant="quiet" onClick={close}>
-            {CONTROL_WORDS.cancel}
-          </Button>
+          <DialogCancel />
           <Button
             variant="main"
             unmet={reason ? null : REPORT_REASON_NEEDED}

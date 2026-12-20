@@ -14,7 +14,7 @@ import {
 } from "@repo/validation";
 import { Button } from "../ui/button";
 import { DateField } from "../ui/date-field";
-import { Dialog } from "../ui/dialog";
+import { Dialog, DialogCancel } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { Choice } from "../ui/segments";
 import { TimeField } from "../ui/time-field";
@@ -51,6 +51,8 @@ export function MinutesDetailsDialog({
     onSaved: onClose,
   });
   const { draft, problem } = details;
+  // The draft is plain words and picks, so equal text is an equal draft.
+  const changed = JSON.stringify(draft) !== JSON.stringify(details.stored);
 
   return (
     <Dialog
@@ -58,6 +60,7 @@ export function MinutesDetailsDialog({
       onOpenChange={(next) => {
         if (!next && !details.saving) onClose();
       }}
+      changed={changed}
       title={details.eventFields ? WORDS.title : WORDS.typeTitle}
       line={
         !details.eventFields
@@ -69,9 +72,9 @@ export function MinutesDetailsDialog({
       size="wide"
       actions={
         <>
-          <Button size="small" onClick={onClose} disabled={details.saving}>
+          <DialogCancel size="small" disabled={details.saving}>
             {CANCEL}
-          </Button>
+          </DialogCancel>
           <Button
             size="small"
             variant="main"
