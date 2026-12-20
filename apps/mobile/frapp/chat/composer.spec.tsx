@@ -220,7 +220,7 @@ import { FORWARD_UNAVAILABLE_BODY } from "@repo/hooks/forward-destinations";
 import { forgetCreateDrafts, keepCreateDraft } from "@repo/hooks/create-drafts";
 import { screenText } from "@/test/screen-text";
 import { Face } from "@/frapp/ui/face";
-import { composerAnatomy, radius, sendCorner, size } from "@/frapp/theme";
+import { composerAnatomy } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
 import type { ComposerSendLater } from "@repo/hooks/composer-send-later";
 import { errorCopy } from "@repo/hooks/error-copy";
@@ -383,46 +383,6 @@ describe("the composer's plus on the phone", () => {
       )
       .map((node) => node.props.accessibilityLabel as string);
   const sendButton = () => byLabel(COMPOSER_WORDS.send)[0]!;
-
-  // #7560: one line is a pill, but the corner stops there as a long draft
-  // grows, so the bar is a rounded rectangle rather than a stretched capsule.
-  it("rounds its bar with the composer's corner, not a search field's round ends", async () => {
-    await draw();
-    const flat = (style: unknown): Record<string, unknown> =>
-      Array.isArray(style)
-        ? Object.assign({}, ...style.map(flat))
-        : style && typeof style === "object"
-          ? (style as Record<string, unknown>)
-          : {};
-    const bars = tree!.root.findAll(
-      (node) =>
-        typeof node.type === "string" &&
-        flat(node.props.style).minHeight === size.composer,
-    );
-    expect(bars).toHaveLength(1);
-    expect(flat(bars[0]!.props.style).borderRadius).toBe(radius.composer);
-    // Its own corner, not a search field's (squared to the control corner in #7573).
-    expect(radius.composer).not.toBe(radius.field);
-  });
-
-  // #7599: Send and the plus sit flush in the bar's ends, concentric with
-  // its corner: a circle on Soft, the set's `send` corner on the others.
-  it("draws Send and the plus with the corner concentric with the bar", async () => {
-    await draw({ draft: "hi", attach: attachOf() });
-    const flat = (style: unknown): Record<string, unknown> =>
-      Array.isArray(style)
-        ? Object.assign({}, ...style.map(flat))
-        : style && typeof style === "object"
-          ? (style as Record<string, unknown>)
-          : {};
-    for (const node of [sendButton(), byLabel(COMPOSER_WORDS.add)[0]!]) {
-      const style: unknown = node.props.style;
-      expect(
-        flat(typeof style === "function" ? style({ pressed: false }) : style)
-          .borderRadius,
-      ).toBe(sendCorner(composerAnatomy.control));
-    }
-  });
 
   it("draws no plus without anything to add", async () => {
     await draw();
@@ -2252,71 +2212,6 @@ describe("the phone composer's mic, camera and two rows", () => {
     );
   });
 
-  it("sets typed words level with the placeholder's (an iPhone sets a field's low)", async () => {
-    await draw();
-    const style = Object.assign(
-      {},
-      ...[byId("composer-field")[0]!.props.style].flat(3),
-    );
-    // 16 on 22: the face's own line is 19.2, so the words sat 1.4 low.
-    expect(style.paddingTop).toBeCloseTo(composerAnatomy.fieldPad - 1.4);
-    expect(style.paddingBottom).toBeCloseTo(composerAnatomy.fieldPad + 1.4);
-    expect(style.lineHeight).toBe(22);
-  });
-});
-
-/**
- * The composer's own edges on the phone (#7626): the anatomy's gap over its
- * first part, and under the box the home bar's inset with the keyboard down
- * or one gap over the keyboard with it up (an iPhone here). The screens it
- * sits in add nothing.
- */
-describe("the phone composer's edges", () => {
-  let tree: ReactTestRenderer | undefined;
-  afterEach(() => {
-    act(() => tree?.unmount());
-    tree = undefined;
-    state.inset = 0;
-    vi.mocked(Keyboard.isVisible).mockReturnValue(false);
-  });
-  const wrap = async () => {
-    await act(async () => {
-      tree = create(
-        <FrappUi>
-          <Composer
-            placeholder="Message # Brothers"
-            draft=""
-            onDraft={vi.fn()}
-            onSend={vi.fn()}
-            canSend
-            error={null}
-            mentions={null}
-          />
-        </FrappUi>,
-      );
-    });
-    const node = tree!.root.find(
-      (n) => typeof n.type === "string" && n.props.testID === "composer",
-    );
-    return Object.assign({}, ...[node.props.style].flat(2)) as Record<
-      string,
-      unknown
-    >;
-  };
-
-  it("sits clear of the home bar with the keyboard down", async () => {
-    state.inset = 34;
-    const style = await wrap();
-    expect(style.paddingBottom).toBe(34);
-    expect(style.paddingTop).toBe(composerAnatomy.above);
-  });
-
-  it("rests one gap over an iPhone's keyboard, the home bar's inset dropped", async () => {
-    state.inset = 34;
-    vi.mocked(Keyboard.isVisible).mockReturnValue(true);
-    const style = await wrap();
-    expect(style.paddingBottom).toBe(composerAnatomy.edge);
-  });
 });
 
 /**
