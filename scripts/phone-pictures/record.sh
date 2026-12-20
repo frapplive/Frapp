@@ -18,13 +18,31 @@ curl -fsS http://127.0.0.1:3001/health >/dev/null || {
   echo "record.sh: no API on :3001; bring up the local stack with the demo chapter first" >&2
   exit 1
 }
+anon="$(npm run -s supabase -- status -o env --override-name auth.anon_key=ANON | grep '^ANON=' | cut -d'"' -f2)"
+# A fresh demo reset leaves the member's terms unaccepted, so the walk would
+# stop at the terms screen; the pictures are of a member already in. Accepted
+# straight on the stack, not through the proxy, so it isn't recorded.
+ANON="$anon" node --input-type=module -e '
+const { LOCAL_DEMO_EMAIL, LOCAL_DEMO_PASSWORD } = await import(`${process.cwd()}/scripts/demo/seed-demo.mjs`);
+const sign = await fetch("http://127.0.0.1:54321/auth/v1/token?grant_type=password", {
+  method: "POST",
+  headers: { apikey: process.env.ANON, "content-type": "application/json" },
+  body: JSON.stringify({ email: LOCAL_DEMO_EMAIL, password: LOCAL_DEMO_PASSWORD }),
+}).then((r) => r.json());
+if (!sign.access_token) throw new Error("demo sign-in failed");
+const res = await fetch("http://127.0.0.1:3001/v1/users/me/legal-acceptance", {
+  method: "POST",
+  headers: { authorization: `Bearer ${sign.access_token}`, "content-type": "application/json" },
+  body: JSON.stringify({ accept_terms_privacy: true }),
+});
+if (!res.ok) throw new Error(`terms: ${res.status}`);
+'
 # The demo member's earlier sign-ins (every recording adds one) would show
 # on the phone as other devices still signed in; only this walk's should.
 DB_CONTAINER="${DB_CONTAINER:-supabase_db_Frapp}"
 docker exec "$DB_CONTAINER" psql -U postgres -qtc \
   "delete from auth.sessions where user_id = (select id from auth.users where email = 'marcus.ellison@example.com')" >/dev/null
 
-anon="$(npm run -s supabase -- status -o env --override-name auth.anon_key=ANON | grep '^ANON=' | cut -d'"' -f2)"
 work="$(mktemp -d)"
 pids=()
 trap 'for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done' EXIT

@@ -27,15 +27,20 @@ mkdirSync(outDir, { recursive: true });
 const pngs = (dir) =>
   existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".png") && !f.endsWith(".diff.png")).sort() : [];
 /**
- * `<name>~2.png`, `<name>~3.png`: more takes of `<name>.png`, for a screen
- * with something that blinks (the text cursor). The picture matches when any
- * take matches; only `<name>.png` is ever approved.
+ * A screen with the text cursor in it blinks, and no iOS setting here stops
+ * it, so such a screen is taken three times (`<name>.png`, `<name>~2.png`,
+ * `<name>~3.png`) and may have more than one approved look: `<name>.png` and
+ * `<name>~<anything>.png` in the approved folder (cursor drawn, cursor not).
+ * The picture matches when any take equals any approved look.
  */
-const takeOf = (file) => file.replace(/~\d+\.png$/, ".png");
+const lookOf = (file) => file.replace(/~[\w-]+\.png$/, ".png");
 const allShots = pngs(shotsDir);
-const fresh = allShots.filter((f) => takeOf(f) === f);
-const takesOf = (name) => allShots.filter((f) => takeOf(f) === name);
-const approved = pngs(approvedDir);
+const fresh = allShots.filter((f) => lookOf(f) === f);
+const takesOf = (name) => allShots.filter((f) => lookOf(f) === name);
+const allApproved = pngs(approvedDir);
+const approved = allApproved.filter((f) => lookOf(f) === f);
+const looksOf = (name) => allApproved.filter((f) => lookOf(f) === name);
+const read = (dir, file) => PNG.sync.read(readFileSync(path.join(dir, file)));
 
 /** Changed pixels between two decoded pictures, and a picture marking them. */
 function difference(a, b) {
@@ -71,12 +76,13 @@ for (const name of fresh) {
     rows.push({ name, verdict: "new" });
     continue;
   }
-  const before = PNG.sync.read(readFileSync(path.join(approvedDir, name)));
+  const before = read(approvedDir, name);
   const { changed, marked } = difference(before, now);
-  const anotherTakeMatches = takesOf(name)
-    .filter((take) => take !== name)
-    .some((take) => difference(before, PNG.sync.read(readFileSync(path.join(shotsDir, take)))).changed === 0);
-  if (changed === 0 || anotherTakeMatches) {
+  const looks = looksOf(name).map((look) => read(approvedDir, look));
+  const anyMatch = takesOf(name)
+    .map((take) => (take === name ? now : read(shotsDir, take)))
+    .some((take) => looks.some((look) => difference(look, take).changed === 0));
+  if (anyMatch) {
     rows.push({ name, verdict: "same" });
     continue;
   }

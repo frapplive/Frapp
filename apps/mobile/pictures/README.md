@@ -30,6 +30,10 @@ in `.github/workflows/ci.yml`.
 - The app's clock starts at the recording's time, so times and "Today" read the same.
 - The simulator's status bar shows 9:41 and a full battery.
 - Reduce Motion is on, which stills the season's snow and other motion.
+- The text cursor still blinks (no iOS setting here stops it). A screen with
+  the cursor in it is taken three times (`<name>.png`, `<name>~2.png`,
+  `<name>~3.png`), and may have two approved looks, `<name>.png` and
+  `<name>~cursor.png`: it matches when any take equals either look.
 
 ## When a picture changes
 
@@ -52,7 +56,7 @@ Never approve a picture nobody has looked at.
 
 ## When the walk asks for something nobody recorded
 
-The check fails and names the request (`MISS api GET /v1/...`). Walk the same
+The check fails with "The walk asked for answers nobody recorded" and lists each request (`api GET /v1/...`). Walk the same
 steps in `scripts/phone-pictures/record-walk.mjs` (it mirrors `flow.yaml`),
 then re-record:
 

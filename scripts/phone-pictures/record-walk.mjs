@@ -142,6 +142,12 @@ try {
     step(`${route}: ${res.status}`);
   }
   step("done");
+} catch (error) {
+  // Where the walk stood, to see why without walking it again by hand.
+  const shot = process.env.RECORD_FAILED_SHOT ?? "/tmp/record-walk-failed.png";
+  await page.screenshot({ path: shot }).catch(() => {});
+  console.error(`[walk] stopped at ${page.url()}; picture: ${shot}`);
+  throw error;
 } finally {
   await browser.close();
 }
