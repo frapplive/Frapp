@@ -2,7 +2,7 @@
  * Protected cluster 1 — stopwatch / timer padding.
  *
  * These format **elapsed seconds**, not instants. Folding them into
- * `formatLocaleDateTime` (or into each other) changes the on-screen clock.
+ * `formatClock` (or into each other) changes the on-screen clock.
  *
  * Two members stay distinct on purpose:
  * - {@link formatPaddedStopwatch} zero-pads minutes (`04:12`) — web study timer.
