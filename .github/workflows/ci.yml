@@ -116,6 +116,7 @@ jobs:
       # (a queue entry is diffed with git, which has no such cap).
       web: ${{ steps.apps.outputs.web == 'true' || steps.filter.outputs.web_reads == 'true' || github.event.pull_request.changed_files > 3000 || steps.apps.outcome == 'failure' || steps.filter.outcome == 'failure' }}
       landing: ${{ steps.apps.outputs.landing == 'true' || github.event.pull_request.changed_files > 3000 || steps.apps.outcome == 'failure' }}
+      phone_pictures: ${{ steps.filter.outputs.phone_pictures == 'true' || github.event.pull_request.changed_files > 3000 || steps.filter.outcome == 'failure' }}
       mobile: ${{ steps.apps.outputs.mobile == 'true' || steps.filter.outputs.mobile_reads == 'true' || github.event.pull_request.changed_files > 3000 || steps.apps.outcome == 'failure' || steps.filter.outcome == 'failure' }}
       api: ${{ steps.apps.outputs.api == 'true' || steps.filter.outputs.api_reads == 'true' || github.event.pull_request.changed_files > 3000 || steps.apps.outcome == 'failure' || steps.filter.outcome == 'failure' }}
     steps:
@@ -151,6 +152,18 @@ jobs:
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           filters: |
+            # The phone picture check (#8381): what the app it builds is made
+            # of, and the check itself. Narrower than `mobile`, because it holds
+            # a macOS runner for about 12 minutes.
+            phone_pictures:
+              - 'apps/mobile/**'
+              - 'packages/**'
+              - 'package-lock.json'
+              - 'package.json'
+              - 'scripts/phone-pictures/**'
+              - '.github/workflows/ci.yml'
+              - '.github/actions/node-setup/**'
+              - '.github/actions/turbo-packages-build/**'
             pglite:
               - 'supabase/migrations/**'
               - 'scripts/pglite/**'
@@ -1052,10 +1065,10 @@ jobs:
   # The built app is kept as an artifact named by Expo's fingerprint of its
   # native inputs, so a JS-only change takes about 12 minutes; a change to a
   # native input builds it again (about 50). Mac minutes are free on a public
-  # repository.
+  # repository. Gated on `changes.phone_pictures`, narrower than `mobile`.
   phone-pictures:
     needs: changes
-    if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.mobile == 'true') }}
+    if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.phone_pictures == 'true') }}
     runs-on: macos-latest
     timeout-minutes: 90
     permissions:

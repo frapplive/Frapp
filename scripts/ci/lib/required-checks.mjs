@@ -55,6 +55,14 @@ export const CI_CHECKS = [
   // an open PR's CI, so a PR whose last run predates this job never reports it
   // and needs `main` merged in (Update branch) once after the roster is applied.
   "mobile-tests-tokyo",
+  // The phone picture check (#8381; Paul, 2026-12-19): the iPhone simulator on
+  // a macOS runner walks apps/mobile/pictures/flow.yaml against recorded
+  // answers and fails while a picture differs from the approved one. Gated
+  // on `changes.phone_pictures` (the app's own files, packages, the lockfile
+  // and the check's scripts). ROLLOUT: same caveats as mobile-tests-tokyo; an open
+  // phone PR also has to commit its pictures to `approved/` once the roster
+  // is applied.
+  "phone-pictures",
   // `node --test` over `scripts/ci/__tests__/` (`npm run test:ci-scripts`),
   // covering the gate and deploy scripts under both `scripts/` and
   // `scripts/ci/`, plus every `*.test.sh` shell suite (#802). On a pull

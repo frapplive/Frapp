@@ -216,6 +216,7 @@ Why neither review setting is enabled: [`CONTRIBUTING.md` § PR review requireme
 | `chapter-directory-seed` | Required (path-gated) |
 | `mobile-validate` | Required (path-gated) |
 | `mobile-tests-tokyo` | Required (path-gated) |
+| `phone-pictures` | Required (path-gated on `changes.phone_pictures`; macOS, iPhone simulator, #8381) |
 | `ci-scripts-tests` | Required (includes PR/queue `parked` hold guard) |
 | `dependency-audit` | Required (path-gated on `changes.deps`, #6571) |
 | `secret-scan` | Required |
