@@ -561,6 +561,37 @@ export function notificationChatTarget(row: {
 }
 
 /**
+ * The event, task, or open-task posting a notification names in `data.target`,
+ * or `null` when it names none (or is about chat or another screen). Both
+ * web's bell and the phone's notifications screen read it to open the item
+ * itself instead of the bare tab (#8376).
+ */
+export type NotificationItemTarget =
+  | { kind: "event"; eventId: string }
+  | { kind: "task"; taskId: string }
+  | { kind: "posting"; postingId: string };
+
+export function notificationItemTarget(row: {
+  data?: unknown;
+}): NotificationItemTarget | null {
+  const data = isRecord(row.data) ? row.data : null;
+  const target = data && isRecord(data.target) ? data.target : null;
+  if (!target) return null;
+  const screen = stringAt(target, "screen");
+  if (screen === "events") {
+    const eventId = stringAt(target, "eventId");
+    return eventId ? { kind: "event", eventId } : null;
+  }
+  if (screen === "tasks") {
+    const taskId = stringAt(target, "taskId");
+    if (taskId) return { kind: "task", taskId };
+    const postingId = stringAt(target, "openTaskId");
+    if (postingId) return { kind: "posting", postingId };
+  }
+  return null;
+}
+
+/**
  * The conversation a row's entry stands for, as a clear names it to the
  * server (#3948), or `null` for a row that stands on its own: the same rows
  * `notificationSourceKey` groups.

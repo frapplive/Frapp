@@ -8,6 +8,7 @@ import { visibleReactions, withForwardedMasked } from "@repo/chat-core/blocks";
 import {
   replyTarget,
   type ComposerTarget,
+  editTargetFor,
 } from "@repo/chat-core/composer-target";
 import { setChannelLocked } from "@repo/chat-core/density";
 import {
@@ -72,6 +73,7 @@ import {
   useCategories,
   useChannelUnreadCounts,
   sidebarUnreadCounts,
+  useComposerHold,
   type ChapterCategoryRow,
 } from "@repo/hooks";
 import {
@@ -169,6 +171,7 @@ import {
 import {
   Composer,
   ComposerClosed,
+  ComposerHeld,
   type ComposerCreate,
   type ComposerSlash,
 } from "./composer";
@@ -343,19 +346,27 @@ export function Conversation({
   const canManage = can("channels:manage", permissions);
   const isAuditLog = channel.is_audit_log === true;
   const takesAnswers = channelTakesCardAnswers(channel);
-  const canPost = isAuditLog
-    ? false
-    : (channel.can_post ?? !channel.is_read_only);
+  // Timed out or muted here (#8299): the composer gives way to a box that
+  // says so, and posting, replying and reacting go with it, as the server
+  // refuses them. A DM is never held. A channel closed to the member anyway
+  // (read-only for their role, the audit log) keeps its own line, as on the
+  // phone: the box would promise a composer when the time is up.
+  const openToRole = !isAuditLog && (channel.can_post ?? !channel.is_read_only);
+  const hold = useComposerHold(channel);
+  const held = openToRole ? hold : null;
+  const canPost = openToRole && !held;
   const canReply = channelAllowsReplies({
     can_post: canPost,
     is_read_only: channel.is_read_only,
   });
   const threads = channelAllowsThreads(channel);
-  const canReplyInThread = channelAllowsThreadReplies({
+  const threadRepliesOpen = channelAllowsThreadReplies({
     can_post: channel.can_post,
     is_read_only: channel.is_read_only,
     is_audit_log: isAuditLog,
   });
+  const threadHeld = threadRepliesOpen ? hold : null;
+  const canReplyInThread = threadRepliesOpen && !threadHeld;
 
   // The pane beside: a thread the address names, else the one asked for
   // from the header (Search, Pinned, the channel's details), else Members
@@ -979,12 +990,7 @@ export function Conversation({
           addToAgenda: () => addToAgenda(message),
           reply: () => startReply(message),
           thread: () => openThread(message),
-          edit: () =>
-            setTarget({
-              kind: "edit",
-              messageId: message.id,
-              text: message.content,
-            }),
+          edit: () => setTarget(editTargetFor(message)),
           copyText: () =>
             copyWords(
               copyText ?? "",
@@ -1290,6 +1296,7 @@ export function Conversation({
       canManage,
       canReply: canReplyInThread,
       canPost,
+      held: threadHeld,
       isAuditLog,
       react,
       unreact,
@@ -1329,6 +1336,7 @@ export function Conversation({
       canManage,
       canReplyInThread,
       canPost,
+      threadHeld,
       isAuditLog,
       react,
       unreact,
@@ -1919,6 +1927,8 @@ export function Conversation({
             sendLater={sendLater}
             slash={slash}
           />
+        ) : held ? (
+          <ComposerHeld hold={held} />
         ) : (
           <ComposerClosed
             line={

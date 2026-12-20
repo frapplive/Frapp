@@ -3,6 +3,7 @@ import {
   groupNotificationsBySource,
   notificationBadgeLook,
   notificationChatTarget,
+  notificationItemTarget,
   notificationNoticeGlyph,
   isTileKind,
   NOTIFICATION_BADGE,
@@ -500,6 +501,48 @@ describe("notificationTarget (3D7, #7439)", () => {
       reviewQueue: false,
     });
     expect(notificationTarget(row({ screen: "billing" }))).toBeNull();
+  });
+});
+
+describe("notificationItemTarget (#8376)", () => {
+  it("reads an event, task, or open-task posting from data.target", () => {
+    expect(
+      notificationItemTarget({
+        data: { target: { screen: "events", eventId: "e1" } },
+      }),
+    ).toEqual({ kind: "event", eventId: "e1" });
+
+    expect(
+      notificationItemTarget({
+        data: { target: { screen: "tasks", taskId: "t1" } },
+      }),
+    ).toEqual({ kind: "task", taskId: "t1" });
+
+    expect(
+      notificationItemTarget({
+        data: { target: { screen: "tasks", openTaskId: "p1" } },
+      }),
+    ).toEqual({ kind: "posting", postingId: "p1" });
+  });
+
+  it("returns null for chat rows, rows without item ids, or rows with no target", () => {
+    expect(
+      notificationItemTarget({
+        data: { target: { screen: "chat", channelId: "c1" } },
+      }),
+    ).toBeNull();
+    expect(
+      notificationItemTarget({
+        data: { target: { screen: "events", meetingId: "m1" } },
+      }),
+    ).toBeNull();
+    expect(
+      notificationItemTarget({
+        data: { target: { screen: "tasks" } },
+      }),
+    ).toBeNull();
+    expect(notificationItemTarget({ data: {} })).toBeNull();
+    expect(notificationItemTarget({})).toBeNull();
   });
 });
 

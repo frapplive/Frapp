@@ -11,7 +11,7 @@ export interface ChatMute {
   /** The muted member's `members.id`. */
   member_id: string;
   chapter_id: string;
-  /** The officer's optional reason, shown to the member and to officers who can mute. */
+  /** Always null since #8299 (mutes take no reason); the column drops later. */
   reason: string | null;
   /** The `users.id` of the officer who muted them. */
   muted_by: string | null;

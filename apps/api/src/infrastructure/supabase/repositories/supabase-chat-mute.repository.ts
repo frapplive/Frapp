@@ -15,8 +15,8 @@ const UNIQUE_VIOLATION = '23505';
  * every channel.
  *
  * The table enables RLS with no policy and the API reaches it with the
- * service role: a mute's reason is the member's and the moderators' business,
- * served by the API to exactly them.
+ * service role: who is muted where is served by the API only to the member
+ * and to the moderators who can mute them.
  */
 @Injectable()
 export class SupabaseChatMuteRepository implements IChatMuteRepository {

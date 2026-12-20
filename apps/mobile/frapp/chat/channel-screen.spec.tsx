@@ -1,3 +1,4 @@
+import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import {
   sharedDocumentCard,
   sharedEventCard,
@@ -11,6 +12,8 @@ import { CHANNEL_MEETING_WORDS } from "@repo/hooks/channel-meeting";
 import type { ChatMessage } from "@repo/chat-core/types";
 
 const state = vi.hoisted(() => ({
+  /** What holds the composer (`useComposerHold`, #8299). */
+  hold: null as ComposerHold | null,
   /** The Important strip (`useImportantMessages`), #7871. */
   important: {
     total: 0,
@@ -318,6 +321,7 @@ vi.mock("@repo/hooks", async () => {
     ASK_TURNS_ABOVE_ALL: "",
     // Send later's hook schedules through the API (`scheduled.spec.tsx`).
     useComposerSendLater: () => ({ offline: false, schedule: vi.fn() }),
+    useComposerHold: () => state.hold,
     useImportantMessages: () => state.important,
     // Asking Frapp here has its own spec (`ask/ask-in-channel.spec`).
     useAskPostStage: () => ({
@@ -805,6 +809,7 @@ describe("a channel on the phone", () => {
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {
     state.refreshedMentions = [];
+    state.hold = null;
     state.important.total = 0;
     state.important.next = null;
     vi.clearAllMocks();
@@ -986,6 +991,57 @@ describe("a channel on the phone", () => {
     expect(padded.paddingTop).toBe(90);
     // The head: the header's height and the gap under it.
     expect(padded.paddingBottom).toBe(space[2] + 100 + space[2]);
+  });
+
+  it("leaves the @ list out of the messages' room, so its rows never move them (#8369)", async () => {
+    await draw();
+    const byTestId = (id: string) =>
+      tree!.root.findAll(
+        (node) => typeof node.type === "string" && node.props.testID === id,
+      )[0]!;
+    const padding = () => {
+      const list = tree!.root.findAll(
+        (node) =>
+          node.props.inverted === true && node.props.contentContainerStyle,
+      )[0]!;
+      return (
+        Object.assign(
+          {},
+          ...[list.props.contentContainerStyle].flat(Infinity).filter(Boolean),
+        ) as { paddingTop?: number }
+      ).paddingTop;
+    };
+    const blur = () =>
+      (
+        Object.assign(
+          {},
+          ...[byTestId("edge-blur-bottom").props.style]
+            .flat(Infinity)
+            .filter(Boolean),
+        ) as { height?: number }
+      ).height;
+    // The list opens: the foot grows by it and the gap under it, and the
+    // list says how much of that floats.
+    await act(async () => {
+      byTestId("conversation-foot").props.onLayout({
+        nativeEvent: { layout: { height: 90 + 200 + space[2] } },
+      });
+      byTestId("composer-list-over").props.onLayout({
+        nativeEvent: { layout: { height: 200 } },
+      });
+    });
+    expect(padding()).toBe(90);
+    expect(blur()).toBe(90);
+    // It closes: the foot and the list shrink in the same pass.
+    await act(async () => {
+      byTestId("conversation-foot").props.onLayout({
+        nativeEvent: { layout: { height: 90 } },
+      });
+      byTestId("composer-list-over").props.onLayout({
+        nativeEvent: { layout: { height: 0 } },
+      });
+    });
+    expect(padding()).toBe(90);
   });
 
   it("blurs what scrolls under the composer, as under the header (#8185)", async () => {
@@ -1425,6 +1481,25 @@ describe("a channel on the phone", () => {
       tree!.root.findAll((node) => (node.type as unknown) === "TextInput"),
     ).toEqual([]);
     expect(screenText(tree!)).toContain("read-only");
+  });
+
+  // #8299: timed out here, the composer gives way to the box, which says
+  // how long is left.
+  it("draws the held box in place of the composer while timed out", async () => {
+    state.hold = {
+      kind: "timeout",
+      title: "Timed out",
+      detail: "42 minutes left",
+      label: "Timed out, 42 minutes left",
+      endsAt: Date.now() + 42 * 60_000,
+    };
+    await draw();
+    expect(
+      tree!.root.findAll((node) => (node.type as unknown) === "TextInput"),
+    ).toEqual([]);
+    const box = tree!.root.findByProps({ testID: "composer-held" });
+    expect(box.props.accessibilityLabel).toBe("Timed out, 42 minutes left");
+    expect(screenText(tree!)).toContain("42 minutes left");
   });
 
   it("adds a reaction on someone else's chip and takes back the member's own", async () => {

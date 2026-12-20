@@ -453,8 +453,8 @@ export function definitiveRefusalMessage(error: unknown): string | null {
 /**
  * A write the API refused for a chat timeout (#6006) or a mute (#6334):
  * re-read the member's own moderation (one read holds both), so the
- * composer's "You're timed out until …" or "You're muted in #…" banner
- * replaces it now rather than at the next poll. Anything else is left alone.
+ * composer's "Timed out" or "Muted in #…" box (`composerHold`) replaces it
+ * now rather than at the next poll. Anything else is left alone.
  */
 export function refreshTimeoutIfRefused(
   queryClient: QueryClient,

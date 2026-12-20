@@ -1,4 +1,5 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CLOSE_SIGNUP_CONFIRM_LABEL,
@@ -7,6 +8,8 @@ import {
 import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
 
 const state = vi.hoisted(() => ({
+  /** What holds the composer (`useComposerHold`, #8299). */
+  hold: null as ComposerHold | null,
   channels: [] as Record<string, unknown>[],
   thread: {} as Record<string, unknown>,
   held: null as unknown,
@@ -121,6 +124,7 @@ vi.mock("@repo/hooks", async () => {
     ...gates,
     useTypingRow: typing.useTypingRow,
     // Send later's hook schedules through the API (`scheduled.spec.tsx`).
+    useComposerHold: () => state.hold,
     useComposerSendLater: () => ({
       offline: false,
       schedule: state.sendLaterSchedule,
@@ -343,6 +347,7 @@ function reply(
 describe("a thread on the phone", () => {
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {
+    state.hold = null;
     vi.clearAllMocks();
     state.pickerMembers = [];
     state.gifsAvailable = true;
@@ -752,7 +757,8 @@ describe("a thread on the phone", () => {
         (node.type as unknown) === "Pressable",
     );
     await act(async () => row.props.onPress());
-    expect(field().props.value).toBe("ride? @Jordan Ellis ");
+    // A picked @ is drawn as a chip: the field's words are its runs then.
+    expect(drawnText(field())).toBe("ride? @Jordan Ellis ");
     await act(async () => sendButton().props.onPress());
     expect(state.thread.send).toHaveBeenCalledWith(
       "ride? @Jordan Ellis",
@@ -794,6 +800,25 @@ describe("a thread on the phone", () => {
     await draw();
     await act(async () => more()[0].onSelect());
     expect(state.toasts).toContain(SIDE_PANE_WORDS.followFailed);
+  });
+
+  // #8299: timed out here, the composer gives way to the box, which says
+  // how long is left.
+  it("draws the held box in place of the composer while timed out", async () => {
+    state.hold = {
+      kind: "timeout",
+      title: "Timed out",
+      detail: "42 minutes left",
+      label: "Timed out, 42 minutes left",
+      endsAt: Date.now() + 42 * 60_000,
+    };
+    await draw();
+    expect(
+      tree!.root.findAll((node) => (node.type as unknown) === "TextInput"),
+    ).toEqual([]);
+    const box = tree!.root.findByProps({ testID: "composer-held" });
+    expect(box.props.accessibilityLabel).toBe("Timed out, 42 minutes left");
+    expect(screenText(tree!)).toContain("42 minutes left");
   });
 
   it("says where the member can't reply, in place of the box", async () => {

@@ -53,6 +53,7 @@ vi.mock("@/lib/supabase", () => ({
 
 import {
   FIRST_PAINT_FORMAT,
+  KEPT_TAILS_MAX_CHARS,
   ME_KEY,
   firstPaintGeneration,
   firstPaintKey,
@@ -248,11 +249,37 @@ describe("readFirstPaint", () => {
 describe("tails", () => {
   it("puts the channel loaded last first and keeps a few", () => {
     let tails: KeptTail[] = [];
-    for (const id of ["a", "b", "c", "d", "b"])
-      tails = withTail(tails, tail(id));
-    expect(tails.map((t) => t.channelId)).toEqual(["b", "d", "c"]);
+    // One more channel than the limit, then the second one again.
+    const ids = Array.from(
+      { length: FIRST_CHUNK_CHANNEL_LIMIT + 1 },
+      (_, index) => `c${index}`,
+    );
+    for (const id of [...ids, "c1"]) tails = withTail(tails, tail(id));
+    const newestFirst = [...ids].reverse().filter((id) => id !== "c1");
+    expect(tails.map((t) => t.channelId)).toEqual(
+      ["c1", ...newestFirst].slice(0, FIRST_CHUNK_CHANNEL_LIMIT),
+    );
     expect(tails).toHaveLength(FIRST_CHUNK_CHANNEL_LIMIT);
-    expect(withoutTail(tails, "d").map((t) => t.channelId)).toEqual(["b", "c"]);
+    // The oldest, c0, is the one that went.
+    expect(tails.map((t) => t.channelId)).not.toContain("c0");
+    expect(withoutTail(tails, "c2").map((t) => t.channelId)).not.toContain(
+      "c2",
+    );
+  });
+
+  it("drops the channels read longest ago before the kept copy grows too big to read back", () => {
+    // Long pasted minutes: each channel's rows weigh about a fifth of the cap.
+    const long = "x".repeat(Math.ceil(KEPT_TAILS_MAX_CHARS / 5));
+    let tails: KeptTail[] = [];
+    for (const id of ["c0", "c1", "c2", "c3", "c4", "c5", "c6"]) {
+      tails = withTail(tails, tail(id, [{ ...row(`${id}-m`), content: long }]));
+    }
+    expect(JSON.stringify(tails).length).toBeLessThanOrEqual(
+      KEPT_TAILS_MAX_CHARS,
+    );
+    expect(tails[0]?.channelId).toBe("c6");
+    expect(tails.map((t) => t.channelId)).not.toContain("c0");
+    expect(tails.length).toBeLessThan(FIRST_CHUNK_CHANNEL_LIMIT);
   });
 });
 
@@ -275,6 +302,22 @@ describe("seedFirstPaint", () => {
     expect(client.getQueryState(CHANNEL_LIST_KEY)?.isInvalidated).toBe(true);
     const seeded = client.getQueryData<ChannelCache>(chatMessagesKey("c1"));
     expect(Object.keys(seeded?.byId ?? {})).toEqual(["m1"]);
+  });
+
+  it("keeps a seeded channel as long as a shown one, not five minutes (FRAPP-MOBILE-2C)", () => {
+    vi.useFakeTimers();
+    try {
+      const client = new QueryClient();
+      client.mount();
+      seedFirstPaint(client, { ...NOTHING, tails: [tail("c1", [row("m1")])] });
+      // An hour after launch, nothing has opened it yet.
+      vi.advanceTimersByTime(60 * 60_000);
+      const kept = client.getQueryData<ChannelCache>(chatMessagesKey("c1"));
+      expect(Object.keys(kept?.byId ?? {})).toEqual(["m1"]);
+      client.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("never seeds the block list, which would read as a ready list nobody read", () => {

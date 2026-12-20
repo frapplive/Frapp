@@ -1,4 +1,5 @@
 import { replyPreviewText } from "./reply-preview";
+import type { MentionRolePick } from "@repo/validation";
 import type { ChatMessage } from "./types";
 
 import { composerCardKey, type ComposerCard } from "./composer-card";
@@ -41,7 +42,17 @@ export type ComposerTarget =
       author?: ReplyAuthorLook | null;
     }
   /** An edit: the message's words as they stand, tokens and all. */
-  | { kind: "edit"; messageId: string; text: string }
+  | {
+      kind: "edit";
+      messageId: string;
+      text: string;
+      /**
+       * Whom it reached (`ChatMessage.mentions`) and the roles it saved
+       * (`role_picks`), so its edit starts from its picks (#8371).
+       */
+      mentioned?: readonly string[];
+      rolePicks?: readonly MentionRolePick[];
+    }
   /**
    * A message waiting to be forwarded here: who wrote it, where they can be
    * named, and its one line (`forwardTargetLine`).
@@ -120,5 +131,18 @@ export function replyTarget(
     name,
     text: replyPreviewText(message),
     author: replyAuthorLook(author),
+  };
+}
+
+/** The edit of `message`, with what it reached, so the edit starts from its picks. */
+export function editTargetFor(
+  message: Pick<ChatMessage, "id" | "content" | "mentions" | "role_picks">,
+): Extract<ComposerTarget, { kind: "edit" }> {
+  return {
+    kind: "edit",
+    messageId: message.id,
+    text: message.content,
+    ...(message.mentions?.length ? { mentioned: message.mentions } : {}),
+    ...(message.role_picks?.length ? { rolePicks: message.role_picks } : {}),
   };
 }

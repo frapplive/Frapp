@@ -28,7 +28,11 @@ import {
   type ScheduledMessage,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { mentionPicksIn, recordTokensAsLabels } from "@repo/validation";
+import {
+  editMentionPicks,
+  mentionPicksIn,
+  recordTokensAsLabels,
+} from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -43,6 +47,7 @@ import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { useComposerMentions } from "./composer-mentions";
 import { MentionList } from "./mention-list";
 import { useMentionList } from "./use-mention-list";
+import { useFieldChips } from "./field-chips";
 
 /** Which of the line's sheets is open, and for which message. */
 type Step =
@@ -307,6 +312,11 @@ function EditScheduled({
   const [error, setError] = useState<string | null>(null);
   const field = useRef<TextInput>(null);
   const mentions = useComposerMentions(row.channel_id);
+  const roster = {
+    members: mentions?.members ?? [],
+    roles: mentions?.roles ?? [],
+  };
+  const rostered = roster.members.length > 0 || roster.roles.length > 0;
   const list = useMentionList({
     field,
     text: value,
@@ -315,8 +325,17 @@ function EditScheduled({
       setValue(next);
     },
     mentions,
-    edit: { key: `scheduled:${row.id}`, links: opened.links },
+    // The people and roles it already picked stay picks: drawn as chips,
+    // kept on save (#8371).
+    // Read again once the chapter's names are in.
+    edit: {
+      key: rostered ? `scheduled:${row.id}:names` : `scheduled:${row.id}`,
+      links: opened.links,
+      ...editMentionPicks(opened.text, { people: row.mention_picks }, roster),
+    },
   });
+  // Its picked @s drawn as the chips the message draws, as in the composer.
+  const fieldWords = useFieldChips(value, list.chipsIn(value), mentions);
   // Only both empty: a failed message sends as soon as it is saved.
   const sendAtOnce = failed && !date && !time;
   const at = scheduleAtParts(date, time);
@@ -384,7 +403,7 @@ function EditScheduled({
         <Field label={SCHEDULE_COPY.message}>
           <TextArea
             ref={field}
-            value={value}
+            {...fieldWords}
             {...list.fieldProps}
             disabled={update.isPending}
           />

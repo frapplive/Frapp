@@ -20,6 +20,7 @@ import {
   type KeptChatBackground,
 } from "@repo/hooks/kept-chat-backgrounds";
 import { sessionStorageAdapter } from "@/lib/supabase";
+import { CHANNEL_MESSAGES_GC_TIME } from "@/lib/chat/channel-cache-life";
 import { holdBlockFloor } from "./kept-block-floor";
 
 /**
@@ -346,7 +347,18 @@ export function writeKeptBackgrounds(
 }
 
 /**
- * The tails with `tail` first, at most `FIRST_CHUNK_CHANNEL_LIMIT`: only
+ * The most the kept tails may weigh, as JSON characters. They are one
+ * AsyncStorage value, which Android keeps in SQLite, where a value over about
+ * 2 MB cannot be read back; `readFirstPaint` then loses the whole first
+ * paint, not just the tails. Ten channels of ordinary messages are far below
+ * it; ten of long pasted minutes are not. Each character is at most three
+ * bytes for nearly all text, so this stays under 2 MB.
+ */
+export const KEPT_TAILS_MAX_CHARS = 600_000;
+
+/**
+ * The tails with `tail` first, at most `FIRST_CHUNK_CHANNEL_LIMIT` and
+ * `KEPT_TAILS_MAX_CHARS`, dropping the channels read longest ago first: only
  * channels the member opened are written (read-aheads are not), and the one
  * opened last is the one the next launch most likely lands in.
  */
@@ -354,10 +366,17 @@ export function withTail(
   tails: readonly KeptTail[],
   tail: KeptTail,
 ): KeptTail[] {
-  return [
+  const kept = [
     tail,
     ...tails.filter((other) => other.channelId !== tail.channelId),
   ].slice(0, FIRST_CHUNK_CHANNEL_LIMIT);
+  while (
+    kept.length > 1 &&
+    JSON.stringify(kept).length > KEPT_TAILS_MAX_CHARS
+  ) {
+    kept.pop();
+  }
+  return kept;
 }
 
 export function withoutTail(
@@ -394,6 +413,17 @@ export function seedFirstPaint(
     const key = chatMessagesKey(tail.channelId);
     const existing = queryClient.getQueryData<ChannelCache>(key);
     if (hasServerRows(existing)) continue;
+    // Kept as long as the thread keeps a channel it showed, not TanStack's
+    // five minutes for a query nothing observes: a channel saved here must
+    // still paint when it is opened an hour after launch, into a network
+    // outage after the phone comes back from the background (FRAPP-MOBILE-2C).
+    queryClient.getQueryCache().build(
+      queryClient,
+      queryClient.defaultQueryOptions({
+        queryKey: key,
+        gcTime: CHANNEL_MESSAGES_GC_TIME,
+      }),
+    );
     // Merged onto what is there: the outbox's queued rows keep their place.
     seedQuery(
       queryClient,

@@ -463,6 +463,18 @@ export function mentionPicksIn(
   }));
 }
 
+/**
+ * The picks' labels that hold a space, longest first, so a draft's read
+ * takes "@Jane Doe" whole before "@Jane". The one list behind a send's read
+ * of its picks ({@link labelsWrittenIn}) and a field's ({@link pickedMentionSpans}).
+ */
+function spacedPickNames(labels: Iterable<string>): string[] {
+  return [...labels]
+    .map(spacedPickLabel)
+    .filter((name): name is string => name !== null)
+    .sort((a, b) => b.length - a.length);
+}
+
 /** Which of `labels` `content` still writes as a whole `@` token. */
 function labelsWrittenIn(
   content: string,
@@ -470,13 +482,9 @@ function labelsWrittenIn(
 ): Set<string> {
   if (labels.length === 0) return new Set();
   const wanted = new Set(labels);
-  const names = [...wanted]
-    .map(spacedPickLabel)
-    .filter((name): name is string => name !== null)
-    .sort((a, b) => b.length - a.length);
   return new Set(
     findMentionSpans(content, {
-      names,
+      names: spacedPickNames(wanted),
       accept: (token) => !token.includes(" ") || wanted.has(token),
     }).map((span) => span.token),
   );
@@ -674,6 +682,99 @@ export function rolePicksIn(
     id: pick.id,
     label: pick.label,
   }));
+}
+
+/** Where a picked `@` stands in a draft, and what it picked. */
+export interface PickedMentionSpan extends MentionSpan {
+  /** A person (`MentionPick`) or a role, tier or group (`MentionRolePick`). */
+  pick: "person" | "role";
+  /** The person's `users.id`, or the role's, tier's or group's id. */
+  id: string;
+}
+
+/**
+ * Each `@` in `content` that writes one of the draft's picks whole, with its
+ * place, so a field can draw it as the chip the sent message will draw. Read
+ * the way {@link mentionPicksIn} and {@link rolePicksIn} read the draft for
+ * its send: a pick whose words were changed or cut is no longer a chip, and
+ * a typed `@` that was never picked stays words. A label a person and a role
+ * share is the role's, as the message draws it (chat-core's
+ * markdown-mentions looks a token up among the role chips first).
+ */
+export function pickedMentionSpans(
+  content: string,
+  people: readonly MentionPick[],
+  roles: readonly MentionRolePick[],
+): PickedMentionSpan[] {
+  if (people.length === 0 && roles.length === 0) return [];
+  const byLabel = new Map<string, { pick: "person" | "role"; id: string }>();
+  for (const person of people) {
+    byLabel.set(person.label, { pick: "person", id: person.user_id });
+  }
+  // The role's after the person's, so it wins a shared label.
+  for (const role of roles) {
+    byLabel.set(role.label, { pick: "role", id: role.id });
+  }
+  return findMentionSpans(content, {
+    names: spacedPickNames(byLabel.keys()),
+    accept: (token) => byLabel.has(token),
+  }).map((span) => ({ ...span, ...byLabel.get(span.token)! }));
+}
+
+/**
+ * The picks an edit of a saved message starts from, so the `@`s it already
+ * wrote draw as chips and stay picks (#8371). People: its stored picks, and
+ * each member it reached (`mentioned`, the server's resolve) by the label a
+ * pick writes for them (`mentionPickLabel`). Roles: its saved role picks, or,
+ * where none were saved (a scheduled message keeps none), each role the
+ * viewer may ping by the label a pick writes for it, as its send reaches it
+ * by name. Only what the words still write whole is kept.
+ */
+export function editMentionPicks(
+  content: string,
+  saved: {
+    people?: readonly MentionPick[] | null;
+    mentioned?: readonly string[] | null;
+    rolePicks?: readonly MentionRolePick[] | null;
+  },
+  roster: {
+    members: readonly MentionCandidate[];
+    roles: readonly {
+      role_id: string;
+      name: string;
+      mentionable: boolean;
+      kind?: string;
+    }[];
+  },
+): { people: MentionPick[]; roles: MentionRolePick[] } {
+  const reached = new Set(saved.mentioned ?? []);
+  // A label two members share can't say which one was picked (`mentioned`
+  // also holds a reply's quoted author and whom a role reached), so it stays
+  // the server's: the message's own stored pick keeps it.
+  const named = roster.members
+    .filter((member) => !member.alias)
+    .map((member) => ({
+      user_id: member.user_id,
+      label: mentionPickLabel(member.display_name),
+    }));
+  const shared = new Set(
+    named
+      .map((pick) => pick.label)
+      .filter((label, at, all) => all.indexOf(label) !== at),
+  );
+  const people = mentionPicksIn(content, [
+    ...(saved.people ?? []),
+    ...named.filter(
+      (pick) => reached.has(pick.user_id) && !shared.has(pick.label),
+    ),
+  ]);
+  const rolePicks = saved.rolePicks?.length
+    ? saved.rolePicks
+    : roster.roles
+        .filter((role) => role.mentionable)
+        .map((role) => rolePickFor(role, mentionPickLabel(role.name)))
+        .filter((pick): pick is MentionRolePick => pick !== null);
+  return { people, roles: rolePicksIn(content, rolePicks) };
 }
 
 /** A message's resolve: who it pings, and the sets it reached by name. */
