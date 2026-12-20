@@ -261,6 +261,27 @@ describe("Change before creating on Everyone invited (#7533)", () => {
     );
     expect(state.accept).not.toHaveBeenCalled();
   });
+
+  it("keeps a server failure line on screen after a refused check", async () => {
+    state.accept.mockRejectedValueOnce(new Error("boom"));
+    const user = userEvent.setup();
+    render(
+      <SuggestionTaskPane seed={seed} onClose={vi.fn()} onCreated={vi.fn()} />,
+    );
+    await user.click(
+      screen.getByRole("button", { name: AI_SUGGESTION_COPY.accept }),
+    );
+    expect(await screen.findByText(AI_SUGGESTION_COPY.tryAgain)).toBeTruthy();
+    await user.type(screen.getByRole("textbox", { name: "Points" }), "lots");
+    await user.click(
+      screen.getByRole("button", { name: AI_SUGGESTION_COPY.accept }),
+    );
+    expect(
+      await screen.findByText(/^Points must be a whole number/),
+    ).toBeTruthy();
+    expect(screen.getByText(AI_SUGGESTION_COPY.tryAgain)).toBeTruthy();
+    expect(state.accept).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("New task's Steps, From and Up for grabs (#7897)", () => {
@@ -396,6 +417,21 @@ describe("New task's Steps, From and Up for grabs (#7897)", () => {
       screen.queryByRole("switch", { name: TASK_FORM_LABELS.upForGrabs }),
     ).toBeNull();
     expect(screen.getByText(TASK_FORM_LABELS.steps)).toBeTruthy();
+  });
+
+  it("keeps the web PostHog track prefix on task-form toasts", async () => {
+    vi.mocked(toast).mockClear();
+    const user = userEvent.setup();
+    render(<NewTaskPane duplicate={seed()} onClose={vi.fn()} />);
+    await user.click(
+      screen.getByRole("button", { name: TASK_FORM_LABELS.give }),
+    );
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith({
+        line: TASK_FORM_LABELS.given("Sweep the porch"),
+        track: "task-form: given no card",
+      }),
+    );
   });
 });
 

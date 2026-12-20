@@ -175,7 +175,7 @@ export class ChatHintService {
       now,
     );
     if (read?.action === 'create_task' && offer.task) {
-      return this.taskHint(member, offer, offer.task, read, message);
+      return this.taskHint(member, offer, offer.task, read, message, now);
     }
     if (read?.action !== 'create_event' || !offer.event) return NONE;
     const tool = offer.event;
@@ -263,6 +263,7 @@ export class ChatHintService {
     tool: ActTool,
     read: ActPlan,
     message: ChatMessage,
+    now: Date,
   ): Promise<ChatHintResult> {
     const key = chatHintKey(message.id);
     const draft = await this.act.draftChatHint(
@@ -270,6 +271,7 @@ export class ChatHintService {
       offer,
       tool,
       taskFromTheMessage(read),
+      now,
     );
     if (draft.status !== 'draft') return NONE;
     const who = taskWhoOf(
@@ -277,6 +279,8 @@ export class ChatHintService {
       member.userId,
       await this.audience.options(member.chapterId, { groups: true }),
     );
+    // A task up for grabs needs a day (`act-tools.ts`, `spec/behavior/tasks.md` § Up for grabs).
+    if (who?.kind === 'someone' && !readDueDate(draft.payload)) return NONE;
     const withWho: ActDraft = who
       ? {
           ...draft,
@@ -809,4 +813,9 @@ function readStart(payload: unknown): Date | null {
 function readName(payload: unknown): string | null {
   const value = (payload as { name?: unknown } | null)?.name;
   return typeof value === 'string' ? value : null;
+}
+
+function readDueDate(payload: unknown): string | null {
+  const value = (payload as { due_date?: unknown } | null)?.due_date;
+  return typeof value === 'string' && value.length > 0 ? value : null;
 }

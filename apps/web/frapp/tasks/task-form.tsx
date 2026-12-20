@@ -5,13 +5,11 @@ import * as Sentry from "@sentry/nextjs";
 import { postFromForm } from "@repo/chat-core/create-form";
 import type { DispatchResult, TaskInput } from "@repo/chat-core/dispatch";
 import {
-  checkTaskForm,
   TASK_FORM_LABELS,
   TASK_FORM_PROOF_CHOICES,
   taskFormDraftFrom,
   taskFormDraftOfSeed,
   taskFormDraftOf,
-  taskFormCreate,
   taskFormSave,
   postingFormDraftOf,
   postingFormSave,
@@ -47,7 +45,18 @@ import {
   type OpenTask,
 } from "@repo/hooks";
 import { POSTING_PAGE_WORDS } from "@repo/hooks/posting-page";
-import { claimLost } from "@repo/hooks/open-task-lines";
+import {
+  checkSeededTaskForm,
+  createTaskFromForm,
+  postOpenTaskFromForm,
+  savePostingEdit,
+  saveTaskEdit,
+  submitSeededTaskForm,
+  taskFormFirstDue,
+  taskFormNewStep,
+  taskFormStages,
+  type TaskFormProblem,
+} from "@repo/hooks/task-form-submit";
 import {
   suggestedTaskRefusal,
   suggestionEditsFromForm,
@@ -61,7 +70,6 @@ import {
   actionItemTaskRefusal,
   useMinutesItemTask,
 } from "@repo/hooks/minutes-tabs-view";
-import { errorCopy } from "@repo/hooks/error-copy";
 import {
   TASK_WHO_FINDER_WORDS,
   taskFormKeep,
@@ -86,8 +94,6 @@ import {
   TASK_SUBTASK_TITLE_MAX_LENGTH,
   TASK_SUBTASKS_MAX,
   TASK_TITLE_MAX_LENGTH,
-  taskFirstDue,
-  taskSeriesBody,
   type TaskProofKind,
   COMPOSER_CARD_WORDS,
 } from "@repo/validation";
@@ -117,8 +123,6 @@ import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { formProblemText } from "@repo/chat-core/points-input";
 import { S } from "../ui/symbol";
-
-type Problem = { field: TaskFormField; text: string } | null;
 
 /** Where a new task's card goes, when New task opens from a conversation. */
 export type TaskFormChat = {
@@ -189,67 +193,52 @@ export function NewTaskPane({
   );
   // A draft kept by an older build lacks the newer rows' fields.
   const draft = withTaskFormDefaults(kept.draft);
-  const [problem, setProblem] = useState<Problem>(null);
+  const [problem, setProblem] = useState<TaskFormProblem>(null);
   const { nameFor } = useMemberDisplayNames();
   const editing = chat?.editing !== undefined;
   // One person's task waits in the composer as a card (#8187); a task for
   // several people, or a role, is given at once with no card.
-  const preview = chat?.stage
-    ? taskFormCreate({ ...draft, upForGrabs: false }, new Date())
-    : null;
-  const stages =
-    preview !== null &&
-    (!preview.ok ||
-      (preview.value.route !== "open-tasks" &&
-        Boolean(preview.value.body.assignee_id)));
+  const stages = Boolean(chat?.stage) && taskFormStages(draft, new Date());
   // Made at once from Edit task, the card it was is taken out of the box.
   const madeInstead = () => {
     if (editing) chat?.stage?.(null);
   };
 
   const submit = () => {
-    const checked = taskFormCreate(
-      chat ? { ...draft, upForGrabs: false } : draft,
-      new Date(),
-    );
-    if (!checked.ok) {
-      setProblem({ field: checked.field, text: checked.problem });
+    const step = taskFormNewStep(draft, {
+      inChat: Boolean(chat),
+      canStage: Boolean(chat?.stage),
+      now: new Date(),
+    });
+    if (step.kind === "refused") {
+      setProblem(step.problem);
       return;
     }
     setProblem(null);
-    if (checked.value.route === "open-tasks") {
-      const open = checked.value.body;
-      void kept.send(async () => {
-        try {
-          await createOpen.mutateAsync(open);
-          toast({
-            line: TASK_FORM_LABELS.posted(open.title),
-            track: "task-form: posted",
-          });
-          return null;
-        } catch (error) {
-          return errorCopy(error, CREATE_CARD_WORDS.postFailed);
-        }
-      });
+    if (step.kind === "open") {
+      void kept.send(() =>
+        postOpenTaskFromForm(step.body, {
+          create: createOpen.mutateAsync,
+          toast,
+          track: "task-form",
+        }),
+      );
       return;
     }
-    const body = checked.value.body;
-    if (chat?.stage && body.assignee_id) {
+    if (step.kind === "stage" && chat?.stage) {
       const stage = chat.stage;
-      const input: TaskInput = { ...body, assignee_id: body.assignee_id };
       const card = taskFormComposerCard(
-        input,
-        nameFor(body.assignee_id),
+        step.input,
+        nameFor(step.input.assignee_id),
         new Date(),
       );
       kept.stage((held) => stage({ ...card, draft: held }));
       return;
     }
-    if (chat && body.assignee_id) {
-      const input: TaskInput = { ...body, assignee_id: body.assignee_id };
+    if (step.kind === "post" && chat) {
       void kept.send(() =>
         postFromForm(
-          () => chat.post(input),
+          () => chat.post(step.input),
           CREATE_CARD_WORDS.taskUnconfirmed,
           {
             report: (error) =>
@@ -263,22 +252,17 @@ export function NewTaskPane({
       );
       return;
     }
-    void kept.send(async () => {
-      try {
-        await create.mutateAsync(body);
-        madeInstead();
-        toast({
-          line:
-            chat && body.assignee_ids
-              ? TASK_FORM_LABELS.givenNoCard(body.assignee_ids.length)
-              : TASK_FORM_LABELS.given(body.title),
-          track: "task-form: given no card",
-        });
-        return null;
-      } catch (error) {
-        return errorCopy(error, CREATE_CARD_WORDS.postFailed);
-      }
-    });
+    if (step.kind === "create") {
+      void kept.send(() =>
+        createTaskFromForm(step.body, {
+          create: create.mutateAsync,
+          inChat: Boolean(chat),
+          madeInstead,
+          toast,
+          track: "task-form",
+        }),
+      );
+    }
   };
 
   return (
@@ -446,28 +430,28 @@ function SeededTaskPane({
   const [start] = useState<TaskFormDraft>(() => taskFormDraftOfSeed(seed));
   const [draft, setDraft] = useState<TaskFormDraft>(start);
   const [changed, setChanged] = useState(false);
-  const [problem, setProblem] = useState<Problem>(null);
+  const [problem, setProblem] = useState<TaskFormProblem>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
   const submit = async () => {
-    // The day it opened on stands even once it has passed: the minutes'
-    // own day for an older meeting, which the server takes (#6062).
-    const checked = checkTaskForm(draft, new Date(), start);
+    const checked = checkSeededTaskForm(draft, start, new Date());
     if (!checked.ok) {
-      setProblem({ field: checked.field, text: checked.problem });
+      setProblem(checked.problem);
       return;
     }
     setProblem(null);
     setFailure(null);
-    try {
-      toast({
-        line: await save(checked.value, draft),
-        track: "task-form: name",
-      });
-      onCreated();
-    } catch (error) {
-      setFailure(refusal(error));
+    const error = await submitSeededTaskForm(checked.body, draft, {
+      save,
+      refusal,
+      toast,
+      track: "task-form",
+    });
+    if (error !== null) {
+      setFailure(error);
+      return;
     }
+    onCreated();
   };
 
   return (
@@ -527,24 +511,16 @@ export function EditTaskPane({
     () => taskFormDraftOf(stored),
   );
   const draft = withTaskFormDefaults(kept.draft);
-  const [problem, setProblem] = useState<Problem>(null);
+  const [problem, setProblem] = useState<TaskFormProblem>(null);
   const [asking, setAsking] = useState<TaskFormEdit | null>(null);
 
   const send = (body: TaskFormEdit, scope: "instance" | "series") => {
-    void kept.send(async () => {
-      try {
-        await update.mutateAsync({
-          id: task.id,
-          body: (scope === "series"
-            ? taskSeriesBody(body)
-            : body) as Parameters<typeof update.mutateAsync>[0]["body"],
-        });
-        toast({ line: TASK_FORM_LABELS.saved });
-        return null;
-      } catch (error) {
-        return errorCopy(error);
-      }
-    });
+    void kept.send(() =>
+      saveTaskEdit(task.id, body, scope, {
+        update: update.mutateAsync,
+        toast,
+      }),
+    );
   };
 
   const submit = () => {
@@ -649,7 +625,7 @@ export function EditPostingPane({
     () => postingFormDraftOf(stored),
   );
   const draft = withTaskFormDefaults(kept.draft);
-  const [problem, setProblem] = useState<Problem>(null);
+  const [problem, setProblem] = useState<TaskFormProblem>(null);
 
   const submit = () => {
     const saved = postingFormSave(stored, draft, new Date());
@@ -663,19 +639,12 @@ export function EditPostingPane({
       onClose();
       return;
     }
-    void kept.send(async () => {
-      try {
-        await update.mutateAsync({ id: posting.id, body: saved.body });
-        toast({ line: POSTING_PAGE_WORDS.saved });
-        return null;
-      } catch (error) {
-        if (claimLost(error)) {
-          toast({ line: POSTING_PAGE_WORDS.claimedFirst });
-          return null;
-        }
-        return errorCopy(error);
-      }
-    });
+    void kept.send(() =>
+      savePostingEdit(posting.id, saved.body, {
+        update: update.mutateAsync,
+        toast,
+      }),
+    );
   };
 
   return (
@@ -737,7 +706,7 @@ function TaskFormFrame({
   actionLabel: string;
   draft: TaskFormDraft;
   update: (next: TaskFormDraft) => void;
-  problem: Problem;
+  problem: TaskFormProblem;
   hold: string | null;
   pending: boolean;
   onAction: () => void;
@@ -781,13 +750,7 @@ function TaskFormFrame({
   // A refused points field says so in the chapter's word (#7551).
   const problemOf = (field: TaskFormField) =>
     problem?.field === field ? formProblemText(problem, words) : null;
-  const first =
-    (draft.due
-      ? taskFirstDue(
-          draft.dueTime ? `${draft.due}T${draft.dueTime}` : draft.due,
-          draft.repeat.timeZone,
-        )
-      : null) ?? new Date();
+  const first = taskFormFirstDue(draft);
 
   return (
     <FormPane

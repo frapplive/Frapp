@@ -8,7 +8,7 @@
  * next to it in the same composer.
  *
  * Not a locale format: these are unit-suffixed numbers, not dates or currency,
- * and `formatLocaleDateTime`'s cluster rules do not apply.
+ * and the generic locale formatter cluster rules do not apply.
  */
 
 const UNITS = ["B", "KB", "MB", "GB", "TB"] as const;

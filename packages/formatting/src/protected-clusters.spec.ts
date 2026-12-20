@@ -8,13 +8,10 @@
  * a bare `YYYY-MM-DD` parsed as UTC midnight lands on the previous local day.
  */
 import { describe, expect, it } from "vitest";
+import { formatClock } from "./locale";
+import { parseInstant } from "./instant";
 import {
-  formatClock,
-  formatLocaleDate,
-  formatLocaleDateTime,
-} from "./locale";
-import {
-  formatBareDate,
+  formatBareDateMedium,
   parseBareDateLocalMidnight,
   parseBareDateLocalNoon,
 } from "./bare-date";
@@ -36,7 +33,6 @@ describe("protected clusters stay distinct from the generic formatter", () => {
       expect(formatPaddedStopwatch(ELAPSED_SECONDS)).toBe("04:12");
       expect(formatTimer(ELAPSED_SECONDS)).toBe("4:12");
       // Generic treats a number as unparseable, not as elapsed seconds.
-      expect(formatLocaleDateTime(ELAPSED_SECONDS)).toBe("—");
       expect(formatClock(ELAPSED_SECONDS)).toBe("");
     });
 
@@ -62,8 +58,12 @@ describe("protected clusters stay distinct from the generic formatter", () => {
       expect(noon).not.toBeNull();
       expect(noon!.getDate()).toBe(12);
       expect(generic.getDate()).toBe(11);
-      expect(formatLocaleDate(BARE)).toBe(generic.toLocaleDateString());
-      expect(formatLocaleDate(BARE)).not.toBe(noon!.toLocaleDateString());
+      expect(parseInstant(BARE)!.toLocaleDateString()).toBe(
+        generic.toLocaleDateString(),
+      );
+      expect(parseInstant(BARE)!.toLocaleDateString()).not.toBe(
+        noon!.toLocaleDateString(),
+      );
     });
 
     it("local midnight keeps the submitted local day; generic Date(date-only) does not", () => {
@@ -73,7 +73,9 @@ describe("protected clusters stay distinct from the generic formatter", () => {
       expect(local!.getDate()).toBe(12);
       expect(local!.getHours()).toBe(0);
       expect(generic.getDate()).toBe(11);
-      expect(formatLocaleDate(BARE)).not.toBe(local!.toLocaleDateString());
+      expect(parseInstant(BARE)!.toLocaleDateString()).not.toBe(
+        local!.toLocaleDateString(),
+      );
     });
 
     it("does not fold local noon into local midnight (they are different instants)", () => {
@@ -91,29 +93,42 @@ describe("protected clusters stay distinct from the generic formatter", () => {
      * rendering the wrong day. The rest read `timestamptz`, where
      * `new Date(value)` was already correct and the change was a dedup. Do not
      * read this as "five wrong-day renders" — routing a `timestamptz` through
-     * `formatBareDate` would be its own bug, discarding the time of day.
+     * `formatBareDateMedium` would be its own bug, discarding the time of day.
      */
     it("renders the stored calendar day; the generic formatter renders the day before", () => {
       // Same string, two different rendered days, west of Greenwich.
-      expect(formatBareDate(BARE)).toBe(
-        parseBareDateLocalNoon(BARE)!.toLocaleDateString(),
+      const mediumOptions: Intl.DateTimeFormatOptions = {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+      };
+      expect(formatBareDateMedium(BARE)).toBe(
+        parseBareDateLocalNoon(BARE)!.toLocaleDateString(
+          undefined,
+          mediumOptions,
+        ),
       );
-      expect(formatBareDate(BARE)).not.toBe(formatLocaleDate(BARE));
-      expect(formatLocaleDate(BARE)).toBe(new Date(BARE).toLocaleDateString());
+      expect(formatBareDateMedium(BARE)).not.toBe(
+        parseInstant(BARE)!.toLocaleDateString(undefined, mediumOptions),
+      );
     });
 
     it("still formats a full timestamp, so a column that changes shape degrades", () => {
       const instant = "2026-08-12T18:30:00Z";
-      expect(formatBareDate(instant)).toBe(
-        new Date(instant).toLocaleDateString(),
+      expect(formatBareDateMedium(instant)).toBe(
+        new Date(instant).toLocaleDateString(undefined, {
+          month: "long",
+          day: "numeric",
+          year: "numeric",
+        }),
       );
     });
 
     it("renders the placeholder rather than `Invalid Date`", () => {
-      expect(formatBareDate("not-a-date")).toBe("—");
-      expect(formatBareDate("")).toBe("—");
-      expect(formatBareDate(null)).toBe("—");
-      expect(formatBareDate(undefined)).toBe("—");
+      expect(formatBareDateMedium("not-a-date")).toBe("—");
+      expect(formatBareDateMedium("")).toBe("—");
+      expect(formatBareDateMedium(null)).toBe("—");
+      expect(formatBareDateMedium(undefined)).toBe("—");
     });
   });
 
@@ -121,7 +136,7 @@ describe("protected clusters stay distinct from the generic formatter", () => {
     it("rounded and exact disagree on a half minute; generic datetime is unrelated", () => {
       expect(formatMinutesExact(FRACTIONAL_MINUTES)).toBe("1.5m");
       expect(formatMinutesRounded(FRACTIONAL_MINUTES)).toBe("2m");
-      expect(formatLocaleDateTime(FRACTIONAL_MINUTES)).toBe("—");
+      expect(formatClock(FRACTIONAL_MINUTES)).toBe("");
     });
 
     it("is not a stopwatch reading", () => {
