@@ -61,6 +61,42 @@ vi.mock("@repo/hooks/channel-meeting", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-who-directory", () => ({
   useWhoDirectory: () => ({ followers: [], sets: "ready" }),
 }));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useViewerUserId: () => "u1",
+}));
+// `use-frapp-client` is a .tsx module the package's `./*` export doesn't map.
+vi.mock(
+  "../../../../packages/hooks/src/use-frapp-client",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("../../../../packages/hooks/src/use-frapp-client")
+    >()),
+    useActiveChapterId: () => "ch1",
+  }),
+);
+vi.mock("@repo/hooks/use-event-types", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-event-types")>()),
+  useEventTypes: () => ({
+    data: [
+      {
+        id: "type-social",
+        name: "Social",
+        point_value: 5,
+        is_mandatory: false,
+        color_key: "pink",
+      },
+    ],
+  }),
+}));
+vi.mock("@repo/hooks/use-events", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-events")>()),
+  useCreateEvent: () => ({ mutateAsync: state.createEvent }),
+  useUpdateEvent: () => ({ mutateAsync: state.updateEvent }),
+}));
+vi.mock("@repo/hooks/use-now", () => ({
+  useNow: () => Date.now(),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useCreateOpenTask: () => ({ mutateAsync: vi.fn() }),
