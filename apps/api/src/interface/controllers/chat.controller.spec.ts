@@ -57,7 +57,7 @@ describe('ChatController', () => {
   >;
   let reactions: jest.Mocked<Pick<ChatReactionService, 'recordMessageAction'>>;
   let rbacService: jest.Mocked<Pick<RbacService, 'memberHasAnyPermission'>>;
-  let mentions: jest.Mocked<Pick<ChatMentionService, 'listMentionRoles'>>;
+  let mentions: jest.Mocked<Pick<ChatMentionService, 'listMentionRolesScoped'>>;
   let accessLists: jest.Mocked<Pick<ChannelAccessListService, 'listOptions'>>;
   let gifs: jest.Mocked<Pick<GifService, 'messageGif' | 'recordShare'>>;
   let findTimes: jest.Mocked<Pick<ChatFindTimeService, 'schedule'>>;
@@ -97,7 +97,7 @@ describe('ChatController', () => {
     };
 
     mentions = {
-      listMentionRoles: jest.fn().mockResolvedValue([
+      listMentionRolesScoped: jest.fn().mockResolvedValue([
         {
           role_id: 'r-1',
           name: 'Officers',
@@ -231,10 +231,21 @@ describe('ChatController', () => {
         },
       ]);
       expect(rows[0]).not.toHaveProperty('member_ids');
-      expect(mentions.listMentionRoles).toHaveBeenCalledWith(
+      expect(mentions.listMentionRolesScoped).toHaveBeenCalledWith(
         'chapter-1',
         'user-1',
         undefined,
+      );
+    });
+
+    it('calls listMentionRolesScoped with query.channel_id', async () => {
+      await controller.getMentionRoles('chapter-1', 'user-1', {
+        channel_id: 'chan-1',
+      });
+      expect(mentions.listMentionRolesScoped).toHaveBeenCalledWith(
+        'chapter-1',
+        'user-1',
+        'chan-1',
       );
     });
   });
