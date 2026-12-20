@@ -7,8 +7,10 @@ server. It cannot be done from a headless cloud VM: it needs a physical device
 (or a local simulator) on the same network as the machine running Metro.
 
 EAS builds are a separate path with a separate owner. `apps/mobile/eas.json`
-defines `development` / `preview` / `production` profiles, plus `e2e` for the
-[automated flows](#automated-flows-maestro), against a linked EAS
+defines `development` / `preview` / `production` profiles, `staging` for the
+Frapp Staging app that installs beside the store app
+([`docs/ops/deployment/mobile.md` § 6.8 Frapp Staging](../ops/deployment/mobile.md#68-frapp-staging)),
+and `e2e` for the [automated flows](#automated-flows-maestro), against a linked EAS
 project (`extra.eas.projectId` and `owner` are committed in
 `apps/mobile/app.json`); the `eas build` commands and that linkage live in
 [`docs/ops/deployment/mobile.md`](../ops/deployment/mobile.md#6-mobile-eas-setup).

@@ -3,18 +3,18 @@
  *
  * A `YYYY-MM-DD` string has no time or offset. `new Date(value)` reads it as
  * **UTC midnight**, which renders as the previous calendar day west of
- * Greenwich. That is not one member's quirk: `formatLocaleDate`,
- * `formatLocaleDateTime` and `formatClock` all parse through the single
- * `parseInstant` helper in `instant.ts` — the same one this file uses — so
- * **all three** carry it. A bare
- * `date` column takes {@link formatBareDate}, never any of the three.
+ * Greenwich. `formatClock` and `parseInstant` in `instant.ts` both parse
+ * through `new Date(value)`, so both carry that defect. A bare `date` column
+ * takes {@link formatBareDateMedium}, {@link formatBareDateShort}, or a house
+ * display helper, never `formatClock` or `parseInstant`.
  *
- * Two *parsers* stay distinct on purpose — and {@link formatBareDate} at the
- * foot of this file (with its short-month twin {@link formatBareDateMedium})
- * is the cluster's formatter over them:
+ * Two *parsers* stay distinct on purpose — and {@link formatBareDateMedium}
+ * and {@link formatBareDateShort} at the foot of this file are the cluster's
+ * formatters over them:
  * - {@link parseBareDateLocalNoon} — `T12:00:00` (no Z). Local noon, which is
  *   the submitted calendar day in every zone, UTC−12 to UTC+14. Mobile
- *   service hours, invoices, task due dates, and {@link formatBareDate}.
+ *   service hours, invoices, task due dates, and {@link formatBareDateMedium} /
+ *   {@link formatBareDateShort}.
  * - {@link parseBareDateLocalMidnight} — `T00:00:00` (no Z). Local midnight,
  *   for when the *instant* matters, not only the day: the Discord import sends
  *   it as "from this date" (`import-wizard.tsx`), where noon would drop the
@@ -23,7 +23,7 @@
  * Both now read the same local day, so neither can stand in for the other by
  * that test alone: noon is the one for display, midnight the one for a cutoff.
  *
- * Do not fold either into `formatLocaleDate` / `new Date(value)`.
+ * Do not fold either into `parseInstant` / `new Date(value)`.
  *
  * Local, not UTC, because every caller reads the result in the device's zone:
  * `toLocaleDateString`, `dayDelta`'s local Y/M/D, the Dues chip's end of the
@@ -60,31 +60,14 @@ export function parseInstantOrBareLocalNoon(value: string): Date | null {
 }
 
 /**
- * A `date` column rendered as a locale date, or `"—"` when the value is
- * missing or unparseable.
- *
- * This is the cluster's own formatter — the counterpart to
- * {@link formatLocaleDate} for **bare `YYYY-MM-DD`** columns, and the reason
- * the two must not be folded together. `formatLocaleDate` reads that string
- * through `new Date(value)`, which is UTC midnight and so renders the
- * *previous* calendar day west of Greenwich; this parses at local noon, which
- * is the stored day in every zone.
- *
- * A full timestamp still formats, via {@link parseInstantOrBareLocalNoon}, so a
- * column that changes shape degrades to the old rendering rather than to a
- * placeholder.
- */
-export function formatBareDate(
-  value: string | null | undefined,
-): string {
-  return formatParsed(value, undefined);
-}
-
-/**
- * {@link formatBareDate} with the month written out: `"November 4, 2026"` in an
- * English locale. For a date that stands in a sentence rather than a column,
- * such as a chat hours card's "logged 2h on November 4, 2026", where web's and
- * mobile's cards must read the same.
+ * A bare `YYYY-MM-DD` `date` column rendered with the month written out
+ * (`"November 4, 2026"` in an English locale), or `"—"` when the value is
+ * missing or unparseable. Parses bare dates at local noon via
+ * {@link parseInstantOrBareLocalNoon} so the stored calendar day holds in
+ * every zone, while still formatting a full timestamp if a column changes
+ * shape. For a date that stands in a sentence rather than a column, such as a
+ * chat hours card's "logged 2h on November 4, 2026", where web's and mobile's
+ * cards must read the same.
  */
 export function formatBareDateMedium(
   value: string | null | undefined,
@@ -97,8 +80,11 @@ export function formatBareDateMedium(
 }
 
 /**
- * {@link formatBareDate} short enough for a chip: `"Sep 1, 2026"` in an
- * English locale. For a date a member picked as a filter's bound, such as
+ * A bare `YYYY-MM-DD` `date` column rendered short enough for a chip
+ * (`"Sep 1, 2026"` in an English locale), or `"—"` when the value is missing
+ * or unparseable. Parses bare dates at local noon via
+ * {@link parseInstantOrBareLocalNoon} so the stored calendar day holds in
+ * every zone. For a date a member picked as a filter's bound, such as
  * Documents' and chat search's custom range (`dateFilterLabel`), where the
  * stored `YYYY-MM-DD` would read as a database value.
  */
@@ -114,7 +100,7 @@ export function formatBareDateShort(
 
 function formatParsed(
   value: string | null | undefined,
-  options: Intl.DateTimeFormatOptions | undefined,
+  options: Intl.DateTimeFormatOptions,
 ): string {
   if (!value) return "—";
   const parsed = parseInstantOrBareLocalNoon(value);
