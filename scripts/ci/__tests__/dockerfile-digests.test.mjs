@@ -1,38 +1,16 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+
+import { REPO_ROOT, listTrackedDockerfiles } from "./helpers/dockerfiles.mjs";
 
 // Enforces that every git-tracked Dockerfile pins every external base image
-// with both a tag and a 64-hex `@sha256:` digest, and that all of them share
-// the same digest so the API image and watch-drill stand-in stay in lockstep.
+// with both a tag and a 64-hex `@sha256:` digest, and that every reference to
+// the same image shares one digest so the API image and watch-drill stand-in
+// stay in lockstep.
 
-const REPO_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const PINNED_REF_RE = /^[a-z0-9./-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$/;
-
-/** Every `Dockerfile` git can see (tracked or untracked-not-ignored), repo-relative and sorted. */
-export function listTrackedDockerfiles(repoRoot = REPO_ROOT) {
-  const listed = spawnSync(
-    "git",
-    [
-      "ls-files",
-      "--cached",
-      "--others",
-      "--exclude-standard",
-      "-z",
-      "--",
-      "Dockerfile",
-      "*/Dockerfile",
-    ],
-    { cwd: repoRoot, encoding: "utf8" },
-  );
-  assert.equal(listed.status, 0, `git ls-files failed: ${listed.stderr}`);
-  return [...new Set(listed.stdout.split("\0").filter(Boolean))]
-    .filter((relPath) => existsSync(join(repoRoot, relPath)))
-    .sort();
-}
 
 /** Extract external `FROM` image references from a Dockerfile, skipping earlier stage names and `scratch`. */
 function externalFromRefs(content) {
@@ -62,12 +40,12 @@ function externalFromRefs(content) {
 
 /**
  * Validate that every external `FROM` across `files` (`Array<{ path, content }>`)
- * carries both a tag and a 64-hex `@sha256:` digest, and that all external
- * `FROM` lines name the same digest.
+ * carries both a tag and a 64-hex `@sha256:` digest, and that all references
+ * to the same image name (the part before `:tag`) share one digest.
  */
 export function validateDockerfileDigests(files) {
   const errors = [];
-  const digests = new Map();
+  const digestsByImage = new Map();
 
   for (const { path, content } of files) {
     const refs = externalFromRefs(content);
@@ -82,17 +60,26 @@ export function validateDockerfileDigests(files) {
         );
         continue;
       }
-      const digest = ref.slice(ref.indexOf("@sha256:") + 1);
-      if (!digests.has(digest)) digests.set(digest, []);
-      digests.get(digest).push(`${path} (${ref})`);
+      const atIdx = ref.indexOf("@sha256:");
+      const nameAndTag = ref.slice(0, atIdx);
+      const image = nameAndTag.slice(0, nameAndTag.lastIndexOf(":"));
+      const digest = ref.slice(atIdx + 1);
+      if (!digestsByImage.has(image)) digestsByImage.set(image, new Map());
+      const imageDigests = digestsByImage.get(image);
+      if (!imageDigests.has(digest)) imageDigests.set(digest, []);
+      imageDigests.get(digest).push(`${path} (${ref})`);
     }
   }
 
-  if (digests.size > 1) {
-    const summary = [...digests.entries()]
-      .map(([digest, sites]) => `${digest}: ${sites.join(", ")}`)
-      .join("; ");
-    errors.push(`all Dockerfile base images must share one digest (found ${digests.size}: ${summary})`);
+  for (const [image, digests] of digestsByImage.entries()) {
+    if (digests.size > 1) {
+      const summary = [...digests.entries()]
+        .map(([digest, sites]) => `${digest}: ${sites.join(", ")}`)
+        .join("; ");
+      errors.push(
+        `all references to image "${image}" must share one digest (found ${digests.size}: ${summary})`,
+      );
+    }
   }
 
   return errors;
@@ -155,7 +142,7 @@ describe("Dockerfile base image digest pinning", () => {
     );
   });
 
-  it("fails when two FROM lines carry different digests", () => {
+  it("fails when two FROM lines for the same image carry different digests", () => {
     const digestA = "a".repeat(64);
     const digestB = "b".repeat(64);
     const errors = validateDockerfileDigests([
@@ -169,8 +156,24 @@ describe("Dockerfile base image digest pinning", () => {
       },
     ]);
     assert.ok(
-      errors.some((e) => e.includes("must share one digest")),
+      errors.some((e) => e.includes('"node"') && e.includes("must share one digest")),
       `expected mismatched-digest error, got: ${JSON.stringify(errors)}`,
     );
+  });
+
+  it("allows different digests for different base images", () => {
+    const digestA = "a".repeat(64);
+    const digestB = "b".repeat(64);
+    const errors = validateDockerfileDigests([
+      {
+        path: "apps/api/Dockerfile",
+        content: `FROM node:24-alpine@sha256:${digestA} AS deps\n`,
+      },
+      {
+        path: "tools/other/Dockerfile",
+        content: `FROM alpine:3.21@sha256:${digestB}\n`,
+      },
+    ]);
+    assert.deepEqual(errors, []);
   });
 });

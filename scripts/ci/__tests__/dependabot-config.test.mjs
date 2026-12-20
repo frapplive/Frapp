@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { dependabotIgnoreEntries, dependabotUpdateEntries } from "../../check-expo-sdk-line.mjs";
-import { listTrackedDockerfiles } from "./dockerfile-digests.test.mjs";
+import { listTrackedDockerfiles } from "./helpers/dockerfiles.mjs";
 import { ACTION_DIR, actionFiles, externalUses } from "./helpers/workflow-yaml.mjs";
 
 // Enforces Dependabot coverage and grouping for `github-actions` (workflows +

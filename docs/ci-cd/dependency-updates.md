@@ -6,7 +6,7 @@ Config: [`.github/dependabot.yml`](../../.github/dependabot.yml). This is the au
 the supply-chain story; the blocking half is `npm run check:npm-audit` (CI job `dependency-audit` in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml); required roster in [`scripts/ci/lib/required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs)), which fails CI on any
 non-allowlisted high/critical advisory.
 
-**Ecosystem entries.** `.github/dependabot.yml` configures three update entries across two ecosystems:
+**Ecosystem entries.** `.github/dependabot.yml` configures four update entries across three ecosystems:
 
 - **`npm` at `/`:** `apps/*` and `packages/*` are npm workspaces resolving through a single root
   `package-lock.json`, so one `npm` entry covers all of them. Per-workspace entries would open
@@ -15,13 +15,15 @@ non-allowlisted high/critical advisory.
   for the Desktop release signing job, #6512).
 - **`github-actions` across `/` and `/.github/actions/*`:** covers `.github/workflows/` and every
   composite action in `.github/actions/`.
+- **`docker` across `/apps/api` and `/scripts/ci/drill`:** covers the digest-pinned `node` base
+  images in `apps/api/Dockerfile` and `scripts/ci/drill/Dockerfile`.
 
-All three entries share the weekly Monday 09:00 UTC schedule, the `area:deps` label, and the `chore`
+All four entries share the weekly Monday 09:00 UTC schedule, the `area:deps` label, and the `chore`
 commit prefix with `include: scope` (`chore(deps): …` / `chore(deps-dev): …`).
 
 **Schedule and noise floor (root `npm` `/`).** `open-pull-requests-limit: 6` (see
 [`.github/dependabot.yml`](../../.github/dependabot.yml) for the smaller caps on
-`/tools/desktop-release` and `github-actions`). Minor and patch updates
+`/tools/desktop-release`, `github-actions`, and `docker`). Minor and patch updates
 are grouped into **one** PR (`npm-minor-and-patch`); majors are deliberately left ungrouped so each
 arrives as its own reviewable diff. Every Dependabot PR costs a babysit cycle under the
 [Autonomous PR lifecycle](../../AGENTS.md), which is why grouping is aggressive.
@@ -534,7 +536,7 @@ directory coverage of every git-tracked `Dockerfile`, schedule, label, commit pr
 `node` major-only ignore, and valid ranges for `cooldown.default-days` (`>= 1`) and
 `open-pull-requests-limit` (`1`–`5`). `scripts/ci/__tests__/dockerfile-digests.test.mjs` asserts
 that every external `FROM` in a git-tracked `Dockerfile` keeps its tag beside a 64-hex `@sha256:`
-digest and that all of them share one digest.
+digest and that every reference to the same image shares one digest.
 
 **Docker base images.** Both `apps/api/Dockerfile` and `scripts/ci/drill/Dockerfile` pin the Node
 base image by its multi-arch index digest with the `24-alpine` tag kept beside it
@@ -544,7 +546,8 @@ with a 7-day cooldown, groups `node` by `dependency-name` without an `update-typ
 digest-only refresh arrives as one pull request updating both Dockerfiles, and ignores only
 `version-update:semver-major` so Node majors move by hand alongside `.nvmrc`. On a Dependabot PR,
 CI's `api-docker-build` builds `apps/api/Dockerfile`, while `scripts/ci/drill/Dockerfile` is built
-only after a deploy by `api-watch-drill.yml`, so its first real build is on `main`. At deploy time,
+only when someone dispatches the API watch drill (`api-watch-drill.yml`), so a bad digest there
+shows up only then. At deploy time,
 [`.github/workflows/_deploy.yml`](../../.github/workflows/_deploy.yml) configures the runner's Docker
 daemon to use `https://mirror.gcr.io` as its Docker Hub mirror at the start of the job and pulls the
 base image directly by its `FROM` reference with retry backoff.
