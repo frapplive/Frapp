@@ -38,7 +38,7 @@ import {
   type MeetingVote,
 } from '@repo/validation';
 import type { LanguageModelMessage } from '../adapters/language-model.interface';
-import { isQuoteGrounded } from './quote-grounding';
+import { isQuoteGrounded, isWholeLineOfSource } from './quote-grounding';
 import {
   TLDR_MAX_BULLETS,
   oneLine,
@@ -1117,9 +1117,8 @@ function isLineOfNotes(quote: string, notes: string): boolean {
   if (!isQuoteGrounded(quote, notes) || /[\r\n]/.test(quote.trim())) {
     return false;
   }
-  const wanted = quote.trim();
-  if (wanted.length >= QUOTE_MIN_LENGTH) return true;
-  return notes.split(/\r?\n/).some((line) => line.trim() === wanted);
+  if (quote.trim().length >= QUOTE_MIN_LENGTH) return true;
+  return isWholeLineOfSource(quote, notes);
 }
 
 /**
