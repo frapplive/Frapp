@@ -27,12 +27,20 @@ mkdirSync(outDir, { recursive: true });
 const pngs = (dir) =>
   existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".png") && !f.endsWith(".diff.png")).sort() : [];
 /**
- * A screen with the text cursor in it blinks, and no iOS setting here stops
- * it, so such a screen is taken three times (`<name>.png`, `<name>~2.png`,
- * `<name>~3.png`) and may have more than one approved look: `<name>.png` and
- * `<name>~<anything>.png` in the approved folder (cursor drawn, cursor not).
- * The picture matches when any take equals any approved look.
+ * The text cursor fades in and out, and nothing on the simulator stops it
+ * (hiding it in the picture build hung the app under Maestro), so a field
+ * with the cursor in it comes out a little different on each take. Two
+ * things absorb that:
+ *   - a screen with the cursor in it is taken three times (`<name>.png`,
+ *     `<name>~2.png`, `<name>~3.png`) and may have more than one approved
+ *     look (`<name>~<anything>.png`): any take equal to any look matches;
+ *   - a difference that is only the cursor counts as the same: every changed
+ *     pixel inside one strip at most CURSOR_WIDE wide and CURSOR_TALL tall
+ *     (a line of text's height), and a fair share of them tinted blue like
+ *     the cursor. A changed word or icon is wider than that, or not blue.
  */
+const CURSOR_WIDE = 8;
+const CURSOR_TALL = 48;
 const lookOf = (file) => file.replace(/~[\w-]+\.png$/, ".png");
 const allShots = pngs(shotsDir);
 const fresh = allShots.filter((f) => lookOf(f) === f);
@@ -44,9 +52,12 @@ const read = (dir, file) => PNG.sync.read(readFileSync(path.join(dir, file)));
 
 /** Changed pixels between two decoded pictures, and a picture marking them. */
 function difference(a, b) {
-  if (a.width !== b.width || a.height !== b.height) return { changed: Infinity, marked: null };
+  if (a.width !== b.width || a.height !== b.height) return { changed: Infinity, marked: null, cursorOnly: false };
   const marked = new PNG({ width: a.width, height: a.height });
   let changed = 0;
+  let blue = 0;
+  let [left, right, top, bottom] = [Infinity, -1, Infinity, -1];
+  const tinted = (d, i) => d[i + 2] > d[i] + 40 && d[i + 2] > d[i + 1] + 20;
   for (let i = 0; i < a.data.length; i += 4) {
     const same =
       a.data[i] === b.data[i] &&
@@ -59,13 +70,22 @@ function difference(a, b) {
       marked.data[i + 2] = a.data[i + 2] >> 2;
     } else {
       changed += 1;
+      const x = (i / 4) % a.width;
+      const y = Math.floor(i / 4 / a.width);
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+      if (tinted(a.data, i) || tinted(b.data, i)) blue += 1;
       marked.data[i] = 255;
       marked.data[i + 1] = 0;
       marked.data[i + 2] = 0;
     }
     marked.data[i + 3] = 255;
   }
-  return { changed, marked };
+  const cursorOnly =
+    changed > 0 && right - left < CURSOR_WIDE && bottom - top < CURSOR_TALL && blue * 4 >= changed;
+  return { changed, marked, cursorOnly };
 }
 
 const rows = [];
@@ -81,7 +101,12 @@ for (const name of fresh) {
   const looks = looksOf(name).map((look) => read(approvedDir, look));
   const anyMatch = takesOf(name)
     .map((take) => (take === name ? now : read(shotsDir, take)))
-    .some((take) => looks.some((look) => difference(look, take).changed === 0));
+    .some((take) =>
+      looks.some((look) => {
+        const d = difference(look, take);
+        return d.changed === 0 || d.cursorOnly;
+      }),
+    );
   if (anyMatch) {
     rows.push({ name, verdict: "same" });
     continue;

@@ -30,10 +30,11 @@ in `.github/workflows/ci.yml`.
 - The app's clock starts at the recording's time, so times and "Today" read the same.
 - The simulator's status bar shows 9:41 and a full battery.
 - Reduce Motion is on, which stills the season's snow and other motion.
-- The text cursor still blinks (no iOS setting here stops it). A screen with
-  the cursor in it is taken three times (`<name>.png`, `<name>~2.png`,
-  `<name>~3.png`), and may have two approved looks, `<name>.png` and
-  `<name>~cursor.png`: it matches when any take equals either look.
+- The text cursor fades in and out, and nothing on the simulator stops it.
+  A screen with the cursor in it is taken three times (`<name>.png`,
+  `<name>~2.png`, `<name>~3.png`), and a difference that is only the cursor
+  (a thin blue strip a line of text tall) counts as the same. A screen may
+  also have more than one approved look, `<name>~<anything>.png`.
 
 ## When a picture changes
 
