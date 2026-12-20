@@ -6,9 +6,8 @@
  * ("November 6"), a weekday where the day matters ("Friday, November 6"), the
  * time after a middle dot ("Friday, November 6 · 5:00 PM"), and an en-dashed range that says the
  * day period once ("5:00 – 7:00 PM"). None prints seconds, and none prints a
- * numeric date ("11/6/2026"), which is what `formatLocaleDateTime` and
- * `formatLocaleDate` give. The year appears only when the date is outside the
- * current one.
+ * numeric date ("11/6/2026"), which is what a generic locale formatter gives.
+ * The year appears only when the date is outside the current one.
  *
  * Each takes a timestamp, a `Date` (the instant it is, #4976), or a bare
  * `YYYY-MM-DD` (read at local noon, so a `date` column keeps its calendar day
