@@ -6,11 +6,12 @@ import {
   useWithdrawInterestForm,
   type InterestFormWithdrawalScope,
 } from "@repo/hooks";
+import { statusOf } from "@repo/api-sdk";
 import { INTEREST_FORM_WITHDRAW_COPY as COPY } from "@repo/validation";
 import { Button } from "../../ui/button";
 import { cn } from "../../ui/cn";
 import { Group } from "../../ui/row";
-import { Skeleton, SkeletonLine } from "../../ui/states";
+import { ErrorCard, Skeleton, SkeletonLine } from "../../ui/states";
 import { useFragmentToken } from "./fragment-token";
 import { PublicNotice } from "./public-header";
 import { Radio } from "./radio";
@@ -51,12 +52,26 @@ function Withdraw({ token }: { token: string }) {
   const [scope, setScope] = useState<InterestFormWithdrawalScope | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  const [gone, setGone] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Done first: the link is spent once it worked, and a refetch of its
   // preview (on reconnecting) fails without unsaying what happened.
   if (done) return <PublicNotice title={COPY.title} body={done} />;
+  if (gone) return <LinkGone />;
   if (preview.isPending) return <Opening />;
+  if (preview.isError) {
+    const status = statusOf(preview.error);
+    if (status === 404 || status === 400) return <LinkGone />;
+    return (
+      <ErrorCard
+        title={COPY.loadFailedTitle}
+        error={preview.error}
+        onRetry={() => void preview.refetch()}
+        retrying={preview.isFetching}
+      />
+    );
+  }
   if (!preview.data) return <LinkGone />;
 
   const chapter = preview.data.chapter_name;
@@ -92,7 +107,14 @@ function Withdraw({ token }: { token: string }) {
               ? COPY.doneChapter(chapter)
               : COPY.doneEverywhere,
           ),
-        onError: () => setError(COPY.failed),
+        onError: (failure) => {
+          const status = statusOf(failure);
+          if (status === 400 || status === 404) {
+            setGone(true);
+            return;
+          }
+          setError(COPY.failed);
+        },
       },
     );
   }

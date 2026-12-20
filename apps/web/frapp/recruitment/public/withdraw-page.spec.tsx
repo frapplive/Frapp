@@ -10,11 +10,15 @@ import { WithdrawPage } from "./withdraw-page";
  */
 
 const state = vi.hoisted(() => ({
+  refetch: vi.fn(),
   preview: {
     isPending: false,
     isError: false,
+    isFetching: false,
+    error: undefined as unknown,
     data: { chapter_name: "Phi Gamma Delta", at_school: true } as
       { chapter_name: string; at_school: boolean } | undefined,
+    refetch: vi.fn(),
   },
   mutate: vi.fn(),
   tokens: [] as (string | null)[],
@@ -36,9 +40,13 @@ const TOKEN = "t".repeat(43);
 describe("the withdraw link's page in the new look", () => {
   beforeEach(() => {
     state.mutate.mockReset();
+    state.refetch.mockReset();
     state.tokens = [];
     state.preview.isError = false;
+    state.preview.isFetching = false;
+    state.preview.error = undefined;
     state.preview.data = { chapter_name: "Phi Gamma Delta", at_school: true };
+    state.preview.refetch = state.refetch;
     window.history.replaceState(null, "", `/withdraw#${TOKEN}`);
   });
 
@@ -121,12 +129,66 @@ describe("the withdraw link's page in the new look", () => {
     window.history.replaceState(null, "", "/withdraw");
     render(<WithdrawPage />);
     expect(screen.getByText("This link doesn't work")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     cleanup();
 
     window.history.replaceState(null, "", `/withdraw#${TOKEN}`);
     state.preview.isError = true;
+    state.preview.error = { status: 400 };
     state.preview.data = undefined;
     render(<WithdrawPage />);
     expect(screen.getByText("This link doesn't work")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("offers Try again when the preview fails transiently, and opens the choices without the token in the address bar", () => {
+    state.preview.isError = true;
+    state.preview.error = { status: 500 };
+    state.preview.data = undefined;
+    const { rerender } = render(<WithdrawPage />);
+    expect(window.location.hash).toBe("");
+    expect(screen.getByText("Couldn't open this link")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(state.refetch).toHaveBeenCalledTimes(1);
+
+    state.preview.isError = false;
+    state.preview.error = undefined;
+    state.preview.data = { chapter_name: "Phi Gamma Delta", at_school: true };
+    rerender(<WithdrawPage />);
+    expect(window.location.hash).toBe("");
+    expect(
+      screen.getByRole("heading", { name: "Your recruitment information" }),
+    ).toBeTruthy();
+    cleanup();
+
+    window.history.replaceState(null, "", `/withdraw#${TOKEN}`);
+    state.preview.isError = true;
+    state.preview.error = new TypeError("Failed to fetch");
+    state.preview.data = undefined;
+    render(<WithdrawPage />);
+    expect(screen.getByText("Couldn't open this link")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+
+  it("says the link doesn't work when Confirm fails with 400, and keeps the inline error on 500", () => {
+    state.mutate.mockImplementation((_body, options) =>
+      options.onError({ status: 500 }),
+    );
+    render(<WithdrawPage />);
+    fireEvent.click(screen.getByLabelText(/Withdraw from Phi Gamma Delta/));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(
+      screen.getByText("Couldn't do that. Check your connection and try again."),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeTruthy();
+
+    state.mutate.mockImplementation((_body, options) =>
+      options.onError({ status: 400 }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(screen.getByText("This link doesn't work")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
   });
 });
