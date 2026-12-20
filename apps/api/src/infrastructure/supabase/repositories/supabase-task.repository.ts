@@ -47,8 +47,9 @@ import {
  * while rows are added (`findGroupCopies`, `findSince`) stays on
  * `fetchAllPages`, where a dropped row costs more than a repeated one: it is
  * also one request when the first page holds every row, and otherwise reads
- * to an empty page. A capped read is not counted (the count would cover every
- * matching row to return a page).
+ * to an empty page. `findByChapter` counts capped reads too: the board reads
+ * every page and each one ends short once, and a count over a chapter's
+ * indexed task rows costs less than a round trip.
  */
 const TASK_PAGE_SIZE = 1000;
 
@@ -89,16 +90,16 @@ export class SupabaseTaskRepository implements ITaskRepository {
   ): Promise<Task[]> {
     // Paged even under a `limit`: a hosted row cap below `limit` still
     // returns a full page, so a caller can read a short page as the last one.
-    // Counted only when uncapped, so a whole list that fits one page is one
-    // request (#5756); under a `limit` the count would cover every matching
-    // row to return one page.
+    // Counted under a `limit` too (#8402): the board reads every page and each
+    // one ends short once, and a count over a chapter's indexed task rows
+    // costs less than an empty closing round trip.
     const { rows } = await fetchCountedPages(
       (from, to, withCount) =>
         this.listQuery(chapterId, query, withCount).range(from, to),
       {
         pageSize: Math.min(query.limit ?? TASK_PAGE_SIZE, TASK_PAGE_SIZE),
         limit: query.limit,
-        count: query.limit === undefined,
+        count: true,
       },
     );
     return rows;
