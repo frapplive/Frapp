@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  formatBareDate,
   formatBareDateMedium,
   parseBareDateLocalMidnight,
   parseBareDateLocalNoon,
@@ -78,9 +77,6 @@ describe("parseBareDateLocalNoon", () => {
             [date.getFullYear(), date.getMonth(), date.getDate()],
             `${value} in ${zone}`,
           ).toEqual([year, month, day]);
-          expect(formatBareDate(value), `${value} in ${zone}`).toBe(
-            new Date(year, month, day).toLocaleDateString(),
-          );
           expect(formatBareDateMedium(value), `${value} in ${zone}`).toBe(
             new Date(year, month, day).toLocaleDateString(undefined, {
               month: "long",
@@ -153,7 +149,7 @@ describe("formatBareDateMedium", () => {
     );
   });
 
-  it("reads like formatBareDate for a missing or unparseable value", () => {
+  it("returns an em dash for a missing or unparseable value", () => {
     expect(formatBareDateMedium(null)).toBe("—");
     expect(formatBareDateMedium("")).toBe("—");
     expect(formatBareDateMedium("later")).toBe("—");
