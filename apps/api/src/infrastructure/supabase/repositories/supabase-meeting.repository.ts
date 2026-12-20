@@ -136,14 +136,10 @@ export class SupabaseMeetingRepository implements IMeetingRepository {
     transcribed: readonly { id: string }[],
   ): MeetingSummary[] {
     const withTranscript = new Set(transcribed.map((row) => row.id));
-    return rows.map((row) => {
-      const summary: MeetingSummary & { transcript?: unknown } = {
-        ...row,
-        has_transcript: withTranscript.has(row.id),
-      };
-      delete summary.transcript;
-      return summary;
-    });
+    return rows.map((row) => ({
+      ...row,
+      has_transcript: withTranscript.has(row.id),
+    }));
   }
 
   async findDrafts(chapterId: string, limit: number): Promise<Meeting[]> {

@@ -84,7 +84,7 @@ describe('SupabaseMeetingRepository — tenant scope', () => {
     expect(rows.map((r) => r.id)).toEqual([MEETING_B]);
   });
 
-  it('findByChapter returns summaries without transcript, with has_transcript, newest first, cut at limit, and both reads chapter-scoped', async () => {
+  it('findByChapter selects without transcript, sets has_transcript, orders newest first with id tie-breaker, cuts at limit, and scopes both reads to the chapter', async () => {
     const posted = { ...row, status: 'posted' };
     const seeded = [
       {
@@ -115,6 +115,7 @@ describe('SupabaseMeetingRepository — tenant scope', () => {
       },
     });
     repo = new SupabaseMeetingRepository(harness.client);
+    const from = jest.spyOn(harness.client, 'from');
 
     const found = await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.findByChapter(CHAPTER_B, 2),
@@ -124,8 +125,19 @@ describe('SupabaseMeetingRepository — tenant scope', () => {
       ['newest-heard-b', true],
       ['middle-quiet-b', false],
     ]);
-    for (const item of found) {
-      expect('transcript' in item).toBe(false);
+
+    const builders = from.mock.results.map(
+      (r) => r.value as { select: jest.Mock; order: jest.Mock },
+    );
+    expect(builders).toHaveLength(2);
+    for (const builder of builders) {
+      const [columns] = builder.select.mock.calls[0] as [string];
+      expect(columns).toEqual(expect.any(String));
+      expect(columns).not.toContain('*');
+      expect(columns).not.toContain('transcript');
+      expect(builder.order).toHaveBeenLastCalledWith('id', {
+        ascending: true,
+      });
     }
   });
 
