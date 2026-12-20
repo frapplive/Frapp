@@ -12,12 +12,14 @@ import { ChatCatchUpService } from '../../../chat-catch-up/chat-catch-up.service
 import { CHAT_SOURCE_TYPE } from '../../../corpus/chat-message-corpus-source';
 import { CorpusRetrievalService } from '../../../corpus/corpus-retrieval.service';
 import { SearchService } from '../../../search.service';
-import type {
-  AgentEntity,
-  AgentReadTool,
-  AgentSource,
-  AgentToolContext,
-  AgentToolResult,
+import {
+  AGENT_RESULT_MAX_CHARS,
+  AGENT_RESULT_MAX_SOURCES,
+  type AgentEntity,
+  type AgentReadTool,
+  type AgentSource,
+  type AgentToolContext,
+  type AgentToolResult,
 } from '../agent-tool';
 import {
   ConversationScope,
@@ -181,29 +183,49 @@ export class SearchMessagesTool implements AgentReadTool<Args> {
             since,
             until,
           })
-        : Promise.resolve<Found>({ found: [], withheld: [], chatOff: false }),
+        : Promise.resolve<MeaningFound>({
+            passages: [],
+            withheld: [],
+            chatOff: false,
+          }),
     ]);
     if (byWords.chatOff || byMeaning.chatOff) {
       return nothing(chapterId, CHAT_OFF_NOTE);
     }
 
     // Exact matches first, newest first; then the conversations the meaning
-    // search opened, best first, each in the order it was said.
-    const found = [...byWords.found, ...byMeaning.found];
+    // search opened, sharing the room left after word hits so every passage
+    // appears, with each passage's kept messages in conversation order.
+    const allFound = [...byWords.found, ...byMeaning.passages.flat()];
     const roles = await this.scope.authorRoles(
       context,
-      found.map(({ message }) => message.senderId),
+      allFound.map(({ message }) => message.senderId),
     );
     const seen = new Set<string>();
-    const sources: AgentSource[] = [];
+    const wordSources: AgentSource[] = [];
     const entities: AgentEntity[] = [];
-    for (const { message, channel } of found) {
+    for (const { message, channel } of byWords.found) {
       if (seen.has(message.id)) continue;
       seen.add(message.id);
       const built = messageSource(message, channel, timeZone, roles);
-      sources.push(built.source);
+      wordSources.push(built.source);
       entities.push(...built.entities);
     }
+    const passageSources: AgentSource[][] = [];
+    for (const passage of byMeaning.passages) {
+      const builtPassage: AgentSource[] = [];
+      for (const { message, channel } of passage) {
+        if (seen.has(message.id)) continue;
+        seen.add(message.id);
+        const built = messageSource(message, channel, timeZone, roles);
+        builtPassage.push(built.source);
+        entities.push(...built.entities);
+      }
+      if (builtPassage.length > 0) {
+        passageSources.push(builtPassage);
+      }
+    }
+    const sources = orderMeaningSources(wordSources, passageSources);
     const fitted = fitSources(sources, { whole: true });
     const authors = new Set(
       fitted.sources.flatMap((source) => source.authorIds),
@@ -319,7 +341,7 @@ export class SearchMessagesTool implements AgentReadTool<Args> {
     query: string,
     channelOf: ReadonlyMap<string, OpenChannel>,
     filters: { fromUserId?: string; since?: string; until?: string },
-  ): Promise<Found> {
+  ): Promise<MeaningFound> {
     const reader = { chapterId: context.chapterId, userId: context.userId };
     const retrieved = await this.retrieval.retrieve(
       {
@@ -343,7 +365,7 @@ export class SearchMessagesTool implements AgentReadTool<Args> {
     // provider failure, when the index could only match words: this tool's
     // other half already searched by words, in the channels themselves.
     if (retrieved.status !== 'ok' || retrieved.wordsOnly) {
-      return { found: [], withheld: [], chatOff: false };
+      return { passages: [], withheld: [], chatOff: false };
     }
 
     const stretches = await Promise.all(
@@ -368,7 +390,7 @@ export class SearchMessagesTool implements AgentReadTool<Args> {
         return stretch ? { stretch, channel } : null;
       }),
     );
-    const found: Found['found'] = [];
+    const passages: FoundEntry[][] = [];
     const withheld: WithheldMessage[] = [];
     let chatOff = false;
     for (const entry of stretches) {
@@ -379,18 +401,79 @@ export class SearchMessagesTool implements AgentReadTool<Args> {
         (message) =>
           !filters.fromUserId || message.senderId === filters.fromUserId,
       );
-      for (const message of theirs.slice(0, MESSAGES_PER_PASSAGE)) {
-        found.push({ message, channel: entry.channel });
+      const entries = theirs
+        .slice(0, MESSAGES_PER_PASSAGE)
+        .map((message) => ({ message, channel: entry.channel }));
+      if (entries.length > 0) {
+        passages.push(entries);
       }
     }
-    return { found, withheld, chatOff };
+    return { passages, withheld, chatOff };
   }
 }
 
+interface FoundEntry {
+  message: CatchUpMessage;
+  channel: OpenChannel;
+}
+
 interface Found {
-  found: { message: CatchUpMessage; channel: OpenChannel }[];
+  found: FoundEntry[];
   /** Left out for consent. Counted once each, never shown. */
   withheld: WithheldMessage[];
   /** The chapter has channel messages switched off for AI. */
   chatOff: boolean;
+}
+
+interface MeaningFound {
+  passages: FoundEntry[][];
+  /** Left out for consent. Counted once each, never shown. */
+  withheld: WithheldMessage[];
+  /** The chapter has channel messages switched off for AI. */
+  chatOff: boolean;
+}
+
+/**
+ * Allocates the source and character room left after word hits round-robin
+ * across meaning passages so every matched conversation gets its first
+ * messages before any passage takes its later ones, while keeping each
+ * passage's chosen messages contiguous in conversation order.
+ */
+function orderMeaningSources(
+  wordSources: readonly AgentSource[],
+  passageSources: readonly (readonly AgentSource[])[],
+): AgentSource[] {
+  const wordChars = wordSources.reduce(
+    (sum, source) => sum + source.text.length,
+    0,
+  );
+  let roomSources = AGENT_RESULT_MAX_SOURCES - wordSources.length;
+  let roomChars = AGENT_RESULT_MAX_CHARS - wordChars;
+  const taken = passageSources.map(() => 0);
+
+  while (roomSources > 0 && roomChars > 0) {
+    let progressed = false;
+    for (let i = 0; i < passageSources.length; i += 1) {
+      if (roomSources <= 0) break;
+      const passage = passageSources[i];
+      if (taken[i] >= passage.length) continue;
+      const next = passage[taken[i]];
+      if (next.text.length <= roomChars) {
+        taken[i] += 1;
+        roomSources -= 1;
+        roomChars -= next.text.length;
+        progressed = true;
+      }
+    }
+    if (!progressed) break;
+  }
+
+  const chosen: AgentSource[] = [];
+  const unchosen: AgentSource[] = [];
+  for (let i = 0; i < passageSources.length; i += 1) {
+    const passage = passageSources[i];
+    chosen.push(...passage.slice(0, taken[i]));
+    unchosen.push(...passage.slice(taken[i]));
+  }
+  return [...wordSources, ...chosen, ...unchosen];
 }

@@ -990,7 +990,10 @@ describe('conversation and record tools', () => {
           }),
         ),
         readStretch: jest.fn(async () => options.stretch ?? null),
-        readConversation: jest.fn(async () => options.stretch ?? null),
+        readConversation: jest.fn(
+          async (_reader?: unknown, _req?: { anchorId?: string | null }) =>
+            options.stretch ?? null,
+        ),
       };
       const tool = new SearchMessagesTool(
         scope,
@@ -1541,6 +1544,58 @@ describe('conversation and record tools', () => {
         result.sources.reduce((sum, source) => sum + source.text.length, 0),
       ).toBeLessThanOrEqual(AGENT_RESULT_MAX_CHARS);
       expect(result.note).toMatch(/more matching messages are not shown/);
+    });
+
+    it('keeps all four meaning passages visible when 40 word hits precede them', async () => {
+      const wordHits = Array.from({ length: 40 }, (_, index) =>
+        hit({
+          id: `00000000-0000-4000-8000-0000000010${String(index).padStart(2, '0')}`,
+          content: `word hit ${index}`,
+        }),
+      );
+      const passageMessages = Array.from({ length: 4 }, (_, p) =>
+        Array.from({ length: 15 }, (_, m) =>
+          said(SAM, 'Sam Ortiz', `p${p}-m${m}`, {
+            id: `00000000-0000-4000-8000-000000002${p}${String(m).padStart(2, '0')}`,
+          }),
+        ),
+      );
+      const passages = passageMessages.map((messages, p) => ({
+        channelId: GENERAL,
+        messageId: messages[0].id,
+        sourceAt: `2026-11-10T2${p}:00:00.000Z`,
+        messageCount: 15,
+      }));
+      const byAnchor = new Map(
+        passageMessages.map((messages) => [messages[0].id, messages]),
+      );
+      const { tool, catchUp } = build({ hits: wordHits, passages });
+      catchUp.readConversation.mockImplementation(
+        async (_reader: unknown, req: { anchorId?: string | null }) => ({
+          channel: { id: GENERAL, name: 'general' },
+          messages: byAnchor.get(req.anchorId ?? '') ?? [],
+          leftOut: 0,
+          withheld: [],
+          notRead: 0,
+          chatOff: false,
+        }),
+      );
+
+      const result = await tool.run({ ...args, query: 'formal bus' }, context);
+
+      expect(result.sources).toHaveLength(AGENT_RESULT_MAX_SOURCES);
+      const ids = result.sources.map((source) => source.id);
+      for (const messages of passageMessages) {
+        // Each of the 4 passages gets an equal share (5 of the 20 remaining
+        // slots), kept contiguous in conversation order.
+        const kept = messages
+          .slice(0, 5)
+          .map((message) => `message:${message.id}`);
+        const firstIdx = ids.indexOf(kept[0]);
+        expect(firstIdx).toBeGreaterThanOrEqual(40);
+        expect(ids.slice(firstIdx, firstIdx + 5)).toEqual(kept);
+      }
+      expect(result.note).toMatch(/40 more matching messages are not shown/);
     });
   });
 
