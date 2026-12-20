@@ -4,7 +4,7 @@ import path, { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { BUNDLED, FILES, WORKSPACE_SOURCES, bundledClosure, fingerprint, packageWithoutVersion, packedImages, resolveLocked } from "../desktop-fingerprint.mjs";
+import { BUNDLED, FILES, TREES, WORKSPACE_SOURCES, bundledClosure, fingerprint, packageWithoutVersion, packedImages, resolveLocked } from "../desktop-fingerprint.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
@@ -130,4 +130,105 @@ test("BUNDLED is every library the shell imports, and the bundle keeps only elec
 
 test("the real tree fingerprints", () => {
   assert.match(fingerprint({ root: REPO }), /^[0-9a-f]{16}$/);
+});
+
+/**
+ * Fingerprint inputs that `.github/workflows/desktop-build.yml` deliberately does
+ * not trigger on: it packages with `npx --yes electron-builder@26.18.1` rather
+ * than `tools/desktop-release`'s lockfile, and it never signs, so neither input
+ * can be exercised there.
+ */
+const EXCLUDED_FROM_DESKTOP_BUILD = new Set([
+  ".github/workflows/desktop-release.yml",
+  "tools/desktop-release",
+]);
+
+/** Read `on.<event>.paths` from a workflow file with plain line reading. */
+function triggerPaths(text, event) {
+  const lines = text
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/)
+    .filter((line) => line.trim() !== "" && !/^\s*#/.test(line));
+  const indentOf = (line) => line.match(/^\s*/)[0].length;
+  const onIndex = lines.findIndex((line) => /^on\s*:(\s*#.*)?$/.test(line));
+  if (onIndex === -1) return [];
+
+  let onEnd = lines.length;
+  for (let i = onIndex + 1; i < lines.length; i += 1) {
+    if (indentOf(lines[i]) === 0) {
+      onEnd = i;
+      break;
+    }
+  }
+
+  let eventIndex = -1;
+  let eventIndent = -1;
+  for (let i = onIndex + 1; i < onEnd; i += 1) {
+    const m = lines[i].match(/^(\s*)([A-Za-z_][\w-]*)\s*:(\s*#.*)?$/);
+    if (m && m[2] === event) {
+      eventIndex = i;
+      eventIndent = m[1].length;
+      break;
+    }
+  }
+  if (eventIndex === -1) return [];
+
+  let eventEnd = onEnd;
+  for (let i = eventIndex + 1; i < onEnd; i += 1) {
+    if (indentOf(lines[i]) <= eventIndent) {
+      eventEnd = i;
+      break;
+    }
+  }
+
+  let pathsIndex = -1;
+  let pathsIndent = -1;
+  for (let i = eventIndex + 1; i < eventEnd; i += 1) {
+    const m = lines[i].match(/^(\s*)paths\s*:(\s*#.*)?$/);
+    if (m && m[1].length > eventIndent) {
+      pathsIndex = i;
+      pathsIndent = m[1].length;
+      break;
+    }
+  }
+  if (pathsIndex === -1) return [];
+
+  const items = [];
+  for (let i = pathsIndex + 1; i < eventEnd; i += 1) {
+    const indent = indentOf(lines[i]);
+    if (indent <= pathsIndent && !/^\s*-\s/.test(lines[i])) break;
+    if (indent < pathsIndent) break;
+    const m = lines[i].match(/^\s*-\s+(.*)$/);
+    if (!m) break;
+    const raw = m[1].trim();
+    const quoted = raw.match(/^(?:"([^"]*)"|'([^']*)')(?:\s*#.*)?$/);
+    items.push(quoted ? (quoted[1] ?? quoted[2]) : raw.replace(/\s+#.*$/, "").trim());
+  }
+  return items;
+}
+
+/** Return any non-excluded fingerprint files or trees not covered by `paths`. */
+function uncoveredDesktopBuildInputs(paths) {
+  const fileCovered = (file) =>
+    paths.some((entry) => entry === file || (entry.endsWith("/**") && file.startsWith(`${entry.slice(0, -3)}/`)));
+  const treeCovered = (tree) =>
+    paths.some((entry) => entry.endsWith("/**") && (tree === entry.slice(0, -3) || tree.startsWith(`${entry.slice(0, -3)}/`)));
+
+  const files = [...new Set([...FILES, ...Object.values(WORKSPACE_SOURCES)])].filter((f) => !EXCLUDED_FROM_DESKTOP_BUILD.has(f));
+  const trees = TREES.filter((t) => !EXCLUDED_FROM_DESKTOP_BUILD.has(t));
+  return [...files.filter((f) => !fileCovered(f)), ...trees.filter((t) => !treeCovered(t))];
+}
+
+test("desktop-build.yml pull_request and push paths cover every fingerprint input it exercises", () => {
+  const workflow = readFileSync(join(REPO, ".github/workflows/desktop-build.yml"), "utf8");
+  for (const event of ["pull_request", "push"]) {
+    const paths = triggerPaths(workflow, event);
+    assert.ok(paths.length > 0, `desktop-build.yml ${event}.paths is empty or unreadable`);
+    assert.deepEqual(uncoveredDesktopBuildInputs(paths), [], `uncovered in desktop-build.yml ${event}.paths`);
+    const withoutTokens = paths.filter((entry) => entry !== "packages/theme/src/tokens.ts");
+    assert.ok(
+      uncoveredDesktopBuildInputs(withoutTokens).includes("packages/theme/src/tokens.ts"),
+      `removing packages/theme/src/tokens.ts from ${event}.paths must be reported`,
+    );
+  }
 });
