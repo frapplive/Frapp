@@ -11,10 +11,63 @@ import {
   filterTargetFiles,
   isTargetFile,
   parseArgs,
+  resolvePrettierBin,
 } from "../../check-formatting.mjs";
 
 const REPO_ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..", "..");
 const SCRIPT = join(REPO_ROOT, "scripts", "check-formatting.mjs");
+
+// ci-scripts-tests runs with `install: none` (no node_modules). When Prettier is
+// installed (local dev / full install), every test runs against the real pinned
+// Prettier binary. When it is absent, CLI-orchestration tests run against a tiny
+// zero-dependency stub via FRAPP_PRETTIER_BIN, and the two tests that exercise
+// Prettier's own `.prettierignore` / nested `.prettierrc` engine skip cleanly.
+const HAS_PRETTIER = (() => {
+  try {
+    resolvePrettierBin({});
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+const PRETTIER_SKIP = !HAS_PRETTIER && "prettier not installed (ci-scripts-tests runs with install: none)";
+
+const STUB_PRETTIER_SOURCE = `import { readFileSync, writeFileSync } from "node:fs";
+
+const args = process.argv.slice(2);
+const write = args.includes("--write");
+const files = args.filter((a) => !a.startsWith("-"));
+const unformatted = [];
+
+for (const file of files) {
+  const content = readFileSync(file, "utf8");
+  if (content.includes("{{{;")) {
+    process.stderr.write("[error] " + file + ": SyntaxError: Unexpected token\\n");
+    process.exit(2);
+  }
+  const needsFormat = content.includes("='") || content.includes("={");
+  if (write) {
+    if (needsFormat) {
+      const formatted = content.replace(
+        /^export const (\\w+)='([^']*)'\\n$/gm,
+        'export const $1 = "$2";\\n',
+      );
+      writeFileSync(file, formatted);
+    }
+  } else if (needsFormat) {
+    unformatted.push(file);
+  }
+}
+
+if (!write && unformatted.length > 0) {
+  for (const file of unformatted) {
+    process.stderr.write("[warn] " + file + "\\n");
+  }
+  process.stderr.write("[warn] Code style issues found in " + unformatted.length + " file(s).\\n");
+  process.exit(1);
+}
+`;
 
 const TEST_GIT_ENV = {
   ...process.env,
@@ -25,7 +78,14 @@ const TEST_GIT_ENV = {
 };
 
 function makeTempRepo() {
-  const dir = mkdtempSync(join(tmpdir(), "check-formatting-test-"));
+  const sandbox = mkdtempSync(join(tmpdir(), "check-formatting-test-"));
+  const dir = join(sandbox, "repo");
+  mkdirSync(dir);
+  let stubBin;
+  if (!HAS_PRETTIER) {
+    stubBin = join(sandbox, "stub-prettier.mjs");
+    writeFileSync(stubBin, STUB_PRETTIER_SOURCE);
+  }
   const git = (args) =>
     execFileSync("git", args, {
       cwd: dir,
@@ -53,10 +113,11 @@ function makeTempRepo() {
   };
 
   const runScript = (args = [], cwd = dir) => {
+    const env = stubBin ? { ...TEST_GIT_ENV, FRAPP_PRETTIER_BIN: stubBin } : TEST_GIT_ENV;
     const result = spawnSync(process.execPath, [SCRIPT, ...args], {
       cwd,
       encoding: "utf8",
-      env: TEST_GIT_ENV,
+      env,
     });
     return {
       status: result.status,
@@ -66,7 +127,7 @@ function makeTempRepo() {
     };
   };
 
-  const cleanup = () => rmSync(dir, { recursive: true, force: true });
+  const cleanup = () => rmSync(sandbox, { recursive: true, force: true });
 
   return { dir, git, write, commitAll, runScript, cleanup };
 }
@@ -144,6 +205,10 @@ test("chunkFiles splits a long list into bounded batches", () => {
   assert.deepEqual(batches.flat(), files);
   assert.deepEqual(chunkFiles([], 10), []);
   assert.throws(() => chunkFiles(files, 0), /positive integer/);
+});
+
+test("resolvePrettierBin honors FRAPP_PRETTIER_BIN override", () => {
+  assert.equal(resolvePrettierBin({ FRAPP_PRETTIER_BIN: "/custom/prettier" }), "/custom/prettier");
 });
 
 // ── End-to-end cases in a throwaway git repo ────────────────────────────────
@@ -243,7 +308,7 @@ test("--staged checks staged changes and ignores unstaged ones", () => {
   }
 });
 
-test("files matching .prettierignore are skipped and not reported", () => {
+test("files matching .prettierignore are skipped and not reported", { skip: PRETTIER_SKIP }, () => {
   const repo = makeTempRepo();
   try {
     repo.write(".prettierignore", "apps/console/\npackages/api-sdk/src/types.ts\n");
@@ -260,7 +325,7 @@ test("files matching .prettierignore are skipped and not reported", () => {
   }
 });
 
-test("a subdirectory .prettierrc with singleQuote: true overrides the root config", () => {
+test("a subdirectory .prettierrc with singleQuote: true overrides the root config", { skip: PRETTIER_SKIP }, () => {
   const repo = makeTempRepo();
   try {
     repo.write("apps/api/.prettierrc", '{\n  "singleQuote": true,\n  "trailingComma": "all"\n}\n');

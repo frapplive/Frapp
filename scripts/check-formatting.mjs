@@ -134,10 +134,15 @@ export function chunkFiles(files, batchSize = DEFAULT_BATCH_SIZE) {
 
 /**
  * Resolves the repository's pinned Prettier CLI entry point relative to this script.
+ * Honors `FRAPP_PRETTIER_BIN` when set (used by dependency-free CI script tests).
  *
+ * @param {NodeJS.ProcessEnv} [env]
  * @returns {string}
  */
-export function resolvePrettierBin() {
+export function resolvePrettierBin(env = process.env) {
+  if (env?.FRAPP_PRETTIER_BIN) {
+    return env.FRAPP_PRETTIER_BIN;
+  }
   const require = createRequire(import.meta.url);
   const pkgPath = require.resolve("prettier/package.json");
   const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
@@ -285,11 +290,9 @@ function main() {
 
   let repoRoot;
   let files;
-  let prettierBin;
   try {
     repoRoot = git(["rev-parse", "--show-toplevel"], process.cwd()).trim();
     files = collectFiles(options, repoRoot);
-    prettierBin = resolvePrettierBin();
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(`Formatting script error: ${message}`);
@@ -313,6 +316,15 @@ function main() {
       console.log("Formatting check passed: nothing to check (0 .ts/.tsx files).");
     }
     process.exit(0);
+  }
+
+  let prettierBin;
+  try {
+    prettierBin = resolvePrettierBin();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`Formatting script error: ${message}`);
+    process.exit(2);
   }
 
   const { hadUnformatted, unformatted, hadToolError, errorOutputs } = runPrettierBatches(
