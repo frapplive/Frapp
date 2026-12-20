@@ -27,6 +27,7 @@ import {
 import {
   replyTarget,
   type ComposerTarget,
+  editTargetFor,
 } from "@repo/chat-core/composer-target";
 import {
   channelAllowsReplies,
@@ -630,7 +631,7 @@ function Conversation({
     (message: ChatMessage) => {
       cancelAskPost();
       cancelForward();
-      setStaged({ kind: "edit", messageId: message.id, text: message.content });
+      setStaged(editTargetFor(message));
     },
     [cancelAskPost, cancelForward],
   );

@@ -11,6 +11,7 @@ import {
   mentionPickLabel,
   mentionPicksIn,
   pickedMentionSpans,
+  editMentionPicks,
   readMentionPicks,
   withMentionPick,
   MAX_MENTION_PICKS,
@@ -1945,5 +1946,68 @@ describe("pickedMentionSpans", () => {
 
   it("draws nothing with no picks", () => {
     expect(pickedMentionSpans("@Jordan Ellis", [], [])).toEqual([]);
+  });
+});
+
+describe("editMentionPicks", () => {
+  const roster = {
+    members: [
+      { user_id: "u-jordan", display_name: "Jordan Ellis" },
+      { user_id: "u-sam", display_name: "Sam Lee" },
+    ],
+    roles: [
+      {
+        role_id: "6f1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e0f",
+        name: "Cabinet",
+        mentionable: true,
+      },
+      {
+        role_id: "7f1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e0f",
+        name: "Alumni",
+        mentionable: false,
+      },
+    ],
+  };
+
+  it("picks the members a message reached, by the label a pick writes, where its words still write it", () => {
+    expect(
+      editMentionPicks(
+        "@Jordan Ellis and @Sam see you",
+        { mentioned: ["u-jordan", "u-sam"] },
+        roster,
+      ).people,
+    ).toEqual([{ user_id: "u-jordan", label: "Jordan Ellis" }]);
+  });
+
+  it("leaves a name two members share to the message's own stored pick", () => {
+    expect(
+      editMentionPicks(
+        "@Sam Lee can you take this?",
+        { mentioned: ["u-sam", "u-sam-2"] },
+        {
+          ...roster,
+          members: [
+            ...roster.members,
+            { user_id: "u-sam-2", display_name: "Sam Lee" },
+          ],
+        },
+      ).people,
+    ).toEqual([]);
+  });
+
+  it("keeps saved role picks, or reads the roles a send reaches by name where none were saved", () => {
+    const saved = [{ kind: "role" as const, id: "r-saved", label: "Cabinet" }];
+    expect(
+      editMentionPicks("@Cabinet at 7", { rolePicks: saved }, roster).roles,
+    ).toEqual(saved);
+    expect(
+      editMentionPicks("@Cabinet and @Alumni at 7", {}, roster).roles,
+    ).toEqual([
+      {
+        kind: "role",
+        id: "6f1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e0f",
+        label: "Cabinet",
+      },
+    ]);
   });
 });

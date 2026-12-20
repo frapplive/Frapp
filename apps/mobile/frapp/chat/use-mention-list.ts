@@ -25,6 +25,7 @@ import {
   withRolePick,
   type DraftPicks,
   type MentionPick,
+  type MentionRolePick,
   type MentionCandidate,
   type MentionPickerRow,
   type RecordMentionPick,
@@ -127,7 +128,11 @@ type Selection = { nativeEvent: { selection: { start: number; end: number } } };
 /** What an edit's picks start from: what the message already holds. */
 function editSeed(
   edit:
-    | { links: readonly RecordMentionPick[]; people?: readonly MentionPick[] }
+    | {
+        links: readonly RecordMentionPick[];
+        people?: readonly MentionPick[];
+        roles?: readonly MentionRolePick[];
+      }
     | null
     | undefined,
 ): DraftPicks {
@@ -135,6 +140,7 @@ function editSeed(
     ...NO_DRAFT_PICKS,
     people: [...(edit?.people ?? [])],
     links: [...(edit?.links ?? [])],
+    ...(edit?.roles?.length ? { roles: [...edit.roles] } : {}),
   };
 }
 
@@ -178,6 +184,8 @@ export function useMentionList({
     links: readonly RecordMentionPick[];
     /** The people the message already picked, so they draw as chips and stay picked. */
     people?: readonly MentionPick[];
+    /** The roles it already picked, likewise (`editMentionPicks`). */
+    roles?: readonly MentionRolePick[];
   } | null;
 }) {
   const linksOn = useRecordMentionsOn().any;

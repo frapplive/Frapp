@@ -27,7 +27,13 @@ import {
   type ScheduledMessage,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { mentionPicksIn, recordTokensAsLabels } from "@repo/validation";
+import {
+  editMentionPicks,
+  mentionPicksIn,
+  recordTokensAsLabels,
+  type MentionPick,
+  type MentionRolePick,
+} from "@repo/validation";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
@@ -40,6 +46,7 @@ import { S } from "../ui/symbol";
 import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
 import { useComposerMentions } from "./composer-mentions";
+import { FieldChips, fieldChipsStyle } from "./field-chips";
 import { MentionList, mentionOptionId, useMentionList } from "./mention-list";
 import { ownOrigins } from "./own-link";
 
@@ -299,6 +306,28 @@ function EditScheduled({
   const field = useRef<HTMLTextAreaElement | null>(null);
   const listId = useMemo(() => `scheduled-${row.id}-mentions`, [row.id]);
   const mentions = useComposerMentions(row.channel_id);
+  // The people and roles it already reaches stay picks, drawn as chips and
+  // kept on save (#8371): read once the chapter's names are here.
+  const [seed, setSeed] = useState<
+    typeof opened.seed & {
+      people?: readonly MentionPick[];
+      roles?: readonly MentionRolePick[];
+    }
+  >(opened.seed);
+  if (
+    seed === opened.seed &&
+    mentions &&
+    (mentions.members.length > 0 || mentions.roles.length > 0)
+  ) {
+    setSeed({
+      ...opened.seed,
+      ...editMentionPicks(
+        opened.text,
+        { people: row.mention_picks },
+        { members: mentions.members, roles: mentions.roles },
+      ),
+    });
+  }
   const mention = useMentionList({
     field,
     text,
@@ -308,8 +337,11 @@ function EditScheduled({
     },
     mentions,
     scope: scope(row.id),
-    seed: opened.seed,
+    seed,
   });
+  // Its picked @s drawn as the chips the message draws, as in the composer;
+  // while it saves, the field draws its own words, muted.
+  const chips = update.isPending ? [] : mention.chipsIn(text);
   // Only both empty: a failed message sends as soon as it is saved.
   const sendAtOnce = failed && !date && !time;
   const at = scheduleAtParts(date, time);
@@ -388,6 +420,13 @@ function EditScheduled({
                 : undefined
             }
             onKeyDown={onKeyDown}
+            style={fieldChipsStyle(chips)}
+          />
+          <FieldChips
+            field={field}
+            words={text}
+            chips={chips}
+            roles={mentions?.roles ?? []}
           />
           {mention.open ? (
             <MentionList

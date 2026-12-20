@@ -62,12 +62,14 @@ import {
   COMPOSER_WORDS,
   ASK_POST_COPY,
   CREATE_CARD_WORDS,
+  editMentionPicks,
   recordTokensAsLabels,
   tooLongRefusal,
   type AskAccess,
   type DraftPicks,
   type MentionPick,
   type MentionRolePick,
+  type PickedMentionSpan,
   type RecordMentionPick,
   COMPOSER_CARD_WORDS,
 } from "@repo/validation";
@@ -92,7 +94,9 @@ import {
   mentionOptionId,
   useMentionList,
   type ComposerMentions,
+  type MentionRoleRow,
 } from "./mention-list";
+import { FieldChips, fieldChipsStyle } from "./field-chips";
 import { S } from "../ui/symbol";
 import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import { ComposerUploads } from "./composer-uploads";
@@ -470,7 +474,35 @@ export function Composer({
   const [editSeed, setEditSeed] = useState<{
     scope: string;
     tasks: RecordMentionPick[];
+    people: readonly MentionPick[];
+    roles: readonly MentionRolePick[];
+    /** Whether its picks were read with the chapter's names in. */
+    rostered: boolean;
   } | null>(null);
+  // The chapter's names, once they are in: an edit opened before them reads
+  // its picks again when they come (#8371).
+  const roster = {
+    members: mentions?.members ?? [],
+    roles: mentions?.roles ?? [],
+  };
+  const rostered = roster.members.length > 0 || roster.roles.length > 0;
+  if (
+    editing &&
+    editingId === filledFor &&
+    editSeed &&
+    rostered &&
+    !editSeed.rostered
+  ) {
+    setEditSeed({
+      ...editSeed,
+      ...editMentionPicks(
+        editOpened,
+        { mentioned: editing.mentioned, rolePicks: editing.rolePicks },
+        roster,
+      ),
+      rostered: true,
+    });
+  }
   if (editingId !== filledFor) {
     setFilledFor(editingId);
     if (editing) {
@@ -482,7 +514,17 @@ export function Composer({
       );
       setEditText(shown.text);
       setEditOpened(shown.text);
-      setEditSeed({ scope: editScope(editing.messageId), tasks: shown.picks });
+      setEditSeed({
+        scope: editScope(editing.messageId),
+        tasks: shown.picks,
+        // The people and roles it already reached stay picks (#8371).
+        ...editMentionPicks(
+          shown.text,
+          { mentioned: editing.mentioned, rolePicks: editing.rolePicks },
+          roster,
+        ),
+        rostered,
+      });
     }
   }
   const refreshTaskMentions = useRefreshTaskMentionsAfterSend(ownOrigins());
@@ -625,6 +667,9 @@ export function Composer({
     draftPicks,
     onDraftPicksChange,
   });
+  // Its picked @s drawn as the chips the message draws (#8370). A locked
+  // field draws its own words, muted as it always is.
+  const chips = model.fieldLocked ? NO_CHIPS : mention.chipsIn(text);
 
   // The `/` list (#7873): while the command word is typed in a channel's
   // own box, until Escape closes it for these words.
@@ -1258,37 +1303,48 @@ export function Composer({
             }}
           />
         ) : null}
-        <textarea
-          ref={field}
-          data-grows
-          rows={1}
-          value={text}
-          readOnly={model.fieldLocked}
-          aria-busy={model.fieldLocked || undefined}
-          aria-label={placeholder}
-          placeholder={
-            cardWaiting ? COMPOSER_CARD_WORDS.placeholder : placeholder
-          }
-          onChange={(event: ChangeEvent<HTMLTextAreaElement>) => {
-            mention.typed(event.target.value, event.target.selectionEnd);
-            write(event.target.value);
-          }}
-          {...mention.fieldProps}
-          aria-autocomplete="list"
-          aria-controls={
-            slashOpen ? slashListId : mention.open ? mentionListId : undefined
-          }
-          aria-activedescendant={
-            slashOpen && slashRows[slashAt]
-              ? slashOptionId(slashListId, slashRows[slashAt])
-              : mention.activeRow
-                ? mentionOptionId(mentionListId, mention.activeRow)
-                : undefined
-          }
-          onKeyDown={onKeyDown}
-          onPaste={onPaste}
-          className="fr:max-h-composer-field-max fr:min-w-0 fr:flex-1 fr:resize-none fr:self-center fr:border-0 fr:bg-transparent fr:py-composer-field-pad fr:text-body-large fr:text-text fr:outline-none fr:read-only:text-text-muted fr:placeholder:truncate fr:placeholder:text-text-faint"
-        />
+        {/* The field and the layer that draws its picks as chips, in one
+            box of their own, so the layer stands exactly on the field. */}
+        <div className="fr:relative fr:flex fr:min-w-0 fr:flex-1 fr:self-center">
+          <textarea
+            ref={field}
+            data-grows
+            rows={1}
+            value={text}
+            readOnly={model.fieldLocked}
+            aria-busy={model.fieldLocked || undefined}
+            aria-label={placeholder}
+            placeholder={
+              cardWaiting ? COMPOSER_CARD_WORDS.placeholder : placeholder
+            }
+            onChange={(event: ChangeEvent<HTMLTextAreaElement>) => {
+              mention.typed(event.target.value, event.target.selectionEnd);
+              write(event.target.value);
+            }}
+            {...mention.fieldProps}
+            aria-autocomplete="list"
+            aria-controls={
+              slashOpen ? slashListId : mention.open ? mentionListId : undefined
+            }
+            aria-activedescendant={
+              slashOpen && slashRows[slashAt]
+                ? slashOptionId(slashListId, slashRows[slashAt])
+                : mention.activeRow
+                  ? mentionOptionId(mentionListId, mention.activeRow)
+                  : undefined
+            }
+            onKeyDown={onKeyDown}
+            onPaste={onPaste}
+            style={fieldChipsStyle(chips)}
+            className="fr:block fr:max-h-composer-field-max fr:w-full fr:resize-none fr:border-0 fr:bg-transparent fr:py-composer-field-pad fr:text-body-large fr:text-text fr:outline-none fr:read-only:text-text-muted fr:placeholder:truncate fr:placeholder:text-text-faint"
+          />
+          <FieldChips
+            field={field}
+            words={text}
+            chips={chips}
+            roles={mentions?.roles ?? NO_ROLES}
+          />
+        </div>
         <EmojiPicker
           open={picking}
           onOpenChange={setPicking}
@@ -1488,6 +1544,8 @@ export function Composer({
 
 /** No chapter names read yet: `@Frapp` is read on its own. */
 const NO_NAMES: readonly string[] = [];
+const NO_ROLES: readonly MentionRoleRow[] = [];
+const NO_CHIPS: readonly PickedMentionSpan[] = [];
 
 /**
  * Why a send is held: a slash command where none runs (a thread's reply, a

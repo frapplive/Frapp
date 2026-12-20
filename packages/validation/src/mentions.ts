@@ -721,6 +721,62 @@ export function pickedMentionSpans(
   }).map((span) => ({ ...span, ...byLabel.get(span.token)! }));
 }
 
+/**
+ * The picks an edit of a saved message starts from, so the `@`s it already
+ * wrote draw as chips and stay picks (#8371). People: its stored picks, and
+ * each member it reached (`mentioned`, the server's resolve) by the label a
+ * pick writes for them (`mentionPickLabel`). Roles: its saved role picks, or,
+ * where none were saved (a scheduled message keeps none), each role the
+ * viewer may ping by the label a pick writes for it, as its send reaches it
+ * by name. Only what the words still write whole is kept.
+ */
+export function editMentionPicks(
+  content: string,
+  saved: {
+    people?: readonly MentionPick[] | null;
+    mentioned?: readonly string[] | null;
+    rolePicks?: readonly MentionRolePick[] | null;
+  },
+  roster: {
+    members: readonly MentionCandidate[];
+    roles: readonly {
+      role_id: string;
+      name: string;
+      mentionable: boolean;
+      kind?: string;
+    }[];
+  },
+): { people: MentionPick[]; roles: MentionRolePick[] } {
+  const reached = new Set(saved.mentioned ?? []);
+  // A label two members share can't say which one was picked (`mentioned`
+  // also holds a reply's quoted author and whom a role reached), so it stays
+  // the server's: the message's own stored pick keeps it.
+  const named = roster.members
+    .filter((member) => !member.alias)
+    .map((member) => ({
+      user_id: member.user_id,
+      label: mentionPickLabel(member.display_name),
+    }));
+  const shared = new Set(
+    named
+      .map((pick) => pick.label)
+      .filter((label, at, all) => all.indexOf(label) !== at),
+  );
+  const people = mentionPicksIn(content, [
+    ...(saved.people ?? []),
+    ...named.filter(
+      (pick) => reached.has(pick.user_id) && !shared.has(pick.label),
+    ),
+  ]);
+  const rolePicks = saved.rolePicks?.length
+    ? saved.rolePicks
+    : roster.roles
+        .filter((role) => role.mentionable)
+        .map((role) => rolePickFor(role, mentionPickLabel(role.name)))
+        .filter((pick): pick is MentionRolePick => pick !== null);
+  return { people, roles: rolePicksIn(content, rolePicks) };
+}
+
 /** A message's resolve: who it pings, and the sets it reached by name. */
 export interface MentionTargets {
   /** Every `users.id` mentioned, exactly as {@link resolveMentions} returns. */

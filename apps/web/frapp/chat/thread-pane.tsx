@@ -10,7 +10,10 @@ import {
   type ReactNode,
 } from "react";
 import type { ViewerImage } from "@repo/chat-core/attachments";
-import type { ComposerTarget } from "@repo/chat-core/composer-target";
+import {
+  type ComposerTarget,
+  editTargetFor,
+} from "@repo/chat-core/composer-target";
 import type {
   MemberLookup,
   MessageActions,
@@ -388,12 +391,7 @@ export function ThreadPane({
           mention: undefined,
           reply: () => undefined,
           thread: () => undefined,
-          edit: () =>
-            setTarget({
-              kind: "edit",
-              messageId: message.id,
-              text: message.content,
-            }),
+          edit: () => setTarget(editTargetFor(message)),
           copyText: () => copy(copyText ?? "", MESSAGE_MENU_WORDS.copied),
           togglePinned: () =>
             void setPinned(message.id, !message.is_pinned).catch(
