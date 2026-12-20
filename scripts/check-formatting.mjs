@@ -14,7 +14,8 @@
  *   (default)                  files changed against merge-base with origin/main,
  *                              plus uncommitted and untracked files
  *   --base <sha> --head <sha>  files changed in the commit range (ACMR only)
- *   --staged                   staged files only (ACMR only)
+ *   --staged                   staged files only (ACMR only; exits 2 if any target file
+ *                              also has unstaged working-tree changes)
  *   --all                      every tracked .ts/.tsx file (with --write,
  *                              requires --yes to prevent accidental whole-tree rewrites)
  *
@@ -134,7 +135,10 @@ export function chunkFiles(files, batchSize = DEFAULT_BATCH_SIZE) {
 
 /**
  * Resolves the repository's pinned Prettier CLI entry point relative to this script.
- * Honors `FRAPP_PRETTIER_BIN` when set (used by dependency-free CI script tests).
+ *
+ * Internal test seam: `FRAPP_PRETTIER_BIN` exists only so dependency-free CI script
+ * tests (`ci-scripts-tests`, which runs without `node_modules`) can inject a stub
+ * binary. It is not a supported user-facing option for overriding Prettier.
  *
  * @param {NodeJS.ProcessEnv} [env]
  * @returns {string}
@@ -192,7 +196,19 @@ function collectFiles(options, repoRoot) {
 
   if (options.mode === "staged") {
     const output = git(["diff", "-z", "--cached", "--name-only", "--diff-filter=ACMR"], repoRoot);
-    return filterTargetFiles(splitNul(output));
+    const stagedFiles = filterTargetFiles(splitNul(output));
+    if (stagedFiles.length > 0) {
+      const unstagedFiles = new Set(splitNul(git(["diff", "-z", "--name-only"], repoRoot)));
+      const partiallyStaged = stagedFiles.filter((file) => unstagedFiles.has(file));
+      if (partiallyStaged.length > 0) {
+        throw new Error(
+          `Cannot run --staged because staged file(s) also have unstaged working-tree changes (Prettier reads files on disk):\n` +
+            partiallyStaged.map((file) => `  - ${file}`).join("\n") +
+            `\nStage or stash those changes before running --staged.`,
+        );
+      }
+    }
+    return stagedFiles;
   }
 
   if (options.mode === "all") {

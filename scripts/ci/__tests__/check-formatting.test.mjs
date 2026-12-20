@@ -308,6 +308,35 @@ test("--staged checks staged changes and ignores unstaged ones", () => {
   }
 });
 
+test("--staged exits 2 when a staged file also has unstaged edits (both directions)", () => {
+  const repo = makeTempRepo();
+  try {
+    repo.write("same.ts", 'export const x = "initial";\n');
+    repo.commitAll("initial");
+
+    // Direction 1: stage an unformatted edit, then fix it in the working tree without staging.
+    repo.write("same.ts", "export const x='unformatted'\n");
+    repo.git(["add", "same.ts"]);
+    repo.write("same.ts", 'export const x = "formatted";\n');
+
+    const unformattedStaged = repo.runScript(["--staged"]);
+    assert.equal(unformattedStaged.status, 2, unformattedStaged.out);
+    assert.match(unformattedStaged.out, /same\.ts/);
+    assert.match(unformattedStaged.out, /unstaged/i);
+
+    // Direction 2: stage a clean edit, then introduce a messy unstaged edit to the same file.
+    repo.git(["add", "same.ts"]);
+    repo.write("same.ts", "export const x='messy unstaged'\n");
+
+    const cleanStaged = repo.runScript(["--staged"]);
+    assert.equal(cleanStaged.status, 2, cleanStaged.out);
+    assert.match(cleanStaged.out, /same\.ts/);
+    assert.match(cleanStaged.out, /unstaged/i);
+  } finally {
+    repo.cleanup();
+  }
+});
+
 test("files matching .prettierignore are skipped and not reported", { skip: PRETTIER_SKIP }, () => {
   const repo = makeTempRepo();
   try {
