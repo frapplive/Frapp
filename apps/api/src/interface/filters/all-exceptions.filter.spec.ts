@@ -12,6 +12,7 @@ import type { ArgumentsHost } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import Stripe from 'stripe';
 import { ThrottlerException } from '@nestjs/throttler';
+import { LanguageModelError } from '#domain/adapters/language-model.interface';
 import { AllExceptionsFilter } from './all-exceptions.filter';
 import { THROTTLED_MESSAGE } from '../guards/custom-throttler.guard';
 import { authRejected } from '../guards/auth-rejected.exception';
@@ -104,7 +105,10 @@ describe('AllExceptionsFilter', () => {
     else process.env.ANALYTICS_HMAC_SALT = originalSalt;
   });
 
-  function host(overrides: Record<string, unknown> = {}): ArgumentsHost {
+  function host(
+    overrides: Record<string, unknown> = {},
+    responseOverrides: Record<string, unknown> = {},
+  ): ArgumentsHost {
     const request = {
       requestId: 'req-abc',
       method: 'POST',
@@ -117,6 +121,7 @@ describe('AllExceptionsFilter', () => {
       switchToHttp: () => ({
         getRequest: () => request,
         getResponse: () => ({
+          ...responseOverrides,
           status: (code: number) => {
             captured.status = code;
             return {
@@ -1004,5 +1009,134 @@ describe('AllExceptionsFilter', () => {
       );
       expect(captured.error[0]).toContain(USER_ID);
     });
+  });
+
+  describe('LanguageModelError handling (#8387)', () => {
+    it.each([
+      ['rate_limited', 429],
+      ['overloaded', 529],
+      ['timeout', undefined],
+      ['connection', undefined],
+    ] as const)(
+      'maps retryable %s to 503 ai.provider.unavailable at warning level',
+      (kind, providerStatus) => {
+        const error = new LanguageModelError(kind, 'anthropic', {
+          ...(providerStatus === undefined ? {} : { status: providerStatus }),
+          requestId: 'req_provider_123',
+        });
+
+        new AllExceptionsFilter().catch(error, host());
+
+        expect(captured.status).toBe(503);
+        expect(captured.json).toEqual({
+          statusCode: 503,
+          error: 'SERVICE_UNAVAILABLE',
+          message:
+            'The AI service is temporarily unavailable. Please try again.',
+          requestId: 'req-abc',
+          code: 'ai.provider.unavailable',
+        });
+        expect(captured.error).toHaveLength(0);
+        expect(captured.warn).toHaveLength(1);
+        const logged = JSON.parse(captured.warn[0] ?? '{}') as Record<
+          string,
+          unknown
+        >;
+        expect(logged).toMatchObject({
+          requestId: 'req-abc',
+          statusCode: 503,
+          path: '/v1/chapters/join',
+        });
+        expect(String(logged.error)).toContain(
+          `AI provider call failed: ${kind}`,
+        );
+        expect(captured.warn[0]).not.toContain('req_provider_123');
+
+        const { level, tags = {} } = reportedContext();
+        expect(level).toBe('warning');
+        expect(tags.status_code).toBe('503');
+
+        expect(enqueueSanitizedLog).toHaveBeenCalledWith(
+          expect.objectContaining({
+            body: 'error',
+            severity: 'WARN',
+          }),
+        );
+      },
+    );
+
+    it('writes no error log, sends nothing to Sentry, and adds no error-log row for aborted', () => {
+      new AllExceptionsFilter().catch(
+        new LanguageModelError('aborted', 'anthropic'),
+        host(),
+      );
+
+      expect(captured.error).toHaveLength(0);
+      expect(captured.warn).toHaveLength(0);
+      expect(Sentry.captureException).not.toHaveBeenCalled();
+      expect(captureSentryErrorCorrelated).not.toHaveBeenCalled();
+      expect(enqueueSanitizedLog).not.toHaveBeenCalled();
+      expect(captured.status).toBe(499);
+      expect(captured.json).toEqual({
+        statusCode: 499,
+        error: 'Client Closed Request',
+        message: 'Request aborted',
+        requestId: 'req-abc',
+      });
+    });
+
+    it.each([
+      ['headersSent', { headersSent: true }],
+      ['writableEnded', { writableEnded: true }],
+      ['destroyed', { destroyed: true }],
+    ])(
+      'does not write a response for aborted when %s is true',
+      (_flag, responseOverrides) => {
+        new AllExceptionsFilter().catch(
+          new LanguageModelError('aborted', 'anthropic'),
+          host({}, responseOverrides),
+        );
+
+        expect(captured.status).toBeUndefined();
+        expect(captured.json).toBeUndefined();
+        expect(captured.error).toHaveLength(0);
+        expect(Sentry.captureException).not.toHaveBeenCalled();
+        expect(enqueueSanitizedLog).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      'auth',
+      'invalid_request',
+      'invalid_output',
+      'unsupported',
+      'unknown',
+    ] as const)(
+      'keeps non-retryable %s as a 500 logged and reported at error level',
+      (kind) => {
+        new AllExceptionsFilter().catch(
+          new LanguageModelError(kind, 'anthropic'),
+          host(),
+        );
+
+        expect(captured.status).toBe(500);
+        expect(captured.json).toEqual({
+          statusCode: 500,
+          error: 'INTERNAL_SERVER_ERROR',
+          message: 'Internal server error',
+          requestId: 'req-abc',
+        });
+        expect(captured.error).toHaveLength(1);
+        expect(captured.warn).toHaveLength(0);
+        expect(reportedContext().level).toBe('error');
+        expect(reportedContext().tags?.status_code).toBe('500');
+        expect(enqueueSanitizedLog).toHaveBeenCalledWith(
+          expect.objectContaining({
+            body: 'error',
+            severity: 'ERROR',
+          }),
+        );
+      },
+    );
   });
 });
