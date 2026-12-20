@@ -24,6 +24,7 @@ import { MaxJsonLength } from '../decorators/max-json-length.decorator';
 import { Trim } from '../decorators/trim.decorator';
 import { Transform, Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { RequestPresignedUploadUrlDto } from './presigned-upload-url.dto';
 import {
   CHANNEL_ACCESS_ENTRY_PATTERN,
   CHANNEL_ACCESS_LIST_MAX,
@@ -1121,27 +1122,9 @@ export class ReactionDto {
   emoji: string;
 }
 
-export class RequestChatUploadUrlDto {
-  @ApiProperty({ description: 'Original filename' })
-  @IsString()
-  @MaxLength(255)
-  filename: string;
-
+export class RequestChatUploadUrlDto extends RequestPresignedUploadUrlDto {
   @ApiProperty({ description: 'MIME content type (e.g. image/png)' })
-  @IsString()
-  @MaxLength(255)
   content_type: string;
-
-  @ApiPropertyOptional({
-    description:
-      'File size in bytes, if known. Rejected server-side against the upload size ceiling when present.',
-  })
-  // Omitted is "size unknown"; `null` is not a size. `@IsOptional` would
-  // let it through to the ceiling check, which then called it too large (#2913).
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsInt()
-  @Min(0)
-  size_bytes?: number;
 
   @ApiPropertyOptional({
     description:

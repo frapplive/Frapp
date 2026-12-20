@@ -7,7 +7,6 @@ import {
   Max,
   MaxLength,
   Min,
-  ValidateIf,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
@@ -16,6 +15,7 @@ import {
 } from '@repo/validation';
 import type { ServiceEntry } from '#domain/entities/service-entry.entity';
 import type { AssertNever } from './drift-guard';
+import { RequestPresignedUploadUrlDto } from './presigned-upload-url.dto';
 
 export class CreateServiceEntryDto {
   @ApiProperty({ description: 'Date of service (YYYY-MM-DD)' })
@@ -152,26 +152,9 @@ export class CreateServiceEntryResponseDto extends ServiceEntryResponseDto {
   card_posted?: boolean;
 }
 
-export class RequestProofUploadUrlDto {
+export class RequestProofUploadUrlDto extends RequestPresignedUploadUrlDto {
   @ApiProperty({ description: 'Original filename (image or PDF)' })
-  @IsString()
-  @MaxLength(255)
   filename: string;
-
-  @ApiProperty({ description: 'MIME content type (e.g. application/pdf)' })
-  @IsString()
-  content_type: string;
-
-  @ApiPropertyOptional({
-    description:
-      'File size in bytes, if known. Rejected server-side against the upload size ceiling when present.',
-  })
-  // Omitted is "size unknown"; `null` is not a size. `@IsOptional` would
-  // let it through to the ceiling check, which then called it too large (#2913).
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsInt()
-  @Min(0)
-  size_bytes?: number;
 }
 
 export class ProofUploadUrlResponseDto {
