@@ -11,6 +11,8 @@
  *   PICTURES_WEB_URL (default http://localhost:3002)
  *   PICTURES_ANON_KEY  the local stack's anon key (record.sh passes it)
  */
+import { readFileSync } from "node:fs";
+
 import { chromium } from "playwright";
 
 import { LOCAL_DEMO_EMAIL, LOCAL_DEMO_PASSWORD, TEMPLATE_NAMESPACE, demoIds } from "../demo/seed-demo.mjs";
@@ -25,8 +27,28 @@ const ANON_KEY = process.env.PICTURES_ANON_KEY ?? "";
  * What only the phone build asks for, so the web walk never does: asked
  * here directly, with the walk's own sign-in, after the walk.
  *   /v1/settings: notification settings, read where a phone can push.
+ *   /v1/bootstrap with every section: see everySectionBootstrap.
  */
-const PHONE_ONLY_GETS = ["/v1/settings"];
+const PHONE_ONLY_GETS = ["/v1/settings", everySectionBootstrap()];
+/**
+ * The app asks /v1/bootstrap for whichever sections it has no fresh copy of,
+ * and that set changes from walk to walk (a slow tick on the iPhone asked for
+ * permissions, events, geofences and documents_any, which this walk never
+ * did, and the channel drew without its block list or roster). So one read
+ * asks for every section the API knows; the replay answers any mix from it.
+ * The names are read from the API's own list so a new section is recorded
+ * the next time anyone records.
+ */
+function everySectionBootstrap() {
+  const source = readFileSync(
+    new URL("../../apps/api/src/application/services/bootstrap.service.ts", import.meta.url),
+    "utf8",
+  );
+  const list = /export const BOOTSTRAP_SECTION_NAMES = \[([^\]]+)\]/.exec(source);
+  if (!list) throw new Error("BOOTSTRAP_SECTION_NAMES not found in bootstrap.service.ts");
+  const names = [...list[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
+  return `/v1/bootstrap?include=${encodeURIComponent(names.join(","))}`;
+}
 const DEMO_CHAPTER_ID = demoIds(TEMPLATE_NAMESPACE).chapterId;
 const browser = await chromium.launch(
   process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
