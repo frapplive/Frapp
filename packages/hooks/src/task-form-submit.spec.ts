@@ -12,6 +12,7 @@ import { CREATE_CARD_WORDS, taskFirstDue } from "@repo/validation";
 import { errorCopy } from "./error-copy";
 import { POSTING_PAGE_WORDS } from "./posting-page";
 import {
+  checkSeededTaskForm,
   createTaskFromForm,
   postOpenTaskFromForm,
   savePostingEdit,
@@ -272,7 +273,7 @@ describe("createTaskFromForm", () => {
   });
 });
 
-describe("submitSeededTaskForm", () => {
+describe("checkSeededTaskForm", () => {
   const start = taskFormDraftOfSeed({
     title: "Book the bus",
     description: null,
@@ -280,66 +281,68 @@ describe("submitSeededTaskForm", () => {
     due: "2020-12-10",
   });
 
-  it("returns a check problem without calling save", async () => {
-    const save = vi.fn();
-    const toast = vi.fn();
-    const result = await submitSeededTaskForm(
-      { ...start, title: "" },
-      start,
-      {
-        save,
-        refusal: () => "refused",
-        toast,
-        track: "task-form",
-        now: NOW,
-      },
-    );
-    expect(result).toEqual({
+  it("returns a check problem when the draft is refused", () => {
+    expect(checkSeededTaskForm({ ...start, title: "" }, start, NOW)).toEqual({
+      ok: false,
       problem: { field: "title", text: TASK_FORM_WORDS.needsTitle },
     });
-    expect(save).not.toHaveBeenCalled();
-    expect(toast).not.toHaveBeenCalled();
   });
+
+  it("allows an older start day to stand", () => {
+    expect(checkSeededTaskForm(start, start, NOW)).toEqual({
+      ok: true,
+      body: expect.objectContaining({
+        title: "Book the bus",
+        assignee_id: "u2",
+        due_date: "2020-12-10",
+      }),
+    });
+  });
+});
+
+describe("submitSeededTaskForm", () => {
+  const start = taskFormDraftOfSeed({
+    title: "Book the bus",
+    description: null,
+    assigneeIds: ["u2"],
+    due: "2020-12-10",
+  });
+  const body: TaskFormBody = {
+    title: "Book the bus",
+    assignee_id: "u2",
+    due_date: "2020-12-10",
+  };
 
   it("returns refusal(error) when save throws", async () => {
     const toast = vi.fn();
     const refusal = vi.fn(() => "Already made");
     const err = { status: 409 };
-    const result = await submitSeededTaskForm(start, start, {
+    const result = await submitSeededTaskForm(body, start, {
       save: async () => {
         throw err;
       },
       refusal,
       toast,
       track: "task-form",
-      now: NOW,
     });
     expect(refusal).toHaveBeenCalledWith(err);
-    expect(result).toEqual({ failure: "Already made" });
+    expect(result).toBe("Already made");
     expect(toast).not.toHaveBeenCalled();
   });
 
   it.each(["task-form", "task-form-screen"] as const)(
-    "allows an older start day, saves, and toasts with %s: name",
+    "saves and toasts with %s: name on success",
     async (track) => {
       const save = vi.fn(async () => "Task created");
       const toast = vi.fn();
-      const result = await submitSeededTaskForm(start, start, {
+      const result = await submitSeededTaskForm(body, start, {
         save,
         refusal: () => "refused",
         toast,
         track,
-        now: NOW,
       });
-      expect(result).toEqual({ done: true });
-      expect(save).toHaveBeenCalledWith(
-        expect.objectContaining({
-          title: "Book the bus",
-          assignee_id: "u2",
-          due_date: "2020-12-10",
-        }),
-        start,
-      );
+      expect(result).toBeNull();
+      expect(save).toHaveBeenCalledWith(body, start);
       expect(toast).toHaveBeenCalledWith({
         line: "Task created",
         track: `${track}: name`,

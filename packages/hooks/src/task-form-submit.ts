@@ -1,6 +1,7 @@
 import type { TaskInput } from "@repo/chat-core/dispatch";
 import {
   checkTaskForm,
+  dueEntryOf,
   TASK_FORM_LABELS,
   taskFormCreate,
   type OpenTaskFormBody,
@@ -44,11 +45,10 @@ export type TaskFormNewStep =
   | { kind: "post"; input: TaskInput }
   | { kind: "create"; body: TaskFormBody };
 
-/** Outcome of submitting a seeded task form (suggestion or action item). */
-export type SeededTaskSubmitOutcome =
-  | { problem: NonNullable<TaskFormProblem> }
-  | { failure: string }
-  | { done: true };
+/** Outcome of checking a seeded task form before saving. */
+export type SeededTaskCheck =
+  | { ok: true; body: TaskFormBody }
+  | { ok: false; problem: NonNullable<TaskFormProblem> };
 
 /**
  * Whether New task in a conversation stages as a composer waiting card
@@ -170,40 +170,53 @@ export async function createTaskFromForm(
 }
 
 /**
- * Checks and submits a seeded task form (suggested task or minutes action
- * item), keeping the day it opened on valid even once it has passed (#6062).
+ * Checks a seeded task form (suggested task or minutes action item), keeping
+ * the day it opened on valid even once it has passed (#6062).
  */
-export async function submitSeededTaskForm(
+export function checkSeededTaskForm(
   sent: TaskFormDraft,
   start: TaskFormDraft,
+  now: Date = new Date(),
+): SeededTaskCheck {
+  // The day it opened on stands even once it has passed: the minutes'
+  // own day for an older meeting, which the server takes (#6062).
+  const checked = checkTaskForm(sent, now, start);
+  if (!checked.ok) {
+    return {
+      ok: false,
+      problem: { field: checked.field, text: checked.problem },
+    };
+  }
+  return { ok: true, body: checked.value };
+}
+
+/**
+ * Saves an already-checked seeded task form (suggested task or minutes action
+ * item), toasting on success and returning the failure line when refused.
+ */
+export async function submitSeededTaskForm(
+  body: TaskFormBody,
+  sent: TaskFormDraft,
   {
     save,
     refusal,
     toast,
     track,
-    now,
   }: {
     save: (body: TaskFormBody, draft: TaskFormDraft) => Promise<string>;
     refusal: (error: unknown) => string;
     toast: (note: TaskFormToast) => void;
     track: TaskFormTrackPrefix;
-    now: Date;
   },
-): Promise<SeededTaskSubmitOutcome> {
-  // The day it opened on stands even once it has passed: the minutes'
-  // own day for an older meeting, which the server takes (#6062).
-  const checked = checkTaskForm(sent, now, start);
-  if (!checked.ok) {
-    return { problem: { field: checked.field, text: checked.problem } };
-  }
+): Promise<string | null> {
   try {
     toast({
-      line: await save(checked.value, sent),
+      line: await save(body, sent),
       track: `${track}: name`,
     });
-    return { done: true };
+    return null;
   } catch (error) {
-    return { failure: refusal(error) };
+    return refusal(error);
   }
 }
 
@@ -269,12 +282,6 @@ export function taskFormFirstDue(
   draft: Pick<TaskFormDraft, "due" | "dueTime" | "repeat">,
   now: Date = new Date(),
 ): Date {
-  return (
-    (draft.due
-      ? taskFirstDue(
-          draft.dueTime ? `${draft.due}T${draft.dueTime}` : draft.due,
-          draft.repeat.timeZone,
-        )
-      : null) ?? now
-  );
+  const entry = dueEntryOf(draft);
+  return (entry ? taskFirstDue(entry, draft.repeat.timeZone) : null) ?? now;
 }

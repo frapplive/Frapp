@@ -261,6 +261,27 @@ describe("Change before creating on Everyone invited (#7533)", () => {
     );
     expect(state.accept).not.toHaveBeenCalled();
   });
+
+  it("keeps a server failure line on screen after a refused check", async () => {
+    state.accept.mockRejectedValueOnce(new Error("boom"));
+    const user = userEvent.setup();
+    render(
+      <SuggestionTaskPane seed={seed} onClose={vi.fn()} onCreated={vi.fn()} />,
+    );
+    await user.click(
+      screen.getByRole("button", { name: AI_SUGGESTION_COPY.accept }),
+    );
+    expect(await screen.findByText(AI_SUGGESTION_COPY.tryAgain)).toBeTruthy();
+    await user.type(screen.getByRole("textbox", { name: "Points" }), "lots");
+    await user.click(
+      screen.getByRole("button", { name: AI_SUGGESTION_COPY.accept }),
+    );
+    expect(
+      await screen.findByText(/^Points must be a whole number/),
+    ).toBeTruthy();
+    expect(screen.getByText(AI_SUGGESTION_COPY.tryAgain)).toBeTruthy();
+    expect(state.accept).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("New task's Steps, From and Up for grabs (#7897)", () => {

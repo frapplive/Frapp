@@ -46,6 +46,7 @@ import {
 } from "@repo/hooks";
 import { POSTING_PAGE_WORDS } from "@repo/hooks/posting-page";
 import {
+  checkSeededTaskForm,
   createTaskFromForm,
   postOpenTaskFromForm,
   savePostingEdit,
@@ -433,21 +434,21 @@ function SeededTaskPane({
   const [failure, setFailure] = useState<string | null>(null);
 
   const submit = async () => {
+    const checked = checkSeededTaskForm(draft, start, new Date());
+    if (!checked.ok) {
+      setProblem(checked.problem);
+      return;
+    }
     setProblem(null);
     setFailure(null);
-    const result = await submitSeededTaskForm(draft, start, {
+    const error = await submitSeededTaskForm(checked.body, draft, {
       save,
       refusal,
       toast,
       track: "task-form",
-      now: new Date(),
     });
-    if ("problem" in result) {
-      setProblem(result.problem);
-      return;
-    }
-    if ("failure" in result) {
-      setFailure(result.failure);
+    if (error !== null) {
+      setFailure(error);
       return;
     }
     onCreated();

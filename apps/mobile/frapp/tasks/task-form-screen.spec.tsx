@@ -565,6 +565,29 @@ describe("New task and Edit on the phone", () => {
       );
       expect(titleField().props.autoFocus).toBe(false);
     });
+
+    it("keeps a server failure line on screen after a refused check", async () => {
+      const onCreate = vi.fn<(task: TaskSuggestionEdits) => Promise<void>>(
+        async () => {
+          throw new Error("boom");
+        },
+      );
+      await draw(
+        <SuggestionTaskScreen
+          seed={seed}
+          onClose={onClose}
+          onCreate={onCreate}
+        />,
+      );
+      await press(AI_SUGGESTION_COPY.accept);
+      expect(screenText(tree!)).toContain(AI_SUGGESTION_COPY.tryAgain);
+      await type("Points", "lots");
+      await press(AI_SUGGESTION_COPY.accept);
+      const text = screenText(tree!);
+      expect(text).toMatch(/Points must be a whole number/);
+      expect(text).toContain(AI_SUGGESTION_COPY.tryAgain);
+      expect(onCreate).toHaveBeenCalledTimes(1);
+    });
   });
   describe("Make a task on a minutes row (#6062)", () => {
     const row = {
