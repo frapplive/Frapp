@@ -84,6 +84,51 @@ describe('SupabaseMeetingRepository — tenant scope', () => {
     expect(rows.map((r) => r.id)).toEqual([MEETING_B]);
   });
 
+  it('findByChapter returns summaries without transcript, with has_transcript, newest first, cut at limit, and both reads chapter-scoped', async () => {
+    const posted = { ...row, status: 'posted' };
+    const seeded = [
+      {
+        ...posted,
+        id: 'newest-heard',
+        event_start_time: '2026-11-20T00:00:00.000Z',
+        transcript: 'Speaker 1: hello',
+      },
+      {
+        ...posted,
+        id: 'middle-quiet',
+        event_start_time: '2026-11-15T00:00:00.000Z',
+        transcript: null,
+      },
+      {
+        ...posted,
+        id: 'oldest-heard',
+        event_start_time: '2026-11-10T00:00:00.000Z',
+        transcript: 'Speaker 1: earlier',
+      },
+    ];
+    harness = createTenantHarness({
+      tables: {
+        meetings: seeded.flatMap((item) => [
+          inA({ ...item, id: `${item.id}-a`, event_id: null }),
+          inB({ ...item, id: `${item.id}-b`, event_id: null }),
+        ]),
+      },
+    });
+    repo = new SupabaseMeetingRepository(harness.client);
+
+    const found = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.findByChapter(CHAPTER_B, 2),
+    );
+    expect(harness.ops.filter((op) => op.mode === 'select')).toHaveLength(2);
+    expect(found.map((r) => [r.id, r.has_transcript])).toEqual([
+      ['newest-heard-b', true],
+      ['middle-quiet-b', false],
+    ]);
+    for (const item of found) {
+      expect('transcript' in item).toBe(false);
+    }
+  });
+
   it("findDrafts returns only the caller chapter's drafts that have an event (#6434)", async () => {
     harness = createTenantHarness({
       tables: {
