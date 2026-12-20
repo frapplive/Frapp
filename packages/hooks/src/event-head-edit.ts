@@ -8,7 +8,6 @@ import {
   type EventFormDraft,
 } from "@repo/chat-core/event-form";
 import {
-  leavesAfterSave,
   saveRequestFor,
   type EventEditPatch,
   type EventEditScope,
@@ -16,6 +15,7 @@ import {
 } from "@repo/validation";
 import { errorCopy } from "./error-copy";
 import { useEventEditTarget, type EditableEvent } from "./event-edit-target";
+import { saveEventEdit } from "./event-form";
 import { useUpdateEvent } from "./use-events";
 import { useActiveChapterId } from "./use-frapp-client";
 
@@ -175,22 +175,9 @@ export function useEventHeadEdit(
     }
     setPending(field);
     try {
-      const saved = (await update.mutateAsync({
-        id: request.id,
-        body: { ...request.body, scope: request.scope } as Parameters<
-          typeof update.mutateAsync
-        >[0]["body"],
-      })) as { id?: unknown } | undefined;
+      const leave = await saveEventEdit({ target, patch, scope, update });
       setProblem(null);
-      if (
-        leavesAfterSave(
-          request,
-          target,
-          typeof saved?.id === "string" ? saved.id : null,
-        )
-      ) {
-        onLeave();
-      }
+      if (leave) onLeave();
       return true;
     } catch (error) {
       if (shown && before !== undefined) {

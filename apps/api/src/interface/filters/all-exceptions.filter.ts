@@ -5,11 +5,14 @@ import {
   HttpException,
   HttpStatus,
   Logger,
+  ServiceUnavailableException,
 } from '@nestjs/common';
+import { LanguageModelError } from '#domain/adapters/language-model.interface';
 import { errorCodeOf, errorMessagesOf } from '#domain/utils/error-code';
 import { DomainError } from '#domain/errors/domain-error';
 import { httpExceptionFor } from './domain-error-status';
 import * as Sentry from '@sentry/nestjs';
+import type { SeverityLevel } from '@sentry/nestjs';
 import { httpStatusClass, isPseudonymHex } from '@repo/observability';
 import type { ApiErrorResponseDto } from '../dtos/api-error.dto';
 import type { RequestContext } from '../types/request-context.types';
@@ -143,20 +146,41 @@ export class AllExceptionsFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<{
+      headersSent?: boolean;
+      writableEnded?: boolean;
+      destroyed?: boolean;
       status: (code: number) => { json: (body: unknown) => void };
     }>();
     const request = ctx.getRequest<RequestContext>();
+    const requestId = request.requestId ?? getRequestId() ?? 'unknown';
+
+    // The caller went away before the provider finished: write no error log,
+    // send nothing to Sentry, add no error-log row, and do not write to a
+    // closed response. An `aborted` error on a still-writable response came
+    // from a server-side deadline (e.g. `boundedFillSignal`), not a departed
+    // caller, so it falls through to the 500 error path below.
+    if (
+      exception instanceof LanguageModelError &&
+      exception.kind === 'aborted' &&
+      (response.headersSent || response.writableEnded || response.destroyed)
+    ) {
+      return;
+    }
 
     // A service's refusal (#7760) is read through the Nest exception it
     // stands for, so its status, message and code come from the one path.
+    // A retryable provider failure (`LanguageModelError`) takes the same path
+    // as a 503 with `ai.provider.unavailable` (#8387).
     // `exception` itself still goes to the log, Sentry and the auth-failure
     // reader below: its stack is the service's.
     const http =
       exception instanceof DomainError
         ? httpExceptionFor(exception)
-        : exception instanceof HttpException
-          ? exception
-          : undefined;
+        : exception instanceof LanguageModelError
+          ? languageModelHttpException(exception)
+          : exception instanceof HttpException
+            ? exception
+            : undefined;
 
     const status = http ? http.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
 
@@ -164,32 +188,46 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     const code = http ? extractCode(http) : undefined;
 
-    const requestId = request.requestId ?? getRequestId() ?? 'unknown';
-
     if (status >= 500) {
-      // caught-failure-exempt: this is the 5xx report; reportToSentry below sends it
-      this.logger.error(
-        JSON.stringify({
-          requestId,
-          userId: request.appUser?.id,
-          chapterId: request.chapterId,
-          method: request.method,
-          // Same leak as the request log, at `error` level (#1260).
-          path: pathOnly(request.url),
-          statusCode: status,
-          error: toReportableError(exception).stack,
-          // A guard's 503 says only "could not verify" (#3143); what failed
-          // is its cause. Sentry follows the cause, so the log line does too.
-          // Through `toReportableError`, so a PostgREST record's `details`
-          // (row values) stays out here as well.
-          cause:
-            exception instanceof Error && exception.cause !== undefined
-              ? toReportableError(exception.cause).stack
-              : undefined,
-        }),
+      const retryableProviderError =
+        exception instanceof LanguageModelError && exception.retryable;
+      const logLine = JSON.stringify({
+        requestId,
+        userId: request.appUser?.id,
+        chapterId: request.chapterId,
+        method: request.method,
+        // Same leak as the request log, at `error` level (#1260).
+        path: pathOnly(request.url),
+        statusCode: status,
+        error: toReportableError(exception).stack,
+        // A guard's 503 says only "could not verify" (#3143); what failed
+        // is its cause. Sentry follows the cause, so the log line does too.
+        // Through `toReportableError`, so a PostgREST record's `details`
+        // (row values) stays out here as well.
+        cause:
+          exception instanceof Error && exception.cause !== undefined
+            ? toReportableError(exception.cause).stack
+            : undefined,
+      });
+      if (retryableProviderError) {
+        this.logger.warn(logLine);
+      } else {
+        // caught-failure-exempt: this is the 5xx report; reportToSentry below sends it
+        this.logger.error(logLine);
+      }
+      this.reportToSentry(
+        exception,
+        request,
+        status,
+        requestId,
+        retryableProviderError ? 'warning' : 'error',
       );
-      this.reportToSentry(exception, request, status, requestId);
-      this.enqueueSanitizedErrorLog(request, status, requestId);
+      this.enqueueSanitizedErrorLog(
+        request,
+        status,
+        requestId,
+        retryableProviderError ? 'WARN' : 'ERROR',
+      );
     } else {
       this.recordSecurityEvent(
         request,
@@ -376,6 +414,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     request: RequestContext,
     status: number,
     requestId: string,
+    level: SeverityLevel = 'error',
   ): void {
     const eventId = reportSwallowed(this.logger, `a ${status}`, () => {
       const userHash = pseudonymizeUserId(request.appUser?.id);
@@ -383,7 +422,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       const path = pathOnly(request.url);
       return {
         error: exception,
-        level: 'error',
+        level,
         tags: {
           ...(chapterHash ? { chapter: chapterHash } : {}),
           request_id: requestId,
@@ -440,13 +479,14 @@ export class AllExceptionsFilter implements ExceptionFilter {
     request: RequestContext,
     status: number,
     requestId: string,
+    severity: 'ERROR' | 'WARN' = 'ERROR',
   ): void {
     const userHash = pseudonymizeUserId(request.appUser?.id);
     const chapterHash = pseudonymizeChapterId(request.chapterId);
     const statusClass = httpStatusClass(status);
     enqueueSanitizedLog({
       body: 'error',
-      severity: 'ERROR',
+      severity,
       attributes: {
         request_id: requestId,
         method: request.method ?? 'UNKNOWN',
@@ -521,6 +561,20 @@ function describeReasons(labels: Readonly<Record<string, number>>): {
     reason: entries.length === 1 ? entries[0][0] : 'mixed',
     summary: entries.map(([label, count]) => `${label}:${count}`).join(','),
   };
+}
+
+/**
+ * The Nest exception a retryable `LanguageModelError` stands for (#8387).
+ * Non-retryable kinds stay `undefined` so they remain a 500 at `error` level.
+ */
+function languageModelHttpException(
+  error: LanguageModelError,
+): HttpException | undefined {
+  if (!error.retryable) return undefined;
+  return new ServiceUnavailableException({
+    code: 'ai.provider.unavailable',
+    message: 'The AI service is temporarily unavailable. Please try again.',
+  });
 }
 
 function sentryTraceId(): string | undefined {

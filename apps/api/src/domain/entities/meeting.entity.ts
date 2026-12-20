@@ -49,10 +49,10 @@ export interface Meeting {
 export type MeetingWithoutTranscript = Omit<Meeting, 'transcript'>;
 
 /**
- * Posted minutes as a Documents row reads them (#5949): every column but the
+ * Minutes as a list or Documents row reads them (#5949): every column but the
  * transcript, and whether there is one.
  */
-export type PostedMeetingSummary = MeetingWithoutTranscript & {
+export type MeetingSummary = MeetingWithoutTranscript & {
   has_transcript: boolean;
 };
 

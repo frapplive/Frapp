@@ -32,7 +32,10 @@ import {
   SystemPermissions,
   SystemRoleKeys,
 } from '#domain/constants/permissions';
-import type { ChapterMemberIdentity } from '#domain/entities/member.entity';
+import type {
+  ChapterMemberIdentity,
+  Member,
+} from '#domain/entities/member.entity';
 import type { Role, RoleTier } from '#domain/entities/role.entity';
 import type {
   ChapterGroup,
@@ -56,6 +59,7 @@ import {
 import { ChapterPresenceReader } from './chapter-presence-reader.service';
 import { withMembers } from './chapter-group.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import { runWithSharedReads } from '../../infrastructure/supabase/request-reads';
 
 /**
  * A chapter role, tier or group as the mention picker and the resolver see
@@ -176,6 +180,7 @@ export class ChatMentionService {
     chapterId: string,
     channelSource: ChannelSource,
     ids: string[],
+    candidates?: readonly ChapterMemberIdentity[],
   ): Promise<string[]> {
     if (ids.length === 0) return ids;
     try {
@@ -183,10 +188,16 @@ export class ChatMentionService {
         typeof channelSource === 'function'
           ? await channelSource()
           : channelSource;
+      const roster =
+        candidates && candidates.length > 0
+          ? () => Promise.resolve(toRosterRows(chapterId, candidates))
+          : undefined;
       const readers =
-        (await this.channelAccess.readersOf(chapterId, [channel])).get(
-          channel.id,
-        ) ?? new Set<string>();
+        (
+          await (roster
+            ? this.channelAccess.readersOf(chapterId, [channel], roster)
+            : this.channelAccess.readersOf(chapterId, [channel]))
+        ).get(channel.id) ?? new Set<string>();
       return ids.filter((id) => readers.has(id));
     } catch (error) {
       reportCaughtFailure(this.logger, {
@@ -257,21 +268,24 @@ export class ChatMentionService {
     replyTo: ReplyTarget | null = null,
     picks: readonly MentionPick[] = [],
   ): Promise<ResolvedMentions> {
-    const body = await this.resolveBody(
-      chapterId,
-      senderId,
-      content,
-      'read',
-      picks,
-    );
-    return {
-      mentions: await this.onlyReaders(
+    return runWithSharedReads(async () => {
+      const body = await this.resolveBody(
         chapterId,
-        channel,
-        withMention(body.mentions, replyPingTarget(senderId, replyTo)),
-      ),
-      rolePicks: body.rolePicks,
-    };
+        senderId,
+        content,
+        'read',
+        picks,
+      );
+      return {
+        mentions: await this.onlyReaders(
+          chapterId,
+          channel,
+          withMention(body.mentions, replyPingTarget(senderId, replyTo)),
+          body.candidates,
+        ),
+        rolePicks: body.rolePicks,
+      };
+    });
   }
 
   /**
@@ -307,32 +321,39 @@ export class ChatMentionService {
     previousContent: string = '',
     picks: EditPicks = { previous: [], next: [] },
   ): Promise<ResolvedMentions> {
-    const resolved = await this.resolveBody(
-      chapterId,
-      senderId,
-      content,
-      { previousContent, previousMentions, previousPicks: picks.previous },
-      picks.next,
-    );
-    const body = await this.onlyReaders(chapterId, channel, resolved.mentions);
-    // The new body's role picks (#7612), as a send's: the earlier ones are
-    // replaced, never merged, as member picks are.
-    const rolePicks = resolved.rolePicks;
-    if (quotedAuthorId === undefined) {
+    return runWithSharedReads(async () => {
+      const resolved = await this.resolveBody(
+        chapterId,
+        senderId,
+        content,
+        { previousContent, previousMentions, previousPicks: picks.previous },
+        picks.next,
+      );
+      const body = await this.onlyReaders(
+        chapterId,
+        channel,
+        resolved.mentions,
+        resolved.candidates,
+      );
+      // The new body's role picks (#7612), as a send's: the earlier ones are
+      // replaced, never merged, as member picks are.
+      const rolePicks = resolved.rolePicks;
+      if (quotedAuthorId === undefined) {
+        return {
+          mentions: previousMentions.reduce(withMention, body),
+          rolePicks,
+        };
+      }
       return {
-        mentions: previousMentions.reduce(withMention, body),
+        mentions: withMention(
+          body,
+          quotedAuthorId && previousMentions.includes(quotedAuthorId)
+            ? quotedAuthorId
+            : null,
+        ),
         rolePicks,
       };
-    }
-    return {
-      mentions: withMention(
-        body,
-        quotedAuthorId && previousMentions.includes(quotedAuthorId)
-          ? quotedAuthorId
-          : null,
-      ),
-      rolePicks,
-    };
+    });
   }
 
   /**
@@ -346,7 +367,7 @@ export class ChatMentionService {
     content: string,
     here: HereSource,
     picks: readonly MentionPick[] = [],
-  ): Promise<ResolvedMentions> {
+  ): Promise<ResolvedBody> {
     // Parse before querying. `content.includes('@')` admits every email
     // address, every `@here`, and every `user@host` in a pasted log, all of
     // which used to buy a full roster fetch on the send hot path. The parser
@@ -441,6 +462,7 @@ export class ChatMentionService {
           ...pick,
           id: pickIds.get(pick.id) ?? pick.id,
         })),
+        candidates,
       };
     } catch (error) {
       // `error`: the message still sends, but everyone it named goes
@@ -513,6 +535,26 @@ export class ChatMentionService {
   }
 
   /**
+   * Like {@link listMentionRoles}, inside a fresh {@link runWithSharedReads}
+   * scope for standalone callers (`GET /v1/channels/mention-roles`) that do not
+   * already run inside one.
+   *
+   * Do not open `runWithSharedReads` inside `listMentionRoles` itself: callers
+   * that already hold a scope (`ChatChannelOpenService.open`,
+   * `BootstrapService.load`) would get a nested empty map and stop sharing the
+   * chapter roster and roles with their sibling reads.
+   */
+  listMentionRolesScoped(
+    chapterId: string,
+    userId: string,
+    channelId?: string,
+  ): Promise<MentionRoleView[]> {
+    return runWithSharedReads(() =>
+      this.listMentionRoles(chapterId, userId, channelId),
+    );
+  }
+
+  /**
    * The chapter's roles as `userId`'s mention picker offers them, in the
    * chapter's role order, then its tiers and groups (#4076): each with whether
    * this member may ping it. One nobody holds is left out, since it would
@@ -541,17 +583,22 @@ export class ChatMentionService {
           'read',
         )
       : null;
+    const candidatesPromise = this.loadChapterMemberIdentities(
+      chapterId,
+      options?.useSharedRoster === true,
+    );
     const [candidates, roles, permissions, sets, readers] = await Promise.all([
-      this.loadChapterMemberIdentities(
-        chapterId,
-        options?.useSharedRoster === true,
-      ),
+      candidatesPromise,
       this.rbac.findByChapter(chapterId),
       this.rbac.getEffectivePermissions(chapterId, userId),
       this.readSets(chapterId),
       channel
         ? this.channelAccess
-            .readersOf(chapterId, [channel])
+            .readersOf(chapterId, [channel], () =>
+              candidatesPromise.then((identities) =>
+                toRosterRows(chapterId, identities),
+              ),
+            )
             .then((map) => map.get(channel.id) ?? new Set<string>())
         : null,
     ]);
@@ -590,8 +637,23 @@ export interface ResolvedMentions {
   rolePicks: MentionRolePick[];
 }
 
+interface ResolvedBody extends ResolvedMentions {
+  candidates?: readonly ChapterMemberIdentity[];
+}
+
+function toRosterRows(
+  chapterId: string,
+  identities: readonly ChapterMemberIdentity[],
+): Array<Pick<Member, 'chapter_id' | 'user_id' | 'role_ids'>> {
+  return identities.map(({ user_id, role_ids }) => ({
+    chapter_id: chapterId,
+    user_id,
+    role_ids,
+  }));
+}
+
 /** A fresh empty resolve, so no caller shares (and can grow) another's lists. */
-function nothingResolved(): ResolvedMentions {
+function nothingResolved(): ResolvedBody {
   return { mentions: [], rolePicks: [] };
 }
 
