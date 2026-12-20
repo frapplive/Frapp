@@ -16,10 +16,13 @@ It exists because tests written with the code can't see a phone screen
 | `flow.yaml` | The walk (Maestro). One `takeScreenshot` per picture. |
 | `recordings.json` | The answers the walk is served: recorded from the real local stack with the demo chapter. |
 | `entry.js` | The app's entry for this check only: sets the app's clock to the recording's time. |
-| `approved/` | The approved pictures. |
+| `approved/` | The approved pictures, at half size (603 px wide). |
 
-The scripts are in `scripts/phone-pictures/`: `replay-server.mjs` answers the
-app from the recordings, `compare.mjs` compares pictures, `record.sh` records.
+The scripts are in `scripts/phone-pictures/`: `walk-on-mac.sh` is the check
+(boot, walk, compare), `replay-server.mjs` answers the app from the
+recordings, `compare.mjs` compares pictures, `record.sh` records and
+`pictures-from-log.mjs` fetches a run's pictures. The job is `phone-pictures`
+in `.github/workflows/ci.yml`.
 
 ## Why the pictures repeat exactly
 
@@ -30,13 +33,22 @@ app from the recordings, `compare.mjs` compares pictures, `record.sh` records.
 
 ## When a picture changes
 
-1. Look at the job summary: it lists each changed picture.
-2. If the change is the one you meant, copy the new pictures into `approved/`
-   and commit them. The pull request then shows the old and new picture side
-   by side, and that is what the reviewer and Paul look at.
-3. If it isn't, it is a bug your change brought in. Fix it.
+The `phone-pictures` check fails and its summary lists each new, changed or
+missing picture.
 
-Never approve a picture you haven't looked at.
+1. Get the pictures it took. In a session that can't download artifacts:
+   `node scripts/phone-pictures/pictures-from-log.mjs <run id>` (the number
+   after `/actions/runs/` in the check's link). Otherwise the `phone-pictures`
+   artifact has them, with a `.diff.png` marking the changed pixels in red.
+2. Look at every one yourself. Then have them looked at by someone who didn't
+   write the change: the `picture-reviewer` agent (`.claude/agents/`) gets
+   only the pictures, the issue and the concept, never the code.
+3. If they show what was asked, copy them into `approved/` and commit. The
+   pull request then shows the old and new picture side by side, and that is
+   what Paul looks at. A screen Paul ruled on waits for his word there.
+4. If they don't, it is a bug your change brought in. Fix it.
+
+Never approve a picture nobody has looked at.
 
 ## When the walk asks for something nobody recorded
 
@@ -47,6 +59,8 @@ then re-record:
 ```sh
 # a local stack with the demo chapter and the API on :3001, then:
 bash scripts/phone-pictures/record.sh
+# in a cloud session, point it at the preinstalled browser:
+CHROMIUM_PATH=/opt/pw-browsers/chromium bash scripts/phone-pictures/record.sh
 ```
 
 ## Adding a screen
