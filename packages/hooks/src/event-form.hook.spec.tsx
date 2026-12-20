@@ -4,6 +4,7 @@ import {
   calendarFormKey,
   EVENT_FORM_LABELS,
   eventFormDraftFrom,
+  withEventFormCalendarOnly,
   type EventFormDraft,
   type EventFormTemplateOpening,
 } from "@repo/chat-core/event-form";
@@ -333,6 +334,169 @@ describe("useNewEventForm", () => {
         line: EVENT_FORM_LABELS.created("Formal"),
       }),
     );
+  });
+
+  it("holds Edit-in-composer until touched and re-stages with update copy", () => {
+    const stage = vi.fn();
+    const onClose = vi.fn();
+    const initial = validDraft({ name: "Chapter dinner" });
+    const { result } = renderHook(() =>
+      useNewEventForm({
+        chat: {
+          channelId: "ch-general",
+          post: vi.fn(async () => ({ ok: true as const })),
+          stage,
+          editing: initial,
+        },
+        fromCard: false,
+        viewerId: "u-1",
+        grants: ALLOW_ALL,
+        onClose,
+        toast: vi.fn(),
+        report: vi.fn(),
+        lineTrack: "event-form: line",
+      }),
+    );
+    expect(result.current.editing).toBe(true);
+    expect(result.current.heading).toBe(COMPOSER_CARD_WORDS.editTitle.event);
+    expect(result.current.actionLabel).toBe(COMPOSER_CARD_WORDS.update);
+    expect(result.current.hold).toBe(COMPOSER_CARD_WORDS.unchanged);
+
+    act(() =>
+      result.current.update({
+        ...result.current.draft,
+        name: "Chapter dinner (updated)",
+      }),
+    );
+    expect(result.current.hold).toBeNull();
+
+    act(() => result.current.submit());
+    expect(stage).toHaveBeenCalledTimes(1);
+    expect(stage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "event",
+        draft: expect.objectContaining({ name: "Chapter dinner (updated)" }),
+      }),
+    );
+    expect(server.createEvent).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears the staged card with stage(null) on at-once create from Edit-in-composer", async () => {
+    const stage = vi.fn();
+    const onCreated = vi.fn();
+    const initial = validDraft({ name: "Chapter dinner" });
+    const { result } = renderHook(() =>
+      useNewEventForm({
+        chat: {
+          channelId: "ch-general",
+          post: vi.fn(async () => ({ ok: true as const })),
+          stage,
+          editing: initial,
+        },
+        fromCard: false,
+        viewerId: "u-1",
+        grants: ALLOW_ALL,
+        onClose: vi.fn(),
+        onCreated,
+        toast: vi.fn(),
+        report: vi.fn(),
+        lineTrack: "event-form: line",
+      }),
+    );
+    act(() =>
+      result.current.update(
+        withEventFormCalendarOnly(result.current.draft, true),
+      ),
+    );
+    expect(result.current.actionLabel).toBe(EVENT_FORM_LABELS.create);
+
+    act(() => result.current.submit());
+    await waitFor(() =>
+      expect(onCreated).toHaveBeenCalledWith("ev-new", "Chapter dinner"),
+    );
+    expect(server.createEvent).toHaveBeenCalledTimes(1);
+    expect(stage).toHaveBeenCalledTimes(1);
+    expect(stage).toHaveBeenCalledWith(null);
+  });
+
+  it("drops an unseeded edit draft on close but keeps a seeded draft", () => {
+    const onCloseEdit = vi.fn();
+    const editing = validDraft({ name: "Waiting card" });
+    const editingHook = renderHook(() =>
+      useNewEventForm({
+        chat: {
+          channelId: "ch-general",
+          post: vi.fn(async () => ({ ok: true as const })),
+          stage: vi.fn(),
+          editing,
+        },
+        fromCard: false,
+        viewerId: "u-1",
+        grants: ALLOW_ALL,
+        onClose: onCloseEdit,
+        toast: vi.fn(),
+        report: vi.fn(),
+        lineTrack: "event-form: line",
+      }),
+    );
+    act(() =>
+      editingHook.result.current.update({
+        ...editingHook.result.current.draft,
+        name: "Unsaved tweak",
+      }),
+    );
+    expect(editingHook.result.current.draft.name).toBe("Unsaved tweak");
+    act(() => editingHook.result.current.close());
+    expect(onCloseEdit).toHaveBeenCalledTimes(1);
+    editingHook.unmount();
+
+    // Re-opening Edit event starts from the waiting card's draft, not the dropped tweak.
+    const reopened = renderHook(() =>
+      useNewEventForm({
+        chat: {
+          channelId: "ch-general",
+          post: vi.fn(async () => ({ ok: true as const })),
+          stage: vi.fn(),
+          editing,
+        },
+        fromCard: false,
+        viewerId: "u-1",
+        grants: ALLOW_ALL,
+        onClose: vi.fn(),
+        toast: vi.fn(),
+        report: vi.fn(),
+        lineTrack: "event-form: line",
+      }),
+    );
+    expect(reopened.result.current.draft.name).toBe("Waiting card");
+    expect(reopened.result.current.hold).toBe(COMPOSER_CARD_WORDS.unchanged);
+
+    const onCloseSeed = vi.fn();
+    const seededHook = renderHook(() =>
+      useNewEventForm({
+        seed: { key: "seed-key", draft: validDraft({ name: "Seeded card" }) },
+        fromCard: true,
+        viewerId: "u-1",
+        grants: ALLOW_ALL,
+        onClose: onCloseSeed,
+        toast: vi.fn(),
+        report: vi.fn(),
+        lineTrack: "event-form: line",
+      }),
+    );
+    act(() =>
+      seededHook.result.current.update({
+        ...seededHook.result.current.draft,
+        name: "Kept across close",
+      }),
+    );
+    expect(seededHook.result.current.changed).toBe(false);
+    act(() => seededHook.result.current.close());
+    expect(onCloseSeed).toHaveBeenCalledTimes(1);
+    expect(
+      keptCreateDraft<EventFormDraft>("u-1", "seed-key", "event")?.name,
+    ).toBe("Kept across close");
   });
 });
 

@@ -43,6 +43,7 @@ import {
   useEditEventForm,
   useNewEventForm,
   type EventFormGrants,
+  type EventFormProblem,
 } from "@repo/hooks/event-form";
 import { useWhoChoices, type WhoChoice } from "@repo/hooks/event-who-choices";
 import type { ComposerCard } from "@repo/chat-core/composer-card";
@@ -82,8 +83,6 @@ import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { formProblemText } from "@repo/chat-core/points-input";
 import { S } from "../ui/symbol";
-
-type Problem = { field: EventFormField; text: string } | null;
 
 /** Where a new event's card goes, when New event opens from a conversation. */
 export type EventFormChat = {
@@ -359,7 +358,7 @@ function EventFormFrame({
   onFindTime?: () => void;
   draft: EventFormDraft;
   update: (next: EventFormDraft) => void;
-  problem: Problem;
+  problem: EventFormProblem;
   grants: Grants;
   series?: Parameters<typeof RepeatPicker>[0]["series"];
   pending: boolean;

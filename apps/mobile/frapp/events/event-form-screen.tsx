@@ -45,6 +45,7 @@ import {
   useEditEventForm,
   useNewEventForm,
   type EventFormGrants,
+  type EventFormProblem,
 } from "@repo/hooks/event-form";
 import { useWhoChoices, type WhoChoice } from "@repo/hooks/event-who-choices";
 import {
@@ -86,8 +87,6 @@ import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { formProblemText } from "@repo/chat-core/points-input";
-
-type Problem = { field: EventFormField; text: string } | null;
 
 /**
  * Where a new event's card goes, when New event opens from a conversation's
@@ -387,7 +386,7 @@ function EventFormFrame({
   actionLabel: string;
   draft: EventFormDraft;
   update: (next: EventFormDraft) => void;
-  problem: Problem;
+  problem: EventFormProblem;
   grants: Grants;
   series?: RepeatEditSeries;
   pending: boolean;
