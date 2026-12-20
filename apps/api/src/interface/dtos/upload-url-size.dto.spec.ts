@@ -57,6 +57,18 @@ describe.each([
     ).toMatch(/size_bytes must be an integer/);
   });
 
+  it('refuses a negative size_bytes', async () => {
+    const error = await transform({ ...base, size_bytes: -1 }).then(
+      () => null,
+      (thrown: unknown) => thrown,
+    );
+
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect(
+      JSON.stringify((error as BadRequestException).getResponse()),
+    ).toMatch(/size_bytes must not be less than 0/);
+  });
+
   it('accepts a 255-character filename and refuses a 256-character one', async () => {
     const maxFilename = 'a'.repeat(255);
     await expect(

@@ -9,7 +9,9 @@ import {
  * Shared request for every upload-URL route. `@nestjs/swagger` flattens an
  * `extends` into each subclass's own schema (no `$ref`, no `allOf`, because
  * `apps/api/nest-cli.json` enables no swagger plugin). A subclass redeclares a
- * property only to give it its own description.
+ * property only to give it its own description; putting a `class-validator`
+ * decorator on a redeclared property replaces the base's validators on it
+ * rather than adding to them.
  */
 export class RequestPresignedUploadUrlDto {
   @ApiProperty({ description: 'Original filename' })
