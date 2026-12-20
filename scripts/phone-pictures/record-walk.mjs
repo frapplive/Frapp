@@ -91,6 +91,16 @@ try {
   await page.getByTestId("composer-field").click();
   await page.getByTestId("composer-field").pressSequentially("Picking up the keys at 6", { delay: 20 });
   await settle();
+  step("@ list");
+  await page.getByTestId("composer-field").fill("");
+  await page.getByTestId("composer-field").pressSequentially("@", { delay: 20 });
+  await settle();
+  await page.getByTestId("composer-field").fill("");
+  // The plus menu reads nothing, and on the web it waits for a keyboard
+  // that never goes down, so the walk leaves it to the iPhone.
+  step("chat tab");
+  await page.getByLabel(/^Back/).first().click();
+  await settle();
   // A sign-in of its own, through the proxy like the app's.
   const signIn = await fetch(`${SUPABASE}/auth/v1/token?grant_type=password`, {
     method: "POST",

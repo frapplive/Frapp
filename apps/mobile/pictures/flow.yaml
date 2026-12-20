@@ -71,3 +71,29 @@ appId: live.frapp.mobile
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: composer-keyboard-up
+# The @ list over the composer (12-19: it pushed the box under the keyboard).
+- retry:
+    maxRetries: 3
+    commands:
+      - eraseText: 40
+      - inputText: "@"
+      - assertVisible: "@"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: composer-mentions
+- eraseText: 5
+# The plus menu, which opens once the keyboard is down.
+- tapOn:
+    id: "composer-plus"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: composer-plus-menu
+- tapOn: "Close"
+- waitForAnimationToEnd:
+    timeout: 3000
+# The Chat tab under the channel, with the tab bar and its counts (12-19:
+# a count landed under the wrong tab).
+- tapOn: "Back.*"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: chat-tab

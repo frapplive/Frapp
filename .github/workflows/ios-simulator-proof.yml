@@ -214,6 +214,28 @@ jobs:
           echo "misses:"; sort /tmp/phone-pictures-misses.txt | uniq -c || true
           cat "$RESULTS/timings.txt" >> "$GITHUB_STEP_SUMMARY"
 
+      # Pictures are kept at half size (603 px wide): plenty to see a layout
+      # by, and a fifth of the bytes in the repository's history.
+      - name: Compare the pictures with the approved ones
+        if: always()
+        run: |
+          set -uo pipefail
+          mkdir -p "$RESULTS/half" "$RESULTS/compare"
+          for f in "$RESULTS"/shots/*.png; do
+            [ -e "$f" ] || continue
+            n="$(basename "$f")"
+            case "$n" in zz-*) continue ;; esac
+            sips --resampleWidth 603 "$f" --out "$RESULTS/half/$n" >/dev/null
+          done
+          node scripts/phone-pictures/compare.mjs "$RESULTS/half" apps/mobile/pictures/approved "$RESULTS/compare"
+          echo "compare_exit=$?" | tee -a "$RESULTS/timings.txt"
+          cat "$RESULTS/compare/report.md" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 -c 'import sys;a=open(sys.argv[1],"rb").read();b=open(sys.argv[2],"rb").read();print("half_bytes_equal=",a==b)' "$RESULTS/half/channel.png" "$RESULTS/half/channel-again.png" || true
+          for f in "$RESULTS"/half/*.png; do
+            n="$(basename "$f" .png)"
+            echo "BEGIN_PNG $n"; base64 -i "$f" | fold -w 1000; echo "END_PNG $n"
+          done
+
       # Artifacts can't be read from the session that asked for this proof,
       # so the pictures go into the log, shrunk, as base64.
       - name: Print the pictures and whether two shots of one screen match
