@@ -23,12 +23,22 @@ failed=0
 
 note() { echo "$*" | tee -a "$results/timings.txt"; }
 
-# An iPhone Pro, the newest the runner has.
-udid="$(xcrun simctl list devices available -j | node -e '
+# The pinned iPhone: the approved pictures were taken on it, and pixels
+# compare exactly, so another device or iOS would change every picture. The
+# recordings name it too (record-proxy.mjs, the devices list). When the runner
+# image drops it, move the pins (here and the job's Xcode in ci.yml) and
+# re-approve every picture in one pull request.
+DEVICE="${PICTURES_DEVICE:-iPhone 17 Pro}"
+RUNTIME="${PICTURES_RUNTIME:-com.apple.CoreSimulator.SimRuntime.iOS-26-4}"
+udid="$(xcrun simctl list devices available -j | DEVICE="$DEVICE" RUNTIME="$RUNTIME" node -e '
   const d = JSON.parse(require("fs").readFileSync(0, "utf8")).devices;
-  const all = Object.entries(d).filter(([r]) => r.includes("iOS")).flatMap(([, v]) => v);
-  const pick = all.find((x) => /iPhone 1[6-9] Pro$/.test(x.name)) || all.find((x) => /^iPhone/.test(x.name));
-  console.log(pick.udid);')"
+  const pick = (d[process.env.RUNTIME] ?? []).find((x) => x.name === process.env.DEVICE);
+  if (pick) console.log(pick.udid);')"
+if [ -z "$udid" ]; then
+  echo "::error::The runner has no $DEVICE on $RUNTIME. Move the phone-pictures pins and re-approve every picture (apps/mobile/pictures/README.md). It has:"
+  xcrun simctl list devices available | grep -E "^-- |iPhone" | head -40
+  exit 1
+fi
 started=$(date +%s)
 xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid" -b

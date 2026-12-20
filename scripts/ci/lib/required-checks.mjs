@@ -216,9 +216,9 @@ export const MERGE_QUEUE = {
   // A failing entry is dropped and the ones behind it rebuilt without it, so one
   // red PR never merges on the strength of a later entry's green.
   grouping_strategy: "ALLGREEN",
-  // Longer than the slowest required job's own timeout: `migration-replay` may
-  // wait 25 minutes for the snapshot inside its 50-minute timeout
-  // (migration-drift-gate.yml). A runner backlog longer than this still drops
+  // Longer than the slowest required job's own timeout: `phone-pictures`
+  // (ci.yml, 90 minutes: a cold build of the phone app is about 50, and its
+  // walk may take two goes). A runner backlog longer than this still drops
   // entries from the queue; they are re-queued by hand.
-  check_response_timeout_minutes: 60,
+  check_response_timeout_minutes: 100,
 };

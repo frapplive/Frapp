@@ -180,7 +180,7 @@ async function fetchNamedStorage() {
  * The file is committed, and the repo's secret scan would rightly stop a
  * token; these are the local stack's, but nothing here should look like one.
  */
-/** The iPhone the check's simulator is (walk-on-mac.sh picks the newest Pro). */
+/** The iPhone the check runs on: walk-on-mac.sh pins it (DEVICE). */
 const SIMULATOR_MODEL = "iPhone 17 Pro";
 
 function scrub(list) {

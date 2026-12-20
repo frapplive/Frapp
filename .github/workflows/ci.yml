@@ -162,8 +162,10 @@ jobs:
               - 'package.json'
               - 'scripts/phone-pictures/**'
               - '.github/workflows/ci.yml'
-              - '.github/actions/node-setup/**'
-              - '.github/actions/turbo-packages-build/**'
+              - '.github/actions/**'
+              # How the packages the app bundles are built.
+              - 'turbo.json'
+              - '.nvmrc'
             pglite:
               - 'supabase/migrations/**'
               - 'scripts/pglite/**'
@@ -1062,14 +1064,22 @@ jobs:
   # pull request's diff (Paul, 2026-12-19: tests written with the code don't
   # check it). How to approve and re-record: apps/mobile/pictures/README.md.
   #
-  # The built app is kept as an artifact named by Expo's fingerprint of its
-  # native inputs, so a JS-only change takes about 12 minutes; a change to a
-  # native input builds it again (about 50). Mac minutes are free on a public
-  # repository. Gated on `changes.phone_pictures`, narrower than `mobile`.
+  # The built app is kept as an artifact named for what made it (Expo's
+  # fingerprint of its native inputs, the build script, the Xcode), so a
+  # JS-only change takes about 12 minutes; anything else builds it again
+  # (about 50). Mac minutes are free on a public repository. Gated on
+  # `changes.phone_pictures`, narrower than `mobile`.
+  #
+  # Pixels compare exactly, so the machine is pinned: the macOS 26 image, its
+  # Xcode 26.6, and an iPhone 17 Pro on iOS 26.4 (walk-on-mac.sh). When the
+  # image drops one of them the job fails saying so; move the pins here and in
+  # walk-on-mac.sh and re-approve every picture in that one pull request.
   phone-pictures:
     needs: changes
     if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.phone_pictures == 'true') }}
-    runs-on: macos-latest
+    runs-on: macos-26
+    # Under the merge queue's 100-minute wait (required-checks.mjs): a cold
+    # build is about 50 minutes and the walk may take two goes.
     timeout-minutes: 90
     permissions:
       contents: read
@@ -1090,13 +1100,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Use the newest stable Xcode 26
+      - name: Use Xcode 26.6
+        env:
+          XCODE: /Applications/Xcode_26.6.app
         run: |
           set -euo pipefail
           mkdir -p "$RESULTS"
-          newest="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -viE 'beta|release_candidate|_rc' | sort -V | tail -n 1 || true)"
-          [ -n "$newest" ] || { echo "::error::This runner has no Xcode 26."; exit 1; }
-          sudo xcode-select -s "$newest/Contents/Developer"
+          [ -d "$XCODE" ] || {
+            echo "::error::The runner image no longer has $XCODE. Move the phone-pictures pins (ci.yml, walk-on-mac.sh) and re-approve every picture (apps/mobile/pictures/README.md). It has: $(ls -d /Applications/Xcode_*.app | xargs -n1 basename | tr '\n' ' ')"
+            exit 1
+          }
+          sudo xcode-select -s "$XCODE/Contents/Developer"
           xcodebuild -version
 
       - name: Setup Node and install dependencies
@@ -1107,13 +1121,15 @@ jobs:
       - name: Build shared packages
         uses: ./.github/actions/turbo-packages-build
 
-      - name: Fingerprint the app's native inputs
+      - name: Name the app for what makes it
         id: fp
-        working-directory: apps/mobile
         run: |
           set -euo pipefail
-          hash="$(npx fingerprint fingerprint:generate --platform ios | node -e 'console.log(JSON.parse(require("fs").readFileSync(0, "utf8")).hash)')"
-          echo "hash=$hash" | tee -a "$GITHUB_OUTPUT"
+          native="$(cd apps/mobile && npx fingerprint fingerprint:generate --platform ios | node -e 'console.log(JSON.parse(require("fs").readFileSync(0, "utf8")).hash)')"
+          # What the fingerprint doesn't read: how the app is built, which
+          # Xcode builds it, and the Swift of the app's extensions.
+          recipe="$({ cat scripts/phone-pictures/build-app.sh; xcodebuild -version; git ls-files -s apps/mobile/targets; } | shasum -a 256 | cut -c1-16)"
+          echo "hash=$native-$recipe" | tee -a "$GITHUB_OUTPUT"
 
       - name: Find an app already built from these inputs
         id: built
@@ -1145,26 +1161,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/app"
           tar -xzf "$RUNNER_TEMP/app-download/app.tgz" -C "$RUNNER_TEMP/app"
 
-      - name: Generate the iOS project (expo prebuild, pods)
+      - name: Build the app for the simulator (expo prebuild, a Release build)
         if: steps.built.outputs.run_id == ''
-        working-directory: apps/mobile
-        run: npx expo prebuild --clean --platform ios
-
-      - name: Build a Release app for the simulator
-        if: steps.built.outputs.run_id == ''
-        working-directory: apps/mobile/ios
-        run: |
-          set -euo pipefail
-          ws="$(ls -d *.xcworkspace | head -n 1)"
-          xcodebuild -workspace "$ws" -scheme "${ws%.xcworkspace}" -configuration Release \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
-            -quiet build
-          app="$(ls -d "$PWD"/build/Build/Products/Release-iphonesimulator/*.app | head -n 1)"
-          mkdir -p "$RUNNER_TEMP/app" "$RUNNER_TEMP/app-upload"
-          cp -R "$app" "$RUNNER_TEMP/app/"
-          # An artifact keeps no file modes, and the app's binary must stay executable.
-          tar -czf "$RUNNER_TEMP/app-upload/app.tgz" -C "$RUNNER_TEMP/app" "$(basename "$app")"
+        run: bash scripts/phone-pictures/build-app.sh
 
       - name: Keep the built app for the next run with these native inputs
         if: steps.built.outputs.run_id == ''
