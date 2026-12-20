@@ -147,9 +147,10 @@ export const CI_CHECKS = [
   // missed input merges green. ROLLOUT: same caveat as secret-scan.
   "pglite-migrations",
   // NOT here on purpose: `migration-lock-safety` (Squawk, advisory, PR/push only),
-  // `console-machine` (path-gated on `changes.console`, Ubuntu 24.04 machine
-  // script check, #6610), and `main-caches` (cache-warming on queue-tested
-  // `main` pushes only).
+  // `api-integration-tests` (advisory, path-gated on `changes.api`, until Paul
+  // promotes it, #1568), `console-machine` (path-gated on `changes.console`,
+  // Ubuntu 24.04 machine script check, #6610), and `main-caches` (cache-warming
+  // on queue-tested `main` pushes only).
 ];
 
 // Empty on purpose: no docs check is required, and a gate that only demands a

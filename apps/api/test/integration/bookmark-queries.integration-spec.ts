@@ -20,13 +20,7 @@
 // Run: `npm run test:integration -w apps/api` (needs a local Supabase stack;
 // skips cleanly without one).
 //
-// **Not run by CI today**, and worth knowing before relying on it: no workflow
-// invokes `test:integration`, so this suite guards a developer who runs it
-// locally with Docker and nothing else. A column renamed in
-// `BOOKMARK_MESSAGE_COLUMNS` therefore still passes the entire CI suite — the
-// unit harness ignores `select()` projections by its own docblock — and breaks
-// `GET /v1/bookmarks` in production. #1568 tracks wiring it in; until then this
-// file is a local guard, not a gate.
+// CI runs it in the advisory `api-integration-tests` job (docs/guides/testing.md §6a).
 
 import { randomUUID } from 'node:crypto';
 import { SupabaseChatMessageBookmarkRepository } from '../../src/infrastructure/supabase/repositories/supabase-chat-message-bookmark.repository';

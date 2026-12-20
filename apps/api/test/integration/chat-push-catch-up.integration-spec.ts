@@ -7,8 +7,7 @@
 // never an imported, posted-answer or deleted row.
 //
 // Run: `npm run test:integration -w apps/api` (needs a local Supabase stack;
-// skips cleanly without one). Not run by CI today (#1568), like the rest of
-// this suite.
+// skips cleanly without one). CI runs it in the advisory `api-integration-tests` job (docs/guides/testing.md §6a).
 
 import { randomUUID } from 'node:crypto';
 import { SupabaseChatPushDispatchRepository } from '../../src/infrastructure/supabase/repositories/supabase-chat-push-dispatch.repository';

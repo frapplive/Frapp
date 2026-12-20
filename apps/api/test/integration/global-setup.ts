@@ -14,6 +14,14 @@ export default async function globalSetup(): Promise<void> {
   process.env[STACK_ENV_FLAG] = available ? 'up' : 'down';
 
   if (!available) {
+    if (process.env.INTEGRATION_REQUIRE_STACK === '1') {
+      const url = process.env.SUPABASE_URL || '(unset)';
+      throw new Error(
+        `[integration] Integration stack is required (INTEGRATION_REQUIRE_STACK=1) ` +
+          `but not reachable at SUPABASE_URL=${url}.`,
+      );
+    }
+
     // Loud enough to explain an all-skipped run, quiet enough not to look like
     // a failure. A developer who expected these to run needs to know why they
     // didn't; CI without a stack should read as "not applicable", not "broken".
