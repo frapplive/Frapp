@@ -34,10 +34,15 @@ trap 'for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done' EXIT
 
 node scripts/phone-pictures/serve-web.mjs "$work/web" 3002 &
 pids+=($!)
-node scripts/phone-pictures/record-proxy.mjs &
+# Written aside and moved into place only when the walk passes, so a failed
+# walk never leaves a half recording behind.
+RECORD_OUT="$work/recordings.json" node scripts/phone-pictures/record-proxy.mjs &
 proxy=$!
+pids+=("$proxy")
 sleep 1
 
-node scripts/phone-pictures/record-walk.mjs
+PICTURES_ANON_KEY="$anon" node scripts/phone-pictures/record-walk.mjs
 kill -TERM "$proxy"
 wait "$proxy"
+mv "$work/recordings.json" apps/mobile/pictures/recordings.json
+echo "record.sh: wrote apps/mobile/pictures/recordings.json"

@@ -15,6 +15,10 @@ appId: live.frapp.mobile
 # keyboard is still rising (XCUITest), so the email is typed again until it
 # reads whole. The password isn't checked: the replay server answers the
 # recorded sign-in whatever is typed.
+- extendedWaitUntil:
+    visible:
+      id: "sign-in-email"
+    timeout: 30000
 - waitForAnimationToEnd:
     timeout: 5000
 - retry:

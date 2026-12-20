@@ -9,12 +9,25 @@
  * Run by record.sh, which builds the web app against the recording proxy.
  *
  *   PICTURES_WEB_URL (default http://localhost:3002)
+ *   PICTURES_ANON_KEY  the local stack's anon key (record.sh passes it)
  */
 import { chromium } from "playwright";
 
-import { LOCAL_DEMO_EMAIL, LOCAL_DEMO_PASSWORD } from "../demo/seed-demo.mjs";
+import { LOCAL_DEMO_EMAIL, LOCAL_DEMO_PASSWORD, TEMPLATE_NAMESPACE, demoIds } from "../demo/seed-demo.mjs";
 
 const URL0 = process.env.PICTURES_WEB_URL ?? "http://localhost:3002";
+/** record-proxy.mjs's API port: what is asked here is recorded. */
+const API = process.env.PICTURES_API_URL ?? "http://localhost:3101";
+const SUPABASE = process.env.PICTURES_SUPABASE_URL ?? "http://127.0.0.1:54421";
+const ANON_KEY = process.env.PICTURES_ANON_KEY ?? "";
+
+/**
+ * What only the phone build asks for, so the web walk never does: asked
+ * here directly, with the walk's own sign-in, after the walk.
+ *   /v1/settings: notification settings, read where a phone can push.
+ */
+const PHONE_ONLY_GETS = ["/v1/settings"];
+const DEMO_CHAPTER_ID = demoIds(TEMPLATE_NAMESPACE).chapterId;
 const browser = await chromium.launch(
   process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
 );
@@ -55,6 +68,20 @@ try {
   await page.getByTestId("composer-field").click();
   await page.getByTestId("composer-field").pressSequentially("Picking up the keys at 6", { delay: 20 });
   await page.waitForTimeout(3000);
+  // A sign-in of its own, through the proxy like the app's.
+  const signIn = await fetch(`${SUPABASE}/auth/v1/token?grant_type=password`, {
+    method: "POST",
+    headers: { apikey: ANON_KEY, "content-type": "application/json" },
+    body: JSON.stringify({ email: LOCAL_DEMO_EMAIL, password: LOCAL_DEMO_PASSWORD }),
+  });
+  const auth = await signIn.json();
+  if (!auth.access_token) throw new Error(`sign-in for the phone-only answers failed: ${signIn.status}`);
+  for (const route of PHONE_ONLY_GETS) {
+    const res = await fetch(`${API}${route}`, {
+      headers: { authorization: `Bearer ${auth.access_token}`, "x-chapter-id": DEMO_CHAPTER_ID },
+    });
+    step(`${route}: ${res.status}`);
+  }
   step("done");
 } finally {
   await browser.close();
