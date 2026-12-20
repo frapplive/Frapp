@@ -64,14 +64,18 @@ describe("api-integration-stack.sh and shared disposable-stack-env.sh", () => {
   });
 
   it("fails on failed, pending, todo, or missing suites in the Jest report", (t) => {
-    const guard = /\nnode -e '\n([\s\S]+?)\n' "\$report" "\$expected_suites"\n/.exec(text);
+    const guard = /\nnode -e '\n([\s\S]+?)\n' "\$report" "\$expected_suites" "\$jest_status"\n/.exec(text);
     assert.ok(guard, "the Jest report guard is the script's last command");
     const dir = mkdtempSync(join(tmpdir(), "api-int-"));
     t.after(() => rmSync(dir, { recursive: true, force: true }));
-    const judge = (reportData, expectedSuites = 34) => {
+    const judge = (reportData, expectedSuites = 34, jestStatus = 0) => {
       const report = join(dir, "report.json");
-      writeFileSync(report, JSON.stringify(reportData));
-      return spawnSync("node", ["-e", guard[1], report, String(expectedSuites)], {
+      if (reportData === null) {
+        writeFileSync(report, "");
+      } else {
+        writeFileSync(report, JSON.stringify(reportData));
+      }
+      return spawnSync("node", ["-e", guard[1], report, String(expectedSuites), String(jestStatus)], {
         encoding: "utf8",
       });
     };
@@ -126,5 +130,23 @@ describe("api-integration-stack.sh and shared disposable-stack-env.sh", () => {
     });
     assert.equal(missingSuite.status, 1);
     assert.match(missingSuite.stderr, /::error::api-integration-tests ran 33 suite\(s\), expected at least 34/);
+
+    const emptyReport = judge(null, 34, 1);
+    assert.equal(emptyReport.status, 1);
+    assert.match(emptyReport.stderr, /::error::api-integration-tests: Jest exited 1 without writing a JSON report/);
+
+    const nonZeroExit = judge(
+      {
+        numFailedTests: 0,
+        numFailedTestSuites: 0,
+        numPendingTests: 0,
+        numTodoTests: 0,
+        numTotalTestSuites: 34,
+      },
+      34,
+      2,
+    );
+    assert.equal(nonZeroExit.status, 2);
+    assert.match(nonZeroExit.stderr, /::error::api-integration-tests: Jest exited 2/);
   });
 });

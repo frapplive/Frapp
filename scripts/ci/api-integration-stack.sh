@@ -29,17 +29,39 @@ export SUPABASE_SERVICE_ROLE_KEY="$service"
 report="$(mktemp)"
 trap 'rm -f "$report"' EXIT
 
+jest_status=0
 INTEGRATION_REQUIRE_STACK=1 \
-  npm run test:integration -w apps/api -- --json --outputFile="$report"
+  npm run test:integration -w apps/api -- --json --outputFile="$report" || jest_status=$?
 
 # A suite that skipped (a stray `it.skip`, `describe.skip`, or a spec file that
-# stopped being collected) exits 0 having checked nothing. A failed test already
-# ended the script above (`set -e`); the report is read for it too, so the
-# verdict does not rest on that one line staying as it is.
+# stopped being collected) exits 0 having checked nothing. Also parse the report
+# when Jest exits non-zero so GitHub Actions annotations name the failing spec.
 node -e '
-const report = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+const fs = require("node:fs");
+const path = require("node:path");
+const reportPath = process.argv[1];
 const expectedSuites = Number(process.argv[2]);
+const jestStatus = Number(process.argv[3] ?? 0);
+const raw = fs.existsSync(reportPath) ? fs.readFileSync(reportPath, "utf8").trim() : "";
+if (!raw) {
+  console.error(`::error::api-integration-tests: Jest exited ${jestStatus} without writing a JSON report (check globalSetup or stack reachability).`);
+  process.exit(jestStatus || 1);
+}
+const report = JSON.parse(raw);
 if (report.numFailedTests > 0 || report.numFailedTestSuites > 0) {
+  const clean = (s) => String(s || "").replace(/\x1b\[[0-9;]*m/g, "");
+  for (const r of (report.testResults || []).filter((x) => x.status === "failed").slice(0, 8)) {
+    const name = path.relative(process.cwd(), r.name || "unknown");
+    const firstFail = (r.assertionResults || []).find((a) => a.status === "failed");
+    const detail = clean(firstFail?.failureMessages?.[0] || r.message || "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0)
+      .slice(0, 3)
+      .join(" | ")
+      .slice(0, 300);
+    console.error(`::error::${name}: ${detail || "failed"}`);
+  }
   console.error(`::error::api-integration-tests: ${report.numFailedTests} test(s) and ${report.numFailedTestSuites} suite(s) failed.`);
   process.exit(1);
 }
@@ -51,4 +73,8 @@ if (report.numTotalTestSuites < expectedSuites) {
   console.error(`::error::api-integration-tests ran ${report.numTotalTestSuites} suite(s), expected at least ${expectedSuites}: a suite that stopped being collected has checked nothing.`);
   process.exit(1);
 }
-' "$report" "$expected_suites"
+if (jestStatus !== 0) {
+  console.error(`::error::api-integration-tests: Jest exited ${jestStatus}.`);
+  process.exit(jestStatus);
+}
+' "$report" "$expected_suites" "$jest_status"
