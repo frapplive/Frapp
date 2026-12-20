@@ -394,21 +394,9 @@ export class ChatCatchUpService {
       channelId = (request as { channelId: string }).channelId;
     }
 
-    const channel = await this.openChannel(reader, channelId);
-    if (!channel) return null;
-    const base = { channel: { id: channel.id, name: channel.name } };
-    if (
-      !(await this.consent.chapterSwitchOn(reader.chapterId, 'chat_source'))
-    ) {
-      return {
-        ...base,
-        messages: [],
-        leftOut: 0,
-        withheld: [],
-        notRead: 0,
-        chatOff: true,
-      };
-    }
+    const opened = await this.openReadableChannel(reader, channelId);
+    if (!opened.ok) return opened.early;
+    const { base } = opened;
 
     const scope = { chapterId: reader.chapterId, channelId };
     const limit = Math.min(
@@ -475,6 +463,107 @@ export class ChatCatchUpService {
       notRead: Math.max(stretch.total - stretch.messages.length, 0),
       chatOff: false,
     };
+  }
+
+  /**
+   * A conversation in the order it was indexed (#8400): oldest root first,
+   * each thread's replies right after their root, checked live for channel
+   * access, chat switch, consent, and blocks. Trimming to `keep` happens
+   * after filtering so withheld or blocked rows do not consume the budget.
+   */
+  async readConversation(
+    reader: ChatReader,
+    request: {
+      channelId: string;
+      anchorId?: string | null;
+      anchorAt?: string | null;
+      before?: string;
+      keep: number;
+      readLimit: number;
+    },
+  ): Promise<ChatStretchRead | null> {
+    const opened = await this.openReadableChannel(reader, request.channelId);
+    if (!opened.ok) return opened.early;
+    const { base } = opened;
+
+    const limit = Math.min(
+      Math.max(Math.trunc(request.readLimit), 1),
+      CHAT_CATCH_UP_MAX_MESSAGES,
+    );
+    const keep = Math.max(Math.trunc(request.keep), 1);
+    const stretch = await this.stretches.readConversationFrom({
+      chapterId: reader.chapterId,
+      channelId: request.channelId,
+      ...(request.anchorId === undefined ? {} : { anchorId: request.anchorId }),
+      ...(request.anchorAt === undefined ? {} : { anchorAt: request.anchorAt }),
+      ...(request.before === undefined ? {} : { before: request.before }),
+      limit,
+    });
+
+    const readable = await this.readable(reader, stretch.messages);
+    const readableById = new Map(
+      readable.messages.map((message) => [message.id, message]),
+    );
+    const withheldById = new Map(
+      readable.withheld.map((message) => [message.id, message]),
+    );
+    const messages: CatchUpMessage[] = [];
+    const withheld: WithheldMessage[] = [];
+    let walked = 0;
+    for (const row of stretch.messages) {
+      if (messages.length >= keep) break;
+      walked += 1;
+      const kept = readableById.get(row.id);
+      if (kept) {
+        messages.push(kept);
+        continue;
+      }
+      const held = withheldById.get(row.id);
+      if (held) {
+        withheld.push(held);
+      }
+    }
+    return {
+      ...base,
+      messages,
+      leftOut: withheld.length,
+      withheld,
+      notRead: Math.max(stretch.total - walked, 0),
+      chatOff: false,
+    };
+  }
+
+  /**
+   * Shared opening checks for model reads ({@link readStretch} and
+   * {@link readConversation}): channel access (refusing DM, group DM and
+   * audit log) and the chapter's chat switch.
+   */
+  private async openReadableChannel(
+    reader: ChatReader,
+    channelId: string,
+  ): Promise<
+    | { ok: true; base: { channel: { id: string; name: string } } }
+    | { ok: false; early: ChatStretchRead | null }
+  > {
+    const channel = await this.openChannel(reader, channelId);
+    if (!channel) return { ok: false, early: null };
+    const base = { channel: { id: channel.id, name: channel.name } };
+    if (
+      !(await this.consent.chapterSwitchOn(reader.chapterId, 'chat_source'))
+    ) {
+      return {
+        ok: false,
+        early: {
+          ...base,
+          messages: [],
+          leftOut: 0,
+          withheld: [],
+          notRead: 0,
+          chatOff: true,
+        },
+      };
+    }
+    return { ok: true, base };
   }
 
   /**

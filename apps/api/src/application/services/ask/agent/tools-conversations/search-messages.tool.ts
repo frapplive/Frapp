@@ -44,8 +44,8 @@ import {
 const WORD_HITS = 40;
 /** Conversations the search by meaning opens, best first. */
 const MEANING_PASSAGES = 4;
-/** Messages read from the start of each of those conversations. */
-const MESSAGES_PER_PASSAGE = 4;
+/** Messages kept from each conversation, counted after consent and blocks. */
+const MESSAGES_PER_PASSAGE = MESSAGES_PER_RESULT / MEANING_PASSAGES;
 const WRITTEN_KINDS: readonly string[] = WRITTEN_MESSAGE_KINDS;
 /** `SearchService` answers nothing for less (`spec/behavior/search.md`). */
 const MIN_QUERY = 3;
@@ -349,18 +349,21 @@ export class SearchMessagesTool implements AgentReadTool<Args> {
     const stretches = await Promise.all(
       retrieved.passages.map(async (passage) => {
         const channel = channelOf.get(passage.channelId ?? '');
-        if (!channel || !passage.sourceAt) return null;
-        const stretch = await this.catchUp.readStretch(reader, {
+        if (!channel || (!passage.messageId && !passage.sourceAt)) return null;
+        const stretch = await this.catchUp.readConversation(reader, {
           channelId: channel.id,
-          from: passage.sourceAt,
+          anchorId: passage.messageId,
+          anchorAt: passage.sourceAt,
           ...(filters.until ? { before: filters.until } : {}),
           // One member's words can sit anywhere in the conversation, so
           // all of it is read and theirs are picked out below.
-          limit: Math.min(
-            Math.max(passage.messageCount ?? 1, 1),
-            filters.fromUserId ? MESSAGES_PER_RESULT : MESSAGES_PER_PASSAGE,
-          ),
-          keep: 'oldest',
+          keep: filters.fromUserId
+            ? MESSAGES_PER_RESULT
+            : Math.min(
+                Math.max(passage.messageCount ?? 1, 1),
+                MESSAGES_PER_PASSAGE,
+              ),
+          readLimit: MESSAGES_PER_RESULT,
         });
         return stretch ? { stretch, channel } : null;
       }),

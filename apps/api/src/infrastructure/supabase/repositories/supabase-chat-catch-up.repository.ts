@@ -28,6 +28,19 @@ interface Row extends CatchUpMessageRow {
   chat_channels?: unknown;
 }
 
+interface RootRow extends Row {
+  is_deleted: boolean;
+}
+
+function isWrittenRow(row: RootRow): boolean {
+  return (
+    !row.is_deleted &&
+    row.kind !== undefined &&
+    (WRITTEN_KINDS as readonly string[]).includes(row.kind) &&
+    row.content !== ''
+  );
+}
+
 function toMessage(row: Row): CatchUpMessageRow {
   return {
     id: row.id,
@@ -165,6 +178,191 @@ export class SupabaseChatCatchUpRepository implements IChatCatchUpRepository {
       // The count is of the whole stretch; what was withheld here comes off.
       total: (count ?? fetched.length) - (fetched.length - rows.length),
     };
+  }
+
+  async readConversationFrom(input: {
+    chapterId: string;
+    channelId: string;
+    anchorId?: string | null;
+    anchorAt?: string | null;
+    before?: string;
+    limit: number;
+  }): Promise<CatchUpStretch> {
+    if (input.limit <= 0) return { messages: [], total: 0 };
+
+    // 1. Locate the anchor; use it only when it sits in this channel.
+    const located = input.anchorId
+      ? await this.locateMessages({
+          chapterId: input.chapterId,
+          messageIds: [input.anchorId],
+        })
+      : null;
+    const candidate = input.anchorId
+      ? (located?.get(input.anchorId) ?? null)
+      : null;
+    const place =
+      candidate && candidate.channel_id === input.channelId ? candidate : null;
+
+    let startAt: string | null;
+    if (place && place.thread_root_id !== null) {
+      const rootPos = await this.supabase
+        .from('chat_messages')
+        .select(
+          'id, created_at, chat_channels!chat_messages_channel_id_fkey!inner(chapter_id, type, is_audit_log)',
+        )
+        .eq('channel_id', input.channelId)
+        .eq('chat_channels.chapter_id', input.chapterId)
+        .in('chat_channels.type', CHAPTER_CHANNEL_TYPES)
+        .eq('chat_channels.is_audit_log', false)
+        .eq('id', place.thread_root_id)
+        .is('thread_root_id', null)
+        .maybeSingle();
+      if (rootPos.error) throw new SupabaseQueryError(rootPos.error);
+      const rootData = rootPos.data as { created_at: string } | null;
+      startAt = rootData?.created_at ?? input.anchorAt ?? place.created_at;
+    } else if (place) {
+      startAt = place.created_at;
+    } else {
+      startAt = input.anchorAt ?? null;
+    }
+    if (!startAt) return { messages: [], total: 0 };
+
+    // 2. Read timeline roots from `startAt`, oldest first, including cards and
+    // deleted rows so their threads can still be read.
+    let rootQuery = this.supabase
+      .from('chat_messages')
+      .select(`${COLUMNS}, is_deleted`, { count: 'exact' })
+      .eq('channel_id', input.channelId)
+      .eq('chat_channels.chapter_id', input.chapterId)
+      .in('chat_channels.type', CHAPTER_CHANNEL_TYPES)
+      .eq('chat_channels.is_audit_log', false)
+      .is('thread_root_id', null)
+      .gte('created_at', startAt);
+    if (input.before !== undefined) {
+      rootQuery = rootQuery.lt('created_at', input.before);
+    }
+    const {
+      data: rootData,
+      error: rootError,
+      count: rootCount,
+    } = await rootQuery
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .limit(input.limit);
+    if (rootError) throw new SupabaseQueryError(rootError);
+    const fetchedRoots = (rootData ?? []) as RootRow[];
+    if (fetchedRoots.length === 0) return { messages: [], total: 0 };
+
+    // 3. Drop recruitment candidate card roots and read replies of the rest.
+    const rush = await this.findRushRootIds(fetchedRoots.map((row) => row.id));
+    const nonRushRoots = fetchedRoots.filter((row) => !rush.has(row.id));
+    if (nonRushRoots.length === 0) return { messages: [], total: 0 };
+
+    const replies: Row[] = [];
+    let replyTotal = 0;
+    for (const chunk of chunkIds(nonRushRoots.map((row) => row.id))) {
+      const remaining = input.limit - replies.length;
+      if (remaining <= 0) break;
+      let replyQuery = this.written(input.chapterId, input.channelId).in(
+        'thread_root_id',
+        chunk,
+      );
+      if (input.before !== undefined) {
+        replyQuery = replyQuery.lt('created_at', input.before);
+      }
+      const {
+        data: replyData,
+        error: replyError,
+        count: replyCount,
+      } = await replyQuery
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+        .limit(remaining);
+      if (replyError) throw new SupabaseQueryError(replyError);
+      const batch = (replyData ?? []) as Row[];
+      replies.push(...batch);
+      replyTotal += replyCount ?? batch.length;
+    }
+
+    // 4. Assemble in conversation order: each written root, then its replies
+    // by created_at and id. Drop rows ordered before the located anchor.
+    const repliesByRoot = new Map<string, CatchUpMessageRow[]>();
+    for (const reply of replies) {
+      if (!reply.thread_root_id) continue;
+      const list = repliesByRoot.get(reply.thread_root_id) ?? [];
+      list.push(toMessage(reply));
+      repliesByRoot.set(reply.thread_root_id, list);
+    }
+    const sortedRoots = [...nonRushRoots].sort(
+      (a, b) =>
+        Date.parse(a.created_at) - Date.parse(b.created_at) ||
+        a.id.localeCompare(b.id),
+    );
+    const rootOrder = new Map(
+      sortedRoots.map((root, index) => [root.id, index]),
+    );
+    const assembled: CatchUpMessageRow[] = [];
+    let writtenRootsCount = 0;
+    for (const root of sortedRoots) {
+      if (isWrittenRow(root)) {
+        writtenRootsCount += 1;
+        assembled.push(toMessage(root));
+      }
+      const threadReplies = repliesByRoot.get(root.id);
+      if (threadReplies) {
+        assembled.push(...oldestFirst(threadReplies));
+      }
+    }
+
+    let afterAnchor = assembled;
+    let droppedBefore = 0;
+    if (place && input.anchorId) {
+      const anchorIndex = assembled.findIndex((m) => m.id === input.anchorId);
+      if (anchorIndex >= 0) {
+        droppedBefore = anchorIndex;
+        afterAnchor = assembled.slice(anchorIndex);
+      } else {
+        const anchorRootId = place.thread_root_id ?? input.anchorId;
+        const anchorRootIdx = rootOrder.get(anchorRootId) ?? -1;
+        const anchorTime = Date.parse(place.created_at);
+        const anchorId = input.anchorId;
+        const kept: CatchUpMessageRow[] = [];
+        for (const msg of assembled) {
+          const msgRootId = msg.thread_root_id ?? msg.id;
+          const msgRootIdx = rootOrder.get(msgRootId) ?? -1;
+          if (anchorRootIdx >= 0 && msgRootIdx < anchorRootIdx) {
+            droppedBefore += 1;
+            continue;
+          }
+          if (msgRootId === anchorRootId) {
+            if (place.thread_root_id !== null && msg.thread_root_id === null) {
+              droppedBefore += 1;
+              continue;
+            }
+            const msgTime = Date.parse(msg.created_at);
+            if (
+              msgTime < anchorTime ||
+              (msgTime === anchorTime && msg.id.localeCompare(anchorId) < 0)
+            ) {
+              droppedBefore += 1;
+              continue;
+            }
+          }
+          kept.push(msg);
+        }
+        afterAnchor = kept;
+      }
+    }
+
+    const messages = afterAnchor.slice(0, input.limit);
+    const total = Math.max(
+      (rootCount ?? fetchedRoots.length) -
+        (fetchedRoots.length - writtenRootsCount) +
+        replyTotal -
+        droppedBefore,
+      messages.length,
+    );
+    return { messages, total };
   }
 
   async locateMessage(input: {

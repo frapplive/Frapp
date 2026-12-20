@@ -168,6 +168,7 @@ const CALLS = new Set([
   'search.searchBackwork',
   // The agent's conversation tools (#4900, `agent/tools-conversation/`):
   // reads of channels, messages, documents and minutes, as the asker.
+  'catchUp.readConversation',
   'catchUp.readStretch',
   'catchUp.readableAmong',
   'channelReads.list',

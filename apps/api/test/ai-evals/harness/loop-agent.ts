@@ -222,6 +222,32 @@ function createCorpusWorld(
           input.keep,
         ),
       ),
+    readConversationFrom: (input) => {
+      const anchor =
+        input.chapterId === chapterId && input.anchorId
+          ? messageRows.find(
+              (entry) =>
+                entry.id === input.anchorId &&
+                entry.channel_id === input.channelId,
+            )
+          : undefined;
+      const startAt = anchor?.created_at ?? input.anchorAt ?? null;
+      if (!startAt) return Promise.resolve({ messages: [], total: 0 });
+      return Promise.resolve(
+        stretchOf(
+          messageRows.filter(
+            (row) =>
+              input.chapterId === chapterId &&
+              row.channel_id === input.channelId &&
+              Date.parse(row.created_at) >= Date.parse(startAt) &&
+              (!input.before ||
+                Date.parse(row.created_at) < Date.parse(input.before)),
+          ),
+          input.limit,
+          'oldest',
+        ),
+      );
+    },
     locateMessage: (input) => {
       const row =
         input.chapterId === chapterId
