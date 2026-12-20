@@ -15,6 +15,7 @@ import type { IMemberRepository } from '#domain/repositories/member.repository.i
 import {
   LIVE_RECORDING_STALE_MS,
   type Meeting,
+  type MeetingSummary,
 } from '#domain/entities/meeting.entity';
 import type { Event } from '#domain/entities/event.entity';
 import type { Member } from '#domain/entities/member.entity';
@@ -233,9 +234,14 @@ describe('MeetingService', () => {
         async (_chapterId, eventId) =>
           [...rows.values()].find((row) => row.event_id === eventId) ?? null,
       ),
-      // Newest meeting first, at most `limit`, as the Supabase query reads.
+      // Newest meeting first, at most `limit`, without transcript, as the Supabase query reads.
       findByChapter: jest.fn(async (_chapterId: string, limit: number) =>
-        newestFirst([...rows.values()]).slice(0, limit),
+        newestFirst([...rows.values()])
+          .slice(0, limit)
+          .map((row): MeetingSummary => {
+            const { transcript, ...rest } = row;
+            return { ...rest, has_transcript: transcript !== null };
+          }),
       ),
       findDrafts: jest.fn(async (_chapterId: string, limit: number) =>
         newestFirst(
@@ -502,6 +508,11 @@ describe('MeetingService', () => {
   });
 
   describe('listFacts (#5290)', () => {
+    const asSummary = (row: Meeting): MeetingSummary => {
+      const { transcript, ...rest } = row;
+      return { ...rest, has_transcript: transcript !== null };
+    };
+
     it('keys a repeating event by its first event, with the rule, and counts what the minutes hold', async () => {
       // A generated occurrence points at its series' head.
       events.set(
@@ -534,8 +545,8 @@ describe('MeetingService', () => {
       const oneOff = meeting({ id: 'mtg-one' });
       recordedDrafts.add('mtg-one');
       const facts = await service.listFacts(CHAPTER, PRESIDENT, [
-        occurrence,
-        oneOff,
+        asSummary(occurrence),
+        asSummary(oneOff),
       ]);
       expect(facts.get('mtg-occ')).toEqual({
         series_key: 'evt-head',
@@ -569,7 +580,9 @@ describe('MeetingService', () => {
         event_id: 'evt-first',
         status: 'posted',
       });
-      const facts = await service.listFacts(CHAPTER, PRESIDENT, [first]);
+      const facts = await service.listFacts(CHAPTER, PRESIDENT, [
+        asSummary(first),
+      ]);
       expect(facts.get('mtg-first')).toMatchObject({
         series_key: 'evt-first',
         series_rule: 'WEEKLY',
@@ -600,7 +613,7 @@ describe('MeetingService', () => {
         meeting({ id: `mtg-${i}`, event_id: `evt-${i}`, status: 'posted' }),
       );
       eventService.findVisibleByIds.mockClear();
-      await service.listFacts(CHAPTER, PRESIDENT, many);
+      await service.listFacts(CHAPTER, PRESIDENT, many.map(asSummary));
       const sizes = eventService.findVisibleByIds.mock.calls.map(
         ([ids]) => ids.length,
       );
@@ -615,12 +628,60 @@ describe('MeetingService', () => {
         status: 'posted',
       });
       events.set(EXEC_EVENT.id, { ...EXEC_EVENT, recurrence_rule: 'WEEKLY' });
-      const facts = await service.listFacts(CHAPTER, JAKE, [posted]);
+      const facts = await service.listFacts(CHAPTER, JAKE, [asSummary(posted)]);
       expect(facts.get('mtg-exec')).toMatchObject({
         series_key: null,
         recorded: false,
       });
       expect(repo.findRecordedIds).toHaveBeenCalledWith(CHAPTER, []);
+    });
+
+    it('lists posted rows with a transcript as recorded with and without eventId, and rows without one as not recorded', async () => {
+      events.set('evt-heard', event({ id: 'evt-heard' }));
+      events.set('evt-quiet', event({ id: 'evt-quiet' }));
+      rows.set(
+        'mtg-heard',
+        meeting({
+          id: 'mtg-heard',
+          event_id: 'evt-heard',
+          status: 'posted',
+          transcript: 'Speaker 1: hello',
+        }),
+      );
+      rows.set(
+        'mtg-quiet',
+        meeting({
+          id: 'mtg-quiet',
+          event_id: 'evt-quiet',
+          status: 'posted',
+          transcript: null,
+        }),
+      );
+
+      const all = await service.listWithFacts(CHAPTER, JAKE);
+      expect(all.facts.get('mtg-heard')?.recorded).toBe(true);
+      expect(all.facts.get('mtg-quiet')?.recorded).toBe(false);
+      for (const item of all.rows) {
+        expect('transcript' in item).toBe(false);
+      }
+
+      const byEvent = await service.listWithFacts(CHAPTER, JAKE, 'evt-heard');
+      expect(byEvent.rows.map((r) => [r.id, r.has_transcript])).toEqual([
+        ['mtg-heard', true],
+      ]);
+      expect('transcript' in byEvent.rows[0]).toBe(false);
+      expect(byEvent.facts.get('mtg-heard')?.recorded).toBe(true);
+
+      const quietByEvent = await service.listWithFacts(
+        CHAPTER,
+        JAKE,
+        'evt-quiet',
+      );
+      expect(quietByEvent.rows.map((r) => [r.id, r.has_transcript])).toEqual([
+        ['mtg-quiet', false],
+      ]);
+      expect('transcript' in quietByEvent.rows[0]).toBe(false);
+      expect(quietByEvent.facts.get('mtg-quiet')?.recorded).toBe(false);
     });
   });
 
@@ -727,6 +788,7 @@ describe('MeetingService', () => {
         ['mtg-noted', true, false],
         ['mtg-bare', false, false],
       ]);
+      expect(reads.drafts.rows).toEqual([recorded, noted, bare]);
       expect(reads.notes).toEqual([note]);
     });
 

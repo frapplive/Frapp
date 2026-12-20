@@ -49,8 +49,8 @@ import {
   LIVE_RECORDING_STALE_MS,
   type Meeting,
   type MeetingNote,
+  type MeetingSummary,
   type MeetingWithoutTranscript,
-  type PostedMeetingSummary,
 } from '#domain/entities/meeting.entity';
 import type { Event } from '#domain/entities/event.entity';
 import { SystemPermissions } from '#domain/constants/permissions';
@@ -395,11 +395,11 @@ export class MeetingService {
     chapterId: string,
     viewerId: string,
     eventId?: string,
-  ): Promise<Meeting[]> {
+  ): Promise<MeetingSummary[]> {
     const rows = eventId
       ? await this.meetingRepo
           .findByEvent(chapterId, eventId)
-          .then((row) => (row ? [row] : []))
+          .then((row) => (row ? [toMeetingSummary(row)] : []))
       : await this.meetingRepo.findByChapter(chapterId, MEETING_LIST_LIMIT);
     return this.readableRows(chapterId, viewerId, rows);
   }
@@ -413,11 +413,11 @@ export class MeetingService {
     chapterId: string,
     viewerId: string,
     eventId?: string,
-  ): Promise<{ rows: Meeting[]; facts: Map<string, MeetingListFacts> }> {
+  ): Promise<{ rows: MeetingSummary[]; facts: Map<string, MeetingListFacts> }> {
     const all = eventId
       ? await this.meetingRepo
           .findByEvent(chapterId, eventId)
-          .then((row) => (row ? [row] : []))
+          .then((row) => (row ? [toMeetingSummary(row)] : []))
       : await this.meetingRepo.findByChapter(chapterId, MEETING_LIST_LIMIT);
     const { rows, events } = await this.readableWithEvents(
       chapterId,
@@ -440,7 +440,7 @@ export class MeetingService {
   async listFacts(
     chapterId: string,
     viewerId: string,
-    rows: readonly Meeting[],
+    rows: readonly MeetingSummary[],
     known: ReadonlyMap<string, Event> = new Map(),
     options: {
       /** The drafts' facts, when they were read already (`activityReads`). */
@@ -496,7 +496,7 @@ export class MeetingService {
           : null,
         decision_count: content.decisions.length,
         action_item_count: content.action_items.length,
-        recorded: row.transcript !== null || recorded.has(row.id),
+        recorded: row.has_transcript || recorded.has(row.id),
         gist: minutesGist(content.tldr),
         started:
           row.status === 'posted' ||
@@ -611,16 +611,22 @@ export class MeetingService {
     );
     // Activity draws a draft's state, never its series, so no event is read
     // for it.
-    const facts = await this.listFacts(chapterId, viewerId, rows, events, {
-      draftFacts: {
-        recorded: new Set(read.recorded),
-        withNotes: new Set(read.with_notes),
-        recorders: new Map(
-          read.live_recorders.map((row) => [row.meeting_id, row.user_id]),
-        ),
+    const facts = await this.listFacts(
+      chapterId,
+      viewerId,
+      rows.map(toMeetingSummary),
+      events,
+      {
+        draftFacts: {
+          recorded: new Set(read.recorded),
+          withNotes: new Set(read.with_notes),
+          recorders: new Map(
+            read.live_recorders.map((row) => [row.meeting_id, row.user_id]),
+          ),
+        },
+        series: false,
       },
-      series: false,
-    });
+    );
     return {
       withMinutes: new Set(read.with_minutes),
       noMinutes: new Set(read.no_minutes),
@@ -764,7 +770,7 @@ export class MeetingService {
     const ids = [...new Set(meetingIds)];
     if (ids.length === 0) return new Map();
     // Read without transcripts: this runs on every Documents open.
-    const found: PostedMeetingSummary[] = [];
+    const found: MeetingSummary[] = [];
     for (const chunk of chunkIds(ids)) {
       found.push(
         ...(await this.meetingRepo.findPostedSummaries(chapterId, chunk)),
@@ -2260,6 +2266,11 @@ function pickContent(patch: MeetingContentPatch): MeetingContentPatch {
   return out;
 }
 
+function toMeetingSummary(row: Meeting): MeetingSummary {
+  const { transcript, ...rest } = row;
+  return { ...rest, has_transcript: transcript !== null };
+}
+
 /**
  * What a Documents row shows of posted minutes (#5949), from the row as read.
  * One builder for `readablePosted` and the one-trip Documents reads (#7606),
@@ -2267,7 +2278,7 @@ function pickContent(patch: MeetingContentPatch): MeetingContentPatch {
  */
 export function postedMinutesFacts(
   row: Pick<
-    PostedMeetingSummary,
+    MeetingSummary,
     | 'id'
     | 'event_name'
     | 'event_start_time'
