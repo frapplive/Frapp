@@ -1,5 +1,6 @@
 "use client";
 
+import { formatTimer } from "@repo/formatting";
 import { COMPOSER_WORDS } from "@repo/validation";
 import { composerAnatomy } from "@repo/theme/tokens";
 import { cn } from "../ui/cn";
@@ -18,7 +19,7 @@ const RemoveGlyph = COMPOSER_GLYPH[composerAnatomy.glyph.remove];
  */
 export type UploadTileFile = Pick<
   StagedFile,
-  "key" | "filename" | "previewUrl" | "progress"
+  "key" | "filename" | "previewUrl" | "progress" | "seconds"
 > & { attachment: unknown; failed?: boolean };
 
 /**
@@ -71,6 +72,7 @@ function UploadTile({
   const waiting = !file.attachment;
   const uploading = waiting && !file.failed;
   const percent = Math.round(file.progress * 100);
+  const length = file.seconds != null ? formatTimer(file.seconds) : null;
   return (
     <li
       aria-busy={uploading || undefined}
@@ -116,6 +118,14 @@ function UploadTile({
             <UploadRing progress={file.progress} percent={percent} />
           ) : null}
         </span>
+        {length ? (
+          <span
+            aria-hidden="true"
+            className="fr:absolute fr:right-1.5 fr:bottom-1.5 fr:rounded-chip fr:bg-float fr:px-1.5 fr:text-small fr:text-text fr:tabular-nums"
+          >
+            {length}
+          </span>
+        ) : null}
       </span>
       <button
         type="button"

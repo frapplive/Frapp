@@ -1,4 +1,3 @@
-import { MAX_VIDEO_LENGTH_LABEL, MAX_VIDEO_SECONDS } from "@repo/validation";
 import { previewOf, thumbhashOf } from "@/lib/chat/photo-preview";
 import {
   assertNoLocationText,
@@ -15,7 +14,7 @@ import {
  *   by the name). A WebM is sent as picked, after a scan of its bytes for a
  *   location tag refuses one converted from a phone's video; a browser's own
  *   recording carries none,
- * - its length in whole seconds, which the API checks against 3 minutes,
+ * - its length in whole seconds, drawn as the length chip on the tile,
  * - a first-frame poster JPEG at most 1280 px on its longest
  *   edge, with the photo pipeline's ThumbHash, width and height, so the
  *   thread draws the video's shape and blur before anything loads.
@@ -38,7 +37,7 @@ export interface PreparedVideo {
 }
 
 /** Why a picked video is refused, worded for the toast. */
-export type VideoRefusal = "unplayable" | "too-long" | "unprepared";
+export type VideoRefusal = "unplayable" | "unprepared";
 
 export class VideoRefusedError extends Error {
   readonly refusal: VideoRefusal;
@@ -49,25 +48,6 @@ export class VideoRefusedError extends Error {
     this.refusal = refusal;
   }
 }
-
-/** The copy for each refusal: a title and one sentence. */
-export const VIDEO_REFUSAL_COPY: Record<
-  VideoRefusal,
-  { title: string; description: string }
-> = {
-  unplayable: {
-    title: "Can't send this video",
-    description: "This browser can't play this video, so it can't be sent.",
-  },
-  "too-long": {
-    title: "Video too long",
-    description: `Videos can be up to ${MAX_VIDEO_LENGTH_LABEL}.`,
-  },
-  unprepared: {
-    title: "Can't send this video",
-    description: "Frapp couldn't remove its location data, so it wasn't sent.",
-  },
-};
 
 /** How long a file gets to load its header before it's called unplayable. */
 const LOAD_TIMEOUT_MS = 15_000;
@@ -136,8 +116,7 @@ async function posterOf(
 
 /**
  * Prepares a picked video for sending. Rejects with `VideoRefusedError` when
- * this browser can't play it, it runs past 3 minutes, or its location data
- * can't be removed.
+ * this browser can't play it or its location data can't be removed.
  */
 export async function prepareChatVideo(
   file: File,
@@ -166,7 +145,6 @@ export async function prepareChatVideo(
       throw new VideoRefusedError("unplayable");
     }
     const seconds = Math.max(1, Math.round(duration));
-    if (seconds > MAX_VIDEO_SECONDS) throw new VideoRefusedError("too-long");
 
     const { poster, thumbhash } = await posterOf(
       video,

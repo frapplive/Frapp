@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
+import * as Sentry from "@sentry/nextjs";
 import {
   CHAT_FILE_LIMIT,
   nextUploadProgress,
@@ -10,25 +11,33 @@ import { useRequestChatUploadUrl, useUploadSignedUrl } from "@repo/hooks";
 import {
   COMPOSER_WORDS,
   MAX_UPLOAD_LABEL,
+  MAX_VIDEO_UPLOAD_BYTES,
+  MAX_VIDEO_UPLOAD_LABEL,
   inspectUploadFile,
+  isAllowedUploadExtension,
+  isAllowedUploadMime,
 } from "@repo/validation";
 import {
   uploadChatFile,
+  uploadChatVideo,
   uploadFailureDescription,
 } from "@/lib/chat/chat-upload";
 import { toast } from "../ui/toast";
+import { prepareChatVideo, VideoRefusedError } from "./video-prepare";
 
 /**
- * A photo or file waiting in the composer's box (#8179). It goes up as soon
- * as it is picked, pasted or dropped, so Send only waits for what is still
+ * A photo, video or file waiting in the composer's box (#8179). It goes up as
+ * soon as it is picked, pasted or dropped, so Send only waits for what is still
  * on its way: `attachment` is set once the bucket has it.
  */
 export type StagedFile = {
   key: string;
   filename: string;
   contentType: string;
-  /** The picked image itself, drawn while it waits; null for a file. */
+  /** The picked image or video's first frame, drawn while it waits; null for a file. */
   previewUrl: string | null;
+  /** Video length in whole seconds, drawn as a chip once prepared. */
+  seconds?: number | null;
   /** How much has gone up, from 0 to 1: the ring over it. */
   progress: number;
   attachment: OutboxAttachment | null;
@@ -46,6 +55,8 @@ const waiting = new Map<string, StagedFile[]>();
 const listeners = new Set<() => void>();
 // Removed before its upload landed: the upload is forgotten when it does.
 const removed = new Set<string>();
+// Per-video AbortController so removing a staged video stops its upload.
+const controllers = new Map<string, AbortController>();
 
 function rowsOf(channelId: string | null): StagedFile[] {
   return (channelId && waiting.get(channelId)) || NONE;
@@ -74,6 +85,8 @@ function release(url: string | null): void {
 export function resetStagedFilesForTests(): void {
   waiting.clear();
   removed.clear();
+  for (const controller of controllers.values()) controller.abort();
+  controllers.clear();
 }
 
 function scopeKey(
@@ -115,13 +128,137 @@ export function useStagedFiles(
     (picked: readonly File[]) => {
       if (!channelId || !scope || picked.length === 0) return;
       const room = Math.max(0, CHAT_FILE_LIMIT - rowsOf(scope).length);
-      let refused: "size" | "type" | null = null;
+      let refusedSize = false;
+      let refusedVideoSize = false;
+      let refusedType = false;
       let allowed = 0;
       const taken: StagedFile[] = [];
       for (const file of picked) {
+        const isVideo =
+          isAllowedUploadMime("video", file.type) ||
+          isAllowedUploadExtension("video", file.name);
+        if (isVideo) {
+          const inspected = inspectUploadFile(
+            "video",
+            file,
+            MAX_VIDEO_UPLOAD_BYTES,
+          );
+          if (!inspected.ok) {
+            if (inspected.reason === "size") refusedVideoSize = true;
+            else refusedType = true;
+            continue;
+          }
+          allowed += 1;
+          if (taken.length >= room) continue;
+          const key = `${file.name}:${file.size}:${Math.random().toString(36).slice(2)}`;
+          const controller = new AbortController();
+          controllers.set(key, controller);
+          taken.push({
+            key,
+            filename: file.name,
+            contentType: inspected.contentType,
+            previewUrl: null,
+            seconds: null,
+            progress: 0,
+            attachment: null,
+          });
+          let shown = 0;
+          void (async () => {
+            try {
+              const prepared = await prepareChatVideo(
+                file,
+                inspected.contentType,
+              );
+              if (controller.signal.aborted || removed.has(key)) {
+                removed.delete(key);
+                controllers.delete(key);
+                return;
+              }
+              const posterUrl = prepared.poster
+                ? objectUrl(prepared.poster)
+                : null;
+              let kept = false;
+              change(scope, (rows) =>
+                rows.map((row) => {
+                  if (row.key !== key) return row;
+                  kept = true;
+                  return {
+                    ...row,
+                    previewUrl: posterUrl,
+                    seconds: prepared.seconds,
+                  };
+                }),
+              );
+              if (!kept) {
+                release(posterUrl);
+                controllers.delete(key);
+                return;
+              }
+              const attachment = await uploadChatVideo({
+                file,
+                prepared,
+                contentType: inspected.contentType,
+                channelId,
+                mint,
+                put,
+                supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
+                forThread,
+                signal: controller.signal,
+                onProgress: (sent, total) => {
+                  if (removed.has(key) || controller.signal.aborted) return;
+                  const fraction = total > 0 ? sent / total : 0;
+                  const now = nextUploadProgress(shown, fraction);
+                  if (now === null) return;
+                  shown = now;
+                  change(scope, (rows) =>
+                    rows.map((row) =>
+                      row.key === key && !row.attachment
+                        ? { ...row, progress: now }
+                        : row,
+                    ),
+                  );
+                },
+              });
+              controllers.delete(key);
+              if (removed.delete(key) || controller.signal.aborted) return;
+              change(scope, (rows) =>
+                rows.map((row) =>
+                  row.key === key ? { ...row, progress: 1, attachment } : row,
+                ),
+              );
+            } catch (error: unknown) {
+              controllers.delete(key);
+              if (removed.delete(key) || controller.signal.aborted) return;
+              change(scope, (rows) => {
+                release(
+                  rows.find((row) => row.key === key)?.previewUrl ?? null,
+                );
+                return rows.filter((row) => row.key !== key);
+              });
+              if (error instanceof VideoRefusedError) {
+                Sentry.captureMessage("chat video refused", {
+                  level: "info",
+                  tags: { reason: error.refusal },
+                });
+                const line =
+                  error.refusal === "unplayable"
+                    ? COMPOSER_WORDS.videoUnplayable
+                    : COMPOSER_WORDS.videoUnprepared;
+                toast({ line, track: "staged-files: video refused" });
+                return;
+              }
+              toast({
+                line: `${COMPOSER_WORDS.uploadFailed(file.name)}. ${uploadFailureDescription(error)}`,
+                track: "staged-files: upload failed",
+              });
+            }
+          })();
+          continue;
+        }
         const inspected = inspectUploadFile("document", file);
         if (!inspected.ok) {
-          refused ??= inspected.reason === "size" ? "size" : "type";
+          if (inspected.reason === "size") refusedSize = true;
+          else refusedType = true;
           continue;
         }
         allowed += 1;
@@ -184,8 +321,11 @@ export function useStagedFiles(
       // Everything left out is said, in one line: a refusal, and the files
       // past the limit, which a refusal in the same pick would otherwise hide.
       const said = [
-        refused === "size" ? COMPOSER_WORDS.tooLarge(MAX_UPLOAD_LABEL) : null,
-        refused === "type" ? COMPOSER_WORDS.wrongType : null,
+        refusedSize ? COMPOSER_WORDS.tooLarge(MAX_UPLOAD_LABEL) : null,
+        refusedVideoSize
+          ? COMPOSER_WORDS.videoTooLarge(MAX_VIDEO_UPLOAD_LABEL)
+          : null,
+        refusedType ? COMPOSER_WORDS.wrongType : null,
         allowed > room ? COMPOSER_WORDS.tooMany(CHAT_FILE_LIMIT) : null,
       ].filter((line): line is string => line !== null);
       if (said.length > 0)
@@ -197,6 +337,11 @@ export function useStagedFiles(
   const remove = useCallback(
     (key: string) => {
       if (!scope) return;
+      const controller = controllers.get(key);
+      if (controller) {
+        controllers.delete(key);
+        controller.abort();
+      }
       change(scope, (rows) => {
         const row = rows.find((entry) => entry.key === key);
         // One still going up is forgotten when it lands.
@@ -270,7 +415,7 @@ export function useStagedFiles(
 
 export type StagedFiles = ReturnType<typeof useStagedFiles>;
 
-function objectUrl(file: File): string | null {
+function objectUrl(file: Blob): string | null {
   if (typeof URL.createObjectURL !== "function") return null;
   try {
     return URL.createObjectURL(file);

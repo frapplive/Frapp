@@ -1,0 +1,360 @@
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { OutboxAttachment } from "@repo/chat-core/adapters";
+import {
+  COMPOSER_WORDS,
+  MAX_UPLOAD_BYTES,
+  MAX_UPLOAD_LABEL,
+  MAX_VIDEO_UPLOAD_BYTES,
+  MAX_VIDEO_UPLOAD_LABEL,
+} from "@repo/validation";
+import { resetStagedFilesForTests, useStagedFiles } from "./staged-files";
+import { VideoRefusedError, type PreparedVideo } from "./video-prepare";
+
+const mocks = vi.hoisted(() => ({
+  mint: vi.fn(),
+  put: vi.fn(),
+  uploadChatFile: vi.fn(),
+  uploadChatVideo: vi.fn(),
+  prepareChatVideo: vi.fn(),
+  toast: vi.fn(),
+  captureMessage: vi.fn(),
+}));
+
+vi.mock("@sentry/nextjs", () => ({
+  captureMessage: mocks.captureMessage,
+}));
+
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useRequestChatUploadUrl: () => ({ mutateAsync: mocks.mint }),
+  useUploadSignedUrl: () => ({ mutateAsync: mocks.put }),
+}));
+
+vi.mock("@/lib/chat/chat-upload", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/chat/chat-upload")>()),
+  uploadChatFile: mocks.uploadChatFile,
+  uploadChatVideo: mocks.uploadChatVideo,
+}));
+
+vi.mock("./video-prepare", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./video-prepare")>()),
+  prepareChatVideo: mocks.prepareChatVideo,
+}));
+
+vi.mock("../ui/toast", () => ({
+  toast: mocks.toast,
+}));
+
+function makeFile(name: string, type: string, size: number): File {
+  const file = new File(["x"], name, { type });
+  Object.defineProperty(file, "size", { value: size });
+  return file;
+}
+
+function makePrepared(overrides: Partial<PreparedVideo> = {}): PreparedVideo {
+  return {
+    blob: new Blob(["stripped"], { type: "video/quicktime" }),
+    seconds: 42,
+    width: 1280,
+    height: 720,
+    poster: new Blob(["jpg"], { type: "image/jpeg" }),
+    thumbhash: "abc",
+    ...overrides,
+  };
+}
+
+function makeAttachment(
+  overrides: Partial<OutboxAttachment> = {},
+): OutboxAttachment {
+  return {
+    storagePath: "chapters/ch1/chat/c1/u1/clip.mov",
+    filename: "clip.mov",
+    contentType: "video/quicktime",
+    byteSize: 4_000_000,
+    width: 1280,
+    height: 720,
+    thumbhash: "abc",
+    durationSeconds: 42,
+    previewStoragePath: "chapters/ch1/chat/c1/u1/preview/preview.jpg",
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  mocks.mint.mockReset();
+  mocks.put.mockReset();
+  mocks.uploadChatFile.mockReset();
+  mocks.uploadChatVideo.mockReset();
+  mocks.prepareChatVideo.mockReset();
+  mocks.toast.mockReset();
+  mocks.captureMessage.mockReset();
+  URL.createObjectURL = vi.fn(() => "blob:poster");
+  URL.revokeObjectURL = vi.fn();
+});
+
+afterEach(() => {
+  cleanup();
+  resetStagedFilesForTests();
+});
+
+describe("useStagedFiles video path", () => {
+  it("routes a .mov through prepareChatVideo and uploadChatVideo, never uploadChatFile, updating poster, length and progress", async () => {
+    let reportProgress: ((sent: number, total: number) => void) | undefined;
+    let finishUpload: ((att: OutboxAttachment) => void) | undefined;
+    const prepared = makePrepared({ seconds: 42 });
+    mocks.prepareChatVideo.mockResolvedValue(prepared);
+    mocks.uploadChatVideo.mockImplementation(
+      ({ onProgress }: { onProgress?: (s: number, t: number) => void }) => {
+        reportProgress = onProgress;
+        return new Promise<OutboxAttachment>((resolve) => {
+          finishUpload = resolve;
+        });
+      },
+    );
+
+    const { result } = renderHook(() => useStagedFiles("c1"));
+    const clip = makeFile("clip.mov", "video/quicktime", 4_000_000);
+
+    act(() => {
+      result.current.add([clip]);
+    });
+
+    // Staged immediately with no preview yet while preparing.
+    expect(result.current.files).toHaveLength(1);
+    expect(result.current.files[0]).toMatchObject({
+      filename: "clip.mov",
+      contentType: "video/quicktime",
+      previewUrl: null,
+      seconds: null,
+      progress: 0,
+      attachment: null,
+    });
+    expect(result.current.uploading).toBe(true);
+
+    await waitFor(() =>
+      expect(result.current.files[0]?.previewUrl).toBe("blob:poster"),
+    );
+    expect(result.current.files[0]?.seconds).toBe(42);
+    expect(mocks.prepareChatVideo).toHaveBeenCalledWith(
+      clip,
+      "video/quicktime",
+    );
+    expect(mocks.uploadChatFile).not.toHaveBeenCalled();
+    expect(mocks.uploadChatVideo).toHaveBeenCalledWith(
+      expect.objectContaining({
+        file: clip,
+        prepared,
+        contentType: "video/quicktime",
+        channelId: "c1",
+        forThread: false,
+      }),
+    );
+
+    act(() => {
+      reportProgress?.(400, 1000);
+    });
+    expect(result.current.files[0]?.progress).toBeCloseTo(0.4);
+
+    const attachment = makeAttachment();
+    await act(async () => {
+      finishUpload?.(attachment);
+    });
+    await waitFor(() => expect(result.current.uploading).toBe(false));
+    expect(result.current.files[0]?.progress).toBe(1);
+    expect(result.current.ready).toEqual([attachment]);
+  });
+
+  it("stages and uploads a ten-minute clip under 100 MB (one limit: 100 MB)", async () => {
+    const prepared = makePrepared({ seconds: 600 });
+    const attachment = makeAttachment({
+      filename: "long.mp4",
+      contentType: "video/mp4",
+      byteSize: 50 * 1024 * 1024,
+      durationSeconds: 600,
+    });
+    mocks.prepareChatVideo.mockResolvedValue(prepared);
+    mocks.uploadChatVideo.mockResolvedValue(attachment);
+
+    const { result } = renderHook(() => useStagedFiles("c1"));
+    const clip = makeFile("long.mp4", "video/mp4", 50 * 1024 * 1024);
+
+    act(() => {
+      result.current.add([clip]);
+    });
+
+    await waitFor(() => expect(result.current.ready).toEqual([attachment]));
+    expect(result.current.files[0]?.seconds).toBe(600);
+    expect(mocks.toast).not.toHaveBeenCalled();
+  });
+
+  it("passes forThread: true to uploadChatVideo when staged in a thread", async () => {
+    mocks.prepareChatVideo.mockResolvedValue(makePrepared());
+    mocks.uploadChatVideo.mockResolvedValue(makeAttachment());
+
+    const { result } = renderHook(() => useStagedFiles("c1", "root-1"));
+    act(() => {
+      result.current.add([makeFile("reply.mp4", "video/mp4", 2_000_000)]);
+    });
+
+    await waitFor(() => expect(mocks.uploadChatVideo).toHaveBeenCalled());
+    expect(mocks.uploadChatVideo).toHaveBeenCalledWith(
+      expect.objectContaining({ channelId: "c1", forThread: true }),
+    );
+  });
+
+  it("refuses a 101 MB video before prepareChatVideo or uploadChatVideo is called", () => {
+    const { result } = renderHook(() => useStagedFiles("c1"));
+    act(() => {
+      result.current.add([
+        makeFile("huge.mp4", "video/mp4", MAX_VIDEO_UPLOAD_BYTES + 1),
+      ]);
+    });
+
+    expect(result.current.files).toHaveLength(0);
+    expect(mocks.prepareChatVideo).not.toHaveBeenCalled();
+    expect(mocks.uploadChatVideo).not.toHaveBeenCalled();
+    expect(mocks.mint).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: COMPOSER_WORDS.videoTooLarge(MAX_VIDEO_UPLOAD_LABEL),
+      }),
+    );
+  });
+
+  it.each([
+    ["unplayable", COMPOSER_WORDS.videoUnplayable],
+    ["unprepared", COMPOSER_WORDS.videoUnprepared],
+  ] as const)(
+    "toasts, removes the row, and reports %s refusal to Sentry by reason only",
+    async (reason, expectedLine) => {
+      mocks.prepareChatVideo.mockRejectedValue(new VideoRefusedError(reason));
+
+      const { result } = renderHook(() => useStagedFiles("c1"));
+      act(() => {
+        result.current.add([
+          makeFile("secret-location-clip.mov", "video/quicktime", 5_000_000),
+        ]);
+      });
+
+      await waitFor(() => expect(mocks.toast).toHaveBeenCalled());
+      expect(result.current.files).toHaveLength(0);
+      expect(mocks.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ line: expectedLine }),
+      );
+      expect(mocks.captureMessage).toHaveBeenCalledWith("chat video refused", {
+        level: "info",
+        tags: { reason },
+      });
+      const sentryPayload = JSON.stringify(mocks.captureMessage.mock.calls);
+      expect(sentryPayload).not.toContain("secret-location-clip.mov");
+    },
+  );
+
+  it("aborts the video upload signal on remove and toasts nothing when it rejects", async () => {
+    let seenSignal: AbortSignal | undefined;
+    let rejectUpload: ((err: unknown) => void) | undefined;
+    mocks.prepareChatVideo.mockResolvedValue(makePrepared());
+    mocks.uploadChatVideo.mockImplementation(
+      ({ signal }: { signal?: AbortSignal }) => {
+        seenSignal = signal;
+        return new Promise<OutboxAttachment>((_resolve, reject) => {
+          rejectUpload = reject;
+        });
+      },
+    );
+
+    const { result } = renderHook(() => useStagedFiles("c1"));
+    act(() => {
+      result.current.add([makeFile("clip.mp4", "video/mp4", 3_000_000)]);
+    });
+
+    await waitFor(() => expect(seenSignal).toBeDefined());
+    expect(seenSignal?.aborted).toBe(false);
+
+    const key = result.current.files[0]!.key;
+    act(() => {
+      result.current.remove(key);
+    });
+
+    expect(seenSignal?.aborted).toBe(true);
+    expect(result.current.files).toHaveLength(0);
+
+    await act(async () => {
+      rejectUpload?.(new DOMException("Aborted", "AbortError"));
+    });
+    expect(mocks.toast).not.toHaveBeenCalled();
+  });
+
+  it("refuses .avi and .mkv with the new wrongType line while PDF and photo still use uploadChatFile", async () => {
+    mocks.uploadChatFile.mockResolvedValue(
+      makeAttachment({ filename: "notes.pdf", contentType: "application/pdf" }),
+    );
+
+    const { result } = renderHook(() => useStagedFiles("c1"));
+    act(() => {
+      result.current.add([
+        makeFile("old.avi", "video/x-msvideo", 2_000_000),
+        makeFile("rip.mkv", "video/x-matroska", 2_000_000),
+      ]);
+    });
+
+    expect(result.current.files).toHaveLength(0);
+    expect(mocks.prepareChatVideo).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: COMPOSER_WORDS.wrongType }),
+    );
+
+    mocks.toast.mockClear();
+    act(() => {
+      result.current.add([
+        makeFile("notes.pdf", "application/pdf", 1024),
+        makeFile("pic.png", "image/png", 2048),
+      ]);
+    });
+
+    await waitFor(() => expect(mocks.uploadChatFile).toHaveBeenCalledTimes(2));
+    expect(mocks.uploadChatVideo).not.toHaveBeenCalled();
+  });
+
+  it("stages a video and photo picked together, and joins multiple refusal kinds in one pick into one toast", async () => {
+    mocks.prepareChatVideo.mockResolvedValue(makePrepared());
+    mocks.uploadChatVideo.mockResolvedValue(makeAttachment());
+    mocks.uploadChatFile.mockResolvedValue(
+      makeAttachment({ filename: "pic.png", contentType: "image/png" }),
+    );
+
+    const { result } = renderHook(() => useStagedFiles("c1"));
+    act(() => {
+      result.current.add([
+        makeFile("clip.webm", "video/webm", 3_000_000),
+        makeFile("pic.png", "image/png", 2048),
+      ]);
+    });
+
+    expect(result.current.files).toHaveLength(2);
+    await waitFor(() => expect(result.current.ready).toHaveLength(2));
+    expect(mocks.uploadChatVideo).toHaveBeenCalledTimes(1);
+    expect(mocks.uploadChatFile).toHaveBeenCalledTimes(1);
+
+    // Two refusal kinds in one pick join into one toast.
+    act(() => {
+      result.current.add([
+        makeFile("big-photo.png", "image/png", MAX_UPLOAD_BYTES + 1),
+        makeFile("huge.mp4", "video/mp4", MAX_VIDEO_UPLOAD_BYTES + 1),
+        makeFile("old.avi", "video/x-msvideo", 1024),
+      ]);
+    });
+
+    expect(mocks.toast).toHaveBeenCalledTimes(1);
+    expect(mocks.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: [
+          COMPOSER_WORDS.tooLarge(MAX_UPLOAD_LABEL),
+          COMPOSER_WORDS.videoTooLarge(MAX_VIDEO_UPLOAD_LABEL),
+          COMPOSER_WORDS.wrongType,
+        ].join(". "),
+      }),
+    );
+  });
+});

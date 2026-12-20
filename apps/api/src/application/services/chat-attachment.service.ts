@@ -11,8 +11,6 @@ import {
   isWithinUploadSizeLimit,
   keptVideoSeconds,
   MAX_UPLOAD_LABEL,
-  MAX_VIDEO_LENGTH_LABEL,
-  MAX_VIDEO_SECONDS,
   MAX_VIDEO_UPLOAD_BYTES,
   MAX_VIDEO_UPLOAD_LABEL,
 } from '@repo/validation';
@@ -293,8 +291,8 @@ export class ChatAttachmentService {
     );
     if (video) {
       // Both are the sender's word: the API never opens the file. The bucket
-      // enforces the size on the upload; nothing can enforce the length, so
-      // what is refused here is a client that says it is sending a longer one.
+      // enforces the size on the upload; the length is kept for the tile's
+      // duration chip.
       if (sizeBytes === undefined || durationSeconds === undefined) {
         throw new BadRequestException(
           'A video upload must give its size and its length',
@@ -302,11 +300,6 @@ export class ChatAttachmentService {
       }
       if (!Number.isInteger(durationSeconds) || durationSeconds < 1) {
         throw new BadRequestException('Invalid video length');
-      }
-      if (durationSeconds > MAX_VIDEO_SECONDS) {
-        throw new BadRequestException(
-          `Videos can be at most ${MAX_VIDEO_LENGTH_LABEL} long`,
-        );
       }
     }
     const {
@@ -429,15 +422,6 @@ export class ChatAttachmentService {
       // the mint could have handed out for a video.
       if (video && !isAllowedUploadExtension('video', storagePath)) {
         throw new BadRequestException('Attachment is not a video');
-      }
-      if (
-        video &&
-        typeof attachment.duration_seconds === 'number' &&
-        attachment.duration_seconds > MAX_VIDEO_SECONDS
-      ) {
-        throw new BadRequestException(
-          `Videos can be at most ${MAX_VIDEO_LENGTH_LABEL} long`,
-        );
       }
       if (
         attachment.byte_size != null &&
