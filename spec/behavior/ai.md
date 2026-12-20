@@ -1137,6 +1137,7 @@ Comparable: Gmail and Apple Mail finding an event in a message and offering Add 
   The reading may answer with a task, but only for a member who could make one by hand (`tasks:manage` and the Tasks module); a member who could make events but not tasks is never offered one, and the reading is not told it may answer with one.
   Ask's `create_task` drafts it, from the reading's title and due date only.
   Who it is for never comes from the reading, only from the message's own `@`-tokens: one mentioned role, tier or group, and nobody else, makes it that set's, by its id; otherwise every member the message mentions but its sender, as the send resolved its mentions (`chat_messages.mentions`), except on a reply, whose mentions also hold the quoted author's ping. Either way it is one task up for grabs when the message says "someone", else one each. Two sets, a set and people, a name two sets share, `@here`, `@channel`, `@everyone`, or no mention leaves "Who?" for the sender to pick on the card.
+  A task up for grabs whose message gives no day makes no hint, since one up for grabs needs a day ([Asking Frapp to do something](#asking-frapp-to-do-something)) and a hint has no conversation to ask for it in.
   The line reads "To-do: Book the bus, due Friday" with the task glyph and "Make it a task", which draws Ask's own task card in its place.
   There is no calendar check for a to-do, and no second card.
 - **What it costs.**
