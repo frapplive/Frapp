@@ -180,6 +180,9 @@ async function fetchNamedStorage() {
  * The file is committed, and the repo's secret scan would rightly stop a
  * token; these are the local stack's, but nothing here should look like one.
  */
+/** The iPhone the check's simulator is (walk-on-mac.sh picks the newest Pro). */
+const SIMULATOR_MODEL = "iPhone 17 Pro";
+
 function scrub(list) {
   const authIds = new Map();
   for (const e of list) {
@@ -192,6 +195,13 @@ function scrub(list) {
         authIds.set(claims.sub, `a0000000-0000-4000-8000-${String(authIds.size + 1).padStart(12, "0")}`);
       }
     }
+  }
+  // The walk signs in from a browser, which the devices list names by its
+  // browser ("Safari on iPhone"); the phone names itself by its model, as the
+  // simulator the check runs on would. Only the device in hand is renamed.
+  for (const e of list) {
+    if (!e.url.startsWith("/v1/users/me/devices") || !Array.isArray(e.json?.devices)) continue;
+    for (const d of e.json.devices) if (d.current) d.label = SIMULATOR_MODEL;
   }
   let text = JSON.stringify(list);
   for (const [real, fixed] of authIds) text = text.split(real).join(fixed);

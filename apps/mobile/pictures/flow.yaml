@@ -96,6 +96,10 @@ appId: live.frapp.mobile
 # The Chat tab under the channel, with the tab bar and its counts (12-19:
 # a count landed under the wrong tab).
 - tapOn: "Back.*"
+# The tab bar, under the channel Back leaves (#8168: Back once left Frapp).
+- extendedWaitUntil:
+    visible: "Calendar.*"
+    timeout: 15000
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: chat-tab

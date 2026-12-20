@@ -40,8 +40,9 @@ let name = null;
 let parts = [];
 let written = 0;
 for (const raw of log.split("\n")) {
-  // Each log line starts with its timestamp and a space.
-  const line = raw.replace(/^\S+Z /, "").trim();
+  // Each log line starts with its timestamp and a space; where GitHub joined
+  // two parts of the log, a byte order mark comes first.
+  const line = raw.replace(/^\uFEFF/, "").replace(/^\S+Z /, "").trim();
   const begin = line.match(/^BEGIN_PNG ([\w.-]+)$/);
   if (begin) {
     name = begin[1];
