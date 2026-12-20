@@ -89,7 +89,12 @@ const round = (
   toolCalls: [],
   replay: { n: Math.random() },
   truncated: false,
-  usage: { inputTokens: 100, outputTokens: 10, cachedInputTokens: 0 },
+  usage: {
+    inputTokens: 100,
+    outputTokens: 10,
+    cachedInputTokens: 0,
+    cacheCreationInputTokens: 0,
+  },
   ...over,
 });
 

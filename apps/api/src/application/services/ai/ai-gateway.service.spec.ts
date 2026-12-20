@@ -335,6 +335,43 @@ describe('AiGatewayService', () => {
         effort: 'low',
         sources: [BYLAWS, MINUTES],
       });
+      expect(h.requests[0]).not.toHaveProperty('cache');
+    });
+
+    it('settles cached reads and cache writes at the catalog cache rates', async () => {
+      const cached: ILanguageModel = {
+        provider: 'anthropic',
+        generate: () =>
+          Promise.resolve({
+            outcome: 'completed',
+            text: 'Formal is April 12.',
+            citations: [],
+            truncated: false,
+            usage: {
+              // 1,000 uncached ($2/M) + 2,000 write ($2.50/M) + 14,000 read ($0.10/M)
+              // + 500 output ($10/M) = 2,000 + 5,000 + 1,400 + 5,000 = 13,400 micro-USD.
+              inputTokens: 17_000,
+              outputTokens: 500,
+              cachedInputTokens: 14_000,
+              cacheCreationInputTokens: 2_000,
+            },
+          }),
+        // eslint-disable-next-line require-yield
+        stream: async function* () {
+          await Promise.resolve();
+        },
+        embed: () => Promise.reject(new Error('unused')),
+      };
+      const h = harness({}, { model: cached });
+
+      await h.gateway.generateCited('ask.answer', ASK, CONTEXT);
+
+      expect(h.records[0]).toMatchObject({
+        inputTokens: 17_000,
+        outputTokens: 500,
+        cachedInputTokens: 14_000,
+        costMicroUsd: 13_400,
+      });
     });
   });
 
@@ -372,7 +409,42 @@ describe('AiGatewayService', () => {
           required: ['title', 'motions'],
         },
       });
+      expect(h.requests[0]).not.toHaveProperty('cache');
       expect(h.records[0]).toMatchObject({ outcome: 'completed' });
+    });
+
+    it('passes cache: true and reserves estimated input at the write rate for backwork.fill', async () => {
+      const h = harness({
+        'backwork.fill': () => ({
+          text: '{}',
+          object: { title: 'Exam 1', motions: [] },
+        }),
+      });
+
+      await h.gateway.generateObject(
+        'backwork.fill',
+        {
+          promptVersion: 'backwork-fill@v1',
+          system: 'a'.repeat(400),
+          messages: [{ role: 'user', content: 'b'.repeat(400) }],
+          schema: DraftSchema,
+        },
+        CONTEXT,
+      );
+
+      expect(h.requests[0]).toMatchObject({
+        kind: 'structured',
+        task: 'backwork.fill',
+        cache: true,
+      });
+      // 801 chars ("aaa...\nbbb...") -> ceil(801 / 4) = 201 input tokens at
+      // Sonnet's $2.50/M write rate (502.5) + 800 output at $10/M (8,000)
+      // = 8,502.5 -> ceil = 8,503 micro-USD.
+      expect(h.spend.reserve).toHaveBeenCalledWith(expect.any(Object), {
+        inputTokens: 201,
+        maxOutputTokens: 800,
+        maxCostMicroUsd: 8_503,
+      });
     });
 
     it('answers invalid_output when the value does not match, and still records the cost', async () => {
@@ -410,6 +482,7 @@ describe('AiGatewayService', () => {
                 inputTokens: 900,
                 outputTokens: 16_000,
                 cachedInputTokens: 0,
+                cacheCreationInputTokens: 0,
               },
             }),
           ),
@@ -813,6 +886,20 @@ describe('AiGatewayService', () => {
         'record',
         'event',
       ]);
+      // Estimated input is reserved at Sonnet's $2.50/M cache-write rate,
+      // plus 4,000 maxOutputTokens at $10/M (40,000 micro-USD).
+      const [, reserved] = h.spend.reserve.mock.calls[0] as [
+        unknown,
+        {
+          inputTokens: number;
+          maxOutputTokens: number;
+          maxCostMicroUsd: number;
+        },
+      ];
+      expect(reserved.maxOutputTokens).toBe(4_000);
+      expect(reserved.maxCostMicroUsd).toBe(
+        Math.ceil(reserved.inputTokens * 2.5 + 4_000 * 10),
+      );
     });
 
     it('runs a round the member asked more thought of at the catalog’s higher effort', async () => {

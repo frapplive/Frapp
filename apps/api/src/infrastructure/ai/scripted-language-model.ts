@@ -123,7 +123,12 @@ export class ScriptedLanguageModel implements ILanguageModel {
       return {
         outcome: 'refused',
         category: scripted.refuse.category,
-        usage: { inputTokens, outputTokens: 0, cachedInputTokens: 0 },
+        usage: {
+          inputTokens,
+          outputTokens: 0,
+          cachedInputTokens: 0,
+          cacheCreationInputTokens: 0,
+        },
       };
     }
     return {
@@ -144,6 +149,7 @@ export class ScriptedLanguageModel implements ILanguageModel {
         inputTokens,
         outputTokens: estimateTokens(scripted.text),
         cachedInputTokens: 0,
+        cacheCreationInputTokens: 0,
       },
     };
   }

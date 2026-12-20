@@ -18,7 +18,9 @@ import type {
  * Prices are US dollars per million tokens, which is also millionths of a
  * dollar per token, the unit the ledger keeps. The Claude prices were read
  * from Anthropic's published model table on 2026-11-11 (ADR-28, "Prices the
- * estimates used"). The embedding entry's model id and price are ADR-28's
+ * estimates used"). Cache prices were read from Anthropic's prompt caching
+ * page on 2026-12-20, using the 5-minute write rate. The embedding entry's
+ * model id and price are ADR-28's
  * planning figures and were not checked against Google's table. The Google
  * adapter exists (#4311); both are confirmed at Google before its first
  * paid call, and corrected here if they differ. All of them are for the caps and
@@ -47,6 +49,14 @@ export interface GenerationCatalogEntry extends CatalogEntryBase {
   more?: { effort: LanguageModelEffort; maxOutputTokens: number };
   inputUsdPerMillionTokens: number;
   outputUsdPerMillionTokens: number;
+  cacheWriteUsdPerMillionTokens?: number;
+  cacheReadUsdPerMillionTokens?: number;
+  /**
+   * The task's system text (and, for an agent task, its tools and earlier
+   * rounds) is marked for the provider's 5-minute cache, which pays only when
+   * the same prefix is sent again within five minutes, one call after another.
+   */
+  promptCaching?: true;
 }
 
 export interface EmbeddingCatalogEntry extends CatalogEntryBase {
@@ -82,6 +92,8 @@ const CLAUDE_OPUS = {
   model: 'claude-opus-5-5',
   inputUsdPerMillionTokens: 4,
   outputUsdPerMillionTokens: 20,
+  cacheWriteUsdPerMillionTokens: 5,
+  cacheReadUsdPerMillionTokens: 0.2,
 } as const;
 
 const CLAUDE_SONNET = {
@@ -89,6 +101,8 @@ const CLAUDE_SONNET = {
   model: 'claude-sonnet-5-5',
   inputUsdPerMillionTokens: 2,
   outputUsdPerMillionTokens: 10,
+  cacheWriteUsdPerMillionTokens: 2.5,
+  cacheReadUsdPerMillionTokens: 0.1,
 } as const;
 
 /**
@@ -103,6 +117,8 @@ const CLAUDE_HAIKU = {
   model: 'claude-haiku-5-5',
   inputUsdPerMillionTokens: 0.1,
   outputUsdPerMillionTokens: 0.5,
+  cacheWriteUsdPerMillionTokens: 0.125,
+  cacheReadUsdPerMillionTokens: 0.01,
 } as const;
 
 export const AI_MODEL_CATALOG = {
@@ -187,6 +203,7 @@ export const AI_MODEL_CATALOG = {
     kind: 'agent',
     maxOutputTokens: 4_000,
     effort: 'medium',
+    promptCaching: true,
     // "Think harder" (`AskEffort` `more`), with the loop's wider bounds.
     more: { effort: 'high', maxOutputTokens: 8_000 },
   },
@@ -282,6 +299,7 @@ export const AI_MODEL_CATALOG = {
     kind: 'structured',
     maxOutputTokens: 800,
     effort: 'low',
+    promptCaching: true,
   },
   /**
    * Corpus embeddings (#720). Gemini Embedding at 1,536 dimensions, decision
@@ -357,19 +375,43 @@ export function aiCatalogEntry(task: AiTaskName): AiCatalogEntry {
 
 /**
  * What a call costs at the catalog's prices, in millionths of a US dollar,
- * rounded up so a cap is never under-counted.
+ * rounded up so a cap is never under-counted. When the entry defines cache
+ * write and read rates, cached reads and cache writes (which are included in
+ * `inputTokens`) are priced at those rates and the remaining uncached input
+ * (clamped at zero) at the base input rate.
  */
 export function aiCostMicroUsd(
   entry: AiTokenCatalogEntry,
-  tokens: { inputTokens: number; outputTokens: number },
+  tokens: {
+    inputTokens: number;
+    outputTokens: number;
+    cachedInputTokens?: number;
+    cacheCreationInputTokens?: number;
+  },
 ): number {
+  const input =
+    entry.kind !== 'embedding' &&
+    entry.cacheWriteUsdPerMillionTokens !== undefined &&
+    entry.cacheReadUsdPerMillionTokens !== undefined
+      ? (() => {
+          const cachedRead = tokens.cachedInputTokens ?? 0;
+          const cacheWrite = tokens.cacheCreationInputTokens ?? 0;
+          const uncached = Math.max(
+            0,
+            tokens.inputTokens - cachedRead - cacheWrite,
+          );
+          return (
+            uncached * entry.inputUsdPerMillionTokens +
+            cacheWrite * entry.cacheWriteUsdPerMillionTokens +
+            cachedRead * entry.cacheReadUsdPerMillionTokens
+          );
+        })()
+      : tokens.inputTokens * entry.inputUsdPerMillionTokens;
   const output =
     entry.kind === 'embedding'
       ? 0
       : tokens.outputTokens * entry.outputUsdPerMillionTokens;
-  return Math.ceil(
-    tokens.inputTokens * entry.inputUsdPerMillionTokens + output,
-  );
+  return Math.ceil(input + output);
 }
 
 /**
