@@ -671,9 +671,8 @@ rows draw the same lead at the same sizes in `text.mutedForeground`
 #4173 step 2). Since #4766 an event listed under a day's heading leads with
 the events glyph on both clients, the heading having said the day; the month
 and day stay where a row stands apart from a day (the week card, Now, Later,
-Events you made). Both read which shape a kind takes from one map,
-`ACTIVITY_GLYPH_NAV` in `@repo/hooks`. The glyphs are
-the nav set's (§1.1), so a row draws the shape of the place its record lives;
+Events you made). Both read which shape a kind takes from one shared map.
+The glyphs are the nav set's (§1.1), so a row draws the shape of the place its record lives;
 `link`, `confirm`, `signup` and `form` were added for the kinds that have no place of their own.
 They stay neutral: the page's colour is for asks and status.
 
