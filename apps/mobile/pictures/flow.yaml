@@ -11,15 +11,20 @@ appId: live.frapp.mobile
     visible: "Have a password\\?"
     timeout: 60000
 - tapOn: "Have a password\\?"
-# The email field takes the focus on arrival; typing while the keyboard is
-# still rising drops letters, so the walk waits for it first.
+# A field that has just taken the focus can drop the first letter typed
+# into it (XCUITest), so each field first gets a letter that is erased:
+# dropped or typed, the field is empty before the real text goes in.
 - waitForAnimationToEnd:
     timeout: 5000
+- inputText: "x"
+- eraseText: 1
 - inputText: "marcus.ellison@example.com"
 - assertVisible: "marcus.ellison@example.com"
 - pressKey: Enter
 - waitForAnimationToEnd:
     timeout: 3000
+- inputText: "x"
+- eraseText: 1
 - inputText: "DemoShowcase!2026"
 - tapOn: "Sign in"
 - extendedWaitUntil:
@@ -49,6 +54,10 @@ appId: live.frapp.mobile
 - takeScreenshot: channel-again
 - tapOn:
     id: "composer-field"
+- waitForAnimationToEnd:
+    timeout: 3000
+- inputText: "x"
+- eraseText: 1
 - inputText: "Picking up the keys at 6"
 - waitForAnimationToEnd:
     timeout: 5000
