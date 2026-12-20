@@ -1,10 +1,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { dependabotUpdateEntries } from "../../check-expo-sdk-line.mjs";
+import { dependabotIgnoreEntries, dependabotUpdateEntries } from "../../check-expo-sdk-line.mjs";
+import { listTrackedDockerfiles } from "./dockerfile-digests.test.mjs";
 import { ACTION_DIR, actionFiles, externalUses } from "./helpers/workflow-yaml.mjs";
 
 // Enforces Dependabot coverage and grouping for `github-actions` (workflows +
@@ -123,6 +124,118 @@ export function validateDependabotConfig(dependabotText, compositeActionDirs = [
   return errors;
 }
 
+/** Convert repo-relative Dockerfile paths into sorted Dependabot leading-slash directory paths. */
+export function dockerfileDirectories(dockerfiles = listTrackedDockerfiles()) {
+  const dirs = new Set(
+    dockerfiles.map((relPath) => {
+      const dir = dirname(relPath);
+      return dir === "." ? "/" : `/${dir.replace(/\\/g, "/")}`;
+    }),
+  );
+  return [...dirs].sort();
+}
+
+/**
+ * Validate the `docker` Dependabot config against the exact set of directories
+ * containing git-tracked Dockerfiles.
+ */
+export function validateDockerDependabotConfig(dependabotText, expectedDirs = []) {
+  const errors = [];
+  const updates = dependabotUpdateEntries(dependabotText);
+  const dockerEntries = updates.filter((u) => u.ecosystem === "docker");
+
+  if (dockerEntries.length === 0) {
+    errors.push("missing `package-ecosystem: docker` entry in .github/dependabot.yml");
+    return errors;
+  }
+  if (dockerEntries.length > 1) {
+    errors.push(`expected a single docker entry in .github/dependabot.yml (found ${dockerEntries.length})`);
+  }
+
+  const dockerEntry = dockerEntries[0];
+  const actualDirs = [...new Set(dockerEntry.directories)].sort();
+  const wantedDirs = [...new Set(expectedDirs)].sort();
+  if (actualDirs.join(",") !== wantedDirs.join(",")) {
+    errors.push(
+      `docker entry directories [${actualDirs.join(", ")}] must match tracked Dockerfile directories [${wantedDirs.join(", ")}]`,
+    );
+  }
+
+  if (
+    dockerEntry.schedule.interval !== "weekly" ||
+    dockerEntry.schedule.day !== "monday" ||
+    dockerEntry.schedule.time !== "09:00" ||
+    dockerEntry.schedule.timezone !== "Etc/UTC"
+  ) {
+    errors.push("docker entry must use the weekly Monday 09:00 Etc/UTC schedule");
+  }
+
+  const cooldownDays = Number(dockerEntry.cooldown["default-days"]);
+  if (!Number.isInteger(cooldownDays) || cooldownDays < 1) {
+    errors.push("docker entry must set a positive integer cooldown.default-days");
+  }
+
+  if (
+    !Number.isInteger(dockerEntry.openPullRequestsLimit) ||
+    dockerEntry.openPullRequestsLimit < 1 ||
+    dockerEntry.openPullRequestsLimit > 5
+  ) {
+    errors.push("docker entry must set open-pull-requests-limit between 1 and 5");
+  }
+
+  if (!dockerEntry.labels.includes("area:deps")) {
+    errors.push('docker entry must apply label "area:deps"');
+  }
+
+  if (dockerEntry.commitMessage.prefix !== "chore" || dockerEntry.commitMessage.include !== "scope") {
+    errors.push('docker entry must set commit-message prefix "chore" and include "scope"');
+  }
+
+  const groupEntries = Object.entries(dockerEntry.groups);
+  if (groupEntries.length === 0) {
+    errors.push("docker entry must define a group for node updates");
+  } else {
+    const [groupName, group] = groupEntries[0];
+    if (group.groupBy !== "dependency-name") {
+      errors.push(`docker group "${groupName}" must set group-by: dependency-name (got: ${group.groupBy})`);
+    }
+    if (!group.patterns.includes("node")) {
+      errors.push(`docker group "${groupName}" must include pattern "node"`);
+    }
+    if (group.updateTypes !== null) {
+      errors.push(
+        `docker group "${groupName}" must not set update-types (got: ${JSON.stringify(group.updateTypes)})`,
+      );
+    }
+  }
+
+  if (dockerEntry.directories.length > 0) {
+    let ignores;
+    try {
+      ignores = dependabotIgnoreEntries(dependabotText, {
+        ecosystem: "docker",
+        directory: dockerEntry.directories[0],
+      });
+    } catch (err) {
+      errors.push(`docker entry ignore list error: ${err.message}`);
+      ignores = [];
+    }
+    const nodeIgnores = ignores.filter((entry) => entry.name === "node");
+    if (nodeIgnores.length !== 1) {
+      errors.push(`docker entry must ignore "node" majors once (found ${nodeIgnores.length})`);
+    } else {
+      const types = nodeIgnores[0].updateTypes;
+      if (!Array.isArray(types) || types.length !== 1 || types[0] !== "version-update:semver-major") {
+        errors.push(
+          `docker "node" ignore must carry only ["version-update:semver-major"] (got: ${JSON.stringify(types)})`,
+        );
+      }
+    }
+  }
+
+  return errors;
+}
+
 describe("Dependabot configuration for GitHub Actions", () => {
   const dependabotText = readFileSync(DEPENDABOT_PATH, "utf8");
   const compositeActionDirs = findExternalCompositeActionDirs();
@@ -206,6 +319,108 @@ describe("Dependabot configuration for GitHub Actions", () => {
     assert.ok(
       errors.some((e) => e.includes("cooldown.default-days")),
       `expected cooldown.default-days error, got: ${JSON.stringify(errors)}`,
+    );
+  });
+});
+
+describe("Dependabot configuration for Docker", () => {
+  const dependabotText = readFileSync(DEPENDABOT_PATH, "utf8");
+  const expectedDirs = dockerfileDirectories();
+
+  it("discovers every tracked Dockerfile directory via git ls-files", () => {
+    assert.deepEqual(expectedDirs, ["/apps/api", "/scripts/ci/drill"]);
+  });
+
+  it("configures docker coverage, cooldown, grouping, and major-only ignore", () => {
+    assert.deepEqual(validateDockerDependabotConfig(dependabotText, expectedDirs), []);
+  });
+
+  it("fails when the docker entry is missing", () => {
+    const withoutDocker = dependabotText.replace(/package-ecosystem:\s*docker/, "package-ecosystem: gomod");
+    assert.notEqual(withoutDocker, dependabotText);
+    const errors = validateDockerDependabotConfig(withoutDocker, expectedDirs);
+    assert.ok(
+      errors.some((e) => e.includes("package-ecosystem: docker")),
+      `expected missing docker error, got: ${JSON.stringify(errors)}`,
+    );
+  });
+
+  it("fails when a tracked Dockerfile directory is omitted from docker coverage", () => {
+    const errors = validateDockerDependabotConfig(dependabotText, [
+      ...expectedDirs,
+      "/apps/worker",
+    ]);
+    assert.ok(
+      errors.some((e) => e.includes("/apps/worker")),
+      `expected uncovered Dockerfile directory error, got: ${JSON.stringify(errors)}`,
+    );
+  });
+
+  it("fails when the docker group drops group-by: dependency-name", () => {
+    const dockerStart = dependabotText.indexOf("package-ecosystem: docker");
+    assert.notEqual(dockerStart, -1);
+    const mutated =
+      dependabotText.slice(0, dockerStart) +
+      dependabotText.slice(dockerStart).replace(/\r?\n\s*group-by:\s*dependency-name/, "");
+    assert.notEqual(mutated, dependabotText);
+    const errors = validateDockerDependabotConfig(mutated, expectedDirs);
+    assert.ok(
+      errors.some((e) => e.includes("group-by: dependency-name")),
+      `expected docker group-by error, got: ${JSON.stringify(errors)}`,
+    );
+  });
+
+  it("fails when the docker group adds update-types", () => {
+    const dockerStart = dependabotText.indexOf("package-ecosystem: docker");
+    assert.notEqual(dockerStart, -1);
+    const mutated =
+      dependabotText.slice(0, dockerStart) +
+      dependabotText
+        .slice(dockerStart)
+        .replace(
+          /(patterns:\r?\n\s*-\s*"node")/,
+          '$1\n        update-types:\n          - minor\n          - patch',
+        );
+    assert.notEqual(mutated, dependabotText);
+    const errors = validateDockerDependabotConfig(mutated, expectedDirs);
+    assert.ok(
+      errors.some((e) => e.includes("must not set update-types")),
+      `expected docker group update-types error, got: ${JSON.stringify(errors)}`,
+    );
+  });
+
+  it("fails when the docker node ignore drops update-types (freezes digest refreshes)", () => {
+    const dockerStart = dependabotText.indexOf("package-ecosystem: docker");
+    assert.notEqual(dockerStart, -1);
+    const mutated =
+      dependabotText.slice(0, dockerStart) +
+      dependabotText
+        .slice(dockerStart)
+        .replace(/\r?\n\s*update-types:\r?\n\s*-\s*"version-update:semver-major"/, "");
+    assert.notEqual(mutated, dependabotText);
+    const errors = validateDockerDependabotConfig(mutated, expectedDirs);
+    assert.ok(
+      errors.some((e) => e.includes("version-update:semver-major")),
+      `expected bare node ignore error, got: ${JSON.stringify(errors)}`,
+    );
+  });
+
+  it("fails when the docker node ignore widens beyond version-update:semver-major", () => {
+    const dockerStart = dependabotText.indexOf("package-ecosystem: docker");
+    assert.notEqual(dockerStart, -1);
+    const mutated =
+      dependabotText.slice(0, dockerStart) +
+      dependabotText
+        .slice(dockerStart)
+        .replace(
+          /("version-update:semver-major")/,
+          '$1\n          - "version-update:semver-minor"',
+        );
+    assert.notEqual(mutated, dependabotText);
+    const errors = validateDockerDependabotConfig(mutated, expectedDirs);
+    assert.ok(
+      errors.some((e) => e.includes("version-update:semver-major")),
+      `expected widened node ignore error, got: ${JSON.stringify(errors)}`,
     );
   });
 });

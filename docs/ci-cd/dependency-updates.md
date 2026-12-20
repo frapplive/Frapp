@@ -528,13 +528,26 @@ major-tag refs (such as `actions/create-github-app-token@v3`) float on minor and
 no Dependabot PR or cooldown; only their major bumps arrive as PRs for review.
 
 **CI enforcement.** `scripts/ci/__tests__/dependabot-config.test.mjs` (run by `npm run
-test:ci-scripts`) owns the CI assertions for the `github-actions` entry: coverage of `/` and every
-composite action in `.github/actions/*` with an external `uses:`, schedule, label, commit prefix,
-groups, and valid ranges for `cooldown.default-days` (`>= 1`) and `open-pull-requests-limit`
-(`1`–`5`).
+test:ci-scripts`) owns the CI assertions for the `github-actions` and `docker` entries: coverage of
+`/` and every composite action in `.github/actions/*` with an external `uses:`, exact `docker`
+directory coverage of every git-tracked `Dockerfile`, schedule, label, commit prefix, groups, the
+`node` major-only ignore, and valid ranges for `cooldown.default-days` (`>= 1`) and
+`open-pull-requests-limit` (`1`–`5`). `scripts/ci/__tests__/dockerfile-digests.test.mjs` asserts
+that every external `FROM` in a git-tracked `Dockerfile` keeps its tag beside a 64-hex `@sha256:`
+digest and that all of them share one digest.
 
-Digest-pinning the Node base images, the `docker` ecosystem entry, and the deploy step change that
-pinning needs are tracked in #7843.
+**Docker base images.** Both `apps/api/Dockerfile` and `scripts/ci/drill/Dockerfile` pin the Node
+base image by its multi-arch index digest with the `24-alpine` tag kept beside it
+(`node:24-alpine@sha256:...`). The `docker` entry in [`.github/dependabot.yml`](../../.github/dependabot.yml)
+monitors `/apps/api` and `/scripts/ci/drill` on the same weekly Monday `09:00` `Etc/UTC` schedule
+with a 7-day cooldown, groups `node` by `dependency-name` without an `update-types` filter so a
+digest-only refresh arrives as one pull request updating both Dockerfiles, and ignores only
+`version-update:semver-major` so Node majors move by hand alongside `.nvmrc`. On a Dependabot PR,
+CI's `api-docker-build` builds `apps/api/Dockerfile`, while `scripts/ci/drill/Dockerfile` is built
+only after a deploy by `api-watch-drill.yml`, so its first real build is on `main`. At deploy time,
+[`.github/workflows/_deploy.yml`](../../.github/workflows/_deploy.yml) configures the runner's Docker
+daemon to use `https://mirror.gcr.io` as its Docker Hub mirror at the start of the job and pulls the
+base image directly by its `FROM` reference with retry backoff.
 
 ## Alerts and security updates are a repo Settings toggle
 
