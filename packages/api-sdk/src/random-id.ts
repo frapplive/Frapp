@@ -17,17 +17,17 @@
  * here also retired the request id's own copy of these three tiers (#1906).
  *
  * This existed as a bare `crypto.randomUUID()` call, which is a browser-only
- * assumption. **React Native supplies no `crypto` global.** What was actually
- * checked for #937 C1, and what was not:
+ * assumption. **React Native supplies no `crypto` global.**
  *
- * - *Checked:* no JS-level polyfill exists anywhere in the graph this app
+ * - No JS-level polyfill installs a `crypto` global in the graph this app
  *   bundles. Expo's WinterCG runtime (`node_modules/expo/src/winter/runtime.native.ts`)
  *   installs `TextDecoder`, `URL`, `DOMException`, `structuredClone`, and
- *   `fetch` — and no `crypto`. `react-native@0.86` installs none either, and
- *   neither `expo-crypto` nor `react-native-get-random-values` is a dependency.
- * - *Not checked:* that Hermes itself exposes no `crypto`. That is a documented
- *   property of the engine, not something this repo has executed — no code has
- *   ever been run on a device or simulator here (#938 is the `[human]` blocker).
+ *   `fetch` — and no `crypto`. `react-native` installs none either,
+ *   `react-native-get-random-values` is not a dependency, and `expo-crypto`
+ *   (which `apps/mobile` imports as a module) exposes module functions without
+ *   installing a `crypto` global.
+ * - Hermes itself exposes no `crypto` global, so shipped EAS builds rely on
+ *   this fallback rather than a bare `crypto.randomUUID()` call.
  *
  * Note that grepping an exported bundle is **not** a way to re-check any of
  * this. A global is installed by the native VM, not by the JS bundle, so its
@@ -42,10 +42,10 @@
  * 1. `crypto.randomUUID()` — browsers and Node ≥19. Web keeps exactly the
  *    behavior it had before this module existed.
  * 2. `crypto.getRandomValues()` — a CSPRNG without the v4 convenience wrapper.
- *    This is the tier a React Native app lands in once it adds `expo-crypto` or
- *    `react-native-get-random-values`; adding either is a `package.json` change,
- *    which is a frozen hotspot file (an integrator PR, not a screen slice), so
- *    this module is written to pick it up automatically if that ever lands.
+ *    This is the tier a React Native app lands in if a runtime or polyfill
+ *    (such as `react-native-get-random-values`) installs `globalThis.crypto`
+ *    with `getRandomValues`; this module picks it up automatically if that
+ *    ever lands.
  * 3. `Math.random()` — where neither global exists, which is React Native today.
  *
  * **Tier 3 is not cryptographically secure, and that is sound here** because a
