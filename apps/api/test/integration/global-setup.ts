@@ -22,9 +22,10 @@ export default async function globalSetup(): Promise<void> {
       );
     }
 
-    // Loud enough to explain an all-skipped run, quiet enough not to look like
-    // a failure. A developer who expected these to run needs to know why they
-    // didn't; CI without a stack should read as "not applicable", not "broken".
+    // Loud enough to explain an all-skipped local run, quiet enough not to look
+    // like a failure. A developer who expected these to run needs to know why
+    // they didn't; local runs without a stack skip cleanly, while CI starts a
+    // disposable stack and sets INTEGRATION_REQUIRE_STACK=1 to require it.
     console.warn(
       '\n[integration] No local Supabase stack reachable — report query ' +
         'integration specs will be SKIPPED.\n' +

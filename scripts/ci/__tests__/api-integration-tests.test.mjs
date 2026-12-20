@@ -49,13 +49,18 @@ describe("api-integration-stack.sh and shared disposable-stack-env.sh", () => {
   const demoText = readFileSync(DEMO_STACK, "utf8");
   const stripComments = (src) => src.replace(/^\s*#.*$/gm, "");
 
-  it("requires the stack, requests Jest JSON output, and sources disposable-stack-env.sh", () => {
-    assert.match(text, /^set -euo pipefail$/m);
-    assert.match(text, /^source scripts\/ci\/disposable-stack-env\.sh$/m);
-    assert.match(text, /INTEGRATION_REQUIRE_STACK=1/);
-    assert.match(text, /npm run test:integration -w apps\/api -- --json --outputFile="\$report"/);
-    assert.doesNotMatch(stripComments(text), /\bsupabase\s+start\b/);
-    assert.doesNotMatch(stripComments(text), /\bsupabase\s+status\b/);
+  it("requires the stack, counts specs from disk, requests Jest JSON output, and sources disposable-stack-env.sh", () => {
+    const code = stripComments(text);
+    assert.match(code, /^set -euo pipefail$/m);
+    assert.match(code, /^specs=\(apps\/api\/test\/integration\/\*\.integration-spec\.ts\)$/m);
+    assert.match(code, /^expected_suites="\$\{#specs\[@\]\}"$/m);
+    assert.match(code, /^source scripts\/ci\/disposable-stack-env\.sh$/m);
+    assert.match(
+      code,
+      /^INTEGRATION_REQUIRE_STACK=1 \\\n\s+npm run test:integration -w apps\/api -- --json --outputFile="\$report"/m,
+    );
+    assert.doesNotMatch(code, /\bsupabase\s+start\b/);
+    assert.doesNotMatch(code, /\bsupabase\s+status\b/);
   });
 
   it("shares disposable-stack-env.sh with demo-stack.sh without duplicating supabase status", () => {
