@@ -1002,7 +1002,9 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
   A card is still only a card: nothing changes until Confirm, which checks the permission again, and Frapp never says a change was made.
   At most ten cards come with one turn, to a client that sends `card_shapes`; any other gets at most five, which is all a build from before #6099 can read.
   Cards do not use up the turn's reads: a turn reads up to its limit and proposes up to two calls past its cards (one sent back for a missing detail and made again), so a message listing ten dates is one read and ten cards.
+  Once the reads are spent, the turn can still propose its cards, and a repeated read is answered from the earlier one.
   _(Changed in #6099 by pdcarlson, 2026-12-07, Paul's number from 2026-11-25: five was the building session's call, and a message listing six dates lost one.)_
+  _(Changed in #8409, 2026-12-20: until then a turn that spent its reads before proposing could make no card.)_
   A client that draws cards on an answer says so (`answer_cards`) and gets the answer with its cards under it (`proposals`), or the cards alone with no text when nothing Frapp wrote has a source; any other client gets one card in place of the answer, as before.
   When a detail is missing, nothing else was proposed and no answer stands, the member is asked on the card ("Who is it for?"); beside an answer, Frapp says what it needs in the answer.
   A question tapped from the opening suggestions is not among the earlier turns Frapp reads when it may propose.
