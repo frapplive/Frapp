@@ -63,6 +63,34 @@ function tokenFor(claims) {
 const answers = new Map();
 for (const e of exchanges) answers.set(keyOf(e.backend, e.method, e.url, e.signedIn), e);
 
+/**
+ * `/v1/bootstrap` batches whichever reads are waiting in the same tick, so
+ * its `include` list differs from run to run and from web to phone. Its
+ * answer is keyed by section, so it is answered section by section from
+ * every recorded bootstrap, the last recording of a section winning.
+ */
+const sections = new Map();
+for (const e of exchanges) {
+  const u = new URL(e.url, "http://replay");
+  if (e.backend !== "api" || e.method !== "GET" || u.pathname !== "/v1/bootstrap" || e.status !== 200) continue;
+  for (const [name, value] of Object.entries(e.json ?? {})) sections.set(`${name} ${e.signedIn ? "user" : "anon"}`, value);
+}
+function bootstrapAnswer(url, signedIn) {
+  const u = new URL(url, "http://replay");
+  if (u.pathname !== "/v1/bootstrap") return null;
+  const who = signedIn ? "user" : "anon";
+  const wanted = (u.searchParams.get("include") ?? "").split(",").filter(Boolean);
+  const missing = wanted.filter((name) => !sections.has(`${name} ${who}`));
+  if (!wanted.length || missing.length) return { missing };
+  return { json: Object.fromEntries(wanted.map((name) => [name, sections.get(`${name} ${who}`)])) };
+}
+
+/**
+ * Writes the app sends and forgets, answered without a recording: what they
+ * would have stored never shows on a screen.
+ */
+const SENT_AND_FORGOTTEN = new Set(["/v1/analytics/events"]);
+
 const CORS = {
   "access-control-allow-origin": "*",
   "access-control-allow-headers": "*",
@@ -74,9 +102,19 @@ function serve(backend, port) {
     req.resume();
     req.on("end", () => {
       if (req.method === "OPTIONS") return res.writeHead(204, CORS).end();
-      const key = keyOf(backend, req.method, req.url, isUserToken(req.headers.authorization));
+      const signedIn = isUserToken(req.headers.authorization);
+      const key = keyOf(backend, req.method, req.url, signedIn);
+      const path = new URL(req.url, "http://replay").pathname;
+      if (backend === "api" && req.method === "POST" && SENT_AND_FORGOTTEN.has(path)) {
+        return res.writeHead(204, CORS).end();
+      }
+      const boot = backend === "api" && req.method === "GET" && !answers.has(key) ? bootstrapAnswer(req.url, signedIn) : null;
+      if (boot?.json) {
+        return res.writeHead(200, { ...CORS, "content-type": "application/json" }).end(JSON.stringify(boot.json));
+      }
       const e = answers.get(key);
       if (!e) {
+        if (boot?.missing?.length) console.log(`[replay] bootstrap sections never recorded: ${boot.missing.join(", ")}`);
         appendFileSync(MISSES, `${key}\n`);
         console.log(`[replay] MISS ${key}`);
         return res.writeHead(404, { ...CORS, "content-type": "application/json" }).end(

@@ -1,9 +1,24 @@
 {
- "recordedAt": "2026-12-20T03:56:48.034Z",
+ "recordedAt": "2026-12-20T04:37:58.637Z",
  "exchanges": [
   {
    "backend": "api",
-   "at": "2026-12-20T03:56:50.060Z",
+   "at": "2026-12-20T04:38:00.871Z",
+   "method": "GET",
+   "url": "/health",
+   "signedIn": false,
+   "status": 200,
+   "contentType": "application/json; charset=utf-8",
+   "json": {
+    "status": "ok",
+    "database": "connected",
+    "storage": "connected",
+    "uptime": 10981
+   }
+  },
+  {
+   "backend": "api",
+   "at": "2026-12-20T04:38:00.871Z",
    "method": "GET",
    "url": "/v1/client-policy",
    "signedIn": false,
@@ -17,7 +32,7 @@
   },
   {
    "backend": "api",
-   "at": "2026-12-20T03:56:50.074Z",
+   "at": "2026-12-20T04:38:00.883Z",
    "method": "GET",
    "url": "/v1/users/me",
    "signedIn": false,
@@ -27,27 +42,12 @@
     "statusCode": 401,
     "error": "UNAUTHORIZED",
     "message": "Missing or invalid authorization header",
-    "requestId": "req_ee9efdd2-cc0b-48ef-80ee-1c03f4b20af6"
-   }
-  },
-  {
-   "backend": "api",
-   "at": "2026-12-20T03:56:50.059Z",
-   "method": "GET",
-   "url": "/health",
-   "signedIn": false,
-   "status": 200,
-   "contentType": "application/json; charset=utf-8",
-   "json": {
-    "status": "ok",
-    "database": "connected",
-    "storage": "connected",
-    "uptime": 8510
+    "requestId": "req_bfae90c6-8ea7-4e98-a3e5-3972282fee8a"
    }
   },
   {
    "backend": "supabase",
-   "at": "2026-12-20T03:56:50.337Z",
+   "at": "2026-12-20T04:38:01.123Z",
    "method": "POST",
    "url": "/auth/v1/token?grant_type=password",
    "signedIn": false,
@@ -57,7 +57,7 @@
     "access_token": "picture-check-token",
     "token_type": "bearer",
     "expires_in": 3600,
-    "expires_at": 1797742610,
+    "expires_at": 1797745081,
     "refresh_token": "picture-check-refresh",
     "user": {
      "id": "a0000000-0000-4000-8000-000000000001",
@@ -67,7 +67,7 @@
      "email_confirmed_at": "2026-12-20T01:34:29.283403Z",
      "phone": "",
      "confirmed_at": "2026-12-20T01:34:29.283403Z",
-     "last_sign_in_at": "2026-12-20T03:56:50.429771178Z",
+     "last_sign_in_at": "2026-12-20T04:38:01.210254749Z",
      "app_metadata": {
       "frapp_demo_namespace": "c0ffee00",
       "provider": "email",
@@ -97,7 +97,7 @@
       }
      ],
      "created_at": "2026-12-20T01:34:29.276476Z",
-     "updated_at": "2026-12-20T03:56:50.432751Z",
+     "updated_at": "2026-12-20T04:38:01.213515Z",
      "is_anonymous": false
     },
     "weak_password": null
@@ -108,7 +108,7 @@
     "amr": [
      {
       "method": "password",
-      "timestamp": 1797739010
+      "timestamp": 1797741481
      }
     ],
     "app_metadata": {
@@ -120,13 +120,13 @@
     },
     "aud": "authenticated",
     "email": "marcus.ellison@example.com",
-    "exp": 1797742610,
-    "iat": 1797739010,
+    "exp": 1797745081,
+    "iat": 1797741481,
     "is_anonymous": false,
     "iss": "http://127.0.0.1:54321/auth/v1",
     "phone": "",
     "role": "authenticated",
-    "session_id": "817ba02f-fef9-4f5c-a688-58068cc17dfe",
+    "session_id": "fe8f8884-590d-4482-9c3d-ad621131ba0e",
     "sub": "a0000000-0000-4000-8000-000000000001",
     "user_metadata": {
      "email_verified": true
@@ -135,241 +135,17 @@
   },
   {
    "backend": "api",
-   "at": "2026-12-20T03:56:50.479Z",
+   "at": "2026-12-20T04:38:01.253Z",
    "method": "GET",
-   "url": "/v1/bootstrap?include=notifications,channel_unread,channels",
+   "url": "/v1/event-types",
    "signedIn": true,
    "status": 200,
    "contentType": "application/json; charset=utf-8",
-   "json": {
-    "notifications": [
-     {
-      "id": "a330da4f-9a8f-4934-b525-9a2834a39973",
-      "chapter_id": "c0ffee00-0000-4000-8000-000000000001",
-      "user_id": "c0ffee00-0000-4000-8000-100000000001",
-      "title": "Julian Reyes in #general",
-      "body": "i have it in my trunk already",
-      "data": {
-       "target": {
-        "screen": "chat",
-        "channelId": "c0ffee00-0000-4000-8000-4000000000b2"
-       },
-       "chatKind": "channel",
-       "priority": "NORMAL",
-       "senderId": "c0ffee00-0000-4000-8000-100000000005",
-       "channelName": "general"
-      },
-      "read_at": "2026-12-20T01:43:52.942+00:00",
-      "created_at": "2026-12-20T01:35:01.427091+00:00",
-      "chat_message_id": "a20cec8b-8f5c-45fb-9d3e-15aab0ab4263",
-      "action": null
-     },
-     {
-      "id": "bf93bdd0-9d0e-4031-8b23-f383b9481f21",
-      "chapter_id": "c0ffee00-0000-4000-8000-000000000001",
-      "user_id": "c0ffee00-0000-4000-8000-100000000001",
-      "title": "Miles Guerrero in #general",
-      "body": "who is bringing the canopy tent saturday",
-      "data": {
-       "target": {
-        "screen": "chat",
-        "channelId": "c0ffee00-0000-4000-8000-4000000000b2"
-       },
-       "chatKind": "channel",
-       "priority": "NORMAL",
-       "senderId": "c0ffee00-0000-4000-8000-100000000012",
-       "channelName": "general"
-      },
-      "read_at": "2026-12-20T01:43:52.942+00:00",
-      "created_at": "2026-12-20T01:35:01.396879+00:00",
-      "chat_message_id": "517f9519-d553-490f-b22e-81a6d5a5a4bf",
-      "action": null
-     }
-    ],
-    "channel_unread": [
-     {
-      "channel_id": "c0ffee00-0000-4000-8000-4000000000b1",
-      "unread_count": 2,
-      "mention_count": 0,
-      "last_read_at": null,
-      "first_unread_at": "2026-12-15T01:34:29.433274+00:00"
-     },
-     {
-      "channel_id": "c0ffee00-0000-4000-8000-4000000000b2",
-      "unread_count": 0,
-      "mention_count": 0,
-      "last_read_at": "2026-12-20T03:56:11.373+00:00",
-      "first_unread_at": null
-     },
-     {
-      "channel_id": "c0ffee00-0000-4000-8000-4000000000b3",
-      "unread_count": 2,
-      "mention_count": 0,
-      "last_read_at": null,
-      "first_unread_at": "2026-12-19T05:34:29.433274+00:00"
-     },
-     {
-      "channel_id": "c0ffee00-0000-4000-8000-4000000000b4",
-      "unread_count": 2,
-      "mention_count": 0,
-      "last_read_at": null,
-      "first_unread_at": "2026-12-19T17:34:29.433274+00:00"
-     },
-     {
-      "channel_id": "c0ffee00-0000-4000-8000-4000000000b5",
-      "unread_count": 1,
-      "mention_count": 0,
-      "last_read_at": null,
-      "first_unread_at": "2026-12-19T14:34:29.433274+00:00"
-     }
-    ],
-    "channels": [
-     {
-      "id": "c0ffee00-0000-4000-8000-4000000000b1",
-      "chapter_id": "c0ffee00-0000-4000-8000-000000000001",
-      "name": "announcements",
-      "description": "Officer announcements. Read-only.",
-      "type": "PUBLIC",
-      "required_permissions": null,
-      "member_ids": null,
-      "category_id": "c0ffee00-0000-4000-8000-4000000000c1",
-      "is_read_only": true,
-      "created_at": "2025-10-20T01:34:29.433274+00:00",
-      "archived_at": null,
-      "default_notification_level": null,
-      "is_default": false,
-      "is_audit_log": false,
-      "background": null,
-      "background_photo_path": null,
-      "background_message_id": null,
-      "display_locked": false,
-      "created_by": null,
-      "activity_excluded": false,
-      "display_order": null,
-      "who_can_see": null,
-      "who_can_post": [
-       "role:c0ffee00-0000-4000-8000-0000000000a1",
-       "role:c0ffee00-0000-4000-8000-0000000000a2",
-       "role:c0ffee00-0000-4000-8000-0000000000a3",
-       "role:c0ffee00-0000-4000-8000-0000000000a4"
-      ],
-      "can_post": true,
-      "hidden": false
-     },
-     {
-      "id": "c0ffee00-0000-4000-8000-4000000000b2",
-      "chapter_id": "c0ffee00-0000-4000-8000-000000000001",
-      "name": "general",
-      "description": "Everything else.",
-      "type": "PUBLIC",
-      "required_permissions": null,
-      "member_ids": null,
-      "category_id": "c0ffee00-0000-4000-8000-4000000000c1",
-      "is_read_only": false,
-      "created_at": "2025-10-20T01:34:29.433274+00:00",
-      "archived_at": null,
-      "default_notification_level": null,
-      "is_default": false,
-      "is_audit_log": false,
-      "background": null,
-      "background_photo_path": null,
-      "background_message_id": null,
-      "display_locked": false,
-      "created_by": null,
-      "activity_excluded": false,
-      "display_order": null,
-      "who_can_see": null,
-      "who_can_post": null,
-      "can_post": true,
-      "hidden": false
-     },
-     {
-      "id": "c0ffee00-0000-4000-8000-4000000000b5",
-      "chapter_id": "c0ffee00-0000-4000-8000-000000000001",
-      "name": "exec",
-      "description": "Officer coordination.",
-      "type": "ROLE_GATED",
-      "required_permissions": null,
-      "member_ids": null,
-      "category_id": "c0ffee00-0000-4000-8000-4000000000c1",
-      "is_read_only": false,
-      "created_at": "2025-12-20T01:34:29.433274+00:00",
-      "archived_at": null,
-      "default_notification_level": null,
-      "is_default": false,
-      "is_audit_log": false,
-      "background": null,
-      "background_photo_path": null,
-      "background_message_id": null,
-      "display_locked": false,
-      "created_by": null,
-      "activity_excluded": false,
-      "display_order": null,
-      "who_can_see": [],
-      "who_can_post": null,
-      "can_post": true,
-      "hidden": false
-     },
-     {
-      "id": "c0ffee00-0000-4000-8000-4000000000b4",
-      "chapter_id": "c0ffee00-0000-4000-8000-000000000001",
-      "name": "intramurals",
-      "description": "Game times, rosters, trash talk.",
-      "type": "PUBLIC",
-      "required_permissions": null,
-      "member_ids": null,
-      "category_id": "c0ffee00-0000-4000-8000-4000000000c2",
-      "is_read_only": false,
-      "created_at": "2026-03-20T01:34:29.433274+00:00",
-      "archived_at": null,
-      "default_notification_level": null,
-      "is_default": false,
-      "is_audit_log": false,
-      "background": null,
-      "background_photo_path": null,
-      "background_message_id": null,
-      "display_locked": false,
-      "created_by": null,
-      "activity_excluded": false,
-      "display_order": null,
-      "who_can_see": null,
-      "who_can_post": null,
-      "can_post": true,
-      "hidden": false
-     },
-     {
-      "id": "c0ffee00-0000-4000-8000-4000000000b3",
-      "chapter_id": "c0ffee00-0000-4000-8000-000000000001",
-      "name": "philanthropy",
-      "description": "5K planning and philanthropy committee.",
-      "type": "PUBLIC",
-      "required_permissions": null,
-      "member_ids": null,
-      "category_id": "c0ffee00-0000-4000-8000-4000000000c2",
-      "is_read_only": false,
-      "created_at": "2026-05-20T01:34:29.433274+00:00",
-      "archived_at": null,
-      "default_notification_level": null,
-      "is_default": false,
-      "is_audit_log": false,
-      "background": null,
-      "background_photo_path": null,
-      "background_message_id": null,
-      "display_locked": false,
-      "created_by": null,
-      "activity_excluded": false,
-      "display_order": null,
-      "who_can_see": null,
-      "who_can_post": null,
-      "can_post": true,
-      "hidden": false
-     }
-    ]
-   }
+   "json": []
   },
   {
    "backend": "api",
-   "at": "2026-12-20T03:56:50.478Z",
+   "at": "2026-12-20T04:38:01.266Z",
    "method": "GET",
    "url": "/v1/bootstrap?include=user,chapters,legal_acceptance,settings,current_chapter,whats_new",
    "signedIn": true,
@@ -603,17 +379,241 @@
   },
   {
    "backend": "api",
-   "at": "2026-12-20T03:56:50.470Z",
+   "at": "2026-12-20T04:38:01.268Z",
    "method": "GET",
-   "url": "/v1/event-types",
+   "url": "/v1/bootstrap?include=notifications,channel_unread,channels",
    "signedIn": true,
    "status": 200,
    "contentType": "application/json; charset=utf-8",
-   "json": []
+   "json": {
+    "notifications": [
+     {
+      "id": "a330da4f-9a8f-4934-b525-9a2834a39973",
+      "chapter_id": "c0ffee00-0000-4000-8000-000000000001",
+      "user_id": "c0ffee00-0000-4000-8000-100000000001",
+      "title": "Julian Reyes in #general",
+      "body": "i have it in my trunk already",
+      "data": {
+       "target": {
+        "screen": "chat",
+        "channelId": "c0ffee00-0000-4000-8000-4000000000b2"
+       },
+       "chatKind": "channel",
+       "priority": "NORMAL",
+       "senderId": "c0ffee00-0000-4000-8000-100000000005",
+       "channelName": "general"
+      },
+      "read_at": "2026-12-20T01:43:52.942+00:00",
+      "created_at": "2026-12-20T01:35:01.427091+00:00",
+      "chat_message_id": "a20cec8b-8f5c-45fb-9d3e-15aab0ab4263",
+      "action": null
+     },
+     {
+      "id": "bf93bdd0-9d0e-4031-8b23-f383b9481f21",
+      "chapter_id": "c0ffee00-0000-4000-8000-000000000001",
+      "user_id": "c0ffee00-0000-4000-8000-100000000001",
+      "title": "Miles Guerrero in #general",
+      "body": "who is bringing the canopy tent saturday",
+      "data": {
+       "target": {
+        "screen": "chat",
+        "channelId": "c0ffee00-0000-4000-8000-4000000000b2"
+       },
+       "chatKind": "channel",
+       "priority": "NORMAL",
+       "senderId": "c0ffee00-0000-4000-8000-100000000012",
+       "channelName": "general"
+      },
+      "read_at": "2026-12-20T01:43:52.942+00:00",
+      "created_at": "2026-12-20T01:35:01.396879+00:00",
+      "chat_message_id": "517f9519-d553-490f-b22e-81a6d5a5a4bf",
+      "action": null
+     }
+    ],
+    "channel_unread": [
+     {
+      "channel_id": "c0ffee00-0000-4000-8000-4000000000b1",
+      "unread_count": 2,
+      "mention_count": 0,
+      "last_read_at": null,
+      "first_unread_at": "2026-12-15T01:34:29.433274+00:00"
+     },
+     {
+      "channel_id": "c0ffee00-0000-4000-8000-4000000000b2",
+      "unread_count": 0,
+      "mention_count": 0,
+      "last_read_at": "2026-12-20T03:56:51.904+00:00",
+      "first_unread_at": null
+     },
+     {
+      "channel_id": "c0ffee00-0000-4000-8000-4000000000b3",
+      "unread_count": 2,
+      "mention_count": 0,
+      "last_read_at": null,
+      "first_unread_at": "2026-12-19T05:34:29.433274+00:00"
+     },
+     {
+      "channel_id": "c0ffee00-0000-4000-8000-4000000000b4",
+      "unread_count": 2,
+      "mention_count": 0,
+      "last_read_at": null,
+      "first_unread_at": "2026-12-19T17:34:29.433274+00:00"
+     },
+     {
+      "channel_id": "c0ffee00-0000-4000-8000-4000000000b5",
+      "unread_count": 1,
+      "mention_count": 0,
+      "last_read_at": null,
+      "first_unread_at": "2026-12-19T14:34:29.433274+00:00"
+     }
+    ],
+    "channels": [
+     {
+      "id": "c0ffee00-0000-4000-8000-4000000000b1",
+      "chapter_id": "c0ffee00-0000-4000-8000-000000000001",
+      "name": "announcements",
+      "description": "Officer announcements. Read-only.",
+      "type": "PUBLIC",
+      "required_permissions": null,
+      "member_ids": null,
+      "category_id": "c0ffee00-0000-4000-8000-4000000000c1",
+      "is_read_only": true,
+      "created_at": "2025-10-20T01:34:29.433274+00:00",
+      "archived_at": null,
+      "default_notification_level": null,
+      "is_default": false,
+      "is_audit_log": false,
+      "background": null,
+      "background_photo_path": null,
+      "background_message_id": null,
+      "display_locked": false,
+      "created_by": null,
+      "activity_excluded": false,
+      "display_order": null,
+      "who_can_see": null,
+      "who_can_post": [
+       "role:c0ffee00-0000-4000-8000-0000000000a1",
+       "role:c0ffee00-0000-4000-8000-0000000000a2",
+       "role:c0ffee00-0000-4000-8000-0000000000a3",
+       "role:c0ffee00-0000-4000-8000-0000000000a4"
+      ],
+      "can_post": true,
+      "hidden": false
+     },
+     {
+      "id": "c0ffee00-0000-4000-8000-4000000000b2",
+      "chapter_id": "c0ffee00-0000-4000-8000-000000000001",
+      "name": "general",
+      "description": "Everything else.",
+      "type": "PUBLIC",
+      "required_permissions": null,
+      "member_ids": null,
+      "category_id": "c0ffee00-0000-4000-8000-4000000000c1",
+      "is_read_only": false,
+      "created_at": "2025-10-20T01:34:29.433274+00:00",
+      "archived_at": null,
+      "default_notification_level": null,
+      "is_default": false,
+      "is_audit_log": false,
+      "background": null,
+      "background_photo_path": null,
+      "background_message_id": null,
+      "display_locked": false,
+      "created_by": null,
+      "activity_excluded": false,
+      "display_order": null,
+      "who_can_see": null,
+      "who_can_post": null,
+      "can_post": true,
+      "hidden": false
+     },
+     {
+      "id": "c0ffee00-0000-4000-8000-4000000000b5",
+      "chapter_id": "c0ffee00-0000-4000-8000-000000000001",
+      "name": "exec",
+      "description": "Officer coordination.",
+      "type": "ROLE_GATED",
+      "required_permissions": null,
+      "member_ids": null,
+      "category_id": "c0ffee00-0000-4000-8000-4000000000c1",
+      "is_read_only": false,
+      "created_at": "2025-12-20T01:34:29.433274+00:00",
+      "archived_at": null,
+      "default_notification_level": null,
+      "is_default": false,
+      "is_audit_log": false,
+      "background": null,
+      "background_photo_path": null,
+      "background_message_id": null,
+      "display_locked": false,
+      "created_by": null,
+      "activity_excluded": false,
+      "display_order": null,
+      "who_can_see": [],
+      "who_can_post": null,
+      "can_post": true,
+      "hidden": false
+     },
+     {
+      "id": "c0ffee00-0000-4000-8000-4000000000b4",
+      "chapter_id": "c0ffee00-0000-4000-8000-000000000001",
+      "name": "intramurals",
+      "description": "Game times, rosters, trash talk.",
+      "type": "PUBLIC",
+      "required_permissions": null,
+      "member_ids": null,
+      "category_id": "c0ffee00-0000-4000-8000-4000000000c2",
+      "is_read_only": false,
+      "created_at": "2026-03-20T01:34:29.433274+00:00",
+      "archived_at": null,
+      "default_notification_level": null,
+      "is_default": false,
+      "is_audit_log": false,
+      "background": null,
+      "background_photo_path": null,
+      "background_message_id": null,
+      "display_locked": false,
+      "created_by": null,
+      "activity_excluded": false,
+      "display_order": null,
+      "who_can_see": null,
+      "who_can_post": null,
+      "can_post": true,
+      "hidden": false
+     },
+     {
+      "id": "c0ffee00-0000-4000-8000-4000000000b3",
+      "chapter_id": "c0ffee00-0000-4000-8000-000000000001",
+      "name": "philanthropy",
+      "description": "5K planning and philanthropy committee.",
+      "type": "PUBLIC",
+      "required_permissions": null,
+      "member_ids": null,
+      "category_id": "c0ffee00-0000-4000-8000-4000000000c2",
+      "is_read_only": false,
+      "created_at": "2026-05-20T01:34:29.433274+00:00",
+      "archived_at": null,
+      "default_notification_level": null,
+      "is_default": false,
+      "is_audit_log": false,
+      "background": null,
+      "background_photo_path": null,
+      "background_message_id": null,
+      "display_locked": false,
+      "created_by": null,
+      "activity_excluded": false,
+      "display_order": null,
+      "who_can_see": null,
+      "who_can_post": null,
+      "can_post": true,
+      "hidden": false
+     }
+    ]
+   }
   },
   {
    "backend": "api",
-   "at": "2026-12-20T03:56:50.601Z",
+   "at": "2026-12-20T04:38:01.379Z",
    "method": "GET",
    "url": "/v1/ai/consent",
    "signedIn": true,
@@ -623,13 +623,13 @@
     "statusCode": 404,
     "error": "NOT_FOUND",
     "message": "AI features are not available.",
-    "requestId": "req_bdc0b32f-409e-4ca2-ac8c-e53d042f44fe",
+    "requestId": "req_06a928d8-68a0-4e64-bc1c-7c8fc4be4095",
     "code": "ai.not_available"
    }
   },
   {
    "backend": "api",
-   "at": "2026-12-20T03:56:50.613Z",
+   "at": "2026-12-20T04:38:01.389Z",
    "method": "GET",
    "url": "/v1/users/me/permissions",
    "signedIn": true,
@@ -667,7 +667,7 @@
   },
   {
    "backend": "api",
-   "at": "2026-12-20T03:56:50.601Z",
+   "at": "2026-12-20T04:38:01.380Z",
    "method": "GET",
    "url": "/v1/users/me/devices",
    "signedIn": true,
@@ -676,11 +676,29 @@
    "json": {
     "devices": [
      {
-      "session_id": "817ba02f-fef9-4f5c-a688-58068cc17dfe",
+      "session_id": "fe8f8884-590d-4482-9c3d-ad621131ba0e",
       "app": null,
       "platform": null,
       "label": "Linux",
       "current": true,
+      "signed_in_at": "2026-12-20T04:38:01.210324+00:00",
+      "last_seen_at": "2026-12-20T04:38:01.210324+00:00"
+     },
+     {
+      "session_id": "8fc42ccb-7331-4c3c-8117-9dd6b7419d89",
+      "app": null,
+      "platform": null,
+      "label": "Unknown device",
+      "current": false,
+      "signed_in_at": "2026-12-20T03:56:57.874068+00:00",
+      "last_seen_at": "2026-12-20T03:56:57.874068+00:00"
+     },
+     {
+      "session_id": "817ba02f-fef9-4f5c-a688-58068cc17dfe",
+      "app": null,
+      "platform": null,
+      "label": "Linux",
+      "current": false,
       "signed_in_at": "2026-12-20T03:56:50.429858+00:00",
       "last_seen_at": "2026-12-20T03:56:50.429858+00:00"
      },
@@ -779,88 +797,7 @@
   },
   {
    "backend": "api",
-   "at": "2026-12-20T03:56:50.690Z",
-   "method": "GET",
-   "url": "/v1/channels/latest",
-   "signedIn": true,
-   "status": 200,
-   "contentType": "application/json; charset=utf-8",
-   "json": [
-    {
-     "channel_id": "c0ffee00-0000-4000-8000-4000000000b1",
-     "message_id": "bcd89ed0-3476-406a-9c9d-39c641daca9a",
-     "sender_id": "c0ffee00-0000-4000-8000-100000000001",
-     "author_name": null,
-     "content": "Chapter meeting moved to Wednesday at 6 this week — the Great Room is booked Tuesday for the alumni panel. Attendance is still mandatory.",
-     "kind": "text",
-     "payload": null,
-     "attachment_count": 0,
-     "created_at": "2026-12-18T19:34:29.433274+00:00",
-     "forwarded_from": null,
-     "has_gif": false,
-     "read_status": null
-    },
-    {
-     "channel_id": "c0ffee00-0000-4000-8000-4000000000b2",
-     "message_id": "a20cec8b-8f5c-45fb-9d3e-15aab0ab4263",
-     "sender_id": "c0ffee00-0000-4000-8000-100000000005",
-     "author_name": null,
-     "content": "i have it in my trunk already",
-     "kind": "text",
-     "payload": null,
-     "attachment_count": 0,
-     "created_at": "2026-12-20T01:30:29.433274+00:00",
-     "forwarded_from": null,
-     "has_gif": false,
-     "read_status": null
-    },
-    {
-     "channel_id": "c0ffee00-0000-4000-8000-4000000000b3",
-     "message_id": "c1a8ed3e-f463-4613-849f-92ebc3637d64",
-     "sender_id": "c0ffee00-0000-4000-8000-100000000015",
-     "author_name": null,
-     "content": "Registration is at 412 runners. We are 88 off the record.",
-     "kind": "text",
-     "payload": null,
-     "attachment_count": 0,
-     "created_at": "2026-12-19T20:34:29.433274+00:00",
-     "forwarded_from": null,
-     "has_gif": false,
-     "read_status": null
-    },
-    {
-     "channel_id": "c0ffee00-0000-4000-8000-4000000000b4",
-     "message_id": "61fa480b-d352-4780-a977-6f862b6451bf",
-     "sender_id": "c0ffee00-0000-4000-8000-100000000018",
-     "author_name": null,
-     "content": "Undefeated season on the line, do not be late",
-     "kind": "text",
-     "payload": null,
-     "attachment_count": 0,
-     "created_at": "2026-12-19T19:34:29.433274+00:00",
-     "forwarded_from": null,
-     "has_gif": false,
-     "read_status": null
-    },
-    {
-     "channel_id": "c0ffee00-0000-4000-8000-4000000000b5",
-     "message_id": "eb0fb3a1-3a91-4beb-a529-b4e67c60b1b7",
-     "sender_id": "c0ffee00-0000-4000-8000-100000000002",
-     "author_name": null,
-     "content": "Added the line items for house improvements. Numbers are conservative.",
-     "kind": "text",
-     "payload": null,
-     "attachment_count": 0,
-     "created_at": "2026-12-19T14:34:29.433274+00:00",
-     "forwarded_from": null,
-     "has_gif": false,
-     "read_status": null
-    }
-   ]
-  },
-  {
-   "backend": "api",
-   "at": "2026-12-20T03:56:50.715Z",
+   "at": "2026-12-20T04:38:01.486Z",
    "method": "GET",
    "url": "/v1/events",
    "signedIn": true,
@@ -1356,7 +1293,88 @@
   },
   {
    "backend": "api",
-   "at": "2026-12-20T03:56:50.690Z",
+   "at": "2026-12-20T04:38:01.465Z",
+   "method": "GET",
+   "url": "/v1/channels/latest",
+   "signedIn": true,
+   "status": 200,
+   "contentType": "application/json; charset=utf-8",
+   "json": [
+    {
+     "channel_id": "c0ffee00-0000-4000-8000-4000000000b1",
+     "message_id": "bcd89ed0-3476-406a-9c9d-39c641daca9a",
+     "sender_id": "c0ffee00-0000-4000-8000-100000000001",
+     "author_name": null,
+     "content": "Chapter meeting moved to Wednesday at 6 this week — the Great Room is booked Tuesday for the alumni panel. Attendance is still mandatory.",
+     "kind": "text",
+     "payload": null,
+     "attachment_count": 0,
+     "created_at": "2026-12-18T19:34:29.433274+00:00",
+     "forwarded_from": null,
+     "has_gif": false,
+     "read_status": null
+    },
+    {
+     "channel_id": "c0ffee00-0000-4000-8000-4000000000b2",
+     "message_id": "a20cec8b-8f5c-45fb-9d3e-15aab0ab4263",
+     "sender_id": "c0ffee00-0000-4000-8000-100000000005",
+     "author_name": null,
+     "content": "i have it in my trunk already",
+     "kind": "text",
+     "payload": null,
+     "attachment_count": 0,
+     "created_at": "2026-12-20T01:30:29.433274+00:00",
+     "forwarded_from": null,
+     "has_gif": false,
+     "read_status": null
+    },
+    {
+     "channel_id": "c0ffee00-0000-4000-8000-4000000000b3",
+     "message_id": "c1a8ed3e-f463-4613-849f-92ebc3637d64",
+     "sender_id": "c0ffee00-0000-4000-8000-100000000015",
+     "author_name": null,
+     "content": "Registration is at 412 runners. We are 88 off the record.",
+     "kind": "text",
+     "payload": null,
+     "attachment_count": 0,
+     "created_at": "2026-12-19T20:34:29.433274+00:00",
+     "forwarded_from": null,
+     "has_gif": false,
+     "read_status": null
+    },
+    {
+     "channel_id": "c0ffee00-0000-4000-8000-4000000000b4",
+     "message_id": "61fa480b-d352-4780-a977-6f862b6451bf",
+     "sender_id": "c0ffee00-0000-4000-8000-100000000018",
+     "author_name": null,
+     "content": "Undefeated season on the line, do not be late",
+     "kind": "text",
+     "payload": null,
+     "attachment_count": 0,
+     "created_at": "2026-12-19T19:34:29.433274+00:00",
+     "forwarded_from": null,
+     "has_gif": false,
+     "read_status": null
+    },
+    {
+     "channel_id": "c0ffee00-0000-4000-8000-4000000000b5",
+     "message_id": "eb0fb3a1-3a91-4beb-a529-b4e67c60b1b7",
+     "sender_id": "c0ffee00-0000-4000-8000-100000000002",
+     "author_name": null,
+     "content": "Added the line items for house improvements. Numbers are conservative.",
+     "kind": "text",
+     "payload": null,
+     "attachment_count": 0,
+     "created_at": "2026-12-19T14:34:29.433274+00:00",
+     "forwarded_from": null,
+     "has_gif": false,
+     "read_status": null
+    }
+   ]
+  },
+  {
+   "backend": "api",
+   "at": "2026-12-20T04:38:01.466Z",
    "method": "GET",
    "url": "/v1/tasks?limit=200",
    "signedIn": true,
@@ -2025,17 +2043,7 @@
   },
   {
    "backend": "api",
-   "at": "2026-12-20T03:56:50.696Z",
-   "method": "GET",
-   "url": "/v1/notifications/preferences?chapterId=c0ffee00-0000-4000-8000-000000000001",
-   "signedIn": true,
-   "status": 200,
-   "contentType": "application/json; charset=utf-8",
-   "json": []
-  },
-  {
-   "backend": "api",
-   "at": "2026-12-20T03:56:50.688Z",
+   "at": "2026-12-20T04:38:01.465Z",
    "method": "GET",
    "url": "/v1/house",
    "signedIn": true,
@@ -2304,7 +2312,144 @@
   },
   {
    "backend": "api",
-   "at": "2026-12-20T03:56:50.934Z",
+   "at": "2026-12-20T04:38:01.471Z",
+   "method": "GET",
+   "url": "/v1/notifications/preferences?chapterId=c0ffee00-0000-4000-8000-000000000001",
+   "signedIn": true,
+   "status": 200,
+   "contentType": "application/json; charset=utf-8",
+   "json": []
+  },
+  {
+   "backend": "api",
+   "at": "2026-12-20T04:38:02.630Z",
+   "method": "GET",
+   "url": "/v1/channels/latest",
+   "signedIn": true,
+   "status": 200,
+   "contentType": "application/json; charset=utf-8",
+   "json": [
+    {
+     "channel_id": "c0ffee00-0000-4000-8000-4000000000b1",
+     "message_id": "bcd89ed0-3476-406a-9c9d-39c641daca9a",
+     "sender_id": "c0ffee00-0000-4000-8000-100000000001",
+     "author_name": null,
+     "content": "Chapter meeting moved to Wednesday at 6 this week — the Great Room is booked Tuesday for the alumni panel. Attendance is still mandatory.",
+     "kind": "text",
+     "payload": null,
+     "attachment_count": 0,
+     "created_at": "2026-12-18T19:34:29.433274+00:00",
+     "forwarded_from": null,
+     "has_gif": false,
+     "read_status": null
+    },
+    {
+     "channel_id": "c0ffee00-0000-4000-8000-4000000000b2",
+     "message_id": "a20cec8b-8f5c-45fb-9d3e-15aab0ab4263",
+     "sender_id": "c0ffee00-0000-4000-8000-100000000005",
+     "author_name": null,
+     "content": "i have it in my trunk already",
+     "kind": "text",
+     "payload": null,
+     "attachment_count": 0,
+     "created_at": "2026-12-20T01:30:29.433274+00:00",
+     "forwarded_from": null,
+     "has_gif": false,
+     "read_status": null
+    },
+    {
+     "channel_id": "c0ffee00-0000-4000-8000-4000000000b3",
+     "message_id": "c1a8ed3e-f463-4613-849f-92ebc3637d64",
+     "sender_id": "c0ffee00-0000-4000-8000-100000000015",
+     "author_name": null,
+     "content": "Registration is at 412 runners. We are 88 off the record.",
+     "kind": "text",
+     "payload": null,
+     "attachment_count": 0,
+     "created_at": "2026-12-19T20:34:29.433274+00:00",
+     "forwarded_from": null,
+     "has_gif": false,
+     "read_status": null
+    },
+    {
+     "channel_id": "c0ffee00-0000-4000-8000-4000000000b4",
+     "message_id": "61fa480b-d352-4780-a977-6f862b6451bf",
+     "sender_id": "c0ffee00-0000-4000-8000-100000000018",
+     "author_name": null,
+     "content": "Undefeated season on the line, do not be late",
+     "kind": "text",
+     "payload": null,
+     "attachment_count": 0,
+     "created_at": "2026-12-19T19:34:29.433274+00:00",
+     "forwarded_from": null,
+     "has_gif": false,
+     "read_status": null
+    },
+    {
+     "channel_id": "c0ffee00-0000-4000-8000-4000000000b5",
+     "message_id": "eb0fb3a1-3a91-4beb-a529-b4e67c60b1b7",
+     "sender_id": "c0ffee00-0000-4000-8000-100000000002",
+     "author_name": null,
+     "content": "Added the line items for house improvements. Numbers are conservative.",
+     "kind": "text",
+     "payload": null,
+     "attachment_count": 0,
+     "created_at": "2026-12-19T14:34:29.433274+00:00",
+     "forwarded_from": null,
+     "has_gif": false,
+     "read_status": null
+    }
+   ]
+  },
+  {
+   "backend": "api",
+   "at": "2026-12-20T04:38:02.649Z",
+   "method": "GET",
+   "url": "/v1/channels/unread",
+   "signedIn": true,
+   "status": 200,
+   "contentType": "application/json; charset=utf-8",
+   "json": [
+    {
+     "channel_id": "c0ffee00-0000-4000-8000-4000000000b1",
+     "unread_count": 2,
+     "mention_count": 0,
+     "last_read_at": null,
+     "first_unread_at": "2026-12-15T01:34:29.433274+00:00"
+    },
+    {
+     "channel_id": "c0ffee00-0000-4000-8000-4000000000b2",
+     "unread_count": 0,
+     "mention_count": 0,
+     "last_read_at": "2026-12-20T03:56:51.904+00:00",
+     "first_unread_at": null
+    },
+    {
+     "channel_id": "c0ffee00-0000-4000-8000-4000000000b3",
+     "unread_count": 2,
+     "mention_count": 0,
+     "last_read_at": null,
+     "first_unread_at": "2026-12-19T05:34:29.433274+00:00"
+    },
+    {
+     "channel_id": "c0ffee00-0000-4000-8000-4000000000b4",
+     "unread_count": 2,
+     "mention_count": 0,
+     "last_read_at": null,
+     "first_unread_at": "2026-12-19T17:34:29.433274+00:00"
+    },
+    {
+     "channel_id": "c0ffee00-0000-4000-8000-4000000000b5",
+     "unread_count": 1,
+     "mention_count": 0,
+     "last_read_at": null,
+     "first_unread_at": "2026-12-19T14:34:29.433274+00:00"
+    }
+   ]
+  },
+  {
+   "backend": "api",
+   "at": "2026-12-20T04:38:03.696Z",
    "method": "GET",
    "url": "/v1/threads",
    "signedIn": true,
@@ -2314,7 +2459,7 @@
   },
   {
    "backend": "api",
-   "at": "2026-12-20T03:56:50.939Z",
+   "at": "2026-12-20T04:38:03.709Z",
    "method": "GET",
    "url": "/v1/events/channel-meetings",
    "signedIn": true,
@@ -2324,7 +2469,7 @@
   },
   {
    "backend": "api",
-   "at": "2026-12-20T03:56:50.934Z",
+   "at": "2026-12-20T04:38:03.709Z",
    "method": "GET",
    "url": "/v1/scheduled-messages?channel_id=c0ffee00-0000-4000-8000-4000000000b2",
    "signedIn": true,
@@ -2334,7 +2479,7 @@
   },
   {
    "backend": "api",
-   "at": "2026-12-20T03:56:50.937Z",
+   "at": "2026-12-20T04:38:03.716Z",
    "method": "GET",
    "url": "/v1/channels/c0ffee00-0000-4000-8000-4000000000b2/important",
    "signedIn": true,
@@ -2347,7 +2492,7 @@
   },
   {
    "backend": "api",
-   "at": "2026-12-20T03:56:50.949Z",
+   "at": "2026-12-20T04:38:03.716Z",
    "method": "GET",
    "url": "/v1/bootstrap?include=channel_categories,chat_background_default,channel_notification_preferences,chat_sidebar,member_roster,chat_blocks,gif_availability,mention_roles",
    "signedIn": true,
@@ -2866,7 +3011,7 @@
   },
   {
    "backend": "api",
-   "at": "2026-12-20T03:56:50.964Z",
+   "at": "2026-12-20T04:38:03.716Z",
    "method": "GET",
    "url": "/v1/channels/c0ffee00-0000-4000-8000-4000000000b2/open",
    "signedIn": true,
@@ -4108,7 +4253,7 @@
   },
   {
    "backend": "api",
-   "at": "2026-12-20T03:56:50.918Z",
+   "at": "2026-12-20T04:38:03.709Z",
    "method": "POST",
    "url": "/v1/channels/c0ffee00-0000-4000-8000-4000000000b2/read?previous=true",
    "signedIn": true,
@@ -4118,84 +4263,21 @@
     "id": "60631ce0-67c7-410f-9328-07e10375c468",
     "channel_id": "c0ffee00-0000-4000-8000-4000000000b2",
     "user_id": "c0ffee00-0000-4000-8000-100000000001",
-    "last_read_at": "2026-12-20T03:56:51.012+00:00",
-    "updated_at": "2026-12-20T03:56:51.019696+00:00",
+    "last_read_at": "2026-12-20T04:38:03.825+00:00",
+    "updated_at": "2026-12-20T04:38:03.826859+00:00",
     "hidden_at": null,
     "previous": {
      "channel_id": "c0ffee00-0000-4000-8000-4000000000b2",
      "unread_count": 0,
      "mention_count": 0,
-     "last_read_at": "2026-12-20T03:56:11.373+00:00",
-     "first_unread_at": null
-    }
-   }
-  },
-  {
-   "backend": "api",
-   "at": "2026-12-20T03:56:51.853Z",
-   "method": "POST",
-   "url": "/v1/channels/c0ffee00-0000-4000-8000-4000000000b2/read",
-   "signedIn": true,
-   "status": 201,
-   "contentType": "application/json; charset=utf-8",
-   "json": {
-    "id": "60631ce0-67c7-410f-9328-07e10375c468",
-    "channel_id": "c0ffee00-0000-4000-8000-4000000000b2",
-    "user_id": "c0ffee00-0000-4000-8000-100000000001",
-    "last_read_at": "2026-12-20T03:56:51.904+00:00",
-    "updated_at": "2026-12-20T03:56:51.905895+00:00",
-    "hidden_at": null
-   }
-  },
-  {
-   "backend": "api",
-   "at": "2026-12-20T03:56:51.932Z",
-   "method": "GET",
-   "url": "/v1/channels/unread",
-   "signedIn": true,
-   "status": 200,
-   "contentType": "application/json; charset=utf-8",
-   "json": [
-    {
-     "channel_id": "c0ffee00-0000-4000-8000-4000000000b1",
-     "unread_count": 2,
-     "mention_count": 0,
-     "last_read_at": null,
-     "first_unread_at": "2026-12-15T01:34:29.433274+00:00"
-    },
-    {
-     "channel_id": "c0ffee00-0000-4000-8000-4000000000b2",
-     "unread_count": 0,
-     "mention_count": 0,
      "last_read_at": "2026-12-20T03:56:51.904+00:00",
      "first_unread_at": null
-    },
-    {
-     "channel_id": "c0ffee00-0000-4000-8000-4000000000b3",
-     "unread_count": 2,
-     "mention_count": 0,
-     "last_read_at": null,
-     "first_unread_at": "2026-12-19T05:34:29.433274+00:00"
-    },
-    {
-     "channel_id": "c0ffee00-0000-4000-8000-4000000000b4",
-     "unread_count": 2,
-     "mention_count": 0,
-     "last_read_at": null,
-     "first_unread_at": "2026-12-19T17:34:29.433274+00:00"
-    },
-    {
-     "channel_id": "c0ffee00-0000-4000-8000-4000000000b5",
-     "unread_count": 1,
-     "mention_count": 0,
-     "last_read_at": null,
-     "first_unread_at": "2026-12-19T14:34:29.433274+00:00"
     }
-   ]
+   }
   },
   {
    "backend": "supabase",
-   "at": "2026-12-20T03:56:57.772Z",
+   "at": "2026-12-20T04:38:10.742Z",
    "method": "POST",
    "url": "/auth/v1/token?grant_type=password",
    "signedIn": false,
@@ -4205,7 +4287,7 @@
     "access_token": "picture-check-token",
     "token_type": "bearer",
     "expires_in": 3600,
-    "expires_at": 1797742617,
+    "expires_at": 1797745090,
     "refresh_token": "picture-check-refresh",
     "user": {
      "id": "a0000000-0000-4000-8000-000000000001",
@@ -4215,7 +4297,7 @@
      "email_confirmed_at": "2026-12-20T01:34:29.283403Z",
      "phone": "",
      "confirmed_at": "2026-12-20T01:34:29.283403Z",
-     "last_sign_in_at": "2026-12-20T03:56:57.874006278Z",
+     "last_sign_in_at": "2026-12-20T04:38:10.834784692Z",
      "app_metadata": {
       "frapp_demo_namespace": "c0ffee00",
       "provider": "email",
@@ -4245,7 +4327,7 @@
       }
      ],
      "created_at": "2026-12-20T01:34:29.276476Z",
-     "updated_at": "2026-12-20T03:56:57.878545Z",
+     "updated_at": "2026-12-20T04:38:10.837754Z",
      "is_anonymous": false
     },
     "weak_password": null
@@ -4256,7 +4338,7 @@
     "amr": [
      {
       "method": "password",
-      "timestamp": 1797739017
+      "timestamp": 1797741490
      }
     ],
     "app_metadata": {
@@ -4268,13 +4350,13 @@
     },
     "aud": "authenticated",
     "email": "marcus.ellison@example.com",
-    "exp": 1797742617,
-    "iat": 1797739017,
+    "exp": 1797745090,
+    "iat": 1797741490,
     "is_anonymous": false,
     "iss": "http://127.0.0.1:54321/auth/v1",
     "phone": "",
     "role": "authenticated",
-    "session_id": "8fc42ccb-7331-4c3c-8117-9dd6b7419d89",
+    "session_id": "f4eb97d7-fe1b-4bdb-9dd3-cb5ae0334697",
     "sub": "a0000000-0000-4000-8000-000000000001",
     "user_metadata": {
      "email_verified": true
@@ -4283,7 +4365,7 @@
   },
   {
    "backend": "api",
-   "at": "2026-12-20T03:56:57.897Z",
+   "at": "2026-12-20T04:38:10.859Z",
    "method": "GET",
    "url": "/v1/settings",
    "signedIn": true,

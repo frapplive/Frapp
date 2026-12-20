@@ -37,6 +37,27 @@ const page = await browser.newPage({
   hasTouch: true,
 });
 const step = (what) => console.log(`[walk] ${what}`);
+
+/**
+ * Reads still in flight to the API or Supabase. Each step waits for them to
+ * finish, so the recording holds every answer a screen asks for, not only
+ * the ones that happened to come back before the walk moved on.
+ */
+const inFlight = new Set();
+const ours = (request) => request.url().startsWith(API) || request.url().startsWith(SUPABASE);
+page.on("request", (r) => ours(r) && inFlight.add(r));
+page.on("requestfinished", (r) => inFlight.delete(r));
+page.on("requestfailed", (r) => inFlight.delete(r));
+async function settle(quietMs = 2000, timeout = 60_000) {
+  const end = Date.now() + timeout;
+  let quietSince = Date.now();
+  while (Date.now() < end) {
+    if (inFlight.size) quietSince = Date.now();
+    else if (Date.now() - quietSince >= quietMs) return;
+    await page.waitForTimeout(100);
+  }
+  throw new Error(`reads still open after ${timeout} ms: ${[...inFlight].map((r) => r.url()).join(", ")}`);
+}
 const hasText = (text) => page.evaluate((t) => document.body.innerText.includes(t), text);
 const waitForText = (text, timeout = 60_000) =>
   page.waitForFunction((t) => document.body.innerText.includes(t), text, { timeout });
@@ -56,18 +77,20 @@ try {
     null,
     { timeout: 60_000 },
   );
+  await settle();
   if (new URL(page.url()).pathname === "/welcome-back") {
     step("welcome back");
     await page.getByText("Continue", { exact: true }).last().click();
   }
+  await settle();
   if (await hasText("Not now")) await page.getByText("Not now", { exact: true }).click();
 
   step("channel");
   await page.waitForSelector('[data-testid="composer-field"]', { timeout: 60_000 });
-  await page.waitForTimeout(3000);
+  await settle();
   await page.getByTestId("composer-field").click();
   await page.getByTestId("composer-field").pressSequentially("Picking up the keys at 6", { delay: 20 });
-  await page.waitForTimeout(3000);
+  await settle();
   // A sign-in of its own, through the proxy like the app's.
   const signIn = await fetch(`${SUPABASE}/auth/v1/token?grant_type=password`, {
     method: "POST",
