@@ -472,6 +472,101 @@ describe('ChannelAccessService', () => {
       await expect(service.readersOf('chap-1', [])).resolves.toEqual(new Map());
       expect(mockRbac.getChapterMemberAccess).not.toHaveBeenCalled();
     });
+
+    it('gives the same readers for a three-field roster as for full Member rows and drops other-chapter rows', async () => {
+      const roles = [
+        {
+          id: '00000000-0000-4000-8000-00000000c0de',
+          chapter_id: 'chap-1',
+          name: 'Secret',
+          system_key: null,
+          permissions: ['members:view'],
+          is_system: false,
+          display_order: 1,
+          color: null,
+          mentionable: true,
+          tier_id: null,
+          permission_overrides: {},
+          self_assignable: false,
+          created_at: '2026-01-01T00:00:00.000Z',
+        },
+        {
+          id: '00000000-0000-4000-8000-000000000001',
+          chapter_id: 'chap-1',
+          name: 'Member',
+          system_key: null,
+          permissions: ['members:view'],
+          is_system: false,
+          display_order: 2,
+          color: null,
+          mentionable: true,
+          tier_id: null,
+          permission_overrides: {},
+          self_assignable: false,
+          created_at: '2026-01-01T00:00:00.000Z',
+        },
+      ];
+      const realRbac = new RbacService(
+        { findByChapter: jest.fn().mockResolvedValue(roles) } as never,
+        mockMemberRepo,
+        {} as never,
+        { findByChapter: jest.fn().mockResolvedValue([]) } as never,
+        {} as never,
+        { findMemberships: jest.fn().mockResolvedValue([]) } as never,
+      );
+      const realService = new ChannelAccessService(
+        mockChannelRepo,
+        mockMessageRepo,
+        mockMemberRepo,
+        realRbac,
+        mockMuteRepo as never,
+      );
+
+      const fullRows: Member[] = [
+        {
+          id: 'm-1',
+          chapter_id: 'chap-1',
+          user_id: 'u-secret',
+          role_ids: ['00000000-0000-4000-8000-00000000c0de'],
+        } as Member,
+        {
+          id: 'm-2',
+          chapter_id: 'chap-1',
+          user_id: 'u-plain',
+          role_ids: ['00000000-0000-4000-8000-000000000001'],
+        } as Member,
+        {
+          id: 'm-3',
+          chapter_id: 'chap-other',
+          user_id: 'u-foreign',
+          role_ids: ['00000000-0000-4000-8000-00000000c0de'],
+        } as Member,
+      ];
+      const threeFieldRows: Array<
+        Pick<Member, 'chapter_id' | 'user_id' | 'role_ids'>
+      > = fullRows.map(({ chapter_id, user_id, role_ids }) => ({
+        chapter_id,
+        user_id,
+        role_ids,
+      }));
+
+      const channels = [publicChannel, roleGatedChannel];
+      const fromFull = await realService.readersOf('chap-1', channels, () =>
+        Promise.resolve(fullRows),
+      );
+      const fromProjected = await realService.readersOf(
+        'chap-1',
+        channels,
+        () => Promise.resolve(threeFieldRows),
+      );
+
+      expect(fromProjected).toEqual(fromFull);
+      expect(fromProjected.get('ch-public')).toEqual(
+        new Set(['u-secret', 'u-plain']),
+      );
+      expect(fromProjected.get('ch-role')).toEqual(new Set(['u-secret']));
+      expect(mockMemberRepo.findByChapter).not.toHaveBeenCalled();
+    });
   });
 
   describe('listChannelMembers', () => {

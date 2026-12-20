@@ -1,5 +1,10 @@
+import { ForbiddenException } from '@nestjs/common';
 import type { IRoleTierRepository } from '#domain/repositories/role-tier.repository.interface';
 import type { IChapterGroupRepository } from '#domain/repositories/chapter-group.repository.interface';
+import type {
+  ChapterGroup,
+  ChapterGroupMembership,
+} from '#domain/entities/chapter-group.entity';
 import { createChapterGroupRepoMock } from '#test/helpers/chapter-group-repo.mock';
 import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
 import type { Role } from '#domain/entities/role.entity';
@@ -17,11 +22,11 @@ import {
   toMentionRoleEntry,
 } from './chat-mention.service';
 import { resolveMentions } from '@repo/validation';
-import type { RbacService } from './rbac.service';
+import { RbacService } from './rbac.service';
 import type { ChapterPresenceReader } from './chapter-presence-reader.service';
-import type {
-  ChannelAccessFields,
+import {
   ChannelAccessService,
+  type ChannelAccessFields,
 } from './channel-access.service';
 
 /** The channel a message is sent in; who reads it is `readersStub`'s answer. */
@@ -1705,5 +1710,376 @@ describe('ChatMentionService role picks (#7612)', () => {
       ).resolveForSend('ch-1', 'u2', '@Officers', CHANNEL),
     ).resolves.toEqual({ mentions: [], rolePicks: [] });
     reported.mockRestore();
+  });
+});
+
+describe('ChatMentionService shared chapter reads (#6795)', () => {
+  const GROUP_ID = '00000000-0000-4000-8000-0000000000g1';
+  const sharedRoles: Role[] = [
+    role('member', 'Everyone', {
+      system_key: 'EVERYONE',
+      permissions: ['members:view'],
+      display_order: 3,
+      mentionable: true,
+    }),
+    role('officers', 'Officers', {
+      permissions: ['members:view'],
+      display_order: 1,
+      mentionable: false,
+    }),
+    role('brothers', 'Brothers', {
+      permissions: ['members:view'],
+      display_order: 2,
+      mentionable: true,
+    }),
+  ];
+  const sharedGroups: ChapterGroup[] = [
+    {
+      id: GROUP_ID,
+      chapter_id: 'ch-1',
+      name: 'Fall 2025',
+      kind: 'pledge_class',
+      pledge_class_id: null,
+      class_year: null,
+      major_key: null,
+      color: null,
+      mentionable: true,
+      created_at: '2026-11-06T00:00:00Z',
+      updated_at: '2026-11-06T00:00:00Z',
+    },
+  ];
+  const sharedMemberships: ChapterGroupMembership[] = [
+    {
+      chapter_id: 'ch-1',
+      group_id: GROUP_ID,
+      user_id: 'u1',
+      kind: 'pledge_class',
+    },
+    {
+      chapter_id: 'ch-1',
+      group_id: GROUP_ID,
+      user_id: 'u3',
+      kind: 'pledge_class',
+    },
+  ];
+
+  function createSharedHarness(options?: {
+    channel?: ChannelAccessFields;
+    assertAccess?: jest.Mock;
+    rawRolesImpl?: () => Promise<Role[]>;
+    permissions?: string[];
+  }) {
+    const channel: ChannelAccessFields = options?.channel ?? {
+      ...CHANNEL,
+      type: 'ROLE_GATED',
+      who_can_see: [`group:${GROUP_ID}`],
+    };
+    const rawFindByChapter = jest.fn().mockResolvedValue(
+      members.map((m, i) => ({
+        id: `m-${i + 1}`,
+        chapter_id: 'ch-1',
+        user_id: m.user_id,
+        role_ids: m.role_ids,
+      })),
+    );
+    const rawIdentities = jest.fn().mockResolvedValue(members);
+    const memberRepo = {
+      findByChapter: jest.fn((chapterId: string) =>
+        readOnceShared(`members:chapter:${chapterId}`, () =>
+          rawFindByChapter(chapterId),
+        ),
+      ),
+      findChapterMemberIdentities: rawIdentities,
+      findShownNicknames: jest.fn().mockResolvedValue(new Map()),
+    } as unknown as IMemberRepository;
+
+    const rawFindDisplay = jest.fn(async (ids: string[]) =>
+      members
+        .filter((m) => ids.includes(m.user_id))
+        .map((m) => ({
+          id: m.user_id,
+          display_name: m.display_name,
+          avatar_url: null,
+        })),
+    );
+    const userRepo = {
+      findDisplayIdentitiesByIds: jest.fn((ids: string[]) =>
+        readOnceShared(
+          `users:display:${[...new Set(ids)].sort().join(',')}`,
+          () => rawFindDisplay(ids),
+        ),
+      ),
+    } as unknown as IUserRepository;
+
+    const rawRoles = jest.fn(
+      options?.rawRolesImpl ?? (async () => sharedRoles),
+    );
+    const roleRepo = {
+      findByChapter: jest.fn((chapterId: string) =>
+        readOnceShared(`roles:chapter:${chapterId}`, () => rawRoles()),
+      ),
+    };
+
+    const rawMemberships = jest.fn().mockResolvedValue(sharedMemberships);
+    const groupRepo: IChapterGroupRepository = {
+      ...createChapterGroupRepoMock(),
+      findByChapter: jest.fn().mockResolvedValue(sharedGroups),
+      findMemberships: jest.fn((chapterId: string) =>
+        readOnceShared(`chapter_group_memberships:chapter:${chapterId}`, () =>
+          rawMemberships(chapterId),
+        ),
+      ),
+    };
+
+    const tierRepo = {
+      findByChapter: jest.fn().mockResolvedValue([]),
+    } as unknown as IRoleTierRepository;
+
+    const rbac = new RbacService(
+      roleRepo as never,
+      memberRepo,
+      {} as never,
+      tierRepo,
+      {} as never,
+      groupRepo,
+    );
+    jest
+      .spyOn(rbac, 'getEffectivePermissions')
+      .mockResolvedValue(options?.permissions ?? ['members:view']);
+
+    const channelAccess = new ChannelAccessService(
+      {} as never,
+      {} as never,
+      memberRepo,
+      rbac,
+      { findApplying: jest.fn().mockResolvedValue(null) } as never,
+    );
+    const assertChannelAccess =
+      options?.assertAccess ?? jest.fn().mockResolvedValue(channel);
+    jest
+      .spyOn(channelAccess, 'assertChannelAccess')
+      .mockImplementation(assertChannelAccess);
+    const readersOfSpy = jest.spyOn(channelAccess, 'readersOf');
+
+    const mentions = new ChatMentionService(
+      memberRepo,
+      userRepo,
+      rbac,
+      presenceOf().reader,
+      tierRepo,
+      groupRepo,
+      channelAccess,
+    );
+
+    return {
+      mentions,
+      channel,
+      memberRepo,
+      userRepo,
+      rawFindByChapter,
+      rawIdentities,
+      rawFindDisplay,
+      rawRoles,
+      rawMemberships,
+      readersOfSpy,
+    };
+  }
+
+  it('listMentionRolesScoped with channel_id reads members, roles, and memberships once and returns identical rows', async () => {
+    const scopedHarness = createSharedHarness();
+    const scopedRows = await scopedHarness.mentions.listMentionRolesScoped(
+      'ch-1',
+      'u1',
+      scopedHarness.channel.id,
+    );
+
+    expect(scopedHarness.rawIdentities).toHaveBeenCalledTimes(1);
+    expect(scopedHarness.rawFindByChapter).not.toHaveBeenCalled();
+    expect(scopedHarness.rawRoles).toHaveBeenCalledTimes(1);
+    expect(scopedHarness.rawMemberships).toHaveBeenCalledTimes(1);
+
+    const baselineHarness = createSharedHarness();
+    const baselineRows = await baselineHarness.mentions.listMentionRoles(
+      'ch-1',
+      'u1',
+      baselineHarness.channel.id,
+    );
+    expect(
+      scopedRows.map(({ name, member_ids, mentionable }) => ({
+        name,
+        member_ids,
+        mentionable,
+      })),
+    ).toEqual(
+      baselineRows.map(({ name, member_ids, mentionable }) => ({
+        name,
+        member_ids,
+        mentionable,
+      })),
+    );
+    expect(scopedRows.find((r) => r.name === 'everyone')?.member_ids).toEqual([
+      'u1',
+      'u3',
+    ]);
+  });
+
+  it('listMentionRolesScoped without channel_id skips readersOf and reads each collection once', async () => {
+    const harness = createSharedHarness();
+    const rows = await harness.mentions.listMentionRolesScoped('ch-1', 'u1');
+
+    expect(harness.readersOfSpy).not.toHaveBeenCalled();
+    expect(harness.rawIdentities).toHaveBeenCalledTimes(1);
+    expect(harness.rawFindByChapter).not.toHaveBeenCalled();
+    expect(harness.rawRoles).toHaveBeenCalledTimes(1);
+    expect(harness.rawMemberships).toHaveBeenCalledTimes(1);
+    expect(rows.find((r) => r.name === 'everyone')?.member_ids).toEqual([
+      'u1',
+      'u2',
+      'u3',
+      'u4',
+    ]);
+  });
+
+  it('listMentionRoles called directly inside an outer runWithSharedReads with useSharedRoster: true still shares the outer roster', async () => {
+    const harness = createSharedHarness();
+    await runWithSharedReads(async () => {
+      const roster = await harness.memberRepo.findByChapter('ch-1');
+      await harness.userRepo.findDisplayIdentitiesByIds(
+        roster.map((m) => m.user_id),
+      );
+      await harness.mentions.listMentionRoles(
+        'ch-1',
+        'u1',
+        harness.channel.id,
+        { useSharedRoster: true },
+      );
+    });
+
+    expect(harness.rawFindByChapter).toHaveBeenCalledTimes(1);
+    expect(harness.rawFindDisplay).toHaveBeenCalledTimes(1);
+    expect(harness.rawIdentities).not.toHaveBeenCalled();
+    expect(harness.rawRoles).toHaveBeenCalledTimes(1);
+    expect(harness.rawMemberships).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a caller who cannot read the channel before starting any chapter-wide read', async () => {
+    const harness = createSharedHarness({
+      assertAccess: jest
+        .fn()
+        .mockRejectedValue(
+          new ForbiddenException('You do not have access to this channel'),
+        ),
+    });
+
+    await expect(
+      harness.mentions.listMentionRolesScoped('ch-1', 'u2', harness.channel.id),
+    ).rejects.toThrow(ForbiddenException);
+
+    expect(harness.rawIdentities).not.toHaveBeenCalled();
+    expect(harness.rawFindByChapter).not.toHaveBeenCalled();
+    expect(harness.rawRoles).not.toHaveBeenCalled();
+    expect(harness.rawMemberships).not.toHaveBeenCalled();
+    expect(harness.readersOfSpy).not.toHaveBeenCalled();
+  });
+
+  it('resolveForSend in a role-gated channel reads members and roles once and narrows mentions to readers', async () => {
+    const roleGated: ChannelAccessFields = {
+      ...CHANNEL,
+      type: 'ROLE_GATED',
+      who_can_see: ['role:officers'],
+    };
+    const harness = createSharedHarness({ channel: roleGated });
+
+    const result = await harness.mentions.resolveForSend(
+      'ch-1',
+      'u1',
+      'hey @Ann and @Ben',
+      roleGated,
+    );
+
+    expect(result.mentions).toEqual(['u1']);
+    expect(harness.rawIdentities).toHaveBeenCalledTimes(1);
+    expect(harness.rawFindByChapter).not.toHaveBeenCalled();
+    expect(harness.rawRoles).toHaveBeenCalledTimes(1);
+  });
+
+  it('resolveForSend of a reply with no @ tokens narrows the reply ping via readersOf with no roster passed', async () => {
+    const roleGated: ChannelAccessFields = {
+      ...CHANNEL,
+      type: 'ROLE_GATED',
+      who_can_see: ['role:officers'],
+    };
+    const harness = createSharedHarness({ channel: roleGated });
+
+    const narrowedOut = await harness.mentions.resolveForSend(
+      'ch-1',
+      'u1',
+      'thanks!',
+      roleGated,
+      { sender_id: 'u2', is_deleted: false },
+    );
+    expect(narrowedOut.mentions).toEqual([]);
+    expect(harness.rawIdentities).not.toHaveBeenCalled();
+    expect(harness.rawFindByChapter).toHaveBeenCalledTimes(1);
+    expect(harness.readersOfSpy).toHaveBeenCalledWith('ch-1', [roleGated]);
+  });
+
+  it('resolveForSend when the roles read fails still lands member mentions and lets readersOf read roles afresh', async () => {
+    const roleGated: ChannelAccessFields = {
+      ...CHANNEL,
+      type: 'ROLE_GATED',
+      who_can_see: ['role:officers'],
+    };
+    let roleAttempts = 0;
+    const harness = createSharedHarness({
+      channel: roleGated,
+      rawRolesImpl: async () => {
+        roleAttempts += 1;
+        if (roleAttempts === 1) throw new Error('roles blip');
+        return sharedRoles;
+      },
+    });
+    const reported = jest
+      .spyOn(caughtFailure, 'reportCaughtFailure')
+      .mockImplementation(() => undefined);
+
+    const result = await harness.mentions.resolveForSend(
+      'ch-1',
+      'u2',
+      'hey @Ann and @Ben',
+      roleGated,
+    );
+
+    reported.mockRestore();
+    expect(result.mentions).toEqual(['u1']);
+    expect(harness.rawRoles).toHaveBeenCalledTimes(2);
+    expect(harness.rawIdentities).toHaveBeenCalledTimes(1);
+    expect(harness.rawFindByChapter).not.toHaveBeenCalled();
+  });
+
+  it('resolveForEdit with a channel source function reads members and roles once and keeps previous mentions when quotedAuthorId is undefined', async () => {
+    const roleGated: ChannelAccessFields = {
+      ...CHANNEL,
+      type: 'ROLE_GATED',
+      who_can_see: ['role:officers'],
+    };
+    const harness = createSharedHarness({ channel: roleGated });
+    const channelSource = jest.fn().mockResolvedValue(roleGated);
+
+    const result = await harness.mentions.resolveForEdit(
+      'ch-1',
+      'u1',
+      channelSource,
+      'updated @Ann and @Ben',
+      ['u3'],
+      undefined,
+      'earlier',
+    );
+
+    expect(channelSource).toHaveBeenCalledTimes(1);
+    expect(result.mentions).toEqual(['u1', 'u3']);
+    expect(harness.rawIdentities).toHaveBeenCalledTimes(1);
+    expect(harness.rawFindByChapter).not.toHaveBeenCalled();
+    expect(harness.rawRoles).toHaveBeenCalledTimes(1);
   });
 });
