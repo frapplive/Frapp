@@ -106,6 +106,21 @@ describe("the withdraw link's page in the new look", () => {
     ).toBeTruthy();
   });
 
+  it("keeps the confirm step on screen when a background preview refetch fails", () => {
+    const { rerender } = render(<WithdrawPage />);
+    fireEvent.click(screen.getByLabelText(/Withdraw from Phi Gamma Delta/));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeTruthy();
+
+    state.preview.isError = true;
+    state.preview.error = { status: 500 };
+    rerender(<WithdrawPage />);
+
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeTruthy();
+    expect(screen.queryByText("Couldn't open this link")).toBeNull();
+    expect(screen.queryByText("This link doesn't work")).toBeNull();
+  });
+
   it("keeps the token through React's development double run", () => {
     render(
       <StrictMode>

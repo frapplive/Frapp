@@ -372,6 +372,28 @@ describe("the public interest form in the new look", () => {
         ) as HTMLInputElement
       ).checked,
     ).toBe(true);
+
+    state.submitMutate.mockReset();
+    state.submitMutate.mockImplementation((_body, options) =>
+      options.onSuccess(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(screen.getByText("You're on the list")).toBeTruthy();
+    expect(state.submitMutate).toHaveBeenCalledTimes(1);
+    expect(state.submitMutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        proof: "proof-2",
+        first_name: "Pat",
+        last_name: "Smith",
+        preferred_name: "Patty",
+        class_year: 2029,
+        phone: "518-555-0100",
+        referrer: "Jordan",
+        answers: { q1: "Physics" },
+        agree: true,
+      }),
+      expect.anything(),
+    );
   });
 
   it("drops the first address's answers when a different address verifies after a timeout", () => {

@@ -60,7 +60,7 @@ function Withdraw({ token }: { token: string }) {
   if (done) return <PublicNotice title={COPY.title} body={done} />;
   if (gone) return <LinkGone />;
   if (preview.isPending) return <Opening />;
-  if (preview.isError) {
+  if (preview.isError && !preview.data) {
     const status = statusOf(preview.error);
     if (status === 404 || status === 400) return <LinkGone />;
     return (
