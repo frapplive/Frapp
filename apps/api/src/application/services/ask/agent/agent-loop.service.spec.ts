@@ -528,8 +528,8 @@ describe('AgentLoopService', () => {
         return Promise.resolve(found());
       });
       const { loop, prompts } = build([
-        round({ toolCalls: [call('search_messages')] }),
-        round({ toolCalls: [call('search_messages')] }),
+        round({ toolCalls: [call('search_messages', { query: 'dues' })] }),
+        round({ toolCalls: [call('search_messages', { query: 'events' })] }),
         round({ text: 'done' }),
       ]);
 
@@ -627,8 +627,8 @@ describe('AgentLoopService', () => {
       );
     });
     const { loop, prompts } = build([
-      round({ toolCalls: [call('search_messages')] }),
-      round({ toolCalls: [call('search_messages')] }),
+      round({ toolCalls: [call('search_messages', { query: 'dues' })] }),
+      round({ toolCalls: [call('search_messages', { query: 'payments' })] }),
       round({ text: 'done' }),
     ]);
 
@@ -659,8 +659,13 @@ describe('AgentLoopService', () => {
       Promise.resolve(found({ leftOutMessages: 2 })),
     );
     const { loop, prompts } = build([
-      round({ toolCalls: [call('search_messages'), call('read_channel')] }),
-      round({ toolCalls: [call('search_messages')] }),
+      round({
+        toolCalls: [
+          call('search_messages', { query: 'dues' }),
+          call('read_channel'),
+        ],
+      }),
+      round({ toolCalls: [call('search_messages', { query: 'events' })] }),
       round({ text: 'done' }),
     ]);
 
@@ -682,8 +687,8 @@ describe('AgentLoopService', () => {
       Promise.resolve(found({ sources: [], entities: [], ...calls.shift() })),
     );
     const { loop } = build([
-      round({ toolCalls: [call('search_messages')] }),
-      round({ toolCalls: [call('search_messages')] }),
+      round({ toolCalls: [call('search_messages', { query: 'dues' })] }),
+      round({ toolCalls: [call('search_messages', { query: 'events' })] }),
       round({ text: 'done' }),
     ]);
 
@@ -804,6 +809,157 @@ describe('AgentLoopService', () => {
     expect(outcome).toMatchObject({ stop: 'unavailable', result: capped });
     // What was read before the cap is still reported.
     expect(outcome?.sources).toHaveLength(1);
+  });
+
+  it('answers a repeated read from an earlier round without re-running the tool, and retries failed or timed-out reads (#8409)', async () => {
+    const search: AgentReadTool<{ query: string; channel?: string }> & {
+      run: jest.Mock;
+    } = {
+      name: 'search_messages',
+      description: 'Reads search_messages.',
+      permission: 'members:view',
+      module: null,
+      effect: 'read',
+      input: z.object({
+        query: z.string(),
+        channel: z.string().optional(),
+      }),
+      reading: 'Reading search_messages',
+      run: jest.fn(() => Promise.resolve(found())),
+    };
+    const { loop, prompts } = build([
+      round({
+        toolCalls: [
+          call(
+            'search_messages',
+            { query: 'dues', channel: 'general' },
+            'call-1',
+          ),
+        ],
+      }),
+      round({
+        toolCalls: [
+          call(
+            'search_messages',
+            { channel: 'general', query: 'dues' },
+            'call-2',
+          ),
+        ],
+      }),
+      round({ text: 'done' }),
+    ]);
+
+    const { events, outcome } = await run(loop, input({ tools: [search] }));
+
+    expect(search.run).toHaveBeenCalledTimes(1);
+    expect(outcome?.rounds[0].calls).toHaveLength(1);
+    expect(outcome?.rounds[1].calls).toHaveLength(1);
+    expect(outcome?.rounds[1].calls[0]).toMatchObject({
+      tool: 'search_messages',
+      outcome: 'ok',
+      sources: 0,
+      chars: 0,
+      cut: false,
+      ms: 0,
+    });
+    expect(events.filter((event) => event.type === 'tool')).toHaveLength(1);
+    expect(events.filter((event) => event.type === 'read')).toHaveLength(1);
+    expect(prompts[2].rounds[1].results).toEqual([
+      {
+        callId: 'call-2',
+        sources: [],
+        note: 'Same as an earlier read this turn; its results are above.',
+      },
+    ]);
+
+    // Repeated reads still count against AGENT_MAX_CALLS so limits.calls
+    // remains the sole bound on reads.
+    const counted = tool('search_messages');
+    const repeats = Array.from({ length: AGENT_MAX_CALLS }, (_, i) =>
+      call('search_messages', { query: 'dues' }, `dup-${i}`),
+    );
+    const countedRun = build([
+      round({ toolCalls: [call('search_messages', { query: 'dues' }, 'r0')] }),
+      round({ toolCalls: repeats }),
+      round({ text: 'done' }),
+    ]);
+    const countedOutcome = await run(
+      countedRun.loop,
+      input({ tools: [counted] }),
+    );
+    expect(counted.run).toHaveBeenCalledTimes(1);
+    expect(
+      countedOutcome.outcome?.rounds[1].calls.filter(
+        (c) => c.outcome === 'over_limit',
+      ),
+    ).toHaveLength(1);
+    expect(countedOutcome.outcome?.stop).toBe('call_limit');
+
+    // A read whose first run failed runs again in a later round.
+    let failFirst = true;
+    const flaky = tool('search_messages', () => {
+      if (failFirst) {
+        failFirst = false;
+        return Promise.reject(new Error('transient'));
+      }
+      return Promise.resolve(found());
+    });
+    const retryFailed = build([
+      round({ toolCalls: [call('search_messages', { query: 'dues' }, 'f1')] }),
+      round({ toolCalls: [call('search_messages', { query: 'dues' }, 'f2')] }),
+      round({ text: 'done' }),
+    ]);
+    await run(retryFailed.loop, input({ tools: [flaky] }));
+    expect(flaky.run).toHaveBeenCalledTimes(2);
+
+    // A read whose first run timed out runs again when budget remains.
+    jest.useFakeTimers();
+    try {
+      let attempt = 0;
+      const slowThenFast = tool('search_messages', () => {
+        attempt += 1;
+        if (attempt === 1) return new Promise(() => undefined);
+        return Promise.resolve(found());
+      });
+      // Clock stays under AGENT_READ_BUDGET_MS across rounds so round 2 runs.
+      const retryTimedOut = build([
+        round({
+          toolCalls: [call('search_messages', { query: 'dues' }, 't1')],
+        }),
+        round({
+          toolCalls: [call('search_messages', { query: 'dues' }, 't2')],
+        }),
+        round({ text: 'done' }),
+      ]);
+      const running = run(
+        retryTimedOut.loop,
+        input({ tools: [slowThenFast], clock: () => 0 }),
+      );
+      await jest.advanceTimersByTimeAsync(AGENT_READ_BUDGET_MS);
+      const timedOutRun = await running;
+      expect(slowThenFast.run).toHaveBeenCalledTimes(2);
+      expect(timedOutRun.outcome?.rounds[0].calls[0].outcome).toBe('timed_out');
+      expect(timedOutRun.outcome?.rounds[1].calls[0].outcome).toBe('ok');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('runs both identical reads when they are asked in the same round (#8409)', async () => {
+    const search = tool('search_messages');
+    const { loop } = build([
+      round({
+        toolCalls: [
+          call('search_messages', { query: 'dues' }, 'c1'),
+          call('search_messages', { query: 'dues' }, 'c2'),
+        ],
+      }),
+      round({ text: 'done' }),
+    ]);
+
+    await run(loop, input({ tools: [search] }));
+
+    expect(search.run).toHaveBeenCalledTimes(2);
   });
 
   it('reads and writes nothing more for a member who left', async () => {
@@ -962,6 +1118,115 @@ describe('AgentLoopService: cards', () => {
       titles.map(() => 'proposed'),
     );
     expect(outcome?.stop).not.toBe('call_limit');
+  });
+
+  it('still proposes cards after spending all reads in round 1 (#8409)', async () => {
+    const search = tool('search_messages');
+    const task = proposer((args) => Promise.resolve(made(args.title)));
+    const reads = Array.from({ length: AGENT_MAX_CALLS }, (_, i) =>
+      call('search_messages', { query: `q-${i}` }, `r-${i}`),
+    );
+    const { loop, prompts } = build([
+      round({ toolCalls: reads }),
+      round({
+        toolCalls: [
+          call('create_task', { title: 't1' }, 'p1'),
+          call('create_task', { title: 't2' }, 'p2'),
+          call('create_task', { title: 't3' }, 'p3'),
+        ],
+      }),
+      round({ text: 'Done.' }),
+    ]);
+
+    const { outcome } = await run(loop, input({ tools: [search, task] }));
+
+    expect(outcome?.cards).toEqual([card('t1'), card('t2'), card('t3')]);
+    expect(prompts[1].mustAnswer).toBeUndefined();
+    expect(outcome?.stop).toBe('answered');
+  });
+
+  it('gives one grace round when reads are spent and the model asks only for another read (#8409)', async () => {
+    const search = tool('search_messages');
+    const task = proposer((args) => Promise.resolve(made(args.title)));
+    const reads = Array.from({ length: AGENT_MAX_CALLS }, (_, i) =>
+      call('search_messages', { query: `q-${i}` }, `r-${i}`),
+    );
+    const { loop, prompts } = build([
+      round({ toolCalls: reads }),
+      round({
+        toolCalls: [call('search_messages', { query: 'extra' }, 'r-extra')],
+      }),
+      round({ text: 'Done.' }),
+    ]);
+
+    const { outcome } = await run(loop, input({ tools: [search, task] }));
+
+    expect(prompts).toHaveLength(3);
+    expect(prompts[1].mustAnswer).toBeUndefined();
+    expect(prompts[2].rounds[1].results[0]).toEqual(
+      expect.objectContaining({
+        failed: true,
+        note: 'The limit on reads was reached. You can still propose cards, or answer.',
+      }),
+    );
+    expect(prompts[2].mustAnswer).toBe(true);
+    expect(outcome?.stop).toBe('call_limit');
+  });
+
+  it('sets mustAnswer immediately on spent reads when no propose tool is offered or maxCards is reached (#8409)', async () => {
+    const reads = Array.from({ length: AGENT_MAX_CALLS }, (_, i) =>
+      call('search_messages', { query: `q-${i}` }, `r-${i}`),
+    );
+
+    const noPropose = build([
+      round({ toolCalls: reads }),
+      round({ text: 'Done.' }),
+    ]);
+    const noProposeRun = await run(
+      noPropose.loop,
+      input({ tools: [tool('search_messages')] }),
+    );
+    expect(noPropose.prompts[1].mustAnswer).toBe(true);
+    expect(noProposeRun.outcome?.stop).toBe('call_limit');
+
+    const task = proposer((args) => Promise.resolve(made(args.title)));
+    const fullCards = build([
+      round({
+        toolCalls: [call('create_task', { title: 't1' }, 'p1'), ...reads],
+      }),
+      round({ text: 'Done.' }),
+    ]);
+    const fullCardsRun = await run(
+      fullCards.loop,
+      input({ tools: [tool('search_messages'), task], maxCards: 1 }),
+    );
+    expect(fullCards.prompts[1].mustAnswer).toBe(true);
+    expect(fullCardsRun.outcome?.stop).toBe('call_limit');
+  });
+
+  it('ends the turn after a read-only round following a proposal round once reads were spent (#8409)', async () => {
+    const search = tool('search_messages');
+    const task = proposer((args) => Promise.resolve(made(args.title)));
+    const reads = Array.from({ length: AGENT_MAX_CALLS }, (_, i) =>
+      call('search_messages', { query: `q-${i}` }, `r-${i}`),
+    );
+    const { loop, prompts } = build([
+      round({ toolCalls: reads }),
+      round({ toolCalls: [call('create_task', { title: 't1' }, 'p1')] }),
+      round({
+        toolCalls: [call('search_messages', { query: 'extra' }, 'r-extra')],
+      }),
+      round({ text: 'Done.' }),
+    ]);
+
+    const { outcome } = await run(loop, input({ tools: [search, task] }));
+
+    expect(prompts).toHaveLength(4);
+    expect(prompts[1].mustAnswer).toBeUndefined();
+    expect(prompts[2].mustAnswer).toBeUndefined();
+    expect(prompts[3].mustAnswer).toBe(true);
+    expect(outcome?.cards).toEqual([card('t1')]);
+    expect(outcome?.stop).toBe('call_limit');
   });
 
   it('stops propose calls two past the cards a turn may come with', async () => {
