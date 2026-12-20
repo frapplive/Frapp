@@ -11,20 +11,22 @@ appId: live.frapp.mobile
     visible: "Have a password\\?"
     timeout: 60000
 - tapOn: "Have a password\\?"
-# A field that has just taken the focus can drop the first letter typed
-# into it (XCUITest), so each field first gets a letter that is erased:
-# dropped or typed, the field is empty before the real text goes in.
+# A field that has just taken the focus can drop letters typed while the
+# keyboard is still rising (XCUITest), so the email is typed again until it
+# reads whole. The password isn't checked: the replay server answers the
+# recorded sign-in whatever is typed.
 - waitForAnimationToEnd:
     timeout: 5000
-- inputText: "x"
-- eraseText: 1
-- inputText: "marcus.ellison@example.com"
-- assertVisible: "marcus.ellison@example.com"
-- pressKey: Enter
-- waitForAnimationToEnd:
-    timeout: 3000
-- inputText: "x"
-- eraseText: 1
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: "sign-in-email"
+      - eraseText: 40
+      - inputText: "marcus.ellison@example.com"
+      - assertVisible: "marcus.ellison@example.com"
+- tapOn:
+    id: "sign-in-password"
 - inputText: "DemoShowcase!2026"
 - tapOn: "Sign in"
 - extendedWaitUntil:
@@ -56,9 +58,12 @@ appId: live.frapp.mobile
     id: "composer-field"
 - waitForAnimationToEnd:
     timeout: 3000
-- inputText: "x"
-- eraseText: 1
-- inputText: "Picking up the keys at 6"
+- retry:
+    maxRetries: 3
+    commands:
+      - eraseText: 40
+      - inputText: "Picking up the keys at 6"
+      - assertVisible: "Picking up the keys at 6"
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: composer-keyboard-up
