@@ -397,6 +397,21 @@ describe("New task's Steps, From and Up for grabs (#7897)", () => {
     ).toBeNull();
     expect(screen.getByText(TASK_FORM_LABELS.steps)).toBeTruthy();
   });
+
+  it("keeps the web PostHog track prefix on task-form toasts", async () => {
+    vi.mocked(toast).mockClear();
+    const user = userEvent.setup();
+    render(<NewTaskPane duplicate={seed()} onClose={vi.fn()} />);
+    await user.click(
+      screen.getByRole("button", { name: TASK_FORM_LABELS.give }),
+    );
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith({
+        line: TASK_FORM_LABELS.given("Sweep the porch"),
+        track: "task-form: given no card",
+      }),
+    );
+  });
 });
 
 // A posting up for grabs's Edit (#7840): the same form, in its `posting` mode.

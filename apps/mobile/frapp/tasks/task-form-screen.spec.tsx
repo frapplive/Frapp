@@ -14,7 +14,7 @@ const state = vi.hoisted(() => ({
   updateTask: vi.fn(),
   updateOpenTask: vi.fn(),
   postingPage: { status: "loading" } as unknown,
-  toasts: [] as { line: string; lasting?: boolean }[],
+  toasts: [] as { line: string; track?: string; lasting?: boolean }[],
   make: vi.fn(),
 }));
 // Make a task over the action-item route (#6062).
@@ -112,7 +112,7 @@ vi.mock("@/frapp/ui/toast", async () => ({
   ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
     "@/frapp/ui/toast",
   )),
-  toast: (message: { line: string; lasting?: boolean }) =>
+  toast: (message: { line: string; track?: string; lasting?: boolean }) =>
     state.toasts.push(message),
 }));
 
@@ -418,6 +418,20 @@ describe("New task and Edit on the phone", () => {
       }),
     ]);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the phone PostHog track prefix on task-form-screen toasts", async () => {
+    await draw(<NewTaskScreen onClose={onClose} />);
+    await type(TASK_FORM_LABELS.name, "Take out the recycling");
+    await pressRow(TASK_FORM_LABELS.people);
+    await press("Sam Ortiz");
+    await press(TASK_FORM_LABELS.give);
+    expect(state.toasts).toEqual([
+      {
+        line: TASK_FORM_LABELS.given("Take out the recycling"),
+        track: "task-form-screen: given no card",
+      },
+    ]);
   });
 
   it("says under Repeats that a task for several people can't repeat", async () => {
