@@ -9,6 +9,7 @@ import type {
   TaskExtensionDecision,
 } from '#domain/repositories/task-extension-request.repository.interface';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { forgetRequestContext } from '../request-context-cache';
 
 /** Postgres `unique_violation`. */
 const UNIQUE_VIOLATION = '23505';
@@ -182,6 +183,7 @@ export class SupabaseTaskExtensionRequestRepository implements ITaskExtensionReq
       .eq('user_id', userId)
       .is('extension_requests_blocked_at', null);
     if (error) throw new SupabaseQueryError(error);
+    forgetRequestContext(chapterId);
   }
 
   async restore(
@@ -200,6 +202,7 @@ export class SupabaseTaskExtensionRequestRepository implements ITaskExtensionReq
       .not('extension_requests_blocked_at', 'is', null)
       .select('id');
     if (error) throw new SupabaseQueryError(error);
+    forgetRequestContext(chapterId);
     return (data ?? []).length > 0;
   }
 
