@@ -62,6 +62,19 @@ appId: live.frapp.mobile
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: channel
+# The plus menu, before the keyboard has ever been up: once it has, the list
+# behind settles a fraction of a pixel differently from run to run.
+- tapOn:
+    id: "composer-plus"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: composer-plus-menu
+# The menu's backdrop covers the screen and hides from accessibility while
+# the menu is open, so it is tapped by place.
+- tapOn:
+    point: "50%,30%"
+- waitForAnimationToEnd:
+    timeout: 3000
 - tapOn:
     id: "composer-field"
 - waitForAnimationToEnd:
@@ -74,7 +87,11 @@ appId: live.frapp.mobile
       - assertVisible: "Picking up the keys at 6"
 - waitForAnimationToEnd:
     timeout: 5000
+# A screen with the text cursor is taken three times: the cursor blinks, and
+# compare.mjs takes a picture as matching when any of its takes does.
 - takeScreenshot: composer-keyboard-up
+- takeScreenshot: composer-keyboard-up~2
+- takeScreenshot: composer-keyboard-up~3
 # The @ list over the composer (12-19: it pushed the box under the keyboard).
 - retry:
     maxRetries: 3
@@ -85,19 +102,9 @@ appId: live.frapp.mobile
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: composer-mentions
+- takeScreenshot: composer-mentions~2
+- takeScreenshot: composer-mentions~3
 - eraseText: 5
-# The plus menu, which opens once the keyboard is down.
-- tapOn:
-    id: "composer-plus"
-- waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: composer-plus-menu
-# The menu's backdrop covers the screen and hides from accessibility while
-# the menu is open, so it is tapped by place.
-- tapOn:
-    point: "50%,30%"
-- waitForAnimationToEnd:
-    timeout: 3000
 # The Chat tab under the channel, with the tab bar and its counts (12-19:
 # a count landed under the wrong tab).
 - tapOn: "Back.*"

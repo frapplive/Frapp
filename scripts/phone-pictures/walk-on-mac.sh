@@ -34,6 +34,12 @@ xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid" -b
 # Reduce Motion stills the season's snow and other motion between pictures.
 xcrun simctl spawn "$udid" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
+# Which non-blinking-cursor setting this iOS has, if any (logged only, to
+# choose one later; the walk takes cursor screens three times meanwhile).
+runtime_root="$(xcrun simctl list runtimes -j | node -e 'const r=JSON.parse(require("fs").readFileSync(0,"utf8")).runtimes.filter(x=>x.isAvailable&&x.platform==="iOS").pop();console.log(r?.runtimeRoot??"")')"
+if [ -n "$runtime_root" ]; then
+  echo "non-blinking cursor keys: $(grep -rhoa --include='*' -E '[A-Za-z]*NonBlinking[A-Za-z]*' "$runtime_root/System/Library/PrivateFrameworks/AccessibilityUtilities.framework" 2>/dev/null | sort -u | tr '\n' ' ' | head -c 600)"
+fi
 xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
 # The on-screen keyboard, as a phone has, not the Mac's.
 defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false

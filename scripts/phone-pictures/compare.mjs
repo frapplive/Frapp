@@ -26,7 +26,15 @@ mkdirSync(outDir, { recursive: true });
 
 const pngs = (dir) =>
   existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".png") && !f.endsWith(".diff.png")).sort() : [];
-const fresh = pngs(shotsDir);
+/**
+ * `<name>~2.png`, `<name>~3.png`: more takes of `<name>.png`, for a screen
+ * with something that blinks (the text cursor). The picture matches when any
+ * take matches; only `<name>.png` is ever approved.
+ */
+const takeOf = (file) => file.replace(/~\d+\.png$/, ".png");
+const allShots = pngs(shotsDir);
+const fresh = allShots.filter((f) => takeOf(f) === f);
+const takesOf = (name) => allShots.filter((f) => takeOf(f) === name);
 const approved = pngs(approvedDir);
 
 /** Changed pixels between two decoded pictures, and a picture marking them. */
@@ -65,7 +73,10 @@ for (const name of fresh) {
   }
   const before = PNG.sync.read(readFileSync(path.join(approvedDir, name)));
   const { changed, marked } = difference(before, now);
-  if (changed === 0) {
+  const anotherTakeMatches = takesOf(name)
+    .filter((take) => take !== name)
+    .some((take) => difference(before, PNG.sync.read(readFileSync(path.join(shotsDir, take)))).changed === 0);
+  if (changed === 0 || anotherTakeMatches) {
     rows.push({ name, verdict: "same" });
     continue;
   }
