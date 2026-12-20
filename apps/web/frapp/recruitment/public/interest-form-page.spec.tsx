@@ -13,7 +13,15 @@ const state = vi.hoisted(() => ({
   startMutate: vi.fn(),
   verifyMutate: vi.fn(),
   submitMutate: vi.fn(),
-  form: { isPending: false, isError: false, data: undefined as unknown },
+  refetch: vi.fn(),
+  form: {
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    error: undefined as unknown,
+    data: undefined as unknown,
+    refetch: vi.fn(),
+  },
   asked: [] as (string | null)[],
 }));
 
@@ -109,7 +117,15 @@ describe("the public interest form in the new look", () => {
     state.startMutate.mockReset();
     state.verifyMutate.mockReset();
     state.submitMutate.mockReset();
-    state.form = { isPending: false, isError: false, data: FORM };
+    state.refetch.mockReset();
+    state.form = {
+      isPending: false,
+      isError: false,
+      isFetching: false,
+      error: undefined,
+      data: FORM,
+      refetch: state.refetch,
+    };
   });
 
   it("shows the chapter and asks only for the email until the code is entered", () => {
@@ -130,11 +146,70 @@ describe("the public interest form in the new look", () => {
 
   it("keeps the form on screen when a refetch fails behind it", () => {
     sendCode();
-    state.form = { isPending: false, isError: true, data: FORM };
+    state.form = {
+      isPending: false,
+      isError: true,
+      isFetching: false,
+      error: { status: 500 },
+      data: FORM,
+      refetch: state.refetch,
+    };
     fireEvent.change(screen.getByLabelText("Code, digit 1 of 6"), {
       target: { value: "1" },
     });
     expect(screen.getByLabelText("Code, digit 1 of 6")).toBeTruthy();
+  });
+
+  it("offers Try again when the form fails to load, and keeps the 404 notice for a missing form", () => {
+    state.form = {
+      isPending: false,
+      isError: true,
+      isFetching: false,
+      error: { status: 500 },
+      data: undefined,
+      refetch: state.refetch,
+    };
+    const { rerender } = render(<InterestFormPage slug="k3mz8qpt2a" src={null} />);
+    expect(screen.getByText("Couldn't open the form")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(state.refetch).toHaveBeenCalledTimes(1);
+
+    state.form = {
+      isPending: false,
+      isError: false,
+      isFetching: false,
+      error: undefined,
+      data: FORM,
+      refetch: state.refetch,
+    };
+    rerender(<InterestFormPage slug="k3mz8qpt2a" src={null} />);
+    expect(screen.getByLabelText("School email")).toBeTruthy();
+    cleanup();
+
+    state.form = {
+      isPending: false,
+      isError: true,
+      isFetching: false,
+      error: new TypeError("Failed to fetch"),
+      data: undefined,
+      refetch: state.refetch,
+    };
+    render(<InterestFormPage slug="k3mz8qpt2a" src={null} />);
+    expect(screen.getByText("Couldn't open the form")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    cleanup();
+
+    state.form = {
+      isPending: false,
+      isError: true,
+      isFetching: false,
+      error: { status: 404 },
+      data: undefined,
+      refetch: state.refetch,
+    };
+    render(<InterestFormPage slug="k3mz8qpt2a" src={null} />);
+    expect(screen.getByText("This form isn't here")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
   it("fixes one digit without losing the rest", () => {
@@ -220,7 +295,108 @@ describe("the public interest form in the new look", () => {
     );
   });
 
-  it("goes back to the email step with the reason when the check timed out", () => {
+  it("goes back to the email step with the reason when the check timed out and keeps every answer", () => {
+    verify();
+    state.submitMutate.mockImplementation((_body, options) =>
+      options.onError({ code: "interest_form.proof.invalid" }),
+    );
+    fillDetails();
+    fireEvent.change(screen.getByLabelText(/Preferred name/), {
+      target: { value: "Patty" },
+    });
+    fireEvent.change(screen.getByLabelText(/Class year/), {
+      target: { value: "2029" },
+    });
+    fireEvent.change(screen.getByLabelText(/Phone/), {
+      target: { value: "518-555-0100" },
+    });
+    fireEvent.change(screen.getByLabelText(/Who referred you/), {
+      target: { value: "Jordan" },
+    });
+    fireEvent.click(screen.getByLabelText("I agree, and I'm 18 or older"));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    const emailField = screen.getByLabelText(
+      "School email",
+    ) as HTMLInputElement;
+    expect(emailField.value).toBe("pat@rpi.edu");
+    expect(
+      screen.getByText(
+        "Your check timed out. Send a new code to finish. Your answers are kept.",
+      ),
+    ).toBeTruthy();
+
+    state.verifyMutate.mockImplementation((_body, options) =>
+      options.onSuccess({
+        email: "pat@rpi.edu",
+        proof: "proof-2",
+        prefill: {
+          first_name: "Different",
+          last_name: "Prefill",
+          preferred_name: null,
+          class_year: 2028,
+          phone: "518-555-9999",
+        },
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    fireEvent.paste(screen.getByLabelText("Code, digit 1 of 6"), {
+      clipboardData: { getData: () => "654321" },
+    });
+
+    expect((screen.getByLabelText("First name") as HTMLInputElement).value).toBe(
+      "Pat",
+    );
+    expect((screen.getByLabelText("Last name") as HTMLInputElement).value).toBe(
+      "Smith",
+    );
+    expect(
+      (screen.getByLabelText(/Preferred name/) as HTMLInputElement).value,
+    ).toBe("Patty");
+    expect(
+      (screen.getByLabelText(/Class year/) as HTMLInputElement).value,
+    ).toBe("2029");
+    expect((screen.getByLabelText(/Phone/) as HTMLInputElement).value).toBe(
+      "518-555-0100",
+    );
+    expect(
+      (screen.getByLabelText(/Who referred you/) as HTMLInputElement).value,
+    ).toBe("Jordan");
+    expect(
+      (screen.getByLabelText(/Your major/) as HTMLInputElement).value,
+    ).toBe("Physics");
+    expect(
+      (
+        screen.getByLabelText(
+          "I agree, and I'm 18 or older",
+        ) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
+
+    state.submitMutate.mockReset();
+    state.submitMutate.mockImplementation((_body, options) =>
+      options.onSuccess(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(screen.getByText("You're on the list")).toBeTruthy();
+    expect(state.submitMutate).toHaveBeenCalledTimes(1);
+    expect(state.submitMutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        proof: "proof-2",
+        first_name: "Pat",
+        last_name: "Smith",
+        preferred_name: "Patty",
+        class_year: 2029,
+        phone: "518-555-0100",
+        referrer: "Jordan",
+        answers: { q1: "Physics" },
+        agree: true,
+      }),
+      expect.anything(),
+    );
+  });
+
+  it("drops the first address's answers when a different address verifies after a timeout", () => {
     verify();
     state.submitMutate.mockImplementation((_body, options) =>
       options.onError({ code: "interest_form.proof.invalid" }),
@@ -228,15 +404,51 @@ describe("the public interest form in the new look", () => {
     fillDetails();
     fireEvent.click(screen.getByLabelText("I agree, and I'm 18 or older"));
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    expect(screen.getByLabelText("School email")).toBeTruthy();
-    expect(screen.getByText(/Your check timed out/)).toBeTruthy();
+
+    state.startMutate.mockImplementation((_email, options) =>
+      options.onSuccess({ email: "alex@rpi.edu", resend_after_seconds: 30 }),
+    );
+    state.verifyMutate.mockImplementation((_body, options) =>
+      options.onSuccess({
+        email: "alex@rpi.edu",
+        proof: "proof-other",
+        prefill: null,
+      }),
+    );
+    fireEvent.change(screen.getByLabelText("School email"), {
+      target: { value: "alex@rpi.edu" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    fireEvent.paste(screen.getByLabelText("Code, digit 1 of 6"), {
+      clipboardData: { getData: () => "654321" },
+    });
+
+    expect((screen.getByLabelText("First name") as HTMLInputElement).value).toBe(
+      "",
+    );
+    expect((screen.getByLabelText("Last name") as HTMLInputElement).value).toBe(
+      "",
+    );
+    expect(
+      (screen.getByLabelText(/Your major/) as HTMLInputElement).value,
+    ).toBe("");
+    expect(
+      (
+        screen.getByLabelText(
+          "I agree, and I'm 18 or older",
+        ) as HTMLInputElement
+      ).checked,
+    ).toBe(false);
   });
 
   it("says when recruitment isn't open, and shows nothing to fill", () => {
     state.form = {
       isPending: false,
       isError: false,
+      isFetching: false,
+      error: undefined,
       data: { ...FORM, is_open: false },
+      refetch: state.refetch,
     };
     render(<InterestFormPage slug="k3mz8qpt2a" src={null} />);
     expect(screen.getByText("Recruitment isn't open")).toBeTruthy();
