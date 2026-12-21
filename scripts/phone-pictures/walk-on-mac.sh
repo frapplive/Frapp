@@ -10,14 +10,16 @@
 # new, changed or missing, the walk failed, or it asked for an answer nobody
 # recorded. Every picture it took is printed between BEGIN_PNG and END_PNG,
 # so a session that can't download artifacts can still look at and approve
-# them (pictures-from-log.mjs).
+# them (pictures-from-log.mjs). Pictures of where a go stopped are printed
+# after them (zz-… and Maestro's step-…): for reading a failure, never for
+# approving.
 set -euo pipefail
 
 app="${1:?usage: walk-on-mac.sh <Frapp.app> <results dir>}"
 results="${2:?usage: walk-on-mac.sh <Frapp.app> <results dir>}"
 here="$(cd "$(dirname "$0")" && pwd)"
 pictures="$here/../../apps/mobile/pictures"
-mkdir -p "$results/shots" "$results/half" "$results/compare"
+mkdir -p "$results/shots" "$results/half" "$results/other" "$results/compare"
 misses="$results/misses.txt"
 failed=0
 
@@ -105,14 +107,25 @@ fi
 
 # Half size (603 px wide): plenty to see a layout by, and a fifth of the
 # bytes in the repository's history.
-# Maestro writes them into a folder named by the time it started.
+# Maestro writes them into a folder named by the time it started. Only the
+# walk's own pictures are compared. The folder also holds the zz- pictures
+# above and Maestro's picture of each step that failed, even one a retry got
+# past: those go to other/, to be printed for whoever reads a failed run.
+taken="$(node "$here/walk-pictures.mjs" "$pictures/flow.yaml")"
 find "$results/shots" -name '*.png' | while read -r f; do
-  case "$(basename "$f")" in zz-*) continue ;; esac
-  sips --resampleWidth 603 "$f" --out "$results/half/$(basename "$f")" >/dev/null
+  n="$(basename "$f" .png)"
+  if grep -qxF -- "$n" <<<"$taken"; then
+    out="$results/half/$n.png"
+  else
+    # Maestro puts what the step looked for in the name; keep to the
+    # characters pictures-from-log.mjs reads.
+    out="$results/other/$(printf '%s' "$n" | tr -c 'A-Za-z0-9.~_-' '_').png"
+  fi
+  sips --resampleWidth 603 "$f" --out "$out" >/dev/null
 done
 node "$here/compare.mjs" "$results/half" "$pictures/approved" "$results/compare" || failed=1
 
-for f in "$results"/half/*.png; do
+for f in "$results"/half/*.png "$results"/other/*.png; do
   [ -e "$f" ] || continue
   n="$(basename "$f" .png)"
   echo "BEGIN_PNG $n"

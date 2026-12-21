@@ -21,7 +21,8 @@ It exists because tests written with the code can't see a phone screen
 The scripts are in `scripts/phone-pictures/`: `walk-on-mac.sh` is the check
 (boot, walk, compare), `replay-server.mjs` answers the app from the
 recordings, `compare.mjs` compares pictures (`difference.mjs` says what
-counts as changed), `record.sh` records and
+counts as changed), `walk-pictures.mjs` lists the pictures the walk takes (only those
+are compared), `record.sh` records and
 `pictures-from-log.mjs` fetches a run's pictures. The job is `phone-pictures`
 in `.github/workflows/ci.yml`.
 
@@ -59,6 +60,8 @@ missing picture.
    `node scripts/phone-pictures/pictures-from-log.mjs <run id>` (the number
    after `/actions/runs/` in the check's link). Otherwise the `phone-pictures`
    artifact has them, with a `.diff.png` marking the changed pixels in red.
+   A picture named `zz-…` or `step-…` shows where a go of the walk stopped:
+   it is for reading a failure and is never approved.
 2. Look at every one yourself. Then have them looked at by someone who didn't
    write the change: the `picture-reviewer` agent (`.claude/agents/`) gets
    only the pictures, the issue and the concept, never the code.
