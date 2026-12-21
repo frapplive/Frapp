@@ -152,7 +152,7 @@ describe('LinkPreviewSweepService (#4806)', () => {
     await service.sweep(NOW);
     expect(fetcher.fetchImage).toHaveBeenCalledTimes(1);
     expect(fetcher.fetchImage).toHaveBeenCalledWith(
-      'https://drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOpQrStUv&sz=w1200-h630-p-rj',
+      'https://drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOpQrStUv&sz=w1200-rj',
     );
     expect(previews.finish.mock.calls[0][1]).toMatchObject({
       title: 'Budget.pdf',

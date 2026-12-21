@@ -50,15 +50,13 @@ describe("driveFileThumbnailUrl", () => {
   it("is Drive's own thumbnail of the file, with the link's resource key", () => {
     expect(
       driveFileThumbnailUrl(`https://drive.google.com/file/d/${FILE_ID}/view`),
-    ).toBe(
-      `https://drive.google.com/thumbnail?id=${FILE_ID}&sz=w1200-h630-p-rj`,
-    );
+    ).toBe(`https://drive.google.com/thumbnail?id=${FILE_ID}&sz=w1200-rj`);
     expect(
       driveFileThumbnailUrl(
         `https://drive.google.com/open?id=${FILE_ID}&resourcekey=0-AbC_d`,
       ),
     ).toBe(
-      `https://drive.google.com/thumbnail?id=${FILE_ID}&sz=w1200-h630-p-rj&resourcekey=0-AbC_d`,
+      `https://drive.google.com/thumbnail?id=${FILE_ID}&sz=w1200-rj&resourcekey=0-AbC_d`,
     );
   });
 
