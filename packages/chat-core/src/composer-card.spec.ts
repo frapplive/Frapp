@@ -139,16 +139,20 @@ describe("a card waiting in the composer (#8187)", () => {
     sent.mockRestore();
   });
 
-  it("draws a waiting GIF at its own shape, cut only past the least or the most", () => {
-    const fit = { height: 100, least: 60, most: 250 };
-    expect(waitingGifSize({ width: 320, height: 200 }, fit)).toEqual({
-      width: 160,
-      height: 100,
-    });
-    expect(waitingGifSize({ width: 100, height: 400 }, fit).width).toBe(60);
-    expect(waitingGifSize({ width: 900, height: 100 }, fit).width).toBe(250);
-    // A provider that sent no size: square, never a sliver or NaN.
-    expect(waitingGifSize({ width: 0, height: 0 }, fit).width).toBe(100);
+  it("draws the whole of a waiting GIF at its own shape, and cuts only a sliver", () => {
+    const fit = { height: 100, width: 250, least: 50 };
+    const size = (width: number, height: number) =>
+      waitingGifSize({ width, height }, fit);
+    expect(size(320, 200)).toEqual({ width: 160, height: 100 });
+    // A phone's upright clip, whole.
+    expect(size(270, 480)).toEqual({ width: 56, height: 100 });
+    // A banner, whole: as wide as it may be, and shorter for it.
+    expect(size(1000, 250)).toEqual({ width: 250, height: 63 });
+    // Slivers keep a side that can be pressed.
+    expect(size(100, 400)).toEqual({ width: 50, height: 100 });
+    expect(size(900, 100)).toEqual({ width: 250, height: 50 });
+    // A provider that sent no size: square, never NaN.
+    expect(size(0, 0)).toEqual({ width: 100, height: 100 });
   });
 
   it("sends a GIF with its caption, and says so when it fails", async () => {

@@ -371,10 +371,12 @@ export function Composer({
   const noting = passing !== null || cardWaiting !== null;
   // Why the card didn't go, in red over the box with Retry (#8187), or
   // Remove when it was refused and would be again (#8279).
-  const [cardFailed, setCardFailed] = useState<ComposerCardFailure | null>(
-    null,
-  );
-  if (!cardWaiting && cardFailed) setCardFailed(null);
+  // It is about the card that was sent, so another in its place starts clean.
+  const [cardFailed, setCardFailed] = useState<
+    (ComposerCardFailure & { of: string }) | null
+  >(null);
+  const cardKey = cardWaiting ? composerCardKey(cardWaiting) : null;
+  if (cardFailed && cardFailed.of !== cardKey) setCardFailed(null);
   const removeCard = () => {
     setCardFailed(null);
     card?.onRemove();
@@ -804,7 +806,12 @@ export function Composer({
           list.clearPicks();
         })
         // Both stay, with why, and nothing was made (#8187).
-        .catch((error: unknown) => setCardFailed(composerCardFailure(error)))
+        .catch((error: unknown) =>
+          setCardFailed({
+            ...composerCardFailure(error),
+            of: composerCardKey(cardWaiting),
+          }),
+        )
         .finally(() => setSending(null));
       return;
     }
@@ -1183,7 +1190,9 @@ export function Composer({
           popKey={composerCardKey(cardWaiting)}
           sending={sending === "forward"}
           onLand={() => field.current?.focus()}
-          onChange={() => setPickingGif(true)}
+          onChange={
+            gifAdds && gif?.off === null ? () => setPickingGif(true) : null
+          }
           onRemove={removeCard}
         />
       ) : (

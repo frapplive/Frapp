@@ -14,16 +14,17 @@ import {
   type ComposerCard,
 } from "@repo/chat-core/composer-card";
 import { selectionHaptic } from "@/lib/haptics";
-import { curve, motion, radius, space } from "../theme";
+import { composerAnatomy, curve, motion, radius, space } from "../theme";
 import { useAccent, useUi } from "../ui/provider";
 
 const SETTLE = Easing.bezier(...curve[motion.signature.curve]);
 const OUT = Easing.bezier(...curve[motion.micro.curve]);
 const BEAT = motion.signature.duration;
+const LANDING = composerAnatomy.landing;
 
 /**
  * How what waits in the composer's box arrives (#8187), a card or a GIF, as
- * web's `useCardLanding` does it: up from 0.9 past 1.03 to rest over the
+ * web's `useCardLanding` does it: up and a little past, to rest over the
  * first half of the signature beat, with a ring in the chapter colour that
  * fades over the whole of it, and one light tick. With reduced motion on it
  * only fades in. Each new card and each Update pops again (`popKey`). Put
@@ -62,10 +63,12 @@ export function useCardLanding(
         easing: SETTLE,
         reduceMotion: ReduceMotion.Never,
       });
-    scale.set(0.9);
+    scale.set(LANDING.from);
     shown.set(0);
-    scale.set(withSequence(step(1.03, 0.29), step(1, 0.29)));
-    shown.set(step(1, 0.29));
+    scale.set(
+      withSequence(step(LANDING.past, LANDING.step), step(1, LANDING.step)),
+    );
+    shown.set(step(1, LANDING.step));
     ring.set(1);
     ring.set(step(0, 1));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `onLand` is the host's inline callback; the arrival is keyed to the card.

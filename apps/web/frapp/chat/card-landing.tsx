@@ -5,17 +5,18 @@ import {
   markComposerCardLanded,
   type ComposerCard,
 } from "@repo/chat-core/composer-card";
-import { curve, motion } from "@repo/theme/tokens";
+import { composerAnatomy, curve, motion } from "@repo/theme/tokens";
 import { useEffect, useRef, type Ref } from "react";
 import { cn } from "../ui/cn";
 import { usePrefersReducedMotion } from "../ui/reduced-motion";
 
 const SETTLE = `cubic-bezier(${curve[motion.signature.curve].join(", ")})`;
 const OUT = `cubic-bezier(${curve[motion.micro.curve].join(", ")})`;
+const LANDING = composerAnatomy.landing;
 
 /**
  * How what waits in the composer's box arrives (#8187), a card or a GIF: up
- * from 0.9 past 1.03 to rest, over the first half of the signature beat,
+ * and a little past, to rest, over the first half of the signature beat,
  * with a ring in the chapter colour that fades over the whole of it. Under
  * reduced motion it only fades in. Each new card and each Update pops again
  * (`popKey`). Put `body` on what pops and `ring` on the {@link LandingRing}
@@ -43,9 +44,13 @@ export function useCardLanding(card: ComposerCard, popKey: string) {
     }
     const pop = node.animate(
       [
-        { transform: "scale(0.9)", opacity: 0 },
-        { transform: "scale(1.03)", opacity: 1, offset: 0.29 },
-        { transform: "scale(1)", offset: 0.58 },
+        { transform: `scale(${LANDING.from})`, opacity: 0 },
+        {
+          transform: `scale(${LANDING.past})`,
+          opacity: 1,
+          offset: LANDING.step,
+        },
+        { transform: "scale(1)", offset: LANDING.step * 2 },
         { transform: "scale(1)" },
       ],
       { duration: motion.signature.duration, easing: SETTLE },

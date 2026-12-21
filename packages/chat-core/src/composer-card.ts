@@ -31,8 +31,7 @@ import type { OutgoingGif } from "./types";
 import { PLUS_MENU_RECONNECT } from "./plus-menu";
 
 /**
- * One card waiting inside the composer's box until Send (#8187,
- * `spec/behavior/chat/README.md`, "A card waits in the box until Send"): a poll, task,
+ * One card waiting inside the composer's box until Send (#8187): a poll, task,
  * event or GIF the plus made, created only when Send goes, or an existing
  * task, event or document sent here from its own menu. One per message:
  * while one waits the plus adds nothing else, and the words go with it as
@@ -252,23 +251,23 @@ export function gifComposerCard(gif: OutgoingGif): ComposerCard {
 }
 
 /**
- * How big a waiting GIF is drawn: one height, across as its own shape makes
- * it, so no blank is ever left beside it. Past the least or the most across
- * it is cut to fit, never squeezed. The sizes are the composer anatomy's.
+ * How big a waiting GIF is drawn: the whole picture at its own shape, as big
+ * as the height and width allow, so nothing is cut and no blank is left
+ * beside it. Only a sliver (past the least on one side) is cut to fit, never
+ * squeezed. The sizes are the composer anatomy's.
  */
 export function waitingGifSize(
   picture: { width: number; height: number },
-  fit: { height: number; least: number; most: number },
+  fit: { height: number; width: number; least: number },
 ): { width: number; height: number } {
-  const shape =
-    picture.width > 0 && picture.height > 0
-      ? picture.width / picture.height
-      : 1;
-  const across = Math.round(fit.height * shape);
-  return {
-    width: Math.min(fit.most, Math.max(fit.least, across)),
-    height: fit.height,
-  };
+  // A provider that sent no size: square.
+  const sized = picture.width > 0 && picture.height > 0;
+  const width = sized ? picture.width : 1;
+  const height = sized ? picture.height : 1;
+  const scale = Math.min(fit.height / height, fit.width / width);
+  const side = (length: number) =>
+    Math.max(fit.least, Math.round(length * scale));
+  return { width: side(width), height: side(height) };
 }
 
 /** An existing task, sent here from its own menu. */

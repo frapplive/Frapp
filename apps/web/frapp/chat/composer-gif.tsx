@@ -23,11 +23,11 @@ import { GifBadge, GifStill, useGifHover } from "./gif-image";
 
 /**
  * The GIF waiting inside the composer's box until Send (#8565; Paul,
- * 2026-12-21). It waits as a photo does: the picture itself at its own
- * shape, starting where a photo's tile starts, with the same remove on its
- * corner, and nothing drawn round it. A press on it picks another in its place. With
- * Play GIFs automatically off it holds its first frame, as everywhere else,
- * and plays under the pointer or the keyboard's focus.
+ * 2026-12-21). It waits as a photo does: the whole picture at its own shape,
+ * starting where a photo's tile starts, in the tile's own hairline and
+ * remove, with no card round it. A press on it picks another in its place.
+ * With Play GIFs automatically off it holds its first frame, as everywhere
+ * else, and plays under the pointer or the keyboard's focus.
  */
 export function WaitingGif({
   card,
@@ -48,7 +48,8 @@ export function WaitingGif({
   /** On its way with Send: dimmed in place. */
   sending: boolean;
   under: UnderPictures;
-  onChange: () => void;
+  /** Opens the GIF picker; `null` while no GIF can be picked. */
+  onChange: (() => void) | null;
   onRemove: () => void;
 }) {
   const { body, ring } = useCardLanding(card, popKey);
@@ -57,6 +58,7 @@ export function WaitingGif({
   const { width, height } = waitingGifSize(picture, composerAnatomy.gif);
   const label = composerCardEditLabel(card);
   const still = !autoplay;
+  const fixed = sending || !onChange;
   return (
     <div
       data-part="card"
@@ -71,7 +73,7 @@ export function WaitingGif({
         )}
       >
         <LandingRing ref={ring} corner="tile" />
-        <HoverWord word={sending ? null : label} side="top" steady>
+        <HoverWord word={fixed ? null : label} side="top" steady>
           <button
             {...pressAttributes("composer-gif: change")}
             type="button"
@@ -79,8 +81,8 @@ export function WaitingGif({
             aria-description={picture.title || undefined}
             aria-haspopup="dialog"
             aria-expanded={picking}
-            aria-disabled={sending || undefined}
-            onClick={sending ? undefined : onChange}
+            aria-disabled={fixed || undefined}
+            onClick={fixed ? undefined : onChange}
             className={cn(
               "fr:relative fr:block fr:cursor-pointer fr:overflow-hidden fr:rounded-tile fr:border fr:border-line-strong fr:bg-fill-active fr:p-0 fr:aria-disabled:cursor-default",
               FOCUS_CLASS,
@@ -88,8 +90,11 @@ export function WaitingGif({
             style={{ width, height }}
             {...(still ? on : {})}
           >
+            {/* Keyed by its picture, so a new pick never shows the last one
+                while it loads. */}
             {still ? (
               <GifStill
+                key={picture.url}
                 url={picture.url}
                 width={picture.width}
                 height={picture.height}
@@ -99,6 +104,7 @@ export function WaitingGif({
             ) : (
               // eslint-disable-next-line @next/next/no-img-element -- the GIF provider's own URL, which Next's image optimiser doesn't load.
               <img
+                key={picture.url}
                 src={picture.url}
                 alt=""
                 className="fr:block fr:size-full fr:object-cover"
