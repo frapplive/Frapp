@@ -22,8 +22,7 @@ Short form: the second paragraph of [AGENTS.md](../../AGENTS.md).
 
 Paul gave these in his own Claude project's chats, which sessions in this repo cannot read, so until #8509 they reached only that project. The date is when he said it. Except where quoted, the wording is the session's, and Paul reviewed it in that issue's pull request.
 
-- 2026-12-21: a replacement deletes what it replaces; no old version is kept behind a switch or beside the new one, and a one-off job's tooling goes once it has run ("git exists for a reason"). Short form: AGENTS.md § Tech debt protocol.
-  - Replaces: "unless there's an explicit reason to keep both (a flag, a documented migration window)". The session added the one exception the short form names, what a shipped phone build still calls.
+- 2026-12-21: no old version is kept behind a switch or beside the new one. His words and the ruling are under [§ Tech debt and the UI cutover](#tech-debt-and-the-ui-cutover) (#8517). #8509 adds, from the same day: a one-off job's workflow, scripts and runbook go once it has run.
 - 2026-12-19: every user interaction is recorded in PostHog with its context; a failure that leaves no trace is itself a defect ([#8313](https://github.com/frapplive/Frapp/issues/8313)). Short form: § What matters here.
 - 2026-12-19: a phone screen is looked at rendered, against its concept, by someone other than its author before it merges; tests the author graded do not count as that look. Short form: § Operating mindset.
 - 2026-12-16: a failure that matches one already seen is said at once and fixed at its cause, never waited out and retried ([#8127](https://github.com/frapplive/Frapp/issues/8127)). Short form: § What matters here.
@@ -90,6 +89,8 @@ Work lives in GitHub Issues on this repo, never in a scratch file. Issues are th
 Short form: [AGENTS.md § Tech debt protocol](../../AGENTS.md#tech-debt-protocol).
 
 Since 2026-12-01 the whole UI is being rebuilt in a new look in a fenced new tree and switched over in one move (the cutover, epic [#6440](https://github.com/frapplive/Frapp/issues/6440); [`spec/ui/cutover.md`](../../spec/ui/cutover.md)), so treat existing code as possibly dead until checked, not as precedent. Standard: [`spec/engineering.md` § Changing existing code](../../spec/engineering.md#changing-existing-code).
+
+- No old versions kept in code (Paul, 2026-12-21, #8517), after the `ASK_AGENT` switch had kept a superseded Ask path alive beside its replacement: "make it so we stop saving old versions of shit that confuse me and agents down the line like right now. git exists for a reason." The flag exception in the cutover line was dropped for it.
 
 - Legacy UI is frozen (Paul, 2026-11-30): from the cutover's Stage 1, legacy screens get bug fixes only. A new UI idea, polish or redesign goes into the new tree, never onto a legacy screen. The new tree never imports legacy UI ([`spec/ui/cutover.md` § The fence](../../spec/ui/cutover.md#the-fence)).
 

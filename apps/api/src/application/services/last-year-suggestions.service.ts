@@ -25,7 +25,7 @@ import {
   ROLE_REPOSITORY,
   type IRoleRepository,
 } from '#domain/repositories/role.repository.interface';
-import { isAiEnabled } from '#domain/utils/ai-enabled';
+import { isAiEnabled } from '../../config/ai-config';
 import {
   LAST_YEAR_MAX_NEW_PER_SWEEP,
   LAST_YEAR_MAX_WAITING,

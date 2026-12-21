@@ -24,7 +24,7 @@ import { AiTextCipherError } from '#domain/utils/ai-text-cipher';
 import { aiCatalogEntry } from '#domain/constants/ai-model-catalog';
 import { aiConsentRefusal } from '../ai/ai-consent-refusal';
 import { AiConsentService } from '../ai/ai-consent.service';
-import { ASK_ANSWER_PROMPT_VERSION } from '../ask/ask-prompt';
+import { ASK_AGENT_PROMPT_VERSION } from '../ask/agent/ask-agent-prompt';
 import { ChannelAccessService } from '../channel-access.service';
 import { MeetingService } from '../meeting.service';
 import { EventService } from '../event.service';
@@ -86,15 +86,15 @@ export class AskPostService {
     // president may have turned Ask off, or the member said No to Frapp Intelligence,
     // since the answer was written, and neither should still put an AI
     // answer in a channel.
-    const entry = aiCatalogEntry('ask.answer');
+    const entry = aiCatalogEntry('ask.agent');
     const decision = await this.consent.check({
       chapterId: input.chapterId,
       actingUserId: input.userId,
-      task: 'ask.answer',
+      task: 'ask.agent',
       family: entry.family,
       provider: entry.provider,
       model: entry.model,
-      promptVersion: ASK_ANSWER_PROMPT_VERSION,
+      promptVersion: ASK_AGENT_PROMPT_VERSION,
     });
     if (!decision.allowed) throw aiConsentRefusal(decision.reason);
 

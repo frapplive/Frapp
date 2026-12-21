@@ -2,10 +2,10 @@ import type { LanguageModelRequest } from '#domain/adapters/language-model.inter
 import type { ScriptedReply } from './scripted-language-model';
 
 /**
- * What the scripted adapter answers for Ask's tasks in the running app
+ * What the scripted adapter answers for Ask's tool loop in the running app
  * (`AI_PROVIDER=scripted`), so Ask can be walked end to end with no key.
  *
- * Neither is a model. The planner picks tools by a few keywords, and the
+ * It is not a model. The first round picks reads by a few keywords, and the
  * answer is the sentences of the given sources that share the most words
  * with the question, quoted as they stand. That is enough to make the screen
  * real: the quotes pass the gateway's word-for-word check because they are
@@ -88,7 +88,7 @@ const TOOL_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
     'mandatory',
   ],
   my_points: ['points'],
-  points_leaderboard: ['leaderboard', 'standings', 'most', 'ranking', 'top'],
+  points_standings: ['leaderboard', 'standings', 'most', 'ranking', 'top'],
   my_tasks: ['task', 'tasks', 'todo', 'to-do'],
 };
 
@@ -96,51 +96,14 @@ const TOOL_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
 const LEANS_ON_BEFORE =
   /^\s*(and|also|what about|how about)\b|\b(it|its|that|those|them|they|one)\b/i;
 
-/** `ask.plan`: the offered tools whose keywords the question uses. */
-export function scriptedAskPlan(request: LanguageModelRequest): ScriptedReply {
-  const message = request.messages.at(-1)?.content ?? '';
-  const [questionPart, toolsPart = ''] = message.split('\nTools:\n');
-  // In a conversation the member's earlier questions come first. Tools are
-  // picked for the question, so only the last "Question:" line on is read.
-  const question =
-    /(?:^|\n)Question: ([\s\S]*)$/.exec(questionPart)?.[1] ?? questionPart;
-  const offered = [...toolsPart.matchAll(/^- ([a-z_]+):/gm)].map(
-    (match) => match[1],
-  );
-  const pick = (text: string) => {
-    const said: string[] = text.toLowerCase().match(/[a-z'-]+/g) ?? [];
-    const asked = new Set(said);
-    return offered.filter((name) =>
-      (TOOL_KEYWORDS[name] ?? []).some((keyword) => asked.has(keyword)),
-    );
-  };
-  let tools = pick(question);
-  // A follow-up that leans on the question before it ("And where is it?")
-  // needs what that one needed, as `scriptedAskAnswer` reads it. Only the
-  // one before, and only when this question names nothing itself.
-  if (tools.length === 0 && LEANS_ON_BEFORE.test(question)) {
-    const before = [...questionPart.matchAll(/^- (.+)$/gm)].at(-1)?.[1];
-    if (before) tools = pick(before);
-  }
-  return { text: JSON.stringify({ tools }), object: { tools } };
-}
-
 interface Candidate {
   sourceId: string;
   sentence: string;
   score: number;
 }
 
-/** `ask.answer`: the best-matching sentences of the sources, quoted. */
-export function scriptedAskAnswer(
-  request: LanguageModelRequest,
-): ScriptedReply {
-  if (request.kind !== 'cited') return { text: '' };
-  return answerFrom(request.messages, request.sources);
-}
-
 /**
- * `ask.agent`: one round of reads, then the same answer. The first round
+ * `ask.agent`: one round of reads, then an answer quoted from them. The first round
  * searches for the question and asks for each offered live read whose
  * keywords the question uses; the second quotes what came back.
  */

@@ -150,7 +150,7 @@ describe("applyAskEvent", () => {
     });
   });
 
-  it("keeps the one-shot path's reads as steps once the answer lands", () => {
+  it("keeps the loop's reads as steps once the answer lands", () => {
     let exchange = applyAskEvent(WORKING, {
       v,
       type: "status",
@@ -160,8 +160,9 @@ describe("applyAskEvent", () => {
       v,
       type: "status",
       step: "reading",
-      reads: ["events"],
-      found: 2,
+      tool: "events",
+      label: "Reading the events calendar",
+      call: 1,
     });
     exchange = applyAskEvent(exchange, { v, type: "status", step: "writing" });
     exchange = applyAskEvent(exchange, { v, type: "done", answer: ANSWER });
@@ -169,9 +170,8 @@ describe("applyAskEvent", () => {
     expect(
       exchange.steps?.map((step) => [step.key, step.state, step.found]),
     ).toEqual([
-      ["search", "done", 2],
       // Read and used, but never counted: no "Nothing found" under it.
-      ["read:events", "done", null],
+      ["call:1", "done", null],
     ]);
   });
 

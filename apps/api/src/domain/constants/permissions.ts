@@ -148,7 +148,7 @@ export const SystemPermissions = {
   COUNCIL_PNM_GROUP_VIEW: 'council:pnm_group_view',
 } as const;
 
-/** Shown in the catalog only on a server with `AI_ENABLED` on. */
+/** Shown in the catalog only on a server with AI (`isAiEnabled`). */
 export const AI_PERMISSIONS: ReadonlySet<string> = new Set([
   SystemPermissions.AI_USE,
   SystemPermissions.AI_ACT,

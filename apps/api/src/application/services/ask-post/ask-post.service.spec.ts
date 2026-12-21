@@ -326,7 +326,7 @@ describe('AskPostService', () => {
           expect.objectContaining({
             chapterId: CHAPTER,
             actingUserId: ASKER,
-            task: 'ask.answer',
+            task: 'ask.agent',
           }),
         );
         expect(messageRepo.insertIdempotent).not.toHaveBeenCalled();
