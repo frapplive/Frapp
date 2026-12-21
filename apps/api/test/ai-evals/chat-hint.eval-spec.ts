@@ -37,6 +37,7 @@ import {
 import { ActService } from '../../src/application/services/act/act.service';
 import { ChatHintService } from '../../src/application/services/act/chat-hint.service';
 import { scriptedChatHint } from '../../src/infrastructure/ai/scripted-chat-hint';
+import type { ChannelType } from '../../src/domain/entities/chat.entity';
 import {
   ScriptedLanguageModel,
   type ScriptedReply,
@@ -132,6 +133,7 @@ function build(
     events?: FixtureEvent[];
     content?: string;
     senderId?: string;
+    channelType?: ChannelType;
     sentAt?: string;
     consent?: boolean;
     reader?: Reader;
@@ -196,6 +198,10 @@ function build(
       }
       return message;
     }),
+    assertChannelAccess: jest.fn(async () => ({
+      id: 'channel-1',
+      type: options.channelType ?? 'PUBLIC',
+    })),
   };
   const stored: {
     id: string;
@@ -391,6 +397,16 @@ describe('chat hints', () => {
       expect(await hint()).toEqual({ status: 'none' });
       expect(requests).toHaveLength(0);
     });
+
+    it.each(['DM', 'GROUP_DM'] as const)(
+      'never reads a %s message (#8576)',
+      async (channelType) => {
+        const { hint, requests } = build({ channelType });
+
+        expect(await hint()).toEqual({ status: 'none' });
+        expect(requests).toHaveLength(0);
+      },
+    );
 
     it('reads no message sent more than a few minutes ago', async () => {
       const { hint, requests } = build({
