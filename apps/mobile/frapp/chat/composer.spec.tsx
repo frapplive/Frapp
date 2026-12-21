@@ -2227,6 +2227,24 @@ describe("the phone composer's mic, camera and two rows", () => {
     expect(byId("composer-bar")[0]!.props.entering).toBeUndefined();
   });
 
+  it("stands clear of the home bar, and a gap over the keyboard once it is up (Paul, 2026-12-19: no gap)", async () => {
+    // The sums are `ScreenBottomEdge`'s own spec's; this is that the box
+    // stands on it, with a gap. In points, not read back from the theme.
+    const under = () => flatStyle(byId("composer")[0]!.props.style).paddingBottom;
+    state.inset = 34;
+    try {
+      await draw();
+      expect(under()).toBe(34);
+      act(() => tree!.unmount());
+      vi.mocked(Keyboard.isVisible).mockReturnValue(true);
+      await draw();
+      expect(under()).toBe(8);
+    } finally {
+      state.inset = 0;
+      vi.mocked(Keyboard.isVisible).mockReturnValue(false);
+    }
+  });
+
   it("sets the words a point over a message's and grows to six lines", async () => {
     await draw();
     const style = Object.assign(
