@@ -5,6 +5,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Stripe from 'stripe';
+import { HealthController } from '../../interface/controllers/health.controller';
+import type { StripePriceConsistencyService } from '../billing/stripe-price-consistency.service';
+import type { FrappSupabaseClient } from '../supabase/database.types';
 import { buildSentryOptions } from './sentry-options';
 import { scrubSentryEvent } from './sentry-scrubbing';
 import { reportSwallowed } from './report-swallowed';
@@ -543,6 +546,57 @@ describe('Sentry SDK integration', () => {
     const client = spans.find((span) => span.op === 'http.client');
     expect(handler?.parent_span_id).toBe(transaction.contexts?.trace?.span_id);
     expect(client?.parent_span_id).toBe(handler?.span_id);
+  });
+
+  it('sends nothing for a health probe that outlives its request (#8177)', async () => {
+    // The SDK sends a span that ends after its request's transaction as a
+    // transaction of its own. The health probes are let run past their bound,
+    // so that is how a lone slow one reached the database latency alert.
+    const settle: (() => void)[] = [];
+    // Starts its span a tick late, as the Supabase client starts its fetch.
+    const slowCall = async (name: string) => {
+      await Promise.resolve();
+      return Sentry.startSpan(
+        { name, op: 'http.client' },
+        () =>
+          new Promise<{ error: null }>((resolve) => {
+            settle.push(() => resolve({ error: null }));
+          }),
+      );
+    };
+    const settleAfterRequest = async (run: () => Promise<unknown>) => {
+      let running: Promise<unknown> = Promise.resolve();
+      Sentry.startSpan(
+        { name: 'GET /health', op: 'http.server', forceTransaction: true },
+        () => {
+          running = run();
+        },
+      );
+      await Sentry.flush(2000);
+      settle.splice(0).forEach((resolve) => resolve());
+      await running;
+      await Sentry.flush(2000);
+      return sentTransactions.splice(0).map((t) => t.transaction);
+    };
+
+    // The control: untouched, the late call does ship by itself.
+    await expect(
+      settleAfterRequest(() => slowCall('GET /rest/v1/chapters')),
+    ).resolves.toEqual(['GET /health', 'GET /rest/v1/chapters']);
+
+    const supabase = {
+      from: () => ({
+        select: () => ({ limit: () => slowCall('GET /rest/v1/chapters') }),
+      }),
+      storage: { listBuckets: () => slowCall('GET /storage/v1/bucket') },
+    };
+    const controller = new HealthController(
+      supabase as unknown as FrappSupabaseClient,
+      {} as StripePriceConsistencyService,
+    );
+    await expect(settleAfterRequest(() => controller.check())).resolves.toEqual(
+      ['GET /health'],
+    );
   });
 
   it('scrubs PII out of tag values', async () => {
