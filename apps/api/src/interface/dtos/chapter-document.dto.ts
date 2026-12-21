@@ -90,28 +90,9 @@ const FOLDER_WHO_CAN_SEE =
 export const FILE_ALSO_SEEN_BY =
   "Readers the file adds past its folder's list and its own (#7890): the tiers and roles named see it, and its folder shows to them to find it. Null or empty for none. On a meeting's minutes, the meeting's invite still applies.";
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { RequestPresignedUploadUrlDto } from './presigned-upload-url.dto';
 
-export class RequestDocumentUploadUrlDto {
-  @ApiProperty({ description: 'Original filename' })
-  @IsString()
-  @MaxLength(255)
-  filename: string;
-
-  @ApiProperty({ description: 'MIME content type (e.g. application/pdf)' })
-  @IsString()
-  content_type: string;
-
-  @ApiPropertyOptional({
-    description:
-      'File size in bytes, if known. Rejected server-side against the upload size ceiling when present.',
-  })
-  // Omitted is "size unknown"; `null` is not a size. `@IsOptional` would
-  // let it through to the ceiling check, which then called it too large (#2913).
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsInt()
-  @Min(0)
-  size_bytes?: number;
-}
+export class RequestDocumentUploadUrlDto extends RequestPresignedUploadUrlDto {}
 
 export class DocumentUploadUrlResponseDto {
   @ApiProperty({

@@ -42,6 +42,7 @@ import {
 } from '@repo/validation';
 import { normalizePhone } from '@repo/formatting';
 import { Trim } from '../decorators/trim.decorator';
+import { RequestPresignedUploadUrlDto } from './presigned-upload-url.dto';
 
 /**
  * A phone number as `isPhoneNumber` (`@repo/validation`) reads one: the same
@@ -182,29 +183,14 @@ export class RecordWhatsNewSeenDto {
   seen_version: string;
 }
 
-export class RequestAvatarUploadUrlDto {
+export class RequestAvatarUploadUrlDto extends RequestPresignedUploadUrlDto {
   @ApiProperty({ description: 'Original filename for the avatar image' })
-  @IsString()
-  @MaxLength(255)
   filename: string;
 
   @ApiProperty({
     description: 'MIME content type (e.g. image/jpeg, image/png)',
   })
-  @IsString()
-  @MaxLength(255)
   content_type: string;
-
-  @ApiPropertyOptional({
-    description:
-      'File size in bytes, if known. Rejected server-side against the upload size ceiling when present.',
-  })
-  // Omitted is "size unknown"; `null` is not a size. `@IsOptional` would
-  // let it through to the ceiling check, which then called it too large (#2913).
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsInt()
-  @Min(0)
-  size_bytes?: number;
 }
 
 export class AvatarUploadUrlResponseDto {

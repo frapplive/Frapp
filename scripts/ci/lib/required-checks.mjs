@@ -23,12 +23,13 @@ export const CI_CHECKS = [
   "packages-build",
   // ESLint + TypeScript (all workspaces) + `npm run check:ui-rules`;
   // `npm run build -w apps/api` (`nest build`, as the API image runs it);
-  // landing, `apps/desktop`, `frapp-console`, plus `@repo/validation`,
-  // `@repo/color`, `@repo/formatting`, `@repo/org-archetypes`,
-  // `@repo/observability`, `@repo/chapter-theme`, `@repo/theme` and
-  // `@repo/api-sdk` unit tests; plus `npm run check:brand-assets` and
-  // `npm run check:edge-functions` (Deno fmt, lint, check and test over
-  // `supabase/functions/`).
+  // `npm run build -w apps/desktop` and `npm run build:staging -w apps/desktop`
+  // (Frapp and Frapp Staging shell builds); landing, `apps/desktop`,
+  // `frapp-console`, plus `@repo/validation`, `@repo/color`,
+  // `@repo/formatting`, `@repo/org-archetypes`, `@repo/observability`,
+  // `@repo/chapter-theme`, `@repo/theme` and `@repo/api-sdk` unit tests;
+  // plus `npm run check:brand-assets` and `npm run check:edge-functions`
+  // (Deno fmt, lint, check and test over `supabase/functions/`).
   "lint-and-typecheck",
   // `docker build -f apps/api/Dockerfile .` — the API image compile path.
   // Skipped on a PR whose every file is outside what it reads (`changes.api`, #7326).

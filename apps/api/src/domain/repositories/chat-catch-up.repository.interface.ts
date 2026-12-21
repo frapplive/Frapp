@@ -101,6 +101,22 @@ export interface IChatCatchUpRepository {
   }): Promise<CatchUpStretch>;
 
   /**
+   * A conversation read in the order it was indexed (#8400): oldest timeline
+   * root first, each thread's replies right after their root, starting from
+   * `anchorId` (or its thread root when the anchor is a reply, dropping rows
+   * ordered before the anchor) and falling back to `anchorAt` when the anchor
+   * is gone. `messages` are in conversation order, not sorted by send time.
+   */
+  readConversationFrom(input: {
+    chapterId: string;
+    channelId: string;
+    anchorId?: string | null;
+    anchorAt?: string | null;
+    before?: string;
+    limit: number;
+  }): Promise<CatchUpStretch>;
+
+  /**
    * Where a message is, when it is one this repository would read: written
    * by a member, not deleted, in a chapter channel of this chapter, and not
    * under a recruitment candidate's card. Null otherwise, so a message id

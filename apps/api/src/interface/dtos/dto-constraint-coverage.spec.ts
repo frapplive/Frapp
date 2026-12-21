@@ -102,6 +102,8 @@ describe('DTO constraint coverage (#849)', () => {
    * part of the write committed. A new field lands here only with a reason.
    */
   const UNBOUNDED_INTS: Record<string, string> = {
+    'RequestPresignedUploadUrlDto.size_bytes':
+      "the shared upload-URL request; each route's service refuses one past its own ceiling",
     'RequestBackworkUploadUrlDto.size_bytes':
       'not stored; the service refuses one past MAX_BACKWORK_UPLOAD_BYTES with its own message',
     'RequestDocumentUploadUrlDto.size_bytes':

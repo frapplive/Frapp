@@ -356,6 +356,11 @@ describeIntegration('Posted minutes filed as documents (#5949)', () => {
     const latest = recent.find((row) => row.id === meetingId);
     expect(latest).toMatchObject({ id: meetingId, status: 'posted' });
     expect(latest && 'transcript' in latest).toBe(false);
+    // And the Minutes list read itself.
+    const listed = await meetings.findByChapter(chapterId, 25);
+    const listedRow = listed.find((row) => row.id === meetingId);
+    expect(listedRow).toMatchObject({ id: meetingId, has_transcript: true });
+    expect(listedRow && 'transcript' in listedRow).toBe(false);
   });
 
   it('refuses a row that is both a file and minutes, and a second row for one meeting', async () => {

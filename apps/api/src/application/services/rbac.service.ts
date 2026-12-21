@@ -1599,14 +1599,18 @@ export class RbacService {
    * carries `group:` entries: the push audience and the channel member list
    * pass it for a channel whose lists name a group (`listsNameGroups`).
    *
-   * `roster` is the chapter's `members` rows when the caller already reads
-   * them for something else in the same request (Activity's progress counts,
-   * #4908), so the roster is read once; the resolve itself stays here.
+   * `roster` is the chapter's `members` rows (or a `chapter_id`, `user_id`,
+   * `role_ids` projection of them, such as `ChatMentionService`'s identities)
+   * when the caller already reads them for something else in the same request
+   * (Activity's progress counts, #4908), so the roster is read once; the
+   * resolve itself stays here.
    */
   async getChapterMemberAccess(
     chapterId: string,
     withGroups = false,
-    roster?: () => Promise<readonly Member[]>,
+    roster?: () => Promise<
+      readonly Pick<Member, 'chapter_id' | 'user_id' | 'role_ids'>[]
+    >,
     withTiers = false,
   ): Promise<ChapterMemberAccess[]> {
     const [members, roles, tiers, memberships] = await Promise.all([

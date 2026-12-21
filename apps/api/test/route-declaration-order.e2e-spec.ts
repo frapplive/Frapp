@@ -74,7 +74,7 @@ describe('Route declaration order — a literal route must not be swallowed by :
   };
 
   const mentionServiceMock = {
-    listMentionRoles: jest.fn().mockResolvedValue([]),
+    listMentionRolesScoped: jest.fn().mockResolvedValue([]),
   };
 
   const accessListServiceMock = {
@@ -200,7 +200,7 @@ describe('Route declaration order — a literal route must not be swallowed by :
       .set('x-chapter-id', CHAPTER_ID)
       .expect(200);
 
-    expect(mentionServiceMock.listMentionRoles).toHaveBeenCalledWith(
+    expect(mentionServiceMock.listMentionRolesScoped).toHaveBeenCalledWith(
       CHAPTER_ID,
       'member-1',
       undefined,

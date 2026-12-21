@@ -550,6 +550,39 @@ describe('AiGatewayService', () => {
         errorKind: 'unknown',
       });
     });
+
+    it('keeps the sanitized provider error and logs a warning when recording a failed call rejects (#8387)', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const h = harness({ 'ask.answer': () => ({ fail: 'overloaded' }) });
+      h.recorder.record.mockRejectedValue(
+        new RangeError('row for user-1 failed'),
+      );
+
+      const error = await h.gateway
+        .generateCited('ask.answer', ASK, CONTEXT)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(LanguageModelError);
+      expect(error).toMatchObject({ kind: 'overloaded', retryable: true });
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0][0]).toBe(
+        'AI usage record failed for a failed call (task ask.answer, RangeError)',
+      );
+      expect(warn.mock.calls[0][0]).not.toContain('row for user-1 failed');
+      warn.mockRestore();
+    });
+
+    it('still throws when recording a completed call rejects (#8387)', async () => {
+      const h = harness({ 'ask.answer': () => ({ text: 'April 12.' }) });
+      const dbError = new Error('ledger write failed');
+      h.recorder.record.mockRejectedValue(dbError);
+
+      await expect(
+        h.gateway.generateCited('ask.answer', ASK, CONTEXT),
+      ).rejects.toBe(dbError);
+    });
   });
 
   describe('streamCited', () => {
@@ -650,6 +683,39 @@ describe('AiGatewayService', () => {
       expect(h.records).toEqual([
         expect.objectContaining({ outcome: 'error', errorKind: 'overloaded' }),
       ]);
+    });
+
+    it('keeps the sanitized provider error and logs a warning when recording a failed stream rejects (#8387)', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const h = harness({ 'ask.answer': () => ({ fail: 'overloaded' }) });
+      h.recorder.record.mockRejectedValue(
+        new TypeError('row for user-1 failed'),
+      );
+
+      const error = await collect(
+        h.gateway.streamCited('ask.answer', ASK, CONTEXT),
+      ).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(LanguageModelError);
+      expect(error).toMatchObject({ kind: 'overloaded', retryable: true });
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0][0]).toBe(
+        'AI usage record failed for a failed call (task ask.answer, TypeError)',
+      );
+      expect(warn.mock.calls[0][0]).not.toContain('row for user-1 failed');
+      warn.mockRestore();
+    });
+
+    it('still throws when recording a completed stream rejects (#8387)', async () => {
+      const h = harness({ 'ask.answer': () => ({ text: 'April 12.' }) });
+      const dbError = new Error('ledger write failed');
+      h.recorder.record.mockRejectedValue(dbError);
+
+      await expect(
+        collect(h.gateway.streamCited('ask.answer', ASK, CONTEXT)),
+      ).rejects.toBe(dbError);
     });
 
     it('replaces an error that is not the port’s own, mid-stream too', async () => {
@@ -821,6 +887,51 @@ describe('AiGatewayService', () => {
         toolCalls: [],
         citations: [{ sourceId: 'message:m1', quote: 'dues are $450' }],
         droppedCitations: 2,
+      });
+    });
+
+    it('keeps a citation whose quote is a whole short line of a returned source', async () => {
+      const h = harness({
+        'ask.agent': () => ({
+          text: 'The front door code is 4821#.',
+          citations: [{ sourceId: 'message:m1', quote: '4821#' }],
+        }),
+      });
+
+      const events = await agentEvents(
+        h.gateway.streamAgentRound(
+          'ask.agent',
+          {
+            ...QUESTION,
+            rounds: [
+              {
+                replay: { calls: [CALL] },
+                results: [
+                  {
+                    callId: 'call-1',
+                    note: null,
+                    sources: [
+                      {
+                        id: 'message:m1',
+                        title: '#house',
+                        text: 'Door code:\n4821#\nPlease lock up.',
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+          CONTEXT,
+        ),
+      );
+
+      expect(events.at(-1)?.result).toMatchObject({
+        status: 'ok',
+        text: 'The front door code is 4821#.',
+        toolCalls: [],
+        citations: [{ sourceId: 'message:m1', quote: '4821#' }],
+        droppedCitations: 0,
       });
     });
 
