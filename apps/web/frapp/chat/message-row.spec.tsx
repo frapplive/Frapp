@@ -1274,7 +1274,10 @@ describe("a message's time (Paul, 2026-12-21)", () => {
       { openThread: vi.fn() },
     );
     expect(screen.getByRole("listitem")).toHaveTextContent(
-      /Last reply Saturday at 2:00\sPM/,
+      "Last reply Saturday",
+    );
+    expect(screen.getByRole("listitem")).not.toHaveTextContent(
+      /Last reply Saturday at/,
     );
   });
 });

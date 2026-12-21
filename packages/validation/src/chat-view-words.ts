@@ -97,8 +97,8 @@ export const MESSAGE_WORDS = {
   /** The reply count under a message that started a thread (R6Chat). */
   replies: (count: number) => (count === 1 ? "1 reply" : `${count} replies`),
   /**
-   * "Last reply at 7:31 PM", "Last reply yesterday at 7:31 PM", beside the
-   * count: `when` is `messageTimeLabel`'s inline words.
+   * "Last reply at 7:31 PM", "Last reply yesterday", "Last reply Friday",
+   * beside the count: `when` is `formatLastReplyWhen`'s words.
    */
   lastReplyAt: (when: string) => `Last reply ${when}`,
   /** A reaction's chip, for a screen reader: "2 reacted with" and the emoji. */

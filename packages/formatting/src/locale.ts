@@ -23,8 +23,8 @@ import { readInstant } from "./instant";
 /**
  * A clock with its date: `"August 16 at 5:09 PM"` (locale-dependent), or `""` when
  * missing. The chat popovers (pins, saved messages, search) and the events
- * calendar use it. The thread's author line does not: the date there lives in
- * the day divider, so it takes {@link formatTimeOfDay}.
+ * calendar use it. The thread's author line does not: it takes
+ * `formatMessageTime` (`display.ts`), the day in words before today.
  *
  * Empty string, not `"—"`, because callers concatenate this next to a name
  * and a missing timestamp should not paint an em dash.
@@ -77,8 +77,8 @@ function clockParts(at: Date): Intl.DateTimeFormatPart[] {
  * Takes an ISO timestamp or a `Date` (#4976).
  *
  * The clock a chat message's time prints, always with its minutes:
- * `messageTimeLabel` (`@repo/chat-core/grouping`) puts the day before it for
- * a message from before today (#8536), and Compact's lead prints it alone.
+ * `formatMessageTime` (`display.ts`) puts the day before it for a message
+ * from before today (#8536), and Compact's lead prints it alone.
  */
 export function formatTimeOfDay(value: unknown): string {
   const parsed = readInstant(value);

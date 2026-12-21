@@ -38,8 +38,13 @@ import { FORWARDED_LABEL } from "@repo/chat-core/forwarded";
 import { reactionPick } from "@repo/chat-core/reaction-spelling";
 import { reactedByLabel } from "@repo/chat-core/reactors";
 import { emojiFromActionType, type ChatMessage } from "@repo/chat-core/types";
-import { messageTimeLabel } from "@repo/chat-core/grouping";
-import { formatTimeOfDay, formatTimestampFull } from "@repo/formatting";
+import {
+  formatLastReplyWhen,
+  formatMessageTime,
+  formatTimeOfDay,
+  formatTimestampFull,
+} from "@repo/formatting";
+import { useLocalDay } from "@repo/hooks/use-now";
 import { useMessageAttachments } from "@repo/hooks";
 import { useMentionChips } from "@repo/hooks/mention-chips";
 import { useReplyQuote } from "@repo/hooks/reply-quotes";
@@ -370,7 +375,9 @@ function SentMessageBody({
   const held = menuOpen || picking || pickingMore;
   // The author line's time, with its day before today (Paul, 2026-12-21);
   // Compact's gutter keeps the clock, the day line above naming the day.
-  const time = messageTimeLabel(message.created_at);
+  // Read again when the day turns.
+  useLocalDay();
+  const time = formatMessageTime(message.created_at);
   const clock = formatTimeOfDay(message.created_at);
   const fullTime = formatTimestampFull(message.created_at) ?? undefined;
   const showToolbar = confirmed && !message.is_deleted;
@@ -463,7 +470,12 @@ function SentMessageBody({
   const byline = (
     <div
       data-slot="byline"
-      className={cn("fr:flex fr:items-baseline fr:gap-2", own && "fr:self-end")}
+      // A long name and a day's time (#8536) wrap the time under the name
+      // rather than cut the name short.
+      className={cn(
+        "fr:flex fr:flex-wrap fr:items-baseline fr:gap-x-2",
+        own && "fr:self-end",
+      )}
     >
       {own ? (
         <span className="fr:sr-only" data-slot="author-name">
@@ -1134,6 +1146,8 @@ function LeadSpace({ lead }: { lead: Lead }) {
 
 /** Chapter changes in the audit log: one quiet line, as today's chat has. */
 function AuditLine({ message, kit }: { message: ChatMessage; kit: RowKit }) {
+  // Read so the day words move when the day turns (#8536).
+  useLocalDay();
   const payload = readSystemAuditPayload(message);
   if (!payload) return null;
   const { phrase, detail } = auditLineText(payload);
@@ -1156,7 +1170,7 @@ function AuditLine({ message, kit }: { message: ChatMessage; kit: RowKit }) {
         <EmojiText text={actor ? `${actor} ${phrase}` : phrase} />
         {detail ? `: ${detail}` : null}
         <span className="fr:ml-2 fr:text-small fr:text-text-faint">
-          {messageTimeLabel(message.created_at)}
+          {formatMessageTime(message.created_at)}
         </span>
       </p>
     </div>
@@ -1377,10 +1391,11 @@ function ThreadSummary({
   kit: RowKit;
   onOpen: () => void;
 }) {
+  useLocalDay();
   const thread = message.thread;
   if (!thread) return null;
   const last = thread.last_reply_at
-    ? messageTimeLabel(thread.last_reply_at, undefined, true)
+    ? formatLastReplyWhen(thread.last_reply_at)
     : "";
   return (
     <button

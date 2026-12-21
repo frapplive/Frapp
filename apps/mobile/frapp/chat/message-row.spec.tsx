@@ -56,7 +56,7 @@ import {
   taskMentionToken,
 } from "@repo/validation";
 import { CHAT_DENSITY_OPTIONS } from "@repo/chat-core/density";
-import { messageTimeLabel } from "@repo/chat-core/grouping";
+import { formatMessageTime } from "@repo/formatting";
 import {
   accent,
   color,
@@ -505,7 +505,8 @@ describe("a message on the phone, in the new look", () => {
         } as Partial<ChatMessage>),
         { openThread: vi.fn(), nameOf: (id) => `Name ${id}` },
       );
-      expect(screenText(drawn)).toMatch(/Last reply Saturday at 2:00\sPM/);
+      expect(screenText(drawn)).toContain("Last reply Saturday");
+      expect(screenText(drawn)).not.toContain("Last reply Saturday at");
     });
   });
 
@@ -748,7 +749,7 @@ describe("a message on the phone, in the new look", () => {
   });
 
   describe("over a chat background", () => {
-    const at = messageTimeLabel("2026-12-04T18:00:00Z");
+    const at = formatMessageTime("2026-12-04T18:00:00Z");
     const over = (row: ChatMessage, kitOver: Partial<RowKit> = {}) => {
       overBackground = true;
       try {
@@ -1057,7 +1058,7 @@ describe("a message on the phone, in the new look", () => {
       // No name and no face for the viewer's own; the time stays.
       expect(screenText(drawn)).not.toContain("Jordan Ellis");
       expect(screenText(drawn)).toContain(
-        messageTimeLabel("2026-12-04T18:00:00Z"),
+        formatMessageTime("2026-12-04T18:00:00Z"),
       );
       expect(drawn.root.findAllByType(Face)).toHaveLength(0);
       // The words, and a link in them, take the accent's own text colour; code
