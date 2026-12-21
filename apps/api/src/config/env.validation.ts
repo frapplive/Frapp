@@ -102,7 +102,6 @@ const REQUIRED_ENV_VARS = [
 //                        (K_SERVICE set) the project alone signs in as the
 //                        service's identity; the JSON must be a service
 //                        account's key file (checked at boot)
-//   - GOOGLE_VERTEX_LOCATION  optional, "global" when unset
 //   - ASSEMBLYAI_API_KEY  enables the AssemblyAI transcriber (meeting
 //                        recordings, #712); not checked at boot
 //   - AI_CHAPTER_MONTHLY_CAP_USD / AI_MEMBER_DAILY_CAP_USD /
