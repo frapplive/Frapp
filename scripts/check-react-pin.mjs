@@ -14,9 +14,9 @@
 //
 // Three checks, all offline:
 //
-// 1. Every `react`, `react-dom` and `react-test-renderer` entry in a
-//    workspace's `dependencies` or `devDependencies`, and in the root
-//    `overrides`, is an exact version (no caret, tilde, range or tag), and they
+// 1. Every `react`, `react-dom` and `react-test-renderer` entry in the
+//    `dependencies`, `devDependencies` or `optionalDependencies` of the root or
+//    a workspace, and in the root `overrides`, is an exact version (no caret, tilde, range or tag), and they
 //    are all the same one. `peerDependencies` are not read: a range is what a
 //    peer is for. The root `overrides` must name `react`, and must name
 //    `react-dom` when any workspace declares it, because the override is what
@@ -37,13 +37,14 @@
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { installedPackageDir, lockfileCopies } from "./check-expo-sdk-line.mjs";
 import { isInvokedDirectly } from "./ci/lib/invoked-directly.mjs";
 
 /** The packages that must all sit on one exact version. */
 export const PINNED_PACKAGES = ["react", "react-dom", "react-test-renderer"];
 
 const WORKSPACE_PARENTS = ["apps", "packages"];
-const SECTIONS = ["dependencies", "devDependencies"];
+const SECTIONS = ["dependencies", "devDependencies", "optionalDependencies"];
 const EXACT = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
 /** Whether `value` is one exact version, the only form the pin may take. */
@@ -55,7 +56,7 @@ export function isExactVersion(value) {
  * Every place a manifest names one of the pinned packages:
  * `[{ site, name, value }]`, where `site` reads like
  * `apps/web/package.json dependencies`. `rootManifest` contributes its
- * `overrides`; each workspace contributes `dependencies` and `devDependencies`.
+ * `overrides`; it and each workspace contribute their dependency sections.
  */
 export function pinSites({ rootManifest, workspaces }) {
   const sites = [];
@@ -63,7 +64,7 @@ export function pinSites({ rootManifest, workspaces }) {
     const value = rootManifest?.overrides?.[name];
     if (value !== undefined) sites.push({ site: "package.json overrides", name, value });
   }
-  for (const { path, manifest } of workspaces) {
+  for (const { path, manifest } of [{ path: "package.json", manifest: rootManifest }, ...workspaces]) {
     for (const section of SECTIONS) {
       for (const name of PINNED_PACKAGES) {
         const value = manifest?.[section]?.[name];
@@ -76,21 +77,15 @@ export function pinSites({ rootManifest, workspaces }) {
 
 /** Every copy of a pinned package package-lock.json installs: `[{ path, name, version }]`. */
 export function lockfileReactCopies(lock) {
-  const copies = [];
-  for (const [path, entry] of Object.entries(lock?.packages ?? {})) {
-    if (entry?.link) continue;
-    const name = PINNED_PACKAGES.find((n) => path === `node_modules/${n}` || path.endsWith(`/node_modules/${n}`));
-    if (name) copies.push({ path, name, version: entry.version });
-  }
-  return copies;
+  return lockfileCopies(lock).filter((copy) => PINNED_PACKAGES.includes(copy.name));
 }
 
 /**
  * What is wrong with the pin, as lines a person can act on. Empty when every
  * site, every lockfile copy and (when given) the Expo map agree.
  *
- * `bundledReact` is the `react` entry of Expo's bundled map, or undefined when
- * the map isn't installed.
+ * `bundledReact` is the `react` entry of Expo's bundled map: undefined when the
+ * map isn't installed, null when it is installed and names no `react`.
  */
 export function reactPinViolations({ sites, copies, bundledReact }) {
   const violations = [];
@@ -132,7 +127,11 @@ export function reactPinViolations({ sites, copies, bundledReact }) {
     violations.push("package-lock.json: no hoisted node_modules/react entry, so there is nothing to compare the pin with.");
   }
 
-  if (bundledReact !== undefined && bundledReact !== pin) {
+  if (bundledReact === null) {
+    violations.push(
+      "node_modules/expo/bundledNativeModules.json: no `react` entry, so the pin can't be compared with the SDK. Expo moved or renamed it; find where the SDK now states its React and update scripts/check-react-pin.mjs.",
+    );
+  } else if (bundledReact !== undefined && bundledReact !== pin) {
     violations.push(
       `node_modules/expo/bundledNativeModules.json: the installed Expo SDK ships against react ${JSON.stringify(bundledReact)}, but the pin is ${pin}. Move the pin with the SDK, not ahead of or behind it.`,
     );
@@ -162,11 +161,10 @@ export function main(root = process.cwd(), { requireExpoMap = false } = {}) {
   const sites = pinSites({ rootManifest: readJson(join(root, "package.json")), workspaces: readWorkspaces(root) });
   const copies = lockfileReactCopies(readJson(join(root, "package-lock.json")));
 
-  // The same lookup order check-expo-sdk-line.mjs uses: the copy apps/mobile resolves.
-  const mapPath = [join(root, "apps/mobile/node_modules"), join(root, "node_modules")]
-    .map((dir) => join(dir, "expo", "bundledNativeModules.json"))
-    .find((path) => existsSync(path));
-  const bundledReact = mapPath ? readJson(mapPath).react : undefined;
+  // The copy of expo that apps/mobile resolves, as check-expo-sdk-line.mjs reads it.
+  const expoDir = installedPackageDir(root, "expo");
+  const mapPath = expoDir && existsSync(join(expoDir, "bundledNativeModules.json")) ? join(expoDir, "bundledNativeModules.json") : null;
+  const bundledReact = mapPath ? (readJson(mapPath).react ?? null) : undefined;
 
   const violations = reactPinViolations({ sites, copies, bundledReact });
   if (!mapPath && requireExpoMap) {

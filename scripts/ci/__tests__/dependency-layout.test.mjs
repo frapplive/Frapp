@@ -26,8 +26,8 @@ test("`typescript` is the TypeScript 6 compiler API, not TypeScript 7", () => {
   const spec = manifest.devDependencies?.typescript;
   assert.match(
     String(spec),
-    /^npm:@typescript\/typescript6@6\./,
-    `Root devDependencies.typescript is ${JSON.stringify(spec)}; it must stay an alias of @typescript/typescript6 (6.x). ` +
+    /^npm:@typescript\/typescript6@6\.0\.\d+$/,
+    `Root devDependencies.typescript is ${JSON.stringify(spec)}; it must stay an exact alias of @typescript/typescript6 on 6.0.x. ` +
       "TypeScript 7 is two packages here. `typescript` is the 6.x compiler API that `nest build`, typescript-eslint (peer <6.1.0) and " +
       "ts-jest (peer <7) load; flattening it to 7 breaks all three. To move the compiler, change `@typescript/native`. " +
       `Detail: ${TS_DOC}.`,
@@ -49,8 +49,8 @@ test("the TypeScript 6 API package is pinned in overrides", () => {
   const spec = manifest.overrides?.["@typescript/old"];
   assert.match(
     String(spec),
-    /^npm:typescript@6\./,
-    `Root overrides["@typescript/old"] is ${JSON.stringify(spec)}; it must stay an alias of typescript@6.x. ` +
+    /^npm:typescript@6\.0\.\d+$/,
+    `Root overrides["@typescript/old"] is ${JSON.stringify(spec)}; it must stay an exact alias of typescript on 6.0.x. ` +
       "@typescript/typescript6 is a wrapper that re-exports @typescript/old (`typescript@^6`). Without the override that range can float " +
       `to 6.1 while the wrapper still reads 6.0.x, and typescript-eslint's peer stops at <6.1.0. Detail: ${TS_DOC}.`,
   );

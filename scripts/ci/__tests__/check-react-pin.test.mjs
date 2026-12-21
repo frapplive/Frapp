@@ -89,6 +89,17 @@ test("a second React in the lockfile fails, hoisted or nested", () => {
   assert.match(violations(tree(), lockfileReactCopies(hoisted))[0], /node_modules\/react: installs react@19\.3\.0/);
 });
 
+test("the root manifest and optionalDependencies are pin sites too", () => {
+  const sites = pinSites({
+    rootManifest: { overrides: { react: "19.2.3" }, devDependencies: { "react-test-renderer": "^19.2.3" } },
+    workspaces: [{ path: "apps/web/package.json", manifest: { optionalDependencies: { react: "~19.2.3" } } }],
+  });
+  assert.deepEqual(
+    violations(sites).map((v) => v.split(":")[0]),
+    ["package.json devDependencies", "apps/web/package.json optionalDependencies"],
+  );
+});
+
 test("lockfile copies: workspace links and look-alike names are not React", () => {
   const copies = lockfileReactCopies(
     lock({
@@ -111,6 +122,8 @@ test("the pin must be the React the installed Expo SDK ships against", () => {
   assert.match(violations(tree(), lockfileReactCopies(goodLock), "19.3.0").at(-1), /ships against react "19\.3\.0", but the pin is 19\.2\.3/);
   // No map installed: nothing to compare, and no failure from the pure check.
   assert.deepEqual(violations(tree(), lockfileReactCopies(goodLock), undefined), []);
+  // A map that no longer names react compared nothing, so it must not read as a pass.
+  assert.match(violations(tree(), lockfileReactCopies(goodLock), null).at(-1), /no `react` entry/);
 });
 
 function scratchRepo(t, { webReact = "19.2.3" } = {}) {
@@ -130,6 +143,16 @@ test("main: without node_modules the SDK comparison is skipped, unless the job r
   assert.equal(relaxed.expoMapChecked, false);
   const strict = main(root, { requireExpoMap: true });
   assert.match(strict.violations[0], /bundledNativeModules\.json is not installed/);
+});
+
+test("main: an installed Expo map with no react entry fails", (t) => {
+  const root = scratchRepo(t);
+  mkdirSync(join(root, "node_modules/expo"), { recursive: true });
+  writeFileSync(join(root, "node_modules/expo/package.json"), "{}");
+  writeFileSync(join(root, "node_modules/expo/bundledNativeModules.json"), JSON.stringify({ "expo-font": "~57.0.0" }));
+  const result = main(root, { requireExpoMap: true });
+  assert.equal(result.expoMapChecked, true);
+  assert.match(result.violations[0], /no `react` entry/);
 });
 
 test("main: reads the workspace manifests from disk", (t) => {

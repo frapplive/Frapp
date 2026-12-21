@@ -40,6 +40,20 @@ const REFUSED = [
   "{ pkill -f vite; }",
   "! pgrep -f vite",
   "echo vite | xargs -I {} pkill -f {}",
+  // Double quotes do not stop a substitution from running.
+  'kill "$(pgrep -f vite)"',
+  'PID="$(pgrep -f vite)"; kill $PID',
+  'if [ -n "$(pgrep -f vite)" ]; then echo up; fi',
+  'echo "up: `pgrep -f vite`"',
+  // An apostrophe in a comment or a here-document must not swallow what follows.
+  "# don't leave it running\npkill -f vite",
+  "cat <<EOF\nit's\nEOF\npkill -f vite",
+  // Wrapper options that take a value, and a leading redirection.
+  "sudo -u postgres pkill -f vite",
+  "timeout -s KILL 5 pkill -f vite",
+  ">/dev/null pkill -f vite",
+  "2> /dev/null pkill -f vite",
+  "(cd apps/api && pkill -f nest)",
 ];
 
 const ALLOWED = [
@@ -60,6 +74,16 @@ const ALLOWED = [
   "npm run test -- -f pkill",
   "cat notes-pkill.md | head -f",
   "echo ${NOTE} pkill -f vite",
+  // Text being written, not run: here-document bodies and comments.
+  "cat > /tmp/body.md <<'EOF'\n- Never `pkill -f` a pattern.\nEOF",
+  "git commit -F - <<'EOF'\nRefuse `pkill -f`\n\nIt's the shell that dies.\nEOF",
+  "cat > stop.sh <<EOF\npkill -f vite\nEOF\nls",
+  "cat <<-'EOF'\n\tpkill -f vite\n\tEOF",
+  'git commit -m "$(cat <<\'EOF\'\nRefuse `pkill -f` (and pgrep -f)\nEOF\n)"',
+  "ls # first; pkill -f vite",
+  "# pkill -f vite\nls",
+  "grep -c pkill <<< 'pkill -f vite'",
+  "sudo -u postgres psql -c 'select 1'",
   "ls",
   "",
 ];
