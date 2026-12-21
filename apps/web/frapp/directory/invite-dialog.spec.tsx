@@ -30,7 +30,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useChapterLinks: () => ({
     data: { links: state.links, defaultRole: "New Member" },
   }),
-  useCreateChapterLink: () => ({ mutate: state.makeLink, isPending: false }),
+  useCreateChapterLink: () => ({
+    mutateAsync: state.makeLink,
+    isPending: false,
+  }),
 }));
 
 function open() {
@@ -42,6 +45,7 @@ function open() {
 beforeEach(() => {
   vi.clearAllMocks();
   state.links = [];
+  state.makeLink.mockReset().mockReturnValue(new Promise(() => undefined));
 });
 afterEach(cleanup);
 
@@ -80,10 +84,7 @@ describe("InviteDialog", () => {
   it("offers Make a link when the role has none, and Copy link when it does", async () => {
     open();
     await userEvent.click(screen.getByRole("button", { name: "Make a link" }));
-    expect(state.makeLink).toHaveBeenCalledWith(
-      { role: "New Member" },
-      expect.anything(),
-    );
+    expect(state.makeLink).toHaveBeenCalledWith({ role: "New Member" });
     cleanup();
     state.links = [
       {
@@ -112,16 +113,20 @@ describe("InviteDialog", () => {
       expires_at: "2026-12-07T12:00:00Z",
     };
     // What the hook does: the new link is in the list when the press hears back.
-    state.makeLink.mockImplementation((_input, on) => {
+    state.makeLink.mockImplementation(async () => {
       state.links = [made];
-      on.onSuccess(made);
+      return made;
     });
     open();
-    await user.click(screen.getByRole("button", { name: "Make a link" }));
+    const pressed = screen.getByRole("button", { name: "Make a link" });
+    await user.click(pressed);
+    const button = await screen.findByRole("button", { name: "Copied" });
     expect(write).toHaveBeenCalledWith(
       `${window.location.origin}/join?token=made-token`,
     );
-    const button = await screen.findByRole("button", { name: "Copied" });
+    // One button throughout, so the keyboard stays on it.
+    expect(button).toBe(pressed);
+    expect(button).toHaveFocus();
 
     write.mockRejectedValueOnce(new Error("refused"));
     await user.click(button);

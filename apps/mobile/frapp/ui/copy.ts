@@ -1,5 +1,9 @@
 import * as Clipboard from "expo-clipboard";
-import { useCopyState } from "@repo/hooks/use-copy-state";
+import {
+  type CopySource,
+  NothingToCopy,
+  useCopyState,
+} from "@repo/hooks/use-copy-state";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { timing } from "@repo/theme/tokens";
 import { MESSAGE_MENU_WORDS } from "@repo/validation";
@@ -12,18 +16,21 @@ import { toast } from "./toast";
  * clipboard that answers `false` refused, so the promise rejects and the
  * caller says it couldn't, rather than saying it copied.
  */
-export function writeClipboard(value: string, target: string): Promise<void> {
-  return Clipboard.setStringAsync(value).then(
-    (took) => {
-      const ok = took !== false;
-      captureUiEvent("copied", { target, ok });
-      if (!ok) throw new Error("The clipboard refused the copy.");
-    },
-    (error: unknown) => {
+export async function writeClipboard(
+  value: string | CopySource,
+  target: string,
+): Promise<void> {
+  try {
+    const words = await (typeof value === "string" ? value : value());
+    const took = await Clipboard.setStringAsync(words);
+    if (took === false) throw new Error("The clipboard refused the copy.");
+  } catch (error) {
+    // Nothing was there to copy, so the clipboard refused nothing.
+    if (!(error instanceof NothingToCopy))
       captureUiEvent("copied", { target, ok: false });
-      throw error;
-    },
-  );
+    throw error;
+  }
+  captureUiEvent("copied", { target, ok: true });
 }
 
 /**
@@ -50,5 +57,5 @@ export function copyText(
  * (`CopyWordsButton`), where the button is still on screen after the press.
  * A menu closes on its press, so its copy keeps the toast (`copyText`).
  */
-export const useCopying = () =>
-  useCopyState(writeClipboard, timing.copiedShown);
+export const useCopying = (open?: boolean) =>
+  useCopyState(writeClipboard, timing.copiedShown, open);

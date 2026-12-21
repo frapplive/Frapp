@@ -84,7 +84,7 @@ export function ShareSheet({
   const [sharing, setSharing] = useState(false);
   const [cardWidth, setCardWidth] = useState(0);
   const link = useFounderLinkUrl(open);
-  const copying = useCopying();
+  const copying = useCopying(open);
 
   const share = async () => {
     if (!link.url || sharing) return;

@@ -35,7 +35,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     defaultRole: "New Member",
   }),
   useChapterLinks: () => ({ data: { links: state.links } }),
-  useCreateChapterLink: () => ({ mutate: state.makeLink, isPending: false }),
+  useCreateChapterLink: () => ({
+    mutateAsync: state.makeLink,
+    isPending: false,
+  }),
 }));
 // The invite writes are mocked where they live, so the Invited list's shared
 // hook (`@repo/hooks/invited-list`) gets them too.
@@ -159,9 +162,9 @@ describe("inviting on the phone", () => {
       expires_at: "2026-12-14T00:00:00Z",
     };
     // What the hook does: the new link is in the list when the press hears back.
-    state.makeLink.mockImplementation((_input, on) => {
+    state.makeLink.mockImplementation(async () => {
       state.links = [made];
-      on.onSuccess(made);
+      return made;
     });
     await draw(<InviteSheet open onClose={vi.fn()} chapterName="Northfield" />);
     await press(WORDS.makeLink);

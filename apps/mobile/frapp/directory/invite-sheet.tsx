@@ -7,6 +7,7 @@ import {
   useChapterLinks,
   useCreateChapterLink,
   useEmailInvites,
+  useInviteLink,
   useInviteRoleChoices,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
@@ -18,7 +19,7 @@ import {
 } from "@repo/validation";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { color, size, space, text } from "../theme";
-import { Button, IconButton } from "../ui/button";
+import { IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { TextField } from "../ui/field";
 import { PickerList, PickerPill } from "../ui/picker";
@@ -62,12 +63,16 @@ export function InviteSheet({
   const send = useEmailInvites();
   const linksRead = useChapterLinks({ enabled: open });
   const links = useChapterLinkPicker(linksRead.data, roles);
-  const makeLink = useCreateChapterLink();
-  const copying = useCopying();
-  const link =
-    links.links.find(
-      (entry) => entry.role === picked && entry.status === "pending",
-    ) ?? null;
+  const { link, failed, button } = useInviteLink({
+    open,
+    role: picked,
+    read: linksRead,
+    create: useCreateChapterLink(),
+    copying: useCopying(open),
+    mint: webJoinUrl,
+    onMakeFailed: (error) =>
+      toast({ line: toastLine(WORDS.makeLinkFailed, errorCopy(error)) }),
+  });
 
   const take = (words: string) => {
     const parts = splitAddresses(words);
@@ -142,8 +147,6 @@ export function InviteSheet({
       () => undefined,
     );
   };
-  const copyLink = (of: { id: string; token: string }, target: string) =>
-    void copying.copy(of.id, () => webJoinUrl(of.token), target);
 
   return (
     <Sheet
@@ -257,40 +260,28 @@ export function InviteSheet({
                 <Text style={styles.linkLine} numberOfLines={2}>
                   {WORDS.linkLine(roleLabel, chapterLinkExpiryLabel(link))}
                 </Text>
+              ) : failed ? (
+                <Text style={styles.bad} accessibilityRole="alert">
+                  {WORDS.linkLoadFailed}
+                </Text>
               ) : null}
             </View>
+            <CopyWordsButton
+              label={button.label}
+              track={button.label}
+              shown={button.shown}
+              pending={button.pending}
+              unmet={button.unmet}
+              onCopy={button.press}
+            />
             {link ? (
-              <>
-                <CopyWordsButton
-                  label={WORDS.copyLink}
-                  shown={copying.shownFor(link.id)}
-                  onCopy={() => copyLink(link, "Copy link")}
-                />
-                <IconButton
-                  size="base"
-                  symbol="share"
-                  label={WORDS.share}
-                  onPress={shareLink}
-                />
-              </>
-            ) : (
-              <Button
+              <IconButton
                 size="base"
-                variant="quiet"
-                label={WORDS.makeLink}
-                pending={makeLink.isPending}
-                unmet={picked ? null : WORDS.addAddressFirst}
-                onPress={() =>
-                  makeLink.mutate(picked ? { role: picked } : undefined, {
-                    onSuccess: (made) => copyLink(made, "Make a link"),
-                    onError: (error) =>
-                      toast({
-                        line: toastLine(WORDS.makeLinkFailed, errorCopy(error)),
-                      }),
-                  })
-                }
+                symbol="share"
+                label={WORDS.share}
+                onPress={shareLink}
               />
-            )}
+            ) : null}
           </View>
         </View>
       )}

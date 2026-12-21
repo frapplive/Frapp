@@ -1,7 +1,7 @@
 "use client";
 
+import type { ComponentProps, ReactNode } from "react";
 import { COPY_STATE_WORDS, type CopyShown } from "@repo/hooks/use-copy-state";
-import { MEMBER_CONTACT_COPY } from "@repo/validation";
 import { Button, type ButtonProps } from "./button";
 import { useCopying } from "./copy";
 import { IconButton } from "./icon-button";
@@ -22,6 +22,8 @@ export function CopyButton({
   word,
   track,
   failed,
+  icon = <S.copy aria-hidden="true" />,
+  size = "small",
 }: {
   value: string;
   /** "Copy email". */
@@ -32,6 +34,9 @@ export function CopyButton({
   word?: string;
   /** The toast's line when the clipboard refuses. */
   failed: string;
+  /** The symbol at rest, where the thing copied has its own (a link). */
+  icon?: ReactNode;
+  size?: ComponentProps<typeof IconButton>["size"];
 }) {
   const copying = useCopying();
   const copied = copying.shownFor("value") === "copied";
@@ -45,20 +50,16 @@ export function CopyButton({
   return (
     <>
       <IconButton
-        size="small"
-        label={copied ? MEMBER_CONTACT_COPY.copied : label}
+        size={size}
+        label={copied ? COPY_STATE_WORDS.copied : label}
         word={copied ? undefined : word}
         track={track ?? word ?? label}
         onClick={copy}
       >
-        {copied ? (
-          <S.check aria-hidden="true" />
-        ) : (
-          <S.copy aria-hidden="true" />
-        )}
+        {copied ? <S.check aria-hidden="true" /> : icon}
       </IconButton>
       <span role="status" className="fr:sr-only">
-        {copied ? MEMBER_CONTACT_COPY.copied : ""}
+        {copied ? COPY_STATE_WORDS.copied : ""}
       </span>
     </>
   );
@@ -77,7 +78,8 @@ export function CopyWordsButton({
   track,
   shown,
   onCopy,
-  size = "small",
+  pending,
+  unmet,
 }: {
   /** "Copy the link". */
   label: string;
@@ -85,12 +87,16 @@ export function CopyWordsButton({
   track?: string;
   shown: CopyShown | null;
   onCopy: () => void;
-  size?: ButtonProps["size"];
+  /** What it copies is still being made or read. */
+  pending?: boolean;
+  unmet?: ButtonProps["unmet"];
 }) {
   return (
     <>
       <Button
-        size={size}
+        size="small"
+        pending={pending}
+        unmet={unmet}
         variant={shown === "failed" ? "quietDanger" : "quiet"}
         track={track ?? label}
         onClick={onCopy}

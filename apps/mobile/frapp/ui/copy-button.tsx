@@ -1,7 +1,6 @@
-import { useEffect } from "react";
+import { type ComponentProps, useEffect } from "react";
 import { AccessibilityInfo } from "react-native";
 import { COPY_STATE_WORDS, type CopyShown } from "@repo/hooks/use-copy-state";
-import { MEMBER_CONTACT_COPY } from "@repo/validation";
 import { Button, type ButtonProps, IconButton } from "./button";
 import { useCopying } from "./copy";
 import { toast } from "./toast";
@@ -19,6 +18,9 @@ export function CopyButton({
   label,
   track,
   failed,
+  symbol = "copy",
+  size = "base",
+  surface,
 }: {
   value: string;
   /** "Copy email". */
@@ -27,6 +29,10 @@ export function CopyButton({
   track?: string;
   /** The toast's line when the clipboard refuses. */
   failed: string;
+  /** The symbol at rest, where the thing copied has its own (a link). */
+  symbol?: ComponentProps<typeof IconButton>["symbol"];
+  size?: ComponentProps<typeof IconButton>["size"];
+  surface?: ComponentProps<typeof IconButton>["surface"];
 }) {
   const copying = useCopying();
   const copied = copying.shownFor("value") === "copied";
@@ -35,17 +41,16 @@ export function CopyButton({
       .copy("value", () => value, track ?? label)
       .then((took) => {
         if (took)
-          AccessibilityInfo.announceForAccessibility?.(
-            MEMBER_CONTACT_COPY.copied,
-          );
+          AccessibilityInfo.announceForAccessibility?.(COPY_STATE_WORDS.copied);
         else toast({ line: failed, track: "copy-button: failed" });
       });
   };
   return (
     <IconButton
-      size="base"
-      symbol={copied ? "check" : "copy"}
-      label={copied ? MEMBER_CONTACT_COPY.copied : label}
+      size={size}
+      surface={surface}
+      symbol={copied ? "check" : symbol}
+      label={copied ? COPY_STATE_WORDS.copied : label}
       track={track ?? label}
       onPress={copy}
     />
@@ -66,6 +71,7 @@ export function CopyWordsButton({
   track,
   shown,
   onCopy,
+  pending,
   unmet,
 }: {
   /** "Copy the link". */
@@ -74,6 +80,8 @@ export function CopyWordsButton({
   track?: string;
   shown: CopyShown | null;
   onCopy: () => void;
+  /** What it copies is still being made or read. */
+  pending?: boolean;
   unmet?: ButtonProps["unmet"];
 }) {
   useEffect(() => {
@@ -87,6 +95,7 @@ export function CopyWordsButton({
       symbol={shown === "copied" ? "check" : undefined}
       label={shown ? COPY_STATE_WORDS[shown] : label}
       track={track ?? label}
+      pending={pending}
       unmet={unmet}
       onPress={onCopy}
     />

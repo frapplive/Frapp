@@ -110,7 +110,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
   useMyChapterLinkShare: () => ({ data: state.myLink }),
 }));
-vi.mock("../ui/copy", () => ({
+vi.mock("../ui/copy", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ui/copy")>()),
   copyText: (...args: unknown[]) => state.copy(...args),
 }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
@@ -197,13 +198,16 @@ describe("DirectoryPage", () => {
     expect(
       screen.queryByRole("button", { name: "More for Directory" }),
     ).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: WORDS.copyLink }));
-    expect(state.copy).toHaveBeenCalledWith(
+    const user = userEvent.setup();
+    const write = vi.spyOn(navigator.clipboard, "writeText");
+    await user.click(screen.getByRole("button", { name: WORDS.copyLink }));
+    expect(write).toHaveBeenCalledWith(
       `${window.location.origin}/join?token=tok-mine`,
-      WORDS.linkCopied,
-      "Copy my link",
-      WORDS.copyLinkFailed,
     );
+    // It stays on screen, so it answers itself (#8554).
+    expect(
+      await screen.findByRole("button", { name: "Copied" }),
+    ).toBeInTheDocument();
   });
 
   it('holds Invite as the button on Actives, and in "..." on Alumni (#7898 row 13)', async () => {

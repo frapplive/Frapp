@@ -205,7 +205,7 @@ function JoinLinkRow() {
     refuseOffline: useRefuseOffline(),
     say,
     mint: webJoinUrl,
-    copying: useCopying(),
+    copying: useCopying(open),
   });
   return (
     <>

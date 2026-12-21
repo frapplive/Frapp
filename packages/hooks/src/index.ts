@@ -227,6 +227,7 @@ export * from "./use-house";
 export * from "./use-important-messages";
 export * from "./use-interest-form";
 export * from "./use-invite-funnel";
+export * from "./use-invite-link";
 export * from "./use-invites";
 export * from "./use-mark-event-roster";
 export * from "./use-meeting-date-reminders";

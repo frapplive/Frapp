@@ -153,8 +153,9 @@ A section that folds shows a chevron after its name.
 ### CopyWordsButton
 
 A copy button with words ("Copy the link"), where the button is still on screen after the press: the invite's link, a join link in Settings, the founder's share sheet on the phone.
-The button itself says how the copy went, with no toast (P4.7): **Copied** with a check for two seconds, or **Couldn't copy** in red until it is pressed again (#8554). A press that makes a link copies it too, and the new link's button says so.
-A copy from a menu keeps its toast, since the menu closes on the press. `CopyButton` is the icon alone, beside a value that shows.
+The button itself says how the copy went, with no toast (P4.7): **Copied** with a check for two seconds, or **Couldn't copy** in red until it is pressed again (#8554). A press that makes a link copies it too, on the same button (`useInviteLink`). Making a link turns off the role's link before it, so the button waits until the links are read, and offers **Try again** when they can't be.
+On web the copy starts inside the press and the clipboard waits for the link, since Safari refuses one that starts after a request answers.
+A copy from a menu keeps its toast, since the menu closes on the press. `CopyButton` is the icon alone, beside a value that shows or as a header's one button; it turns into the check, and a refusal is a toast, since an icon has no room for the words.
 
 ### IconButton
 

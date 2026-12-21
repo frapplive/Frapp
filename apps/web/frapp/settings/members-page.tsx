@@ -194,7 +194,7 @@ function JoinLinkRow() {
     refuseOffline: useRefuseOffline(),
     say,
     mint: (token) => mintJoinUrl(window.location.origin, token),
-    copying: useCopying(),
+    copying: useCopying(open),
   });
   return (
     <>
