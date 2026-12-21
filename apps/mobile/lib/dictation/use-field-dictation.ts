@@ -38,12 +38,12 @@ export function useFieldDictation({
   useEffect(() => {
     valueRef.current = value;
   }, [value]);
-  // The field's selection as it last reported it, and the one a try started
-  // from: the mic takes the focus, so the words go where the cursor was then.
-  const selection = useRef<FieldSelection | null>(null);
-  const insertAt = useRef<FieldSelection | null>(null);
-  // With a space before the new words.
-  const roomLeft = max - (value.trim() ? value.trimEnd().length + 1 : 0);
+  // The field's selection as it last reported it. The field isn't drawn while
+  // a try runs, so nothing moves it then: the words go where the cursor was
+  // when the member started talking.
+  const [selection, setSelection] = useState<FieldSelection | null>(null);
+  const around = splitAt(value, selection);
+  const roomLeft = around.room(max);
   const capBinds = cap !== undefined && cap < roomLeft;
   // Which limit the try started under, for the `full` notice's wording.
   const [fullBy, setFullBy] = useState<"field" | "cap">("field");
@@ -51,7 +51,11 @@ export function useFieldDictation({
     clean,
     room: capBinds ? cap : roomLeft,
     onText: (text) => {
-      setValue(insertDictated(valueRef.current, text, insertAt.current, max));
+      const next = insertDictated(valueRef.current, text, selection, max);
+      setValue(next.text);
+      // The cursor after the new words, as the keyboard leaves it: the next
+      // try goes on from there.
+      setSelection({ start: next.caret, end: next.caret });
     },
   });
 
@@ -60,31 +64,28 @@ export function useFieldDictation({
   useEffect(() => {
     if (lastTarget.current === target) return;
     lastTarget.current = target;
-    selection.current = null;
+    setSelection(null);
     cancel();
   }, [target, cancel]);
 
   const dictationStart = dictation.start;
   const start = useCallback(() => {
-    insertAt.current = selection.current;
     setFullBy(capBinds ? "cap" : "field");
     dictationStart();
   }, [capBinds, dictationStart]);
 
   const dismiss = dictation.dismiss;
-  const noteSelection = useCallback((next: FieldSelection) => {
-    selection.current = next;
-  }, []);
-
   return {
     dictation,
     start,
     roomLeft,
     fullBy,
-    noteSelection,
+    /** What stands before and after the new words, for the words as heard. */
+    around: { before: around.head, after: around.tail },
+    noteSelection: setSelection,
     /** A send takes a dictation notice with it; the next words go at the end. */
     sent: useCallback(() => {
-      selection.current = null;
+      setSelection(null);
       dismiss();
     }, [dismiss]),
   };
@@ -94,31 +95,60 @@ export function useFieldDictation({
 export type FieldSelection = { start: number; end: number };
 
 /**
- * Dictated words put in at `at` (a cursor, or a selection they replace) or,
- * with none, after what the field holds: a space between them and a word on
- * either side, and cut so the field stays within `max`.
+ * The field's words either side of where dictated words go: at `at` (a
+ * cursor, or a selection they replace) or, with none, after what it holds.
+ * A space goes between the new words and a word on either side, never before
+ * punctuation. `room` is what the new words can take within `max`.
+ */
+function splitAt(value: string, at: FieldSelection | null) {
+  const start = at === null ? value.length : clamp(at.start, value.length);
+  const end =
+    at === null ? value.length : clamp(Math.max(at.end, start), value.length);
+  const head = at === null ? value.trimEnd() : value.slice(0, start);
+  const tail = value.slice(end);
+  const spaceBefore = head.length > 0 && !/\s$/.test(head) ? " " : "";
+  const spaceAfter = /^[^\s.,!?;:)\]}]/.test(tail) ? " " : "";
+  return {
+    head,
+    tail,
+    spaceBefore,
+    spaceAfter,
+    room: (max: number) =>
+      max - head.length - tail.length - spaceBefore.length - spaceAfter.length,
+  };
+}
+
+/**
+ * Dictated words put in where {@link splitAt} says, cut by whole characters
+ * so the field stays within `max`, and where the caret goes after them.
+ * Words that go in before more of the same sentence lose the full stop the
+ * cleanup ends them with.
  */
 export function insertDictated(
   before: string,
   added: string,
   at: FieldSelection | null,
   max: number,
-): string {
-  const words = added.trim();
-  if (!words) return before;
-  const start = at === null ? before.length : clamp(at.start, before.length);
-  const end =
-    at === null ? before.length : clamp(Math.max(at.end, start), before.length);
-  const head = at === null ? before.trimEnd() : before.slice(0, start);
-  const tail = before.slice(end);
-  const spaceBefore = head.length > 0 && !/\s$/.test(head) ? " " : "";
-  const spaceAfter =
-    tail.length > 0 && /^[^\s.,!?;:)\]}]/.test(tail) ? " " : "";
-  const room =
-    max - head.length - tail.length - spaceBefore.length - spaceAfter.length;
-  if (room <= 0) return before.slice(0, max);
-  const fitted = words.slice(0, room).trimEnd();
-  return `${head}${spaceBefore}${fitted}${spaceAfter}${tail}`;
+): { text: string; caret: number } {
+  const parts = splitAt(before, at);
+  let words = added.trim();
+  if (/^\s*[a-z]/.test(parts.tail)) words = words.replace(/\.$/, "");
+  const room = parts.room(max);
+  const fitted = Array.from(words);
+  if (!words || room <= 0) {
+    return { text: before.slice(0, max), caret: parts.head.length };
+  }
+  let cut = "";
+  for (const character of fitted) {
+    if (cut.length + character.length > room) break;
+    cut += character;
+  }
+  cut = cut.trimEnd();
+  const head = `${parts.head}${parts.spaceBefore}${cut}`;
+  return {
+    text: `${head}${cut ? parts.spaceAfter : ""}${parts.tail}`,
+    caret: head.length,
+  };
 }
 
 function clamp(n: number, length: number): number {

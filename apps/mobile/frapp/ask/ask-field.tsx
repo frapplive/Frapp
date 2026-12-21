@@ -194,7 +194,8 @@ export function AskField({
                 heard: (
                   <DictationHeard
                     live={voice.dictation.live}
-                    before={value}
+                    before={voice.around.before}
+                    after={voice.around.after}
                     tidying={phase === "cleaning"}
                     fit="box"
                   />

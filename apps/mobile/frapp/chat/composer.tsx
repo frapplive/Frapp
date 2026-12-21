@@ -1124,7 +1124,8 @@ export function Composer({
       <DictationHeard
         key="heard"
         live={voice.dictation.live}
-        before={text}
+        before={voice.around.before}
+        after={voice.around.after}
         tidying={phase === "cleaning"}
       />
     ),

@@ -1995,6 +1995,17 @@ describe("the phone composer's mic, camera and two rows", () => {
     );
     // Nothing over the box to put the words back as heard (Paul, 2026-12-21).
     expect(byId("composer-dictated")).toHaveLength(0);
+    // The next try goes on after these words, not where the first began.
+    await act(async () => {
+      tree!.update(
+        ui({ onDraft, draft: "Who drives? Rides at six. Bring cones." }),
+      );
+    });
+    await act(async () => byId("composer-mic")[0]!.props.onPress());
+    await act(async () => state.dictation.options!.onText("Bring the trailer."));
+    expect(onDraft).toHaveBeenLastCalledWith(
+      "Who drives? Rides at six. Bring the trailer. Bring cones.",
+    );
   });
 
   it("puts the words after what is written while the field has had no cursor", async () => {

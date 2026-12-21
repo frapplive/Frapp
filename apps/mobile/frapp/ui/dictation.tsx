@@ -51,12 +51,14 @@ const BAR_SPAN = anatomy.control - space[3];
 export function DictationHeard({
   live,
   before,
+  after = "",
   tidying,
   fit = "composer",
 }: {
   live: DictationLive;
-  /** What the field held when dictation began: the words join it. */
+  /** What the field holds before and after the cursor: the words go between. */
   before: string;
+  after?: string;
   tidying: boolean;
   /**
    * Where it sits: the composer's glass, or a `WriteBox` (Ask's field),
@@ -67,6 +69,7 @@ export function DictationHeard({
   const { words } = useDictationLive(live);
   const heard = words.trim();
   const written = before.trimEnd();
+  const rest = after.trimStart();
   return (
     <View
       testID="composer-heard"
@@ -85,8 +88,10 @@ export function DictationHeard({
         {written}
         {written && heard ? " " : ""}
         <Text style={tidying || !heard ? styles.wordsWaiting : undefined}>
-          {heard || (written ? "" : `${DICTATION_COPY.listening}…`)}
+          {heard || (written || rest ? "" : `${DICTATION_COPY.listening}…`)}
         </Text>
+        {rest && (written || heard) ? " " : ""}
+        {rest}
       </Text>
     </View>
   );
