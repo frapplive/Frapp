@@ -32,7 +32,8 @@ import {
 } from "@repo/chat-core/message-actions";
 import { mentionsViewer } from "@repo/chat-core/mentions-viewer";
 import { emojiFromActionType, type ChatMessage } from "@repo/chat-core/types";
-import { formatClockShort } from "@repo/formatting";
+import { messageTimeLabel } from "@repo/chat-core/grouping";
+import { formatTimeOfDay } from "@repo/formatting";
 import type { MessageAttachment } from "@repo/hooks";
 import { useMentionChips } from "@repo/hooks/mention-chips";
 import { useReplyQuote } from "@repo/hooks/reply-quotes";
@@ -221,7 +222,7 @@ function AuditLine({
 }) {
   const { phrase, detail } = auditLineText(audit);
   const actor = audit.actor_user_id ? kit.nameOf(audit.actor_user_id) : null;
-  const time = formatClockShort(message.created_at);
+  const time = messageTimeLabel(message.created_at);
   const pinned = !message.is_deleted && message.is_pinned;
   const { openActions } = kit;
   const opens = !!openActions && canOpenMessageActions(message, kit.viewerId);
@@ -293,7 +294,8 @@ const SentRow = memo(function SentRow({
   const failed = message._status === "failed";
   const sending = message._status === "pending";
   const author = kit.authorOf(message);
-  const time = formatClockShort(message.created_at);
+  // The author line's time, with its day before today (Paul, 2026-12-21).
+  const time = messageTimeLabel(message.created_at);
   const words = tombstone
     ? TOMBSTONE_TEXT
     : message.is_deleted
@@ -498,12 +500,13 @@ const SentRow = memo(function SentRow({
       {author.name}
     </Text>
   );
-  // Compact's lead: the time, then the name one step above the words at
-  // 700 (§11 § Density, #6642), before the words' first line.
+  // Compact's lead: the clock, then the name one step above the words at
+  // 700 (§11 § Density, #6642), before the words' first line. The day stays
+  // on the day line above, as web's gutter of clocks keeps it.
   const lead =
     compact && startsRun ? (
       <Text>
-        <Text style={styles.time}>{time} </Text>
+        <Text style={styles.time}>{formatTimeOfDay(message.created_at)} </Text>
         {name(true)}
         {flair ? (
           <>
@@ -1004,7 +1007,7 @@ function threadReplies(
   const thread = message.thread;
   if (!kit.openThread || !thread || thread.reply_count <= 0) return null;
   const last = thread.last_reply_at
-    ? formatClockShort(thread.last_reply_at)
+    ? messageTimeLabel(thread.last_reply_at, undefined, true)
     : "";
   const count = MESSAGE_WORDS.replies(thread.reply_count);
   return {

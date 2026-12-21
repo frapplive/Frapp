@@ -76,11 +76,9 @@ function clockParts(at: Date): Intl.DateTimeFormatPart[] {
  * Chat's time of day, `"5:09 PM"` (locale-dependent), or `""` when missing.
  * Takes an ISO timestamp or a `Date` (#4976).
  *
- * What a run's author line prints, on web and mobile alike. It carries no date
- * on purpose: in the compact chat layout the date lives only in the day
- * divider (`components.md` §11, #2873), and {@link formatClock}'s
- * `"August 16 at 5:09 PM"` on every author line is exactly what that decision
- * removed.
+ * The clock a chat message's time prints, always with its minutes:
+ * `messageTimeLabel` (`@repo/chat-core/grouping`) puts the day before it for
+ * a message from before today (#8536), and Compact's lead prints it alone.
  */
 export function formatTimeOfDay(value: unknown): string {
   const parsed = readInstant(value);

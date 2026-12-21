@@ -10,7 +10,13 @@
  * label also floats over the top of the thread once it has scrolled away
  * (#6325), and a web message's time carries the full date as its tooltip.
  */
-import { dayDelta, formatWeekdayDay, parseInstant } from "@repo/formatting";
+import {
+  dayDelta,
+  formatDay,
+  formatTimeOfDay,
+  formatWeekdayDay,
+  parseInstant,
+} from "@repo/formatting";
 import { isAuditLine } from "./cards";
 import { isDrawnCard } from "./message-actions";
 
@@ -102,6 +108,38 @@ export function dayDividerLabel(iso: string, now: Date = new Date()): string {
   if (delta === 0) return "Today";
   if (delta === 1) return "Yesterday";
   return formatWeekdayDay(at, now) ?? "";
+}
+
+/**
+ * A message's time as its author line prints it (Paul, 2026-12-21): the
+ * clock alone today (`2:00 PM`, minutes always), and before today the day
+ * first, in the day line's own words: `Yesterday at 2:00 PM`, the weekday
+ * within the week (`Friday at 2:00 PM`), then the date (`December 14 at
+ * 2:00 PM`, with the year outside this one). A time ahead of the device's
+ * clock reads as a clock. Empty for an unparseable timestamp.
+ *
+ * `inline` is the same words mid-sentence, after "Last reply": `at 2:00 PM`,
+ * `yesterday at 2:00 PM`, `Friday at 2:00 PM`.
+ */
+export function messageTimeLabel(
+  iso: string,
+  now: Date = new Date(),
+  inline = false,
+): string {
+  const at = parseInstant(iso);
+  if (!at) return "";
+  const clock = formatTimeOfDay(at);
+  const delta = dayDelta(at, now);
+  if (delta <= 0) return inline ? `at ${clock}` : clock;
+  const day =
+    delta === 1
+      ? inline
+        ? "yesterday"
+        : "Yesterday"
+      : delta < 7
+        ? at.toLocaleDateString(undefined, { weekday: "long" })
+        : (formatDay(at, now) ?? "");
+  return `${day} at ${clock}`;
 }
 
 /**

@@ -150,6 +150,17 @@ appId: live.frapp.mobile
 - takeScreenshot: composer-mention-tapped~2
 - takeScreenshot: composer-mention-tapped~3
 - eraseText: 20
+# Messages from before today, their author lines naming the day (#8536: a
+# row said "2 PM" with no day). The scroll's drag puts the keyboard away, and
+# asks the server for nothing: the channel's 18 messages are one page.
+- scrollUntilVisible:
+    element: "do we need the tie too or just the blazer"
+    direction: UP
+    centerElement: true
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: channel-earlier-days
 # The Chat tab under the channel, with the tab bar and its counts (12-19:
 # a count landed under the wrong tab).
 - tapOn: "Back.*"

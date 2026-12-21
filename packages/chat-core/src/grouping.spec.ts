@@ -5,6 +5,7 @@ import {
   dayDividerLabel,
   decorateThread,
   GROUPING_WINDOW_MS,
+  messageTimeLabel,
   type GroupableMessage,
   type GroupableRow,
 } from "./grouping";
@@ -439,5 +440,57 @@ describe("decorateThread — run ends", () => {
       true,
       true,
     ]);
+  });
+});
+
+describe("a message's time", () => {
+  // Monday, September 28, 2026, at noon.
+  const now = new Date(2026, 8, 28, 12, 0);
+
+  it("keeps the minutes on the hour: 2:00, never a bare 2", () => {
+    expect(messageTimeLabel(at(28, 14, 0), now)).toMatch(/^2:00\sPM$/);
+    expect(messageTimeLabel(at(28, 9, 5), now)).toMatch(/^9:05\sAM$/);
+  });
+
+  it("is the clock alone today, even past midnight", () => {
+    expect(messageTimeLabel(at(28, 0, 1), now)).toMatch(/^12:01\sAM$/);
+  });
+
+  it("names the day before today as the day line does", () => {
+    expect(messageTimeLabel(at(27, 23, 59), now)).toMatch(
+      /^Yesterday at 11:59\sPM$/,
+    );
+    expect(messageTimeLabel(at(25, 14, 0), now)).toMatch(
+      /^Friday at 2:00\sPM$/,
+    );
+    // A week back is a date, written out.
+    expect(messageTimeLabel(at(21, 14, 0), now)).toMatch(
+      /^September 21 at 2:00\sPM$/,
+    );
+  });
+
+  it("adds the year to a day in another year, and only then", () => {
+    const lastYear = new Date(2025, 2, 3, 9, 30).toISOString();
+    expect(messageTimeLabel(lastYear, now)).toMatch(
+      /^March 3, 2025 at 9:30\sAM$/,
+    );
+  });
+
+  it("reads mid-sentence after Last reply", () => {
+    expect(messageTimeLabel(at(28, 14, 0), now, true)).toMatch(/^at 2:00\sPM$/);
+    expect(messageTimeLabel(at(27, 14, 0), now, true)).toMatch(
+      /^yesterday at 2:00\sPM$/,
+    );
+    expect(messageTimeLabel(at(25, 14, 0), now, true)).toMatch(
+      /^Friday at 2:00\sPM$/,
+    );
+  });
+
+  it("reads a time ahead of the device's clock as a clock", () => {
+    expect(messageTimeLabel(at(29, 9, 0), now)).toMatch(/^9:00\sAM$/);
+  });
+
+  it("prints nothing for an unreadable timestamp", () => {
+    expect(messageTimeLabel("nope", now)).toBe("");
   });
 });

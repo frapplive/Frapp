@@ -38,7 +38,8 @@ import { FORWARDED_LABEL } from "@repo/chat-core/forwarded";
 import { reactionPick } from "@repo/chat-core/reaction-spelling";
 import { reactedByLabel } from "@repo/chat-core/reactors";
 import { emojiFromActionType, type ChatMessage } from "@repo/chat-core/types";
-import { formatClockShort, formatTimestampFull } from "@repo/formatting";
+import { messageTimeLabel } from "@repo/chat-core/grouping";
+import { formatTimeOfDay, formatTimestampFull } from "@repo/formatting";
 import { useMessageAttachments } from "@repo/hooks";
 import { useMentionChips } from "@repo/hooks/mention-chips";
 import { useReplyQuote } from "@repo/hooks/reply-quotes";
@@ -367,7 +368,10 @@ function SentMessageBody({
     mayShowAgendaOffer(message, kit.agenda.meeting, kit.viewerId);
   const pinged = mentionsViewer(message, kit.viewerId);
   const held = menuOpen || picking || pickingMore;
-  const time = formatClockShort(message.created_at);
+  // The author line's time, with its day before today (Paul, 2026-12-21);
+  // Compact's gutter keeps the clock, the day line above naming the day.
+  const time = messageTimeLabel(message.created_at);
+  const clock = formatTimeOfDay(message.created_at);
   const fullTime = formatTimestampFull(message.created_at) ?? undefined;
   const showToolbar = confirmed && !message.is_deleted;
   const wordsState: keyof typeof WORDS_STATE_CLASSES =
@@ -754,7 +758,7 @@ function SentMessageBody({
                   "fr:opacity-hidden fr:group-hover:opacity-shown fr:group-focus-within:opacity-shown fr:pointer-coarse:opacity-shown",
               )}
             >
-              {time}
+              {clock}
             </time>
           </HoverWord>
         ) : startsRun ? (
@@ -1152,7 +1156,7 @@ function AuditLine({ message, kit }: { message: ChatMessage; kit: RowKit }) {
         <EmojiText text={actor ? `${actor} ${phrase}` : phrase} />
         {detail ? `: ${detail}` : null}
         <span className="fr:ml-2 fr:text-small fr:text-text-faint">
-          {formatClockShort(message.created_at)}
+          {messageTimeLabel(message.created_at)}
         </span>
       </p>
     </div>
@@ -1376,7 +1380,7 @@ function ThreadSummary({
   const thread = message.thread;
   if (!thread) return null;
   const last = thread.last_reply_at
-    ? formatClockShort(thread.last_reply_at)
+    ? messageTimeLabel(thread.last_reply_at, undefined, true)
     : "";
   return (
     <button
