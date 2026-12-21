@@ -123,6 +123,15 @@ export function releaseNoteLineCount(note: ReleaseNote): number {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-12-21",
+    title: "New in this update",
+    changes: [
+    ],
+    web: [
+      "Click a day in the calendar's Month to see just that day beside it.",
+    ],
+  },
+  {
     date: "2026-12-20",
     title: "New in this update",
     changes: [
