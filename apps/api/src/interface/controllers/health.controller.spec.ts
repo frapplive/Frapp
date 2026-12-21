@@ -15,7 +15,7 @@ jest.mock('@sentry/nestjs', () => ({
   captureException: jest.fn(),
   captureMessage: jest.fn(),
   // Runs the probe; that it leaves no span is checked against the real SDK in
-  // `sentry-integration.spec.ts`.
+  // `health.controller.sentry.spec.ts`.
   suppressTracing: jest.fn(<T>(callback: () => T): T => callback()),
 }));
 
