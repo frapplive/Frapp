@@ -202,6 +202,7 @@ describe("MonthGrid", () => {
     const tasksButton = screen.getByRole("button", { name: "3 tasks due" });
     expect(tasksButton.getAttribute("aria-expanded")).toBe("false");
     expect(tasksButton.getAttribute("tabindex")).toBe("-1");
+    expect(tasksButton.className).toContain("fr:pointer-coarse:min-h-touch");
     expect(screen.queryByRole("link", { name: "Submit roster" })).toBeNull();
 
     await userEvent.click(tasksButton);
@@ -216,6 +217,7 @@ describe("MonthGrid", () => {
 
     const moreButton = screen.getByRole("button", { name: "+2" });
     expect(moreButton.getAttribute("aria-expanded")).toBe("false");
+    expect(moreButton.className).toContain("fr:pointer-coarse:min-h-touch");
     expect(screen.queryByRole("link", { name: "Study hall" })).toBeNull();
 
     await userEvent.click(moreButton);

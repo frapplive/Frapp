@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { cn } from "./cn";
 import { EVENT_COLOR_CLASSES, type EventColor } from "./chip";
-import { REACH_CLASS } from "./focus";
 import { ContextMenu, type MenuEntries } from "./menu";
 import { S } from "./symbol";
 
@@ -172,6 +171,10 @@ function renderChip(chip: MonthGridChip, inMonth: boolean) {
   );
 }
 
+/** Shared styling for the quiet "+N" and "N tasks due" footer controls. */
+const COUNT_BUTTON_CLASS =
+  "fr:inline-flex fr:cursor-pointer fr:items-center fr:gap-0.5 fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-meta fr:text-text-muted fr:transition-colors fr:hover:text-text";
+
 function Cell({ cell }: { cell: MonthGridCell }) {
   const number = (
     <span
@@ -227,10 +230,7 @@ function Cell({ cell }: { cell: MonthGridCell }) {
               tabIndex={-1}
               aria-expanded={cell.hiddenEvents.expanded}
               onClick={cell.hiddenEvents.onToggle}
-              className={cn(
-                "fr:inline-flex fr:cursor-pointer fr:items-center fr:gap-0.5 fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-meta fr:text-text-muted fr:transition-colors fr:hover:text-text",
-                REACH_CLASS,
-              )}
+              className={cn(COUNT_BUTTON_CLASS, "fr:pointer-coarse:min-h-touch")}
             >
               <span>{cell.hiddenEvents.label}</span>
               {cell.hiddenEvents.expanded ? (
@@ -246,10 +246,7 @@ function Cell({ cell }: { cell: MonthGridCell }) {
               tabIndex={-1}
               aria-expanded={cell.tasks.expanded}
               onClick={cell.tasks.onToggle}
-              className={cn(
-                "fr:inline-flex fr:cursor-pointer fr:items-center fr:gap-0.5 fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-meta fr:text-text-muted fr:transition-colors fr:hover:text-text",
-                REACH_CLASS,
-              )}
+              className={cn(COUNT_BUTTON_CLASS, "fr:pointer-coarse:min-h-touch")}
             >
               <span>{cell.tasks.label}</span>
               {cell.tasks.expanded ? (
