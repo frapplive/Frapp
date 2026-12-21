@@ -193,6 +193,7 @@ export function Row({
   emphasis = "normal",
   onOpen,
   href,
+  newTab = false,
   current = false,
   wrap = false,
   menu,
@@ -220,6 +221,8 @@ export function Row({
   onOpen?: () => void;
   /** Or the address it opens. */
   href?: string;
+  /** With `href`: another site's address, which opens in its own tab. */
+  newTab?: boolean;
   /** This row's thing is the one open beside the list. */
   current?: boolean;
   /**
@@ -278,7 +281,18 @@ export function Row({
       member={member}
       className={className}
       target={
-        href ? (
+        href && newTab ? (
+          <a
+            {...recorded}
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={label}
+            className={targetClass}
+          >
+            {title}
+          </a>
+        ) : href ? (
           // A client navigation, as the sidebar's rows are: the window, the
           // cache and a showing toast all stay.
           <Link

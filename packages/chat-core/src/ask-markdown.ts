@@ -1,8 +1,11 @@
 import {
   askAnswerSegments,
   askEntityParts,
+  askLinkName,
+  bareUrls,
   type AskAnswer,
   type AskEntity,
+  type AskLink,
 } from "@repo/validation";
 import { MESSAGE_RENDER_ELEMENTS, MESSAGE_TITLE_ELEMENTS } from "./markdown";
 import { layOutAnswerBlocks, type HastNode } from "./markdown-flow";
@@ -15,7 +18,7 @@ import { flattenMessageMarkdown } from "./reply-preview";
  * An answer goes through chat's own pipeline (`parseMessageMarkdown` on the
  * phone, `MessageMarkdown` on web: react-markdown, `remark-breaks`, the depth
  * cap and the line layout), so bold, italic and code look as they do in a
- * message. Three things are Ask's own, and live here so both clients draw them
+ * message. Four things are Ask's own, and live here so both clients draw them
  * the same way:
  *
  * - **Citation markers.** The server places each one at a character offset
@@ -42,16 +45,25 @@ import { flattenMessageMarkdown } from "./reply-preview";
  *   Paul picked it 2026-12-15, as ChatGPT and Perplexity cite): a number
  *   after every sentence read as clutter. The one marker kept stands for
  *   every citation of its source there, and its hover shows them all.
+ * - **Links, but only the listed ones** (#8555). An answer is model output
+ *   over chapter documents and messages any member can write, so a planted
+ *   `[the dues page](url)` would be a link in Frapp's own voice whose address
+ *   the reader can't see, and one that carries the asker's data out in its
+ *   query string (`docs/security/ai-prompt-injection.md`). So no address the
+ *   model wrote is a link. The server lists the ones that stand word for word
+ *   in a source the answer cites (`AskAnswer.links`), and each of those
+ *   becomes a `span` the client draws as a pill with the name the server
+ *   gave it, never the model's words for it. Any other markdown link still
+ *   reads as its words with its address dropped, and any other bare address
+ *   as plain text.
+ *
+ *   Addresses are swapped for stand-ins of the same length before the parse
+ *   (`askLinkSource`): one can hold `_` or `*`, which the parser would read
+ *   as emphasis, and the markers' offsets have to keep pointing where they
+ *   did.
  *
  * Headings stay out of the set, as in chat: the prompts ask for none, and one
  * that slips through reads as a line of text.
- *
- * **Links are not drawn.** An answer is model output over chapter documents
- * and messages any member can write, so a planted `[the dues page](url)`
- * would be a link in Frapp's own voice whose address the reader can't see,
- * and one that carries the asker's data out in its query string
- * (`docs/security/ai-prompt-injection.md`). A link in an answer reads as its
- * words, as it did when answers were plain text, and its address is dropped.
  */
 
 /** A marker: where the server put it, and the citation it stands for. */
@@ -94,6 +106,9 @@ interface MdastNode {
   ordered?: boolean | null;
   start?: number | null;
   spread?: boolean | null;
+  url?: string;
+  title?: string | null;
+  alt?: string | null;
   children?: MdastNode[];
   position?: {
     start?: { offset?: number };
@@ -102,9 +117,72 @@ interface MdastNode {
   data?: Record<string, unknown>;
 }
 
+/** What a pill is drawn from: one of `AskAnswer.links`. */
+export type AskLinkWords = Pick<AskLink, "url" | "title">;
+
+/**
+ * A listed address's stand-in: private-use characters, which no parser reads
+ * as anything but a letter. The second says which link it is, and the filler
+ * makes it as long as what it stands for. One a model wrote itself can only
+ * ever name a listed link.
+ */
+const LINK_OPEN = 0xe000;
+const LINK_FIRST = 0xe010;
+const LINK_FILL = "\ue001";
+const LINK_CLOSE = "\ue002";
+const LINK_STAND_IN = /\ue000([\ue010-\ue0ff])\ue001*\ue002/g;
+
+function standIn(index: number, length: number): string {
+  return (
+    String.fromCharCode(LINK_OPEN, LINK_FIRST + index) +
+    LINK_FILL.repeat(length - 3) +
+    LINK_CLOSE
+  );
+}
+
+/** Which link a stand-in's second character names. */
+const linkIndexOf = (char: string) => char.charCodeAt(0) - LINK_FIRST;
+
+/** Every stand-in in `value` as what `write` makes of its link. */
+function withoutStandIns(
+  value: string,
+  links: readonly AskLinkWords[],
+  write: (link: AskLinkWords) => string,
+): string {
+  return value.replace(LINK_STAND_IN, (whole, char: string) => {
+    const link = links[linkIndexOf(char)];
+    return link ? write(link) : whole;
+  });
+}
+
+/**
+ * The answer's text as both clients parse it: each listed address, with the
+ * `<>` around it if it has them, swapped for a stand-in of the same length
+ * (see the header). `remarkAskAnswer` takes them out again.
+ */
+export function askLinkSource(
+  text: string,
+  links: readonly AskLinkWords[],
+): string {
+  if (links.length === 0) return text;
+  let out = "";
+  let at = 0;
+  for (const { start, end, href } of bareUrls(text)) {
+    const index = links.findIndex((link) => link.url === href);
+    if (index < 0) continue;
+    const bracketed = text[start - 1] === "<" && text[end] === ">";
+    const from = bracketed ? start - 1 : start;
+    const to = bracketed ? end + 1 : end;
+    out += text.slice(at, from) + standIn(index, to - from);
+    at = to;
+  }
+  return out + text.slice(at);
+}
+
 /**
  * The elements an answer renders: chat's set without links (see the
- * header) or titles, plus Ask's marker and name. A title is something a
+ * header) or titles, plus Ask's marker (`sup`), and its names and links
+ * (`span`). A title is something a
  * member chose to post (#6415); an answer's `##` reads as its text, as it
  * did before titles.
  */
@@ -149,6 +227,59 @@ function entityNode(part: {
       hProperties: { "data-ask-entity": part.type, "data-ask-id": part.id },
     },
   };
+}
+
+/** A listed link's pill: `data-ask-link` is its index in `answer.links`. */
+function linkNode(index: number, link: AskLinkWords): MdastNode {
+  return {
+    type: "askLink",
+    children: [{ type: "text", value: askLinkName(link) }],
+    data: {
+      hName: "span",
+      hProperties: { "data-ask-link": String(index) },
+    },
+  };
+}
+
+/**
+ * Settles the stand-ins no text node holds: a markdown link to a listed
+ * address becomes the stand-in alone, words and all, so its pill takes the
+ * server's name; code, raw HTML and an unlisted link's address read as the
+ * answer wrote them.
+ */
+function settleStandIns(root: MdastNode, links: readonly AskLinkWords[]): void {
+  const asWritten = (value: string) =>
+    withoutStandIns(value, links, (link) => link.url);
+  const stack = [root];
+  while (stack.length > 0) {
+    const node = stack.pop()!;
+    if (node.type === "link" && node.url) {
+      const whole = node.url.match(LINK_STAND_IN);
+      if (whole?.length === 1 && whole[0] === node.url) {
+        node.type = "text";
+        node.value = node.url;
+        delete node.url;
+        delete node.children;
+        continue;
+      }
+    }
+    if (node.type !== "text") {
+      for (const key of ["value", "url", "title", "alt"] as const) {
+        const held = node[key];
+        if (typeof held === "string") node[key] = asWritten(held);
+      }
+    }
+    stack.push(...(node.children ?? []));
+  }
+}
+
+/** A place in a text node, moved past the stand-in it would cut in two. */
+function pastStandIn(value: string, index: number): number {
+  for (const match of value.matchAll(LINK_STAND_IN)) {
+    const end = match.index + match[0].length;
+    if (match.index < index && index < end) return end;
+  }
+  return index;
 }
 
 /** A text node the walk found, with the parent it sits in. */
@@ -233,7 +364,12 @@ function placeMarkers(
     const target = inside ?? starting ?? before ?? prose[0];
     if (!target) return;
     const index =
-      target === starting && !inside ? 0 : indexIn(target.node, at, source);
+      target === starting && !inside
+        ? 0
+        : pastStandIn(
+            target.node.value ?? "",
+            indexIn(target.node, at, source),
+          );
     const list = placed.get(target.node) ?? [];
     list.push({ index, marker: number });
     placed.set(target.node, list);
@@ -244,34 +380,58 @@ function placeMarkers(
 function splitWords(
   value: string,
   entities: readonly AskEntity[],
+  links: readonly AskLinkWords[],
   opaque: boolean,
 ): MdastNode[] {
-  if (!value) return [];
-  if (opaque) return [{ type: "text", value }];
-  return askEntityParts(value, entities).map((part) =>
-    part.type === "text"
-      ? { type: "text", value: part.text }
-      : entityNode(part),
-  );
+  const parts: MdastNode[] = [];
+  const words = (piece: string): void => {
+    if (!piece) return;
+    if (opaque) {
+      parts.push({ type: "text", value: piece });
+      return;
+    }
+    for (const part of askEntityParts(piece, entities)) {
+      parts.push(
+        part.type === "text"
+          ? { type: "text", value: part.text }
+          : entityNode(part),
+      );
+    }
+  };
+  let at = 0;
+  for (const match of value.matchAll(LINK_STAND_IN)) {
+    const index = linkIndexOf(match[1]!);
+    const link = links[index];
+    if (!link) continue;
+    words(value.slice(at, match.index));
+    parts.push(linkNode(index, link));
+    at = match.index + match[0].length;
+  }
+  words(value.slice(at));
+  return parts;
 }
 
 /**
- * Ask's pass over the answer's mdast: its markers and the names the server
- * listed (see the header). Run right after `remarkDepthCap`, while every text
- * node still has its position.
+ * Ask's pass over the answer's mdast: its markers, and the names and links
+ * the server listed (see the header). Run right after `remarkDepthCap`, while
+ * every text node still has its position.
  */
 export function remarkAskAnswer({
   entities,
+  links,
   markers,
   source,
 }: {
   entities: readonly AskEntity[];
+  /** `answer.links`, which `source` was made with; a pill indexes it. */
+  links: readonly AskLinkWords[];
   /** From `askMarkers`; a marker element's `data-ask-marker` indexes it. */
   markers: readonly AskMarker[];
-  /** The answer's text as parsed, which the positions index into. */
+  /** The text as parsed (`askLinkSource`), which the positions index into. */
   source: string;
 }) {
   return (root: MdastNode): void => {
+    settleStandIns(root, links);
     const found = textNodes(root);
     const placed = placeMarkers(found, markers, source);
     for (const { node, parent, opaque } of found) {
@@ -281,12 +441,17 @@ export function remarkAskAnswer({
       let cursor = 0;
       for (const cut of cuts) {
         parts.push(
-          ...splitWords(value.slice(cursor, cut.index), entities, opaque),
+          ...splitWords(
+            value.slice(cursor, cut.index),
+            entities,
+            links,
+            opaque,
+          ),
         );
         parts.push(markerNode(cut.marker));
         cursor = cut.index;
       }
-      parts.push(...splitWords(value.slice(cursor), entities, opaque));
+      parts.push(...splitWords(value.slice(cursor), entities, links, opaque));
       // The line layout reads where the first piece starts.
       if (parts[0]?.type === "text") parts[0].position = node.position;
       const siblings = parent.children ?? [];
@@ -586,11 +751,26 @@ export function askPreviewMarkdown(preview: string): string {
   return text;
 }
 
+/** A markdown link to a listed address, words and all. */
+const LINK_TO_STAND_IN =
+  /\[[^\]]{0,300}\]\(\s*(\ue000[\ue010-\ue0ff]\ue001*\ue002)(?:\s+"[^"]{0,200}")?\s*\)/g;
+
 /**
  * The answer's words to copy, as the reader sees them: chat's own flattening
  * (`flattenMessageMarkdown`, which keeps a link's words and drops its
- * address), and each list item a line led by its bullet.
+ * address), and each list item a line led by its bullet. A listed link is
+ * its address in full, since a name alone is no use where it is pasted.
  */
-export function askPlainWords(text: string): string {
-  return flattenMessageMarkdown(text).replace(/^(\s*)[-*+]\s+/gm, "$1• ");
+export function askPlainWords({
+  text,
+  links,
+}: Pick<AskAnswer, "text" | "links">): string {
+  const listed = links ?? [];
+  return withoutStandIns(
+    flattenMessageMarkdown(
+      askLinkSource(text, listed).replace(LINK_TO_STAND_IN, "$1"),
+    ).replace(/^(\s*)[-*+]\s+/gm, "$1• "),
+    listed,
+    (link) => link.url,
+  );
 }

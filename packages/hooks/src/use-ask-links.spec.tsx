@@ -1,0 +1,265 @@
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { AskAnswer, AskSource } from "@repo/validation";
+import { createHookWrapper } from "./test-utils";
+import {
+  askLinkRows,
+  useAskLinkActions,
+  useAskLinks,
+  useAskLinkTask,
+} from "./use-ask-links";
+
+const DRIVE = "https://drive.google.com/file/d/1AbC_dEf-GhIjKlMnOp/view";
+const FORM = "https://forms.gle/abc123";
+const ORIGIN = "https://app.example.test";
+const EVENT_ID = "11111111-1111-4111-8111-111111111111";
+const TASK_ID = "22222222-2222-4222-8222-222222222222";
+
+const ok = (data: unknown) => ({
+  data,
+  error: undefined,
+  response: { ok: true, status: 200 },
+});
+
+const SOURCES = [
+  {
+    id: "s1",
+    kind: "chat",
+    title: "#cabinet",
+    detail: null,
+    author: "Jordan Lee",
+    date: null,
+    target: { type: "message", channel_id: "c1", message_id: "m1" },
+  },
+] as unknown as AskSource[];
+
+const link = (url: string, title: string | null = null) =>
+  ({ url, title, source: 0, has_image: false }) as NonNullable<
+    AskAnswer["links"]
+  >[number];
+
+const FILING = {
+  document: null,
+  places: [{ folder_id: null, reach: "same" }],
+  suggested_folder_id: null,
+  channel: { id: "c1", name: "cabinet", who_can_see: null },
+};
+
+/** What the server holds for the task, changed by each PATCH. */
+function server(
+  attachments: unknown[] = [],
+  {
+    permissions = ["tasks:manage"],
+    filing = FILING as unknown,
+    status = "TODO",
+  } = {},
+) {
+  const held = { attachments };
+  const GET = vi.fn((path: string) =>
+    Promise.resolve(
+      ok(
+        path === "/v1/tasks/{id}"
+          ? {
+              id: TASK_ID,
+              title: "Fill out the form",
+              status,
+              stored_status: status,
+              due_date: "2026-12-20",
+              assignee_id: "me",
+              attachments: held.attachments,
+            }
+          : { permissions },
+      ),
+    ),
+  );
+  const PATCH = vi.fn((_: string, { body }: { body: typeof held }) => {
+    held.attachments = body.attachments;
+    return Promise.resolve(ok(undefined));
+  });
+  const POST = vi.fn(() => Promise.resolve(ok(filing)));
+  return { held, client: { GET, PATCH, POST } };
+}
+
+function actions(
+  api: ReturnType<typeof server>,
+  url = DRIVE,
+  linkTask: AskAnswer["link_task"] = {
+    id: TASK_ID,
+    title: "Fill out the form",
+  },
+) {
+  const say = vi.fn();
+  const answer = { links: [link(url, "Waiver.pdf")], link_task: linkTask };
+  const row = askLinkRows(answer.links, SOURCES)[0]!;
+  const { result } = renderHook(
+    () => useAskLinkActions(row, useAskLinkTask(answer), say),
+    {
+      wrapper: createHookWrapper({ client: api.client, chapterId: "chap-1" }),
+    },
+  );
+  return { result, say };
+}
+
+describe("askLinkRows", () => {
+  it("says what each link is, and who posted it where", () => {
+    const [named, form] = askLinkRows(
+      [link(DRIVE, "Waiver.pdf"), link(FORM)],
+      SOURCES,
+    );
+    expect(named).toMatchObject({
+      name: "Waiver.pdf",
+      site: "Google Drive",
+      mark: "drive",
+      message: { channelId: "c1", messageId: "m1" },
+    });
+    expect(named!.from).toBe("Jordan Lee in #cabinet");
+    expect(form).toMatchObject({ mark: "form", site: "forms.gle" });
+  });
+});
+
+describe("useAskLinks", () => {
+  const read = (state: "ok" | "unavailable") => ({
+    POST: vi.fn(
+      (_: string, { body }: { body: { targets: { event_id: string }[] } }) =>
+        Promise.resolve(
+          ok({
+            links: body.targets.map(({ event_id }) => ({
+              key: `event:${event_id}`,
+              state,
+              ...(state === "ok" ? { title: "Winter formal" } : {}),
+            })),
+          }),
+        ),
+    ),
+  });
+  const event = `${ORIGIN}/events?event=${EVENT_ID}`;
+  const names = (client: ReturnType<typeof read>, url: string) =>
+    renderHook(() => useAskLinks({ links: [link(url)] }, [ORIGIN]), {
+      wrapper: createHookWrapper({ client, chapterId: "chap-1" }),
+    }).result;
+
+  it("names a link to something in Frapp as that thing reads now", async () => {
+    const result = names(read("ok"), event);
+    await waitFor(() => expect(result.current[0]!.title).toBe("Winter formal"));
+  });
+
+  it("gives away no name for one this member can't open", async () => {
+    const client = read("unavailable");
+    const result = names(client, event);
+    await waitFor(() => expect(client.POST).toHaveBeenCalled());
+    expect(result.current[0]!.title).toBeNull();
+  });
+
+  it("asks nothing about another site", () => {
+    const client = read("ok");
+    expect(names(client, DRIVE).current).toEqual([link(DRIVE)]);
+    expect(client.POST).not.toHaveBeenCalled();
+  });
+
+  it("keeps the same list while the answer is only read again", () => {
+    const client = read("ok");
+    const { result, rerender } = renderHook(
+      () => useAskLinks({ links: [link(DRIVE, "Waiver.pdf")] }, [ORIGIN]),
+      { wrapper: createHookWrapper({ client, chapterId: "chap-1" }) },
+    );
+    const first = result.current;
+    rerender();
+    expect(result.current).toBe(first);
+  });
+});
+
+describe("useAskLinkActions", () => {
+  const settled = async (made: ReturnType<typeof actions>, action: string) =>
+    waitFor(() => expect(made.result.current.actions).toContain(action));
+
+  it("offers Documents and the task first, then what every link has", async () => {
+    const made = actions(server());
+    await settled(made, "add");
+    await settled(made, "attach");
+    expect(made.result.current.actions).toEqual([
+      "add",
+      "attach",
+      "send",
+      "message",
+      "copy",
+    ]);
+  });
+
+  it("leaves out what this member or this link can't do", async () => {
+    const nowhere = actions(server([], { permissions: [] }), FORM);
+    await waitFor(() =>
+      expect(nowhere.result.current.actions).toEqual([
+        "send",
+        "message",
+        "copy",
+      ]),
+    );
+    const reader = actions(
+      server([], { filing: { ...FILING, places: [] }, status: "COMPLETED" }),
+    );
+    await waitFor(() => expect(reader.result.current.task).not.toBeNull());
+    expect(reader.result.current.actions).toEqual(["send", "message", "copy"]);
+  });
+
+  it("never reads the task for a member who can't change tasks", async () => {
+    const api = server([], { permissions: [] });
+    const made = actions(api);
+    await settled(made, "add");
+    expect(api.client.GET.mock.calls.map(([path]) => path)).not.toContain(
+      "/v1/tasks/{id}",
+    );
+  });
+
+  it("attaches on a press, keeps what was there, and takes it off again", async () => {
+    const other = { kind: "later", id: "x", note: "kept as it came" };
+    const api = server([other]);
+    const made = actions(api);
+    await settled(made, "attach");
+    expect(api.client.PATCH).not.toHaveBeenCalled();
+
+    act(() => made.result.current.attach());
+    await waitFor(() => expect(made.say).toHaveBeenCalledTimes(1));
+    expect(api.held.attachments).toEqual([
+      other,
+      expect.objectContaining({ kind: "link", url: DRIVE }),
+    ]);
+    await settled(made, "on-task");
+
+    const said = made.say.mock.calls[0]![0];
+    expect(said.line).toBe("Attached to Fill out the form");
+    act(() => said.action.onAction());
+    await settled(made, "attach");
+    expect(api.held.attachments).toEqual([other]);
+  });
+
+  it("shows a refusal under the link, and nothing as done", async () => {
+    const api = server();
+    api.client.PATCH.mockResolvedValue({
+      data: undefined,
+      error: { statusCode: 403, message: "You can’t edit this task." },
+      response: { ok: false, status: 403 },
+    } as never);
+    const made = actions(api);
+    await settled(made, "attach");
+    act(() => made.result.current.attach());
+    await waitFor(() =>
+      expect(made.result.current.failure).toBe("You can’t edit this task."),
+    );
+    expect(made.say).not.toHaveBeenCalled();
+    act(() => made.result.current.clearFailure());
+    expect(made.result.current.failure).toBeNull();
+  });
+
+  it("opens what it already is once it has been added", async () => {
+    const made = actions(server());
+    await settled(made, "add");
+    act(() =>
+      made.result.current.added({ id: "d1", title: "Waiver" }, "Added to Rush"),
+    );
+    await settled(made, "in-documents");
+    expect(made.result.current.document).toEqual({ id: "d1", title: "Waiver" });
+    expect(made.say).toHaveBeenCalledWith(
+      expect.objectContaining({ line: "Added to Rush" }),
+    );
+  });
+});

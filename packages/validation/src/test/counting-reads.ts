@@ -4,7 +4,10 @@
  * returns, its length, since it was copied. A walk that rescans the rest of
  * the body shows as a count that grows with the square of its length.
  */
-export function countingReads(text: string): { body: string; reads: () => number } {
+export function countingReads(text: string): {
+  body: string;
+  reads: () => number;
+} {
   let reads = 0;
   const body = new Proxy(Object(text) as object, {
     get(owner, key) {

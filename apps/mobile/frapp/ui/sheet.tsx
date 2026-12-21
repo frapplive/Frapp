@@ -132,6 +132,13 @@ type SheetProps = {
    */
   cancel?: boolean;
   /**
+   * Set while the sheet shows a step inside it (Who can see, over the
+   * folders of Add to Documents, #8555): the way back to what it was opened
+   * for, before the title. Android's back takes it too; every other way out
+   * still closes the sheet.
+   */
+  onStepBack?: () => void;
+  /**
    * The form's commit, at the sheet's foot: one main pill in the middle
    * with its options beside it, as the action bar draws a screen's
    * (principle 12; Paul, 2026-12-17). It stays outside the scroll and above
@@ -183,6 +190,7 @@ export function Sheet({
   edge = "inset",
   changed,
   cancel = true,
+  onStepBack,
   commit,
   options,
   band = null,
@@ -278,7 +286,7 @@ export function Sheet({
         closeHowRef={closeHowRef}
       />
       <Layer
-        onBack={close}
+        onBack={onStepBack ?? close}
         onOutside={() => closeBy("outside")}
         sharp={height === "short"}
       >
@@ -341,6 +349,16 @@ export function Sheet({
                 </View>
                 {title ? (
                   <View style={styles.head}>
+                    {onStepBack ? (
+                      <View style={styles.stepBack}>
+                        <IconButton
+                          symbol="back"
+                          label={CONTROL_WORDS.back}
+                          track="Sheet step back"
+                          onPress={onStepBack}
+                        />
+                      </View>
+                    ) : null}
                     <View style={styles.headWords}>
                       <Text
                         style={styles.title}
@@ -538,6 +556,8 @@ const styles = StyleSheet.create({
     paddingBottom: space[2],
   },
   headWords: { flex: 1 },
+  // The arrow stands at the sheet's edge; its reach goes past it.
+  stepBack: { marginLeft: -space[3], marginRight: -space[3] },
   title: { ...text("title"), color: color.text },
   meta: { ...text("meta"), color: color.textMuted },
   foot: {

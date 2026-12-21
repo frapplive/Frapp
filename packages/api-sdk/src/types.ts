@@ -9041,6 +9041,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/google-drive-links/filing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Where the caller could file a Google Drive link found in an answer, and which folder to start on. Changes nothing. */
+        post: operations["GoogleDriveLinkController_filingOf_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/google-drive-links/{documentId}/sync": {
         parameters: {
             query?: never;
@@ -19813,6 +19830,64 @@ export interface components {
             folder?: string | null;
             /** @description Who can see the file (#3642): null or left out for the same as its folder, or the tiers, roles and groups named, which narrow the folder's (a member passes both). Not empty. The caller's own tier and every tier above it are always kept. */
             who_can_see?: string[] | null;
+        };
+        GoogleDriveLinkFilingRequestDto: {
+            /**
+             * @description The Google Docs, Sheets, Slides or Drive file link
+             * @example https://docs.google.com/document/d/1AbC.../edit
+             */
+            link: string;
+            /**
+             * Format: uuid
+             * @description The channel it was posted in
+             */
+            channel_id?: string | null;
+            /**
+             * Format: uuid
+             * @description The document it was written in
+             */
+            document_id?: string | null;
+            /** @description What its page is called, for finding files like it */
+            title?: string | null;
+        };
+        GoogleDriveLinkDocumentDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+        };
+        /**
+         * @description Who a file there shows to, against who reads the channel the link was posted in: someone more, the same people, or only some of them. Null with no channel.
+         * @enum {string}
+         */
+        DriveLinkReach: "wider" | "same" | "narrower";
+        GoogleDriveLinkPlaceDto: {
+            /**
+             * Format: uuid
+             * @description The folder, or null for the top of Documents
+             */
+            folder_id: string | null;
+            /** @description Who a file there shows to, against who reads the channel the link was posted in: someone more, the same people, or only some of them. Null with no channel. */
+            reach: components["schemas"]["DriveLinkReach"] | null;
+        };
+        GoogleDriveLinkChannelDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description The `who_can_see` that shows a file to the people who read this channel and nobody else. Null when no list does. */
+            who_can_see: string[] | null;
+        };
+        GoogleDriveLinkFilingDto: {
+            /** @description The document it already is, when the caller sees that one */
+            document: components["schemas"]["GoogleDriveLinkDocumentDto"] | null;
+            /** @description Everywhere the caller may add it. Empty when they can’t. */
+            places: components["schemas"]["GoogleDriveLinkPlaceDto"][];
+            /**
+             * Format: uuid
+             * @description The folder to start on, never one more people can see than read the channel. Null when nothing fits.
+             */
+            suggested_folder_id: string | null;
+            /** @description The channel it was posted in, when the caller reads it */
+            channel: components["schemas"]["GoogleDriveLinkChannelDto"] | null;
         };
         MeetingRecordingUploadDto: {
             /** Format: uuid */
@@ -40284,6 +40359,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChapterDocumentDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GoogleDriveLinkController_filingOf_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleDriveLinkFilingRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleDriveLinkFilingDto"];
                 };
             };
             /** @description Error */

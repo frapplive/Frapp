@@ -44,6 +44,10 @@ import {
 } from "@repo/chat-core/staged-forward";
 import { takeStagedCard } from "@repo/chat-core/staged-card";
 import {
+  draftWithWords,
+  receiveStagedWords,
+} from "@repo/chat-core/staged-words";
+import {
   chatMessagesKey,
   reactionActionType,
   type ChatMessage,
@@ -758,7 +762,7 @@ export function Conversation({
   // its pick, the body the `@` list would have written (today's Mention).
   // The draft is read when Mention is picked, not as the menu is built, so
   // typing doesn't rebuild every row's menu.
-  const { draft, setDraft, draftPicks, setDraftPicks } = chat;
+  const { draft, draftReady, setDraft, draftPicks, setDraftPicks } = chat;
   const draftNow = useRef({ draft, draftPicks });
   useEffect(() => {
     draftNow.current = { draft, draftPicks };
@@ -897,6 +901,25 @@ export function Conversation({
     const card = takeStagedCard(channelId);
     if (card) takeCard.current(card);
   }, [channelId]);
+  // A link sent here from a Frapp Intelligence answer (#8555, Send in chat):
+  // it goes after whatever is written in this box, once the saved draft is
+  // in it, and at once in a conversation already open beside the answer
+  // (`staged-words`).
+  const waitWithWords = (words: string) => {
+    if (!canPost) {
+      toast({ line: COMPOSER_CARD_WORDS.unavailable });
+      return;
+    }
+    setDraft(draftWithWords(draftNow.current.draft, words));
+  };
+  const takeWords = useRef(waitWithWords);
+  useEffect(() => {
+    takeWords.current = waitWithWords;
+  });
+  useEffect(() => {
+    if (!draftReady) return;
+    return receiveStagedWords(channelId, (words) => takeWords.current(words));
+  }, [channelId, draftReady]);
   // What a sent item's Open goes to: its own page, which already exists.
   const openSentItem = (card: ComposerCard) => {
     if (!card.recordId) return;

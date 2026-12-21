@@ -2,10 +2,15 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
+import {
+  DRIVE_LINK_REACHES,
+  type DriveLinkReach,
+} from '../../application/services/google-drive/google-drive-link-filing.service';
 import { FILE_WHO_CAN_SEE, WhoCanSee } from './chapter-document.dto';
 
 /** A chapter's connected Google Drive folder (#5157). */
@@ -171,4 +176,114 @@ export class AddGoogleDriveLinkDto {
 
   @WhoCanSee(FILE_WHO_CAN_SEE)
   who_can_see?: string[] | null;
+}
+
+/** Where a link in a Frapp Intelligence answer came from (#8555). */
+export class GoogleDriveLinkFilingRequestDto {
+  @ApiProperty({
+    description: 'The Google Docs, Sheets, Slides or Drive file link',
+    example: 'https://docs.google.com/document/d/1AbC.../edit',
+  })
+  @IsString()
+  @MinLength(10)
+  @MaxLength(2000)
+  link: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'The channel it was posted in',
+  })
+  @IsOptional()
+  @IsUUID()
+  channel_id?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'The document it was written in',
+  })
+  @IsOptional()
+  @IsUUID()
+  document_id?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'What its page is called, for finding files like it',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  title?: string | null;
+}
+
+export class GoogleDriveLinkDocumentDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+  @ApiProperty()
+  title: string;
+}
+
+export class GoogleDriveLinkPlaceDto {
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'The folder, or null for the top of Documents',
+  })
+  folder_id: string | null;
+  @ApiProperty({
+    enum: DRIVE_LINK_REACHES,
+    enumName: 'DriveLinkReach',
+    nullable: true,
+    description:
+      'Who a file there shows to, against who reads the channel the link was posted in: someone more, the same people, or only some of them. Null with no channel.',
+  })
+  reach: DriveLinkReach | null;
+}
+
+export class GoogleDriveLinkChannelDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+  @ApiProperty()
+  name: string;
+  @ApiProperty({
+    type: [String],
+    nullable: true,
+    description:
+      'The `who_can_see` that shows a file to the people who read this channel and nobody else. Null when no list does.',
+  })
+  who_can_see: string[] | null;
+}
+
+/** What Add to Documents opens on for one Google Drive link (#8555). */
+export class GoogleDriveLinkFilingDto {
+  @ApiProperty({
+    type: () => GoogleDriveLinkDocumentDto,
+    nullable: true,
+    description: 'The document it already is, when the caller sees that one',
+  })
+  document: GoogleDriveLinkDocumentDto | null;
+  @ApiProperty({
+    type: () => [GoogleDriveLinkPlaceDto],
+    description: 'Everywhere the caller may add it. Empty when they can’t.',
+  })
+  places: GoogleDriveLinkPlaceDto[];
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'The folder to start on, never one more people can see than read the channel. Null when nothing fits.',
+  })
+  suggested_folder_id: string | null;
+  @ApiProperty({
+    type: () => GoogleDriveLinkChannelDto,
+    nullable: true,
+    description: 'The channel it was posted in, when the caller reads it',
+  })
+  channel: GoogleDriveLinkChannelDto | null;
 }

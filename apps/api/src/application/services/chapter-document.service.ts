@@ -802,6 +802,25 @@ export class ChapterDocumentService {
   }
 
   /**
+   * Everywhere the caller may add a file (`assertMayAddTo`): the folders, and
+   * whether the top of Documents is one of the places. What a picker offers
+   * before anyone presses Add (`GoogleDriveLinkFilingService`).
+   */
+  async placesToAdd(
+    chapterId: string,
+    userId: string,
+  ): Promise<{ folders: LeveledFolder[]; top: boolean }> {
+    const [folders, held] = await Promise.all([
+      this.listFolders(chapterId, userId),
+      this.held(chapterId, userId),
+    ]);
+    return {
+      folders: folders.filter((folder) => folder.my_can_add),
+      top: held.upload,
+    };
+  }
+
+  /**
    * What adding a file to `folder` takes: `chapter_docs:upload` (which adds
    * wherever its holder sees, the top level and a folder not made yet
    * included; `checkedFiling` asks the seeing), or Can edit in a folder the
@@ -1015,17 +1034,31 @@ export class ChapterDocumentService {
     list: string[] | null | undefined,
   ): Promise<string[] | null | undefined> {
     if (list === undefined || list === null) return list;
-    const [{ who_can_see: checked }, context] = await Promise.all([
-      this.accessLists.normalize(chapterId, { who_can_see: list }),
-      this.rbac.getRankContext(chapterId, userId),
-    ]);
-    const kept = tiersAListKeeps(context.reach, context.tiers);
+    const kept = await this.listAsKept(chapterId, userId, list);
     if (kept === null) {
       throw new ForbiddenException(
         "You can't limit who sees a file until you hold a role in one of the chapter's tiers",
       );
     }
-    return normalizeChannelAccessList([...(checked ?? []), ...kept]);
+    return kept;
+  }
+
+  /**
+   * `list` as it would be stored for the caller, with the tiers it always
+   * keeps (`checkedList`), or `null` when they rank outside the tiers and may
+   * not set one.
+   */
+  async listAsKept(
+    chapterId: string,
+    userId: string,
+    list: readonly string[],
+  ): Promise<string[] | null> {
+    const [{ who_can_see: checked }, context] = await Promise.all([
+      this.accessLists.normalize(chapterId, { who_can_see: [...list] }),
+      this.rbac.getRankContext(chapterId, userId),
+    ]);
+    const kept = tiersAListKeeps(context.reach, context.tiers);
+    return kept && normalizeChannelAccessList([...(checked ?? []), ...kept]);
   }
 
   /**

@@ -1,11 +1,13 @@
 /**
- * Links in a message body, for both clients (#2775).
+ * Web addresses in written text: a message body, for both clients (#2775),
+ * and a Frapp Intelligence answer with the sources it cites, for the API
+ * (`ask-links.ts`, #8555).
  *
- * Both render a body through react-markdown (`message-markdown.tsx` in each
- * app), which finds `[text](url)` and `<url>` links. This file holds what
- * decides whether one is a link at all (`isSafeHref`, and `isOpenableHref` on
- * a phone) and the bare-URL rule (`bareUrls`) that `remarkBareUrls` in
- * `./markdown` applies.
+ * Both clients render a body through react-markdown, which finds
+ * `[text](url)` and `<url>` links. This file holds what decides whether one
+ * is a link at all (`isSafeHref`, and `isOpenableHref` on a phone) and the
+ * bare-URL rule (`bareUrls`) that `remarkBareUrls` in
+ * `@repo/chat-core/markdown` applies.
  */
 
 const SAFE_URL_SCHEMES = new Set(["http", "https", "mailto"]);

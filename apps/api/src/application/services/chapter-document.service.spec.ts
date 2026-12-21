@@ -141,6 +141,8 @@ describe('ChapterDocumentService', () => {
       delete: jest.fn(),
       findDriveCopies: jest.fn().mockResolvedValue([]),
       findLinkedDriveFileIds: jest.fn().mockResolvedValue(new Set()),
+      findByTitleWords: jest.fn(),
+      findLastFolderOf: jest.fn(),
       findByDriveFileId: jest.fn().mockResolvedValue(null),
       updateDriveCopy: jest.fn(),
       setPinnedAt: jest.fn(),

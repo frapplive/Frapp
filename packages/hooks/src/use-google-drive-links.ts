@@ -35,6 +35,57 @@ export function useGoogleDriveLinkInfo(options: { enabled?: boolean } = {}) {
   });
 }
 
+/** Where a link in a Frapp Intelligence answer could be filed (#8555). */
+export type GoogleDriveLinkFiling =
+  components["schemas"]["GoogleDriveLinkFilingDto"];
+
+/** What {@link useLinkFiling} asks about: the link, and where it was found. */
+export type LinkFilingAsk =
+  components["schemas"]["GoogleDriveLinkFilingRequestDto"];
+
+/**
+ * What Add to Documents opens on for one Drive link: the document it already
+ * is, or the folders the member may put it in, who each would show it to, and
+ * which one to start on (`spec/behavior/chapter-docs.md` § Google Drive file
+ * by link). Kept with the documents, so adding, moving or deleting one reads
+ * it again. `null` asks nothing.
+ */
+export function useLinkFiling(ask: LinkFilingAsk | null) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  const queryClient = useQueryClient();
+  const queryKey = [
+    "documents",
+    chapterId,
+    "link-filing",
+    ask?.link,
+    ask?.channel_id ?? null,
+    ask?.document_id ?? null,
+  ] as const;
+  const query = useQuery({
+    queryKey,
+    queryFn: async ({ signal }): Promise<GoogleDriveLinkFiling> => {
+      const result = await client.POST("/v1/google-drive-links/filing", {
+        signal,
+        body: ask!,
+      });
+      throwUnlessOk(result);
+      return result.data!;
+    },
+    staleTime: 60_000,
+    enabled: !!ask && !!chapterId,
+  });
+  return {
+    filing: query.data,
+    /** The file was just added: say so now, ahead of the read that follows. */
+    setDocument: (document: { id: string; title: string }) =>
+      queryClient.setQueryData<GoogleDriveLinkFiling>(
+        queryKey,
+        (held) => held && { ...held, document, places: [] },
+      ),
+  };
+}
+
 /** What {@link useAddGoogleDriveLink} takes. */
 export type AddGoogleDriveLink = {
   /** A Google Docs, Sheets, Slides or Drive file link, or the file's id. */

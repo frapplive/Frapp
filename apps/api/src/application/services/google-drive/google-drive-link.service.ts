@@ -7,7 +7,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { MAX_UPLOAD_BYTES } from '@repo/validation';
+import { MAX_UPLOAD_BYTES, parseDriveFileLink } from '@repo/validation';
 import {
   GOOGLE_DRIVE_API,
   GOOGLE_DRIVE_FOLDER_MIME,
@@ -61,12 +61,6 @@ export interface AddDriveLinkInput {
 
 export type DriveLinkOutcome =
   'unchanged' | 'updated' | 'no_access' | 'rate_limited' | 'kept' | 'gone';
-
-/** A Drive file a pasted link names. */
-export type ParsedDriveFileLink =
-  | { kind: 'file'; fileId: string; resourceKey: string | null }
-  | { kind: 'folder' }
-  | null;
 
 /**
  * One Google Drive file added to Documents by its link, kept matching Drive
@@ -506,49 +500,4 @@ function openToLink(item: GoogleDriveItem, pastedKey: string | null): boolean {
     GOOGLE_DRIVE_LINK_PERMISSION_IDS.has(id),
   );
   return shared && (!item.resourceKey || item.resourceKey === pastedKey);
-}
-
-const DRIVE_ID = /^[A-Za-z0-9_-]{10,}$/;
-
-/**
- * The file a pasted Google link names, with its `resourcekey` when the link
- * carries one. Takes Docs, Sheets, Slides and Drive file links
- * (`docs.google.com/<type>/d/<id>/…`, `drive.google.com/file/d/<id>/…`,
- * `drive.google.com/open?id=<id>`, `…/uc?id=<id>`, with `/u/<n>/`), and a
- * bare id. A Drive folder link answers `folder`; anything else, including a
- * "published to the web" link (`/d/e/…`, whose id isn't the file's), null.
- */
-export function parseDriveFileLink(input: string): ParsedDriveFileLink {
-  const value = input.trim();
-  if (DRIVE_ID.test(value)) {
-    return { kind: 'file', fileId: value, resourceKey: null };
-  }
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return null;
-  }
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
-  if (
-    url.hostname !== 'drive.google.com' &&
-    url.hostname !== 'docs.google.com'
-  ) {
-    return null;
-  }
-  const rawKey = url.searchParams.get('resourcekey');
-  const resourceKey = rawKey && /^[A-Za-z0-9_-]+$/.test(rawKey) ? rawKey : null;
-  if (/\/folders\//.test(url.pathname)) return { kind: 'folder' };
-  const path = /\/d\/([A-Za-z0-9_-]{10,})(?:\/|$)/.exec(url.pathname);
-  if (path) return { kind: 'file', fileId: path[1], resourceKey };
-  const id = url.searchParams.get('id');
-  if (
-    url.hostname === 'drive.google.com' &&
-    /^\/(?:u\/\d+\/)?(?:open|uc)$/.test(url.pathname) &&
-    id &&
-    DRIVE_ID.test(id)
-  ) {
-    return { kind: 'file', fileId: id, resourceKey };
-  }
-  return null;
 }

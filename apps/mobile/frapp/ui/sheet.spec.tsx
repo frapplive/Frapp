@@ -368,6 +368,29 @@ describe("Sheet's slots", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("goes back a step by its arrow and by Android's back, and still closes by its X (#8555)", async () => {
+    const onClose = vi.fn();
+    const onStepBack = vi.fn();
+    const back = vi.mocked(BackHandler.addEventListener);
+    back.mockClear();
+    await draw(
+      <Sheet open onClose={onClose} title="Who can see" onStepBack={onStepBack}>
+        <Text>Body</Text>
+      </Sheet>,
+    );
+    const button = (symbol: string) =>
+      tree!.root.findAll((node) => node.props.symbol === symbol)[0]!;
+    act(() => button("back").props.onPress());
+    const handler = back.mock.calls.find(
+      ([name]) => name === "hardwareBackPress",
+    )?.[1] as (() => boolean) | undefined;
+    act(() => void handler?.());
+    expect(onStepBack).toHaveBeenCalledTimes(2);
+    expect(onClose).not.toHaveBeenCalled();
+    act(() => button("close").props.onPress());
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("puts what is in it at its one edge, where a group adds no inset of its own", async () => {
     await draw(
       <Sheet open onClose={vi.fn()} title="Roles">

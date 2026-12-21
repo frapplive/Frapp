@@ -4,6 +4,7 @@ import {
   sharedEventCard,
 } from "@repo/hooks/composer-form-cards";
 import { stageCard, takeStagedCard } from "@repo/chat-core/staged-card";
+import { stageWords } from "@repo/chat-core/staged-words";
 import { minutesComposerCard } from "@repo/chat-core/composer-card";
 import { minutesArrivalRoute } from "../resources/open-file";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
@@ -869,6 +870,7 @@ describe("a channel on the phone", () => {
       viewerId: "u2",
       canSend: true,
       draft: "",
+      draftReady: true,
       setDraft: vi.fn(),
       photos: [],
       draftPicks: { people: [], links: [] },
@@ -2822,6 +2824,45 @@ describe("a channel on the phone", () => {
       expect(expoRouter.useRouter().push).toHaveBeenCalledWith(
         "/resource-file?id=doc-1",
       );
+    });
+  });
+
+  describe("a link sent here from a Frapp Intelligence answer (#8555)", () => {
+    const LINK = "https://forms.gle/abc";
+
+    it("goes after the saved draft, once that is in the box", async () => {
+      const setDraft = vi.fn();
+      state.chat = { ...state.chat, draftReady: false, setDraft };
+      stageWords("ch1", LINK);
+      await draw();
+      expect(setDraft).not.toHaveBeenCalled();
+      state.chat = {
+        ...state.chat,
+        draft: "Please fill this out:",
+        draftReady: true,
+      };
+      await act(async () =>
+        tree!.update(
+          <FrappUi>
+            <ChannelScreen channelId="ch1" />
+          </FrappUi>,
+        ),
+      );
+      expect(setDraft).toHaveBeenCalledExactlyOnceWith(
+        `Please fill this out: ${LINK}`,
+      );
+    });
+
+    it("says so where the member can't post", async () => {
+      const setDraft = vi.fn();
+      state.chat = { ...state.chat, setDraft };
+      state.channels = [
+        { id: "ch1", name: "general", type: "TEXT", can_post: false },
+      ];
+      stageWords("ch1", LINK);
+      await draw();
+      expect(setDraft).not.toHaveBeenCalled();
+      expect(state.toasts).toContain(COMPOSER_CARD_WORDS.unavailable);
     });
   });
 

@@ -47,6 +47,19 @@ vi.mock("@repo/hooks/use-point-words", () => ({
   pointWordsOf: () => pointWords.current,
 }));
 
+// A listed link's name and its card's actions read the server: the card has
+// its own spec (`ask-links-card.spec.tsx`), so here it only says where it is.
+vi.mock("@repo/hooks/use-ask-links", () => ({
+  useAskLinks: (given: AskAnswer | null) => given?.links ?? [],
+}));
+vi.mock("@/frapp/ask/ask-links-card", async () => {
+  const { Text } = await import("react-native");
+  return {
+    AskLinksCard: ({ links }: { links: { url: string }[] }) => (
+      <Text>{`Card for ${links.map(({ url }) => url).join()}`}</Text>
+    ),
+  };
+});
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -770,6 +783,30 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     expect(words()).toContain("555-0100");
     await press("Copy email");
     expect(state.copied).toEqual(["avery@example.com"]);
+  });
+
+  it("names a listed link in the sentence, with its card under the words and over the notes (#8555)", async () => {
+    const url = "https://forms.gle/abc123";
+    state.exchanges = [
+      turn({
+        answer: answer({
+          text: `The link is ${url}`,
+          citations: [],
+          links: [
+            { url, title: "Retreat sign-up", source: 0, has_image: false },
+          ],
+          truncated: true,
+        } as Partial<AskAnswer>),
+      }),
+    ];
+    await draw();
+    const shown = words();
+    const at = ["Retreat sign-up", `Card for ${url}`, ASK_COPY.truncated].map(
+      (one) => shown.indexOf(one),
+    );
+    expect(at).not.toContain(-1);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    expect(shown.split(url)).toHaveLength(2);
   });
 
   it("asks Meet Frapp Intelligence at the first question, and Continue turns it on", async () => {

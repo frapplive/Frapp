@@ -369,8 +369,9 @@ It runs only on a server with an AI provider configured, once the chapter's pres
 - **The answer reads as markdown** (#5429; Paul, 2026-11-17: "We should process the raw markdown? Packages exist for this.").
   Bold, italic, code and short lists are drawn as chat draws a message, through the same renderer on web and the phone (`@repo/chat-core/ask-markdown`), with the markers and named people and channels kept where the server put them; a list reads as lines led by a bullet or its number.
   In the new look an answer is laid out in blocks (Paul, 2026-12-15, after "this is really dense and not well spaced"): paragraphs and lists are spaced apart, each list item is its own row with its bullet or number in a gutter, and a nested list reads as indented lines inside its item; today's screens keep the lines.
-  A link is not drawn: it reads as its words and its address is dropped, so text planted in a source can't put a link in Frapp's voice ([`ai-prompt-injection.md`](../../docs/security/ai-prompt-injection.md)).
-  The prompts ask for lists as `- ` lines and bold only where it helps the member find something, and still for no headings, tables, links or emojis; a heading that slips through reads as a line of text.
+  A link the model writes is not drawn: it reads as its words and its address is dropped, so text planted in a source can't put a link in Frapp's voice ([`ai-prompt-injection.md`](../../docs/security/ai-prompt-injection.md)).
+  An address a cited source holds is a link since #8555 ([Links in an answer](#links-in-an-answer)).
+  The prompts ask for lists as `- ` lines and bold only where it helps the member find something, and still for no headings, tables or emojis; a heading that slips through reads as a line of text.
   A streamed answer never shows half of a `**`: an unclosed one waits for the chunk that closes it.
   Copy copies the words as read, without the asterisks.
   Until #5429 an answer was plain text and the prompts asked for no markdown, which long answers broke, showing `**` as typed.
@@ -405,6 +406,31 @@ It runs only on a server with an AI provider configured, once the chapter's pres
 
 > **Added 2026-11-12 (#450, the building session's, Paul's to change).**
 > Not stated before: single questions with no follow-ups; the pill hidden rather than disabled when the president has Ask off; no relevance threshold (the no-source rule is the only "couldn't find it" test); an event's location text is given to the model; and the rate of ten a minute.
+
+### Links in an answer
+
+Built in #8555 on web and the phone (Paul, 2026-12-21: links "should show up more clickable and show a preview. it should also give me options like "add this to documents"").
+Slack and Gemini show a link by its name with a card under the message, and Dropbox Dash and Google Drive put what can be done with a file beside it.
+
+- **Which addresses are links.**
+  The server lists them (`answer.links`, at most three): an address stands when the answer writes it and a source the answer cites holds it character for character.
+  Any other address stays the plain text it was, and so do the addresses in an answer posted to a channel.
+  The model is asked to write an address whole and never to put words over one, and nothing it says makes a link.
+- **In the sentence** the address reads as its name, pressable, in the chapter's colour: the page's own title when the message that posted it has a preview, else what the address says it is ("Google Drive file", "Google Forms"), else its site.
+  Copy under the answer gives the whole address back.
+- **One card under the words**, before the notes and any other card: the link's name, the site it goes to, and who posted it and where.
+  The site is read from the address, never from the page, since any page can call itself Google Drive.
+  The picture is the one the message's own preview already has; nothing is fetched from the site to draw the card.
+  Several links are one card with a short row each, everything behind the row's dots.
+- **What can be done with it.** Nothing happens without a press, and each is checked again when it is made.
+  - **Add to Documents**, for one Google Drive file and a member who can add to at least one folder ([`chapter-docs.md` § Google Drive file by link](chapter-docs.md#google-drive-file-by-link)).
+    Once it is there, the button is In Documents and opens it. Documents takes no other kind of link (Paul, 2026-12-21).
+  - **Attach to task**, when the answer cites exactly one of the asker's own open tasks and they can edit tasks. One press puts the link on the task, with Undo in the toast.
+    A guess is never offered: citing two tasks offers neither.
+  - **Send in chat** asks which conversation and leaves the address in its box, after whatever is written there. **Go to message** opens the message it was posted in. **Copy link** copies it.
+- **Where they sit.** A wide card has Add to Documents and Attach to task as buttons and the rest behind the dots.
+  The phone and web's side panel have room for one button, so the task, by its name, is first behind the dots.
+  On the phone the dots open a menu beside them, not a sheet (Paul, 2026-12-21).
 
 ### What Ask opens with
 
@@ -491,7 +517,7 @@ Decided 2026-11-13 by Paul (no Ask and Do tabs, and "all proposed cards show up 
   The stream then carries a `conversation` event naming the chat just before `done` or `proposal`, so the next question is sent with its `conversation_id`.
   A chat the member asks in that is no longer there (deleted on another device, or past its 90 days) is not an error: the turn starts a new chat.
   A question asked from a channel is never kept: History is Ask's own ([Asking from a channel](#asking-from-a-channel)).
-  What is kept is the question and the answer as it was shown, with its source chips, its citations and the ids of any cards; not the report receipt, contact cards, card notes or the ask's id, which are live only.
+  What is kept is the question and the answer as it was shown, with its source chips, its links, its citations and the ids of any cards; not the report receipt, contact cards, card notes or the ask's id, which are live only.
   A card is kept by its suggestion's id: reading the chat back shows the card as it now stands, folded with what became of it as [Both clients draw the cards an answer comes with](#asking-frapp-to-do-something) says (#7740).
   Only the member sees their chats, on any device they sign in on: `GET /v1/ai/ask/conversations` lists theirs in this chapter, newest opened first, and `GET /v1/ai/ask/conversations/{id}` opens one, which restarts its 90 days.
   `PATCH` renames one; `DELETE` deletes one, or, without an id, all of theirs in the chapter, and the two deletes work whether or not AI is on or the member still holds `ai:use`.

@@ -46,6 +46,7 @@ import {
   SearchMessagesTool,
   SearchRecordsTool,
 } from '../../../src/application/services/ask/agent/tools-conversations';
+import { AskLinksService } from '../../../src/application/services/ask/ask-links.service';
 import { AskService } from '../../../src/application/services/ask/ask.service';
 import type { MaskedChatMessage } from '../../../src/application/services/chat-block-mask';
 import { ChatCatchUpService } from '../../../src/application/services/chat-catch-up/chat-catch-up.service';
@@ -571,6 +572,10 @@ export function createLoopAgent(
           { record: () => Promise.resolve(false) } as never,
           world.from,
           world.proposeTools,
+          // No message in a world has a link preview.
+          new AskLinksService({
+            findCards: () => Promise.resolve(new Map()),
+          } as never),
         );
         const from = invocation.from;
 

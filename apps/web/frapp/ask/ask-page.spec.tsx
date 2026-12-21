@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AskExchange } from "@repo/hooks";
 import {
+  ASK_COPY,
   ASK_STARTER,
   type AskAnswer,
   type AskSuggestion,
@@ -54,6 +55,16 @@ vi.mock("@repo/hooks/use-point-words", () => ({
   pointWordsOf: () => pointWords.current,
 }));
 
+// A listed link's name and its card's actions read the server: the card has
+// its own spec (`ask-links-card.spec.tsx`), so here it only says where it is.
+vi.mock("@repo/hooks/use-ask-links", () => ({
+  useAskLinks: (given: AskAnswer | null) => given?.links ?? [],
+}));
+vi.mock("./ask-links-card", () => ({
+  AskLinksCard: ({ links }: { links: { url: string }[] }) => (
+    <section aria-label="Links">{links.map(({ url }) => url)}</section>
+  ),
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push }),
 }));
@@ -835,6 +846,31 @@ describe("New and Frapp Intelligence (3E4)", () => {
     expect(
       within(card).getByRole("link", { name: "555-0100" }),
     ).toHaveAttribute("href", "tel:555-0100");
+  });
+
+  it("names a listed link in the sentence, with its card under the words and over the notes (#8555)", () => {
+    const url = "https://forms.gle/abc123";
+    state.exchanges = [
+      turn({
+        answer: answer({
+          text: `The link is ${url}`,
+          citations: [],
+          links: [
+            { url, title: "Retreat sign-up", source: 0, has_image: false },
+          ],
+          truncated: true,
+        }),
+      }),
+    ];
+    render(<AskPage />);
+    const pill = screen.getByRole("link", { name: "Retreat sign-up" });
+    expect(pill).toHaveAttribute("href", url);
+    const card = screen.getByRole("region", { name: "Links" });
+    expect(card).toHaveTextContent(url);
+    const note = screen.getByText(ASK_COPY.truncated);
+    const FOLLOWS = Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(pill.compareDocumentPosition(card) & FOLLOWS).toBeTruthy();
+    expect(card.compareDocumentPosition(note) & FOLLOWS).toBeTruthy();
   });
 
   it("asks Meet Frapp Intelligence at the first question, and Continue turns it on", async () => {

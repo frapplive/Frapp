@@ -48,6 +48,7 @@ function build() {
       .mockResolvedValue({ stored: true, replacedImagePath: null }),
     findGone: jest.fn().mockResolvedValue([]),
     deleteGone: jest.fn().mockResolvedValue(undefined),
+    findCards: jest.fn(),
     findImages: jest.fn(),
     remove: jest.fn(),
   };

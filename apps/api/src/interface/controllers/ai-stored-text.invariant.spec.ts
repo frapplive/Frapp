@@ -54,6 +54,7 @@ import { AgentLoopService } from '../../application/services/ask/agent/agent-loo
 import type { AgentReadTool } from '../../application/services/ask/agent/agent-tool';
 import { AskTraceService } from '../../application/services/ask/observe/ask-trace.service';
 import { SupabaseAskTraceRepository } from '../../infrastructure/supabase/repositories/supabase-ask-trace.repository';
+import { AskLinksService } from '../../application/services/ask/ask-links.service';
 import { AskService } from '../../application/services/ask/ask.service';
 import { AiGatewayService } from '../../application/services/ai/ai-gateway.service';
 import { AiSpendLedgerService } from '../../application/services/ai/ai-spend-ledger.service';
@@ -406,6 +407,9 @@ function build(model: ILanguageModel, captured: Captured) {
     { read: () => Promise.resolve([]) } as never,
     // No card is offered.
     [],
+    new AskLinksService({
+      findCards: () => Promise.resolve(new Map()),
+    } as never),
   );
   return new AskController(
     ask,

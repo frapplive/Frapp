@@ -95,6 +95,10 @@ import { SeeReactionsContext } from "@/lib/chat/see-reactions";
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { blockListNotice } from "@repo/chat-core/block-copy";
 import { takeStagedCard } from "@repo/chat-core/staged-card";
+import {
+  draftWithWords,
+  receiveStagedWords,
+} from "@repo/chat-core/staged-words";
 import { useDocumentChannelReach } from "@repo/hooks/use-documents";
 import {
   eventReachNotice,
@@ -985,7 +989,7 @@ function Conversation({
   // kept draft, and go into this composer too when it is empty
   // (`sendFirstMessage`, #7064).
   const canSend = chat.canSend;
-  const { draft, setDraft } = chat;
+  const { draft, draftReady, setDraft } = chat;
   const draftNow = useRef(draft);
   useEffect(() => {
     draftNow.current = draft;
@@ -1001,6 +1005,24 @@ function Conversation({
       toast: (line) => toast({ line, track: "channel-screen: line" }),
     });
   }, [channelId, canSend, viewerId, send, setDraft]);
+  // A link sent here from a Frapp Intelligence answer (#8555, Send in chat):
+  // it goes after whatever is written in this box, once the saved draft is
+  // in it and this conversation is at the front (`staged-words`), as web's.
+  const waitWithWords = (words: string) => {
+    if (!canPost) {
+      toast({ line: COMPOSER_CARD_WORDS.unavailable });
+      return;
+    }
+    setDraft(draftWithWords(draftNow.current, words));
+  };
+  const takeWords = useRef(waitWithWords);
+  useEffect(() => {
+    takeWords.current = waitWithWords;
+  });
+  useEffect(() => {
+    if (!focused || !canSend || !draftReady) return;
+    return receiveStagedWords(channelId, (words) => takeWords.current(words));
+  }, [channelId, focused, canSend, draftReady]);
   const composerMentions = useComposerMentions(channel.id);
   // Scheduling is a write with no outbox: offline, Send later says so.
   const { isOffline } = useConnection();
