@@ -12,11 +12,11 @@ import { describe, expect, it } from "vitest";
  *
  * 1. **Hand-rolled** — `new Date(value).toLocaleDateString()`, bypassing the
  *    package entirely.
- * 2. **Right package, wrong member** — `formatLocaleDate(bareDateColumn)`,
- *    which is the *same* `new Date(value)` parse behind a blessed, lint-clean
- *    import. This is the more dangerous shape, and the first draft of this
- *    guard could not see it: it was green with three live wrong-day renders
- *    in the tree.
+ * 2. **Right package, wrong member** — `formatClock(bareDateColumn)` or
+ *    `parseInstant(bareDateColumn)`, which is the *same* `new Date(value)`
+ *    parse behind a blessed, lint-clean import. This is the more dangerous
+ *    shape, and the first draft of this guard could not see it: it was green
+ *    with three live wrong-day renders in the tree.
  *
  * Both matter because a bare `YYYY-MM-DD` read through `new Date` is UTC
  * midnight, which renders the *previous* calendar day west of Greenwich. The
@@ -32,7 +32,7 @@ import { describe, expect, it } from "vitest";
 const ROOT = join(__dirname, "..");
 
 /** Where product code lives. `tests/` is harness code and formats freely. */
-const SOURCE_DIRS = ["app", "components", "lib"] as const;
+const SOURCE_DIRS = ["app", "components", "frapp", "lib"] as const;
 
 const SOURCE_FILE = /\.tsx?$/;
 const IS_SPEC = /\.(spec|test)\.tsx?$/;
@@ -86,8 +86,9 @@ const HAND_ROLLED =
 
 /**
  * Rule 2 — the columns that are `date` in Postgres, not `timestamptz`. Read
- * one of these through `formatLocaleDate` and the rendered day is wrong west
- * of Greenwich; `formatBareDate` is the member that gets it right.
+ * one of these through `formatClock` or `parseInstant` and the rendered day is
+ * wrong west of Greenwich; `formatBareDateMedium`, `formatBareDateShort`, or a
+ * house display helper gets it right.
  *
  * A ledger, because nothing in the TypeScript types distinguishes the two — a
  * `date` column and a `timestamptz` column are both `string` by the time they
@@ -103,8 +104,8 @@ const HAND_ROLLED =
  *
  * Every one of them now renders through the house display helpers
  * (`formatDay`, `formatDayRange`), which read a bare date at local noon. They
- * stay listed because reaching for `formatLocaleDate` is exactly how the two
- * fixed sites got it wrong.
+ * stay listed because reaching for a UTC-midnight member is exactly how the
+ * two fixed sites got it wrong.
  *
  * `\b` boundaries make the bare `date` entry safe next to `due_date`: the
  * `date` in `due_date` is preceded by a word character, so it does not match.
@@ -121,47 +122,44 @@ const BARE_DATE_COLUMNS = [
  * The members that parse with `new Date(value)` and therefore read a bare
  * `YYYY-MM-DD` as UTC midnight.
  *
- * The first three share one `parseInstant` helper,
+ * `formatClock` parses through `parseInstant` in
  * `packages/formatting/src/instant.ts` — confirmed under
- * `TZ=America/Los_Angeles`: `formatLocaleDateTime("2026-08-12")` is
- * `"8/11/2026, 5:00:00 PM"` and `formatClock("2026-08-12")` is
- * `"Aug 11, 5:00 PM"`. No `apps/web` call site passes a bare-date column to
- * the latter two today; they are watched because a rule narrower than the
- * defect is how this guard was wrong the first time.
+ * `TZ=America/Los_Angeles`: `formatClock("2026-08-12")` is `"Aug 11, 5:00 PM"`.
+ * No `apps/web` call site passes a bare-date column to it today; it is watched
+ * because a rule narrower than the defect is how this guard was wrong the first
+ * time.
  *
- * `parseInstant` itself is the fourth, and is watched for the same reason it
- * is watched at all: it *is* that `new Date(value)`, so reaching for it on a
- * bare `date` column renders the previous day exactly as `formatLocaleDate`
- * does. It was private to the package until it was exported to delete the
- * hand-rolled copies of it, and that export is what makes it rule 2's problem:
- * a named, blessed, lint-clean import. Note it was never rule 1's — that rule
- * matches only `new Date(…).toLocale*String()` with **no arguments**, so a bare
- * `new Date(x)` assigned to a variable has always passed it. Neither rule
- * covered the hand-rolled copies; they were found by reading, not by this file.
+ * `parseInstant` itself is watched for the same reason: it *is* that
+ * `new Date(value)`, so reaching for it on a bare `date` column renders the
+ * previous day. It was private to the package until it was exported to delete
+ * the hand-rolled copies of it, and that export is what makes it rule 2's
+ * problem: a named, blessed, lint-clean import. Note it was never rule 1's —
+ * that rule matches only `new Date(…).toLocale*String()` with **no arguments**,
+ * so a bare `new Date(x)` assigned to a variable has always passed it. Neither
+ * rule covered the hand-rolled copies; they were found by reading, not by this
+ * file.
  *
- * `formatBareDate` is what a bare `date` column takes — line 90 above, and the
- * positive controls below both use it. It is absent from this list for the same
- * reason the two bare-date *parsers* are: they read the column correctly. Do
- * not read their absence as an invitation to hand-roll a formatter on top of
- * one; `formatBareDate` already is that formatter.
+ * `formatBareDateMedium` and `formatBareDateShort` are what a bare `date`
+ * column takes when a house display helper does not fit — line 90 above, and
+ * the positive controls below both use `formatBareDateMedium`. They are absent
+ * from this list for the same reason the two bare-date *parsers* are: they read
+ * the column correctly. Do not read their absence as an invitation to hand-roll
+ * a formatter on top of one; `formatBareDateMedium` and `formatBareDateShort`
+ * already are those formatters.
  */
-const UTC_MIDNIGHT_MEMBERS = [
-  "formatLocaleDate",
-  "formatLocaleDateTime",
-  "formatClock",
-  "parseInstant",
-] as const;
+const UTC_MIDNIGHT_MEMBERS = ["formatClock", "parseInstant"] as const;
 
 /**
  * Resolves what those members are called locally in a file — both call sites
- * that shipped the bug imported one as `formatLocaleDate as formatDate`, so a
- * rule keyed on the exported name would have matched neither.
+ * that shipped the bug imported a UTC-midnight member under an alias
+ * (`as formatDate`), so a rule keyed on the exported name would have matched
+ * neither.
  */
 function localNamesForUtcMidnightMembers(source: string): string[] {
   // `[^{}]` and not `[\s\S]*?`: a lazy match still *starts* at the first
   // `import {` in the file and runs to the first `} from "@repo/formatting"`,
   // swallowing every import in between — so the clause split then sees
-  // `import { formatLocaleDate` rather than `formatLocaleDate`, and the rule
+  // `import { formatClock` rather than `formatClock`, and the rule
   // silently resolves nothing. That draft was green against both files that
   // had actually shipped the bug.
   const names: string[] = [];
@@ -208,7 +206,7 @@ describe("date display goes through the right @repo/formatting member", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("no production file reads a bare `date` column through formatLocaleDate", () => {
+  it("no production file reads a bare `date` column through a UTC-midnight member", () => {
     const offenders = files
       .flatMap((path) =>
         wrongMemberCalls(code(path)).map(
@@ -235,7 +233,7 @@ describe("date display goes through the right @repo/formatting member", () => {
     // …and the shapes rule 1 must leave alone.
     for (const allowed of [
       'start.toLocaleDateString(undefined, { month: "short" })',
-      "formatBareDate(invoice.due_date)",
+      "formatBareDateMedium(invoice.due_date)",
       "`Capped at ${truncation.rowLimit.toLocaleString()} rows.`",
     ]) {
       expect(HAND_ROLLED.test(allowed)).toBe(false);
@@ -249,49 +247,47 @@ describe("date display goes through the right @repo/formatting member", () => {
     const aliased = `
       import { useMemo, useState } from "react";
       import { useTasks, useCreateTask } from "@repo/hooks";
-      import { formatLocaleDate as formatDate } from "@repo/formatting";
+      import { formatClock as formatDate } from "@repo/formatting";
       <span>Due {formatDate(task.due_date)}</span>
     `;
     expect(wrongMemberCalls(aliased)).toEqual(["formatDate(task.due_date)"]);
 
     // …and through the un-aliased name.
     const direct = `
-      import { formatLocaleDate } from "@repo/formatting";
-      formatLocaleDate(doc.effective_date)
+      import { parseInstant } from "@repo/formatting";
+      parseInstant(doc.effective_date)
     `;
     expect(wrongMemberCalls(direct)).toEqual([
-      "formatLocaleDate(doc.effective_date)",
+      "parseInstant(doc.effective_date)",
     ]);
 
     // Rule 2 must not fire on the correct member, nor on a timestamptz column
     // — `member-detail-sheet.tsx` legitimately reads `created_at` this way.
     const correct = `
-      import { formatBareDate as formatDate, formatLocaleDate } from "@repo/formatting";
+      import { formatBareDateMedium as formatDate, formatClock } from "@repo/formatting";
       formatDate(invoice.due_date);
-      formatLocaleDate(doc.created_at);
-      formatLocaleDate(invite.expires_at);
+      formatClock(doc.created_at);
+      formatClock(invite.expires_at);
     `;
     expect(wrongMemberCalls(correct)).toEqual([]);
 
     // The bare `date` entry must not be triggered by `due_date`'s tail.
     const boundary = `
-      import { formatLocaleDate } from "@repo/formatting";
-      formatLocaleDate(entry.date)
+      import { formatClock } from "@repo/formatting";
+      formatClock(entry.date)
     `;
-    expect(wrongMemberCalls(boundary)).toEqual([
-      "formatLocaleDate(entry.date)",
-    ]);
+    expect(wrongMemberCalls(boundary)).toEqual(["formatClock(entry.date)"]);
 
-    // The other two members share `instant.ts`'s `parseInstant`, so they carry
-    // the identical bare-date defect and are watched too.
+    // Both watched members share `instant.ts`'s `parseInstant`, so they carry
+    // the identical bare-date defect and are watched together.
     const siblings = `
-      import { formatClock, formatLocaleDateTime as stamp } from "@repo/formatting";
+      import { formatClock, parseInstant as read } from "@repo/formatting";
       formatClock(task.due_date);
-      stamp(archive.start_date);
+      read(archive.start_date);
     `;
     expect(wrongMemberCalls(siblings)).toEqual([
       "formatClock(task.due_date)",
-      "stamp(archive.start_date)",
+      "read(archive.start_date)",
     ]);
 
     // The primitive under all three, now that it is exported. This is the

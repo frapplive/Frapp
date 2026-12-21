@@ -180,7 +180,12 @@ describe('GoogleLanguageModel', () => {
         citations: [],
         truncated: false,
         // Thinking is billed as output.
-        usage: { inputTokens: 100, outputTokens: 25, cachedInputTokens: 40 },
+        usage: {
+          inputTokens: 100,
+          outputTokens: 25,
+          cachedInputTokens: 40,
+          cacheCreationInputTokens: 0,
+        },
       });
     });
 
@@ -201,7 +206,12 @@ describe('GoogleLanguageModel', () => {
         kind: 'invalid_output',
         provider: 'google',
         details: {
-          usage: { inputTokens: 100, outputTokens: 25, cachedInputTokens: 40 },
+          usage: {
+            inputTokens: 100,
+            outputTokens: 25,
+            cachedInputTokens: 40,
+            cacheCreationInputTokens: 0,
+          },
         },
       });
       expect(JSON.stringify(error) + (error as Error).message).not.toContain(
@@ -448,6 +458,7 @@ describe('GoogleLanguageModel', () => {
               inputTokens: 100,
               outputTokens: 25,
               cachedInputTokens: 40,
+              cacheCreationInputTokens: 0,
             },
           },
         },
@@ -569,7 +580,11 @@ describe('GoogleLanguageModel', () => {
       expect(error).toMatchObject({ kind: 'overloaded', retryable: true });
       expect((error as LanguageModelError).details).toMatchObject({
         status: 503,
-        usage: { outputTokens: 0, cachedInputTokens: 0 },
+        usage: {
+          outputTokens: 0,
+          cachedInputTokens: 0,
+          cacheCreationInputTokens: 0,
+        },
       });
       const { usage } = (error as LanguageModelError).details;
       const embedded = (

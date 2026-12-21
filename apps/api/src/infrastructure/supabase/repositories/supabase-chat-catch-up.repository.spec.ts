@@ -420,4 +420,350 @@ describe('SupabaseChatCatchUpRepository — tenant scope', () => {
       repo.unreadStart({ ...input, chapterId: CHAPTER_B, count: 1 }),
     ).resolves.toBeNull();
   });
+
+  describe('readConversationFrom', () => {
+    it('scopes every channel query by chapter, chapter channel type and not the audit log, filters replies by is_deleted = false, and drops rush roots without a separate query', async () => {
+      const stretch = await repo.readConversationFrom({
+        chapterId: CHAPTER_A,
+        channelId: CHANNEL_A,
+        anchorId: 'a-1',
+        anchorAt: '2026-11-10T18:00:00.000Z',
+        limit: 50,
+      });
+
+      expect(stretch.messages.length).toBeGreaterThan(0);
+      // locateMessages, roots read, first root replies, later roots replies —
+      // no separate findRushRootIds round trip.
+      expect(harness.ops).toHaveLength(4);
+      for (const op of harness.ops) {
+        const filters = op.filters.map((f) => [f.column, f.value]);
+        expect(filters).toContainEqual(['chat_channels.chapter_id', CHAPTER_A]);
+        expect(filters).toContainEqual([
+          'chat_channels.type',
+          ['PUBLIC', 'PRIVATE', 'ROLE_GATED'],
+        ]);
+        expect(filters).toContainEqual(['chat_channels.is_audit_log', false]);
+      }
+      // Both reply queries filter is_deleted = false.
+      for (const replyOp of [harness.ops[2], harness.ops[3]]) {
+        const replyFilters = replyOp.filters.map((f) => [f.column, f.value]);
+        expect(replyFilters).toContainEqual(['is_deleted', false]);
+      }
+
+      // Other chapter, DM and audit log return nothing.
+      await expect(
+        repo.readConversationFrom({
+          chapterId: CHAPTER_B,
+          channelId: CHANNEL_A,
+          anchorId: 'a-1',
+          anchorAt: '2026-11-10T18:00:00.000Z',
+          limit: 50,
+        }),
+      ).resolves.toEqual({ messages: [], total: 0 });
+      for (const channelId of [DM_A, AUDIT_A]) {
+        await expect(
+          repo.readConversationFrom({
+            chapterId: CHAPTER_A,
+            channelId,
+            anchorId: null,
+            anchorAt: SINCE,
+            limit: 50,
+          }),
+        ).resolves.toEqual({ messages: [], total: 0 });
+      }
+    });
+
+    it('scopes the root-position and anchor-thread queries by channel and chapter for a reply anchor', async () => {
+      const stretch = await repo.readConversationFrom({
+        chapterId: CHAPTER_A,
+        channelId: CHANNEL_A,
+        anchorId: 'a-reply',
+        anchorAt: '2026-11-10T21:00:00.000Z',
+        limit: 50,
+      });
+
+      expect(stretch.messages.map((m) => m.id)).toEqual(['a-reply']);
+      // locateMessages, root position lookup, timeline roots, anchor thread replies.
+      // (locateMessages also runs findRushRootIds on the reply's thread_root_id.)
+      const rootPosOp = harness.ops.find((op) =>
+        op.filters.some((f) => f.column === 'id' && f.value === ROOT_A),
+      );
+      expect(rootPosOp).toBeDefined();
+      const rootPosFilters = rootPosOp!.filters.map((f) => [f.column, f.value]);
+      expect(rootPosFilters).toContainEqual(['channel_id', CHANNEL_A]);
+      expect(rootPosFilters).toContainEqual([
+        'chat_channels.chapter_id',
+        CHAPTER_A,
+      ]);
+      expect(rootPosFilters).toContainEqual([
+        'chat_channels.type',
+        ['PUBLIC', 'PRIVATE', 'ROLE_GATED'],
+      ]);
+      expect(rootPosFilters).toContainEqual([
+        'chat_channels.is_audit_log',
+        false,
+      ]);
+      const anchorThreadOp = harness.ops.find((op) =>
+        op.filters.some(
+          (f) => f.column === 'thread_root_id' && f.value === ROOT_A,
+        ),
+      );
+      expect(anchorThreadOp).toBeDefined();
+      const anchorThreadFilters = anchorThreadOp!.filters.map((f) => [
+        f.column,
+        f.value,
+      ]);
+      expect(anchorThreadFilters).toContainEqual(['channel_id', CHANNEL_A]);
+      expect(anchorThreadFilters).toContainEqual([
+        'chat_channels.chapter_id',
+        CHAPTER_A,
+      ]);
+      expect(anchorThreadFilters).toContainEqual(['is_deleted', false]);
+    });
+
+    it('keeps a reply anchor deep in a long thread when limit is smaller than the thread', async () => {
+      const replies = Array.from({ length: 8 }, (_, index) =>
+        message(`r-${index + 1}`, CHANNEL_A, CHAPTER_A, {
+          created_at: `2026-11-10T21:0${index}:00.000Z`,
+          thread_root_id: ROOT_A,
+        }),
+      );
+      const extraHarness = createTenantHarness({
+        tables: {
+          chat_channels: seed().chat_channels,
+          chat_messages: [
+            message(ROOT_A, CHANNEL_A, CHAPTER_A, {
+              created_at: '2026-11-10T20:00:00.000Z',
+            }),
+            ...replies,
+            message('later-root', CHANNEL_A, CHAPTER_A, {
+              created_at: '2026-11-10T20:30:00.000Z',
+            }),
+          ],
+        },
+        untenantedTables: ['chat_messages'],
+        parentTenant: {
+          chat_messages: { column: 'channel_id', table: 'chat_channels' },
+        },
+      });
+      const extraRepo = new SupabaseChatCatchUpRepository(extraHarness.client);
+
+      const stretch = await extraRepo.readConversationFrom({
+        chapterId: CHAPTER_A,
+        channelId: CHANNEL_A,
+        anchorId: 'r-6',
+        anchorAt: '2026-11-10T21:05:00.000Z',
+        limit: 3,
+      });
+
+      expect(stretch.messages.map((m) => m.id)).toEqual(['r-6', 'r-7', 'r-8']);
+    });
+
+    it('keeps a late reply on the anchor root when later roots have more replies than limit', async () => {
+      const otherReplies = Array.from({ length: 6 }, (_, index) =>
+        message(`other-${index + 1}`, CHANNEL_A, CHAPTER_A, {
+          created_at: `2026-11-10T12:0${index}:00.000Z`,
+          thread_root_id: 'later-root',
+        }),
+      );
+      const extraHarness = createTenantHarness({
+        tables: {
+          chat_channels: seed().chat_channels,
+          chat_messages: [
+            message(ROOT_A, CHANNEL_A, CHAPTER_A, {
+              created_at: '2026-11-10T10:00:00.000Z',
+            }),
+            message('late-reply', CHANNEL_A, CHAPTER_A, {
+              created_at: '2026-11-10T23:00:00.000Z',
+              thread_root_id: ROOT_A,
+            }),
+            message('later-root', CHANNEL_A, CHAPTER_A, {
+              created_at: '2026-11-10T11:00:00.000Z',
+            }),
+            ...otherReplies,
+          ],
+        },
+        untenantedTables: ['chat_messages'],
+        parentTenant: {
+          chat_messages: { column: 'channel_id', table: 'chat_channels' },
+        },
+      });
+      const extraRepo = new SupabaseChatCatchUpRepository(extraHarness.client);
+
+      const stretch = await extraRepo.readConversationFrom({
+        chapterId: CHAPTER_A,
+        channelId: CHANNEL_A,
+        anchorId: ROOT_A,
+        anchorAt: '2026-11-10T10:00:00.000Z',
+        limit: 5,
+      });
+
+      expect(stretch.messages.map((m) => m.id)).toEqual([
+        ROOT_A,
+        'late-reply',
+        'later-root',
+        'other-1',
+        'other-2',
+      ]);
+    });
+
+    it('orders each root followed by its replies, then the next root; includes replies under deleted or card roots without returning the root; excludes rush root replies', async () => {
+      const extraHarness = createTenantHarness({
+        tables: {
+          ...seed(),
+          chat_messages: [
+            ...seed().chat_messages,
+            // A reply under the deleted root, posted hours later.
+            message('a-deleted-reply', CHANNEL_A, CHAPTER_A, {
+              created_at: '2026-11-10T23:00:00.000Z',
+              thread_root_id: 'a-deleted',
+            }),
+            // A second reply under ROOT_A, posted even later than a-card-reply.
+            message('a-reply-2', CHANNEL_A, CHAPTER_A, {
+              created_at: '2026-11-10T23:30:00.000Z',
+              thread_root_id: ROOT_A,
+            }),
+            // A later timeline root after ROOT_A.
+            message('a-3', CHANNEL_A, CHAPTER_A, {
+              created_at: '2026-11-10T20:30:00.000Z',
+            }),
+          ],
+        },
+        untenantedTables: ['chat_messages'],
+        parentTenant: {
+          chat_messages: { column: 'channel_id', table: 'chat_channels' },
+        },
+      });
+      const extraRepo = new SupabaseChatCatchUpRepository(extraHarness.client);
+
+      const stretch = await extraRepo.readConversationFrom({
+        chapterId: CHAPTER_A,
+        channelId: CHANNEL_A,
+        anchorId: null,
+        anchorAt: '2026-09-30T00:00:00.000Z',
+        limit: 50,
+      });
+
+      // Conversation order:
+      // - a-rush (10-01) dropped along with a-rush-reply
+      // - a-old (11-01)
+      // - a-1 (18:00), a-2 (19:00)
+      // - a-deleted (19:30): root not returned, reply a-deleted-reply IS returned
+      // - a-card (19:40): root not returned, reply a-card-reply IS returned
+      // - a-empty (19:45): not returned
+      // - ROOT_A (20:00), then its replies a-reply (21:00), a-reply-2 (23:30)
+      // - a-3 (20:30) comes AFTER ROOT_A's replies despite earlier send time
+      expect(stretch.messages.map((m) => m.id)).toEqual([
+        'a-old',
+        'a-1',
+        'a-2',
+        'a-deleted-reply',
+        'a-card-reply',
+        ROOT_A,
+        'a-reply',
+        'a-reply-2',
+        'a-3',
+      ]);
+      expect(stretch.total).toBe(9);
+    });
+
+    it('starts at the root when the anchor is a reply and drops everything ordered before the anchor', async () => {
+      const extraHarness = createTenantHarness({
+        tables: {
+          ...seed(),
+          chat_messages: [
+            ...seed().chat_messages,
+            message('a-reply-2', CHANNEL_A, CHAPTER_A, {
+              created_at: '2026-11-10T21:30:00.000Z',
+              thread_root_id: ROOT_A,
+            }),
+            message('a-reply-3', CHANNEL_A, CHAPTER_A, {
+              created_at: '2026-11-10T22:30:00.000Z',
+              thread_root_id: ROOT_A,
+            }),
+            // A timeline message sent BEFORE a-reply-2 (21:30) but AFTER ROOT_A (20:00).
+            message('a-after-root', CHANNEL_A, CHAPTER_A, {
+              created_at: '2026-11-10T20:30:00.000Z',
+            }),
+          ],
+        },
+        untenantedTables: ['chat_messages'],
+        parentTenant: {
+          chat_messages: { column: 'channel_id', table: 'chat_channels' },
+        },
+      });
+      const extraRepo = new SupabaseChatCatchUpRepository(extraHarness.client);
+
+      const stretch = await extraRepo.readConversationFrom({
+        chapterId: CHAPTER_A,
+        channelId: CHANNEL_A,
+        anchorId: 'a-reply-2',
+        anchorAt: '2026-11-10T21:30:00.000Z',
+        limit: 50,
+      });
+
+      // ROOT_A and a-reply (21:00) are before a-reply-2 so they are dropped.
+      // a-after-root (20:30) is included after ROOT_A's thread because we started
+      // at ROOT_A (20:00), not at a-reply-2's own time (21:30).
+      expect(stretch.messages.map((m) => m.id)).toEqual([
+        'a-reply-2',
+        'a-reply-3',
+        'a-after-root',
+      ]);
+      expect(stretch.total).toBe(3);
+    });
+
+    it('falls back to anchorAt when the anchor is missing or deleted', async () => {
+      const stretch = await repo.readConversationFrom({
+        chapterId: CHAPTER_A,
+        channelId: CHANNEL_A,
+        anchorId: 'a-deleted',
+        anchorAt: '2026-11-10T19:30:00.000Z',
+        limit: 50,
+      });
+
+      expect(stretch.messages.map((m) => m.id)).toEqual([
+        'a-card-reply',
+        ROOT_A,
+        'a-reply',
+      ]);
+    });
+
+    it('ignores a located anchor whose channel differs from channelId', async () => {
+      const OTHER_CHANNEL = '0a000000-0000-4000-8000-000000003999';
+      const OTHER_CHANNEL_B = '0b000000-0000-4000-8000-000000003999';
+      const extraHarness = createTenantHarness({
+        tables: {
+          chat_channels: [
+            ...seed().chat_channels,
+            inA({ id: OTHER_CHANNEL, name: 'other', type: 'PUBLIC' }),
+            inB({ id: OTHER_CHANNEL_B, name: 'other', type: 'PUBLIC' }),
+          ],
+          chat_messages: [
+            ...seed().chat_messages,
+            // Exists in CHAPTER_A, but in OTHER_CHANNEL at a much earlier time.
+            message('other-early', OTHER_CHANNEL, CHAPTER_A, {
+              created_at: '2026-11-01T00:00:00.000Z',
+            }),
+          ],
+        },
+        untenantedTables: ['chat_messages'],
+        parentTenant: {
+          chat_messages: { column: 'channel_id', table: 'chat_channels' },
+        },
+      });
+      const extraRepo = new SupabaseChatCatchUpRepository(extraHarness.client);
+
+      const stretch = await extraRepo.readConversationFrom({
+        chapterId: CHAPTER_A,
+        channelId: CHANNEL_A,
+        anchorId: 'other-early',
+        anchorAt: '2026-11-10T20:00:00.000Z',
+        limit: 50,
+      });
+
+      // Must start at anchorAt (20:00), not other-early's 11-01 timestamp.
+      expect(stretch.messages.map((m) => m.id)).toEqual([ROOT_A, 'a-reply']);
+    });
+  });
 });

@@ -45,6 +45,7 @@ export function WhoFinder({
   peopleOnly = false,
   words,
   everyone,
+  disabled = false,
 }: {
   /** What the list is: "People", "Who". */
   label: string;
@@ -61,6 +62,8 @@ export function WhoFinder({
   words?: { search: string; none: string };
   /** A line above the search: "Everyone 47", "Everyone invited". */
   everyone?: { label: string; on: boolean; onToggle: (on: boolean) => void };
+  /** Hold ticks while a save is in flight (draws lines as waiting). */
+  disabled?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const found = whoChoicesMatching(choices, query);
@@ -89,6 +92,7 @@ export function WhoFinder({
             mark: "chapter",
           }}
           on={everyone.on}
+          disabled={disabled}
           onPress={everyone.onToggle}
         />
       ) : null}
@@ -120,6 +124,7 @@ export function WhoFinder({
               <WhoLine
                 choice={choice}
                 on={picked(choice)}
+                disabled={disabled}
                 onPress={(on) => onToggle(choice, on)}
               />
             </View>
@@ -137,28 +142,35 @@ export function WhoFinder({
 function WhoLine({
   choice,
   on,
+  disabled = false,
   onPress,
 }: {
   choice: WhoChoice;
   on: boolean;
+  disabled?: boolean;
   onPress: (on: boolean) => void;
 }) {
   const look = choice.kind === "person" ? choice.look : undefined;
   const detail = whoChoiceDetail(choice);
   return (
     <Pressable
+      disabled={disabled}
       accessibilityRole="checkbox"
       accessibilityLabel={choice.name}
       accessibilityHint={detail ?? undefined}
-      accessibilityState={{ checked: on }}
+      accessibilityState={
+        disabled ? { checked: on, disabled: true } : { checked: on }
+      }
       onPress={() => {
+        if (disabled) return;
         selectionHaptic();
         onPress(!on);
       }}
       style={({ pressed }) => [
         styles.line,
         on && styles.lineOn,
-        pressed && styles.pressed,
+        disabled && styles.disabled,
+        !disabled && pressed && styles.pressed,
       ]}
     >
       {choice.kind === "person" ? (
@@ -211,6 +223,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.tile,
   },
   lineOn: { backgroundColor: color.fillActive },
+  disabled: { opacity: opacity.disabled },
   pressed: { opacity: opacity.pressed },
   words: { flex: 1, minWidth: 0 },
   name: { ...text("body"), color: color.text },

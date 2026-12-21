@@ -3,9 +3,9 @@ import {
   Meeting,
   MeetingLiveRecording,
   MeetingNote,
+  MeetingSummary,
   MeetingTemplate,
   MeetingWithoutTranscript,
-  PostedMeetingSummary,
 } from '../entities/meeting.entity';
 
 export const MEETING_REPOSITORY = 'MEETING_REPOSITORY';
@@ -69,10 +69,10 @@ export interface IMeetingRepository {
   findPostedSummaries(
     chapterId: string,
     ids: readonly string[],
-  ): Promise<PostedMeetingSummary[]>;
+  ): Promise<MeetingSummary[]>;
   findByEvent(chapterId: string, eventId: string): Promise<Meeting | null>;
   /** The chapter's minutes, newest meeting first, at most `limit`. */
-  findByChapter(chapterId: string, limit: number): Promise<Meeting[]>;
+  findByChapter(chapterId: string, limit: number): Promise<MeetingSummary[]>;
   /**
    * The chapter's unposted minutes that have an event, newest meeting first,
    * at most `limit`: the drafts an officer who records minutes may join

@@ -15,7 +15,7 @@ import {
 } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
 import { Button } from "../ui/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog, DialogCancel } from "../ui/dialog";
 import { Field, TextArea } from "../ui/field";
 import { Picker } from "../ui/picker";
 import { toast } from "../ui/toast";
@@ -101,13 +101,15 @@ export function ReportAnswerDialog({
     <Dialog
       open
       onOpenChange={(next) => (next ? undefined : close())}
+      changed={reason !== initialReason || note.trim() !== ""}
+      busy={report.isPending}
       title={AI_REPORT_COPY.titles[subject]}
       line={AI_REPORT_COPY.who_reads}
       actions={
         <>
-          <Button variant="quiet" onClick={close}>
+          <DialogCancel disabled={report.isPending}>
             {AI_REPORT_COPY.cancel}
-          </Button>
+          </DialogCancel>
           <Button
             variant="main"
             unmet={reason ? null : AI_REPORT_COPY.reasonNeeded}

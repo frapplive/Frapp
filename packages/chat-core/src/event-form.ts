@@ -210,7 +210,7 @@ export interface EventFormTemplate {
  * A template as New event opens it, on web and the phone (#7590): `track`
  * is the conversation's card bookkeeping (`useChatChannel().trackEventCard`),
  * so the event's card lands in the conversation as legacy's editor posts it.
- * `@repo/hooks/event-form-create`'s `createEventFromForm` uses it.
+ * `@repo/hooks/event-form`'s `createEventFromForm` uses it.
  */
 export type EventFormTemplateOpening = EventFormTemplate & {
   track: (channelId: string, name: string) => EventCardTrack;

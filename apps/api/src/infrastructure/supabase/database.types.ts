@@ -687,6 +687,19 @@ export interface Database {
         };
         Returns: ChannelPhotoAttachment[];
       };
+      /**
+       * `20261220233710` (#8451). Strips `user:<p_user_id>` from every channel's
+       * `who_can_see` and `who_can_post` in the chapter, falling back to the
+       * chapter's top tier when a list would otherwise empty. Returns the ids
+       * of the channels it changed.
+       */
+      chat_access_strip_user: {
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string;
+        };
+        Returns: string[];
+      };
       /** `20261112170000` (#4314) — who the chapter's chat index holds or left out. */
       chat_corpus_authors: {
         Args: { p_chapter_id: string };

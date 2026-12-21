@@ -35,7 +35,10 @@ export function DocumentTypesRow({ onOpen }: { onOpen: () => void }) {
 /** A document type's form: its name alone. */
 const useDocumentTypeFormView: UseTypeForm<DocumentTypeRow> = (args) => {
   const form = useDocumentTypeForm(args);
-  return { ...form, deleteLine: WORDS.deleteLine };
+  return {
+    ...form,
+    deleteLine: WORDS.deleteLine,
+  };
 };
 
 /** New's submit label is the kind's New type, not Add type. */

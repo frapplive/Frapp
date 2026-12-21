@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { ChannelAccessOption } from "./channel-access";
 import {
   CHANNEL_EDIT_WORDS,
-  channelAccessChoices,
   channelAccessPills,
+  channelWhoChoices,
   accessNamesAsOptions,
+  toggleChannelAccessChoice,
   withAccessEntry,
   withoutAccessEntry,
 } from "./channel-details-edit";
@@ -40,10 +41,69 @@ describe("a channel's role pills (#7833)", () => {
     expect(channelAccessPills(null, options)).toEqual([]);
   });
 
-  it("names each entry with its role's colour, keeping the list's order", () => {
-    expect(channelAccessPills(["role:r1", "tier:t1"], options)).toEqual([
-      { entry: "role:r1", name: "Treasurer", kind: "role", color: "#22aa55" },
+  it("names each entry with its role's colour, sorted tiers → roles → pledge classes → people A–Z", () => {
+    const people = new Map([
+      ["u-zoe", "Zoe Adams"],
+      ["u-ben", "Ben Clark"],
+      ["u-me", "Alex Rivera"],
+    ]);
+    expect(
+      channelAccessPills(
+        [
+          "user:u-zoe",
+          "role:r1",
+          "tier:t1",
+          "user:u-ben",
+          "user:u-me",
+          "group:g1",
+        ],
+        options,
+        people,
+        "u-me",
+      ),
+    ).toEqual([
       { entry: "tier:t1", name: "Actives", kind: "tier", color: null },
+      { entry: "role:r1", name: "Treasurer", kind: "role", color: "#22aa55" },
+      {
+        entry: "group:g1",
+        name: "Fall pledge class",
+        kind: "group",
+        color: null,
+      },
+      {
+        entry: "user:u-ben",
+        name: "Ben Clark",
+        kind: "user",
+        color: null,
+        userId: "u-ben",
+      },
+      {
+        entry: "user:u-me",
+        name: "You",
+        kind: "user",
+        color: null,
+        userId: "u-me",
+      },
+      {
+        entry: "user:u-zoe",
+        name: "Zoe Adams",
+        kind: "user",
+        color: null,
+        userId: "u-zoe",
+      },
+    ]);
+  });
+
+  it("reads user:<id> names from access-names when no roster map is passed", () => {
+    const withUser = [...options, option("user", "u1", "Jordan Lee")];
+    expect(channelAccessPills(["user:u1"], withUser)).toEqual([
+      {
+        entry: "user:u1",
+        name: "Jordan Lee",
+        kind: "user",
+        color: null,
+        userId: "u1",
+      },
     ]);
   });
 
@@ -55,6 +115,57 @@ describe("a channel's role pills (#7833)", () => {
         kind: "role",
         color: null,
       },
+    ]);
+  });
+
+  it("falls back to memberLabel when a named person has an empty display_name", () => {
+    const userId = "2f4a1c00-0000-4000-8000-000000000001";
+    expect(
+      channelAccessPills([`user:${userId}`], options, { [userId]: "" }),
+    ).toEqual([
+      {
+        entry: `user:${userId}`,
+        name: "Member 2f4a1c",
+        kind: "user",
+        color: null,
+        userId,
+      },
+    ]);
+  });
+});
+
+describe("WhoFinder choices and toggling for channel access (#8451)", () => {
+  const people = [
+    { kind: "person" as const, id: "u1", name: "Ben Clark" },
+    { kind: "person" as const, id: "u2", name: "Zoe Adams" },
+  ];
+
+  it("lists non-hidden tiers, roles, pledge classes, then people from useWhoChoices, and omits people when allowPeople is false", () => {
+    const all = channelWhoChoices(options, people, { allowPeople: true });
+    expect(all.map((c) => `${c.kind}:${c.id}:${c.section}`)).toEqual([
+      "role:tier:t1:Tiers",
+      "role:role:r2:Roles",
+      "role:role:r1:Roles",
+      "role:group:g1:Pledge classes",
+      "person:u1:People",
+      "person:u2:People",
+    ]);
+    const noPeople = channelWhoChoices(options, people, { allowPeople: false });
+    expect(noPeople.some((c) => c.kind === "person")).toBe(false);
+    expect(noPeople).toHaveLength(4);
+  });
+
+  it("toggles entries and refuses to untick the last remaining entry", () => {
+    const person = { kind: "person" as const, id: "u1", name: "Ben Clark" };
+    const tier = { kind: "role" as const, id: "tier:t1", name: "Actives" };
+    expect(toggleChannelAccessChoice(null, person)).toEqual(["user:u1"]);
+    expect(toggleChannelAccessChoice(["user:u1"], person)).toEqual(["user:u1"]);
+    expect(toggleChannelAccessChoice(["user:u1"], tier)).toEqual([
+      "user:u1",
+      "tier:t1",
+    ]);
+    expect(toggleChannelAccessChoice(["user:u1", "tier:t1"], person)).toEqual([
+      "tier:t1",
     ]);
   });
 });
@@ -75,20 +186,6 @@ describe("the access names a member reads pills from", () => {
   it("skips what it can't read", () => {
     expect(accessNamesAsOptions(undefined)).toEqual([]);
     expect(accessNamesAsOptions([null, { entry: 3 }])).toEqual([]);
-  });
-});
-
-describe("what the + beside a list offers", () => {
-  it("leaves out what the list holds and hidden roles, tiers first, A to Z", () => {
-    expect(
-      channelAccessChoices(["role:r1"], options).map((each) => each.name),
-    ).toEqual(["Actives", "Chaplain", "Fall pledge class"]);
-  });
-
-  it("filters by any part of the name", () => {
-    expect(
-      channelAccessChoices(null, options, " chap ").map((each) => each.name),
-    ).toEqual(["Chaplain"]);
   });
 });
 

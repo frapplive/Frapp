@@ -10616,9 +10616,9 @@ export interface components {
              * @enum {string}
              */
             type: "PUBLIC" | "PRIVATE" | "ROLE_GATED";
-            /** @description Who can see the channel (#3722): null for everyone in the chapter, or the tiers, roles and groups named, each as `tier:<id>`, `role:<id>` or `group:<id>` from GET /v1/channels/access-options. Not empty. Left out, a new channel copies its category's list (everyone with no category). */
+            /** @description Who can see the channel (#3722, #8451): null for everyone in the chapter, or the tiers, roles, pledge classes and people named, each as `tier:<id>`, `role:<id>`, `group:<id>` or `user:<id>`. Not empty. Left out, a new channel copies its category's list (everyone with no category). */
             who_can_see?: string[] | null;
-            /** @description Who can post (#3722): null for everyone who can see it, or the tiers, roles and groups named, each as `tier:<id>`, `role:<id>` or `group:<id>`. Not empty. Someone on this list who cannot see the channel still cannot post. Left out, a new channel copies its category's list. */
+            /** @description Who can post (#3722, #8451): null for everyone who can see it, or the tiers, roles, pledge classes and people named, each as `tier:<id>`, `role:<id>`, `group:<id>` or `user:<id>`. Not empty. Someone on this list who cannot see the channel still cannot post. Left out, a new channel copies its category's list. */
             who_can_post?: string[] | null;
             /**
              * @deprecated
@@ -10637,9 +10637,9 @@ export interface components {
         UpdateChannelDto: {
             name?: string;
             description?: string;
-            /** @description Who can see the channel (#3722): null for everyone in the chapter, or the tiers, roles and groups named, each as `tier:<id>`, `role:<id>` or `group:<id>` from GET /v1/channels/access-options. Not empty. Left out, a new channel copies its category's list (everyone with no category). */
+            /** @description Who can see the channel (#3722, #8451): null for everyone in the chapter, or the tiers, roles, pledge classes and people named, each as `tier:<id>`, `role:<id>`, `group:<id>` or `user:<id>`. Not empty. Left out, a new channel copies its category's list (everyone with no category). */
             who_can_see?: string[] | null;
-            /** @description Who can post (#3722): null for everyone who can see it, or the tiers, roles and groups named, each as `tier:<id>`, `role:<id>` or `group:<id>`. Not empty. Someone on this list who cannot see the channel still cannot post. Left out, a new channel copies its category's list. */
+            /** @description Who can post (#3722, #8451): null for everyone who can see it, or the tiers, roles, pledge classes and people named, each as `tier:<id>`, `role:<id>`, `group:<id>` or `user:<id>`. Not empty. Someone on this list who cannot see the channel still cannot post. Left out, a new channel copies its category's list. */
             who_can_post?: string[] | null;
             /** @description Copy both lists from the channel's category (the one it ends up in, when `category_id` moves it in the same request), so it matches the category again and follows its later changes. Refused with `who_can_see` or `who_can_post`, and on a channel with no category. */
             match_category_access?: boolean;
@@ -10710,12 +10710,12 @@ export interface components {
             tier_rank: number | null;
         };
         ChannelAccessNameDto: {
-            /** @description The entry as the list stores it: `tier:<id>`, `role:<id>` or `group:<id>`. */
+            /** @description The entry as the list stores it: `tier:<id>`, `role:<id>`, `group:<id>` or `user:<id>`. */
             entry: string;
             /** @enum {string} */
-            kind: "tier" | "role" | "group";
+            kind: "tier" | "role" | "group" | "user";
             name: string;
-            /** @description A role's or group's color; null for a tier or an uncolored one. */
+            /** @description A role's or group's color; null for a tier, a person, or an uncolored one. */
             color: string | null;
         };
         AddChannelMemberDto: {
@@ -10919,7 +10919,7 @@ export interface components {
             thumbhash?: string;
             /** @description The `preview_storage_path` the upload-url call returned, once the preview copy is uploaded. */
             preview_storage_path?: string;
-            /** @description A video’s length in whole seconds, as the client measured it. Kept only on a video, where one over 180 refuses the message and one under 1 is dropped; dropped on any other file. */
+            /** @description A video’s length in whole seconds, as the client measured it. Kept on a video when it is 1 or more and dropped under 1; dropped on any other file. */
             duration_seconds?: number;
         };
         MessageGifDto: {
@@ -11102,7 +11102,7 @@ export interface components {
             size_bytes?: number;
             /** @description Also mint an upload URL for a smaller JPEG copy of this photo, which readers draw in the timeline, or for a video’s first frame. Ignored unless content_type is an image or a video. */
             with_preview?: boolean;
-            /** @description A video’s length in whole seconds, as the client measured it. Required for a video, with size_bytes, and refused under 1 or over 180; ignored for any other file. */
+            /** @description A video’s length in whole seconds, as the client measured it. Required for a video, with size_bytes, and refused under 1; ignored for any other file. */
             duration_seconds?: number;
             /** @description The file is for a reply inside a message thread (#3785). Authorizes as a thread write, which a read-only channel allows, so mint and send agree for a thread reply under an announcement. */
             for_thread?: boolean;

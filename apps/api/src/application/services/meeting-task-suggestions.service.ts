@@ -16,7 +16,10 @@ import {
 import { SystemPermissions } from '#domain/constants/permissions';
 import type { AiSuggestion } from '#domain/entities/ai-suggestion.entity';
 import type { MeetingActionItemTaskLink } from '#domain/entities/meeting-action-item-task.entity';
-import type { Meeting } from '#domain/entities/meeting.entity';
+import type {
+  Meeting,
+  MeetingWithoutTranscript,
+} from '#domain/entities/meeting.entity';
 import {
   MEETING_ACTION_ITEM_TASK_REPOSITORY,
   type IMeetingActionItemTaskRepository,
@@ -771,7 +774,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
   /** `actionItemTasks` for minutes already read under the viewer's rule. */
   private async marksFor(
     chapterId: string,
-    meeting: Meeting,
+    meeting: MeetingWithoutTranscript,
     viewerId: string,
   ): Promise<ActionItemTask[]> {
     if (meeting.status !== 'posted') return [];

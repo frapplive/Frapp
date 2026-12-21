@@ -17,7 +17,12 @@ const CHAPTER = 'chapter-a';
 const READER = 'lee';
 const CHANNEL = 'channel-general';
 const NOW = new Date('2026-11-12T18:00:00.000Z');
-const USAGE = { inputTokens: 1, outputTokens: 1, cachedInputTokens: 0 };
+const USAGE = {
+  inputTokens: 1,
+  outputTokens: 1,
+  cachedInputTokens: 0,
+  cacheCreationInputTokens: 0,
+};
 
 const NAMES: Record<string, string> = {
   lee: 'Lee Park',
@@ -137,6 +142,16 @@ function build(options: {
         before?: string;
         limit: number;
         keep: 'newest' | 'oldest';
+      }) => stretch,
+    ),
+    readConversationFrom: jest.fn(
+      async (_input: {
+        chapterId: string;
+        channelId: string;
+        anchorId?: string | null;
+        anchorAt?: string | null;
+        before?: string;
+        limit: number;
       }) => stretch,
     ),
     locateMessage: jest.fn(
@@ -898,6 +913,102 @@ describe('ChatCatchUpService', () => {
           limit: 20,
         }),
       ).toBeNull();
+    });
+  });
+
+  describe('readConversation', () => {
+    const reader = { chapterId: CHAPTER, userId: READER };
+    const req = {
+      channelId: CHANNEL,
+      anchorId: 'msg-anchor',
+      anchorAt: '2026-11-12T15:00:00.000Z',
+      keep: 10,
+      readLimit: 60,
+    };
+
+    it.each([
+      [
+        'not there or another chapter',
+        new NotFoundException('Channel not found'),
+      ],
+      ['not one the reader can open', new ForbiddenException('No access')],
+    ])(
+      'returns null for a channel that is %s, and reads no rows',
+      async (_why, error) => {
+        const { service, channels, stretches, consent } = build({});
+        channels.assertChannelAccess.mockRejectedValueOnce(error);
+        expect(await service.readConversation(reader, req)).toBeNull();
+        expect(stretches.readConversationFrom).not.toHaveBeenCalled();
+        expect(consent.chatAuthorsWhoSaidYes).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      [{ type: 'DM' }],
+      [{ type: 'GROUP_DM' }],
+      [{ is_audit_log: true }],
+    ])('returns null for %j, and reads no rows', async (channel) => {
+      const { service, stretches } = build({ channel });
+      expect(await service.readConversation(reader, req)).toBeNull();
+      expect(stretches.readConversationFrom).not.toHaveBeenCalled();
+    });
+
+    it('returns chatOff: true and reads no rows when the chat switch is off', async () => {
+      const { service, stretches } = build({ chatSwitch: false });
+      expect(await service.readConversation(reader, req)).toMatchObject({
+        channel: { id: CHANNEL, name: 'general' },
+        messages: [],
+        leftOut: 0,
+        withheld: [],
+        notRead: 0,
+        chatOff: true,
+      });
+      expect(stretches.readConversationFrom).not.toHaveBeenCalled();
+    });
+
+    it('skips four withheld or blocked rows before consenting ones, counts only withheld before the stop point, and applies keep after filtering', async () => {
+      const rows = [
+        row('quiet', 'Opted out 1.'),
+        row('blocked', 'Blocked 1.'),
+        row(null, 'Unlinked 1.'),
+        row('blocked', 'Blocked 2.'),
+        row('sam', 'Consenting 1.'),
+        row('dana', 'Consenting 2.'),
+        // After keep=2 is satisfied, neither withheld nor consenting rows are counted or kept.
+        row('quiet', 'Opted out after stop.'),
+        row('sam', 'Consenting 3.'),
+      ];
+      const { service, stretches } = build({
+        rows,
+        total: 12,
+        yes: ['sam', 'dana', 'blocked'],
+        blocked: ['blocked'],
+      });
+
+      const read = await service.readConversation(reader, {
+        ...req,
+        keep: 2,
+        readLimit: 60,
+      });
+
+      expect(stretches.readConversationFrom).toHaveBeenCalledWith({
+        chapterId: CHAPTER,
+        channelId: CHANNEL,
+        anchorId: 'msg-anchor',
+        anchorAt: '2026-11-12T15:00:00.000Z',
+        limit: 60,
+      });
+      expect(read?.messages.map((m) => m.content)).toEqual([
+        'Consenting 1.',
+        'Consenting 2.',
+      ]);
+      // Only quiet (row 0) and unlinked (row 2) before the stop point:
+      // blocked rows (1, 3) are never counted, and quiet (row 6) is after stop.
+      expect(read?.leftOut).toBe(2);
+      expect(read?.withheld.map((w) => w.id)).toEqual([rows[0].id, rows[2].id]);
+      // 12 total - 6 walked before stopping = 6 not read.
+      expect(read?.notRead).toBe(6);
+      expect(read?.chatOff).toBe(false);
     });
   });
 

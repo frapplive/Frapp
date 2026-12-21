@@ -158,15 +158,3 @@ export const TASK_EXTENSION_COPY = {
   /** The row in an officer's Needs you. */
   asks: (name: string) => `${name} asks for more time`,
 } as const;
-
-/** Why a request waits on an officer, as the officer's row says it. */
-export const TASK_EXTENSION_NEEDS_OFFICER_LABELS: Record<
-  TaskExtensionNeedsOfficer,
-  string
-> = {
-  over_a_day: "More than a day",
-  second_request: "Second request on this task",
-  back_to_back: "Extended last time too",
-  reason_invalid: "Reason may not hold up",
-  ai_unavailable: "Needs your call",
-};

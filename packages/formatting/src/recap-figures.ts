@@ -25,11 +25,9 @@ const plural = (count: number, one: string, many: string) =>
   count === 1 ? one : many;
 
 /**
- * The recap's figures in the words Activity's "Last week" card draws them in
- * (`activityRecapCard` in `@repo/hooks`), and the weekly recap push says them
- * in (#4985, the API's `ActivityRecapPushService`, which joins the spoken
- * labels). One wording here, so the push can't drift from the card. A part
- * that is off, unread or zero is left out.
+ * The recap's figures in the words the weekly recap push says them in
+ * (#4985, the API's `ActivityRecapPushService`, which joins the spoken
+ * labels). A part that is off, unread or zero is left out.
  */
 export function recapFigures(recap: RecapCounts): RecapFigure[] {
   const figures: RecapFigure[] = [];

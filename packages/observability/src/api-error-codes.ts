@@ -240,6 +240,8 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // the rest. It is a 503, so its status reports it as a server fault
   // whatever this list says; it is here because every dotted code is listed.
   "ai.suggestion.points.partial",
+  // A retryable AI provider failure: 503, listed only because every dotted code is.
+  "ai.provider.unavailable",
   // Two officers started minutes for one event at once, or one saved over
   // the other's newer version (#4312).
   "meeting.already_started",

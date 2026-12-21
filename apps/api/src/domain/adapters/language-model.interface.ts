@@ -122,6 +122,8 @@ export interface LanguageModelUsage {
   outputTokens: number;
   /** Input tokens the provider served from its cache, already in `inputTokens`. */
   cachedInputTokens: number;
+  /** Input tokens written to the provider's cache, already in `inputTokens`. */
+  cacheCreationInputTokens: number;
 }
 
 interface LanguageModelRequestBase {
@@ -134,6 +136,12 @@ interface LanguageModelRequestBase {
   maxOutputTokens: number;
   effort?: LanguageModelEffort;
   signal?: AbortSignal;
+  /**
+   * Let the provider reuse the unchanged start of the request (the system
+   * text, and for an `agent` request its tools and rounds so far) from its
+   * cache. The cached prefix must be the same bytes from call to call.
+   */
+  cache?: boolean;
 }
 
 export interface StructuredLanguageModelRequest extends LanguageModelRequestBase {
@@ -164,12 +172,6 @@ export interface AgentLanguageModelRequest extends LanguageModelRequestBase {
    * before this one name them.
    */
   mustAnswer?: boolean;
-  /**
-   * Let the provider reuse the unchanged start of the request (the tools,
-   * the system text, the rounds so far) from its cache. So `system` and
-   * `tools` must be the same bytes from round to round.
-   */
-  cache?: boolean;
 }
 
 export type LanguageModelRequest =

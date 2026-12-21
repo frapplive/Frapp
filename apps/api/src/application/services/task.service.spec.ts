@@ -6396,20 +6396,62 @@ describe('TaskService', () => {
       expect(view.extension).toBeNull();
     });
 
-    it('tells a blocked assignee so on their own tasks only', async () => {
+    it('tells a blocked assignee so on their own tasks only, from the member row (#8402)', async () => {
       mockTaskRepo.findByChapter.mockResolvedValue([
         baseTask,
         { ...baseTask, id: 'task-2', assignee_id: 'someone-else' },
       ]);
-      mockExtensionRepo.standing.mockResolvedValue({
-        blocked_at: '2099-03-01T00:00:00.000Z',
-        restored_at: null,
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue({
+        id: 'member-1',
+        user_id: baseTask.assignee_id,
+        chapter_id: 'ch-1',
+        role_ids: [],
+        custom_role_ids: [],
+        has_completed_onboarding: true,
+        dismissed_ops_nudges: [],
+        pledge_class_id: null,
+        order_number: null,
+        joined_via_invite_id: null,
+        extension_requests_blocked_at: '2099-03-01T00:00:00.000Z',
+        created_at: '2026-01-01T00:00:00.000Z',
+        updated_at: '2026-01-01T00:00:00.000Z',
       });
 
       const views = await service.list('ch-1', baseTask.assignee_id, true);
 
       expect(views[0].extension_requests_blocked).toBe(true);
       expect(views[1].extension_requests_blocked).toBeUndefined();
+      expect(mockMemberRepo.findByUserAndChapter).toHaveBeenCalledWith(
+        baseTask.assignee_id,
+        'ch-1',
+      );
+      expect(mockExtensionRepo.standing).not.toHaveBeenCalled();
+    });
+
+    it('reads no member when the list holds none of the viewer tasks (#8402)', async () => {
+      mockTaskRepo.findByChapter.mockResolvedValue([
+        { ...baseTask, id: 'task-2', assignee_id: 'someone-else' },
+      ]);
+
+      const views = await service.list('ch-1', baseTask.assignee_id, true);
+
+      expect(views[0].extension_requests_blocked).toBeUndefined();
+      expect(mockMemberRepo.findByUserAndChapter).not.toHaveBeenCalled();
+      expect(mockExtensionRepo.standing).not.toHaveBeenCalled();
+    });
+
+    it('leaves extension_requests_blocked false when the member read rejects (#8402)', async () => {
+      mockTaskRepo.findByChapter.mockResolvedValue([
+        baseTask,
+        { ...baseTask, id: 'task-2', assignee_id: 'someone-else' },
+      ]);
+      mockMemberRepo.findByUserAndChapter.mockRejectedValue(new Error('down'));
+
+      const views = await service.list('ch-1', baseTask.assignee_id, true);
+
+      expect(views[0].extension_requests_blocked).toBe(false);
+      expect(views[1].extension_requests_blocked).toBeUndefined();
+      expect(mockExtensionRepo.standing).not.toHaveBeenCalled();
     });
 
     it('fails the read when what it attaches cannot be read, rather than drawing a bare task', async () => {

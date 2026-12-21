@@ -33,7 +33,9 @@ import {
 } from '../../src/application/services/ask/agent/agent-loop.service';
 import {
   AgentToolUnavailableError,
+  type AgentProposeTool,
   type AgentReadTool,
+  type AgentTool,
 } from '../../src/application/services/ask/agent/agent-tool';
 import {
   ScriptedLanguageModel,
@@ -406,7 +408,7 @@ describe("what the loop's tools do with what a model asks for", () => {
 
 describe('multi-turn history, tool failures, timeouts, and loop limits', () => {
   async function runDirectLoop(options: {
-    tools: readonly AgentReadTool[];
+    tools: readonly AgentTool[];
     reply: (request: LanguageModelRequest) => ScriptedReply;
     clock?: () => number;
   }): Promise<{
@@ -745,5 +747,124 @@ describe('multi-turn history, tool failures, timeouts, and loop limits', () => {
     });
     expect(budgetRun.outcome.stop).toBe('time_limit');
     expect(budgetRun.requests.at(-1)?.mustAnswer).toBe(true);
+
+    // 4. Spent reads with a propose tool offered: one grace round if the model
+    //    keeps asking only for reads, then mustAnswer and call_limit (#8409).
+    let distinctReadRuns = 0;
+    const distinctReadTool: AgentReadTool<{ n: number }> = {
+      name: 'ping_distinct',
+      description: 'Eval read tool with distinct arguments.',
+      reading: 'Running ping_distinct',
+      effect: 'read',
+      permission: 'members:view',
+      module: null,
+      input: z.object({ n: z.number() }),
+      run: (_input, context) => {
+        distinctReadRuns += 1;
+        return Promise.resolve({
+          chapterId: context.chapterId,
+          sources: [],
+          entities: [],
+          note: null,
+          leftOutMessages: 0,
+        });
+      },
+    };
+    const minimalProposeTool: AgentProposeTool<{ title: string }> = {
+      name: 'propose_noop',
+      description: 'Eval minimal propose tool.',
+      reading: 'Proposing noop',
+      effect: 'propose',
+      permission: 'tasks:manage',
+      module: 'tasks',
+      input: z.object({ title: z.string() }),
+      propose: (_input, context) =>
+        Promise.resolve({
+          chapterId: context.chapterId,
+          card: null,
+          note: 'No card.',
+        }),
+    };
+    const graceRun = await runDirectLoop({
+      tools: [distinctReadTool, minimalProposeTool],
+      reply: (request) => {
+        if (request.kind !== 'agent') return { text: '' };
+        if (request.mustAnswer) {
+          return { text: 'Stopped after read limit.' };
+        }
+        if (request.rounds.length === 0) {
+          return {
+            text: '',
+            toolCalls: Array.from({ length: AGENT_MAX_CALLS + 2 }, (_, i) => ({
+              id: `call-${i}`,
+              name: 'ping_distinct',
+              input: { n: i },
+            })),
+          };
+        }
+        return {
+          text: '',
+          toolCalls: [
+            {
+              id: `after-${request.rounds.length}`,
+              name: 'ping_distinct',
+              input: { n: 100 + request.rounds.length },
+            },
+          ],
+        };
+      },
+    });
+    expect(graceRun.outcome.stop).toBe('call_limit');
+    expect(graceRun.outcome.rounds).toHaveLength(3);
+    expect(graceRun.requests.at(-1)?.mustAnswer).toBe(true);
+    expect(distinctReadRuns).toBe(AGENT_MAX_CALLS);
+  });
+
+  it('keeps an answer whose citation is a whole short line of a tool source', async () => {
+    const doorCodeTool = makeReadTool('house_notes', (_input, context) =>
+      Promise.resolve({
+        chapterId: context.chapterId,
+        sources: [
+          {
+            id: 'tool:house_notes',
+            kind: 'document',
+            title: 'House info',
+            detail: null,
+            date: null,
+            target: null,
+            text: 'Front door code:\n4821#\nLock up after 10pm.',
+            chat: false,
+            authorIds: [],
+          },
+        ],
+        entities: [],
+        note: null,
+        leftOutMessages: 0,
+      }),
+    );
+
+    const { outcome } = await runDirectLoop({
+      tools: [doorCodeTool],
+      reply: (request) => {
+        if (request.kind !== 'agent') return { text: '' };
+        if (request.rounds.length === 0) {
+          return {
+            text: '',
+            toolCalls: [{ id: 'c1', name: 'house_notes', input: {} }],
+          };
+        }
+        return {
+          text: 'The front door code is 4821#.',
+          citations: [{ sourceId: 'tool:house_notes', quote: '4821#' }],
+        };
+      },
+    });
+
+    expect(outcome.stop).toBe('answered');
+    expect(outcome.result).toMatchObject({
+      status: 'ok',
+      citations: [{ sourceId: 'tool:house_notes', quote: '4821#' }],
+      droppedCitations: 0,
+    });
   });
 });

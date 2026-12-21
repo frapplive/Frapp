@@ -4,6 +4,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { BadGatewayException, Logger, NotFoundException } from '@nestjs/common';
 import { AccountDeletionService } from './account-deletion.service';
 import { AnalyticsService } from './analytics.service';
+import { ChannelCacheService } from './channel-cache.service';
 import { RbacService } from './rbac.service';
 import { ChatAttachmentService } from './chat-attachment.service';
 import { ReportRetentionService } from './report-retention.service';
@@ -11,6 +12,8 @@ import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface'
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
+import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.interface';
+import type { IChatChannelRepository } from '#domain/repositories/chat.repository.interface';
 import type { Member } from '#domain/entities/member.entity';
 import { STORAGE_PROVIDER } from '#domain/adapters/storage.interface';
 import type { IStorageProvider } from '#domain/adapters/storage.interface';
@@ -78,6 +81,10 @@ describe('AccountDeletionService', () => {
     scheduledUploadsIn: jest.Mock;
     discardCascadedUploads: jest.Mock;
   };
+  let mockChannelRepo: jest.Mocked<
+    Pick<IChatChannelRepository, 'removeUserFromChannelAccessLists'>
+  >;
+  let mockChannelCache: { invalidate: jest.Mock };
   let callOrder: string[];
 
   beforeEach(async () => {
@@ -148,6 +155,17 @@ describe('AccountDeletionService', () => {
         callOrder.push('discardScheduledUploads');
       }),
     };
+    mockChannelRepo = {
+      removeUserFromChannelAccessLists: jest.fn(
+        async (_chapterId: string, _userId: string): Promise<string[]> => {
+          callOrder.push('stripChannelAccessLists');
+          return [];
+        },
+      ),
+    };
+    mockChannelCache = {
+      invalidate: jest.fn(),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -159,6 +177,8 @@ describe('AccountDeletionService', () => {
         { provide: AnalyticsService, useValue: mockAnalytics },
         { provide: RbacService, useValue: mockRbacService },
         { provide: ChatAttachmentService, useValue: mockChatAttachments },
+        { provide: CHAT_CHANNEL_REPOSITORY, useValue: mockChannelRepo },
+        { provide: ChannelCacheService, useValue: mockChannelCache },
         { provide: CHAPTER_REPOSITORY, useValue: mockChapterRepo },
         // The real service, not a mock: it shares `mockStorage`, so the
         // report sweep's prefixes and its position relative to the scrub are
@@ -202,6 +222,7 @@ describe('AccountDeletionService', () => {
       'deleteFiles',
       'listReports',
       'deleteFiles',
+      'stripChannelAccessLists',
       'anonymize',
       'discardScheduledUploads',
       'forgetUser',
@@ -693,6 +714,38 @@ describe('AccountDeletionService', () => {
       await service.deleteAccount('user-1');
 
       expect(mockRbacService.flagIfPresidentRemoved).not.toHaveBeenCalled();
+    });
+
+    it('strips user:<id> from channel access lists across every chapter before anonymize and invalidates the channel cache (#8451)', async () => {
+      mockUserRepo.findById.mockResolvedValue(liveUser);
+      mockMemberRepo.findByUser.mockResolvedValue([
+        membership('chapter-a'),
+        membership('chapter-b'),
+      ]);
+      mockChannelRepo.removeUserFromChannelAccessLists.mockImplementation(
+        async (chapterId: string) => {
+          callOrder.push(`strip:${chapterId}`);
+          return chapterId === 'chapter-a' ? ['chan-1', 'chan-2'] : ['chan-3'];
+        },
+      );
+
+      await service.deleteAccount('user-1');
+
+      expect(
+        mockChannelRepo.removeUserFromChannelAccessLists,
+      ).toHaveBeenCalledWith('chapter-a', liveUser.id);
+      expect(
+        mockChannelRepo.removeUserFromChannelAccessLists,
+      ).toHaveBeenCalledWith('chapter-b', liveUser.id);
+      expect(mockChannelCache.invalidate).toHaveBeenCalledWith('chan-1');
+      expect(mockChannelCache.invalidate).toHaveBeenCalledWith('chan-2');
+      expect(mockChannelCache.invalidate).toHaveBeenCalledWith('chan-3');
+      expect(callOrder.indexOf('strip:chapter-a')).toBeLessThan(
+        callOrder.indexOf('anonymize'),
+      );
+      expect(callOrder.indexOf('strip:chapter-b')).toBeLessThan(
+        callOrder.indexOf('anonymize'),
+      );
     });
   });
 });

@@ -5,11 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
-import {
-  MAX_UPLOAD_BYTES,
-  MAX_VIDEO_SECONDS,
-  MAX_VIDEO_UPLOAD_BYTES,
-} from '@repo/validation';
+import { MAX_UPLOAD_BYTES, MAX_VIDEO_UPLOAD_BYTES } from '@repo/validation';
 import type { ReportedAttachment } from '#domain/entities/chat-moderation.entity';
 import { MEMBER_ACCESS_HOLDER } from '#domain/utils/channel-access';
 import {
@@ -2107,14 +2103,13 @@ describe('ChatAttachmentService', () => {
         expect(result.resumable).toBeUndefined();
       });
 
-      it('takes a video at exactly 100 MB and three minutes', async () => {
+      it('takes a video at 100 MB and a 600-second video of 50 MB', async () => {
         await expect(
-          mint(
-            'clip.mp4',
-            'video/mp4',
-            MAX_VIDEO_UPLOAD_BYTES,
-            MAX_VIDEO_SECONDS,
-          ),
+          mint('clip.mp4', 'video/mp4', MAX_VIDEO_UPLOAD_BYTES, 180),
+        ).resolves.toMatchObject({ resumable: expect.any(Object) });
+
+        await expect(
+          mint('long-clip.mp4', 'video/mp4', 50 * 1024 * 1024, 600),
         ).resolves.toMatchObject({ resumable: expect.any(Object) });
       });
 
@@ -2124,12 +2119,6 @@ describe('ChatAttachmentService', () => {
           MAX_VIDEO_UPLOAD_BYTES + 1,
           42,
           'File exceeds the 100 MB upload limit',
-        ],
-        [
-          'one second over three minutes',
-          4_000_000,
-          MAX_VIDEO_SECONDS + 1,
-          'Videos can be at most 3 minutes long',
         ],
         [
           'no declared size',
@@ -2219,14 +2208,19 @@ describe('ChatAttachmentService', () => {
         });
       });
 
-      it('refuses a video claimed longer than three minutes', () => {
-        expect(() =>
+      it('accepts a 600-second video of 50 MB and keeps its length', () => {
+        const longClaim = {
+          ...claim,
+          byte_size: 50 * 1024 * 1024,
+          duration_seconds: 600,
+        };
+        expect(
           attachments.validateAttachmentInputs(
-            [{ ...claim, duration_seconds: MAX_VIDEO_SECONDS + 1 }],
+            [longClaim],
             'ch-1',
             'ch-chan-1',
           ),
-        ).toThrow('Videos can be at most 3 minutes long');
+        ).toEqual([longClaim]);
       });
 
       it('keeps no length on a file that is not a video', () => {

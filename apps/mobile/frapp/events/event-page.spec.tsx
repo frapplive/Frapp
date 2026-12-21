@@ -809,6 +809,22 @@ describe("an event's screen on the phone", () => {
     );
   });
 
+  it("shows Draft restored when Ask to be excused reopens on kept words, and Discard empties it", async () => {
+    state.page = ready({ myExcuse: { kind: "offer" } });
+    await draw();
+    await press(EVENT_PAGE_WORDS.ask);
+    await act(async () => field().props.onChangeText("family thing"));
+    await press("Close");
+
+    await press(EVENT_PAGE_WORDS.ask);
+    expect(screenText(tree!)).toContain("Draft restored");
+    expect(field().props.value).toBe("family thing");
+
+    await press("Discard");
+    expect(field().props.value).toBe("");
+    expect(screenText(tree!)).not.toContain("Draft restored");
+  });
+
   it("opens the ask once from a link's excuse mark, when one can be asked", async () => {
     state.page = ready({ myExcuse: { kind: "offer" } });
     await draw(true);

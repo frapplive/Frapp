@@ -563,13 +563,16 @@ export class ChannelAccessService {
    * rule for many channels at once, from one chapter-wide resolve however
    * many there are (Activity's vote counts, #4792). The caller has already
    * established it may read these channels; nothing is checked for it here.
-   * `roster` is the chapter's `members` rows when the caller already reads
-   * them (#4908), passed through to the resolve.
+   * `roster` is the chapter's `members` rows (or a `chapter_id`, `user_id`,
+   * `role_ids` projection of them) when the caller already reads them (#4908),
+   * passed through to the resolve.
    */
   async readersOf(
     chapterId: string,
     channels: readonly ChannelAccessFields[],
-    roster?: () => Promise<readonly Member[]>,
+    roster?: () => Promise<
+      readonly Pick<Member, 'chapter_id' | 'user_id' | 'role_ids'>[]
+    >,
   ): Promise<Map<string, Set<string>>> {
     if (channels.length === 0) return new Map();
     const predicates = channels.map((channel) => ({

@@ -7,6 +7,7 @@ import type { ArgumentsHost } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import type { ErrorEvent } from '@sentry/nestjs';
 import Stripe from 'stripe';
+import { LanguageModelError } from '#domain/adapters/language-model.interface';
 import { AllExceptionsFilter } from './all-exceptions.filter';
 import { buildSentryOptions } from '../../infrastructure/observability/sentry-options';
 import { toReportableError } from '../../infrastructure/observability/reportable-error';
@@ -53,6 +54,7 @@ describe('AllExceptionsFilter → Sentry, for a rethrown 5xx (#2131)', () => {
     sent = [];
     bodies = [];
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
@@ -63,7 +65,14 @@ describe('AllExceptionsFilter → Sentry, for a rethrown 5xx (#2131)', () => {
     await Sentry.close(2000);
   });
 
-  function report(exception: unknown): void {
+  function report(
+    exception: unknown,
+    responseOverrides: {
+      headersSent?: boolean;
+      writableEnded?: boolean;
+      destroyed?: boolean;
+    } = {},
+  ): void {
     const request = {
       requestId: 'req-2131',
       method: 'POST',
@@ -74,6 +83,7 @@ describe('AllExceptionsFilter → Sentry, for a rethrown 5xx (#2131)', () => {
       switchToHttp: () => ({
         getRequest: () => request,
         getResponse: () => ({
+          ...responseOverrides,
           status: () => ({
             json: (body: unknown) => {
               bodies.push(body);
@@ -219,4 +229,70 @@ describe('AllExceptionsFilter → Sentry, for a rethrown 5xx (#2131)', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0].fingerprint).toBeUndefined();
   });
+
+  it.each(['rate_limited', 'overloaded', 'timeout', 'connection'] as const)(
+    'ships retryable LanguageModelError (%s) to Sentry at warning with 503 (#8387)',
+    async (kind) => {
+      report(new LanguageModelError(kind, 'anthropic'));
+      await Sentry.flush(2000);
+
+      expect(sent).toHaveLength(1);
+      expect(sent[0].level).toBe('warning');
+      expect(sent[0].tags?.status_code).toBe('503');
+      expect(bodies[0]).toEqual({
+        statusCode: 503,
+        error: 'SERVICE_UNAVAILABLE',
+        message: 'The AI service is temporarily unavailable. Please try again.',
+        requestId: 'req-2131',
+        code: 'ai.provider.unavailable',
+      });
+    },
+  );
+
+  it('ships aborted LanguageModelError on a writable response to Sentry at error with 500 (#8387)', async () => {
+    report(new LanguageModelError('aborted', 'anthropic'));
+    await Sentry.flush(2000);
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0].level).toBe('error');
+    expect(sent[0].tags?.status_code).toBe('500');
+    expect(bodies[0]).toEqual({
+      statusCode: 500,
+      error: 'INTERNAL_SERVER_ERROR',
+      message: 'Internal server error',
+      requestId: 'req-2131',
+    });
+  });
+
+  it('writes and reports nothing for an aborted LanguageModelError on a destroyed response (#8387)', async () => {
+    report(new LanguageModelError('aborted', 'anthropic'), { destroyed: true });
+    await Sentry.flush(2000);
+
+    expect(sent).toHaveLength(0);
+    expect(bodies).toHaveLength(0);
+  });
+
+  it.each([
+    'auth',
+    'invalid_request',
+    'invalid_output',
+    'unsupported',
+    'unknown',
+  ] as const)(
+    'ships non-retryable LanguageModelError (%s) to Sentry at error with 500 (#8387)',
+    async (kind) => {
+      report(new LanguageModelError(kind, 'anthropic'));
+      await Sentry.flush(2000);
+
+      expect(sent).toHaveLength(1);
+      expect(sent[0].level).toBe('error');
+      expect(sent[0].tags?.status_code).toBe('500');
+      expect(bodies[0]).toEqual({
+        statusCode: 500,
+        error: 'INTERNAL_SERVER_ERROR',
+        message: 'Internal server error',
+        requestId: 'req-2131',
+      });
+    },
+  );
 });

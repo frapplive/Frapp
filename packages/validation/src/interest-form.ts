@@ -235,6 +235,9 @@ export const INTEREST_FORM_COPY = {
   notFoundTitle: "This form isn't here",
   notFoundBody:
     "The link may be old, or the chapter replaced its form. Ask a member for the new one.",
+  loadFailedTitle: "Couldn't open the form",
+  checkTimedOut:
+    "Your check timed out. Send a new code to finish. Your answers are kept.",
   emailLabel: "Email",
   schoolEmailLabel: "School email",
   emailHint:
@@ -310,6 +313,7 @@ export const INTEREST_FORM_WITHDRAW_COPY = {
   invalidTitle: "This link doesn't work",
   invalidBody:
     "It may have expired or been used already. Write to team@frapp.live and we'll remove your information.",
+  loadFailedTitle: "Couldn't open this link",
   failed: "Couldn't do that. Check your connection and try again.",
 } as const;
 

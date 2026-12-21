@@ -1,19 +1,17 @@
 /**
- * Generic locale date / datetime / clock formatters.
+ * Generic locale clock and time-of-day formatters (`formatClock`,
+ * `formatTimeOfDay`, `formatTimeOfDayShort`).
  *
- * These are the C1–C3 consolidations: identical `toLocaleString` /
- * `toLocaleDateString` wrappers that differed only in input-guard width.
  * Each takes an ISO timestamp or a `Date` (the instant it is, #4976) and
  * treats anything else, an `Invalid Date` included, as missing.
  *
  * Do **not** fold the protected clusters into these:
  * - stopwatch padding (`formatPaddedStopwatch` / `formatTimer`)
  * - bare-date timezone parsing (`parseBareDateLocalMidnight` / `parseBareDateLocalNoon`),
- *   and its own formatter `formatBareDate` — which returns the same shape as
- *   {@link formatLocaleDate} (a `string`, `"—"` on failure) and is therefore
- *   the member most likely to be mistaken for a duplicate wrapper. It is not:
- *   it parses a bare `YYYY-MM-DD` at local noon where `formatLocaleDate` reads
- *   it as UTC midnight. A `date` column takes `formatBareDate`.
+ *   and its own formatters `formatBareDateMedium` / `formatBareDateShort` —
+ *   they parse a bare `YYYY-MM-DD` at local noon where `parseInstant` (and
+ *   therefore `formatClock`) reads it as UTC midnight. A `date` column takes
+ *   a display helper or `formatBareDateMedium` / `formatBareDateShort`.
  * - minute-duration rounding (`formatMinutesExact` / `formatMinutesRounded`)
  *
  * Specs in `protected-clusters.spec.ts` fail if a merge attempt uses these
@@ -21,28 +19,6 @@
  */
 
 import { readInstant } from "./instant";
-
-/**
- * Full locale datetime, or `"—"` when the value is missing / unparseable.
- *
- * Widest input guard of the nine web copies this replaced (`unknown`).
- */
-export function formatLocaleDateTime(value: unknown): string {
-  const parsed = readInstant(value);
-  return parsed ? parsed.toLocaleString() : "—";
-}
-
-/**
- * Locale date-only, or `"—"` when the value is missing / unparseable.
- *
- * Uses `new Date(value)` — correct for ISO instants, **wrong** for a bare
- * `YYYY-MM-DD` near a timezone boundary. Use `parseBareDateLocalNoon` or
- * `parseBareDateLocalMidnight` for those.
- */
-export function formatLocaleDate(value: unknown): string {
-  const parsed = readInstant(value);
-  return parsed ? parsed.toLocaleDateString() : "—";
-}
 
 /**
  * A clock with its date: `"August 16 at 5:09 PM"` (locale-dependent), or `""` when

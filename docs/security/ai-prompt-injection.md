@@ -255,7 +255,12 @@ text can still do is stop the model from citing at all, and a claim with no surv
 shown as unsupported or removed, never dressed up. (Changed 2026-11-11,
 [ADR-28](../../spec/architecture/adr/adr-28.md) decision 4. This control used to require the
 provider's native citations, on the argument that they live outside the token stream. Only one
-provider offers them for sources Frapp retrieves itself.)
+provider offers them for sources Frapp retrieves itself.) (Changed 2026-12-20, #8388: any whole
+trimmed line under ten characters that contains a letter or a digit — down to a single character —
+now passes when it appears verbatim in its source, so a short standalone line like a door code can
+be cited, while punctuation-only lines such as `---`, `-`, `•`, or `|` still fail. What this gives
+up: a source whose whole line is a short word, number, or single letter or digit can be cited, and a
+model that writes its own quotes can stand a claim on such a line.)
 
 **C7 — Refusal is the default on silence.** "I don't know" when retrieval returns nothing above
 threshold, and conflicts surfaced rather than synthesised — both asserted in the eval suite, not
@@ -351,9 +356,13 @@ or writes. `AgentLoopService` holds every rule below in code.
 > 4. **A turn is bounded:** six model calls, ten tool calls, a size cap on each result and a read
 >    budget of 45 seconds, past which no read is waited for (ten, sixteen and 75 seconds when the
 >    member asked Frapp to think harder, which only the member's own button sets; `AGENT_LIMITS`).
->    When one is spent the tools are taken away (`tool_choice: none`) and the model answers
->    with what it has. Each model call is admitted against the spend caps and recorded on its own,
->    so a planted "keep searching" costs at most one turn's limits.
+>    When the round limit, read budget, or proposal cap is spent the tools are taken away
+>    (`tool_choice: none`) and the model answers with what it has; spent reads refuse further reads
+>    while propose calls stay open, and a round asking only for reads after that ends the turn
+>    (changed in #8409, 2026-12-20: until then spent reads also took the tools away, so a turn that
+>    spent its reads before proposing could make no card). The round cap is unchanged, and each
+>    model call is admitted against the spend caps and recorded on its own, so a planted "keep
+>    searching" still costs at most one turn's limits.
 > 5. **A result is data** (C1): sources and one line the tool wrote. Nothing a tool returned reaches
 >    the system text, which is the same bytes on every round.
 >
@@ -422,6 +431,10 @@ channel, event or task is read with a tool, as the asker.
 >    for a client that draws a card only in place of an answer), made one at a time. Propose calls
 >    are bounded on their own, at the card cap plus two, and no longer count against the turn's ten
 >    reads (changed in #6099, 2026-12-07: a message listing ten dates lost cards to the reads).
+>    Spent reads refuse further reads while propose calls stay open, and a round asking only for
+>    reads after that ends the turn, with the round cap unchanged so a planted "keep searching"
+>    still costs at most one turn's limits (changed in #8409, 2026-12-20: until then spent reads
+>    took the tools away before cards could be proposed).
 > 5. **The model is told the kind of outcome, never the card.** "A card is ready", or which detail
 >    is missing, in the server's words. And when a turn ends in cards with no answer a source backs,
 >    the member is shown the cards and none of the model's words (C6 is unchanged).

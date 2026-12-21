@@ -151,7 +151,7 @@ These cause most of the iterations, so they come first.
 - **No heading that names the picked option** when the picked row already shows it.
 - **No helper sentence under a control** whose label already says it (P1.2).
 - **Show nothing for an option that's off.**
-- **One shared picker per job:** "Who" (people, then roles) and "Who's coming" (Everyone else first,
+- **One shared picker per job:** "Who" (people, then roles — used by events, tasks, and a channel's Who can see and Who can post, with people turned off on categories) and "Who's coming" (Everyone else first,
   then a row per role). Don't build another.
 - **Never give a person a raw token, ID or link to paste.** Offer email entry or the share sheet.
 - **A fact is not a control.** What the viewer can't change is drawn as a fact: its value in words

@@ -103,7 +103,7 @@ Top to bottom:
 5. **The member** at the foot, and their one menu ([§ Account menu](#account-menu)).
 
 Claude, Slack, Discord, Linear and Notion all keep one sidebar with a few destinations over a scrolling list and the person at the foot or the head; Apple's HIG keeps a sidebar to the top-level places people use most.
-Activity carries the count of what is waiting, by the rule the phone's Activity tab uses (`activityCountChip` in `@repo/hooks`).
+Activity carries the count of what is waiting, by the rule the phone's Activity tab uses.
 Messages carries a mention-red count of conversations with anything unread.
 A row is lit on its own page (`aria-current="page"`) and on a page under it (`"true"`), and from `lg` up clicking the open page's row closes the page.
 **More is temporary.**
@@ -546,7 +546,7 @@ What the read returns, and who sees which row, is [`../../behavior/activity.md`]
 
 - **The page is what is left to do, then what the member has running** ([#5779](https://github.com/frapplive/Frapp/issues/5779);
   Paul's direction A, 2026-11-20: one home per question; [`activity.md` § Cards](../../behavior/activity.md#cards) has the table of what moved where).
-  It is the phone's Activity tab on web, from the same model in `@repo/hooks` (`activityWeekSummary`, `activityAgenda`, `activityReview`, `activityGroups`), so the two say the same things in the same order ([`../mobile/screens.md`](../mobile/screens.md), Activity;
+  It is the phone's Activity tab on web, from the same shared model, so the two say the same things in the same order ([`../mobile/screens.md`](../mobile/screens.md), Activity;
   [`principles.md`](../../../.claude/skills/ui-development/principles.md) P6).
   Top to bottom: Now, then the member's cards in their order (To do and Running; the Frapp card is the phone's and holds its place on web, where Edit Activity marks it "On your phone"), then Snoozed and Archive.
   The page header holds the week ring and **Edit Activity**, a small secondary button, as the app's other pages put their actions beside the title (#5686).
@@ -651,7 +651,7 @@ What the read returns, and who sees which row, is [`../../behavior/activity.md`]
   Opening the row (its panel, or a link's own page) clears it at once; scrolling past does not.
   What the member made never has one.
 - **A row opens the record in a panel, drawn with chat's own card** (`components/chat/renderers/`), docked in place of the page beside chat with a Back to activity arrow ([`components.md` § Surface size](../design-system/components.md#surface-size), 2026-11-12), so the member votes, starts or finishes a task, confirms it, or checks in with the controls chat already taught them.
-  The cards are not forked: the page hands each one a message built from the row (`@repo/chat-core/activity-cards`), and the card reads the record's live state as it does in chat.
+  The cards are not forked: the page hands each one a message built from the row, and the card reads the record's live state as it does in chat.
   Things sit around a card where the card doesn't carry them: a poll has **Open in chat**, a link to its message;
   an event has **Open in Calendar** (**Open in Events** until #5781), a link (`/events?event=<id>`) that opens its detail panel on the Calendar page, where a member with `events:update` edits it;
   a pending service entry has **Approve** and **Reject** (chat's hours card is a read-only record), over them what Approve will award at the chapter's rate, and **View proof** when the member attached proof: Activity is the one place hours are reviewed since #5950, when the Service hours page and its queue went ([`../../behavior/service-hours.md` § Approval Workflow](../../behavior/service-hours.md#approval-workflow)).
@@ -969,7 +969,7 @@ Flushed together on 2026-11-05 (with `/polls`, since retired, #3871); the board 
   **An event that's on** wears the event sheet's `Now · until 10:25 PM` pill after its name while it is on (`eventNowPill` in `@repo/hooks`, #5777), never `Ended`: the day and time already say when it was.
   Under Past it lists past days back from today, newest first, as the list did, carrying back past the window to the last day with anything, and `No past events.` when there is none; a day picked under Past heads it (`Nothing on <day>.` when empty), and Past then lists back from that day.
   Rules: `apps/web/lib/events/agenda.ts`.
-  **A row's kind is its colour**, the same hue its navigator dot and colour key swatch wear (`CALENDAR_KIND_HUE` in `@repo/hooks/activity-agenda`, beside the Activity strip's hues: events sky, tasks green, birthdays rose; never the accent, never red).
+  **A row's kind is its colour**, the same hue its navigator dot and colour key swatch wear (beside the Activity strip's hues: events sky, tasks green, birthdays rose; never the accent, never red).
   An event row has a 4px bar at its left and a faint wash (9%) in its event type's hue, sky with no type (#5311, `useEventHue`; the dot and key name the Events kind in sky and don't repeat each type); a task row a 16px green ring, filled once the task is done, when its title is struck and muted; a birthday row a 16px rose rounded square.
   The title is 600 weight in the foreground; the meta line (time · place · points, a task's status, `Birthday`) is muted, and an assigned task names its assignee, or its progress (`0 of 3 done`), at the right. A task handed to many is one row (`selectCalendarTasks` groups them), and a task row opens the task card below.
   **A required event is the loudest row**: its hue at 22%, a 1px edge in its hue at 60%, and `Required` in its hue after the title, in place of the grey Mandatory badge (sky for every event until #5311).
