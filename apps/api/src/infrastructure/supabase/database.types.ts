@@ -836,6 +836,14 @@ export interface Database {
         };
         Returns: boolean;
       };
+      /**
+       * `20261221085559` (#5985). Owed push-up emails that are due, each
+       * claimed for one try: `ClaimedPushUpEmail[]` as jsonb.
+       */
+      claim_push_up_emails: {
+        Args: { p_limit: number };
+        Returns: Json;
+      };
       claim_signup_slots: {
         Args: {
           p_message_id: string;

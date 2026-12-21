@@ -6,7 +6,10 @@ import {
 } from '@repo/validation';
 import type { IEmailProvider } from '#domain/adapters/email.interface';
 import type { Chapter } from '#domain/entities/chapter.entity';
-import type { ChapterInterestForm } from '#domain/entities/interest-form.entity';
+import type {
+  ChapterInterestForm,
+  ClaimedPushUpEmail,
+} from '#domain/entities/interest-form.entity';
 import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
 import type { IInterestFormRepository } from '#domain/repositories/interest-form.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
@@ -117,6 +120,8 @@ function setup() {
       .fn()
       .mockResolvedValue({ council_id: null, pushed: [] }),
     findLatestSubmission: jest.fn().mockResolvedValue(null),
+    claimPushUpEmails: jest.fn().mockResolvedValue([]),
+    markPushUpEmailed: jest.fn().mockResolvedValue(undefined),
   } as unknown as jest.Mocked<IInterestFormRepository>;
   const chapters = {
     findById: jest
@@ -616,6 +621,84 @@ describe('InterestFormService — the push-up', () => {
     const { service, forms } = setup();
     forms.pushUpChapter.mockRejectedValue(new Error('db down'));
     await expect(service.pushUpChapter(CHAPTER)).resolves.toBe(0);
+  });
+
+  it('clears only the emails that went; the rest stay owed for the sweep', async () => {
+    const { service, forms, email } = setup();
+    forms.pushUpChapter.mockResolvedValue({
+      council_id: COUNCIL,
+      pushed: [
+        { pnm_id: 'p1', email: 'a@rpi.edu', first_name: 'Alex' },
+        { pnm_id: 'p2', email: 'b@rpi.edu', first_name: 'Bo' },
+      ],
+    });
+    email.sendInterestFormPushedUpEmail
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    await expect(service.pushUpChapter(CHAPTER)).resolves.toBe(2);
+    expect(forms.markPushUpEmailed).toHaveBeenCalledWith(CHAPTER, ['p1']);
+  });
+});
+
+describe('InterestFormService — retrying push-up emails (#5985)', () => {
+  const owed = (
+    over: Partial<ClaimedPushUpEmail> = {},
+  ): ClaimedPushUpEmail => ({
+    interest_id: 'i1',
+    pnm_id: 'p1',
+    chapter_id: CHAPTER,
+    email: 'a@rpi.edu',
+    first_name: 'Alex',
+    chapter_name: 'Phi Gamma Delta',
+    council_name: 'RPI IFC',
+    attempts: 2,
+    ...over,
+  });
+
+  it('sends each claimed email and clears the ones that went, by chapter', async () => {
+    const { service, forms, email } = setup();
+    forms.claimPushUpEmails.mockResolvedValue([
+      owed(),
+      owed({ interest_id: 'i2', pnm_id: 'p2', email: 'b@rpi.edu' }),
+      owed({ interest_id: 'i3', pnm_id: 'p3', chapter_id: 'other' }),
+    ]);
+    email.sendInterestFormPushedUpEmail
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+    await expect(service.retryPushUpEmails()).resolves.toEqual({
+      sent: 2,
+      failed: 1,
+    });
+    expect(email.sendInterestFormPushedUpEmail).toHaveBeenCalledWith({
+      to: 'a@rpi.edu',
+      chapterName: 'Phi Gamma Delta',
+      councilName: 'RPI IFC',
+    });
+    expect(forms.markPushUpEmailed).toHaveBeenCalledWith(CHAPTER, ['p1']);
+    expect(forms.markPushUpEmailed).toHaveBeenCalledWith('other', ['p3']);
+    expect(forms.markPushUpEmailed).toHaveBeenCalledTimes(2);
+  });
+
+  it('owes nothing once the registration is gone: no council to name', async () => {
+    const { service, forms, email } = setup();
+    forms.claimPushUpEmails.mockResolvedValue([owed({ council_name: null })]);
+    await expect(service.retryPushUpEmails()).resolves.toEqual({
+      sent: 1,
+      failed: 0,
+    });
+    expect(email.sendInterestFormPushedUpEmail).not.toHaveBeenCalled();
+    expect(forms.markPushUpEmailed).toHaveBeenCalledWith(CHAPTER, ['p1']);
+  });
+
+  it('does nothing when nothing is due', async () => {
+    const { service, forms, email } = setup();
+    await expect(service.retryPushUpEmails()).resolves.toEqual({
+      sent: 0,
+      failed: 0,
+    });
+    expect(forms.claimPushUpEmails).toHaveBeenCalledWith(50);
+    expect(email.sendInterestFormPushedUpEmail).not.toHaveBeenCalled();
   });
 });
 

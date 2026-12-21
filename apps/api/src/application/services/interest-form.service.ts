@@ -184,6 +184,15 @@ export function hashInterestFormIp(ip: string | undefined): string | null {
   return hashCodeIp(ip, 'interest-form-ip');
 }
 
+/** Owed push-up emails one sweep tick tries, across every chapter. */
+export const PUSH_UP_EMAIL_RETRY_BATCH = 50;
+
+/**
+ * Tries at a push-up email before it is left recorded as not sent: the
+ * push-up's own and five more (`claim_push_up_emails`, 20261221085559).
+ */
+export const PUSH_UP_EMAIL_MAX_ATTEMPTS = 6;
+
 /** A form slug: 10 characters a printed QR code and a phone both read cleanly. */
 const SLUG_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 const SLUG_LENGTH = 10;
@@ -432,6 +441,8 @@ export class InterestFormService {
         this.chapters.findById(chapterId),
         this.chapters.findById(result.council_id),
       ]);
+      // An email that doesn't go out here stays owed, and the sweep tries
+      // it again (`retryPushUpEmails`).
       if (chapter && council) {
         const sent = await mapWithConcurrency(
           result.pushed,
@@ -443,10 +454,14 @@ export class InterestFormService {
               councilName: council.name,
             }),
         );
+        await this.forms.markPushUpEmailed(
+          chapterId,
+          result.pushed.filter((_, i) => sent[i]).map((pnm) => pnm.pnm_id),
+        );
         const failed = sent.filter((ok) => !ok).length;
         if (failed > 0) {
           this.logger.warn(
-            `${failed} of ${sent.length} push-up emails did not go out (chapter ${chapterId})`,
+            `${failed} of ${sent.length} push-up emails did not go out (chapter ${chapterId}); each is tried again`,
           );
         }
       }
@@ -460,6 +475,57 @@ export class InterestFormService {
       });
       return 0;
     }
+  }
+
+  /**
+   * The push-up emails still owed (#5985, item 6): each due one is claimed
+   * for a try (one replica sends it) and, once it goes, cleared. A try that
+   * fails is tried again later by the claim's back-off; after the last it is
+   * left owed, as the record, and reported. Returns how many went and how
+   * many didn't.
+   */
+  async retryPushUpEmails(
+    limit = PUSH_UP_EMAIL_RETRY_BATCH,
+  ): Promise<{ sent: number; failed: number }> {
+    const claimed = await this.forms.claimPushUpEmails(limit);
+    if (claimed.length === 0) return { sent: 0, failed: 0 };
+    const sent = await mapWithConcurrency(
+      claimed,
+      EMAIL_SEND_CONCURRENCY,
+      (owed) =>
+        // No council left to name (its season or registration is gone):
+        // nothing true to say, so nothing is owed.
+        owed.council_name === null
+          ? Promise.resolve(true)
+          : this.email.sendInterestFormPushedUpEmail({
+              to: owed.email,
+              chapterName: owed.chapter_name,
+              councilName: owed.council_name,
+            }),
+    );
+    const byChapter = new Map<string, string[]>();
+    claimed.forEach((owed, i) => {
+      if (!sent[i]) return;
+      byChapter.set(owed.chapter_id, [
+        ...(byChapter.get(owed.chapter_id) ?? []),
+        owed.pnm_id,
+      ]);
+    });
+    for (const [chapterId, pnmIds] of byChapter) {
+      await this.forms.markPushUpEmailed(chapterId, pnmIds);
+    }
+    const failed = claimed.filter((_, i) => !sent[i]);
+    const gaveUp = failed.filter(
+      (owed) => owed.attempts >= PUSH_UP_EMAIL_MAX_ATTEMPTS,
+    ).length;
+    if (failed.length > 0) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'interest-form-push-up-email-retry',
+        message: `${failed.length} of ${claimed.length} owed push-up emails did not go out${gaveUp > 0 ? `; ${gaveUp} reached the last try and stay recorded as not sent` : '; each is tried again later'}`,
+      });
+    }
+    return { sent: claimed.length - failed.length, failed: failed.length };
   }
 
   // The public page --------------------------------------------------------------

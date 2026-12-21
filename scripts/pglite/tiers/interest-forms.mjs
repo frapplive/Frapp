@@ -375,6 +375,37 @@ try {
     [CH_B],
   );
 
+  // ── A push-up email that didn't go out is owed, and claimed to retry (#5985) ──
+  const boOwed = () =>
+    one(
+      `select i.push_up_email_due_at > now() as later, i.push_up_email_attempts as attempts,
+              i.push_up_email_due_at is null as cleared
+         from pnm_interests i join pnms p on p.id = i.pnm_id
+        where i.chapter_id = $1 and p.school_email = 'bo@fts-tier.edu'`,
+      [CH_B],
+    );
+  const owedAfterPush = await boOwed();
+  const claimNotDue = await fn(`select public.claim_push_up_emails(10)`, []);
+  await db.query(
+    `update pnm_interests set push_up_email_due_at = now() - interval '1 minute'
+      where chapter_id = $1 and push_up_email_due_at is not null`,
+    [CH_B],
+  );
+  const claimed = await fn(`select public.claim_push_up_emails(10)`, []);
+  const claimedAgain = await fn(`select public.claim_push_up_emails(10)`, []);
+  const owedAfterClaim = await boOwed();
+  await db.query(
+    `update pnm_interests set push_up_email_due_at = now() - interval '1 minute',
+            push_up_email_attempts = 6
+      where chapter_id = $1 and push_up_email_due_at is not null`,
+    [CH_B],
+  );
+  const claimSpent = await fn(`select public.claim_push_up_emails(10)`, []);
+  await db.query(
+    `update pnm_interests set push_up_email_due_at = null where chapter_id = $1`,
+    [CH_B],
+  );
+
   const loneRows = await one(
     `select
        (select count(*)::int from rush_candidates where chapter_id = $1) as candidates,
@@ -467,6 +498,7 @@ try {
           ('public.confirm_interest_form_code(uuid, uuid, text, text, integer, integer)'),
           ('public.submit_interest_form(uuid, uuid, text, text, text, text, smallint, text, jsonb, text, text, text, text[], text, integer)'),
           ('public.push_up_chapter_form_interests(uuid)'),
+          ('public.claim_push_up_emails(integer)'),
           ('public.interest_form_push_target(uuid, uuid)'),
           ('public.interest_form_school_for(uuid, text)'),
           ('public.replace_interest_form(uuid, text, uuid)'),
@@ -656,6 +688,30 @@ try {
         afterAccept.n,
       ],
       want: [false, 0, ["bo@fts-tier.edu"], 0, 2],
+    },
+    {
+      name: "a newly listed PNM's push-up email is owed; the sweep claims it once when due, with what it says, and not after the last try",
+      got: [
+        owedAfterPush,
+        claimNotDue.length,
+        claimed.map((c) => [
+          c.email,
+          c.chapter_name,
+          c.council_name,
+          c.attempts,
+        ]),
+        claimedAgain.length,
+        owedAfterClaim,
+        claimSpent.length,
+      ],
+      want: [
+        { later: true, attempts: 1, cleared: false },
+        0,
+        [["bo@fts-tier.edu", "Form Beta", "Form IFC", 2]],
+        0,
+        { later: true, attempts: 2, cleared: false },
+        0,
+      ],
     },
     {
       name: "a chapter with no school matches its own submissions, with no school-wide record",

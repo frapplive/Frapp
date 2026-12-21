@@ -126,6 +126,22 @@ export interface PushedUpPnm {
   first_name: string;
 }
 
+/**
+ * One owed push-up email `claim_push_up_emails` handed out for a try
+ * (#5985). `council_name` is null when the PNM's registration is gone.
+ */
+export interface ClaimedPushUpEmail {
+  interest_id: string;
+  pnm_id: string;
+  chapter_id: string;
+  email: string;
+  first_name: string;
+  chapter_name: string;
+  council_name: string | null;
+  /** Tries so far, this one included. */
+  attempts: number;
+}
+
 /** What `push_up_chapter_form_interests` answers. */
 export interface PushUpChapterFormResult {
   council_id: string | null;
