@@ -29,8 +29,8 @@ export type MintChatUpload = (input: {
 }) => Promise<unknown>;
 
 /**
- * One photo or file sent from chat, up to the bucket, on web: both trees'
- * composers go through it, so a photo sent from either draws the same.
+ * One photo or file sent from chat, up to the bucket, on web (videos go
+ * through `uploadChatVideo` below).
  *
  * Describes it (size, blur and a smaller copy for readers;
  * `describeChatPhoto` never throws), mints the signed URL, PUTs the file and
@@ -99,8 +99,8 @@ export async function uploadChatFile({
  * (`prepareChatVideo`: stripped of location data, measured, its first frame
  * drawn), up to the bucket (#3478).
  *
- * Mints with its size and length (the API refuses a video over 100 MB or
- * 3 minutes before any byte moves) and asks for a poster upload beside it.
+ * Mints with its size and length (the API refuses a video over 100 MB before
+ * any byte moves) and asks for a poster upload beside it.
  * The poster is PUT first and is best effort, like a photo's preview: a video
  * whose poster fails still sends, as a plain tile. The video goes up Storage's
  * resumable route, which survives a dropped connection, reporting progress
@@ -117,6 +117,7 @@ export async function uploadChatVideo({
   supabaseUrl,
   signal,
   onProgress,
+  forThread = false,
 }: {
   file: File;
   prepared: PreparedVideo;
@@ -127,6 +128,8 @@ export async function uploadChatVideo({
   supabaseUrl: string;
   signal?: AbortSignal;
   onProgress?: (sent: number, total: number) => void;
+  /** True when uploading for a thread reply (authorizes under thread permissions). */
+  forThread?: boolean;
 }): Promise<OutboxAttachment> {
   const signed = await mint({
     id: channelId,
@@ -136,6 +139,7 @@ export async function uploadChatVideo({
       size_bytes: prepared.blob.size,
       duration_seconds: prepared.seconds,
       ...(prepared.poster ? { with_preview: true } : {}),
+      ...(forThread ? { for_thread: true } : {}),
     },
   });
   const { storagePath } = readSignedUpload(signed);

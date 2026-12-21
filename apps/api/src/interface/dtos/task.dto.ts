@@ -53,6 +53,7 @@ import {
 } from '#domain/entities/task.entity';
 import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 import { IsRepeatRule } from '../decorators/is-repeat-rule.decorator';
+import { RequestPresignedUploadUrlDto } from './presigned-upload-url.dto';
 
 /**
  * The scopes of an edit or delete: a repeating task's series (#5119), or
@@ -966,24 +967,17 @@ export class UpdateTaskStatusDto {
   completion_note?: string;
 }
 
-export class RequestTaskPhotoUploadUrlDto {
+export class RequestTaskPhotoUploadUrlDto extends RequestPresignedUploadUrlDto {
   @ApiProperty({ description: 'Original filename (a JPEG, PNG, GIF or WebP)' })
-  @IsString()
-  @MaxLength(255)
   filename: string;
 
   @ApiProperty({ description: 'MIME content type (e.g. image/jpeg)' })
-  @IsString()
   content_type: string;
 
   @ApiPropertyOptional({
     description:
       'File size in bytes, if known. Rejected against the upload size ceiling when present.',
   })
-  // Omitted is "size unknown"; `null` is not a size (#2913).
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsInt()
-  @Min(0)
   size_bytes?: number;
 }
 

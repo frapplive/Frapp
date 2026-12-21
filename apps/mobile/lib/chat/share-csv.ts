@@ -1,4 +1,4 @@
-import * as FileSystem from "expo-file-system/legacy";
+import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { exportFileName, rowsToCsv } from "@repo/formatting";
 
@@ -30,16 +30,19 @@ export async function shareCsv(
   dialogTitle: string,
 ): Promise<boolean> {
   try {
-    const cache = FileSystem.cacheDirectory;
-    if (rows.length === 0 || !cache) return false;
+    if (rows.length === 0) return false;
     if (!(await Sharing.isAvailableAsync())) return false;
-    // One directory per export, so a second export of the same card that day
+    // One folder per export, so a second export of the same card that day
     // never overwrites a file a share sheet is still reading.
-    const directory = `${cache}chat-export/${Date.now()}/`;
-    await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
-    const uri = `${directory}${exportFileName(filenamePrefix, "csv")}`;
-    await FileSystem.writeAsStringAsync(uri, rowsToCsv(rows));
-    await Sharing.shareAsync(uri, {
+    const file = new File(
+      Paths.cache,
+      "chat-export",
+      String(Date.now()),
+      exportFileName(filenamePrefix, "csv"),
+    );
+    file.create({ intermediates: true });
+    file.write(rowsToCsv(rows));
+    await Sharing.shareAsync(file.uri, {
       dialogTitle,
       mimeType: "text/csv",
       UTI: "public.comma-separated-values-text",

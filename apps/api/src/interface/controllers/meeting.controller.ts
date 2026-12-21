@@ -27,7 +27,7 @@ import {
   type MeetingView,
 } from '../../application/services/meeting.service';
 import { ChatService } from '../../application/services/chat.service';
-import type { Meeting } from '#domain/entities/meeting.entity';
+import type { MeetingWithoutTranscript } from '#domain/entities/meeting.entity';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
@@ -61,7 +61,7 @@ import { SendMinutesDto, SendMinutesResultDto } from '../dtos/chat.dto';
 import { VerifySessionLocally } from '../decorators/session-check.decorator';
 import { ThrottleFanOutWrite } from '../decorators/throttle-profiles.decorator';
 
-function summaryOf(meeting: Meeting): MeetingSummaryDto {
+function summaryOf(meeting: MeetingWithoutTranscript): MeetingSummaryDto {
   return {
     id: meeting.id,
     event_id: meeting.event_id,

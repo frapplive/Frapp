@@ -232,7 +232,7 @@ export class ChatController {
     @CurrentUser('id') userId: string,
     @Query() query: MentionRolesQueryDto,
   ): Promise<MentionRoleDto[]> {
-    const roles = await this.mentions.listMentionRoles(
+    const roles = await this.mentions.listMentionRolesScoped(
       chapterId,
       userId,
       query.channel_id,

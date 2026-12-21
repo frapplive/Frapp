@@ -29,6 +29,8 @@ const KEEP_DESTINATION = "Keep only the offsite backup destination (production)"
 const BOOT_NEW = "Boot the new API on the rehearsed database";
 const BOOT_PREVIOUS = "Boot the build serving today on the rehearsed database";
 const BACKUP = "Back up before a migration that removes data";
+const MIRROR_STEP = "Send this job's Docker Hub pulls through mirror.gcr.io";
+const BUILD_API_IMAGE = "Build the API image";
 const NEW_SHA = "1111111111111111111111111111111111111111";
 const OLD_SHA = "2222222222222222222222222222222222222222";
 
@@ -46,10 +48,11 @@ function scriptOf(name) {
  * first on PATH. Every stub appends `<name> <args>` and its env's interesting
  * names to calls.log. Returns the exit code, output, calls and the directory.
  */
-function runStep(name, env, stubs = {}) {
+function runStep(name, env, stubs = {}, setup = () => {}) {
   const dir = mkdtempSync(join(tmpdir(), "rehearsal-step-"));
   const bin = join(dir, "bin");
   mkdirSync(bin);
+  setup(dir);
   const log = join(dir, "calls.log");
   for (const [cmd, body] of Object.entries({ node: "", docker: "", ...stubs })) {
     const file = join(bin, cmd);
@@ -74,6 +77,9 @@ function runStep(name, env, stubs = {}) {
 describe("where the deploy job rehearses, boots and backs up", () => {
   it("lists, rehearses, builds, boots both builds, and backs up right before the apply", () => {
     const order = [
+      "Checkout the commit to deploy",
+      MIRROR_STEP,
+      "Inject staging secrets from Infisical",
       "Inject production secrets from Infisical",
       LIST,
       READ_DESTINATION,
@@ -82,7 +88,7 @@ describe("where the deploy job rehearses, boots and backs up", () => {
       "Start disposable Supabase stack",
       "Rehearse the migration against the environment's applied state",
       "Fence — the working tree must be intact before anything is applied",
-      "Build the API image",
+      BUILD_API_IMAGE,
       BOOT_NEW,
       BOOT_PREVIOUS,
       "Stop the disposable Supabase stack",
@@ -260,5 +266,89 @@ describe("the backup before the apply, run", () => {
     const run = runStep(BACKUP, { TARGET_ENVIRONMENT: "staging", TRUSTED_CI: "/trusted" }, { bash: "exit 1" });
     assert.equal(run.code, 1);
     assert.equal(run.summary, "");
+  });
+});
+
+describe("the Docker daemon mirror and API image build step", () => {
+  it("configures the daemon mirror inline with no uses: and no script from the checkout", () => {
+    const mirror = step(MIRROR_STEP);
+    assert.doesNotMatch(mirror.body, /^\s*uses:/m, "mirror step must not use an action");
+    const script = scriptOf(MIRROR_STEP);
+    assert.doesNotMatch(script, /(?:^|\s)(?:\.\/|scripts\/|node\s|bash\s)/m, "mirror step must not invoke checkout scripts");
+    assert.match(script, /\/etc\/docker\/daemon\.json/);
+    assert.match(script, /https:\/\/mirror\.gcr\.io/);
+  });
+
+  it("Build the API image removes docker tag and explicit mirror.gcr.io/library/ pulls", () => {
+    const build = step(BUILD_API_IMAGE);
+    assert.doesNotMatch(build.body, /\bdocker tag\b/);
+    assert.doesNotMatch(build.body, /mirror\.gcr\.io\/library\//);
+  });
+
+  const buildEnv = {
+    DEPLOY_ENVIRONMENT: "staging",
+    DRY_RUN: "true",
+    DEPLOY_SHA: NEW_SHA,
+    CLOUD_RUN_IMAGE: "us-central1-docker.pkg.dev/frapp/frapp/api",
+    GITHUB_SERVER_URL: "https://github.com",
+    GITHUB_REPOSITORY: "frapplive/Frapp",
+  };
+
+  for (const [label, fromRef] of [
+    ["digest-pinned FROM", `node:24-alpine@sha256:${"a".repeat(64)}`],
+    ["tag-only rollback FROM", "node:24-alpine"],
+  ]) {
+    it(`Build the API image pulls $BASE as written and reaches docker build for a ${label}`, () => {
+      const run = runStep(
+        BUILD_API_IMAGE,
+        buildEnv,
+        { sleep: "" },
+        (dir) => {
+          mkdirSync(join(dir, "apps", "api"), { recursive: true });
+          writeFileSync(join(dir, "apps", "api", "Dockerfile"), `FROM ${fromRef} AS deps\n`);
+        },
+      );
+      try {
+        assert.equal(run.code, 0, run.out);
+        assert.ok(
+          run.calls.some((c) => c.startsWith(`docker pull --quiet ${fromRef} |`)),
+          `expected docker pull --quiet ${fromRef}, got: ${JSON.stringify(run.calls)}`,
+        );
+        assert.ok(
+          run.calls.every((c) => !c.startsWith("docker tag ")),
+          `unexpected docker tag call: ${JSON.stringify(run.calls)}`,
+        );
+        assert.ok(
+          run.calls.some((c) => c.startsWith("docker build --file apps/api/Dockerfile ")),
+          `expected docker build call, got: ${JSON.stringify(run.calls)}`,
+        );
+      } finally {
+        rmSync(run.dir, { recursive: true, force: true });
+      }
+    });
+  }
+
+  it("Build the API image fails after four failed pulls without reaching docker build", () => {
+    const fromRef = `node:24-alpine@sha256:${"a".repeat(64)}`;
+    const run = runStep(
+      BUILD_API_IMAGE,
+      buildEnv,
+      {
+        sleep: "",
+        docker: 'if [ "$1" = "pull" ]; then exit 1; fi',
+      },
+      (dir) => {
+        mkdirSync(join(dir, "apps", "api"), { recursive: true });
+        writeFileSync(join(dir, "apps", "api", "Dockerfile"), `FROM ${fromRef} AS deps\n`);
+      },
+    );
+    try {
+      assert.equal(run.code, 1);
+      assert.equal(run.calls.filter((c) => c.startsWith(`docker pull --quiet ${fromRef} |`)).length, 4);
+      assert.equal(run.calls.filter((c) => c.startsWith("docker build ")).length, 0);
+      assert.match(run.out, /::error::/);
+    } finally {
+      rmSync(run.dir, { recursive: true, force: true });
+    }
   });
 });
