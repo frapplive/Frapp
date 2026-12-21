@@ -18,9 +18,10 @@
  * (default /tmp/phone-pictures-misses.txt), which the check reads: a screen
  * drawn from a 404 would be a picture of an error, so a miss fails the run
  * and names what to record.
- * The one read answered without a recording is chat's backfill read
- * (backfill-read.mjs), which some runs make and the recording walk doesn't.
- * The composer's photo uploads and sends are answered by composer-sends.mjs.
+ * Two kinds of request are answered without a recording: chat's backfill
+ * read (backfill-read.mjs), which some runs make and the recording walk
+ * doesn't, and the composer's photo uploads and sends with the reads that
+ * follow them (composer-sends.mjs), which no recording can answer.
  *
  *   node scripts/phone-pictures/replay-server.mjs apps/mobile/pictures/recordings.json
  */
@@ -46,15 +47,19 @@ function keyOf(backend, method, url, signedIn) {
   return `${backend} ${method} ${u.pathname}${query ? `?${query}` : ""} ${signedIn ? "user" : "anon"}`;
 }
 
-function isUserToken(authorization) {
+/** The claims of a request's bearer token, or null. */
+function tokenClaims(authorization) {
   const token = authorization?.replace(/^Bearer /, "");
-  if (!token) return false;
+  if (!token) return null;
   try {
-    const claims = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
-    return Boolean(claims.sub);
+    return JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
   } catch {
-    return false;
+    return null;
   }
+}
+
+function isUserToken(authorization) {
+  return Boolean(tokenClaims(authorization)?.sub);
 }
 
 /**
@@ -120,12 +125,14 @@ function serve(backend, port) {
       if (backend === "api" && req.method === "POST" && SENT_AND_FORGOTTEN.has(path)) {
         return res.writeHead(204, CORS).end();
       }
-      const own = signedIn || backend === "supabase"
+      // A recording, where one was made, answers before the composer's own.
+      const own = !answers.has(key) && (signedIn || backend === "supabase")
         ? composerSend({
             backend,
             method: req.method,
             url: req.url,
             headers: req.headers,
+            userId: tokenClaims(req.headers.authorization)?.sub ?? null,
             body: Buffer.concat(chunks),
             supabasePort: SUPABASE_PORT,
             template: MESSAGE_TEMPLATE,

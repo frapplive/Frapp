@@ -1199,7 +1199,7 @@ export function Composer({
         key="uploads"
         photos={photos}
         pending={picking && !model.wordsOnly}
-        first={!waitingCard}
+        edge={waitingCard ? "box" : "box-top"}
         onRemove={attach.removePhoto}
         onRetry={attach.retryPhoto}
       />

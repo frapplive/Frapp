@@ -42,13 +42,17 @@ export const uploadName = (index: number) =>
 export function ComposerUploads({
   photos,
   pending = false,
-  first = true,
+  edge = "own",
   onRemove,
   onRetry,
 }: {
   photos: readonly StagedPhoto[];
-  /** The strip is the box's first part, so it takes the box's top corners. */
-  first?: boolean;
+  /**
+   * Where the strip clips. `box`: out to the chat box's edges, over its inset
+   * (`top` as well when it is the box's first part, in the box's own top
+   * corners). `own`: at its own edges, for a box laid out otherwise (Ask's).
+   */
+  edge?: "box" | "box-top" | "own";
   /** Photos are on their way from the library or the camera. */
   pending?: boolean;
   onRemove: (key: string) => void;
@@ -60,11 +64,18 @@ export function ComposerUploads({
       horizontal
       showsHorizontalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={[styles.row, first && styles.rowFirst]}
-      // The strip reaches the box's own edges and corners and clips there:
-      // the photos scroll inside the box, never past its rounded edge (Paul,
+      contentContainerStyle={[
+        styles.row,
+        edge !== "own" && styles.rowBox,
+        edge === "box-top" && styles.rowBoxTop,
+      ]}
+      // The photos scroll inside the box, never past its rounded edge (Paul,
       // 2026-12-21). The row's padding holds each corner's remove.
-      style={[styles.strip, first && styles.stripFirst]}
+      style={[
+        styles.strip,
+        edge !== "own" && styles.stripBox,
+        edge === "box-top" && styles.stripBoxTop,
+      ]}
       testID="composer-uploads"
     >
       {photos.map((photo, index) => {
@@ -201,13 +212,10 @@ function UploadRing({ progress }: { progress: number }) {
 }
 
 const styles = StyleSheet.create({
-  // Out over the box's inset to its edges, top corners in the box's own.
-  strip: {
-    flexGrow: 0,
-    overflow: "hidden",
-    marginHorizontal: -anatomy.inset,
-  },
-  stripFirst: {
+  strip: { flexGrow: 0, overflow: "hidden" },
+  // Out over the chat box's inset to its edges, and its top corners.
+  stripBox: { marginHorizontal: -anatomy.inset },
+  stripBoxTop: {
     marginTop: -anatomy.inset,
     borderTopLeftRadius: radius[anatomy.corner],
     borderTopRightRadius: radius[anatomy.corner],
@@ -217,10 +225,14 @@ const styles = StyleSheet.create({
     // Room for the corner's remove, which stands half outside the tile, and
     // the tiles' start level with the words under them.
     paddingTop: space[1.5],
+    paddingRight: space[1.5],
+    paddingLeft: anatomy.fieldStart - anatomy.inset,
+  },
+  rowBox: {
     paddingRight: anatomy.inset + space[1.5],
     paddingLeft: anatomy.fieldStart,
   },
-  rowFirst: { paddingTop: anatomy.inset + space[1.5] },
+  rowBoxTop: { paddingTop: anatomy.inset + space[1.5] },
   slot: { width: anatomy.uploadTile, height: anatomy.uploadTile },
   tile: {
     width: anatomy.uploadTile,

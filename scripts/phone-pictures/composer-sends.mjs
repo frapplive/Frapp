@@ -14,8 +14,8 @@
  *   written as the server writes one, at the recording's time.
  * - `GET /v1/channels/{id}/messages/attachments` answers for those messages.
  *
- * It answers nothing it didn't make, so a request it doesn't know falls
- * through to the recordings.
+ * The replay server asks it only for a request the recordings have no
+ * answer for, so a recorded send (a poll, say) is still answered as recorded.
  */
 
 const BUCKET = "chat-attachments";
@@ -30,17 +30,6 @@ let sent = 0;
 
 const idOf = (prefix, n) =>
   `00000000-0000-4000-${prefix}-${String(n).padStart(12, "0")}`;
-
-function claimsOf(authorization) {
-  try {
-    const token = authorization.replace(/^Bearer /, "");
-    return JSON.parse(
-      Buffer.from(token.split(".")[1], "base64url").toString("utf8"),
-    );
-  } catch {
-    return {};
-  }
-}
 
 /**
  * The request's answer: `{ status, json }` or `{ status, bytes, contentType }`,
@@ -112,8 +101,7 @@ export function composerSend({
         ...template,
         id,
         channel_id: send[1],
-        sender_id:
-          claimsOf(headers.authorization ?? "").sub ?? template.sender_id,
+        sender_id: userId ?? template.sender_id,
         content: dto.content ?? "",
         kind: dto.kind ?? "text",
         payload: dto.payload ?? null,
