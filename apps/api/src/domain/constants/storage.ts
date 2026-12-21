@@ -10,6 +10,12 @@ import { isUnsafeStoragePath } from '../utils/storage-path';
  */
 export const PROFILES_BUCKET = 'profiles';
 
+/**
+ * The private bucket a chapter's logo and chat backgrounds live in. A stored
+ * `logo_path` renders nothing until the API signs it.
+ */
+export const BRANDING_BUCKET = 'branding';
+
 /** Folder holding a user's profile photos within one chapter (no trailing slash). */
 export function profileFolderPrefix(chapterId: string, userId: string): string {
   return `chapters/${chapterId}/profiles/${userId}`;

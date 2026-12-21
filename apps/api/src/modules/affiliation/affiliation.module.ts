@@ -14,6 +14,8 @@ import {
 import { SupabaseAffiliationRepository } from '../../infrastructure/supabase/repositories/supabase-affiliation.repository';
 import { SupabaseChapterRepository } from '../../infrastructure/supabase/repositories/supabase-chapter.repository';
 import { SupabasePnmRepository } from '../../infrastructure/supabase/repositories/supabase-pnm.repository';
+import { SupabaseStorageService } from '../../infrastructure/storage/supabase-storage.service';
+import { STORAGE_PROVIDER } from '#domain/adapters/storage.interface';
 import { AFFILIATION_REPOSITORY } from '#domain/repositories/affiliation.repository.interface';
 import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
 import { PNM_REPOSITORY } from '#domain/repositories/pnm.repository.interface';
@@ -48,6 +50,8 @@ import { SchoolModule } from '../school/school.module';
     },
     { provide: CHAPTER_REPOSITORY, useClass: SupabaseChapterRepository },
     { provide: PNM_REPOSITORY, useClass: SupabasePnmRepository },
+    // A council's list signs its chapters' logos (#6071).
+    { provide: STORAGE_PROVIDER, useClass: SupabaseStorageService },
   ],
 })
 export class AffiliationModule {}

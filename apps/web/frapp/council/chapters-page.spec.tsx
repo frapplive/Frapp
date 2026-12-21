@@ -54,10 +54,18 @@ vi.mock("@repo/hooks", async (importOriginal) => {
         university: "Rensselaer Polytechnic Institute",
       },
     }),
-    useDecideCouncilChapter: () => ({ mutateAsync: state.decide }),
-    useInviteChapter: () => ({ mutateAsync: state.invite, isPending: false }),
   };
 });
+
+// The page's presses run through `useCouncilChapterSteps`, which reads the
+// mutations from their own module.
+vi.mock("@repo/hooks/use-council-chapters", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@repo/hooks/use-council-chapters")
+  >()),
+  useDecideCouncilChapter: () => ({ mutateAsync: state.decide }),
+  useInviteChapter: () => ({ mutateAsync: state.invite, isPending: false }),
+}));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push }),
@@ -84,6 +92,8 @@ const { ChaptersPage } = await import("./chapters-page");
 const listing = {
   org_archetype: "ifc",
   university: "Rensselaer Polytechnic Institute",
+  logo_url: null as string | null,
+  mark_text: null as string | null,
 };
 
 function row(
@@ -144,6 +154,34 @@ describe("a council's Chapters", () => {
     expect(within(members).getByText(/Suspended/)).toBeTruthy();
     expect(within(section(/^Invited$/)).getByText("Omega Pi")).toBeTruthy();
     expect(screen.getByText(/isn't verified yet/)).toBeInTheDocument();
+  });
+
+  it("leads each chapter with its own mark: its logo, its letters, else its initials (#6071)", () => {
+    state.chapters.data = [
+      {
+        ...row("1", "Sigma Chi", "accepted"),
+        chapter: {
+          ...row("1", "Sigma Chi", "accepted").chapter,
+          mark_text: "ΣΧ",
+        },
+      },
+      {
+        ...row("2", "Phi Gamma Delta", "accepted"),
+        chapter: {
+          ...row("2", "Phi Gamma Delta", "accepted").chapter,
+          logo_url: "https://signed/logo.png",
+        },
+      },
+      row("3", "Northfield", "accepted"),
+    ];
+    const { container } = render(<ChaptersPage />);
+    const members = section(/Member chapters/);
+    expect(within(members).getByText("ΣΧ")).toBeTruthy();
+    expect(within(members).queryByText("SC")).toBeNull();
+    expect(
+      container.querySelector('img[src="https://signed/logo.png"]'),
+    ).not.toBeNull();
+    expect(within(members).getByText("NO")).toBeTruthy();
   });
 
   it("accepts a request with its one button", async () => {

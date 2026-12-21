@@ -29,6 +29,13 @@ export interface TenantListing {
   council_school_id: string | null;
   council_verified_at: string | null;
   recruitment_model: RecruitmentModel | null;
+  /**
+   * What the chapter's mark is drawn from (#6071): its logo's storage path
+   * and its `branding` jsonb. Server-side only: a listing sends the signed
+   * logo and the resolved text mark, never the branding itself.
+   */
+  logo_path: string | null;
+  branding: Record<string, unknown> | null;
 }
 
 export type SchoolChapterStatusResult =

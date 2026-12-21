@@ -59664,13 +59664,26 @@
           "university": {
             "type": "string",
             "example": "Rensselaer Polytechnic Institute"
+          },
+          "logo_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "A short-lived signed link to the chapter's logo, or null when it has none or it couldn't be signed (#6071)."
+          },
+          "mark_text": {
+            "type": "string",
+            "nullable": true,
+            "example": "FIJI",
+            "description": "The chapter's text mark: its short name, else its Greek letters if it shows them, else null (draw its initials). Never letters the chapter hides, nor those of an organization that never displays them."
           }
         },
         "required": [
           "id",
           "name",
           "org_archetype",
-          "university"
+          "university",
+          "logo_url",
+          "mark_text"
         ]
       },
       "CouncilChapterDto": {

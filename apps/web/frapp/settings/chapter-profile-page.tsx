@@ -7,6 +7,7 @@ import {
   accentColorName,
   chapterProfileView,
   chatBackgroundValue,
+  councilIdentity,
   useChapterChatBackground,
   useChapterProfileSettings,
   useCouncil,
@@ -32,7 +33,6 @@ import {
   COUNCIL_SETTINGS_COPY,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { councilIdentity } from "../council/council-identity";
 import { ChapterMark } from "../shell/chapter-mark";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";

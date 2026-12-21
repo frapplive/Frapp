@@ -2,6 +2,7 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import {
@@ -14,6 +15,12 @@ import {
   type CouncilType,
   type SchoolLinkDecision,
 } from '@repo/validation';
+import {
+  STORAGE_PROVIDER,
+  type IStorageProvider,
+} from '#domain/adapters/storage.interface';
+import { BRANDING_BUCKET } from '#domain/constants/storage';
+import { chapterCardMarkText } from '#domain/utils/chapter-card-mark';
 import {
   AFFILIATION_REPOSITORY,
   type IAffiliationRepository,
@@ -34,6 +41,7 @@ import type {
   CouncilChapterStatus,
 } from '#domain/entities/council-chapter.entity';
 import type { SchoolChapterStatus } from '#domain/entities/school.entity';
+import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { InterestFormService } from './interest-form.service';
 
 export interface AffiliationSchoolView {
@@ -81,6 +89,10 @@ export interface ChapterListingView {
   name: string;
   org_archetype: string | null;
   university: string;
+  /** A signed link to the chapter's logo, or null (#6071). */
+  logo_url: string | null;
+  /** Its short name, else the Greek letters it shows, else null. */
+  mark_text: string | null;
 }
 
 export interface InviteCandidateView {
@@ -102,6 +114,8 @@ export interface InviteCandidateView {
  */
 @Injectable()
 export class AffiliationService {
+  private readonly logger = new Logger(AffiliationService.name);
+
   constructor(
     @Inject(AFFILIATION_REPOSITORY)
     private readonly affiliations: IAffiliationRepository,
@@ -110,6 +124,8 @@ export class AffiliationService {
     @Inject(SCHOOL_REPOSITORY)
     private readonly schools: ISchoolRepository,
     private readonly interestForms: InterestFormService,
+    @Inject(STORAGE_PROVIDER)
+    private readonly storage: IStorageProvider,
   ) {}
 
   // The chapter's side ---------------------------------------------------------
@@ -274,10 +290,13 @@ export class AffiliationService {
       links.map((link) => link.chapter_id),
     );
     const byId = new Map(listings.map((row) => [row.id, row]));
+    const logos = await this.signLogos(listings);
     return links.flatMap((link) => {
       const chapter = byId.get(link.chapter_id);
       if (!chapter) return [];
-      return [{ link: linkView(link), chapter: chapterListing(chapter) }];
+      return [
+        { link: linkView(link), chapter: chapterListing(chapter, logos) },
+      ];
     });
   }
 
@@ -298,10 +317,11 @@ export class AffiliationService {
     const listings = await this.affiliations.findListings(
       atSchool.filter((id) => !taken.has(id) && id !== councilId),
     );
-    return listings
-      .filter((row) => row.kind === 'chapter')
+    const chapters = listings.filter((row) => row.kind === 'chapter');
+    const logos = await this.signLogos(chapters);
+    return chapters
       .map((row) => ({
-        chapter: chapterListing(row),
+        chapter: chapterListing(row, logos),
         offered: councilOffersArchetype(type, row.org_archetype),
       }))
       .sort(
@@ -335,6 +355,33 @@ export class AffiliationService {
       actor,
       link.id,
     );
+  }
+
+  /**
+   * The listed chapters' logos, signed in one call (`path → url`), as the
+   * mark on a council's list is drawn from (#6071). The logo is decoration:
+   * a storage failure leaves every mark on its letters, never fails the list.
+   */
+  private async signLogos(
+    listings: readonly TenantListing[],
+  ): Promise<Record<string, string>> {
+    const paths = [
+      ...new Set(
+        listings.flatMap((row) => (row.logo_path ? [row.logo_path] : [])),
+      ),
+    ];
+    if (paths.length === 0) return {};
+    try {
+      return await this.storage.getSignedDownloadUrls(BRANDING_BUCKET, paths);
+    } catch (error) {
+      logThrowable(
+        this.logger,
+        'warn',
+        'Could not sign the chapter logos on a council list',
+        error,
+      );
+      return {};
+    }
   }
 
   private async write(
@@ -374,12 +421,25 @@ function linkView(link: CouncilChapter): CouncilLinkView {
   };
 }
 
-function chapterListing(row: TenantListing): ChapterListingView {
+/**
+ * A chapter's public listing: its name, kind and school, and its mark (its
+ * logo and its text mark, the same a pre-sign-in invite card shows), never
+ * its branding or any chapter data (#4068 decision 11).
+ */
+function chapterListing(
+  row: TenantListing,
+  logos: Readonly<Record<string, string>>,
+): ChapterListingView {
   return {
     id: row.id,
     name: row.name,
     org_archetype: row.org_archetype,
     university: row.university,
+    logo_url: (row.logo_path && logos[row.logo_path]) || null,
+    mark_text: chapterCardMarkText({
+      name: row.name,
+      branding: row.branding ?? undefined,
+    }),
   };
 }
 

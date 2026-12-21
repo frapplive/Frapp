@@ -24,7 +24,7 @@ const SCHOOL_LINK_COLUMNS =
 const COUNCIL_LINK_COLUMNS =
   'id, council_id, chapter_id, status, proposed_by_side, proposed_by, decided_by, decided_at, created_at';
 const LISTING_COLUMNS =
-  'id, name, kind, org_archetype, university, council_type, council_school_id, council_verified_at, recruitment_model';
+  'id, name, kind, org_archetype, university, council_type, council_school_id, council_verified_at, recruitment_model, logo_path, branding';
 const LIVE_COUNCIL_LINK = ['proposed', 'accepted', 'suspended'] as const;
 
 /**
@@ -204,6 +204,8 @@ function toListing(row: {
   council_school_id?: string | null;
   council_verified_at?: string | null;
   recruitment_model?: TenantListing['recruitment_model'] | null;
+  logo_path?: string | null;
+  branding?: unknown;
 }): TenantListing {
   return {
     id: row.id,
@@ -215,5 +217,10 @@ function toListing(row: {
     council_school_id: row.council_school_id ?? null,
     council_verified_at: row.council_verified_at ?? null,
     recruitment_model: row.recruitment_model ?? null,
+    logo_path: row.logo_path ?? null,
+    branding:
+      row.branding && typeof row.branding === 'object'
+        ? (row.branding as Record<string, unknown>)
+        : null,
   };
 }

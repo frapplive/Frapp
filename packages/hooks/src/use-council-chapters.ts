@@ -7,11 +7,14 @@ import {
   AFFILIATION_INVALID_TRANSITION_CODE,
   AFFILIATION_NO_SHARED_SCHOOL_CODE,
   AFFILIATION_NOT_FOUND_CODE,
+  COUNCIL_CHAPTERS_COPY,
+  councilLinkLabel,
   type CouncilLinkDecision,
   type SchoolLinkDecision,
 } from "@repo/validation";
 import { ARCHETYPES } from "@repo/org-archetypes";
 import { errorCopy } from "./error-copy";
+import { optionMatchesSearch } from "./fuzzy-match";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
 /**
@@ -269,8 +272,8 @@ export interface CouncilChapterGroups {
 }
 
 /**
- * Splits the council's links into the lists the Chapters page (web) and the
- * council home's Chapters section (phone) draw. Declined and ended links are
+ * Splits the council's links into the lists the Chapters page draws, on web
+ * and the phone alike. Declined and ended links are
  * history and show nowhere. Requests and invitations keep the API's order
  * (newest first); members read by name, a suspended one in its place among
  * them, so the list doesn't reshuffle when one is suspended.
@@ -311,4 +314,140 @@ export function chapterListingLine(chapter: {
       ? ARCHETYPES[key as keyof typeof ARCHETYPES].label
       : null;
   return [kind, chapter.university.trim() || null].filter(Boolean).join(" · ");
+}
+
+// The Chapters page's model, read by web and the phone (#8307) -----------------
+
+/** A step the council takes on a chapter only once it is asked first. */
+export type CouncilChapterAsk = "suspend" | "remove" | "decline" | "cancel";
+
+/**
+ * What each asked step sends, its question, its line and its button:
+ * suspend or remove a member, decline a request, cancel an invite. Every one
+ * is the danger button of a confirm.
+ */
+export const COUNCIL_CHAPTER_ASKS: Readonly<
+  Record<
+    CouncilChapterAsk,
+    {
+      to: CouncilLinkDecision;
+      title: (name: string) => string;
+      line: string;
+      confirm: string;
+    }
+  >
+> = {
+  suspend: {
+    to: "suspended",
+    title: COUNCIL_CHAPTERS_COPY.suspendTitle,
+    line: COUNCIL_CHAPTERS_COPY.suspendBody,
+    confirm: COUNCIL_CHAPTERS_COPY.suspend,
+  },
+  remove: {
+    to: "ended",
+    title: COUNCIL_CHAPTERS_COPY.removeTitle,
+    line: COUNCIL_CHAPTERS_COPY.removeBody,
+    confirm: COUNCIL_CHAPTERS_COPY.remove,
+  },
+  decline: {
+    to: "declined",
+    title: COUNCIL_CHAPTERS_COPY.declineTitle,
+    line: COUNCIL_CHAPTERS_COPY.declineBody,
+    confirm: COUNCIL_CHAPTERS_COPY.decline,
+  },
+  cancel: {
+    to: "ended",
+    title: COUNCIL_CHAPTERS_COPY.cancelInviteTitle,
+    line: COUNCIL_CHAPTERS_COPY.cancelInviteBody,
+    confirm: COUNCIL_CHAPTERS_COPY.cancelInvite,
+  },
+};
+
+/**
+ * A chapter row's line under its name: its public listing, and
+ * "Suspended" after it for a suspended member.
+ */
+export function councilChapterRowMeta(row: CouncilChapterRow): string {
+  const suspended = row.link.status === "suspended";
+  return [
+    chapterListingLine(row.chapter) || null,
+    suspended
+      ? councilLinkLabel(row.link.status, row.link.proposed_by_side)
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/**
+ * The Chapters header's line: the council's name, its type and its school,
+ * each once ("RPI IFC · Interfraternity Council · Rensselaer Polytechnic
+ * Institute").
+ */
+export function councilChaptersMeta(
+  name: string,
+  identity: { typeName: string | null; school: string | null },
+): string {
+  return [name, identity.typeName, identity.school]
+    .filter((part, index, all) => !!part && all.indexOf(part) === index)
+    .join(" · ");
+}
+
+/**
+ * Whether the council has nothing at all on its list, for the empty line's
+ * second sentence (how to get chapters on it), said only to whoever can.
+ * A delegate (no `council:chapters_manage`) sees members alone.
+ */
+export function councilChaptersEmpty(
+  groups: CouncilChapterGroups,
+  canManage: boolean,
+): boolean {
+  return (
+    groups.members.length === 0 &&
+    (!canManage ||
+      (groups.requests.length === 0 && groups.invited.length === 0))
+  );
+}
+
+/**
+ * Invite a chapter's list for a search: the suggested chapters (the
+ * council type's archetypes) under Suggested, the rest under Other
+ * chapters at your school, and only the groups that hold one.
+ */
+export function inviteCandidateGroups(
+  items: readonly InviteCandidate[],
+  query: string,
+): { heading: string; items: InviteCandidate[] }[] {
+  const shown = items.filter((item) =>
+    optionMatchesSearch({ label: item.chapter.name }, query),
+  );
+  return [
+    {
+      heading: COUNCIL_CHAPTERS_COPY.offered,
+      items: shown.filter((item) => item.offered),
+    },
+    {
+      heading: COUNCIL_CHAPTERS_COPY.others,
+      items: shown.filter((item) => !item.offered),
+    },
+  ].filter((group) => group.items.length > 0);
+}
+
+/**
+ * What Invite a chapter says in place of its list: loading, a failed read,
+ * or no chapter to invite; null once there is a list to draw.
+ */
+export function inviteCandidatesStatus(query: {
+  isPending: boolean;
+  isError: boolean;
+  data: readonly InviteCandidate[] | undefined;
+}): string | null {
+  if (query.isPending) return COUNCIL_CHAPTERS_COPY.candidatesLoading;
+  if (query.isError && !query.data) {
+    return COUNCIL_CHAPTERS_COPY.candidatesFailed;
+  }
+  if ((query.data ?? []).length === 0) {
+    return COUNCIL_CHAPTERS_COPY.noCandidates;
+  }
+  return null;
 }
