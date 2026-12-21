@@ -93,11 +93,15 @@ for attempt in $(seq 1 "$attempts"); do
     delay="$port_delay"
     # Name the holder, so a refusal is never left to a guess again (#8385).
     port="$(grep -oE 'failed to bind host port [^ ]*:[0-9]+/' <<<"$ending" | grep -oE '[0-9]+/$' | tr -d / | head -n 1)"
+    # Another Docker's wording may not parse: then the whole range is shown.
     if [ -n "$port" ]; then
       echo "What holds port ${port}:"
       sudo -n ss -tanpe "sport = :${port}" || true
-      docker ps -a --format '{{.Names}} {{.Status}} {{.Ports}}' || true
+    else
+      echo "What holds ports ${stack_ports} (the refused one could not be read):"
+      sudo -n ss -tanpe "sport >= :${stack_ports%-*} and sport <= :${stack_ports#*-}" || true
     fi
+    docker ps -a --format '{{.Names}} {{.Status}} {{.Ports}}' || true
   else
     echo "::error::supabase start failed (attempt ${attempt}/${attempts}), not on a registry rate limit or a refused port; not retrying."
     exit 1

@@ -206,6 +206,14 @@ describe("supabase-start-disposable.sh", () => {
     assert.ok(host.includes("sudo -n ss -tanpe sport = :54322"), host.join("\n"));
   });
 
+  it("shows the whole range when the refused port cannot be read from the message", () => {
+    const odd = PORT_REFUSED.replace("failed to bind host port 0.0.0.0:54322/tcp", "failed to bind host port for 0.0.0.0:54322:172.18.0.2:5432/tcp");
+    const { status, host, output } = run([odd, "ok"]);
+    assert.equal(status, 0, output);
+    assert.match(output, /What holds ports 54320-54329/);
+    assert.ok(host.includes("sudo -n ss -tanpe sport >= :54320 and sport <= :54329"), host.join("\n"));
+  });
+
   it("gives up on a port refused four times, and says so", () => {
     const { status, calls, output } = run([PORT_REFUSED, PORT_REFUSED, PORT_REFUSED, PORT_REFUSED]);
     assert.equal(status, 1);
