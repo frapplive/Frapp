@@ -140,10 +140,13 @@ appId: live.frapp.mobile
       - eraseText: 20
       - inputText: "@new mem"
       - assertVisible: "@new mem"
+# The row reads as one element with its count ("New members, 5 people") on
+# some runs, so the name is matched inside it (main's run 50859504968 waited
+# 10 s with the row on screen).
 - extendedWaitUntil:
-    visible: "New members"
+    visible: "New members.*"
     timeout: 10000
-- tapOn: "New members"
+- tapOn: "New members.*"
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: composer-mention-tapped
