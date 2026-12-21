@@ -40,7 +40,9 @@ vi.mock("@repo/hooks/use-ask", async (importOriginal) => ({
   useAsk: () => ({
     exchanges: [],
     channelExchanges: state.exchanges,
+    conversationId: null,
     working: false,
+    threadWorking: false,
     ask: state.ask,
     retry: vi.fn(),
     reset: vi.fn(),

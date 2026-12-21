@@ -2419,7 +2419,7 @@ describe('AskService', () => {
         openAt,
         loop: [{ type: 'end', outcome: outcome() }],
       });
-      const heard: { attached?: unknown; reads: unknown[] }[] = [];
+      const heard: { attached?: unknown; reads: readonly unknown[] }[] = [];
       await run(service, {
         door: 'chat_private',
         from: { channel_id: CHANNEL },

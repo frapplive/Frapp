@@ -11,6 +11,7 @@ import { ASK_COPY, ASK_HISTORY_COPY } from "@repo/validation";
 import { useAskHost } from "../ask/ask-host";
 import { useOpenAsk } from "../ask/ask-open";
 import { cn } from "../ui/cn";
+import { EmojiText } from "../ui/emoji";
 import { FOCUS_CLASS } from "../ui/focus";
 import { pressAttributes } from "../ui/press-name";
 import { toast } from "../ui/toast";
@@ -40,15 +41,28 @@ export function AskChatRows() {
 function AskChatRowsInner() {
   const host = useAskHost();
   const pathname = usePathname();
-  const { conversationId, open } = useAsk();
+  const { conversationId, threadWorking, open } = useAsk();
   const openAsk = useOpenAsk();
   const list = useAskConversations({ enabled: true });
   const threads = (list.data ?? []).slice(0, WEB_THREAD_LIMIT);
-  const opener = useOpenAskConversation((chat) => {
-    open(chat);
+  const showAsk = () => {
     host?.showChat();
     if (pathname !== PAGE_PATHS.ask) host?.setPanel(true);
+  };
+  const opener = useOpenAskConversation((chat) => {
+    open(chat);
+    showAsk();
   });
+
+  const openThreadRow = (id: string) => {
+    // Already open, or the open thread has a question in flight: show it
+    // without re-fetching or dropping the answer.
+    if (id === conversationId || threadWorking) {
+      showAsk();
+      return;
+    }
+    void opener.start(id);
+  };
 
   useEffect(() => {
     if (!opener.failure) return;
@@ -100,9 +114,9 @@ function AskChatRowsInner() {
                 current={current}
                 ariaLabel={thread.title}
                 track="frapp intelligence: open thread"
-                onClick={() => void opener.start(thread.id)}
+                onClick={() => openThreadRow(thread.id)}
               >
-                {thread.title}
+                <EmojiText text={thread.title} />
               </IndentedRow>
             );
           })}

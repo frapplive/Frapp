@@ -328,6 +328,7 @@ function AskConversation({
         // used is the server's to say each time, so Send never waits on a
         // stale one after it is back (R15Ask greys it; see web's page).
         unmet={working ? ASK_COPY.still_answering_word : null}
+        tall={false}
         attach={attach}
         attachKinds={attachKinds}
       />

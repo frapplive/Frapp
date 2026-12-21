@@ -15,7 +15,7 @@ vi.mock("@repo/hooks", () => ({
   AskConversationProvider: ({ children }: { children: React.ReactNode }) =>
     children,
   useActiveChapterId: () => "chapter-1",
-  useAsk: () => ({ working: false, reset: vi.fn() }),
+  useAsk: () => ({ working: false, threadWorking: false, reset: vi.fn() }),
   useAskStatus: (options?: { enabled?: boolean }) => {
     state.statusEnabled.push(options?.enabled);
     return {};

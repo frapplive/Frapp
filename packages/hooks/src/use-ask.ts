@@ -559,6 +559,8 @@ export interface AskConversation {
   channelExchanges: AskExchange[];
   /** A turn is waiting on the server (in the open thread or in a channel). */
   working: boolean;
+  /** A turn in the open thread is waiting on the server (ignoring channel turns). */
+  threadWorking: boolean;
   ask: (question: string, options?: AskOptions) => Promise<void>;
   retry: (id: string, options?: AskOptions) => Promise<void>;
   /** Replaces a turn's proposal: the event picked for "everyone who came". */
@@ -1199,12 +1201,16 @@ function useAskConversationState(): {
     [reset, writeChannel],
   );
 
+  const threadWorking = exchanges.some(
+    (exchange) => exchange.phase === "working",
+  );
   const conversation: AskConversation = {
     exchanges,
     channelExchanges,
     working:
-      exchanges.some((exchange) => exchange.phase === "working") ||
+      threadWorking ||
       channelExchanges.some((exchange) => exchange.phase === "working"),
+    threadWorking,
     ask,
     retry,
     setProposal,

@@ -1255,6 +1255,106 @@ describe("the Ask hooks", () => {
       expect(POST.mock.calls[1]![1].body.door).toBe("chat_private");
       expect(POST.mock.calls[1]![1].body.save_history).toBe(true);
     });
+
+    it("reports threadWorking true while an open thread question is in flight and false when it finishes (#8548)", async () => {
+      let release!: (value: ReturnType<typeof streamed>) => void;
+      const POST = vi.fn().mockImplementation(
+        () =>
+          new Promise<ReturnType<typeof streamed>>((resolve) => {
+            release = resolve;
+          }),
+      );
+      const { result } = renderHook(() => useAsk(), {
+        wrapper: wrapper({ POST }),
+      });
+
+      let pending!: Promise<void>;
+      act(() => {
+        pending = result.current.ask("What is quorum?", { save: true });
+      });
+
+      expect(result.current.working).toBe(true);
+      expect(result.current.threadWorking).toBe(true);
+
+      await act(async () => {
+        release(
+          streamed([
+            { v, type: "conversation", id: "conv-1", title: "What is quorum?" },
+            { v, type: "done", answer: ANSWER },
+          ]),
+        );
+        await pending;
+      });
+
+      expect(result.current.working).toBe(false);
+      expect(result.current.threadWorking).toBe(false);
+      expect(result.current.conversationId).toBe("conv-1");
+    });
+
+    it("keeps threadWorking false while only a channel answer is in flight so reset starts a new thread without aborting it (#8548)", async () => {
+      let releaseChannel!: (value: ReturnType<typeof streamed>) => void;
+      const POST = vi
+        .fn()
+        .mockResolvedValueOnce(
+          streamed([
+            {
+              v,
+              type: "conversation",
+              id: "conv-open",
+              title: "Open thread question?",
+            },
+            { v, type: "done", answer: ANSWER },
+          ]),
+        )
+        .mockImplementationOnce(
+          () =>
+            new Promise<ReturnType<typeof streamed>>((resolve) => {
+              releaseChannel = resolve;
+            }),
+        );
+      const { result } = renderHook(() => useAsk(), {
+        wrapper: wrapper({ POST }),
+      });
+
+      await act(() => result.current.ask("Open thread question?", { save: true }));
+      expect(result.current.conversationId).toBe("conv-open");
+
+      let channelPending!: Promise<void>;
+      act(() => {
+        channelPending = result.current.ask("In general?", { channelId: "c1" });
+      });
+
+      expect(result.current.working).toBe(true);
+      expect(result.current.threadWorking).toBe(false);
+
+      // Starting a new thread while only a channel turn is out clears the open
+      // thread and leaves the in-flight channel turn running.
+      act(() => result.current.reset());
+      expect(result.current.exchanges).toEqual([]);
+      expect(result.current.conversationId).toBeNull();
+      expect(result.current.channelExchanges).toHaveLength(1);
+      expect(result.current.channelExchanges[0]!.phase).toBe("working");
+
+      await act(async () => {
+        releaseChannel(
+          streamed([
+            {
+              v,
+              type: "conversation",
+              id: "conv-chan",
+              title: "In general?",
+            },
+            { v, type: "done", answer: ANSWER },
+          ]),
+        );
+        await channelPending;
+      });
+
+      expect(result.current.working).toBe(false);
+      expect(result.current.threadWorking).toBe(false);
+      expect(result.current.channelExchanges[0]!.phase).toBe("done");
+      expect(result.current.channelExchanges[0]!.conversationId).toBe("conv-chan");
+    });
   });
 
   describe("placeAskTurns (#4713)", () => {

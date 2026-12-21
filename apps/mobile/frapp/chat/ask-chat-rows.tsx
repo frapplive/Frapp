@@ -10,9 +10,11 @@ import { asRoute } from "@/lib/href";
 import { useOpenAsk } from "../ask/ask-open";
 import {
   useAskBridgeAccess,
+  useAskThreadState,
   useOpenAskThread,
 } from "../ask/ask-open-context";
 import { SHELL_PATHS } from "../shell/places";
+import { emojiText } from "../ui/emoji";
 import { Group, Row } from "../ui/row";
 import { toast } from "../ui/toast";
 import { Wordmark } from "../ui/wordmark";
@@ -36,6 +38,7 @@ function AskChatRowsBody() {
   const router = useRouter();
   const openAsk = useOpenAsk();
   const openThread = useOpenAskThread();
+  const { conversationId, threadWorking } = useAskThreadState();
   const list = useAskConversations({ enabled: true });
   const opener = useOpenAskConversation((chat) => {
     openThread?.(chat);
@@ -53,6 +56,16 @@ function AskChatRowsBody() {
   }, [failure, opener]);
 
   const rows = list.isError ? [] : (list.data ?? []).slice(0, MAX_THREADS);
+
+  const openThreadRow = (id: string) => {
+    // Already on screen, or the open thread is waiting on an answer: show it
+    // without re-fetching or dropping the question in flight.
+    if (id === conversationId || threadWorking) {
+      router.push(asRoute(SHELL_PATHS.ask));
+      return;
+    }
+    void opener.start(id);
+  };
 
   return (
     <Group look="bare">
@@ -77,9 +90,9 @@ function AskChatRowsBody() {
                 label={row.title}
                 track="frapp intelligence: open thread"
                 testID="ask-thread-row"
-                onOpen={() => void opener.start(row.id)}
+                onOpen={() => openThreadRow(row.id)}
               >
-                {row.title}
+                {emojiText(row.title, "body")}
               </IndentedRow>
             ))}
           </View>

@@ -88,10 +88,10 @@ function AskHostProvider({
   base: Omit<AskHostValue, "startNewThread">;
   children: ReactNode;
 }) {
-  const { working, reset } = useAsk();
+  const { threadWorking, reset } = useAsk();
   const startNewThread = useCallback(() => {
-    if (!working) reset();
-  }, [working, reset]);
+    if (!threadWorking) reset();
+  }, [threadWorking, reset]);
   const value = useMemo(
     () => ({ ...base, startNewThread }),
     [base, startNewThread],

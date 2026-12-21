@@ -10,6 +10,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   askTurnPostState,
   placeAskTurns,
+  useAsk,
   useAskTurnIn,
   useChannelAskCore,
   useChannelAskPlaces,
@@ -72,6 +73,7 @@ export function ChannelAskBridge({ children }: { children: ReactNode }) {
   const { keepDraft } = useKeptAskDraft();
   const { ensureConsent, consentSheet } = useMeetGate();
   const { store, core } = useChannelAskCore({ enabled, gate: ensureConsent });
+  const { conversationId, threadWorking, reset, open } = useAsk();
   const sources = useAskSourceOpener();
   const openSource = sources.open;
   const openers = useMemo<AskOpeners>(
@@ -84,13 +86,15 @@ export function ChannelAskBridge({ children }: { children: ReactNode }) {
   const bridge = useMemo<AskOpenBridge>(
     () => ({
       access,
+      conversationId,
+      threadWorking,
       startNewThread: () => {
-        if (core && !core.busy) core.conversation.reset();
+        if (!threadWorking) reset();
       },
-      openThread: (chat) => core?.conversation.open(chat),
+      openThread: open,
       keepDraft,
     }),
-    [access, core, keepDraft],
+    [access, conversationId, threadWorking, reset, open, keepDraft],
   );
   return (
     <AccessContext value={access}>
@@ -139,24 +143,6 @@ export function useChannelAsk(channelId: string): ChannelAsk {
   );
   const dismiss = useCallback((id: string) => dismissTurn?.(id), [dismissTurn]);
   return { access, send, busy: core?.busy ?? false, store, dismiss };
-}
-
-/**
- * Starts a new thread for a way in to Frapp Intelligence (#8548), without
- * ever dropping a question that is still being answered. Returns a no-op
- * outside `ChannelAskBridge` (isolated screen tests).
- */
-export function useStartNewAskThread(): () => void {
-  const core = useContext(CoreContext);
-  return useCallback(() => {
-    if (core && !core.busy) core.conversation.reset();
-  }, [core]);
-}
-
-/** Opens a saved thread into the shared Ask conversation (#8548). */
-export function useOpenAskThread(): ((chat: Parameters<ChannelAskCore["conversation"]["open"]>[0]) => void) | null {
-  const core = useContext(CoreContext);
-  return core?.conversation.open ?? null;
 }
 
 /**

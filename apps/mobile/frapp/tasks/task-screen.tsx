@@ -161,7 +161,8 @@ export function TaskScreen({ taskId }: { taskId: string }) {
       )
     : [];
   // A ⋯ of one row (a member's Copy link) is that row's own icon button.
-  const lone = loneMenuRow(more);
+  const loneRow = loneMenuRow(more);
+  const lone = loneRow?.icon ? { ...loneRow, icon: loneRow.icon } : null;
 
   return (
     <Screen

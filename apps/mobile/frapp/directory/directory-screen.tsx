@@ -205,7 +205,9 @@ export function DirectoryScreen({
       : []),
   ];
   // A "..." of one is that one's own button (#7898 row 13).
-  const lone = items.length === 1 ? items[0]! : null;
+  const firstItem = items.length === 1 ? items[0] : null;
+  const lone =
+    firstItem?.icon ? { ...firstItem, icon: firstItem.icon } : null;
   const more = lone ? [] : items;
   const resting = !mode.on && !ordering;
 

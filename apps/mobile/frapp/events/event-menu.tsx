@@ -115,9 +115,10 @@ export function useEventMenu({
   return { entriesFor: menu.entriesFor, dialogs };
 }
 
-/** A ⋯ of one row is that row's own icon button (`loneMenuRow`). */
+/** A ⋯ of one row is that row's own icon button (`loneMenuRow`), when it has an icon. */
 export function loneEntry(
   entries: readonly MenuEntry[] | undefined,
-): Exclude<MenuEntry, "separator"> | null {
-  return loneMenuRow(entries);
+): (Exclude<MenuEntry, "separator"> & { icon: SymbolName }) | null {
+  const row = loneMenuRow(entries);
+  return row?.icon ? { ...row, icon: row.icon } : null;
 }

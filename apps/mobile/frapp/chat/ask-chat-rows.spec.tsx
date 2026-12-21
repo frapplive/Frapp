@@ -6,6 +6,7 @@ import { FrappUi } from "@/frapp/ui/provider";
 
 const state = vi.hoisted(() => ({
   access: "yes" as "yes" | "no" | "unknown",
+  conversationId: null as string | null,
   working: false,
   rows: [] as { id: string; title: string }[],
   isError: false,
@@ -23,6 +24,10 @@ vi.mock("expo-router", () => ({
 }));
 vi.mock("@/frapp/ask/ask-open-context", () => ({
   useAskBridgeAccess: () => state.access,
+  useAskThreadState: () => ({
+    conversationId: state.conversationId,
+    threadWorking: state.working,
+  }),
   useStartNewAskThread: () => () => {
     if (!state.working) state.reset();
   },
@@ -53,6 +58,7 @@ describe("AskChatRows atop phone chat list (#8548)", () => {
 
   beforeEach(() => {
     state.access = "yes";
+    state.conversationId = null;
     state.working = false;
     state.rows = [];
     state.isError = false;
@@ -167,5 +173,37 @@ describe("AskChatRows atop phone chat list (#8548)", () => {
     state.openerFailure = { id: "t1", gone: true };
     await draw();
     expect(state.toast).toHaveBeenCalledWith({ line: ASK_HISTORY_COPY.gone });
+  });
+
+  it("shows the already open thread without re-reading it from the server", async () => {
+    state.conversationId = "t1";
+    state.rows = [{ id: "t1", title: "Already open" }];
+    const rendered = await draw();
+    const threadButton = rendered.root.find(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.testID === "ask-thread-row",
+    );
+    await act(async () => {
+      threadButton.props.onPress();
+    });
+    expect(state.openerStart).not.toHaveBeenCalled();
+    expect(state.push).toHaveBeenCalledWith("/ask");
+  });
+
+  it("shows the waiting thread instead of opening another while the open thread is answering", async () => {
+    state.working = true;
+    state.rows = [{ id: "t2", title: "Another thread" }];
+    const rendered = await draw();
+    const threadButton = rendered.root.find(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.testID === "ask-thread-row",
+    );
+    await act(async () => {
+      threadButton.props.onPress();
+    });
+    expect(state.openerStart).not.toHaveBeenCalled();
+    expect(state.push).toHaveBeenCalledWith("/ask");
   });
 });

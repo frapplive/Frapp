@@ -138,6 +138,8 @@ export function AskHistoryPane({
         }}
         action={
           <Button
+            variant="main"
+            glyph={<S.compose aria-hidden="true" />}
             onClick={() => {
               opener.cancel();
               onNew();
