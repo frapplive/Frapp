@@ -53,3 +53,24 @@ export function parseDriveFileLink(input: string): ParsedDriveFileLink {
   }
   return null;
 }
+
+/**
+ * The picture of a Drive file at Google's own thumbnail address, for when the
+ * file's page names none, or null for a link that is not to one file. A
+ * `drive.google.com` file page never names one; Docs, Sheets and Slides pages
+ * do, at this same size. A file the public can't open, or of a kind Drive
+ * draws no picture of, answers an error page there. The API reads it through
+ * the guarded fetcher, never a client.
+ */
+export function driveFileThumbnailUrl(link: string): string | null {
+  const parsed = parseDriveFileLink(link);
+  if (parsed?.kind !== "file") return null;
+  const url = new URL("https://drive.google.com/thumbnail");
+  url.searchParams.set("id", parsed.fileId);
+  // Cropped to the shape of a page's own picture, as a JPEG.
+  url.searchParams.set("sz", "w1200-h630-p-rj");
+  if (parsed.resourceKey) {
+    url.searchParams.set("resourcekey", parsed.resourceKey);
+  }
+  return url.toString();
+}

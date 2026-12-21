@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDriveFileLink } from "./drive-file-link";
+import { driveFileThumbnailUrl, parseDriveFileLink } from "./drive-file-link";
 
 const FILE_ID = "1AbCdEfGhIjKlMnOpQrStUv";
 const DOC_LINK = `https://docs.google.com/document/d/${FILE_ID}/edit?usp=sharing`;
@@ -43,5 +43,31 @@ describe("parseDriveFileLink", () => {
     `https://drive.google.com/drive/my-drive?id=${FILE_ID}`,
   ])("refuses %s", (input) => {
     expect(parseDriveFileLink(input)).toBeNull();
+  });
+});
+
+describe("driveFileThumbnailUrl", () => {
+  it("is Drive's own thumbnail of the file, with the link's resource key", () => {
+    expect(
+      driveFileThumbnailUrl(`https://drive.google.com/file/d/${FILE_ID}/view`),
+    ).toBe(
+      `https://drive.google.com/thumbnail?id=${FILE_ID}&sz=w1200-h630-p-rj`,
+    );
+    expect(
+      driveFileThumbnailUrl(
+        `https://drive.google.com/open?id=${FILE_ID}&resourcekey=0-AbC_d`,
+      ),
+    ).toBe(
+      `https://drive.google.com/thumbnail?id=${FILE_ID}&sz=w1200-h630-p-rj&resourcekey=0-AbC_d`,
+    );
+  });
+
+  it("is null for a folder and for any other site", () => {
+    expect(
+      driveFileThumbnailUrl(
+        `https://drive.google.com/drive/folders/${FILE_ID}`,
+      ),
+    ).toBeNull();
+    expect(driveFileThumbnailUrl("https://example.com/a")).toBeNull();
   });
 });
