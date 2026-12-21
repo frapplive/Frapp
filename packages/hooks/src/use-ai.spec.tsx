@@ -28,7 +28,7 @@ const refusedWith = (error: { statusCode: number; code?: string }) => ({
   response: { status: error.statusCode, ok: false },
 });
 
-/** What a server with `AI_ENABLED` off answers on every AI route. */
+/** What a server with no AI answers on every AI route. */
 const AI_OFF = refusedWith({ statusCode: 404, code: "ai.not_available" });
 
 const STATE = {

@@ -49,7 +49,15 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
   const secretary = randomUUID();
   const outsider = randomUUID(); // a member of the other chapter only
   const eventsOfficer = randomUUID(); // `events:update`, no `meetings:edit`
-  const users = [president, limited, secretary, outsider, eventsOfficer];
+  const activeChair = randomUUID(); // the same role, and an Active
+  const users = [
+    president,
+    limited,
+    secretary,
+    outsider,
+    eventsOfficer,
+    activeChair,
+  ];
 
   const id = {
     execTier: randomUUID(),
@@ -237,6 +245,10 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
         name: 'Brother',
         permissions: ['members:view'],
         tier_id: id.memberTier,
+        // The chapter's Actives: the Minutes folder is made closed to this
+        // role and the top tier (`closed_document_list`, #7890), so without
+        // it no Brother reads any minutes, whatever the event invites.
+        system_key: 'MEMBER',
       },
       {
         id: id.secretaryRole,
@@ -284,7 +296,16 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
       {
         user_id: eventsOfficer,
         chapter_id: chapterId,
+        // In the Members tier without the Actives role: no list that names
+        // that role admits them, the Minutes folder's included.
         role_ids: [id.eventsRole],
+      },
+      {
+        user_id: activeChair,
+        chapter_id: chapterId,
+        // `events:update` passes every invite, and the Minutes folder's
+        // list still has to admit the reader (#7890). An Active's does.
+        role_ids: [id.eventsRole, id.memberRole],
       },
       {
         user_id: limited,
@@ -483,6 +504,7 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
     ['a limited member', limited],
     ['the secretary', secretary],
     ['the events chair', eventsOfficer],
+    ['an events chair who is an Active', activeChair],
   ];
 
   const documentQueries: [
@@ -607,11 +629,15 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
       'Minutes / Weekly chapter',
       'Minutes / Weekly exec',
     ]);
-    // `events:update` sees every event, so every event's minutes.
-    expect((await seriesFor(eventsOfficer)).sort()).toEqual([
+    // `events:update` sees every event, so every event's minutes, within
+    // the folder's list: the Minutes folder admits Actives and the top tier
+    // (#7890), so a chair who is an Active reads both series and one who is
+    // not reads neither.
+    expect((await seriesFor(activeChair)).sort()).toEqual([
       'Minutes / Weekly chapter',
       'Minutes / Weekly exec',
     ]);
+    expect(await seriesFor(eventsOfficer)).toEqual([]);
   });
 
   it('shows no minutes anywhere while the chapter has Meetings off, the same three ways', async () => {
@@ -627,7 +653,7 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
       );
     await setMeetings(false);
     try {
-      for (const viewer of [president, limited, eventsOfficer]) {
+      for (const viewer of [president, limited, eventsOfficer, activeChair]) {
         const docs = await readAll((service) =>
           service.findByChapter(chapterId, viewer, undefined, {
             minutes: true,

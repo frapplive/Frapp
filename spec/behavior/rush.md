@@ -110,7 +110,7 @@ Built in #5934 (slice 2 of #5833). The reasoning and the recruitment week they'r
   - **The push:** that member gets a push and an inbox item on the morning it's due (9 AM to noon in their own time zone, as task and dues reminders go out), once per follow-up day, while recruitment is on and they still hold `rush:add`. It opens the prospect.
 - **The stale alert:** an open prospect with no logged contact for the chapter's **stale days** (default 7, from 1 to 60, set on the Recruitment settings page with `rush:manage`) **needs a follow-up**: counted from the last contact, or from the day they were added when nobody has logged one. The screens flag it. Its owner is told once, on their morning, per stretch without contact; a prospect with no owner is only flagged.
 - **The pushes have no switch** in notification settings (category `rush`): each is a follow-up someone set for the member or a prospect they own, so muting it would drop the work rather than the noise. Neither push carries a note or the follow-up's own words: the title names the prospect, and the prospect's screen says what to do.
-- **Where they show:** web's page header and the phone list's title say "N follow-ups due today" (the viewer's own, due today or earlier). The phone list opens on a **Follow up** chip: the viewer's due follow-ups and the stale prospects they own. Screens: [`spec/ui/web-dashboard/README.md` § Recruitment](../ui/web-dashboard/README.md#recruitment) and [`spec/ui/mobile/screens.md` § Recruitment](../ui/mobile/screens.md#recruitment).
+- **Where they show:** web's page header and the phone list's title say "N follow-ups due today" (the viewer's own, due today or earlier). The phone list opens on a **Follow up** chip: the viewer's due follow-ups and the stale prospects they own. Screens: [`spec/ui/web-dashboard/README.md` § Recruitment](../ui/web-dashboard/README.md#surface-decisions) and [`spec/ui/mobile/screens.md` § Recruitment](../ui/mobile/screens.md).
 
 ## Bids
 
@@ -139,7 +139,7 @@ Built in #5973 (slice 3 of #5833). The reasoning, and what joins with the counci
 
 ## Funnel
 
-Built in #5973 (slice 3 of #5833) as the page's **Summary**, on web beside Board and List and on the phone beside List. Screens: [`spec/ui/web-dashboard/README.md` § Recruitment](../ui/web-dashboard/README.md#recruitment) and [`spec/ui/mobile/screens.md` § Recruitment](../ui/mobile/screens.md#recruitment).
+Built in #5973 (slice 3 of #5833) as the page's **Summary**, on web beside Board and List and on the phone beside List. Screens: [`spec/ui/web-dashboard/README.md` § Recruitment](../ui/web-dashboard/README.md#surface-decisions) and [`spec/ui/mobile/screens.md` § Recruitment](../ui/mobile/screens.md).
 
 - **It counts the board's own cards.** It is worked out from the same pipeline read the board draws (`rushDashboard` in `@repo/hooks`), so no number can disagree with the board, and it counts the whole pipeline whatever a view or search narrows.
 - **The numbers:** open prospects (everyone not in a Closed stage and not accepted); the viewer's own open prospects, for a role that can own them (`rush:add`); how many need a follow-up ([§ Contacts, owner and follow-ups](#contacts-owner-and-follow-ups)); follow-ups due today or earlier, whoever they are for; and bids out.

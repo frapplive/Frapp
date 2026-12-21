@@ -12,7 +12,7 @@ import { ReportedCron } from './reported-cron.decorator';
  * listener), and reads never serve a chat past its 90 days, so this is what
  * makes both true in the database within the hour.
  *
- * Runs whether or not `AI_ENABLED` is still on: turning AI off must not
+ * Runs whether or not the server still has AI: turning AI off must not
  * leave stored text behind past its date.
  */
 @Injectable()

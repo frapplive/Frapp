@@ -45,8 +45,18 @@ function stuck() {
   return { promise, resolve };
 }
 
+/** The settings `isAiEnabled` reads: any one configured turns AI on. */
+const AI_PROVIDER_KEYS = [
+  'AI_PROVIDER',
+  'ANTHROPIC_API_KEY',
+  'GOOGLE_VERTEX_PROJECT',
+  'GOOGLE_VERTEX_CREDENTIALS_JSON',
+] as const;
+
 describe('AiRunWorkerService', () => {
-  const env = process.env.AI_ENABLED;
+  const env = Object.fromEntries(
+    AI_PROVIDER_KEYS.map((key) => [key, process.env[key]]),
+  );
   let runs: FakeAiRunRepository;
   let members: jest.Mocked<Pick<IMemberRepository, 'findByUserAndChapter'>>;
   let registry: AiRunRegistry;
@@ -76,7 +86,8 @@ describe('AiRunWorkerService', () => {
     });
 
   beforeEach(() => {
-    process.env.AI_ENABLED = 'true';
+    for (const key of AI_PROVIDER_KEYS) delete process.env[key];
+    process.env.AI_PROVIDER = 'scripted';
     runs = new FakeAiRunRepository();
     members = {
       findByUserAndChapter: jest.fn().mockResolvedValue({ id: 'member' }),
@@ -86,7 +97,10 @@ describe('AiRunWorkerService', () => {
   });
 
   afterAll(() => {
-    process.env.AI_ENABLED = env;
+    for (const key of AI_PROVIDER_KEYS) {
+      if (env[key] === undefined) delete process.env[key];
+      else process.env[key] = env[key];
+    }
   });
 
   it('runs a queued run through its handler and records the result', async () => {
@@ -539,7 +553,7 @@ describe('AiRunWorkerService', () => {
     const minutes = handler();
     registry.register(minutes);
     const queued = await enqueue();
-    process.env.AI_ENABLED = '';
+    delete process.env.AI_PROVIDER;
     const w = worker();
 
     await w.drain(T0);
@@ -606,7 +620,7 @@ describe('AiRunWorkerService', () => {
     expect(signal?.aborted).toBe(false);
     // AI off so the freed slot is not refilled: the run is claimable again
     // at this instant, and this spec is about the stop, not the next claim.
-    process.env.AI_ENABLED = '';
+    delete process.env.AI_PROVIDER;
     clock = at(AI_RUN_LEASE_MS);
     await w.idle();
     slow.resolve({ draft_id: DRAFT });
@@ -724,9 +738,9 @@ describe('AiRunWorkerService', () => {
     expect(runs.rows.every((row) => row.status === 'succeeded')).toBe(true);
   });
 
-  describe('with AI_ENABLED off', () => {
+  describe('with no AI provider configured', () => {
     it('never touches the queue on a tick, a wake or a prune', async () => {
-      process.env.AI_ENABLED = '';
+      delete process.env.AI_PROVIDER;
       const spy = {
         claimNext: jest.spyOn(runs, 'claimNext'),
         deleteFinishedBefore: jest.spyOn(runs, 'deleteFinishedBefore'),

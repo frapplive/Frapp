@@ -80,23 +80,10 @@ describe('the bake-off, run with the scripted candidate', () => {
     }
   });
 
-  it('counts the scripted model’s fabricated quotes against its precision', async () => {
-    // The scripted Ask model adds a made-up quote to every answer, so its
-    // precision is well under 100%: the column measures what came back,
-    // before the gateway dropped anything.
-    const run = await runBakeOff({
-      task: 'ask.answer',
-      models: ['scripted'],
-      env: {},
-      date: '2026-11-12',
-    });
-    expect(run.results[0].citationPrecision).toBeLessThan(0.5);
-  });
-
   it('refuses a name it does not know before running anything', async () => {
     await expect(
       runBakeOff({
-        task: 'ask.answer',
+        task: 'ask.agent',
         models: ['scripted', 'gpt-x'],
         env: {},
       }),

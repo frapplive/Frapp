@@ -10,7 +10,7 @@ import { ReportedCron } from './reported-cron.decorator';
  * date on every write), so this is what makes "deleted after 14 days" true
  * within ten minutes of the date.
  *
- * Runs whether or not `AI_ENABLED` is still on: turning AI off must not
+ * Runs whether or not the server still has AI: turning AI off must not
  * leave stored text behind past its date.
  */
 @Injectable()

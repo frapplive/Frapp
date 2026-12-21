@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { NEEDS_MINUTES_DAYS, can, minutesToWrite } from '@repo/validation';
 import { SystemPermissions } from '#domain/constants/permissions';
-import { isAiEnabled } from '#domain/utils/ai-enabled';
+import { isAiEnabled } from '../../config/ai-config';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';

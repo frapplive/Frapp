@@ -98,7 +98,6 @@ const CALLS = new Set([
   // A card from the tool loop: `ActService.proposePlanned`, which saves a
   // proposal for the asker alone (`act-agent-tools.ts`).
   'act.proposePlanned',
-  'actService.act',
   'askService.ask',
   'askService.assertMayAsk',
   // What the member had open, looked up as them (`AskFromService`).
@@ -198,7 +197,6 @@ const CALLS = new Set([
   // The model.
   'gateway.generateObject',
   'gateway.streamAgentRound',
-  'gateway.streamCited',
   // What asking writes: a proposal card for the asker (nobody is notified),
   // the diagnostics window's own rows, its audit entries, and the count.
   'analytics.track',

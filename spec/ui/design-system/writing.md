@@ -1273,7 +1273,7 @@ It had no states at all until the Profile & pre-auth slice, so a failed fetch re
 
 | State | Title | Description |
 |---|---|---|
-| Idle (mobile s01) | `Frapp` | `Everything your chapter needs is already in chat.` — s01's wordmark and tagline are the screen's heading and body, not decoration above one. Not the brand tagline "Ask your chapter anything." ([`../brand-identity.md`](../brand-identity.md) §1): Ask is off by default (the server's `AI_ENABLED`; a build flag until 2026-11-12), and this is the first screen App Review opens, so leading with it would advertise a feature the binary does not have (Guidelines 2.1 and 2.3). The line is the landing's closing line, held there for the same reason (landing D8, [`../landing/README.md`](../landing/README.md)). Owner decision 2026-09-22, [#2298](https://github.com/pdcarlson/Frapp/issues/2298). It returns to mobile in the slice that ships Ask. |
+| Idle (mobile s01) | `Frapp` | `Everything your chapter needs is already in chat.` — s01's wordmark and tagline are the screen's heading and body, not decoration above one. Not the brand tagline "Ask your chapter anything." ([`../brand-identity.md`](../brand-identity.md) §1): Ask is off by default (on only where the server has an AI provider configured; a build flag until 2026-11-12), and this is the first screen App Review opens, so leading with it would advertise a feature the binary does not have (Guidelines 2.1 and 2.3). The line is the landing's closing line, held there for the same reason (landing D8, [`../landing/README.md`](../landing/README.md)). Owner decision 2026-09-22, [#2298](https://github.com/pdcarlson/Frapp/issues/2298). It returns to mobile in the slice that ships Ask. |
 | Idle (web `/sign-in`) | `Welcome back` | No subtitle: the `Sign in` / `Create account` toggle above the title (`apps/web/components/auth/auth-mode-toggle.tsx`) says which form this is, and the column has to fit a laptop screen without scrolling (Paul, 2026-11-05). The fields' labels, `Email` and `Password`, sit inside them and float up on focus or input, so there are no placeholders. The footer is `Have an invite?` `Join your chapter`, which points this form at `/join?from=sign-in` (`/sign-in?redirectTo=/join?from=sign-in`), so an existing account signs in and lands there; a member with access and no emailed invite goes on to `/chat` (#3850, [`onboarding.md`](../../behavior/onboarding.md)). Once the form is headed to `/join` (with or without an invite) the footer reads `New to Frapp?` `Create an account to join`, which opens sign-up carrying that `redirectTo`. Until #3776 the link went to `/join` itself, which is gated, so it bounced a signed-out visitor back to this form and dropped any invite they arrived with. Until that compression the subtitle was `Sign in to your chapter.` and the footer also carried `New here?` `Create an account`. Since 2026-11-05 the web form sits in a split frame whose header carries the mark and wordmark (`apps/web/components/auth/auth-frame.tsx`), so the wordmark is chrome and the title is the form's own; Paul asked for the redesign. The brand tagline left with it: the frame's product panel shows the chat instead, and "Ask your chapter anything." waits for Ask like it does on mobile and the landing (D8). Until 2026-11-05 this row was `Frapp` over the tagline, moved from Signet by ADR-25 step 4 ([#2579](https://github.com/pdcarlson/Frapp/issues/2579)). |
 | Submitting | — | The primary reads `Continue` throughout and disables; no separate copy. |
 | Wrong email or password | `Unable to sign in` | `That email and password don't match. Check them and try again, or email yourself a code instead.` Non-enumerating, as GoTrue's `invalid_credentials` is: it says the same whether or not the address has an account. |
@@ -1464,7 +1464,7 @@ Titles are `SETUP_TITLES` and `liveTitle` in that file.
 
 ### Invite members (mobile)
 
-`(app)/invite.tsx`, inside the chapter (2026-11-06, invite by email added 2026-11-09; [`navigation.md` § Inviting members](../mobile/navigation.md#inviting-members)).
+`(app)/invite.tsx`, inside the chapter (2026-11-06, invite by email added 2026-11-09; [`navigation.md` § Inviting members](../mobile/navigation.md)).
 The card and both share-failure sentences are the setup Invite rows' above, word for word; the share message, and an iOS mail target's subject, read `Join <chapter name> on Frapp`, and Share waits until the chapter's name has loaded rather than send a placeholder.
 The screen draws no `Shared` list: its `Invited` list holds every link.
 
@@ -1519,7 +1519,7 @@ Three things about these rows, none of them free choices:
   Their copy differs because their situations do: one says the page is gone, the other says retrying may work.
   Since [#2175](https://github.com/pdcarlson/Frapp/issues/2175), `app/error.tsx` is no longer the catch-all for everything below the root layout — the degraded-segment boundary below takes everything under the dashboard layout first, which leaves the 500 crest for the pre-auth routes and anything that outruns the inner boundary.
 
-Neither page uses an em dash, per [`../web-dashboard/README.md` § No em dashes in product copy](../web-dashboard/README.md#no-em-dashes-in-product-copy).
+Neither page uses an em dash, per [`../web-dashboard/README.md` § No em dashes in product copy](../web-dashboard/README.md#brand-and-copy-locks).
 
 ### Degraded segment (`(dashboard)/error.tsx`)
 
@@ -1567,7 +1567,7 @@ Both rows render [components.md](components.md) §10's Error card, with its one 
   Each tab screen has its own boundary, so the tab bar and the other tabs still work and the title names the screen, as web's names the page.
   On a screen pushed over the tabs, the way out is a back row above the card (naming the screen it pops to, `‹ Chat` with nothing under it), not a second action on it, because a member there would otherwise have only the swipe and a Retry that keeps failing.
   On a tab the tab bar is the way out.
-  Which screens get the row is [`../mobile/navigation.md` § Back rows](../mobile/navigation.md#back-rows)'s to say.
+  Which screens get the row is [`../mobile/navigation.md` § Back rows](../mobile/navigation.md#going-back)'s to say.
 - **The app row is web's route error (`500`), on a phone.**
   It replaces a layout, so there is nothing left to go back to, and Retry, which mounts the layout again, is the only action.
 - **Both borrow the route error's description**, for the reason the degraded segment does.

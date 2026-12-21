@@ -2,7 +2,6 @@ import {
   AI_CONSENT_SHEET,
   type AiConsentSheetDataKind,
 } from '#domain/constants/ai-consent-sheet';
-import { ASK_TOOL_CLASSES } from './ask-tools';
 import { CHAPTER_AGENT_TOOLS } from './agent/tools-chapter';
 import { CONVERSATION_AGENT_TOOLS } from './agent/tools-conversations';
 
@@ -11,18 +10,12 @@ type Row = AiConsentSheetDataKind['key'];
 /**
  * Which rows of the AI sheet name the data each Ask tool puts in front of the
  * model (#4787). Every tool Ask can run is listed here by class, so a tool
- * added to any of the three lists fails below until someone decides which row
+ * added to either list fails below until someone decides which row
  * covers it. Data no row's label names needs the label widened or a new row
  * (`ai-consent-sheet.ts` says when that is a new version), and the privacy
  * policy's Frapp Intelligence section changes with it.
  */
 const TOOL_ROWS: Record<string, readonly Row[]> = {
-  // The one-shot reads (`ask-tools.ts`).
-  RosterAskTool: ['roster'],
-  EventsAskTool: ['chapter_records'],
-  MyPointsAskTool: ['roster'],
-  PointsLeaderboardAskTool: ['roster'],
-  MyTasksAskTool: ['chapter_records'],
   // People, tasks, events and standing (`agent/tools-chapter`).
   FindMemberAgentTool: ['roster'],
   // Names only: the email and phone go to the asker's card, never to the
@@ -58,11 +51,7 @@ const TOOL_ROWS: Record<string, readonly Row[]> = {
   ListMeetingsTool: ['meetings'],
 };
 
-const ALL_TOOLS = [
-  ...ASK_TOOL_CLASSES,
-  ...CHAPTER_AGENT_TOOLS,
-  ...CONVERSATION_AGENT_TOOLS,
-];
+const ALL_TOOLS = [...CHAPTER_AGENT_TOOLS, ...CONVERSATION_AGENT_TOOLS];
 
 describe('Every Ask tool is covered by the AI sheet', () => {
   const rows = new Set<string>(AI_CONSENT_SHEET.data.map((d) => d.key));

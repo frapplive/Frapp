@@ -126,6 +126,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     date: "2026-12-21",
     title: "New in this update",
     changes: [
+      "A council's chapter list now shows each chapter's own short name or Greek letters.",
     ],
     web: [
       "Click a day in the calendar's Month to see just that day beside it.",
