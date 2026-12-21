@@ -97,11 +97,12 @@ export function taskStatusLabel(task: {
 }
 
 /**
- * A task's display status by the member's own day (#5774). The API calls a
- * task with only a date `OVERDUE` once that date ends in UTC, which is the
- * evening in the Americas, while every due line counts days on the device, so
- * a row read "Due today" under Overdue. This reads a date-only task's overdue
- * by the device's day instead, so the heading, the badge and the row agree. A
+ * A task's display status by the member's own day (#5774). The API ends a
+ * date-only task's day where its assignee is (#8008), while every due line
+ * counts days on the device. The two differ for an officer in another zone
+ * than the assignee, and for a list read before midnight and drawn after, so
+ * a row could read "Due today" under Overdue. This reads a date-only task's
+ * overdue by the device's day, so the heading, the badge and the row agree. A
  * task due at a time keeps the server's status: both sides read one instant.
  */
 export function localTaskStatus(
