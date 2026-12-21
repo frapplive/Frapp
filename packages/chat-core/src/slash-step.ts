@@ -246,7 +246,12 @@ export function slashStep({
   return { kind: "run", command, args };
 }
 
-function slashRefusal(
+/**
+ * Why `command` can't run here now, or `null`: offline, the chapter's
+ * modules, who may announce, then the files and the reply the box holds.
+ * A typed command passes it in `slashStep`; a choice picked passes it again.
+ */
+export function slashRefusal(
   command: SlashCommand,
   gate: SlashGate,
   composer: SlashComposerState,

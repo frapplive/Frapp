@@ -3,7 +3,7 @@ import { CLOSE_POLL_LABEL } from "@repo/chat-core/polls";
 import type { SlashRunFailure } from "@repo/chat-core/slash-step";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MessageActions } from "@repo/chat-core/message-actions";
 import { FORWARD_UNAVAILABLE_BODY } from "@repo/hooks/forward-destinations";
@@ -752,10 +752,16 @@ describe("slash commands in a channel's own box (#7873)", () => {
     run,
     onOpen = vi.fn(),
     onSend = vi.fn(),
+    onSaveEdit = vi.fn(async () => undefined),
+    target = null,
+    slashGate = gate,
   }: {
     run: ComposerSlash["run"];
     onOpen?: ComposerCreate["onOpen"];
     onSend?: (text: string) => void;
+    onSaveEdit?: ComponentProps<typeof Composer>["onSaveEdit"];
+    target?: ComposerTarget | null;
+    slashGate?: typeof gate;
   }) {
     const [draft, setDraft] = useState("");
     return (
@@ -763,10 +769,10 @@ describe("slash commands in a channel's own box (#7873)", () => {
         placeholder="Message # general"
         draft={draft}
         onDraftChange={setDraft}
-        target={null}
+        target={target}
         onCancelTarget={() => undefined}
         onSend={onSend}
-        onSaveEdit={vi.fn(async () => undefined)}
+        onSaveEdit={onSaveEdit}
         onTyping={() => undefined}
         create={{
           context: {
@@ -788,7 +794,7 @@ describe("slash commands in a channel's own box (#7873)", () => {
           drafts: new Set(),
           onOpen,
         }}
-        slash={{ gate, resolveMember: () => null, run }}
+        slash={{ gate: slashGate, resolveMember: () => null, run }}
       />
     );
   }
@@ -867,9 +873,10 @@ describe("slash commands in a channel's own box (#7873)", () => {
     const rows = within(list).getAllByRole("option");
     expect(rows).toHaveLength(2);
     expect(rows[1]).toHaveTextContent("Bid · added December 2");
-    // Escape closes it and leaves the words and the line.
+    // Escape closes it, with its "Pick one", and leaves the words.
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(box).toHaveValue("/points grant Jake Smith 5");
     expect(run).toHaveBeenCalledOnce();
     // Run again, the arrows and Enter pick the second, by its own args.
@@ -905,6 +912,111 @@ describe("slash commands in a channel's own box (#7873)", () => {
     expect(run).toHaveBeenLastCalledWith(
       expect.objectContaining({ name: "points" }),
       "grant c-1 5",
+    );
+  });
+
+  const twoJakes = {
+    failure: "Pick one.",
+    choices: {
+      title: "Pick",
+      options: [
+        { label: "Jake Smith", detail: "Met", args: "grant c-1 5" },
+        { label: "Jake Smith", detail: "Bid", args: "grant c-2 5" },
+      ],
+    },
+  };
+
+  it("never picks on Tab: it closes the choices and moves on", async () => {
+    const user = userEvent.setup();
+    const run = vi.fn<ComposerSlash["run"]>().mockResolvedValue(twoJakes);
+    render(<SlashHarness run={run} />);
+    const box = screen.getByRole("textbox");
+    await user.type(box, "/points grant Jake 5{Enter}");
+    expect(screen.getByRole("listbox", { name: "Pick" })).toBeVisible();
+    await user.keyboard("{Tab}");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(box).not.toHaveFocus();
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  it("moves up through the choices, wrapping from the first to the last", async () => {
+    const user = userEvent.setup();
+    const run = vi
+      .fn<ComposerSlash["run"]>()
+      .mockResolvedValueOnce(twoJakes)
+      .mockResolvedValue(null);
+    render(<SlashHarness run={run} />);
+    await user.type(screen.getByRole("textbox"), "/points grant Jake 5{Enter}");
+    const rows = screen.getAllByRole("option");
+    expect(rows[0]).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{ArrowUp}");
+    expect(rows[1]).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{ArrowUp}");
+    expect(rows[0]).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{ArrowUp}{Enter}");
+    expect(run).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: "points" }),
+      "grant c-2 5",
+    );
+  });
+
+  it("closes the choices on a keystroke, so Enter runs the words typed", async () => {
+    const user = userEvent.setup();
+    const run = vi
+      .fn<ComposerSlash["run"]>()
+      .mockResolvedValueOnce(twoJakes)
+      .mockResolvedValue(null);
+    render(<SlashHarness run={run} />);
+    const box = screen.getByRole("textbox");
+    await user.type(box, "/points grant Jake 5{Enter}");
+    expect(screen.getByRole("listbox", { name: "Pick" })).toBeVisible();
+    await user.type(box, "0");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    await user.keyboard("{Enter}");
+    expect(run).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: "points" }),
+      "grant Jake 50",
+    );
+  });
+
+  it("closes the choices when the box turns to an edit, and Enter saves the edit", async () => {
+    const user = userEvent.setup();
+    const run = vi.fn<ComposerSlash["run"]>().mockResolvedValue(twoJakes);
+    const onSaveEdit = vi.fn(async () => undefined);
+    const { rerender } = render(
+      <SlashHarness run={run} onSaveEdit={onSaveEdit} />,
+    );
+    await user.type(screen.getByRole("textbox"), "/points grant Jake 5{Enter}");
+    expect(screen.getByRole("listbox", { name: "Pick" })).toBeVisible();
+    rerender(
+      <SlashHarness
+        run={run}
+        onSaveEdit={onSaveEdit}
+        target={{ kind: "edit", messageId: "m2", text: "works for me" }}
+      />,
+    );
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    await user.type(screen.getByRole("textbox"), "!{Enter}");
+    expect(onSaveEdit).toHaveBeenCalledWith(
+      "m2",
+      "works for me!",
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  it("holds a pick the gate refuses now, as a typed command is held", async () => {
+    const user = userEvent.setup();
+    const run = vi.fn<ComposerSlash["run"]>().mockResolvedValue(twoJakes);
+    const { rerender } = render(<SlashHarness run={run} />);
+    await user.type(screen.getByRole("textbox"), "/points grant Jake 5{Enter}");
+    rerender(<SlashHarness run={run} slashGate={{ ...gate, offline: true }} />);
+    await user.keyboard("{Enter}");
+    expect(run).toHaveBeenCalledOnce();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      SLASH_WORDS.needsConnection("points"),
     );
   });
 

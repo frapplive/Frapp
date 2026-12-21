@@ -2452,6 +2452,22 @@ describe("slash commands (#7873)", () => {
     await act(async () => {
       expect(await slash.run(announce, "x")).toEqual({ failure: "Nope" });
     });
+    // Several matches come back with what to pick from (#5985).
+    const choices = {
+      title: 'Several prospects match "Jake"',
+      options: [{ label: "Jake", detail: "Met", args: "vote c-1" }],
+    };
+    page.dispatchSlash.mockResolvedValueOnce({
+      ok: false,
+      error: "Pick one.",
+      choices,
+    });
+    await act(async () => {
+      expect(await slash.run(announce, "x")).toEqual({
+        failure: "Pick one.",
+        choices,
+      });
+    });
     page.dispatchSlash.mockResolvedValueOnce({ ok: true, unconfirmed: true });
     await act(async () => {
       expect(await slash.run(announce, "x")).toBeNull();

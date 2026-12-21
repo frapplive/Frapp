@@ -22,6 +22,7 @@ import {
   slashElsewhereLine,
   slashListQuery,
   slashListRows,
+  slashRefusal,
   slashStep,
   type SlashGate,
   type SlashRunFailure,
@@ -71,6 +72,7 @@ import {
   editMentionPicks,
   recordTokensAsLabels,
   tooLongRefusal,
+  SLASH_WORDS,
   type AskAccess,
   type DraftPicks,
   type MentionPick,
@@ -711,17 +713,36 @@ export function Composer({
   };
 
   // A command that named several prospects (#5985): its choices over the
-  // box, with the words and why back in it, until one is picked, Escape, or
-  // a keystroke. Never picked for the member.
+  // box, with the words and why back in it, until one is picked (Enter or a
+  // click), Escape or Tab, a keystroke, or the box turns to something else
+  // (an edit, a reply, a forward, an answer, a card). Never picked for the
+  // member.
   const choiceListId = useId();
-  const [choosing, setChoosing] = useState<{
+  const [choosingState, setChoosing] = useState<{
     command: SlashCommand;
     choices: DispatchChoices;
     at: number;
   } | null>(null);
-  const pickChoice = (choice: DispatchChoice) => {
-    if (!choosing) return;
+  const choosable = Boolean(slash) && target === null && !carrying && !answer;
+  if (choosingState && !choosable) setChoosing(null);
+  const choosing = choosable ? choosingState : null;
+  const closeChoices = () => {
     setChoosing(null);
+    // Its "Pick one" goes with it: nothing is left to pick.
+    setHeld(null);
+  };
+  const pickChoice = (choice: DispatchChoice) => {
+    if (!choosing || !slash) return;
+    setChoosing(null);
+    // The same gate a typed command passes, now, not when it was typed.
+    const refusal = slashRefusal(choosing.command, slash.gate, {
+      files: staged.files.length,
+      replying: false,
+    });
+    if (refusal) {
+      setHeld(refusal);
+      return;
+    }
     runSlash(choosing.command, choice.args);
   };
 
@@ -750,7 +771,16 @@ export function Composer({
           if (answer.choices) {
             setChoosing({ command, choices: answer.choices, at: 0 });
           }
-        } else toast({ line: answer.failure, track: "composer: failure" });
+        } else {
+          // Gone on (new words, another conversation): the choices can't
+          // open over a box that isn't theirs, so it says to send it again.
+          toast({
+            line: answer.choices
+              ? SLASH_WORDS.pickAgain(answer.choices.title)
+              : answer.failure,
+            track: "composer: failure",
+          });
+        }
       })
       .finally(() => {
         slashOut.current = false;
@@ -1066,7 +1096,9 @@ export function Composer({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    // A command's choices, while open, have the arrows, Enter, Tab and Escape.
+    // A command's choices, while open, have the arrows, Enter and Escape.
+    // Tab closes them and moves on as ever: a pick runs a write, so only
+    // Enter or a click makes one.
     if (choosing && !event.nativeEvent.isComposing) {
       const count = choosing.choices.options.length;
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -1075,15 +1107,19 @@ export function Composer({
         setChoosing({ ...choosing, at: (choosing.at + by + count) % count });
         return;
       }
-      if ((event.key === "Enter" || event.key === "Tab") && !event.shiftKey) {
+      if (event.key === "Enter" && !event.shiftKey) {
         event.preventDefault();
         const choice = choosing.choices.options[choosing.at];
         if (choice) pickChoice(choice);
         return;
       }
+      if (event.key === "Tab") {
+        closeChoices();
+        return;
+      }
       if (event.key === "Escape") {
         event.preventDefault();
-        setChoosing(null);
+        closeChoices();
         return;
       }
     }
