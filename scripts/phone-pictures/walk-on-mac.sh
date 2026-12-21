@@ -65,18 +65,23 @@ bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.p
 sed "s/^appId: .*/appId: ${bundle_id}/" "$pictures/flow.yaml" > "$results/flow.yaml"
 
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
+# The longest one go may take, in seconds: over twice the slowest seen (761,
+# 2026-12-21). A crash ends a go at once; this is for a Maestro that stops
+# without saying so.
+GO_LIMIT=1800
 walk() {
-  maestro --device "$udid" test "$results/flow.yaml" \
+  node "$here/run-that-ends.mjs" "$GO_LIMIT" maestro --device "$udid" test "$results/flow.yaml" \
     --test-output-dir "$results/shots" --debug-output "$results/maestro" 2>&1 | tee "$results/walk.log"
   return "${PIPESTATUS[0]}"
 }
 # One more go after any failure: Maestro's iOS driver sometimes misses its
 # start window or stops answering mid-walk on a shared runner (runs
-# 50578295285, 50589133369), and a screen that is really broken fails twice.
+# 50578295285, 50589133369), and Maestro then fails or crashes
+# (run-that-ends.mjs). A screen that is really broken fails twice.
 # The summary counts the second goes, so a check that leans on them shows.
 started=$(date +%s)
 if ! walk; then
-  note "walk_retry=1 ($(grep -m1 -oE 'iOS driver not ready in time|FAILED.*|Assert that.*' "$results/walk.log" | tail -n 1 || true))"
+  note "walk_retry=1 ($(grep -oE 'iOS driver not ready in time|FAILED.*|Exception in thread "main".*|Stopped maestro: .*' "$results/walk.log" | tail -n 2 | tr '\n' ' ' || true))"
   echo "--- Maestro's log from the failed go:"
   find "$results/maestro" -name 'maestro.log' -exec tail -n 40 {} \; 2>/dev/null || true
   echo "--- What the replay server answered on the failed go:"
@@ -84,13 +89,16 @@ if ! walk; then
   : > "$results/replay.log"
   rm -rf "$results/shots" && mkdir -p "$results/shots"
   xcrun simctl io "$udid" screenshot "$results/shots/zz-first-go-stopped.png" >/dev/null 2>&1 || true
+  # A Maestro that was ended didn't put its driver away; the next go starts
+  # its own.
+  xcrun simctl terminate "$udid" dev.mobile.maestro-driver-iosUITests.xctrunner >/dev/null 2>&1 || true
   walk || failed=1
 fi
 note "walk_s=$(( $(date +%s) - started ))"
 if [ "$failed" = 1 ]; then
   echo "::error::The walk failed twice. Maestro's log, then what the iPhone showed when it stopped:"
   find "$results/maestro" -name 'maestro.log' -exec tail -n 40 {} \; 2>/dev/null || true
-  maestro --device "$udid" hierarchy --compact 2>/dev/null \
+  node "$here/run-that-ends.mjs" 120 maestro --device "$udid" hierarchy --compact 2>/dev/null \
     | grep -oE '"(text|accessibilityText|title|resource-id)" *: *"[^"]{1,80}"' | sort -u | head -n 80 || true
   xcrun simctl io "$udid" screenshot "$results/shots/zz-when-it-stopped.png" || true
 fi

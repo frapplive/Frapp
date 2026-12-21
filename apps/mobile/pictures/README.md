@@ -19,7 +19,8 @@ It exists because tests written with the code can't see a phone screen
 | `approved/` | The approved pictures, at half size (603 px wide). |
 
 The scripts are in `scripts/phone-pictures/`: `walk-on-mac.sh` is the check
-(boot, walk, compare), `replay-server.mjs` answers the app from the
+(boot, walk, compare), `run-that-ends.mjs` ends a Maestro that crashed
+without exiting, `replay-server.mjs` answers the app from the
 recordings, `compare.mjs` compares pictures (`difference.mjs` says what
 counts as changed), `record.sh` records and
 `pictures-from-log.mjs` fetches a run's pictures. The job is `phone-pictures`
