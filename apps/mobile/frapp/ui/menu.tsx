@@ -536,15 +536,22 @@ export function MoreMenu({
  * entries as a screen reader's actions, and the menu itself to draw.
  *
  * With `head` the menu opens as a sheet headed by the thing, which stays in
- * view; without it, as the short menu under the thing `ref` is on, or at
- * the finger where no ref is.
+ * view; without it, as the short menu beside the thing's `box`, or at the
+ * finger where it hands none.
  */
 export function useThingMenu(
   entries: readonly MenuEntry[] | undefined,
-  { label, head }: { label: string; head?: ReactNode },
+  {
+    label,
+    head,
+    box,
+  }: {
+    label: string;
+    head?: ReactNode;
+    /** The thing's own view, so its menu opens beside it and not over it. */
+    box?: RefObject<View | null>;
+  },
 ): {
-  /** On the thing's own box, so its menu opens beside it and not over it. */
-  ref: RefObject<View | null>;
   /** Whether there is anything to open. */
   has: boolean;
   onLongPress: ((event: GestureResponderEvent) => void) | undefined;
@@ -560,7 +567,6 @@ export function useThingMenu(
   /** Drawn beside the thing. */
   node: ReactNode;
 } {
-  const ref = useRef<View>(null);
   const { at, openAt, close } = useMenu();
   const usable = useMemo(
     () =>
@@ -576,12 +582,11 @@ export function useThingMenu(
   // opens for it; a screen reader is offered only what can be done.
   const has = Boolean(entries?.some((entry) => entry !== "separator"));
   return {
-    ref,
     has,
     onLongPress: has
       ? (event) => {
           pressHaptic();
-          openAt(event, ref.current);
+          openAt(event, box?.current);
         }
       : undefined,
     open: (event) => openAt(event),
@@ -644,11 +649,12 @@ export function LongPress({
   style,
   children,
 }: LongPressProps) {
-  const menu = useThingMenu(entries, { label, head });
+  const box = useRef<View>(null);
+  const menu = useThingMenu(entries, { label, head, box });
   return (
     <>
       <Pressable
-        ref={menu.ref}
+        ref={box}
         {...pressTag(track)}
         accessibilityRole="button"
         accessibilityLabel={label}

@@ -6,6 +6,7 @@ import {
   isValidElement,
   type ReactNode,
   useContext,
+  useRef,
   useState,
 } from "react";
 import {
@@ -323,8 +324,10 @@ function RowView({
       </View>
     </>
   );
+  const box = useRef<View>(null);
   const thing = useThingMenu(menu, {
     label: named,
+    box,
     head:
       menuAs === "sheet" ? <View style={styles.head}>{words}</View> : undefined,
   });
@@ -361,7 +364,7 @@ function RowView({
   };
   return (
     <View
-      ref={thing.ref}
+      ref={box}
       collapsable={false}
       testID={setting ? settingTestId(setting) : undefined}
       style={[

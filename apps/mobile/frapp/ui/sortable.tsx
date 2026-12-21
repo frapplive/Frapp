@@ -300,7 +300,11 @@ function SortableRowView({
 }) {
   const { reduceMotion } = useUi();
   const named = row.meta ? `${row.label}, ${row.meta}` : row.label;
-  const thing = useThingMenu(waiting ? undefined : row.menu, { label: named });
+  const box = useRef<View>(null);
+  const thing = useThingMenu(waiting ? undefined : row.menu, {
+    label: named,
+    box,
+  });
   const lifted = color.held;
   const slide = reduceMotion ? 0 : motion.micro.duration;
 
@@ -421,7 +425,7 @@ function SortableRowView({
     >
       {trailingGrip ? null : held}
       <Pressable
-        ref={thing.ref}
+        ref={box}
         // A checkbox in the title takes its own press and is its own stop.
         accessible={!row.titleControl}
         accessibilityLabel={row.titleControl ? undefined : named}
