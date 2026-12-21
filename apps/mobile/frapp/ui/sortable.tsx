@@ -241,7 +241,11 @@ export function Sortable({
 
   if (rows.length === 0 && !children) return null;
   return (
-    <View accessibilityRole="list" accessibilityLabel={label} style={styles.group}>
+    <View
+      accessibilityRole="list"
+      accessibilityLabel={label}
+      style={styles.group}
+    >
       {rows.map((row, index) => (
         <SortableRowView
           key={row.key}
@@ -417,6 +421,7 @@ function SortableRowView({
     >
       {trailingGrip ? null : held}
       <Pressable
+        ref={thing.ref}
         // A checkbox in the title takes its own press and is its own stop.
         accessible={!row.titleControl}
         accessibilityLabel={row.titleControl ? undefined : named}
@@ -437,7 +442,11 @@ function SortableRowView({
         <View style={styles.trailing}>
           {row.trailing}
           {row.menu && row.menu.length > 0 && !waiting ? (
-            <MoreMenu label={moreLabel(row.label)} entries={row.menu} size="base" />
+            <MoreMenu
+              label={moreLabel(row.label)}
+              entries={row.menu}
+              size="base"
+            />
           ) : null}
         </View>
       ) : null}
@@ -512,7 +521,11 @@ export function ShowAllLine({
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.showAll, styles.ruled, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.showAll,
+        styles.ruled,
+        pressed && styles.pressed,
+      ]}
     >
       <Text style={styles.showAllText}>{label}</Text>
     </Pressable>
@@ -528,7 +541,10 @@ const styles = StyleSheet.create({
     backgroundColor: color.pane,
     overflow: "hidden",
   },
-  ruled: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
+  ruled: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: color.line,
+  },
   row: {
     flexDirection: "row",
     alignItems: "center",

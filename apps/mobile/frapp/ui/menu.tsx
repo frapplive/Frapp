@@ -38,6 +38,7 @@ import {
   space,
   text,
 } from "../theme";
+import { besideTop, type Box } from "./beside";
 import { IconButton } from "./button";
 import type { ControlSize } from "./control-size";
 import { useGrow } from "./grow";
@@ -83,8 +84,11 @@ export type MenuEntry =
 
 type MenuAction = Exclude<MenuEntry, "separator">;
 
-/** Where a menu opens: the point of the press, in window coordinates. */
-export type MenuPoint = { x: number; y: number };
+/**
+ * Where a menu opens: the point of the press, in window coordinates, and the
+ * thing held there when it could be measured.
+ */
+export type MenuPoint = { x: number; y: number; thing?: Box };
 
 /** Whether the menu hangs from its point or stands on it. */
 export type MenuSide = "below" | "above";
@@ -93,7 +97,9 @@ export type MenuSide = "below" | "above";
  * Where the menu's top left corner goes: at the press, pulled back inside
  * the window's insets so no row is cut off. `above` stands it on the point
  * instead, for a control at the foot of the screen (the composer's plus),
- * so the menu opens upward over it and never under the keyboard.
+ * so the menu opens upward over it and never under the keyboard. A menu for
+ * a thing held opens under or over that thing, never on it, so what is about
+ * to be hidden or deleted can still be read.
  */
 export function menuPosition(
   at: MenuPoint,
@@ -106,6 +112,10 @@ export function menuPosition(
     Math.max(at.x, inset.side),
     Math.max(inset.side, frame.width - inset.side - menu.width),
   );
+  if (at.thing) {
+    const floor = frame.height - inset.bottom;
+    return { left, top: besideTop(at.thing, menu.height, inset.top, floor) };
+  }
   const y = side === "above" ? at.y - menu.height : at.y;
   const top = Math.min(
     Math.max(y, inset.top),
@@ -443,18 +453,28 @@ export function MenuSheet({
 }
 
 /**
- * A menu's state for one thing: `openAt` from a long press or a More
- * button's press, and the props to hand `Menu`.
+ * A menu's state for one thing: `openAt` from a long press (with the thing
+ * held, which the menu then stays clear of) or a More button's press, and
+ * the props to hand `Menu`.
  */
 export function useMenu(): {
   at: MenuPoint | null;
-  openAt: (event: GestureResponderEvent) => void;
+  openAt: (event: GestureResponderEvent, thing?: View | null) => void;
   close: () => void;
 } {
   const [at, setAt] = useState<MenuPoint | null>(null);
-  const openAt = useCallback((event: GestureResponderEvent) => {
-    setAt({ x: event.nativeEvent.pageX, y: event.nativeEvent.pageY });
-  }, []);
+  const openAt = useCallback(
+    (event: GestureResponderEvent, thing?: View | null) => {
+      const press = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
+      if (typeof thing?.measureInWindow !== "function") return setAt(press);
+      thing.measureInWindow((x, y, width, height) =>
+        setAt(
+          height > 0 ? { ...press, thing: { x, y, width, height } } : press,
+        ),
+      );
+    },
+    [],
+  );
   const close = useCallback(() => setAt(null), []);
   return { at, openAt, close };
 }
@@ -516,12 +536,15 @@ export function MoreMenu({
  * entries as a screen reader's actions, and the menu itself to draw.
  *
  * With `head` the menu opens as a sheet headed by the thing, which stays in
- * view; without it, as the short menu at the finger.
+ * view; without it, as the short menu under the thing `ref` is on, or at
+ * the finger where no ref is.
  */
 export function useThingMenu(
   entries: readonly MenuEntry[] | undefined,
   { label, head }: { label: string; head?: ReactNode },
 ): {
+  /** On the thing's own box, so its menu opens beside it and not over it. */
+  ref: RefObject<View | null>;
   /** Whether there is anything to open. */
   has: boolean;
   onLongPress: ((event: GestureResponderEvent) => void) | undefined;
@@ -537,8 +560,8 @@ export function useThingMenu(
   /** Drawn beside the thing. */
   node: ReactNode;
 } {
-  const menu = useMenu();
-  const { at, openAt, close } = menu;
+  const ref = useRef<View>(null);
+  const { at, openAt, close } = useMenu();
   const usable = useMemo(
     () =>
       entries
@@ -553,14 +576,15 @@ export function useThingMenu(
   // opens for it; a screen reader is offered only what can be done.
   const has = Boolean(entries?.some((entry) => entry !== "separator"));
   return {
+    ref,
     has,
     onLongPress: has
       ? (event) => {
           pressHaptic();
-          openAt(event);
+          openAt(event, ref.current);
         }
       : undefined,
-    open: openAt,
+    open: (event) => openAt(event),
     isOpen: at !== null,
     actions: {
       // Named by place, not by words: two rows may read the same.
@@ -599,7 +623,7 @@ type LongPressProps = {
   /**
    * The thing itself, to head a sheet. With it the long press opens the
    * menu as a sheet and the thing stays in view; without it, as the short
-   * menu at the finger.
+   * menu beside the thing.
    */
   head?: ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -624,13 +648,17 @@ export function LongPress({
   return (
     <>
       <Pressable
+        ref={menu.ref}
         {...pressTag(track)}
         accessibilityRole="button"
         accessibilityLabel={label}
         {...menu.actions}
         onPress={onPress}
         onLongPress={menu.onLongPress}
-        style={({ pressed }) => [style, pressed && styles.held]}
+        style={({ pressed }) => [
+          style,
+          (pressed || menu.isOpen) && styles.held,
+        ]}
       >
         {children}
       </Pressable>

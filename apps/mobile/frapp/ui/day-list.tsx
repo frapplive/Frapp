@@ -120,6 +120,8 @@ export function TimeRow({
   );
   return (
     <View
+      ref={thing.ref}
+      collapsable={false}
       style={[
         styles.row,
         outline === "live" && styles.live,
@@ -133,7 +135,10 @@ export function TimeRow({
           {...thing.actions}
           onPress={onOpen}
           onLongPress={thing.onLongPress}
-          style={({ pressed }) => [styles.press, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.press,
+            (pressed || thing.isOpen) && styles.pressed,
+          ]}
         >
           {words}
         </Pressable>

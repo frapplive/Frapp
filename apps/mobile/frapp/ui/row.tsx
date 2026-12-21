@@ -361,6 +361,8 @@ function RowView({
   };
   return (
     <View
+      ref={thing.ref}
+      collapsable={false}
       testID={setting ? settingTestId(setting) : undefined}
       style={[
         styles.row,
@@ -368,7 +370,7 @@ function RowView({
         step === "base" && styles.rowBase,
         step === "compact" && styles.rowCompact,
         current && styles.current,
-        pressed && pressable && !current && styles.pressed,
+        (pressed || thing.isOpen) && pressable && !current && styles.pressed,
       ]}
     >
       {pressable ? (

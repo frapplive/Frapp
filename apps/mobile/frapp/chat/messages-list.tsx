@@ -461,6 +461,7 @@ function ConversationRow({
   return (
     <>
       <Pressable
+        ref={thing.ref}
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityActions={
@@ -475,7 +476,10 @@ function ConversationRow({
         }}
         onPress={open}
         onLongPress={thing.onLongPress}
-        style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+        style={({ pressed }) => [
+          styles.row,
+          (pressed || thing.isOpen) && styles.pressed,
+        ]}
       >
         <Face name={title} src={face.src} tint={face.tint} size="medium" />
         <View style={styles.words}>

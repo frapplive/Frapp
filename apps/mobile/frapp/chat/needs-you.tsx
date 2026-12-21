@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import {
   shownNeedsYou,
   SIDEBAR_SAVE_FAILED_LINE,
@@ -11,7 +11,7 @@ import {
   type NeedsYouRow,
 } from "@repo/hooks";
 import { CHANNELS_HOME_WORDS } from "@repo/validation";
-import { color } from "../theme";
+import { color, space } from "../theme";
 import { channelPath, taskPath, threadPath } from "../shell/places";
 import { type Box, openBeside } from "../ui/beside";
 import { IconButton } from "../ui/button";
@@ -181,7 +181,7 @@ export function NeedsYou({
     <Symbol name={name} size="small" tint={color.textMuted} />
   );
   return (
-    <View>
+    <View style={styles.section}>
       <SectionHeader
         track="Needs you heading"
         title={CHANNELS_HOME_WORDS.needsYou}
@@ -257,3 +257,8 @@ function ReminderEnd({
     />
   );
 }
+
+const styles = StyleSheet.create({
+  // The heading stands nearer its own group than the one over it.
+  section: { paddingTop: space[1] },
+});
