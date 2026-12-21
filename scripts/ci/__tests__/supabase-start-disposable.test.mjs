@@ -54,11 +54,13 @@ const PORT_REFUSED = [
  * Run the script with a stub `supabase` that answers each `start` from
  * `outcomes` in turn: `"ok"` succeeds, anything else is printed and fails.
  * Every call the stub receives is recorded, one line each, and so is every
- * `sleep`, which a stub on PATH answers at once. `delay` sets
- * SUPABASE_START_RETRY_DELAY; `null` leaves it unset, so the script's own
- * default applies.
+ * `sleep`, which a stub on PATH answers at once, and every `sudo` and `docker`
+ * call (stubs too: a test never changes the machine's kernel settings).
+ * `delay` sets SUPABASE_START_RETRY_DELAY; `null` leaves it unset, so the
+ * script's own default applies. `reserved` is what the kernel's reserved-port
+ * list holds; `null` means there is no such file (not Linux).
  */
-function run(outcomes, { delay = "0" } = {}) {
+function run(outcomes, { delay = "0", reserved = "", sudoFails = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "supabase-start-"));
   try {
     for (const [i, outcome] of outcomes.entries()) writeFileSync(join(dir, `out.${i + 1}`), outcome);
@@ -80,7 +82,16 @@ function run(outcomes, { delay = "0" } = {}) {
     const sleep = join(dir, "sleep");
     writeFileSync(sleep, `#!/usr/bin/env bash\necho "$*" >> "${dir}/sleeps"\n`);
     chmodSync(sleep, 0o755);
-    const env = { ...process.env, PATH: `${dir}:${process.env.PATH}` };
+    for (const tool of ["sudo", "docker"]) {
+      writeFileSync(
+        join(dir, tool),
+        `#!/usr/bin/env bash\necho "${tool} $*" >> "${dir}/host"\n${tool === "sudo" && sudoFails ? "exit 1" : "exit 0"}\n`,
+      );
+      chmodSync(join(dir, tool), 0o755);
+    }
+    const reservedFile = join(dir, "ip_local_reserved_ports");
+    if (reserved !== null) writeFileSync(reservedFile, `${reserved}\n`);
+    const env = { ...process.env, PATH: `${dir}:${process.env.PATH}`, SUPABASE_START_RESERVED_PORTS_FILE: reservedFile };
     delete env.SUPABASE_START_RETRY_DELAY;
     delete env.SUPABASE_START_PORT_RETRY_DELAY;
     if (delay !== null) {
@@ -95,7 +106,13 @@ function run(outcomes, { delay = "0" } = {}) {
         return []; // Never called: the assertion on the list says so.
       }
     };
-    return { status: res.status, output: res.stdout + res.stderr, calls: lines("calls"), sleeps: lines("sleeps") };
+    return {
+      status: res.status,
+      output: res.stdout + res.stderr,
+      calls: lines("calls"),
+      sleeps: lines("sleeps"),
+      host: lines("host"),
+    };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -143,14 +160,50 @@ describe("supabase-start-disposable.sh", () => {
     assert.match(output, /::error::supabase start failed \(attempt 1\/4\), not on a registry rate limit/);
   });
 
-  // The runner's state, not the commit's: 3 of web-request-budget's 134 runs
-  // ended here, and web-app-walk is a required check on the same start (#8054).
-  it("retries a port the runner refused, after a clean stop and a short wait", () => {
-    const { status, calls, sleeps, output } = run([PORT_REFUSED, "ok"], { delay: null });
+  // The cause of the refused port (#8385): an outgoing connection, open or in
+  // TIME_WAIT, given the database's port by the kernel. Reserved ports are
+  // never given out, and a listen on them still works.
+  it("reserves the stack's ports from outgoing connections before the first start, keeping the runner's own", () => {
+    const { status, host, output } = run(["ok"], { reserved: "48270-48279" });
+    assert.equal(status, 0, output);
+    assert.deepEqual(host, ["sudo -n sysctl -q -w net.ipv4.ip_local_reserved_ports=48270-48279,54320-54329"]);
+  });
+
+  it("reserves them on a runner that has reserved nothing yet", () => {
+    const { host } = run(["ok"], { reserved: "" });
+    assert.deepEqual(host, ["sudo -n sysctl -q -w net.ipv4.ip_local_reserved_ports=54320-54329"]);
+  });
+
+  it("warns and still starts when it cannot reserve them", () => {
+    const { status, calls, output } = run(["ok"], { sudoFails: true });
+    assert.equal(status, 0, output);
+    assert.deepEqual(calls, [`start ${EXCLUDED}`]);
+    assert.match(output, /::warning::could not reserve ports 54320-54329/);
+  });
+
+  it("leaves the kernel alone where there is no reserved-port list (not Linux)", () => {
+    const { status, host } = run(["ok"], { reserved: null });
+    assert.equal(status, 0);
+    assert.deepEqual(host, []);
+  });
+
+  it("reserves every port supabase/config.toml gives the stack", () => {
+    const config = readFileSync(fileURLToPath(new URL("../../../supabase/config.toml", import.meta.url)), "utf8");
+    const ports = [...config.matchAll(/^port\s*=\s*(\d+)/gm)].map((m) => Number(m[1]));
+    assert.ok(ports.includes(54322), "the database's port is in the config");
+    for (const port of ports) assert.ok(port >= 54320 && port <= 54329, `port ${port} is outside 54320-54329`);
+  });
+
+  // A socket opened before the reservation can still hold the port, so the
+  // retry stays, waiting out TIME_WAIT (60 s) across its three waits.
+  it("retries a port the runner refused, after a clean stop and a 30 s wait, naming what holds it", () => {
+    const { status, calls, sleeps, host, output } = run([PORT_REFUSED, "ok"], { delay: null });
     assert.equal(status, 0, output);
     assert.deepEqual(calls, [`start ${EXCLUDED}`, "stop --no-backup", `start ${EXCLUDED}`]);
-    assert.deepEqual(sleeps, ["10"], "no registry to back off from");
+    assert.deepEqual(sleeps, ["30"], "no registry to back off from");
     assert.match(output, /::warning::the runner refused one of the stack's ports \(attempt 1\/4\)/);
+    assert.match(output, /What holds port 54322:/);
+    assert.ok(host.includes("sudo -n ss -tanpe sport = :54322"), host.join("\n"));
   });
 
   it("gives up on a port refused four times, and says so", () => {
