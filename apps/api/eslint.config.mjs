@@ -237,7 +237,7 @@ export default tseslint.config(
         ].map((selector) => ({
           selector,
           message:
-            "Don't throw a bare Error here (#7760): refuse with a domain error from #domain/errors/domain-error (NotFoundError, InvalidInputError, …), or throw InvariantError for a broken assumption in our own code.",
+            "Don't throw a bare Error here (#7760): refuse with a domain error from #domain/errors/domain-error (NotFoundError, InvalidInputError, …), or throw ServerError for a broken assumption in our own code.",
         })),
       ],
     },

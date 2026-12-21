@@ -846,6 +846,15 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
       },
     ],
   },
+  'application/services/rush-signups-card.service.ts': {
+    calls: 1,
+    entries: [
+      {
+        status: 'no-foreign-content',
+        why: "Fixed text to rush:manage when the recruitment card channel is no longer private enough (#5985): it names the channel, never a member or a member's words.",
+      },
+    ],
+  },
   'application/services/invite.service.ts': {
     calls: 3,
     entries: [

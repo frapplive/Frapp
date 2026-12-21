@@ -267,6 +267,9 @@ const SERVER_ONLY_KINDS: ReadonlySet<ChatMessageKind> = new Set([
   // A prospect's yes to a bid in the # Rush channel (#6561). Written only by
   // `BidWelcomeService`, from the bid's own counts.
   'bid_accepted',
+  // The day's sign-ups in the recruitment card channel (#5985). Written only
+  // by `RushSignupsCardService`, on the service-role path.
+  'rush_signups',
 ]);
 
 /**

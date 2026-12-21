@@ -22,6 +22,7 @@ import {
 } from './interest-form.service';
 import type { NotificationService } from './notification.service';
 import type { RbacService } from './rbac.service';
+import type { RushSignupsCardService } from './rush-signups-card.service';
 
 const CHAPTER = '11111111-1111-4111-8111-111111111111';
 const COUNCIL = '22222222-2222-4222-8222-222222222222';
@@ -168,6 +169,7 @@ function setup() {
     notifyMembers: jest.fn().mockResolvedValue(undefined),
   };
   const config = { get: jest.fn().mockReturnValue('https://app.frapp.live') };
+  const signupsCard = { addSignUp: jest.fn().mockResolvedValue(undefined) };
   const service = new InterestFormService(
     forms,
     chapters as unknown as IChapterRepository,
@@ -176,9 +178,11 @@ function setup() {
     rbac as unknown as RbacService,
     notifications as unknown as NotificationService,
     config as unknown as ConfigService,
+    signupsCard as unknown as RushSignupsCardService,
   );
   return {
     service,
+    signupsCard,
     forms,
     chapters,
     rbac,
@@ -576,8 +580,14 @@ describe('InterestFormService — a submission', () => {
     );
   });
 
+  it("puts a new prospect on the day's sign-ups card (#5985)", async () => {
+    const { service, signupsCard } = setup();
+    await service.submit(SLUG, SUBMISSION);
+    expect(signupsCard.addSignUp).toHaveBeenCalledWith(CHAPTER);
+  });
+
   it('says "updated" for a repeat submission, which the database matched', async () => {
-    const { service, forms, notifications } = setup();
+    const { service, forms, notifications, signupsCard } = setup();
     forms.submit.mockResolvedValue({
       ok: true,
       candidate_id: 'cand-1',
@@ -591,6 +601,7 @@ describe('InterestFormService — a submission', () => {
     expect(notifications.notifyMembers.mock.calls[0][2].title).toBe(
       'Interest form updated',
     );
+    expect(signupsCard.addSignUp).not.toHaveBeenCalled();
   });
 
   it('keeps the submission when telling the chapter fails', async () => {

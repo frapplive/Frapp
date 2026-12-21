@@ -235,6 +235,7 @@ export * from "./message-link";
 export * from "./message-text";
 // Posted minutes sent to a channel as a card (#7285).
 export * from "./minutes-card";
+export * from "./rush-signups-card";
 // A draft's action items in the new app: who each is for, and its Tasks tab (#7289).
 export * from "./minutes-draft-tasks";
 // The minutes' section editor, shared by the web and the phone (#4412).

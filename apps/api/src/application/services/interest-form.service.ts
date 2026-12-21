@@ -84,6 +84,7 @@ import { EMAIL_SEND_CONCURRENCY, mapWithConcurrency } from './email-send-pool';
 import { NotificationService } from './notification.service';
 import { hashCodeIp, hashSchoolCode } from './school.service';
 import { RbacService } from './rbac.service';
+import { RushSignupsCardService } from './rush-signups-card.service';
 
 /** The officer's view of the form on the Recruitment module page. */
 export interface InterestFormSettingsView {
@@ -302,6 +303,7 @@ export class InterestFormService {
     private readonly rbac: RbacService,
     private readonly notifications: NotificationService,
     private readonly config: ConfigService,
+    private readonly signupsCard: RushSignupsCardService,
   ) {}
 
   // The chapter's side ---------------------------------------------------------
@@ -933,6 +935,8 @@ export class InterestFormService {
       displayName: result.display_name ?? input.first_name,
       created: result.candidate_created === true,
     });
+    // Sending the form again changes answers, not who signed up today.
+    if (result.candidate_created) await this.signupsCard.addSignUp(chapter.id);
     const council = result.council_id
       ? await this.chapters.findById(result.council_id).catch(() => null)
       : null;
