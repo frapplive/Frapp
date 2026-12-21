@@ -419,13 +419,15 @@ describeIntegration('Posted minutes filed as documents (#5949)', () => {
           {
             chapter_id: otherChapterId,
             name: 'Minutes',
-            sort_order: 0,
+            // Second in the chapter's own order, so it is the name that
+            // decides, not where the folder sits.
+            sort_order: 1,
             who_can_see: ['tier:00000000-0000-4000-8000-000000000001'],
           },
           {
             chapter_id: otherChapterId,
             name: 'Meeting Minutes',
-            sort_order: 1,
+            sort_order: 0,
           },
         ] as never)
       ).error,
@@ -445,8 +447,8 @@ describeIntegration('Posted minutes filed as documents (#5949)', () => {
     expect(
       folders.map((folder) => [folder.name, folder.minutes_series_key]),
     ).toEqual([
-      ['Minutes', 'root'],
       ['Meeting Minutes', null],
+      ['Minutes', 'root'],
     ]);
   });
 
