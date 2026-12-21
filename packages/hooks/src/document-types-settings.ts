@@ -135,6 +135,7 @@ export function useDocumentTypeForm({
   return {
     name,
     setName,
+    changed: name !== (type?.name ?? ""),
     unmet,
     nameMax: DOCUMENT_TYPE_NAME_MAX_LENGTH,
     saving: create.isPending || update.isPending,

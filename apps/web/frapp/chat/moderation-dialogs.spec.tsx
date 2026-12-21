@@ -72,6 +72,21 @@ describe("Time out", () => {
     );
     expect(page.timeOut).not.toHaveBeenCalled();
   });
+
+  it("closes on Escape when untouched and asks before discarding a picked length", async () => {
+    const onClose = vi.fn();
+    render(<TimeOutDialog target={SAM} onClose={onClose} />);
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    onClose.mockReset();
+    await userEvent.click(screen.getByRole("radio", { name: "1 day" }));
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("dialog", { name: "Discard your changes?" }),
+    ).toBeInTheDocument();
+  });
 });
 
 describe("Mute", () => {
@@ -95,6 +110,24 @@ describe("Mute", () => {
       memberId: "mem-sam",
       channelId: null,
     });
+  });
+
+  it("closes on Escape when untouched and asks before discarding a changed scope", async () => {
+    const onClose = vi.fn();
+    const target = { ...SAM, channel: { id: "c1", name: "general" } };
+    render(<MuteDialog target={target} onClose={onClose} />);
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    onClose.mockReset();
+    await userEvent.click(
+      screen.getByRole("radio", { name: CHAT_MUTE_COPY.everywhere }),
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("dialog", { name: "Discard your changes?" }),
+    ).toBeInTheDocument();
   });
 });
 
