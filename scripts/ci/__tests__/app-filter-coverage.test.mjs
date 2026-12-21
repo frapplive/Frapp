@@ -29,11 +29,11 @@ const APPS = {
     reads: "mobile_reads",
     jobs: ["mobile-validate", "mobile-tests-tokyo"],
   },
-  // api-docker-build and api-contract-check gate on it too (#7326).
+  // api-docker-build, api-contract-check and api-integration-tests gate on it too (#7326, #1568).
   api: {
     dir: "apps/api",
     reads: "api_reads",
-    jobs: ["api-tests", "api-docker-build", "api-contract-check"],
+    jobs: ["api-tests", "api-integration-tests", "api-docker-build", "api-contract-check"],
   },
   web: {
     dir: "apps/web",
