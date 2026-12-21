@@ -358,6 +358,7 @@ A record, a long form or anything that scrolls is a pane or a page, not a dialog
 Its buttons are compact and on the right, and it opens on the first thing to do, not a paragraph (P1.5).
 A dialog whose pick hands the focus on keeps it from going back to what opened it (`onCloseAutoFocus`, as `Menu` has): Forward to (`chat/forward-picker.tsx`, #6524) puts the cursor in the composer the message then waits above.
 Forward to is also the one dialog that holds a list, as Search is: a search line over the conversations to pick from, at a fixed height so it never grows, and the pick is the commit.
+A form dialog passes `changed` (or its child calls `useDialogChanged`), so Escape, a click outside and `DialogCancel` ask "Discard your changes?" before losing typed work; confirm dialogs and one-line name dialogs leave it out.
 
 ### Viewer
 
@@ -457,6 +458,7 @@ An emailed code typed one box a digit (`apps/web/frapp/ui/code-boxes.tsx`, `apps
 `useUnsavedGuard` and `DraftRestored`: never lose someone's work (principle 21).
 Leaving keeps the draft, and the form says so when it opens with one.
 Cancel and the X ask first, and only when something would be lost.
+A form dialog passes `changed`; a dialog that keeps its draft passes none and shows `DraftRestored`.
 
 ## States
 
