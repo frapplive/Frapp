@@ -42,6 +42,7 @@ export const RUSH_PROSPECT_WORDS = {
   none: "None",
   thinks: "What the chapter thinks",
   yourRating: "Your rating",
+  bid: "Bid",
   everyone: "Everyone",
   votes: "Votes",
   vote: "Vote",

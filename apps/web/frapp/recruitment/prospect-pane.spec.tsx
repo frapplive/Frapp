@@ -44,6 +44,7 @@ const state = vi.hoisted(() => ({
   merge: vi.fn(),
   different: vi.fn(),
   onLinked: undefined as ((remainingId: string) => void) | undefined,
+  onRefused: undefined as ((error: unknown) => void) | undefined,
   replaceAddress: vi.fn(),
 }));
 
@@ -127,13 +128,21 @@ vi.mock("@repo/hooks/use-interest-form", () => ({
     state.onLinked = onLinked;
     return { mutate: state.merge, isPending: false };
   },
-  useDismissFormNamesake: () => ({ mutate: state.different, isPending: false }),
+  useDismissFormNamesake: ({
+    onRefused,
+  }: {
+    onRefused?: (error: unknown) => void;
+  }) => {
+    state.onRefused = onRefused;
+    return { mutate: state.different, isPending: false };
+  },
 }));
 vi.mock("@/lib/address/address", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/address/address")>()),
   replaceAddress: state.replaceAddress,
 }));
-vi.mock("@repo/hooks/kept-drafts", () => ({
+vi.mock("@repo/hooks/kept-drafts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/kept-drafts")>()),
   readKeptDraft: () => undefined,
   useKeptDraftKeys: () => ({ draft: (form: string) => form }),
   useKeptFormDraft: () => state.kept,
@@ -1001,12 +1010,31 @@ describe("ProspectPane's possible duplicate (#5985)", () => {
     expect(within(dialog).queryByRole("row", { name: /^Phone/ })).toBeNull();
   });
 
+  it("can be left without an answer, while it loads and once it has", async () => {
+    const user = userEvent.setup();
+    const form = state.form;
+    state.form = undefined;
+    renderPane(ALL, added);
+    await user.click(compare()!);
+    expect(screen.queryByRole("button", { name: "Merge" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    state.form = form;
+    await user.click(compare()!);
+    expect(screen.getByRole("button", { name: "Merge" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(state.merge).not.toHaveBeenCalled();
+    expect(state.different).not.toHaveBeenCalled();
+  });
+
   it("merges the sign-up, and opens the one that remains", async () => {
     const user = userEvent.setup();
     renderPane(ALL, signedUp);
     await user.click(compare()!);
     await user.click(screen.getByRole("button", { name: "Merge" }));
-    expect(state.merge).toHaveBeenCalledWith("p2", expect.anything());
+    expect(state.merge).toHaveBeenCalledWith("p2");
     act(() => state.onLinked?.("p1"));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(state.replaceAddress).toHaveBeenCalledWith({ prospect: "p1" });
@@ -1018,10 +1046,7 @@ describe("ProspectPane's possible duplicate (#5985)", () => {
     await user.click(compare()!);
     await user.click(screen.getByRole("button", { name: "Different people" }));
     expect(state.different).toHaveBeenCalledWith("p2", expect.anything());
-    const { onError } = state.different.mock.calls[0]![1] as {
-      onError: (error: unknown) => void;
-    };
-    act(() => onError(new Error("offline")));
+    act(() => state.onRefused?.(new Error("offline")));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(state.toast).toHaveBeenCalled();
   });

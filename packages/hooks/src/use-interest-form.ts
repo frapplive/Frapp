@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import { errorCopy, MemberFacingError } from "./error-copy";
+import { rushKeys } from "./rush-keys";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { rushPipelineKeys, type RushPipeline } from "./use-rush-pipeline";
 
@@ -163,9 +164,17 @@ function useFormDecisionReload() {
 }
 
 /**
+ * What a decision's caller hears. `onRefused` runs before the reload takes
+ * the stale ask off the screen: a `mutate` callback is dropped once the
+ * component that asked has gone, so it would lose the message.
+ */
+type FormDecisionOptions = { onRefused?: (error: unknown) => void };
+
+/**
  * Not them, Confirm: pending until the reload lands, so the answered ask
  * never shows live buttons a second tap could undo it with. A refusal
- * (someone answered first) reloads too, so the stale ask goes.
+ * (someone answered first) reloads too, so the stale ask goes. Never sent
+ * twice: a second try is refused for the answer the first one saved.
  */
 function useCandidateFormDecision(
   key: string,
@@ -173,6 +182,7 @@ function useCandidateFormDecision(
     client: ReturnType<typeof useFrappClient>,
     candidateId: string,
   ) => Promise<{ error?: unknown }>,
+  options?: FormDecisionOptions,
 ) {
   const client = useFrappClient();
   const reload = useFormDecisionReload();
@@ -182,6 +192,8 @@ function useCandidateFormDecision(
       const { error } = await write(client, candidateId);
       if (error) throw forMembers(error);
     },
+    retry: false,
+    onError: (error) => options?.onRefused?.(error),
     onSettled: (_data, _error, candidateId) => reload(candidateId),
   });
 }
@@ -197,11 +209,15 @@ function forMembers(error: unknown): unknown {
  * gets the one that remains, and runs even when the screen that asked has
  * closed meanwhile (a hook-level callback outlives its component). The gone
  * one's form is only marked stale, never read again: it would answer not
- * found. The remaining one's form, notes and contacts gained what moved.
+ * found. The remaining one's form, notes, contacts and votes gained what
+ * moved. Never sent twice: a second try would find the form prospect gone
+ * and call a merge that worked a failure.
  */
-export function useLinkFormNamesake(options?: {
-  onLinked?: (remainingId: string) => void;
-}) {
+export function useLinkFormNamesake(
+  options?: FormDecisionOptions & {
+    onLinked?: (remainingId: string) => void;
+  },
+) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   const queryClient = useQueryClient();
@@ -216,6 +232,7 @@ export function useLinkFormNamesake(options?: {
       if (error) throw forMembers(error);
       return data.candidate_id;
     },
+    retry: false,
     onSuccess: (remainingId, candidateId) => {
       // Answered at once: the remaining prospect opens before the list is
       // read again, and would ask about the one that's gone.
@@ -240,40 +257,54 @@ export function useLinkFormNamesake(options?: {
         rushPipelineKeys.notes(chapterId, remainingId),
         rushPipelineKeys.contacts(chapterId, remainingId),
         rushPipelineKeys.pipeline(chapterId),
+        // The chat card's own read, for the votes that moved.
+        rushKeys.detail(chapterId, remainingId),
       ]) {
         // Not awaited: the prospect that remains opens at once.
         void queryClient.invalidateQueries({ queryKey });
       }
       options?.onLinked?.(remainingId);
     },
-    onError: (_error, candidateId) => reload(candidateId),
+    onError: (error, candidateId) => {
+      options?.onRefused?.(error);
+      return reload(candidateId);
+    },
   });
 }
 
 /** Not them: stops offering the hand-added namesake. */
-export function useDismissFormNamesake() {
-  return useCandidateFormDecision("dismiss-namesake", (client, id) =>
-    client.DELETE("/v1/rush/candidates/{id}/form/namesake", {
-      params: { path: { id } },
-    }),
+export function useDismissFormNamesake(options?: FormDecisionOptions) {
+  return useCandidateFormDecision(
+    "dismiss-namesake",
+    (client, id) =>
+      client.DELETE("/v1/rush/candidates/{id}/form/namesake", {
+        params: { path: { id } },
+      }),
+    options,
   );
 }
 
 /** Confirms the member the "Who referred you?" answer names. */
-export function useConfirmFormReferrer() {
-  return useCandidateFormDecision("confirm-referrer", (client, id) =>
-    client.POST("/v1/rush/candidates/{id}/form/referrer", {
-      params: { path: { id } },
-    }),
+export function useConfirmFormReferrer(options?: FormDecisionOptions) {
+  return useCandidateFormDecision(
+    "confirm-referrer",
+    (client, id) =>
+      client.POST("/v1/rush/candidates/{id}/form/referrer", {
+        params: { path: { id } },
+      }),
+    options,
   );
 }
 
 /** Not that member: drops the match and keeps what they typed. */
-export function useDismissFormReferrer() {
-  return useCandidateFormDecision("dismiss-referrer", (client, id) =>
-    client.DELETE("/v1/rush/candidates/{id}/form/referrer", {
-      params: { path: { id } },
-    }),
+export function useDismissFormReferrer(options?: FormDecisionOptions) {
+  return useCandidateFormDecision(
+    "dismiss-referrer",
+    (client, id) =>
+      client.DELETE("/v1/rush/candidates/{id}/form/referrer", {
+        params: { path: { id } },
+      }),
+    options,
   );
 }
 

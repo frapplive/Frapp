@@ -540,8 +540,11 @@ const styles = StyleSheet.create({
   headWords: { flex: 1 },
   title: { ...text("title"), color: color.text },
   meta: { ...text("meta"), color: color.textMuted },
+  // Wraps, so at a large text size the commit drops under its options rather
+  // than off the edge.
   foot: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "center",
     gap: space[1.5],

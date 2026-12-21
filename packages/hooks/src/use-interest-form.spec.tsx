@@ -5,11 +5,14 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { createFrappClient } from "@repo/api-sdk";
 import { errorCopy } from "./error-copy";
+import { rushKeys } from "./rush-keys";
 import { FrappClientProvider } from "./use-frapp-client";
 import {
   interestFormKeys,
   useCandidateForm,
   useConfirmFormReferrer,
+  useDismissFormNamesake,
+  useDismissFormReferrer,
   useLinkFormNamesake,
 } from "./use-interest-form";
 import { rushPipelineKeys } from "./use-rush-pipeline";
@@ -21,9 +24,13 @@ import { rushPipelineKeys } from "./use-rush-pipeline";
 
 const CHAPTER = "chapter-1";
 
-function setup(client: { GET?: unknown; POST?: unknown }) {
+function setup(client: { GET?: unknown; POST?: unknown; DELETE?: unknown }) {
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+    // Web sends a failed write again unless the hook says not to.
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: 2, retryDelay: 0 },
+    },
   });
   const invalidate = vi.spyOn(queryClient, "invalidateQueries");
   const Wrapper = ({ children }: { children: React.ReactNode }) => (
@@ -73,6 +80,7 @@ describe("useLinkFormNamesake", () => {
       rushPipelineKeys.notes(CHAPTER, "p0"),
       rushPipelineKeys.contacts(CHAPTER, "p0"),
       rushPipelineKeys.pipeline(CHAPTER),
+      rushKeys.detail(CHAPTER, "p0"),
     ]) {
       expect(invalidate).toHaveBeenCalledWith({ queryKey });
     }
@@ -111,6 +119,39 @@ describe("useLinkFormNamesake", () => {
       queryKey: rushPipelineKeys.pipeline(CHAPTER),
     });
   });
+});
+
+describe("each answer", () => {
+  it.each([
+    ["merge", useLinkFormNamesake, "POST", "namesake"],
+    ["different people", useDismissFormNamesake, "DELETE", "namesake"],
+    ["confirm the referrer", useConfirmFormReferrer, "POST", "referrer"],
+    ["not the referrer", useDismissFormReferrer, "DELETE", "referrer"],
+  ] as const)(
+    "%s goes to its own route once, and says a failure before the reload",
+    async (_answer, useAnswer, verb, ask) => {
+      const order: string[] = [];
+      const send = vi.fn().mockRejectedValue(new TypeError("network"));
+      const { wrapper, invalidate } = setup({ [verb]: send });
+      invalidate.mockImplementation(async () => {
+        order.push("reload");
+      });
+      const { result } = renderHook(
+        () => useAnswer({ onRefused: () => order.push("said") }),
+        { wrapper },
+      );
+      await act(async () => {
+        await result.current.mutateAsync("p1").catch(() => undefined);
+      });
+      expect(send.mock.calls).toEqual([
+        [
+          `/v1/rush/candidates/{id}/form/${ask}`,
+          { params: { path: { id: "p1" } } },
+        ],
+      ]);
+      expect(order).toEqual(["said", "reload", "reload"]);
+    },
+  );
 });
 
 describe("useConfirmFormReferrer", () => {

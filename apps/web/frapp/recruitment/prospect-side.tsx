@@ -570,8 +570,8 @@ const TAG_ROW_CLASS =
  * What a prospect gave on the chapter's sign-up form (`rush:view`), in the
  * board's order: class, their answers, who referred them, then how to reach
  * them. Read for everyone, since someone added by hand has one once a
- * sign-up is merged into them; nothing shows, and nothing is said to be
- * loading, for a hand-added prospect without one.
+ * sign-up is merged into them; until it is read, nothing shows for a
+ * hand-added prospect, since most have none to load or to fail.
  */
 function SignUpForm({
   candidate,
@@ -582,8 +582,8 @@ function SignUpForm({
 }) {
   const form = useCandidateForm(candidate.id);
   let body: ReactNode;
+  if (!form.data && candidate.origin !== "pnm") return null;
   if (form.isPending) {
-    if (candidate.origin !== "pnm") return null;
     body = (
       <Skeleton label={WORDS.fromForm}>
         <div className="fr:flex fr:flex-col fr:gap-3 fr:py-1">
@@ -635,9 +635,10 @@ function SignUpForm({
 
 /**
  * The member the form matched to "Who referred you?": their face and name,
- * then yes or not them for a role that adds prospects, or the green check
- * once someone said yes. What the prospect typed sits under it when it
- * reads differently.
+ * then yes or not them for a role that adds prospects. Once someone said
+ * yes the green check takes yes's place, and not them stays, so a wrong yes
+ * can be taken back. What the prospect typed sits under it when it reads
+ * differently.
  */
 function Referrer({
   candidateId,
@@ -662,18 +663,21 @@ function Referrer({
         <Value>{member.name}</Value>
         {confirmed ? (
           <StatusSymbol status="done" word={WORDS.referrerConfirmed} />
-        ) : canAnswer ? (
+        ) : null}
+        {canAnswer ? (
           <span className="fr:flex fr:shrink-0">
-            <IconButton
-              size="small"
-              label={WORDS.confirmReferrer(member.name)}
-              word={WORDS.confirm}
-              track="prospect-side: confirm referrer"
-              aria-disabled={answer.pending || undefined}
-              onClick={answer.confirm}
-            >
-              <S.check aria-hidden="true" />
-            </IconButton>
+            {confirmed ? null : (
+              <IconButton
+                size="small"
+                label={WORDS.confirmReferrer(member.name)}
+                word={WORDS.confirm}
+                track="prospect-side: confirm referrer"
+                aria-disabled={answer.pending || undefined}
+                onClick={answer.confirm}
+              >
+                <S.check aria-hidden="true" />
+              </IconButton>
+            )}
             <IconButton
               size="small"
               label={WORDS.notReferrer(member.name)}

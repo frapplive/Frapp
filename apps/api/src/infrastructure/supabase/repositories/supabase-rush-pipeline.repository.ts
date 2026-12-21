@@ -321,7 +321,7 @@ export class SupabaseRushPipelineRepository implements IRushPipelineRepository {
       .not('link_candidate_id', 'is', null)
       .order('created_at', { ascending: false });
     if (error) throw new SupabaseQueryError(error);
-    return (data ?? []).flatMap((row) =>
+    const offers = (data ?? []).flatMap((row) =>
       row.candidate_id && row.link_candidate_id
         ? [
             {
@@ -331,6 +331,17 @@ export class SupabaseRushPipelineRepository implements IRushPipelineRepository {
           ]
         : [],
     );
+    if (offers.length === 0) return [];
+    // A hand-added prospect with a submission of its own is linked already:
+    // at a chapter with no school that is a link's only mark.
+    const { data: linked, error: linkedError } = await this.supabase
+      .from('interest_form_submissions')
+      .select('candidate_id')
+      .eq('chapter_id', chapterId)
+      .in('candidate_id', [...new Set(offers.map((o) => o.link_candidate_id))]);
+    if (linkedError) throw new SupabaseQueryError(linkedError);
+    const taken = new Set((linked ?? []).map((row) => row.candidate_id));
+    return offers.filter((offer) => !taken.has(offer.link_candidate_id));
   }
 
   async listNotes(

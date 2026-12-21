@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { createFrappClient } from "@repo/api-sdk";
 import {
@@ -11,6 +11,12 @@ import {
   useRushDuplicate,
   type RushDuplicatePair,
 } from "./rush-duplicate";
+import {
+  dropAllKeptDrafts,
+  hasKeptDraft,
+  readKeptDraft,
+  writeKeptDraft,
+} from "./kept-drafts";
 import { rushPipelineAccess } from "./rush-pipeline";
 import type { RushSignUpSubmission } from "./rush-prospect-side";
 import {
@@ -21,6 +27,7 @@ import {
 import { FrappClientProvider } from "./use-frapp-client";
 import {
   rushPipelineKeys,
+  useRushPipeline,
   type RushNote,
   type RushPipeline,
   type RushPipelineCandidate,
@@ -132,6 +139,7 @@ describe("rushCompareRows", () => {
       "Phone",
       "Email",
       "Referred by",
+      "Notes",
     ]);
     expect(rows()("referrer")).toEqual({
       form: {
@@ -201,20 +209,55 @@ describe("rushCompareRows", () => {
     expect(contact(null, "2026-12-18")?.added.kept).toBe(true);
   });
 
+  it("crosses out a bid on the sign-up, which a merge doesn't carry over", () => {
+    expect(rows()("bid")).toBeUndefined();
+    expect(rows({ form: { bid_state: "declined" } })("bid")).toEqual({
+      form: { text: "Declined", kept: false },
+      added: { text: null, kept: true },
+    });
+    expect(rows({ added: { bid_state: "expired" } })("bid")?.added.kept).toBe(
+      true,
+    );
+  });
+
+  it("keeps the viewer's rating of the hand-added one, else the sign-up's", () => {
+    const rating = (form: number | null, added: number | null) =>
+      rows({ form: { viewer_rating: form }, added: { viewer_rating: added } })(
+        "rating",
+      );
+    expect(rating(null, null)).toBeUndefined();
+    expect(rating(5, 2)).toEqual({
+      form: { text: "5 of 5", kept: false },
+      added: { text: "2 of 5", kept: true },
+    });
+    expect(rating(5, null)?.form.kept).toBe(true);
+  });
+
   it("shows each side's newest note, and how many more there are", () => {
     const older = note("n1", "Plays soccer", "2026-12-12T18:00:00.000Z");
     const newer = note("n2", "Knows Trevor", "2026-12-14T18:00:00.000Z");
     expect(
       rows({ notes: { form: [], added: [older, newer] } })("notes"),
     ).toEqual({
-      form: { text: null, kept: true },
+      form: { text: "Friends", kept: true },
       added: { text: "Knows Trevor", kept: true, more: 1 },
+    });
+    // What they wrote on the form comes after what members wrote.
+    expect(rows({ notes: { form: [older], added: [] } })("notes")).toEqual({
+      form: { text: "Plays soccer", kept: true, more: 1 },
+      added: { text: null, kept: true },
     });
   });
 });
 
 const RECRUITER = rushPipelineAccess(["members:view", "rush:view", "rush:add"]);
 const READER = rushPipelineAccess(["members:view", "rush:view"]);
+const NOTE_READER = rushPipelineAccess([
+  "members:view",
+  "rush:view",
+  "rush:add",
+  "rush:read_notes",
+]);
 
 type Client = { GET: ReturnType<typeof vi.fn>; [verb: string]: unknown };
 
@@ -293,6 +336,10 @@ describe("useRushDuplicate", () => {
     );
   });
 
+  it("offers no Compare until it's known who is looking", () => {
+    expect(strip({ viewerId: null }).current?.canCompare).toBe(false);
+  });
+
   it("draws nothing for a prospect nobody else may be", () => {
     expect(
       strip({ candidate: { ...FORM, possible_duplicate_id: null } }).current,
@@ -303,7 +350,7 @@ describe("useRushDuplicate", () => {
 describe("useRushCompare", () => {
   function compare(
     client: Partial<Client> = {},
-    { openId = "form", pair = PAIR } = {},
+    { openId = "form", pair = PAIR, access = RECRUITER } = {},
   ) {
     const env = setup(client, pair);
     const onClose = vi.fn();
@@ -315,7 +362,7 @@ describe("useRushCompare", () => {
           pair,
           openId,
           stages: STAGES,
-          access: RECRUITER,
+          access,
           viewerId: "me",
           today: TODAY,
           onClose,
@@ -340,6 +387,60 @@ describe("useRushCompare", () => {
     expect(GET.mock.calls.map(([path]) => path)).not.toContain(
       "/v1/rush/candidates/{id}/notes",
     );
+  });
+
+  it("reads each side's own notes for a role that may", async () => {
+    const GET = vi.fn(
+      async (path: string, init: { params: { path: { id: string } } }) =>
+        path.endsWith("/form")
+          ? { data: { submission: SUBMISSION } }
+          : {
+              data: [
+                note(
+                  "n",
+                  `About ${init.params.path.id}`,
+                  "2026-12-12T18:00:00Z",
+                ),
+              ],
+            },
+    );
+    const { result } = compare({ GET }, { access: NOTE_READER });
+    await waitFor(() => expect(result.current.rows).not.toBeNull());
+    expect(
+      result.current.rows?.find((row) => row.key === "notes"),
+    ).toMatchObject({
+      form: { text: "About form" },
+      added: { text: "About added" },
+    });
+  });
+
+  it("says a failed read and tries it again, never comparing on half of it", async () => {
+    const GET = vi
+      .fn()
+      .mockResolvedValueOnce({ error: { statusCode: 500 } })
+      .mockResolvedValue({ data: { submission: SUBMISSION } });
+    const { result } = compare({ GET });
+    await waitFor(() => expect(result.current.error).not.toBeNull());
+    expect(result.current.rows).toBeNull();
+    act(() => result.current.retry());
+    await waitFor(() => expect(result.current.rows).not.toBeNull());
+    expect(result.current.error).toBeNull();
+  });
+
+  it("carries what was half-written about the sign-up to the one that remains", async () => {
+    const key = (form: string) => `anon\u0000${CHAPTER}\u0000draft:${form}`;
+    writeKeptDraft(key("rush-note:form"), "Met his brother");
+    writeKeptDraft(key("rush-note:added"), "Call him");
+    writeKeptDraft(key("rush-contact:form"), { note: "Quad" });
+    const { result, onOpen } = compare({ POST: linked() });
+    act(() => result.current.merge.run());
+    await waitFor(() => expect(onOpen).toHaveBeenCalled());
+    expect(readKeptDraft(key("rush-note:added"))).toBe(
+      "Call him\n\nMet his brother",
+    );
+    expect(readKeptDraft(key("rush-contact:added"))).toEqual({ note: "Quad" });
+    expect(hasKeptDraft(key("rush-note:form"))).toBe(false);
+    dropAllKeptDrafts();
   });
 
   it("merges the sign-up, and opens the one that remains, with nothing left to ask", async () => {
@@ -393,6 +494,68 @@ describe("useRushCompare", () => {
     expect(onClose).toHaveBeenCalled();
     expect(onOpen).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["Merge", "merge", "Couldn't merge them"],
+    [
+      "Different people",
+      "different",
+      "Couldn't save that they're different people",
+    ],
+  ] as const)(
+    "says a refused %s even when the question goes with the reload",
+    async (_answer, which, title) => {
+      const refusal = vi.fn().mockResolvedValue({ error: { statusCode: 409 } });
+      const { wrapper, queryClient } = setup({
+        POST: refusal,
+        DELETE: refusal,
+        // The list lands at once without the pair, the form never does.
+        GET: vi.fn((path: string) =>
+          path.endsWith("/form")
+            ? new Promise(() => undefined)
+            : Promise.resolve({
+                data: {
+                  ...rushPipelineFixture({ stages: STAGES }),
+                  candidates: [FORM, ADDED].map((each) => ({
+                    ...each,
+                    possible_duplicate_id: null,
+                  })),
+                },
+              }),
+        ),
+      });
+      const said = vi.fn();
+      // As the apps mount it: Compare is there while the pair is.
+      const answer: { run?: () => void } = {};
+      function Ask() {
+        const compare = useRushCompare({
+          pair: PAIR,
+          openId: "form",
+          stages: STAGES,
+          access: RECRUITER,
+          viewerId: "me",
+          today: TODAY,
+          onClose: vi.fn(),
+          onOpen: vi.fn(),
+          failed: (words) => () => said(words),
+        });
+        answer.run = compare[which].run;
+        return null;
+      }
+      function Page() {
+        const { data } = useRushPipeline();
+        const all = data?.candidates ?? [];
+        const open = all.find((each) => each.id === FORM.id);
+        const pair = open ? rushDuplicatePair(open, all) : null;
+        return pair ? <Ask /> : <p>gone</p>;
+      }
+      const screen = render(<Page />, { wrapper });
+      act(() => answer.run?.());
+      await waitFor(() => expect(screen.getByText("gone")).toBeTruthy());
+      expect(said).toHaveBeenCalledWith(title);
+      queryClient.clear();
+    },
+  );
 
   it("Different people drops the question, and holds Merge while it is saved", async () => {
     let land: (value: unknown) => void = () => undefined;

@@ -14,7 +14,7 @@ import {
 import { replaceAddress } from "@/lib/address/address";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
-import { Dialog } from "../ui/dialog";
+import { Dialog, DialogCancel } from "../ui/dialog";
 import { Face } from "../ui/face";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
@@ -129,11 +129,14 @@ function CompareDialog(props: RushCompareProps) {
       size="wide"
       busy={busy}
       actions={
-        compare.rows === null ? undefined : (
+        compare.rows === null ? (
+          <DialogCancel />
+        ) : (
           <>
             <span className="fr:mr-auto fr:self-center fr:text-meta fr:text-text-muted">
               {WORDS.mergeLine}
             </span>
+            <DialogCancel />
             <Button
               pending={compare.different.pending}
               onClick={compare.different.run}

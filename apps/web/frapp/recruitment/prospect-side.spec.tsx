@@ -30,6 +30,7 @@ const state = vi.hoisted(() => ({
   changeTags: vi.fn(),
   createTag: vi.fn(),
   form: null as unknown,
+  formError: null as Error | null,
   confirmReferrer: vi.fn(),
   notReferrer: vi.fn(),
 }));
@@ -67,8 +68,8 @@ vi.mock("@repo/hooks/use-interest-form", () => ({
   useCandidateForm: () => ({
     data: state.form,
     isPending: false,
-    isError: false,
-    error: null,
+    isError: state.formError !== null,
+    error: state.formError,
     refetch: vi.fn(),
   }),
   useConfirmFormReferrer: () => ({
@@ -164,6 +165,7 @@ function renderSide({
 
 beforeEach(() => {
   state.form = null;
+  state.formError = null;
   vi.clearAllMocks();
 });
 afterEach(cleanup);
@@ -396,12 +398,13 @@ describe("ProspectSide", () => {
         name: "Confirm Cole Hartman referred them",
       }),
     );
-    expect(state.confirmReferrer).toHaveBeenCalledWith("p1", expect.anything());
+    expect(state.confirmReferrer).toHaveBeenCalledWith("p1");
     await user.click(screen.getByRole("button", { name: /^Not them:/ }));
-    expect(state.notReferrer).toHaveBeenCalledWith("p1", expect.anything());
+    expect(state.notReferrer).toHaveBeenCalledWith("p1");
   });
 
-  it("says a confirmed referrer with the check, and asks nobody again", () => {
+  it("says a confirmed referrer with the check, and lets a wrong yes be taken back", async () => {
+    const user = userEvent.setup();
     state.form = matched({ referrer_confirmed: true });
     renderSide({ candidate: prospect({ origin: "pnm" }) });
     expect(
@@ -409,6 +412,8 @@ describe("ProspectSide", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("“Colby H”")).toBeNull();
     expect(screen.queryByRole("button", { name: /referred them/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Not them:/ }));
+    expect(state.notReferrer).toHaveBeenCalledWith("p1");
   });
 
   it("only names the matched member to a role that can't answer, or under a hold", () => {
@@ -437,6 +442,18 @@ describe("ProspectSide", () => {
       screen.getByRole("heading", { name: "From the sign-up form" }),
     ).toBeInTheDocument();
     expect(screen.getByText("2029")).toBeInTheDocument();
+  });
+
+  it("says a form that didn't load only for a prospect who signed up", () => {
+    state.form = undefined;
+    state.formError = new Error("offline");
+    const { unmount } = renderSide();
+    expect(screen.queryByText("Couldn't load the sign-up form")).toBeNull();
+    unmount();
+    renderSide({ candidate: prospect({ origin: "pnm" }) });
+    expect(
+      screen.getByText("Couldn't load the sign-up form"),
+    ).toBeInTheDocument();
   });
 
   it("takes every write away under a paid-write hold", () => {

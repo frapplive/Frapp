@@ -614,20 +614,22 @@ export function useRushSignUpReferrer(
   candidateId: string,
   failed: RushWriteFailed,
 ) {
-  const confirm = useConfirmFormReferrer();
-  const drop = useDismissFormReferrer();
+  const confirm = useConfirmFormReferrer({
+    onRefused: failed(WORDS.failed.confirmReferrer),
+  });
+  const drop = useDismissFormReferrer({
+    onRefused: failed(WORDS.failed.notReferrer),
+  });
   const pending = confirm.isPending || drop.isPending;
   return {
     pending,
     confirm: () => {
       if (pending) return;
-      confirm.mutate(candidateId, {
-        onError: failed(WORDS.failed.confirmReferrer),
-      });
+      confirm.mutate(candidateId);
     },
     drop: () => {
       if (pending) return;
-      drop.mutate(candidateId, { onError: failed(WORDS.failed.notReferrer) });
+      drop.mutate(candidateId);
     },
   };
 }

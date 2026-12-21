@@ -535,8 +535,8 @@ const COULD_NOT_OPEN = "Couldn't open that";
  * What a prospect gave on the chapter's sign-up form (`rush:view`), in the
  * board's order: class, their answers, who referred them, then how to reach
  * them. Read for everyone, since someone added by hand has one once a
- * sign-up is merged into them; nothing shows, and nothing is said to be
- * loading, for a hand-added prospect without one.
+ * sign-up is merged into them; until it is read, nothing shows for a
+ * hand-added prospect, since most have none to load or to fail.
  */
 function SignUpForm({
   candidate,
@@ -549,8 +549,8 @@ function SignUpForm({
   const open = (address: string) =>
     void Linking.openURL(address).catch(failed(COULD_NOT_OPEN));
   let body: ReactNode;
+  if (!form.data && candidate.origin !== "pnm") return null;
   if (form.isPending) {
-    if (candidate.origin !== "pnm") return null;
     body = (
       <Skeleton label={WORDS.fromForm}>
         <SkeletonLine width="long" />
@@ -605,9 +605,10 @@ function SignUpForm({
 
 /**
  * The member the form matched to "Who referred you?": their face and name,
- * then yes or not them for a role that adds prospects, or the green check
- * once someone said yes. What the prospect typed sits under it when it
- * reads differently.
+ * then yes or not them for a role that adds prospects. Once someone said
+ * yes the green check takes yes's place, and not them stays, so a wrong yes
+ * can be taken back. What the prospect typed sits under it when it reads
+ * differently.
  */
 function Referrer({
   candidateId,
@@ -634,16 +635,19 @@ function Referrer({
         </View>
         {confirmed ? (
           <StatusSymbol status="done" word={WORDS.referrerConfirmed} />
-        ) : canAnswer ? (
+        ) : null}
+        {canAnswer ? (
           <>
-            <IconButton
-              size="base"
-              symbol="check"
-              label={WORDS.confirmReferrer(member.name)}
-              track="prospect-details-sheet: confirm referrer"
-              busy={answer.pending}
-              onPress={answer.confirm}
-            />
+            {confirmed ? null : (
+              <IconButton
+                size="base"
+                symbol="check"
+                label={WORDS.confirmReferrer(member.name)}
+                track="prospect-details-sheet: confirm referrer"
+                busy={answer.pending}
+                onPress={answer.confirm}
+              />
+            )}
             <IconButton
               size="base"
               symbol="close"

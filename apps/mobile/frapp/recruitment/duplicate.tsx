@@ -224,5 +224,12 @@ const styles = StyleSheet.create({
   value: { ...text("label"), color: color.text },
   none: { color: color.textFaint },
   dropped: { color: color.textFaint, textDecorationLine: "line-through" },
-  line: { ...text("meta"), flex: 1, color: color.textMuted },
+  // A row of its own over the two answers, so it is read however far the
+  // rows are scrolled.
+  line: {
+    ...text("meta"),
+    width: "100%",
+    color: color.textMuted,
+    textAlign: "center",
+  },
 });

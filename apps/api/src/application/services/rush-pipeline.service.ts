@@ -975,9 +975,10 @@ function groupBy<T>(
 
 /**
  * Each offered pair (#5985), by either one's id. An offer counts while its
- * hand-added prospect has no PNM, as `findNamesakeOffer` has it. A hand-added
- * one that several forms name is paired with the newest: answer that and the
- * next takes its place.
+ * hand-added prospect has no PNM and no submission of its own (which
+ * `listNamesakeOffers` leaves out), as `findNamesakeOffer` has it. A
+ * hand-added one that several forms name is paired with the newest: answer
+ * that and the next takes its place.
  */
 function possibleDuplicates(
   candidates: readonly RushCandidateTableRow[],

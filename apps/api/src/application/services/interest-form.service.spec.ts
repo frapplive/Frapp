@@ -123,6 +123,7 @@ function setup() {
       .mockResolvedValue({ council_id: null, pushed: [] }),
     findLatestSubmission: jest.fn().mockResolvedValue(null),
     findNamesakeOffer: jest.fn().mockResolvedValue(null),
+    findProspectPair: jest.fn().mockResolvedValue([]),
     linkNamesake: jest.fn(),
     dismissNamesake: jest.fn().mockResolvedValue(undefined),
     confirmReferrer: jest.fn().mockResolvedValue(true),
@@ -815,7 +816,9 @@ describe("InterestFormService — a prospect's page: namesake and referrer (#598
       ok: true,
       candidate_id: 'cand-manual',
     });
-    await expect(service.linkNamesake(CHAPTER, CANDIDATE)).resolves.toEqual({
+    await expect(
+      service.linkNamesake(CHAPTER, CANDIDATE, 'me'),
+    ).resolves.toEqual({
       candidate_id: 'cand-manual',
     });
   });
@@ -827,13 +830,13 @@ describe("InterestFormService — a prospect's page: namesake and referrer (#598
       reason: 'no_namesake',
     });
     await expect(
-      service.linkNamesake(CHAPTER, CANDIDATE),
+      service.linkNamesake(CHAPTER, CANDIDATE, 'me'),
     ).rejects.toMatchObject({
       response: { code: 'interest_form.namesake.gone' },
     });
     forms.linkNamesake.mockResolvedValueOnce({ ok: false, reason: 'has_bid' });
     await expect(
-      service.linkNamesake(CHAPTER, CANDIDATE),
+      service.linkNamesake(CHAPTER, CANDIDATE, 'me'),
     ).rejects.toMatchObject({
       response: { code: 'interest_form.namesake.has_bid' },
     });
@@ -842,14 +845,14 @@ describe("InterestFormService — a prospect's page: namesake and referrer (#598
       reason: 'not_found',
     });
     await expect(
-      service.linkNamesake(CHAPTER, CANDIDATE),
+      service.linkNamesake(CHAPTER, CANDIDATE, 'me'),
     ).rejects.toMatchObject({ status: 404 });
   });
 
   it('dismisses an offered namesake, and refuses when none is offered', async () => {
     const { service, forms } = setup();
     await expect(
-      service.dismissNamesake(CHAPTER, CANDIDATE),
+      service.dismissNamesake(CHAPTER, CANDIDATE, 'me'),
     ).rejects.toMatchObject({
       response: { code: 'interest_form.namesake.gone' },
     });
@@ -858,8 +861,56 @@ describe("InterestFormService — a prospect's page: namesake and referrer (#598
       id: 'cand-manual',
       display_name: 'Alex Smith',
     });
-    await service.dismissNamesake(CHAPTER, CANDIDATE);
+    await service.dismissNamesake(CHAPTER, CANDIDATE, 'me');
     expect(forms.dismissNamesake).toHaveBeenCalledWith(CHAPTER, CANDIDATE);
+  });
+
+  it.each([
+    ['their own prospect', [CANDIDATE, 'me'], ['cand-manual', null]],
+    ['the hand-added one', [CANDIDATE, null], ['cand-manual', 'me']],
+  ] as const)(
+    'refuses a member linked to %s an answer about themself',
+    async (_which, ...pair) => {
+      const { service, forms } = setup();
+      forms.findProspectPair.mockResolvedValue(
+        pair.map(([id, user_id]) => ({ id, user_id })),
+      );
+      forms.findLatestSubmission.mockResolvedValue(latest());
+      forms.findNamesakeOffer.mockResolvedValue({
+        id: 'cand-manual',
+        display_name: 'Alex Smith',
+      });
+      await expect(
+        service.linkNamesake(CHAPTER, CANDIDATE, 'me'),
+      ).rejects.toMatchObject({ status: 403 });
+      await expect(
+        service.dismissNamesake(CHAPTER, CANDIDATE, 'me'),
+      ).rejects.toMatchObject({ status: 403 });
+      expect(forms.linkNamesake).not.toHaveBeenCalled();
+      expect(forms.dismissNamesake).not.toHaveBeenCalled();
+    },
+  );
+
+  it('refuses a referrer answer on their own prospect only', async () => {
+    const { service, forms } = setup();
+    forms.findLatestSubmission.mockResolvedValue(latest());
+    forms.findProspectPair.mockResolvedValue([
+      { id: CANDIDATE, user_id: 'me' },
+    ]);
+    for (const decision of ['confirm', 'dismiss'] as const) {
+      await expect(
+        service.decideReferrer(CHAPTER, CANDIDATE, 'me', decision),
+      ).rejects.toMatchObject({ status: 403 });
+    }
+    expect(forms.confirmReferrer).not.toHaveBeenCalled();
+    expect(forms.dismissReferrer).not.toHaveBeenCalled();
+    // Whether the sign-up is them is still unanswered.
+    forms.findProspectPair.mockResolvedValue([
+      { id: CANDIDATE, user_id: null },
+      { id: 'cand-manual', user_id: 'me' },
+    ]);
+    await service.decideReferrer(CHAPTER, CANDIDATE, 'me', 'confirm');
+    expect(forms.confirmReferrer).toHaveBeenCalled();
   });
 
   it('confirms or dismisses the referrer on the newest submission', async () => {

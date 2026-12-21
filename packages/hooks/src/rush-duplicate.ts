@@ -4,7 +4,8 @@ import {
   formatWeekdayDay,
   parseBareDateLocalNoon,
 } from "@repo/formatting";
-import { rushInstantInSentence } from "./rush-bids";
+import { RUSH_RATING_MAX } from "@repo/validation";
+import { rushBidBadge, rushInstantInSentence } from "./rush-bids";
 import {
   rushAddedByLine,
   rushNotesMode,
@@ -17,7 +18,10 @@ import {
   rushFormReferrer,
   type RushSignUpSubmission,
 } from "./rush-prospect-side";
-import type { RushProspectThreadProps } from "./rush-prospect-pane";
+import {
+  useCarryRushDrafts,
+  type RushProspectThreadProps,
+} from "./rush-prospect-pane";
 import { RUSH_FIELD_WORDS, type RushWriteFailed } from "./rush-work";
 import {
   useCandidateForm,
@@ -88,8 +92,11 @@ const NONE: RushCompareCell = { text: null, kept: true };
  * What each prospect holds, and which of it the merged one keeps, by
  * `link_interest_form_namesake`'s rules: the hand-added prospect's stage,
  * owner and follow-up, with the sign-up's where it has none (a stage still
- * New counts as none), and the later of the two last contacts. The form's
- * answers and both sides' notes all stay. A row neither has is left out.
+ * New counts as none), and the later of the two last contacts. A bid on the
+ * sign-up goes with it, and a member who rated both keeps the hand-added
+ * one's rating; only the viewer's own is known here. The form's answers and
+ * both sides' notes, tags and votes all stay; what the prospect wrote on the
+ * form is read with the notes about them. A row neither has is left out.
  */
 export function rushCompareRows({
   pair: { form, added },
@@ -133,6 +140,11 @@ export function rushCompareRows({
       ...pick((c) => ({ text: rushStageLabel(stages, c) }), addedIsNew),
     },
     {
+      key: "bid",
+      label: WORDS.bid,
+      ...pick((c) => ({ text: rushBidBadge(c)?.label ?? null }), false),
+    },
+    {
       key: "owner",
       label: WORDS.owner,
       ...pick(
@@ -171,6 +183,19 @@ export function rushCompareRows({
       ),
     },
     {
+      key: "rating",
+      label: WORDS.yourRating,
+      ...pick(
+        (c) => ({
+          text:
+            c.viewer_rating == null
+              ? null
+              : WORDS.rateStep(c.viewer_rating, RUSH_RATING_MAX),
+        }),
+        added.viewer_rating == null,
+      ),
+    },
+    {
       key: "class",
       label: WORDS.classYear,
       form: answer(submission?.class_year ? `${submission.class_year}` : null),
@@ -185,7 +210,8 @@ export function rushCompareRows({
     {
       key: "email",
       label: WORDS.email,
-      form: answer(submission?.email),
+      // May wrap after the @, never mid-word.
+      form: answer(submission?.email.replace("@", "@\u200b")),
       added: NONE,
     },
     {
@@ -202,8 +228,11 @@ export function rushCompareRows({
     {
       key: "notes",
       label: WORDS.notes,
-      form: newestNote(notes.form),
-      added: newestNote(notes.added),
+      form: firstOf([
+        ...newestFirst(notes.form),
+        ...(submission?.answers ?? []).map((line) => line.answer),
+      ]),
+      added: firstOf(newestFirst(notes.added)),
     },
   ];
   return rows.filter(
@@ -211,13 +240,16 @@ export function rushCompareRows({
   );
 }
 
-function newestNote(notes: readonly RushNote[]): RushCompareCell {
-  const [newest, ...rest] = [...notes].sort((a, b) =>
-    b.created_at.localeCompare(a.created_at),
-  );
-  if (!newest) return NONE;
+function newestFirst(notes: readonly RushNote[]): string[] {
+  return [...notes]
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map((note) => note.body);
+}
+
+function firstOf([first, ...rest]: readonly string[]): RushCompareCell {
+  if (first === undefined) return NONE;
   return {
-    text: newest.body,
+    text: first,
     kept: true,
     ...(rest.length > 0 ? { more: rest.length } : {}),
   };
@@ -228,7 +260,7 @@ function newestNote(notes: readonly RushNote[]): RushCompareCell {
  * be them. Anyone who can open the prospect reads it, since two members can
  * be texting one person; Compare is offered to a role that adds prospects
  * (`rush:add`), while a paid write is open, and never to the prospect
- * themself.
+ * themself, so not until the viewer is known.
  */
 export function useRushDuplicate({
   candidate,
@@ -247,8 +279,9 @@ export function useRushDuplicate({
   if (!pair) return null;
   const key = `${pair.form.id}:${pair.added.id}`;
   const self =
-    viewerId !== null &&
-    (pair.form.user_id === viewerId || pair.added.user_id === viewerId);
+    viewerId === null ||
+    pair.form.user_id === viewerId ||
+    pair.added.user_id === viewerId;
   return {
     pair,
     lead: WORDS.duplicate,
@@ -278,11 +311,12 @@ export type RushCompareProps = {
 /**
  * Compare: both prospects' rows, once the form and the notes are read, and
  * the two answers. Merge folds the sign-up into the hand-added prospect for
- * good and opens the one that remains (`onOpen`) when it isn't the open one;
- * it waits while the sign-up holds a live bid, which the API refuses to
- * merge. Different people drops the question. A refusal closes Compare and is
- * said the app's own way (`failed`); either answer stays pending until the
- * list is read again, so a second press can't undo the first.
+ * good and opens the one that remains (`onOpen`) when it isn't the open one,
+ * with what was half-written about the other; it waits while the sign-up
+ * holds a live bid, which the API refuses to merge. Different people drops
+ * the question. A refusal closes Compare and is said the app's own way
+ * (`failed`), and an answer stays pending until the list is read again, so a
+ * second press can't undo the first.
  */
 export function useRushCompare({
   pair,
@@ -309,19 +343,24 @@ export function useRushCompare({
     ...(reads(form) ? [formNotes] : []),
     ...(reads(added) ? [addedNotes] : []),
   ];
-  const broken = needed.find((read) => read.isError);
+  const broken = needed.find((read) => read.isError && read.data === undefined);
 
-  const merge = useLinkFormNamesake({
-    onLinked: (remainingId) => {
-      onClose();
-      if (remainingId !== openId) onOpen(remainingId);
-    },
-  });
-  const different = useDismissFormNamesake();
   const refused = (title: string) => (error: unknown) => {
     onClose();
     failed(title)(error);
   };
+  const carryDrafts = useCarryRushDrafts();
+  const merge = useLinkFormNamesake({
+    onLinked: (remainingId) => {
+      carryDrafts(form.id, remainingId);
+      onClose();
+      if (remainingId !== openId) onOpen(remainingId);
+    },
+    onRefused: refused(WORDS.failed.merge),
+  });
+  const different = useDismissFormNamesake({
+    onRefused: refused(WORDS.failed.differentPeople),
+  });
 
   return {
     heads: {
@@ -332,8 +371,8 @@ export function useRushCompare({
     retry: () => {
       for (const read of needed) if (read.isError) void read.refetch();
     },
-    /** `null` until both prospects are read. */
-    rows: needed.some((read) => read.isPending)
+    /** `null` until both prospects are read, so half of one is never merged. */
+    rows: needed.some((read) => read.data === undefined)
       ? null
       : rushCompareRows({
           pair,
@@ -353,17 +392,14 @@ export function useRushCompare({
       pending: merge.isPending,
       run: () => {
         if (merge.isPending || different.isPending) return;
-        merge.mutate(form.id, { onError: refused(WORDS.failed.merge) });
+        merge.mutate(form.id);
       },
     },
     different: {
       pending: different.isPending,
       run: () => {
         if (merge.isPending || different.isPending) return;
-        different.mutate(form.id, {
-          onSuccess: onClose,
-          onError: refused(WORDS.failed.differentPeople),
-        });
+        different.mutate(form.id, { onSuccess: onClose });
       },
     },
   };
