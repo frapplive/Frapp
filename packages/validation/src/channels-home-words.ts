@@ -33,6 +33,8 @@ export const CHANNELS_HOME_WORDS = {
   /** The member's own mark on it, once it is taken. */
   checkedIn: (clock: string | null) =>
     clock ? `Checked in ${clock}` : "Checked in",
+  /** Said of web's folded channel list while something is on. */
+  eventOn: "event on now",
   /** "Poll in social", "Sign-up in a direct message". */
   askIn: (kind: NeedsYouAskKind, place: string) =>
     `${NEEDS_YOU_ASK_NAMES[kind]} in ${place}`,

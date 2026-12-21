@@ -1,0 +1,265 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { NeedsYouList, NeedsYouRow, NowOrNext } from "@repo/hooks";
+import { CHANNELS_HOME_WORDS, eventWebHref } from "@repo/validation";
+import { chatDeepLink } from "@/lib/chat/chat-links";
+import { taskPagePath } from "../tasks/task-paths";
+
+/**
+ * Now and Needs you over the sidebar's channels (#8304, #8301): what a row
+ * opens, its right click, the reminder's tick and x, and the fold. Which
+ * rows there are and their words are `@repo/hooks`' own specs.
+ */
+const data = vi.hoisted(() => ({
+  shown: null as NowOrNext | null,
+  list: null as NeedsYouList | null,
+  asked: vi.fn(),
+  places: new Set<string>(["calendar"]),
+  collapsed: new Set<string>(),
+  fold: vi.fn(),
+  hide: vi.fn(),
+  clear: vi.fn(),
+  remind: vi.fn(),
+  push: vi.fn(),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: data.push, replace: vi.fn() }),
+}));
+vi.mock("./use-shell-access", () => ({
+  useShellAccess: () => ({ access: {}, places: data.places }),
+}));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useNowOrNext: (options: unknown) => {
+    data.asked("events", options);
+    return data.shown;
+  },
+  useNeedsYou: (options: unknown) => {
+    data.asked("needs you", options);
+    return data.list;
+  },
+  useNeedsYouWrites: () => ({
+    hide: data.hide,
+    clear: data.clear,
+    remind: data.remind,
+  }),
+  useSidebarPreferences: () => ({ collapsed: data.collapsed }),
+  useSetSidebarSectionCollapsed: () => ({ mutate: data.fold }),
+}));
+
+import { HomeSections } from "./home-sections";
+
+const place = { channelId: "social", messageId: "m-1", threadRootId: null };
+const rows = {
+  task: {
+    kind: "task",
+    key: "task:t-1",
+    taskId: "t-1",
+    title: "Book the bus",
+    detail: "Due yesterday",
+    day: "Yesterday",
+    late: true,
+  },
+  poll: {
+    ...place,
+    kind: "poll",
+    key: "poll:m-1",
+    title: "Which night for formal?",
+    detail: "Poll in social · closes tomorrow",
+    day: "Tomorrow",
+  },
+  reminder: {
+    ...place,
+    messageId: "m-2",
+    threadRootId: "m-root",
+    kind: "reminder",
+    key: "reminder:m-2",
+    title: "Send the venue contract",
+    detail: "Reminder · Jordan Park in exec",
+    day: "Today",
+    opens: true,
+  },
+  signup: {
+    ...place,
+    messageId: "m-3",
+    kind: "signup",
+    key: "signup:m-3",
+    title: "Parents weekend setup",
+    detail: "Sign-up in events",
+    day: null,
+  },
+} satisfies Record<string, NeedsYouRow>;
+
+const user = userEvent.setup();
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const press = (name: string | RegExp) => user.click(button(name));
+const rightClick = (name: string | RegExp) =>
+  user.pointer({ keys: "[MouseRight]", target: button(name) });
+const pick = (name: string) =>
+  user.click(screen.getByRole("menuitem", { name }));
+
+beforeEach(() => {
+  data.shown = null;
+  data.list = null;
+  data.places = new Set(["calendar"]);
+  data.collapsed = new Set();
+  for (const spy of [
+    data.asked,
+    data.fold,
+    data.hide,
+    data.clear,
+    data.remind,
+    data.push,
+  ])
+    spy.mockClear();
+});
+
+describe("Now and Up next (#8304)", () => {
+  it("lists each event that is on, and opens the one pressed", async () => {
+    data.shown = {
+      kind: "now",
+      rows: [
+        {
+          eventId: "e-1",
+          title: "Chapter meeting",
+          until: "Until 8:30 PM",
+          rest: "Great Hall",
+        },
+        {
+          eventId: "e-2",
+          title: "Study hours",
+          until: "Until 9:00 PM",
+          rest: null,
+        },
+      ],
+    };
+    render(<HomeSections />);
+    const now = screen.getByRole("region", { name: CHANNELS_HOME_WORDS.now });
+    expect(now).toHaveTextContent("Until 8:30 PM · Great Hall");
+    expect(within(now).getAllByRole("button")).toHaveLength(2);
+    await press(/^Study hours/);
+    expect(data.push).toHaveBeenCalledWith(eventWebHref("e-2"));
+  });
+
+  it("shows the event ahead while nothing is on", () => {
+    data.shown = {
+      kind: "next",
+      eventId: "e-1",
+      title: "Exec board sync",
+      meta: "Tomorrow, 5:00 PM · Chapter house",
+    };
+    render(<HomeSections />);
+    expect(
+      screen.getByRole("region", { name: CHANNELS_HOME_WORDS.upNext }),
+    ).toHaveTextContent("Tomorrow, 5:00 PM · Chapter house");
+  });
+
+  it("asks a council for no events and no tasks, which it hasn't got", () => {
+    data.places = new Set();
+    render(<HomeSections />);
+    expect(data.asked).toHaveBeenCalledWith("events", { enabled: false });
+    expect(data.asked).toHaveBeenCalledWith("needs you", { tasks: false });
+  });
+});
+
+describe("Needs you (#8301)", () => {
+  it("isn't there when nothing waits", () => {
+    render(<HomeSections />);
+    expect(screen.queryByRole("region")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("shows three rows, then the rest, then three again", async () => {
+    data.list = {
+      rows: [rows.task, rows.poll, rows.reminder, rows.signup],
+      reminders: [],
+    };
+    render(<HomeSections />);
+    expect(screen.queryByText(rows.signup.title)).toBeNull();
+    await press(CHANNELS_HOME_WORDS.showMore(1));
+    expect(screen.getByText(rows.signup.title)).toBeInTheDocument();
+    await press(CHANNELS_HOME_WORDS.showLess);
+    expect(screen.queryByText(rows.signup.title)).toBeNull();
+  });
+
+  it("opens the task, the card in its channel and the reply in its thread", async () => {
+    data.list = { rows: [rows.task, rows.poll, rows.reminder], reminders: [] };
+    render(<HomeSections />);
+    await press(/^Book the bus/);
+    await press(/^Which night/);
+    await press(/^Send the venue/);
+    expect(data.push.mock.calls.map(([path]) => path)).toEqual([
+      taskPagePath("t-1"),
+      chatDeepLink({ channelId: "social", messageId: "m-1" }),
+      chatDeepLink({
+        channelId: "social",
+        messageId: "m-2",
+        threadRootId: "m-root",
+      }),
+    ]);
+  });
+
+  it("hides a card from its right click", async () => {
+    data.list = { rows: [rows.poll], reminders: [] };
+    render(<HomeSections />);
+    await rightClick(/^Which night/);
+    await pick(CHANNELS_HOME_WORDS.hide);
+    expect(data.hide).toHaveBeenCalledWith(rows.poll);
+  });
+
+  it("clears a due reminder from its tick, without opening it", async () => {
+    data.list = { rows: [rows.reminder], reminders: [] };
+    render(<HomeSections />);
+    await press(CHANNELS_HOME_WORDS.doneWith(rows.reminder.title));
+    expect(data.clear).toHaveBeenCalledWith("m-2");
+    expect(data.push).not.toHaveBeenCalled();
+  });
+
+  it("offers a reminder the message menu's times, to move it later", async () => {
+    data.list = { rows: [rows.reminder], reminders: [] };
+    render(<HomeSections />);
+    await rightClick(/^Send the venue/);
+    screen
+      .getByRole("menuitem", { name: CHANNELS_HOME_WORDS.remindLater })
+      .focus();
+    await user.keyboard("{ArrowRight}");
+    await user.keyboard("{Enter}");
+    expect(data.remind).toHaveBeenCalledWith("m-2", expect.any(Date));
+  });
+
+  it("keeps a reminder whose channel is gone clearable, opening nothing", async () => {
+    data.list = { rows: [{ ...rows.reminder, opens: false }], reminders: [] };
+    render(<HomeSections />);
+    await press(/^Send the venue/);
+    expect(data.push).not.toHaveBeenCalled();
+    await rightClick(/^Send the venue/);
+    expect(
+      screen.queryByRole("menuitem", { name: CHANNELS_HOME_WORDS.openMessage }),
+    ).toBeNull();
+    await pick(CHANNELS_HOME_WORDS.done);
+    expect(data.clear).toHaveBeenCalledWith("m-2");
+  });
+
+  it("keeps reminders to come under one line, each with an x", async () => {
+    data.list = { rows: [], reminders: [rows.reminder] };
+    render(<HomeSections />);
+    expect(screen.queryByText(rows.reminder.title)).toBeNull();
+    await press(CHANNELS_HOME_WORDS.remindersSet(1));
+    await press(CHANNELS_HOME_WORDS.clearReminderOf(rows.reminder.title));
+    expect(data.clear).toHaveBeenCalledWith("m-2");
+  });
+
+  it("folds with the member's other sections", async () => {
+    data.list = { rows: [rows.poll], reminders: [] };
+    data.collapsed = new Set(["needs-you"]);
+    render(<HomeSections />);
+    expect(screen.queryByText(rows.poll.title)).toBeNull();
+    await press(/Needs you/);
+    expect(data.fold).toHaveBeenCalledWith({
+      sectionKey: "needs-you",
+      collapsed: false,
+    });
+  });
+});
