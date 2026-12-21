@@ -24,6 +24,7 @@ import { MaxJsonLength } from '../decorators/max-json-length.decorator';
 import { Trim } from '../decorators/trim.decorator';
 import { Transform, Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { RequestPresignedUploadUrlDto } from './presigned-upload-url.dto';
 import {
   CHANNEL_ACCESS_ENTRY_PATTERN,
   CHANNEL_ACCESS_LIST_MAX,
@@ -624,7 +625,7 @@ export class MessageAttachmentDto {
 
   @ApiPropertyOptional({
     description:
-      'A video’s length in whole seconds, as the client measured it. Kept only on a video, where one over 180 refuses the message and one under 1 is dropped; dropped on any other file.',
+      'A video’s length in whole seconds, as the client measured it. Kept on a video when it is 1 or more and dropped under 1; dropped on any other file.',
   })
   // The column's range only, like `width`: what is kept, dropped and refused
   // is `ChatAttachmentService.validateAttachmentInputs`'s to say.
@@ -1121,27 +1122,9 @@ export class ReactionDto {
   emoji: string;
 }
 
-export class RequestChatUploadUrlDto {
-  @ApiProperty({ description: 'Original filename' })
-  @IsString()
-  @MaxLength(255)
-  filename: string;
-
+export class RequestChatUploadUrlDto extends RequestPresignedUploadUrlDto {
   @ApiProperty({ description: 'MIME content type (e.g. image/png)' })
-  @IsString()
-  @MaxLength(255)
   content_type: string;
-
-  @ApiPropertyOptional({
-    description:
-      'File size in bytes, if known. Rejected server-side against the upload size ceiling when present.',
-  })
-  // Omitted is "size unknown"; `null` is not a size. `@IsOptional` would
-  // let it through to the ceiling check, which then called it too large (#2913).
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsInt()
-  @Min(0)
-  size_bytes?: number;
 
   @ApiPropertyOptional({
     description:
@@ -1153,7 +1136,7 @@ export class RequestChatUploadUrlDto {
 
   @ApiPropertyOptional({
     description:
-      'A video’s length in whole seconds, as the client measured it. Required for a video, with size_bytes, and refused under 1 or over 180; ignored for any other file.',
+      'A video’s length in whole seconds, as the client measured it. Required for a video, with size_bytes, and refused under 1; ignored for any other file.',
   })
   // Bounded at the column's range here; what a video's length may be is the
   // service's, so its 400 can say what the limit is and a file that is not a

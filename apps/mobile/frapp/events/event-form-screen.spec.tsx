@@ -49,6 +49,31 @@ vi.mock("@sentry/react-native", () => ({ captureException: vi.fn() }));
 vi.mock("@/frapp/chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useViewerUserId: () => "u1",
+}));
+// `use-frapp-client` is a .tsx module the package's `./*` export doesn't map.
+vi.mock(
+  "../../../../packages/hooks/src/use-frapp-client",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("../../../../packages/hooks/src/use-frapp-client")
+    >()),
+    useActiveChapterId: () => "ch1",
+  }),
+);
+vi.mock("@repo/hooks/use-now", () => ({
+  useNow: () => Date.now(),
+}));
+vi.mock("@repo/hooks/use-event-types", () => ({
+  useEventTypes: () => ({ data: [] }),
+}));
+vi.mock("@repo/hooks/use-events", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-events")>()),
+  useCreateEvent: () => ({ mutateAsync: state.createEvent }),
+  useUpdateEvent: () => ({ mutateAsync: state.updateEvent }),
+}));
 vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
   useViewerUserId: () => "u1",

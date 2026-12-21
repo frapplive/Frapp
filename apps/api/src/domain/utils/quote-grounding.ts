@@ -41,9 +41,28 @@ export interface CitationVerification<C extends QuotedCitation> {
 }
 
 /**
+ * Whether `quote`, trimmed, contains at least one letter or digit and equals a
+ * whole trimmed line of `sourceText`. Used so a short quote that is the entire
+ * line of its source (for example a door code on its own line) still passes the
+ * minimum-length check, while punctuation-only lines such as `---`, `-`, `•`,
+ * or `|` cannot ground a citation.
+ */
+export function isWholeLineOfSource(
+  quote: string,
+  sourceText: string,
+): boolean {
+  const wanted = quote.trim();
+  if (wanted.length === 0 || !/[\p{L}\p{N}]/u.test(wanted)) return false;
+  return sourceText.split(/\r?\n/).some((line) => line.trim() === wanted);
+}
+
+/**
  * Keep a citation only when its quote appears word for word in the source it
- * names and is long enough to mean something (`CITATION_QUOTE_MIN_CHARS`). `sources` is exactly what the model was given: a citation of anything
- * else (another chapter's document, an id the model made up) is dropped.
+ * names and either is long enough to mean something (`CITATION_QUOTE_MIN_CHARS`)
+ * or equals a whole line of that source containing a letter or digit
+ * (`isWholeLineOfSource`). `sources` is exactly what the model was given: a
+ * citation of anything else (another chapter's document, an id the model made
+ * up) is dropped.
  */
 export function verifyCitations<C extends QuotedCitation>(
   citations: readonly C[],
@@ -54,7 +73,8 @@ export function verifyCitations<C extends QuotedCitation>(
     const text = textById.get(citation.sourceId);
     return (
       text !== undefined &&
-      citation.quote.trim().length >= CITATION_QUOTE_MIN_CHARS &&
+      (citation.quote.trim().length >= CITATION_QUOTE_MIN_CHARS ||
+        isWholeLineOfSource(citation.quote, text)) &&
       isQuoteGrounded(citation.quote, text)
     );
   });

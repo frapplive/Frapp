@@ -277,7 +277,7 @@ This is both an honesty guarantee and the safety valve: when the AI gets it wron
 
 Frapp's server checks every citation.
 The model returns each cited claim with a quote and the id of the source it took the quote from.
-The server keeps the citation only when the quote appears word for word in that source, and drops it otherwise.
+The server keeps the citation only when the quote appears word for word in that source and is at least 10 characters (trimmed) — unless it equals a whole trimmed line of that source containing a letter or a digit — and drops it otherwise.
 A claim left with no citation is shown as unsupported or removed, never dressed up.
 See [`spec/architecture/README.md`](../architecture/README.md) §13 for the mechanism.
 
@@ -331,7 +331,7 @@ It is off unless the server has `AI_ENABLED` on and the chapter's president has 
   A tool that would change something is never offered to the call that answers; a member who may have Frapp act gets a card to confirm instead, worked out apart from the answer ([Asking Frapp to do something](#asking-frapp-to-do-something)).
   Attendance and "who is behind on dues" have no tool yet.
 - **No answer without a source.**
-  The server checks every quote against its source ([Citation requirement](#citation-requirement)).
+  The server checks every quote against its source ([Citation requirement](#citation-requirement)): a quote must appear word for word and be at least 10 characters unless it is a whole line of its source containing a letter or a digit.
   An answer left with no checked citation is not shown: the member reads "I couldn't find that in your chapter's documents, minutes or records."
   Through the tool loop, one exception (changed by Paul, 2026-11-16): some right answers rest on no source, such as "hi" back, what Frapp can do, "I don't give out phone numbers" or "which Jordan do you mean?".
   Frapp answers those at once without reading, and one short sentence with no citation is shown, marked as Frapp's own words (`own_words`), when no quote was tried and dropped and the whole reply is at most 400 characters: shown whole up to 240, otherwise its first sentence. It may run to several lines or a short list (Paul, 2026-11-16, [#5179](https://github.com/pdcarlson/Frapp/issues/5179): "which Jordan?" with the names below it used to become "couldn't find that").
@@ -1137,6 +1137,7 @@ Comparable: Gmail and Apple Mail finding an event in a message and offering Add 
   The reading may answer with a task, but only for a member who could make one by hand (`tasks:manage` and the Tasks module); a member who could make events but not tasks is never offered one, and the reading is not told it may answer with one.
   Ask's `create_task` drafts it, from the reading's title and due date only.
   Who it is for never comes from the reading, only from the message's own `@`-tokens: one mentioned role, tier or group, and nobody else, makes it that set's, by its id; otherwise every member the message mentions but its sender, as the send resolved its mentions (`chat_messages.mentions`), except on a reply, whose mentions also hold the quoted author's ping. Either way it is one task up for grabs when the message says "someone", else one each. Two sets, a set and people, a name two sets share, `@here`, `@channel`, `@everyone`, or no mention leaves "Who?" for the sender to pick on the card.
+  A task up for grabs whose message gives no day makes no hint, since one up for grabs needs a day ([Asking Frapp to do something](#asking-frapp-to-do-something)) and a hint has no conversation to ask for it in.
   The line reads "To-do: Book the bus, due Friday" with the task glyph and "Make it a task", which draws Ask's own task card in its place.
   There is no calendar check for a to-do, and no second card.
 - **What it costs.**

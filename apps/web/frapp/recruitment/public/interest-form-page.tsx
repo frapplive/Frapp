@@ -18,7 +18,6 @@ import {
   INTEREST_FORM_NAME_MAX_LENGTH,
   INTEREST_FORM_PHONE_MAX_LENGTH,
   INTEREST_FORM_REFERRER_MAX_LENGTH,
-  INTEREST_FORM_REFUSAL_COPY,
   interestFormDoneLine,
   interestFormFieldProblems,
   INTEREST_FORM_REFUSAL,
@@ -30,12 +29,40 @@ import { codeOf, statusOf } from "@repo/api-sdk";
 import { Button } from "../../ui/button";
 import { Checkbox } from "../../ui/checkbox";
 import { Field, TextField } from "../../ui/field";
-import { SkeletonLine, Skeleton } from "../../ui/states";
+import { ErrorCard, SkeletonLine, Skeleton } from "../../ui/states";
 import { CodeBoxes } from "../../ui/code-boxes";
 import { PublicHeader, PublicNotice } from "./public-header";
 import { QuestionField, type QuestionAnswer } from "./question-field";
 
 type Answers = Record<string, QuestionAnswer>;
+
+type FormDraft = {
+  /** The verified email address this in-memory draft belongs to. */
+  email: string;
+  firstName: string;
+  lastName: string;
+  preferred: string;
+  classYear: string;
+  phone: string;
+  referrer: string;
+  answers: Answers;
+  agree: boolean;
+};
+
+function draftFromPrefill(verified: InterestFormVerified): FormDraft {
+  const prefill = verified.prefill;
+  return {
+    email: verified.email,
+    firstName: prefill?.first_name ?? "",
+    lastName: prefill?.last_name ?? "",
+    preferred: prefill?.preferred_name ?? "",
+    classYear: prefill?.class_year ? String(prefill.class_year) : "",
+    phone: prefill?.phone ?? "",
+    referrer: "",
+    answers: {},
+    agree: false,
+  };
+}
 
 /** A label with today's "Optional" after it, in the field's own words. */
 function optional(label: string): string {
@@ -68,6 +95,7 @@ export function InterestFormPage({
 }) {
   const form = usePublicInterestForm(slug, src);
   const [verified, setVerified] = useState<InterestFormVerified | null>(null);
+  const [draft, setDraft] = useState<FormDraft | null>(null);
   const [done, setDone] = useState<string | null>(null);
   // Why the page went back to the email step: a proof that timed out.
   const [notice, setNotice] = useState<string | null>(null);
@@ -76,11 +104,17 @@ export function InterestFormPage({
   // Only when there is no form to show: a background refetch that fails
   // keeps the form already on screen, and what was typed into it.
   if (!form.data) {
-    const missing = statusOf(form.error) === 404;
+    if (statusOf(form.error) === 404) {
+      return (
+        <PublicNotice title={COPY.notFoundTitle} body={COPY.notFoundBody} />
+      );
+    }
     return (
-      <PublicNotice
-        title={missing ? COPY.notFoundTitle : COPY.submitFailed}
-        body={missing ? COPY.notFoundBody : null}
+      <ErrorCard
+        title={COPY.loadFailedTitle}
+        error={form.error}
+        onRetry={() => void form.refetch()}
+        retrying={form.isFetching}
       />
     );
   }
@@ -100,24 +134,38 @@ export function InterestFormPage({
               {data.blurb}
             </p>
           ) : null}
-          {verified ? (
+          {verified && draft ? (
             <DetailsStep
               slug={slug}
               form={data}
               verified={verified}
-              onRestart={() => {
-                setNotice(INTEREST_FORM_REFUSAL_COPY.badProof);
+              draft={draft}
+              onDraftChange={(update) =>
+                setDraft((current) => (current ? update(current) : current))
+              }
+              onTimedOut={() => {
+                setNotice(COPY.checkTimedOut);
                 setVerified(null);
               }}
-              onDone={() => setDone(interestFormDoneLine(data.chapter.name))}
+              onDone={() => {
+                setDraft(null);
+                setDone(interestFormDoneLine(data.chapter.name));
+              }}
             />
           ) : (
             <VerifyStep
               slug={slug}
               form={data}
+              initialEmail={draft?.email ?? ""}
               notice={notice}
               onVerified={(next) => {
                 setNotice(null);
+                setDraft((current) =>
+                  current &&
+                  current.email.toLowerCase() === next.email.toLowerCase()
+                    ? current
+                    : draftFromPrefill(next),
+                );
                 setVerified(next);
               }}
             />
@@ -168,18 +216,21 @@ function useResendWait(until: number | null): number {
 function VerifyStep({
   slug,
   form,
+  initialEmail,
   notice,
   onVerified,
 }: {
   slug: string;
   form: PublicInterestForm;
+  /** The last verified address, kept when a timed-out check brings them back. */
+  initialEmail: string;
   /** Why the visitor is back here, shown until they send a code. */
   notice: string | null;
   onVerified: (verified: InterestFormVerified) => void;
 }) {
   const start = useStartInterestFormCode(slug);
   const verify = useVerifyInterestFormCode(slug);
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(initialEmail);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -327,30 +378,37 @@ function DetailsStep({
   slug,
   form,
   verified,
-  onRestart,
+  draft,
+  onDraftChange,
+  onTimedOut,
   onDone,
 }: {
   slug: string;
   form: PublicInterestForm;
   verified: InterestFormVerified;
-  onRestart: () => void;
+  draft: FormDraft;
+  onDraftChange: (update: (current: FormDraft) => FormDraft) => void;
+  onTimedOut: () => void;
   onDone: () => void;
 }) {
   const submit = useSubmitInterestForm(slug);
-  const prefill = verified.prefill;
-  const [firstName, setFirstName] = useState(prefill?.first_name ?? "");
-  const [lastName, setLastName] = useState(prefill?.last_name ?? "");
-  const [preferred, setPreferred] = useState(prefill?.preferred_name ?? "");
-  const [classYear, setClassYear] = useState(
-    prefill?.class_year ? String(prefill.class_year) : "",
-  );
-  const [phone, setPhone] = useState(prefill?.phone ?? "");
-  const [referrer, setReferrer] = useState("");
-  const [answers, setAnswers] = useState<Answers>({});
-  const [agree, setAgree] = useState(false);
+  const {
+    firstName,
+    lastName,
+    preferred,
+    classYear,
+    phone,
+    referrer,
+    answers,
+    agree,
+  } = draft;
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const questions = form.questions as FormQuestion[];
+
+  function patch(fields: Partial<FormDraft>) {
+    onDraftChange((current) => ({ ...current, ...fields }));
+  }
 
   function validate(): Record<string, string> {
     const found: Record<string, string> = {
@@ -395,7 +453,7 @@ function DetailsStep({
         onSuccess: onDone,
         onError: (failure) => {
           if (codeOf(failure) === INTEREST_FORM_REFUSAL.badProof) {
-            onRestart();
+            onTimedOut();
             return;
           }
           setError(interestFormErrorCopy(failure, COPY.submitFailed));
@@ -417,7 +475,7 @@ function DetailsStep({
               value={firstName}
               maxLength={INTEREST_FORM_NAME_MAX_LENGTH}
               aria-invalid={problems.name ? true : undefined}
-              onChange={(event) => setFirstName(event.target.value)}
+              onChange={(event) => patch({ firstName: event.target.value })}
             />
           </Field>
           <Field label={COPY.lastName}>
@@ -426,7 +484,7 @@ function DetailsStep({
               value={lastName}
               maxLength={INTEREST_FORM_NAME_MAX_LENGTH}
               aria-invalid={problems.name ? true : undefined}
-              onChange={(event) => setLastName(event.target.value)}
+              onChange={(event) => patch({ lastName: event.target.value })}
             />
           </Field>
         </div>
@@ -441,7 +499,7 @@ function DetailsStep({
           autoComplete="nickname"
           value={preferred}
           maxLength={INTEREST_FORM_NAME_MAX_LENGTH}
-          onChange={(event) => setPreferred(event.target.value)}
+          onChange={(event) => patch({ preferred: event.target.value })}
         />
       </Field>
       <div className="fr:grid fr:grid-cols-2 fr:gap-3">
@@ -451,7 +509,7 @@ function DetailsStep({
             value={classYear}
             maxLength={4}
             placeholder={String(new Date().getFullYear() + 4)}
-            onChange={(event) => setClassYear(event.target.value)}
+            onChange={(event) => patch({ classYear: event.target.value })}
           />
         </Field>
         <Field label={optional(COPY.phone)} error={problems.phone}>
@@ -460,7 +518,7 @@ function DetailsStep({
             autoComplete="tel"
             value={phone}
             maxLength={INTEREST_FORM_PHONE_MAX_LENGTH}
-            onChange={(event) => setPhone(event.target.value)}
+            onChange={(event) => patch({ phone: event.target.value })}
           />
         </Field>
       </div>
@@ -474,7 +532,10 @@ function DetailsStep({
               question={question}
               value={answers[question.id]}
               onChange={(value) =>
-                setAnswers((current) => ({ ...current, [question.id]: value }))
+                onDraftChange((current) => ({
+                  ...current,
+                  answers: { ...current.answers, [question.id]: value },
+                }))
               }
               problem={problems[question.id]}
             />
@@ -488,7 +549,7 @@ function DetailsStep({
             value={referrer}
             maxLength={INTEREST_FORM_REFERRER_MAX_LENGTH}
             placeholder={COPY.referrerHint}
-            onChange={(event) => setReferrer(event.target.value)}
+            onChange={(event) => patch({ referrer: event.target.value })}
           />
         </Field>
       ) : null}
@@ -509,7 +570,7 @@ function DetailsStep({
           <Checkbox
             track="interest-form-page: agree label"
             checked={agree}
-            onCheckedChange={setAgree}
+            onCheckedChange={(checked) => patch({ agree: checked })}
           >
             {form.consent.agree_label}
           </Checkbox>

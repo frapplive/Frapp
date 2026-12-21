@@ -334,7 +334,7 @@ Release labels, and how the **Deploy production** workflow turns them into a `vX
 
 - **TypeScript strict mode** across all apps and packages.
 - **ESLint** with shared config (`@repo/eslint-config`).
-- **Prettier** for formatting.
+- **Prettier** for formatting: one root config (`.prettierrc.json`) plus `apps/api/.prettierrc` for the API, with `npm run format` formatting and `npm run format:check` checking the `.ts`/`.tsx` files your branch changed. Only `apps/api` enforces formatting today through its lint (`prettier/prettier` is an error there), and `apps/console` and `apps/desktop` are held out.
 - **No magic numbers** — use named constants.
 - **Single responsibility** — keep functions small and focused.
 - **DRY** — extract repeated code into shared packages.

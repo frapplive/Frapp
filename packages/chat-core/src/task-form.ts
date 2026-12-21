@@ -221,7 +221,9 @@ export function taskFormDraftOfSeed(seed: TaskFormSeed): TaskFormDraft {
 }
 
 /** The draft's due as the forms type it: `YYYY-MM-DD`, with `THH:MM`. */
-function dueEntryOf(draft: Pick<TaskFormDraft, "due" | "dueTime">): string {
+export function dueEntryOf(
+  draft: Pick<TaskFormDraft, "due" | "dueTime">,
+): string {
   if (!draft.due) return "";
   return draft.dueTime ? `${draft.due}T${draft.dueTime}` : draft.due;
 }
