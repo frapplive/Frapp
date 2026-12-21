@@ -61,6 +61,8 @@ test("the command refuses a difference and prints only versions", () => {
   assert.equal(lines[0], "Error: the target's applied migrations differ from the ones the dump was taken under.");
   assert.equal(lines[1], "  only in dump:   20261211033614 20261217120000 ");
   assert.equal(lines[2], "  only in target: ");
+  assert.equal(lines[3], "Run 'supabase db push' at the commit that produced the dump, then retry. Loading rows into a schema they were not dumped from is not a restore.");
+  assert.equal(lines.length, 4);
 });
 
 test("the command refuses a dump with no versions, and a call without both files", () => {
