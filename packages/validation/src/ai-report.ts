@@ -118,7 +118,7 @@ export const AI_REPORT_COPY = {
 
 /**
  * What is attached and for how long, said before the member confirms
- * (`ai.md` § Stored AI text: "shown to the member before they confirm").
+ * (`ai.md` § Stored AI text).
  * `keepsText` is the server's answer: with no sealing key it keeps only
  * the reason and the note, and says so.
  */
