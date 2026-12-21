@@ -91,7 +91,7 @@ describe('minutes as corpus text', () => {
         { text: 'B', owner_user_id: null, due_date: '2026-02-30' },
       ],
     };
-    expect(minutesSections(content as never)[0].text).toBe(
+    expect(minutesSections(content)[0].text).toBe(
       'A (Due 2026-13-01.)\n\nB (Due 2026-02-30.)',
     );
   });
