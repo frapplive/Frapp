@@ -247,10 +247,10 @@ const styles = StyleSheet.create({
     paddingLeft: size.controlInset + size.icon + space[3],
   },
   rule: {
-    height: 1,
+    borderTopWidth: 1,
     marginVertical: space[1.5],
     marginHorizontal: size.screenInset,
-    backgroundColor: color.line,
+    borderTopColor: color.line,
   },
   form: { gap: space[2.5], paddingTop: space[1] },
   row: { flexDirection: "row", alignItems: "center", gap: space[3] },

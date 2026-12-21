@@ -107,7 +107,7 @@ function PickStep({ link }: { link: LinkMinutes }) {
           <SkeletonRow lead="none" size="compact" />
         </Skeleton>
       ) : link.rows.length === 0 ? (
-        <EmptyLine className="fr:px-2.5">{C.none}</EmptyLine>
+        <EmptyLine className="fr:px-1.5">{C.none}</EmptyLine>
       ) : (
         <ul
           aria-label={C.link}
@@ -130,7 +130,7 @@ function PickStep({ link }: { link: LinkMinutes }) {
       {link.showOlder ? (
         // Under the names, past the symbols' column.
         <LinkButton
-          className="fr:my-1.5 fr:ml-9 fr:self-start"
+          className="fr:my-1.5 fr:ml-10 fr:self-start"
           onClick={link.showOlder}
         >
           {NEW_MINUTES_WORDS.showOlder}
