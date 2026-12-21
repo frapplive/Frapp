@@ -1,0 +1,374 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * A council's Chapters on the phone (#8307), web's `chapters-page.spec.tsx`
+ * on the same hooks: requests, members and invites for an officer, members
+ * alone for a delegate; Accept in one press, everything that takes
+ * something away asked first; Invite a chapter's sheet; and each chapter's
+ * own mark (#6071). The reads are stand-ins; the rules are real.
+ */
+const h = vi.hoisted(() => ({
+  permissions: ["*"] as string[],
+  kind: "council" as "chapter" | "council",
+  rows: undefined as unknown,
+  error: null as unknown,
+  candidates: [] as unknown[],
+  candidatesEnabled: [] as (boolean | undefined)[],
+  chaptersEnabled: [] as (boolean | undefined)[],
+  council: { verified: false, council_type: "ifc", name: "RPI IFC" } as
+    Record<string, unknown> | undefined,
+  toast: vi.fn(),
+  inviteSheet: vi.fn(),
+  decide: vi.fn<(input: unknown) => Promise<unknown>>(),
+  invite: vi.fn<(id: string) => Promise<unknown>>(),
+}));
+
+vi.mock("react-native", async () => {
+  const { reactNativeStub, RenderingFlatList } =
+    await import("@/test/react-native-stub");
+  return { ...reactNativeStub, FlatList: RenderingFlatList };
+});
+vi.mock("@/frapp/ui/toast", () => ({ toast: h.toast }));
+// The Directory's invite has its own spec; here it says whether it's open.
+vi.mock("@/frapp/directory/invite-sheet", () => ({
+  InviteSheet: (props: { open: boolean; chapterName: string | null }) => {
+    h.inviteSheet(props);
+    return null;
+  },
+}));
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+
+const query = (data: unknown, error: unknown = null) => ({
+  data,
+  isPending: data === undefined && !error,
+  isError: !!error,
+  isFetching: false,
+  error,
+  refetch: vi.fn(),
+});
+
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useChapterAccent: () => null,
+  useCurrentChapter: () => ({
+    data: {
+      id: "council-1",
+      name: "RPI IFC",
+      kind: h.kind,
+      council_type: "ifc",
+      university: "Rensselaer Polytechnic Institute",
+    },
+  }),
+  useMyPermissions: () => ({ data: { permissions: h.permissions } }),
+  useCouncil: () => ({ data: h.council }),
+}));
+// The reads and writes are mocked where they live, so the shared steps
+// (`useCouncilChapterSteps`) and the barrel both get them.
+vi.mock("@repo/hooks/use-council-chapters", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@repo/hooks/use-council-chapters")
+  >()),
+  useCouncilChapters: (options?: { enabled?: boolean }) => {
+    h.chaptersEnabled.push(options?.enabled);
+    return options?.enabled === false
+      ? query(undefined)
+      : query(h.rows, h.error);
+  },
+  useCouncilInviteCandidates: (options?: { enabled?: boolean }) => {
+    h.candidatesEnabled.push(options?.enabled);
+    return query(options?.enabled ? h.candidates : undefined);
+  },
+  useDecideCouncilChapter: () => ({ mutateAsync: h.decide, isPending: false }),
+  useInviteChapter: () => ({ mutateAsync: h.invite, isPending: false }),
+}));
+
+import {
+  COUNCIL_CHAPTERS_COPY as COPY,
+  COUNCIL_HOME_COPY,
+} from "@repo/validation";
+import { ChaptersScreen } from "@/frapp/council/chapters-screen";
+import { color } from "@/frapp/theme";
+import { FrappUi } from "@/frapp/ui/provider";
+import { pressByLabel } from "@/test/press-by-label";
+import { screenText } from "@/test/screen-text";
+
+const listing = {
+  org_archetype: "ifc",
+  university: "Rensselaer Polytechnic Institute",
+  mark_text: null as string | null,
+};
+
+function row(
+  id: string,
+  name: string,
+  status: string,
+  side: "chapter" | "council" = "council",
+  mark: Partial<typeof listing> = {},
+) {
+  return {
+    chapter: { id: `chapter-${id}`, name, ...listing, ...mark },
+    link: { id: `link-${id}`, status, proposed_by_side: side },
+  };
+}
+
+const ROWS = [
+  row("1", "Sigma Tau", "proposed", "chapter"),
+  row("2", "Northfield", "accepted"),
+  row("3", "Theta Xi", "suspended"),
+  row("4", "Omega Pi", "proposed", "council"),
+];
+
+let tree: ReactTestRenderer | undefined;
+const draw = async () => {
+  await act(async () => {
+    tree = create(
+      <FrappUi>
+        <ChaptersScreen />
+      </FrappUi>,
+    );
+  });
+};
+const text = () => screenText(tree!);
+const { press, find } = pressByLabel(() => tree!);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  h.permissions = ["*"];
+  h.kind = "council";
+  h.rows = ROWS;
+  h.error = null;
+  h.candidates = [];
+  h.candidatesEnabled = [];
+  h.chaptersEnabled = [];
+  h.council = { verified: false, council_type: "ifc", name: "RPI IFC" };
+  h.decide.mockResolvedValue({});
+  h.invite.mockResolvedValue({});
+});
+afterEach(() => {
+  act(() => tree?.unmount());
+  tree = undefined;
+});
+
+describe("a council's Chapters on the phone", () => {
+  it("names the council and lists requests, members and invites", async () => {
+    await draw();
+    const shown = text();
+    expect(shown).toContain(COPY.title);
+    expect(shown).toContain(
+      "RPI IFC · Interfraternity Council · Rensselaer Polytechnic Institute",
+    );
+    expect(shown).toContain(COPY.requests);
+    expect(shown).toContain("Sigma Tau");
+    expect(shown).toContain(COPY.members);
+    expect(shown).toContain("Northfield");
+    expect(shown).toContain(
+      "IFC Fraternity · Rensselaer Polytechnic Institute · Suspended",
+    );
+    expect(shown).toContain(COPY.invited);
+    expect(shown).toContain("Omega Pi");
+    expect(shown).toContain(COPY.unverified);
+  });
+
+  it("accepts a request in one press, and asks before declining it", async () => {
+    await draw();
+    await press(`${COPY.accept}: Sigma Tau`);
+    expect(h.decide).toHaveBeenCalledWith({
+      linkId: "link-1",
+      status: "accepted",
+    });
+
+    await press(`${COPY.decline}: Sigma Tau`);
+    expect(text()).toContain(COPY.declineTitle("Sigma Tau"));
+    expect(h.decide).toHaveBeenCalledTimes(1);
+    await press(COPY.decline);
+    expect(h.decide).toHaveBeenLastCalledWith({
+      linkId: "link-1",
+      status: "declined",
+    });
+  });
+
+  it("suspends a member only once asked, and reinstates a suspended one in one step", async () => {
+    await draw();
+    await press(/More for Northfield|Northfield/);
+    await press(COPY.suspend);
+    expect(h.decide).not.toHaveBeenCalled();
+    expect(text()).toContain(COPY.suspendTitle("Northfield"));
+    await press(COPY.suspend);
+    expect(h.decide).toHaveBeenCalledWith({
+      linkId: "link-2",
+      status: "suspended",
+    });
+
+    await press(/More for Theta Xi|Theta Xi/);
+    await press(COPY.reinstate);
+    expect(h.decide).toHaveBeenLastCalledWith({
+      linkId: "link-3",
+      status: "accepted",
+    });
+  });
+
+  it("removes a member and cancels an invite, each asked first", async () => {
+    await draw();
+    await press(/More for Northfield|Northfield/);
+    await press(COPY.remove);
+    expect(text()).toContain(COPY.removeTitle("Northfield"));
+    await press(COPY.remove);
+    expect(h.decide).toHaveBeenCalledWith({
+      linkId: "link-2",
+      status: "ended",
+    });
+
+    await press(`${COPY.cancelInvite}: Omega Pi`);
+    expect(text()).toContain(COPY.cancelInviteTitle("Omega Pi"));
+    await press(COPY.cancelInvite);
+    expect(h.decide).toHaveBeenLastCalledWith({
+      linkId: "link-4",
+      status: "ended",
+    });
+  });
+
+  it("says the API's own sentence when a step is refused", async () => {
+    h.decide.mockRejectedValue({
+      code: "affiliation.invalid_transition",
+      message: "That chapter already left.",
+    });
+    await draw();
+    await press(`${COPY.accept}: Sigma Tau`);
+    expect(h.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: "That chapter already left." }),
+    );
+  });
+
+  it("invites a chapter from its sheet, suggested ones first, read only once open", async () => {
+    h.candidates = [
+      {
+        chapter: {
+          id: "c-a",
+          name: "Alpha Phi",
+          ...listing,
+          org_archetype: "npc",
+        },
+        offered: false,
+      },
+      {
+        chapter: { id: "c-z", name: "Zeta Psi", ...listing, mark_text: "ZΨ" },
+        offered: true,
+      },
+    ];
+    await draw();
+    expect(h.candidatesEnabled.every((enabled) => enabled === false)).toBe(
+      true,
+    );
+    await press(COPY.invite);
+    const shown = text();
+    expect(shown.indexOf(COPY.offered)).toBeLessThan(
+      shown.indexOf(COPY.others),
+    );
+    expect(shown.indexOf("Zeta Psi")).toBeLessThan(shown.indexOf("Alpha Phi"));
+    expect(shown).toContain("ZΨ");
+    await press(/^Zeta Psi/);
+    expect(h.invite).toHaveBeenCalledWith("c-z");
+  });
+
+  it("says so when no chapter at the school can be invited", async () => {
+    await draw();
+    await press(COPY.invite);
+    expect(text()).toContain(COPY.noCandidates);
+  });
+
+  it("shows a delegate the member chapters alone, with nothing to change", async () => {
+    h.permissions = ["members:view"];
+    await draw();
+    const shown = text();
+    expect(shown).toContain("Northfield");
+    expect(shown).not.toContain("Sigma Tau");
+    expect(shown).not.toContain("Omega Pi");
+    expect(shown).not.toContain(COPY.unverified);
+    expect(find(COPY.invite)).toHaveLength(0);
+    expect(find(/More for Northfield/)).toHaveLength(0);
+  });
+
+  it("leads each chapter with its own letters on a neutral tile, else its initials (#6071)", async () => {
+    h.rows = [
+      row("1", "Sigma Chi", "accepted", "council", { mark_text: "ΣΧ" }),
+      row("3", "Northfield", "accepted"),
+    ];
+    await draw();
+    const shown = text();
+    expect(shown).toContain("ΣΧ");
+    expect(shown).not.toContain("SC");
+    expect(shown).toContain("NO");
+    // Another chapter's mark, never in the council's colour.
+    const tile = tree!.root.find(
+      (node) =>
+        node.props.accessibilityElementsHidden === true &&
+        node.findAll((each) => each.props.children === "ΣΧ").length > 0,
+    );
+    const fill = [tile.props.style]
+      .flat(Infinity)
+      .reduce(
+        (out: Record<string, unknown>, each) => ({ ...out, ...(each ?? {}) }),
+        {},
+      );
+    expect(fill.backgroundColor).toBe(color.fillActive);
+  });
+
+  it("opens Invite delegates over the screen, from its header's menu", async () => {
+    await draw();
+    expect(h.inviteSheet).toHaveBeenLastCalledWith(
+      expect.objectContaining({ open: false }),
+    );
+    await press(/^More/);
+    await press(COUNCIL_HOME_COPY.invite);
+    expect(h.inviteSheet).toHaveBeenLastCalledWith(
+      expect.objectContaining({ open: true, chapterName: "RPI IFC" }),
+    );
+    // A council's settings stay on web (Paul, 2026-12-11).
+    expect(find(COUNCIL_HOME_COPY.settings)).toHaveLength(0);
+  });
+
+  it("holds a member's menu while its step runs, and refuses a second press", async () => {
+    let settle: (value: unknown) => void = () => undefined;
+    h.decide.mockImplementation(
+      () => new Promise((resolve) => (settle = resolve)),
+    );
+    await draw();
+    await press(/More for Theta Xi|Theta Xi/);
+    await press(COPY.reinstate);
+    expect(h.decide).toHaveBeenCalledTimes(1);
+    // The "..." is still there; its rows are held until the step settles.
+    await press(/More for Theta Xi|Theta Xi/);
+    await press(COPY.reinstate);
+    expect(h.decide).toHaveBeenCalledTimes(1);
+    await act(async () => settle({}));
+  });
+
+  it("tells a council member who can't read the list so, never a skeleton", async () => {
+    h.permissions = [];
+    await draw();
+    expect(text()).toContain(COPY.noAccess);
+    expect(h.chaptersEnabled.every((enabled) => enabled === false)).toBe(true);
+  });
+
+  it("tells an officer how to fill an empty list", async () => {
+    h.rows = [];
+    await draw();
+    expect(text()).toContain(`${COPY.empty}. ${COPY.emptyBody}`);
+  });
+
+  it("shows a failed read with a way to try again", async () => {
+    h.rows = undefined;
+    h.error = new Error("offline");
+    await draw();
+    expect(text()).toContain(COPY.loadFailedTitle);
+  });
+
+  it("reads nothing in a chapter's space", async () => {
+    h.kind = "chapter";
+    await draw();
+    expect(h.chaptersEnabled.every((enabled) => enabled === false)).toBe(true);
+  });
+});

@@ -199,11 +199,12 @@ export function hasShellPlace(place: ShellPlace, access: ShellAccess): boolean {
 }
 
 /**
- * Whether the web sidebar draws a council's Chapters row (3H step 3, #7695):
- * a council's space, for a member who reads its chapters (`members:view`,
- * which `GET /v1/council/chapters` checks). Not a `ShellPlace`: the phone
- * has no council home in the cutover (Paul, 2026-12-11), so only web's
- * sidebar asks.
+ * Whether a council's Chapters is drawn (3H step 3, #7695): web's sidebar
+ * row, and the council's page's first row on the phone (#8307; Paul,
+ * 2026-12-18, "yes" to bringing it to the phone). A council's space, for a
+ * member who reads its chapters (`members:view`, which
+ * `GET /v1/council/chapters` checks). Not a `ShellPlace`: a chapter has
+ * none.
  */
 export function hasCouncilChapters(access: ShellAccess): boolean {
   return access.kind === "council" && can("members:view", access.permissions);

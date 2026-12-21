@@ -115,7 +115,7 @@ export function affiliationAskingWords(asking: AffiliationAsking): {
 
 /**
  * The page's read, its access and its steps. `say` hears a failed step's
- * words (the screen's toast). One step runs at a time per row (`busyId`).
+ * words (the screen's toast). One step runs at a time per row (`isBusy`).
  */
 export function useSchoolAndCouncil(say: (line: string) => void) {
   const granted = useMyPermissions().data?.permissions as string[] | undefined;
@@ -127,7 +127,7 @@ export function useSchoolAndCouncil(say: (line: string) => void) {
   const requestCouncil = useRequestCouncil();
   const decideCouncil = useDecideChapterCouncil();
   const runner = useAffiliationStepRunner(say);
-  const { busyId } = runner;
+  const { isBusy } = runner;
   const [asking, setAsking] = useState<AffiliationAsking | null>(null);
   const run = (key: string, step: () => Promise<unknown>) =>
     runner.run(key, step, COPY.actionFailed);
@@ -144,7 +144,8 @@ export function useSchoolAndCouncil(say: (line: string) => void) {
     manages,
     query,
     lists: schoolAndCouncilLists(query.data),
-    busyId,
+    /** Whether the step keyed by this link (or `link-school`) is on its way. */
+    isBusy,
     asking,
     ask: setAsking,
     /** Runs the step asked, once confirmed. */
@@ -166,6 +167,6 @@ export function useSchoolAndCouncil(say: (line: string) => void) {
       void council(linkId, status),
     /** Whether a council row's step is on its way. */
     councilBusy: (row: ChapterCouncilRow) =>
-      busyId === row.council.id || (row.link != null && busyId === row.link.id),
+      isBusy(row.council.id) || (row.link != null && isBusy(row.link.id)),
   };
 }

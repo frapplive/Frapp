@@ -363,6 +363,60 @@ export const COUNCIL_CHAPTER_ASKS: Readonly<
   },
 };
 
+/** A member chapter's steps, in its menu's order. */
+export type CouncilMemberStep = "reinstate" | "suspend" | "remove";
+
+/**
+ * What a member chapter's menu offers someone with
+ * `council:chapters_manage` (nothing for anyone else): Reinstate a
+ * suspended one in one press, else Suspend (asked first); then Remove from
+ * council (asked first, destructive).
+ */
+export function councilMemberSteps(
+  row: CouncilChapterRow,
+  canManage: boolean,
+): CouncilMemberStep[] {
+  if (!canManage) return [];
+  return [row.link.status === "suspended" ? "reinstate" : "suspend", "remove"];
+}
+
+/** Each member step's words, and whether it destroys something. */
+export const COUNCIL_MEMBER_STEP_WORDS: Readonly<
+  Record<CouncilMemberStep, { label: string; danger: boolean }>
+> = {
+  reinstate: { label: COUNCIL_CHAPTERS_COPY.reinstate, danger: false },
+  suspend: { label: COUNCIL_CHAPTERS_COPY.suspend, danger: false },
+  remove: { label: COUNCIL_CHAPTERS_COPY.remove, danger: true },
+};
+
+/**
+ * What the Chapters page draws for this viewer: requests, invites, Invite a
+ * chapter and the unverified note are an officer's (`council:chapters_manage`)
+ * in a council's space; a delegate sees the member chapters alone. `read` is
+ * whether they may read the list at all (`hasCouncilChapters`): a council
+ * member without it is told so, never left on a skeleton.
+ */
+export function councilChaptersView(input: {
+  council: boolean;
+  read: boolean;
+  canManage: boolean;
+}): {
+  read: boolean;
+  requests: boolean;
+  invited: boolean;
+  invite: boolean;
+  unverifiedNote: boolean;
+} {
+  const officer = input.council && input.canManage;
+  return {
+    read: input.read,
+    requests: officer,
+    invited: officer,
+    invite: officer,
+    unverifiedNote: officer,
+  };
+}
+
 /**
  * A chapter row's line under its name: its public listing, and
  * "Suspended" after it for a suspended member.
@@ -418,8 +472,16 @@ export function inviteCandidateGroups(
   items: readonly InviteCandidate[],
   query: string,
 ): { heading: string; items: InviteCandidate[] }[] {
+  // The name and its listing line, as the phone's picker matches an option
+  // by its label and its detail: one rule on both apps.
   const shown = items.filter((item) =>
-    optionMatchesSearch({ label: item.chapter.name }, query),
+    optionMatchesSearch(
+      {
+        label: item.chapter.name,
+        detail: chapterListingLine(item.chapter) || undefined,
+      },
+      query,
+    ),
   );
   return [
     {

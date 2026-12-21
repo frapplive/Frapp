@@ -9,6 +9,9 @@ import {
   councilChapterRowMeta,
   councilChaptersEmpty,
   councilChaptersMeta,
+  councilChaptersView,
+  councilMemberSteps,
+  COUNCIL_MEMBER_STEP_WORDS,
   councilIdentity,
   groupCouncilChapters,
   inviteCandidateGroups,
@@ -20,6 +23,7 @@ import {
   useCurrentChapter,
   useSettingsPages,
   type CouncilChapterRow,
+  type CouncilMemberStep,
   type InviteCandidate,
 } from "@repo/hooks";
 import {
@@ -27,6 +31,7 @@ import {
   COUNCIL_HOME_COPY,
   CONTROL_WORDS,
   can,
+  hasCouncilChapters,
   moreLabel,
   nothingMatchesLine,
 } from "@repo/validation";
@@ -93,9 +98,12 @@ export function ChaptersPage() {
     chapterSettingsPages(useSettingsPages("web").pages).length > 0;
   // Held until the space is known to be a council, so a chapter's typed
   // visit never sends a read the API refuses before the gate moves it on.
-  const chaptersQuery = useCouncilChapters({
-    enabled: isCouncil && can("members:view", permissions),
+  const view = councilChaptersView({
+    council: isCouncil,
+    read: hasCouncilChapters(access),
+    canManage,
   });
+  const chaptersQuery = useCouncilChapters({ enabled: view.read });
   const chapter = useCurrentChapter().data as
     | {
         id?: string;
@@ -110,7 +118,7 @@ export function ChaptersPage() {
     report: (line) =>
       toast({ line, track: "chapters-page: affiliation error copy" }),
   });
-  const { busyId, asking } = steps;
+  const { asking } = steps;
   const [invitingDelegates, setInvitingDelegates] = useState(false);
 
   const sets = useMemo(
@@ -139,8 +147,25 @@ export function ChaptersPage() {
 
   const nothing = councilChaptersEmpty(sets, canManage);
 
+  // A member's menu, by the shared steps (`councilMemberSteps`), as the
+  // phone's.
+  const memberEntries = (row: CouncilChapterRow): MenuEntry[] =>
+    councilMemberSteps(row, canManage).flatMap((step): MenuEntry[] => {
+      const entry: MenuEntry = {
+        label: COUNCIL_MEMBER_STEP_WORDS[step].label,
+        icon: MEMBER_STEP_ICONS[step],
+        danger: COUNCIL_MEMBER_STEP_WORDS[step].danger || undefined,
+        onSelect: () => steps.member(row, step),
+      };
+      return COUNCIL_MEMBER_STEP_WORDS[step].danger
+        ? ["separator", entry]
+        : [entry];
+    });
+
   let body;
-  if (chaptersQuery.isPending) {
+  if (isCouncil && !view.read) {
+    body = <EmptyLine>{COPY.noAccess}</EmptyLine>;
+  } else if (chaptersQuery.isPending) {
     body = (
       <Skeleton label={COPY.candidatesLoading}>
         <div className="fr:flex fr:flex-col fr:gap-1">
@@ -162,7 +187,7 @@ export function ChaptersPage() {
   } else {
     body = (
       <>
-        {canManage && sets.requests.length > 0 ? (
+        {view.requests && sets.requests.length > 0 ? (
           <section className="fr:flex fr:flex-col fr:gap-2">
             <SectionHeader title={COPY.requests} count={sets.requests.length} />
             <Group>
@@ -170,12 +195,12 @@ export function ChaptersPage() {
                 <ChapterRow
                   key={row.link.id}
                   row={row}
-                  busy={busyId === row.link.id}
+                  busy={steps.busy(row)}
                   action={
                     <>
                       <Button
                         size="small"
-                        pending={busyId === row.link.id}
+                        pending={steps.busy(row)}
                         aria-label={`${COPY.accept}: ${row.chapter.name}`}
                         onClick={() => steps.accept(row)}
                       >
@@ -187,7 +212,7 @@ export function ChaptersPage() {
                         size="small"
                         label={`${COPY.decline}: ${row.chapter.name}`}
                         word={COPY.decline}
-                        disabled={busyId === row.link.id}
+                        disabled={steps.busy(row)}
                         onClick={() => steps.ask(row, "decline")}
                       >
                         <S.close aria-hidden="true" />
@@ -212,45 +237,19 @@ export function ChaptersPage() {
             </EmptyLine>
           ) : (
             <Group>
-              {sets.members.map((row) => {
-                const suspended = row.link.status === "suspended";
-                return (
-                  <ChapterRow
-                    key={row.link.id}
-                    row={row}
-                    busy={busyId === row.link.id}
-                    entries={
-                      canManage
-                        ? [
-                            suspended
-                              ? {
-                                  label: COPY.reinstate,
-                                  icon: <S.retry aria-hidden="true" />,
-                                  onSelect: () => steps.accept(row),
-                                }
-                              : {
-                                  label: COPY.suspend,
-                                  icon: <S.block aria-hidden="true" />,
-                                  onSelect: () => steps.ask(row, "suspend"),
-                                },
-                            "separator",
-                            {
-                              label: COPY.remove,
-                              icon: <S.close aria-hidden="true" />,
-                              danger: true,
-                              onSelect: () => steps.ask(row, "remove"),
-                            },
-                          ]
-                        : []
-                    }
-                  />
-                );
-              })}
+              {sets.members.map((row) => (
+                <ChapterRow
+                  key={row.link.id}
+                  row={row}
+                  busy={steps.busy(row)}
+                  entries={memberEntries(row)}
+                />
+              ))}
             </Group>
           )}
         </section>
 
-        {canManage && sets.invited.length > 0 ? (
+        {view.invited && sets.invited.length > 0 ? (
           <section className="fr:flex fr:flex-col fr:gap-2">
             <SectionHeader title={COPY.invited} count={sets.invited.length} />
             <Group>
@@ -258,14 +257,14 @@ export function ChaptersPage() {
                 <ChapterRow
                   key={row.link.id}
                   row={row}
-                  busy={busyId === row.link.id}
+                  busy={steps.busy(row)}
                   emphasis="read"
                   action={
                     <IconButton
                       size="small"
                       label={`${COPY.cancelInvite}: ${row.chapter.name}`}
                       word={COPY.cancelInvite}
-                      disabled={busyId === row.link.id}
+                      disabled={steps.busy(row)}
                       onClick={() => steps.ask(row, "cancel")}
                     >
                       <S.close aria-hidden="true" />
@@ -278,7 +277,7 @@ export function ChaptersPage() {
           </section>
         ) : null}
 
-        {canManage && council && !council.verified ? (
+        {view.unverifiedNote && council && !council.verified ? (
           <p className="fr:m-0 fr:text-meta fr:text-text-muted">
             {COPY.unverified}
           </p>
@@ -294,7 +293,7 @@ export function ChaptersPage() {
           title={page.title}
           meta={meta || undefined}
           action={
-            canManage && isCouncil ? (
+            view.invite ? (
               <InviteChapterPicker
                 busy={steps.inviting}
                 onPick={steps.invite}
@@ -335,6 +334,13 @@ export function ChaptersPage() {
     </>
   );
 }
+
+/** Each member step's symbol on web. */
+const MEMBER_STEP_ICONS: Record<CouncilMemberStep, React.ReactNode> = {
+  reinstate: <S.retry aria-hidden="true" />,
+  suspend: <S.block aria-hidden="true" />,
+  remove: <S.close aria-hidden="true" />,
+};
 
 /**
  * One chapter: its mark, its name, its public listing ("Suspended" after it
