@@ -3,16 +3,21 @@ import { AppState } from "react-native";
 import { isPushAvailable } from "@/lib/notifications/push";
 import {
   answerPushAsk,
+  clearLastNo,
+  closedReminder,
   declinePrimer,
-  readDeclinedAt,
   onStoredAnswerChange,
+  readLastNoAt,
   readPrimerDecision,
-  readReminderDone,
-  recordReminderDone,
+  readReminderClosed,
+  recordLastNo,
+  recordPrimerDecision,
+  recordReminderClosed,
   shouldOfferPrimer,
   shouldOfferReminder,
   type PrimerDecision,
   type PushAskOutcome,
+  type ReminderClosed,
 } from "@/lib/notifications/primer";
 import {
   PUSH_PROMPT_ANSWERED_EVENT,
@@ -29,8 +34,8 @@ import { useLatestTrack } from "@/lib/use-latest-track";
 
 interface StoredAsk {
   decision: PrimerDecision;
-  declinedAt: number | null;
-  reminderDone: boolean;
+  lastNoAt: number | null;
+  closed: ReminderClosed;
 }
 
 /**
@@ -55,10 +60,10 @@ function usePushAskState() {
     const readStored = () => {
       void Promise.all([
         readPrimerDecision(),
-        readDeclinedAt(),
-        readReminderDone(),
-      ]).then(([decision, declinedAt, reminderDone]) => {
-        if (live) setStored({ decision, declinedAt, reminderDone });
+        readLastNoAt(),
+        readReminderClosed(),
+      ]).then(([decision, lastNoAt, closed]) => {
+        if (live) setStored({ decision, lastNoAt, closed });
       });
     };
     const readPush = () => {
@@ -194,14 +199,51 @@ export function usePushPrimer() {
 }
 
 /**
- * The chat home's one reminder (`shouldOfferReminder`): a member whose push is
- * off and who said "Not now" a few days ago, or was never asked. Turning it on
- * or closing it answers it for good; Settings (s16) is the place after that.
+ * Starts the card's wait for a no the app wasn't told about: "Don't Allow" on
+ * a build that didn't keep its time, or push switched off in the phone's own
+ * settings. The first time push is seen off after an answer counts as the no,
+ * so the card comes days later rather than at once. Push seen on ends an old
+ * wait, and counts as a yes from a member never asked (Android 12 and older
+ * turn push on by themselves), so switching it off later is a no like any
+ * other.
+ */
+function useStartedWait(
+  stored: StoredAsk | null,
+  setStored: React.Dispatch<React.SetStateAction<StoredAsk | null>>,
+  push: PushState | null,
+) {
+  useEffect(() => {
+    if (stored === null || push === null) return;
+    const on = pushIsOn(push);
+    if (stored.decision === "unasked") {
+      if (!on) return;
+      setStored((s) => (s ? { ...s, decision: "accepted" } : s));
+      void recordPrimerDecision("accepted");
+      return;
+    }
+    if (on === (stored.lastNoAt === null)) return;
+    const lastNoAt = on ? null : Date.now();
+    // Kept here too, so a write that fails isn't tried again on every render.
+    setStored((s) => (s ? { ...s, lastNoAt } : s));
+    void (lastNoAt === null
+      ? clearLastNo()
+      : recordLastNo(undefined, lastNoAt));
+  }, [stored, setStored, push]);
+}
+
+/**
+ * Chat's card for a member whose push is off (`shouldOfferReminder`). Turning
+ * it on, or closing it, takes it down; still off, it asks one last time 30
+ * days later. Settings is the place after that.
  */
 export function usePushReminder() {
   const { stored, setStored, push, setPush, now } = usePushAskState();
   const [isRequesting, setIsRequesting] = useState(false);
+  // One answer at a time: the X while "Turn on" is still being read would
+  // count a second answer, with the OS dialog opening after it.
+  const answering = useRef(false);
   const track = useLatestTrack();
+  useStartedWait(stored, setStored, push);
 
   const show =
     stored !== null &&
@@ -209,15 +251,17 @@ export function usePushReminder() {
       isAvailable: isPushAvailable(),
       push,
       decision: stored.decision,
-      declinedAt: stored.declinedAt,
-      reminderDone: stored.reminderDone,
+      lastNoAt: stored.lastNoAt,
+      closed: stored.closed,
       now,
     });
 
+  const answered = stored?.closed ?? null;
   const close = useCallback(
     (surface: PushPromptSurface | null) => {
-      setStored((s) => (s ? { ...s, reminderDone: true } : s));
-      void recordReminderDone();
+      const closed = closedReminder(answered, Date.now());
+      setStored((s) => (s ? { ...s, closed } : s));
+      void recordReminderClosed(closed);
       if (surface) {
         track(
           PUSH_PROMPT_ANSWERED_EVENT,
@@ -225,11 +269,12 @@ export function usePushReminder() {
         );
       }
     },
-    [setStored, track],
+    [answered, setStored, track],
   );
 
   const turnOn = useCallback(async (): Promise<void> => {
-    if (isRequesting) return;
+    if (answering.current) return;
+    answering.current = true;
     setIsRequesting(true);
     try {
       // Hidden the moment it is answered, before the OS dialog opens over it.
@@ -243,15 +288,20 @@ export function usePushReminder() {
       }
       setPush(await readPushState().catch(() => null));
     } finally {
+      answering.current = false;
       setIsRequesting(false);
     }
-  }, [close, isRequesting, setPush, track]);
+  }, [close, setPush, track]);
+
+  const dismiss = useCallback(() => {
+    if (!answering.current) close("reminder");
+  }, [close]);
 
   return {
     show,
     action: actionFor(push),
     isRequesting,
     turnOn,
-    dismiss: () => close("reminder"),
+    dismiss,
   };
 }
