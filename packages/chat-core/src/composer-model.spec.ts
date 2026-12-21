@@ -130,7 +130,7 @@ describe("the composer's shape and its tools (#7627)", () => {
     }
   });
 
-  it("shows a dictation notice or the Original chip over the box, not while dictating", () => {
+  it("shows a dictation notice over the box, not while dictating", () => {
     expect(phone({ dictated: true }).parts).toEqual(["dictated", "box"]);
     expect(phone({ dictated: true, dictation: "listening" }).parts).toEqual([
       "box",

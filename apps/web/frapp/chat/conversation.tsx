@@ -1108,7 +1108,7 @@ export function Conversation({
         result = { ok: false };
       }
       const outcome = slashRunOutcome(result, command);
-      if (outcome.failure !== null) return outcome.failure;
+      if (outcome.failure !== null) return outcome;
       if (outcome.lasting)
         toast({
           line: outcome.lasting,

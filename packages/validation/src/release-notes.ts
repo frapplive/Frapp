@@ -132,6 +132,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     web: [
       "Click a day in the calendar's Month to see just that day beside it.",
     ],
+    phone: [
+      "Council officers can accept, invite, suspend and remove member chapters on the phone.",
+    ],
   },
   {
     date: "2026-12-20",
