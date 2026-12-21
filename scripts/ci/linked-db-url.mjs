@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 //
 // The psql address of the Supabase project `supabase link` is pointed at, with
-// no password in it, for the one CI job that has to run psql against a hosted
-// database: the chapter move (#7334, `.github/workflows/chapter-move.yml`).
+// no password in it, for a CI job that has to run psql against a hosted
+// database (`scripts/ci/link-db-url.sh`, which the App Review seed calls).
 //
 //   node scripts/ci/linked-db-url.mjs <staging|production> [--file <pooler-url>]
 //

@@ -58,7 +58,7 @@ cd "$ROOT"
 # cover. `storage` is excluded from the comparison because it is excluded from
 # the dump on purpose (see db-backup.sh) — including it here would fail the
 # rehearsal for a difference that is by design. The query is
-# scripts/lib/table-counts.sql, which the chapter move's checks share.
+# scripts/lib/table-counts.sql.
 counts() {
   psql "$DB_URL" -tA -v schemas=public,auth -f "$ROOT/scripts/lib/table-counts.sql" 2>/dev/null \
     | sed -e '/^$/d' -e '/=0$/d'
