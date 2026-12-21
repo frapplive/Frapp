@@ -114,10 +114,7 @@ export type ComposerInput = {
   dictation: "idle" | "listening" | "tidying";
   /** Characters the field has left for dictated words. */
   roomLeft: number;
-  /**
-   * A dictation notice (why a try ended short) or the Original chip waits
-   * over the box (the phone's).
-   */
+  /** A dictation notice (why a try ended short) waits over the box (the phone's). */
   dictated: boolean;
 };
 
