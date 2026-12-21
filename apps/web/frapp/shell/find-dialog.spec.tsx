@@ -256,7 +256,7 @@ describe("the search dialog", () => {
     await user.type(field, "banquet");
     await user.click(
       await screen.findByRole("option", {
-        name: 'Ask Frapp Intelligence about "banquet"',
+        name: 'Frapp Intelligence about "banquet"',
       }),
     );
     // The page opens with the words in its field (#7427).
@@ -272,7 +272,7 @@ describe("the search dialog", () => {
     await user.type(field, "banquet");
     await screen.findByText(/^Looked in /);
     expect(
-      screen.queryByRole("option", { name: /Ask Frapp Intelligence/ }),
+      screen.queryByRole("option", { name: /Frapp Intelligence/ }),
     ).toBeNull();
   });
 

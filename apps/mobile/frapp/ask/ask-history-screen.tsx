@@ -56,7 +56,7 @@ const MADE_SYMBOL: Record<AskHistoryMade, SymbolName> = {
 export function AskHistoryScreen() {
   const router = useRouter();
   const access = useAskAccess();
-  const { open, reset, conversationId } = useAsk();
+  const { open, reset, removeConversation } = useAsk();
   const list = useAskConversations({ enabled: access === "yes" });
   const rows = list.data;
   const [query, setQuery] = useState("");
@@ -119,7 +119,7 @@ export function AskHistoryScreen() {
           action={
             <IconButton
               symbol="compose"
-              label={ASK_COPY.new_conversation}
+              label={ASK_COPY.new_thread}
               surface="glass"
               onPress={() => {
                 opener.cancel();
@@ -203,8 +203,8 @@ export function AskHistoryScreen() {
           row={deleting}
           onClose={() => setDeleting(null)}
           onDeleted={(id) => {
-            // The chat on Ask's page is gone with it: Ask starts over.
-            if (conversationId === id) reset();
+            // The thread on Ask's page and any channel turn from it leave with it.
+            removeConversation(id);
           }}
         />
       ) : null}

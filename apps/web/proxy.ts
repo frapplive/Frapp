@@ -29,6 +29,7 @@ export const PROTECTED_ROUTE_PREFIXES = [
   "/profile",
   "/settings",
   "/ask",
+  "/new",
   "/meetings",
   "/messages",
   "/rush",

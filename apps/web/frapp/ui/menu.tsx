@@ -37,40 +37,49 @@ import { S } from "./symbol";
  * nothing is greyed for lack of permission (R4Menus). `disabled` is for a row
  * that can't be done right now.
  */
+type MenuActionBase = {
+  /** What it does. Sentence case, no ellipsis. */
+  label: string;
+  /**
+   * The name its presses are recorded under (#8313), when the label is
+   * built at runtime. Fixed wording needs none (`press-name.ts`).
+   */
+  track?: string;
+  onSelect: () => void;
+  /** A second, quieter line under the label. */
+  detail?: string;
+  /** At the trailing edge: a shortcut, or an arrow for "opens elsewhere". */
+  trailing?: ReactNode;
+  /** Destroys something: red, and last. */
+  danger?: boolean;
+  /** Can't be done right now. */
+  disabled?: boolean;
+  /**
+   * A row that is a choice or a toggle: `true` for the one chosen (or a
+   * toggle that is on), `false` for one that isn't. Either way it is
+   * announced as ticked or not; leave it out for a plain action.
+   */
+  checked?: boolean;
+  /**
+   * The row opens a second, short list beside it instead of doing
+   * something: the chapters to switch to, the statuses to set. It draws
+   * its own arrow, and `onSelect` is not called.
+   */
+  submenu?: readonly MenuEntry[];
+};
+
 export type MenuEntry =
   | "separator"
-  | {
-      /** What it does. Sentence case, no ellipsis. */
-      label: string;
-      /**
-       * The name its presses are recorded under (#8313), when the label is
-       * built at runtime. Fixed wording needs none (`press-name.ts`).
-       */
-      track?: string;
-      /** Its symbol. Required: a symbol on every row. */
+  | (MenuActionBase & {
+      /** Its symbol. Required unless `labelNode` draws the row's own mark. */
       icon: ReactNode;
-      onSelect: () => void;
-      /** A second, quieter line under the label. */
-      detail?: string;
-      /** At the trailing edge: a shortcut, or an arrow for "opens elsewhere". */
-      trailing?: ReactNode;
-      /** Destroys something: red, and last. */
-      danger?: boolean;
-      /** Can't be done right now. */
-      disabled?: boolean;
-      /**
-       * A row that is a choice or a toggle: `true` for the one chosen (or a
-       * toggle that is on), `false` for one that isn't. Either way it is
-       * announced as ticked or not; leave it out for a plain action.
-       */
-      checked?: boolean;
-      /**
-       * The row opens a second, short list beside it instead of doing
-       * something: the chapters to switch to, the statuses to set. It draws
-       * its own arrow, and `onSelect` is not called.
-       */
-      submenu?: readonly MenuEntry[];
-    };
+      labelNode?: ReactNode;
+    })
+  | (MenuActionBase & {
+      /** Drawn in place of `label` while `label` stays spoken and recorded (#8548). */
+      labelNode: ReactNode;
+      icon?: ReactNode;
+    });
 
 /**
  * A menu's entries, either already built or produced lazily when the menu
@@ -95,21 +104,25 @@ export const MENU_SEPARATOR_CLASS = "fr:mx-1 fr:my-1.5 fr:h-px fr:bg-line";
 function EntryBody({ entry }: { entry: Exclude<MenuEntry, "separator"> }) {
   return (
     <>
-      <span
-        aria-hidden="true"
-        className={cn(
-          "fr:grid fr:size-icon fr:shrink-0 fr:place-items-center fr:[&>svg]:size-icon",
-          entry.disabled
-            ? "fr:text-text-off"
-            : entry.danger
-              ? "fr:text-bad"
-              : "fr:text-text-muted",
-        )}
-      >
-        {entry.icon}
-      </span>
+      {entry.icon ? (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "fr:grid fr:size-icon fr:shrink-0 fr:place-items-center fr:[&>svg]:size-icon",
+            entry.disabled
+              ? "fr:text-text-off"
+              : entry.danger
+                ? "fr:text-bad"
+                : "fr:text-text-muted",
+          )}
+        >
+          {entry.icon}
+        </span>
+      ) : null}
       <span className="fr:min-w-0 fr:flex-1">
-        <span className="fr:block fr:truncate">{entry.label}</span>
+        <span className="fr:block fr:truncate">
+          {entry.labelNode ?? entry.label}
+        </span>
         {entry.detail ? (
           <span className="fr:block fr:truncate fr:text-small fr:font-regular fr:text-text-faint">
             {entry.detail}

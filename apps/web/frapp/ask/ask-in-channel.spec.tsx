@@ -18,7 +18,8 @@ const state = vi.hoisted(() => ({
 vi.mock("@repo/hooks/use-ask", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-ask")>()),
   useAsk: () => ({
-    exchanges: state.exchanges,
+    exchanges: [],
+    channelExchanges: state.exchanges,
     working: false,
     ask: state.ask,
     retry: vi.fn(),
@@ -26,6 +27,7 @@ vi.mock("@repo/hooks/use-ask", async (importOriginal) => ({
     resolveProposal: vi.fn(),
     resolveCard: vi.fn(),
     dismissFromChannel: state.dismiss,
+    removeConversation: vi.fn(),
   }),
 }));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({

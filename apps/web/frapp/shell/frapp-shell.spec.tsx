@@ -112,7 +112,7 @@ describe("FrappShell", () => {
     ).toBeTruthy();
   });
 
-  it("docks Frapp Intelligence beside the page, and New closes it", () => {
+  it("docks Frapp Intelligence beside the page, and New opens /new", () => {
     const setPanel = vi.fn();
     ask.host = { access: "yes", panel: true, setPanel };
     render(
@@ -127,10 +127,11 @@ describe("FrappShell", () => {
     expect(page.closest("main")).toBe(beside.closest("main"));
     expect(screen.getByRole("button", { name: "New" })).toHaveAttribute(
       "aria-pressed",
-      "true",
+      "false",
     );
     screen.getByRole("button", { name: "New" }).click();
-    expect(setPanel).toHaveBeenCalledWith(false);
+    expect(setPanel).not.toHaveBeenCalled();
+    expect(routerPush).toHaveBeenCalledWith("/new");
     ask.host = null;
   });
 

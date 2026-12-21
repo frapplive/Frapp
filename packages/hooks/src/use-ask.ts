@@ -46,17 +46,15 @@ import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
  * answer, which replaces what streamed, or the proposal card the member's
  * words asked for.
  *
- * It also holds the conversation (`ai.md` § One conversation): every turn of
- * this sitting, in order. The server reads nothing back between questions,
- * so the turns before a question are sent with it (`askHistory`). A screen
- * that asks to save (`AskOptions.save`, Ask's own page) keeps the
- * conversation in the member's History (#7369): the first question starts a
- * chat there and the rest go into it, and `open` puts a kept chat back on
- * screen to carry on. The conversation
- * lives as long as whatever holds it, and is gone on reload: the app's
- * `AskConversationProvider`, so that Ask's own screen and a channel a member
- * asked `@Frapp` from show the same thread (#4713), or, with no provider
- * above it, the screen that calls `useAsk`.
+ * It also holds the open thread (`ai.md`): every turn of this sitting, in
+ * order. The server reads nothing back between questions, so the turns before
+ * a question are sent with it (`askHistory`). A screen that asks to save
+ * (`AskOptions.save`, Ask's own page) keeps the thread in All threads
+ * (#7369): the first question starts a thread there and the rest go into it,
+ * and `open` puts a kept thread back on screen to carry on. Questions asked
+ * with `@Frapp` in a channel are held apart in `channelExchanges` inside the
+ * same `AskConversationProvider`: each is its own saved thread, and starting
+ * or opening another thread leaves them drawn in their channel.
  */
 
 /** `GET /v1/ai/ask`: whether exchanges are being kept, and who may change that. */
@@ -205,7 +203,7 @@ interface AskOrigin {
    * A key, because two clocks need not agree on which message came first.
    */
   after?: string | null;
-  /** The member dismissed it from the channel. It stays in Ask's thread. */
+  /** The member dismissed it from the channel. Its saved thread stays in All threads. */
   dismissed?: boolean;
 }
 
@@ -271,6 +269,12 @@ export interface AskExchange {
   failure: { message: string; retryable: boolean } | null;
   /** Set when the turn was asked from a chat composer. */
   origin?: AskOrigin;
+  /**
+   * The saved thread id for a channel turn (`origin`), from the stream's
+   * `conversation` event (#8548): deleting that thread removes the drawn
+   * answer from the channel too.
+   */
+  conversationId?: string | null;
   /**
    * The records attached to the question: the field's chips, the page the
    * web panel sits beside or the screen the phone opened Ask over first
@@ -507,10 +511,9 @@ export interface AskOptions {
    */
   effort?: AskEffort;
   /**
-   * Keep the turn in the member's History (#7369): Ask's own page sends it.
-   * The first kept question starts a chat and the rest go into it. A turn
-   * asked from a channel is never kept, whatever this says (`ai.md` § One
-   * conversation).
+   * Keep the turn in the member's threads (#7369): Ask's own page sends it.
+   * The first kept question starts a thread and the rest go into it. A turn
+   * asked from a channel (`channelId`) is always saved as its own thread.
    */
   save?: boolean;
 }
@@ -549,10 +552,12 @@ export interface AskCardEnd {
   headline: string | null;
 }
 
-/** The conversation, and what can be done to it. */
+/** The open thread and channel turns, and what can be done to them. */
 export interface AskConversation {
   exchanges: AskExchange[];
-  /** A turn is waiting on the server. */
+  /** Turns asked with `@Frapp` in channels, held apart from the open thread. */
+  channelExchanges: AskExchange[];
+  /** A turn is waiting on the server (in the open thread or in a channel). */
   working: boolean;
   ask: (question: string, options?: AskOptions) => Promise<void>;
   retry: (id: string, options?: AskOptions) => Promise<void>;
@@ -563,20 +568,25 @@ export interface AskConversation {
   /** Records how one of the cards under a turn's answer ended. */
   resolveCard: (id: string, suggestionId: string, end: AskCardEnd) => void;
   /**
-   * The History chat this conversation is kept in (#7369), or null before
-   * its first kept question and after `reset`.
+   * The saved thread open on screen (#7369), or null before its first kept
+   * question and after `reset`.
    */
   conversationId: string | null;
   /**
-   * Puts a kept chat on screen in place of this conversation (#7369), so
-   * the member carries on in it. A question in flight is abandoned.
+   * Puts a kept thread on screen in place of the open thread (#7369), so
+   * the member carries on in it. Leaves channel turns intact.
    */
   open: (chat: AskConversationRead) => void;
   /**
-   * Takes a turn asked from a channel out of that channel's view. It stays
-   * in the conversation, so Ask's own screen still shows it.
+   * Takes a turn asked from a channel out of that channel's view. Its saved
+   * thread stays in All threads.
    */
   dismissFromChannel: (id: string) => void;
+  /**
+   * Called when a saved thread is deleted: resets the open thread if it is
+   * that thread, and removes any drawn channel answer saved in it (#8548).
+   */
+  removeConversation: (conversationId: string) => void;
   stop: () => void;
   reset: () => void;
 }
@@ -584,31 +594,31 @@ export interface AskConversation {
 const AskConversationContext = createContext<AskConversation | null>(null);
 
 /**
- * Holds one conversation for everything under it (#4713): Ask's own screen
- * and each channel a member asks `@Frapp` from read and write the same
- * turns. Mounted once, above both. `scope` says whose it is, so a
- * conversation never follows a member into another chapter or account.
+ * Holds the open thread and channel turns for everything under it (#4713,
+ * #8548): Ask's own screen and each channel a member asks `@Frapp` from share
+ * one busy gate and thread deletion sync while keeping channel turns apart
+ * from the open thread. `scope` says whose it is, so neither follows a member
+ * into another chapter or account.
  */
 export function AskConversationProvider({
   scope,
   children,
 }: {
   /**
-   * Whose conversation this is, as one string (the member and the chapter).
-   * When it changes the conversation starts over. Not a `key`, which would
-   * remount everything under the provider too.
+   * Whose state this is, as one string (the member and the chapter).
+   * When it changes both the open thread and channel turns clear. Not a
+   * `key`, which would remount everything under the provider too.
    */
   scope?: string | null;
   children: ReactNode;
 }) {
-  const conversation = useAskConversation();
-  const { reset } = conversation;
+  const { conversation, clearAll } = useAskConversationState();
   const held = useRef(scope);
   useEffect(() => {
     if (held.current === scope) return;
     held.current = scope;
-    reset();
-  }, [scope, reset]);
+    clearAll();
+  }, [scope, clearAll]);
   return createElement(
     AskConversationContext.Provider,
     { value: conversation },
@@ -693,21 +703,32 @@ export function placeAskTurns<T extends Pick<AskExchange, "origin">>(
 }
 
 function useAskConversation(): AskConversation {
+  return useAskConversationState().conversation;
+}
+
+function useAskConversationState(): {
+  conversation: AskConversation;
+  clearAll: () => void;
+} {
   const client = useFrappClient();
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
   const [exchanges, setExchanges] = useState<AskExchange[]>([]);
-  // The History chat it is kept in: a ref for `run`, state for the screen.
+  const [channelExchanges, setChannelExchanges] = useState<AskExchange[]>([]);
+  // The saved thread open on screen: a ref for `run`, state for the screen.
   const kept = useRef<string | null>(null);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const keepIn = useCallback((id: string | null) => {
     kept.current = id;
     setConversationId(id);
   }, []);
-  // What `ask` reads the conversation from: state as of the last render is a
-  // turn behind when two calls land in one tick.
+  // What `ask` reads from: state as of the last render is a turn behind when
+  // two calls land in one tick.
   const latest = useRef<AskExchange[]>([]);
-  const inFlight = useRef<AbortController | null>(null);
+  const latestChannel = useRef<AskExchange[]>([]);
+  const inFlight = useRef<{ abort: AbortController; channel: boolean } | null>(
+    null,
+  );
 
   const write = useCallback(
     (change: (current: AskExchange[]) => AskExchange[]) => {
@@ -717,9 +738,34 @@ function useAskConversation(): AskConversation {
     [],
   );
 
+  const writeChannel = useCallback(
+    (change: (current: AskExchange[]) => AskExchange[]) => {
+      latestChannel.current = change(latestChannel.current);
+      setChannelExchanges(latestChannel.current);
+    },
+    [],
+  );
+
   const stop = useCallback(() => {
-    inFlight.current?.abort();
+    inFlight.current?.abort.abort();
     inFlight.current = null;
+    if (latest.current.some((exchange) => exchange.phase === "working")) {
+      write((current) =>
+        current.filter((exchange) => exchange.phase !== "working"),
+      );
+    }
+    if (latestChannel.current.some((exchange) => exchange.phase === "working")) {
+      writeChannel((current) =>
+        current.filter((exchange) => exchange.phase !== "working"),
+      );
+    }
+  }, [write, writeChannel]);
+
+  const stopThread = useCallback(() => {
+    if (inFlight.current && !inFlight.current.channel) {
+      inFlight.current.abort.abort();
+      inFlight.current = null;
+    }
     if (latest.current.some((exchange) => exchange.phase === "working")) {
       write((current) =>
         current.filter((exchange) => exchange.phase !== "working"),
@@ -728,24 +774,31 @@ function useAskConversation(): AskConversation {
   }, [write]);
 
   const reset = useCallback(() => {
-    stop();
+    stopThread();
     write(() => []);
     keepIn(null);
-  }, [stop, write, keepIn]);
+  }, [stopThread, write, keepIn]);
+
+  const clearAll = useCallback(() => {
+    stop();
+    write(() => []);
+    writeChannel(() => []);
+    keepIn(null);
+  }, [stop, write, writeChannel, keepIn]);
 
   const open = useCallback(
     (chat: AskConversationRead) => {
-      stop();
+      stopThread();
       write(() => exchangesOfKept(chat));
       keepIn(chat.id);
     },
-    [stop, write, keepIn],
+    [stopThread, write, keepIn],
   );
 
   // A screen that unmounts mid-answer stops paying for the rest of it.
   useEffect(
     () => () => {
-      inFlight.current?.abort();
+      inFlight.current?.abort.abort();
       inFlight.current = null;
     },
     [],
@@ -753,13 +806,22 @@ function useAskConversation(): AskConversation {
 
   const patch = useCallback(
     (id: string, change: (current: AskExchange) => AskExchange) => {
-      write((current) =>
-        current.map((exchange) =>
-          exchange.id === id ? change(exchange) : exchange,
-        ),
-      );
+      if (latest.current.some((exchange) => exchange.id === id)) {
+        write((current) =>
+          current.map((exchange) =>
+            exchange.id === id ? change(exchange) : exchange,
+          ),
+        );
+      }
+      if (latestChannel.current.some((exchange) => exchange.id === id)) {
+        writeChannel((current) =>
+          current.map((exchange) =>
+            exchange.id === id ? change(exchange) : exchange,
+          ),
+        );
+      }
     },
-    [write],
+    [write, writeChannel],
   );
 
   const run = useCallback(
@@ -773,24 +835,22 @@ function useAskConversation(): AskConversation {
       // One question at a time: a turn still waiting is abandoned.
       stop();
       const abort = new AbortController();
-      inFlight.current = abort;
       const id = `turn-${(nextExchange += 1)}`;
-      // A turn asked again (Try again, Think harder) is answered where it
-      // stands: the turns after it keep their place, and only the turns
-      // before it are sent as the conversation so far, as they were the
-      // first time. So its answer is no more a follow-up than it was.
-      const at = drop
+      // Find a turn being asked again (Try again, Think harder) in whichever
+      // list holds it: the open thread or the channel turns.
+      const threadAt = drop
         ? latest.current.findIndex((exchange) => exchange.id === drop)
         : -1;
-      const earlier =
-        at >= 0 ? latest.current.slice(0, at) : latest.current.slice();
-      const later = at >= 0 ? latest.current.slice(at + 1) : [];
-      const history = askHistoryOf(earlier);
-      // A turn asked again stays where it was first asked: its place in the
-      // channel, or Ask's own screen.
-      const again = drop
-        ? latest.current.find((exchange) => exchange.id === drop)
-        : undefined;
+      const channelAt =
+        drop && threadAt < 0
+          ? latestChannel.current.findIndex((exchange) => exchange.id === drop)
+          : -1;
+      const again =
+        threadAt >= 0
+          ? latest.current[threadAt]
+          : channelAt >= 0
+            ? latestChannel.current[channelAt]
+            : undefined;
       const origin: AskOrigin | undefined = again
         ? again.origin
         : options?.channelId
@@ -800,6 +860,16 @@ function useAskConversation(): AskConversation {
               after: options.afterMessage ?? null,
             }
           : undefined;
+      const isChannel = Boolean(origin);
+      inFlight.current = { abort, channel: isChannel };
+
+      const list = isChannel ? latestChannel.current : latest.current;
+      const at = isChannel ? channelAt : threadAt;
+      const earlier = at >= 0 ? list.slice(0, at) : list.slice();
+      const later = at >= 0 ? list.slice(at + 1) : [];
+      // Each `@Frapp` question in a channel is its own thread: it leans on no
+      // earlier turns and is never `followedUp`.
+      const history = isChannel ? [] : askHistoryOf(earlier);
       const effort = options?.effort ?? again?.effort;
       const attached = origin
         ? undefined
@@ -808,7 +878,7 @@ function useAskConversation(): AskConversation {
           : options?.attached?.length
             ? options.attached
             : undefined;
-      // A turn asked again keeps its photos; one read back from History has
+      // A turn asked again keeps its photos; one read back from All threads has
       // no path to send them by, and is never asked again.
       const photos = origin
         ? undefined
@@ -820,29 +890,32 @@ function useAskConversation(): AskConversation {
       const photoPaths = photos?.flatMap((photo) =>
         photo.storagePath ? [photo.storagePath] : [],
       );
-      // Kept only from Ask's own page: a turn from a channel never is. A
-      // turn asked again (Try again, Think harder) is answered in its place,
-      // but the server only adds turns at the end, so it is kept only when
-      // it is the last turn and was never kept itself (it failed, or wasn't
-      // answered); otherwise the chat keeps the answer as first given.
-      const save =
-        options?.save === true &&
-        !origin &&
-        (!again ||
-          (at === latest.current.length - 1 &&
-            (again.phase === "failed" ||
-              again.answer?.status === "unavailable")));
-      const keptIn = save ? kept.current : null;
+      // Kept on Ask's own page (`options.save`) and for every `@Frapp`
+      // question in a channel (`origin`). Try again / Think harder is kept
+      // only if the turn failed or was never kept itself (and, in a multi-turn
+      // thread, is the last turn).
+      const save = isChannel
+        ? !again ||
+          again.phase === "failed" ||
+          again.answer?.status === "unavailable" ||
+          !again.conversationId
+        : options?.save === true &&
+          (!again ||
+            (at === latest.current.length - 1 &&
+              (again.phase === "failed" ||
+                again.answer?.status === "unavailable")));
+      const keptIn = save && !isChannel ? kept.current : null;
       // Think harder on an answer is counted against that answer's kept
       // trace (`think_harder`), once the harder question is really sent.
       const replaced =
         options?.effort === "more" ? again?.answer?.ask_id : undefined;
       /** Applies a change unless this turn was abandoned. */
       const update = (change: (current: AskExchange) => AskExchange) => {
-        if (inFlight.current === abort) patch(id, change);
+        if (inFlight.current?.abort === abort) patch(id, change);
       };
 
-      write(() => [
+      const targetWrite = isChannel ? writeChannel : write;
+      targetWrite(() => [
         ...earlier,
         {
           id,
@@ -862,6 +935,9 @@ function useAskConversation(): AskConversation {
           resolution: null,
           failure: null,
           ...(origin ? { origin } : {}),
+          ...(isChannel && again?.conversationId
+            ? { conversationId: again.conversationId }
+            : {}),
           ...(attached ? { attached } : {}),
           ...(photos ? { photos } : {}),
           ...(effort === "more" ? { effort } : {}),
@@ -945,7 +1021,7 @@ function useAskConversation(): AskConversation {
             // Only ever sent from an answer the tool loop wrote, so the
             // server that gets it knows the field.
             ...(effort === "more" ? { effort } : {}),
-            // History (#7369): the chat to add the turn to, or a new one.
+            // Threads (#7369, #8548): the thread to add the turn to, or a new one.
             ...(save
               ? keptIn
                 ? { conversation_id: keptIn }
@@ -995,11 +1071,21 @@ function useAskConversation(): AskConversation {
             decoder.decode(value, { stream: true }),
           )) {
             update((current) => applyAskEvent(current, event));
-            if (event.type === "conversation" && inFlight.current === abort) {
-              // The chat the turn was kept in: the next question goes there.
-              // One that started a new chat (the old one was deleted on
-              // another device) moves the conversation to it.
-              keepIn(event.id);
+            if (
+              event.type === "conversation" &&
+              inFlight.current?.abort === abort
+            ) {
+              if (isChannel) {
+                update((current) => ({
+                  ...current,
+                  conversationId: event.id,
+                }));
+              } else {
+                // The thread the turn was kept in: the next question goes there.
+                // One that started a new thread (the old one was deleted on
+                // another device) moves the open thread to it.
+                keepIn(event.id);
+              }
               if (chapterId) {
                 void queryClient.invalidateQueries({
                   queryKey: askHistoryKeys.chapter(chapterId),
@@ -1027,10 +1113,10 @@ function useAskConversation(): AskConversation {
           update((current) => failed(current, ASK_COPY.failed));
         }
       } finally {
-        if (inFlight.current === abort) inFlight.current = null;
+        if (inFlight.current?.abort === abort) inFlight.current = null;
       }
     },
-    [client, patch, queryClient, stop, write, keepIn, chapterId],
+    [client, patch, queryClient, stop, write, writeChannel, keepIn, chapterId],
   );
 
   const ask = useCallback(
@@ -1042,10 +1128,16 @@ function useAskConversation(): AskConversation {
     (id: string, options?: AskOptions) => {
       // An older turn's Try again never abandons the turn being answered:
       // the member asked that one last, and it would vanish from the thread.
-      const busy = latest.current.some(
-        (exchange) => exchange.phase === "working" && exchange.id !== id,
-      );
-      const again = latest.current.find((exchange) => exchange.id === id);
+      const busy =
+        latest.current.some(
+          (exchange) => exchange.phase === "working" && exchange.id !== id,
+        ) ||
+        latestChannel.current.some(
+          (exchange) => exchange.phase === "working" && exchange.id !== id,
+        );
+      const again =
+        latest.current.find((exchange) => exchange.id === id) ??
+        latestChannel.current.find((exchange) => exchange.id === id);
       return again && !busy
         ? run(
             again.question,
@@ -1089,18 +1181,42 @@ function useAskConversation(): AskConversation {
     [patch],
   );
 
-  return {
+  const removeConversation = useCallback(
+    (deletedId: string) => {
+      if (kept.current === deletedId) {
+        reset();
+      }
+      if (
+        latestChannel.current.some(
+          (exchange) => exchange.conversationId === deletedId,
+        )
+      ) {
+        writeChannel((current) =>
+          current.filter((exchange) => exchange.conversationId !== deletedId),
+        );
+      }
+    },
+    [reset, writeChannel],
+  );
+
+  const conversation: AskConversation = {
     exchanges,
-    working: exchanges.some((exchange) => exchange.phase === "working"),
+    channelExchanges,
+    working:
+      exchanges.some((exchange) => exchange.phase === "working") ||
+      channelExchanges.some((exchange) => exchange.phase === "working"),
     ask,
     retry,
     setProposal,
     resolveProposal,
     resolveCard,
     dismissFromChannel,
+    removeConversation,
     conversationId,
     open,
     stop,
     reset,
   };
+
+  return { conversation, clearAll };
 }

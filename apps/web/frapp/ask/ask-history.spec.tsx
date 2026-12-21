@@ -69,7 +69,7 @@ function draw(currentId: string | null = null) {
     onBack: vi.fn(),
     onNew: vi.fn(),
     onOpen: vi.fn(),
-    onCurrentDeleted: vi.fn(),
+    onDeleted: vi.fn(),
     onClose: vi.fn(),
   };
   const view = render(
@@ -98,24 +98,22 @@ describe("Ask History on the web (R11History, #7369)", () => {
     }
   });
 
-  it("reads Frapp Intelligence › History, and its first step goes back", async () => {
+  it("reads Frapp Intelligence › All threads, and its first step goes back", async () => {
     const props = draw();
     expect(
-      screen.getByRole("heading", { level: 1, name: "History" }),
+      screen.getByRole("heading", { level: 1, name: "All threads" }),
     ).toBeInTheDocument();
     await userEvent.click(
       screen.getByRole("button", { name: /Frapp Intelligence/ }),
     );
     expect(props.onBack).toHaveBeenCalled();
-    await userEvent.click(
-      screen.getByRole("button", { name: "New conversation" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "New thread" }));
     expect(props.onNew).toHaveBeenCalled();
   });
 
   it("says when there is nothing yet, and for how long chats are kept (R15Ask)", () => {
     draw();
-    expect(screen.getByText("No conversations yet")).toBeInTheDocument();
+    expect(screen.getByText("No threads yet")).toBeInTheDocument();
     expect(
       screen.getByText("Kept for 90 days. Only you can see these."),
     ).toBeInTheDocument();
@@ -148,7 +146,7 @@ describe("Ask History on the web (R11History, #7369)", () => {
     expect(within(older).getByText("Made a task")).toBeInTheDocument();
     expect(within(older).getByText("Gave points")).toBeInTheDocument();
     // No search until there are more than 15.
-    expect(screen.queryByPlaceholderText("Search conversations")).toBeNull();
+    expect(screen.queryByPlaceholderText("Search threads")).toBeNull();
   });
 
   it("opens a chat: reads it and hands it to the page", async () => {
@@ -177,7 +175,7 @@ describe("Ask History on the web (R11History, #7369)", () => {
       screen.getByRole("button", { name: "who still owes service hours" });
     await userEvent.click(title());
     expect(
-      await screen.findByText("This conversation is no longer here."),
+      await screen.findByText("This thread is no longer here."),
     ).toBeInTheDocument();
     expect(props.onOpen).not.toHaveBeenCalled();
 
@@ -187,12 +185,12 @@ describe("Ask History on the web (R11History, #7369)", () => {
     });
     await userEvent.click(title());
     expect(
-      await screen.findByText("This conversation couldn't open."),
+      await screen.findByText("This thread couldn't open."),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
-  it("a chat still opening when the member starts a new conversation never opens", async () => {
+  it("a chat still opening when the member starts a new thread never opens", async () => {
     state.rows = [row("c1", "who still owes service hours", today(9))];
     let finish: (value: unknown) => void = () => undefined;
     state.get.mockImplementation(
@@ -202,9 +200,7 @@ describe("Ask History on the web (R11History, #7369)", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "who still owes service hours" }),
     );
-    await userEvent.click(
-      screen.getByRole("button", { name: "New conversation" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "New thread" }));
     expect(props.onNew).toHaveBeenCalled();
     finish({ data: { id: "c1", turns: [] }, error: undefined });
     await Promise.resolve();
@@ -220,7 +216,7 @@ describe("Ask History on the web (R11History, #7369)", () => {
       }),
     );
     await userEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
-    const name = screen.getByRole("textbox", { name: "Conversation name" });
+    const name = screen.getByRole("textbox", { name: "Thread name" });
     expect(name).toHaveAttribute("maxLength", "80");
     await userEvent.clear(name);
     await userEvent.type(name, "service hours{Enter}");
@@ -231,7 +227,7 @@ describe("Ask History on the web (R11History, #7369)", () => {
     });
   });
 
-  it("asks before deleting, names the chat, and starts over when it was the open one", async () => {
+  it("asks before deleting, names the thread, and notifies onDeleted", async () => {
     state.rows = [row("c1", "who still owes service hours", today(9))];
     state.remove.mockImplementation(
       (_id: string, options: { onSuccess: () => void }) => options.onSuccess(),
@@ -243,19 +239,19 @@ describe("Ask History on the web (R11History, #7369)", () => {
       }),
     );
     await userEvent.click(
-      screen.getByRole("menuitem", { name: "Delete conversation" }),
+      screen.getByRole("menuitem", { name: "Delete thread" }),
     );
     const dialog = screen.getByRole("dialog", {
-      name: "Delete this conversation?",
+      name: "Delete this thread?",
     });
     expect(
       within(dialog).getByText(
-        "“who still owes service hours” leaves your History. Anything Frapp made for you stays.",
+        "“who still owes service hours” leaves your threads. Anything Frapp made for you stays.",
       ),
     ).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     expect(state.remove.mock.calls[0]![0]).toBe("c1");
-    expect(props.onCurrentDeleted).toHaveBeenCalled();
+    expect(props.onDeleted).toHaveBeenCalledWith("c1");
   });
 
   it("offers search past 15 chats, by the words of their names (#4704)", async () => {
@@ -263,18 +259,18 @@ describe("Ask History on the web (R11History, #7369)", () => {
       row(`c${index}`, index === 3 ? "formal bus booking" : `chat ${index}`, today(9)),
     );
     draw();
-    const search = screen.getByPlaceholderText("Search conversations");
+    const search = screen.getByPlaceholderText("Search threads");
     await userEvent.type(search, "bus");
     expect(screen.getByText("formal bus booking")).toBeInTheDocument();
     expect(screen.queryByText("chat 1")).toBeNull();
     await userEvent.clear(search);
     await userEvent.type(search, "zebra");
-    expect(screen.getByText("No conversations match")).toBeInTheDocument();
+    expect(screen.getByText("No threads match")).toBeInTheDocument();
   });
 
   it("says when the list could not load, with Try again", async () => {
     state.failed = true;
     draw();
-    expect(screen.getByText("History couldn't load.")).toBeInTheDocument();
+    expect(screen.getByText("Threads couldn't load.")).toBeInTheDocument();
   });
 });

@@ -97,7 +97,7 @@ These are fixed regardless of chapter accent; the engine's output MUST NOT repla
 
 - **Mention/DM red** — a direct-address signal, not a themeable one; value and rule in [`foundations.md`](foundations.md) §5.
 - **Semantic status colors** (success/warning/danger/info) — status-only, values in [`foundations.md`](foundations.md).
-- **The Signet mark** — the logo never takes the chapter accent ([`../brand-identity.md`](../brand-identity.md); one exception since #4702, Paul's: the crest drawn as a one-colour glyph on Frapp Intelligence's front doors, §2 there).
+- **The Signet mark** — the logo never takes the chapter accent ([`../brand-identity.md`](../brand-identity.md); one exception since #4702, Paul's: the crest drawn as a one-colour glyph on Frapp Intelligence's front doors, §2 there). Changed in #8548 by pdcarlson, 2026-12-21: the new app had drawn a star on Frapp Intelligence's ways in and now draws the Frapp Intelligence wordmark; the crest rule itself does not change.
 - **Neutral ladder** — backgrounds, borders, and text colors are constants, not gray-scale outputs of the generator.
 
 ## 6. Implementation status

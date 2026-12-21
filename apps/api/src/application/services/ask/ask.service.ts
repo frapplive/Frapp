@@ -794,7 +794,11 @@ export class AskService {
       promptVersion: ASK_AGENT_PROMPT_VERSION,
       tools: [...ran],
       attached: openAt.flatMap((part) =>
-        part.attached ? [part.attached] : [],
+        part.attached
+          ? [part.attached]
+          : input.door === 'chat_private' && part.ref.type === 'channel'
+            ? [{ kind: 'channel' as const, id: part.ref.id, name: part.name }]
+            : [],
       ),
       contextReads: [
         // What the member had open, read beside the question.

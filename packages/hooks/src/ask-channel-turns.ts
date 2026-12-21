@@ -449,11 +449,11 @@ export interface ChannelAskCore {
 }
 
 /**
- * The one place both trees' bridges read the conversation from. `enabled`
+ * The one place both trees' bridges read channel turns from. `enabled`
  * is whether this member has Ask: without it the store holds no turns and
  * `core` is null. `gate` is the tree's consent prompt (Meet Frapp
- * Intelligence). A question from a channel never carries the saved line,
- * so the server keeps nothing from it.
+ * Intelligence). Each `@Frapp` question in a channel is saved as its own
+ * thread with that channel attached, while diagnostics still never keeps it.
  */
 export function useChannelAskCore({
   enabled,
@@ -463,7 +463,7 @@ export function useChannelAskCore({
   gate: () => Promise<boolean>;
 }): { store: AskTurnsStore; core: ChannelAskCore | null } {
   const {
-    exchanges,
+    channelExchanges,
     working,
     ask,
     retry,
@@ -478,8 +478,8 @@ export function useChannelAskCore({
   // Before paint, so a question's row is there in the frame its words leave
   // the composer.
   useLayoutEffect(() => {
-    store.set(enabled ? exchanges : NO_ASK_TURNS);
-  }, [store, enabled, exchanges]);
+    store.set(enabled ? channelExchanges : NO_ASK_TURNS);
+  }, [store, enabled, channelExchanges]);
   const options = useCallback(
     (): AskOptions => ({ actions: mayAct, gate }),
     [mayAct, gate],

@@ -36,6 +36,7 @@ import {
   usePanelDayBack,
 } from "../calendar/calendar-panel";
 import { SeriesQuestion } from "../calendar/series-question";
+import { useAskAboutRow } from "../ask/ask-from";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { Button } from "../ui/button";
@@ -167,6 +168,7 @@ export function EventPage({
   const hold = usePaidWriteHold();
   const calendar = shellPage(PLACE_PATHS.calendar);
   const menu = useEventMenu({ onDeleted: leave, full: !side });
+  const askRow = useAskAboutRow();
   // The head's name, when, where and details change where they are read
   // (Paul, 2026-12-16); a series save that rebuilds this meeting leaves for
   // Calendar, as Edit's does.
@@ -265,7 +267,7 @@ export function EventPage({
     page.status === "ready"
       ? menu.entriesFor(page.event, {
           withEdit: true,
-          extra: minutesRows,
+          extra: askRow ? [...minutesRows, askRow] : minutesRows,
           last: minutesParts.last,
         })
       : undefined;

@@ -188,7 +188,7 @@ export class AskRequestDto {
   @ApiPropertyOptional({
     enum: ASK_DOORS,
     description:
-      'Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer. A question from `chat_private` is never kept in the beta diagnostics window, whatever `saved_notice_shown` says, because a channel shows no notice. No door writes to a channel: this route never posts a message.',
+      'Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer. A question from `chat_private` is never kept in the beta diagnostics window, whatever `saved_notice_shown` says, because a channel shows no notice, and it is saved as a thread when `save_history` or `conversation_id` is sent. No door writes to a channel: this route never posts a message.',
   })
   @IsOptional()
   @IsIn(ASK_DOORS)
@@ -196,7 +196,7 @@ export class AskRequestDto {
 
   @ApiPropertyOptional({
     description:
-      'Save this turn to the caller’s History (#7363): a new chat, named from this question, unless `conversation_id` names one. The stream then carries a `conversation` event with the chat’s id and name just before `done` or `proposal`. Only Ask’s own door saves: a question from `chat_private` is never saved. Left out, nothing is saved, which is every build from before History.',
+      'Save this turn to the caller’s threads (#7363, #8548): a new thread, named from this question, unless `conversation_id` names one. The stream then carries a `conversation` event with the thread’s id and name just before `done` or `proposal`. Applies to both `ask` and `chat_private`. Left out, nothing is saved, which is every build from before saving.',
   })
   @IsOptional()
   @IsStrictBoolean()
@@ -205,7 +205,7 @@ export class AskRequestDto {
   @ApiPropertyOptional({
     format: 'uuid',
     description:
-      'The caller’s chat to add this turn to, from an earlier `conversation` event or `GET /v1/ai/ask/conversations`. Implies `save_history`. A chat that is no longer there (deleted, or past its 90 days) is not an error: the turn starts a new one, and the `conversation` event names it.',
+      'The caller’s thread to add this turn to, from an earlier `conversation` event or `GET /v1/ai/ask/conversations`. Implies `save_history`. A thread that is no longer there (deleted, or past its 90 days) is not an error: the turn starts a new one, and the `conversation` event names it.',
   })
   @IsOptional()
   @IsUUID()

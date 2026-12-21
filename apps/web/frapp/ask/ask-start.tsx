@@ -117,10 +117,6 @@ export function AskStart({
                   FOCUS_CLASS,
                 )}
               >
-                <S.ask
-                  aria-hidden="true"
-                  className="fr:size-icon-small fr:shrink-0"
-                />
                 <span className="fr:min-w-0 fr:flex-1">{suggestion.text}</span>
                 <S.open
                   aria-hidden="true"

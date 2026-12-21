@@ -317,9 +317,14 @@ export const NO_ACCESS_WORDS = {
 export const SWITCH_CHAPTER_FAILED =
   "That chapter didn't open. Check your connection, then try again.";
 
-/** "Ask Frapp Intelligence about "banquet"", the row a search always ends on. */
+/** The words after the wordmark on search's last row: `about "banquet"`. */
+export function askAboutSuffix(query: string): string {
+  return `about "${query.trim()}"`;
+}
+
+/** Spoken name of search's last row: `Frapp Intelligence about "banquet"`. */
 export function askAboutLabel(query: string): string {
-  return `Ask ${ASK_COPY.name} about "${query.trim()}"`;
+  return `${ASK_COPY.name} ${askAboutSuffix(query)}`;
 }
 
 /**

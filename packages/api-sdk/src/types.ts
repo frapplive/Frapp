@@ -8329,7 +8329,7 @@ export interface paths {
         put?: never;
         /**
          * Ask a question; the answer is streamed
-         * @description The response is Server-Sent Events. Each `data:` line is one JSON event of the Ask stream format, version 1, defined in `@repo/validation` (`AskStreamEventSchema`): `start`, `status`, `step` (how each read ended, from a server that answers through the tool loop), `text` deltas, then one `done` carrying the checked answer with its citations and sources, or `error`. A request that saves to History (`save_history` or `conversation_id`) gets a `conversation` event naming the chat just before `done` or `proposal`. Text deltas are a preview; the answer is what `done` carries. A request sent with `actions` can end with one `proposal` instead of `done`, carrying the answer `POST /v1/ai/act` gives. Refusals that need the client to act arrive before the stream, as ordinary errors.
+         * @description The response is Server-Sent Events. Each `data:` line is one JSON event of the Ask stream format, version 1, defined in `@repo/validation` (`AskStreamEventSchema`): `start`, `status`, `step` (how each read ended, from a server that answers through the tool loop), `text` deltas, then one `done` carrying the checked answer with its citations and sources, or `error`. A request that saves to threads (`save_history` or `conversation_id`, from Ask or `chat_private`) gets a `conversation` event naming the thread just before `done` or `proposal`. Text deltas are a preview; the answer is what `done` carries. A request sent with `actions` can end with one `proposal` instead of `done`, carrying the answer `POST /v1/ai/act` gives. Refusals that need the client to act arrive before the stream, as ordinary errors.
          */
         post: operations["AskController_ask_v1"];
         delete?: never;
@@ -18992,15 +18992,15 @@ export interface components {
             /** @description True when the client, with `card_shapes`, draws the cards that change an existing event (`agenda_items` and `event_change`, #7997). Without it Ask is not offered them. */
             card_edits?: boolean;
             /**
-             * @description Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer. A question from `chat_private` is never kept in the beta diagnostics window, whatever `saved_notice_shown` says, because a channel shows no notice. No door writes to a channel: this route never posts a message.
+             * @description Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer. A question from `chat_private` is never kept in the beta diagnostics window, whatever `saved_notice_shown` says, because a channel shows no notice, and it is saved as a thread when `save_history` or `conversation_id` is sent. No door writes to a channel: this route never posts a message.
              * @enum {string}
              */
             door?: "ask" | "chat_private";
-            /** @description Save this turn to the caller’s History (#7363): a new chat, named from this question, unless `conversation_id` names one. The stream then carries a `conversation` event with the chat’s id and name just before `done` or `proposal`. Only Ask’s own door saves: a question from `chat_private` is never saved. Left out, nothing is saved, which is every build from before History. */
+            /** @description Save this turn to the caller’s threads (#7363, #8548): a new thread, named from this question, unless `conversation_id` names one. The stream then carries a `conversation` event with the thread’s id and name just before `done` or `proposal`. Applies to both `ask` and `chat_private`. Left out, nothing is saved, which is every build from before saving. */
             save_history?: boolean;
             /**
              * Format: uuid
-             * @description The caller’s chat to add this turn to, from an earlier `conversation` event or `GET /v1/ai/ask/conversations`. Implies `save_history`. A chat that is no longer there (deleted, or past its 90 days) is not an error: the turn starts a new one, and the `conversation` event names it.
+             * @description The caller’s thread to add this turn to, from an earlier `conversation` event or `GET /v1/ai/ask/conversations`. Implies `save_history`. A thread that is no longer there (deleted, or past its 90 days) is not an error: the turn starts a new one, and the `conversation` event names it.
              */
             conversation_id?: string;
             /** @description What the member had open when they asked, so "this channel" or "this event" means something. Each id is looked up as the caller, and one they cannot open is dropped. Read by the tool loop: a channel’s `@Frapp` sends its channel, the web’s Frapp Intelligence beside a page sends the event, task or channel that page has open, and the phone’s sends the event, task or channel whose ⋯ opened it. */

@@ -1143,7 +1143,7 @@ describe("an event's screen on the phone", () => {
       // With Ask, a member's Copy link is no longer a ⋯ of one.
       await openMore();
       expect(labelled("Copy link").length).toBeGreaterThan(0);
-      await press(ASK_ROW_COPY.ask_here);
+      await press(ASK_ROW_COPY.name);
       expect(state.push).toHaveBeenCalledWith(askAboutPath("event", "e1"));
     } finally {
       askAccess.current = "no";

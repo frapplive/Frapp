@@ -84,18 +84,16 @@ function ShellBody({ children }: { children: ReactNode }) {
   const openChannel = useOpenChannel();
   const [finding, setFinding] = useState(false);
   const onChat = page?.path === CHAT_PATH;
-  // Frapp Intelligence beside the page (#7997): New opens and closes it for
-  // a member who has it; anyone else, and `/ask` itself, keep New's page.
   const ask = useAskHost();
   const onAsk = page?.path === PAGE_PATHS.ask;
+  const onNew = page?.path === PAGE_PATHS.new;
   const hasAsk = ask?.access === "yes";
   const panel = !!ask?.panel && hasAsk && !onAsk;
   // Too narrow for both, the panel takes the page's room; the page stays
   // mounted under it, as a conversation does under its thread.
   const panelOver = panel && form !== "wide";
   const openNew = () => {
-    if (hasAsk && !onAsk) ask?.setPanel(!panel);
-    else router.push(PAGE_PATHS.ask);
+    router.push(PAGE_PATHS.new);
   };
 
   // Control or Command and K opens search from anywhere, as today.
@@ -115,7 +113,7 @@ function ShellBody({ children }: { children: ReactNode }) {
       <Sidebar
         form={form === "rail" || wide ? "rail" : "full"}
         currentRow={page?.row ?? null}
-        newOpen={onAsk || panel}
+        newOpen={onNew}
         onNew={openNew}
         openChannelId={onChat ? openChannel.channelId : null}
         onOpenChannel={(channelId) => go(chatAddress(channelId))}

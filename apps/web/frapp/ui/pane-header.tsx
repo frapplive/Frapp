@@ -205,6 +205,7 @@ function useFold<T extends HTMLElement>() {
 
 export function PaneHeader({
   title,
+  titleNode,
   meta,
   metaLink,
   lead,
@@ -225,6 +226,8 @@ export function PaneHeader({
 }: {
   /** The page's name: the header's `h1`, and what Close and More are named for. */
   title: string;
+  /** Optional node drawn in place of `title` while `title` keeps naming controls (#8548). */
+  titleNode?: ReactNode;
   /** A quiet line about the page beside its title: "47 members". */
   meta?: string;
   /**
@@ -242,7 +245,7 @@ export function PaneHeader({
    * For a view inside a page: the page's name before the title, as the
    * first step of a path that goes back to it (R11History).
    */
-  path?: { from: string; onBack: () => void };
+  path?: { from: string; fromNode?: ReactNode; onBack: () => void };
   /** The page's `ViewSwitch`. */
   views?: ReactNode;
   /** The page's search: what is typed, and what the field says it searches. */
@@ -423,7 +426,9 @@ export function PaneHeader({
                     REACH_CLASS,
                   )}
                 >
-                  <span className="fr:min-w-0 fr:truncate">{path.from}</span>
+                  <span className="fr:min-w-0 fr:truncate">
+                    {path.fromNode ?? path.from}
+                  </span>
                 </button>
                 <S.open
                   aria-hidden="true"
@@ -458,7 +463,7 @@ export function PaneHeader({
                 ) : null}
                 <div ref={setTitle} className={TITLE_FLOOR_CLASS}>
                   <h1 className="fr:m-0 fr:truncate fr:text-title">
-                    <EmojiText text={title} />
+                    {titleNode ?? <EmojiText text={title} />}
                   </h1>
                   {/* Tight, the line under the title is left out as the one
                       beside it is: the title keeps the room. */}
@@ -486,7 +491,7 @@ export function PaneHeader({
                     compact ? "fr:text-title" : "fr:text-display",
                   )}
                 >
-                  <EmojiText text={title} />
+                  {titleNode ?? <EmojiText text={title} />}
                 </h1>
                 {tight ? null : (
                   // Tight, the quiet line is left out: squeezed it shows a
@@ -526,7 +531,7 @@ export function PaneHeader({
                   compact ? "fr:text-title" : "fr:text-display",
                 )}
               >
-                <EmojiText text={title} />
+                {titleNode ?? <EmojiText text={title} />}
               </h1>
             )}
             {trayFolded.has("views") ? null : (

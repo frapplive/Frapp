@@ -54,6 +54,7 @@ import { Symbol, type SymbolName } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { channelPinnedPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
+import { AskChatRows } from "./ask-chat-rows";
 import { useChannelRowMenus } from "./channel-row-menu";
 import { ThreadRows } from "./thread-rows";
 import { UnreadCount, UnreadDot } from "../ui/unread-marks";
@@ -352,6 +353,7 @@ export function ChannelList({
     return (
       <View style={styles.list}>
         {head}
+        <AskChatRows />
         {body}
       </View>
     );
@@ -361,6 +363,7 @@ export function ChannelList({
     return (
       <View style={styles.list}>
         {head}
+        <AskChatRows />
         <EmptyLine line={CHANNEL_LIST_WORDS.none} />
       </View>
     );
@@ -478,6 +481,7 @@ export function ChannelList({
   return (
     <View style={styles.list}>
       {head}
+      <AskChatRows />
       <View
         accessibilityRole="list"
         accessibilityLabel={CHANNEL_LIST_WORDS.list}

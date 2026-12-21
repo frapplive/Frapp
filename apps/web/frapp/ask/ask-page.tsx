@@ -27,7 +27,6 @@ import {
 import {
   ASK_COPY,
   ASK_HISTORY_COPY,
-  SHELL_WORDS,
   askSavedLine,
   can,
   formatAiAnswerDate,
@@ -42,13 +41,13 @@ import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Skeleton, SkeletonLine } from "../ui/states";
 import { S } from "../ui/symbol";
+import { Wordmark } from "../ui/wordmark";
 import { AskTurn } from "./ask-answer";
 import { AskHistoryPane } from "./ask-history";
 import { AskField } from "./ask-field";
 import { useAskHost } from "./ask-host";
-import { AskGreeting, AskStart } from "./ask-start";
+import { AskStart } from "./ask-start";
 import { useMeetGate } from "./meet-dialog";
-import { NewActions } from "./new-actions";
 
 /** Where this browser remembers a member has seen the first-open starter. */
 const ASK_STARTER_STORE = askStarterStore({
@@ -66,16 +65,13 @@ function offsetIn(view: HTMLElement, child: HTMLElement): number {
 }
 
 /**
- * New's page in the new app, at `/ask` (3E4, #7365; boards R10New, R11Start,
- * R11Answer, R15Ask). The sidebar's New opens it.
+ * Frapp Intelligence's own page at `/ask` (3E4, #7365, #8548).
  *
- * - A member with Frapp Intelligence gets the conversation, titled Frapp
- *   Intelligence: the start view before the first question, then one
- *   centred column of turns with the field pinned under it.
+ * - A member with Frapp Intelligence gets the conversation, titled with the
+ *   wordmark: the start view before the first question, then one centred
+ *   column of turns with the field pinned under it.
  * - A member without it (the chapter has it off, their role may not use it,
- *   a council, an officer viewing as a role) gets a page titled New with
- *   the greeting and what they can start, and no field (R15Ask, "A member
- *   without it"): nothing says what is missing.
+ *   a council, an officer viewing as a role) is sent to `/new`.
  * - While that is not yet known, the field's place, so the page never
  *   stands empty under its title.
  */
@@ -85,35 +81,25 @@ export function AskPage() {
   const access = host?.access ?? "unknown";
   const page = shellPage(PAGE_PATHS.ask);
   const close = page.closes ? () => router.push(CHAT_PATH) : undefined;
+  useEffect(() => {
+    if (access === "no") router.replace(PAGE_PATHS.new);
+  }, [access, router]);
   if (access === "yes") return <AskConversationPane onClose={close} />;
+  if (access === "no") return null;
   return (
     <Pane>
       <PaneHeader
-        title={access === "no" ? SHELL_WORDS.new : page.title}
+        title={page.title}
+        titleNode={<Wordmark role="display" />}
         onClose={close}
       />
-      {access === "no" ? <NewWithoutAssistant /> : <AskLoading />}
+      <AskLoading />
     </Pane>
   );
 }
 
 /** The column every part of the page keeps to (R11Start, R11Answer). */
 const COLUMN_CLASS = "fr:mx-auto fr:w-full fr:max-w-ask-column";
-
-function NewWithoutAssistant() {
-  const displayName = useViewerDisplayName();
-  return (
-    <div
-      data-scroll-gutter
-      className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-pane-pad fr:pb-6"
-    >
-      <div className={cn(COLUMN_CLASS, "fr:flex fr:flex-col fr:gap-5")}>
-        <AskGreeting displayName={displayName} />
-        <NewActions />
-      </div>
-    </div>
-  );
-}
 
 function AskLoading() {
   return (
@@ -153,6 +139,7 @@ export function AskConversationPane({
     ask,
     retry,
     reset,
+    removeConversation,
     setProposal,
     resolveProposal,
     resolveCard,
@@ -198,6 +185,13 @@ export function AskConversationPane({
     setDraftState(handed.text);
     setView("chat");
   }, [handed]);
+  const chatTick = host?.chatTick ?? 0;
+  const seenChatTick = useRef(chatTick);
+  useEffect(() => {
+    if (chatTick === seenChatTick.current) return;
+    seenChatTick.current = chatTick;
+    setView("chat");
+  }, [chatTick]);
   const savedUntil = status.data?.saved_until ?? null;
   const starting = exchanges.length === 0;
   // The page beside the panel rides along with each question until its X
@@ -278,7 +272,7 @@ export function AskConversationPane({
             open(chat);
             setView("chat");
           }}
-          onCurrentDeleted={reset}
+          onDeleted={removeConversation}
           onClose={onClose}
           width={paneWidth}
           compact={!!panel}
@@ -317,6 +311,7 @@ export function AskConversationPane({
         // The panel's header is a side pane's, so the name keeps its letters.
         compact={!!panel}
         title={ASK_COPY.name}
+        titleNode={<Wordmark role={panel ? "title" : "display"} />}
         {...(panel?.back ? { back: panel.back } : {})}
         action={
           <>
@@ -328,7 +323,7 @@ export function AskConversationPane({
             </IconButton>
             {/* Nothing to start over from before the first question (R11Start). */}
             {starting ? null : (
-              <IconButton label={ASK_COPY.new_conversation} onClick={startNew}>
+              <IconButton label={ASK_COPY.new_thread} onClick={startNew}>
                 <S.compose aria-hidden="true" />
               </IconButton>
             )}
@@ -366,7 +361,6 @@ export function AskConversationPane({
               onPick={pick}
             >
               {fieldBlock}
-              <NewActions />
             </AskStart>
           </div>
         ) : (

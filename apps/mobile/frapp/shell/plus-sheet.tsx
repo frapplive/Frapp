@@ -9,14 +9,11 @@ import {
 } from "@/lib/quick-actions";
 import { color, opacity, radius, size, space, text } from "../theme";
 import { QuickActions, Sheet } from "../ui/sheet";
-import { Symbol } from "../ui/symbol";
+import { Wordmark } from "../ui/wordmark";
 import { useMayAsk } from "../ask/ask-access";
+import { useOpenAsk } from "../ask/ask-open";
 import { newActionPath, useNewActionKeys } from "./new-actions";
-import {
-  NEW_ACTION_SYMBOLS,
-  SHELL_PATHS,
-  type PlusSheetActionKey,
-} from "./places";
+import { NEW_ACTION_SYMBOLS, type PlusSheetActionKey } from "./places";
 import { useShellAccess } from "./use-shell-access";
 
 /**
@@ -51,6 +48,7 @@ export function PlusSheet({
 }) {
   const { council } = useShellAccess();
   const askAccess = useMayAsk();
+  const openAsk = useOpenAsk();
   const { chapterId } = useAuthSession();
   const userId = (useCurrentUser().data as { id?: string } | undefined)?.id;
 
@@ -90,10 +88,10 @@ export function PlusSheet({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={PLUS_SHEET_WORDS.ask}
-            onPress={() => go(SHELL_PATHS.ask)}
+            onPress={() => openAsk({ onNavigate: go })}
             style={({ pressed }) => [styles.ask, pressed && styles.askPressed]}
           >
-            <Symbol name="ask" tint={color.textMuted} />
+            <Wordmark role="body" />
             <Text style={styles.askWords} numberOfLines={1}>
               {PLUS_SHEET_WORDS.ask}
             </Text>

@@ -1327,6 +1327,8 @@ _Every board in this row is not exported; see [Not exported](#not-exported-not-p
 >
 > November 24: "a universal new button which opens a chat with Frapp Intelligence". New still opens on the question, with what it starts under the field.
 >
+> Changed in #8548 by pdcarlson, 2026-12-21: New on web opens `/new` (the greeting and six actions) for everyone and no longer opens Frapp Intelligence; Frapp Intelligence has its own row and threads atop the chat list, and its start view drops the six actions (boards R10New and R11Start are superseded on New opening FI).
+>
 > November 19: "can we move chapter settings into one place? the chapter thing on the top left?" On the phone the chapter's name stays that door. It grows from a menu of two into the chapter's page.
 >
 > November 16: "maybe a system wide search somewhere else (instead of the threads button?)". Search stays its own thing. It only offers to hand the question to Frapp Intelligence.
@@ -1360,6 +1362,8 @@ _Every board in this row is not exported; see [Not exported](#not-exported-not-p
 > Real, from the app today (staging and the spec, November 30):
 >
 > Web. New opens Frapp Intelligence's page. Search opens a dialog, also on Ctrl or Cmd K. The bell drops a list. Your menu is at the sidebar's foot and, since November 24, holds Chapter settings and Switch chapter too; the chapter's name above is only a label. What opens first is the last channel you read (drawn in round 6, not redrawn).
+>
+> Changed in #8548 by pdcarlson, 2026-12-21: Web New opens `/new` for everyone; Frapp Intelligence opens from its own row and threads atop the chat list, Search, and an event/task/channel `⋯` menu.
 >
 > Phone. Chat opens first. Search and the bell are rounds in Chat's title row. The chapter's name opens a menu of Chapter settings and Switch chapter. Directory, Resources and Recruitment are rows on the You tab. The plus opens Frapp Intelligence and up to nine quick actions.
 >
@@ -1475,6 +1479,8 @@ _Every board in this row is not exported; see [Not exported](#not-exported-not-p
 >
 > Not an anti-pattern. A two-step path is what Resources already does inside a folder on this canvas, and it says more than a bare arrow. On the web the header now reads Frapp Intelligence, an arrow, History, and the first step is the way back. On the phone the title bar has no room for both, so it keeps the back arrow and the title History, which is how a phone says the same thing.
 >
+> Changed in #8548 by pdcarlson, 2026-12-21: History is titled All threads ("Frapp Intelligence › All threads" on web, its first step the wordmark, with a worded New thread button), and on the phone both All threads and New thread sit together in one right glass pill of the floating header before the first question too.
+>
 > Paul, November 30, 11:56 AM, on the first pass: "I think history could be a little less prominent? maybe just a little circle button next to a pencil icon for new convo? would clean up the whole thing"
 >
 > Done on every board here. The Conversation and History switch is gone. The header holds two small round buttons, History and a pencil for a new conversation, then the X. History opens as its own view with an arrow back to the conversation. The first pass with the switch stays at the end of the row, marked replaced. The thread that builds History has your note too.
@@ -1490,6 +1496,8 @@ _Every board in this row is not exported; see [Not exported](#not-exported-not-p
 > November 29: "this chain of thinking for frapp is insane and not easy to read. this is not what I want", then "just make it a carrot above and say, thought for X seconds <carrot>". One line above every answer.
 >
 > November 24: "a universal new button which opens a chat with Frapp Intelligence". New opens this page.
+>
+> Changed in #8548 by pdcarlson, 2026-12-21: superseded on New opening FI; web New opens `/new` and Frapp Intelligence opens from its own row atop the chat list, Search, and `⋯` menus.
 >
 > November 22: "rethink the chat UI for frapp AI in the web. Currently too small and not smooth." You picked a page with chat beside it. Kept.
 >

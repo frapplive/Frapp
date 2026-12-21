@@ -10,8 +10,9 @@ const state = vi.hoisted(() => ({
   dismiss: vi.fn(),
 }));
 
-vi.mock("@/lib/ai/availability", () => ({
-  useAiSurfaces: () => ({ askAccess: state.access }),
+vi.mock("./ask-access", () => ({
+  useMayAsk: () => state.access,
+  useKeptAskDraft: () => ({ keptDraft: () => "", keepDraft: vi.fn() }),
 }));
 vi.mock("@/lib/ask/use-ask-source-opener", () => ({
   useAskSourceOpener: () => ({
@@ -37,10 +38,14 @@ vi.mock("./ask-answer", async () => {
 vi.mock("@repo/hooks/use-ask", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-ask")>()),
   useAsk: () => ({
-    exchanges: state.exchanges,
+    exchanges: [],
+    channelExchanges: state.exchanges,
     working: false,
     ask: state.ask,
     retry: vi.fn(),
+    reset: vi.fn(),
+    open: vi.fn(),
+    removeConversation: vi.fn(),
     setProposal: vi.fn(),
     resolveProposal: vi.fn(),
     resolveCard: vi.fn(),

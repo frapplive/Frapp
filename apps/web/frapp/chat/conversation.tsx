@@ -139,6 +139,7 @@ import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { blockListNotice } from "@repo/chat-core/block-copy";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
+import { beforeTheLine, useAskAboutRow } from "../ask/ask-from";
 import {
   chatAddress,
   CONVERSATION_PATHS,
@@ -746,7 +747,8 @@ export function Conversation({
     // New channel in its category belongs to the list, not one channel.
     omit: direct ? ["new-channel"] : ["pinned-messages", "new-channel"],
   });
-  const headerEntries = headerMenu.entriesFor(channel);
+  const askRow = useAskAboutRow(!direct);
+  const headerEntries = beforeTheLine(headerMenu.entriesFor(channel), askRow);
 
   const authorName = useCallback(
     (message: Pick<ChatMessage, "sender_id" | "author_name">) =>

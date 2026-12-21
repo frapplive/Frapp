@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import type { MemberThread } from "@repo/hooks";
@@ -11,8 +12,81 @@ import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { openArrival } from "@/lib/notifications/open-arrival";
 import { color, radius, size, space, text } from "../theme";
 import { emojiText } from "../ui/emoji";
+import { pressTag } from "../ui/press-name";
 import { channelPath, threadPath } from "../shell/places";
 import { UnreadDot } from "../ui/unread-marks";
+
+/**
+ * One indented row under a parent row in the chat list: a curved line from the
+ * parent's mark into this row, continuing down to the next row unless `last`
+ * is true. Shared by channel threads (`ThreadRows`) and Frapp Intelligence
+ * threads (`AskChatRows`, #8548).
+ */
+export function IndentedRow({
+  lead = "channel",
+  last,
+  label,
+  track,
+  testID = "thread-row",
+  unread = false,
+  muted = false,
+  trailing,
+  onOpen,
+  children,
+}: {
+  lead?: "channel" | "face";
+  last: boolean;
+  label: string;
+  /** Fixed PostHog press name when the row's label is private (e.g. FI thread title). */
+  track?: string;
+  testID?: string;
+  unread?: boolean;
+  muted?: boolean;
+  trailing?: ReactNode;
+  onOpen: () => void;
+  children: ReactNode;
+}) {
+  // Inside chat home's swipe, a slide that started on the row is the
+  // swipe's, never a tap (`lib/swipe-claim.ts`), as a channel row's is.
+  const open = useGuardedBySwipe(onOpen) ?? undefined;
+  const line = lead === "face" ? styles.lineFace : styles.lineChannel;
+  const indent = lead === "face" ? styles.rowFace : styles.rowChannel;
+  return (
+    <Pressable
+      {...(track ? pressTag(track) : undefined)}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      testID={testID}
+      onPress={open}
+      style={({ pressed }) => [styles.row, indent, pressed && styles.pressed]}
+    >
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        pointerEvents="none"
+        style={[styles.elbow, line]}
+      />
+      {last ? null : (
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          pointerEvents="none"
+          style={[styles.trunk, line]}
+        />
+      )}
+      <Text
+        numberOfLines={1}
+        style={[
+          styles.title,
+          unread ? styles.titleUnread : muted ? styles.titleMuted : null,
+        ]}
+      >
+        {children}
+      </Text>
+      {trailing}
+    </Pressable>
+  );
+}
 
 /**
  * A conversation's active threads, indented under its row on chat home and
@@ -55,7 +129,6 @@ function ThreadList({
   lead = "channel",
 }: ThreadListProps) {
   const router = useRouter();
-  const line = lead === "face" ? styles.lineFace : styles.lineChannel;
   return (
     <View
       accessibilityLabel={CHANNEL_LIST_WORDS.threadsIn(channelLabel)}
@@ -66,9 +139,8 @@ function ThreadList({
           key={thread.thread_root_id}
           thread={thread}
           channelLabel={channelLabel}
+          lead={lead}
           last={index === threads.length - 1}
-          line={line}
-          indent={lead === "face" ? styles.rowFace : styles.rowChannel}
           onOpen={() =>
             openArrival(router, {
               path: threadPath(thread.channel_id, thread.thread_root_id),
@@ -84,62 +156,36 @@ function ThreadList({
 function ThreadRow({
   thread,
   channelLabel,
+  lead,
   last,
-  line,
-  indent,
   onOpen,
 }: {
   thread: MemberThread;
   channelLabel: string;
+  lead: "channel" | "face";
   last: boolean;
-  line: { left: number };
-  indent: { paddingLeft: number };
   onOpen: () => void;
 }) {
-  // Inside chat home's swipe, a slide that started on the row is the
-  // swipe's, never a tap (`lib/swipe-claim.ts`), as a channel row's is.
-  const open = useGuardedBySwipe(onOpen) ?? undefined;
   const title = sidebarThreadTitle(thread.root as unknown as RawChatMessage);
   const unread = thread.unread_count > 0;
   const muted = thread.state === "muted";
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={sidebarThreadRowLabel({
+    <IndentedRow
+      lead={lead}
+      last={last}
+      label={sidebarThreadRowLabel({
         rootText: title,
         channelLabel,
         muted,
         unreadCount: thread.unread_count,
       })}
-      testID="thread-row"
-      onPress={open}
-      style={({ pressed }) => [styles.row, indent, pressed && styles.pressed]}
+      unread={unread}
+      muted={muted}
+      trailing={unread ? <UnreadDot /> : undefined}
+      onOpen={onOpen}
     >
-      <View
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        pointerEvents="none"
-        style={[styles.elbow, line]}
-      />
-      {last ? null : (
-        <View
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          pointerEvents="none"
-          style={[styles.trunk, line]}
-        />
-      )}
-      <Text
-        numberOfLines={1}
-        style={[
-          styles.title,
-          unread ? styles.titleUnread : muted ? styles.titleMuted : null,
-        ]}
-      >
-        {emojiText(title, "body")}
-      </Text>
-      {unread ? <UnreadDot /> : null}
-    </Pressable>
+      {emojiText(title, "body")}
+    </IndentedRow>
   );
 }
 

@@ -20,7 +20,7 @@ export const COUNCIL_ROUTES = [
   "/chat",
   "/messages",
   "/chapters",
-  "/ask",
+  "/new",
   "/members",
   "/settings",
   "/profile",

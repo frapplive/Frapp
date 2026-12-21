@@ -1229,6 +1229,18 @@ describe('AskHistoryService', () => {
       ).toBe(true);
     });
 
+    it('takes out a channel-asked thread and its attached channel chip when the member loses that channel (#8548)', async () => {
+      const { saveAnswer, service, world } = build();
+      const saved = await saveAnswer(ME, {
+        reads: [EXEC],
+        attached: [{ kind: 'channel', id: 'ch-exec', name: 'exec' }],
+      });
+      world.channels.delete('ch-exec');
+      const chat = await service.read(saved!.id, ME, NOW, null);
+      expect(chat.turns[0].removed).toBe(true);
+      expect(chat.turns[0].attached).toBeUndefined();
+    });
+
     it('takes out an answer from a live read the owner’s role no longer allows', async () => {
       const { saveAnswer, service, world } = build();
       const saved = await saveAnswer(ME, { reads: [ATTENDANCE] });

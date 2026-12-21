@@ -15,10 +15,11 @@ import { useRolePreview } from "@/lib/role-preview-store";
  * the chapter as a role doesn't either, as on web: asking is a POST, which
  * the preview refuses (#7552).
  *
- * **The one conversation** is already held once above both trees, by
- * `AskConversationHost` (`lib/ask/ask-conversation.tsx`), so the thread is
- * the same one on every visit and in a channel asked with `@Frapp`. This
- * adds no second provider.
+ * **The active thread** is held once above both trees, by
+ * `AskConversationHost` (`lib/ask/ask-conversation.tsx`), so the open thread
+ * stays across visits until the member starts a new thread or opens another.
+ * `@Frapp` answers in a channel are kept as their own threads and shown
+ * separately in that channel (#8548). This adds no second provider.
  */
 export function useAskAccess(): AskAccess {
   const access = useMayAsk();

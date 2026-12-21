@@ -679,6 +679,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   // Pages with no address of their own below the path yet. Frapp
   // Intelligence (`/ask`) gets one when its conversations get ids (#4704).
   { path: "/ask", params: [], phone: [{ pathname: "/ask" }] },
+  { path: "/new", params: [], phone: null },
   { path: "/whats-new", params: [], phone: [{ pathname: "/whats-new" }] },
   { path: "/meetings/[id]", params: [], phone: null },
   { path: "/meetings/[id]/notes", params: [], phone: null },

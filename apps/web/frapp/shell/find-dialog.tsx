@@ -34,6 +34,7 @@ import {
 import {
   SEARCH_WORDS,
   askAboutLabel,
+  askAboutSuffix,
   can,
   documentWebHref,
   eventWebHref,
@@ -52,8 +53,10 @@ import { OPTION_ROW_CLASS } from "../ui/picker";
 import { FLOAT_ENTER_CLASS } from "../ui/popover";
 import { ErrorCard } from "../ui/states";
 import { useAskHost } from "../ask/ask-host";
+import { useOpenAsk } from "../ask/ask-open";
 import { S, type SymbolIcon } from "../ui/symbol";
-import { PAGE_PATHS, PLACE_PATHS, memberAddress } from "./pages";
+import { Wordmark } from "../ui/wordmark";
+import { PLACE_PATHS, memberAddress } from "./pages";
 
 /** The kinds search finds, in the order its chips and its results show. */
 const KINDS: readonly { group: FindGroup; label: string; icon: SymbolIcon }[] =
@@ -162,6 +165,7 @@ export function FindDialog({
   onOpenChannel: (channelId: string, messageId?: string) => void;
 }) {
   const host = useLayerHost();
+  const openAsk = useOpenAsk();
   const [typed, setTyped] = useState("");
   const [filter, setFilter] = useState<FindFilter>("All");
   const chapterId = useActiveChapterId();
@@ -522,23 +526,18 @@ export function FindDialog({
               {mayAsk && mode !== "lists" ? (
                 <Command.Item
                   value="ask-frapp-intelligence"
+                  aria-label={askAboutLabel(letters)}
                   onSelect={() => {
                     close();
-                    // The words go with the row: the page opens with them in
-                    // its field (#7427).
-                    askHost?.handDraft(letters);
-                    onNavigate(PAGE_PATHS.ask);
+                    openAsk({ words: letters, where: "page", onNavigate });
                   }}
                   className={cn(
                     OPTION_ROW_CLASS,
                     "fr:mt-1 fr:min-h-row-compact fr:border-t fr:border-line",
                   )}
                 >
-                  <span aria-hidden="true" className={LEAD_TILE_CLASS}>
-                    <S.ask />
-                  </span>
                   <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:font-semibold">
-                    {askAboutLabel(letters)}
+                    <Wordmark role="label" /> {askAboutSuffix(letters)}
                   </span>
                   <S.open
                     aria-hidden="true"

@@ -14,10 +14,11 @@ import {
   reservedMentionName,
   roleColorOrNull,
 } from "@repo/validation";
-import { color, radius, size, space, text } from "../theme";
+import { color, size, space, text } from "../theme";
 import { Face } from "../ui/face";
 import { menuParts } from "../ui/menu";
 import { Symbol, type SymbolName } from "../ui/symbol";
+import { Wordmark } from "../ui/wordmark";
 import {
   isRecordRow,
   mentionRowKey,
@@ -122,14 +123,12 @@ function RowBody({
     );
   }
   if (row.kind === "ask") {
-    // Frapp's own mark in its gold, so the first row reads as Frapp at a
-    // glance, and what picking it does said before it is picked (#7370).
+    // The wordmark alone, then "Only you see the answer" (#8548).
     return (
       <>
-        <View style={[styles.glyph, styles.askGlyph]} testID="mention-ask">
-          <Symbol name="ask" size="small" tint={color.houseGold} />
+        <View style={styles.askName} testID="mention-ask">
+          <Wordmark role="body" />
         </View>
-        <Name words={row.label} />
         <Trailing words={ASK_COPY.mention_hint} />
       </>
     );
@@ -257,10 +256,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  askGlyph: {
-    borderRadius: radius.full,
-    backgroundColor: color.houseGoldWash,
-  },
+  askName: { flex: 1 },
   name: { flex: 1, ...text("body", "medium"), color: color.text },
   muted: { color: color.textMuted },
   trailing: {

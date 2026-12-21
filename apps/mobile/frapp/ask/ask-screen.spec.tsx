@@ -360,19 +360,26 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     expect(router.push).toHaveBeenCalledWith(SHELL_PATHS.eventNew);
   });
 
-  it("opens on the greeting, the field, New's actions and the suggestions, with no new-conversation button yet (R11Start)", async () => {
+  it("opens on the greeting, the field and the suggestions without New's actions, with both header buttons before the first question (#8548)", async () => {
     state.suggestions = [
       { text: "When is the next chapter meeting?", request: false },
       { text: "Make an event", request: true },
     ] as AskSuggestion[];
     await draw();
-    expect(words()).toContain(ASK_COPY.name);
+    expect(words()).toContain("Frapp");
+    expect(words()).toContain("Intelligence");
     expect(field().props.accessibilityLabel).toBe(ASK_COPY.placeholder);
-    expect(labelled("New event")).not.toHaveLength(0);
+    // New's actions are gone from FI's start view (#8548).
+    expect(labelled("New event")).toHaveLength(0);
     // The request suggestion is offered with the rest (3E7).
     expect(words()).toContain("When is the next chapter meeting?");
     expect(words()).toContain("Make an event");
-    expect(labelled(ASK_COPY.new_conversation)).toHaveLength(0);
+    // Both right-side header buttons (All threads + New thread) are present before the first question too (#8548).
+    expect(labelled(ASK_HISTORY_COPY.title)).toHaveLength(1);
+    expect(labelled(ASK_COPY.new_thread)).toHaveLength(1);
+    // Floating header has three pieces of glass (back, title pill, actions pill).
+    const header = tree!.root.findByProps({ testID: "ask-header" });
+    expect(header.findAllByProps({ testID: "glass" })).toHaveLength(3);
     await press("When is the next chapter meeting?");
     expect(state.ask).toHaveBeenCalledWith(
       "When is the next chapter meeting?",
@@ -622,14 +629,14 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     expect(words()).toContain(AI_REPORT_COPY.titles.ask_answer);
   });
 
-  it("offers a new conversation once there is a turn, which clears the thread", async () => {
+  it("offers a new thread once there is a turn, which clears the thread", async () => {
     state.exchanges = [turn()];
     await draw();
-    await press(ASK_COPY.new_conversation);
+    await press(ASK_COPY.new_thread);
     expect(state.reset).toHaveBeenCalled();
   });
 
-  it("opens History from the header, on the start view and in a thread (#7369)", async () => {
+  it("opens All threads from the header, on the start view and in a thread (#7369, #8548)", async () => {
     await draw();
     await press(ASK_HISTORY_COPY.title);
     expect(router.push).toHaveBeenCalledWith(SHELL_PATHS.askHistory);
@@ -637,7 +644,7 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     state.exchanges = [turn()];
     await draw();
     expect(labelled(ASK_HISTORY_COPY.title)).toHaveLength(1);
-    expect(labelled(ASK_COPY.new_conversation)).toHaveLength(1);
+    expect(labelled(ASK_COPY.new_thread)).toHaveLength(1);
   });
 
   it("asks again with save on, so the turn stays in History (#7369)", async () => {
@@ -872,10 +879,10 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     state.exchanges = [turn()];
     await draw();
     const view = hosts("ScrollView")[0]!;
-    // The wash measures itself too; the thread and its newest turn follow.
-    const [, thread, newest] = hosts("View").filter(
-      (node) => typeof node.props.onLayout === "function",
-    );
+    // The header and wash measure themselves too; the thread and its newest turn are last.
+    const [thread, newest] = hosts("View")
+      .filter((node) => typeof node.props.onLayout === "function")
+      .slice(-2);
     const content = (height: number) =>
       act(() => view.props.onContentSizeChange(390, height));
     // A thread that still fits never moves: nothing above the new question

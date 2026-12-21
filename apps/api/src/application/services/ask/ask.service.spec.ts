@@ -2413,5 +2413,25 @@ describe('AskService', () => {
         else process.env.AI_STORED_TEXT_KEY = savedKey;
       }
     });
+
+    it('attaches the open channel to attached and reads for chat_private (#8548)', async () => {
+      const { service } = build({
+        openAt,
+        loop: [{ type: 'end', outcome: outcome() }],
+      });
+      const heard: { attached?: unknown; reads: unknown[] }[] = [];
+      await run(service, {
+        door: 'chat_private',
+        from: { channel_id: CHANNEL },
+        onSourcesRead: (read) => {
+          heard.push(read);
+        },
+      });
+      expect(heard).toHaveLength(1);
+      expect(heard[0].attached).toEqual([
+        { kind: 'channel', id: CHANNEL, name: openAt[0].name },
+      ]);
+      expect(heard[0].reads).toContainEqual(openAt[0].read);
+    });
   });
 });

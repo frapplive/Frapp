@@ -45,6 +45,7 @@ import {
   TASK_NUDGE_WORDS,
   TASK_SUBTASK_TITLE_MAX_LENGTH,
 } from "@repo/validation";
+import { beforeTheLine, useAskAboutRow } from "../ask/ask-from";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { Button } from "../ui/button";
@@ -153,9 +154,13 @@ export function TaskPage({
   // the phone's task screen draws too. What each row does is the task's one
   // menu (#8003), the same a Calendar row's right click runs.
   const menu = useTaskMenu({ onGone: back });
+  const askRow = useAskAboutRow(ready !== null);
   const more: MenuEntry[] = ready
-    ? taskPageMenuEntries(taskPageMenuKeys(ready.controls), (key) =>
-        menu.entryFor(key, ready.task),
+    ? beforeTheLine(
+        taskPageMenuEntries(taskPageMenuKeys(ready.controls), (key) =>
+          menu.entryFor(key, ready.task),
+        ),
+        askRow,
       )
     : [];
   // A ⋯ of one row (a member's Copy link) is that row's own icon button.

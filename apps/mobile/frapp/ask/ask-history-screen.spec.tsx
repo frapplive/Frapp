@@ -83,6 +83,9 @@ vi.mock("@repo/hooks", async () => {
     useAsk: () => ({
       open: state.open,
       reset: state.reset,
+      removeConversation: (id: string) => {
+        if (state.conversationId === id) state.reset();
+      },
       conversationId: state.conversationId,
     }),
     useAskConversations: () => ({
@@ -324,9 +327,9 @@ describe("Ask's History on the phone (#7369)", () => {
     expect(state.open).toHaveBeenCalled();
   });
 
-  it("starts a new conversation from its compose button and goes back to Ask", async () => {
+  it("starts a new thread from its compose button and goes back to Ask", async () => {
     await draw();
-    await press(ASK_COPY.new_conversation);
+    await press(ASK_COPY.new_thread);
     expect(state.reset).toHaveBeenCalled();
     expect(router.back).toHaveBeenCalled();
   });

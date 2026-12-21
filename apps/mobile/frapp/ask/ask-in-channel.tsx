@@ -25,13 +25,14 @@ import {
   ASK_SOURCE_OPEN_FAILED,
   type AskAccess,
 } from "@repo/validation";
-import { useAiSurfaces } from "@/lib/ai/availability";
 import { useAskSourceOpener } from "@/lib/ask/use-ask-source-opener";
 import { color, radius, size, space, text } from "../theme";
 import { Button } from "../ui/button";
-import { Symbol } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
+import { Wordmark } from "../ui/wordmark";
+import { useKeptAskDraft, useMayAsk } from "./ask-access";
 import { AskTurn } from "./ask-answer";
+import { AskOpenBridgeContext, type AskOpenBridge } from "./ask-open-context";
 import { AskOpenersProvider, type AskOpeners } from "./ask-sources";
 import { useMeetGate } from "./meet-sheet";
 
@@ -42,14 +43,15 @@ import { useMeetGate } from "./meet-sheet";
  * way. Today's phone does the same in `components/ask/ask-in-channel.tsx`,
  * which this replaces for the new look.
  *
- * The turn is one of the one Ask conversation (`AskConversationHost`), so
- * the Ask page shows it too; it is never a row of the channel's messages.
- * What asking needs is held once above the new tree's screens
- * (`ChannelAskBridge`, in `FrappShell`), as web's `AskHost` holds it: the
- * conversation changes with every word an answer streams, and a channel's
- * screen that read it would redraw whole for each one. The screen reads only
- * what doesn't change as an answer streams (`useChannelAsk`), and each
- * turn's row reads its own turn (`@repo/hooks` `ask-channel-turns`).
+ * Each `@Frapp` question is kept as its own thread (`ai_ask_conversations`),
+ * held apart from the open thread on Ask's page (`AskConversationHost`); it
+ * is never a row of the channel's messages. What asking needs is held once
+ * above the new tree's screens (`ChannelAskBridge`, in `FrappShell`), as
+ * web's `AskHost` holds it: the conversation changes with every word an
+ * answer streams, and a channel's screen that read it would redraw whole
+ * for each one. The screen reads only what doesn't change as an answer
+ * streams (`useChannelAsk`), and each turn's row reads its own turn
+ * (`@repo/hooks` `ask-channel-turns`).
  */
 const AccessContext = createContext<AskAccess>("no");
 const StoreContext = createContext<AskTurnsStore | null>(null);
@@ -65,8 +67,9 @@ const StageContext = createContext<AskPostStage | null>(null);
  * whether the member has Ask comes in; without Ask they read `null`.
  */
 export function ChannelAskBridge({ children }: { children: ReactNode }) {
-  const access = useAiSurfaces().askAccess;
+  const access = useMayAsk();
   const enabled = access === "yes";
+  const { keepDraft } = useKeptAskDraft();
   const { ensureConsent, consentSheet } = useMeetGate();
   const { store, core } = useChannelAskCore({ enabled, gate: ensureConsent });
   const sources = useAskSourceOpener();
@@ -78,16 +81,29 @@ export function ChannelAskBridge({ children }: { children: ReactNode }) {
     }),
     [openSource, sources.openingKey],
   );
+  const bridge = useMemo<AskOpenBridge>(
+    () => ({
+      access,
+      startNewThread: () => {
+        if (core && !core.busy) core.conversation.reset();
+      },
+      openThread: (chat) => core?.conversation.open(chat),
+      keepDraft,
+    }),
+    [access, core, keepDraft],
+  );
   return (
     <AccessContext value={access}>
       <StoreContext value={store}>
         <CoreContext value={core}>
-          <FailedContext value={sources.failedOwner}>
-            <AskOpenersProvider value={openers}>
-              {children}
-              {enabled ? consentSheet : null}
-            </AskOpenersProvider>
-          </FailedContext>
+          <AskOpenBridgeContext value={bridge}>
+            <FailedContext value={sources.failedOwner}>
+              <AskOpenersProvider value={openers}>
+                {children}
+                {enabled ? consentSheet : null}
+              </AskOpenersProvider>
+            </FailedContext>
+          </AskOpenBridgeContext>
         </CoreContext>
       </StoreContext>
     </AccessContext>
@@ -123,6 +139,24 @@ export function useChannelAsk(channelId: string): ChannelAsk {
   );
   const dismiss = useCallback((id: string) => dismissTurn?.(id), [dismissTurn]);
   return { access, send, busy: core?.busy ?? false, store, dismiss };
+}
+
+/**
+ * Starts a new thread for a way in to Frapp Intelligence (#8548), without
+ * ever dropping a question that is still being answered. Returns a no-op
+ * outside `ChannelAskBridge` (isolated screen tests).
+ */
+export function useStartNewAskThread(): () => void {
+  const core = useContext(CoreContext);
+  return useCallback(() => {
+    if (core && !core.busy) core.conversation.reset();
+  }, [core]);
+}
+
+/** Opens a saved thread into the shared Ask conversation (#8548). */
+export function useOpenAskThread(): ((chat: Parameters<ChannelAskCore["conversation"]["open"]>[0]) => void) | null {
+  const core = useContext(CoreContext);
+  return core?.conversation.open ?? null;
 }
 
 /**
@@ -208,8 +242,7 @@ export const ChannelAskTurn = memo(function ChannelAskTurn({
         accessibilityRole="header"
         accessibilityLabel={`${ASK_COPY.name}. ${ASK_COPY.only_you}.`}
       >
-        <Symbol name="ask" size="small" tint={color.houseGold} />
-        <Text style={styles.name}>{ASK_COPY.name}</Text>
+        <Wordmark role="body" />
         <Text style={styles.caption}>{ASK_COPY.only_you}</Text>
       </View>
       {/* The member's own words: no message of theirs was posted. */}
@@ -313,7 +346,6 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: space[2],
   },
-  name: { ...text("body", "semibold"), color: color.text },
   caption: { ...text("meta"), color: color.textMuted },
   error: { ...text("meta"), color: color.bad },
   quote: {

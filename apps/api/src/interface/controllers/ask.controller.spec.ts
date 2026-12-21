@@ -340,26 +340,37 @@ describe('AskController', () => {
     expect(link.storage_path).toBe('p');
   });
 
-  it('saves to History only when asked, and never a question from a channel (#7363)', async () => {
+  it('saves to threads when asked, including chat_private (#7363, #8548)', async () => {
     const { ask, conversation } = build(async function* () {
       yield done;
     });
     await ask(undefined, {});
     await ask(undefined, { save_history: true });
     await ask(undefined, { conversation_id: 'chat-1' });
-    // An explicit null is not a chat, and does not ask to save.
+    // An explicit null is not a thread, and does not ask to save.
     await ask(undefined, { conversation_id: null as unknown as string });
-    await ask(undefined, { door: 'chat_private', save_history: true });
-    const saves = conversation.converse.mock.calls.map(
-      (call) => (call as unknown as [{ save?: unknown }])[0].save,
+    await ask(undefined, { door: 'chat_private' });
+    await ask(undefined, {
+      door: 'chat_private',
+      save_history: true,
+      saved_notice_shown: true,
+    });
+    await ask(undefined, { door: 'chat_private', conversation_id: 'chat-2' });
+    const calls = conversation.converse.mock.calls.map(
+      (call) =>
+        call as unknown as [{ save?: unknown; savedNoticeShown?: boolean }],
     );
-    expect(saves).toEqual([
+    expect(calls.map(([input]) => input.save)).toEqual([
       undefined,
       { conversationId: null },
       { conversationId: 'chat-1' },
       undefined,
       undefined,
+      { conversationId: null },
+      { conversationId: 'chat-2' },
     ]);
+    // Diagnostics never keeps a chat_private question, even when saving a thread.
+    expect(calls[5][0].savedNoticeShown).toBe(false);
   });
 
   it('counts the question by its door, with none of its words (#4713)', async () => {

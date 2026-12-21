@@ -121,6 +121,11 @@ type RowProps = {
   lead?: ReactNode;
   title: string;
   /**
+   * Optional node drawn in place of the plain title text (e.g. the Frapp
+   * Intelligence wordmark), while `title` stays the spoken and recorded name.
+   */
+  titleNode?: ReactNode;
+  /**
    * A search's words to light in the title where they appear (R15Directory's
    * "Search": a name with the match lit), as web's `lit`.
    */
@@ -239,6 +244,7 @@ export function Row(props: RowProps) {
 function RowView({
   lead,
   title,
+  titleNode,
   lit,
   meta,
   metaTone = "muted",
@@ -269,24 +275,26 @@ function RowView({
     <>
       {lead ? <View style={styles.lead}>{lead}</View> : null}
       <View style={styles.words}>
-        <Text
-          // An emoji in the title is an image, so the words name themselves
-          // where no row around them does (the head of a sheet).
-          accessibilityLabel={title}
-          numberOfLines={wrap ? 2 : 1}
-          style={[
-            styles.title,
-            emphasis === "unread" && styles.titleUnread,
-            emphasis === "read" && styles.titleRead,
-            danger && styles.titleDanger,
-          ]}
-        >
-          {lit && lit.length > 0 ? (
-            <LitWords text={title} words={lit} role="bodyLarge" />
-          ) : (
-            emojiText(title, "bodyLarge")
-          )}
-        </Text>
+        {titleNode ?? (
+          <Text
+            // An emoji in the title is an image, so the words name themselves
+            // where no row around them does (the head of a sheet).
+            accessibilityLabel={title}
+            numberOfLines={wrap ? 2 : 1}
+            style={[
+              styles.title,
+              emphasis === "unread" && styles.titleUnread,
+              emphasis === "read" && styles.titleRead,
+              danger && styles.titleDanger,
+            ]}
+          >
+            {lit && lit.length > 0 ? (
+              <LitWords text={title} words={lit} role="bodyLarge" />
+            ) : (
+              emojiText(title, "bodyLarge")
+            )}
+          </Text>
+        )}
         {meta ? (
           <Text
             numberOfLines={wrap ? 2 : 1}

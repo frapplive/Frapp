@@ -944,12 +944,10 @@ export const ASK_COPY = {
   } satisfies Record<AskSourceKind, string>,
   send: "Send",
   try_again: "Try again",
-  /** Clears the thread: the next question starts with nothing before it. */
-  new_conversation: "New conversation",
+  /** Starts a new thread: the next question starts with nothing before it. */
+  new_thread: "New thread",
   /** The panel beside a page (#7997): the same thread as its own page. */
   full_page: "Full page",
-  /** An event's, task's or channel's ⋯ on the phone: Ask with it attached. */
-  ask_here: "Ask Frapp Intelligence",
   consent_action: "Turn on Frapp Intelligence",
   /** Under a finished answer: copies its words, without the markers. */
   copy_answer: "Copy answer",
@@ -1001,6 +999,18 @@ export const ASK_COPY = {
   ask_unknown:
     "Still checking Frapp Intelligence. Try again in a moment, or take @Frapp out to post this.",
 } as const;
+
+/**
+ * The two words of {@link ASK_COPY.name}, split once so the product name
+ * keeps one home: the wordmark draws `lead` semibold in the text colour and
+ * `tail` light in the house gold.
+ */
+export const ASK_NAME_PARTS: readonly [string, string] = (() => {
+  const space = ASK_COPY.name.indexOf(" ");
+  return space === -1
+    ? [ASK_COPY.name, ""]
+    : [ASK_COPY.name.slice(0, space), ASK_COPY.name.slice(space + 1)];
+})();
 
 /**
  * Whether this member has Ask, as a composer needs it: `unknown` while the

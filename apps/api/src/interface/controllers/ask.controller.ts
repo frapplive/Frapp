@@ -167,7 +167,7 @@ export class AskController {
   @ThrottleFanOutWrite()
   @ApiOperation({
     summary: 'Ask a question; the answer is streamed',
-    description: `The response is Server-Sent Events. Each \`data:\` line is one JSON event of the Ask stream format, version ${ASK_STREAM_VERSION}, defined in \`@repo/validation\` (\`AskStreamEventSchema\`): \`start\`, \`status\`, \`step\` (how each read ended, from a server that answers through the tool loop), \`text\` deltas, then one \`done\` carrying the checked answer with its citations and sources, or \`error\`. A request that saves to History (\`save_history\` or \`conversation_id\`) gets a \`conversation\` event naming the chat just before \`done\` or \`proposal\`. Text deltas are a preview; the answer is what \`done\` carries. A request sent with \`actions\` can end with one \`proposal\` instead of \`done\`, carrying the answer \`POST /v1/ai/act\` gives. Refusals that need the client to act arrive before the stream, as ordinary errors.`,
+    description: `The response is Server-Sent Events. Each \`data:\` line is one JSON event of the Ask stream format, version ${ASK_STREAM_VERSION}, defined in \`@repo/validation\` (\`AskStreamEventSchema\`): \`start\`, \`status\`, \`step\` (how each read ended, from a server that answers through the tool loop), \`text\` deltas, then one \`done\` carrying the checked answer with its citations and sources, or \`error\`. A request that saves to threads (\`save_history\` or \`conversation_id\`, from Ask or \`chat_private\`) gets a \`conversation\` event naming the thread just before \`done\` or \`proposal\`. Text deltas are a preview; the answer is what \`done\` carries. A request sent with \`actions\` can end with one \`proposal\` instead of \`done\`, carrying the answer \`POST /v1/ai/act\` gives. Refusals that need the client to act arrive before the stream, as ordinary errors.`,
   })
   @ApiProduces(ASK_STREAM_CONTENT_TYPE)
   @ApiOkResponse({
@@ -258,10 +258,10 @@ export class AskController {
         // from the Ask card would otherwise carry the card's flag (#4713).
         savedNoticeShown:
           dto.saved_notice_shown === true && dto.door !== 'chat_private',
-        // History is Ask's own: a question asked in a channel is answered
-        // there and never saved (#7363).
-        ...(dto.door !== 'chat_private' &&
-        (dto.save_history === true || typeof dto.conversation_id === 'string')
+        // A question from Ask or a channel (`chat_private`) is saved as a
+        // thread when the client asks to save it; older builds that send
+        // neither keep nothing.
+        ...(dto.save_history === true || typeof dto.conversation_id === 'string'
           ? { save: { conversationId: dto.conversation_id ?? null } }
           : {}),
         signal: abort.signal,

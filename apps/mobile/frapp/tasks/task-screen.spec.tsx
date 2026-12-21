@@ -546,11 +546,11 @@ describe("a task's screen on the phone", () => {
         TASK_PAGE_WORDS.start,
         TASK_PAGE_WORDS.copyLink,
         COMPOSER_CARD_WORDS.sendInChat,
-        ASK_ROW_COPY.ask_here,
+        ASK_ROW_COPY.name,
       ]);
       const ask = rows.find(
         (entry) =>
-          typeof entry !== "string" && entry.label === ASK_ROW_COPY.ask_here,
+          typeof entry !== "string" && entry.label === ASK_ROW_COPY.name,
       ) as { onSelect: () => void };
       act(() => ask.onSelect());
       expect(state.pushed).toContain(askAboutPath("task", "t-1"));

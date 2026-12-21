@@ -301,6 +301,7 @@ It runs only on a server with an AI provider configured, once the chapter's pres
   On web, the sidebar's New opens Frapp Intelligence beside the page for a member who has it (and New's page otherwise); Search's last row on web and the phone opens it with the searched words; on the phone, the line at the top of the plus sheet and an event's, task's or channel's `⋯` row open it; and `@Frapp` asks from any message box ([Asking from a channel](#asking-from-a-channel)).
   With Ask off for the chapter, for a member without `ai:use`, or on a server with no AI, there is no entry anywhere.
   Changed in #8457 by pdcarlson, 2026-12-21: rewritten to the new tree's doors (#8012); what follows is how it got there.
+  Changed in #8548 by pdcarlson, 2026-12-21: Frapp Intelligence has its own row pinned atop the chat list on web and the phone, with its latest threads indented under it (three on web, two on the phone); the web sidebar's New goes to `/new` for everyone and no longer opens or closes Frapp Intelligence; web also adds the `⋯` row on an event, task and channel page (not in a direct conversation); and every way in starts a new thread without dropping one still being answered.
   On web the top bar's find field, which read "Search or ask Frapp", asked from any page and opened the conversation as a dialog where Find opened (changed in #4904 by pdcarlson, 2026-11-13, Paul's pick;
   until then a button in the chat composer opened it over the thread;
   [`../ui/web-dashboard/README.md`](../ui/web-dashboard/README.md) § Top bar).
@@ -485,12 +486,14 @@ Decided 2026-11-13 by Paul (no Ask and Do tabs, and "all proposed cards show up 
   When a client asks to save, the server keeps the chat in Ask History as the next point and [Stored AI text](#stored-ai-text) describe (operational details in [`docs/ops/ai-stored-text.md`](../../docs/ops/ai-stored-text.md#ask-history)).
   _(Changed in #7430 by shawnatomklein-eng, 2026-12-08: Paul approved keeping chats on 2026-11-16 and their wording and keep period on 2026-11-22 (#4704); the server now keeps them, as the next point says. The screens that open and list them come in 3E4 and 3E8 (#6455); until a client asks to save, a conversation is still this sitting's.)_
   _(Changed in #7369 by shawnatomklein-eng, 2026-12-11: the new tree's Ask page on web and the phone is the first client that asks to save, so a conversation there is kept in History and can be reopened; a turn asked from a channel still isn't. Legacy `/ask` stays frozen and keeps nothing.)_
+  _(Changed in #8548 by pdcarlson, 2026-12-21: a `@Frapp` question asked from a channel now asks to save and is kept as its own thread in Ask History with that channel attached; an older client that sends neither `save_history` nor `conversation_id` still keeps nothing.)_
 - **Chats are kept, for their member only (Ask History).**
   A client that asks to save (`save_history`, or `conversation_id` for a chat it already has) has each turn kept on the server once it ends in an answer, "couldn't find that", a refusal or a card; a turn that failed or was unavailable is not kept, and a turn that could not be kept still reaches the member.
   The first kept turn starts a chat, named from its question (on one line, cut at a word boundary to 60 characters; no model writes it), and the member can rename it (up to 80 characters).
   The stream then carries a `conversation` event naming the chat just before `done` or `proposal`, so the next question is sent with its `conversation_id`.
   A chat the member asks in that is no longer there (deleted on another device, or past its 90 days) is not an error: the turn starts a new chat.
   A question asked from a channel is never kept: History is Ask's own ([Asking from a channel](#asking-from-a-channel)).
+  Changed in #8548 by pdcarlson, 2026-12-21: a `chat_private` question that sends `save_history` or `conversation_id` is now kept as its own thread with the open channel attached (not for a direct conversation) and re-checked on open like any other thread; diagnostics still never keeps a `chat_private` question.
   What is kept is the question and the answer as it was shown, with its source chips, its citations and the ids of any cards; not the report receipt, contact cards, card notes or the ask's id, which are live only.
   A card is kept by its suggestion's id: reading the chat back shows the card as it now stands, folded with what became of it as [Both clients draw the cards an answer comes with](#asking-frapp-to-do-something) says (#7740).
   Only the member sees their chats, on any device they sign in on: `GET /v1/ai/ask/conversations` lists theirs in this chapter, newest opened first, and `GET /v1/ai/ask/conversations/{id}` opens one, which restarts its 90 days.
@@ -518,15 +521,18 @@ Decided 2026-11-13 by Paul (no Ask and Do tabs, and "all proposed cards show up 
   Each row's ··· on the web, and pressing and holding it on the phone, offers Rename, then Delete conversation, last. Rename takes up to 80 characters: on the web it edits the name in the row, and on the phone it opens a short dialog with the name, Cancel and Save. Delete asks first: "Delete this conversation?", then "“<name>” leaves your History. Anything Frapp made for you stays.", with Cancel and Delete. Deleting the chat on screen starts a new conversation.
   Opening a row reads the chat and puts it on screen in place of the conversation, to carry on in: answers come back finished, with no thumbs, report or Think harder (those belong to the live turn); an answer taken out reads "This answer used something you can no longer open."; a card reads as it now stands, live or folded with what became of it ([§ Asking Frapp to do something](#asking-frapp-to-do-something), #7740). A chat that couldn't be read says so with Try again; one deleted elsewhere says "This conversation is no longer here." and leaves the list.
   Meet Frapp Intelligence draws `FRAPP_AI_COPY.history` under its disclosure.
+  Changed in #8548 by pdcarlson, 2026-12-21: History is titled All threads ("Frapp Intelligence › All threads" on web, with the wordmark as the first step and a worded New thread button), "conversation" copy becomes "thread" in `ASK_HISTORY_COPY` and `ASK_COPY`, and the phone header uses a floating three-piece glass bar with both All threads and New thread in one right glass pill before the first question too.
 - **Beside the page, on the web (#7997, asked by pdcarlson, 2026-12-15: "ask FRAP in a sidebar instead of going full screen"; picked "Panel, expand to full page" the same day).**
   For a member who has Frapp Intelligence, the sidebar's New opens it docked beside the page they are on, and New again closes it; anyone else, and New on `/ask` itself, still gets New's page.
   It is the same conversation as Ask's own page, kept in History the same way, with the page's History, New conversation and close, and a Full page button that opens `/ask` with the same thread, as Notion's and Slack's AI panes expand.
   It sits beside the page at a side pane's width and never over it, as the page's third column: the page keeps one column of its own while it is open (Messages shows the list or the conversation, a channel drops its members), as a narrow window does. In a window too narrow for both it takes the page's room, the page staying open under it; its back arrow returns to the page, and moving to another page or record (a sidebar row, a source in an answer) closes it to show where the member went.
   The event or task open in Calendar, or the channel open in chat, rides along as the first chip at the top of the field (see Attaching chats, events and tasks, below), named and with its symbol, and is sent with each question as what the member had open, so "add the fan to this" needs no event name; the chip's X takes it off until another record is opened. A direct conversation has no chip, since the server reads no name for one.
   There is no divider to drag: the panel holds the side pane's width.
+  Changed in #8548 by pdcarlson, 2026-12-21: New no longer opens or closes the panel (it opens `/new` for everyone); the chat list's Frapp Intelligence row, its threads, and an event's, task's or channel's `⋯` row open the panel beside the page instead, and `/ask` for a member without Frapp Intelligence redirects to `/new`.
 - **From a screen, on the phone (#7997; picked "Page, screen attached", 2026-12-15).**
   Ask stays a page on the phone. An event's, a task's or a channel's ⋯ has Ask Frapp Intelligence, for a member who has it, which opens Ask with that record as the first chip at the top of the field, sent with each question as web's panel sends the page beside it; back returns to the screen. The tab bar's plus's ask line, which is on the tabs only, still opens Ask with nothing attached, which is why the record's own ⋯ is the way in from a pushed screen.
   The row sits last before the ⋯'s line and its deletes (after Search in a channel's), and a direct conversation has none.
+  Changed in #8548 by pdcarlson, 2026-12-21: web now has the same `⋯` row on an event, task and channel page (not a direct conversation), and on both apps the row draws the wordmark alone and starts a new thread (keeping any question still being answered).
 - **Attaching chats, events and tasks (asked by pdcarlson, 2026-12-19: "get this star out and let user send images or attach chats or events as they want"; picked "Build it, chats, events, tasks first" the same day).**
   Ask's field has no mark; a plus leads it, where the chat composer's plus sits, on both apps. It opens Chat, Event and Task over the plus; each opens its list with a search line (a dropdown over the field on the web, a sheet on the phone): the member's channels (never a direct conversation), the events their calendar shows (coming up first, soonest first, then earlier ones, latest first, under those two headings), or the tasks they can open (open ones first, soonest due). A pick puts the record on the field as a chip with its symbol and an X; what the field already holds is ticked.
   A question carries at most five records, the record the page or screen opened Ask on included; once the field holds five, the plus's rows say "That's all one question can carry."
@@ -539,6 +545,7 @@ Decided 2026-11-13 by Paul (no Ask and Do tabs, and "all proposed cards show up 
 - **New conversation** in Ask's header clears the thread.
   Cards still waiting are not cancelled by it; they expire in a day like any other.
   It takes the answers drawn in channels with it, since they are turns of this conversation ([Asking from a channel](#asking-from-a-channel)).
+  Changed in #8548 by pdcarlson, 2026-12-21: renamed New thread; channel turns are held apart from the open thread so starting, opening or deleting another thread leaves them drawn in their channel, while deleting a channel turn's own thread removes it from the channel too.
 - **A question still being answered when Ask closes is dropped.**
   The turns before it stay.
   Changed in #4713 by pdcarlson, 2026-11-13: a question asked from a channel is left to finish, because its answer is drawn in the channel and closing Ask is not walking away from it.
@@ -570,6 +577,7 @@ Slack draws a slash command's reply this way ("Only visible to you"), and Discor
   Enter straight after `@` picks Frapp, which still sends nothing: the line by the message box says the draft is a question, and taking `@Frapp` out undoes it.
   Changed in #5476 by pdcarlson, 2026-11-18 (Paul, after Shawn asked "how do I ask in the channel"): until then a bare `@` listed Frapp last, so Enter after `@` still picked a person, and nothing showed a member Frapp until they typed its name.
   It takes one of the eight rows, never a ninth.
+  Changed in #8548 by pdcarlson, 2026-12-21: the row draws the wordmark alone (no gold tile or crest) followed by "Only you see the answer".
 - **Where the answer sits.**
   Under the message that was newest when the question was sent, and it stays there as the channel moves on.
   It has a message's shape (Frapp's crest where an avatar goes, the name, then the words) on the app's own background, with no frame.
@@ -583,11 +591,13 @@ Slack draws a slash command's reply this way ("Only visible to you"), and Discor
   It is never a row in the channel's messages: nothing is sent to the chat service, stored or synced, so it is gone on reload and is not on the member's other devices (keeping a conversation waits on #4704).
   `ask-posts-nothing.spec.ts` holds the API to this for every door in two ways: what a question runs (the route, Ask's services and Act's) imports no module that writes a chat message or a notification, and every call those files make on a service they hold is on a list the spec pins, so a new call into a service that can post or notify fails until it is read and listed.
   The one listed call that could notify is the proposal card's (`proposeBatch`), which Act makes with nobody to notify (`act.service.spec.ts`).
+  Changed in #8548 by pdcarlson, 2026-12-21: each `@Frapp` question in a channel is now its own kept thread (sending no earlier turns, `save_history: true`, with the channel attached) and is held apart from the open thread on Ask's page; following up happens in that thread.
 - **Nobody else is told anything.**
   No message, no notification, no unread count, and no "is typing" while the draft is a question for Frapp.
   That holds until the asker chooses to post the answer, which writes one message and counts as unread ([Posting an answer to the channel](#posting-an-answer-to-the-channel)).
 - **Dismiss** takes an answer out of the channel.
   It stays in Ask.
+  Changed in #8548 by pdcarlson, 2026-12-21: Dismiss takes the answer out of the channel while its kept thread stays in All threads; deleting that thread removes the drawn answer from the channel too.
 - **A request still comes back as a card to confirm,** drawn in the same place, for the asker alone ([Asking Frapp to do something](#asking-frapp-to-do-something)).
   Confirming it does what the card says, as it would in Ask.
 - **The channel is not part of the question.**

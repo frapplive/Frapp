@@ -23,7 +23,6 @@ import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { SearchField, TextField } from "../ui/field";
-import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -31,6 +30,7 @@ import { Group, Row } from "../ui/row";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S, type SymbolIcon } from "../ui/symbol";
 import { toast } from "../ui/toast";
+import { Wordmark } from "../ui/wordmark";
 
 /** The column every part of Ask keeps to (R11History). */
 const COLUMN_CLASS = "fr:mx-auto fr:w-full fr:max-w-ask-column";
@@ -61,19 +61,19 @@ export function AskHistoryPane({
   onBack,
   onNew,
   onOpen,
-  onCurrentDeleted,
+  onDeleted,
   onClose,
   width = "fill",
   compact = false,
 }: {
-  /** The chat on screen now, if it is kept. */
+  /** The thread on screen now, if it is kept. */
   currentId: string | null;
   onBack: () => void;
   onNew: () => void;
-  /** A chat was read: put it on screen. */
+  /** A thread was read: put it on screen. */
   onOpen: (chat: AskConversationRead) => void;
-  /** The chat on screen was deleted: start a new conversation. */
-  onCurrentDeleted: () => void;
+  /** A thread was deleted: clear it if open or drawn in a channel (#8548). */
+  onDeleted: (conversationId: string) => void;
   onClose?: () => void;
   /** `side` in the panel beside a page. */
   width?: "fill" | "side";
@@ -120,7 +120,7 @@ export function AskHistoryPane({
     remove.mutate(row.id, {
       onSuccess: () => {
         setDeleting(null);
-        if (row.id === currentId) onCurrentDeleted();
+        onDeleted(row.id);
       },
       onError: () => toast({ line: ASK_HISTORY_COPY.deleteFailed }),
     });
@@ -131,17 +131,20 @@ export function AskHistoryPane({
       <PaneHeader
         compact={compact}
         title={ASK_HISTORY_COPY.title}
-        path={{ from: ASK_COPY.name, onBack: back }}
+        path={{
+          from: ASK_COPY.name,
+          fromNode: <Wordmark role={compact ? "title" : "display"} />,
+          onBack: back,
+        }}
         action={
-          <IconButton
-            label={ASK_COPY.new_conversation}
+          <Button
             onClick={() => {
               opener.cancel();
               onNew();
             }}
           >
-            <S.compose aria-hidden="true" />
-          </IconButton>
+            {ASK_COPY.new_thread}
+          </Button>
         }
         onClose={onClose}
       />

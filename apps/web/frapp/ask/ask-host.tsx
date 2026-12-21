@@ -12,6 +12,7 @@ import {
 import {
   AskConversationProvider,
   useActiveChapterId,
+  useAsk,
   useAskStatus,
 } from "@repo/hooks";
 import { useAiSurfaces } from "@repo/hooks/use-ai-surfaces";
@@ -21,14 +22,15 @@ import { useShellAccess } from "../shell/use-shell-access";
 import { AskInChannelBridge } from "./ask-in-channel";
 
 /**
- * Frapp Intelligence's host in the new app (3E4, #7365): who has it, and its
- * one conversation. Today's `AskHost` (`components/ask/ask-host.tsx`) does
+ * Frapp Intelligence's host in the new app (3E4, #7365; #8548): who has it,
+ * and its active thread. Today's `AskHost` (`components/ask/ask-host.tsx`) does
  * the same for today's app.
  *
- * It sits in the shell, above every page, so the thread is the same one on
- * every visit to `/ask`, and a question still being answered when a member
- * follows a source away keeps going and is there when they come back. The
- * conversation is one chapter's: it starts over in another.
+ * It sits in the shell, above every page, so the open thread stays across
+ * visits to `/ask` until the member starts a new thread or opens another, and a
+ * question still being answered when a member follows a source away keeps going
+ * and is there when they come back. Each thread is one chapter's: it starts
+ * over in another.
  *
  * **Who has it** is the server's answer, read the way the phone reads it
  * (`useAiSurfaces`): the server has AI, the president has it on, and the
@@ -56,11 +58,20 @@ export interface AskHostValue {
   handed: { text: string; count: number } | null;
   /**
    * The conversation is docked beside the page (#7997, Paul 2026-12-15:
-   * "ask FRAP in a sidebar instead of going full screen"). New opens and
-   * closes it; the panel's Full page opens `/ask` with the same thread.
+   * "ask FRAP in a sidebar instead of going full screen"). The chat list row
+   * and ⋯ menus open it; the panel's Full page opens `/ask` with the same
+   * thread.
    */
   panel: boolean;
   setPanel: (open: boolean) => void;
+  /** Switches Ask back to the thread view when All threads is open (#8548). */
+  showChat: () => void;
+  chatTick: number;
+  /**
+   * Starts a new thread unless a question is still being answered (#8548).
+   * Held on the host so callers outside `AskHost` (isolated specs) stay safe.
+   */
+  startNewThread?: () => void;
 }
 
 const AskHostContext = createContext<AskHostValue | null>(null);
@@ -68,6 +79,24 @@ const AskHostContext = createContext<AskHostValue | null>(null);
 /** The host, or null outside one (a page rendered on its own in a spec). */
 export function useAskHost(): AskHostValue | null {
   return useContext(AskHostContext);
+}
+
+function AskHostProvider({
+  base,
+  children,
+}: {
+  base: Omit<AskHostValue, "startNewThread">;
+  children: ReactNode;
+}) {
+  const { working, reset } = useAsk();
+  const startNewThread = useCallback(() => {
+    if (!working) reset();
+  }, [working, reset]);
+  const value = useMemo(
+    () => ({ ...base, startNewThread }),
+    [base, startNewThread],
+  );
+  return <AskHostContext value={value}>{children}</AskHostContext>;
 }
 
 export function AskHost({ children }: { children: ReactNode }) {
@@ -91,7 +120,9 @@ export function AskHost({ children }: { children: ReactNode }) {
     setHanded((last) => ({ text, count: (last?.count ?? 0) + 1 }));
   }, []);
   const [panel, setPanel] = useState(false);
-  const value = useMemo(
+  const [chatTick, setChatTick] = useState(0);
+  const showChat = useCallback(() => setChatTick((n) => n + 1), []);
+  const base = useMemo(
     () => ({
       access,
       keptDraft,
@@ -100,15 +131,26 @@ export function AskHost({ children }: { children: ReactNode }) {
       handed,
       panel,
       setPanel,
+      showChat,
+      chatTick,
     }),
-    [access, keptDraft, keepDraft, handDraft, handed, panel],
+    [
+      access,
+      keptDraft,
+      keepDraft,
+      handDraft,
+      handed,
+      panel,
+      showChat,
+      chatTick,
+    ],
   );
   return (
     <AskConversationProvider scope={chapterId}>
-      <AskHostContext value={value}>
+      <AskHostProvider base={base}>
         {/* `@Frapp` in a channel (#7370): the same conversation. */}
         <AskInChannelBridge access={access}>{children}</AskInChannelBridge>
-      </AskHostContext>
+      </AskHostProvider>
     </AskConversationProvider>
   );
 }

@@ -28,6 +28,7 @@ import {
   SEARCH_WORDS,
   SHELL_WORDS,
   askAboutLabel,
+  askAboutSuffix,
   can,
   hasShellPlace,
   lookedInLine,
@@ -37,7 +38,8 @@ import {
 } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { readRecentChannels } from "@/lib/chat/last-channel";
-import { useAskAccess, useKeptAskDraft } from "../ask/ask-access";
+import { useAskAccess } from "../ask/ask-access";
+import { useOpenAsk } from "../ask/ask-open";
 import { openNewSetting } from "../settings/settings-list";
 import { color, size, space, text, timing } from "../theme";
 import { Chip } from "../ui/chip";
@@ -48,10 +50,10 @@ import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
+import { Wordmark } from "../ui/wordmark";
 import { asRoute } from "@/lib/href";
 import {
   PLACE_PATHS,
-  SHELL_PATHS,
   TABS,
   channelPath,
   eventPath,
@@ -109,7 +111,6 @@ export function SearchScreen() {
   const [filter, setFilter] = useState<FindFilter>("All");
   const { chapter, permissions, access, council } = useShellAccess();
   const askAccess = useAskAccess();
-  const { keepDraft: keepAskDraft } = useKeptAskDraft();
   const { chapterId } = useAuthSession();
   const userId = (useCurrentUser().data as { id?: string } | undefined)?.id;
 
@@ -250,13 +251,11 @@ export function SearchScreen() {
     }
   };
 
-  // The same door the Ask page opens by (#7427): the server has AI, the
-  // chapter has it on and the member may use it. A council has none yet.
+  const openAsk = useOpenAsk();
   const mayAsk = askAccess === "yes";
   const askAbout = () => {
-    // The words go with the question, into Ask's field.
-    keepAskDraft(letters);
-    router.replace(SHELL_PATHS.ask);
+    // Starts a new thread with the searched words in Ask's field (#8548).
+    openAsk({ words: letters, mode: "replace" });
   };
   // The typed words have reached the search but the debounce hasn't let
   // them go yet: still on the way, never a miss.
@@ -438,8 +437,15 @@ export function SearchScreen() {
           <Group>
             <Row
               size="base"
-              lead={<Lead symbol="ask" />}
               title={askAboutLabel(letters)}
+              titleNode={
+                <View style={styles.askRow}>
+                  <Wordmark role="body" />
+                  <Text style={styles.askSuffix} numberOfLines={1}>
+                    {askAboutSuffix(letters)}
+                  </Text>
+                </View>
+              }
               trailing={
                 <Symbol name="open" size="small" tint={color.textFaint} />
               }
@@ -461,6 +467,12 @@ const styles = StyleSheet.create({
     paddingBottom: space[3],
   },
   groups: { gap: space[4] },
+  askRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[1.5],
+  },
+  askSuffix: { flex: 1, ...text("body"), color: color.textMuted },
   trailing: { ...text("meta"), color: color.textMuted },
   waiting: {
     ...text("label"),

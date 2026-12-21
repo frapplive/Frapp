@@ -7,9 +7,7 @@ import { FRAPP_AI_COPY, joinNames } from "@repo/validation";
 import { PRIVACY_LINK } from "@/lib/more/legal";
 import { color, font, space, text } from "../theme";
 import { Button } from "../ui/button";
-import { useAccent } from "../ui/provider";
 import { Sheet } from "../ui/sheet";
-import { Symbol } from "../ui/symbol";
 
 /**
  * Meet Frapp Intelligence on the phone's new Ask page (R15Ask, "The first
@@ -33,7 +31,6 @@ function MeetSheet({
   /** Closed without answering: a drag down, a tap outside, back. */
   onDismiss: () => void;
 }) {
-  const accent = useAccent();
   const choice = useFrappAiChoice();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<"on" | "off" | null>(null);
@@ -86,7 +83,13 @@ function MeetSheet({
         <View style={styles.points}>
           {FRAPP_AI_COPY.points.map((point) => (
             <View key={point.key} style={styles.point}>
-              <Symbol name="ask" size="small" tint={accent.text} />
+              <Text
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+                style={styles.dot}
+              >
+                {"\u2022"}
+              </Text>
               <Text style={styles.pointWords}>{point.text}</Text>
             </View>
           ))}
@@ -144,6 +147,7 @@ const styles = StyleSheet.create({
   body: { gap: space[3.5], paddingBottom: space[2] },
   points: { gap: space[2.5] },
   point: { flexDirection: "row", alignItems: "flex-start", gap: space[2.5] },
+  dot: { ...text("label"), color: color.textMuted },
   pointWords: { flex: 1, ...text("label"), color: color.text },
   disclosure: { ...text("meta"), color: color.textMuted },
   link: {

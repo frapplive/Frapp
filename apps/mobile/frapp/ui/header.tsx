@@ -23,6 +23,8 @@ type HeaderProps = {
    * title is the first thing in its content, under the header's buttons.
    */
   title?: string;
+  /** Optional node drawn in place of `title` while `title` keeps naming controls (#8548). */
+  titleNode?: ReactNode;
   /**
    * What the page is, which names its buttons in the title's place: a page
    * that draws no title ("this event" reads "More for this event"), or one
@@ -118,6 +120,11 @@ type HeaderProps = {
    * or a person's face.
    */
   titleIcon?: ReactNode;
+  /**
+   * For a floating header whose right side holds a pair of icon buttons in
+   * one glass pill (Frapp Intelligence's All threads and New thread, #8548).
+   */
+  floatingActions?: ReactNode;
 };
 
 /**
@@ -132,6 +139,7 @@ type HeaderProps = {
  */
 export function Header({
   title,
+  titleNode,
   thing,
   lead = "none",
   backTo,
@@ -153,6 +161,7 @@ export function Header({
   moreIsSettings,
   floating = false,
   titleIcon,
+  floatingActions,
 }: HeaderProps) {
   const router = useRouter();
   // The app's one status mark, drawn with the buttons on the header in
@@ -179,6 +188,7 @@ export function Header({
         leadLabel={leadLabel}
         onBack={onBack}
         title={title ?? ""}
+        titleNode={titleNode}
         titleIcon={titleIcon}
         titleLabel={titleLabel}
         titleCue={titleCue}
@@ -189,6 +199,7 @@ export function Header({
         marks={marks}
         more={more}
         moreLabel={name ? moreLabel(name) : CONTROL_WORDS.more}
+        floatingActions={floatingActions}
       />
     );
   }
@@ -269,14 +280,24 @@ export function Header({
           ) : null}
         </View>
       ) : title ? (
-        <Text
-          accessibilityRole="header"
-          accessibilityLabel={title}
-          numberOfLines={1}
-          style={[styles.title, titleStyle]}
-        >
-          {emojiText(title, titleRole)}
-        </Text>
+        titleNode ? (
+          <View
+            accessibilityRole="header"
+            accessibilityLabel={title}
+            style={styles.fill}
+          >
+            {titleNode}
+          </View>
+        ) : (
+          <Text
+            accessibilityRole="header"
+            accessibilityLabel={title}
+            numberOfLines={1}
+            style={[styles.title, titleStyle]}
+          >
+            {emojiText(title, titleRole)}
+          </Text>
+        )
       ) : (
         <View style={styles.fill} />
       )}
@@ -339,6 +360,7 @@ function FloatingHeader({
   leadLabel,
   onBack,
   title,
+  titleNode,
   titleIcon,
   titleLabel,
   titleCue,
@@ -349,11 +371,13 @@ function FloatingHeader({
   marks,
   more,
   moreLabel: menuLabel,
+  floatingActions,
 }: {
   lead: NonNullable<HeaderProps["lead"]>;
   leadLabel: string;
   onBack: () => void;
   title: string;
+  titleNode?: ReactNode;
   titleIcon?: ReactNode;
   titleLabel?: string;
   titleCue: "expand" | "open";
@@ -364,6 +388,7 @@ function FloatingHeader({
   marks: ReactNode | null;
   more?: readonly MenuEntry[];
   moreLabel: string;
+  floatingActions?: ReactNode;
 }) {
   return (
     <View pointerEvents="box-none" style={styles.floating}>
@@ -403,14 +428,24 @@ function FloatingHeader({
             {titleIcon ?? null}
             <View style={styles.pillWords}>
               <View style={styles.pillTitleRow}>
-                <Text
-                  accessibilityRole="header"
-                  accessibilityLabel={title}
-                  numberOfLines={1}
-                  style={[styles.doorTitle, text("body", "semibold")]}
-                >
-                  {emojiText(title, "body")}
-                </Text>
+                {titleNode ? (
+                  <View
+                    accessibilityRole="header"
+                    accessibilityLabel={title}
+                    style={styles.doorTitle}
+                  >
+                    {titleNode}
+                  </View>
+                ) : (
+                  <Text
+                    accessibilityRole="header"
+                    accessibilityLabel={title}
+                    numberOfLines={1}
+                    style={[styles.doorTitle, text("body", "semibold")]}
+                  >
+                    {emojiText(title, "body")}
+                  </Text>
+                )}
                 {onTitle ? (
                   <Pressable
                     accessibilityRole="button"
@@ -455,6 +490,11 @@ function FloatingHeader({
         style={[styles.side, styles.sideEnd, marks ? styles.sideMarked : null]}
       >
         {marks}
+        {floatingActions ? (
+          <Glass style={styles.actionPill}>
+            <View style={styles.actionPillRow}>{floatingActions}</View>
+          </Glass>
+        ) : null}
         {more && more.length > 0 ? (
           <Glass style={styles.circle}>
             <MoreMenu surface="inGlass" label={menuLabel} entries={more} />
@@ -515,6 +555,14 @@ const styles = StyleSheet.create({
     width: size.touch,
     height: size.touch,
     borderRadius: radius.full,
+  },
+  actionPill: {
+    minHeight: size.touch,
+    borderRadius: radius.full,
+  },
+  actionPillRow: {
+    flexDirection: "row",
+    alignItems: "center",
   },
   pill: { flexShrink: 1, minHeight: size.touch, borderRadius: radius.full },
   pillDoor: {

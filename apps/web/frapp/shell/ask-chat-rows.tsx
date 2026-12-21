@@ -1,0 +1,113 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { useEffect } from "react";
+import {
+  useAsk,
+  useAskConversations,
+  useOpenAskConversation,
+} from "@repo/hooks";
+import { ASK_COPY, ASK_HISTORY_COPY } from "@repo/validation";
+import { useAskHost } from "../ask/ask-host";
+import { useOpenAsk } from "../ask/ask-open";
+import { cn } from "../ui/cn";
+import { FOCUS_CLASS } from "../ui/focus";
+import { pressAttributes } from "../ui/press-name";
+import { toast } from "../ui/toast";
+import { Wordmark } from "../ui/wordmark";
+import { PAGE_PATHS } from "./pages";
+import { IndentedRow } from "./thread-rows";
+
+const WEB_THREAD_LIMIT = 3;
+
+const FI_ROW_BASE_CLASS =
+  "fr:flex fr:h-nav-row-dense fr:w-full fr:shrink-0 fr:cursor-pointer fr:items-center fr:rounded-control fr:border-0 fr:px-3 fr:text-left fr:text-body";
+
+const FI_ROW_CURRENT_CLASS = "fr:bg-accent-subtle-bg";
+const FI_ROW_PLAIN_CLASS = "fr:bg-transparent fr:hover:bg-fill-hover";
+
+/**
+ * Frapp Intelligence's pinned row and up to three latest threads atop the
+ * chat list (#8548). Shown for any member who has FI, above every section,
+ * whatever the list's filters are, and while channels are loading or failed.
+ */
+export function AskChatRows() {
+  const host = useAskHost();
+  if (host?.access !== "yes") return null;
+  return <AskChatRowsInner />;
+}
+
+function AskChatRowsInner() {
+  const host = useAskHost();
+  const pathname = usePathname();
+  const { conversationId, open } = useAsk();
+  const openAsk = useOpenAsk();
+  const list = useAskConversations({ enabled: true });
+  const threads = (list.data ?? []).slice(0, WEB_THREAD_LIMIT);
+  const opener = useOpenAskConversation((chat) => {
+    open(chat);
+    host?.showChat();
+    if (pathname !== PAGE_PATHS.ask) host?.setPanel(true);
+  });
+
+  useEffect(() => {
+    if (!opener.failure) return;
+    toast({
+      line: opener.failure.gone
+        ? ASK_HISTORY_COPY.gone
+        : ASK_HISTORY_COPY.openFailed,
+    });
+  }, [opener.failure]);
+
+  const fiOpen = pathname === PAGE_PATHS.ask || !!host?.panel;
+  const openThreadListed =
+    fiOpen &&
+    !!conversationId &&
+    threads.some((row) => row.id === conversationId);
+  const rowCurrent = fiOpen && !openThreadListed;
+
+  return (
+    <div
+      className="fr:mb-1 fr:flex fr:shrink-0 fr:flex-col"
+      onContextMenu={(event) => event.stopPropagation()}
+    >
+      <button
+        type="button"
+        {...pressAttributes("frapp intelligence: new thread")}
+        aria-label={ASK_COPY.name}
+        aria-current={rowCurrent ? "page" : undefined}
+        onClick={() => openAsk()}
+        className={cn(
+          FI_ROW_BASE_CLASS,
+          rowCurrent ? FI_ROW_CURRENT_CLASS : FI_ROW_PLAIN_CLASS,
+          FOCUS_CLASS,
+        )}
+      >
+        <Wordmark role="body" />
+      </button>
+      {threads.length > 0 ? (
+        <ul
+          aria-label={ASK_HISTORY_COPY.title}
+          className="fr:flex fr:flex-col"
+        >
+          {threads.map((thread, index) => {
+            const current = fiOpen && thread.id === conversationId;
+            return (
+              <IndentedRow
+                key={thread.id}
+                isLast={index === threads.length - 1}
+                state={current ? "current" : "read"}
+                current={current}
+                ariaLabel={thread.title}
+                track="frapp intelligence: open thread"
+                onClick={() => void opener.start(thread.id)}
+              >
+                {thread.title}
+              </IndentedRow>
+            );
+          })}
+        </ul>
+      ) : null}
+    </div>
+  );
+}

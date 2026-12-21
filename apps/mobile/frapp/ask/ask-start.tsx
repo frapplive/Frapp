@@ -65,8 +65,8 @@ export function AskStart({
   canAct: boolean;
   suggestions: readonly AskSuggestion[];
   onPick: (suggestion: AskSuggestion) => void;
-  /** The field and New's actions. */
-  children: ReactNode;
+  /** Optional content between the greeting and the suggestions. */
+  children?: ReactNode;
 }) {
   const starter = mode === "starter";
   useEffect(() => {
@@ -104,7 +104,6 @@ export function AskStart({
                 pressed && styles.suggestionPressed,
               ]}
             >
-              <Symbol name="ask" size="small" tint={color.textMuted} />
               <Text style={styles.suggestionWords}>{suggestion.text}</Text>
               <Symbol name="open" size="small" tint={color.textMuted} />
             </Pressable>

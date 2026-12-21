@@ -52,6 +52,7 @@ import { Face } from "../ui/face";
 import { MENU_ITEM_CLASS, MENU_SEPARATOR_CLASS } from "../ui/menu";
 import { FLOAT_ENTER_CLASS, FLOAT_SURFACE_CLASS } from "../ui/popover";
 import { S } from "../ui/symbol";
+import { Wordmark } from "../ui/wordmark";
 
 /**
  * The `@` list (R6Composer, "Mentioning a person or a role"; #6450 step 3d):
@@ -598,18 +599,9 @@ function MentionRowBody({
     );
   }
   if (row.kind === "ask") {
-    // Frapp's own mark in its gold, so the first row reads as Frapp at a
-    // glance, and what picking it does said before it is picked.
     return (
       <>
-        <span
-          aria-hidden="true"
-          data-mention-ask
-          className="fr:grid fr:size-face-small fr:shrink-0 fr:place-items-center fr:rounded-full fr:bg-house-gold-wash fr:text-house-gold fr:[&>svg]:size-icon-small"
-        >
-          <S.ask />
-        </span>
-        <span className="fr:min-w-0 fr:flex-1 fr:truncate">{row.label}</span>
+        <Wordmark role="label" className="fr:min-w-0 fr:flex-1" />
         <Trailing words={ASK_COPY.mention_hint} />
       </>
     );

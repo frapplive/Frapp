@@ -169,7 +169,7 @@ describe("the sidebar's places", () => {
 });
 
 /** The one connection indicator, beside the bell (#6447). */
-/** New opens Frapp Intelligence's page, in both forms of the sidebar. */
+/** New opens `/new`, in both forms of the sidebar (#8548). */
 /** The counts on the places (#8300), the phone's tabs' rules. */
 describe("the sidebar's counts", () => {
   beforeEach(() => {

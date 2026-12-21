@@ -56,30 +56,39 @@ import { touchReach } from "./touch";
  * last of all. Only what the person may do is listed: nothing is greyed for
  * lack of permission. `disabled` is for a row that can't be done right now.
  */
+type MenuActionBase = {
+  /** What it does. Sentence case, no ellipsis. */
+  label: string;
+  /**
+   * The name its presses are recorded under (#8313), when the label is
+   * built at runtime. Fixed wording needs none (`press-name.ts`).
+   */
+  track?: string;
+  onSelect: () => void;
+  /** A second, quieter line under the label. */
+  detail?: string;
+  /** It opens somewhere else: an arrow at the trailing edge. */
+  opens?: boolean;
+  /** Destroys something: red, and last. */
+  danger?: boolean;
+  /** Can't be done right now. */
+  disabled?: boolean;
+  /** A row that is a choice, and is the one chosen. */
+  checked?: boolean;
+};
+
 export type MenuEntry =
   | "separator"
-  | {
-      /** What it does. Sentence case, no ellipsis. */
-      label: string;
-      /**
-       * The name its presses are recorded under (#8313), when the label is
-       * built at runtime. Fixed wording needs none (`press-name.ts`).
-       */
-      track?: string;
-      /** Its symbol. Required: a symbol on every row (principle 15). */
+  | (MenuActionBase & {
+      /** Its symbol. Required unless `labelNode` draws the row's own mark. */
       icon: SymbolName;
-      onSelect: () => void;
-      /** A second, quieter line under the label. */
-      detail?: string;
-      /** It opens somewhere else: an arrow at the trailing edge. */
-      opens?: boolean;
-      /** Destroys something: red, and last. */
-      danger?: boolean;
-      /** Can't be done right now. */
-      disabled?: boolean;
-      /** A row that is a choice, and is the one chosen. */
-      checked?: boolean;
-    };
+      labelNode?: ReactNode;
+    })
+  | (MenuActionBase & {
+      /** Drawn in place of `label` while `label` stays spoken and recorded (#8548). */
+      labelNode: ReactNode;
+      icon?: SymbolName;
+    });
 
 type MenuAction = Exclude<MenuEntry, "separator">;
 
@@ -165,14 +174,18 @@ function Rows({
           >
             {/* Muted unless the row is red or off, in a menu or a sheet,
                 as on web (R4Menus; #6681). */}
-            <Symbol
-              name={entry.icon}
-              tint={entry.disabled || entry.danger ? ink : color.textMuted}
-            />
+            {entry.icon ? (
+              <Symbol
+                name={entry.icon}
+                tint={entry.disabled || entry.danger ? ink : color.textMuted}
+              />
+            ) : null}
             <View style={styles.words}>
-              <Text style={[styles.label, { color: ink }]} numberOfLines={1}>
-                {entry.label}
-              </Text>
+              {entry.labelNode ?? (
+                <Text style={[styles.label, { color: ink }]} numberOfLines={1}>
+                  {entry.label}
+                </Text>
+              )}
               {entry.detail ? (
                 <Text style={styles.detail} numberOfLines={1}>
                   {entry.detail}

@@ -54,11 +54,13 @@ import { SHELL_PATHS, channelPath, type AskFromKind } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, scrollbar, size, space, text } from "../theme";
 import { IconButton } from "../ui/button";
+import { BlurTarget, EdgeBlur, GlassBackdrop, useBlurTarget } from "../ui/glass";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
 import { Skeleton, SkeletonLine } from "../ui/states";
 import { toast } from "../ui/toast";
 import { Wash } from "../ui/wash";
+import { Wordmark } from "../ui/wordmark";
 import { useAskAccess, useKeptAskDraft } from "./ask-access";
 import { AskTurn } from "./ask-answer";
 import { AskOpenersProvider, type AskOpeners } from "./ask-sources";
@@ -74,6 +76,11 @@ const ASK_STARTER_STORE = askStarterStore({
   storage: () => AsyncStorage,
   keyPrefix: ASK_STARTER_KEY_PREFIX.phone,
 });
+
+/** Between the safe area and the floating header, and under it (`screen-channel.tsx`). */
+const HEADER_ABOVE = space[1.5];
+const HEADER_BELOW = space[2];
+const EDGE_FADE = space[4];
 
 /**
  * Frapp Intelligence's page on the phone, at `/ask` (3E5, #7366; boards
@@ -144,6 +151,10 @@ function AskConversation({
 }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const target = useBlurTarget();
+  const [headerHeight, setHeaderHeight] = useState<number | null>(null);
+  const headerTop =
+    (headerHeight ?? insets.top + HEADER_ABOVE + size.touch) + HEADER_BELOW;
   const {
     exchanges,
     working,
@@ -317,7 +328,6 @@ function AskConversation({
         // used is the server's to say each time, so Send never waits on a
         // stale one after it is back (R15Ask greys it; see web's page).
         unmet={working ? ASK_COPY.still_answering_word : null}
-        tall={starting}
         attach={attach}
         attachKinds={attachKinds}
       />
@@ -328,109 +338,121 @@ function AskConversation({
     <AskOpenersProvider value={openers}>
       <AskCardFormsProvider value={forms}>
         {form ? <View style={styles.screen}>{form}</View> : null}
-        <View style={[styles.screen, form ? styles.hidden : null]}>
-          <Wash />
-          <View style={{ paddingTop: insets.top }}>
-            <Header
-              lead="back"
-              title={ASK_COPY.name}
-              action={
-                <>
-                  {/* History, always: the kept chats to carry on in (#7369;
-                      R11Phones frame 1). */}
-                  <IconButton
-                    symbol="history"
-                    label={ASK_HISTORY_COPY.title}
-                    surface="glass"
-                    onPress={() => router.push(SHELL_PATHS.askHistory)}
-                  />
-                  {/* Nothing to start over from before the first question (R11Start). */}
-                  {starting ? null : (
+        <GlassBackdrop value={target.backdrop}>
+          <View style={[styles.screen, form ? styles.hidden : null]}>
+            <EdgeBlur height={headerTop - HEADER_BELOW} fade={EDGE_FADE} />
+            <View
+              pointerEvents="box-none"
+              style={[styles.head, { paddingTop: insets.top + HEADER_ABOVE }]}
+              onLayout={(event: LayoutChangeEvent) =>
+                setHeaderHeight(Math.ceil(event.nativeEvent.layout.height))
+              }
+              testID="ask-header"
+            >
+              <Header
+                floating
+                lead="back"
+                title={ASK_COPY.name}
+                titleNode={<Wordmark role="body" />}
+                floatingActions={
+                  <>
+                    {/* Both buttons always sit in the right glass pill (#8548),
+                        even before the first question. */}
+                    <IconButton
+                      symbol="history"
+                      label={ASK_HISTORY_COPY.title}
+                      surface="inGlass"
+                      onPress={() => router.push(SHELL_PATHS.askHistory)}
+                    />
                     <IconButton
                       symbol="compose"
-                      label={ASK_COPY.new_conversation}
-                      surface="glass"
+                      label={ASK_COPY.new_thread}
+                      surface="inGlass"
                       onPress={() => {
                         reset();
                         field.current?.focus();
                       }}
                     />
-                  )}
-                </>
-              }
-            />
-          </View>
-          <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
-            <ScrollView
-              ref={threadView}
+                  </>
+                }
+              />
+            </View>
+            <BlurTarget
+              blurs={target.blurs}
+              onTarget={target.onTarget}
               style={styles.fill}
-              contentContainerStyle={styles.thread}
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="on-drag"
-              indicatorStyle={scrollbar.indicatorOnPhone}
-              onLayout={viewLaidOut}
-              onContentSizeChange={contentSized}
-              onScroll={scrolled}
-              onScrollBeginDrag={unpin}
-              scrollEventThrottle={16}
             >
-              {starting ? (
-                <AskStart
-                  displayName={displayName}
-                  mode={opening.mode}
-                  onStarterShown={opening.starterShown}
-                  canAct={canAct}
-                  suggestions={suggestions}
-                  onPick={pick}
+              <Wash />
+              <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
+                <ScrollView
+                  ref={threadView}
+                  style={styles.fill}
+                  contentContainerStyle={[
+                    styles.thread,
+                    { paddingTop: headerTop },
+                  ]}
+                  keyboardShouldPersistTaps="handled"
+                  keyboardDismissMode="on-drag"
+                  indicatorStyle={scrollbar.indicatorOnPhone}
+                  onLayout={viewLaidOut}
+                  onContentSizeChange={contentSized}
+                  onScroll={scrolled}
+                  onScrollBeginDrag={unpin}
+                  scrollEventThrottle={16}
                 >
+                  {starting ? (
+                    <AskStart
+                      displayName={displayName}
+                      mode={opening.mode}
+                      onStarterShown={opening.starterShown}
+                      canAct={canAct}
+                      suggestions={suggestions}
+                      onPick={pick}
+                    />
+                  ) : (
+                    <View style={styles.turns} onLayout={threadLaidOut}>
+                      {exchanges.map((exchange, index) => {
+                        const newest = index === exchanges.length - 1;
+                        return (
+                          <NewestHolder
+                            key={exchange.id}
+                            onLayout={newest ? newestLaidOut : undefined}
+                          >
+                            <AskTurn
+                              exchange={exchange}
+                              cards={{
+                                setProposal,
+                                resolveProposal,
+                                resolveCard,
+                              }}
+                              busy={working && exchange.phase !== "working"}
+                              onRetry={() => void retry(exchange.id, options())}
+                              onThinkHarder={() =>
+                                void retry(exchange.id, {
+                                  ...options(),
+                                  effort: "more",
+                                })
+                              }
+                              onAnswerConsent={() =>
+                                void retry(exchange.id, options())
+                              }
+                            />
+                          </NewestHolder>
+                        );
+                      })}
+                    </View>
+                  )}
+                </ScrollView>
+                {/* The field sits at the foot of the screen from the start,
+                    clear of the home bar or a gap over the keyboard (#8028, #8548). */}
+                <ScreenBottomEdge gap={space[3]} style={styles.foot}>
                   {fieldBlock}
-                  <NewActions />
-                </AskStart>
-              ) : (
-                <View style={styles.turns} onLayout={threadLaidOut}>
-                  {exchanges.map((exchange, index) => {
-                    const newest = index === exchanges.length - 1;
-                    return (
-                      <NewestHolder
-                        key={exchange.id}
-                        onLayout={newest ? newestLaidOut : undefined}
-                      >
-                        <AskTurn
-                          exchange={exchange}
-                          cards={{ setProposal, resolveProposal, resolveCard }}
-                          busy={working && exchange.phase !== "working"}
-                          onRetry={() => void retry(exchange.id, options())}
-                          onThinkHarder={() =>
-                            void retry(exchange.id, {
-                              ...options(),
-                              effort: "more",
-                            })
-                          }
-                          onAnswerConsent={() =>
-                            void retry(exchange.id, options())
-                          }
-                        />
-                      </NewestHolder>
-                    );
-                  })}
-                </View>
-              )}
-            </ScrollView>
-            {starting ? (
-              // The area lifts by the keyboard less the home bar, so the
-              // start's field and actions keep the home bar's room under
-              // them, keyboard up or down (#8028).
-              <ScreenBottomEdge gap={0}>{null}</ScreenBottomEdge>
-            ) : (
-              // Clear of the home bar, or a gap over the keyboard, following
-              // it frame by frame as the composer does (#8028).
-              <ScreenBottomEdge gap={space[3]} style={styles.foot}>
-                {fieldBlock}
-              </ScreenBottomEdge>
-            )}
-          </KeyboardAvoidingArea>
-          {consentSheet}
-        </View>
+                </ScreenBottomEdge>
+              </KeyboardAvoidingArea>
+            </BlurTarget>
+            {consentSheet}
+          </View>
+        </GlassBackdrop>
       </AskCardFormsProvider>
     </AskOpenersProvider>
   );
@@ -547,6 +569,13 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.ground },
   hidden: { display: "none" },
   fill: { flex: 1 },
+  head: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 2,
+  },
   inset: { paddingHorizontal: size.screenInset },
   newWithout: { gap: space[5], paddingBottom: space[6] },
   loading: { paddingTop: space[12], paddingBottom: space[6] },

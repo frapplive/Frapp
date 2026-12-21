@@ -126,7 +126,7 @@ describe("mayOpenChapterSettings", () => {
 describe("the shell's lines that carry a name (#6447)", () => {
   it("asks about the words typed, without the space around them", () => {
     expect(askAboutLabel(" banquet ")).toBe(
-      'Ask Frapp Intelligence about "banquet"',
+      'Frapp Intelligence about "banquet"',
     );
   });
 

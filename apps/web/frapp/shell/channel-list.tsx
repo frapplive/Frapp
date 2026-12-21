@@ -64,6 +64,7 @@ import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
+import { AskChatRows } from "./ask-chat-rows";
 import { useChannelRowMenus } from "./channel-menu";
 import { useOpenChannel } from "./open-channel";
 import { listsThread, ThreadRows } from "./thread-rows";
@@ -341,6 +342,7 @@ export function ChannelList({
       <>
         {head}
         {menus.dialogs}
+        <AskChatRows />
         {body}
       </>
     );
@@ -482,6 +484,7 @@ export function ChannelList({
       {head}
       {menus.dialogs}
       <ChannelScroller menu={listMenu} label={CHANNEL_LIST_WORDS.list}>
+        <AskChatRows />
         {rows}
         {drag.live}
         {listed.length === 0 ? (

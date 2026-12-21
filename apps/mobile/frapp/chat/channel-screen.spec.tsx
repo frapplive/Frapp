@@ -3746,9 +3746,9 @@ describe("a channel on the phone", () => {
         await openChannelMore();
         expect(channelMenuRows().slice(0, 2)).toEqual([
           SIDE_PANE_WORDS.search,
-          ASK_ROW_COPY.ask_here,
+          ASK_ROW_COPY.name,
         ]);
-        await press(ASK_ROW_COPY.ask_here);
+        await press(ASK_ROW_COPY.name);
         expect(expoRouter.useRouter().push).toHaveBeenCalledWith(
           askAboutPath("channel", "ch1"),
         );

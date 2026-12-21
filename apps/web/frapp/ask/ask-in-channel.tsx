@@ -23,7 +23,7 @@ import { ASK_COPY, ASK_POST_COPY, type AskAccess } from "@repo/validation";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
-import { S } from "../ui/symbol";
+import { Wordmark } from "../ui/wordmark";
 import { AskTurn } from "./ask-answer";
 import { useMeetGate } from "./meet-dialog";
 
@@ -39,18 +39,18 @@ import { useMeetGate } from "./meet-dialog";
  * command's reply the same way ("Only visible to you"), and Discord an
  * ephemeral one ("Only you can see this · Dismiss message").
  *
- * **It is a turn of the one conversation, not a message.** The turn lives in
- * the Ask conversation `AskHost` holds, so the Ask page shows it too and a
- * follow-up there leans on it. Nothing about it is a row in the channel's
- * messages: it is gone on reload, like the rest of the conversation
- * (`spec/behavior/ai.md` § One conversation).
+ * **Each `@Frapp` question is its own saved thread, not a channel message**
+ * (#8548). It does not share turns with the open Ask thread, and when saving is
+ * on it is saved as its own thread with the open channel attached so it shows
+ * up under Frapp Intelligence in the chat list. Nothing about it is a row in
+ * the channel's messages (`spec/behavior/ai.md`).
  *
  * **It reads as Frapp speaking privately** (R11Channel): a dashed frame of
- * the house gold, inset to the words' column, with the crest, "Frapp
- * Intelligence" and "Only you can see this" on its first line, the member's
+ * the house gold, inset to the words' column, with the "Frapp Intelligence"
+ * wordmark and "Only you can see this" on its first line, the member's
  * own question quoted under that, then the answer. Post for everyone here
  * stages it in the composer's strip (`useAskPostStage`); Dismiss takes it
- * out of the channel, and it stays in Ask.
+ * out of the channel, while the saved thread stays in Frapp Intelligence.
  *
  * **An answer being written redraws its own row and nothing else**
  * (`@repo/hooks` `ask-channel-turns`).
@@ -154,13 +154,7 @@ export const ChannelAskTurn = memo(function ChannelAskTurn({
       className="fr:mt-1.5 fr:mb-0.5 fr:ml-10 fr:flex fr:flex-col fr:gap-2 fr:rounded-group fr:border fr:border-dashed fr:border-house-gold-line fr:bg-house-gold-private fr:px-3.5 fr:py-3"
     >
       <p className="fr:m-0 fr:flex fr:flex-wrap fr:items-center fr:gap-x-2">
-        <S.ask
-          aria-hidden="true"
-          className="fr:size-icon-small fr:text-house-gold"
-        />
-        <span className="fr:text-body fr:font-semibold fr:text-text">
-          {ASK_COPY.name}
-        </span>
+        <Wordmark role="body" />
         <span className="fr:text-meta fr:text-text-muted">
           {ASK_COPY.only_you}
         </span>

@@ -758,25 +758,24 @@ describe("the Ask hooks", () => {
       expect(POST.mock.calls[1]![1].body).not.toHaveProperty("save_history");
     });
 
-    it("a question from a channel is never kept, and a screen that didn't ask sends nothing", async () => {
+    it("a screen that didn't ask sends nothing, while a channel question saves history", async () => {
       const POST = keptIn("chat-1");
       const { result } = renderHook(() => useAsk(), {
         wrapper: wrapper({ POST }),
       });
       await act(() =>
         result.current.ask("When is formal?", {
-          save: true,
           channelId: "ch-1",
         }),
       );
       await act(() => result.current.ask("What is quorum?"));
-      for (const call of POST.mock.calls as unknown as [
-        string,
-        { body: object },
-      ][]) {
-        expect(call[1].body).not.toHaveProperty("save_history");
-        expect(call[1].body).not.toHaveProperty("conversation_id");
-      }
+      expect(POST.mock.calls[0]![1].body).toMatchObject({
+        door: "chat_private",
+        save_history: true,
+      });
+      expect(POST.mock.calls[0]![1].body).not.toHaveProperty("conversation_id");
+      expect(POST.mock.calls[1]![1].body).not.toHaveProperty("save_history");
+      expect(POST.mock.calls[1]![1].body).not.toHaveProperty("conversation_id");
     });
 
     it("a turn asked again is kept only when it is last and was never kept", async () => {
@@ -940,7 +939,7 @@ describe("the Ask hooks", () => {
       const { result } = renderHook(() => useAsk(), {
         wrapper: wrapper({ POST }),
       });
-      await act(() => result.current.ask("First?", { channelId: "c1" }));
+      await act(() => result.current.ask("First?"));
       await act(() => result.current.ask("Second?"));
       await act(() =>
         result.current.retry(result.current.exchanges[0]!.id, {
@@ -956,9 +955,8 @@ describe("the Ask hooks", () => {
       )[2]![1].body;
       expect(harder.question).toBe("First?");
       expect(harder.history).toBeUndefined();
-      // Still the conversation's first question, so still one a channel can be given.
+      // Still the conversation's first question.
       expect(result.current.exchanges[0]!.followedUp).toBeUndefined();
-      expect(result.current.exchanges[0]!.origin?.channelId).toBe("c1");
     });
 
     it("counts nothing when the member declines the AI question", async () => {
@@ -1059,19 +1057,28 @@ describe("the Ask hooks", () => {
         }),
       );
       expect(POST.mock.calls[0]![1].body).not.toHaveProperty("photos");
-      expect(result.current.exchanges[0]!.photos).toBeUndefined();
+      expect(result.current.channelExchanges[0]!.photos).toBeUndefined();
     });
   });
 
-  describe("asked from a channel (#4713)", () => {
-    const answering = () =>
+  describe("asked from a channel (#4713, #8548)", () => {
+    const answering = (convId?: string) =>
       vi
         .fn()
         .mockImplementation(() =>
-          Promise.resolve(streamed([{ v, type: "done", answer: ANSWER }])),
+          Promise.resolve(
+            streamed(
+              convId
+                ? [
+                    { v, type: "conversation", id: convId, title: "Q" },
+                    { v, type: "done", answer: ANSWER },
+                  ]
+                : [{ v, type: "done", answer: ANSWER }],
+            ),
+          ),
         );
 
-    it("names the chat door, and only then", async () => {
+    it("names the chat door, saves history, and only then", async () => {
       const POST = answering();
       const { result } = renderHook(() => useAsk(), {
         wrapper: wrapper({ POST }),
@@ -1087,10 +1094,11 @@ describe("the Ask hooks", () => {
         question: "From a channel?",
         door: "chat_private",
         from: { channel_id: "c1" },
+        save_history: true,
       });
     });
 
-    it("keeps where the turn was asked, and lists it for that channel only", async () => {
+    it("keeps where the turn was asked apart from the open thread, and lists it for that channel only", async () => {
       const POST = answering();
       const { result } = renderHook(() => useAsk(), {
         wrapper: wrapper({ POST }),
@@ -1100,39 +1108,133 @@ describe("the Ask hooks", () => {
       await act(() =>
         result.current.ask("In rush?", { channelId: "c2", afterMessage: "m9" }),
       );
-      const { exchanges } = result.current;
+      const { exchanges, channelExchanges } = result.current;
+      expect(exchanges).toHaveLength(1);
       expect(exchanges[0]!.origin).toBeUndefined();
-      expect(exchanges[1]!.origin).toMatchObject({
+      expect(channelExchanges).toHaveLength(2);
+      expect(channelExchanges[0]!.origin).toMatchObject({
         channelId: "c1",
         after: null,
       });
-      expect(Number.isNaN(Date.parse(exchanges[1]!.origin!.at))).toBe(false);
       expect(
-        askTurnsInChannel(exchanges, "c1").map((turn) => turn.question),
+        Number.isNaN(Date.parse(channelExchanges[0]!.origin!.at)),
+      ).toBe(false);
+      expect(
+        askTurnsInChannel(channelExchanges, "c1").map((turn) => turn.question),
       ).toEqual(["In general?"]);
-      expect(exchanges[2]!.origin).toMatchObject({
+      expect(channelExchanges[1]!.origin).toMatchObject({
         channelId: "c2",
         after: "m9",
       });
-      expect(askTurnsInChannel(exchanges, "c3")).toEqual([]);
-      expect(askTurnsInChannel(exchanges, null)).toEqual([]);
+      expect(askTurnsInChannel(channelExchanges, "c3")).toEqual([]);
+      expect(askTurnsInChannel(channelExchanges, null)).toEqual([]);
     });
 
-    it("dismisses a turn from its channel and keeps it in the conversation", async () => {
-      const POST = answering();
+    it("makes two separate threads for two channel questions, sends no history, and never sets followedUp", async () => {
+      const POST = vi
+        .fn()
+        .mockResolvedValueOnce(
+          streamed([
+            { v, type: "conversation", id: "conv-1", title: "First" },
+            { v, type: "done", answer: ANSWER },
+          ]),
+        )
+        .mockResolvedValueOnce(
+          streamed([
+            { v, type: "conversation", id: "conv-2", title: "Second" },
+            { v, type: "done", answer: ANSWER },
+          ]),
+        );
+      const { result } = renderHook(() => useAsk(), {
+        wrapper: wrapper({ POST }),
+      });
+      await act(() => result.current.ask("First in general?", { channelId: "c1" }));
+      await act(() => result.current.ask("Second in general?", { channelId: "c1" }));
+      expect(POST.mock.calls[0]![1].body).toMatchObject({
+        door: "chat_private",
+        save_history: true,
+      });
+      expect(POST.mock.calls[1]![1].body).toMatchObject({
+        door: "chat_private",
+        save_history: true,
+      });
+      expect(POST.mock.calls[1]![1].body.history).toBeUndefined();
+      expect(POST.mock.calls[1]![1].body.conversation_id).toBeUndefined();
+      expect(result.current.channelExchanges[0]!.conversationId).toBe("conv-1");
+      expect(result.current.channelExchanges[1]!.conversationId).toBe("conv-2");
+      expect(result.current.channelExchanges[0]!.followedUp).toBeUndefined();
+      expect(result.current.channelExchanges[1]!.followedUp).toBeUndefined();
+      expect(result.current.conversationId).toBeNull();
+    });
+
+    it("survives New thread (reset) and opening another thread (open)", async () => {
+      const POST = answering("conv-channel");
       const { result } = renderHook(() => useAsk(), {
         wrapper: wrapper({ POST }),
       });
       await act(() => result.current.ask("In general?", { channelId: "c1" }));
-      const id = result.current.exchanges[0]!.id;
-      act(() => result.current.dismissFromChannel(id));
-      expect(askTurnsInChannel(result.current.exchanges, "c1")).toEqual([]);
+      await act(() => result.current.ask("On Ask screen?"));
       expect(result.current.exchanges).toHaveLength(1);
-      // The next question still leans on it.
+      expect(result.current.channelExchanges).toHaveLength(1);
+
+      act(() => result.current.reset());
+      expect(result.current.exchanges).toEqual([]);
+      expect(result.current.channelExchanges).toHaveLength(1);
+
+      act(() =>
+        result.current.open({
+          id: "conv-other",
+          title: "Old?",
+          created_at: "2026-12-20T00:00:00.000Z",
+          updated_at: "2026-12-20T00:00:00.000Z",
+          last_opened_at: "2026-12-20T00:00:00.000Z",
+          turns: [
+            {
+              position: 1,
+              question: "Old?",
+              answer: ANSWER,
+              card: null,
+              removed: false,
+              created_at: "2026-12-20T00:00:00.000Z",
+            },
+          ],
+        }),
+      );
+      expect(result.current.conversationId).toBe("conv-other");
+      expect(result.current.channelExchanges).toHaveLength(1);
+    });
+
+    it("dismisses a turn from its channel without deleting its thread or leaking into the open thread", async () => {
+      const POST = answering("conv-1");
+      const { result } = renderHook(() => useAsk(), {
+        wrapper: wrapper({ POST }),
+      });
+      await act(() => result.current.ask("In general?", { channelId: "c1" }));
+      const id = result.current.channelExchanges[0]!.id;
+      act(() => result.current.dismissFromChannel(id));
+      expect(askTurnsInChannel(result.current.channelExchanges, "c1")).toEqual(
+        [],
+      );
+      expect(result.current.channelExchanges).toHaveLength(1);
+      expect(result.current.channelExchanges[0]!.conversationId).toBe("conv-1");
+      // The open thread does not lean on the channel turn.
       await act(() => result.current.ask("And then?"));
-      expect(POST.mock.calls[1]![1].body.history).toEqual([
-        { question: "In general?", answer: ANSWER.text },
-      ]);
+      expect(POST.mock.calls[1]![1].body.history).toBeUndefined();
+    });
+
+    it("removes the drawn channel answer when its thread is deleted via removeConversation", async () => {
+      const POST = answering("conv-del");
+      const { result } = renderHook(() => useAsk(), {
+        wrapper: wrapper({ POST }),
+      });
+      await act(() => result.current.ask("In general?", { channelId: "c1" }));
+      expect(askTurnsInChannel(result.current.channelExchanges, "c1")).toHaveLength(1);
+
+      act(() => result.current.removeConversation("conv-other"));
+      expect(askTurnsInChannel(result.current.channelExchanges, "c1")).toHaveLength(1);
+
+      act(() => result.current.removeConversation("conv-del"));
+      expect(result.current.channelExchanges).toEqual([]);
     });
 
     it("asks a failed turn again in the place it was first asked", async () => {
@@ -1144,13 +1246,14 @@ describe("the Ask hooks", () => {
         wrapper: wrapper({ POST }),
       });
       await act(() => result.current.ask("In general?", { channelId: "c1" }));
-      const first = result.current.exchanges[0]!;
+      const first = result.current.channelExchanges[0]!;
       expect(first.phase).toBe("failed");
       await act(() => result.current.retry(first.id));
-      const again = result.current.exchanges[0]!;
+      const again = result.current.channelExchanges[0]!;
       expect(again.phase).toBe("done");
       expect(again.origin).toEqual(first.origin);
       expect(POST.mock.calls[1]![1].body.door).toBe("chat_private");
+      expect(POST.mock.calls[1]![1].body.save_history).toBe(true);
     });
   });
 
@@ -1208,8 +1311,8 @@ describe("the Ask hooks", () => {
     });
   });
 
-  describe("AskConversationProvider (#4713)", () => {
-    it("starts over when the member or the chapter changes", async () => {
+  describe("AskConversationProvider (#4713, #8548)", () => {
+    it("clears both the open thread and channel turns when the member or chapter changes", async () => {
       const POST = vi
         .fn()
         .mockImplementation(() =>
@@ -1228,14 +1331,19 @@ describe("the Ask hooks", () => {
         wrapper: Shared,
       });
       await act(() => result.current.ask("Mine?"));
+      await act(() => result.current.ask("In general?", { channelId: "c1" }));
       rerender();
       expect(result.current.exchanges).toHaveLength(1);
+      expect(result.current.channelExchanges).toHaveLength(1);
       scope = "user-1:chapter-2";
       rerender();
-      await waitFor(() => expect(result.current.exchanges).toEqual([]));
+      await waitFor(() => {
+        expect(result.current.exchanges).toEqual([]);
+        expect(result.current.channelExchanges).toEqual([]);
+      });
     });
 
-    it("is one conversation for every caller under it", async () => {
+    it("shares channel turns across callers while keeping them apart from screen reset", async () => {
       const POST = vi
         .fn()
         .mockImplementation(() =>
@@ -1255,10 +1363,11 @@ describe("the Ask hooks", () => {
         result.current.channel.ask("In general?", { channelId: "c1" }),
       );
       expect(
-        result.current.screen.exchanges.map((turn) => turn.question),
+        result.current.screen.channelExchanges.map((turn) => turn.question),
       ).toEqual(["In general?"]);
+      expect(result.current.screen.exchanges).toEqual([]);
       act(() => result.current.screen.reset());
-      expect(result.current.channel.exchanges).toEqual([]);
+      expect(result.current.channel.channelExchanges).toHaveLength(1);
     });
 
     it("with no provider, each caller holds its own, as before", async () => {

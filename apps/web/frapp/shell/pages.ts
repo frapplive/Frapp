@@ -87,6 +87,7 @@ export const PLACE_PATHS = {
  */
 export const PAGE_PATHS = {
   ask: "/ask",
+  new: "/new",
   profile: "/profile",
   settings: "/settings",
   /**
@@ -175,6 +176,7 @@ export const SHELL_PAGES: readonly ShellPage[] = [
     closes: true,
   },
   { path: PAGE_PATHS.ask, title: SHELL_WORDS.ask, row: null, closes: true },
+  { path: PAGE_PATHS.new, title: SHELL_WORDS.new, row: null, closes: true },
   {
     path: PAGE_PATHS.profile,
     title: SHELL_WORDS.profile,

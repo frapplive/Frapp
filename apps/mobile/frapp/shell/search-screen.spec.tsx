@@ -123,12 +123,13 @@ vi.mock("@/frapp/ask/ask-access", () => ({
     state.chapter.kind !== "council"
       ? "yes"
       : "no",
-  useKeptAskDraft: () => ({
-    keptDraft: () => state.keptDraft ?? "",
-    keepDraft: (words: string) => {
-      state.keptDraft = words;
-    },
-  }),
+}));
+vi.mock("@/frapp/ask/ask-open-context", () => ({
+  useStartNewAskThread: () => () => {},
+  useOpenAskThread: () => null,
+  useKeepAskDraftFromBridge: () => (words: string) => {
+    state.keptDraft = words;
+  },
 }));
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({ chapterId: "c1" }),
@@ -421,7 +422,7 @@ describe("the phone's search", () => {
     expect(said).toContain(
       "Looked in channels, settings, messages, people, events and documents",
     );
-    await press('Ask Frapp Intelligence about "zzzz"');
+    await press('Frapp Intelligence about "zzzz"');
     expect(vi.mocked(router.replace).mock.calls).toEqual([["/ask"]]);
     // The words go with it, into Ask's field (#7427).
     expect(state.keptDraft).toBe("zzzz");
@@ -434,7 +435,7 @@ describe("the phone's search", () => {
     state.search.data = { payload: {} };
     await draw();
     await type("zzzz");
-    expect(names()).not.toContain('Ask Frapp Intelligence about "zzzz"');
+    expect(names()).not.toContain('Frapp Intelligence about "zzzz"');
   });
 
   it("says the search didn't finish, and tries again", async () => {

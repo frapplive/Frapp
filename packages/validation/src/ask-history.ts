@@ -164,17 +164,17 @@ export const AskConversationRenameSchema = z.object({
 });
 export type AskConversationRename = z.infer<typeof AskConversationRenameSchema>;
 
-/** The words web and the phone share for History (R11History, R15Ask). */
+/** The words web and the phone share for All threads (R11History, R15Ask). */
 export const ASK_HISTORY_COPY = {
   /** In place of an answer taken out (`removed`). */
   removedAnswer: "This answer used something you can no longer open.",
   /** The page's title, and the header button's name. */
-  title: "History",
+  title: "All threads",
   /** Under the list, and under the empty state. */
   kept: "Kept for 90 days. Only you can see these.",
-  empty: "No conversations yet",
+  empty: "No threads yet",
   rename: "Rename",
-  delete: "Delete conversation",
+  delete: "Delete thread",
   /** The row's ··· button. */
   more: (title: string) => `More for ${title}`,
   /** A row's second line: "9:34 PM · 6 questions". */
@@ -186,20 +186,20 @@ export const ASK_HISTORY_COPY = {
     task: "Made a task",
     points: "Gave points",
   } satisfies Record<AskHistoryMade, string>,
-  deleteTitle: "Delete this conversation?",
+  deleteTitle: "Delete this thread?",
   deleteBody: (title: string) =>
-    `“${title}” leaves your History. Anything Frapp made for you stays.`,
+    `“${title}” leaves your threads. Anything Frapp made for you stays.`,
   cancel: "Cancel",
   confirmDelete: "Delete",
   /** The rename field's name. */
-  renameLabel: "Conversation name",
+  renameLabel: "Thread name",
   save: "Save",
   /** The search field past {@link ASK_HISTORY_SEARCH_FROM} chats. */
-  search: "Search conversations",
-  noMatch: "No conversations match",
-  loadFailed: "History couldn't load.",
-  openFailed: "This conversation couldn't open.",
-  gone: "This conversation is no longer here.",
+  search: "Search threads",
+  noMatch: "No threads match",
+  loadFailed: "Threads couldn't load.",
+  openFailed: "This thread couldn't open.",
+  gone: "This thread is no longer here.",
   tryAgain: "Try again",
   renameFailed: "Couldn't rename it. Try again.",
   deleteFailed: "Couldn't delete it. Try again.",
