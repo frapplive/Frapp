@@ -12,10 +12,12 @@ This page replaced a 68,621-word spec in December 2026 (#8478). A line belongs h
 ## Channels
 
 ### Who can see and post
-- Access is two allow-lists, who can see and who can post. There are no deny entries and no per-person overrides.
+- Access is two allow-lists, who can see and who can post. There are no deny entries.
+- A channel's lists may name individual chapter members. A category's lists never do. People are named on lists so that there is one access system, not lists plus hand-picked private channels (#8451; folding the existing `PRIVATE` channels into lists is #8452).
 - Lists are stored sorted and without repeats, because the category-follow logic compares lists for equality.
-- The President's `*` passes every list, so a chapter can never lock itself out.
+- The President's `*` passes every list, people-only lists included, so a chapter can never lock itself out.
 - No client may send an empty list, because it would admit only the President. When deleting a role, tier or pledge class leaves a list empty, the list falls to the top tier, so officers still see the channel.
+- A member who leaves the chapter, is removed, or deletes their account is taken off every channel list in the chapter. A list emptied that way falls to the top tier too.
 - Changing who is in a pledge class that a list names needs `channels:manage`, because it changes who can see the channel.
 - Class-year and major groups never go on a list, because members set their own year and major and could let themselves in.
 - `is_read_only` mirrors "who can post is a list", because shipped mobile builds and the announcements push rule read it.

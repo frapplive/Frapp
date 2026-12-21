@@ -14,6 +14,34 @@ vi.mock("@/lib/providers/network-provider", () => ({
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   usePermissionList: () => state.permissions,
+  useViewerUserId: () => "u-creator",
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useMembers: () => ({ data: [], isLoading: false }),
+  useMemberDisplayNames: () => ({
+    byId: new Map(),
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+    roleColorFor: () => null,
+    titleFor: () => null,
+  }),
+}));
+vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
+  useWhoChoices: () => ({
+    choices: [],
+    memberCount: 0,
+    nameOf: () => "",
+    loading: false,
+    failed: false,
+  }),
+  useWhoLooks: () => () => ({
+    src: null,
+    tint: null,
+    color: null,
+    title: null,
+  }),
 }));
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
@@ -58,12 +86,13 @@ describe("NewChannelDialog", () => {
     state.permissions = ["channels:create"];
   });
 
-  it("asks for a description, with no line restating what it does", () => {
+  it("asks for a description, with no line restating what it does and no Private switch (#8451)", () => {
     open();
     expect(
       screen.getByLabelText(CHANNEL_SETTINGS_COPY.description),
     ).toBeInTheDocument();
     expect(screen.queryByText(/copies its category/)).toBeNull();
+    expect(screen.queryByRole("switch", { name: /private/i })).toBeNull();
   });
 
   it("asks who can see and post only of whoever may manage channels", () => {

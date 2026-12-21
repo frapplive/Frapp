@@ -125,6 +125,7 @@ describe('ChannelAccessService', () => {
       addPrivateChannelMember: jest.fn(),
       removePrivateChannelMember: jest.fn(),
       removeUserFromPrivateChannels: jest.fn(),
+      removeUserFromChannelAccessLists: jest.fn(),
       setDefault: jest.fn(),
       reorder: jest.fn(),
     };

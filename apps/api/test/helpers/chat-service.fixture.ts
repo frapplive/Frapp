@@ -123,6 +123,7 @@ export async function createChatServiceFixture() {
     findRoleGates: jest.fn(),
     findInCategoryTakingLists: jest.fn().mockResolvedValue([]),
     removeUserFromPrivateChannels: jest.fn(),
+    removeUserFromChannelAccessLists: jest.fn(),
     setDefault: jest.fn(),
     reorder: jest.fn(),
   };

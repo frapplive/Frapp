@@ -75,6 +75,7 @@ function CategoryAccess({ category }: { category: ChapterCategoryRow }) {
         pills={question === "see" ? edit.seePills : edit.postPills}
         options={edit.options}
         disabled={edit.busy}
+        allowPeople={false}
         onChange={(next) => void edit.change(question, next)}
       />
     );
