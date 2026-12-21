@@ -6,6 +6,7 @@ import { composerAnatomy } from "@repo/theme/tokens";
 import { cn } from "../ui/cn";
 import { COMPOSER_GLYPH } from "../ui/composer-glyphs";
 import { FOCUS_CLASS, REACH_CLASS } from "../ui/focus";
+import { pressAttributes } from "../ui/press-name";
 import { S } from "../ui/symbol";
 import type { StagedFile } from "./staged-files";
 
@@ -21,6 +22,21 @@ export type UploadTileFile = Pick<
   StagedFile,
   "key" | "filename" | "previewUrl" | "progress" | "seconds"
 > & { attachment: unknown; failed?: boolean };
+
+/** What comes first in the row under a waiting picture. */
+export type UnderPictures = "plus" | "words";
+
+/**
+ * The room round the pictures waiting in the box: the corner's remove stands
+ * half outside its picture, and the first one starts level with the words.
+ * Photos, files and a GIF (`WaitingGif`) share it.
+ */
+export const pictureRowClass = (under: UnderPictures): string =>
+  cn(
+    "fr:pt-1.5 fr:pr-1.5",
+    // From the box's inset to where the words start.
+    under === "plus" && "fr:pl-3.5",
+  );
 
 /**
  * The photos and files waiting for the next send, inside the composer's box
@@ -38,16 +54,14 @@ export function ComposerUploads({
 }: {
   files: readonly UploadTileFile[];
   onRemove: (key: string) => void;
-  /** The plus comes first in the row under: the tiles start level with the words. */
-  under: "plus" | "words";
+  under: UnderPictures;
 }) {
   return (
     <ul
       data-part="uploads"
       className={cn(
-        "fr:m-0 fr:flex fr:list-none fr:flex-wrap fr:gap-composer-upload-gap fr:p-0 fr:pt-1.5 fr:pr-1.5",
-        // From the box's inset to where the words start.
-        under === "plus" && "fr:pl-3.5",
+        "fr:m-0 fr:flex fr:list-none fr:flex-wrap fr:gap-composer-upload-gap fr:p-0",
+        pictureRowClass(under),
       )}
     >
       {files.map((file) => (
@@ -127,21 +141,46 @@ function UploadTile({
           </span>
         ) : null}
       </span>
-      <button
-        type="button"
-        aria-label={COMPOSER_WORDS.removeFile(file.filename)}
+      <PictureRemove
+        label={COMPOSER_WORDS.removeFile(file.filename)}
+        track="composer-uploads: remove"
         onClick={onRemove}
-        className={cn(
-          "fr:absolute fr:-top-1.5 fr:-right-1.5 fr:grid fr:size-icon fr:cursor-pointer fr:place-items-center fr:rounded-button fr:border fr:border-line-strong fr:bg-float fr:p-0 fr:text-text fr:hover:bg-fill-active",
-          // Answers a finger across 44 (#8085); it stays absolute, since
-          // the reach's `relative` is written under `:where()`.
-          REACH_CLASS,
-          FOCUS_CLASS,
-        )}
-      >
-        <RemoveGlyph aria-hidden="true" className="fr:size-icon-small" />
-      </button>
+      />
     </li>
+  );
+}
+
+/** The remove on the corner of a picture waiting in the box: a photo, a file, a GIF. */
+export function PictureRemove({
+  label,
+  track,
+  disabled = false,
+  onClick,
+}: {
+  label: string;
+  /** Its recorded name (`press-name.ts`): the label names the picture. */
+  track: string;
+  /** While it is on its way with Send: a press does nothing. */
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      {...pressAttributes(track)}
+      type="button"
+      aria-label={label}
+      aria-disabled={disabled || undefined}
+      onClick={disabled ? undefined : onClick}
+      className={cn(
+        "fr:absolute fr:-top-1.5 fr:-right-1.5 fr:grid fr:size-icon fr:cursor-pointer fr:place-items-center fr:rounded-button fr:border fr:border-line-strong fr:bg-float fr:p-0 fr:text-text fr:hover:bg-fill-active fr:aria-disabled:cursor-default",
+        // Answers a finger across 44 (#8085); it stays absolute, since
+        // the reach's `relative` is written under `:where()`.
+        REACH_CLASS,
+        FOCUS_CLASS,
+      )}
+    >
+      <RemoveGlyph aria-hidden="true" className="fr:size-icon-small" />
+    </button>
   );
 }
 
