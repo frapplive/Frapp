@@ -163,6 +163,7 @@ describe('Chat hot path (e2e)', () => {
     addPrivateChannelMember: jest.fn(),
     removePrivateChannelMember: jest.fn(),
     removeUserFromPrivateChannels: jest.fn(),
+    removeUserFromChannelAccessLists: jest.fn(),
     setDefault: jest.fn(),
     reorder: jest.fn(),
   };

@@ -1006,10 +1006,19 @@ export class MemberService {
         chapterId,
         member.user_id,
       );
-    // `member_ids` decides who is pushed a channel's messages, and a re-invite
-    // inside the cache's TTL would otherwise be pushed from the stale list
-    // (`ChannelCacheService`).
+    // `member_ids` and `who_can_see` decide who is pushed a channel's messages,
+    // and a re-invite inside the cache's TTL would otherwise be pushed from
+    // the stale list (`ChannelCacheService`). Evict after each call so a
+    // failure in the second never leaves the first's committed prune cached.
     for (const channelId of prunedChannelIds) {
+      this.channelCache.invalidate(channelId);
+    }
+    const strippedListChannelIds =
+      await this.channelRepo.removeUserFromChannelAccessLists(
+        chapterId,
+        member.user_id,
+      );
+    for (const channelId of strippedListChannelIds) {
       this.channelCache.invalidate(channelId);
     }
     try {
@@ -1021,7 +1030,7 @@ export class MemberService {
       logThrowable(
         this.logger,
         'error',
-        `Member row delete failed after their PRIVATE channels were pruned (chapter ${chapterId}, member ${memberId}, user ${member.user_id}, pruned channels [${prunedChannelIds.join(', ')}])`,
+        `Member row delete failed after their channels were pruned (chapter ${chapterId}, member ${memberId}, user ${member.user_id}, private channels [${prunedChannelIds.join(', ')}], list channels [${strippedListChannelIds.join(', ')}])`,
         error,
       );
       throw error;
@@ -1045,6 +1054,8 @@ export class MemberService {
         user_id: member.user_id,
         // Which PRIVATE channels the removal took them off (#1302).
         private_channel_ids: prunedChannelIds,
+        // Which channels' who-can-see / who-can-post lists stripped `user:<id>` (#8451).
+        channel_list_ids: strippedListChannelIds,
       },
     });
     // Removing the current President is one of the two ways a chapter can be

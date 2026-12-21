@@ -227,6 +227,26 @@ describe("useRoleChannels", () => {
     expect(failed).toHaveBeenCalledWith(ROLE_CHANNELS_WORDS.failed, refusal);
   });
 
+  it("preserves user:<id> entries when adding or removing a role (#8451)", async () => {
+    api.get.mockResolvedValueOnce({
+      data: { who_can_see: ["tier:t-exec", "user:u-1"] },
+    });
+    const result = draw(["channels:manage"]);
+    await act(() => result.current.add("c-exec"));
+    expect(api.update).toHaveBeenCalledWith({
+      id: "c-exec",
+      body: { who_can_see: ["tier:t-exec", "user:u-1", SOCIAL] },
+    });
+    api.get.mockResolvedValueOnce({
+      data: { who_can_see: [SOCIAL, "user:u-1"] },
+    });
+    await act(() => result.current.remove("c-socials"));
+    expect(api.update).toHaveBeenCalledWith({
+      id: "c-socials",
+      body: { who_can_see: ["user:u-1"] },
+    });
+  });
+
   it("writes nothing while offline", async () => {
     const result = draw(["channels:manage"], true);
     expect(result.current.writable).toBe(false);

@@ -545,7 +545,9 @@ describe('ChatService', () => {
 
         await expect(
           service.updateChannel('chan-1', 'ch-1', { who_can_see: [] }),
-        ).rejects.toThrow('Pick at least one tier, role or pledge class');
+        ).rejects.toThrow(
+          'Pick at least one tier, role, pledge class or person who can see it, or choose everyone',
+        );
         expect(mockChannelRepo.update).not.toHaveBeenCalled();
         expect(mockChannelCache.invalidate).not.toHaveBeenCalled();
       });
