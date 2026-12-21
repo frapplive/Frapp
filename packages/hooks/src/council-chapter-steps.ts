@@ -19,6 +19,32 @@ export type CouncilChapterAsking = {
 };
 
 /**
+ * One affiliation step at a time per row: `busyId` names the row whose step
+ * is running, and a failed step is said through `say` in the API's own
+ * sentence where it has one (`affiliationErrorCopy`), else `fallback`. The
+ * council's Chapters and a chapter's School and council both run their
+ * steps through this.
+ */
+export function useAffiliationStepRunner(say: (line: string) => void) {
+  const [busyId, setBusyId] = useState<string | null>(null);
+  async function run(
+    key: string,
+    step: () => Promise<unknown>,
+    fallback: string,
+  ) {
+    setBusyId(key);
+    try {
+      await step();
+    } catch (error) {
+      say(affiliationErrorCopy(error, fallback));
+    } finally {
+      setBusyId(null);
+    }
+  }
+  return { busyId, run };
+}
+
+/**
  * What a council's Chapters page does, on web and the phone alike (#8307):
  * accept a request or reinstate a member in one press, ask first before
  * suspending, removing, declining or cancelling an invite, and invite a
@@ -34,23 +60,8 @@ export function useCouncilChapterSteps({
 }) {
   const decide = useDecideCouncilChapter();
   const invite = useInviteChapter();
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const { busyId, run } = useAffiliationStepRunner(report);
   const [asking, setAsking] = useState<CouncilChapterAsking | null>(null);
-
-  async function run(
-    key: string,
-    step: () => Promise<unknown>,
-    fallback: string,
-  ) {
-    setBusyId(key);
-    try {
-      await step();
-    } catch (error) {
-      report(affiliationErrorCopy(error, fallback));
-    } finally {
-      setBusyId(null);
-    }
-  }
 
   const answer = (
     row: CouncilChapterRow,

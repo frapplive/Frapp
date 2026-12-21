@@ -70,7 +70,9 @@ import { toast } from "../ui/toast";
  *
  * Each chapter shows by its public listing only, its mark, name, kind and
  * school: a council never reads a chapter's data (#4068 decision 11). The
- * mark is the chapter's own (its logo, short name or letters, #6071). Every council
+ * mark is the chapter's own text mark (its short name or the letters it
+ * shows, else its initials, #6071), on a neutral tile, never the council's
+ * colour; its logo stays the chapter's (Paul's call, #8493). Every council
  * member reads the list (`members:view`); only `council:chapters_manage`
  * invites, answers and suspends or removes, so a delegate sees the member
  * chapters alone. The header's "..." holds Invite delegates (the
@@ -354,7 +356,7 @@ function ChapterRow({
       lead={
         <ChapterMark
           name={row.chapter.name}
-          logoUrl={row.chapter.logo_url}
+          tone="neutral"
           text={row.chapter.mark_text}
         />
       }
@@ -456,7 +458,7 @@ function InviteChapterPicker({
                   >
                     <ChapterMark
                       name={item.chapter.name}
-                      logoUrl={item.chapter.logo_url}
+                      tone="neutral"
                       text={item.chapter.mark_text}
                     />
                     <span className="fr:min-w-0 fr:flex-1">

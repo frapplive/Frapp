@@ -1,7 +1,6 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { InterestFormService } from './interest-form.service';
 import { AffiliationService } from './affiliation.service';
-import type { IStorageProvider } from '#domain/adapters/storage.interface';
 import type { IAffiliationRepository } from '#domain/repositories/affiliation.repository.interface';
 import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
 import type { ISchoolRepository } from '#domain/repositories/school.repository.interface';
@@ -61,7 +60,6 @@ const listing = (over: Record<string, unknown>) => ({
   council_school_id: null,
   council_verified_at: null,
   recruitment_model: null,
-  logo_path: null,
   branding: null,
   ...over,
 });
@@ -102,15 +100,13 @@ function setup() {
     findByIds: jest.fn().mockResolvedValue([school]),
   };
   const interestForms = { pushUpChapter: jest.fn().mockResolvedValue(0) };
-  const storage = { getSignedDownloadUrls: jest.fn().mockResolvedValue({}) };
   const service = new AffiliationService(
     repo,
     chapters as unknown as IChapterRepository,
     schools as unknown as ISchoolRepository,
     interestForms as unknown as InterestFormService,
-    storage as unknown as IStorageProvider,
   );
-  return { service, repo, chapters, schools, interestForms, storage };
+  return { service, repo, chapters, schools, interestForms };
 }
 
 describe('AffiliationService — the chapter side', () => {
@@ -274,60 +270,32 @@ describe('AffiliationService — the council side', () => {
           name: 'Phi Gamma Delta',
           org_archetype: 'ifc',
           university: 'RPI',
-          logo_url: null,
           mark_text: null,
         },
       },
     ]);
   });
 
-  it('draws each chapter by its own mark: its signed logo and its text mark, never its branding (#6071)', async () => {
-    const { service, repo, storage } = setup();
+  it("sends each chapter's text mark, never its branding or its logo (#6071)", async () => {
+    const { service, repo } = setup();
     repo.findLiveLinksForCouncil.mockResolvedValue([
       councilLink({ status: 'accepted' }),
       councilLink({ id: 'cl-2', chapter_id: 'b', status: 'accepted' }),
     ]);
     repo.findListings.mockResolvedValue([
-      listing({
-        logo_path: 'chapters/chapter-1/logo.png',
-        branding: { short_name: 'FIJI', accent_color: '#000000' },
-      }),
+      listing({ branding: { short_name: 'FIJI', accent_color: '#000000' } }),
       listing({
         id: 'b',
         name: 'Sigma Chi',
-        branding: { greek_letters: 'ΣΧ' },
+        branding: { greek_letters: 'ΣΧ', show_greek_letters: false },
       }),
     ]);
-    storage.getSignedDownloadUrls.mockResolvedValue({
-      'chapters/chapter-1/logo.png': 'https://signed/logo',
-    });
 
     const rows = await service.listForCouncil(COUNCIL);
 
-    expect(storage.getSignedDownloadUrls).toHaveBeenCalledWith('branding', [
-      'chapters/chapter-1/logo.png',
-    ]);
-    expect(rows.map((row) => row.chapter)).toEqual([
-      expect.objectContaining({
-        logo_url: 'https://signed/logo',
-        mark_text: 'FIJI',
-      }),
-      expect.objectContaining({ logo_url: null, mark_text: 'ΣΧ' }),
-    ]);
+    expect(rows.map((row) => row.chapter.mark_text)).toEqual(['FIJI', null]);
     expect(rows[0].chapter).not.toHaveProperty('branding');
-  });
-
-  it('keeps the list when the logos cannot be signed: each mark falls back to its letters', async () => {
-    const { service, repo, storage } = setup();
-    repo.findLiveLinksForCouncil.mockResolvedValue([councilLink()]);
-    repo.findListings.mockResolvedValue([
-      listing({ logo_path: 'chapters/chapter-1/logo.png' }),
-    ]);
-    storage.getSignedDownloadUrls.mockRejectedValue(new Error('storage down'));
-
-    const rows = await service.listForCouncil(COUNCIL);
-
-    expect(rows[0].chapter.logo_url).toBeNull();
+    expect(rows[0].chapter).not.toHaveProperty('logo_url');
   });
 
   it('offers chapters at its school with no live link, offered archetypes first', async () => {
@@ -344,7 +312,12 @@ describe('AffiliationService — the council side', () => {
     ]);
     repo.findListings.mockResolvedValue([
       listing({ id: 'a', name: 'Alpha Phi', org_archetype: 'npc' }),
-      listing({ id: 'b', name: 'Zeta Psi', org_archetype: 'ifc' }),
+      listing({
+        id: 'b',
+        name: 'Zeta Psi',
+        org_archetype: 'ifc',
+        branding: { greek_letters: 'ΖΨ' },
+      }),
     ]);
 
     const rows = await service.inviteCandidates(COUNCIL);
@@ -355,6 +328,8 @@ describe('AffiliationService — the council side', () => {
       ['b', true],
       ['a', false],
     ]);
+    // Each candidate by its own text mark too (#6071).
+    expect(rows.map((r) => r.chapter.mark_text)).toEqual(['ΖΨ', null]);
   });
 
   it("decides only its own council's link", async () => {

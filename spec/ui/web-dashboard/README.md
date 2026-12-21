@@ -1119,17 +1119,17 @@ Built for [#5974](https://github.com/frapplive/Frapp/issues/5974) (`school-layer
 Two pages, one per side of a link. The phone draws the council's side as a section of the council home, in the same words (`COUNCIL_CHAPTERS_COPY` in `@repo/validation`); the chapter's side is web only for now (`CHAPTER_AFFILIATIONS_COPY`), and a chapter officer on the phone can't yet confirm a school or answer a council.
 
 - **Chapters (`/chapters`, a council's sidebar row).**
-  `apps/web/components/affiliations/council-chapters-page.tsx`.
+  `apps/web/frapp/council/chapters-page.tsx`.
   Waiting on you (a chapter's request: Accept, Decline), Member chapters (accepted, and suspended with a Suspended badge; the row's menu holds Suspend or Reinstate, then Remove from council, each destructive step confirmed), and Invited (the council's own invitations: Cancel invite).
   Invite a chapter is the header's main action, a searchable list of the chapters at the council's school, suggested ones (`COUNCIL_LINK_OFFERS`) first.
-  A chapter shows by its public listing only (name, kind, school): a council never reads a chapter's data (#4068 decision 11).
+  A chapter shows by its public listing only (its text mark, name, kind, school): a council never reads a chapter's data (#4068 decision 11).
   A delegate (`members:view` without `council:chapters_manage`) sees Member chapters alone, read-only.
   A chapter that opens the route is sent to chat (`COUNCIL_ONLY_ROUTES`, `council-route-gate.tsx`).
 - **School and council (`/affiliations`, the member's menu).**
   `apps/web/components/affiliations/school-and-council-page.tsx`, reached from the member's menu at the sidebar's foot, under Chapter settings, by a chapter's holders of `chapter-config:view`.
   School: none offers a school search, whose pick links and confirms it; a proposed school offers Confirm and Not our school; a confirmed one has Unlink school in its menu, whose confirm says it also ends the chapter's council memberships there.
   Councils, once a school is confirmed: each council at it with its status (`councilLinkLabel`) and the step for its state (Ask to join, Cancel request, Accept or Decline an invitation, and Leave council in the row's menu).
-  Its school and council rows lead with the name and the line under it, with no tile: the row has no real mark to draw, and a school's logo is its trademark. _(Paul, 2026-11-25, #6066: the school row's initials tile, "RP" for Rensselaer, is gone.)_ The council's Chapters page still leads each chapter with initials from its name, not its own mark ([#6071](https://github.com/frapplive/Frapp/issues/6071)).
+  Its school and council rows lead with the name and the line under it, with no tile: the row has no real mark to draw, and a school's logo is its trademark. _(Paul, 2026-11-25, #6066: the school row's initials tile, "RP" for Rensselaer, is gone.)_ The council's Chapters page leads each chapter with its own text mark (`mark_text`: its short name or the letters it shows, else its initials) on a neutral tile, never the council's colour, on web and the phone ([#6071](https://github.com/frapplive/Frapp/issues/6071)).
   Without `chapter-config:manage` the page is read-only.
   It is its own page, not a Settings tab, for now; folding it into Chapter settings waits on that screen's open PR.
 - Comparable apps: Slack Connect's invitations between workspaces (either side accepts or declines; a pending invite can be cancelled), GitHub's organization membership requests, and Discord's server settings for partnered servers.

@@ -59665,11 +59665,6 @@
             "type": "string",
             "example": "Rensselaer Polytechnic Institute"
           },
-          "logo_url": {
-            "type": "string",
-            "nullable": true,
-            "description": "A short-lived signed link to the chapter's logo, or null when it has none or it couldn't be signed (#6071)."
-          },
           "mark_text": {
             "type": "string",
             "nullable": true,
@@ -59682,7 +59677,6 @@
           "name",
           "org_archetype",
           "university",
-          "logo_url",
           "mark_text"
         ]
       },

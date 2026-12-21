@@ -92,7 +92,6 @@ const { ChaptersPage } = await import("./chapters-page");
 const listing = {
   org_archetype: "ifc",
   university: "Rensselaer Polytechnic Institute",
-  logo_url: null as string | null,
   mark_text: null as string | null,
 };
 
@@ -156,7 +155,7 @@ describe("a council's Chapters", () => {
     expect(screen.getByText(/isn't verified yet/)).toBeInTheDocument();
   });
 
-  it("leads each chapter with its own mark: its logo, its letters, else its initials (#6071)", () => {
+  it("leads each chapter with its own letters on a neutral tile, else its initials (#6071)", () => {
     state.chapters.data = [
       {
         ...row("1", "Sigma Chi", "accepted"),
@@ -165,23 +164,16 @@ describe("a council's Chapters", () => {
           mark_text: "ΣΧ",
         },
       },
-      {
-        ...row("2", "Phi Gamma Delta", "accepted"),
-        chapter: {
-          ...row("2", "Phi Gamma Delta", "accepted").chapter,
-          logo_url: "https://signed/logo.png",
-        },
-      },
       row("3", "Northfield", "accepted"),
     ];
-    const { container } = render(<ChaptersPage />);
+    render(<ChaptersPage />);
     const members = section(/Member chapters/);
-    expect(within(members).getByText("ΣΧ")).toBeTruthy();
+    const letters = within(members).getByText("ΣΧ");
     expect(within(members).queryByText("SC")).toBeNull();
-    expect(
-      container.querySelector('img[src="https://signed/logo.png"]'),
-    ).not.toBeNull();
     expect(within(members).getByText("NO")).toBeTruthy();
+    // Another chapter's mark, never in the council's colour.
+    expect(letters.className).toContain("fr:bg-fill-active");
+    expect(letters.className).not.toContain("fr:bg-accent-primary");
   });
 
   it("accepts a request with its one button", async () => {
@@ -315,7 +307,12 @@ describe("a council's Chapters", () => {
         offered: false,
       },
       {
-        chapter: { id: "chapter-8", name: "Alpha Kappa", ...listing },
+        chapter: {
+          id: "chapter-8",
+          name: "Alpha Kappa",
+          ...listing,
+          mark_text: "AK·Δ",
+        },
         offered: true,
       },
     ];
@@ -327,6 +324,9 @@ describe("a council's Chapters", () => {
       expect.stringContaining("Alpha Kappa"),
       expect.stringContaining("Delta Rho"),
     ]);
+    // Each by its own mark (#6071): its letters, else its initials.
+    expect(options[0]!.textContent).toContain("AK·Δ");
+    expect(options[1]!.textContent).toContain("DR");
     await user.click(options[1]!);
     expect(state.invite).toHaveBeenCalledWith("chapter-9");
   });

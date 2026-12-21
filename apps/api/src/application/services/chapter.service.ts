@@ -17,7 +17,6 @@ import {
   normalizeChannelAccessList,
   type TenantKind,
 } from '@repo/validation';
-import { BRANDING_BUCKET } from '#domain/constants/storage';
 import { assertSafeStoragePath } from '#domain/utils/storage-path';
 import {
   buildChapterPalette,
@@ -158,6 +157,8 @@ function isSameAccent(a: string | null, b: string | null): boolean {
   if (a === null || b === null) return a === b;
   return a.toLowerCase() === b.toLowerCase();
 }
+
+const BRANDING_BUCKET = 'branding';
 
 /**
  * How old an unconfirmed logo upload must be before a confirm sweeps it

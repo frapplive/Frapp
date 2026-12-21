@@ -176,14 +176,6 @@ export class ChapterListingDto {
   @ApiProperty({
     nullable: true,
     type: String,
-    description:
-      "A short-lived signed link to the chapter's logo, or null when it has none or it couldn't be signed (#6071).",
-  })
-  logo_url: string | null;
-
-  @ApiProperty({
-    nullable: true,
-    type: String,
     example: 'FIJI',
     description:
       "The chapter's text mark: its short name, else its Greek letters if it shows them, else null (draw its initials). Never letters the chapter hides, nor those of an organization that never displays them.",

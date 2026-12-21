@@ -17,11 +17,7 @@ import {
   REPORT_TITLES,
   type ReportKind,
 } from '#domain/constants/report-columns';
-import {
-  BRANDING_BUCKET,
-  REPORTS_BUCKET,
-  reportsFolderPrefix,
-} from '#domain/constants/storage';
+import { REPORTS_BUCKET, reportsFolderPrefix } from '#domain/constants/storage';
 import { REPORT_MAX_ROWS } from './report.service';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 
@@ -34,6 +30,8 @@ export { REPORTS_BUCKET };
 
 /** spec/behavior/reports.md: "API returns a signed download URL (valid for 1 hour)". */
 export const REPORT_URL_TTL_SECONDS = 3600;
+
+const BRANDING_BUCKET = 'branding';
 
 export interface ReportExportResult {
   /** Signed, time-limited download URL. Never a public object URL. */

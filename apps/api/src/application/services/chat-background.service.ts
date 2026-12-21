@@ -16,7 +16,6 @@ import {
   isDirectChannel,
   type ChatBackgroundKey,
 } from '@repo/validation';
-import { BRANDING_BUCKET } from '#domain/constants/storage';
 import { assertSafeStoragePath } from '#domain/utils/storage-path';
 import {
   canAccessChannel,
@@ -41,6 +40,7 @@ import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { ChannelAccessService } from './channel-access.service';
 import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
 
+const BRANDING_BUCKET = 'branding';
 /**
  * A signed photo URL outlives the clients' 5-minute cache comfortably, and is
  * short enough that a withdrawn photo stops loading within the hour.
