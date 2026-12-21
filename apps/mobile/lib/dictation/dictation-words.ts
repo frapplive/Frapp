@@ -15,8 +15,6 @@ export const DICTATION_COPY = {
   stop: "Stop dictation",
   listening: "Listening",
   tidying: "Tidying your words",
-  original: "Original",
-  originalHint: "Puts back exactly what you said",
   openSettings: "Open Settings",
   notice: {
     denied: "Frapp can't use the microphone or speech recognition.",
