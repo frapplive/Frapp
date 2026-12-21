@@ -12,8 +12,7 @@
 //
 // Run: `npm run test:integration -w apps/api -- resources-one-trip` (needs a
 // local Supabase stack with migration 20261211033614 applied; skips cleanly
-// without a stack). Not run by CI today (#1568), like the other integration
-// suites.
+// without a stack). CI runs it in the advisory `api-integration-tests` job (docs/guides/testing.md §6a).
 
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ConfigModule } from '@nestjs/config';

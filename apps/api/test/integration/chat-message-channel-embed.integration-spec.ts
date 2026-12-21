@@ -16,7 +16,7 @@
 // chapter-scope assertions below would see it.
 //
 // Run: `npm run test:integration -w apps/api` (needs a local Supabase stack;
-// skips cleanly without one). Not run by CI (#1568); the CI-side guard is
+// skips cleanly without one). CI runs it in the advisory `api-integration-tests` job (docs/guides/testing.md §6a); the CI-side guard is
 // `chat-message-channel-embed.spec.ts` beside the repositories.
 
 import { randomUUID } from 'node:crypto';
