@@ -1,0 +1,337 @@
+"use client";
+
+import { useMemo } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { components } from "@repo/api-sdk";
+import {
+  formatClockShort,
+  formatDayHeading,
+  parseInstant,
+  parseInstantOrBareLocalNoon,
+} from "@repo/formatting";
+import {
+  CHANNELS_HOME_WORDS,
+  NEEDS_YOU_QUERY_ROOT,
+  isDirectChannel,
+  type NeedsYouAskKind,
+} from "@repo/validation";
+import {
+  dueTasks,
+  useOwnOpenTaskRows,
+  type DueTask,
+} from "./calendar-task-view";
+import { createChapterQueryKeys } from "./chapter-query-keys";
+import { formatEventTime } from "./up-next";
+import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import { useNowDate } from "./use-now";
+import { useViewerUserId } from "./use-user";
+
+/**
+ * Needs you, the section over the channel list on both apps (#8301;
+ * `spec/behavior/activity.md` § Needs you on Channels): the member's own
+ * tasks that are due, the cards in chat they haven't answered, and their
+ * reminders. Worked out here once; the phone draws a row's `detail`, web's
+ * narrower one its `day`.
+ */
+
+export type NeedsYouRead = components["schemas"]["NeedsYouDto"];
+type Ask = components["schemas"]["NeedsYouAskDto"];
+type Reminder = components["schemas"]["ActivityReminderDto"];
+
+/** Its root is shared with chat-core, whose card writes re-read it. */
+export const needsYouKeys = createChapterQueryKeys(NEEDS_YOU_QUERY_ROOT);
+
+/** How often a list left open asks again; a focus and a write ask sooner. */
+const NEEDS_YOU_POLL_MS = 2 * 60_000;
+
+/** How long Hide lasts: as long as the server lets a row stay away. */
+const HIDE_DAYS = 90;
+
+/** How many rows show before "Show 3 more". */
+export const NEEDS_YOU_ROWS = 3;
+
+interface RowWords {
+  /** Unique in the section, and stable while the row stands for one thing. */
+  key: string;
+  title: string;
+  /** The phone's second line: "Poll in social · closes tomorrow". */
+  detail: string;
+  /** Web's word at the end of the line: "Tomorrow", or nothing. */
+  day: string | null;
+}
+
+interface MessagePlace {
+  channelId: string;
+  messageId: string;
+  /** Set when the message is a thread's reply: it opens in that thread. */
+  threadRootId: string | null;
+}
+
+export type NeedsYouTaskRow = RowWords & {
+  kind: "task";
+  taskId: string;
+  /** Past its day or time: its line is in the warning colour. */
+  late: boolean;
+};
+export type NeedsYouAskRow = RowWords &
+  MessagePlace & { kind: NeedsYouAskKind };
+export type NeedsYouReminderRow = RowWords &
+  MessagePlace & {
+    kind: "reminder";
+    /** False once the member can't read the channel: it only clears. */
+    opens: boolean;
+  };
+export type NeedsYouRow =
+  NeedsYouTaskRow | NeedsYouAskRow | NeedsYouReminderRow;
+
+export interface NeedsYouList {
+  /** What waits on the member now, soonest first. The heading counts these. */
+  rows: NeedsYouRow[];
+  /** Reminders still to come, soonest first. */
+  reminders: NeedsYouReminderRow[];
+}
+
+/** "today", "yesterday", "Friday", "December 14": a day inside a line. */
+function dayInLine(at: Date, now: Date): string {
+  const day = formatDayHeading(at, now) ?? "";
+  return /^(Today|Tomorrow|Yesterday)$/.test(day) ? day.toLowerCase() : day;
+}
+
+function placeOf(channel: {
+  channel_name: string | null;
+  channel_type: string | null;
+}): string {
+  return channel.channel_type !== null &&
+    isDirectChannel({ type: channel.channel_type })
+    ? CHANNELS_HOME_WORDS.directMessage
+    : (channel.channel_name ?? "");
+}
+
+type Dated<Row> = { row: Row; at: number };
+
+function taskRow({ row, overdue }: DueTask, now: Date): Dated<NeedsYouRow> {
+  const due = parseInstantOrBareLocalNoon(row.dueAt ?? row.dueDay ?? "");
+  const day = due ? dayInLine(due, now) : "";
+  const timed = row.dueAt !== null && due !== null;
+  // The clock only on the day it matters: "Due today at 5 PM".
+  const clock = timed && day === "today" ? ` at ${formatClockShort(due)}` : "";
+  return {
+    at: due?.getTime() ?? 0,
+    row: {
+      kind: "task",
+      key: `task:${row.id}`,
+      taskId: row.id,
+      title: row.title,
+      detail: `Due ${day}${clock}`,
+      day: due ? formatDayHeading(due, now) : null,
+      late: overdue,
+    },
+  };
+}
+
+function askRow(ask: Ask, now: Date): Dated<NeedsYouRow> {
+  const closes = parseInstant(ask.closes_at);
+  const what = CHANNELS_HOME_WORDS.askIn(ask.kind, placeOf(ask));
+  return {
+    at: closes?.getTime() ?? Number.POSITIVE_INFINITY,
+    row: {
+      kind: ask.kind,
+      key: `${ask.kind}:${ask.message_id}`,
+      channelId: ask.channel_id,
+      messageId: ask.message_id,
+      threadRootId: ask.thread_root_id,
+      title: ask.title,
+      detail: closes
+        ? `${what} · ${CHANNELS_HOME_WORDS.closes(dayInLine(closes, now))}`
+        : what,
+      day: closes ? formatDayHeading(closes, now) : null,
+    },
+  };
+}
+
+function reminderRow(
+  reminder: Reminder,
+  now: Date,
+  due: boolean,
+): Dated<NeedsYouReminderRow> {
+  const at = parseInstant(reminder.remind_at);
+  const who = reminder.author_name;
+  const place = placeOf(reminder);
+  const source =
+    who && place && reminder.message_available
+      ? CHANNELS_HOME_WORDS.whoIn(who, place)
+      : null;
+  const facts = due
+    ? source
+    : at
+      ? formatEventTime(reminder.remind_at, now)
+      : "";
+  return {
+    at: at?.getTime() ?? 0,
+    row: {
+      kind: "reminder",
+      key: `reminder:${reminder.message_id}`,
+      channelId: reminder.channel_id,
+      messageId: reminder.message_id,
+      threadRootId: reminder.thread_root_id,
+      title: reminder.preview,
+      detail: [CHANNELS_HOME_WORDS.reminder, facts].filter(Boolean).join(" · "),
+      day: at ? formatDayHeading(at, now) : null,
+      opens: reminder.message_available,
+    },
+  };
+}
+
+const soonest = (a: Dated<unknown>, b: Dated<unknown>) =>
+  a.at === b.at ? 0 : a.at - b.at;
+
+/**
+ * The section's rows: tasks, unanswered cards and due reminders in one list,
+ * soonest deadline first and those with none last; reminders still to come
+ * apart. Between reads the clock moves it: a card that closed leaves, and a
+ * reminder that comes due joins the rows.
+ */
+export function needsYouList({
+  tasks,
+  read,
+  now,
+}: {
+  tasks: readonly DueTask[];
+  read: NeedsYouRead | undefined;
+  now: Date;
+}): NeedsYouList {
+  const at = now.getTime();
+  const rows: Dated<NeedsYouRow>[] = tasks.map((task) => taskRow(task, now));
+  for (const ask of read?.asks ?? []) {
+    const row = askRow(ask, now);
+    if (row.at > at) rows.push(row);
+  }
+  const waiting: Dated<NeedsYouReminderRow>[] = [];
+  for (const reminder of read?.reminders ?? []) {
+    const due = Date.parse(reminder.remind_at) <= at;
+    (due ? rows : waiting).push(reminderRow(reminder, now, due));
+  }
+  return {
+    rows: rows.sort(soonest).map((entry) => entry.row),
+    reminders: waiting.sort(soonest).map((entry) => entry.row),
+  };
+}
+
+/** The rows drawn, and how many "Show 3 more" would add. */
+export function shownNeedsYou(
+  rows: readonly NeedsYouRow[],
+  all: boolean,
+): { rows: readonly NeedsYouRow[]; more: number } {
+  return {
+    rows: all ? rows : rows.slice(0, NEEDS_YOU_ROWS),
+    more: Math.max(0, rows.length - NEEDS_YOU_ROWS),
+  };
+}
+
+/** `GET /v1/activity/needs-you`. One copy for every place that draws it. */
+export function useNeedsYouRead(options: { enabled?: boolean } = {}) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    queryKey: needsYouKeys.chapter(chapterId!),
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/activity/needs-you", {
+        signal,
+      });
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 60_000,
+    refetchInterval: NEEDS_YOU_POLL_MS,
+    enabled: !!chapterId && (options.enabled ?? true),
+  });
+}
+
+/**
+ * Needs you, moving with the clock; `null` while there is nothing to draw:
+ * nothing waits and no reminder is set, or either read is still out, so the
+ * section arrives whole rather than a row at a time. A read that failed
+ * leaves the other's rows. `tasks: false` for a council, which has none.
+ */
+export function useNeedsYou({
+  tasks: hasTasks = true,
+}: { tasks?: boolean } = {}): NeedsYouList | null {
+  const query = useNeedsYouRead();
+  const own = useOwnOpenTaskRows({ enabled: hasTasks });
+  const viewerId = useViewerUserId();
+  const now = useNowDate();
+  const known =
+    (query.data !== undefined || query.isError) &&
+    (!hasTasks || own.rows !== null || own.isError);
+  return useMemo(() => {
+    if (!known) return null;
+    const list = needsYouList({
+      tasks: hasTasks ? dueTasks(own.rows ?? [], viewerId, now) : [],
+      read: query.data,
+      now,
+    });
+    return list.rows.length + list.reminders.length > 0 ? list : null;
+  }, [known, hasTasks, own.rows, viewerId, query.data, now]);
+}
+
+/**
+ * Hides a card from Needs you, or with `hidden: false` brings it back (the
+ * toast's Undo): the member's own snooze on Activity, at its longest. The
+ * card itself stays in its channel. The row leaves at once and returns if
+ * the write fails.
+ */
+export function useHideFromNeedsYou() {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  return useMutation({
+    mutationKey: ["needs-you", "hide"],
+    mutationFn: async ({
+      row,
+      hidden,
+    }: {
+      row: Pick<NeedsYouAskRow, "kind" | "messageId">;
+      hidden: boolean;
+    }) => {
+      const item = {
+        // The server hides both sign-ups under one kind.
+        kind: row.kind === "headcount" ? ("signup" as const) : row.kind,
+        item_id: row.messageId,
+      };
+      const { error } = hidden
+        ? await client.PUT("/v1/activity/snoozes", {
+            body: { ...item, until: hideUntil(new Date()).toISOString() },
+          })
+        : await client.DELETE("/v1/activity/snoozes", {
+            params: { query: item },
+          });
+      if (error) throw error;
+    },
+    onMutate: async ({ row, hidden }) => {
+      if (!chapterId || !hidden) return null;
+      const queryKey = needsYouKeys.chapter(chapterId);
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueryData<NeedsYouRead>(queryKey);
+      if (!previous) return null;
+      queryClient.setQueryData<NeedsYouRead>(queryKey, {
+        ...previous,
+        asks: previous.asks.filter((ask) => ask.message_id !== row.messageId),
+      });
+      return { queryKey, previous };
+    },
+    onError: (_error, _variables, context) => {
+      if (context) queryClient.setQueryData(context.queryKey, context.previous);
+    },
+    onSettled: () => {
+      if (!chapterId) return;
+      void queryClient.invalidateQueries({
+        queryKey: needsYouKeys.chapter(chapterId),
+      });
+    },
+  });
+}
+
+/** An hour inside the limit, so a clock that runs fast isn't refused. */
+export function hideUntil(now: Date): Date {
+  return new Date(now.getTime() + (HIDE_DAYS * 24 - 1) * 60 * 60_000);
+}

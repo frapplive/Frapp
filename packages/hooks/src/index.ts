@@ -83,8 +83,10 @@ export * from "./member-threads";
 export * from "./members-settings";
 export * from "./name-conversation";
 // The new Frapp preview switch (cutover Stage 0, #6443).
+export * from "./needs-you";
 export * from "./new-messages";
 export * from "./new-minutes";
+export * from "./now-or-next";
 export * from "./open-chat-transport";
 // Your own custom-field values (#581).
 export * from "./own-custom-fields";

@@ -210,7 +210,7 @@ describe("useDueTaskCount (#8448)", () => {
     expect(result.current).toBe(0);
   });
 
-  it("counts the same scoped rows as dueTaskCount, including a date-only task due today in the evening west of Greenwich (#8008)", async () => {
+  it("counts the same scoped rows as dueTasks, including a date-only task due today in the evening west of Greenwich (#8008)", async () => {
     // 2026-12-03 21:00 local: west of Greenwich, UTC is already 2026-12-04 so
     // the server sends `status: "OVERDUE"` alongside `stored_status: "TODO"`.
     const evening = new Date(2026, 11, 3, 21, 0, 0);

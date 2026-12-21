@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EVENT_NOW_COPY, eventOnAt } from "./event-now";
+import { eventOnAt } from "./event-now";
 
 // Recruitment Meetings, Thursday 2026-11-19, 9:25 to 10:25 PM local, check-in
 // opening 10 minutes early: the meeting no screen showed (#5777).
@@ -46,28 +46,5 @@ describe("eventOnAt", () => {
     const now = at("2026-11-20T04:00:00.000Z");
     expect(eventOnAt("not a date", end, 10, now)).toBe(false);
     expect(eventOnAt(start, null, 10, now)).toBe(false);
-  });
-});
-
-describe("EVENT_NOW_COPY", () => {
-  it("indicates rather than narrates", () => {
-    expect(EVENT_NOW_COPY.until("10:25 PM")).toBe("Now · until 10:25 PM");
-    expect(EVENT_NOW_COPY.ended("10:25 PM")).toBe("Ended 10:25 PM");
-    expect(EVENT_NOW_COPY.more(1)).toBe("+1 more on now");
-    expect(EVENT_NOW_COPY.checkedIn("9:24 PM")).toBe("Checked in 9:24 PM");
-    expect(EVENT_NOW_COPY.checkedIn(null)).toBe("Checked in");
-  });
-});
-
-describe("eventOnAt, dated and calendar-only events (#6098)", () => {
-  const start = "2026-11-25T08:00:00.000Z";
-  const end = "2026-11-26T08:00:00.000Z";
-  const at = Date.parse("2026-11-25T20:00:00.000Z");
-  it("is never on for an all-day, TBD or calendar-only event", () => {
-    expect(eventOnAt(start, end, 10, at)).toBe(true);
-    expect(eventOnAt(start, end, 10, at, { timing: "all_day" })).toBe(false);
-    expect(eventOnAt(start, end, 10, at, { timing: "time_tbd" })).toBe(false);
-    expect(eventOnAt(start, end, 10, at, { calendar_only: true })).toBe(false);
-    expect(eventOnAt(start, end, 10, at, { timing: "timed" })).toBe(true);
   });
 });

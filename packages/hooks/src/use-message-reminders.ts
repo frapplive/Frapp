@@ -4,8 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { formatActedLabel } from "@repo/formatting";
 import { REMINDER_WORDS } from "@repo/validation";
 import { pickedTimeWord } from "./scheduled-message-times";
-import type { Activity } from "./activity-rows";
-import { activityKeys } from "./use-activity";
+import { needsYouKeys, type NeedsYouRead } from "./needs-you";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
 /**
@@ -130,30 +129,31 @@ export function customReminderWord(at: Date, now: Date): string | null {
   });
 }
 
+type Reminders = NeedsYouRead["reminders"];
+
+/**
+ * A write to the member's reminders. `change` is what it does to the ones
+ * Needs you holds, drawn at once and put back if the write fails.
+ */
 function useReminderWrite<TVariables>(
   name: string,
   write: (variables: TVariables) => Promise<void>,
-  drop: ((variables: TVariables) => string) | null,
+  change: (reminders: Reminders, variables: TVariables) => Reminders,
 ) {
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
   return useMutation({
     mutationKey: ["message-reminder-write", name],
     mutationFn: write,
-    // Done takes the row off Activity at once and puts it back on a failure,
-    // as a link's Done does.
     onMutate: async (variables: TVariables) => {
-      if (!drop || !chapterId) return null;
-      const messageId = drop(variables);
-      const queryKey = activityKeys.chapter(chapterId);
-      await queryClient.cancelQueries({ queryKey, exact: true });
-      const previous = queryClient.getQueryData<Activity>(queryKey);
-      if (!previous?.reminders) return null;
-      queryClient.setQueryData<Activity>(queryKey, {
+      if (!chapterId) return null;
+      const queryKey = needsYouKeys.chapter(chapterId);
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueryData<NeedsYouRead>(queryKey);
+      if (!previous) return null;
+      queryClient.setQueryData<NeedsYouRead>(queryKey, {
         ...previous,
-        reminders: previous.reminders.filter(
-          (row) => row.message_id !== messageId,
-        ),
+        reminders: change(previous.reminders, variables),
       });
       return { queryKey, previous };
     },
@@ -168,15 +168,14 @@ function useReminderWrite<TVariables>(
         return;
       }
       void queryClient.invalidateQueries({
-        queryKey: activityKeys.chapter(chapterId),
-        exact: true,
+        queryKey: needsYouKeys.chapter(chapterId),
       });
     },
   });
 }
 
 /**
- * Sets the member's reminder on a message, or moves it (Activity's snooze is
+ * Sets the member's reminder on a message, or moves it ("Remind me later" is
  * the same call): `PUT /v1/reminders/messages/{messageId}`.
  */
 export function useSetMessageReminder() {
@@ -190,11 +189,16 @@ export function useSetMessageReminder() {
       });
       if (error) throw error;
     },
-    null,
+    (reminders, { messageId, remindAt }) =>
+      reminders.map((row) =>
+        row.message_id === messageId
+          ? { ...row, remind_at: remindAt.toISOString(), due: false }
+          : row,
+      ),
   );
 }
 
-/** Clears the member's reminder: Done on Activity, or cancel. */
+/** Clears the member's reminder: Done on a due one, or the X on one to come. */
 export function useClearMessageReminder() {
   const client = useFrappClient();
   return useReminderWrite<string>(
@@ -206,6 +210,7 @@ export function useClearMessageReminder() {
       );
       if (error) throw error;
     },
-    (messageId) => messageId,
+    (reminders, messageId) =>
+      reminders.filter((row) => row.message_id !== messageId),
   );
 }
