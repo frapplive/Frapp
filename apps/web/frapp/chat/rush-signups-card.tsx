@@ -82,6 +82,7 @@ export function RushSignupsCard({
               key={row.id}
               title={row.name}
               meta={row.line}
+              wrap
               href={prospectHref(row.id)}
               track="rush-signups-card: prospect"
               trailing={

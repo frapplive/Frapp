@@ -147,7 +147,9 @@ type RowProps = {
    * The title and the meta line may each take two lines: a settings row
    * whose title is a sentence ("Flag adjustments of this many points or
    * more") beside a number box at its end (#7573), on a phone too narrow
-   * for both on one line. Every other row keeps one line (P5.1).
+   * for both on one line; or a row of the sign-ups card in chat, whose
+   * referrer has to read whole (#5985). Every other row keeps one line
+   * (P5.1).
    */
   wrap?: boolean;
   /**

@@ -78,6 +78,7 @@ export function RushSignupsCard({
               <Row
                 title={row.name}
                 meta={row.line}
+                wrap
                 track="rush-signups-card: prospect"
                 onOpen={() => router.push(prospectPath(row.id))}
                 trailing={

@@ -225,8 +225,9 @@ export function Row({
   /**
    * A plain row's title and meta line may each take two lines: a settings
    * row whose title is a sentence beside a number box at its end, in a
-   * column of a two-up page (#7573), as the phone's `Row` has. Every other
-   * row keeps one line (P5.1).
+   * column of a two-up page (#7573), as the phone's `Row` has; or a row of
+   * the sign-ups card in chat, whose referrer has to read whole (#5985).
+   * Every other row keeps one line (P5.1).
    */
   wrap?: boolean;
   /**
