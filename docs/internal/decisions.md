@@ -7,7 +7,32 @@
 - **Rulings that live in their owning doc.** Where a subject has a doc of its own, its rulings moved there word for word instead of here:
   - Queueing your own pull request, the pull request lifecycle (two tries then eyes, merge conflicts, PR size) and stacked pull requests: [`pr-babysitting.md` § Queueing your own pull request](../ci-cd/pr-babysitting.md#queueing-your-own-pull-request), [§ The pull request lifecycle](../ci-cd/pr-babysitting.md#the-pull-request-lifecycle) and [§ Stacked pull requests](../ci-cd/pr-babysitting.md#stacked-pull-requests).
   - Each ADR keeps its own decision and history in [`spec/architecture/adr/`](../../spec/architecture/adr/README.md).
-- **Adding a ruling.** When Paul decides something that changes a rule in `AGENTS.md`, the short line changes there and his words, dated and with their issue, go here under their subject (or in the owning doc above). A rule graduates into `AGENTS.md` only when it is recurring, still true, and not derivable from the code.
+- **Adding a ruling.** When Paul decides something that changes a rule in `AGENTS.md`, the short line changes there and his words, dated and with their issue, go here under their subject (or in the owning doc above). A rule enters `AGENTS.md` only by the test in [§ What belongs in AGENTS.md](#what-belongs-in-agentsmd).
+
+## What belongs in AGENTS.md
+
+Short form: the second paragraph of [AGENTS.md](../../AGENTS.md).
+
+- 2026-12-21, Paul ([#8509](https://github.com/frapplive/Frapp/issues/8509)): asked to rethink what the repo's rules even are ("everything we have right now is AI generated and may not even fit what we aim to do with Frapp"), then adopted this definition on a decision card. A rule is one of three things: an aim in the owner's own words; a check (a lint rule, test or hook) whose failure says the fix; or a short judgment line that traces to something a person said or a real failure. Each line in `AGENTS.md` is tested in this order, and the first yes decides: a session could work it out from the code or a tool's own output (it goes); it must never bend (a check holds it and the prose shrinks); a person said it or a real failure taught it (it stays, one line with its reason); none of those (it goes). What one kind of work needs lives in that work's skill or doc.
+  - Replaces: "A rule graduates into this file only when it is recurring, still true, and not derivable from the code" (below, under Product decisions).
+- 2026-12-21, Paul (same issue, decision card "Drop the push, keep my 27 Nov rule"): the line telling sessions to delegate sizeable reading-heavy work to parallel subagents is removed. His 2026-11-27 ruling that a session sizes its own fan-outs stays.
+- 2026-12-20, Paul, on the docs: "We need to rethink and minimize the framework around docs altogether. Don't force updates that don't need to exist. Focus on actual useful info rather than just pumping out text to satisfy the heuristics." No gate, sweep or expiry date makes anyone touch a doc.
+
+## Rules the owner gave in chat
+
+Paul gave these in his own Claude project's chats, which sessions in this repo cannot read, so until #8509 they reached only that project. The date is when he said it. Except where quoted, the wording is the session's, and Paul reviewed it in that issue's pull request.
+
+- 2026-12-21: no old version is kept behind a switch or beside the new one. His words and the ruling are under [§ Tech debt and the UI cutover](#tech-debt-and-the-ui-cutover) (#8517). #8509 adds, from the same day: a one-off job's workflow, scripts and runbook go once it has run.
+- 2026-12-19: every user interaction is recorded in PostHog with its context; a failure that leaves no trace is itself a defect ([#8313](https://github.com/frapplive/Frapp/issues/8313)). Short form: § What matters here.
+- 2026-12-19: a phone screen is looked at rendered, against its concept, by someone other than its author before it merges; tests the author graded do not count as that look. Short form: § Operating mindset.
+- 2026-12-16: a failure that matches one already seen is said at once and fixed at its cause, never waited out and retried ([#8127](https://github.com/frapplive/Frapp/issues/8127)). Short form: § What matters here.
+- 2026-12-10: call out an architecture you think is wrong and push back; slop nobody challenges becomes the standard. Short form: § Tech debt protocol.
+- 2026-12-01: this repo is public, so no real member names in code, tests, issues or pull requests. Short form: § Credentials and secrets.
+- 2026-11-28: size screens for a chapter of about 50; staging's data is a small sample. Short form: § Operating mindset.
+- 2026-11-24: research proves a third party's path works end to end, limits included, before anything is built on it. Short form: § What matters here.
+- 2026-11-20 and 2026-12-02: UI copy shows state; it does not narrate directions or show internal rules. Short form: § Operating mindset.
+- 2026-11-19: every UI change lands on web and phone together. Short form: § Operating mindset.
+- Config follows one rule for every environment, with no per-environment special case ([#5069](https://github.com/frapplive/Frapp/issues/5069)). Short form: § Credentials and secrets.
 
 ## People and who decides
 
