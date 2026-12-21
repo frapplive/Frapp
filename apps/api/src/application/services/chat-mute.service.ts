@@ -158,8 +158,6 @@ export class ChatMuteService {
       chapterId: input.chapterId,
       channelId: channel?.id ?? null,
       memberId: member.id,
-      // No reason since #8299; this clears one an older mute left.
-      reason: null,
       mutedBy: input.actorUserId,
     });
 

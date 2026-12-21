@@ -924,10 +924,11 @@ How the store app (`live.frapp.mobile`, App Store `ascAppId` 6812025642) takes t
 anyone can install it from a public listing, and how it gets there
 ([#7335](https://github.com/frapplive/Frapp/issues/7335), part of the one-production epic
 [#7333](https://github.com/frapplive/Frapp/issues/7333)). Every step is done by Paul in Play Console
-or App Store Connect; this section is the order and the settings. The Play Console labels below were
-read from search snippets of Google's help pages (answers 9845334 and 14151465) on 2026-12-11,
-because the sandbox can't open `support.google.com`; the App Store Connect labels were read from
-Apple's page on 2026-12-11. Where a label differs on screen, correct it here.
+or App Store Connect; this section is the order and the settings. The Play Console labels below are
+the ones Paul's screen showed when he set the closed test up on 2026-12-20, checked against Google's
+help pages (answers 9845334, 9859348, 9859654, 13392821 and 14151465) the same day; the App Store
+Connect labels were read from Apple's page on 2026-12-11. Where a label differs on screen, correct
+it here.
 
 **Why a closed test (Android).** `live.frapp.mobile` is on Play's internal track only: Deploy
 production uploads every Android build there (`submit.production.android.track` in
@@ -936,8 +937,7 @@ production uploads every Android build there (`submit.production.android.track` 
 production access. A personal developer account made after 2023-11-13 must run a **closed** test
 with at least **12 testers opted in continuously for the 14 days** before it applies, and Google
 reviews the application, usually within 7 days, and can ask for more testing if engagement was thin.
-The 14 days is the longest wait in #7333, so the test starts before the chapter move, not on it.
-Neither [#2720](https://github.com/frapplive/Frapp/issues/2720) (Play App content: only the
+Google published the closed test on 2026-12-20, the day the chapter moved to production. Neither [#2720](https://github.com/frapplive/Frapp/issues/2720) (Play App content: only the
 manifest and screenshot checks are left) nor [#1826](https://github.com/frapplive/Frapp/issues/1826)
 (FCM: only one real push on Android is left) blocks creating the closed test; both are needed
 before the production application.
@@ -956,23 +956,30 @@ before the production application.
    name fails the upload.
 3. **Testers.** On the track, the **Testers** tab → **Google Groups**: add
    `frapp-beta@googlegroups.com`. Fill in the feedback URL or email (it shows on the opt-in page).
-   **Countries / regions**: United States. **Save**.
-4. **The release.** Test and release → Testing → **Internal testing** → the newest release →
-   **Promote release → Closed testing** (or, on the closed track, **Create new release** and
-   **Add from library**). Add release notes, **Next**, **Save**, then **Publishing overview → Send
-   for review**. Google reviews a closed release before testers can install it (third-party guides
-   say a few days). Worked when: Publishing overview shows the change as published.
-5. **The opt-in link.** Back on the track's **Testers** tab, **Copy link** (it appears only once the
-   release is published). Put it on the group itself, in the group's description (groups.google.com
-   → the group → **Group settings**), with the order a tester follows: join the group, open the
-   opt-in link and accept, then install Frapp from the Play listing it shows. Someone who reaches
-   the group from the web's Get the app button (below) finds the next step there; the opt-in page
-   refuses an account that isn't in the group yet.
-6. **The count.** On move day ([#7334](https://github.com/frapplive/Frapp/issues/7334)) Android
-   members and grads join. What counts is testers *opted in*, continuously: one who leaves the group
-   or opts out drops off, and the 14 days are the 14 before the day Paul applies with 12 or more
-   still in. Aim well above 12. Play Console's **Dashboard** shows the requirement and, once met,
-   **Apply for production**.
+   **Countries / regions**: United States and Canada, the App Store's two. **Save**.
+4. **The release.** On the closed track, **Create new release** → **Add from library** → the newest
+   bundle. Add release notes, **Next**. **Preview and confirm** lists errors, and the release can't
+   be saved until each is answered. The first one was the foreground service declaration: the
+   build declares a microphone foreground service for the meeting recorder, so follow the error's **Go to
+   declaration** link, tick **Background audio input** and paste a link
+   to a short video of someone starting a recording in the app (answer 13392821; an emulator
+   recording was accepted). Then **Save**, open **Publishing overview**, check that managed
+   publishing is off, and press **Submit N changes for review**. Google counts each listing, form
+   and track setting as its own change. The 2026-12-20 submission was published within minutes.
+   Worked when: Publishing overview shows the changes as published.
+5. **The opt-in link** is fixed: `https://play.google.com/apps/testing/live.frapp.mobile`. A tester
+   joins [the group](https://groups.google.com/g/frapp-beta), opens that link and presses **Become
+   a tester**, then installs Frapp from
+   [the Play listing](https://play.google.com/store/apps/details?id=live.frapp.mobile), with the
+   same Google account for all three (on a phone, the one its Play Store uses). The opt-in page
+   says "App not available" to an account that isn't in the group. Opting in needs no Android
+   phone and no install.
+6. **The count.** What counts is testers *opted in*, continuously: one who leaves the group or opts
+   out drops off, and opting back in starts that tester's 14 days over. The 14 days are the 14
+   before the day Paul applies with 12 or more still in, so aim well above 12. Every brother opts
+   in, whatever phone they have (Paul, 2026-12-20); the application asks whether testers used the
+   app's features, so the ones on Android install it and use it. Play Console's **Dashboard**
+   shows the requirement and, once met, **Apply for production**.
 7. **Day 14.** Apply for production. The application asks about the closed test, the app, and
    production readiness; Claude drafts those answers then (#7335), and Paul submits them.
 8. **After production access.** The production track and the public listing open: grads install

@@ -109,8 +109,8 @@ export interface UseDictationOptions {
     text: string,
     options: { signal: AbortSignal },
   ) => Promise<string | null>;
-  /** The words are ready for the field: `text` tidied, `heard` as spoken. */
-  onText: (text: string, heard: string) => void;
+  /** The words are ready for the field, tidied where the cleanup ran. */
+  onText: (text: string) => void;
   /** Characters the field has left for these words. */
   room: number;
 }
@@ -244,7 +244,7 @@ export function useDictation({
               reset();
               enter("idle");
               if (clipped) setNotice("full");
-              latest.current.onText(text, heard);
+              latest.current.onText(text);
             });
         },
         onFailure: (why) => {

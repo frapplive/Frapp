@@ -482,6 +482,11 @@ export function showAllLabel(count: number): string {
 export const SLASH_WORDS = {
   /** The `/` list's name for a screen reader. */
   list: "Commands",
+  /**
+   * A command's choices that came back after the box moved on (#5985): its
+   * heading ("Several prospects match "Jake Smith"") and what to do.
+   */
+  pickAgain: (title: string) => `${title}. Send it again to pick one.`,
   /** A command the new chat doesn't run (recruitment's, while it waits). */
   notHere: (token: string) => `/${token} isn't in the new chat yet`,
   /** A command typed where it can't run: a thread, a forward's note. */

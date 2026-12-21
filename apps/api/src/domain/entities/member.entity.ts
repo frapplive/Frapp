@@ -57,8 +57,6 @@ export interface Member {
    * only so fixtures written before the column needn't name it.
    */
   chat_timeout_until?: string | null;
-  /** The reason the officer gave, if any (up to 200 characters). */
-  chat_timeout_reason?: string | null;
   /**
    * The member's nickname in this chapter (#8231), or null. Shown in chat,
    * mentions, pushes and the member card while the chapter has nicknames on
