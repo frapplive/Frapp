@@ -37,6 +37,7 @@ import {
 import { useChapterScope } from "./chapter-scope";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import { putSignedUpload } from "./put-signed-upload";
+import { waitOutRateLimit } from "./rate-limit-waits";
 import { CHANNEL_LIST_KEY } from "./channel-list-key";
 import { chatActivityStampsSettled } from "./read-cursor";
 import {
@@ -1323,12 +1324,17 @@ export function useRequestChatUploadUrl() {
         duration_seconds?: number;
       };
     }) => {
-      const { data, error } = await client.POST(
-        "/v1/channels/{id}/upload-url",
-        { params: { path: { id } }, body },
-      );
-      if (error) throw error;
-      return data;
+      // A link refused for the chat upload limit waits and asks again, so
+      // photos picked twice in a minute go up late instead of failing
+      // (Paul, 2026-12-21: four of five photos failed on 429s).
+      return waitOutRateLimit(async () => {
+        const { data, error } = await client.POST(
+          "/v1/channels/{id}/upload-url",
+          { params: { path: { id } }, body },
+        );
+        if (error) throw error;
+        return data;
+      });
     },
   });
 }

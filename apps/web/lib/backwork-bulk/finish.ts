@@ -1,7 +1,7 @@
-import { statusOf } from "@repo/api-sdk";
 import { sha256Hex } from "@/lib/bulk-upload/hash";
 import type { useConfirmBackworkUpload } from "@repo/hooks";
 import { signedUploadTimeoutMs } from "@repo/hooks/put-signed-upload";
+import { waitOutRateLimit } from "@repo/hooks/rate-limit-waits";
 import { MemberFacingError } from "@repo/hooks/error-copy";
 import {
   ASSIGNMENT_TYPES,
@@ -72,15 +72,6 @@ const SMALLER: FlattenOptions = { dpi: 110, quality: 0.7 };
 
 /** The API's `@Min` on a Backwork resource's `year` (`backwork.dto.ts`). */
 export const BACKWORK_YEAR_MIN = 1900;
-
-/**
- * `POST /v1/backwork/upload-url` allows 10 a minute per member. A fast run
- * through a folder of Blank Copies can pass that, so a 429 waits and tries
- * again instead of failing the document.
- */
-const RATE_LIMIT_WAITS_MS = [15_000, 30_000, 45_000];
-
-const realSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**
  * The object name a flattened file is stored under. Never the original
@@ -192,7 +183,7 @@ export async function flattenWithinCap<Doc>(
 
 /**
  * Uploads a PDF through `upload-url` and returns where it is stored. A 429
- * waits and asks again (`RATE_LIMIT_WAITS_MS`). Shared by the bulk finish and
+ * waits and asks again (`waitOutRateLimit`). Shared by the bulk finish and
  * a draft's page check, which uploads the file flattened again (#5252).
  */
 export function storePdf(
@@ -215,22 +206,17 @@ export async function storeFile(
   deps: StoreDeps,
   signal?: AbortSignal,
 ): Promise<string> {
-  const sleep = deps.sleep ?? realSleep;
   const size = body instanceof Blob ? body.size : body.byteLength;
   const request = { filename, content_type: contentType, size_bytes: size };
-  let signed: unknown;
-  for (let attempt = 0; ; attempt += 1) {
-    await deps.assertChapter?.();
-    signal?.throwIfAborted();
-    try {
-      signed = await deps.requestUpload(request);
-      break;
-    } catch (error) {
-      const wait = RATE_LIMIT_WAITS_MS[attempt];
-      if (statusOf(error) !== 429 || wait === undefined) throw error;
-      await sleep(wait);
-    }
-  }
+  // `POST /v1/backwork/upload-url` allows 10 a minute per member, and a fast
+  // run through a folder of Blank Copies can pass that.
+  const signed = await waitOutRateLimit(() => deps.requestUpload(request), {
+    sleep: deps.sleep,
+    beforeEach: async () => {
+      await deps.assertChapter?.();
+      signal?.throwIfAborted();
+    },
+  });
   const { signedUrl, storagePath } = readSignedUpload(signed);
   // Given up on while the link was requested: send nothing.
   signal?.throwIfAborted();
