@@ -32,6 +32,7 @@ describe('TaskController', () => {
   beforeEach(async () => {
     taskService = {
       list: jest.fn(),
+      listOwnOpen: jest.fn(),
       findById: jest.fn(),
       create: jest.fn(),
       updateStatus: jest.fn(),
@@ -187,6 +188,47 @@ describe('TaskController', () => {
         },
         [],
       );
+    });
+
+    it('scope=mine_open calls listOwnOpen with caller id and paging, skipping admin, follows and photos (#8448)', async () => {
+      const chapterId = 'chapter-1';
+      const userId = 'user-1';
+      const before = '2026-01-01T00:00:00.123456+00:00';
+      const beforeId = '0b000000-0000-4000-8000-000000000001';
+      const ownOpen = [{ id: 'task-1' }] as any[];
+      taskService.listOwnOpen.mockResolvedValue(ownOpen);
+
+      const unpaged = await controller.list(chapterId, userId, {
+        scope: 'mine_open',
+      });
+      const paged = await controller.list(chapterId, userId, {
+        scope: 'mine_open',
+        limit: 200,
+        before,
+        before_id: beforeId,
+      });
+
+      expect(unpaged).toBe(ownOpen);
+      expect(paged).toBe(ownOpen);
+      expect(taskService.listOwnOpen).toHaveBeenNthCalledWith(
+        1,
+        chapterId,
+        userId,
+        {},
+      );
+      expect(taskService.listOwnOpen).toHaveBeenNthCalledWith(
+        2,
+        chapterId,
+        userId,
+        {
+          after: { created_at: before, id: beforeId },
+          limit: 200,
+        },
+      );
+      expect(rbacService.memberHasAnyPermission).not.toHaveBeenCalled();
+      expect(taskService.followEntriesOf).not.toHaveBeenCalled();
+      expect(taskService.list).not.toHaveBeenCalled();
+      expect(taskService.withPhotoLinks).not.toHaveBeenCalled();
     });
   });
 

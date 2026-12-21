@@ -4385,8 +4385,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List tasks (own or all for admins)
-         * @description Newest first, by `created_at` then `id`. Send `limit` (and, for the next page, `before` and `before_id` from the last task received) to page; a page shorter than `limit` is the last. With neither, every task is returned, as before paging existed.
+         * List tasks (own or all for admins; own open only with scope=mine_open)
+         * @description Newest first, by `created_at` then `id`. Send `limit` (and, for the next page, `before` and `before_id` from the last task received) to page; a page shorter than `limit` is the last. Without paging, every matching task is returned, as before paging existed. With `scope=mine_open`, every caller (including admins) receives only their own non-COMPLETED bare task rows, without checklists, groups, series, or signed photo links.
          */
         get: operations["TaskController_list_v1"];
         put?: never;
@@ -29632,6 +29632,8 @@ export interface operations {
     TaskController_list_v1: {
         parameters: {
             query?: {
+                /** @description Narrow the list to the caller's own open bare task rows (not `COMPLETED`), regardless of permissions. */
+                scope?: "mine_open";
                 /** @description Page size. Integers outside 1–200 are rejected. Sending `limit` or `before` pages the list (default 50); sending neither returns every task. */
                 limit?: number;
                 /** @description Cursor: the `created_at` of the last task of the previous page, fed back exactly as received. Tasks come newest first, by `created_at` then `id`. Requires `before_id`. */

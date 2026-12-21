@@ -51,6 +51,30 @@ describe('ListTasksQueryDto', () => {
     expect(await invalid({ before_id: CURSOR_ID })).toEqual(['before']);
   });
 
+  it('accepts scope=mine_open alone and with paging (#8448)', async () => {
+    expect(await invalid({ scope: 'mine_open' })).toEqual([]);
+    expect(
+      await invalid({
+        scope: 'mine_open',
+        limit: '200',
+        before: '2026-01-01T00:00:00.123456+00:00',
+        before_id: CURSOR_ID,
+      }),
+    ).toEqual([]);
+  });
+
+  it('refuses any scope other than mine_open with a 400 (#8448)', async () => {
+    const pipe = new ValidationPipe(VALIDATION_PIPE_OPTIONS);
+    for (const bad of ['all', 'mine', 'open', 'MINE_OPEN', '']) {
+      await expect(
+        pipe.transform(
+          { scope: bad },
+          { type: 'query', metatype: ListTasksQueryDto },
+        ),
+      ).rejects.toThrow(BadRequestException);
+    }
+  });
+
   it.each([
     ['a limit past 200', { limit: '201' }, 'limit'],
     ['a zero limit', { limit: '0' }, 'limit'],

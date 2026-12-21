@@ -4065,6 +4065,39 @@ describe('TaskService', () => {
       });
     });
 
+    it('listOwnOpen: pins assigneeId and open last and returns display status beside stored_status (#8448)', async () => {
+      const pastDueTask = {
+        ...baseTask,
+        status: TaskStatus.TODO,
+        due_date: '2020-01-01',
+      };
+      mockTaskRepo.findByChapter.mockResolvedValue([pastDueTask]);
+
+      const result = await service.listOwnOpen('ch-1', 'user-1', {
+        limit: 200,
+        // Caller options must never widen past the caller's own open tasks.
+        assigneeId: 'other-user',
+        open: false,
+      } as never);
+
+      expect(mockTaskRepo.findByChapter).toHaveBeenCalledWith('ch-1', {
+        limit: 200,
+        assigneeId: 'user-1',
+        open: true,
+      });
+      expect(result).toEqual([
+        expect.objectContaining({
+          id: pastDueTask.id,
+          status: TaskStatus.OVERDUE,
+          stored_status: TaskStatus.TODO,
+        }),
+      ]);
+      expect(mockTaskRepo.findSubtasks).not.toHaveBeenCalled();
+      expect(mockTaskRepo.findPhotos).not.toHaveBeenCalled();
+      expect(mockTaskRepo.findSeries).not.toHaveBeenCalled();
+      expect(mockTaskRepo.readTaskDetails).not.toHaveBeenCalled();
+    });
+
     it("groupsWithCopies: each group's progress and every copy's state, confirmed ones too, from one read", async () => {
       mockTaskRepo.findGroups.mockResolvedValue([
         {

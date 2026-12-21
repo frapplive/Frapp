@@ -45,10 +45,10 @@ import { useMeetings, type MeetingSummary } from "./use-meetings";
 import { minutesOpening, type MinutesOpening } from "./resources-minutes";
 import { lastYearRows, type LastYearRow } from "./last-year-suggestions";
 import { useMemberDisplayNames } from "./use-members";
-import { useNow } from "./use-now";
+import { useNow, useNowSelect } from "./use-now";
 import { usePointWords } from "./use-point-words";
 import { useOpenTasks, type OpenTask } from "./use-open-tasks";
-import { useTasks } from "./use-tasks";
+import { useOwnOpenTasks, useTasks } from "./use-tasks";
 import { useMyPermissions, useViewerUserId } from "./use-user";
 
 /**
@@ -390,22 +390,22 @@ export function dueTaskCount(
 }
 
 /**
- * `dueTaskCount` over the task list Calendar reads (`GET /v1/tasks`, shared
- * by cache), moving with the clock so a task turns due without a refetch.
+ * `dueTaskCount` over the caller's own open tasks
+ * (`GET /v1/tasks?scope=mine_open`, #8448), moving with the clock via
+ * {@link useNowSelect} so the caller re-renders only when the count changes.
  * 0 while the list is unknown.
  */
 export function useDueTaskCount({
   enabled = true,
 }: { enabled?: boolean } = {}): number {
-  const tasks = useTasks({ enabled });
+  const tasks = useOwnOpenTasks({ enabled });
   const viewerId = useViewerUserId();
-  const nowMs = useNow();
-  return useMemo(
-    () =>
-      tasks.data === undefined
-        ? 0
-        : dueTaskCount(readTaskRows(tasks.data), viewerId, new Date(nowMs)),
-    [tasks.data, viewerId, nowMs],
+  const rows = useMemo(
+    () => (tasks.data === undefined ? null : readTaskRows(tasks.data)),
+    [tasks.data],
+  );
+  return useNowSelect((nowMs) =>
+    rows === null ? 0 : dueTaskCount(rows, viewerId, new Date(nowMs)),
   );
 }
 
