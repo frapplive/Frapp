@@ -9,8 +9,9 @@
 --   wins), and the form-created row is deleted. The hand-added row keeps its
 --   own owner, follow-up and stage, taking the form one's where it has none
 --   (a stage only while its own is a New one), and the later last contact.
---   A form row that holds a bid is refused (`has_bid`): a bid is settled or
---   rescinded first, which `rush:manage` does, never lost by a link. Every
+--   A form row whose bid is live (extended or accepted) is refused
+--   (`has_bid`): it is rescinded first, which `rush:manage` does, never lost
+--   by a link. Every
 --   other offer of that hand-added row is cleared, since it is linked now.
 --   "Linked" is a PNM on the row or a submission pointing at it: at a
 --   chapter with no school a link carries no PNM.
@@ -88,8 +89,9 @@ begin
     return jsonb_build_object('ok', false, 'reason', 'no_namesake');
   end if;
 
-  -- A bid is the chapter's word to the PNM: settled or rescinded first.
-  if v_form.bid_state <> 'none' then
+  -- A live bid is the chapter's word to the PNM: rescinded, declined or run
+  -- out first. A closed one (no state returns to 'none') doesn't block.
+  if v_form.bid_state in ('extended', 'accepted') then
     return jsonb_build_object('ok', false, 'reason', 'has_bid');
   end if;
 
