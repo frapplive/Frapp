@@ -1,9 +1,10 @@
 import { CanActivate, Injectable, NotFoundException } from '@nestjs/common';
-import { isAiEnabled } from '#domain/utils/ai-enabled';
+import { isAiEnabled } from '../../config/ai-config';
 
 /**
  * Every AI route carries this guard, first in its chain, so a server with
- * `AI_ENABLED` off answers as if the route did not exist, before
+ * no AI (`isAiEnabled`: no provider credential) answers as if the route did
+ * not exist, before
  * authentication and whatever the caller's role. Clients treat 404
  * `ai.not_available` as "this server has no AI" and hide the entry point.
  *

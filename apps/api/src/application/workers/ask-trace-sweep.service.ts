@@ -8,7 +8,7 @@ import { ReportedCron } from './reported-cron.decorator';
  * `ai.md` § Stored AI text). Hourly, so "deleted after 90 days" is true
  * within the hour.
  *
- * Runs whether or not `AI_ENABLED` is still on: turning AI off must not
+ * Runs whether or not the server still has AI: turning AI off must not
  * leave a member's record behind past its date.
  */
 @Injectable()

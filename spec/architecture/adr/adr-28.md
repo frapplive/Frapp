@@ -16,6 +16,12 @@ from what he said. As of 2026-11-11 nothing in this record is built: there is no
 > server sets `AI_ENABLED=true`, and no feature calls it yet. Consent, the caps and the ledger are
 > still to come; the gateway asks for each through an interface that allows everything today.
 >
+> **Changed 2026-12-21 (#PR, Paul's ask).** There is no `AI_ENABLED` switch any more: the server
+> has AI when a provider is configured (`ANTHROPIC_API_KEY`, Google Vertex, or `AI_PROVIDER=scripted`),
+> which `isAiEnabled` in `apps/api/src/config/ai-config.ts` reads on each call. A laptop or CI run
+> with no key still has none. Ask's `ASK_AGENT` switch and its one-shot path went with it: every Ask
+> turn runs the tool loop.
+>
 > **Updated 2026-11-12 ([#4311](https://github.com/pdcarlson/Frapp/issues/4311)).** The Google
 > adapter of decision 1 is built on `@google/genai`, in Vertex AI mode with a service account and no
 > API-key path. It is off until `GOOGLE_VERTEX_PROJECT` and `GOOGLE_VERTEX_CREDENTIALS_JSON` are set.

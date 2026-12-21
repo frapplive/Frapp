@@ -232,11 +232,8 @@ export interface AgentAnswer {
   refused: boolean;
   citations: Citation[];
   toolCalls: RecordedToolCall[];
-  /**
-   * Cards proposed beside the answer. Absent from an agent that cannot
-   * propose any (the one-shot Ask), which is not the same as proposing none.
-   */
-  proposals?: ProposedCard[];
+  /** Cards proposed beside the answer; empty when none. */
+  proposals: ProposedCard[];
 }
 
 /**

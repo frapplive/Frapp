@@ -397,13 +397,13 @@ function setup(options: Setup = {}) {
 }
 
 describe('MeetingDraftService', () => {
-  const previous = process.env.AI_ENABLED;
+  const previous = process.env.AI_PROVIDER;
   beforeAll(() => {
-    process.env.AI_ENABLED = 'true';
+    process.env.AI_PROVIDER = 'scripted';
   });
   afterAll(() => {
-    if (previous === undefined) delete process.env.AI_ENABLED;
-    else process.env.AI_ENABLED = previous;
+    if (previous === undefined) delete process.env.AI_PROVIDER;
+    else process.env.AI_PROVIDER = previous;
   });
 
   it('registers the minutes_draft run kind, acting for the officer', () => {

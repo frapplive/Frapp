@@ -32,8 +32,8 @@
  *                      side at 2x the short, which the App Store size passes)
  *
  * No Ask shot, no reference board, and a hard stop: if an AI surface is in a
- * shot (see `ASK_ON_SCREEN`), which takes an API running with `AI_ENABLED`
- * on, the run deletes all three folders and exits non-zero. Run it against
+ * shot (see `ASK_ON_SCREEN`), which takes an API with an AI provider
+ * configured, the run deletes all three folders and exits non-zero. Run it against
  * the default stack, where AI is off. Until 2026-11-12 the entry was a header
  * pill behind a build flag, `EXPO_PUBLIC_ASK_ENABLED`, and this stop saw it on
  * every tab. For a day the entry was a bar inside the + panel, which no shot
@@ -450,8 +450,8 @@ async function captureRunningApp(
       if (noAsk && (await page.evaluate(ASK_ON_SCREEN))) {
         throw new AskOnScreenError(
           `${slug}: an AI surface is on screen. Production has no AI ` +
-            `(#2259), so the API behind this capture must run with ` +
-            `AI_ENABLED off. Refusing to write a store set.`,
+            `(#2259), so the API behind this capture must run with no AI ` +
+            `provider configured. Refusing to write a store set.`,
         );
       }
 

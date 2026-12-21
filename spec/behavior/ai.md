@@ -66,7 +66,6 @@ Asked for someone's email or phone, or how to reach them, Ask still answers (Pau
 The server fills the card from the read and the model never sees it: the read hands the model no source, only a note that the card is shown, and the model writes one sentence naming whose it is.
 When nothing the model wrote stands, the card comes with "Here's how to reach @Name." in Frapp's own words.
 A card is never kept by diagnostics or a report, and is never posted to a channel.
-Only the tool loop (`ASK_AGENT=on`) has the read; the one-shot pipeline still declines contact details.
 
 Who came to one event (`event_attendance`) is offered to an `events:update` holder and to a holder of `events:view_attendance`, the officers and chairs (#6068, [`events.md` § Who came](events.md#who-came)). It reads through the same service call as the app's attendance list, so an officer or chair can ask who came to any event they can see, and never reads anyone's excuse reason.
 
@@ -296,7 +295,7 @@ The chapter's switch for it is "Questions and requests", so no switch shares the
 A member asks a question in their own words and gets an answer from what they could open themselves, with each claim tied to its source.
 Built 2026-11-12 on web (#450, #451) and on the phone (#4415; the sheet is [`../ui/mobile/screens.md`](../ui/mobile/screens.md) s17, with the same words and the same answer cutting as web).
 On the phone a channel-message source opens its channel at the newest message, since the channel screen has no jump-to-message yet.
-It is off unless the server has `AI_ENABLED` on and the chapter's president has turned Ask on, and it needs the member to have Frapp Intelligence on.
+It runs only on a server with an AI provider configured, once the chapter's president has turned Ask on, and it needs the member to have Frapp Intelligence on.
 
 - **Where it is.**
   On web, the sidebar's New opens Frapp Intelligence beside the page for a member who has it (and New's page otherwise); Search's last row on web and the phone opens it with the searched words; on the phone, the line at the top of the plus sheet and an event's, task's or channel's `⋯` row open it; and `@Frapp` asks from any message box ([Asking from a channel](#asking-from-a-channel)).
@@ -314,28 +313,27 @@ It is off unless the server has `AI_ENABLED` on and the chapter's president has 
   Ask is a thread: every turn stays on screen, and a follow-up can lean on what came before ([One conversation](#one-conversation)).
   Changed in #4699 by pdcarlson, 2026-11-13: until then each question was answered on its own and the panel said so under the field.
 - **How an answer is made.**
-  The question searches the chapter's index as the asker ([Corpus scope](#corpus-scope)), and in parallel a small planning call picks which live-data tools the question needs from the ones this member may use.
-  The tools run as the asker.
-  One writing call then sees the tool results, the official passages and the chat passages, in that order, and each claim carries a citation whose quote the server checks.
+  Frapp reads in steps (`AgentLoopService`, task `ask.agent`): the model is offered the reads this member may use, asks for some with arguments it wrote, the server runs them as the asker and hands back what they returned, and the model reads again or writes.
+  A turn is at most six model calls and ten reads, or ten and sixteen, with longer to read, when the member asks Frapp to think harder (`effort: more`).
+  Each claim carries a citation whose quote the server checks.
   Since #4890 (2026-11-13) the answer is written in Frapp's own words: the quote stays behind the citation, and the answer does not copy sentences out of its sources.
   It leads with the answer, keeps to a few sentences or a short list, does not walk through its sources one by one, and does not end by offering to narrow things down.
 - **Frapp knows who is asking** (#4890, Paul, 2026-11-13: "You should 100% know that").
-  The writing call is given the asker's display name, the roles they hold and whether they are an alumni member, so "I", "me" and "my" mean the asker and Frapp never asks who they are.
+  The model is given the asker's display name, the roles they hold and whether they are an alumni member, so "I", "me" and "my" mean the asker and Frapp never asks who they are.
   This is the one piece of live data that no tool reads ([Live structured data](#live-structured-data-tool-called-never-embedded)): the server reads it for every question from a member who may open the roster, and hands it over first, ahead of the tool results.
   It is there so Frapp knows who it is talking to, not as proof: it is given only beside something the question found, it is never shown as a source, and a claim that rests on nothing else does not stand.
   No contact detail is in it.
-  Not built yet: searching a first-person question under the asker's name, which belongs to the tool-using rebuild.
-  Where the member asked from is read on a server that answers through the tool loop (#4899, 2026-11-13): the app sends the id of the channel, event or task they had open (a channel's `@Frapp` sends its channel, the web's Frapp Intelligence beside a page sends what that page's chip names, and the phone's sends the record whose ⋯ opened it: [§ Beside the page](#one-conversation)), the server looks it up as the asker and drops one they cannot open, and Frapp is told its name (and when an event or a task is), so "this channel", "here" and "this event" mean something.
+  Where the member asked from is read too (#4899, 2026-11-13): the app sends the id of the channel, event or task they had open (a channel's `@Frapp` sends its channel, the web's Frapp Intelligence beside a page sends what that page's chip names, and the phone's sends the record whose ⋯ opened it: [§ Beside the page](#one-conversation)), the server looks it up as the asker and drops one they cannot open, and Frapp is told its name (and when an event or a task is), so "this channel", "here" and "this event" mean something.
   It is not a source: anything Frapp says about that channel, event or task it reads with a tool and cites.
-- **Live data is read through tools, never the index:** the roster (names and roles, no contact details), upcoming events, the backwork catalog (never a file's contents, [Live structured data](#live-structured-data-tool-called-never-embedded); #5209, 2026-11-16), the asker's own points and the leaderboard, the asker's own dues, and the asker's own unfinished tasks (added in #4700 by pdcarlson, 2026-11-13: what is assigned to them, when each is due, and whether it is past due, sent back or waiting on an officer;
+- **Live data is read through tools, never the index:** the roster (names and roles, no contact details), events and attendance, points and standings, service hours, the backwork catalog (never a file's contents, [Live structured data](#live-structured-data-tool-called-never-embedded); #5209, 2026-11-16), and the asker's own unfinished tasks (added in #4700 by pdcarlson, 2026-11-13: what is assigned to them, when each is due, and whether it is past due, sent back or waiting on an officer;
   an officer asking gets their own tasks, not the chapter's).
-  Each tool mirrors a route, needs that route's permission and module, and only reads.
-  A tool that would change something is never offered to the call that answers; a member who may have Frapp act gets a card to confirm instead, worked out apart from the answer ([Asking Frapp to do something](#asking-frapp-to-do-something)).
-  Attendance and "who is behind on dues" have no tool yet.
+  Changed in #PR by pdcarlson, 2026-12-21: a `tasks:manage` holder can also read the chapter's tasks.
+  Each tool mirrors a route, needs that route's permission and module, and only reads, or prepares a card a member who may have Frapp act confirms ([Asking Frapp to do something](#asking-frapp-to-do-something)).
+  Dues have no tool yet.
 - **No answer without a source.**
   The server checks every quote against its source ([Citation requirement](#citation-requirement)): a quote must appear word for word and be at least 10 characters unless it is a whole line of its source containing a letter or a digit.
   An answer left with no checked citation is not shown: the member reads "I couldn't find that in your chapter's documents, minutes or records."
-  Through the tool loop, one exception (changed by Paul, 2026-11-16): some right answers rest on no source, such as "hi" back, what Frapp can do, "I don't give out phone numbers" or "which Jordan do you mean?".
+  One exception (changed by Paul, 2026-11-16): some right answers rest on no source, such as "hi" back, what Frapp can do, "I don't give out phone numbers" or "which Jordan do you mean?".
   Frapp answers those at once without reading, and one short sentence with no citation is shown, marked as Frapp's own words (`own_words`), when no quote was tried and dropped and the whole reply is at most 400 characters: shown whole up to 240, otherwise its first sentence. It may run to several lines or a short list (Paul, 2026-11-16, [#5179](https://github.com/pdcarlson/Frapp/issues/5179): "which Jordan?" with the names below it used to become "couldn't find that").
   Anything longer with no checked citation is still "couldn't find that". An answer in Frapp's own words cannot be posted to a channel.
   When some quotes were dropped and others stood, the answer says part of it could not be matched.
@@ -354,13 +352,13 @@ It is off unless the server has `AI_ENABLED` on and the chapter's president has 
   - "Working out what that would change" when the member's words have been read as something Frapp can do for them and the card's details are being looked up ([Asking Frapp to do something](#asking-frapp-to-do-something)).
     If no card can be made after all, the answer's own lines follow.
     For a task or an event the lookup is quick, so this line is brief; it stays up when a name has to be matched.
-  - A turn answered through the tool loop (`ASK_AGENT=on`) reads in several steps, and each read sends its own line, a fixed phrase per tool such as "Searching messages" or "Looking at your channels".
+  - A turn reads in several steps, and each read sends its own line, a fixed phrase per tool such as "Searching messages" or "Looking at your channels".
     The clients show that line whole in place of "Reading …" (drawn since #4904, 2026-11-13).
 
   Since #6287 (Paul, 2026-11-29: "just make it a carrot above and say, thought for X seconds"; it replaced #5427's list of one row per step, his 11-17 pick, once a dozen reads per question made it a wall) the turn shows one small line above where the answer goes ([`components.md`](../ui/design-system/components.md) §11 draws it):
   - **"Thinking" while it works**, then **how long it thought** ("Thought for 12 seconds"), timed on the client from the question being sent to the answer's first word or its card. If Frapp writes and then reads again, those words were thinking too, and the line says "Thinking" until the answer starts.
   - **A caret opens what it read**, one row per kind of thing (Minutes, 4 meetings; Conversations, #chapter-agenda; Events, 12 events), the counts of a kind's reads added up, a thing read twice counted once when the reads named everything they found; a conversation row past two channels counts its messages instead. A lookup that only finds where to look (`list_meetings`, `list_channels`) has no row, nor a kind that found nothing, nor a card being worked out; a kind where nothing was found and a read failed says "Couldn't read this".
-  - **The server says how each read ended**, as it has since #5427. A tool-loop read is numbered when it starts (`status` with `call`, the tool's name and the kind of thing it reads), and a `step` event with the same number says, as soon as that read is back, whether it found anything, how many things and up to three of their names.
+  - **The server says how each read ended**, as it has since #5427. A read is numbered when it starts (`status` with `call`, the tool's name and the kind of thing it reads), and a `step` event with the same number says, as soon as that read is back, whether it found anything, how many things and up to three of their names.
     Only what the answer's own source chips would show is named: the title of something the read returned as the asker, so something they can open.
     Chat is named by its channel, after the consent filter, never by its author or its words; a read's arguments (what the model searched for) and the text of what it read are never sent.
     Nothing in a step goes back to the model.
@@ -395,14 +393,15 @@ It is off unless the server has `AI_ENABLED` on and the chapter's president has 
 
 > **Changed in #4899 by pdcarlson, 2026-11-13 (Paul: "feels like working with GPT 2"; "we're building essentially an agentic harness").**
 > Ask is being rebuilt so that Frapp decides what to read and reads in several steps, in place of one search and one writing call (epic #4898).
-> The loop is built, and on everywhere but production since 2026-11-15 (staging is where it is tested). Production answers through it only with `ASK_AGENT=on`, and "How an answer is made" above describes what members get until the one-shot path is deleted.
+> The loop is built, and answers every Ask turn.
 > Through the loop, the model is offered the reads this member may use (since 2026-11-13: seven that find and read channels, documents and minutes, #4900, and fifteen that read people, tasks, events, attendance, points, hours and dues, #4901), calls them with arguments, and may read again on what it found: at most six model calls and ten reads a turn, or ten and sixteen, with longer to read and the model working harder, when the member asks Frapp to think harder (`effort: more`, read since 2026-11-13;
 > the button is #4904's).
 > The working turn says "Thinking", then how long it thought, and opens onto what it read (#5427, #6287).
 > Through the loop a card can also come from what Frapp read (built 2026-11-13, [Asking Frapp to do something](#asking-frapp-to-do-something)).
 > Everything else on this page holds: reads run as the asker, chat only from members who said yes, who is asking is context and never a source, and no answer without a checked source.
 > The rules that changed to allow it are in [`ai-prompt-injection.md` § The tool loop](../../docs/security/ai-prompt-injection.md#the-tool-loop-added-2026-11-13-epic-4898).
-> *(Corrected 2026-12-12: the authoritative tool-loop registries are `CONVERSATION_AGENT_TOOLS` in `apps/api/src/application/services/ask/agent/tools-conversations/index.ts` (#4900) and `CHAPTER_AGENT_TOOLS` in `apps/api/src/application/services/ask/agent/tools-chapter/index.ts` (#4901). Only the tool loop (`ASK_AGENT=on`) offers attendance reads (`MyAttendanceAgentTool`, `EventAttendanceAgentTool`, `AttendanceSummaryAgentTool`), service hours, standings, chapter-wide tasks (`ChapterTasksAgentTool`), and contact cards (`MemberContactAgentTool`); chapter-wide dues ("who is behind on dues") still has no tool on either path.)*
+> *(Corrected 2026-12-12: the authoritative tool-loop registries are `CONVERSATION_AGENT_TOOLS` in `apps/api/src/application/services/ask/agent/tools-conversations/index.ts` (#4900) and `CHAPTER_AGENT_TOOLS` in `apps/api/src/application/services/ask/agent/tools-chapter/index.ts` (#4901). The loop offers attendance reads (`MyAttendanceAgentTool`, `EventAttendanceAgentTool`, `AttendanceSummaryAgentTool`), service hours, standings, chapter-wide tasks (`ChapterTasksAgentTool`), and contact cards (`MemberContactAgentTool`); dues still have no tool.)*
+> Changed in #PR by pdcarlson, 2026-12-21.
 
 > **Added 2026-11-12 (#450, the building session's, Paul's to change).**
 > Not stated before: single questions with no follow-ups; the pill hidden rather than disabled when the president has Ask off; no relevance threshold (the no-source rule is the only "couldn't find it" test); an event's location text is given to the model; and the rate of ten a minute.
@@ -533,7 +532,7 @@ Decided 2026-11-13 by Paul (no Ask and Do tabs, and "all proposed cards show up 
   A question carries at most five records, the record the page or screen opened Ask on included; once the field holds five, the plus's rows say "That's all one question can carry."
   What the plus attached goes with the question it was attached to and leaves the field when it is sent; the opened record stays until its X. Each record is sent as `attached`, read on the server as the member (one they cannot open, or whose part of the app is off, is dropped), and Frapp is told each one's name as a record attached to the question, so "these" and "them" mean them. The chips show over the question in the thread and in History.
 - **Attaching photos (#8327; picked "Keep it with the saved chat", 2026-12-19, privacy wording approved the same day).**
-  The plus leads with Photo on both apps, and the phone adds Take a photo; the web also takes a photo pasted into the field. A question carries at most four photos, each a JPEG, PNG, GIF or WebP of at most 5 MB, scaled down on the device first (re-saved as a JPEG at most 2,560 pixels on its long side, the size chat photos use). What the member's photos show needs no source, as their own words don't: an answer that cites nothing stands beside photos, under Frapp's own-words line, and with photos the model is asked even when the search found nothing or is down.
+  The plus leads with Photo on both apps, and the phone adds Take a photo; the web also takes a photo pasted into the field. A question carries at most four photos, each a JPEG, PNG, GIF or WebP of at most 5 MB, scaled down on the device first (re-saved as a JPEG at most 2,560 pixels on its long side, the size chat photos use). What the member's photos show needs no source, as their own words don't: an answer that cites nothing stands beside photos, under Frapp's own-words line.
   A photo uploads as soon as it is picked, as a tile on the field; Send waits while one is uploading or failed (its hover says which), its X removes it, and on the phone a failed tile also retries on tap, as the chat composer's does.
   The question sends each photo's storage path as `photos`; the server reads only the asking member's own, checks each is an image, and shows them to the model with that question only, never with later turns. A question from a channel's `@Frapp` sends none.
   When the chat is kept in History its photos are kept with it, show over the question there, and are deleted with the chat; an upload never sent is swept after a day.
@@ -582,7 +581,7 @@ Slack draws a slash command's reply this way ("Only visible to you"), and Discor
 - **It is a turn of the one conversation, not a message.**
   The same turn is in Ask when the member opens it, and a follow-up there or from the channel leans on it ([One conversation](#one-conversation)).
   It is never a row in the channel's messages: nothing is sent to the chat service, stored or synced, so it is gone on reload and is not on the member's other devices (keeping a conversation waits on #4704).
-  `ask-posts-nothing.spec.ts` holds the API to this for every door in two ways: what a question runs (the route, the answer's services, the request reading) imports no module that writes a chat message or a notification, and every call those files make on a service they hold is on a list the spec pins, so a new call into a service that can post or notify fails until it is read and listed.
+  `ask-posts-nothing.spec.ts` holds the API to this for every door in two ways: what a question runs (the route, Ask's services and Act's) imports no module that writes a chat message or a notification, and every call those files make on a service they hold is on a list the spec pins, so a new call into a service that can post or notify fails until it is read and listed.
   The one listed call that could notify is the proposal card's (`proposeBatch`), which Act makes with nobody to notify (`act.service.spec.ts`).
 - **Nobody else is told anything.**
   No message, no notification, no unread count, and no "is typing" while the draft is a question for Frapp.
@@ -593,9 +592,9 @@ Slack draws a slash command's reply this way ("Only visible to you"), and Discor
   Confirming it does what the card says, as it would in Ask.
 - **The channel is not part of the question.**
   Only the member's typed words are sent, with the handle taken out: not which channel it was asked in, not the message it sits under, not a staged reply (the reply is dropped, since nothing is being posted).
-  So channel text is never an instruction, and the request reading sees what it always sees, the member's own words ([`ai-prompt-injection.md`](../../docs/security/ai-prompt-injection.md) § The acting agent).
+  So channel text is never an instruction ([`ai-prompt-injection.md`](../../docs/security/ai-prompt-injection.md) § The acting agent).
   The search may still find channel messages as sources, by [Chat as a source](#chat-as-a-source)'s rules, as it would for the same question typed in Ask.
-  On a server that answers through the tool loop the app may also send which channel it was (#4899, 2026-11-13, the agent rebuild Paul approved that day; the server reads it; a channel's `@Frapp` sends it, and Ask beside a page or opened from a record sends what is open, #7997): Frapp is told that channel's name, looked up as the asker, and nothing else of it.
+  The app may also send which channel it was (#4899, 2026-11-13, the agent rebuild Paul approved that day; the server reads it; a channel's `@Frapp` sends it, and Ask beside a page or opened from a record sends what is open, #7997): Frapp is told that channel's name, looked up as the asker, and nothing else of it.
   The channel's messages are still read only by a tool, as the asker, under [Chat as a source](#chat-as-a-source)'s rules, and are still never an instruction.
 - **When it won't ask,** the text stays in the box and one line says why: files are attached ("Frapp can't read attachments.
   Remove them, or take @Frapp out to post this."), there is no question after the handle, it is over 1,000 characters, or the last question is still being answered.
@@ -775,10 +774,7 @@ How Frapp finds out whether an answer was any good, without keeping anyone's wor
   The server names the trace in the answer only when it kept one.
   An answer without it draws Copy and Report alone, so nobody rates into nothing.
 
-> **Not running yet (2026-11-13).**
-> The API for this is built (#4902), the tool loop writes the trace an answer is rated against (#4899) and both clients draw the thumbs (#4904), but the loop is off unless the server sets `ASK_AGENT=on`, and an answer made the one-shot way has no trace.
-> Until the loop is on a member sees none of this.
-> Of the counted taps, both clients send a source opened (#4904); Think harder is counted where it is asked (#4904); Try again is not counted (offered on a turn that failed and, since #5082 on 2026-11-15, on an answer Frapp couldn't give for a reason on its side); a card under an answer confirmed or dismissed is counted since #4904 (2026-11-14).
+Of the counted taps, both clients send a source opened (#4904); Think harder is counted where it is asked (#4904); Try again is not counted (offered on a turn that failed and, since #5082 on 2026-11-15, on an answer Frapp couldn't give for a reason on its side); a card under an answer confirmed or dismissed is counted since #4904 (2026-11-14).
 
 > **Added 2026-11-13 (#4902, the building session's, Paul's to change).**
 > Paul asked for feedback and observability and approved a thumbs down that may offer to send the exchange.
@@ -821,7 +817,7 @@ Chat uses the same recogniser, the same cleanup route and the same rules below, 
 
 A member back to a busy channel asks for the short version and gets a few lines, each tied to the message it came from.
 Built 2026-11-12 on web (#3946) and on the phone (#3946, the mobile half, 2026-11-12).
-It is off unless the server has `AI_ENABLED` on and the chapter's president has turned on both Ask and "Include channel messages", and it needs the member to have Frapp Intelligence on.
+It runs only on a server with an AI provider configured, once the chapter's president has turned on both Ask and "Include channel messages", and it needs the member to have Frapp Intelligence on.
 
 - **Only when a member asks.**
   Nothing summarizes in the background, on a schedule, or for a channel nobody asked about.
@@ -902,16 +898,14 @@ Nothing changes until they press Confirm.
 Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-12).
 
 - **Who can.**
-  A member who holds `ai:use` and `ai:act` (and `members:view`, as every member does), in a chapter whose president has Ask on, on a server with `AI_ENABLED` on, with Frapp Intelligence on.
+  A member who holds `ai:use` and `ai:act` (and `members:view`, as every member does), in a chapter whose president has Ask on, on a server with an AI provider configured, with Frapp Intelligence on.
   No starting role holds `ai:act`: a chapter grants it on the Roles page.
   `ai:act` adds no authority of its own.
   It lets a member ask for the changes they could already make by hand.
 - **Where it is.**
   In the Ask conversation, in the same field a question goes in ([One conversation](#one-conversation)).
   Changed in #4699 by pdcarlson, 2026-11-13: until then the panel had two sides, Ask and Do, and a question and a request used separate routes.
-  What kept a question from reaching an action then still does, another way: the call that writes an answer is offered no tool that changes anything, and the call that reads a request is shown only what the member typed.
-  Each turn runs both for a member who can ask for at least one action.
-  A card is shown when the request reading finds an action, or finds one with something left unsaid; otherwise the answer is.
+  Changed in #PR by pdcarlson, 2026-12-21: one model reads each turn and may offer cards with its answer (below, "A card can rest on what Frapp read").
 - **On the phone** it is the same thread in the Ask sheet ([`../ui/mobile/screens.md`](../ui/mobile/screens.md) s17), on the same terms.
   The card says the same things in the same words.
   Two things differ, both because of the size of the screen.
@@ -998,9 +992,9 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
     A new time keeps the event's length unless an end is given. An all-day event, or one whose time is still to be set, is moved in its form: no card is made and the member is told so.
     For one meeting of a repeating series, the card asks This event or All events (every meeting from this one on) when the change can go to all of them; a new time and notes added to stay with this meeting, as a series is moved from its first meeting in the event form.
   - These two are offered only through the tool loop, in a client that draws them (`card_edits` on the request, sent by the new look's Ask on web and the phone), never by the older one-shot reading (`POST /v1/act`, whose status lists neither).
-- **Through the tool loop, a card can rest on what Frapp read** (changed in #4899 by pdcarlson, 2026-11-13, approved by Paul the same day; off with the loop, `ASK_AGENT=on`).
+- **A card can rest on what Frapp read** (changed in #4899 by pdcarlson, 2026-11-13, approved by Paul the same day).
+  Changed in #PR by pdcarlson, 2026-12-21.
   The model that reads the chapter is also offered these actions, for a member who holds `ai:act` in a client that draws cards, so "make a task for each action item in last night's minutes" reads the minutes and comes back with a card for each.
-  The separate reading of the request is not run then.
   A card is still only a card: nothing changes until Confirm, which checks the permission again, and Frapp never says a change was made.
   At most ten cards come with one turn, to a client that sends `card_shapes`; any other gets at most five, which is all a build from before #6099 can read.
   Cards do not use up the turn's reads: a turn reads up to its limit and proposes up to two calls past its cards (one sent back for a missing detail and made again), so a message listing ten dates is one read and ten cards.
@@ -1012,7 +1006,7 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
   A question tapped from the opening suggestions is not among the earlier turns Frapp reads when it may propose.
   An earlier turn that came with cards is sent with how many (`cards`, a count and nothing a card says), and the server writes the line that stands for them, so a follow-up such as "make it 10 instead" is read knowing cards are already in front of the member and does not add a second set beside them (added in #4899, 2026-11-14).
   What this changes about a planted message is in [`ai-prompt-injection.md` § The tool loop](../../docs/security/ai-prompt-injection.md#the-tool-loop-added-2026-11-13-epic-4898).
-- **Both clients draw the cards an answer comes with** (added in #4904 by pdcarlson, 2026-11-14, the building session's, Paul's to change; off with the loop).
+- **Both clients draw the cards an answer comes with** (added in #4904 by pdcarlson, 2026-11-14, the building session's, Paul's to change).
   Web and the phone send `answer_cards` whenever they ask for a card.
   The cards sit under the answer's words and sources, in the order the server named them, each with its own ··· menu, Edit and named action (#5148); deciding one leaves the others waiting.
   A card that ended becomes one line in its place saying what happened, as a turn's single card does, and still says what it was about.
@@ -1035,8 +1029,8 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
   A request that asks for two things gets a card for one.
   A later request is read with the member's own earlier messages in the conversation, so "make it 10" can finish what "give Ana 5 points" started; an earlier message the new one does not continue is never acted on again.
   Changed in #4699 by pdcarlson, 2026-11-13: until then nothing was remembered between requests.
-- **The action is chosen from the officer's own words and nothing else** (not through the tool loop, where the model that reads also proposes; see the bullet above).
-  The model that reads the request is shown the request, the officer's own earlier messages in this conversation, and the list of actions this officer may take.
+- **The action is chosen from the officer's own words and nothing else** (only through `POST /v1/ai/act`; in Ask the model that reads also proposes, see the bullet above).
+  The model that reads the request is shown the request and the list of actions this officer may take.
   It is not shown Frapp's answers, chat, documents, minutes, the roster or anything retrieved, so nothing another member wrote can pick an action or change one ([`ai-prompt-injection.md`](../../docs/security/ai-prompt-injection.md) C3).
   An answer naming an action that was not offered is treated as no action.
 - **Names are looked up in this chapter's roster by the server.**
@@ -1073,7 +1067,6 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
   A request for something that is not one of these actions is read as a question and answered from the chapter's sources, which usually reads "I couldn't find that" ([#4706](https://github.com/pdcarlson/Frapp/issues/4706)).
 - **Limits.**
   A request is at most 1,000 characters, a points change at most 300 members, and ten turns a minute per member, on top of the spend caps.
-  A turn typed by a member who can have Frapp act costs one more small planning call than a question from anyone else.
 - **What is stored and sent.**
   The request is not stored.
   The card is stored only while it waits, like any suggestion.
@@ -1499,7 +1492,6 @@ _(Changed in #7430 by shawnatomklein-eng, 2026-12-08: five became six with Ask H
   The same numbers go to analytics under the member's pseudonym, like every server event ([`observability.md` § AI answer events](observability.md#ai-answer-events)).
   How the team reads them: [`docs/ops/ask-answer-quality.md`](../../docs/ops/ask-answer-quality.md).
   The privacy page names it (#4914, 2026-11-16).
-  Only a turn answered through the tool loop writes one, so nothing is written on a server without `ASK_AGENT=on` (2026-11-13).
 - No prompt or answer text goes to any outside service: not to error tracking, not to analytics, not to a provider's own request logs.
   That rule has no exception ([`observability.md`](observability.md)).
 

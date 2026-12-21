@@ -147,14 +147,27 @@ function build(switchOn = true) {
   };
 }
 
+/** The settings `isAiEnabled` reads: any one configured turns AI on. */
+const AI_PROVIDER_KEYS = [
+  'AI_PROVIDER',
+  'ANTHROPIC_API_KEY',
+  'GOOGLE_VERTEX_PROJECT',
+  'GOOGLE_VERTEX_CREDENTIALS_JSON',
+] as const;
+
 describe('MeetingTaskSuggestionsService (#4313)', () => {
-  const env = process.env.AI_ENABLED;
+  const saved = Object.fromEntries(
+    AI_PROVIDER_KEYS.map((key) => [key, process.env[key]]),
+  );
   beforeEach(() => {
-    process.env.AI_ENABLED = 'true';
+    for (const key of AI_PROVIDER_KEYS) delete process.env[key];
+    process.env.AI_PROVIDER = 'scripted';
   });
   afterAll(() => {
-    if (env === undefined) delete process.env.AI_ENABLED;
-    else process.env.AI_ENABLED = env;
+    for (const key of AI_PROVIDER_KEYS) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
   });
 
   it('proposes the action items of posted minutes and tells the officer who posted them', async () => {
@@ -221,7 +234,7 @@ describe('MeetingTaskSuggestionsService (#4313)', () => {
   });
 
   it('does nothing while the server has AI off, without reading the chapter', async () => {
-    delete process.env.AI_ENABLED;
+    delete process.env.AI_PROVIDER;
     const { service, suggestions, consent } = build();
     expect(
       await service.sync(meeting(), { reason: 'posted', actorId: OFFICER }),
@@ -1192,8 +1205,8 @@ describe('makeTask: an action item made a task from the minutes (#6062)', () => 
   });
 
   it('never suggests an item already made a task from the minutes', async () => {
-    const env = process.env.AI_ENABLED;
-    process.env.AI_ENABLED = 'true';
+    const env = process.env.AI_PROVIDER;
+    process.env.AI_PROVIDER = 'scripted';
     const { service, suggestions, itemTasks } = build();
     itemTasks.listForMeeting.mockResolvedValue([
       { item_key: actionItemKey('Book the bus'), task_id: 't-made' },
@@ -1201,8 +1214,8 @@ describe('makeTask: an action item made a task from the minutes (#6062)', () => 
     try {
       await service.sync(meeting(), { reason: 'edited', actorId: OFFICER });
     } finally {
-      if (env === undefined) delete process.env.AI_ENABLED;
-      else process.env.AI_ENABLED = env;
+      if (env === undefined) delete process.env.AI_PROVIDER;
+      else process.env.AI_PROVIDER = env;
     }
     const call = (
       suggestions.reconcileSource.mock.calls as unknown as [
@@ -1328,13 +1341,13 @@ describe('seriesOpenActionItems: what a repeating meeting still owes (#5482)', (
 
 describe('makePostedTasks: named action items become tasks as minutes post (#6449)', () => {
   const ALL_ON = { tasks: true, meetings: true };
-  const env = process.env.AI_ENABLED;
+  const env = process.env.AI_PROVIDER;
   beforeEach(() => {
-    process.env.AI_ENABLED = 'true';
+    process.env.AI_PROVIDER = 'scripted';
   });
   afterAll(() => {
-    if (env === undefined) delete process.env.AI_ENABLED;
-    else process.env.AI_ENABLED = env;
+    if (env === undefined) delete process.env.AI_PROVIDER;
+    else process.env.AI_PROVIDER = env;
   });
   const posted = (items: unknown[]) =>
     meeting({ content: { action_items: items } });

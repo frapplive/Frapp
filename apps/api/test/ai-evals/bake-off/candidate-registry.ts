@@ -7,9 +7,8 @@
  * (the prompt, the sources, the schema, the output ceiling, the effort) is
  * unchanged, so the comparison is between models and nothing else.
  *
- * Each call is also measured here, below the gateway: how long it took, and
- * how many quotes a cited answer carried before the gateway's word-for-word
- * check, which is the citation precision column.
+ * Each call is also measured here, below the gateway: how long it took and
+ * how it ended.
  *
  * A paid candidate needs two things, so no test run spends money by
  * accident: its provider's credentials in the environment (the same names
@@ -27,7 +26,6 @@ import {
   type LanguageModelResult,
   type LanguageModelStreamEvent,
 } from '#domain/adapters/language-model.interface';
-import { verifyCitations } from '#domain/utils/quote-grounding';
 import { buildLanguageModelRegistry } from '../../../src/infrastructure/ai/language-model-registry';
 import {
   ScriptedLanguageModel,
@@ -40,10 +38,6 @@ export interface MeteredCall {
   task: string;
   latencyMs: number;
   outcome: 'completed' | 'refused' | 'error';
-  /** Quotes a cited answer carried, before Frapp's check. */
-  quotes: number;
-  /** Of those, how many are word for word in the source they name. */
-  groundedQuotes: number;
 }
 
 export interface CandidateRegistry {
@@ -112,8 +106,6 @@ class MeteredModel implements ILanguageModel {
       task: request.task,
       latencyMs: 0,
       outcome: 'error',
-      quotes: 0,
-      groundedQuotes: 0,
     };
     try {
       const sent: LanguageModelRequest = {
@@ -126,13 +118,6 @@ class MeteredModel implements ILanguageModel {
       this.options.onRequest?.(sent);
       const result = await this.inner.generate(sent);
       call.outcome = result.outcome;
-      if (result.outcome === 'completed' && request.kind === 'cited') {
-        call.quotes = result.citations.length;
-        call.groundedQuotes = verifyCitations(
-          result.citations,
-          request.sources,
-        ).kept.length;
-      }
       return result;
     } finally {
       call.latencyMs = performance.now() - startedAt;

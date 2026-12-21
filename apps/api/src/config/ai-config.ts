@@ -1,12 +1,7 @@
 import { isProductionSupabaseUrl } from '@repo/validation';
-import { isAiEnabled } from '#domain/utils/ai-enabled';
 import { runsOnCloudRun } from './runtime-platform';
 
 type Env = Record<string, unknown>;
-
-// The switch itself is domain code (`#domain/utils/ai-enabled`), so every
-// layer reads the same definition. Re-exported for this file's callers.
-export { isAiEnabled };
 
 /**
  * Which adapters serve the catalog's tasks.
@@ -107,15 +102,6 @@ export function googleVertexSettings(
  */
 export function validateAiEnv(env: Env): string[] {
   const problems: string[] = [];
-  const enabled = env.AI_ENABLED;
-  if (
-    enabled !== undefined &&
-    enabled !== '' &&
-    enabled !== 'true' &&
-    enabled !== 'false'
-  ) {
-    problems.push('AI_ENABLED must be "true" or "false" when set.');
-  }
   const provider = env.AI_PROVIDER;
   if (
     provider !== undefined &&
@@ -154,21 +140,25 @@ export function validateAiEnv(env: Env): string[] {
 }
 
 /**
- * Whether Ask answers through its tool loop (`AskService`, epic #4898) or
- * through the one-shot search-and-answer it replaces.
+ * Whether this server has AI at all (ADR-28): a language model it can call.
+ * That is the scripted adapter (`AI_PROVIDER=scripted`), or a provider's
+ * credential: `ANTHROPIC_API_KEY`, or Google's settings as
+ * `googleVertexSettings` reads them. A laptop or CI run with none of these
+ * has no AI, and every AI route answers 404 `ai.not_available`, the gateway
+ * makes no call and the run worker never queries its table.
  *
- * Until the cutover the loop is on everywhere but production: staging and
- * local are where it is tested (Paul, 2026-11-15: "We are the ones testing
- * it. This is staging"), so they need no variable, and production keeps the
- * one-shot path. With no `SUPABASE_URL` at all (a unit test) it is off.
- * `ASK_AGENT=on` or `off` overrides either way, which is how production
- * turns it on for the cutover. The switch goes when the one-shot
- * path is deleted.
+ * It is the outermost of the gates, not the only one. A call still needs
+ * the credential of the provider its task is routed to, the chapter's
+ * switch and the member's yes (`spec/behavior/ai.md` § Consent), and room
+ * under the caps.
+ *
+ * Read on each call, not cached, so a test (or a restart with a new value)
+ * changes it without rebuilding anything.
  */
-export function askAgentEnabled(env: Env = process.env): boolean {
-  const setting = envSetting(env, 'ASK_AGENT');
-  if (setting === 'on') return true;
-  if (setting === 'off') return false;
-  const supabaseUrl = envSetting(env, 'SUPABASE_URL');
-  return !!supabaseUrl && !isProductionSupabaseUrl(supabaseUrl);
+export function isAiEnabled(env: Env = process.env): boolean {
+  return (
+    aiProviderMode(env) === 'scripted' ||
+    envSetting(env, 'ANTHROPIC_API_KEY') !== null ||
+    googleVertexSettings(env) !== null
+  );
 }

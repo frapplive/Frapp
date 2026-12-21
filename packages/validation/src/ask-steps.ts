@@ -94,8 +94,8 @@ export type AskWorkStepState = "working" | "done" | "nothing" | "failed";
 /** One step of a working turn. */
 export interface AskWorkStep {
   /**
-   * `call:<n>` for a tool-loop read; otherwise `search`, `read:<name>` or
-   * `propose` (a card being worked out).
+   * `call:<n>` for a read; otherwise `search` (the placeholder a turn opens
+   * with, until its first read) or `propose` (a card being worked out).
    */
   key: string;
   kind: AskStepKind;
@@ -104,8 +104,8 @@ export interface AskWorkStep {
   state: AskWorkStepState;
   /**
    * How many things it found, once the server said. Null for a step it
-   * never counts (the one-shot path's live reads, a card being worked out),
-   * which then shows no count rather than "Nothing found".
+   * never counts (a card being worked out), which then shows no count
+   * rather than "Nothing found".
    */
   found: number | null;
   /** Up to `ASK_STEP_NAMES_MAX` things it found, by name. */
@@ -161,16 +161,9 @@ export function askStepsOn(
           ]
         : [...steps];
     }
-    // A tool-loop read. A server from before #5427 names the tool with no
-    // number and never says how it ended: its row settles with no count.
-    if (
-      event.step === "reading" &&
-      (event.call !== undefined || event.tool !== undefined)
-    ) {
-      const key =
-        event.call !== undefined
-          ? `call:${event.call}`
-          : `tool:${steps.filter((step) => step.key.startsWith("tool:")).length + 1}`;
+    // A read of the loop, ended by the `step` event with the same `call`.
+    if (event.step === "reading" && event.call !== undefined) {
+      const key = `call:${event.call}`;
       if (steps.some((step) => step.key === key)) return [...steps];
       const kept = steps.filter(
         (step) => !(step.key === SEARCH_KEY && step.state === "working"),
@@ -189,36 +182,6 @@ export function askStepsOn(
           ...(event.tool ? { tool: event.tool } : {}),
         },
       ];
-    }
-    if (event.step === "reading") {
-      const found = event.found ?? 0;
-      const ended = steps.map((step) =>
-        step.key === SEARCH_KEY
-          ? {
-              ...step,
-              state: (found > 0 ? "done" : "nothing") as AskWorkStepState,
-              found,
-            }
-          : step,
-      );
-      const reads = (event.reads ?? []).flatMap((name) => {
-        const words = Object.prototype.hasOwnProperty.call(ASK_COPY.reads, name)
-          ? ASK_COPY.reads[name]
-          : undefined;
-        const key = `read:${name}`;
-        if (!words || ended.some((step) => step.key === key)) return [];
-        return [
-          {
-            key,
-            kind: askStepKind(name),
-            label: `Reading ${words}`,
-            state: "working" as const,
-            found: null,
-            names: [],
-          },
-        ];
-      });
-      return [...ended, ...reads];
     }
     if (event.step === "proposing") {
       // A card is being worked out: one step for it, however many reads

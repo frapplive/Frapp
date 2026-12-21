@@ -42,7 +42,7 @@ export const ASK_ANSWER_POSTED_EVENT = 'ai-answer-posted';
 /**
  * Post a Frapp Intelligence answer to a channel (#4713, `spec/behavior/ai.md`
  * § Posting an answer to the channel). The same guards as asking: `AiEnabledGuard` first, so a
- * server with `AI_ENABLED` off answers 404 `ai.not_available`, then `ai:use`.
+ * server with no AI (`isAiEnabled`) answers 404 `ai.not_available`, then `ai:use`.
  * The channel is authorized in the service, for posting.
  */
 @ApiTags('AI')

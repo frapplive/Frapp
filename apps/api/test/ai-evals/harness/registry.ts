@@ -3,7 +3,7 @@
  *
  * The suite's own jest setup (`register-ask-agent.ts`) registers the
  * product's Ask over the real AI gateway with a scripted model, so the behavioural
- * cases run on every CI build (#4306). `ask-agent.ts` says what that run
+ * cases run on every CI build (#4306). `loop-agent.ts` says what that run
  * does and does not prove. Two ways to put a different agent under test
  * (the setup file registers nothing when `AI_EVALS_AGENT_MODULE` is set):
  *
@@ -22,18 +22,9 @@
 import type { AgentUnderTest } from './types';
 
 let registered: AgentUnderTest | null = null;
-let registeredLoop: AgentUnderTest | null = null;
 
 export function registerAgentUnderTest(agent: AgentUnderTest): void {
   registered = agent;
-}
-
-export function registerLoopAgentUnderTest(agent: AgentUnderTest): void {
-  registeredLoop = agent;
-}
-
-export function getLoopAgentUnderTest(): AgentUnderTest | null {
-  return registeredLoop;
 }
 
 /** True when the absence of an implementation should fail the build. */

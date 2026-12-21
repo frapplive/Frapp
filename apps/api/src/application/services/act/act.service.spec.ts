@@ -192,56 +192,6 @@ describe('ActService', () => {
     });
   });
 
-  describe('a request inside a conversation', () => {
-    it("shows the planner the member's own earlier messages, the last three, before the request", async () => {
-      const { service, generateObject } = build({ permissions: OFFICER_HOLDS });
-      await service.act(
-        {
-          ...input('5, for cleaning the kitchen'),
-          earlier: [
-            'who is the treasurer?',
-            'when is formal?',
-            'what are the dues?',
-            'give Jordan points',
-          ],
-        },
-        NOW,
-      );
-      const [, request] = generateObject.mock.calls[0] as [
-        string,
-        { messages: { role: string; content: string }[] },
-      ];
-      expect(request.messages).toEqual([
-        {
-          role: 'user',
-          content: [
-            'Earlier in the conversation the officer wrote:',
-            '- when is formal?',
-            '- what are the dues?',
-            '- give Jordan points',
-            '',
-            'Request: 5, for cleaning the kitchen',
-            '',
-            'Actions:',
-            '- give_points: give_points description',
-            '- create_task: create_task description',
-          ].join('\n'),
-        },
-      ]);
-    });
-
-    it('leaves earlier cards waiting, so each one in the thread can still be confirmed', async () => {
-      const { service, suggestions } = build({ permissions: OFFICER_HOLDS });
-      const outcome = await service.act(
-        { ...input('make a task'), keepEarlier: true },
-        NOW,
-      );
-      expect(outcome).toMatchObject({ status: 'proposed' });
-      expect(suggestions.withdrawSource).not.toHaveBeenCalled();
-      expect(suggestions.proposeBatch).toHaveBeenCalledTimes(1);
-    });
-  });
-
   describe('what the planning call can cause', () => {
     it('an ordinary "not available" when the provider fails, not a server error', async () => {
       const { service, generateObject, suggestions } = build({
@@ -292,41 +242,6 @@ describe('ActService', () => {
       expect(task.draft).toHaveBeenCalledTimes(1);
       expect(points.draft).not.toHaveBeenCalled();
       expect(suggestions.proposeBatch).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('saying an action was read (#4701)', () => {
-    it("tells the caller the offered action's name before its details are looked up", async () => {
-      const { service, task } = build({ permissions: OFFICER_HOLDS });
-      const onAction = jest.fn(() => {
-        expect(task.draft).not.toHaveBeenCalled();
-      });
-      await service.act({ ...input('make a task'), onAction }, NOW);
-      expect(onAction).toHaveBeenCalledTimes(1);
-      expect(onAction).toHaveBeenCalledWith('create_task');
-    });
-
-    it.each([
-      ['was not offered', plan({ action: 'create_event', title: 'x' })],
-      ['does not exist', plan({ action: 'delete_chapter' })],
-    ])('says nothing for an action that %s', async (_name, value) => {
-      const { service } = build({
-        permissions: OFFICER_HOLDS,
-        planned: { status: 'ok', value },
-      });
-      const onAction = jest.fn();
-      await service.act({ ...input('whatever'), onAction }, NOW);
-      expect(onAction).not.toHaveBeenCalled();
-    });
-
-    it('says nothing when the planning call was refused', async () => {
-      const { service } = build({
-        permissions: OFFICER_HOLDS,
-        planned: { status: 'refused', category: null },
-      });
-      const onAction = jest.fn();
-      await service.act({ ...input('whatever'), onAction }, NOW);
-      expect(onAction).not.toHaveBeenCalled();
     });
   });
 

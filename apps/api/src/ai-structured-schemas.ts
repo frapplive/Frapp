@@ -15,7 +15,6 @@ import type { AgentReadTool } from './application/services/ask/agent/agent-tool'
 import { CHAPTER_AGENT_TOOLS } from './application/services/ask/agent/tools-chapter';
 import { CONVERSATION_AGENT_TOOLS } from './application/services/ask/agent/tools-conversations';
 import { AskDictationOutputSchema } from './application/services/ask/ask-dictation-prompt';
-import { AskPlanSchema } from './application/services/ask/ask-prompt';
 import { TaskExtensionReasonOutputSchema } from './application/services/task-extension/task-extension-reason-prompt';
 import { AgendaSuggestOutputSchema } from '#domain/utils/agenda-suggestions';
 import { BackworkFillOutputSchema } from '#domain/utils/backwork-fill';
@@ -46,7 +45,6 @@ export const AI_STRUCTURED_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
   ActPlanSchema,
   AgendaSuggestOutputSchema,
   AskDictationOutputSchema,
-  AskPlanSchema,
   BackworkFillOutputSchema,
   CatchUpOutputSchema,
   MeetingDraftOutputSchema,
