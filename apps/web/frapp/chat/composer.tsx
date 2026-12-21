@@ -24,9 +24,14 @@ import {
   slashListRows,
   slashStep,
   type SlashGate,
+  type SlashRunFailure,
   type SlashSeed,
 } from "@repo/chat-core/slash-step";
-import type { ResolveMember } from "@repo/chat-core/dispatch";
+import type {
+  DispatchChoice,
+  DispatchChoices,
+  ResolveMember,
+} from "@repo/chat-core/dispatch";
 import {
   composerModel,
   type ComposerPart,
@@ -113,7 +118,12 @@ import { LinkButton } from "../ui/section-header";
 import { useStagedFiles, type StagedFile } from "./staged-files";
 import { ownOrigins } from "./own-link";
 import { SendLater } from "./send-later";
-import { SlashList, slashOptionId } from "./slash-list";
+import {
+  SlashChoiceList,
+  slashChoiceId,
+  SlashList,
+  slashOptionId,
+} from "./slash-list";
 import { useChannelAskAccess } from "../ask/ask-in-channel";
 
 /**
@@ -224,14 +234,14 @@ export type ComposerCreate = {
 
 /**
  * A channel's slash commands (#7873): what gates them, who `@member` names,
- * and running one. The run answers with why it didn't go, or `null` once it
- * ran (a line that stays, for a write that went with something lost, is the
- * host's to show).
+ * and running one. The run answers with why it didn't go (and, when it named
+ * several prospects, which to pick from), or `null` once it ran (a line that
+ * stays, for a write that went with something lost, is the host's to show).
  */
 export type ComposerSlash = {
   gate: SlashGate;
   resolveMember: ResolveMember;
-  run: (command: SlashCommand, args: string) => Promise<string | null>;
+  run: (command: SlashCommand, args: string) => Promise<SlashRunFailure | null>;
 };
 
 /** What the box needs for the card waiting in it (#8187). */
@@ -647,6 +657,7 @@ export function Composer({
 
   const write = (next: string) => {
     setHeld(null);
+    setChoosing(null);
     setSaid(null);
     if (editing) setEditText(next);
     else {
@@ -699,6 +710,21 @@ export function Composer({
     });
   };
 
+  // A command that named several prospects (#5985): its choices over the
+  // box, with the words and why back in it, until one is picked, Escape, or
+  // a keystroke. Never picked for the member.
+  const choiceListId = useId();
+  const [choosing, setChoosing] = useState<{
+    command: SlashCommand;
+    choices: DispatchChoices;
+    at: number;
+  } | null>(null);
+  const pickChoice = (choice: DispatchChoice) => {
+    if (!choosing) return;
+    setChoosing(null);
+    runSlash(choosing.command, choice.args);
+  };
+
   // A command on its way: the box cleared as it went, and comes back with
   // why if it didn't run while the box is still empty.
   const slashOut = useRef(false);
@@ -708,19 +734,23 @@ export function Composer({
     const words = text;
     const picks = mention.heldPicks();
     setHeld(null);
+    setChoosing(null);
     setSaid(null);
     onDraftChange("");
     mention.clearPicks();
     draftNow.current = "";
     void slash
       .run(command, args)
-      .then((failure) => {
-        if (failure === null) return;
+      .then((answer) => {
+        if (answer === null) return;
         if (mounted.current && draftNow.current === "") {
           onDraftChange(words);
           mention.restorePicks(picks);
-          setHeld(failure);
-        } else toast({ line: failure, track: "composer: failure" });
+          setHeld(answer.failure);
+          if (answer.choices) {
+            setChoosing({ command, choices: answer.choices, at: 0 });
+          }
+        } else toast({ line: answer.failure, track: "composer: failure" });
       })
       .finally(() => {
         slashOut.current = false;
@@ -1036,6 +1066,27 @@ export function Composer({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    // A command's choices, while open, have the arrows, Enter, Tab and Escape.
+    if (choosing && !event.nativeEvent.isComposing) {
+      const count = choosing.choices.options.length;
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const by = event.key === "ArrowDown" ? 1 : -1;
+        setChoosing({ ...choosing, at: (choosing.at + by + count) % count });
+        return;
+      }
+      if ((event.key === "Enter" || event.key === "Tab") && !event.shiftKey) {
+        event.preventDefault();
+        const choice = choosing.choices.options[choosing.at];
+        if (choice) pickChoice(choice);
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setChoosing(null);
+        return;
+      }
+    }
     // The `/` list, while open, has the arrows, Enter, Tab and Escape.
     if (slashOpen && !event.nativeEvent.isComposing) {
       const step = (by: number) =>
@@ -1245,7 +1296,14 @@ export function Composer({
         dragging ? "fr:border-control-mark" : "fr:border-field-edge",
       )}
     >
-      {slashOpen ? (
+      {choosing ? (
+        <SlashChoiceList
+          id={choiceListId}
+          choices={choosing.choices}
+          current={choosing.at}
+          onPick={pickChoice}
+        />
+      ) : slashOpen ? (
         <SlashList
           id={slashListId}
           rows={slashRows}
@@ -1325,14 +1383,22 @@ export function Composer({
             {...mention.fieldProps}
             aria-autocomplete="list"
             aria-controls={
-              slashOpen ? slashListId : mention.open ? mentionListId : undefined
+              choosing
+                ? choiceListId
+                : slashOpen
+                  ? slashListId
+                  : mention.open
+                    ? mentionListId
+                    : undefined
             }
             aria-activedescendant={
-              slashOpen && slashRows[slashAt]
-                ? slashOptionId(slashListId, slashRows[slashAt])
-                : mention.activeRow
-                  ? mentionOptionId(mentionListId, mention.activeRow)
-                  : undefined
+              choosing
+                ? slashChoiceId(choiceListId, choosing.at)
+                : slashOpen && slashRows[slashAt]
+                  ? slashOptionId(slashListId, slashRows[slashAt])
+                  : mention.activeRow
+                    ? mentionOptionId(mentionListId, mention.activeRow)
+                    : undefined
             }
             onKeyDown={onKeyDown}
             onPaste={onPaste}

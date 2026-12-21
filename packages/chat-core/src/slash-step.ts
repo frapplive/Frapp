@@ -1,6 +1,10 @@
 import { isBetaOffModule, SLASH_WORDS } from "@repo/validation";
 import { eventFormDraftFrom, type EventFormDraft } from "./event-form";
-import type { DispatchResult, ResolveMember } from "./dispatch";
+import type {
+  DispatchChoices,
+  DispatchResult,
+  ResolveMember,
+} from "./dispatch";
 import {
   eventFormPrefill,
   filterSlashCommands,
@@ -277,18 +281,31 @@ function slashRefusal(
 }
 
 /**
+ * A run that didn't go: why, said over the box with the words put back, and,
+ * when the command named several things (`/rush vote <name>` matching two
+ * prospects), the ones to pick from, each run again by its own `args`.
+ */
+export interface SlashRunFailure {
+  failure: string;
+  choices?: DispatchChoices;
+}
+
+/**
  * What a run's answer leaves to say, as today's chat reads it: a refusal
- * (`failure`, said over the box with the words put back), or a line that
- * stays until closed for a write that committed with something lost around
- * it, or whose answer was lost, so nobody runs it twice.
+ * (`failure`, with any `choices` to pick from), or a line that stays until
+ * closed for a write that committed with something lost around it, or whose
+ * answer was lost, so nobody runs it twice.
  */
 export function slashRunOutcome(
   result: DispatchResult,
   command: SlashCommand,
-): { failure: string } | { failure: null; lasting: string | null } {
+): SlashRunFailure | { failure: null; lasting: string | null } {
   const token = command.displayName ?? command.name;
   if (!result.ok) {
-    return { failure: result.error || SLASH_WORDS.didntRun(token) };
+    const failure = result.error || SLASH_WORDS.didntRun(token);
+    return result.choices?.options.length
+      ? { failure, choices: result.choices }
+      : { failure };
   }
   if (result.unconfirmed) {
     return {

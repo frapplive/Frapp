@@ -1,5 +1,6 @@
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import { CLOSE_POLL_LABEL } from "@repo/chat-core/polls";
+import type { SlashRunFailure } from "@repo/chat-core/slash-step";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -812,9 +813,10 @@ describe("slash commands in a channel's own box (#7873)", () => {
 
   it("runs a typed command, clearing the box, and puts the words back with why when it didn't run", async () => {
     const user = userEvent.setup();
-    let answer: (failure: string | null) => void = () => undefined;
+    let answer: (failure: SlashRunFailure | null) => void = () => undefined;
     const run = vi.fn(
-      () => new Promise<string | null>((resolve) => (answer = resolve)),
+      () =>
+        new Promise<SlashRunFailure | null>((resolve) => (answer = resolve)),
     );
     const onSend = vi.fn();
     render(<SlashHarness run={run} onSend={onSend} />);
@@ -826,10 +828,83 @@ describe("slash commands in a channel's own box (#7873)", () => {
     );
     expect(onSend).not.toHaveBeenCalled();
     expect(box).toHaveValue("");
-    await act(async () => answer("No member matches @nobody"));
+    await act(async () => answer({ failure: "No member matches @nobody" }));
     expect(box).toHaveValue("/points grant @nobody 5");
     expect(screen.getByRole("status")).toHaveTextContent(
       "No member matches @nobody",
+    );
+  });
+
+  it("offers the prospects a command named, and runs it again for the one picked (#5985)", async () => {
+    const user = userEvent.setup();
+    const choices = {
+      title: 'Several prospects match "Jake Smith"',
+      options: [
+        {
+          label: "Jake Smith",
+          detail: "Met · added November 20",
+          args: "grant c-1 5",
+        },
+        {
+          label: "Jake Smith",
+          detail: "Bid · added December 2",
+          args: "grant c-2 5",
+        },
+      ],
+    };
+    const run = vi
+      .fn<ComposerSlash["run"]>()
+      .mockResolvedValueOnce({ failure: "Pick one.", choices })
+      .mockResolvedValueOnce({ failure: "Pick one.", choices })
+      .mockResolvedValue(null);
+    render(<SlashHarness run={run} />);
+    const box = screen.getByRole("textbox");
+    await user.type(box, "/points grant Jake Smith 5{Enter}");
+    // The words and why come back, with the matches over the box.
+    expect(box).toHaveValue("/points grant Jake Smith 5");
+    expect(screen.getByRole("status")).toHaveTextContent("Pick one.");
+    const list = screen.getByRole("listbox", { name: choices.title });
+    const rows = within(list).getAllByRole("option");
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toHaveTextContent("Bid · added December 2");
+    // Escape closes it and leaves the words and the line.
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(box).toHaveValue("/points grant Jake Smith 5");
+    expect(run).toHaveBeenCalledOnce();
+    // Run again, the arrows and Enter pick the second, by its own args.
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("listbox", { name: choices.title })).toBeVisible();
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(run).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: "points" }),
+      "grant c-2 5",
+    );
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(box).toHaveValue("");
+  });
+
+  it("runs the prospect clicked", async () => {
+    const user = userEvent.setup();
+    const run = vi
+      .fn<ComposerSlash["run"]>()
+      .mockResolvedValueOnce({
+        failure: "Pick one.",
+        choices: {
+          title: "Pick",
+          options: [
+            { label: "Jake Smith", detail: "Met", args: "grant c-1 5" },
+            { label: "Jake Smith", detail: "Bid", args: "grant c-2 5" },
+          ],
+        },
+      })
+      .mockResolvedValue(null);
+    render(<SlashHarness run={run} />);
+    await user.type(screen.getByRole("textbox"), "/points grant Jake 5{Enter}");
+    await user.click(screen.getAllByRole("option")[0]!);
+    expect(run).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: "points" }),
+      "grant c-1 5",
     );
   });
 

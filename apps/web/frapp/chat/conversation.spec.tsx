@@ -2450,7 +2450,7 @@ describe("slash commands (#7873)", () => {
     // A refusal goes back to the box; a lost answer stays as a toast.
     page.dispatchSlash.mockResolvedValueOnce({ ok: false, error: "Nope" });
     await act(async () => {
-      expect(await slash.run(announce, "x")).toBe("Nope");
+      expect(await slash.run(announce, "x")).toEqual({ failure: "Nope" });
     });
     page.dispatchSlash.mockResolvedValueOnce({ ok: true, unconfirmed: true });
     await act(async () => {
