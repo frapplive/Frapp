@@ -1,4 +1,5 @@
 import { localIsoDate } from "@repo/formatting";
+import { RUSH_SIGNUPS_CARD_LABEL } from "@repo/validation";
 import type { RushPipelineCandidate } from "./use-rush-pipeline";
 import type { InterestFormSettings } from "./use-interest-form";
 
@@ -42,20 +43,40 @@ export function rushSignupCodes(
   ];
 }
 
+/** When they signed up on the form, or `null` when they never did. */
+export function rushSignedUpAt(
+  candidate: Pick<RushPipelineCandidate, "sign_up">,
+): string | null {
+  // `?.`: a list kept on this device from before the field carries none.
+  return candidate.sign_up?.at ?? null;
+}
+
+/** The prospects whose sign-up `keeps`, newest first. */
+export function rushSignupsNewestFirst<
+  C extends Pick<RushPipelineCandidate, "sign_up">,
+>(candidates: readonly C[], keeps: (at: string) => boolean): C[] {
+  return candidates
+    .flatMap((candidate) => {
+      const at = rushSignedUpAt(candidate);
+      return at !== null && keeps(at) ? [{ candidate, at }] : [];
+    })
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .map((row) => row.candidate);
+}
+
 /**
  * The prospects who signed up on the form today on this device's clock,
- * newest first. The pipeline read has no code per prospect, so the list
- * can't say which code each came from (a B0 follow-up adds it).
+ * newest first: one a member had already added counts too, once the two are
+ * merged. The pipeline read has no code per prospect, so the list can't say
+ * which code each came from (a B0 follow-up adds it).
  */
 export function rushSignupsToday<
-  C extends Pick<RushPipelineCandidate, "origin" | "created_at">,
+  C extends Pick<RushPipelineCandidate, "sign_up">,
 >(candidates: readonly C[], today: string): C[] {
-  return candidates
-    .filter(
-      (c) =>
-        c.origin === "pnm" && localIsoDate(new Date(c.created_at)) === today,
-    )
-    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  return rushSignupsNewestFirst(
+    candidates,
+    (at) => localIsoDate(new Date(at)) === today,
+  );
 }
 
 /** The full address a code's QR code and Copy link carry. */
@@ -80,6 +101,7 @@ export const RUSH_SIGNUPS_WORDS = {
   today: "Today",
   giveToRecruiters: "Give to recruiters",
   showAll: (count: number) => `Show all ${count}`,
+  showFewer: "Show fewer",
   noneToday: "Nobody has signed up today.",
   copyLink: "Copy link",
   copied: "Link copied",
@@ -93,6 +115,20 @@ export const RUSH_SIGNUPS_WORDS = {
   /** The same, as a greyed button's hover word. */
   qrFailedWord: "QR code failed",
   cantLoad: "Couldn't load the sign-up form",
+  /** The channel's card for one day, by its heading (`formatPastDayHeading`). */
+  cardTitle: (heading: string | null) => {
+    if (heading === null) return RUSH_SIGNUPS_CARD_LABEL;
+    const day = /^(Today|Yesterday)$/.test(heading)
+      ? heading.toLowerCase()
+      : heading;
+    return `${RUSH_SIGNUPS_CARD_LABEL} ${day}`;
+  },
+  referredBy: (name: string) => `Referred by ${name}`,
+  /** Claims a prospect nobody has. */
+  claim: "Claim",
+  claimFor: (name: string) => `Claim ${name}`,
+  cardFailed: "Couldn't load sign-ups",
+  tryAgain: "Try again",
   notOffered:
     "Interest forms aren't offered for NPHC chapters, whose intake works differently.",
   failed: {
