@@ -1,11 +1,12 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { localIsoDate, parseBareDateLocalNoon } from "@repo/formatting";
 import {
   CALENDAR_WORDS,
   useCalendarData,
+  useCalendarDay,
   useMyPermissions,
   useNow,
   type CalendarViewKey,
@@ -41,7 +42,12 @@ import { CalendarFilters } from "./calendar-filters";
 import { MonthView } from "./month-view";
 import { ScheduleView } from "./schedule-view";
 import { TasksView } from "./tasks-view";
-import { PANEL_LIST_MARK } from "./calendar-panel";
+import {
+  PANEL_LIST_MARK,
+  useRegisterDayItems,
+  validDayParam,
+  type PanelItem,
+} from "./calendar-panel";
 
 const VIEWS = [
   { value: "schedule", label: CALENDAR_WORDS.schedule },
@@ -53,19 +59,6 @@ const VIEWS = [
 const NEW_EVENT_PATH = newIntentPath(PLACE_PATHS.calendar);
 const NEW_TASK_PATH = newIntentPath(PLACE_PATHS.calendar, NEW_TASK_INTENT);
 
-/** `/events?day=2026-12-14`: that day in Schedule. */
-function dayPath(day: string): string {
-  return `${PLACE_PATHS.calendar}?${WEB_ADDRESS_PARAMS.events.day}=${day}`;
-}
-
-/** A day named in the address: `?day=2026-12-14`, or nothing. */
-function dayParam(value: string | null): string | undefined {
-  // Round-tripped, so a day the calendar has no such date for (February 31)
-  // is no day at all, as today's page reads it, not March 3 drawn twice.
-  const at = value ? parseBareDateLocalNoon(value) : null;
-  return at && localIsoDate(at) === value ? value : undefined;
-}
-
 /**
  * Calendar in the new look (#7002 Schedule, #7003 Month; boards R2Schedule,
  * R2Month, R15Required), at `/events`. Schedule, Month and Tasks in the
@@ -73,9 +66,9 @@ function dayParam(value: string | null): string | undefined {
  * show (`CalendarFilters`). What each view lists is worked out once for web
  * and the phone (`@repo/hooks/calendar-view`).
  *
- * `?day=` lands on that day in Schedule (the Month's day numbers link
- * there). An event opens its new page (`?event=`, 3A6 #7005), and New
- * event its form (`?new=1`, 3A9 #7008), drawn only for who may make one
+ * `?day=` opens Month with that day beside it in the side pane. An event
+ * opens its new page (`?event=`, 3A6 #7005), and New event its form
+ * (`?new=1`, 3A9 #7008), drawn only for who may make one
  * (`EVENT_CREATE_PERMISSIONS`) and greyed while the chapter's plan holds
  * writes; on Tasks it is New task (`?new=task`, `TASK_CREATE_PERMISSIONS`). Tasks (3A5, #7004) is its own view and its own reads
  * (`TasksView`); `?view=tasks` opens on it, and `?posting=<id>` opens it on
@@ -94,7 +87,7 @@ export function CalendarPage({
   const params = useSearchParams();
   const page = shellPage(PLACE_PATHS.calendar);
   const now = new Date(useNow());
-  const day = dayParam(params.get(WEB_ADDRESS_PARAMS.events.day));
+  const day = validDayParam(params.get(WEB_ADDRESS_PARAMS.events.day));
   // `?posting=<id>` (a task up for grabs, today's `/activity?posting=`,
   // #7713) opens Tasks on Whole chapter, where Up for grabs lists every
   // posting, with that one held (and open beside it, #7840). Read once, as
@@ -104,13 +97,14 @@ export function CalendarPage({
   );
   // `?view=tasks` (an old Activity or Tasks link, #7004) opens on Tasks.
   // A task's address (`?task=`, a link, a push or a chat chip) opens
-  // Tasks with that task beside it (#8003).
+  // Tasks with that task beside it (#8003). `?day=` opens Month with that
+  // day beside it.
   const tasksAsked =
     posting !== undefined ||
     params.get(WEB_ADDRESS_PARAMS.events.view) === CALENDAR_TASKS_VIEW ||
-    params.get(WEB_ADDRESS_PARAMS.events.task) !== null;
+    (params.get(WEB_ADDRESS_PARAMS.events.task) !== null && day === undefined);
   const [view, setView] = useState<CalendarViewKey>(
-    tasksAsked ? "tasks" : "schedule",
+    tasksAsked ? "tasks" : day ? "month" : "schedule",
   );
   // `?whose=chapter` (Everyone's tasks or a group's, from an old link)
   // opens Tasks on Whole chapter.
@@ -124,6 +118,24 @@ export function CalendarPage({
   });
   const [month, setMonth] = useState(() => day ?? localIsoDate(now));
   const data = useCalendarData(now, parseBareDateLocalNoon(month) ?? now);
+  const dayEntry = useCalendarDay(data, now, day ?? month);
+  const dayItems = useMemo<readonly PanelItem[] | null>(() => {
+    if (!day) return null;
+    const items: PanelItem[] = [];
+    for (const row of dayEntry.rows) {
+      if (row.kind === "event") {
+        items.push({ kind: "event", id: row.event.id });
+      } else if (row.kind === "task") {
+        const taskId =
+          row.task.kind === "mine"
+            ? row.task.taskId
+            : row.task.assignees[0]?.taskId;
+        if (taskId) items.push({ kind: "task", id: taskId });
+      }
+    }
+    return items;
+  }, [day, dayEntry.rows]);
+  useRegisterDayItems(dayItems);
   const permissions = useMyPermissions();
   const canCreate = canAll(
     EVENT_CREATE_PERMISSIONS,
@@ -135,13 +147,27 @@ export function CalendarPage({
   );
   const hold = usePaidWriteHold();
 
-  // A day's number on Month opens it in Schedule: the address changes, and
-  // the view follows it below.
-  const [landed, setLanded] = useState(day);
-  if (day !== landed) {
-    setLanded(day);
-    if (day) setView("schedule");
+  // An address with `?day=` opens on Month and moves the month to that day.
+  const [seenDay, setSeenDay] = useState(day);
+  if (day !== seenDay) {
+    setSeenDay(day);
+    if (day) {
+      setView("month");
+      setMonth(day);
+    }
   }
+
+  const switchView = (nextView: CalendarViewKey) => {
+    setView(nextView);
+    if (nextView !== "month" && params.get(WEB_ADDRESS_PARAMS.events.day) !== null) {
+      const next = new URLSearchParams(params.toString());
+      next.delete(WEB_ADDRESS_PARAMS.events.day);
+      const query = next.toString();
+      router.replace(
+        query ? `${PLACE_PATHS.calendar}?${query}` : PLACE_PATHS.calendar,
+      );
+    }
+  };
 
   let body;
   if (view === "tasks") {
@@ -176,22 +202,11 @@ export function CalendarPage({
       <ScheduleView
         data={data}
         now={now}
-        day={day}
-        onOverdue={() => setView("tasks")}
+        onOverdue={() => switchView("tasks")}
       />
     );
   } else {
-    body = (
-      <MonthView
-        data={data}
-        now={now}
-        month={month}
-        dayHref={dayPath}
-        // The same day again changes no address, so the view follows the
-        // press as well as the address.
-        onDay={() => setView("schedule")}
-      />
-    );
+    body = <MonthView data={data} now={now} month={month} />;
   }
 
   return (
@@ -203,7 +218,7 @@ export function CalendarPage({
             label={CALENDAR_WORDS.views}
             views={VIEWS}
             value={view}
-            onChange={setView}
+            onChange={switchView}
           />
         }
         action={

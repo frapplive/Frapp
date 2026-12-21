@@ -1,29 +1,43 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { cn } from "./cn";
 import { EVENT_COLOR_CLASSES, type EventColor } from "./chip";
-import { FOCUS_CLASS } from "./focus";
 import { ContextMenu, type MenuEntries } from "./menu";
+import { S } from "./symbol";
 
 /**
  * A month of days in seven columns (R2Month): each day its number, a chip
- * per event in its type's colour, and one quiet line under them for what
- * didn't fit and the tasks due. Today's number sits on the chapter's
+ * per event in its type's colour, and quiet controls under them that unfold
+ * what didn't fit and the tasks due. Today's number sits on the chapter's
  * colour. Days from the weeks either side are drawn faint.
  *
- * A chip opens its event, and its right click is the event's own menu, the
- * rows Schedule's right click shows (#7925); the day's number opens the day.
+ * A press anywhere on a day opens that day beside the month and holds it; a
+ * chip opens its event or task, and an event chip's right click is the
+ * event's own menu, the rows Schedule's right click shows (#7925).
  */
 export type MonthGridChip = {
   key: string;
   title: string;
   color: EventColor | null;
   href?: string;
+  /** Task chips lead with a small task circle instead of a colour rail. */
+  kind?: "event" | "birthday" | "task";
+  /** Task circle emphasis: overdue, due today, or ahead. */
+  due?: "late" | "today" | "ahead";
   /** Open beside Calendar (#8138): held, as a list's open row is. */
   current?: boolean;
   /** The event's own menu on right click, and what the menu is called. */
   menu?: { entries: MenuEntries; label: string };
+};
+
+export type MonthGridCount = {
+  /** "+2" or "3 tasks due". */
+  label: string;
+  chips: readonly MonthGridChip[];
+  expanded?: boolean;
+  onToggle?: () => void;
 };
 
 export type MonthGridCell = {
@@ -33,12 +47,16 @@ export type MonthGridCell = {
   number: string;
   inMonth: boolean;
   today: boolean;
+  /** Open beside Month: held grey, as a list's open row is. */
+  current?: boolean;
   chips: readonly MonthGridChip[];
-  /** "+2 · 4 tasks due". */
-  foot?: string;
+  /** Hidden events and birthdays unfolded in place by "+N". */
+  hiddenEvents?: MonthGridCount;
+  /** Tasks due that day unfolded in place by "N tasks due". */
+  tasks?: MonthGridCount;
   /** What the day says aloud: "Thursday, December 3: Chapter, 3 tasks due". */
   label: string;
-  /** Where the day's number goes: the day in Schedule. */
+  /** Where pressing the day goes: the day pane beside Month. */
   href?: string;
 };
 
@@ -46,15 +64,12 @@ export function MonthGrid({
   weekdays,
   weeks,
   label,
-  onDay,
 }: {
   /** "Sunday" … "Saturday", in the grid's order. */
   weekdays: readonly string[];
   weeks: readonly (readonly MonthGridCell[])[];
   /** "December". */
   label: string;
-  /** A day's number was pressed, beside its address. */
-  onDay?: (day: string) => void;
 }) {
   return (
     <div
@@ -83,7 +98,7 @@ export function MonthGrid({
           className="fr:grid fr:grid-cols-7 fr:border-t fr:border-line fr:first-of-type:border-t-0"
         >
           {week.map((cell) => (
-            <Cell key={cell.day} cell={cell} onDay={onDay} />
+            <Cell key={cell.day} cell={cell} />
           ))}
         </div>
       ))}
@@ -91,17 +106,92 @@ export function MonthGrid({
   );
 }
 
-function Cell({
-  cell,
-  onDay,
-}: {
-  cell: MonthGridCell;
-  onDay?: (day: string) => void;
-}) {
+function renderChip(chip: MonthGridChip, inMonth: boolean) {
+  const isTask = chip.kind === "task";
+  const body = isTask ? (
+    <>
+      <i
+        aria-hidden="true"
+        className={cn(
+          "fr:block fr:size-dot fr:shrink-0 fr:rounded-full fr:border-2",
+          chip.due === "late"
+            ? "fr:border-bad"
+            : chip.due === "today"
+              ? "fr:border-text"
+              : "fr:border-control-mark",
+        )}
+      />
+      <span className="fr:line-clamp-2 fr:break-words">{chip.title}</span>
+    </>
+  ) : (
+    <>
+      <i
+        aria-hidden="true"
+        className={cn(
+          "fr:absolute fr:top-1 fr:bottom-1 fr:left-0 fr:block fr:w-rail fr:rounded-full",
+          chip.color ? EVENT_COLOR_CLASSES[chip.color] : "fr:bg-line-strong",
+        )}
+      />
+      <span className="fr:line-clamp-2 fr:break-words">{chip.title}</span>
+    </>
+  );
+  const chipClass = cn(
+    "fr:relative fr:rounded-chip fr:py-1 fr:pr-1.5 fr:text-meta fr:font-semibold fr:text-text",
+    isTask ? "fr:flex fr:items-center fr:gap-1.5 fr:pl-1.5" : "fr:block fr:pl-2.5",
+    chip.current ? "fr:bg-fill-active" : "fr:bg-fill-hover",
+    !inMonth && "fr:opacity-disabled",
+  );
+  if (chip.href) {
+    const link = (
+      <Link
+        key={chip.key}
+        href={chip.href}
+        tabIndex={-1}
+        aria-current={chip.current ? "true" : undefined}
+        className={cn(chipClass, "fr:hover:bg-fill-active")}
+      >
+        {body}
+      </Link>
+    );
+    return chip.menu ? (
+      <ContextMenu
+        key={chip.key}
+        entries={chip.menu.entries}
+        label={chip.menu.label}
+      >
+        {link}
+      </ContextMenu>
+    ) : (
+      link
+    );
+  }
+  return (
+    <span key={chip.key} className={cn(chipClass, "fr:pointer-events-none")}>
+      {body}
+    </span>
+  );
+}
+
+function Cell({ cell }: { cell: MonthGridCell }) {
+  const [localEventsOpen, setLocalEventsOpen] = useState(false);
+  const [localTasksOpen, setLocalTasksOpen] = useState(false);
+
+  const eventsExpanded = cell.hiddenEvents?.expanded ?? localEventsOpen;
+  const toggleEvents = () => {
+    if (cell.hiddenEvents?.onToggle) cell.hiddenEvents.onToggle();
+    else setLocalEventsOpen((open) => !open);
+  };
+
+  const tasksExpanded = cell.tasks?.expanded ?? localTasksOpen;
+  const toggleTasks = () => {
+    if (cell.tasks?.onToggle) cell.tasks.onToggle();
+    else setLocalTasksOpen((open) => !open);
+  };
+
   const number = (
     <span
       className={cn(
-        "fr:grid fr:size-icon-large fr:place-items-center fr:rounded-full fr:text-label fr:font-semibold fr:tabular-nums",
+        "fr:relative fr:grid fr:size-icon-large fr:place-items-center fr:rounded-full fr:text-label fr:font-semibold fr:tabular-nums",
         cell.today
           ? "fr:bg-accent-primary fr:text-accent-on-primary"
           : cell.inMonth
@@ -112,18 +202,26 @@ function Cell({
       {cell.number}
     </span>
   );
+
   return (
     <div
       role="gridcell"
       aria-current={cell.today ? "date" : undefined}
-      className="fr:flex fr:min-h-month-cell fr:min-w-0 fr:flex-col fr:gap-1 fr:border-l fr:border-line fr:p-1.5 fr:first:border-l-0"
+      aria-selected={cell.current ? "true" : undefined}
+      className={cn(
+        "fr:relative fr:flex fr:min-h-month-cell fr:min-w-0 fr:flex-col fr:gap-1 fr:border-l fr:border-line fr:p-1.5 fr:first:border-l-0",
+        cell.current && "fr:bg-held",
+      )}
     >
       {cell.href ? (
         <Link
           href={cell.href}
-          onClick={() => onDay?.(cell.day)}
           aria-label={cell.label}
-          className={cn("fr:self-start fr:rounded-full", FOCUS_CLASS)}
+          className={cn(
+            "fr:self-start fr:rounded-full fr:outline-none fr:after:absolute fr:after:inset-0 fr:focus-visible:after:outline-3 fr:focus-visible:after:-outline-offset-3 fr:focus-visible:after:outline-focus",
+            !cell.current &&
+              "fr:after:transition-colors fr:hover:after:bg-fill-hover fr:active:after:bg-fill-active",
+          )}
         >
           {number}
         </Link>
@@ -132,61 +230,49 @@ function Cell({
           {number}
         </span>
       )}
-      {cell.chips.map((chip) => {
-        const body = (
-          <>
-            <i
-              aria-hidden="true"
-              className={cn(
-                "fr:absolute fr:top-1 fr:bottom-1 fr:left-0 fr:block fr:w-rail fr:rounded-full",
-                chip.color
-                  ? EVENT_COLOR_CLASSES[chip.color]
-                  : "fr:bg-line-strong",
-              )}
-            />
-            <span className="fr:line-clamp-2 fr:break-words">{chip.title}</span>
-          </>
-        );
-        const chipClass = cn(
-          "fr:relative fr:block fr:rounded-chip fr:py-1 fr:pr-1.5 fr:pl-2.5 fr:text-meta fr:font-semibold fr:text-text",
-          chip.current ? "fr:bg-fill-active" : "fr:bg-fill-hover",
-          !cell.inMonth && "fr:opacity-disabled",
-        );
-        if (chip.href) {
-          const link = (
-            <Link
-              key={chip.key}
-              href={chip.href}
+      {cell.chips.map((chip) => renderChip(chip, cell.inMonth))}
+      {eventsExpanded && cell.hiddenEvents
+        ? cell.hiddenEvents.chips.map((chip) => renderChip(chip, cell.inMonth))
+        : null}
+      {cell.hiddenEvents || cell.tasks ? (
+        <div className="fr:relative fr:flex fr:flex-wrap fr:items-center fr:gap-x-2 fr:gap-y-0.5">
+          {cell.hiddenEvents ? (
+            <button
+              type="button"
               tabIndex={-1}
-              aria-current={chip.current ? "true" : undefined}
-              className={cn(chipClass, "fr:hover:bg-fill-active")}
+              aria-expanded={eventsExpanded}
+              onClick={toggleEvents}
+              className="fr:inline-flex fr:cursor-pointer fr:items-center fr:gap-0.5 fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-meta fr:text-text-muted fr:transition-colors fr:hover:text-text"
             >
-              {body}
-            </Link>
-          );
-          return chip.menu ? (
-            <ContextMenu
-              key={chip.key}
-              entries={chip.menu.entries}
-              label={chip.menu.label}
+              <span>{cell.hiddenEvents.label}</span>
+              {eventsExpanded ? (
+                <S.collapse aria-hidden="true" className="fr:size-icon-small" />
+              ) : (
+                <S.expand aria-hidden="true" className="fr:size-icon-small" />
+              )}
+            </button>
+          ) : null}
+          {cell.tasks ? (
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-expanded={tasksExpanded}
+              onClick={toggleTasks}
+              className="fr:inline-flex fr:cursor-pointer fr:items-center fr:gap-0.5 fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-meta fr:text-text-muted fr:transition-colors fr:hover:text-text"
             >
-              {link}
-            </ContextMenu>
-          ) : (
-            link
-          );
-        }
-        return (
-          <span key={chip.key} className={chipClass}>
-            {body}
-          </span>
-        );
-      })}
-      {cell.foot ? (
-        <span className="fr:truncate fr:text-meta fr:text-text-muted">
-          {cell.foot}
-        </span>
+              <span>{cell.tasks.label}</span>
+              {tasksExpanded ? (
+                <S.collapse aria-hidden="true" className="fr:size-icon-small" />
+              ) : (
+                <S.expand aria-hidden="true" className="fr:size-icon-small" />
+              )}
+            </button>
+          ) : null}
+        </div>
       ) : null}
+      {tasksExpanded && cell.tasks
+        ? cell.tasks.chips.map((chip) => renderChip(chip, cell.inMonth))
+        : null}
     </div>
   );
 }

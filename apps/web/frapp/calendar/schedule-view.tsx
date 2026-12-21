@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect } from "react";
+import type { ReactNode } from "react";
 import {
   CALENDAR_WORDS,
   useCalendarSchedule,
   useMemberDisplayNames,
   type CalendarData,
   type ScheduleDay,
+  type ScheduleOverdue,
   type ScheduleRow,
 } from "@repo/hooks";
 import { localIsoDate } from "@repo/formatting";
@@ -33,48 +34,38 @@ import { Face } from "../ui/face";
 import { Group } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
-import { scrollWithin } from "../ui/scroll-within";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
 
-/** The id a day's section carries, so `?day=` can land on it. */
-export function scheduleDayId(day: string): string {
-  return `calendar-day-${day}`;
-}
-
 /**
- * Schedule (R2Schedule, R15Required): today first, then each day with
- * something on it, its tasks above its timed events. Tasks due before today
- * are one row under Today, which opens Tasks; today's own tasks are rows
- * under Today, their circles brighter until they turn late. With Required on: what is coming, then
- * "Earlier this semester" with how each went, and no count anywhere.
+ * One day's rows: its birthdays as quiet lines, then its tasks and events in
+ * one group, or its empty state. Shared by Schedule (with the day's name
+ * column) and Month's day pane (without it, since the pane header names the
+ * day).
  */
-export function ScheduleView({
-  data,
-  now,
-  day,
+export function ScheduleDayView({
+  entry,
+  isToday = false,
+  overdue = null,
   onOverdue,
+  showHeading = true,
+  empty,
+  menu,
 }: {
-  data: CalendarData;
-  now: Date;
-  /** A day the address names: listed, and scrolled to. */
-  day?: string;
-  onOverdue: () => void;
+  entry: ScheduleDay;
+  isToday?: boolean;
+  overdue?: ScheduleOverdue | null;
+  onOverdue?: () => void;
+  /** Leave out the day's name column when a header already names the day. */
+  showHeading?: boolean;
+  /** Drawn when the day has no rows, birthdays or overdue row. */
+  empty?: ReactNode;
+  /** Shared event menu host when rendering many days in Schedule. */
+  menu: ReturnType<typeof useEventMenu>;
 }) {
-  const schedule = useCalendarSchedule(data, now, day);
   const names = useMemberDisplayNames();
-  // An event row's right click is the event's own ⋯ (#7897).
-  const menu = useEventMenu();
-  // An event opens beside the list, as a task does (#8138).
   const openEventId = useEventPanel();
   const eventHref = useEventPanelHref();
-
-  useEffect(() => {
-    if (!day) return;
-    scrollWithin(document.getElementById(scheduleDayId(day)), {
-      block: "start",
-    });
-  }, [day]);
 
   const rowOf = (row: ScheduleRow) => {
     if (row.kind === "event") {
@@ -109,70 +100,103 @@ export function ScheduleView({
     return null;
   };
 
-  const section = (entry: ScheduleDay, isToday: boolean) => {
-    const birthdays = entry.rows.filter((row) => row.kind === "birthday");
-    const rows = entry.rows.filter((row) => row.kind !== "birthday");
-    const overdue = isToday ? schedule.overdue : null;
-    return (
-      <DaySection
-        key={entry.day}
-        id={scheduleDayId(entry.day)}
-        heading={entry.heading}
-        date={entry.date}
-        current={isToday}
-        above={
-          birthdays.length > 0 ? (
-            <div className="fr:flex fr:flex-col fr:gap-1 fr:px-control-inset">
-              {birthdays.map((row) =>
-                row.kind === "birthday" ? (
-                  <p
-                    key={row.key}
-                    className="fr:m-0 fr:flex fr:items-center fr:gap-3 fr:text-label fr:text-text-muted"
-                  >
-                    <Face
-                      name={row.birthday.title}
-                      src={names.avatarFor(row.birthday.userId)}
-                      tint={names.avatarTintFor(row.birthday.userId)}
-                      size="small"
-                    />
-                    {CALENDAR_WORDS.birthday(row.birthday)}
-                  </p>
-                ) : null,
-              )}
-            </div>
-          ) : undefined
-        }
-      >
-        {rows.length > 0 || overdue ? (
-          <DayGroup>
-            {overdue ? (
-              <TimeRow
-                title={CALENDAR_WORDS.overdue(overdue.count)}
-                meta={overdue.line}
-                onOpen={onOverdue}
-                trailing={
-                  <S.open
-                    aria-hidden="true"
-                    className="fr:size-icon fr:text-text-muted"
-                  />
-                }
-              />
-            ) : null}
-            {rows.map(rowOf)}
-          </DayGroup>
-        ) : birthdays.length === 0 ? (
-          <Group>
-            <EmptyLine>
-              {isToday
-                ? CALENDAR_WORDS.nothingToday
-                : CALENDAR_WORDS.nothingThisDay}
-            </EmptyLine>
-          </Group>
-        ) : null}
-      </DaySection>
-    );
-  };
+  const birthdays = entry.rows.filter((row) => row.kind === "birthday");
+  const rows = entry.rows.filter((row) => row.kind !== "birthday");
 
+  const above =
+    birthdays.length > 0 ? (
+      <div className="fr:flex fr:flex-col fr:gap-1 fr:px-control-inset">
+        {birthdays.map((row) =>
+          row.kind === "birthday" ? (
+            <p
+              key={row.key}
+              className="fr:m-0 fr:flex fr:items-center fr:gap-3 fr:text-label fr:text-text-muted"
+            >
+              <Face
+                name={row.birthday.title}
+                src={names.avatarFor(row.birthday.userId)}
+                tint={names.avatarTintFor(row.birthday.userId)}
+                size="small"
+              />
+              {CALENDAR_WORDS.birthday(row.birthday)}
+            </p>
+          ) : null,
+        )}
+      </div>
+    ) : undefined;
+
+  const content =
+    rows.length > 0 || overdue ? (
+      <DayGroup>
+        {overdue ? (
+          <TimeRow
+            title={CALENDAR_WORDS.overdue(overdue.count)}
+            meta={overdue.line}
+            onOpen={onOverdue}
+            trailing={
+              <S.open
+                aria-hidden="true"
+                className="fr:size-icon fr:text-text-muted"
+              />
+            }
+          />
+        ) : null}
+        {rows.map(rowOf)}
+      </DayGroup>
+    ) : birthdays.length === 0 ? (
+      empty !== undefined ? (
+        empty
+      ) : (
+        <Group>
+          <EmptyLine>
+            {isToday
+              ? CALENDAR_WORDS.nothingToday
+              : CALENDAR_WORDS.nothingThisDay}
+          </EmptyLine>
+        </Group>
+      )
+    ) : null;
+
+  if (!showHeading) {
+    return (
+      <div className="fr:flex fr:min-w-0 fr:flex-col fr:gap-2">
+        {above}
+        {content}
+      </div>
+    );
+  }
+
+  return (
+    <DaySection
+      heading={entry.heading}
+      date={entry.date}
+      current={isToday}
+      above={above}
+    >
+      {content}
+    </DaySection>
+  );
+}
+
+/**
+ * Schedule (R2Schedule, R15Required): today first, then each day with
+ * something on it, its tasks above its timed events. Tasks due before today
+ * are one row under Today, which opens Tasks; today's own tasks are rows
+ * under Today, their circles brighter until they turn late. With Required on: what is coming, then
+ * "Earlier this semester" with how each went, and no count anywhere.
+ */
+export function ScheduleView({
+  data,
+  now,
+  onOverdue,
+}: {
+  data: CalendarData;
+  now: Date;
+  onOverdue: () => void;
+}) {
+  const schedule = useCalendarSchedule(data, now);
+  // An event row's right click is the event's own ⋯ (#7897).
+  const menu = useEventMenu();
   const today = localIsoDate(now);
   return (
     <TaskMenuHost>
@@ -183,11 +207,25 @@ export function ScheduleView({
         schedule.earlier.length === 0 ? (
           <EmptyLine>{CALENDAR_WORDS.nothingRequired}</EmptyLine>
         ) : null}
-        {schedule.days.map((entry) => section(entry, entry.day === today))}
+        {schedule.days.map((entry) => {
+          const isToday = entry.day === today;
+          return (
+            <ScheduleDayView
+              key={entry.day}
+              entry={entry}
+              isToday={isToday}
+              overdue={isToday ? schedule.overdue : null}
+              onOverdue={onOverdue}
+              menu={menu}
+            />
+          );
+        })}
         {schedule.earlier.length > 0 ? (
           <>
             <SectionHeader title={CALENDAR_WORDS.earlier} />
-            {schedule.earlier.map((entry) => section(entry, false))}
+            {schedule.earlier.map((entry) => (
+              <ScheduleDayView key={entry.day} entry={entry} menu={menu} />
+            ))}
           </>
         ) : null}
       </DayList>

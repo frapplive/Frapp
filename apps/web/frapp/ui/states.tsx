@@ -13,6 +13,9 @@ import { S } from "./symbol";
  * quiet action after it. A search that matched nothing, a quiet week, a list
  * with nothing in it yet. Never a card, never a picture, never a paragraph
  * (P1.3). Inside a Group it reads as the group's only row.
+ * Changed in #8480 by stitch, 2026-12-20 (Paul's ask of 2026-12-20): the
+ * one exception is an empty day in Month's side pane (`DayPane`), which
+ * draws `DayArt` above the line.
  */
 export function EmptyLine({
   action,

@@ -1,5 +1,6 @@
 "use client";
 
+import { localIsoDate, parseBareDateLocalNoon } from "@repo/formatting";
 import { WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -28,13 +29,16 @@ import { isTextEntry } from "../ui/text-entry";
  * stepped past), and Escape closes it.
  */
 export type PanelItem = {
-  kind: "task" | "event" | "posting";
+  kind: "task" | "event" | "posting" | "day";
   id: string;
   /** A posting's Edit beside the list (#7840). */
   edit?: boolean;
 };
 
-const PanelContext = createContext<PanelItem | null>(null);
+const PanelContext = createContext<PanelItem | null | undefined>(undefined);
+const DayOrderContext = createContext<
+  ((items: readonly PanelItem[] | null) => void) | null
+>(null);
 
 const P = WEB_ADDRESS_PARAMS.events;
 
@@ -43,7 +47,21 @@ const PARAM_OF = {
   task: P.task,
   event: P.event,
   posting: CALENDAR_POSTING_PARAM,
+  day: P.day,
 } as const;
+
+/** A day named in the address: `?day=2026-12-14`, or nothing. */
+export function validDayParam(value: string | null): string | undefined {
+  // Round-tripped, so a day the calendar has no such date for (February 31)
+  // is no day at all, not March 3 drawn twice.
+  const at = value ? parseBareDateLocalNoon(value) : null;
+  return at && localIsoDate(at) === value ? value : undefined;
+}
+
+/** `/events?day=2026-12-14`: Month with that day open in the side pane. */
+export function dayPanelAddress(day: string): string {
+  return `${PLACE_PATHS.calendar}?${P.day}=${day}`;
+}
 
 /** What the list keeps of Calendar's address while a row opens and closes. */
 const KEPT = [P.day, P.view, P.whose] as const;
@@ -59,8 +77,9 @@ export const PANEL_LIST_MARK = "data-panel-list";
 export const PANEL_MARK = "data-calendar-panel";
 
 /**
- * Calendar's address with `item` open beside the list, or with none open:
- * the day, view and scope it had are kept, so the list stays as it was.
+ * Calendar's address with `item` open beside the list, or stepped back one
+ * level when `item` is `null`: closing an event, task or posting whose
+ * address has `day` returns to that day; closing the day itself drops `day`.
  */
 export function panelAddress(
   params: Pick<URLSearchParams, "get">,
@@ -71,8 +90,16 @@ export function panelAddress(
     const value = params.get(key);
     if (value !== null) next.set(key, value);
   }
-  if (item) next.set(PARAM_OF[item.kind], item.id);
-  if (item?.kind === "posting" && item.edit) next.set(P.edit, "1");
+  if (item === null) {
+    const hasInner =
+      params.get(P.task) !== null ||
+      params.get(P.event) !== null ||
+      params.get(CALENDAR_POSTING_PARAM) !== null;
+    if (!hasInner) next.delete(P.day);
+  } else {
+    next.set(PARAM_OF[item.kind], item.id);
+    if (item.kind === "posting" && item.edit) next.set(P.edit, "1");
+  }
   const query = next.toString();
   return query ? `${PLACE_PATHS.calendar}?${query}` : PLACE_PATHS.calendar;
 }
@@ -175,6 +202,13 @@ export function CalendarPanelHost({
   const router = useRouter();
   const params = useSearchParams();
   const openKey = open ? keyOf(open) : null;
+  const dayOrderRef = useRef<readonly PanelItem[] | null>(null);
+  const registerDayOrder = useCallback(
+    (items: readonly PanelItem[] | null) => {
+      dayOrderRef.current = items;
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!open || !keys) return;
@@ -189,6 +223,7 @@ export function CalendarPanelHost({
         router.push(panelAddress(params, null));
         return;
       }
+      if (open.kind === "day") return;
       const step =
         event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : null;
       if (step === null) return;
@@ -198,7 +233,11 @@ export function CalendarPanelHost({
       ) {
         return;
       }
-      const next = panelStep(drawnItems(), open, step);
+      const order =
+        validDayParam(params.get(P.day)) && dayOrderRef.current
+          ? dayOrderRef.current
+          : drawnItems();
+      const next = panelStep(order, open, step);
       if (!next) return;
       event.preventDefault();
       // A step replaces the address, so Back leaves the panel in one press.
@@ -226,8 +265,65 @@ export function CalendarPanelHost({
   }, [openKey]);
 
   return (
-    <PanelContext.Provider value={open}>{children}</PanelContext.Provider>
+    <DayOrderContext.Provider value={registerDayOrder}>
+      <PanelContext.Provider value={open}>{children}</PanelContext.Provider>
+    </DayOrderContext.Provider>
   );
+}
+
+/**
+ * Registers the open day's task and event order (`calendarDay`'s rows) so
+ * Up and Down from an item opened from that day step through that day.
+ */
+export function useRegisterDayItems(items: readonly PanelItem[] | null): void {
+  const register = useContext(DayOrderContext);
+  useEffect(() => {
+    if (!register) return;
+    register(items);
+    return () => register(null);
+  }, [register, items]);
+}
+
+/** The day open beside Month, which Month holds grey, or `null`. */
+export function useDayPanel(): string | null {
+  const open = useContext(PanelContext);
+  const params = useSearchParams();
+  if (open !== undefined) return open?.kind === "day" ? open.id : null;
+  if (
+    params.get(P.task) !== null ||
+    params.get(P.event) !== null ||
+    params.get(CALENDAR_POSTING_PARAM) !== null
+  ) {
+    return null;
+  }
+  return validDayParam(params.get(P.day)) ?? null;
+}
+
+/** Where a day cell opens its day pane: beside Month. */
+export function useDayPanelHref(): (day: string) => string {
+  const params = useSearchParams();
+  return useCallback(
+    (day) => panelAddress(params, { kind: "day", id: day }),
+    [params],
+  );
+}
+
+/**
+ * The weekday back crumb ("Tuesday") when an event, task or posting is open
+ * from a day (`?day=`), whose press steps back to that day.
+ */
+export function usePanelDayBack():
+  | { to: string; onBack: () => void }
+  | undefined {
+  const params = useSearchParams();
+  const closePanel = useClosePanel();
+  const day = validDayParam(params.get(P.day));
+  if (!day) return undefined;
+  const weekday =
+    parseBareDateLocalNoon(day)?.toLocaleDateString(undefined, {
+      weekday: "long",
+    }) ?? day;
+  return { to: weekday, onBack: closePanel };
 }
 
 /** The task open beside the list, which the list holds grey, or `null`. */
