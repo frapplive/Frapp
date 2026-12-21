@@ -58,10 +58,9 @@ export const ALL_CALENDAR_LAYERS: ReadonlySet<CalendarLayer> = new Set([
 ]);
 
 /**
- * A kind of thing on the Calendar (#5560; the phone's too since #5948): each has one hue
- * (`CALENDAR_KIND_HUE` in `activity-agenda.ts`), drawn the same on its rows,
- * its navigator dots and its colour key swatch. My tasks and Assigned by me
- * are both Tasks.
+ * A kind of thing on the Calendar (#5560; the phone's too since #5948): each has
+ * one hue, drawn the same on its rows, its navigator dots and its colour key
+ * swatch. My tasks and Assigned by me are both Tasks.
  */
 export type CalendarKind = "events" | "tasks" | "birthdays";
 

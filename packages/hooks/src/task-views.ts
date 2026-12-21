@@ -19,8 +19,7 @@ import { TASK_NO_DUE_DATE_LABEL } from "@repo/validation";
  *   day-only task once its day has passed.
  * - `today`: due today.
  * - `week`: due in the six days after today. A rolling seven days, not the
- *   calendar week, so a Saturday's "This week" isn't one day long; Activity's
- *   To do gives the same seven days a heading each (`activity-agenda.ts`).
+ *   calendar week, so a Saturday's "This week" isn't one day long.
  * - `later`: further out, or a date this can't read (a task the member owes
  *   is kept and listed last rather than dropped).
  * - `earlier`: a finished task whose day has passed. It isn't overdue, and
@@ -37,7 +36,6 @@ export type TaskDueBucket =
 
 /**
  * Days from today that still count as This week: today plus the next six.
- * The same seven days as Activity's `AGENDA_DAY_HORIZON`.
  */
 const THIS_WEEK_DAYS = 7;
 
