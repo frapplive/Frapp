@@ -13,6 +13,7 @@ import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
+import { SUBSCRIPTION_FREE_TIER_KEY } from '../decorators/subscription.decorator';
 import { TENANT_KINDS_KEY } from '../decorators/tenant-kinds.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { plainToInstance } from 'class-transformer';
@@ -179,13 +180,17 @@ describe('ActivityController', () => {
       );
     });
 
-    it('serves a council, whose channels hold polls and reminders too', () => {
-      expect(
-        Reflect.getMetadata(
-          TENANT_KINDS_KEY,
-          ActivityController.prototype.getNeedsYou,
-        ),
-      ).toEqual(['chapter', 'council']);
+    it('serves a council and the free tier, and lets both hide a row', () => {
+      const { getNeedsYou, snooze, unsnooze } = ActivityController.prototype;
+      for (const route of [getNeedsYou, snooze, unsnooze]) {
+        expect(Reflect.getMetadata(TENANT_KINDS_KEY, route)).toEqual([
+          'chapter',
+          'council',
+        ]);
+        expect(Reflect.getMetadata(SUBSCRIPTION_FREE_TIER_KEY, route)).toBe(
+          true,
+        );
+      }
     });
   });
 

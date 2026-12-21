@@ -7,6 +7,7 @@ import { useChatTabCounts, useDueTaskCount } from "@repo/hooks/tab-counts";
 import {
   CHANNEL_LIST_WORDS,
   CHANNELS_HOME_WORDS,
+  channelsHomeReads,
   COUNCIL_CHAPTERS_COPY,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
@@ -161,7 +162,8 @@ export function Sidebar({
   const rail = form === "rail";
   // The rail keeps the list behind its #, so that wears Now's green dot.
   const eventOn =
-    useNowOrNext({ enabled: rail && places.has("calendar") })?.kind === "now";
+    useNowOrNext({ enabled: rail && channelsHomeReads(access).events })
+      ?.kind === "now";
   const moreState = currentRow === "more" ? "current" : "rest";
 
   const moreEntries = more.map((place) => {

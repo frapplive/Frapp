@@ -1513,6 +1513,10 @@ export class ActivityService {
       .sort(
         (a, b) =>
           Number(b.checked_in === true) - Number(a.checked_in === true) ||
+          // Under way before those still to start, so the limit never cuts
+          // an event that is on for one that isn't yet.
+          Number(Date.parse(b.start_time) <= now) -
+            Number(Date.parse(a.start_time) <= now) ||
           Date.parse(b.start_time) - Date.parse(a.start_time),
       );
     return { events: shown.slice(0, EVENTS_NOW_LIMIT) };

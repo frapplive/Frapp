@@ -328,7 +328,10 @@ export class ActivityController {
     await this.activityService.markRead(chapterId, userId, dto.items);
   }
 
+  // Hide in Needs you, so open to everyone `needs-you` is.
   @Put('snoozes')
+  @TenantKinds('chapter', 'council')
+  @FreeTier()
   @HttpCode(204)
   @ApiOperation({
     summary: 'Snooze an item on the caller’s Activity until a time',
@@ -353,6 +356,8 @@ export class ActivityController {
   }
 
   @Delete('snoozes')
+  @TenantKinds('chapter', 'council')
+  @FreeTier()
   @HttpCode(204)
   @ApiOperation({
     summary: 'Bring a snoozed item back on the caller’s Activity now',

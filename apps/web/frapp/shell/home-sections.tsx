@@ -12,7 +12,11 @@ import {
   useSidebarPreferences,
   type NeedsYouRow,
 } from "@repo/hooks";
-import { CHANNELS_HOME_WORDS, eventWebHref } from "@repo/validation";
+import {
+  CHANNELS_HOME_WORDS,
+  channelsHomeReads,
+  eventWebHref,
+} from "@repo/validation";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import { RemindDialog } from "../chat/remind-dialog";
 import { remindEntry } from "../chat/remind-entry";
@@ -76,9 +80,8 @@ export function HomeSections() {
 /** Now with a row for each event that is on, or Up next with the one ahead. */
 function NowOrNext() {
   const router = useRouter();
-  // A council has no calendar, and its events' routes refuse it (#5933).
-  const enabled = useShellAccess().places.has("calendar");
-  const shown = useNowOrNext({ enabled });
+  const { events } = channelsHomeReads(useShellAccess().access);
+  const shown = useNowOrNext({ enabled: events });
   if (!shown) return null;
   const on = shown.kind === "now";
   const rows = on
@@ -155,9 +158,8 @@ export function OnDot({ className }: { className?: string }) {
 function NeedsYou() {
   const router = useRouter();
   const go = useGoToConversation();
-  const list = useNeedsYou({
-    tasks: useShellAccess().places.has("calendar"),
-  });
+  const { tasks } = channelsHomeReads(useShellAccess().access);
+  const list = useNeedsYou({ tasks });
   const folded = useSidebarPreferences().collapsed.has("needs-you");
   const fold = useSetSidebarSectionCollapsed(SAVE_FAILED);
   const writes = useNeedsYouWrites(toast);

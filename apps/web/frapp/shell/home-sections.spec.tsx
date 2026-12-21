@@ -15,7 +15,7 @@ const data = vi.hoisted(() => ({
   shown: null as NowOrNext | null,
   list: null as NeedsYouList | null,
   asked: vi.fn(),
-  places: new Set<string>(["calendar"]),
+  kind: "chapter",
   collapsed: new Set<string>(),
   fold: vi.fn(),
   hide: vi.fn(),
@@ -28,7 +28,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: data.push, replace: vi.fn() }),
 }));
 vi.mock("./use-shell-access", () => ({
-  useShellAccess: () => ({ access: {}, places: data.places }),
+  useShellAccess: () => ({ access: { kind: data.kind } }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -103,7 +103,7 @@ const pick = (name: string) =>
 beforeEach(() => {
   data.shown = null;
   data.list = null;
-  data.places = new Set(["calendar"]);
+  data.kind = "chapter";
   data.collapsed = new Set();
   for (const spy of [
     data.asked,
@@ -159,7 +159,7 @@ describe("Now and Up next (#8304)", () => {
   });
 
   it("asks a council for no events and no tasks, which it hasn't got", () => {
-    data.places = new Set();
+    data.kind = "council";
     render(<HomeSections />);
     expect(data.asked).toHaveBeenCalledWith("events", { enabled: false });
     expect(data.asked).toHaveBeenCalledWith("needs you", { tasks: false });

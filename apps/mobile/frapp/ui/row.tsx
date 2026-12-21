@@ -305,9 +305,14 @@ function RowView({
               metaTint !== null && { color: metaTint },
             ]}
           >
-            {metaLive ? <Text style={styles.metaLive}>{metaLive}</Text> : null}
-            {metaLive && meta ? " · " : null}
-            {meta}
+            {metaLive ? (
+              <>
+                <Text style={styles.metaLive}>{metaLive}</Text>
+                {meta ? ` · ${meta}` : null}
+              </>
+            ) : (
+              meta
+            )}
           </Text>
         ) : null}
         {detail ? (

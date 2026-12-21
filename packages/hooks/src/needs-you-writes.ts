@@ -23,40 +23,36 @@ export function useNeedsYouWrites(notify: (notice: NeedsYouNotice) => void): {
   clear: (messageId: string) => void;
   remind: (messageId: string, at: Date) => void;
 } {
-  const setHidden = useHideFromNeedsYou().mutate;
-  const clearReminder = useClearMessageReminder().mutate;
+  // `mutateAsync`: hiding a second row drops the callbacks given to `mutate`
+  // for the first, and with them its Undo.
+  const setHidden = useHideFromNeedsYou().mutateAsync;
+  const clearReminder = useClearMessageReminder().mutateAsync;
   const remind = useRemindMe(notify);
   const hide = useCallback(
     (row: Pick<NeedsYouAskRow, "kind" | "messageId">) => {
       const failed = () => notify({ line: CHANNELS_HOME_WORDS.failed });
-      setHidden(
-        { row, hidden: true },
-        {
-          onSuccess: () => {
-            let undone = false;
-            notify({
-              line: CHANNELS_HOME_WORDS.hidden,
-              action: {
-                label: TOAST_UNDO_WORD,
-                onAction: () => {
-                  if (undone) return;
-                  undone = true;
-                  setHidden({ row, hidden: false }, { onError: failed });
-                },
-              },
-            });
+      void setHidden({ row, hidden: true }).then(() => {
+        let undone = false;
+        notify({
+          line: CHANNELS_HOME_WORDS.hidden,
+          action: {
+            label: TOAST_UNDO_WORD,
+            onAction: () => {
+              if (undone) return;
+              undone = true;
+              void setHidden({ row, hidden: false }).catch(failed);
+            },
           },
-          onError: failed,
-        },
-      );
+        });
+      }, failed);
     },
     [setHidden, notify],
   );
   const clear = useCallback(
     (messageId: string) =>
-      clearReminder(messageId, {
-        onError: () => notify({ line: CHANNELS_HOME_WORDS.failed }),
-      }),
+      void clearReminder(messageId).catch(() =>
+        notify({ line: CHANNELS_HOME_WORDS.failed }),
+      ),
     [clearReminder, notify],
   );
   return { hide, clear, remind };

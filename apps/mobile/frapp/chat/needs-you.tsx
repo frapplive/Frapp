@@ -11,7 +11,6 @@ import {
   type NeedsYouRow,
 } from "@repo/hooks";
 import { CHANNELS_HOME_WORDS } from "@repo/validation";
-import { useServesChapterFeatures } from "@/lib/tenant-kind";
 import { color } from "../theme";
 import { channelPath, taskPath, threadPath } from "../shell/places";
 import { type Box, openBeside } from "../ui/beside";
@@ -22,6 +21,7 @@ import { SectionHeader } from "../ui/section-header";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { WhenMenu, type WhenStep } from "../ui/when-menu";
+import { useHomeReads } from "./use-home-reads";
 import { REMIND_TIMES } from "./when-times";
 
 /** Each kind of row's symbol, and the name its press is recorded under. */
@@ -64,7 +64,7 @@ export function NeedsYou({
 }: {
   onOpenPath: (path: string) => void;
 }) {
-  const list = useNeedsYou({ tasks: useServesChapterFeatures() });
+  const list = useNeedsYou({ tasks: useHomeReads().tasks });
   const folded = useSidebarPreferences().collapsed.has("needs-you");
   const fold = useSetSidebarSectionCollapsed(SAVE_FAILED);
   const writes = useNeedsYouWrites(toast);
@@ -183,6 +183,7 @@ export function NeedsYou({
   return (
     <View>
       <SectionHeader
+        track="Needs you heading"
         title={CHANNELS_HOME_WORDS.needsYou}
         count={list.rows.length > 0 ? list.rows.length : undefined}
         folded={folded}

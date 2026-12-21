@@ -40,6 +40,20 @@ describe("useNeedsYouWrites (#8301)", () => {
     expect(remove).toHaveBeenCalledOnce();
   });
 
+  it("gives each of two cards hidden at once its own Undo", async () => {
+    const { writes, remove, said } = setup();
+    act(() => {
+      writes().hide(poll);
+      writes().hide({ kind: "form", messageId: "shirts" });
+    });
+    await waitFor(() => expect(said).toHaveLength(2));
+    act(() => said[0]!.action!.onAction());
+    await waitFor(() => expect(remove).toHaveBeenCalledOnce());
+    expect(remove.mock.calls[0]?.[1]).toEqual({
+      params: { query: { kind: "poll", item_id: "formal" } },
+    });
+  });
+
   it("says so when a hide or a clear couldn't be saved", async () => {
     const { writes, said } = setup({ error: new Error("down") });
     act(() => writes().hide(poll));

@@ -1,13 +1,12 @@
 "use client";
 
 import { useCallback } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { formatActedLabel } from "@repo/formatting";
 import { REMINDER_WORDS } from "@repo/validation";
 import { errorCopy } from "./error-copy";
 import { pickedTimeWord } from "./scheduled-message-times";
-import { needsYouKeys, type NeedsYouRead } from "./needs-you";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import { useNeedsYouWrite } from "./needs-you";
+import { useFrappClient } from "./use-frapp-client";
 
 /**
  * "Remind me about this" on a chat message (#4957). The presets are Slack's
@@ -131,59 +130,14 @@ export function customReminderWord(at: Date, now: Date): string | null {
   });
 }
 
-type Reminders = NeedsYouRead["reminders"];
-
-/**
- * A write to the member's reminders. `change` is what it does to the ones
- * Needs you holds, drawn at once and put back if the write fails.
- */
-function useReminderWrite<TVariables>(
-  name: string,
-  write: (variables: TVariables) => Promise<void>,
-  change: (reminders: Reminders, variables: TVariables) => Reminders,
-) {
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
-  return useMutation({
-    mutationKey: ["message-reminder-write", name],
-    mutationFn: write,
-    onMutate: async (variables: TVariables) => {
-      if (!chapterId) return null;
-      const queryKey = needsYouKeys.chapter(chapterId);
-      await queryClient.cancelQueries({ queryKey });
-      const previous = queryClient.getQueryData<NeedsYouRead>(queryKey);
-      if (!previous) return null;
-      queryClient.setQueryData<NeedsYouRead>(queryKey, {
-        ...previous,
-        reminders: change(previous.reminders, variables),
-      });
-      return { queryKey, previous };
-    },
-    onError: (_error, _variables, context) => {
-      if (context) queryClient.setQueryData(context.queryKey, context.previous);
-    },
-    onSettled: () => {
-      if (!chapterId) return;
-      if (
-        queryClient.isMutating({ mutationKey: ["message-reminder-write"] }) > 1
-      ) {
-        return;
-      }
-      void queryClient.invalidateQueries({
-        queryKey: needsYouKeys.chapter(chapterId),
-      });
-    },
-  });
-}
-
 /**
  * Sets the member's reminder on a message, or moves it ("Remind me later" is
  * the same call): `PUT /v1/reminders/messages/{messageId}`.
  */
 export function useSetMessageReminder() {
   const client = useFrappClient();
-  return useReminderWrite<{ messageId: string; remindAt: Date }>(
-    "set",
+  return useNeedsYouWrite<{ messageId: string; remindAt: Date }>(
+    "set reminder",
     async ({ messageId, remindAt }) => {
       const { error } = await client.PUT("/v1/reminders/messages/{messageId}", {
         params: { path: { messageId } },
@@ -191,12 +145,14 @@ export function useSetMessageReminder() {
       });
       if (error) throw error;
     },
-    (reminders, { messageId, remindAt }) =>
-      reminders.map((row) =>
+    (read, { messageId, remindAt }) => ({
+      ...read,
+      reminders: read.reminders.map((row) =>
         row.message_id === messageId
           ? { ...row, remind_at: remindAt.toISOString(), due: false }
           : row,
       ),
+    }),
   );
 }
 
@@ -207,19 +163,14 @@ export function useSetMessageReminder() {
 export function useRemindMe(
   notify: (notice: { line: string; track?: string }) => void,
 ): (messageId: string, at: Date) => void {
-  const set = useSetMessageReminder().mutate;
+  // `mutateAsync`: a second press drops the callbacks given to `mutate`.
+  const set = useSetMessageReminder().mutateAsync;
   return useCallback(
     (messageId, at) =>
-      set(
-        { messageId, remindAt: at },
-        {
-          onSuccess: () =>
-            notify({
-              line: reminderSetDescription(at),
-              track: "Reminder set",
-            }),
-          onError: (error) => notify({ line: errorCopy(error) }),
-        },
+      void set({ messageId, remindAt: at }).then(
+        () =>
+          notify({ line: reminderSetDescription(at), track: "Reminder set" }),
+        (error) => notify({ line: errorCopy(error) }),
       ),
     [set, notify],
   );
@@ -228,8 +179,8 @@ export function useRemindMe(
 /** Clears the member's reminder: Done on a due one, or the X on one to come. */
 export function useClearMessageReminder() {
   const client = useFrappClient();
-  return useReminderWrite<string>(
-    "clear",
+  return useNeedsYouWrite<string>(
+    "clear reminder",
     async (messageId) => {
       const { error } = await client.DELETE(
         "/v1/reminders/messages/{messageId}",
@@ -237,7 +188,9 @@ export function useClearMessageReminder() {
       );
       if (error) throw error;
     },
-    (reminders, messageId) =>
-      reminders.filter((row) => row.message_id !== messageId),
+    (read, messageId) => ({
+      ...read,
+      reminders: read.reminders.filter((row) => row.message_id !== messageId),
+    }),
   );
 }

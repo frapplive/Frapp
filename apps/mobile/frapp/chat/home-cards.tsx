@@ -25,7 +25,6 @@ import {
   type AwayRow,
 } from "@/lib/chat/away-updates";
 import { useChatAway } from "@/lib/chat/use-chat-away";
-import { useServesChapterFeatures } from "@/lib/tenant-kind";
 import { color, radius, size, space, text } from "../theme";
 import { IconButton } from "../ui/button";
 import { Group, Row } from "../ui/row";
@@ -33,6 +32,7 @@ import { SectionHeader } from "../ui/section-header";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { eventPath } from "../shell/places";
 import { UnreadCount } from "../ui/unread-marks";
+import { useHomeReads } from "./use-home-reads";
 
 /** The words "While you were away" draws (#7872), as today's says them. */
 export const HOME_CARD_WORDS = {
@@ -179,8 +179,7 @@ export function NowOrNext({
 }: {
   onOpenPath: (path: string) => void;
 }) {
-  // A council has no events, and their routes refuse it (#5933).
-  const shown = useNowOrNext({ enabled: useServesChapterFeatures() });
+  const shown = useNowOrNext({ enabled: useHomeReads().events });
   if (!shown) return null;
   if (shown.kind === "next") {
     return (

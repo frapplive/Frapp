@@ -275,24 +275,63 @@ export function useNeedsYou({
 }
 
 /**
+ * A write to something Needs you lists. `change` is what it does to the copy
+ * the app holds, drawn at once. Rows can be written faster than the server
+ * answers, so while another write is out neither a failure nor the re-read
+ * touches the copy: it would put back what that one took. The last to land
+ * reads the server's list.
+ */
+export function useNeedsYouWrite<TVariables>(
+  name: string,
+  write: (variables: TVariables) => Promise<void>,
+  change: (read: NeedsYouRead, variables: TVariables) => NeedsYouRead,
+) {
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  const alone = () =>
+    queryClient.isMutating({ mutationKey: ["needs-you-write"] }) <= 1;
+  return useMutation({
+    mutationKey: ["needs-you-write", name],
+    mutationFn: write,
+    onMutate: async (variables: TVariables) => {
+      if (!chapterId) return null;
+      const queryKey = needsYouKeys.chapter(chapterId);
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueryData<NeedsYouRead>(queryKey);
+      if (!previous) return null;
+      queryClient.setQueryData<NeedsYouRead>(
+        queryKey,
+        change(previous, variables),
+      );
+      return { queryKey, previous };
+    },
+    onError: (_error, _variables, context) => {
+      if (context && alone()) {
+        queryClient.setQueryData(context.queryKey, context.previous);
+      }
+    },
+    onSettled: () => {
+      if (!chapterId || !alone()) return;
+      void queryClient.invalidateQueries({
+        queryKey: needsYouKeys.chapter(chapterId),
+      });
+    },
+  });
+}
+
+/**
  * Hides a card from Needs you, or with `hidden: false` brings it back (the
  * toast's Undo): the member's own snooze on Activity, at its longest. The
- * card itself stays in its channel. The row leaves at once and returns if
- * the write fails.
+ * card itself stays in its channel.
  */
 export function useHideFromNeedsYou() {
   const client = useFrappClient();
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
-  return useMutation({
-    mutationKey: ["needs-you", "hide"],
-    mutationFn: async ({
-      row,
-      hidden,
-    }: {
-      row: Pick<NeedsYouAskRow, "kind" | "messageId">;
-      hidden: boolean;
-    }) => {
+  return useNeedsYouWrite<{
+    row: Pick<NeedsYouAskRow, "kind" | "messageId">;
+    hidden: boolean;
+  }>(
+    "hide",
+    async ({ row, hidden }) => {
       const item = {
         // The server hides both sign-ups under one kind.
         kind: row.kind === "headcount" ? ("signup" as const) : row.kind,
@@ -307,28 +346,14 @@ export function useHideFromNeedsYou() {
           });
       if (error) throw error;
     },
-    onMutate: async ({ row, hidden }) => {
-      if (!chapterId || !hidden) return null;
-      const queryKey = needsYouKeys.chapter(chapterId);
-      await queryClient.cancelQueries({ queryKey });
-      const previous = queryClient.getQueryData<NeedsYouRead>(queryKey);
-      if (!previous) return null;
-      queryClient.setQueryData<NeedsYouRead>(queryKey, {
-        ...previous,
-        asks: previous.asks.filter((ask) => ask.message_id !== row.messageId),
-      });
-      return { queryKey, previous };
-    },
-    onError: (_error, _variables, context) => {
-      if (context) queryClient.setQueryData(context.queryKey, context.previous);
-    },
-    onSettled: () => {
-      if (!chapterId) return;
-      void queryClient.invalidateQueries({
-        queryKey: needsYouKeys.chapter(chapterId),
-      });
-    },
-  });
+    (read, { row, hidden }) =>
+      hidden
+        ? {
+            ...read,
+            asks: read.asks.filter((ask) => ask.message_id !== row.messageId),
+          }
+        : read,
+  );
 }
 
 /** An hour inside the limit, so a clock that runs fast isn't refused. */

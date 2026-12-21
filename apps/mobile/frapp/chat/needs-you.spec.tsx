@@ -26,8 +26,11 @@ vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
   return reactNativeStub;
 });
-vi.mock("@/lib/tenant-kind", () => ({
-  useServesChapterFeatures: () => data.servesChapter,
+vi.mock("./use-home-reads", () => ({
+  useHomeReads: () => ({
+    events: data.servesChapter,
+    tasks: data.servesChapter,
+  }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
