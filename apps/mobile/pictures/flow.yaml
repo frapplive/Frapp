@@ -139,7 +139,10 @@ appId: live.frapp.mobile
     commands:
       - eraseText: 20
       - inputText: "@new mem"
-      - assertVisible: "New members"
+      - assertVisible: "@new mem"
+- extendedWaitUntil:
+    visible: "New members"
+    timeout: 10000
 - tapOn: "New members"
 - waitForAnimationToEnd:
     timeout: 5000
