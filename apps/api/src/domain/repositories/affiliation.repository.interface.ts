@@ -29,6 +29,11 @@ export interface TenantListing {
   council_school_id: string | null;
   council_verified_at: string | null;
   recruitment_model: RecruitmentModel | null;
+  /**
+   * What the chapter's text mark is resolved from (#6071). Server-side only:
+   * a listing sends the resolved `mark_text`, never the branding itself.
+   */
+  branding: Record<string, unknown> | null;
 }
 
 export type SchoolChapterStatusResult =

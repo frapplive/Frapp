@@ -636,10 +636,7 @@ describe('ChatController', () => {
   describe('category followers (#7906)', () => {
     it('requires channels:manage on top of the class floor', () => {
       expect(
-        Reflect.getMetadata(
-          PERMISSIONS_KEY,
-          controller.getCategoryFollowers as object,
-        ),
+        Reflect.getMetadata(PERMISSIONS_KEY, controller.getCategoryFollowers),
       ).toEqual([SystemPermissions.CHANNELS_MANAGE]);
     });
 
@@ -672,7 +669,7 @@ describe('ChatController', () => {
       '%s requires channels:manage on top of the class floor',
       (handler) => {
         expect(
-          Reflect.getMetadata(PERMISSIONS_KEY, controller[handler] as object),
+          Reflect.getMetadata(PERMISSIONS_KEY, controller[handler]),
         ).toEqual([SystemPermissions.CHANNELS_MANAGE]);
       },
     );

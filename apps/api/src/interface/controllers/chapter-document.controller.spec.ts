@@ -105,7 +105,7 @@ describe('ChapterDocumentController', () => {
       'unstarDocument',
     ] as const)('%s adds no permission beyond the class floor', (handler) => {
       expect(
-        Reflect.getMetadata(PERMISSIONS_KEY, controller[handler] as object),
+        Reflect.getMetadata(PERMISSIONS_KEY, controller[handler]),
       ).toBeUndefined();
       expect(
         Reflect.getMetadata(PERMISSIONS_KEY, ChapterDocumentController),
@@ -154,7 +154,7 @@ describe('ChapterDocumentController', () => {
     // the class floor and the service decides uploader or manager.
     it('setAccess adds no permission beyond the class floor', () => {
       expect(
-        Reflect.getMetadata(PERMISSIONS_KEY, controller.setAccess as object),
+        Reflect.getMetadata(PERMISSIONS_KEY, controller.setAccess),
       ).toBeUndefined();
     });
 
@@ -210,10 +210,10 @@ describe('ChapterDocumentController', () => {
     // routes add nothing past the class floor and the service decides.
     it('update and move add no permission beyond the class floor', () => {
       expect(
-        Reflect.getMetadata(PERMISSIONS_KEY, controller.update as object),
+        Reflect.getMetadata(PERMISSIONS_KEY, controller.update),
       ).toBeUndefined();
       expect(
-        Reflect.getMetadata(PERMISSIONS_KEY, controller.move as object),
+        Reflect.getMetadata(PERMISSIONS_KEY, controller.move),
       ).toBeUndefined();
     });
 
@@ -251,7 +251,7 @@ describe('ChapterDocumentController', () => {
     // only document managers change it.
     it('listTypes adds no permission beyond the class floor', () => {
       expect(
-        Reflect.getMetadata(PERMISSIONS_KEY, controller.listTypes as object),
+        Reflect.getMetadata(PERMISSIONS_KEY, controller.listTypes),
       ).toBeUndefined();
     });
 
@@ -259,7 +259,7 @@ describe('ChapterDocumentController', () => {
       '%s requires chapter_docs:manage',
       (handler) => {
         expect(
-          Reflect.getMetadata(PERMISSIONS_KEY, controller[handler] as object),
+          Reflect.getMetadata(PERMISSIONS_KEY, controller[handler]),
         ).toEqual([SystemPermissions.CHAPTER_DOCS_MANAGE]);
       },
     );
@@ -328,7 +328,7 @@ describe('ChapterDocumentController', () => {
             PERMISSIONS_KEY,
             ChapterDocumentController.prototype[
               name as keyof ChapterDocumentController
-            ] as object,
+            ],
           ) !== undefined,
       );
       expect(decorated.filter((name) => known.has(name))).toEqual([]);

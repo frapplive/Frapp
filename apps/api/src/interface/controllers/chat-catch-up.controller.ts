@@ -43,7 +43,7 @@ import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
  * version of a channel's new messages, or of one thread, for the member who
  * asks.
  *
- * `AiEnabledGuard` first, so a server with `AI_ENABLED` off answers 404
+ * `AiEnabledGuard` first, so a server with no AI (`isAiEnabled`) answers 404
  * `ai.not_available`. Then the member, their chapter and `ai:use`. Whether
  * the member can open the channel, the chapter's switches and the member's
  * answer on the AI sheet are the service's checks.

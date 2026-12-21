@@ -23,7 +23,7 @@ import {
   ROLE_REPOSITORY,
   type IRoleRepository,
 } from '#domain/repositories/role.repository.interface';
-import { isAiEnabled } from '#domain/utils/ai-enabled';
+import { isAiEnabled } from '../../../config/ai-config';
 import type { ChatPassageDraft } from '#domain/utils/corpus-chat';
 import {
   chunkSections,
@@ -86,7 +86,7 @@ function isUuid(value: unknown): value is string {
  *
  * - **The sweep** (`sweep`, once a minute from `CorpusIndexSweepService`)
  *   claims sources that need indexing and queues one AI run for each. It
- *   queues nothing while `AI_ENABLED` is off, and nothing for a chapter whose
+ *   queues nothing while the server has no AI, and nothing for a chapter whose
  *   switch is off, so a server or a chapter that never turned AI on never
  *   sees a run.
  * - **The run** (`corpus_index`, on the shared AI run queue) reads the

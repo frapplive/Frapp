@@ -36,7 +36,7 @@ import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
  * The upload-time AI fill for one backwork draft (#5233,
  * `spec/behavior/backwork.md` § AI fill).
  *
- * `AiEnabledGuard` first, so a server with `AI_ENABLED` off answers 404
+ * `AiEnabledGuard` first, so a server with no AI (`isAiEnabled`) answers 404
  * `ai.not_available` and the web app hides the fill. Then the member, their
  * chapter, and `backwork:upload`: the draft must be the caller's own. The
  * chapter's Questions and requests switch and the member's answer on the AI sheet are the

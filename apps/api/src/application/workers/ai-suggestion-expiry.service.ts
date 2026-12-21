@@ -10,7 +10,7 @@ import { reportCaughtFailure } from '../../infrastructure/observability/report-c
  * nobody decided (#4309, spec/behavior/ai.md
  * § Suggestions), hourly, in every chapter. Expiring empties a suggestion's
  * text in the same write, so an expired row keeps no AI output. Runs whether
- * or not `AI_ENABLED` is on: rows written while it was on still expire after
+ * or not the server has AI: rows written while it was on still expire after
  * it is turned off. A failure is reported by `@ReportedCron` and the next tick
  * tries again; the update is idempotent.
  */

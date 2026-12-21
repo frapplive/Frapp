@@ -431,8 +431,9 @@ function accessWorld() {
     tasks as never,
     backwork as never,
     rbac as never,
-    [spec('roster', 'members:view', null)],
     [
+      spec('roster', 'members:view', null),
+      spec('points_standings', 'members:view', 'points'),
       spec('event_attendance', 'events:update', 'events'),
       spec('chapter_tasks', 'tasks:manage', 'tasks'),
       spec('find_backwork', 'backwork:upload', 'backwork'),
@@ -1272,6 +1273,20 @@ describe('AskHistoryService', () => {
       const saved = await saveAnswer(ME, { reads: [ATTENDANCE] });
       expect(
         (await service.read(saved!.id, ME, NOW, { events: false })).turns[0]
+          .removed,
+      ).toBe(true);
+    });
+
+    it('checks a points read saved under its old name by the standings read’s rule', async () => {
+      const { saveAnswer, service } = build();
+      const saved = await saveAnswer(ME, {
+        reads: [{ type: 'tool', name: 'points_leaderboard' }],
+      });
+      expect(
+        (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+      ).toBe(false);
+      expect(
+        (await service.read(saved!.id, ME, NOW, { points: false })).turns[0]
           .removed,
       ).toBe(true);
     });

@@ -8,7 +8,7 @@ import { MeetingRecordingService } from '../services/meeting-recording.service';
  * § Uploading a recording). The transcription deletes its own file when it
  * ends; these are for everything that didn't end that way.
  *
- * Both run whether or not `AI_ENABLED` is on: audio and transcripts stored
+ * Both run whether or not the server has AI: audio and transcripts stored
  * while it was on still go after it is turned off. A failure is reported by
  * `@ReportedCron` and the next tick tries again.
  */

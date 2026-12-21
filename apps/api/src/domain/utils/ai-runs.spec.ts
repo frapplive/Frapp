@@ -4,12 +4,7 @@ import {
   AI_RUN_FAILURE_REASONS,
   AI_RUN_STATUSES,
 } from '../entities/ai-run.entity';
-import {
-  aiRunFailureMessage,
-  aiRunRetryDelayMs,
-  isAiEnabled,
-  isAiRunRef,
-} from './ai-runs';
+import { aiRunFailureMessage, aiRunRetryDelayMs, isAiRunRef } from './ai-runs';
 
 const UUID = '0a000000-0000-4000-8000-000000004310';
 
@@ -29,21 +24,6 @@ function checkList(column: string): string[] {
   if (!body) throw new Error(`no check list for ${column}`);
   return [...body.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
 }
-
-describe('isAiEnabled', () => {
-  it.each([
-    ['1', false],
-    ['true', true],
-    [undefined, false],
-    ['', false],
-    ['0', false],
-    ['false', false],
-    ['yes', false],
-    ['TRUE', false],
-  ])('AI_ENABLED=%p is %p', (value, expected) => {
-    expect(isAiEnabled({ AI_ENABLED: value })).toBe(expected);
-  });
-});
 
 describe('isAiRunRef', () => {
   it('takes ids, counts, flags and lists of them', () => {
