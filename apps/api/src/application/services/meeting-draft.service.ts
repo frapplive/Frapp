@@ -1284,7 +1284,14 @@ function usageOf(usages: readonly LanguageModelUsage[]): LanguageModelUsage {
       inputTokens: total.inputTokens + usage.inputTokens,
       outputTokens: total.outputTokens + usage.outputTokens,
       cachedInputTokens: total.cachedInputTokens + usage.cachedInputTokens,
+      cacheCreationInputTokens:
+        total.cacheCreationInputTokens + usage.cacheCreationInputTokens,
     }),
-    { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0 },
+    {
+      inputTokens: 0,
+      outputTokens: 0,
+      cachedInputTokens: 0,
+      cacheCreationInputTokens: 0,
+    },
   );
 }
