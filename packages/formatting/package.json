@@ -28,6 +28,6 @@
   },
   "dependencies": {
     "@repo/validation": "*",
-    "libphonenumber-js": "1.13.18"
+    "libphonenumber-js": "1.13.19"
   }
 }
