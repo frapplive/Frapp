@@ -103,7 +103,7 @@ export function SchoolAndCouncil() {
             action={
               manages ? (
                 <SchoolPicker
-                  busy={page.busyId === "link-school"}
+                  busy={page.isBusy("link-school")}
                   disabled={isOffline}
                   onPick={(school) => page.pickSchool(school.id)}
                 />
@@ -115,7 +115,7 @@ export function SchoolAndCouncil() {
         ) : (
           <Group>
             {schools.map((link) => {
-              const busy = page.busyId === link.link_id;
+              const busy = page.isBusy(link.link_id);
               const proposed = link.status === "proposed";
               let trailing = null;
               if (manages && proposed) {

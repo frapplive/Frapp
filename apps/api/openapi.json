@@ -20228,6 +20228,169 @@
         ]
       }
     },
+    "/v1/rush/candidates/{id}/form/namesake": {
+      "post": {
+        "description": "The hand-added prospect gains the PNM, the submissions, tags, notes, ratings, votes and contacts; this one is deleted. 409 `interest_form.namesake.gone` when no link is offered any more, `interest_form.namesake.has_bid` while this prospect's bid is open or accepted.",
+        "operationId": "InterestFormController_linkNamesake_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkedCandidateDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Same person: fold this form prospect into the hand-added one of the same name",
+        "tags": [
+          "Rush"
+        ]
+      },
+      "delete": {
+        "description": "409 `interest_form.namesake.gone` when no link is offered any more.",
+        "operationId": "InterestFormController_dismissNamesake_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Not the same person: stop offering the hand-added namesake",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/candidates/{id}/form/referrer": {
+      "post": {
+        "description": "409 `interest_form.referrer.gone` when the newest submission names no member.",
+        "operationId": "InterestFormController_confirmReferrer_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Confirm the member the \"Who referred you?\" answer names",
+        "tags": [
+          "Rush"
+        ]
+      },
+      "delete": {
+        "description": "409 `interest_form.referrer.gone` when the newest submission names no member.",
+        "operationId": "InterestFormController_dismissReferrer_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Not that member: drop the referrer match and keep the text",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
     "/v1/interest-forms/withdrawal/preview": {
       "post": {
         "description": "The token rides the body, never a URL a log keeps. 400 `interest_form.withdraw.invalid` for an unknown, spent or expired token.",
@@ -49924,6 +50087,22 @@
           "display_name"
         ]
       },
+      "CandidateFormNamesakeDto": {
+        "type": "object",
+        "properties": {
+          "candidate_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "display_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "candidate_id",
+          "display_name"
+        ]
+      },
       "CandidateFormAnswerDto": {
         "type": "object",
         "properties": {
@@ -49985,6 +50164,20 @@
               }
             ]
           },
+          "referrer_confirmed": {
+            "type": "boolean",
+            "description": "Whether a member confirmed `referrer_suggestion`; false when there is none."
+          },
+          "namesake": {
+            "nullable": true,
+            "description": "A hand-added prospect of the same name the chapter is asked to link (`rush:add`); null for none.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CandidateFormNamesakeDto"
+              }
+            ]
+          },
           "answers": {
             "type": "array",
             "items": {
@@ -50003,6 +50196,8 @@
           "source_label",
           "referrer_text",
           "referrer_suggestion",
+          "referrer_confirmed",
+          "namesake",
           "answers"
         ]
       },
@@ -50022,6 +50217,19 @@
         },
         "required": [
           "submission"
+        ]
+      },
+      "LinkedCandidateDto": {
+        "type": "object",
+        "properties": {
+          "candidate_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The hand-added prospect that remains; the form one is gone."
+          }
+        },
+        "required": [
+          "candidate_id"
         ]
       },
       "InterestFormWithdrawTokenDto": {

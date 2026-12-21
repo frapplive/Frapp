@@ -127,9 +127,13 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     title: "New in this update",
     changes: [
       "A council's chapter list now shows each chapter's own short name or Greek letters.",
+      "In chat, the @ list stays open past a space, so typing a name like \"New members\" in full still lets you pick it.",
     ],
     web: [
       "Click a day in the calendar's Month to see just that day beside it.",
+    ],
+    phone: [
+      "Council officers can accept, invite, suspend and remove member chapters on the phone.",
     ],
   },
   {

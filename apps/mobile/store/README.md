@@ -883,12 +883,15 @@ deleted".
 
 **Not collected:** Approximate location (the location permission grants coarse and fine together,
 but only precise fixes are sent, so declare only Precise *(rule unverified)*), Financial info (every
-type), Health and fitness, Emails, SMS or MMS, Videos, Music files and other audio files, Files and docs, Calendar,
+type), Health and fitness, Emails, SMS or MMS, Music files and other audio files, Calendar,
 Contacts, Installed apps, Web browsing, and the remaining Personal info types.
 
-- **Files and docs:** the documents screen uploads photos only, declared under Photos (#3399). A
-  PDF or Office document, a PDF service-hour proof, and backwork still upload only from the web
-  dashboard (see *Other User Content* above).
+- **Files and docs is declared** (2026-12-20): Collected, not shared, not ephemeral, Optional, App
+  functionality. The phone's Documents upload picks PDFs and Office files
+  (`lib/more/document-upload.ts`), and minutes can take a transcript file
+  (`frapp/minutes/transcript-file.ts`).
+- **Videos is declared too**, with the same answers. Paul ticked it in the same sitting; the phone
+  has no video upload today (the chat picker takes images only), so untick it if none arrives.
 - **Financial info is not collected, as on iOS.** Since #7928 the app has no dues, invoice or
   payment screen. If one comes back, re-answer Payment info and Purchase history in the same
   sitting as the App Store *Payment Info* and *Purchases* rows.

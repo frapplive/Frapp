@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { StyleSheet, Text, View } from "react-native";
 import { chapterMarkFor } from "@repo/hooks/chapter-identity";
-import { radius, size, text } from "../theme";
+import { color, radius, size, text } from "../theme";
 import { useAccent } from "../ui/provider";
 
 /**
@@ -14,11 +14,26 @@ export function ChapterMark({
   name,
   logoUrl,
   branding,
+  text: letters,
+  tone = "accent",
   size: step = "base",
 }: {
   name: string | null | undefined;
   logoUrl?: string | null;
   branding?: Record<string, unknown> | null;
+  /**
+   * The letters, where the caller already has the chapter's resolved text
+   * mark (a council's list: `mark_text`) rather than its branding, as
+   * web's `text`.
+   */
+  text?: string | null;
+  /**
+   * `accent`: the space's own mark, on its colour. `neutral`: another
+   * chapter's, listed in this space (a council's Chapters, #6071), on the
+   * neutral tile a thing's face sits on, as web's `tone`: the space's
+   * colour marks only its own mark and what is selected.
+   */
+  tone?: "accent" | "neutral";
   /**
    * `base` (30) in a row, `house` (40, web's `large`) in the house of
    * rooms' gable (#6559), `large` (56) on a page of its own.
@@ -35,7 +50,10 @@ export function ChapterMark({
         styles.mark,
         step === "large" && styles.large,
         step === "house" && styles.house,
-        { backgroundColor: accent.primary },
+        {
+          backgroundColor:
+            tone === "neutral" ? color.fillActive : accent.primary,
+        },
       ]}
     >
       {mark.logoUrl ? (
@@ -48,11 +66,11 @@ export function ChapterMark({
               : step === "house"
                 ? styles.lettersHouse
                 : styles.letters,
-            { color: accent.onPrimary },
+            { color: tone === "neutral" ? color.text : accent.onPrimary },
           ]}
           numberOfLines={1}
         >
-          {mark.text}
+          {letters ?? mark.text}
         </Text>
       )}
     </View>

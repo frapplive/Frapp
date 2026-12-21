@@ -119,7 +119,7 @@ Each concern says what the code does today, counted by `npm run count:convention
 
 **Rule.** A unit test is a `.spec.ts(x)` file beside its source: vitest in every workspace except the API, which uses Jest. One exception: `apps/mobile/app/` must hold no `.spec` or `.test` files because Expo Router bundles everything under `app/` as a route module and [`apps/mobile/lib/routes.spec.ts`](../apps/mobile/lib/routes.spec.ts) fails CI when tests sit there; place mobile screen specs under `apps/mobile/lib/` or `apps/mobile/components/` instead ([`docs/mobile/testing.md` § Gotchas](../docs/mobile/testing.md#gotchas)). Test behaviour at the edge you own: a new-tree screen mocks `@repo/hooks` and uses the shared fixtures; a service mocks its repositories; a repository gets a tenant-scope spec. A test that needs the real database runs against local Supabase and must run in CI, or it proves nothing on a pull request. Never skip, disable or quarantine a test to get green.
 
-**Today.** Spec files: 289 in the new tree, 701 in the API, 641 in packages. The API's live-database suite (`apps/api/test/integration`, `npm run test:integration -w apps/api`) runs in no CI workflow.
+**Today.** Spec files: 289 in the new tree, 701 in the API, 641 in packages. The API's live-database suite (`apps/api/test/integration`, `npm run test:integration -w apps/api`) runs in CI in the advisory `api-integration-tests` job.
 
 **Source.** Vitest's and Testing Library's docs; NestJS's "Testing" docs.
 

@@ -88,7 +88,7 @@ export function SchoolAndCouncil() {
                 <Button
                   size="base"
                   label={COPY.pickSchool}
-                  pending={page.busyId === "link-school"}
+                  pending={page.isBusy("link-school")}
                   unmet={unmet}
                   onPress={() => setPicking(true)}
                 />
@@ -98,7 +98,7 @@ export function SchoolAndCouncil() {
         ) : (
           <Group>
             {schools.map((link) => {
-              const busy = page.busyId === link.link_id;
+              const busy = page.isBusy(link.link_id);
               const proposed = link.status === "proposed";
               let trailing = null;
               if (manages && proposed) {
