@@ -797,7 +797,7 @@ Chat uses the same recogniser, the same cleanup route and the same rules below, 
 
 - **Never a DM's words.** In a DM or group DM (and while the channel is still loading) the words land as the phone heard them and nothing goes to the cleanup, because Frapp Intelligence never receives direct messages (privacy policy, Frapp Intelligence).
 - **One go holds what the cleanup takes** (1,000 characters) as well as what the message has left of its 10,000. The `full` line names the limit that stopped it: "That's all one dictation can hold." or "That's all one message can hold."
-- **Words go only where they were spoken for.** A dictation in progress is dropped when the channel changes in place or a reply or edit opens, and the Original chip goes once the box holds anything other than the tidied words.
+- **Words go only where they were spoken for.** A dictation in progress is dropped when the channel changes in place or a reply or edit opens.
 
 - **The phone hears it.**
   The phone's own speech recogniser turns the speech into words: on the device where the phone can, otherwise Apple's or Google's recogniser.
@@ -819,6 +819,12 @@ Chat uses the same recogniser, the same cleanup route and the same rules below, 
   Nothing the member said is lost.
 - **Nothing sends on its own.**
   The tidied words land in the field for the member to read, edit and send.
+- **At the cursor, and nothing else.**
+  The words go in where the cursor was when the member started talking, replacing a selection if there was one, as the keyboard's own dictation does. With no cursor yet they go after what is written.
+  What was heard is not kept beside the tidied words: a word the member doesn't want, they delete.
+
+> **Changed 2026-12-21 (Paul).**
+> "Get rid of everything relating to showing the original text. If I start speech to text, it's going to place anything after wherever my cursor was, and that's the expected behavior." The Original chip, which put back the words as heard, is gone on the phone; the words went after the text before.
 
 > **Decided 2026-11-17 (Paul, #5276).**
 > Paul picked the phone's own speech recognition, then this cleanup through the model, over sending audio to a transcription vendor.

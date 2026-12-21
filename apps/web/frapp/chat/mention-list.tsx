@@ -49,10 +49,9 @@ import {
 } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
-import { MENU_ITEM_CLASS, MENU_SEPARATOR_CLASS } from "../ui/menu";
-import { FLOAT_ENTER_CLASS, FLOAT_SURFACE_CLASS } from "../ui/popover";
 import { S } from "../ui/symbol";
 import { Wordmark } from "../ui/wordmark";
+import { FloatList } from "./float-list";
 
 /**
  * The `@` list (R6Composer, "Mentioning a person or a role"; #6450 step 3d):
@@ -524,47 +523,28 @@ export function MentionList({
     (kind) => on[`${kind}s`],
   );
   return (
-    <ul
+    <FloatList
       id={id}
-      role="listbox"
-      aria-label={
+      label={
         rows[0] && isRecordRow(rows[0])
           ? COMPOSER_WORDS.linkList(linkKinds)
           : COMPOSER_WORDS.mentionList
       }
-      className={cn(
-        FLOAT_SURFACE_CLASS,
-        FLOAT_ENTER_CLASS,
-        "fr:z-float fr:absolute fr:inset-x-0 fr:m-0 fr:list-none fr:p-1.5",
-        below ? "fr:top-full fr:mt-2" : "fr:bottom-full fr:mb-2",
-      )}
-    >
-      {rows.map((row, index) => {
+      rows={rows}
+      current={current}
+      rowId={(row) => mentionOptionId(id, row)}
+      onPick={onPick}
+      // The line between the people and the roles (R6Composer).
+      divideBefore={(row, index) => {
         const after = rows[index - 1];
-        // The line between the people and the roles (R6Composer).
-        const divide =
-          row.kind === "role" && after !== undefined && after.kind !== "role";
         return (
-          <li key={rowKey(row)} role="none">
-            {divide ? (
-              <div aria-hidden="true" className={MENU_SEPARATOR_CLASS} />
-            ) : null}
-            <div
-              id={mentionOptionId(id, row)}
-              role="option"
-              aria-selected={index === current}
-              data-highlighted={index === current ? "" : undefined}
-              // A press picks without taking the focus from the field.
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => onPick(row)}
-              className={cn(MENU_ITEM_CLASS, "fr:text-text")}
-            >
-              <MentionRowBody row={row} mentions={mentions} />
-            </div>
-          </li>
+          row.kind === "role" && after !== undefined && after.kind !== "role"
         );
-      })}
-    </ul>
+      }}
+      below={below}
+    >
+      {(row) => <MentionRowBody row={row} mentions={mentions} />}
+    </FloatList>
   );
 }
 
