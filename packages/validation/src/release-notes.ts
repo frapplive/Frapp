@@ -126,6 +126,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     date: "2026-12-20",
     title: "New in this update",
     changes: [
+      "Ask can answer from a short line, like a door code.",
     ],
     web: [
       "Chat on web and the desktop app sends videos up to 100 MB.",
