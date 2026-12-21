@@ -1001,20 +1001,24 @@ export class MemberService {
     // full history included. Before the row delete for the photo purge's
     // reason: a failure here blocks the removal, which is retryable, instead
     // of leaving ids behind that no later removal of this member can reach.
-    const [prunedChannelIds, strippedListChannelIds] = await Promise.all([
-      this.channelRepo.removeUserFromPrivateChannels(chapterId, member.user_id),
-      this.channelRepo.removeUserFromChannelAccessLists(
+    const prunedChannelIds =
+      await this.channelRepo.removeUserFromPrivateChannels(
         chapterId,
         member.user_id,
-      ),
-    ]);
+      );
     // `member_ids` and `who_can_see` decide who is pushed a channel's messages,
     // and a re-invite inside the cache's TTL would otherwise be pushed from
-    // the stale list (`ChannelCacheService`).
-    for (const channelId of new Set([
-      ...prunedChannelIds,
-      ...strippedListChannelIds,
-    ])) {
+    // the stale list (`ChannelCacheService`). Evict after each call so a
+    // failure in the second never leaves the first's committed prune cached.
+    for (const channelId of prunedChannelIds) {
+      this.channelCache.invalidate(channelId);
+    }
+    const strippedListChannelIds =
+      await this.channelRepo.removeUserFromChannelAccessLists(
+        chapterId,
+        member.user_id,
+      );
+    for (const channelId of strippedListChannelIds) {
       this.channelCache.invalidate(channelId);
     }
     try {

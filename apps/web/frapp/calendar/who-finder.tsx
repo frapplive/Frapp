@@ -47,6 +47,7 @@ export function WhoFinder({
   peopleOnly = false,
   words,
   everyone,
+  disabled = false,
   align = "end",
   defaultOpen = false,
   onDone,
@@ -68,6 +69,8 @@ export function WhoFinder({
   words?: { search: string; none: string };
   /** A line above the list: "Open to everyone", "Everyone who can see it". */
   everyone?: { label: string; on: boolean; onToggle: (on: boolean) => void };
+  /** Hold ticks while a save is in flight (draws lines as waiting). */
+  disabled?: boolean;
   /** Which edge the popover aligns to. */
   align?: "start" | "end";
   /** Opens with the form, as a task's Reassign does (#8003). */
@@ -87,15 +90,21 @@ export function WhoFinder({
   // match while there is a search, or wherever the arrows put it.
   const [moved, setMoved] = useState<number | null>(null);
   const found = whoChoicesMatching(choices, query);
+  const hasEveryone = Boolean(everyone && !query.trim());
+  const offset = hasEveryone ? 1 : 0;
+  const total = offset + found.length;
   const active =
-    found.length === 0
+    total === 0
       ? null
       : moved !== null
-        ? Math.min(moved, found.length - 1)
+        ? Math.min(moved, total - 1)
         : query.trim()
           ? 0
           : null;
+  const everyoneId = `${listId}-everyone`;
   const lineId = (index: number) => `${listId}-${index}`;
+  const navId = (navIndex: number) =>
+    hasEveryone && navIndex === 0 ? everyoneId : lineId(navIndex - offset);
   const typed = (next: string) => {
     setQuery(next);
     setMoved(null);
@@ -107,7 +116,12 @@ export function WhoFinder({
     if (event.nativeEvent.isComposing) return;
     if (event.key === "Enter" && active !== null) {
       event.preventDefault();
-      const line = found[active]!;
+      if (disabled) return;
+      if (hasEveryone && active === 0) {
+        everyone!.onToggle(!everyone!.on);
+        return;
+      }
+      const line = found[active - offset]!;
       onToggle(line, !picked(line));
       if (query.trim()) typed("");
     } else if (
@@ -116,7 +130,7 @@ export function WhoFinder({
       !event.ctrlKey &&
       !event.metaKey &&
       !event.shiftKey &&
-      found.length > 0
+      total > 0
     ) {
       event.preventDefault();
       const step = event.key === "ArrowDown" ? 1 : -1;
@@ -124,10 +138,10 @@ export function WhoFinder({
         active === null
           ? step > 0
             ? 0
-            : found.length - 1
-          : Math.max(0, Math.min(found.length - 1, active + step));
+            : total - 1
+          : Math.max(0, Math.min(total - 1, active + step));
       setMoved(next);
-      scrollWithin(document.getElementById(lineId(next)));
+      scrollWithin(document.getElementById(navId(next)));
     }
   };
   const search =
@@ -166,20 +180,23 @@ export function WhoFinder({
           onChange={typed}
           onKeyDown={keys}
           controls={listId}
-          activeDescendant={active !== null ? lineId(active) : undefined}
+          activeDescendant={active !== null ? navId(active) : undefined}
         />
-        {everyone && !query.trim() ? (
+        {hasEveryone ? (
           <WhoLine
-            id={`${listId}-everyone`}
+            id={everyoneId}
             choice={{
               kind: "role",
               id: "everyone",
-              name: everyone.label,
+              name: everyone!.label,
               mark: "chapter",
             }}
-            on={everyone.on}
-            lit={false}
-            onPress={() => everyone.onToggle(!everyone.on)}
+            on={everyone!.on}
+            lit={active === 0}
+            disabled={disabled}
+            onPress={() => {
+              if (!disabled) everyone!.onToggle(!everyone!.on);
+            }}
           />
         ) : null}
         {loading && choices.length === 0 ? (
@@ -215,8 +232,11 @@ export function WhoFinder({
                     id={lineId(index)}
                     choice={choice}
                     on={on}
-                    lit={index === active}
-                    onPress={() => onToggle(choice, !on)}
+                    lit={index + offset === active}
+                    disabled={disabled}
+                    onPress={() => {
+                      if (!disabled) onToggle(choice, !on);
+                    }}
                   />
                 </li>
               );
@@ -250,6 +270,7 @@ function WhoLine({
   choice,
   on,
   lit,
+  disabled = false,
   onPress,
 }: {
   id: string;
@@ -257,6 +278,7 @@ function WhoLine({
   on: boolean;
   /** The line Enter takes now. */
   lit: boolean;
+  disabled?: boolean;
   onPress: () => void;
 }) {
   const look = choice.kind === "person" ? choice.look : undefined;
@@ -267,6 +289,8 @@ function WhoLine({
       type="button"
       role="checkbox"
       aria-checked={on}
+      aria-disabled={disabled || undefined}
+      disabled={disabled}
       tabIndex={-1}
       data-who-line=""
       // A press picks without taking the focus from the search.
@@ -279,6 +303,7 @@ function WhoLine({
         // lights on it.
         on ? "fr:bg-fill-active" : "fr:bg-transparent fr:hover:bg-fill-hover",
         lit && "fr:ring-2 fr:ring-inset fr:ring-focus",
+        disabled && "fr:cursor-wait fr:opacity-disabled",
       )}
     >
       <span aria-hidden="true" className="fr:flex fr:shrink-0">

@@ -2094,6 +2094,22 @@ describe('MemberService', () => {
       expect(mockRepo.delete).not.toHaveBeenCalled();
     });
 
+    it('still invalidates private channels already pruned when stripping channel access lists fails', async () => {
+      mockRepo.findById.mockResolvedValue(existingMember);
+      mockChannelRepo.removeUserFromPrivateChannels.mockResolvedValue([
+        'chan-a',
+      ]);
+      mockChannelRepo.removeUserFromChannelAccessLists.mockRejectedValue(
+        new Error('strip failed'),
+      );
+
+      await expect(
+        service.remove('member-1', 'chapter-1', 'actor-1'),
+      ).rejects.toThrow('strip failed');
+      expect(mockChannelCache.invalidate).toHaveBeenCalledWith('chan-a');
+      expect(mockRepo.delete).not.toHaveBeenCalled();
+    });
+
     it('writes a chapter_audit_log entry after a successful removal', async () => {
       mockRepo.findById.mockResolvedValue(existingMember);
       mockRepo.delete.mockResolvedValue(undefined);

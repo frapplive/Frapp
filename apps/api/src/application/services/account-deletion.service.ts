@@ -9,6 +9,8 @@ import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface'
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
+import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.interface';
+import type { IChatChannelRepository } from '#domain/repositories/chat.repository.interface';
 import {
   STORAGE_PROVIDER,
   type IStorageProvider,
@@ -26,6 +28,7 @@ import type { Member } from '#domain/entities/member.entity';
 import { isUnsafeStoragePath } from '#domain/utils/storage-path';
 import type { ChatScheduledUploads } from '#domain/repositories/chat-scheduled-message.repository.interface';
 import { AnalyticsService } from './analytics.service';
+import { ChannelCacheService } from './channel-cache.service';
 import { ChatAttachmentService } from './chat-attachment.service';
 import { RbacService } from './rbac.service';
 import {
@@ -89,6 +92,9 @@ export class AccountDeletionService {
     // `anonymize_user` deletes the memberships, which cascades to the user's
     // scheduled messages; their uploads are discarded after it (#5017).
     private readonly chatAttachments: ChatAttachmentService,
+    @Inject(CHAT_CHANNEL_REPOSITORY)
+    private readonly channelRepo: IChatChannelRepository,
+    private readonly channelCache: ChannelCacheService,
   ) {}
 
   async deleteAccount(userId: string): Promise<void> {
@@ -123,6 +129,21 @@ export class AccountDeletionService {
         'Stored file cleanup did not complete; no account data was changed. Please retry.',
         { cause: toReportableError(error) },
       );
+    }
+
+    // Strip `user:<id>` from every channel access list across the user's
+    // chapters before `anonymize_user` hard-deletes their `members` rows
+    // (#8451). Evict each chapter's stripped channels immediately so a failure
+    // in a later chapter never leaves an already-committed strip cached.
+    for (const membership of memberships) {
+      const strippedChannelIds =
+        await this.channelRepo.removeUserFromChannelAccessLists(
+          membership.chapter_id,
+          user.id,
+        );
+      for (const channelId of strippedChannelIds) {
+        this.channelCache.invalidate(channelId);
+      }
     }
 
     const tombstone = await this.userRepo.anonymize(userId);

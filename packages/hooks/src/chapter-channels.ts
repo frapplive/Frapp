@@ -15,7 +15,7 @@ import {
   useReorderCategories,
   useUpdateCategory,
 } from "./use-chat";
-import { useViewerUserId } from "./use-user";
+import { usePermissionList, useViewerUserId } from "./use-user";
 
 /**
  * Settings › Chapter › Chat › Channels (3F7, #7449): the chapter's channels
@@ -333,6 +333,8 @@ export function useNewChannelForm({
 }) {
   const createChannel = useCreateChannel();
   const viewerId = useViewerUserId();
+  const permissions = usePermissionList();
+  const isPresident = permissions.includes("*");
   const optionsQuery = useChannelAccessOptions(canSetAccess);
   const options = useMemo(
     () => selectChannelAccessOptions(optionsQuery.data),
@@ -367,19 +369,23 @@ export function useNewChannelForm({
     let resolved = next;
     if (
       resolved !== null &&
-      viewerId &&
       !(see ?? []).some((entry) => entry.startsWith("user:")) &&
       resolved.some((entry) => entry.startsWith("user:"))
     ) {
-      const selfEntry = `user:${viewerId}`;
-      const reached =
-        resolved.includes(selfEntry) ||
-        resolved.some((entry) =>
-          options
-            .find((option) => option.entry === entry)
-            ?.user_ids.includes(viewerId),
-        );
-      if (!reached) resolved = [selfEntry, ...resolved];
+      // Wait for the viewer's id before taking the first person tick so a
+      // non-President creator cannot save a channel they cannot read.
+      if (!viewerId) return;
+      if (!isPresident) {
+        const selfEntry = `user:${viewerId}`;
+        const reached =
+          resolved.includes(selfEntry) ||
+          resolved.some((entry) =>
+            options
+              .find((option) => option.entry === entry)
+              ?.user_ids.includes(viewerId),
+          );
+        if (!reached) resolved = [selfEntry, ...resolved];
+      }
     }
     setChosen({ see: resolved, post });
   };
@@ -400,7 +406,7 @@ export function useNewChannelForm({
           see,
           post,
           options,
-          known: optionsQuery.data !== undefined,
+          known: optionsQuery.data !== undefined && viewerId !== null,
           setSee,
           setPost: (next: string[] | null) => setChosen({ see, post: next }),
         }

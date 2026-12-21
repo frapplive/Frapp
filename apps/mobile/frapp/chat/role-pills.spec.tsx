@@ -15,6 +15,18 @@ vi.mock("react-native", async () => {
 });
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
+  useWhoChoices: () => ({
+    choices: state.members.map((m) => ({
+      kind: "person" as const,
+      id: m.user_id,
+      name: m.display_name,
+    })),
+    memberCount: state.members.length,
+    nameOf: (_kind: string, id: string) =>
+      state.members.find((m) => m.user_id === id)?.display_name ?? id,
+    loading: false,
+    failed: false,
+  }),
   useWhoLooks: () => () => undefined,
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -31,6 +43,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 import { CHANNEL_EDIT_WORDS, type ChannelAccessPill } from "@repo/hooks";
 import type { ChannelAccessOption } from "@repo/hooks/channel-access";
 import { RolePills } from "@/frapp/chat/role-pills";
+import { Face } from "@/frapp/ui/face";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -156,8 +169,81 @@ describe("RolePills on the phone (#8451)", () => {
       );
     });
     expect(screenText(tree!)).toContain("Alex Chen");
+    const faces = tree!.root.findAllByType(Face);
+    expect(faces).toHaveLength(1);
+    expect(faces[0]?.props.name).toBe("Alex Chen");
+    expect(faces[0]?.props.size).toBe("tiny");
     expect(labelled(CHANNEL_EDIT_WORDS.remove("Alex Chen"))).toHaveLength(0);
     expect(labelled(CHANNEL_EDIT_WORDS.addTo("see"))).toHaveLength(0);
+  });
+
+  it("opens the channel back to everyone via the first row", async () => {
+    const onChange = vi.fn();
+    const pills: ChannelAccessPill[] = [
+      { entry: "role:r1", kind: "role", name: "Cabinet", color: "#5B8DEF" },
+    ];
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <RolePills
+            question="see"
+            pills={pills}
+            options={OPTIONS}
+            everyone={false}
+            onChange={onChange}
+          />
+        </FrappUi>,
+      );
+    });
+    await act(async () =>
+      pressable(CHANNEL_EDIT_WORDS.addTo("see")).props.onPress(),
+    );
+    await act(async () =>
+      pressable(CHANNEL_EDIT_WORDS.openToEveryone.see).props.onPress(),
+    );
+    expect(onChange).toHaveBeenCalledWith(null);
+  });
+
+  it("ignores ticks and Open to everyone while disabled (save in flight)", async () => {
+    const onChange = vi.fn();
+    const pills: ChannelAccessPill[] = [
+      { entry: "role:r1", kind: "role", name: "Cabinet", color: "#5B8DEF" },
+    ];
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <RolePills
+            question="see"
+            pills={pills}
+            options={OPTIONS}
+            everyone={false}
+            onChange={onChange}
+          />
+        </FrappUi>,
+      );
+    });
+    await act(async () =>
+      pressable(CHANNEL_EDIT_WORDS.addTo("see")).props.onPress(),
+    );
+    await act(async () => {
+      tree!.update(
+        <FrappUi>
+          <RolePills
+            question="see"
+            pills={pills}
+            options={OPTIONS}
+            everyone={false}
+            onChange={onChange}
+            disabled
+          />
+        </FrappUi>,
+      );
+    });
+    await act(async () => pressable("Bob Diaz").props.onPress());
+    await act(async () =>
+      pressable(CHANNEL_EDIT_WORDS.openToEveryone.see).props.onPress(),
+    );
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("renders the reach summary and collapses lists over 12 entries to 10 plus 'and N more'", async () => {

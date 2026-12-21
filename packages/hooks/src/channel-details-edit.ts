@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   CHANNEL_DEFAULT_LEVEL_LABELS,
   CHANNEL_SETTINGS_COPY,
@@ -6,6 +6,8 @@ import {
   SIDE_PANE_WORDS,
   builtInChannelDefault,
   channelListEntry,
+  displayNameOrNull,
+  memberLabel,
   roleColorOrNull,
   sameChannelAccessList,
   standardLevelLabel,
@@ -20,7 +22,7 @@ import {
   type ChannelAccessQuestion,
 } from "./channel-access";
 import { IN_NO_CATEGORY } from "./chapter-channels";
-import type { WhoChoice, WhoLook } from "./event-who-choices";
+import { useWhoChoices, type WhoChoice } from "./event-who-choices";
 import { useHeldRowSaves } from "./held-row-saves";
 import { TASK_WHO_FINDER_WORDS } from "./task-who-finder";
 import {
@@ -91,11 +93,8 @@ export const CHANNEL_EDIT_WORDS = {
     see: "Open to everyone",
     post: "Everyone who can see it",
   } satisfies Record<ChannelAccessQuestion, string>,
-  noMatch: "Nothing matches.",
   /** A list naming something this member's read doesn't (a removed role). */
   unknownRole: "Another role",
-  /** A list naming a person the roster hasn't named yet. */
-  unknownPerson: "Another member",
   /** Collapsed pill row overflow: "and 4 more". */
   moreCount: (count: number) => `and ${count} more`,
   /** The fields that are new to Details, each with its row's name. */
@@ -317,9 +316,9 @@ export function channelAccessPills(
         const name =
           selfUserId && userId === selfUserId
             ? "You"
-            : (lookupPerson(userId) ??
-              option?.name ??
-              CHANNEL_EDIT_WORDS.unknownPerson);
+            : (displayNameOrNull(lookupPerson(userId)) ??
+              displayNameOrNull(option?.name) ??
+              memberLabel(null, userId));
         return {
           entry,
           name,
@@ -405,34 +404,11 @@ export function useChannelAccessNames(
   return { options, known: options.length > 0 };
 }
 
-/**
- * What the + beside a list offers: every option it doesn't hold yet,
- * tiers first, then roles, then pledge classes, each kind A to Z, filtered
- * by `query` (any word of the name). Hidden options never show.
- */
-export function channelAccessChoices(
-  list: readonly string[] | null,
-  options: readonly ChannelAccessOption[],
-  query = "",
-): ChannelAccessOption[] {
-  const held = new Set(list ?? []);
-  const needle = query.trim().toLowerCase();
-  return options
-    .filter((option) => !option.hidden && !held.has(option.entry))
-    .filter((option) => !needle || option.name.toLowerCase().includes(needle))
-    .sort(
-      (a, b) =>
-        compareChannelAccessKinds(a.kind, b.kind) ||
-        a.name.localeCompare(b.name),
-    );
-}
-
-/** One member row handed to `channelWhoChoices`. */
-export interface ChannelAccessPerson {
-  userId: string;
-  name: string;
-  look?: WhoLook;
-}
+/** Search/empty copy for a category access finder (no people offered). */
+export const CHANNEL_CATEGORY_FINDER_WORDS = {
+  search: "Find a tier, role or pledge class",
+  none: TASK_WHO_FINDER_WORDS.none,
+} as const;
 
 /** The `who_can_see` / `who_can_post` entry a `WhoChoice` stands for. */
 export function channelChoiceEntry(choice: WhoChoice): string {
@@ -444,11 +420,12 @@ export function channelChoiceEntry(choice: WhoChoice): string {
 /**
  * The choices a channel (or category) access `WhoFinder` lists: non-hidden
  * tiers, roles, and pledge classes (each kind A–Z) with their reach, plus
- * chapter people (A–Z) when `allowPeople` is true.
+ * chapter people from `useWhoChoices` (preserving its ordering and looks)
+ * when `allowPeople` is true.
  */
 export function channelWhoChoices(
   options: readonly ChannelAccessOption[],
-  people: readonly ChannelAccessPerson[] = [],
+  people: readonly WhoChoice[] = [],
   { allowPeople = true }: { allowPeople?: boolean } = {},
 ): WhoChoice[] {
   const sets: WhoChoice[] = options
@@ -476,34 +453,104 @@ export function channelWhoChoices(
       color: roleColorOrNull(option.color),
     }));
   if (!allowPeople) return sets;
-  const members: WhoChoice[] = [...people]
-    .sort((a, b) => a.name.localeCompare(b.name))
+  const members: WhoChoice[] = people
+    .filter((choice): choice is Extract<WhoChoice, { kind: "person" }> => {
+      return choice.kind === "person";
+    })
     .map((person) => ({
-      kind: "person",
-      id: person.userId,
-      name: person.name,
+      ...person,
       section: channelAccessKindHeading("user"),
-      ...(person.look ? { look: person.look } : {}),
     }));
   return [...sets, ...members];
 }
 
 /**
- * Toggle one `WhoChoice` on a channel access list. `null` (everyone) becomes
- * a list of that one entry; unticking the last remaining entry is refused
- * (Open to everyone opens the list back up).
+ * Toggle one `WhoChoice` on a channel access list through `withAccessEntry`
+ * and `withoutAccessEntry`. `null` (everyone) becomes a list of that one
+ * entry; unticking the last remaining entry is refused and returns `list`
+ * unchanged (Open to everyone opens the list back up).
  */
 export function toggleChannelAccessChoice(
   list: readonly string[] | null,
   choice: WhoChoice,
-): string[] {
+): readonly string[] {
   const entry = channelChoiceEntry(choice);
-  if (list === null) return [entry];
-  if (list.includes(entry)) {
-    if (list.length <= 1) return [...list];
-    return list.filter((value) => value !== entry);
+  if (list !== null && list.includes(entry)) {
+    if (list.length <= 1) return list;
+    return withoutAccessEntry(list, entry);
   }
-  return [...list, entry];
+  return withAccessEntry(list, entry);
+}
+
+/**
+ * Shared finder and pill-folding state for channel and category `RolePills`
+ * on web and phone (#8451): reads chapter people through `useWhoChoices`
+ * (preserving its ordering, loading, failed, and retry states), builds the
+ * everyone row and tick handler, and folds pill rows past 12 to 10.
+ */
+export function useChannelAccessFinder(
+  list: readonly string[] | null,
+  options: readonly ChannelAccessOption[],
+  {
+    question,
+    allowPeople = true,
+    onChange,
+    disabled = false,
+  }: {
+    question: ChannelAccessQuestion;
+    allowPeople?: boolean;
+    onChange?: (next: string[] | null) => void;
+    disabled?: boolean;
+  },
+) {
+  const [expanded, setExpanded] = useState(false);
+  const who = useWhoChoices({
+    roles: false,
+    enabled: allowPeople && Boolean(onChange),
+  });
+  const choices = useMemo(
+    () => channelWhoChoices(options, who.choices, { allowPeople }),
+    [options, who.choices, allowPeople],
+  );
+  const picked = (choice: WhoChoice) =>
+    list !== null && list.includes(channelChoiceEntry(choice));
+  const toggle = (choice: WhoChoice) => {
+    if (disabled || !onChange) return;
+    const next = toggleChannelAccessChoice(list, choice);
+    if (next === list) return;
+    onChange([...next]);
+  };
+  const everyone = {
+    label: CHANNEL_EDIT_WORDS.openToEveryone[question],
+    on: list === null,
+    onToggle: (on: boolean) => {
+      if (disabled || !onChange) return;
+      if (on && list !== null) onChange(null);
+    },
+  };
+  const fold = <T>(pills: readonly T[]) => {
+    const collapses = pills.length > CHANNEL_PILLS_COLLAPSE_OVER && !expanded;
+    const shown = collapses
+      ? pills.slice(0, CHANNEL_PILLS_COLLAPSED_SHOW)
+      : pills;
+    return {
+      shown,
+      hiddenCount: pills.length - shown.length,
+      expand: () => setExpanded(true),
+    };
+  };
+  return {
+    choices,
+    loading: allowPeople ? who.loading : false,
+    failed: allowPeople ? who.failed : false,
+    retrying: allowPeople ? Boolean(who.retrying) : false,
+    retry: allowPeople ? who.retry : undefined,
+    words: allowPeople ? TASK_WHO_FINDER_WORDS : CHANNEL_CATEGORY_FINDER_WORDS,
+    picked,
+    toggle,
+    everyone,
+    fold,
+  };
 }
 
 /**

@@ -28,6 +28,17 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
+  useWhoChoices: () => ({
+    choices: [
+      { kind: "person", id: "u-alice", name: "Alice Chen" },
+      { kind: "person", id: "u-bob", name: "Bob Diaz" },
+    ],
+    memberCount: 2,
+    nameOf: (_kind: string, id: string) =>
+      id === "u-alice" ? "Alice Chen" : "Bob Diaz",
+    loading: false,
+    failed: false,
+  }),
   useWhoLooks: () => () => ({
     src: null,
     tint: null,
@@ -82,6 +93,93 @@ describe("RolePills (#8451)", () => {
     );
     await user.click(screen.getByRole("checkbox", { name: /Bob Diaz/ }));
     expect(onChange).toHaveBeenCalledWith(["tier:t1", "user:u-bob"]);
+  });
+
+  it("renders a Face inside a person pill", () => {
+    render(
+      <RolePills
+        question="see"
+        everyone={false}
+        pills={channelAccessPills(
+          ["user:u-alice"],
+          OPTIONS,
+          new Map([["u-alice", "Alice Chen"]]),
+        )}
+        options={OPTIONS}
+      />,
+    );
+    expect(screen.getByText("Alice Chen")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Alice Chen" })).toBeInTheDocument();
+  });
+
+  it("opens the channel back to everyone via the first row by click and by keyboard", async () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <RolePills
+        question="see"
+        everyone={false}
+        pills={channelAccessPills(["tier:t1"], OPTIONS)}
+        options={OPTIONS}
+        onChange={onChange}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: CHANNEL_EDIT_WORDS.addTo("see") }),
+    );
+    await user.click(
+      screen.getByRole("checkbox", {
+        name: CHANNEL_EDIT_WORDS.openToEveryone.see,
+      }),
+    );
+    expect(onChange).toHaveBeenCalledWith(null);
+
+    onChange.mockClear();
+    rerender(
+      <RolePills
+        question="see"
+        everyone={false}
+        pills={channelAccessPills(["tier:t1"], OPTIONS)}
+        options={OPTIONS}
+        onChange={onChange}
+      />,
+    );
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(onChange).toHaveBeenCalledWith(null);
+  });
+
+  it("ignores ticks and Open to everyone while disabled (save in flight)", async () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <RolePills
+        question="see"
+        everyone={false}
+        pills={channelAccessPills(["tier:t1"], OPTIONS)}
+        options={OPTIONS}
+        onChange={onChange}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: CHANNEL_EDIT_WORDS.addTo("see") }),
+    );
+    rerender(
+      <RolePills
+        question="see"
+        everyone={false}
+        pills={channelAccessPills(["tier:t1"], OPTIONS)}
+        options={OPTIONS}
+        onChange={onChange}
+        disabled
+      />,
+    );
+    await user.click(screen.getByRole("checkbox", { name: /Bob Diaz/ }));
+    await user.click(
+      screen.getByRole("checkbox", {
+        name: CHANNEL_EDIT_WORDS.openToEveryone.see,
+      }),
+    );
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("omits people from WhoFinder when allowPeople is false (categories)", async () => {

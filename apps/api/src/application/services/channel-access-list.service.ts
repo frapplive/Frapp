@@ -428,6 +428,13 @@ export class ChannelAccessListService {
         }
         return value;
       });
+      const userIds = [
+        ...new Set(
+          parsed
+            .filter((entry) => entry.kind === 'user')
+            .map((entry) => entry.id),
+        ),
+      ];
       const [tiers, roles, groups, members] = await Promise.all([
         parsed.some((entry) => entry.kind === 'tier')
           ? this.tierRepo.findByChapter(chapterId)
@@ -438,8 +445,8 @@ export class ChannelAccessListService {
         parsed.some((entry) => entry.kind === 'group')
           ? this.groupRepo.findByChapter(chapterId)
           : Promise.resolve([]),
-        parsed.some((entry) => entry.kind === 'user')
-          ? this.memberRepo.findByChapter(chapterId)
+        userIds.length > 0
+          ? this.memberRepo.findByChapter(chapterId, userIds)
           : Promise.resolve([]),
       ]);
       const known = new Set([

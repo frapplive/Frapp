@@ -33,9 +33,9 @@ function tell(line: string) {
 }
 
 /**
- * New channel on the phone (#7449, #7833, #7899 row 12), as web's
- * `NewChannelDialog`, in the same order: a name, what it's for, a category
- * and Private, in a sheet, and for whoever may manage channels who can see
+ * New channel on the phone (#7449, #7833, #7899 row 12, #8451), as web's
+ * `NewChannelDialog`, in the same order: a name, what it's for, and a
+ * category in a sheet, and for whoever may manage channels who can see
  * and who can post, as the details' role pills, showing the category's until
  * they're changed (`useNewChannelForm`). Opened from Settings › Channels,
  * from the + over the Chat tab's list, and from a channel's or a category's

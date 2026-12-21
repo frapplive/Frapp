@@ -1,18 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
 import {
   CHANNEL_EDIT_WORDS,
-  CHANNEL_PILLS_COLLAPSED_SHOW,
-  CHANNEL_PILLS_COLLAPSE_OVER,
-  channelChoiceEntry,
-  channelWhoChoices,
-  memberLabel,
-  toggleChannelAccessChoice,
+  useChannelAccessFinder,
   useMemberDisplayNames,
-  useMembers,
   withoutAccessEntry,
-  type ChannelAccessPerson,
   type ChannelAccessPill,
 } from "@repo/hooks";
 import {
@@ -20,8 +12,6 @@ import {
   type ChannelAccessOption,
   type ChannelAccessQuestion,
 } from "@repo/hooks/channel-access";
-import { useWhoLooks } from "@repo/hooks/event-who-choices";
-import { TASK_WHO_FINDER_WORDS } from "@repo/hooks/task-who-finder";
 import { roleColorOrNull } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
 import { Chip } from "../ui/chip";
@@ -65,13 +55,15 @@ export function RolePills({
   /** Reach summary line rendered under the pills for editors. */
   summary?: string;
 }) {
-  const [expanded, setExpanded] = useState(false);
   const list = everyone ? null : pills.map((pill) => pill.entry);
-  const collapses = pills.length > CHANNEL_PILLS_COLLAPSE_OVER && !expanded;
-  const shown = collapses
-    ? pills.slice(0, CHANNEL_PILLS_COLLAPSED_SHOW)
-    : pills;
-  const hiddenCount = pills.length - shown.length;
+  const finder = useChannelAccessFinder(list, options, {
+    question,
+    allowPeople,
+    onChange,
+    disabled,
+  });
+  const { shown, hiddenCount, expand } = finder.fold(pills);
+  const label = CHANNEL_EDIT_WORDS.addTo(question);
 
   return (
     <div className="fr:flex fr:min-w-0 fr:flex-col fr:gap-1.5">
@@ -94,30 +86,34 @@ export function RolePills({
               />
             ))}
             {hiddenCount > 0 ? (
-              <LinkButton size="meta" onClick={() => setExpanded(true)}>
+              <LinkButton size="meta" onClick={expand}>
                 {CHANNEL_EDIT_WORDS.moreCount(hiddenCount)}
               </LinkButton>
             ) : null}
           </>
         )}
         {onChange ? (
-          allowPeople ? (
-            <ChannelAccessPeopleFinder
-              question={question}
-              list={list}
-              options={options}
-              disabled={disabled}
-              onChange={onChange}
-            />
-          ) : (
-            <ChannelAccessSetsFinder
-              question={question}
-              list={list}
-              options={options}
-              disabled={disabled}
-              onChange={onChange}
-            />
-          )
+          <WhoFinder
+            label={label}
+            align="start"
+            choices={finder.choices}
+            loading={finder.loading}
+            disabled={disabled}
+            picked={finder.picked}
+            onToggle={finder.toggle}
+            words={finder.words}
+            everyone={finder.everyone}
+            trigger={
+              <IconButton
+                track="role-pills: label"
+                size="small"
+                label={label}
+                disabled={disabled}
+              >
+                <S.plus aria-hidden="true" />
+              </IconButton>
+            }
+          />
         ) : null}
       </div>
       {summary ? (
@@ -171,153 +167,5 @@ function RolePill({
     >
       <span className="fr:truncate">{pill.name}</span>
     </Chip>
-  );
-}
-
-const CATEGORY_FINDER_WORDS = {
-  search: "Find a tier, role or pledge class",
-  none: TASK_WHO_FINDER_WORDS.none,
-};
-
-function ChannelAccessSetsFinder({
-  question,
-  list,
-  options,
-  disabled,
-  onChange,
-}: {
-  question: ChannelAccessQuestion;
-  list: readonly string[] | null;
-  options: readonly ChannelAccessOption[];
-  disabled: boolean;
-  onChange: (next: string[] | null) => void;
-}) {
-  const choices = useMemo(
-    () => channelWhoChoices(options, [], { allowPeople: false }),
-    [options],
-  );
-  return (
-    <ChannelAccessFinderView
-      question={question}
-      list={list}
-      choices={choices}
-      loading={false}
-      disabled={disabled}
-      words={CATEGORY_FINDER_WORDS}
-      onChange={onChange}
-    />
-  );
-}
-
-function ChannelAccessPeopleFinder({
-  question,
-  list,
-  options,
-  disabled,
-  onChange,
-}: {
-  question: ChannelAccessQuestion;
-  list: readonly string[] | null;
-  options: readonly ChannelAccessOption[];
-  disabled: boolean;
-  onChange: (next: string[] | null) => void;
-}) {
-  const membersQuery = useMembers();
-  const lookOf = useWhoLooks();
-  const people = useMemo<ChannelAccessPerson[]>(() => {
-    if (!Array.isArray(membersQuery.data)) return [];
-    const seen = new Set<string>();
-    const rows: ChannelAccessPerson[] = [];
-    for (const member of membersQuery.data as {
-      user_id?: string | null;
-      display_name?: string | null;
-    }[]) {
-      const userId = member.user_id;
-      if (!userId || seen.has(userId)) continue;
-      seen.add(userId);
-      rows.push({
-        userId,
-        name: memberLabel(member.display_name, userId),
-        look: lookOf(userId),
-      });
-    }
-    return rows;
-  }, [membersQuery.data, lookOf]);
-
-  const choices = useMemo(
-    () => channelWhoChoices(options, people, { allowPeople: true }),
-    [options, people],
-  );
-  return (
-    <ChannelAccessFinderView
-      question={question}
-      list={list}
-      choices={choices}
-      loading={membersQuery.isLoading}
-      disabled={disabled}
-      words={TASK_WHO_FINDER_WORDS}
-      onChange={onChange}
-    />
-  );
-}
-
-function ChannelAccessFinderView({
-  question,
-  list,
-  choices,
-  loading,
-  disabled,
-  words,
-  onChange,
-}: {
-  question: ChannelAccessQuestion;
-  list: readonly string[] | null;
-  choices: ReturnType<typeof channelWhoChoices>;
-  loading: boolean;
-  disabled: boolean;
-  words: { search: string; none: string };
-  onChange: (next: string[] | null) => void;
-}) {
-  const label = CHANNEL_EDIT_WORDS.addTo(question);
-
-  return (
-    <WhoFinder
-      label={label}
-      align="start"
-      choices={choices}
-      loading={loading}
-      picked={(choice) =>
-        list !== null && list.includes(channelChoiceEntry(choice))
-      }
-      onToggle={(choice) => {
-        const next = toggleChannelAccessChoice(list, choice);
-        if (
-          list !== null &&
-          next.length === list.length &&
-          next.every((entry, idx) => entry === list[idx])
-        ) {
-          return;
-        }
-        onChange(next);
-      }}
-      words={words}
-      everyone={{
-        label: CHANNEL_EDIT_WORDS.openToEveryone[question],
-        on: list === null,
-        onToggle: (on) => {
-          if (on && list !== null) onChange(null);
-        },
-      }}
-      trigger={
-        <IconButton
-          track="role-pills: label"
-          size="small"
-          label={label}
-          disabled={disabled}
-        >
-          <S.plus aria-hidden="true" />
-        </IconButton>
-      }
-    />
   );
 }

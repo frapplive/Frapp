@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { ChannelAccessOption } from "./channel-access";
 import {
   CHANNEL_EDIT_WORDS,
-  channelAccessChoices,
   channelAccessPills,
   channelWhoChoices,
   accessNamesAsOptions,
@@ -118,15 +117,30 @@ describe("a channel's role pills (#7833)", () => {
       },
     ]);
   });
+
+  it("falls back to memberLabel when a named person has an empty display_name", () => {
+    const userId = "2f4a1c00-0000-4000-8000-000000000001";
+    expect(
+      channelAccessPills([`user:${userId}`], options, { [userId]: "" }),
+    ).toEqual([
+      {
+        entry: `user:${userId}`,
+        name: "Member 2f4a1c",
+        kind: "user",
+        color: null,
+        userId,
+      },
+    ]);
+  });
 });
 
 describe("WhoFinder choices and toggling for channel access (#8451)", () => {
   const people = [
-    { userId: "u2", name: "Zoe Adams" },
-    { userId: "u1", name: "Ben Clark" },
+    { kind: "person" as const, id: "u1", name: "Ben Clark" },
+    { kind: "person" as const, id: "u2", name: "Zoe Adams" },
   ];
 
-  it("lists non-hidden tiers, roles, pledge classes, then people A–Z, and omits people when allowPeople is false", () => {
+  it("lists non-hidden tiers, roles, pledge classes, then people from useWhoChoices, and omits people when allowPeople is false", () => {
     const all = channelWhoChoices(options, people, { allowPeople: true });
     expect(all.map((c) => `${c.kind}:${c.id}:${c.section}`)).toEqual([
       "role:tier:t1:Tiers",
@@ -172,20 +186,6 @@ describe("the access names a member reads pills from", () => {
   it("skips what it can't read", () => {
     expect(accessNamesAsOptions(undefined)).toEqual([]);
     expect(accessNamesAsOptions([null, { entry: 3 }])).toEqual([]);
-  });
-});
-
-describe("what the + beside a list offers", () => {
-  it("leaves out what the list holds and hidden roles, tiers first, A to Z", () => {
-    expect(
-      channelAccessChoices(["role:r1"], options).map((each) => each.name),
-    ).toEqual(["Actives", "Chaplain", "Fall pledge class"]);
-  });
-
-  it("filters by any part of the name", () => {
-    expect(
-      channelAccessChoices(null, options, " chap ").map((each) => each.name),
-    ).toEqual(["Chaplain"]);
   });
 });
 

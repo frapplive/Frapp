@@ -29,6 +29,13 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
+  useWhoChoices: () => ({
+    choices: [],
+    memberCount: 0,
+    nameOf: () => "",
+    loading: false,
+    failed: false,
+  }),
   useWhoLooks: () => () => ({
     src: null,
     tint: null,

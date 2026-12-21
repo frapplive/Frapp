@@ -10,10 +10,12 @@ const server = vi.hoisted(() => ({
   create: vi.fn(),
   optionsEnabled: [] as boolean[],
   viewerId: "u-creator" as string | null,
+  permissions: ["channels:create", "channels:manage"] as string[],
 }));
 
 vi.mock("./use-user", () => ({
   useViewerUserId: () => server.viewerId,
+  usePermissionList: () => server.permissions,
 }));
 
 vi.mock("./use-chat", async (importOriginal) => ({
@@ -74,6 +76,8 @@ describe("New channel's form", () => {
     server.create.mockReset();
     server.create.mockResolvedValue({ id: "new" });
     server.optionsEnabled = [];
+    server.viewerId = "u-creator";
+    server.permissions = ["channels:create", "channels:manage"];
   });
 
   it("asks no lists of someone who can't manage channels, and reads no roles", () => {
@@ -144,5 +148,20 @@ describe("New channel's form", () => {
     const { result } = form(true, "k2");
     act(() => result.current.access?.setSee(["role:r-mine", "user:u-other"]));
     expect(result.current.access?.see).toEqual(["role:r-mine", "user:u-other"]);
+  });
+
+  it("does not auto-add the President (*), who passes every list", () => {
+    server.permissions = ["*"];
+    const { result } = form(true, "k2");
+    act(() => result.current.access?.setSee(["user:u-other"]));
+    expect(result.current.access?.see).toEqual(["user:u-other"]);
+  });
+
+  it("holds the first person tick while viewerId is still unknown", () => {
+    server.viewerId = null;
+    const { result } = form(true, "k2");
+    expect(result.current.access?.known).toBe(false);
+    act(() => result.current.access?.setSee(["user:u-other"]));
+    expect(result.current.access?.see).toBeNull();
   });
 });

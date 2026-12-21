@@ -33,9 +33,9 @@ function tell(line: string) {
 }
 
 /**
- * New channel (#7449, #7833, #7899 row 12): a name, what it's for, a
- * category and Private, in a dialog, and for whoever may manage channels who
- * can see and who can post, as Details' role pills, showing the category's
+ * New channel (#7449, #7833, #7899 row 12, #8451): a name, what it's for,
+ * and a category in a dialog, and for whoever may manage channels who can
+ * see and who can post, as Details' role pills, showing the category's
  * until they're changed (`useNewChannelForm`). Opened from Settings ›
  * Channels, from the + at the top of the sidebar's list, and from a
  * channel's or a category's right click, which starts it in that category.
