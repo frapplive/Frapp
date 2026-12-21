@@ -54,11 +54,28 @@ const submission = (chapterId: string) => ({
   created_at: STAMP,
 });
 
+const PNM = '00000000-0000-4000-8000-0000000000a1';
+
+const owedInterest = (chapterId: string) => ({
+  id: `i-${chapterId.slice(-4)}`,
+  pnm_id: PNM,
+  chapter_id: chapterId,
+  registration_id: null,
+  source: 'interest_form',
+  source_label: null,
+  created_at: STAMP,
+  withdrawn_at: null,
+  push_up_email_due_at: STAMP,
+  push_up_email_attempts: 1,
+});
+
 function setup() {
   const harness = createTenantHarness({
     tables: {
       chapter_interest_forms: [form(CHAPTER_A), form(CHAPTER_B)],
       interest_form_submissions: [submission(CHAPTER_A), submission(CHAPTER_B)],
+      // One PNM owed the push-up email by both chapters (#5985).
+      pnm_interests: [owedInterest(CHAPTER_A), owedInterest(CHAPTER_B)],
     },
   });
   return { harness, repo: new SupabaseInterestFormRepository(harness.client) };
@@ -98,5 +115,18 @@ describe('SupabaseInterestFormRepository — two chapters', () => {
       repo.findPrefill(CHAPTER_B, [], 'Pat@Example.edu'),
     );
     expect(row?.first_name).toBe('Pat');
+  });
+
+  it("markPushUpEmailed clears only the chapter's own owed email", async () => {
+    const { harness, repo } = setup();
+    await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.markPushUpEmailed(CHAPTER_B, [PNM]),
+    );
+    const due = Object.fromEntries(
+      harness
+        .rows('pnm_interests')
+        .map((row) => [row.chapter_id, row.push_up_email_due_at]),
+    );
+    expect(due).toEqual({ [CHAPTER_A]: STAMP, [CHAPTER_B]: null });
   });
 });
