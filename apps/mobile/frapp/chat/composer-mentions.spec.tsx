@@ -459,6 +459,20 @@ describe("the phone composer's @ list (R6Composer)", () => {
     expect(list()).toBeNull();
   });
 
+  it("writes a new line on return after a name already written whole, as the pick would change nothing", async () => {
+    await draw();
+    await focus();
+    await type("@Cabinet hi");
+    await act(async () =>
+      field().props.onSelectionChange({
+        nativeEvent: { selection: { start: 8, end: 8 } },
+      }),
+    );
+    expect(list()).not.toBeNull();
+    await act(async () => field().props.onChangeText("@Cabinet\n hi"));
+    expect(words()).toBe("@Cabinet\n hi");
+  });
+
   it("writes a new line on return after a bare `@`, where no row is named yet", async () => {
     await draw();
     await focus();

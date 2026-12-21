@@ -797,6 +797,11 @@ describe("activeMentionQuery", () => {
     // Words that stop spelling a name close it, as does a name finished.
     expect(activeMentionQuery("@Paul can", 9, names)).toBeNull();
     expect(activeMentionQuery("@New members ", 13, names)).toBeNull();
+    // Never past a name already picked: the words after it are the message.
+    expect(
+      activeMentionQuery("@Paul ok", 8, ["Paul Okafor"], ["Paul"]),
+    ).toBeNull();
+    expect(activeMentionQuery("@Paul ok", 8, ["Paul Okafor"])).not.toBeNull();
     // Never across a line, and never without the names to read.
     expect(activeMentionQuery("@New\nm", 6, names)).toBeNull();
     expect(activeMentionQuery("@New m", 6)).toBeNull();
@@ -818,6 +823,21 @@ describe("activeMentionQuery", () => {
   it("closes on a query longer than any token the resolver reads", () => {
     const long = "a".repeat(65);
     expect(activeMentionQuery(`@${long}`, long.length + 1)).toBeNull();
+  });
+});
+
+describe("mentionPickerEntries, a name typed out in full", () => {
+  it("puts the row named exactly first, ahead of a longer name in role order", () => {
+    const roles = [
+      { role_id: "r-plural", name: "New members", mentionable: true },
+      { role_id: "r-one", name: "New member", mentionable: true },
+    ];
+    expect(
+      mentionPickerEntries([], roles, "New member").map((row) => row.label),
+    ).toEqual(["New member", "New members"]);
+    expect(
+      mentionPickerEntries([], roles, "new").map((row) => row.label),
+    ).toEqual(["New members", "New member"]);
   });
 });
 

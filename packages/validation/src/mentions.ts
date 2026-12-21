@@ -1325,7 +1325,15 @@ export function mentionPickerEntries<
     member,
     label,
   }));
-  return [...memberRows, ...special, ...roleRows];
+  const rows = [...memberRows, ...special, ...roleRows];
+  // A name typed out in full is the row Enter or return picks, even when
+  // a longer one ("New members" for "New member") comes first by order.
+  const exact = needle
+    ? rows.filter((row) => matchable(row.label) === needle)
+    : [];
+  return exact.length === 0
+    ? rows
+    : [...exact, ...rows.filter((row) => !exact.includes(row))];
 }
 
 /** A picker's row for Frapp itself, beside its members and roles. */
@@ -1464,11 +1472,17 @@ const ACTIVE_SPACED_MENTION =
 function spacedMentionQuery(
   before: string,
   names: readonly string[],
+  picked: readonly string[],
 ): RegExpExecArray | null {
   if (names.length === 0) return null;
   const match = ACTIVE_SPACED_MENTION.exec(before);
   if (!match) return null;
   const typed = matchable(match[1] ?? "");
+  // A name already picked ends at its space: the words after it are the
+  // message, not more of a name ("@Paul ok" beside "Paul Okafor").
+  if (picked.some((label) => typed.startsWith(`${matchable(label)} `))) {
+    return null;
+  }
   return names.some((name) => matchable(name).startsWith(typed)) ? match : null;
 }
 
@@ -1481,17 +1495,19 @@ const HANDLE_TAIL = /^[\p{L}\p{M}\p{N}_'’.-]*/u;
  * A plain text input has no editor plugin to say this (web's tiptap
  * suggestion does), so mobile's composer asks here on every change of text or
  * selection. The query spans a space only while it still opens one of
- * `names` (`spacedMentionNames`), which also widen what a pick replaces.
+ * `names` (`spacedMentionNames`), which also widen what a pick replaces,
+ * and never past a label in `picked`, the draft's picks so far.
  */
 export function activeMentionQuery(
   text: string,
   caret: number,
   names: readonly string[] = [],
+  picked: readonly string[] = [],
 ): ActiveMentionQuery | null {
   if (caret < 1 || caret > text.length) return null;
   const match =
     ACTIVE_MENTION.exec(text.slice(0, caret)) ??
-    spacedMentionQuery(text.slice(0, caret), names);
+    spacedMentionQuery(text.slice(0, caret), names, picked);
   if (!match) return null;
   const query = match[1] ?? "";
   if (query.length > MAX_TOKEN_LENGTH) return null;
