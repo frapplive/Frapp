@@ -23,6 +23,7 @@ import {
 import { composerAnatomy, size } from "@repo/theme/tokens";
 import { composerCardSendError } from "@repo/chat-core/composer-card";
 import {
+  acceptAttribute,
   ASK_COPY,
   ASK_POST_COPY,
   COMPOSER_CARD_WORDS,
@@ -99,6 +100,21 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useToggleGifFavorite: () => ({ mutate: vi.fn() }),
 }));
 
+const mocks = vi.hoisted(() => ({
+  prepareChatVideo: vi.fn(),
+  uploadChatVideo: vi.fn(),
+}));
+
+vi.mock("./video-prepare", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./video-prepare")>()),
+  prepareChatVideo: mocks.prepareChatVideo,
+}));
+
+vi.mock("@/lib/chat/chat-upload", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/chat/chat-upload")>()),
+  uploadChatVideo: mocks.uploadChatVideo,
+}));
+
 vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ui/toast")>()),
   toast,
@@ -117,6 +133,8 @@ beforeEach(() => {
     };
   });
   hooks.put.mockResolvedValue(undefined);
+  mocks.prepareChatVideo.mockReset();
+  mocks.uploadChatVideo.mockReset();
   toast.mockReset();
   URL.createObjectURL = vi.fn(() => "blob:picked");
   URL.revokeObjectURL = vi.fn();
@@ -252,10 +270,12 @@ describe("the composer's plus", () => {
     ).toEqual([COMPOSER_WORDS.photo, COMPOSER_WORDS.gif]);
   });
 
-  it("opens the file picker from Photo", async () => {
+  it("opens the file picker from Photo, accepting images and chat video types", async () => {
     const user = userEvent.setup();
     render(<Harness onSendGif={vi.fn()} />);
-    const click = vi.spyOn(fileInput(), "click").mockImplementation(() => {});
+    const input = fileInput();
+    expect(input.accept).toBe(`image/*,${acceptAttribute("video")}`);
+    const click = vi.spyOn(input, "click").mockImplementation(() => {});
     await user.click(screen.getByRole("button", { name: COMPOSER_WORDS.add }));
     await user.click(
       await screen.findByRole("menuitem", { name: COMPOSER_WORDS.photo }),
@@ -589,6 +609,62 @@ describe("photos waiting in the box", () => {
       COMPOSER_WORDS.uploadFailed("beach.png"),
     );
     expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
+  });
+
+  it("stages a picked .mov with its poster, 0:42 length chip, progress ring, and Send waiting until uploaded", async () => {
+    let reportProgress: ((sent: number, total: number) => void) | undefined;
+    let land: ((att: unknown) => void) | undefined;
+    mocks.prepareChatVideo.mockResolvedValue({
+      blob: new Blob(["stripped"], { type: "video/quicktime" }),
+      seconds: 42,
+      width: 1280,
+      height: 720,
+      poster: new Blob(["jpg"], { type: "image/jpeg" }),
+      thumbhash: "abc",
+    });
+    mocks.uploadChatVideo.mockImplementation(
+      ({ onProgress }: { onProgress?: (s: number, t: number) => void }) => {
+        reportProgress = onProgress;
+        return new Promise((resolve) => {
+          land = resolve;
+        });
+      },
+    );
+
+    render(<Harness />);
+    const clip = new File([new Uint8Array(2048)], "rush.mov", {
+      type: "video/quicktime",
+    });
+    fireEvent.change(fileInput(), { target: { files: [clip] } });
+
+    const waiting = await screen.findByRole("img", {
+      name: COMPOSER_WORDS.uploading("rush.mov"),
+    });
+    expect(waiting).toBeInTheDocument();
+    expect(screen.getByText("0:42")).toBeInTheDocument();
+    expect(send()).toHaveAttribute("aria-disabled", "true");
+
+    act(() => reportProgress?.(500, 1000));
+    expect(
+      screen.getByRole("progressbar", { name: COMPOSER_WORDS.uploadProgress }),
+    ).toHaveAttribute("aria-valuenow", "50");
+
+    await act(async () => {
+      land?.({
+        storagePath: "chat/c1/rush.mov",
+        filename: "rush.mov",
+        contentType: "video/quicktime",
+        byteSize: 2048,
+        durationSeconds: 42,
+      });
+    });
+
+    expect(
+      await screen.findByRole("img", { name: "rush.mov" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("0:42")).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(send()).toHaveAttribute("aria-disabled", "false");
   });
 });
 

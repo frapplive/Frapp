@@ -160,6 +160,42 @@ jobs:
           # Nothing here talks to the remote, and the job holds environment secrets.
           persist-credentials: false
 
+      # Configure the runner's Docker daemon to pull Docker Hub images through
+      # Google's mirror before anything starts a container (the disposable
+      # Supabase stack starts much later) and before Infisical injects secrets.
+      # Inline shell only: runs with sudo while the workspace holds the deployed
+      # commit, so it executes nothing from the checkout.
+      - name: Send this job's Docker Hub pulls through mirror.gcr.io
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp)"
+          trap 'rm -f "$tmp"' EXIT
+          if [ -f /etc/docker/daemon.json ]; then
+            sudo jq '. + {"registry-mirrors": ["https://mirror.gcr.io"]}' /etc/docker/daemon.json > "$tmp"
+          else
+            jq -n '{"registry-mirrors": ["https://mirror.gcr.io"]}' > "$tmp"
+          fi
+          sudo install -m 0644 -o root -g root "$tmp" /etc/docker/daemon.json
+          sudo systemctl restart docker
+          ready=""
+          for _ in $(seq 1 30); do
+            if docker info >/dev/null 2>&1; then
+              ready=yes
+              break
+            fi
+            sleep 1
+          done
+          if [ -z "$ready" ]; then
+            echo "::error::Docker daemon did not answer after restart."
+            exit 1
+          fi
+          mirrors="$(docker info --format '{{json .RegistryConfig.Mirrors}}')"
+          echo "Docker registry mirrors: $mirrors"
+          if ! printf '%s\n' "$mirrors" | jq -e 'index("https://mirror.gcr.io/") != null' >/dev/null; then
+            echo "::error::Docker daemon did not register https://mirror.gcr.io/ as a registry mirror (got: $mirrors)."
+            exit 1
+          fi
+
       # Hand-written, not ./.github/actions/node-setup, which would load from the
       # deployed commit. Must match node-setup's step (node-setup-action.test.mjs).
       - name: Setup Node
@@ -460,17 +496,18 @@ jobs:
       # Plain docker rather than the docker/* actions: this runs after the
       # Infisical injection, so no third-party action sees the job's env, and the
       # build gets one value from it, SENTRY_AUTH_TOKEN, as a BuildKit secret that
-      # never enters the image or its metadata (apps/api/Dockerfile). The base
-      # comes from Google's Docker Hub mirror, as in ci.yml's api-docker-build:
-      # anonymous Docker Hub pulls from runner IPs hit its rate limit.
+      # never enters the image or its metadata (apps/api/Dockerfile). The daemon
+      # was pointed at Google's Docker Hub mirror (`https://mirror.gcr.io`) at the
+      # start of the job, so `docker pull "$BASE"` pulls through the mirror first
+      # and falls back to Docker Hub automatically — handling both digest-pinned
+      # `FROM` lines and tag-only rollback commits without `docker tag`.
       #
       # The mirror is shared by everyone and answers 429 ("Quota exceeded ...
       # per minute") at busy minutes. One try failed staging on 2026-12-01 and
       # three times on 12-03, and the production deploy on 12-03 (run
       # 47207219371, before anything was applied). Staging hid it because the
       # next merge redeploys; production runs once. The quota is per minute, so
-      # the pull waits and retries across two minutes, then falls back to Docker
-      # Hub once.
+      # the pull waits and retries across two minutes before failing.
       - name: Build the API image
         id: api-image
         if: (inputs.environment == 'staging' && steps.plan.outputs.deploy == 'true') || (inputs.environment == 'production' && inputs.scope != 'migrations-only')
@@ -495,16 +532,15 @@ jobs:
           pulled=""
           for delay in 0 20 40 60; do
             sleep "$delay"
-            if docker pull --quiet "mirror.gcr.io/library/$BASE"; then
-              docker tag "mirror.gcr.io/library/$BASE" "$BASE"
+            if docker pull --quiet "$BASE"; then
               pulled=yes
               break
             fi
-            echo "::warning::mirror.gcr.io refused $BASE (waited ${delay}s before this try)."
+            echo "::warning::docker pull refused $BASE (waited ${delay}s before this try)."
           done
           if [ -z "$pulled" ]; then
-            echo "::warning::mirror.gcr.io refused $BASE four times; pulling it from Docker Hub instead."
-            docker pull --quiet "$BASE"
+            echo "::error::Failed to pull $BASE after four tries."
+            exit 1
           fi
 
           secret=()

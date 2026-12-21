@@ -5,6 +5,7 @@ import {
   render,
   screen,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useAskPhotos } from "@repo/hooks";
@@ -129,6 +130,47 @@ describe("Ask's field", () => {
       expect(box?.nextElementSibling).toBe(line);
     },
   );
+
+  // #8457: clicking the empty part of the box focuses the words, without
+  // getting in the way of the plus or Send.
+  it("focuses the textarea on mousedown in the tall box's foot, not on plus or Send", async () => {
+    const onSend = vi.fn();
+    render(
+      <AskField
+        field={createRef()}
+        value="When is chapter?"
+        onChange={() => undefined}
+        onSend={onSend}
+        unmet={null}
+        tall
+        attach={NO_ATTACHMENTS}
+        attachKinds={["channel"]}
+      />,
+    );
+    const textarea = screen.getByPlaceholderText(ASK_COPY.placeholder);
+    const plus = screen.getByRole("button", { name: ASK_ATTACH_COPY.attach });
+    const send = screen.getByRole("button", { name: ASK_COPY.send });
+    const foot = send.parentElement!;
+
+    expect(textarea).not.toHaveFocus();
+    fireEvent.mouseDown(foot);
+    expect(textarea).toHaveFocus();
+
+    textarea.blur();
+    expect(textarea).not.toHaveFocus();
+    fireEvent.mouseDown(send);
+    expect(textarea).not.toHaveFocus();
+    await userEvent.click(send);
+    expect(onSend).toHaveBeenCalledTimes(1);
+
+    textarea.blur();
+    fireEvent.mouseDown(plus);
+    expect(textarea).not.toHaveFocus();
+    await userEvent.click(plus);
+    expect(
+      await screen.findByRole("menuitem", { name: ASK_ATTACH_COPY.photo }),
+    ).toBeInTheDocument();
+  });
 });
 
 // Paul, 2026-12-19: "let user send images" (#8327).

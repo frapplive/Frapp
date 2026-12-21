@@ -277,7 +277,7 @@ This is both an honesty guarantee and the safety valve: when the AI gets it wron
 
 Frapp's server checks every citation.
 The model returns each cited claim with a quote and the id of the source it took the quote from.
-The server keeps the citation only when the quote appears word for word in that source, and drops it otherwise.
+The server keeps the citation only when the quote appears word for word in that source and is at least 10 characters (trimmed) — unless it equals a whole trimmed line of that source containing a letter or a digit — and drops it otherwise.
 A claim left with no citation is shown as unsupported or removed, never dressed up.
 See [`spec/architecture/README.md`](../architecture/README.md) §13 for the mechanism.
 
@@ -299,13 +299,15 @@ On the phone a channel-message source opens its channel at the newest message, s
 It is off unless the server has `AI_ENABLED` on and the chapter's president has turned Ask on, and it needs the member to have Frapp Intelligence on.
 
 - **Where it is.**
-  On web the top bar's find field, which reads "Search or ask Frapp", asks from any page and opens the conversation as a dialog where Find opens (changed in #4904 by pdcarlson, 2026-11-13, Paul's pick;
+  On web, the sidebar's New opens Frapp Intelligence beside the page for a member who has it (and New's page otherwise); Search's last row on web and the phone opens it with the searched words; on the phone, the line at the top of the plus sheet and an event's, task's or channel's `⋯` row open it; and `@Frapp` asks from any message box ([Asking from a channel](#asking-from-a-channel)).
+  With Ask off for the chapter, for a member without `ai:use`, or on a server with no AI, there is no entry anywhere.
+  Changed in #8457 by pdcarlson, 2026-12-21: rewritten to the new tree's doors (#8012); what follows is how it got there.
+  On web the top bar's find field, which read "Search or ask Frapp", asked from any page and opened the conversation as a dialog where Find opened (changed in #4904 by pdcarlson, 2026-11-13, Paul's pick;
   until then a button in the chat composer opened it over the thread;
   [`../ui/web-dashboard/README.md`](../ui/web-dashboard/README.md) § Top bar).
-  Changed in #5476 by pdcarlson, 2026-11-18 (Paul's pick, after Shawn and he didn't want Ask in the search bar): on web the field only finds, and a floating Ask bar with the crest opens Ask, as on the phone: at the bottom of every tool page, or at the foot of the Channels column when chat is alone, never over a message box (in a channel, `@Frapp` asks); from `lg` up it sits at the foot of the sidebar on every layout instead (changed in #5560 by pdcarlson, 2026-11-19). It opens the same dialog (changed 2026-11-22, Paul's pick: it opens the Ask page, `/ask`, with chat beside it, and a question still being answered goes on when the member leaves the page);
-  on the phone the Frapp Intelligence field at the top of the tab bar's + panel, which is New, opens it as a full-height sheet (changed in #5983 by pdcarlson, 2026-11-27; a bar above the tab bar on all four tabs from #4702 until then) whose field only asks, and the Search screen's last row opens it with the searched words (changed in #5139 by pdcarlson, 2026-11-16; from #4904 the field also listed places that matched what was typed;
+  Changed in #5476 by pdcarlson, 2026-11-18 (Paul's pick, after Shawn and he didn't want Ask in the search bar): on web the field only found, and a floating Ask bar with the crest opened Ask, as on the phone: at the bottom of every tool page, or at the foot of the Channels column when chat was alone, never over a message box (in a channel, `@Frapp` asks); from `lg` up it sat at the foot of the sidebar on every layout instead (changed in #5560 by pdcarlson, 2026-11-19). It opened the same dialog (changed 2026-11-22, Paul's pick: it opened the Ask page, `/ask`, with chat beside it, and a question still being answered goes on when the member leaves the page);
+  on the phone the Frapp Intelligence field at the top of the tab bar's + panel, which was New, opened it as a full-height sheet (changed in #5983 by pdcarlson, 2026-11-27; a bar above the tab bar on all four tabs from #4702 until then) whose field only asks, and the Search screen's last row opens it with the searched words (changed in #5139 by pdcarlson, 2026-11-16; from #4904 the field also listed places that matched what was typed;
   [`../ui/mobile/navigation.md`](../ui/mobile/navigation.md) § Global entries).
-  With Ask off for the chapter, for a member without `ai:use`, or on a server with no AI, there is no entry anywhere.
   Changed in #4702 by pdcarlson, 2026-11-13 (Paul): until then web had a pill in the top bar that opened a panel on the right edge, and the phone had a bar inside the + panel.
   Since #4713 a member can also ask without opening anything, by naming `@Frapp` in a channel's message box ([Asking from a channel](#asking-from-a-channel)).
 - **One conversation.**
@@ -331,7 +333,7 @@ It is off unless the server has `AI_ENABLED` on and the chapter's president has 
   A tool that would change something is never offered to the call that answers; a member who may have Frapp act gets a card to confirm instead, worked out apart from the answer ([Asking Frapp to do something](#asking-frapp-to-do-something)).
   Attendance and "who is behind on dues" have no tool yet.
 - **No answer without a source.**
-  The server checks every quote against its source ([Citation requirement](#citation-requirement)).
+  The server checks every quote against its source ([Citation requirement](#citation-requirement)): a quote must appear word for word and be at least 10 characters unless it is a whole line of its source containing a letter or a digit.
   An answer left with no checked citation is not shown: the member reads "I couldn't find that in your chapter's documents, minutes or records."
   Through the tool loop, one exception (changed by Paul, 2026-11-16): some right answers rest on no source, such as "hi" back, what Frapp can do, "I don't give out phone numbers" or "which Jordan do you mean?".
   Frapp answers those at once without reading, and one short sentence with no citation is shown, marked as Frapp's own words (`own_words`), when no quote was tried and dropped and the whole reply is at most 400 characters: shown whole up to 240, otherwise its first sentence. It may run to several lines or a short list (Paul, 2026-11-16, [#5179](https://github.com/pdcarlson/Frapp/issues/5179): "which Jordan?" with the names below it used to become "couldn't find that").
@@ -414,7 +416,7 @@ Until then the empty panel offered three fixed questions and, for an officer, on
   Before the first turn Ask shows the crest in the chapter's colour over a glow of that colour, the day, and a greeting by the device's clock and the member's first name ("Good evening, Marcus."), with the suggestions below as arrow rows just above the field.
   Until then every open began with "Ask about your chapter" and a paragraph on where answers come from and, for a member Frapp can act for, that it can do things too.
 - **The first open says what Frapp can do, once.**
-  On a member's first open on a phone or in a browser, the greeting gives way to an exchange that has already happened: their own bubble asking "What can you do?" and Frapp's answer under it (where answers come from and that each links to its source; for a member Frapp can act for, that they can ask for things to be done and nothing changes until they confirm).
+  On a member's first open on a phone or in a browser, the greeting gives way to an exchange that has already happened: their own bubble asking "What can you do?" and Frapp's answer under it (where answers come from and that each links to its source; for a member Frapp can act for, that they can ask for things to be done and nothing changes until they confirm; and that Frapp can also be asked from any channel or conversation with `@Frapp`, with only the asker seeing the answer).
   It is the product's own copy (`ASK_STARTER` in `@repo/validation`), not a model's: nothing is sent, it needs no Frapp Intelligence consent, and it is never among the earlier turns sent with a question.
   The device keeps, per member, that the starter was drawn, and whether it carried the line about having things done: it is recorded only once it is on screen, so an open that never drew it (a question sent as Ask opened, Ask closed at once) leaves it due, and it is shown once more to a member Frapp can act for who saw it before it could.
   Once the conversation has had a turn, New conversation brings back the greeting, not the starter.

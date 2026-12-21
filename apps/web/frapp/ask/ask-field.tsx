@@ -164,6 +164,18 @@ export function AskField({
   const hasChips = attach.chips.length > 0 || photos.chips.length > 0;
   const box = (
     <div
+      onMouseDown={(event) => {
+        if (
+          event.target instanceof Element &&
+          event.target.closest(
+            "button, a, input, textarea, [role='button'], [role='menuitem']",
+          )
+        ) {
+          return;
+        }
+        event.preventDefault();
+        field.current?.focus();
+      }}
       className={cn(
         "fr:flex fr:flex-col fr:border fr:border-field-edge fr:bg-fill-field fr:focus-within:border-control-mark",
         tall

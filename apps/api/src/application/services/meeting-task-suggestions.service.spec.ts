@@ -1,5 +1,5 @@
 import { BadRequestException, Logger } from '@nestjs/common';
-import type { Meeting } from '#domain/entities/meeting.entity';
+import type { Meeting, MeetingSummary } from '#domain/entities/meeting.entity';
 import * as caught from '../../infrastructure/observability/report-caught-failure';
 import { actionItemKey } from '#domain/utils/minutes-task-proposals';
 import { MeetingTaskSuggestionsService } from './meeting-task-suggestions.service';
@@ -42,13 +42,18 @@ const meeting = (over: Partial<Meeting> = {}): Meeting => ({
   ...over,
 });
 
+const summary = (over: Partial<Meeting> = {}): MeetingSummary => {
+  const { transcript, ...rest } = meeting(over);
+  return { ...rest, has_transcript: transcript !== null };
+};
+
 function build(switchOn = true) {
   const listeners: ((m: Meeting, c: never) => Promise<void>)[] = [];
   const meetings = {
     onPostedMinutesSaved: jest.fn((listener) => listeners.push(listener)),
     get: jest.fn(async () => ({ meeting: meeting() })),
     listWithFacts: jest.fn(async () => ({
-      rows: [] as Meeting[],
+      rows: [] as MeetingSummary[],
       facts: new Map<string, { series_key: string | null }>(),
     })),
     invitedMemberIds: jest.fn(async () => [OFFICER, JAKE, SAM, ALUM]),
@@ -1226,17 +1231,17 @@ describe('seriesOpenActionItems: what a repeating meeting still owes (#5482)', (
 
   it("lists the open items of the series' posted minutes only, under the viewer's read", async () => {
     const { service, repo, tasks, meetings } = build();
-    const newer = meeting({
+    const newer = summary({
       id: 'm-newer',
       event_start_time: '2026-11-16T00:00:00.000Z',
       content: { action_items: [item('Book the bus'), item('Order shirts')] },
     });
-    const older = meeting({
+    const older = summary({
       id: 'm-older',
       content: { action_items: [item('Send the reminder')] },
     });
-    const draft = meeting({ id: 'm-draft', status: 'draft' });
-    const other = meeting({ id: 'm-other' });
+    const draft = summary({ id: 'm-draft', status: 'draft' });
+    const other = summary({ id: 'm-other' });
     meetings.listWithFacts.mockResolvedValue({
       rows: [newer, draft, older, other],
       facts: new Map([
@@ -1302,7 +1307,7 @@ describe('seriesOpenActionItems: what a repeating meeting still owes (#5482)', (
 
   it('closes a later copy of an item with the first copy’s task', async () => {
     const { service, repo, tasks, meetings } = build();
-    const twice = meeting({
+    const twice = summary({
       content: { action_items: [item('Order shirts'), item('order shirts.')] },
     });
     meetings.listWithFacts.mockResolvedValue({

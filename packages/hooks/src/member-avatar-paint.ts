@@ -17,8 +17,8 @@ const UNPAINTED_MEMBER_AVATAR: MemberAvatarPaint =
 
 /**
  * The paint the member hooks tint an initials avatar with
- * (`useMemberDisplayNames().avatarTintFor`, `useOwnAvatarTint`,
- * `useActivityFaces`). Each UI tree mounts its own at its root, from its own
+ * (`useMemberDisplayNames().avatarTintFor`, `useOwnAvatarTint`). Each UI tree
+ * mounts its own at its root, from its own
  * tokens, which is how this package draws a face in either tree while reading
  * neither tree's theme (#6515; `spec/ui/cutover.md` § The fence). Legacy web
  * and the legacy phone mount `@repo/theme/member-avatar-tint` at their roots

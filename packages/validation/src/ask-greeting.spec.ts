@@ -32,6 +32,11 @@ describe("Ask's greeting (#4904)", () => {
     expect(ASK_STARTER.hello(null)).toBe("Hey, I'm Frapp.");
   });
 
+  it("tells members they can ask @Frapp in any channel and only they see the answer (#8457)", () => {
+    expect(ASK_STARTER.channel).toContain("@Frapp");
+    expect(ASK_STARTER.channel).toMatch(/only you see/i);
+  });
+
   it("greets without a name the API made up: its placeholder, or one read off an email address", () => {
     expect(askGreeting(at(20), "Member")).toBe("Good evening.");
     expect(askGreeting(at(20), "marcus.ellison")).toBe("Good evening.");

@@ -8,8 +8,8 @@ import {
  * The hues an event type may wear (#5311): the role palette
  * (`ROLE_COLOR_PALETTE`) less the four that already name a kind on the screens
  * a type's hue is drawn on. Sky is an event with no type (and the Events kind
- * on Notifications), green a task, violet a poll or a form, rose a birthday
- * (`CALENDAR_KIND_HUE`). `spec/ui/design-system/foundations.md` § A place's
+ * on Notifications), green a task, violet a poll or a form, and rose a
+ * birthday. `spec/ui/design-system/foundations.md` § A place's
  * hue: a hue never names two things on one screen.
  *
  * In the palette's order, which is the order an unpicked type takes them in.

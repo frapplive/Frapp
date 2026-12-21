@@ -347,6 +347,28 @@ describe("your page", () => {
       custom_status_expires_at: expect.any(String),
     });
   });
+
+  it("closes custom status on Escape when untouched and asks before discarding a typed line", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(screen.getByRole("button", { name: "Status: Online" }));
+    await user.click(
+      screen.getByRole("menuitem", { name: "Set a custom status" }),
+    );
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Status: Online" }));
+    await user.click(
+      screen.getByRole("menuitem", { name: "Set a custom status" }),
+    );
+    await user.type(screen.getByLabelText("Status"), "At practice");
+    await user.keyboard("{Escape}");
+    expect(
+      screen.getByRole("dialog", { name: "Discard your changes?" }),
+    ).toBeInTheDocument();
+  });
 });
 
 describe("your photo", () => {
