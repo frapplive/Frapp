@@ -11,20 +11,22 @@
  * A request is matched by backend, method, path, query and whether it
  * carries a signed-in user's token; a key recorded more than once answers
  * with its last recording. Supabase Realtime is answered by its protocol:
- * every join succeeds and nothing is ever pushed, as on a quiet chapter.
+ * every join succeeds and nothing is ever pushed, as on a quiet chapter. Each
+ * socket and join is logged, so a run shows whether chat's Realtime held.
  *
  * A request with no recording gets a 404 and is written to REPLAY_MISSES
  * (default /tmp/phone-pictures-misses.txt), which the check reads: a screen
  * drawn from a 404 would be a picture of an error, so a miss fails the run
  * and names what to record.
- * The one read answered without a recording is chat's backfill
- * (`isBackfillRead`), which only a slow run makes.
+ * The one read answered without a recording is chat's backfill read
+ * (backfill-read.mjs), which some runs make and the recording walk doesn't.
  *
  *   node scripts/phone-pictures/replay-server.mjs apps/mobile/pictures/recordings.json
  */
 import http from "node:http";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { WebSocketServer } from "ws";
+import { isBackfillRead } from "./backfill-read.mjs";
 
 const file = process.argv[2] ?? "apps/mobile/pictures/recordings.json";
 const MISSES = process.env.REPLAY_MISSES ?? "/tmp/phone-pictures-misses.txt";
@@ -93,18 +95,6 @@ function bootstrapAnswer(url, signedIn) {
  */
 const SENT_AND_FORGOTTEN = new Set(["/v1/analytics/events"]);
 
-/**
- * Chat's backfill read: the messages after the newest one the app holds
- * (`since`). The app makes it when Realtime rejoins or stays down, which a
- * slow runner brings on and the recording walk doesn't, so re-recording
- * can't add it (#8446). Realtime here never pushes a message, so none is
- * newer than the app's own: the true answer is an empty page.
- */
-function isBackfillRead(method, url) {
-  const u = new URL(url, "http://replay");
-  return method === "GET" && /^\/v1\/channels\/[^/]+\/messages$/.test(u.pathname) && u.searchParams.has("since");
-}
-
 const CORS = {
   "access-control-allow-origin": "*",
   "access-control-allow-headers": "*",
@@ -122,7 +112,7 @@ function serve(backend, port) {
       if (backend === "api" && req.method === "POST" && SENT_AND_FORGOTTEN.has(path)) {
         return res.writeHead(204, CORS).end();
       }
-      if (backend === "api" && signedIn && !answers.has(key) && isBackfillRead(req.method, req.url)) {
+      if (!answers.has(key) && isBackfillRead({ backend, method: req.method, url: req.url, signedIn })) {
         console.log(`[replay] 200 ${key} (nothing newer)`);
         return res.writeHead(200, { ...CORS, "content-type": "application/json" }).end("[]");
       }
@@ -149,8 +139,12 @@ function serve(backend, port) {
 
   if (backend === "supabase") {
     const wss = new WebSocketServer({ server, path: "/realtime/v1/websocket" });
+    let sockets = 0;
     wss.on("connection", (ws) => {
       let id = 1000;
+      const socket = ++sockets;
+      console.log(`[replay] realtime socket ${socket} opened`);
+      ws.on("close", (code) => console.log(`[replay] realtime socket ${socket} closed (${code})`));
       ws.on("message", (data) => {
         let msg;
         try {
@@ -162,6 +156,7 @@ function serve(backend, port) {
         const [joinRef, ref, topic, event, payload] = msg;
         const send = (frame) => ws.send(JSON.stringify(frame));
         if (event === "phx_join") {
+          console.log(`[replay] realtime socket ${socket} joined ${topic}`);
           const changes = (payload?.config?.postgres_changes ?? []).map((c) => ({ id: ++id, ...c }));
           send([joinRef, ref, topic, "phx_reply", { status: "ok", response: { postgres_changes: changes } }]);
           if (payload?.config?.presence?.enabled) send([joinRef, null, topic, "presence_state", {}]);
