@@ -50,6 +50,7 @@ import { scrollWithin } from "../ui/scroll-within";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { threadTitle } from "@repo/hooks/chat-row-facts";
+import { useThreadMessages } from "@repo/hooks/thread-messages";
 import { useRosterCatchUp } from "@repo/hooks/use-members";
 import { useComposerSendLater } from "@repo/hooks/use-scheduled-messages";
 import { S } from "../ui/symbol";
@@ -250,11 +251,7 @@ export function ThreadPane({
   // As the conversation: a new member is named above their reply. The
   // channel's own catch-up never sees replies, nor a first message it
   // doesn't hold.
-  const authored = useMemo(
-    () => (root ? [root, ...thread.messages] : thread.messages),
-    [root, thread.messages],
-  );
-  useRosterCatchUp([], authored);
+  useRosterCatchUp([], useThreadMessages(root, thread.messages));
 
   const draftKey = `${channelId}:${rootId}`;
   const [{ text: draft, picks: draftPicks }, setDraftState] = useState(

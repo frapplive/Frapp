@@ -708,6 +708,73 @@ describe("useRosterCatchUp", () => {
     });
   });
 
+  function mountRows(get: ReturnType<typeof vi.fn>, senders: string[]) {
+    stubClient = { GET: get };
+    return renderHook(
+      ({ rows, typists }: { rows: string[]; typists: string[] }) => {
+        // The typing row and the timeline, mounted together as in a chat.
+        useRosterCatchUp(typists);
+        useRosterCatchUp(
+          [],
+          rows.map((sender_id) => ({ sender_id })),
+        );
+        return useMemberDisplayNames();
+      },
+      {
+        wrapper: createWrapper(queryClient),
+        initialProps: { rows: senders, typists: [] as string[] },
+      },
+    );
+  }
+
+  it("tries a failed re-read again when the same person posts again", async () => {
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce({ data: first, error: null })
+      .mockResolvedValueOnce({ data: null, error: new Error("503") })
+      .mockResolvedValue({ data: after, error: null });
+    const { result, rerender } = mountRows(get, ["new-joiner"]);
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(result.current.isFetching).toBe(false));
+    rerender({ rows: ["new-joiner", "new-joiner"], typists: [] });
+    await waitFor(() => {
+      expect(result.current.nameFor("new-joiner")).toBe("Alex Kim");
+    });
+    expect(get).toHaveBeenCalledTimes(3);
+  });
+
+  it("asks again for someone who posted while the read their typing began was failing", async () => {
+    let fail: (answer: unknown) => void = () => undefined;
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce({ data: first, error: null })
+      .mockReturnValueOnce(new Promise((resolve) => (fail = resolve)))
+      .mockResolvedValue({ data: after, error: null });
+    const { result, rerender } = mountRows(get, ["user-1"]);
+    await waitFor(() => expect(result.current.hasData).toBe(true));
+    rerender({ rows: ["user-1"], typists: ["new-joiner"] });
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+    rerender({ rows: ["user-1", "new-joiner"], typists: [] });
+    fail({ data: null, error: new Error("503") });
+    await waitFor(() => {
+      expect(result.current.nameFor("new-joiner")).toBe("Alex Kim");
+    });
+    expect(get).toHaveBeenCalledTimes(3);
+  });
+
+  it("settles against an API that keeps failing, however many surfaces ask", async () => {
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce({ data: first, error: null })
+      .mockResolvedValue({ data: null, error: new Error("503") });
+    const { rerender } = mountRows(get, ["user-1"]);
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
+    rerender({ rows: ["user-1", "new-joiner"], typists: ["new-joiner"] });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    // One try for each surface that met them, then quiet.
+    expect(get).toHaveBeenCalledTimes(3);
+  });
+
   it("never re-reads for known members or the system sender", async () => {
     const get = vi.fn().mockResolvedValue({ data: first, error: null });
     const { result } = mountWith(get, ["user-1", SYSTEM_SENDER_ID]);

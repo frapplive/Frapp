@@ -494,17 +494,30 @@ vi.mock("@repo/hooks", async () => {
     useConversationOpenMark: () => state.mark,
   };
 });
-vi.mock("@tanstack/react-query", async () => ({
-  ...(await vi.importActual<typeof import("@tanstack/react-query")>(
+vi.mock("@tanstack/react-query", async () => {
+  const real = await vi.importActual<typeof import("@tanstack/react-query")>(
     "@tanstack/react-query",
-  )),
-  useQueryClient: () => ({
-    setQueryData: (key: unknown, update: (cache: unknown) => unknown) => {
-      state.merged.push(key);
-      state.mergedInto.push(update({ loaded: true }), update(undefined));
-    },
-  }),
-}));
+  );
+  return {
+    ...real,
+    useQueryClient: () =>
+      liveRoster.on
+        ? real.useQueryClient()
+        : {
+            setQueryData: (
+              key: unknown,
+              update: (cache: unknown) => unknown,
+            ) => {
+              state.merged.push(key);
+              state.mergedInto.push(
+                update({ loaded: true }),
+                update(undefined),
+              );
+            },
+          },
+  };
+});
+
 // The merge itself is chat-core's (`cache.spec`); here, that the forward's
 // row is handed to it.
 vi.mock("@repo/chat-core/cache", async () => ({
@@ -1028,13 +1041,22 @@ describe("a channel on the phone", () => {
       expect(get).toHaveBeenCalledTimes(2);
     });
 
-    it("re-reads the roster once for a removed member, however busy the channel is", async () => {
-      const get = vi.fn().mockResolvedValue({ data: ROSTER, error: null });
-      await drawWith(get, "phone-busy");
-      for (let n = 1; n < 12; n += 1)
-        await post(n % 2 ? "gone-member" : "u1", `line ${n}`, n);
-      expect(get).toHaveBeenCalledTimes(2);
-    });
+    it.each([
+      ["removed", []],
+      ["removed and blocked", ["gone-member"]],
+    ])(
+      "re-reads the roster once for a %s member, however busy the channel is",
+      async (_who, blocked: string[]) => {
+        const unblocked = state.blockState;
+        state.blockState = { ...unblocked, ids: new Set(blocked) };
+        const get = vi.fn().mockResolvedValue({ data: ROSTER, error: null });
+        await drawWith(get, `phone-busy-${blocked.length}`);
+        for (let n = 1; n < 12; n += 1)
+          await post(n % 2 ? "gone-member" : "u1", `line ${n}`, n);
+        expect(get).toHaveBeenCalledTimes(2);
+        state.blockState = unblocked;
+      },
+    );
   });
 
   it("goes quiet once drawn (#8114)", () =>

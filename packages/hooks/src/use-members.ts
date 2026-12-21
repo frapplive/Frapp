@@ -156,19 +156,19 @@ export function useChapterRoster(options?: { enabled?: boolean }) {
   });
 }
 
+/** What the roster query held when an id was asked for: which read it was. */
+type RosterRead = { updatedAt: number; count: number };
+
 /**
- * Ids each chapter's roster has already been re-read for, shared by every
- * surface for the life of the app, so one id costs one re-read however many
- * screens name it or however often they remount.
+ * The ids each chapter's roster has been re-read for, and the read it held
+ * then. Shared by every surface for the life of the app, so one id costs one
+ * re-read however many screens name it or however often they remount.
  */
-const rosterCatchUpTried = new Map<string, Set<string>>();
-/** Ids whose re-read failed, tried again only when a surface's ids change. */
-const rosterCatchUpFailed = new Set<string>();
+const rosterCatchUpAsked = new Map<string, Map<string, RosterRead>>();
 
 /** Clears {@link useRosterCatchUp}'s memory, for specs. */
 export function resetRosterCatchUpForTests(): void {
-  rosterCatchUpTried.clear();
-  rosterCatchUpFailed.clear();
+  rosterCatchUpAsked.clear();
 }
 
 /**
@@ -180,19 +180,22 @@ export function resetRosterCatchUpForTests(): void {
  * typing row for that long, which during the beta's onboarding is most of
  * their first conversation.
  *
- * Pass the surface's typists and the rows it draws. Each missing id triggers
- * at most one re-read per chapter across every surface, so a member who really
- * is gone (a removed member's old messages, an imported author) costs one
- * read, not one per screen or per visit. A re-read that fails is tried again
- * only when the surface's ids next change (a new message or typist), never in
- * a loop against a failing API. The system sender is never looked up.
+ * Pass the surface's typists and the rows it draws. Once a re-read lands, an
+ * id it didn't bring is never asked for again in that chapter, so a member
+ * who really is gone (a removed member's old messages, an imported author)
+ * costs one read, not one per message, screen or visit. A re-read that never
+ * landed (it failed, or was cancelled) is tried again at the surface's next
+ * change (a new message or typist), never in a loop against a failing API. A
+ * change that arrives while a read is under way waits for it to settle. The
+ * system sender is never looked up.
  */
 export function useRosterCatchUp(
   typists: readonly string[],
   rows: readonly { sender_id?: string | null }[] = [],
 ): void {
   const chapterId = useActiveChapterId();
-  const { data, isFetching, refetch } = useChapterRoster();
+  const queryClient = useQueryClient();
+  const { data, fetchStatus, refetch } = useChapterRoster();
   // A string, so a fresh array of the same ids each render reruns nothing.
   const wanted = useMemo(
     () =>
@@ -207,31 +210,41 @@ export function useRosterCatchUp(
         .join(","),
     [typists, rows],
   );
-  const lastWanted = useRef(wanted);
+  // Another message from the same people changes only how many rows there are.
+  const change = `${rows.length}:${wanted}`;
+  const triedAt = useRef<string | null>(null);
 
   useEffect(() => {
-    const wantedChanged = lastWanted.current !== wanted;
-    lastWanted.current = wanted;
-    if (!chapterId || !data || isFetching || !wanted) return;
-    let tried = rosterCatchUpTried.get(chapterId);
-    if (!tried) {
-      tried = new Set();
-      rosterCatchUpTried.set(chapterId, tried);
+    if (!chapterId || !data || !wanted) return;
+    // Read live: another surface may have started a read in this same commit.
+    const roster = queryClient.getQueryState<typeof data>(
+      rosterQueryKey(chapterId),
+    );
+    if (!roster?.data || roster.fetchStatus !== "idle") return;
+    const changed = triedAt.current !== change;
+    triedAt.current = change;
+    let asked = rosterCatchUpAsked.get(chapterId);
+    if (!asked) {
+      asked = new Map();
+      rosterCatchUpAsked.set(chapterId, asked);
     }
-    if (wantedChanged) {
-      for (const id of rosterCatchUpFailed) tried.delete(id);
-      rosterCatchUpFailed.clear();
-    }
-    const known = new Set(data.map((row) => row.user_id));
-    const missing = wanted
-      .split(",")
-      .filter((id) => !known.has(id) && !tried.has(id));
-    if (missing.length === 0) return;
-    for (const id of missing) tried.add(id);
-    void refetch().then((result) => {
-      if (result.isError) for (const id of missing) rosterCatchUpFailed.add(id);
+    const read = {
+      updatedAt: roster.dataUpdatedAt,
+      count: roster.dataUpdateCount,
+    };
+    const known = new Set(roster.data.map((row) => row.user_id));
+    const missing = wanted.split(",").filter((id) => {
+      if (known.has(id)) return false;
+      const before = asked.get(id);
+      if (!before) return true;
+      const landed =
+        before.updatedAt !== read.updatedAt || before.count !== read.count;
+      return !landed && changed;
     });
-  }, [chapterId, data, isFetching, refetch, wanted]);
+    if (missing.length === 0) return;
+    for (const id of missing) asked.set(id, read);
+    void refetch();
+  }, [chapterId, data, fetchStatus, queryClient, refetch, wanted, change]);
 }
 
 export interface MemberDisplayNames {

@@ -166,7 +166,7 @@ This page replaced a 68,621-word spec in December 2026 (#8478). A line belongs h
 
 ## Typing, member list, presence
 - Typing never counts the viewer or anyone they blocked.
-- A channel or thread that meets a typist or a message author the roster doesn't hold (someone who joined after it loaded) re-reads the roster, so they are named a moment later. Each id costs one re-read per chapter across the app, tried again only if that read failed, so a removed member's messages can't make a busy channel keep asking.
+- A channel or thread that meets a typist or a message author the roster doesn't hold (someone who joined after it loaded) re-reads the roster, so they are named a moment later. Each id costs one re-read per chapter across the app, tried again at the next message or typist only if that read never landed, so a removed member's messages can't make a busy channel keep asking. The cost: someone re-invited while the app is open is named only when the roster is next read.
 - The member list uses the read rule itself. One shared rank decides title, name color and directory line.
 - The two presence topics must never merge. The chat topic's `{userId, ts}` payload is a contract the push worker relies on, and widening it silently turns off push suppression.
 - Presence is advisory and can be forged. It never feeds an authorization decision, and it can't quiet an announcement push. Forged status lines are an accepted risk.

@@ -280,13 +280,16 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: page.push, replace: page.replace }),
   useSearchParams: () => page.params,
 }));
-vi.mock("@tanstack/react-query", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
-  useQueryClient: () => ({
-    refetchQueries: vi.fn(),
-    setQueryData: page.setQueryData,
-  }),
-}));
+vi.mock("@tanstack/react-query", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@tanstack/react-query")>();
+  return {
+    ...real,
+    useQueryClient: () =>
+      liveRoster.on
+        ? real.useQueryClient()
+        : { refetchQueries: vi.fn(), setQueryData: page.setQueryData },
+  };
+});
 // `useNotificationLevel` and the rename form (`useNameConversationForm`) read
 // these inside `@repo/hooks`, so they are mocked where they import them from.
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
@@ -1017,23 +1020,30 @@ describe("someone who joined after the roster loaded (#8288)", () => {
     expect(get).toHaveBeenCalledTimes(2);
   });
 
-  it("re-reads the roster once for a removed member, however busy the channel is", async () => {
-    const get = vi.fn().mockResolvedValue({ data: ROSTER, error: null });
-    page.messages = [message("m1"), by("m2", "gone-member")];
-    const { rerender } = render(<Conversation channel={CHANNEL} />, {
-      wrapper: withRoster(get, "ch-busy"),
-    });
-    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
-    for (let n = 3; n < 15; n += 1) {
-      page.messages = [
-        ...page.messages,
-        by(`m${n}`, n % 2 ? "gone-member" : "u2"),
-      ];
-      rerender(<Conversation channel={CHANNEL} />);
-      await act(() => new Promise((resolve) => setTimeout(resolve, 2)));
-    }
-    expect(get).toHaveBeenCalledTimes(2);
-  });
+  it.each([
+    ["removed", []],
+    ["removed and blocked", ["gone-member"]],
+  ])(
+    "re-reads the roster once for a %s member, however busy the channel is",
+    async (_who, blocked: string[]) => {
+      page.blockedIds = blocked;
+      const get = vi.fn().mockResolvedValue({ data: ROSTER, error: null });
+      page.messages = [message("m1"), by("m2", "gone-member")];
+      const { rerender } = render(<Conversation channel={CHANNEL} />, {
+        wrapper: withRoster(get, `ch-busy-${blocked.length}`),
+      });
+      await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+      for (let n = 3; n < 15; n += 1) {
+        page.messages = [
+          ...page.messages,
+          by(`m${n}`, n % 2 ? "gone-member" : "u2"),
+        ];
+        rerender(<Conversation channel={CHANNEL} />);
+        await act(() => new Promise((resolve) => setTimeout(resolve, 2)));
+      }
+      expect(get).toHaveBeenCalledTimes(2);
+    },
+  );
 });
 
 describe("the block list line (#7870)", () => {
