@@ -16,6 +16,7 @@ import {
   useComposerHold,
   useComposerSendLater,
   useMyPermissions,
+  useRosterCatchUp,
   useViewerUserId,
 } from "@repo/hooks";
 import { threadTitle } from "@repo/hooks/chat-row-facts";
@@ -246,6 +247,9 @@ function Thread({
     () => (root ? [root, ...thread.messages] : thread.messages),
     [root, thread.messages],
   );
+  // As the channel: a new member is named above their reply. The channel's
+  // own catch-up never sees replies, nor a first message it doesn't hold.
+  useRosterCatchUp([], reactable);
   // Edit (#7667): the message being changed waits above the composer, as
   // in the channel (#6990), and saves through the thread's writes, which
   // name the row's home: the first message edits as a channel post, a

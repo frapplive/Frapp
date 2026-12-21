@@ -663,6 +663,32 @@ describe("useRosterCatchUp", () => {
     expect(get).toHaveBeenCalledTimes(2);
   });
 
+  // A busy channel hands over a new list of rows for every message.
+  it("asks once for a removed member as message after message arrives", async () => {
+    const get = vi.fn().mockResolvedValue({ data: first, error: null });
+    stubClient = { GET: get };
+    const senders = ["user-1", "gone-member"];
+    const { rerender } = renderHook(
+      ({ count }: { count: number }) =>
+        useRosterCatchUp(
+          [],
+          Array.from({ length: count }, (_, n) => ({
+            sender_id: senders[n % 2],
+          })),
+        ),
+      {
+        wrapper: createWrapper(queryClient),
+        initialProps: { count: 2 },
+      },
+    );
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+    for (let count = 3; count < 30; count += 1) {
+      rerender({ count });
+      await new Promise((resolve) => setTimeout(resolve, 1));
+    }
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
   it("asks again after a re-read that failed", async () => {
     const get = vi
       .fn()

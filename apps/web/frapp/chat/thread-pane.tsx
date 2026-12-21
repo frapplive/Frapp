@@ -50,6 +50,7 @@ import { scrollWithin } from "../ui/scroll-within";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { threadTitle } from "@repo/hooks/chat-row-facts";
+import { useRosterCatchUp } from "@repo/hooks/use-members";
 import { useComposerSendLater } from "@repo/hooks/use-scheduled-messages";
 import { S } from "../ui/symbol";
 import { Composer, ComposerClosed, ComposerHeld } from "./composer";
@@ -246,6 +247,14 @@ export function ThreadPane({
     viewerId,
   );
   const rows = useMemo(() => decorateThread(blocked.rows), [blocked.rows]);
+  // As the conversation: a new member is named above their reply. The
+  // channel's own catch-up never sees replies, nor a first message it
+  // doesn't hold.
+  const authored = useMemo(
+    () => (root ? [root, ...thread.messages] : thread.messages),
+    [root, thread.messages],
+  );
+  useRosterCatchUp([], authored);
 
   const draftKey = `${channelId}:${rootId}`;
   const [{ text: draft, picks: draftPicks }, setDraftState] = useState(

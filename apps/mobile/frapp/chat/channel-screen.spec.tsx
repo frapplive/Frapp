@@ -179,20 +179,30 @@ vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
 vi.mock("./new-channel-sheet", () => ({ NewChannelSheet: () => null }));
 vi.mock("./category-access-sheet", () => ({ CategoryAccessSheet: () => null }));
 vi.mock("./category-dialogs", () => ({ CategoryDialogs: () => null }));
-vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
-  // The Forward picker's names, read in the shared hook (#7062), and who
-  // is typing's (`useTypingRow`).
-  useMemberDisplayNames: () => ({
-    byId: { u1: "Jordan Ellis", u2: "Sam Rivera", u3: "Ava Stone" },
-    typistLabelFor: (id: string) =>
-      ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-    nicknameFor: () => null,
-    avatarFor: () => null,
-    avatarTintFor: () => null,
-  }),
-  useRosterCatchUp: () => undefined,
-}));
+/** On, the names and the roster catch-up are the real hooks (#8288). */
+const liveRoster = vi.hoisted(() => ({ on: false }));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@repo/hooks/use-members")>();
+  return {
+    ...real,
+    // The Forward picker's names, read in the shared hook (#7062), and who
+    // is typing's (`useTypingRow`).
+    useMemberDisplayNames: () =>
+      liveRoster.on
+        ? real.useMemberDisplayNames()
+        : {
+            byId: { u1: "Jordan Ellis", u2: "Sam Rivera", u3: "Ava Stone" },
+            typistLabelFor: (id: string) =>
+              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+            nicknameFor: () => null,
+            avatarFor: () => null,
+            avatarTintFor: () => null,
+          },
+    useRosterCatchUp: (...args: Parameters<typeof real.useRosterCatchUp>) => {
+      if (liveRoster.on) real.useRosterCatchUp(...args);
+    },
+  };
+});
 // The crest is a bundled image, which only Metro reads.
 vi.mock("./system-avatar", () => ({ systemAvatar: () => 1 }));
 
@@ -285,6 +295,9 @@ vi.mock("@repo/hooks/use-chapters", async () => ({
   useCurrentChapter: () => ({ data: undefined }),
 }));
 vi.mock("@repo/hooks", async () => {
+  const members = await import("@repo/hooks/use-members");
+  const { FrappClientProvider } =
+    await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
   const names = await vi.importActual<
     typeof import("@repo/hooks/display-names")
   >("@repo/hooks/display-names");
@@ -411,16 +424,21 @@ vi.mock("@repo/hooks", async () => {
       isFetching: false,
       refetch: state.refetchChannels,
     }),
-    useMemberDisplayNames: () => ({
-      byId: { u1: "Jordan Ellis", u2: "Sam Rivera", u3: "Ava Stone" },
-      nameFor: (id: string) =>
-        ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-      chatNameFor: (id: string) =>
-        ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-      avatarFor: () => null,
-      avatarTintFor: () => null,
-      roleColorFor: (id: string) => state.roleColors[id] ?? null,
-    }),
+    FrappClientProvider,
+    useRosterCatchUp: members.useRosterCatchUp,
+    useMemberDisplayNames: () =>
+      liveRoster.on
+        ? members.useMemberDisplayNames()
+        : {
+            byId: { u1: "Jordan Ellis", u2: "Sam Rivera", u3: "Ava Stone" },
+            nameFor: (id: string) =>
+              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+            chatNameFor: (id: string) =>
+              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+            avatarFor: () => null,
+            avatarTintFor: () => null,
+            roleColorFor: (id: string) => state.roleColors[id] ?? null,
+          },
     useHolidayFlair: () => state.flairOn,
     useHanukkahCandles: () => null,
     useChapterRoster: () => ({ data: [] }),
@@ -738,6 +756,9 @@ import {
   channelAlbumLine,
 } from "@repo/validation";
 import { albumPath, askAboutPath } from "@/frapp/shell/places";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { FrappClientProvider } from "@repo/hooks";
 import { ChannelScreen } from "@/frapp/chat/channel-screen";
 import { CONVERSATION_QUIET_INK } from "@/frapp/ui/on-wash";
 import { requestJump, resetJumpRequests } from "@/frapp/chat/jump-request";
@@ -797,6 +818,34 @@ function message(
     _status: "confirmed",
     ...extra,
   } as unknown as ChatMessage;
+}
+
+const ROSTER = [
+  { user_id: "u1", display_name: "Jordan Ellis", avatar_url: null },
+  { user_id: "u2", display_name: "Sam Rivera", avatar_url: null },
+];
+const JOINED = {
+  user_id: "new-joiner",
+  display_name: "Alex Kim",
+  avatar_url: null,
+};
+/** The chapter's real roster read, answered by `get`. */
+function withRoster(get: ReturnType<typeof vi.fn>, chapterId: string) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const client = { GET: get } as unknown as Parameters<
+    typeof FrappClientProvider
+  >[0]["client"];
+  return function Roster({ children }: { children: ReactNode }) {
+    return (
+      <FrappClientProvider client={client} chapterId={chapterId} userId="u1">
+        <QueryClientProvider client={queryClient}>
+          {children}
+        </QueryClientProvider>
+      </FrappClientProvider>
+    );
+  };
 }
 
 /**
@@ -924,6 +973,69 @@ describe("a channel on the phone", () => {
     screenText(tree!)
       .split("\n")
       .filter((line) => line === words).length;
+
+  describe("someone who joined after the roster loaded (#8288)", () => {
+    beforeEach(() => {
+      liveRoster.on = true;
+    });
+    afterEach(() => {
+      liveRoster.on = false;
+    });
+    const drawWith = async (
+      get: ReturnType<typeof vi.fn>,
+      chapterId: string,
+    ) => {
+      const Roster = withRoster(get, chapterId);
+      await act(async () => {
+        tree = create(
+          <Roster>
+            <FrappUi>
+              <ChannelScreen channelId="ch1" />
+            </FrappUi>
+          </Roster>,
+        );
+      });
+    };
+    const post = async (sender: string, words: string, minute: number) => {
+      state.chat = {
+        ...state.chat,
+        messages: [
+          ...(state.chat.messages as ChatMessage[]),
+          message(
+            sender,
+            words,
+            `2026-12-04T19:${String(minute).padStart(2, "0")}:00Z`,
+          ),
+        ],
+      };
+      await act(async () => {
+        state.rerender();
+        await new Promise((resolve) => setTimeout(resolve, 2));
+      });
+    };
+
+    it("is named above their message a moment after they post", async () => {
+      const get = vi
+        .fn()
+        .mockResolvedValueOnce({ data: ROSTER, error: null })
+        .mockResolvedValue({ data: [...ROSTER, JOINED], error: null });
+      await drawWith(get, "phone-joined");
+      await vi.waitFor(() => expect(get).toHaveBeenCalled());
+      // The seeded senders are all on this roster, so nothing re-read it.
+      expect(get).toHaveBeenCalledTimes(1);
+      await post("new-joiner", "hi all", 1);
+      await vi.waitFor(() => expect(screenText(tree!)).toContain("Alex Kim"));
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it("re-reads the roster once for a removed member, however busy the channel is", async () => {
+      const get = vi.fn().mockResolvedValue({ data: ROSTER, error: null });
+      await drawWith(get, "phone-busy");
+      for (let n = 1; n < 12; n += 1)
+        await post(n % 2 ? "gone-member" : "u1", `line ${n}`, n);
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+  });
 
   it("goes quiet once drawn (#8114)", () =>
     expectSettles(
