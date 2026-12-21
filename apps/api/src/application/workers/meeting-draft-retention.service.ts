@@ -7,7 +7,7 @@ import { MeetingDraftService } from '../services/meeting-draft.service';
  * Deletes notes and drafts 30 days after they were asked for, daily, in every
  * chapter (`spec/behavior/meetings.md` § Drafting from notes). Posting,
  * deleting the minutes and clearing the notes each remove them sooner; this
- * is for the draft nobody came back to. Runs whether or not `AI_ENABLED` is
+ * is for the draft nobody came back to. Runs whether or not the server has AI
  * on: notes stored while it was on still go after it is turned off. A failure
  * is reported by `@ReportedCron` and the next day tries again.
  */

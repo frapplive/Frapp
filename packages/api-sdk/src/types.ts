@@ -6144,7 +6144,7 @@ export interface paths {
         put?: never;
         /**
          * Same person: fold this form prospect into the hand-added one of the same name
-         * @description The hand-added prospect gains the PNM, the submissions, tags, notes, ratings, votes and contacts; this one is deleted. 409 `interest_form.namesake.gone` when no link is offered any more, `interest_form.namesake.has_bid` while this one holds a bid.
+         * @description The hand-added prospect gains the PNM, the submissions, tags, notes, ratings, votes and contacts; this one is deleted. 409 `interest_form.namesake.gone` when no link is offered any more, `interest_form.namesake.has_bid` while this prospect's bid is open or accepted.
          */
         post: operations["InterestFormController_linkNamesake_v1"];
         /**
@@ -20154,6 +20154,11 @@ export interface components {
             org_archetype: string | null;
             /** @example Rensselaer Polytechnic Institute */
             university: string;
+            /**
+             * @description The chapter's text mark: its short name, else its Greek letters if it shows them, else null (draw its initials). Never letters the chapter hides, nor those of an organization that never displays them.
+             * @example FIJI
+             */
+            mark_text: string | null;
         };
         CouncilChapterDto: {
             link: components["schemas"]["CouncilLinkDto"];

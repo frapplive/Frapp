@@ -9,11 +9,6 @@ import { CONVERSATION_AGENT_TOOLS } from '../../application/services/ask/agent/t
 import { AskDiagnosticsService } from '../../application/services/ask/ask-diagnostics.service';
 import { AskHistoryService } from '../../application/services/ask/ask-history.service';
 import { AskHistoryAccessService } from '../../application/services/ask/ask-history-access.service';
-import {
-  ASK_TOOLS,
-  type AskTool,
-} from '../../application/services/ask/ask-tool';
-import { ASK_TOOL_CLASSES } from '../../application/services/ask/ask-tools';
 import { AskConversationService } from '../../application/services/ask/ask-conversation.service';
 import { AskSuggestionsService } from '../../application/services/ask/ask-suggestions.service';
 import { AskFromService } from '../../application/services/ask/agent/ask-from.service';
@@ -72,21 +67,17 @@ import { TaskModule } from '../task/task.module';
 /**
  * Frapp Intelligence (#450, #451) and its beta diagnostics window (#4315).
  *
- * A new live-data tool is a class added to `ASK_TOOL_CLASSES`
- * (`ask-tools.ts`), which is the whole of what `ASK_TOOLS` provides. The list
- * is closed: the plan step can only pick from it, and `AskService` checks
- * each pick against the asker's permissions before it runs. A tool also
- * needs its words for the line under a working turn (`ASK_COPY.reads` in
- * `@repo/validation`, "Reading the roster"); `ask-tools.spec.ts` holds every
- * class in that list to it.
+ * A question is answered by the tool loop (`AskService`, epic #4898): a
+ * new live read is a class in `CHAPTER_AGENT_TOOLS` or
+ * `CONVERSATION_AGENT_TOOLS`, which also gives the words for its line
+ * under a working turn.
  *
  * `AskSuggestionsService` builds what Ask opens with (#4700) from the same
  * services the tools read through; it calls no model.
  *
  * `AskConversationService` is what the route calls: it runs a question
- * through `AskService` and, for a client that shows proposal cards, through
- * `ActService` (`ActModule`) beside it. With the tool loop on, the cards
- * are the loop's own: `ActModule` exports them as `AGENT_PROPOSE_TOOLS`.
+ * through `AskService`, which, for a client that shows proposal cards,
+ * offers the cards `ActModule` exports as `AGENT_PROPOSE_TOOLS`.
  */
 @Module({
   imports: [
@@ -146,13 +137,7 @@ import { TaskModule } from '../task/task.module';
     // Dictation's cleanup (#5276): the gateway alone, nothing stored.
     AskDictationService,
     AiEnabledGuard,
-    ...ASK_TOOL_CLASSES,
-    {
-      provide: ASK_TOOLS,
-      useFactory: (...tools: AskTool[]) => tools,
-      inject: [...ASK_TOOL_CLASSES],
-    },
-    // The tool loop (epic #4898), on outside production (`askAgentEnabled`). What it may
+    // The tool loop (epic #4898), how every question is answered. What it may
     // read is these two lists and nothing else, in the order a model is
     // shown them: conversations and records, then people, tasks, events and
     // standing. `AskService` offers a member only the ones they may use.

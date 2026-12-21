@@ -64,34 +64,8 @@ export interface ActMember {
   drewOnChat?: boolean;
 }
 
-/**
- * A request that arrives inside a conversation (`AskConversationService`),
- * where each proposal stays on screen as its own card.
- */
-interface ActConversation {
-  /**
-   * What the member typed earlier in the conversation, oldest first: their
-   * own words only, never an answer. It lets "5, for cleaning the kitchen"
-   * finish "give Jordan points".
-   */
-  earlier?: readonly string[];
-  /**
-   * Leave the member's earlier unconfirmed proposals waiting. Without it a
-   * new proposal replaces them, which is what a client that shows one
-   * request at a time expects.
-   */
-  keepEarlier?: boolean;
-}
-
-export interface ActInput extends ActMember, ActConversation {
+export interface ActInput extends ActMember {
   request: string;
-  /**
-   * Told the moment the request has been read as an action this member was
-   * offered, before its details are looked up. It is how a conversation can
-   * say it is working out a card (`AskConversationService`). It is told the
-   * action's name and nothing the model wrote.
-   */
-  onAction?: (action: string) => void;
 }
 
 /**
@@ -110,8 +84,7 @@ export interface ActInput extends ActMember, ActConversation {
  *    route's permission held and its module on. `ai:act` adds no authority
  *    of its own.
  * 2. **The action is chosen from the member's words alone.** One planning
- *    call sees the request, what the member typed earlier when the request
- *    is part of a conversation, and the offered actions, and nothing else:
+ *    call sees the request and the offered actions, and nothing else:
  *    no answer, no chat, no document, no roster, no retrieval. So no text
  *    another person wrote is in front of a model when the action is picked,
  *    and a planted message cannot cause one. An action that was not offered,
@@ -122,8 +95,7 @@ export interface ActInput extends ActMember, ActConversation {
  * 4. **A proposal, not a change.** The draft is saved as a suggestion
  *    sourced from the member's own request, which only they can open, and
  *    which is gone in a day. On the request route, asking again replaces
- *    it; in a conversation each card stays until it is confirmed, dismissed
- *    or a day old.
+ *    it.
  * 5. **Confirm commits.** Accepting re-checks the action's permission, at
  *    that moment, and goes through the ordinary service with its ordinary
  *    record (the points ledger, the task's and the event's creator).
@@ -198,12 +170,11 @@ export class ActService {
     const tool = offered.find((item) => item.name === planned.value.action);
     if (!tool) return { status: 'no_action', available };
 
-    input.onAction?.(tool.name);
     const draft = await tool.draft(
       planned.value,
       this.toolContext(input, held, now),
     );
-    return this.settle(tool, draft, input, input.keepEarlier === true);
+    return this.settle(tool, draft, input, false);
   }
 
   /**
@@ -420,7 +391,7 @@ export class ActService {
           messages: [
             {
               role: 'user',
-              content: actPlanMessage(input.request, offered, input.earlier),
+              content: actPlanMessage(input.request, offered),
             },
           ],
           schema: ActPlanSchema,

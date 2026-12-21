@@ -44,7 +44,7 @@ import {
 import { createEvalGateway } from './harness/eval-gateway';
 import { createLoopAgent } from './harness/loop-agent';
 import { createTermWorld } from './harness/term-world';
-import { EVAL_NOW } from './harness/ask-agent';
+import { EVAL_NOW } from './harness/loop-agent';
 import { REAL_QUESTIONS, findQuestion } from './real-questions';
 import { invocationFor } from './real-questions/invocation';
 import { runRealQuestions, type RealRun } from './real-questions/run';

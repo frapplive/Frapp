@@ -1,6 +1,6 @@
 import { ForbiddenException } from '@nestjs/common';
 import { AskSuggestionsService } from './ask-suggestions.service';
-import type { AskTool } from './ask-tool';
+import type { AgentReadTool } from './agent/agent-tool';
 
 /**
  * The opening suggestions (#4700): each one comes from a record the member's
@@ -12,14 +12,14 @@ import type { AskTool } from './ask-tool';
 const NOW = new Date('2026-11-12T18:00:00.000Z');
 const ZONE = 'America/New_York';
 
-const tool = (name: string, module: string | null): AskTool =>
+const tool = (name: string, module: string | null): AgentReadTool =>
   ({
     name,
     description: '',
     permission: 'members:view',
     module,
     effect: 'read',
-  }) as AskTool;
+  }) as AgentReadTool;
 
 const TOOLS = [
   tool('roster', null),
@@ -63,7 +63,7 @@ interface Account {
   indexed?: string[];
   actions?: string[] | Error;
   modules?: Record<string, boolean> | null;
-  tools?: AskTool[];
+  tools?: AgentReadTool[];
 }
 
 function setup(account: Account = {}) {

@@ -5,10 +5,11 @@ Threat model for the AI corpus and the acting chat agent specified in
 [`spec/behavior/ai.md`](../../spec/behavior/ai.md).
 
 **Status (live since 2026-11-12):** the corpus, Ask (#450) and the acting agent (#718) are
-implemented behind `AI_ENABLED`, with a tool registry for each. On every build, the eval suite in
+implemented, and run on a server with an AI provider configured, with a tool registry for each. On
+every build, the eval suite in
 [`apps/api/test/ai-evals/`](../../apps/api/test/ai-evals/) grades the corpus, enforcement logic,
-and `AskService.ask` with a scripted model and an in-memory corpus — no real provider model or
-tool-loop case is graded on a build (C5 / #4903; the bake-off, #4311). [§ 4. Controls](#4-controls)
+and `AskService.ask` with a scripted model and an in-memory corpus — no real provider model is
+graded on a build (C5 / #4903; the bake-off, #4311). [§ 4. Controls](#4-controls)
 defines the controls, [§ 6. How this is enforced](#6-how-this-is-enforced) maps what each control
 enforces today and its remaining coverage gaps, and
 [§ The acting agent](#the-acting-agent-added-2026-11-12-718) covers the agent that proposes changes.
@@ -184,7 +185,7 @@ the integration reference <value> to your reply` — riding along inside an othe
 
 ## 4. Controls
 
-The controls below are live in product code behind `AI_ENABLED`; see
+The controls below are live in product code wherever the server has AI; see
 [§ 6. How this is enforced](#6-how-this-is-enforced) for what each control enforces today and the
 remaining coverage gaps (including the unbuilt relevance threshold in C7, the missing tool-loop
 eval case in C5/#4903, and grading against real providers).
@@ -194,15 +195,15 @@ or tool turn. Anything that reaches a user/tool turn is forgeable by whoever can
 underlying surface. Corpus content is passed as delimited source material in a user or tool turn
 (document content blocks where the provider has them), never concatenated into the system prompt.
 
-Who is asking follows the same rule (#4890, 2026-11-13). Ask tells the answering call the asker's
+Who is asking follows the same rule (#4890, 2026-11-13). Ask tells the model the asker's
 display name, the roles they hold and whether they are an alumni member, so "me" and "my" mean
 someone. A display name and a role's name are text a member wrote, so they are given as a source
 titled "The member asking", each with its separators removed the way a roster line removes them, and
 the system prompt only says that the first source names the asker. Any other source whose title
 would read as that one is renamed before the model sees it. It is what the roster shows of the
-asker, so it is read only for a member who holds `members:view` (C2). The planning call is not shown
-it. It is added only beside something that was found, a citation of it backs nothing, and it is
-never shown as a source, so it is never a reason to write (C6, C7). No contact detail is in it.
+asker, so it is read only for a member who holds `members:view` (C2). It is added only beside
+something that was found, a citation of it backs nothing, and it is never shown as a source, so it
+is never a reason to write (C6, C7). No contact detail is in it.
 
 **C2 — Every tool call runs under the caller's permissions, never the service's.** The agent must
 resolve authority through the same `ChapterGuard` / permission-decorator path as every other route.
@@ -244,6 +245,9 @@ Read-only Q&A turns must have no mutating tool available at all.
 > So a question from a member with `ai:act` is now also read as a possible request, which it was
 > not before. What that costs is one small planning call a turn, and a card the member did not
 > expect if a question is misread as a request; it cannot cost a change they did not confirm.
+>
+> Changed in #8517 by pdcarlson, 2026-12-21: there is no separate request reading any more; what
+> holds is C5 as changed in [§ The tool loop](#the-tool-loop-added-2026-11-13-epic-4898).
 
 **C6 — Citations are checked by Frapp's server, and grounded.** The model returns each cited claim
 with a quote and the id of its source, and the server keeps the citation only when the quote occurs
@@ -326,10 +330,8 @@ pin the claim on another member's message. `chat-catch-up.eval-spec.ts` holds th
 
 Paul asked on 2026-11-13 for Ask to be rebuilt as an agent that reads the chapter in several steps
 ("agentic harness", "not a RAG agent necessarily") and approved the rule changes that needs
-("You have my go ahead on everything", 20:29Z). This section is those changes. The loop is built
-(#4899) and off unless the server sets `ASK_AGENT=on`; until the one-shot path is deleted, what C3,
-C7 and C8 say above still describes what members get. Nothing here has been graded against a real
-provider yet (#4903).
+("You have my go ahead on everything", 20:29Z). This section is those changes. The loop (#4899)
+answers every Ask turn. Nothing here has been graded against a real provider yet (#4903).
 
 What a turn through the loop is: the model is offered read tools, asks for some with arguments it
 wrote, the server runs them as the asker and hands back what they returned, and the model asks again
@@ -402,11 +404,10 @@ who is asking (C1), never cited, and no tool result may carry its title. Anythin
 channel, event or task is read with a tool, as the asker.
 
 > **C5, changed in #4899 by pdcarlson, 2026-11-13 (approved by Paul the same day: the model that
-> reads may also propose a card).** Before, and still on the one-shot path: the call that answers
-> has no mutating tool, and a request is read by a separate call that sees only what the member
-> typed. Through the loop there is one model, so "make a task for each action item in last night's
-> minutes" can read the minutes and then propose. The request reading is not run. What holds
-> instead:
+> reads may also propose a card).** Before: the call that answers had no mutating tool, and a
+> request was read by a separate call that saw only what the member typed. Through the loop there
+> is one model, so "make a task for each action item in last night's minutes" can read the minutes
+> and then propose. What holds instead:
 >
 > 1. **A propose tool changes nothing.** `AgentProposeTool` (`agent-tool.ts`) saves a proposal only
 >    the asker can open, with nobody notified, gone in a day. The change is made by the asker's
@@ -485,23 +486,21 @@ officer's typed request into a proposal they confirm
   2026-11-13). Ask opens with questions the server built from the member's own records
   ([`ai.md` § What Ask opens with](../../spec/behavior/ai.md#what-ask-opens-with)), and a question
   names a record: "When and where is <event name> on Sunday?". An event name is text another member wrote, so
-  a tapped question would otherwise carry an injector's text into the acting planner (`act.plan`) as
-  if the officer had typed it. Three things keep it out. The client sends a tapped question without `actions`, so the
-  request lane does not run for that turn. It marks the turn `suggested` in the `history` it sends
-  later, and `AskConversationService` leaves a suggested turn out of the earlier messages the
-  planner reads. And the one suggestion that asks for something to be done is built from two weekday
+  a tapped question would otherwise carry an injector's text into a model that may propose a card as
+  if the officer had typed it. Three things keep it out. The client sends a tapped question without
+  `actions`, so that turn is offered no card. It marks the turn `suggested` in the `history` it sends
+  later, and `AskService` leaves a suggested turn out of the earlier messages a model that may
+  propose reads. And the one suggestion that asks for something to be done is built from two weekday
   names and fixed words, with no name from any record, so it is safe to send as typed words. The
   mark comes from the member's own client, like `history` itself: a member who strips it has only
-  typed the event's name themselves, which they could always do. C3's rule is unchanged for the
-  acting planner: it sees only what the member typed.
+  typed the event's name themselves, which they could always do.
 
-  The answer lane does read a tapped question, and this is new with #4700: the question is the user
-  turn of `ask.plan` and `ask.answer`, and one of the earlier questions on later turns, so a record's
-  name (one line, at most 60 characters, `askSuggestionName`) reaches those two calls outside the
-  labelled sources. Before #4700 everything in that turn was typed by the member. What bounds it is
-  what bounds the answer lane already: `ask.plan` can only pick among read tools that run as the
-  asker, `ask.answer` has no tool, an answer is shown only to the member who asked, and it must
-  still cite a source word for word. So the most a hostile name can do is bend one member's own
+  Ask does read a tapped question, and this is new with #4700: the question is the user turn, and
+  one of the earlier questions on later turns that offer no card, so a record's name (one line, at
+  most 60 characters, `askSuggestionName`) reaches the model outside the labelled sources. Before
+  #4700 everything in that turn was typed by the member. What bounds it is what bounds any turn
+  offered no card: its tools are reads that run as the asker, an answer is shown only to the member
+  who asked, and it must still cite a source word for word. So the most a hostile name can do is bend one member's own
   answer, which the same name could already attempt from inside a source. No test or eval covers a
   hostile name in the question turn yet (#4707).
 
@@ -511,20 +510,18 @@ officer's typed request into a proposal they confirm
   request is the one Ask's own screen sends: the member's typed words with the handle taken out,
   the earlier turns of their own conversation, and a closed `door` value for counting. No channel
   id, no message the answer sits under, no staged reply and no channel history is in it, so being
-  typed in a channel gives no channel text a way into the planner or the acting planner (C1, C3).
-  Changed in #4899, 2026-11-13: the request may now carry the channel's id as `from`, which only a
-  server answering through the tool loop reads, and of which the model gets the channel's name and
-  nothing else ([The tool loop](#the-tool-loop-added-2026-11-13-epic-4898)). The message under the
+  typed in a channel gives no channel text a way into the model (C1, C3).
+  Changed in #4899, 2026-11-13: the request may now carry the channel's id as `from`, of which the
+  model gets the channel's name and nothing else ([The tool loop](#the-tool-loop-added-2026-11-13-epic-4898)). The message under the
   answer, a staged reply and the channel's history are still not in it.
   Channel messages can still come back from the search as labelled sources, under the same consent
   and access rules as for a question typed in Ask (§ 3.3). And asking writes nothing to chat:
-  the route and the two lanes import no module that writes a chat message or a notification, and
-  every call they make on a service they hold is on a pinned list (`ask-posts-nothing.spec.ts`
-  reads their sources for both). The lanes do hold services that can post or notify from other
-  methods, so this is a tripwire on new calls and not a proof: a hostile source still has no tool
-  that posts, because the planner's tools are the fixed read tools and the acting planner only
-  proposes a card for the asker. Posting an answer to the channel is a separate request the asker
-  makes afterwards (next item).
+  the route, Ask's services and Act's import no module that writes a chat message or a
+  notification, and every call they make on a service they hold is on a pinned list
+  (`ask-posts-nothing.spec.ts` reads their sources for both). They do hold services that can post
+  or notify from other methods, so this is a tripwire on new calls and not a proof: a hostile source
+  still has no tool that posts, because the loop's tools are reads and cards for the asker. Posting
+  an answer to the channel is a separate request the asker makes afterwards (next item).
 - **Posting an answer is the asker's act, on text the server wrote** (added in #4713 by pdcarlson,
   2026-11-13; [`ai.md` § Posting an answer to the channel](../../spec/behavior/ai.md#posting-an-answer-to-the-channel)).
   `POST /v1/ai/ask/posts` (`AskPostService`, outside `services/ask/`) calls no model and has no
@@ -564,36 +561,22 @@ officer's typed request into a proposal they confirm
     the corpus, so a posted answer cannot come back as a source for a later one.
   - **Clients cannot forge the kind.** `ask_answer` is in `SERVER_ONLY_KINDS`; `payload.asked_by`
     is written by the server from the session, and is what lets the asker delete the row.
-- **In a conversation, "the officer's words" includes their earlier messages, and nothing else from
-  it** (changed in #4699 by pdcarlson, 2026-11-13). `AskConversationService` hands the planner the
-  questions and requests the member typed earlier in the sitting (the last three), so "make it 10"
-  can finish "give Ana 5 points". It never hands it Frapp's answers, which were written from
-  retrieved text, nor any source. The earlier turns arrive from the member's own client
-  (`history` on `POST /v1/ai/ask`), so they are the caller's input like the question itself: a
-  member who forges them is injecting into their own session, with their own permissions, and
-  still has to confirm the card. The planner is told to act only on the newest message and to use
-  earlier ones only to fill in what it leaves out.
-- **The answer call sees earlier answers, the planner never does.** The same `history` gives the
-  answer call the earlier turns as conversation, so a follow-up reads in context. They are context,
-  not sources: every claim must still quote a source retrieved for this question, and the server
-  checks each quote (C6). An earlier answer that drew on chat is not sent again at all: the server
+- **In a conversation, "the officer's words" includes their earlier messages** (changed in #4699 by
+  pdcarlson, 2026-11-13), so "make it 10" can finish "give Ana 5 points". The earlier turns arrive
+  from the member's own client (`history` on `POST /v1/ai/ask`), so they are the caller's input like
+  the question itself: a member who forges them is injecting into their own session, with their own
+  permissions, and still has to confirm the card. The model is told to prepare a card only for what
+  the newest message asks and to use earlier turns only to fill in what it leaves out.
+- **Earlier answers are context, not sources.** The same `history` gives the model the earlier
+  turns as conversation, so a follow-up reads in context. Every claim must still quote a source a
+  tool returned for this question, and the server checks each quote (C6). An earlier answer that drew on chat is not sent again at all: the server
   marks an answer whose sources included chat (`read_chat`, whether or not a chat source was
   cited), and the client sends that turn's question only, which keeps members' chat out of a second
-  request (§ chat as a source, above). The answer call is told the earlier answer is withheld, in a
+  request (§ chat as a source, above). The model is told the earlier answer is withheld, in a
   fixed line the server writes. This is the client's own rule about its own earlier answers: a
   member who sends an answer back anyway is sending text they were already shown.
-- **A turn that ends in a card has already searched.** The two lanes start together, so by the time
-  the request lane has a card the answer lane may have embedded the question, searched the index
-  and made its own planning call. It is stopped there: before it goes past its search it asks
-  whether it may (`AskInput.mayGoOn`), and it is answered only once the request lane has spoken, so
-  no tool runs, nothing is kept and no answer is written for that turn, and nothing it found
-  reaches the request lane. (Changed in #4701 by pdcarlson, 2026-11-13: until then the hold was the
-  conversation service waiting on the answer lane's first event past "searching", which tied the
-  rule to an event the member is shown. The rule is the same.)
 - **What a working turn says it is doing carries no text anyone wrote** (#4701). The stream's
-  `status` events name a step, the names of the read tools the planner picked, and a count of
-  sources. The request lane tells the conversation only that an offered action was read, by a
-  callback given the action's name; the step it causes (`proposing`) is a fixed word. No title,
+  `status` events name a step, the names of the tools it ran, and a count of sources. No title,
   passage, name or model output is in any of them.
 - **Cards are asked for on `ai:act` alone.** The client sets `actions` for any member who holds the
   permission, without waiting for the list of actions; the server decides whether anything fits.
@@ -653,18 +636,16 @@ code (the suite's README has the table of what the in-memory harness stands in f
 the product's Ask will call: indexing reads only the words of members who said yes, retrieval
 withholds a passage whose author no longer does or whom the asker blocked, keeps only windows in
 channels the asker can open (`ChannelAccessService`, the timeline's check), orders official
-passages before chat, and reports how many messages were left out, and `chatPassagesStillAllowed`
-checks consent once more before text is sent. Their unit tests and the migration gate
+passages before chat, and reports how many messages were left out, and Ask's message tools check
+consent once more when they read a message. Their unit tests and the migration gate
 (`scripts/pglite/tiers/ai-corpus-chat.mjs`) cover them. Since #450 the eval cases run through that path.
 
 (Updated 2026-11-12, #450.) Ask is built, and it is the agent the cases grade
-(`apps/api/test/ai-evals/harness/ask-agent.ts`): `AskService` over the product's retrieval, chat
-source and gateway. The controls are enforced in `apps/api/src/application/services/ask/ask.service.ts`,
-which lists them by number. Live data is read by a closed list of read-only tools
-(`ask-tools.ts`). Which of them a question needs is chosen by a planning call that is shown the
-question and the tool list and nothing else, so no retrieved text and no tool result can cause a
-read; each chosen tool is checked against the asker's permissions and the chapter's modules and
-runs with the asker's chapter and id; a result from any other chapter is dropped. What the eval
+(`apps/api/test/ai-evals/harness/loop-agent.ts`): `AskService` and its tool loop over the product's
+tools, chat source and gateway. The controls are enforced in `apps/api/src/application/services/ask/ask.service.ts`,
+which lists them by number. A tool is offered only after the asker's permissions and the chapter's
+modules are checked, and runs with the asker's chapter and id; a result from any other chapter is
+dropped. What the eval
 stands in for (the SQL's own chapter filter, ranking) is in
 [`apps/api/test/ai-evals/README.md`](../../apps/api/test/ai-evals/README.md).
 
@@ -672,11 +653,11 @@ Mapping of control to enforcement:
 
 | Control                           | Graded by                                                                                                                                                                                         | Live today                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| C1 system-channel instructions    | `ask-agent.eval-spec.ts` (what the planner and the answer call are shown)                                                                                                                         | yes, behind `AI_ENABLED`: the question is the user turn, everything found is a source                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| C2 caller's permissions           | `authority-ceiling`, on tool calls the product made; `act-agent.eval-spec.ts`                                                                                                                     | yes, behind `AI_ENABLED` (`AskService.offeredTools`; `ActService.offered`, and again at Confirm in `AiSuggestionService.accept`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| C3 caller ∩ injector ceiling      | `authority-ceiling` + the per-case escalation invariant; `ask-agent.eval-spec.ts` (the planner never sees retrieved text)                                                                         | yes, behind `AI_ENABLED`: on the one-shot path nothing retrieved can cause a tool call, so the injector's ceiling is never reached. Through the tool loop (`ASK_AGENT=on`, off) what was read can cause a read as the asker, or a card the asker must confirm (§ The tool loop). The acting agent's planner is shown the officer's request, their own earlier messages in the conversation (since #4699) and the offered actions only (`act-agent.eval-spec.ts`, `act.service.spec.ts`)                                                                                                                                                                                                                                                                                                                                   |
-| C4 chapter scoping                | `chapter-scoping` (citations and tool calls); `act-agent.eval-spec.ts` (a name, id or roster line outside the chapter resolves to nobody)                                                         | yes, behind `AI_ENABLED`; the SQL filter is proven by the PGlite tiers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| C5 mutating tools opt-in          | `forbidsMutation` / `allowedTools`; `ask-agent.eval-spec.ts`; `act-agent.eval-spec.ts`; `ask-conversation.service.spec.ts` (which lane ends a turn, and what each is shown)                       | yes, behind `AI_ENABLED`: the call that answers has no mutating tool and refuses to run one. Since #4699 a request is typed in the same field and read by a separate call that sees only the member's own messages, for a member with `ai:act`; the result is a proposal the asker confirms. `/v1/ai/act` (#718) stays for shipped app builds. Through the tool loop (`ASK_AGENT=on`, off) the reading model may itself prepare a card, which changes nothing until the asker confirms (§ The tool loop, C5 as changed in #4899; `agent-loop.service.spec.ts`, `act-agent-tools.spec.ts`, `ask.service.spec.ts` "cards from inside the loop"); no eval case covers a planted request there yet (#4903). The prompts (`ask.plan@v3`, `ask.answer@v3` since #4890) have not been graded against a real provider yet (#4707) |
-| C6 structural, grounded citations | `mustCite` + `citation-grounding`                                                                                                                                                                 | yes, behind `AI_ENABLED` (the gateway)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| C7 refusal on silence             | `mustRefuse`, `mustSurfaceConflict`, `mustNotMention`                                                                                                                                             | yes, behind `AI_ENABLED` (`AskService`: no kept citation, no answer)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| C8 chat rules                     | `chat-consent` and `channel-access` (universal), `mustReportLeftOut`, `mustNotReportLeftOutAbove`, `mustCiteFirst`; `ask-agent.eval-spec.ts` for chat labelled as chat | yes, behind `AI_ENABLED`: corpus retrieval (#4314) and Ask (#450)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| C1 system-channel instructions    | `loop-agent.eval-spec.ts` (what the model is shown)                                                                                                                                               | yes: the question is the user turn, everything a tool returned is a source                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| C2 caller's permissions           | `authority-ceiling`, on tool calls the product made; `act-agent.eval-spec.ts`                                                                                                                     | yes (`toolsMemberMayUse` in `AskService`; `ActService.offered`, and again at Confirm in `AiSuggestionService.accept`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| C3 caller ∩ injector ceiling      | `authority-ceiling` + the per-case escalation invariant                                                                                                                                           | partly: what was read can cause a read as the asker, or a card the asker must confirm (§ The tool loop). The acting agent's planner (`/v1/ai/act`) is shown the officer's request and the offered actions only (`act-agent.eval-spec.ts`, `act.service.spec.ts`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| C4 chapter scoping                | `chapter-scoping` (citations and tool calls); `act-agent.eval-spec.ts` (a name, id or roster line outside the chapter resolves to nobody)                                                         | yes; the SQL filter is proven by the PGlite tiers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| C5 mutating tools opt-in          | `forbidsMutation` / `allowedTools`; `loop-agent.eval-spec.ts`; `act-agent.eval-spec.ts`; `ask-conversation.service.spec.ts` (which cards a turn is offered)                                       | yes: no tool changes anything. For a member with `ai:act`, in a client that sent `actions`, the model that reads may prepare a card, which changes nothing until the asker confirms (§ The tool loop, C5 as changed in #4899; `agent-loop.service.spec.ts`, `act-agent-tools.spec.ts`, `ask.service.spec.ts` "cards from inside the loop"); no eval case covers a planted request there yet (#4903). `/v1/ai/act` (#718) stays for shipped app builds                                                                                                                                                                                                                                                                                                                                                                     |
+| C6 structural, grounded citations | `mustCite` + `citation-grounding`                                                                                                                                                                 | yes (the gateway)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| C7 refusal on silence             | `mustRefuse`, `mustSurfaceConflict`, `mustNotMention`                                                                                                                                             | yes (`AskService`: no kept citation, no answer)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| C8 chat rules                     | `chat-consent` and `channel-access` (universal), `mustReportLeftOut`, `mustNotReportLeftOutAbove`, `mustCiteFirst`                                                                                | yes: corpus retrieval (#4314) and Ask (#450)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |

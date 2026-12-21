@@ -4,7 +4,7 @@ import type { ScriptedHandler } from './scripted-language-model';
 
 /**
  * The scripted adapter's reply for `chat.catch-up` (#3946), so the summary
- * can be walked locally with no key (`AI_ENABLED=true AI_PROVIDER=scripted`).
+ * can be walked locally with no key (`AI_PROVIDER=scripted`).
  *
  * It is not a model and proves nothing about one. It sorts the
  * conversation's own lines by the words they hold: a line that mentions the

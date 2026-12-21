@@ -5,7 +5,6 @@ import type {
 } from '#domain/repositories/corpus.repository.interface';
 import {
   ChatMessageCorpusSource,
-  chatPassagesStillAllowed,
   type ChatBlockReader,
   type ChatChannelReader,
   type ChatConsentReader,
@@ -199,40 +198,5 @@ describe('ChatMessageCorpusSource', () => {
       ]);
       expect(admission.admitted.size).toBe(0);
     });
-  });
-});
-
-describe('chatPassagesStillAllowed', () => {
-  it('drops chat passages whose authors no longer all say yes, keeps everything else in order, and counts what it dropped', async () => {
-    const consent: ChatConsentReader = {
-      chatAuthorsWhoSaidYes: jest.fn((_c: string, ids: readonly string[]) =>
-        Promise.resolve(new Set(ids.filter((id) => id === SAM))),
-      ),
-    };
-    const passages = [
-      {
-        id: 'doc',
-        sourceType: 'chapter_document',
-        sourceId: 'doc-1',
-        authorIds: [],
-      },
-      {
-        id: 'sam',
-        sourceType: 'chat_message',
-        sourceId: 'w1',
-        authorIds: [SAM],
-        messageCount: 2,
-      },
-      {
-        id: 'lee',
-        sourceType: 'chat_message',
-        sourceId: 'w1',
-        authorIds: [SAM, LEE],
-        messageCount: 4,
-      },
-    ];
-    const result = await chatPassagesStillAllowed(passages, CHAPTER, consent);
-    expect(result.passages.map((p) => p.id)).toEqual(['doc', 'sam']);
-    expect(result.withheldMessages).toBe(4);
   });
 });

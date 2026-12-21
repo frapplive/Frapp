@@ -200,22 +200,23 @@ describe("askStepsOn: the tool loop (#5427)", () => {
 });
 
 describe("steps the server never counted, and turns that broke", () => {
-  it("settles a one-shot live read and a card, with a row for the reads only", () => {
+  it("settles a read and a card, with a row for the read only", () => {
     const steps = play([
       status({ step: "searching" }),
-      status({ step: "reading", reads: ["events"], found: 3 }),
+      status({
+        step: "reading",
+        tool: "events",
+        label: "Reading the events calendar",
+        call: 1,
+      }),
       status({ step: "proposing" }),
       DONE,
     ]);
     expect(steps.map((step) => [step.key, step.state])).toEqual([
-      ["search", "done"],
-      ["read:events", "done"],
+      ["call:1", "done"],
       ["propose", "done"],
     ]);
-    expect(askReadRows(steps).map(askReadRowSpoken)).toEqual([
-      "Search, 3 results",
-      "Events",
-    ]);
+    expect(askReadRows(steps).map(askReadRowSpoken)).toEqual(["Events"]);
   });
 
   it("draws no list once the stream broke", () => {
@@ -231,57 +232,6 @@ describe("steps the server never counted, and turns that broke", () => {
         { v: 1, type: "error", code: "x", retryable: true },
       ]),
     ).toEqual([]);
-  });
-
-  it("gives a server from before #5427 a row per read, with no count", () => {
-    const steps = play([
-      status({ step: "searching" }),
-      status({
-        step: "reading",
-        tool: "search_messages",
-        label: "Searching messages",
-      }),
-      status({
-        step: "reading",
-        tool: "events",
-        label: "Reading the events calendar",
-      }),
-      DONE,
-    ]);
-    expect(steps.map((step) => [step.key, step.kind, step.state])).toEqual([
-      ["tool:1", "chat", "done"],
-      ["tool:2", "events", "done"],
-    ]);
-    expect(askReadRows(steps).map(askReadRowSpoken)).toEqual([
-      "Conversations",
-      "Events",
-    ]);
-  });
-});
-
-describe("askStepsOn: the one-shot path", () => {
-  it("ends the search with its count and adds the live reads it picked", () => {
-    const steps = play([
-      status({ step: "searching" }),
-      status({ step: "reading", reads: ["events", "unknown_read"], found: 3 }),
-    ]);
-    expect(steps.map((step) => [step.key, step.state, step.kind])).toEqual([
-      ["search", "done", "records"],
-      ["read:events", "working", "events"],
-    ]);
-    expect(askReadRows(steps).map(askReadRowSpoken)).toEqual([
-      "Search, 3 results",
-      "Events",
-    ]);
-  });
-
-  it("says the search found nothing", () => {
-    const [search] = play([
-      status({ step: "searching" }),
-      status({ step: "reading", reads: ["my_tasks"], found: 0 }),
-      DONE,
-    ]);
-    expect(search!.state).toBe("nothing");
   });
 });
 

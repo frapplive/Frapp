@@ -15,11 +15,6 @@
  * - `structured`: one JSON value matching a schema, through the provider's
  *   structured output mode. Never a forced tool call: current Claude models
  *   refuse a forced `tool_choice`.
- * - `cited`: prose plus the quotes it rests on, each naming the source it was
- *   taken from. The adapter says what the model quoted; whether a quote is
- *   really in its source is the gateway's check, not the provider's
- *   (decision 4). A request with no sources is plain prose.
- *
  * - `agent` (#4899): one round of a loop the caller owns. The model is
  *   offered tools and either calls some or writes the answer, citing what
  *   earlier calls returned. The adapter runs no tool and makes no second
@@ -27,7 +22,7 @@
  *   results as the next round. So every round is one metered call, and what
  *   a tool may do is decided in Frapp, not by a provider's tool runner.
  *
- * The first two never combine: a provider's structured output mode and its
+ * The two never combine: a provider's structured output mode and its
  * citations are mutually exclusive, so a feature that needs both makes two
  * calls (`spec/architecture/README.md` §13, Citation protocol).
  */
@@ -59,7 +54,7 @@ export interface LanguageModelImage {
   data: string;
 }
 
-/** One source a `cited` request may quote. `id` is Frapp's id for it. */
+/** One source an `agent` round may quote. `id` is Frapp's id for it. */
 export interface LanguageModelSource {
   id: string;
   title: string;
@@ -150,11 +145,6 @@ export interface StructuredLanguageModelRequest extends LanguageModelRequestBase
   schema: Record<string, unknown>;
 }
 
-export interface CitedLanguageModelRequest extends LanguageModelRequestBase {
-  kind: 'cited';
-  sources: LanguageModelSource[];
-}
-
 export interface AgentLanguageModelRequest extends LanguageModelRequestBase {
   kind: 'agent';
   /** The tools the model may call this round. Empty: it must answer. */
@@ -175,9 +165,7 @@ export interface AgentLanguageModelRequest extends LanguageModelRequestBase {
 }
 
 export type LanguageModelRequest =
-  | StructuredLanguageModelRequest
-  | CitedLanguageModelRequest
-  | AgentLanguageModelRequest;
+  StructuredLanguageModelRequest | AgentLanguageModelRequest;
 
 export interface LanguageModelCompletion {
   outcome: 'completed';
@@ -185,8 +173,8 @@ export interface LanguageModelCompletion {
   /** The parsed JSON value of a `structured` request; absent otherwise. */
   object?: unknown;
   /**
-   * What a `cited` request quoted, or an `agent` request quoted from its
-   * rounds' results, unchecked; empty otherwise.
+   * What an `agent` request quoted from its rounds' results, unchecked;
+   * empty otherwise.
    */
   citations: LanguageModelCitation[];
   /**

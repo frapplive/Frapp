@@ -39,7 +39,7 @@ import {
 /**
  * Several members take notes on one meeting (#4935, `spec/behavior/meetings.md`
  * § Several note-takers). Off, with 404 `ai.not_available`, unless the
- * server's `AI_ENABLED` is on: notes are what a draft is written from.
+ * server has AI (`isAiEnabled`): notes are what a draft is written from.
  *
  * No permission on the routes themselves, so no `PermissionsGuard`: a member
  * the minutes' author added may hold no meetings permission at all (the

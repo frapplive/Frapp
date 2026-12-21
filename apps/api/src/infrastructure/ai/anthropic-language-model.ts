@@ -39,8 +39,8 @@ export type AnthropicMessagesClient = Pick<Anthropic, 'messages'>;
  *
  * How an `agent` round is built:
  * - A tool's result goes back as `search_result` blocks, one per source, with
- *   citations on, so the answer cites what a tool read through the same
- *   mechanism a `cited` request uses. A citation of one names the block's
+ *   citations on, so the answer cites what a tool read. A citation of one
+ *   names the block's
  *   `source`, which is Frapp's source id. The smallest thing the provider
  *   cites there is a whole text block, so a source is sent as one block per
  *   line: a quote is then a line or a run of lines, and is word for word in
@@ -118,30 +118,6 @@ export class AnthropicLanguageModel implements ILanguageModel {
       (message) => ({ role: message.role, content: contentOf(message) }),
     );
 
-    if (request.kind === 'cited' && request.sources.length > 0) {
-      // With no sources this is a plain prose call: an empty document message
-      // would be rejected by the API. Sources go in as documents with citations on, ahead of the
-      // conversation, so the model quotes them through the provider's own
-      // citation mechanism. `document_index` in a returned citation is the
-      // position in this array, which is how a quote is mapped back to
-      // Frapp's source id. The quotes are still checked by the gateway.
-      messages.unshift({
-        role: 'user',
-        content: request.sources.map(
-          (source): Anthropic.DocumentBlockParam => ({
-            type: 'document',
-            source: {
-              type: 'text',
-              media_type: 'text/plain',
-              data: source.text,
-            },
-            title: source.title,
-            citations: { enabled: true },
-          }),
-        ),
-      });
-    }
-
     return {
       model: request.model,
       max_tokens: request.maxOutputTokens,
@@ -155,16 +131,10 @@ export class AnthropicLanguageModel implements ILanguageModel {
       messages,
       output_config: {
         ...(request.effort === undefined ? {} : { effort: request.effort }),
-        // Structured outputs and citations cannot be combined in one request,
-        // which the port's two kinds already keep apart.
-        ...(request.kind === 'structured'
-          ? {
-              format: {
-                type: 'json_schema',
-                schema: toProviderSchema(request.schema),
-              },
-            }
-          : {}),
+        format: {
+          type: 'json_schema',
+          schema: toProviderSchema(request.schema),
+        },
       },
     };
   }
@@ -202,20 +172,6 @@ export class AnthropicLanguageModel implements ILanguageModel {
             at: text.length,
           });
         }
-        continue;
-      }
-      if (request.kind !== 'cited') continue;
-      for (const citation of block.citations ?? []) {
-        if (!('document_index' in citation)) continue;
-        const source = request.sources[citation.document_index];
-        if (source) {
-          // `at`: the end of the span of prose this citation arrived on.
-          citations.push({
-            sourceId: source.id,
-            quote: citation.cited_text,
-            at: text.length,
-          });
-        }
       }
     }
 
@@ -232,10 +188,6 @@ export class AnthropicLanguageModel implements ILanguageModel {
         usage,
       };
     }
-    if (request.kind !== 'structured') {
-      return { outcome: 'completed', text, citations, truncated, usage };
-    }
-
     let object: unknown;
     try {
       object = JSON.parse(text);

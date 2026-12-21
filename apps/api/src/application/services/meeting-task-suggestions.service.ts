@@ -28,7 +28,7 @@ import {
   AI_SUGGESTION_REPOSITORY,
   type IAiSuggestionRepository,
 } from '#domain/repositories/ai-suggestion.repository.interface';
-import { isAiEnabled } from '#domain/utils/ai-enabled';
+import { isAiEnabled } from '../../config/ai-config';
 import { namedActionItems } from '#domain/utils/minutes-action-item-who';
 import {
   actionItemKey,

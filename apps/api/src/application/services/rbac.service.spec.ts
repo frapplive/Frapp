@@ -50,6 +50,30 @@ import {
 
 const ACTOR = 'user-actor';
 
+/** The settings `isAiEnabled` reads: any one configured turns AI on. */
+const AI_PROVIDER_KEYS = [
+  'AI_PROVIDER',
+  'ANTHROPIC_API_KEY',
+  'GOOGLE_VERTEX_PROJECT',
+  'GOOGLE_VERTEX_CREDENTIALS_JSON',
+] as const;
+
+/** Runs `body` with no AI provider configured, then puts the settings back. */
+async function withNoAiProvider<T>(body: () => Promise<T>): Promise<T> {
+  const saved = Object.fromEntries(
+    AI_PROVIDER_KEYS.map((key) => [key, process.env[key]]),
+  );
+  for (const key of AI_PROVIDER_KEYS) delete process.env[key];
+  try {
+    return await body();
+  } finally {
+    for (const key of AI_PROVIDER_KEYS) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+  }
+}
+
 describe('RbacService', () => {
   let service: RbacService;
   let mockRoleRepo: jest.Mocked<IRoleRepository>;
@@ -1854,24 +1878,23 @@ describe('RbacService', () => {
   });
 
   describe('the AI permissions in the catalog', () => {
-    const original = process.env.AI_ENABLED;
+    const original = process.env.AI_PROVIDER;
     afterEach(() => {
-      if (original === undefined) delete process.env.AI_ENABLED;
-      else process.env.AI_ENABLED = original;
+      if (original === undefined) delete process.env.AI_PROVIDER;
+      else process.env.AI_PROVIDER = original;
     });
 
-    it('are left out while the server AI switch is off', async () => {
-      delete process.env.AI_ENABLED;
-      const permissions = (await catalogFor('chapter')).map(
-        (row) => row.permission,
-      );
+    it('are left out with no AI provider configured', async () => {
+      const permissions = (
+        await withNoAiProvider(() => catalogFor('chapter'))
+      ).map((row) => row.permission);
       expect(permissions).not.toContain('ai:use');
       expect(permissions).not.toContain('ai:act');
       expect(permissions).toHaveLength(CHAPTER_KEYS.length - 2);
     });
 
-    it('are offered once it is on', async () => {
-      process.env.AI_ENABLED = 'true';
+    it('are offered once a provider is configured', async () => {
+      process.env.AI_PROVIDER = 'scripted';
       const catalog = await catalogFor('chapter');
       expect(catalog.map(({ key, permission }) => [key, permission])).toEqual(
         CHAPTER_KEYS,
@@ -1885,11 +1908,9 @@ describe('RbacService', () => {
   });
 
   it('should return permissions catalog', async () => {
-    // The catalog depends on the AI switch; pin it off whatever the shell has.
-    const aiEnabled = process.env.AI_ENABLED;
-    delete process.env.AI_ENABLED;
-    const result = await catalogFor('chapter');
-    if (aiEnabled !== undefined) process.env.AI_ENABLED = aiEnabled;
+    // The catalog depends on whether AI is on; pin it off whatever the shell
+    // has.
+    const result = await withNoAiProvider(() => catalogFor('chapter'));
 
     expect(result.map(({ key, permission }) => [key, permission])).toEqual(
       CHAPTER_KEYS.filter(([, permission]) => !AI_PERMISSIONS.has(permission)),
