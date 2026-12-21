@@ -237,6 +237,10 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
         name: 'Brother',
         permissions: ['members:view'],
         tier_id: id.memberTier,
+        // The chapter's Actives: the Minutes folder is made closed to this
+        // role and the top tier (`closed_document_list`, #7890), so without
+        // it no Brother reads any minutes, whatever the event invites.
+        system_key: 'MEMBER',
       },
       {
         id: id.secretaryRole,
@@ -284,7 +288,9 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
       {
         user_id: eventsOfficer,
         chapter_id: chapterId,
-        role_ids: [id.eventsRole],
+        // An Active too: `events:update` passes every invite, and the
+        // Minutes folder's list still has to admit them (#7890).
+        role_ids: [id.eventsRole, id.memberRole],
       },
       {
         user_id: limited,
@@ -607,7 +613,8 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
       'Minutes / Weekly chapter',
       'Minutes / Weekly exec',
     ]);
-    // `events:update` sees every event, so every event's minutes.
+    // `events:update` sees every event, so every event's minutes that the
+    // folder's list lets an Active read.
     expect((await seriesFor(eventsOfficer)).sort()).toEqual([
       'Minutes / Weekly chapter',
       'Minutes / Weekly exec',

@@ -4,11 +4,11 @@
 // table's constraints decide what a minutes row may be. Both are SQL, so only
 // a live database answers them: that a set of minutes gets one row however
 // often it is filed, that a repeating meeting gets its series' folder and a
-// one-off the chapter's Minutes folder, that an open "Meeting Minutes" folder
-// the chapter already keeps is taken as that folder while a limited one is
-// left alone, that a draft is never filed, that deleting the minutes removes
-// the row and an emptied series folder, and that the assistant's index never
-// gets a minutes row as a document.
+// one-off the chapter's Minutes folder, that a "Minutes" folder the chapter
+// already keeps is taken as that folder whatever its list and ahead of a
+// "Meeting Minutes" one, that a draft is never filed, that deleting the
+// minutes removes the row and an emptied series folder, and that the
+// assistant's index never gets a minutes row as a document.
 //
 // Who may see a row is not decided here: that is `MeetingService`'s rule,
 // asked by `ChapterDocumentService` (their unit specs).
@@ -408,7 +408,10 @@ describeIntegration('Posted minutes filed as documents (#5949)', () => {
     expect(data).toEqual([]);
   });
 
-  it('takes an open "Meeting Minutes" folder the chapter already keeps as its Minutes folder, and leaves a limited one alone', async () => {
+  it('takes a "Minutes" folder the chapter already keeps as its Minutes folder, whatever its list, ahead of "Meeting Minutes"', async () => {
+    // Until #7890 a limited folder was left alone and the open one taken.
+    // Minutes are now read within their folder's list, so the chapter's own
+    // "Minutes" folder is the one, limited or not.
     assertOk(
       'folders',
       (
@@ -437,13 +440,13 @@ describeIntegration('Posted minutes filed as documents (#5949)', () => {
 
     await repo.fileMinutes(otherChapterId, meetingId);
 
-    expect((await rowsOf(meetingId))[0].folder).toBe('Meeting Minutes');
+    expect((await rowsOf(meetingId))[0].folder).toBe('Minutes');
     const folders = await foldersOf(otherChapterId);
     expect(
       folders.map((folder) => [folder.name, folder.minutes_series_key]),
     ).toEqual([
-      ['Minutes', null],
-      ['Meeting Minutes', 'root'],
+      ['Minutes', 'root'],
+      ['Meeting Minutes', null],
     ]);
   });
 
