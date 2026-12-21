@@ -39,7 +39,32 @@ export interface Meeting {
    * Documents row (`also_seen_by`) when they are filed. Null adds nobody.
    */
   readers_added: string[] | null;
+  /**
+   * When these minutes were linked to a meeting after they were started
+   * (#8302), until they are posted or the link is undone. Optional so the
+   * rows older code and fixtures build still type-check.
+   */
+  event_linked_at?: string | null;
+  /** What linking wrote over, for Undo; set and cleared with `event_linked_at`. */
+  event_link_undo?: MinutesLinkUndo | null;
 }
+
+/** A `type`, not an interface, so it is assignable to the column's JSON. */
+export type MinutesLinkUndo = {
+  event_name: string;
+  event_start_time: string;
+  meeting_type: MeetingType;
+  /** Linking added the event to the calendar, so undoing takes it off. */
+  made_event: boolean;
+};
+
+/**
+ * How long a link can be undone. The apps show Undo for a few seconds (the
+ * web's undo key for a minute); this leaves room for a slow connection. What
+ * linking tells other people waits this long, so nobody hears about a link
+ * that is taken back.
+ */
+export const MINUTES_LINK_UNDO_MS = 2 * 60_000;
 
 /**
  * Minutes read without `transcript`, which can run to a few hundred
