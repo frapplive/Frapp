@@ -222,6 +222,8 @@ export const INTEREST_FORM_REFUSAL = {
   tooManyLabels: "interest_form.label.too_many",
   notOffered: "interest_form.not_offered",
   withdrawInvalid: "interest_form.withdraw.invalid",
+  noNamesake: "interest_form.namesake.gone",
+  noReferrer: "interest_form.referrer.gone",
 } as const;
 
 export type InterestFormRefusalCode =

@@ -8,6 +8,8 @@ import type {
   InterestFormWithdrawalPreview,
   InterestFormWithdrawalResult,
   InterestFormWithdrawalScope,
+  InterestFormNamesake,
+  LinkInterestFormNamesakeResult,
   PushUpChapterFormResult,
   StartInterestFormCodeResult,
   SubmitInterestFormResult,
@@ -162,6 +164,35 @@ export interface IInterestFormRepository {
 
   /** Clears what the chapter owes these PNMs: the push-up email went. */
   markPushUpEmailed(chapterId: string, pnmIds: string[]): Promise<void>;
+
+  /**
+   * The hand-added namesake a candidate's submission offered to link, while
+   * it is still one: hand-added, in the chapter, and linked to no PNM.
+   */
+  findNamesakeOffer(
+    chapterId: string,
+    candidateId: string,
+  ): Promise<InterestFormNamesake | null>;
+
+  /** Folds the form-created candidate into its offered namesake. */
+  linkNamesake(
+    chapterId: string,
+    candidateId: string,
+  ): Promise<LinkInterestFormNamesakeResult>;
+
+  /** "Not the same person": the candidate's submissions offer no link. */
+  dismissNamesake(chapterId: string, candidateId: string): Promise<void>;
+
+  /**
+   * Confirms or dismisses the member a submission's referrer text named.
+   * Answers false when the submission names nobody (any more).
+   */
+  confirmReferrer(
+    chapterId: string,
+    submissionId: string,
+    actorId: string,
+  ): Promise<boolean>;
+  dismissReferrer(chapterId: string, submissionId: string): Promise<boolean>;
 
   /** A candidate's newest submission at the chapter, or null. */
   findLatestSubmission(

@@ -13,6 +13,8 @@ import type {
   InterestFormWithdrawalPreview,
   InterestFormWithdrawalResult,
   InterestFormWithdrawalScope,
+  InterestFormNamesake,
+  LinkInterestFormNamesakeResult,
   PushUpChapterFormResult,
   StartInterestFormCodeResult,
   SubmitInterestFormResult,
@@ -441,5 +443,91 @@ export class SupabaseInterestFormRepository implements IInterestFormRepository {
       .maybeSingle();
     if (error) throw new SupabaseQueryError(error);
     return data;
+  }
+
+  async findNamesakeOffer(
+    chapterId: string,
+    candidateId: string,
+  ): Promise<InterestFormNamesake | null> {
+    const { data: offer, error } = await this.supabase
+      .from('interest_form_submissions')
+      .select('link_candidate_id')
+      .eq('chapter_id', chapterId)
+      .eq('candidate_id', candidateId)
+      .not('link_candidate_id', 'is', null)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    if (!offer?.link_candidate_id) return null;
+    const { data, error: readError } = await this.supabase
+      .from('rush_candidates')
+      .select('id, display_name')
+      .eq('chapter_id', chapterId)
+      .eq('id', offer.link_candidate_id)
+      .eq('origin', 'manual')
+      .is('pnm_id', null)
+      .maybeSingle();
+    if (readError) throw new SupabaseQueryError(readError);
+    return data;
+  }
+
+  async linkNamesake(
+    chapterId: string,
+    candidateId: string,
+  ): Promise<LinkInterestFormNamesakeResult> {
+    const { data, error } = await this.supabase.rpc(
+      'link_interest_form_namesake',
+      { p_chapter_id: chapterId, p_candidate_id: candidateId },
+    );
+    if (error) throw new SupabaseQueryError(error);
+    return data as unknown as LinkInterestFormNamesakeResult;
+  }
+
+  async dismissNamesake(chapterId: string, candidateId: string): Promise<void> {
+    const { error } = await this.supabase
+      .from('interest_form_submissions')
+      .update({ link_candidate_id: null })
+      .eq('chapter_id', chapterId)
+      .eq('candidate_id', candidateId);
+    if (error) throw new SupabaseQueryError(error);
+  }
+
+  async confirmReferrer(
+    chapterId: string,
+    submissionId: string,
+    actorId: string,
+  ): Promise<boolean> {
+    const { data, error } = await this.supabase
+      .from('interest_form_submissions')
+      .update({
+        referrer_confirmed_at: new Date().toISOString(),
+        referrer_confirmed_by: actorId,
+      })
+      .eq('chapter_id', chapterId)
+      .eq('id', submissionId)
+      .not('referrer_user_id', 'is', null)
+      .select('id');
+    if (error) throw new SupabaseQueryError(error);
+    return (data ?? []).length > 0;
+  }
+
+  async dismissReferrer(
+    chapterId: string,
+    submissionId: string,
+  ): Promise<boolean> {
+    const { data, error } = await this.supabase
+      .from('interest_form_submissions')
+      .update({
+        referrer_user_id: null,
+        referrer_confirmed_at: null,
+        referrer_confirmed_by: null,
+      })
+      .eq('chapter_id', chapterId)
+      .eq('id', submissionId)
+      .not('referrer_user_id', 'is', null)
+      .select('id');
+    if (error) throw new SupabaseQueryError(error);
+    return (data ?? []).length > 0;
   }
 }

@@ -6133,6 +6133,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rush/candidates/{id}/form/namesake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Same person: fold this form prospect into the hand-added one of the same name
+         * @description The hand-added prospect gains the PNM, the submissions, tags, notes, ratings, votes and contacts; this one is deleted. 409 `interest_form.namesake.gone` when no link is offered any more.
+         */
+        post: operations["InterestFormController_linkNamesake_v1"];
+        /**
+         * Not the same person: stop offering the hand-added namesake
+         * @description 409 `interest_form.namesake.gone` when no link is offered any more.
+         */
+        delete: operations["InterestFormController_dismissNamesake_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rush/candidates/{id}/form/referrer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm the member the "Who referred you?" answer names
+         * @description 409 `interest_form.referrer.gone` when the newest submission names no member.
+         */
+        post: operations["InterestFormController_confirmReferrer_v1"];
+        /**
+         * Not that member: drop the referrer match and keep the text
+         * @description 409 `interest_form.referrer.gone` when the newest submission names no member.
+         */
+        delete: operations["InterestFormController_dismissReferrer_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/interest-forms/withdrawal/preview": {
         parameters: {
             query?: never;
@@ -16496,6 +16544,11 @@ export interface components {
             user_id: string;
             display_name: string;
         };
+        CandidateFormNamesakeDto: {
+            /** Format: uuid */
+            candidate_id: string;
+            display_name: string;
+        };
         CandidateFormAnswerDto: {
             question: string;
             answer: string;
@@ -16513,11 +16566,22 @@ export interface components {
             referrer_text: string | null;
             /** @description The member the referrer text names, when exactly one does. */
             referrer_suggestion: components["schemas"]["CandidateFormReferrerDto"] | null;
+            /** @description Whether a member confirmed `referrer_suggestion`; false when there is none. */
+            referrer_confirmed: boolean;
+            /** @description A hand-added prospect of the same name the chapter is asked to link (`rush:add`); null for none. */
+            namesake: components["schemas"]["CandidateFormNamesakeDto"] | null;
             answers: components["schemas"]["CandidateFormAnswerDto"][];
         };
         CandidateFormDto: {
             /** @description The candidate's newest form submission; null for none. */
             submission: components["schemas"]["CandidateFormSubmissionDto"] | null;
+        };
+        LinkedCandidateDto: {
+            /**
+             * Format: uuid
+             * @description The hand-added prospect that remains; the form one is gone.
+             */
+            candidate_id: string;
         };
         InterestFormWithdrawTokenDto: {
             /** @description The token from the "Withdraw or delete my info" link in the confirmation email. */
@@ -33763,6 +33827,120 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CandidateFormDto"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InterestFormController_linkNamesake_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkedCandidateDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InterestFormController_dismissNamesake_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InterestFormController_confirmReferrer_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InterestFormController_dismissReferrer_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

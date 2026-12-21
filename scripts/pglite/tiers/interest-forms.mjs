@@ -341,6 +341,47 @@ try {
     [CH_A, jordan1.candidate_id],
   );
 
+  // ── Confirming a namesake link (#5985) ──
+  // Jordan 2's form prospect folds into the hand-added Jordan Ray: the PNM,
+  // the submission, a note and the ratings move; the hand-added rating wins.
+  const manualJordan = (
+    await one(
+      `select id from rush_candidates where chapter_id = $1 and origin = 'manual' and name_key = 'jordan ray'`,
+      [CH_A],
+    )
+  ).id;
+  await db.query(
+    `insert into rush_candidate_ratings (candidate_id, chapter_id, rater_id, rating)
+     values ($1, $3, $4, 2), ($2, $3, $4, 5), ($2, $3, $5, 4)`,
+    [manualJordan, jordan2.candidate_id, CH_A, USER, REFERRER],
+  );
+  await db.query(
+    `insert into rush_candidate_notes (candidate_id, chapter_id, author_id, body)
+     values ($1, $2, $3, 'Met at tabling')`,
+    [jordan2.candidate_id, CH_A, USER],
+  );
+  const link = (chapter, candidate) =>
+    fn(`select public.link_interest_form_namesake($1, $2)`, [
+      chapter,
+      candidate,
+    ]);
+  const linkOtherChapter = await link(CH_B, jordan2.candidate_id);
+  const linked = await link(CH_A, jordan2.candidate_id);
+  const linkedAgain = await link(CH_A, jordan2.candidate_id);
+  const jordan1Stale = await link(CH_A, jordan1.candidate_id);
+  const afterLink = await one(
+    `select
+       (select pnm_id = $3 from rush_candidates where id = $1) as manual_has_pnm,
+       (select count(*)::int from rush_candidates where id = $2) as form_row,
+       (select count(*)::int from interest_form_submissions where candidate_id = $1) as submissions,
+       (select count(*)::int from interest_form_submissions
+         where chapter_id = $4 and link_candidate_id is not null) as offers_left,
+       (select count(*)::int from rush_candidate_notes where candidate_id = $1) as notes,
+       (select string_agg(rating::text, ',' order by rating) from rush_candidate_ratings
+         where candidate_id = $1) as ratings`,
+    [manualJordan, jordan2.candidate_id, jordan2.pnm_id, CH_A],
+  );
+
   // ── Pending link, then accepted ──
   // Pat is on the list already through Alpha; Bo only through Beta.
   const pending = await submit(
@@ -527,6 +568,7 @@ try {
           ('public.submit_interest_form(uuid, uuid, text, text, text, text, smallint, text, jsonb, text, text, text, text[], text, integer)'),
           ('public.push_up_chapter_form_interests(uuid, boolean)'),
           ('public.claim_push_up_emails(integer)'),
+          ('public.link_interest_form_namesake(uuid, uuid)'),
           ('public.interest_form_push_target(uuid, uuid)'),
           ('public.interest_form_school_for(uuid, text)'),
           ('public.replace_interest_form(uuid, text, uuid)'),
@@ -704,6 +746,30 @@ try {
         true,
         "ok",
         { jordans: 3, offered_links: 2, linked_manual: 0, nobody_referred: 0 },
+      ],
+    },
+    {
+      name: "confirming a namesake folds the form prospect into the hand-added one, once, in its own chapter only",
+      got: [
+        reason(linkOtherChapter),
+        linked.candidate_id === manualJordan,
+        reason(linkedAgain),
+        reason(jordan1Stale),
+        afterLink,
+      ],
+      want: [
+        "not_found",
+        true,
+        "not_found",
+        "no_namesake",
+        {
+          manual_has_pnm: true,
+          form_row: 0,
+          submissions: 1,
+          offers_left: 0,
+          notes: 1,
+          ratings: "2,4",
+        },
       ],
     },
     {
