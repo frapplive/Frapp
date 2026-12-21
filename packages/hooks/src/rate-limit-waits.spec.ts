@@ -65,3 +65,30 @@ describe("waitOutRateLimit", () => {
     expect(call).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("waitOutRateLimit's stops", () => {
+  it("stops mid-wait when its signal aborts, and asks no more", async () => {
+    const controller = new AbortController();
+    const call = vi.fn(async () => {
+      throw limited;
+    });
+    const never = () => new Promise<void>(() => {});
+    const pending = waitOutRateLimit(call, {
+      sleep: never,
+      signal: controller.signal,
+    });
+    controller.abort(new Error("removed"));
+    await expect(pending).rejects.toThrow("removed");
+    expect(call).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a busy server's 429 to the callers' own retries", async () => {
+    const sleep = vi.fn<(ms: number) => Promise<void>>(async () => {});
+    const busy = { statusCode: 429, message: "Rate exceeded." };
+    const call = vi.fn(async () => {
+      throw busy;
+    });
+    await expect(waitOutRateLimit(call, { sleep })).rejects.toBe(busy);
+    expect(sleep).not.toHaveBeenCalled();
+  });
+});

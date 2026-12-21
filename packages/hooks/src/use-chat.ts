@@ -1313,6 +1313,7 @@ export function useRequestChatUploadUrl() {
     mutationFn: async ({
       id,
       body,
+      signal,
     }: {
       id: string;
       body: {
@@ -1323,18 +1324,23 @@ export function useRequestChatUploadUrl() {
         /** A video's length in whole seconds; required for one (#3478). */
         duration_seconds?: number;
       };
+      /** Aborted when the file is removed: it stops waiting and asks no more. */
+      signal?: AbortSignal;
     }) => {
       // A link refused for the chat upload limit waits and asks again, so
       // photos picked twice in a minute go up late instead of failing
-      // (Paul, 2026-12-21: four of five photos failed on 429s).
-      return waitOutRateLimit(async () => {
-        const { data, error } = await client.POST(
-          "/v1/channels/{id}/upload-url",
-          { params: { path: { id } }, body },
-        );
-        if (error) throw error;
-        return data;
-      });
+      // (Paul, 2026-12-21: four of five photos failed on 429s, #8530).
+      return waitOutRateLimit(
+        async () => {
+          const { data, error } = await client.POST(
+            "/v1/channels/{id}/upload-url",
+            { params: { path: { id } }, body, signal },
+          );
+          if (error) throw error;
+          return data;
+        },
+        { signal },
+      );
     },
   });
 }

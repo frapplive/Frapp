@@ -212,10 +212,8 @@ export async function storeFile(
   // run through a folder of Blank Copies can pass that.
   const signed = await waitOutRateLimit(() => deps.requestUpload(request), {
     sleep: deps.sleep,
-    beforeEach: async () => {
-      await deps.assertChapter?.();
-      signal?.throwIfAborted();
-    },
+    beforeEach: deps.assertChapter,
+    signal,
   });
   const { signedUrl, storagePath } = readSignedUpload(signed);
   // Given up on while the link was requested: send nothing.
