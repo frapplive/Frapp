@@ -442,6 +442,59 @@ try {
   );
   const jordan1Stale = await link(CH_A, jordan1.candidate_id);
 
+  // ── A re-submission after a link (#8496) ──
+  // At a school: Jordan 2 sends the form again under another hand-added
+  // prospect's name. The linked hand-added row keeps its typed name, and the
+  // submission goes through rather than breaking the hand-added name index.
+  await db.query(
+    `insert into rush_candidates (chapter_id, display_name, created_by) values ($1, 'Taylor Ray', $2)`,
+    [CH_A, USER],
+  );
+  const jordanAgain = await submit(
+    FORM_A,
+    await verified(FORM_A, "jordan2@fts-tier.edu", "proof-j3"),
+    "proof-j3",
+    "Taylor",
+    "Ray",
+  );
+  // With no school: a hand-added Lee, linked, then Lee sends the form again.
+  await db.query(
+    `insert into rush_candidates (chapter_id, display_name, created_by) values ($1, 'Lee Lone', $2)`,
+    [CH_LONE, USER],
+  );
+  const leeFirst = await submit(
+    FORM_LONE,
+    await verified(FORM_LONE, "lee@gmail.com", "proof-lee1"),
+    "proof-lee1",
+    "Lee",
+    "Lone",
+  );
+  const leeLinked = await link(CH_LONE, leeFirst.candidate_id);
+  const leeAgain = await submit(
+    FORM_LONE,
+    await verified(FORM_LONE, "lee@gmail.com", "proof-lee2"),
+    "proof-lee2",
+    "Lee",
+    "Lone",
+  );
+  const afterResubmit = await one(
+    `select
+       (select display_name from rush_candidates where id = $1) as jordan_name,
+       (select count(*)::int from rush_candidates where chapter_id = $2 and name_key = 'lee lone') as lees,
+       (select count(*)::int from interest_form_submissions
+         where chapter_id = $2 and email = 'lee@gmail.com' and link_candidate_id is not null) as lee_offers`,
+    [manualJordan, CH_LONE],
+  );
+  // Lee's rows go, so the no-school checks below count only their own.
+  await db.query(
+    `delete from interest_form_submissions where chapter_id = $1 and email = 'lee@gmail.com'`,
+    [CH_LONE],
+  );
+  await db.query(
+    `delete from rush_candidates where chapter_id = $1 and name_key = 'lee lone'`,
+    [CH_LONE],
+  );
+
   // ── Pending link, then accepted ──
   // Pat is on the list already through Alpha; Bo only through Beta.
   const pending = await submit(
@@ -837,6 +890,25 @@ try {
           votes: 1,
           tags: 1,
         },
+      ],
+    },
+    {
+      name: "a re-submission after a link updates the hand-added prospect, keeps its typed name, and offers no link again (#8496)",
+      got: [
+        reason(jordanAgain),
+        jordanAgain.candidate_id === manualJordan,
+        reason(leeLinked),
+        reason(leeAgain),
+        leeAgain.candidate_id === leeLinked.candidate_id,
+        afterResubmit,
+      ],
+      want: [
+        "ok",
+        true,
+        "ok",
+        "ok",
+        true,
+        { jordan_name: "Jordan Ray", lees: 1, lee_offers: 0 },
       ],
     },
     {
