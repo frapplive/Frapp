@@ -2,8 +2,9 @@ import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
-  pickUploadLinks,
+  chatUploadLink,
   type PickUploadLinks,
+  type RequestChatUploadUrls,
 } from "@repo/hooks/pick-upload-links";
 import type { ChatUploadFileBody } from "@repo/hooks/use-chat";
 import { blobSource, uploadResumable } from "@repo/hooks/resumable-upload";
@@ -27,35 +28,10 @@ export type MintChatUpload = (input: {
   signal?: AbortSignal;
 }) => Promise<unknown>;
 
-/** The pick's links: `useRequestChatUploadUrls().mutateAsync`. */
-export type MintChatUploads = (input: {
-  id: string;
-  body: { files: ChatUploadFileBody[]; for_thread?: boolean };
-  signal?: AbortSignal;
-}) => Promise<{ tickets: readonly unknown[] }>;
-
 /**
- * The upload links for one pick, in one request once every file has asked
- * (Paul, 2026-12-21, #8530): see `pickUploadLinks`.
- */
-export function chatPickLinks(
-  count: number,
-  channelId: string,
-  forThread: boolean,
-  mintAll: MintChatUploads,
-): PickUploadLinks<ChatUploadFileBody, unknown> {
-  return pickUploadLinks(count, async (files) => {
-    const { tickets } = await mintAll({
-      id: channelId,
-      body: { files, ...(forThread ? { for_thread: true } : {}) },
-    });
-    return tickets;
-  });
-}
-
-/**
- * File `index`'s mint within its pick. Removing the file (its `signal`)
- * stops its wait for the pick's links, so nothing it would have PUT goes up.
+ * File `index`'s mint within its pick (`chatPickLinks`). Removing the file
+ * (its `signal`) stops its wait, and the pick's request once every file in
+ * it is removed.
  */
 export function mintInPick(
   pick: PickUploadLinks<ChatUploadFileBody, unknown>,
@@ -66,15 +42,10 @@ export function mintInPick(
 }
 
 /** One file's link on its own: a list of one (a video). */
-export function mintOne(mintAll: MintChatUploads): MintChatUpload {
-  return async ({ id, body, signal }) => {
+export function mintOne(requestUrls: RequestChatUploadUrls): MintChatUpload {
+  return ({ id, body, signal }) => {
     const [file, forThread] = splitThread(body);
-    const { tickets } = await mintAll({
-      id,
-      body: { files: [file], ...(forThread ? { for_thread: true } : {}) },
-      signal,
-    });
-    return tickets[0];
+    return chatUploadLink(requestUrls, id, file, { forThread, signal });
   };
 }
 

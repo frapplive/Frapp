@@ -152,9 +152,12 @@ function usePhotoAttach({
 
   const stage = useCallback(
     (picked: readonly PickedChatPhoto[]) => {
-      // The pick's links come in one request (#8530).
+      // The pick's links come in one request (#8530); removing a photo
+      // before its turn takes it out of that request.
+      const removed = picked.map(() => new AbortController());
       const uploads = uploadChatPick(channelId, picked, requestUrls, {
         forThread,
+        removed: removed.map((controller) => controller.signal),
       });
       addPhotos(
         picked.map((photo, index) => ({
@@ -162,6 +165,7 @@ function usePhotoAttach({
           width: photo.width,
           height: photo.height,
           upload: uploads[index]!,
+          cancel: () => removed[index]!.abort(),
         })),
       );
     },

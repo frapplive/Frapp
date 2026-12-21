@@ -933,6 +933,7 @@ describe("files and photos in a thread's reply", () => {
     await waitFor(() =>
       expect(uploads.mint).toHaveBeenCalledWith({
         id: "c1",
+        signal: expect.any(AbortSignal),
         body: {
           files: [
             expect.objectContaining({
@@ -989,6 +990,7 @@ describe("files and photos in a thread's reply", () => {
     await waitFor(() =>
       expect(uploads.mint).toHaveBeenCalledWith({
         id: "c1",
+        signal: expect.any(AbortSignal),
         body: {
           files: [
             expect.objectContaining({
@@ -1045,6 +1047,7 @@ describe("files and photos in a thread's reply", () => {
     await waitFor(() =>
       expect(uploads.mint).toHaveBeenCalledWith({
         id: "c1",
+        signal: expect.any(AbortSignal),
         body: {
           files: [
             expect.objectContaining({
@@ -1242,6 +1245,7 @@ describe("files and photos in a thread's reply", () => {
     await waitFor(() =>
       expect(uploads.mint).toHaveBeenCalledWith({
         id: "c1",
+        signal: expect.any(AbortSignal),
         body: {
           files: [
             expect.objectContaining({
@@ -1271,6 +1275,7 @@ describe("files and photos in a thread's reply", () => {
     await waitFor(() =>
       expect(uploads.mint).toHaveBeenCalledWith({
         id: "c1",
+        signal: expect.any(AbortSignal),
         body: expect.not.objectContaining({ for_thread: true }),
       }),
     );

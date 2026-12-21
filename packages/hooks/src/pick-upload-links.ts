@@ -1,3 +1,5 @@
+import type { ChatUploadFileBody } from "./use-chat";
+
 /**
  * One upload-links request for a whole pick (Paul, 2026-12-21, #8530).
  *
@@ -9,6 +11,11 @@
  * back. A file that never asks (refused by the gate, removed, failed before
  * its link) must `drop`, or the others wait for it.
  *
+ * A file removed (its `signal` aborted) before the request goes is left out
+ * of it; once every file that asked is removed, the request is aborted too,
+ * or never sent, so a pick taken back while it waits out the limit spends no
+ * more of it.
+ *
  * It holds no slot of its own: a caller that limits how many files upload at
  * once must start every file's ask outside that limit, or the files waiting
  * for a slot hold up the ones holding one.
@@ -16,7 +23,8 @@
 export type PickUploadLinks<Body, Ticket> = {
   /**
    * The link for file `index`, once every file of the pick has asked. With
-   * `signal`, the file stops waiting when it is removed; its ask still goes.
+   * `signal`, the file stops waiting when it is removed, and is left out of
+   * the request if it hasn't gone yet.
    */
   mint: (index: number, body: Body, signal?: AbortSignal) => Promise<Ticket>;
   /** File `index` won't ask: the rest go without it. */
@@ -25,23 +33,47 @@ export type PickUploadLinks<Body, Ticket> = {
 
 export function pickUploadLinks<Body, Ticket>(
   count: number,
-  requestAll: (bodies: Body[]) => Promise<readonly Ticket[]>,
+  requestAll: (
+    bodies: Body[],
+    signal: AbortSignal,
+  ) => Promise<readonly Ticket[]>,
 ): PickUploadLinks<Body, Ticket> {
   type Ask = {
     body: Body;
+    signal?: AbortSignal;
     resolve: (ticket: Ticket) => void;
     reject: (error: unknown) => void;
   };
+  const request = new AbortController();
   const asks = new Map<number, Ask>();
+  const allRemoved = () =>
+    [...asks.values()].every((ask) => ask.signal?.aborted === true);
   const dropped = new Set<number>();
   let sent = false;
 
   const flush = () => {
     if (sent || asks.size + dropped.size < count) return;
     sent = true;
-    const waiting = [...asks.entries()].sort(([a], [b]) => a - b);
+    const asked = [...asks.entries()].sort(([a], [b]) => a - b);
+    // A file removed before the request goes is left out of it.
+    const waiting = asked.filter(([, ask]) => ask.signal?.aborted !== true);
+    for (const [, ask] of asked) {
+      if (ask.signal?.aborted === true) ask.reject(ask.signal.reason);
+    }
     if (waiting.length === 0) return;
-    requestAll(waiting.map(([, ask]) => ask.body)).then(
+    for (const [, ask] of waiting) {
+      ask.signal?.addEventListener(
+        "abort",
+        () => {
+          if (allRemoved()) request.abort(ask.signal!.reason);
+        },
+        { once: true },
+      );
+    }
+    requestAll(
+      waiting.map(([, ask]) => ask.body),
+      request.signal,
+    ).then(
       (tickets) => {
         waiting.forEach(([, ask], position) => {
           const ticket = tickets[position];
@@ -64,7 +96,7 @@ export function pickUploadLinks<Body, Ticket>(
         );
       }
       const ticket = new Promise<Ticket>((resolve, reject) => {
-        asks.set(index, { body, resolve, reject });
+        asks.set(index, { body, signal, resolve, reject });
       });
       flush();
       return abortable(ticket, signal);
@@ -107,4 +139,46 @@ export function abortable<T>(
       },
     );
   });
+}
+
+/** A pick's chat links: `useRequestChatUploadUrls().mutateAsync`. */
+export type RequestChatUploadUrls = (input: {
+  id: string;
+  body: { files: ChatUploadFileBody[]; for_thread?: boolean };
+  signal?: AbortSignal;
+}) => Promise<{ tickets: readonly unknown[] }>;
+
+/** One chat pick's links, in one `POST /v1/channels/{id}/upload-urls`. */
+export function chatPickLinks(
+  count: number,
+  channelId: string,
+  forThread: boolean,
+  requestUrls: RequestChatUploadUrls,
+): PickUploadLinks<ChatUploadFileBody, unknown> {
+  return pickUploadLinks(count, async (files, signal) => {
+    const { tickets } = await requestUrls({
+      id: channelId,
+      body: { files, ...(forThread ? { for_thread: true } : {}) },
+      signal,
+    });
+    return tickets;
+  });
+}
+
+/** One chat file's link on its own (a retry, a video): a list of one. */
+export async function chatUploadLink(
+  requestUrls: RequestChatUploadUrls,
+  channelId: string,
+  file: ChatUploadFileBody,
+  options?: { forThread?: boolean; signal?: AbortSignal },
+): Promise<unknown> {
+  const { tickets } = await requestUrls({
+    id: channelId,
+    body: {
+      files: [file],
+      ...(options?.forThread ? { for_thread: true } : {}),
+    },
+    signal: options?.signal,
+  });
+  return tickets[0];
 }

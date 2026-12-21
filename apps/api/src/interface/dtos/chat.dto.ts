@@ -1186,6 +1186,9 @@ export class RequestChatUploadUrlsDto {
   @IsArray()
   @ArrayNotEmpty()
   @ArrayMaxSize(MAX_ATTACHMENTS_PER_MESSAGE)
+  // Each entry an object: `ValidateNested` would otherwise walk into a nested
+  // array and let `[[…100 files]]` past the count, to crash the service.
+  @IsObject({ each: true })
   @ValidateNested({ each: true })
   @Type(() => ChatUploadFileDto)
   files: ChatUploadFileDto[];

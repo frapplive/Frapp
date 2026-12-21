@@ -1409,6 +1409,7 @@ describe("uploadChatPick (one request per pick, #8530)", () => {
     expect(requestUploadUrls).toHaveBeenCalledTimes(1);
     expect(requestUploadUrls).toHaveBeenCalledWith({
       id: "ch1",
+      signal: expect.any(AbortSignal),
       body: {
         files: [
           expect.objectContaining({ filename: "a.jpg" }),

@@ -1330,7 +1330,7 @@ export function useRequestChatUploadUrls() {
     }: {
       id: string;
       body: { files: ChatUploadFileBody[]; for_thread?: boolean };
-      /** Aborted when the files are removed: it stops waiting and asks no more. */
+      /** Aborted once every file asked for is removed: it stops waiting and asks no more. */
       signal?: AbortSignal;
     }) => {
       // Refused for the limit anyway (a member adding picks fast), it waits

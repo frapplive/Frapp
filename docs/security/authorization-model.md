@@ -488,7 +488,7 @@ today, so it is the norm rather than a quirk:
 
 | Bucket         | Route guard    | What actually gates the mint                                                                                                                                                                       |
 | -------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `chat`         | `members:view` | `assertChannelAccess(…, 'post')` in `requestChatUploadUrl` — the same gate `sendMessage` applies, so mint and send cannot diverge (#2186)                                                          |
+| `chat`         | `members:view` | `assertChannelAccess(…, 'post')` in `requestChatUploadUrls`, once per pick — the same gate `sendMessage` applies, so mint and send cannot diverge (#2186)                                                          |
 | `chat` (link preview images) | `members:view` | `assertChannelAccess` plus the caller's block list in the download mint `ChatLinkPreviewService.imageUrls` (#4806); nothing uploads there but the API's preview sweep |
 | `chat-archive` | `members:view` | `assertChannelAccess` in the attachment and author-avatar download mints (`ChatAttachmentService.listMessageAttachments`, its batch form `listAttachmentsForMessages`, and `resolveAuthorAvatars`) |
 | `service`      | `members:view` | the owner-or-admin check in `ServiceEntryService.getProofDownloadUrl`, so one member cannot pull another's proof                                                                                   |

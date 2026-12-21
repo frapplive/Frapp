@@ -11,7 +11,12 @@ import {
   type DatedAsset,
 } from "@/lib/photo-capture-date";
 import { trackUpload } from "@/lib/uploads-in-flight";
-import { abortable, pickUploadLinks } from "@repo/hooks/pick-upload-links";
+import {
+  abortable,
+  chatPickLinks,
+  chatUploadLink,
+  type RequestChatUploadUrls,
+} from "@repo/hooks/pick-upload-links";
 import { CHAT_FILE_LIMIT } from "@repo/chat-core/attachments";
 import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
 import {
@@ -98,24 +103,8 @@ import {
  * writes none of them, and the API strips what they might carry.
  */
 
-/**
- * The pick's upload links, in one request (#8530):
- * `useRequestChatUploadUrls().mutateAsync`, narrowed to what this needs.
- */
-export type RequestUploadUrls = (args: {
-  id: string;
-  body: {
-    files: Array<{
-      filename: string;
-      content_type: string;
-      size_bytes?: number;
-      with_preview?: boolean;
-    }>;
-    for_thread?: boolean;
-  };
-  /** Stops a request still waiting out the upload limit (#8530). */
-  signal?: AbortSignal;
-}) => Promise<{ tickets: readonly unknown[] }>;
+/** The pick's upload links, in one request (#8530). */
+export type RequestUploadUrls = RequestChatUploadUrls;
 
 export type AttachmentPickResult =
   /** The member backed out of the picker, or declined the library. */
@@ -1246,20 +1235,18 @@ export async function uploadChatPhoto(
 ): Promise<AttachmentPickResult> {
   const prepared = await prepareChatPhoto(photo);
   if (prepared.status !== "ready") return prepared;
-  const forThread = options?.forThread === true;
   return sendChatPhoto(
     prepared,
-    async () => {
-      const { tickets } = await requestUploadUrls({
-        id: channelId,
-        body: {
-          files: [chatPhotoUploadBody(prepared)],
-          ...(forThread ? { for_thread: true } : {}),
+    () =>
+      chatUploadLink(
+        requestUploadUrls,
+        channelId,
+        chatPhotoUploadBody(prepared),
+        {
+          forThread: options?.forThread,
+          signal: options?.signal,
         },
-        signal: options?.signal,
-      });
-      return tickets[0];
-    },
+      ),
     onProgress,
   );
 }
@@ -1279,7 +1266,15 @@ export function uploadChatPick(
   channelId: string,
   picked: readonly PickedChatPhoto[],
   requestUploadUrls: RequestUploadUrls,
-  options?: { forThread?: boolean },
+  options?: {
+    forThread?: boolean;
+    /**
+     * One per photo, aborted when that photo is removed: a photo removed
+     * before its turn drops out of the pick's request, and the request is
+     * never sent (or is stopped) once every photo is gone.
+     */
+    removed?: readonly AbortSignal[];
+  },
 ): Array<
   (
     onProgress: UploadProgress | undefined,
@@ -1287,15 +1282,11 @@ export function uploadChatPick(
   ) => Promise<AttachmentPickResult>
 > {
   const forThread = options?.forThread === true;
-  const pick = pickUploadLinks(
+  const pick = chatPickLinks(
     picked.length,
-    async (files: ReturnType<typeof chatPhotoUploadBody>[]) => {
-      const { tickets } = await requestUploadUrls({
-        id: channelId,
-        body: { files, ...(forThread ? { for_thread: true } : {}) },
-      });
-      return tickets;
-    },
+    channelId,
+    forThread,
+    requestUploadUrls,
   );
   let before: Promise<unknown> = Promise.resolve();
   return picked.map((photo, index) => {
@@ -1303,7 +1294,11 @@ export function uploadChatPick(
     before = prepared;
     const ticket = prepared.then((ready) => {
       if (ready.status === "ready") {
-        return pick.mint(index, chatPhotoUploadBody(ready));
+        return pick.mint(
+          index,
+          chatPhotoUploadBody(ready),
+          options?.removed?.[index],
+        );
       }
       pick.drop(index);
       return null;

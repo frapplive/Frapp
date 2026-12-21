@@ -489,6 +489,7 @@ describe("photos waiting in the box", () => {
     expect(hooks.mint).toHaveBeenCalledTimes(1);
     expect(hooks.mint).toHaveBeenCalledWith({
       id: expect.any(String),
+      signal: expect.any(AbortSignal),
       body: {
         files: [
           expect.objectContaining({ filename: "one.png" }),

@@ -7,7 +7,11 @@ import {
   nextUploadProgress,
 } from "@repo/chat-core/attachments";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
-import { useRequestChatUploadUrls, useUploadSignedUrl } from "@repo/hooks";
+import {
+  chatPickLinks,
+  useRequestChatUploadUrls,
+  useUploadSignedUrl,
+} from "@repo/hooks";
 import {
   COMPOSER_WORDS,
   MAX_UPLOAD_LABEL,
@@ -18,7 +22,6 @@ import {
   isAllowedUploadMime,
 } from "@repo/validation";
 import {
-  chatPickLinks,
   mintInPick,
   mintOne,
   uploadChatFile,
