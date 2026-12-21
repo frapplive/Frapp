@@ -121,7 +121,7 @@ That is the model's judgment, given the context, not a ranking rule.
   Retrieval returns a message only if the asker could open its channel.
   A private or role-gated channel never leaks through an answer.
 - **A block holds.**
-  An answer never quotes or cites a member the asker has blocked, as the timeline, search and reply quotes already don't ([`chat/README.md` § What a block does and does not hide](chat/README.md#what-a-block-does-and-does-not-hide)).
+  An answer never quotes or cites a member the asker has blocked, as the timeline, search and reply quotes already don't ([`chat/README.md` § What a block does and does not hide](chat/README.md#block)).
 - **Chat is labelled and cited as chat.**
   It is ranked by how well it matches, like any other source: its score used to be halved and the record always put first, and Paul removed both on 2026-11-16 ([#5179](https://github.com/pdcarlson/Frapp/issues/5179)), since each line now says what it is and the model weighs it.
   Each line says who wrote it and how: posted as an announcement, a reply in a thread, or imported from Discord. Through Ask's tools it also says when, and the roles the author holds.
