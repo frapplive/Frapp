@@ -305,7 +305,6 @@ export class SupabaseMemberRepository implements IMemberRepository {
       .from('members')
       .update({
         chat_timeout_until: null,
-        chat_timeout_reason: null,
         chat_timeout_by: null,
       })
       .eq('id', id)
