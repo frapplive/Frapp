@@ -260,7 +260,10 @@ export function useMentionList({
   const typing = focused && typedText === text;
   const active =
     typing && mentions
-      ? activeMentionQuery(text, at, mentions.spacedNames)
+      ? activeMentionQuery(text, at, mentions.spacedNames, [
+          ...keeper.picks.people.map((pick) => pick.label),
+          ...(keeper.picks.roles ?? []).map((pick) => pick.label),
+        ])
       : null;
   // A `+` list only while no `@` one is open, so the two never both open.
   const taskActive =
@@ -283,6 +286,19 @@ export function useMentionList({
       : taskActive
         ? linkOptions
         : [];
+
+  /** Whether picking `row` would change the words, not just the caret. */
+  const changesWords = (row: MentionRow) => {
+    if (isRecordRow(row)) {
+      if (!taskActive) return false;
+      const record = recordOf(row);
+      const label = recordPickLabel(record.name, row.kind);
+      return draftWithTaskPick(text, taskActive, { label }).text !== text;
+    }
+    return (
+      !!active && draftWithMentionPick(text, active, row.label).text !== text
+    );
+  };
 
   const pick = (row: MentionRow) => {
     let next: { text: string; caret: number };
@@ -335,6 +351,9 @@ export function useMentionList({
     write(next.text);
   };
 
+  const top = (active ?? taskActive)?.query ? rows[0] : undefined;
+  const returnPicks = top && changesWords(top) ? top : null;
+
   return {
     open: rows.length > 0,
     rows,
@@ -381,6 +400,15 @@ export function useMentionList({
       onChangeText: (next: string) => {
         setTypedText(next);
         write(next);
+      },
+      // Return while the list is open picks its top row, as Enter does on
+      // web, and never reaches the field as a new line (a new line written
+      // first and taken back stays in the field's height). Not on a bare `@`
+      // or `+`, where nothing names a row yet, nor on a handle already
+      // written whole, where the pick would change nothing.
+      submitBehavior: returnPicks ? ("submit" as const) : ("newline" as const),
+      onSubmitEditing: () => {
+        if (returnPicks) pick(returnPicks);
       },
       onSelectionChange: (event: Selection) => {
         const { start, end } = event.nativeEvent.selection;

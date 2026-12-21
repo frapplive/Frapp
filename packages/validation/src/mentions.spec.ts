@@ -779,6 +779,34 @@ describe("activeMentionQuery", () => {
     expect(activeMentionQuery("hi @paul ", 9)).toBeNull();
   });
 
+  it("stays open across a space while the words still spell a name (#3825)", () => {
+    const names = ["New members", "Paul Carlson"];
+    // "@New m" on the way to the plural role, so it can be picked by name.
+    expect(activeMentionQuery("hi @New m", 9, names)).toEqual({
+      start: 3,
+      query: "New m",
+      end: 9,
+    });
+    expect(activeMentionQuery("@new members", 12, names)).toEqual({
+      start: 0,
+      query: "new members",
+      end: 12,
+    });
+    // Just the space: closed until the next letter.
+    expect(activeMentionQuery("@New ", 5, names)).toBeNull();
+    // Words that stop spelling a name close it, as does a name finished.
+    expect(activeMentionQuery("@Paul can", 9, names)).toBeNull();
+    expect(activeMentionQuery("@New members ", 13, names)).toBeNull();
+    // Never past a name already picked: the words after it are the message.
+    expect(
+      activeMentionQuery("@Paul ok", 8, ["Paul Okafor"], ["Paul"]),
+    ).toBeNull();
+    expect(activeMentionQuery("@Paul ok", 8, ["Paul Okafor"])).not.toBeNull();
+    // Never across a line, and never without the names to read.
+    expect(activeMentionQuery("@New\nm", 6, names)).toBeNull();
+    expect(activeMentionQuery("@New m", 6)).toBeNull();
+  });
+
   it("does not open where the tokenizer would not read a mention", () => {
     expect(activeMentionQuery("mail paul@example", 17)).toBeNull();
     expect(activeMentionQuery("@jane@b", 7)).toBeNull();
@@ -795,6 +823,21 @@ describe("activeMentionQuery", () => {
   it("closes on a query longer than any token the resolver reads", () => {
     const long = "a".repeat(65);
     expect(activeMentionQuery(`@${long}`, long.length + 1)).toBeNull();
+  });
+});
+
+describe("mentionPickerEntries, a name typed out in full", () => {
+  it("puts the row named exactly first, ahead of a longer name in role order", () => {
+    const roles = [
+      { role_id: "r-plural", name: "New members", mentionable: true },
+      { role_id: "r-one", name: "New member", mentionable: true },
+    ];
+    expect(
+      mentionPickerEntries([], roles, "New member").map((row) => row.label),
+    ).toEqual(["New member", "New members"]);
+    expect(
+      mentionPickerEntries([], roles, "new").map((row) => row.label),
+    ).toEqual(["New members", "New member"]);
   });
 });
 

@@ -272,7 +272,10 @@ export function useMentionList({
   const typing = focused && typedText === text;
   const active =
     typing && mentions
-      ? activeMentionQuery(text, at, mentions.spacedNames)
+      ? activeMentionQuery(text, at, mentions.spacedNames, [
+          ...scopePeople.map((pick) => pick.label),
+          ...scopeRoles.map((pick) => pick.label),
+        ])
       : null;
   // A `+` list only while no `@` one is open, so the two never both open.
   const taskActive =
