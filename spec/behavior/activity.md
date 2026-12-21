@@ -387,7 +387,7 @@ made). The clients draw it as a thin bar with "41 of 60" under the row
   rule, the one its member list uses and a vote is checked against
   ([Polls and channel access](#polls-and-channel-access)). A member who has blocked the caller
   is on neither side: the poll is masked for them and they can't vote on it
-  ([`chat/README.md` § What a block does and does not hide](chat/README.md#what-a-block-does-and-does-not-hide)),
+  ([`chat/README.md` § What a block does and does not hide](chat/README.md#block)),
   so counting them would hold the bar short of full for good. A closed poll waits on nobody and
   has none.
 - **Events:** on an event the caller made, once its check-in has opened, and only for a caller
@@ -572,7 +572,7 @@ the same rule search and the poll list follow
   filtered through the predicate every chat read uses (`ChannelAccessService`). That holds for
   the caller's own polls too: a poll they posted in a channel they have since lost is not listed.
 - A poll whose author the caller has blocked is left out
-  ([`chat/README.md` § What a block does and does not hide](chat/README.md#what-a-block-does-and-does-not-hide)). If
+  ([`chat/README.md` § What a block does and does not hide](chat/README.md#block)). If
   the block list cannot be read, the polls section fails (empty, named in `unavailable`) instead
   of listing unmasked. The other sections are chapter records, which a block leaves alone.
 - A row is the poll's chat message (`message`, as chat serves it) plus what a list shows: the

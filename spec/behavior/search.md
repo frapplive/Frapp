@@ -44,7 +44,7 @@ Paul's pick of 2026-11-25 ([#6053](https://github.com/frapplive/Frapp/issues/605
 ## Single-channel scope
 
 `GET /v1/search` takes an optional **`channelId`**. It serves the single-channel half of the
-chat search contract ([`chat/README.md`](chat/README.md#messages) § Messages, the **Search** block:
+chat search contract ([`chat/README.md`](chat/README.md) § Messages, the **Search** block:
 *"Full-text search within a single channel or across all channels the user can access"*), which the cross-domain form
 alone could not express.
 
@@ -78,7 +78,7 @@ that apart from a channel with no matches. Narrowing has to reach SQL.
 
 `GET /v1/search` takes four optional filters on the `messages` source (#3958, asked by Shawn
 2026-11-10; web's chat search panel sends them from its filter chips,
-[`chat/README.md`](chat/README.md#messages) § Messages, the **Search** block):
+[`chat/README.md`](chat/README.md) § Messages, the **Search** block):
 
 | Parameter | Matches | Notes |
 | --- | --- | --- |
