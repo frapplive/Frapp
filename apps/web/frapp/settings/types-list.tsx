@@ -5,7 +5,12 @@ import { TYPES_LIST_WORDS as SHARED } from "@repo/hooks";
 import { CONTROL_WORDS, OFFLINE_WORD } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
-import { Dialog, DialogCancel, useDialogChanged } from "../ui/dialog";
+import {
+  Dialog,
+  DialogCancel,
+  useDialogBusy,
+  useDialogChanged,
+} from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
@@ -240,6 +245,7 @@ function TypeForm<T extends ListedType>({
   const [confirming, setConfirming] = useState(false);
   const unmet = isOffline ? OFFLINE_WORD : form.unmet;
   useDialogChanged(form.changed);
+  useDialogBusy(form.saving || form.deleting);
 
   if (confirming && type) {
     return (

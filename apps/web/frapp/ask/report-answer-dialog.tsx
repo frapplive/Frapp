@@ -102,6 +102,7 @@ export function ReportAnswerDialog({
       open
       onOpenChange={(next) => (next ? undefined : close())}
       changed={reason !== initialReason || note.trim() !== ""}
+      busy={report.isPending}
       title={AI_REPORT_COPY.titles[subject]}
       line={AI_REPORT_COPY.who_reads}
       actions={

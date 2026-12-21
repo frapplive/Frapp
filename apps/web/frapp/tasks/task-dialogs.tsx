@@ -88,6 +88,7 @@ export function ReasonDialog({
         onOpenChange(next);
       }}
       changed={trimmed !== ""}
+      busy={pending}
       title={title}
       line={line}
       actions={
@@ -255,6 +256,7 @@ export function AskMoreTimeDialog({
         onOpenChange(next);
       }}
       changed={changed}
+      busy={request.isPending}
       title={TASK_PAGE_WORDS.askTitle}
       line={TASK_PAGE_WORDS.askHint}
       actions={

@@ -93,4 +93,25 @@ describe("task dialogs unsaved guard", () => {
       screen.getByRole("dialog", { name: "Discard your changes?" }),
     ).toBeInTheDocument();
   });
+
+  it("AskMoreTimeDialog asks before discarding when only the due date moved", async () => {
+    const onOpenChange = vi.fn();
+    render(
+      <AskMoreTimeDialog
+        task={TASK}
+        now={new Date("2026-12-20T12:00:00Z")}
+        open
+        onOpenChange={onOpenChange}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: /New due/ }));
+    await userEvent.click(
+      screen.getByRole("gridcell", { name: /December 28/ }),
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("dialog", { name: "Discard your changes?" }),
+    ).toBeInTheDocument();
+  });
 });

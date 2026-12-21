@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import {
   useDecideEventExcuse,
   useMemberDisplayNames,
@@ -192,18 +191,13 @@ export function AskExcuseDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const ask = useAskExcuse(useSendEventExcuse(), useEditEventExcuse(), editing);
+  const ask = useAskExcuse(
+    useSendEventExcuse(),
+    useEditEventExcuse(),
+    editing,
+    open,
+  );
   const { write, trimmed } = ask;
-  const [wasOpen, setWasOpen] = useState(open);
-  const [restored, setRestored] = useState(false);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) {
-      setRestored(
-        editing === null ? trimmed !== "" : ask.reason !== editing,
-      );
-    }
-  }
 
   async function submit() {
     if (!trimmed || write.isPending) return;
@@ -221,6 +215,7 @@ export function AskExcuseDialog({
     <Dialog
       track="event-excuses: ask title"
       open={open}
+      busy={write.isPending}
       onOpenChange={(next) => {
         if (!next && write.isPending) return;
         ask.clearProblem();
@@ -261,14 +256,7 @@ export function AskExcuseDialog({
           void submit();
         }}
       >
-        {restored ? (
-          <DraftRestored
-            onDiscard={() => {
-              ask.sent();
-              setRestored(false);
-            }}
-          />
-        ) : null}
+        {ask.restored ? <DraftRestored onDiscard={ask.discard} /> : null}
         <Field label={EVENT_PAGE_WORDS.askPlaceholder} error={ask.problem}>
           <TextArea
             value={ask.reason}

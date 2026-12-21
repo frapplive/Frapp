@@ -31,6 +31,8 @@ type DialogContextValue = {
   leave: (then?: () => void) => void;
   /** Reports whether a child form mounted inside this dialog has unsaved work. */
   setChildChanged: (changed: boolean) => void;
+  /** Reports whether a child form mounted inside this dialog has a save in flight. */
+  setChildBusy: (busy: boolean) => void;
 };
 
 const DialogContext = createContext<DialogContextValue | null>(null);
@@ -64,6 +66,20 @@ export function useDialogChanged(changed: boolean): void {
     setChildChanged(changed);
     return () => setChildChanged(false);
   }, [setChildChanged, changed]);
+}
+
+/**
+ * Reports a child form's in-flight save to its enclosing `Dialog`, so Escape,
+ * a click outside, and `DialogCancel` do nothing until the save finishes.
+ */
+export function useDialogBusy(busy: boolean): void {
+  const ctx = useContext(DialogContext);
+  const setChildBusy = ctx?.setChildBusy;
+  useEffect(() => {
+    if (!setChildBusy) return;
+    setChildBusy(busy);
+    return () => setChildBusy(false);
+  }, [setChildBusy, busy]);
 }
 
 /**
@@ -251,6 +267,7 @@ export function Dialog({
   line,
   size = "base",
   changed,
+  busy,
   unsavedLine,
   actions,
   onCloseAutoFocus,
@@ -271,6 +288,11 @@ export function Dialog({
    * changes?" before closing.
    */
   changed?: boolean;
+  /**
+   * Set while a save is in flight: Escape, a click outside and `DialogCancel`
+   * do nothing (no ask, no close) until it finishes.
+   */
+  busy?: boolean;
   /** What changed, under the "Discard your changes?" title. */
   unsavedLine?: string;
   /** The buttons, in reading order: the way out first, the commit last. */
@@ -292,24 +314,41 @@ export function Dialog({
 }) {
   const { closeHowRef, markClose } = useSheetCloseHow();
   const [childChanged, setChildChanged] = useState(false);
+  const [childBusy, setChildBusy] = useState(false);
   const isChanged = changed === true || childChanged;
-  const guard = useLeaveGuard({ changed: isChanged });
+  const isBusy = busy === true || childBusy;
+  const { leaving, attempt, keep, discard } = useLeaveGuard({
+    changed: isChanged,
+  });
+
+  // Drop any pending discard ask whenever the dialog closes (e.g. a save
+  // finishes while the ask is open), so a mounted-while-closed dialog never
+  // reopens onto a stale ask.
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    if (wasOpen.current && !open) {
+      keep();
+    }
+    wasOpen.current = open;
+  }, [open, keep]);
 
   const closeBy = useCallback(
     (way: SheetCloseHow, then?: () => void) => {
-      guard.attempt(() => {
+      if (isBusy) return;
+      attempt(() => {
         markClose(way);
         if (then) then();
         else onOpenChange(false);
       });
     },
-    [guard, markClose, onOpenChange],
+    [attempt, isBusy, markClose, onOpenChange],
   );
 
   const contextValue = useMemo<DialogContextValue>(
     () => ({
       leave: (then) => closeBy("cancel", then),
       setChildChanged,
+      setChildBusy,
     }),
     [closeBy],
   );
@@ -327,6 +366,10 @@ export function Dialog({
         closeHowRef={closeHowRef}
         className={className}
         onEscapeKeyDown={(event) => {
+          if (isBusy) {
+            event.preventDefault();
+            return;
+          }
           if (isChanged) {
             event.preventDefault();
             closeBy("back");
@@ -335,6 +378,10 @@ export function Dialog({
           }
         }}
         onPointerDownOutside={(event) => {
+          if (isBusy) {
+            event.preventDefault();
+            return;
+          }
           if (isChanged) {
             event.preventDefault();
             closeBy("outside");
@@ -357,10 +404,10 @@ export function Dialog({
         ) : undefined}
       </DialogFrame>
       <DiscardDialog
-        open={open && guard.leaving}
+        open={open && leaving}
         line={unsavedLine}
-        onKeep={guard.keep}
-        onDiscard={guard.discard}
+        onKeep={keep}
+        onDiscard={discard}
       />
     </>
   );

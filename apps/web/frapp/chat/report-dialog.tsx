@@ -76,6 +76,7 @@ export function ReportDialog({
       open={messageId !== null}
       onOpenChange={(open) => (open ? undefined : close())}
       changed={reason !== null || details !== ""}
+      busy={report.isPending}
       title={REPORT_FORM_TITLE}
       actions={
         <>

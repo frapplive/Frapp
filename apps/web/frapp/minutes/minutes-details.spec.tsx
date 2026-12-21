@@ -23,6 +23,7 @@ vi.mock("@repo/hooks/minutes-details", async (importOriginal) => {
       return {
         draft,
         stored,
+        changed: JSON.stringify(draft) !== JSON.stringify(stored),
         problem: null,
         saving: false,
         eventFields: true,

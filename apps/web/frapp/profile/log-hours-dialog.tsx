@@ -208,6 +208,7 @@ function LogHoursDialog({
     <>
       <Dialog
         open={open}
+        busy={sending}
         onOpenChange={(next) => {
           // Escape and a click away keep the draft; nothing is asked.
           if (!next && sending) return;

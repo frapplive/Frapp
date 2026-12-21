@@ -69,6 +69,7 @@ function FormDialogFixture({
       open={open}
       onOpenChange={handleOpenChange}
       changed={value.trim() !== ""}
+      busy={pending}
       title="Test form"
       actions={
         <>
@@ -193,18 +194,87 @@ describe("Dialog unsaved guard", () => {
     ).toEqual([["sheet-closed", { sheet: "Test form", how: "cancel" }]]);
   });
 
-  it("closes programmatically on commit without asking", () => {
-    const onOpenChange = vi.fn();
-    render(
-      <FormDialogFixture initialChanged onOpenChangeSpy={onOpenChange} />,
-    );
+  it("closes programmatically from the parent without asking, and reopens with no ask", () => {
+    function Controlled() {
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(false)}>
+            Parent close
+          </button>
+          <button type="button" onClick={() => setOpen(true)}>
+            Parent open
+          </button>
+          <Dialog
+            open={open}
+            onOpenChange={setOpen}
+            changed
+            title="Controlled form"
+          >
+            <p>Body</p>
+          </Dialog>
+        </>
+      );
+    }
 
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(onOpenChange).toHaveBeenCalledWith(false);
+    render(<Controlled />);
+    expect(screen.getByRole("dialog", { name: "Controlled form" })).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Parent close", hidden: true }),
+    );
+    expect(screen.queryByRole("dialog", { name: "Controlled form" })).toBeNull();
+    expect(screen.queryByText(UNSAVED_CHANGES_WORDS.title)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Parent open" }));
+    expect(screen.getByRole("dialog", { name: "Controlled form" })).toBeTruthy();
     expect(screen.queryByText(UNSAVED_CHANGES_WORDS.title)).toBeNull();
   });
 
-  it("keeps the dialog open when a save is in flight", () => {
+  it("drops a pending discard ask when the dialog closes another way and reopens", () => {
+    function MountedWhileClosed() {
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(false)}>
+            Close from parent
+          </button>
+          <button type="button" onClick={() => setOpen(true)}>
+            Reopen from parent
+          </button>
+          <Dialog
+            open={open}
+            onOpenChange={setOpen}
+            changed
+            title="Mounted form"
+          >
+            <p>Body</p>
+          </Dialog>
+        </>
+      );
+    }
+
+    render(<MountedWhileClosed />);
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "Mounted form" }), {
+      key: "Escape",
+    });
+    expect(screen.getByText(UNSAVED_CHANGES_WORDS.title)).toBeTruthy();
+
+    // Parent closes the dialog (e.g. an in-flight save finished) while the ask is open.
+    fireEvent.click(
+      screen.getByRole("button", { name: "Close from parent", hidden: true }),
+    );
+    expect(screen.queryByText(UNSAVED_CHANGES_WORDS.title)).toBeNull();
+
+    // Reopening starts clean with no leftover ask.
+    fireEvent.click(
+      screen.getByRole("button", { name: "Reopen from parent" }),
+    );
+    expect(screen.getByRole("dialog", { name: "Mounted form" })).toBeTruthy();
+    expect(screen.queryByText(UNSAVED_CHANGES_WORDS.title)).toBeNull();
+  });
+
+  it("does nothing on Escape, click outside, or Cancel while a save is in flight", async () => {
     const onOpenChange = vi.fn();
     render(
       <FormDialogFixture
@@ -215,12 +285,20 @@ describe("Dialog unsaved guard", () => {
     );
 
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-    expect(screen.getByText(UNSAVED_CHANGES_WORDS.title)).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole("button", { name: UNSAVED_CHANGES_WORDS.discard }),
-    );
-    // Caller ignored close because pending is true.
+    expect(screen.queryByText(UNSAVED_CHANGES_WORDS.title)).toBeNull();
     expect(onOpenChange).not.toHaveBeenCalled();
+
+    await pointerDownOutside();
+    expect(screen.queryByText(UNSAVED_CHANGES_WORDS.title)).toBeNull();
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByText(UNSAVED_CHANGES_WORDS.title)).toBeNull();
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    expect(
+      captured.mock.calls.filter(([event]) => event === "sheet-closed"),
+    ).toHaveLength(0);
     expect(screen.getByLabelText<HTMLInputElement>("Note").value).toBe(
       "Draft text",
     );

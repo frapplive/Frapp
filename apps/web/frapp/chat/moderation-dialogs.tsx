@@ -79,6 +79,7 @@ export function TimeOutDialog({
       open={form.open}
       onOpenChange={(open) => (open ? undefined : form.close())}
       changed={form.changed}
+      busy={form.timeOutPending || form.liftPending}
       title={form.title}
       line={CHAT_TIMEOUT_COPY.effect}
       actions={
@@ -165,6 +166,7 @@ export function MuteDialog({
       open={form.open}
       onOpenChange={(open) => (open ? undefined : form.close())}
       changed={form.changed}
+      busy={form.mutePending || form.unmutePending}
       title={form.title}
       line={form.effect}
       actions={

@@ -44,7 +44,12 @@ import { goWithinPage } from "@/lib/address/address";
 import { downloadBlob } from "../download";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "../ui/button";
-import { Dialog, DialogCancel, useDialogChanged } from "../ui/dialog";
+import {
+  Dialog,
+  DialogCancel,
+  useDialogBusy,
+  useDialogChanged,
+} from "../ui/dialog";
 import { Field, TextArea, TextField } from "../ui/field";
 import { Picker } from "../ui/picker";
 import { MoreMenu } from "../ui/menu";
@@ -282,6 +287,7 @@ export function AdjustForm({
   const { hold } = usePaidWriteHold();
   const unmet = hold ?? form.unmet;
   useDialogChanged(form.changed);
+  useDialogBusy(form.saving);
   const categories = [
     { value: "MANUAL", label: ADJUST_WORDS.adjustment },
     { value: "FINE", label: ADJUST_WORDS.fine },

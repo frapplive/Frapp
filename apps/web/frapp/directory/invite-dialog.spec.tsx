@@ -122,5 +122,50 @@ describe("InviteDialog", () => {
     expect(
       screen.getByRole("dialog", { name: "Discard your changes?" }),
     ).toBeInTheDocument();
+
+    // Discard closes and empties the form so the next open starts clean.
+    await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+
+    rerender(
+      <InviteDialog
+        open={false}
+        onOpenChange={onOpenChange}
+        chapterName="Northfield"
+      />,
+    );
+    rerender(
+      <InviteDialog open onOpenChange={onOpenChange} chapterName="Northfield" />,
+    );
+    expect(
+      screen.getByRole("textbox", { name: "Email addresses" }),
+    ).toHaveValue("");
+    expect(
+      screen.queryByRole("dialog", { name: "Discard your changes?" }),
+    ).toBeNull();
+  });
+
+  it("closes without asking after a successful send", async () => {
+    const onOpenChange = vi.fn();
+    state.send.mockImplementation(
+      (
+        _input: unknown,
+        options?: { onSuccess?: (answer: { failed: string[] }) => void },
+      ) => {
+        options?.onSuccess?.({ failed: [] });
+      },
+    );
+    render(
+      <InviteDialog open onOpenChange={onOpenChange} chapterName="Northfield" />,
+    );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Email addresses" }),
+      "owen@example.edu ",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Send 1" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(
+      screen.queryByRole("dialog", { name: "Discard your changes?" }),
+    ).toBeNull();
   });
 });

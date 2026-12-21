@@ -88,6 +88,7 @@ function StatusForm({ onClose }: { onClose: () => void }) {
         if (!next && !saving) onClose();
       }}
       changed={changed}
+      busy={saving}
       title={WORDS.customStatus}
       line={
         current && endsAt !== null ? untilLabel(endsAt, new Date()) : undefined

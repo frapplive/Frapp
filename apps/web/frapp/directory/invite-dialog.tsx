@@ -143,6 +143,7 @@ export function InviteDialog({
       open={open}
       onOpenChange={close}
       changed={emails.length > 0 || typed.trim() !== ""}
+      busy={send.isPending}
       size="wide"
       title={WORDS.inviteTo(chapterName ?? WORDS.title)}
     >

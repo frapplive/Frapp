@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
   useDecideEventExcuse,
@@ -176,18 +175,13 @@ export function AskExcuseSheet({
   open: boolean;
   onClose: () => void;
 }) {
-  const ask = useAskExcuse(useSendEventExcuse(), useEditEventExcuse(), editing);
+  const ask = useAskExcuse(
+    useSendEventExcuse(),
+    useEditEventExcuse(),
+    editing,
+    open,
+  );
   const { write, trimmed, title } = ask;
-  const [wasOpen, setWasOpen] = useState(open);
-  const [restored, setRestored] = useState(false);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) {
-      setRestored(
-        editing === null ? trimmed !== "" : ask.reason !== editing,
-      );
-    }
-  }
 
   const close = () => {
     if (write.isPending) return;
@@ -228,14 +222,7 @@ export function AskExcuseSheet({
       }}
     >
       <View style={styles.sheet}>
-        {restored ? (
-          <DraftRestored
-            onDiscard={() => {
-              ask.sent();
-              setRestored(false);
-            }}
-          />
-        ) : null}
+        {ask.restored ? <DraftRestored onDiscard={ask.discard} /> : null}
         <TextArea
           value={ask.reason}
           autoFocus

@@ -37,7 +37,12 @@ import {
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
-import { Dialog, DialogCancel, useDialogChanged } from "../ui/dialog";
+import {
+  Dialog,
+  DialogCancel,
+  useDialogBusy,
+  useDialogChanged,
+} from "../ui/dialog";
 import { Field, TextArea } from "../ui/field";
 import { FOCUS_CLASS } from "../ui/focus";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
@@ -348,6 +353,7 @@ function EditScheduled({
   const problem = sendAtOnce ? null : scheduleTimeProblem(at, new Date());
   const timeChanged = date !== opened.parts.date || time !== opened.parts.time;
   useDialogChanged(text !== opened.text || timeChanged);
+  useDialogBusy(update.isPending);
   // Files go with or without words; the words are all a text message has.
   const empty = text.trim() === "" && row.attachments.length === 0;
 
