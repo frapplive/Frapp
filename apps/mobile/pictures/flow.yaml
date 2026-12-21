@@ -160,3 +160,97 @@ appId: live.frapp.mobile
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: chat-tab
+# The whole composer, used as a member uses it on a busy night (Paul,
+# 2026-12-21, three bugs in five minutes): a long message sent, eight photos
+# with the keyboard up, the photos sent, the keyboard down and back. The
+# sends and the photos going up are answered by the replay server itself
+# (scripts/phone-pictures/composer-sends.mjs), and the photos are the eight in
+# pictures/photos/, handed back in place of the system's picker
+# (picture-photos.ts). Back into the channel the walk opened first.
+- tapOn: "general"
+- extendedWaitUntil:
+    visible:
+      id: "composer-field"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: ".*i have it in my trunk already.*"
+    timeout: 30000
+- tapOn:
+    id: "composer-field"
+- waitForAnimationToEnd:
+    timeout: 3000
+# Words that wrap to a second line, then Send: the empty box after it is one
+# line again, its cursor on the placeholder's line (12-21: it stayed two
+# lines tall, the cursor over the placeholder).
+- retry:
+    maxRetries: 3
+    commands:
+      - eraseText: 120
+      - inputText: "Bringing the folding tables and the extra chairs from the basement after practice tonight"
+      - assertVisible: ".*after practice tonight.*"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: composer-two-lines
+- takeScreenshot: composer-two-lines~2
+- takeScreenshot: composer-two-lines~3
+- tapOn:
+    id: "composer-send"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: composer-sent
+- takeScreenshot: composer-sent~2
+- takeScreenshot: composer-sent~3
+# Eight photos picked with the keyboard up. They scroll inside the box and
+# never past its rounded edge (12-21: they ran past it).
+- tapOn:
+    id: "composer-plus"
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "Photo"
+- extendedWaitUntil:
+    visible:
+      id: "composer-uploads"
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible:
+      id: "composer-upload-going"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: composer-photos
+- takeScreenshot: composer-photos~2
+- takeScreenshot: composer-photos~3
+- swipe:
+    from:
+      id: "composer-uploads"
+    direction: LEFT
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: composer-photos-end
+- takeScreenshot: composer-photos-end~2
+- takeScreenshot: composer-photos-end~3
+# Sent: the box stays on the keyboard, its gap under it (12-21: it went under
+# the keyboard after a send with photos).
+- tapOn:
+    id: "composer-send"
+- extendedWaitUntil:
+    notVisible:
+      id: "composer-uploads"
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: composer-photos-sent
+- takeScreenshot: composer-photos-sent~2
+- takeScreenshot: composer-photos-sent~3
+# The keyboard down, then back: the box follows it both ways.
+- hideKeyboard
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: composer-keyboard-down
+- tapOn:
+    id: "composer-field"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: composer-keyboard-back
+- takeScreenshot: composer-keyboard-back~2
+- takeScreenshot: composer-keyboard-back~3

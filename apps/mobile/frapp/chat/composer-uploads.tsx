@@ -42,10 +42,13 @@ export const uploadName = (index: number) =>
 export function ComposerUploads({
   photos,
   pending = false,
+  first = true,
   onRemove,
   onRetry,
 }: {
   photos: readonly StagedPhoto[];
+  /** The strip is the box's first part, so it takes the box's top corners. */
+  first?: boolean;
   /** Photos are on their way from the library or the camera. */
   pending?: boolean;
   onRemove: (key: string) => void;
@@ -57,9 +60,11 @@ export function ComposerUploads({
       horizontal
       showsHorizontalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={styles.row}
-      // The corner's remove reaches past the tile; the row must not clip it.
-      style={styles.unclipped}
+      contentContainerStyle={[styles.row, first && styles.rowFirst]}
+      // The strip reaches the box's own edges and corners and clips there:
+      // the photos scroll inside the box, never past its rounded edge (Paul,
+      // 2026-12-21). The row's padding holds each corner's remove.
+      style={[styles.strip, first && styles.stripFirst]}
       testID="composer-uploads"
     >
       {photos.map((photo, index) => {
@@ -196,15 +201,26 @@ function UploadRing({ progress }: { progress: number }) {
 }
 
 const styles = StyleSheet.create({
-  unclipped: { overflow: "visible", flexGrow: 0 },
+  // Out over the box's inset to its edges, top corners in the box's own.
+  strip: {
+    flexGrow: 0,
+    overflow: "hidden",
+    marginHorizontal: -anatomy.inset,
+  },
+  stripFirst: {
+    marginTop: -anatomy.inset,
+    borderTopLeftRadius: radius[anatomy.corner],
+    borderTopRightRadius: radius[anatomy.corner],
+  },
   row: {
     gap: anatomy.uploadGap,
     // Room for the corner's remove, which stands half outside the tile, and
     // the tiles' start level with the words under them.
     paddingTop: space[1.5],
-    paddingRight: space[1.5],
-    paddingLeft: anatomy.fieldStart - anatomy.inset,
+    paddingRight: anatomy.inset + space[1.5],
+    paddingLeft: anatomy.fieldStart,
   },
+  rowFirst: { paddingTop: anatomy.inset + space[1.5] },
   slot: { width: anatomy.uploadTile, height: anatomy.uploadTile },
   tile: {
     width: anatomy.uploadTile,

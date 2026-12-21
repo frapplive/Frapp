@@ -1134,7 +1134,12 @@ export function Composer({
       />
     ),
     send: (
-      <View key="send" ref={sendBox} collapsable={false}>
+      <View
+        key="send"
+        ref={sendBox}
+        collapsable={false}
+        testID="composer-send"
+      >
         <SendButton
           track="composer: send label"
           label={model.send.label}
@@ -1194,6 +1199,7 @@ export function Composer({
         key="uploads"
         photos={photos}
         pending={picking && !model.wordsOnly}
+        first={!waitingCard}
         onRemove={attach.removePhoto}
         onRetry={attach.retryPhoto}
       />

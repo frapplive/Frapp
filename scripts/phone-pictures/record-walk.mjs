@@ -139,6 +139,13 @@ try {
   step("chat tab");
   await page.getByLabel(/^Back/).first().click();
   await settle();
+  // Back into the channel for the composer's sends and photos. Those are
+  // answered by the replay server itself (composer-sends.mjs), so the walk
+  // records only the channel opening again.
+  step("channel again");
+  await page.getByText("general", { exact: true }).first().click();
+  await page.getByTestId("composer-field").waitFor({ timeout: 30_000 });
+  await settle();
   // A sign-in of its own, through the proxy like the app's.
   const signIn = await fetch(`${SUPABASE}/auth/v1/token?grant_type=password`, {
     method: "POST",

@@ -20,6 +20,7 @@
  * and names what to record.
  * The one read answered without a recording is chat's backfill read
  * (backfill-read.mjs), which some runs make and the recording walk doesn't.
+ * The composer's photo uploads and sends are answered by composer-sends.mjs.
  *
  *   node scripts/phone-pictures/replay-server.mjs apps/mobile/pictures/recordings.json
  */
@@ -27,10 +28,11 @@ import http from "node:http";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { WebSocketServer } from "ws";
 import { isBackfillRead } from "./backfill-read.mjs";
+import { composerSend } from "./composer-sends.mjs";
 
 const file = process.argv[2] ?? "apps/mobile/pictures/recordings.json";
 const MISSES = process.env.REPLAY_MISSES ?? "/tmp/phone-pictures-misses.txt";
-const { exchanges } = JSON.parse(readFileSync(file, "utf8"));
+const { exchanges, recordedAt } = JSON.parse(readFileSync(file, "utf8"));
 writeFileSync(MISSES, "");
 
 /** Query keys in a fixed order, so `?a=1&b=2` and `?b=2&a=1` match. */
@@ -63,6 +65,11 @@ function tokenFor(claims) {
   const part = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
   return `${part({ alg: "ES256", typ: "JWT" })}.${part(claims)}.picture-check`;
 }
+
+/** A recorded message, every field a message carries: what a walk's send is written as. */
+const MESSAGE_TEMPLATE = exchanges
+  .filter((e) => e.backend === "api" && e.method === "GET" && /^\/v1\/channels\/[^/]+\/messages\?/.test(e.url))
+  .flatMap((e) => (Array.isArray(e.json) ? e.json : []))[0] ?? null;
 
 const answers = new Map();
 for (const e of exchanges) answers.set(keyOf(e.backend, e.method, e.url, e.signedIn), e);
@@ -103,7 +110,8 @@ const CORS = {
 
 function serve(backend, port) {
   const server = http.createServer((req, res) => {
-    req.resume();
+    const chunks = [];
+    req.on("data", (chunk) => chunks.push(chunk));
     req.on("end", () => {
       if (req.method === "OPTIONS") return res.writeHead(204, CORS).end();
       const signedIn = isUserToken(req.headers.authorization);
@@ -111,6 +119,23 @@ function serve(backend, port) {
       const path = new URL(req.url, "http://replay").pathname;
       if (backend === "api" && req.method === "POST" && SENT_AND_FORGOTTEN.has(path)) {
         return res.writeHead(204, CORS).end();
+      }
+      const own = signedIn || backend === "supabase"
+        ? composerSend({
+            backend,
+            method: req.method,
+            url: req.url,
+            headers: req.headers,
+            body: Buffer.concat(chunks),
+            supabasePort: SUPABASE_PORT,
+            template: MESSAGE_TEMPLATE,
+            at: recordedAt,
+          })
+        : null;
+      if (own) {
+        console.log(`[replay] ${own.status} ${key} (the composer's own)`);
+        if (own.bytes) return res.writeHead(own.status, { ...CORS, "content-type": own.contentType }).end(own.bytes);
+        return res.writeHead(own.status, { ...CORS, "content-type": "application/json" }).end(JSON.stringify(own.json));
       }
       if (!answers.has(key) && isBackfillRead({ backend, method: req.method, url: req.url, signedIn })) {
         console.log(`[replay] 200 ${key} (nothing newer)`);
@@ -178,5 +203,6 @@ function serve(backend, port) {
   server.listen(port, "127.0.0.1", () => console.log(`[replay] ${backend} on :${port}`));
 }
 
+const SUPABASE_PORT = Number(process.env.REPLAY_SUPABASE_PORT ?? 54321);
 serve("api", Number(process.env.REPLAY_API_PORT ?? 3001));
-serve("supabase", Number(process.env.REPLAY_SUPABASE_PORT ?? 54321));
+serve("supabase", SUPABASE_PORT);

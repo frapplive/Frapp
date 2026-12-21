@@ -514,6 +514,22 @@ export function uploadFailureReason(err: unknown): string {
 type LibraryAsset = DatedAsset<ImagePicker.ImagePickerAsset>;
 
 /**
+ * The library's answer for the phone picture check (#8381): its walk can't
+ * drive the system's photo picker, so `pictures/picture-photos.ts` hands
+ * back the same photos every run. Only that check's entry calls
+ * {@link pinLibraryPick}; no build a member installs bundles it.
+ */
+let pinnedLibrary: (() => Promise<ImagePicker.ImagePickerAsset[]>) | null =
+  null;
+
+/** Answers every library pick with `pick`'s photos; `null` opens the picker again. */
+export function pinLibraryPick(
+  pick: (() => Promise<ImagePicker.ImagePickerAsset[]>) | null,
+): void {
+  pinnedLibrary = pick;
+}
+
+/**
  * Ask for library access and open the picker. `limit` above 1 turns on
  * multi-select, in the order the member tapped.
  */
@@ -526,6 +542,12 @@ async function launchLibrary(
   | { status: "picked"; assets: LibraryAsset[] }
 > {
   const { copy } = options;
+  if (pinnedLibrary) {
+    const assets = capturedAssets((await pinnedLibrary()).slice(0, limit));
+    return assets.length > 0
+      ? { status: "picked", assets }
+      : { status: "cancelled" };
+  }
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) {
     return {
