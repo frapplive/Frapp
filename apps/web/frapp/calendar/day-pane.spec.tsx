@@ -14,7 +14,13 @@ import {
 } from "@repo/hooks";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { CalendarPanelHost, usePanelDayBack } from "./calendar-panel";
+import {
+  CalendarPanelHost,
+  PANEL_LIST_MARK,
+  usePanelDayBack,
+  useRegisterDayItems,
+  type PanelItem,
+} from "./calendar-panel";
 import { DayPane } from "./day-pane";
 
 /**
@@ -291,5 +297,56 @@ describe("DayPane", () => {
         .getByRole("button", { name: "New event" })
         .getAttribute("aria-disabled"),
     ).toBe("true");
+  });
+
+  it("steps through the day's registered order when the open item is on that day, and falls back to drawn items otherwise", () => {
+    const dayItems: PanelItem[] = [
+      { kind: "task", id: "t1" },
+      { kind: "event", id: "e-early" },
+      { kind: "event", id: "e-late" },
+    ];
+
+    function Host({ open }: { open: PanelItem }) {
+      function List() {
+        useRegisterDayItems(dayItems);
+        return (
+          <div {...{ [PANEL_LIST_MARK]: "" }}>
+            <a href={`/events?day=${TODAY}&event=e-other-1`}>Other 1</a>
+            <a href={`/events?day=${TODAY}&event=e-other-2`}>Other 2</a>
+          </div>
+        );
+      }
+      return (
+        <CalendarPanelHost open={open}>
+          <List />
+        </CalendarPanelHost>
+      );
+    }
+
+    // Open item is on the open day: Down steps to the day's next row and keeps `day`,
+    // Up steps to the day's previous row and keeps `day`.
+    state.params = new URLSearchParams(`day=${TODAY}&event=e-early`);
+    const { rerender } = render(<Host open={{ kind: "event", id: "e-early" }} />);
+
+    fireEvent.keyDown(window, { key: "ArrowDown" });
+    expect(state.replace).toHaveBeenLastCalledWith(
+      `/events?day=${TODAY}&event=e-late`,
+    );
+
+    fireEvent.keyDown(window, { key: "ArrowUp" });
+    expect(state.replace).toHaveBeenLastCalledWith(
+      `/events?day=${TODAY}&task=t1`,
+    );
+
+    // Open item is NOT on the open day (e.g. a chip clicked from another day in Month):
+    // Down falls back to the drawn list and keeps `day`.
+    state.replace.mockClear();
+    state.params = new URLSearchParams(`day=${TODAY}&event=e-other-1`);
+    rerender(<Host open={{ kind: "event", id: "e-other-1" }} />);
+
+    fireEvent.keyDown(window, { key: "ArrowDown" });
+    expect(state.replace).toHaveBeenLastCalledWith(
+      `/events?day=${TODAY}&event=e-other-2`,
+    );
   });
 });

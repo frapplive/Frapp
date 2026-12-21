@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import {
   CALENDAR_WORDS,
+  calendarTaskOpenId,
   useCalendarSchedule,
   useMemberDisplayNames,
   type CalendarData,
@@ -247,8 +248,7 @@ function ScheduleTaskRow({
   const target = calendarTaskMenuTarget(row.task);
   const openTaskId = useTaskPanel();
   const hrefOf = useTaskPanelHref();
-  const taskId =
-    row.task.kind === "mine" ? row.task.taskId : row.task.assignees[0]?.taskId;
+  const taskId = calendarTaskOpenId(row.task);
   const menu = useTaskRowMenu({
     taskId: target?.taskId,
     title: row.task.title,

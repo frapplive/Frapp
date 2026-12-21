@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
@@ -58,6 +59,8 @@ describe("MonthGrid", () => {
               ],
               hiddenEvents: {
                 label: "+2",
+                expanded: false,
+                onToggle: () => {},
                 chips: [
                   {
                     key: "e2",
@@ -70,6 +73,8 @@ describe("MonthGrid", () => {
               },
               tasks: {
                 label: "3 tasks due",
+                expanded: false,
+                onToggle: () => {},
                 chips: [
                   {
                     key: "t1",
@@ -95,6 +100,7 @@ describe("MonthGrid", () => {
     expect(dayLink.getAttribute("href")).toBe("/events?day=2026-12-08");
     expect(dayLink.className).toContain("fr:after:absolute");
     expect(dayLink.className).toContain("fr:after:inset-0");
+    expect(dayLink.className).toContain("fr:focus-visible:after:rounded-tile");
     expect(FOCUS_MARK.test(dayLink.className)).toBe(true);
 
     // Event chips are siblings of the day link, never nested inside it, with tabIndex=-1.
@@ -131,57 +137,67 @@ describe("MonthGrid", () => {
   });
 
   it("unfolds and folds '3 tasks due' and '+2' in place", async () => {
-    render(
-      <MonthGrid
-        label="December"
-        weekdays={WEEKDAYS}
-        weeks={[
-          [
-            cell({
-              hiddenEvents: {
-                label: "+2",
-                chips: [
-                  {
-                    key: "e2",
-                    title: "Study hall",
-                    color: "green",
-                    kind: "event",
-                    href: "/events?event=e2",
-                  },
-                  {
-                    key: "e3",
-                    title: "Philanthropy",
-                    color: "pink",
-                    kind: "event",
-                    href: "/events?event=e3",
-                  },
-                ],
-              },
-              tasks: {
-                label: "3 tasks due",
-                chips: [
-                  {
-                    key: "t1",
-                    title: "Submit roster",
-                    color: null,
-                    kind: "task",
-                    href: "/events?task=t1",
-                  },
-                  {
-                    key: "t2",
-                    title: "Book room",
-                    color: null,
-                    kind: "task",
-                    href: "/events?task=t2",
-                    current: true,
-                  },
-                ],
-              },
-            }),
-          ],
-        ]}
-      />,
-    );
+    function ControlledMonthGrid() {
+      const [eventsOpen, setEventsOpen] = useState(false);
+      const [tasksOpen, setTasksOpen] = useState(false);
+      return (
+        <MonthGrid
+          label="December"
+          weekdays={WEEKDAYS}
+          weeks={[
+            [
+              cell({
+                hiddenEvents: {
+                  label: "+2",
+                  expanded: eventsOpen,
+                  onToggle: () => setEventsOpen((open) => !open),
+                  chips: [
+                    {
+                      key: "e2",
+                      title: "Study hall",
+                      color: "green",
+                      kind: "event",
+                      href: "/events?event=e2",
+                    },
+                    {
+                      key: "e3",
+                      title: "Philanthropy",
+                      color: "pink",
+                      kind: "event",
+                      href: "/events?event=e3",
+                    },
+                  ],
+                },
+                tasks: {
+                  label: "3 tasks due",
+                  expanded: tasksOpen,
+                  onToggle: () => setTasksOpen((open) => !open),
+                  chips: [
+                    {
+                      key: "t1",
+                      title: "Submit roster",
+                      color: null,
+                      kind: "task",
+                      href: "/events?task=t1",
+                    },
+                    {
+                      key: "t2",
+                      title: "Book room",
+                      color: null,
+                      kind: "task",
+                      href: "/events?task=t2",
+                      current: true,
+                    },
+                  ],
+                },
+              }),
+            ],
+          ]}
+        />
+      );
+    }
+
+    render(<ControlledMonthGrid />);
 
     const tasksButton = screen.getByRole("button", { name: "3 tasks due" });
     expect(tasksButton.getAttribute("aria-expanded")).toBe("false");

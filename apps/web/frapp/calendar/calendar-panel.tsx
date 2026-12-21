@@ -35,7 +35,7 @@ export type PanelItem = {
   edit?: boolean;
 };
 
-const PanelContext = createContext<PanelItem | null | undefined>(undefined);
+const PanelContext = createContext<PanelItem | null>(null);
 const DayOrderContext = createContext<
   ((items: readonly PanelItem[] | null) => void) | null
 >(null);
@@ -233,10 +233,12 @@ export function CalendarPanelHost({
       ) {
         return;
       }
-      const order =
-        validDayParam(params.get(P.day)) && dayOrderRef.current
-          ? dayOrderRef.current
-          : drawnItems();
+      const dayOrder = validDayParam(params.get(P.day))
+        ? dayOrderRef.current
+        : null;
+      const order = dayOrder?.some((item) => keyOf(item) === openKey)
+        ? dayOrder
+        : drawnItems();
       const next = panelStep(order, open, step);
       if (!next) return;
       event.preventDefault();
@@ -287,16 +289,7 @@ export function useRegisterDayItems(items: readonly PanelItem[] | null): void {
 /** The day open beside Month, which Month holds grey, or `null`. */
 export function useDayPanel(): string | null {
   const open = useContext(PanelContext);
-  const params = useSearchParams();
-  if (open !== undefined) return open?.kind === "day" ? open.id : null;
-  if (
-    params.get(P.task) !== null ||
-    params.get(P.event) !== null ||
-    params.get(CALENDAR_POSTING_PARAM) !== null
-  ) {
-    return null;
-  }
-  return validDayParam(params.get(P.day)) ?? null;
+  return open?.kind === "day" ? open.id : null;
 }
 
 /** Where a day cell opens its day pane: beside Month. */

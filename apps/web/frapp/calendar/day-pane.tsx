@@ -16,23 +16,19 @@ import {
 import {
   EVENT_CREATE_PERMISSIONS,
   TASK_CREATE_PERMISSIONS,
-  WEB_ADDRESS_PARAMS,
   canAll,
 } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { useEventMenu } from "../events/event-menu";
-import { newIntentPath, PLACE_PATHS, shellPage } from "../shell/pages";
+import { PLACE_PATHS, shellPage } from "../shell/pages";
 import { TaskMenuHost } from "../tasks/task-menu";
-import { NEW_TASK_INTENT } from "../tasks/task-paths";
+import { newEventOnPath, newTaskOnPath } from "../tasks/task-paths";
 import { Pane, PaneBody } from "../ui/pane";
 import { NewButton, PaneHeader } from "../ui/pane-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { PANEL_MARK, useClosePanel } from "./calendar-panel";
 import { DayArt } from "./day-art";
 import { ScheduleDayView } from "./schedule-view";
-
-const NEW_EVENT_PATH = newIntentPath(PLACE_PATHS.calendar);
-const NEW_TASK_PATH = newIntentPath(PLACE_PATHS.calendar, NEW_TASK_INTENT);
 
 /**
  * One day opened beside Calendar's Month (`/events?day=YYYY-MM-DD`). Renders
@@ -85,11 +81,7 @@ export function DayPane({
               size="small"
               thing={CALENDAR_WORDS.task}
               unmet={hold.hold}
-              onClick={() =>
-                router.push(
-                  `${NEW_TASK_PATH}&${WEB_ADDRESS_PARAMS.events.day}=${day}`,
-                )
-              }
+              onClick={() => router.push(newTaskOnPath(day))}
             />
           ) : null}
           {canCreate ? (
@@ -97,11 +89,7 @@ export function DayPane({
               size="small"
               thing={CALENDAR_WORDS.event}
               unmet={hold.hold}
-              onClick={() =>
-                router.push(
-                  `${NEW_EVENT_PATH}&${WEB_ADDRESS_PARAMS.events.day}=${day}`,
-                )
-              }
+              onClick={() => router.push(newEventOnPath(day))}
             />
           ) : null}
         </div>

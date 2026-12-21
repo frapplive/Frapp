@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { localIsoDate, parseBareDateLocalNoon } from "@repo/formatting";
 import {
   CALENDAR_WORDS,
+  calendarTaskOpenId,
   useCalendarData,
   useCalendarDay,
   useMyPermissions,
@@ -126,10 +127,7 @@ export function CalendarPage({
       if (row.kind === "event") {
         items.push({ kind: "event", id: row.event.id });
       } else if (row.kind === "task") {
-        const taskId =
-          row.task.kind === "mine"
-            ? row.task.taskId
-            : row.task.assignees[0]?.taskId;
+        const taskId = calendarTaskOpenId(row.task);
         if (taskId) items.push({ kind: "task", id: taskId });
       }
     }

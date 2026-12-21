@@ -641,6 +641,29 @@ function dayParts(
 }
 
 /**
+ * The order tasks sit in within a single day: due at a time first, by the
+ * time, then by title. Shared between a day's rows and Month's unfolded
+ * task chips so both agree.
+ */
+export function compareCalendarDayTasks(
+  a: CalendarTask,
+  b: CalendarTask,
+): number {
+  return (
+    (a.dueMinute ?? 24 * 60) - (b.dueMinute ?? 24 * 60) ||
+    a.title.localeCompare(b.title)
+  );
+}
+
+/**
+ * The task id a calendar task row or chip opens: the member's own task on a
+ * `mine` row, or the first assignee's copy on an `assigned` row.
+ */
+export function calendarTaskOpenId(task: CalendarTask): string | undefined {
+  return task.kind === "mine" ? task.taskId : task.assignees[0]?.taskId;
+}
+
+/**
  * One day's rows, in the order every list gives a day: its all-day events,
  * its birthdays, its tasks (due at a time first, by the time), then its
  * timed events by start (R2Phones: "Tasks sit on the day they are due,
@@ -656,11 +679,7 @@ function rowsOfDay(
   >,
 ): ScheduleRow[] {
   const events = parts.events.get(day) ?? [];
-  const tasks = [...(parts.tasks.get(day) ?? [])].sort(
-    (a, b) =>
-      (a.dueMinute ?? 24 * 60) - (b.dueMinute ?? 24 * 60) ||
-      a.title.localeCompare(b.title),
-  );
+  const tasks = [...(parts.tasks.get(day) ?? [])].sort(compareCalendarDayTasks);
   return [
     ...events
       .filter((event) => eventIsDated(event))
@@ -699,7 +718,7 @@ function isOverdue(task: CalendarTask, today: string): boolean {
  * device's day, so it isn't late until tomorrow), the same word its label
  * and Calendar's Tasks give it.
  */
-function taskDue(task: CalendarTask, now: Date): ScheduleTaskDue {
+export function taskDue(task: CalendarTask, now: Date): ScheduleTaskDue {
   const today = localIsoDate(now);
   if (task.day < today || task.state === "overdue") return "late";
   return task.day === today ? "today" : "ahead";

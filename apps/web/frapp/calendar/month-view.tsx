@@ -3,17 +3,15 @@
 import { useState } from "react";
 import {
   CALENDAR_WORDS,
+  calendarTaskOpenId,
+  compareCalendarDayTasks,
+  taskDue,
   useCalendarMonth,
   type CalendarData,
-  type CalendarTask,
   type MonthDay,
 } from "@repo/hooks";
 import { monthCellSummary } from "@repo/hooks/month-cell";
-import {
-  formatWeekdayDay,
-  localIsoDate,
-  parseBareDateLocalNoon,
-} from "@repo/formatting";
+import { formatWeekdayDay, parseBareDateLocalNoon } from "@repo/formatting";
 import { eventWebHref, moreLabel } from "@repo/validation";
 import {
   useDayPanel,
@@ -29,7 +27,15 @@ import {
   MonthGrid,
   type MonthGridCell,
   type MonthGridChip,
+  type MonthGridCount,
 } from "../ui/month-grid";
+
+type MonthCellCount = Omit<MonthGridCount, "expanded" | "onToggle">;
+
+type MonthCellBase = Omit<MonthGridCell, "hiddenEvents" | "tasks"> & {
+  hiddenEvents?: MonthCellCount;
+  tasks?: MonthCellCount;
+};
 
 /** Sunday first, as `calendarMonth`'s weeks are (`monthGrid` in `@repo/formatting`). */
 function weekdayNames(): string[] {
@@ -38,18 +44,6 @@ function weekdayNames(): string[] {
       weekday: "long",
     }),
   );
-}
-
-function taskIdOf(task: CalendarTask): string | undefined {
-  return task.kind === "mine" ? task.taskId : task.assignees[0]?.taskId;
-}
-
-function taskDueEmphasis(
-  task: CalendarTask,
-  today: string,
-): "late" | "today" | "ahead" {
-  if (task.day < today || task.state === "overdue") return "late";
-  return task.day === today ? "today" : "ahead";
 }
 
 /**
@@ -65,8 +59,7 @@ export function monthCell(
     event: MonthDay["events"][number]["event"]["attendance"],
   ) => boolean,
   dayHref?: (day: string) => string,
-): MonthGridCell {
-  const today = localIsoDate(now);
+): MonthCellBase {
   const colors = new Map<string, EventColor | null>(
     day.events.map(({ event, color }) => [event.id, color]),
   );
@@ -112,17 +105,13 @@ export function monthCell(
         }),
       ),
   ];
-  const sortedTasks = [...day.tasks].sort(
-    (a, b) =>
-      (a.dueMinute ?? 24 * 60) - (b.dueMinute ?? 24 * 60) ||
-      a.title.localeCompare(b.title),
-  );
+  const sortedTasks = [...day.tasks].sort(compareCalendarDayTasks);
   const taskChips: MonthGridChip[] = sortedTasks.map((task) => ({
     key: task.key,
     title: task.title,
     color: null,
     kind: "task",
-    due: taskDueEmphasis(task, today),
+    due: taskDue(task, now),
   }));
   const date =
     formatWeekdayDay(parseBareDateLocalNoon(day.day), now) ?? day.day;
@@ -264,7 +253,9 @@ export function MonthView({
                     ...cell.tasks,
                     chips: cell.tasks.chips.map((chip) => {
                       const task = tasksByKey.get(chip.key);
-                      const taskId = task ? taskIdOf(task) : undefined;
+                      const taskId = task
+                        ? calendarTaskOpenId(task)
+                        : undefined;
                       return {
                         ...chip,
                         href: taskId ? taskHref(taskId) : undefined,

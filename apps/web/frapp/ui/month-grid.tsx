@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { cn } from "./cn";
 import { EVENT_COLOR_CLASSES, type EventColor } from "./chip";
 import { ContextMenu, type MenuEntries } from "./menu";
@@ -36,8 +35,8 @@ export type MonthGridCount = {
   /** "+2" or "3 tasks due". */
   label: string;
   chips: readonly MonthGridChip[];
-  expanded?: boolean;
-  onToggle?: () => void;
+  expanded: boolean;
+  onToggle: () => void;
 };
 
 export type MonthGridCell = {
@@ -173,21 +172,6 @@ function renderChip(chip: MonthGridChip, inMonth: boolean) {
 }
 
 function Cell({ cell }: { cell: MonthGridCell }) {
-  const [localEventsOpen, setLocalEventsOpen] = useState(false);
-  const [localTasksOpen, setLocalTasksOpen] = useState(false);
-
-  const eventsExpanded = cell.hiddenEvents?.expanded ?? localEventsOpen;
-  const toggleEvents = () => {
-    if (cell.hiddenEvents?.onToggle) cell.hiddenEvents.onToggle();
-    else setLocalEventsOpen((open) => !open);
-  };
-
-  const tasksExpanded = cell.tasks?.expanded ?? localTasksOpen;
-  const toggleTasks = () => {
-    if (cell.tasks?.onToggle) cell.tasks.onToggle();
-    else setLocalTasksOpen((open) => !open);
-  };
-
   const number = (
     <span
       className={cn(
@@ -218,7 +202,7 @@ function Cell({ cell }: { cell: MonthGridCell }) {
           href={cell.href}
           aria-label={cell.label}
           className={cn(
-            "fr:self-start fr:rounded-full fr:outline-none fr:after:absolute fr:after:inset-0 fr:focus-visible:after:outline-3 fr:focus-visible:after:-outline-offset-3 fr:focus-visible:after:outline-focus",
+            "fr:self-start fr:rounded-full fr:outline-none fr:after:absolute fr:after:inset-0 fr:focus-visible:after:outline-3 fr:focus-visible:after:-outline-offset-3 fr:focus-visible:after:rounded-tile fr:focus-visible:after:outline-focus",
             !cell.current &&
               "fr:after:transition-colors fr:hover:after:bg-fill-hover fr:active:after:bg-fill-active",
           )}
@@ -231,7 +215,7 @@ function Cell({ cell }: { cell: MonthGridCell }) {
         </span>
       )}
       {cell.chips.map((chip) => renderChip(chip, cell.inMonth))}
-      {eventsExpanded && cell.hiddenEvents
+      {cell.hiddenEvents?.expanded
         ? cell.hiddenEvents.chips.map((chip) => renderChip(chip, cell.inMonth))
         : null}
       {cell.hiddenEvents || cell.tasks ? (
@@ -240,12 +224,12 @@ function Cell({ cell }: { cell: MonthGridCell }) {
             <button
               type="button"
               tabIndex={-1}
-              aria-expanded={eventsExpanded}
-              onClick={toggleEvents}
+              aria-expanded={cell.hiddenEvents.expanded}
+              onClick={cell.hiddenEvents.onToggle}
               className="fr:inline-flex fr:cursor-pointer fr:items-center fr:gap-0.5 fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-meta fr:text-text-muted fr:transition-colors fr:hover:text-text"
             >
               <span>{cell.hiddenEvents.label}</span>
-              {eventsExpanded ? (
+              {cell.hiddenEvents.expanded ? (
                 <S.collapse aria-hidden="true" className="fr:size-icon-small" />
               ) : (
                 <S.expand aria-hidden="true" className="fr:size-icon-small" />
@@ -256,12 +240,12 @@ function Cell({ cell }: { cell: MonthGridCell }) {
             <button
               type="button"
               tabIndex={-1}
-              aria-expanded={tasksExpanded}
-              onClick={toggleTasks}
+              aria-expanded={cell.tasks.expanded}
+              onClick={cell.tasks.onToggle}
               className="fr:inline-flex fr:cursor-pointer fr:items-center fr:gap-0.5 fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-meta fr:text-text-muted fr:transition-colors fr:hover:text-text"
             >
               <span>{cell.tasks.label}</span>
-              {tasksExpanded ? (
+              {cell.tasks.expanded ? (
                 <S.collapse aria-hidden="true" className="fr:size-icon-small" />
               ) : (
                 <S.expand aria-hidden="true" className="fr:size-icon-small" />
@@ -270,7 +254,7 @@ function Cell({ cell }: { cell: MonthGridCell }) {
           ) : null}
         </div>
       ) : null}
-      {tasksExpanded && cell.tasks
+      {cell.tasks?.expanded
         ? cell.tasks.chips.map((chip) => renderChip(chip, cell.inMonth))
         : null}
     </div>

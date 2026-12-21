@@ -475,7 +475,11 @@ describe("Month", () => {
   });
 
   it("draws the month with day links, holds the open day, clears day on Schedule, and pages", async () => {
-    draw();
+    view = render(
+      <CalendarPanelHost open={null}>
+        <CalendarPage />
+      </CalendarPanelHost>,
+    );
     await userEvent.click(screen.getByRole("tab", { name: "Month" }));
     const grid = screen.getByRole("grid", { name: "December" });
     expect(
@@ -493,7 +497,11 @@ describe("Month", () => {
 
     // An address with day opens Month on that month with the day held.
     state.params = new URLSearchParams({ day: "2027-01-12" });
-    view!.rerender(<CalendarPage />);
+    view.rerender(
+      <CalendarPanelHost open={{ kind: "day", id: "2027-01-12" }}>
+        <CalendarPage />
+      </CalendarPanelHost>,
+    );
     expect(
       screen.getByRole("tab", { name: "Month", selected: true }),
     ).toBeTruthy();
@@ -510,7 +518,11 @@ describe("Month", () => {
 
     // Next month still pages.
     state.params = new URLSearchParams();
-    view!.rerender(<CalendarPage />);
+    view.rerender(
+      <CalendarPanelHost open={null}>
+        <CalendarPage />
+      </CalendarPanelHost>,
+    );
     await userEvent.click(screen.getByRole("tab", { name: "Month" }));
     await userEvent.click(screen.getByRole("button", { name: "Next month" }));
     expect(screen.getByRole("grid", { name: /February/ })).toBeTruthy();
