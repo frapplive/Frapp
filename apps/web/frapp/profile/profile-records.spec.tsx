@@ -508,4 +508,27 @@ describe("Log hours", () => {
     expect(state.put).toHaveBeenCalledTimes(2);
     expect(state.create).toHaveBeenCalledTimes(2);
   });
+
+  it("shows Draft restored after Escape and reopening, and Discard empties the field", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(screen.getByRole("button", { name: HOURS }));
+    await user.click(screen.getByRole("button", { name: "Log hours" }));
+    const first = screen.getByRole("dialog", { name: "Log service hours" });
+    await user.type(within(first).getByLabelText("What you did"), "Food bank");
+    await user.keyboard("{Escape}");
+    expect(
+      screen.queryByRole("dialog", { name: "Log service hours" }),
+    ).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Log hours" }));
+    const reopened = screen.getByRole("dialog", { name: "Log service hours" });
+    expect(within(reopened).getByText("Draft restored")).toBeInTheDocument();
+    expect(within(reopened).getByLabelText("What you did")).toHaveValue(
+      "Food bank",
+    );
+    await user.click(within(reopened).getByRole("button", { name: "Discard" }));
+    expect(within(reopened).getByLabelText("What you did")).toHaveValue("");
+    expect(within(reopened).queryByText("Draft restored")).toBeNull();
+  });
 });

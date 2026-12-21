@@ -79,6 +79,7 @@ const useEventTypeFormView: UseTypeForm<EventType> = (args) => {
     unmet: form.unmet,
     saving: form.saving,
     deleting: form.deleting,
+    changed: form.changed,
     save: form.save,
     remove: form.remove,
     deleteLine: WORDS.deleteLine(words),
