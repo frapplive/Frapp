@@ -70,6 +70,9 @@ export function emojiImages() {
 
 export { version as notoEmojiVersion };
 
+/** The folder the package keeps its images in, at the size Frapp serves. */
+export const emojiImageDir = join(pkgDir, "img", "google", "64");
+
 function copy() {
   const outRoot = join(web, "public", "emoji");
   const out = join(outRoot, version);
@@ -80,10 +83,9 @@ function copy() {
     }
   }
   mkdirSync(out, { recursive: true });
-  const from = join(pkgDir, "img", "google", "64");
   const images = emojiImages();
   for (const [name, file] of images) {
-    copyFileSync(join(from, file), join(out, `${name}.png`));
+    copyFileSync(join(emojiImageDir, file), join(out, `${name}.png`));
   }
   writeFileSync(
     join(out, "NOTICE.txt"),

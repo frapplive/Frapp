@@ -1101,6 +1101,11 @@ jobs:
       EXPO_PUBLIC_API_URL: http://localhost:3001
       EXPO_PUBLIC_SUPABASE_URL: http://localhost:54321
       EXPO_PUBLIC_SUPABASE_ANON_KEY: phone-pictures
+      # The web app's address, where the app fetches each emoji's image
+      # (#6735). The replay server's API port serves them from the installed
+      # package; unset, the app asks production over the runner's network,
+      # and a slow or failed answer changes the pictures (#8446).
+      EXPO_PUBLIC_APP_URL: http://localhost:3001
       RESULTS: ${{ github.workspace }}/phone-pictures
     steps:
       - name: Checkout

@@ -29,6 +29,12 @@ in `.github/workflows/ci.yml`.
 ## Why the pictures repeat exactly
 
 - The app talks to the replay server, never a live stack: same answers every run.
+- That includes the emoji images, which the app fetches from the web app's
+  address (#6735): the check's build names the replay server as that address
+  (`EXPO_PUBLIC_APP_URL` in the job), and the server answers from the
+  installed `emoji-datasource-google`, the files web serves. Fetched from
+  production, a slow answer left the reaction pills blank in the picture and
+  a failed one drew the system's emoji (#8446).
 - The app's clock starts at the recording's time, so times and "Today" read the same.
 - The simulator's status bar shows 9:41 and a full battery.
 - The composer's mic is always drawn (#8446). The app draws it only where the

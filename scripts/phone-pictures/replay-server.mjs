@@ -21,12 +21,18 @@
  * The one read answered without a recording is chat's backfill read
  * (backfill-read.mjs), which some runs make and the recording walk doesn't.
  *
+ * The API port also serves the emoji images (emoji-image.mjs), which the app
+ * fetches from the web app's address: the check's build is pointed here
+ * (EXPO_PUBLIC_APP_URL in ci.yml), so no picture waits on production.
+ *
  *   node scripts/phone-pictures/replay-server.mjs apps/mobile/pictures/recordings.json
  */
 import http from "node:http";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { WebSocketServer } from "ws";
 import { isBackfillRead } from "./backfill-read.mjs";
+import { emojiImageDir, emojiImages, notoEmojiVersion } from "../../apps/web/scripts/copy-emoji-images.mjs";
+import { emojiImageFile, emojiImageRequest } from "./emoji-image.mjs";
 
 const file = process.argv[2] ?? "apps/mobile/pictures/recordings.json";
 const MISSES = process.env.REPLAY_MISSES ?? "/tmp/phone-pictures-misses.txt";
@@ -63,6 +69,9 @@ function tokenFor(claims) {
   const part = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
   return `${part({ alg: "ES256", typ: "JWT" })}.${part(claims)}.picture-check`;
 }
+
+/** The installed emoji images: the files web serves (emoji-image.mjs). */
+const EMOJI = { version: notoEmojiVersion, images: emojiImages(), dir: emojiImageDir };
 
 const answers = new Map();
 for (const e of exchanges) answers.set(keyOf(e.backend, e.method, e.url, e.signedIn), e);
@@ -111,6 +120,15 @@ function serve(backend, port) {
       const path = new URL(req.url, "http://replay").pathname;
       if (backend === "api" && req.method === "POST" && SENT_AND_FORGOTTEN.has(path)) {
         return res.writeHead(204, CORS).end();
+      }
+      const emoji = backend === "api" && req.method === "GET" ? emojiImageRequest(path) : null;
+      if (emoji) {
+        const image = emojiImageFile(emoji, EMOJI);
+        console.log(`[replay] ${image ? 200 : 404} ${key} (emoji image)`);
+        // An emoji the set doesn't have is a 404 on the real server too, and
+        // the app then draws the system's glyph: an answer, not a miss.
+        if (!image) return res.writeHead(404, CORS).end();
+        return res.writeHead(200, { ...CORS, "content-type": "image/png" }).end(readFileSync(image));
       }
       if (!answers.has(key) && isBackfillRead({ backend, method: req.method, url: req.url, signedIn })) {
         console.log(`[replay] 200 ${key} (nothing newer)`);
