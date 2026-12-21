@@ -55,6 +55,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
   useRouter: () => ({ replace: state.replace, push: state.replace }),
 }));
 vi.mock("@tanstack/react-query", async (importOriginal) => ({

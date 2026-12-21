@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 let search = "";
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
   useSearchParams: () => new URLSearchParams(search),
 }));
 

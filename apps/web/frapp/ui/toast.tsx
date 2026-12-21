@@ -38,7 +38,8 @@ import { isTextEntry } from "./text-entry";
  * phone's: the problem symbol in the bad colour, what failed and why, Try
  * again where that can work, and an X. It stays until answered, until its
  * caller takes it down (`useErrorToast`), or until the second move to
- * another page; an ordinary toast only covers it for its five seconds.
+ * another page; an ordinary toast only covers it for its five seconds. It
+ * stands at the top, under the page's header.
  *
  * A screen reader hears it the way the phone says it, in one line
  * (`toastSpokenLine`): "Deleted. Undo available."
@@ -164,7 +165,10 @@ export function Toaster() {
   }, []);
   const waits = error || shown?.lasting === true;
   return (
-    <RadixToast.Provider duration={timing.toast} swipeDirection="down">
+    <RadixToast.Provider
+      duration={timing.toast}
+      swipeDirection={error ? "up" : "down"}
+    >
       {shown ? (
         <RadixToast.Root
           key={shown.id}
@@ -220,7 +224,14 @@ export function Toaster() {
         </RadixToast.Root>
       ) : null}
       {/* Fixed, so the viewport's own wrapper is no box in the window's row. */}
-      <div className="fr:pointer-events-none fr:fixed fr:inset-x-0 fr:bottom-6 fr:z-toast fr:flex fr:justify-center">
+      <div
+        className={cn(
+          "fr:pointer-events-none fr:fixed fr:inset-x-0 fr:z-toast fr:flex fr:justify-center",
+          // One that stays would cover the message box it is about, so it
+          // stands under the page's header, as the phone's drop from the top.
+          error ? "fr:top-pane-header fr:mt-5" : "fr:bottom-6",
+        )}
+      >
         <RadixToast.Viewport className="fr:m-0 fr:flex fr:list-none fr:justify-center fr:p-0 fr:outline-none" />
       </div>
     </RadixToast.Provider>

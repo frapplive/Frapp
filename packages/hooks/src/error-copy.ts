@@ -204,9 +204,11 @@ function isDeadRequest(error: unknown): boolean {
   return isNetworkFailure(error);
 }
 
+/** The server failed, as a reason alone: an error toast's (#8544). */
+export const SERVER_FAILURE_REASON = "Something went wrong on our side.";
+
 /** writing.md § copy rules: the server failed, and nothing more is known. */
-export const LOAD_FAILURE_SERVER_COPY =
-  "Something went wrong on our side. Retry in a moment.";
+export const LOAD_FAILURE_SERVER_COPY = `${SERVER_FAILURE_REASON} Retry in a moment.`;
 
 /**
  * A read refused for its sign-in token. On mobile that means the token lapsed

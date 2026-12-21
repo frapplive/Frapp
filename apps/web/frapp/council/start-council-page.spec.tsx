@@ -29,6 +29,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useConfirmSchoolVerification: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
   useRouter: () => ({ push: state.push }),
 }));
 vi.mock("@/lib/auth/select-chapter", () => ({

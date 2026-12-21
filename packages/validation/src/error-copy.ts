@@ -40,8 +40,12 @@ export const BLANK_NAME_REFUSAL = "Enter a name.";
 export const SERVER_BUSY_COPY =
   "Frapp is busy right now. Try again in a moment.";
 
-export const OFFLINE_COPY =
-  "Couldn't reach Frapp. Check your connection and try again.";
+/**
+ * No answer came, as a reason alone: for an error toast, whose Try again is
+ * beside it (#8544).
+ */
+export const UNREACHED_COPY = "Couldn't reach Frapp.";
+export const OFFLINE_COPY = `${UNREACHED_COPY} Check your connection and try again.`;
 /** A module gate's refusal, for any module without copy of its own. */
 export const MODULE_OFF_COPY =
   "That part of Frapp is turned off for your chapter right now. An officer can turn it back on.";

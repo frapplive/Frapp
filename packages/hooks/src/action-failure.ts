@@ -1,13 +1,23 @@
-import { isRetryableFailure, statusOf } from "@repo/api-sdk";
+import {
+  codeOf,
+  isRetryableFailure,
+  responseStatusOf,
+  statusOf,
+} from "@repo/api-sdk";
 import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
-import { COMPOSER_WORDS, toastLine } from "@repo/validation";
-import { errorCopy, MemberFacingError } from "./error-copy";
+import { COMPOSER_WORDS, toastLine, UNREACHED_COPY } from "@repo/validation";
+import {
+  errorCopy,
+  MemberFacingError,
+  SERVER_FAILURE_REASON,
+} from "./error-copy";
 import {
   FORWARD_FAILED_TITLE,
   FORWARD_REFUSED_BODY,
   FORWARD_UNAVAILABLE_BODY,
 } from "./forward-destinations";
 import { SignedUploadError } from "./put-signed-upload";
+import { isNetworkFailure } from "./resumable-upload";
 
 /** What an error toast says of an action that failed (#8544). */
 export type ActionFailure = {
@@ -18,6 +28,23 @@ export type ActionFailure = {
 
 /** Why something failed, empty when nothing more is known than that it did. */
 export type FailureReason = { reason: string; retry: boolean };
+
+/**
+ * chat-core throws an API answer as an `Error` with the status on its
+ * `response` (`throwApiError`): read back as the body it came from, so a
+ * refused edit is known for a refusal. Anything else is left as it is.
+ */
+function apiBodyOf(error: unknown): unknown {
+  const statusCode = responseStatusOf(error);
+  if (
+    !(error instanceof Error) ||
+    statusOf(error) !== undefined ||
+    statusCode === undefined
+  ) {
+    return error;
+  }
+  return { statusCode, message: error.message, code: codeOf(error) };
+}
 
 /**
  * Why a chat write or an upload failed, for a member, and whether trying
@@ -33,12 +60,19 @@ export type FailureReason = { reason: string; retry: boolean };
  */
 export function failureReason(error: unknown): FailureReason {
   if (error === undefined || error === null) return { reason: "", retry: true };
-  const raw =
+  const raw = apiBodyOf(
     error instanceof MemberFacingError && error.cause !== undefined
       ? error.cause
-      : error;
+      : error,
+  );
   return {
-    reason: definitiveRefusalMessage(raw) ?? errorCopy(raw, ""),
+    reason: isNetworkFailure(raw)
+      ? UNREACHED_COPY
+      : (definitiveRefusalMessage(raw) ??
+        errorCopy(
+          raw,
+          (statusOf(raw) ?? 0) >= 500 ? SERVER_FAILURE_REASON : "",
+        )),
     retry:
       raw instanceof SignedUploadError
         ? raw.status !== 413

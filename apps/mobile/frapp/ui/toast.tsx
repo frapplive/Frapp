@@ -1,5 +1,11 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { AccessibilityInfo, Platform, StyleSheet, Text, View } from "react-native";
+import {
+  AccessibilityInfo,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { usePathname } from "expo-router";
 import Animated, { FadeInUp, FadeOutUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -38,7 +44,7 @@ import { Symbol } from "./symbol";
  * problem symbol in the bad colour, what failed and why, Try again where
  * that can work, and an X. It stays until answered, or until its caller
  * takes it down (`useErrorToast`); an ordinary toast only covers it for its
- * five seconds. A screen that couldn't load is an error card instead, and a
+ * five seconds. It stands under the header, so Back stays in reach. A screen that couldn't load is an error card instead, and a
  * field's check stays beside its field.
  *
  * It leaves by itself after five seconds, and a screen reader is told its
@@ -112,7 +118,7 @@ const nothing = () => null;
  */
 export function Toaster() {
   const shown = useSyncExternalStore(store.subscribe, store.current, nothing);
-  const top = useSafeAreaInsets().top + space[2];
+  const under = useSafeAreaInsets().top + space[2];
   const { screenReader } = useUi();
   // Said once per toast, not again when a screen reader comes on under it,
   // or when an error comes back from under a newer toast.
@@ -125,6 +131,9 @@ export function Toaster() {
     );
   }, [shown]);
   const error = shown?.tone === "error";
+  // One that stays would keep Back and the title covered, so an error stands
+  // under the header rather than over it.
+  const top = error ? under + size.touch + space[2] : under;
   const waitsForAnswer =
     shown?.lasting !== true &&
     (error || (Boolean(shown?.action) && screenReader));

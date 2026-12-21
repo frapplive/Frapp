@@ -29,6 +29,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
   useRouter: () => ({ replace: state.replace, push: vi.fn() }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({

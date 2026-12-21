@@ -1547,6 +1547,10 @@ describe("a toast", () => {
       expect(texts()).toEqual(["Couldn't save your edit", TOAST_RETRY_WORD]);
       expect(tree!.root.findAllByProps({ name: "problem" })).not.toHaveLength(0);
       expect(pressables(CONTROL_WORDS.dismiss)).toHaveLength(1);
+      // Under the header, so Back stays in reach while it does.
+      expect(
+        flat(tree!.root.findByProps({ testID: "toast" }).props.style).top,
+      ).toBeGreaterThan(size.touch);
       act(() => pressable(TOAST_RETRY_WORD).props.onPress());
       expect(again).toHaveBeenCalledOnce();
       expect(texts()).toEqual([]);
