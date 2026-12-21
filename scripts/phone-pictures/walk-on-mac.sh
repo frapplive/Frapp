@@ -65,10 +65,11 @@ bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.p
 sed "s/^appId: .*/appId: ${bundle_id}/" "$pictures/flow.yaml" > "$results/flow.yaml"
 
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
-# The longest one go may take, in seconds: over twice the slowest seen (761,
+# The longest one go may take, in seconds: about twice the slowest seen (761,
 # 2026-12-21). A crash ends a go at once; this is for a Maestro that stops
-# without saying so.
-GO_LIMIT=1800
+# without saying so. Two such goes fit the job's 90 minutes unless the app was
+# also built in it (about 50), when the job's own limit ends the second.
+GO_LIMIT=1500
 walk() {
   node "$here/run-that-ends.mjs" "$GO_LIMIT" maestro --device "$udid" test "$results/flow.yaml" \
     --test-output-dir "$results/shots" --debug-output "$results/maestro" 2>&1 | tee "$results/walk.log"
@@ -81,7 +82,7 @@ walk() {
 # The summary counts the second goes, so a check that leans on them shows.
 started=$(date +%s)
 if ! walk; then
-  note "walk_retry=1 ($(grep -oE 'iOS driver not ready in time|FAILED.*|Exception in thread "main".*|Stopped maestro: .*' "$results/walk.log" | tail -n 2 | tr '\n' ' ' || true))"
+  note "walk_retry=1 ($(grep -oE 'iOS driver not ready in time|.*\.\.\. FAILED.*|.*Exception in thread "main".*|Stopped maestro: .*' "$results/walk.log" | tail -n 2 | tr '\n' ' ' || true))"
   echo "--- Maestro's log from the failed go:"
   find "$results/maestro" -name 'maestro.log' -exec tail -n 40 {} \; 2>/dev/null || true
   echo "--- What the replay server answered on the failed go:"
@@ -98,7 +99,8 @@ note "walk_s=$(( $(date +%s) - started ))"
 if [ "$failed" = 1 ]; then
   echo "::error::The walk failed twice. Maestro's log, then what the iPhone showed when it stopped:"
   find "$results/maestro" -name 'maestro.log' -exec tail -n 40 {} \; 2>/dev/null || true
-  node "$here/run-that-ends.mjs" 120 maestro --device "$udid" hierarchy --compact 2>/dev/null \
+  # Past the driver's own start limit above, which this may have to wait out.
+  node "$here/run-that-ends.mjs" 330 maestro --device "$udid" hierarchy --compact 2>/dev/null \
     | grep -oE '"(text|accessibilityText|title|resource-id)" *: *"[^"]{1,80}"' | sort -u | head -n 80 || true
   xcrun simctl io "$udid" screenshot "$results/shots/zz-when-it-stopped.png" || true
 fi
