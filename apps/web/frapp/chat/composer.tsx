@@ -53,6 +53,7 @@ import {
 } from "@repo/hooks";
 import { forwardFailureBody } from "@repo/hooks/forward-destinations";
 import {
+  acceptAttribute,
   apiTextLength,
   ASK_MENTION_NAME,
   askMentionQuestion,
@@ -131,13 +132,13 @@ import { useChannelAskAccess } from "../ask/ask-in-channel";
  * no note at all. A forward carries no photos, GIF or card, so the plus
  * steps aside while one waits. Removing it, or Escape, forwards nothing.
  *
- * The plus at the field's start (R6Composer, #6450 step 3b) adds a Photo or
- * a GIF. Photos, and a file pasted or dropped on the conversation, go up at
- * once and wait inside the box over the words until sent, each with its
- * own remove, grey with a ring filling while still on their way
- * (`composer-uploads.tsx`, #8179); Send waits for them. A GIF goes as its own
- * message, a reply when one is staged. Where a GIF is all it can add, the
- * plus opens the GIF picker itself.
+ * The plus at the field's start (R6Composer, #6450 step 3b) adds a Photo (or
+ * video) or a GIF. Photos, videos, and files pasted or dropped on the
+ * conversation go up at once and wait inside the box over the words until
+ * sent, each with its own remove, grey with a ring filling while still on
+ * their way (`composer-uploads.tsx`, #8179); Send waits for them. A GIF goes
+ * as its own message, a reply when one is staged. Where a GIF is all it can
+ * add, the plus opens the GIF picker itself.
  *
  * Its Poll, Event and Task (#6450 step 3c) open their forms beside the
  * conversation (`create-pane.tsx`). What the plus offers, greys and why is
@@ -1291,7 +1292,7 @@ export function Composer({
           <input
             ref={filePicker}
             type="file"
-            accept="image/*"
+            accept={`image/*,${acceptAttribute("video")}`}
             multiple
             hidden
             tabIndex={-1}

@@ -890,6 +890,51 @@ describe('AiGatewayService', () => {
       });
     });
 
+    it('keeps a citation whose quote is a whole short line of a returned source', async () => {
+      const h = harness({
+        'ask.agent': () => ({
+          text: 'The front door code is 4821#.',
+          citations: [{ sourceId: 'message:m1', quote: '4821#' }],
+        }),
+      });
+
+      const events = await agentEvents(
+        h.gateway.streamAgentRound(
+          'ask.agent',
+          {
+            ...QUESTION,
+            rounds: [
+              {
+                replay: { calls: [CALL] },
+                results: [
+                  {
+                    callId: 'call-1',
+                    note: null,
+                    sources: [
+                      {
+                        id: 'message:m1',
+                        title: '#house',
+                        text: 'Door code:\n4821#\nPlease lock up.',
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+          CONTEXT,
+        ),
+      );
+
+      expect(events.at(-1)?.result).toMatchObject({
+        status: 'ok',
+        text: 'The front door code is 4821#.',
+        toolCalls: [],
+        citations: [{ sourceId: 'message:m1', quote: '4821#' }],
+        droppedCitations: 0,
+      });
+    });
+
     it('reserves for everything the round sends: the results so far and the tools', async () => {
       const first = harness({ 'ask.agent': () => ({ text: 'ok' }) });
       await agentEvents(
