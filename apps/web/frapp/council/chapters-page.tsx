@@ -315,7 +315,11 @@ export function ChaptersPage() {
         actions={
           <>
             <Button onClick={steps.dismiss}>{CONTROL_WORDS.cancel}</Button>
-            <Button variant="danger" onClick={steps.confirm}>
+            <Button
+              variant="danger"
+              track="Confirm chapter step"
+              onClick={steps.confirm}
+            >
               {asking?.words.confirm ?? ""}
             </Button>
           </>
