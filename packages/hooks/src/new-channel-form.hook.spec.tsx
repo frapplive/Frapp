@@ -164,4 +164,11 @@ describe("New channel's form", () => {
     act(() => result.current.access?.setSee(["user:u-other"]));
     expect(result.current.access?.see).toBeNull();
   });
+
+  it("reports changed as false on a fresh form and true after a first person tick", () => {
+    const { result } = form(true, "k2");
+    expect(result.current.changed).toBe(false);
+    act(() => result.current.access?.setSee(["user:u-other"]));
+    expect(result.current.changed).toBe(true);
+  });
 });
