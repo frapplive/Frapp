@@ -52,7 +52,7 @@
 
 ## What the Calendar shows
 
-(2026-11-27, #5948; Paul's decision 1 on #5943: "Calendar is the chapter's events and birthdays, tasks off unless their key is turned on".) The Calendar, web's and the phone's, shows the chapter's events and members' shared birthdays. A member's own tasks and the ones they assigned show there too only once the member turns on the colour key's Tasks; that choice, like switching any kind off, is remembered per member on that browser or phone. A member's tasks live in Activity. Until #5948 every kind showed until switched off, and the phone had no key. Where each surface draws it: [`web-dashboard/README.md` § Chapter ops](../ui/web-dashboard/README.md#chapter-ops-events-tasks-and-study-zones), [`screens.md` s06](../ui/mobile/screens.md#s06-events-list).
+(2026-11-27, #5948; Paul's decision 1 on #5943: "Calendar is the chapter's events and birthdays, tasks off unless their key is turned on".) The Calendar, web's and the phone's, shows the chapter's events and members' shared birthdays. A member's own tasks and the ones they assigned show there too only once the member turns on the colour key's Tasks; that choice, like switching any kind off, is remembered per member on that browser or phone. A member's tasks live in Activity. Until #5948 every kind showed until switched off, and the phone had no key. Where each surface draws it: [`web-dashboard/README.md` § Chapter ops](../ui/web-dashboard/README.md#surface-decisions), [`screens.md` s06](../ui/mobile/screens.md#s06-events-list).
 
 ## Dates, tentative and on the calendar only
 

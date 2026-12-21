@@ -1464,7 +1464,7 @@ Titles are `SETUP_TITLES` and `liveTitle` in that file.
 
 ### Invite members (mobile)
 
-`(app)/invite.tsx`, inside the chapter (2026-11-06, invite by email added 2026-11-09; [`navigation.md` § Inviting members](../mobile/navigation.md#inviting-members)).
+`(app)/invite.tsx`, inside the chapter (2026-11-06, invite by email added 2026-11-09; [`navigation.md` § Inviting members](../mobile/navigation.md)).
 The card and both share-failure sentences are the setup Invite rows' above, word for word; the share message, and an iOS mail target's subject, read `Join <chapter name> on Frapp`, and Share waits until the chapter's name has loaded rather than send a placeholder.
 The screen draws no `Shared` list: its `Invited` list holds every link.
 
@@ -1519,7 +1519,7 @@ Three things about these rows, none of them free choices:
   Their copy differs because their situations do: one says the page is gone, the other says retrying may work.
   Since [#2175](https://github.com/pdcarlson/Frapp/issues/2175), `app/error.tsx` is no longer the catch-all for everything below the root layout — the degraded-segment boundary below takes everything under the dashboard layout first, which leaves the 500 crest for the pre-auth routes and anything that outruns the inner boundary.
 
-Neither page uses an em dash, per [`../web-dashboard/README.md` § No em dashes in product copy](../web-dashboard/README.md#no-em-dashes-in-product-copy).
+Neither page uses an em dash, per [`../web-dashboard/README.md` § No em dashes in product copy](../web-dashboard/README.md#brand-and-copy-locks).
 
 ### Degraded segment (`(dashboard)/error.tsx`)
 
@@ -1567,7 +1567,7 @@ Both rows render [components.md](components.md) §10's Error card, with its one 
   Each tab screen has its own boundary, so the tab bar and the other tabs still work and the title names the screen, as web's names the page.
   On a screen pushed over the tabs, the way out is a back row above the card (naming the screen it pops to, `‹ Chat` with nothing under it), not a second action on it, because a member there would otherwise have only the swipe and a Retry that keeps failing.
   On a tab the tab bar is the way out.
-  Which screens get the row is [`../mobile/navigation.md` § Back rows](../mobile/navigation.md#back-rows)'s to say.
+  Which screens get the row is [`../mobile/navigation.md` § Back rows](../mobile/navigation.md#going-back)'s to say.
 - **The app row is web's route error (`500`), on a phone.**
   It replaces a layout, so there is nothing left to go back to, and Retry, which mounts the layout again, is the only action.
 - **Both borrow the route error's description**, for the reason the degraded segment does.
