@@ -91,13 +91,6 @@ inputs:
       staging's whole store would reach production's builds. The step after
       the call keeps those four names, masks them and deletes the file. The
       file is written unmasked: nothing may print it.
-
-      The chapter move's plan passes it too (chapter-move.yml, #7334): it runs
-      in the `production` environment and has to dump staging first, and
-      scripts/ci/run-with-env-file.sh hands that one step the three names it
-      needs and deletes the file. Its `move` job passes it the same way, and
-      also keeps the four BACKUP_S3 names in a runner file for its backup and
-      files steps (scripts/ci/chapter-move-stage.sh).
     required: false
     default: ""
 

@@ -208,18 +208,6 @@ describe("Infisical call sites", () => {
       // each environment's Supabase token reads only its own project.
       ["migration-snapshot.yml", "publish", "staging"],
       ["migration-snapshot.yml", "publish", "prod"],
-      // The move rehearsal (#7334) dumps staging the way `backup-staging`
-      // does, in the `staging` environment, and names no production secret.
-      ["move-rehearsal.yml", "rehearse", "staging"],
-      // The chapter move's plan (#7334) dumps staging the same way, then
-      // reads production, in the `production` environment: staging first and
-      // `prod` second, each for its own project's token.
-      ["chapter-move.yml", "plan", "staging"],
-      ["chapter-move.yml", "plan", "prod"],
-      // The move itself, the same two in the same order: staging's into a
-      // file (its dump and the offsite bucket), then `prod`.
-      ["chapter-move.yml", "move", "staging"],
-      ["chapter-move.yml", "move", "prod"],
       // The App Review re-seed (#8243) writes the reviewer chapter into
       // production with production's own secrets, in the `production`
       // environment: by hand from its own workflow, and inside Deploy
@@ -262,7 +250,7 @@ describe("Infisical call sites", () => {
       "the Infisical call-site roster changed. Each entry is file / job / slug; " +
         "update this list deliberately if a site legitimately moved.",
     );
-    assert.equal(actual.length, 27);
+    assert.equal(actual.length, 22);
   });
 
   it("passes a quoted literal slug at every site, so the env-slug gate can read it", () => {

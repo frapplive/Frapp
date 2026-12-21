@@ -158,6 +158,12 @@ export const SHELL_PATHS = {
   photoAlbum: "/photo-album",
   /** Recruitment's sign-up codes at the table, pushed over its list (3G10, #7502). */
   recruitmentSignups: "/recruitment-signups",
+  /**
+   * A council's Chapters (#8307), pushed from the council's page, as web's
+   * sidebar opens `/chapters`. Not `/chapters`: that is sign-in's list of
+   * your chapters (`(auth)/chapters`).
+   */
+  councilChapters: "/council-chapters",
   whatsNew: "/whats-new",
   /** New minutes: pick the meeting, then Write minutes (#8191): `SHELL_PATHS.minutesNew`. */
   minutesNew: "/minutes-new",
@@ -760,6 +766,14 @@ export const CHAPTER_ONLY_PATHS: readonly string[] = [
   PLACE_PATHS.recruitment,
   PLACE_PATHS.photos,
   SHELL_PATHS.photoAlbum,
+];
+
+/**
+ * The routes only a council's space serves: a chapter's space sends a
+ * visit to the app's first page, as web's gate moves one off `/chapters`.
+ */
+export const COUNCIL_ONLY_PATHS: readonly string[] = [
+  SHELL_PATHS.councilChapters,
 ];
 
 /** Each quick action's symbol on the plus sheet. */

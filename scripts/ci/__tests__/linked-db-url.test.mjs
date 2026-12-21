@@ -9,9 +9,9 @@ import { getEnvironment } from "../lib/environments.mjs";
 import { linkedDbUrl } from "../linked-db-url.mjs";
 
 /**
- * The address the chapter move's job gives psql for a hosted database (#7334).
- * It is the only thing that decides WHICH database a load reaches, in a job
- * that has injected two environments' secrets, so every refusal is pinned.
+ * The address a CI job gives psql for a hosted database (#7334). It is the
+ * only thing that decides WHICH database the job reaches, so every refusal
+ * is pinned.
  */
 
 const REF = "abcdefghijklmnopqrst";

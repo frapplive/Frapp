@@ -21,8 +21,8 @@
 # seconds rather than after the dump, and a project ref that isn't this
 # environment's (.github/environments.json) is refused before anything links,
 # because a dump labelled as one database while holding another is worse than
-# none. `ref` is the second half alone, for a dump that stays on the runner and
-# has no destination to check (dump-staging-to-runner.sh). `dump` expects the
+# none. `ref` is the second half alone, for a job that links a project
+# without backing it up (link-db-url.sh). `dump` expects the
 # project linked, and runs preflight again first.
 #
 # Reads from the environment: SUPABASE_PROJECT_REF (and what `supabase link`
