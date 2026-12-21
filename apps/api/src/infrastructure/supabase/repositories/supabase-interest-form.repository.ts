@@ -469,7 +469,16 @@ export class SupabaseInterestFormRepository implements IInterestFormRepository {
       .is('pnm_id', null)
       .maybeSingle();
     if (readError) throw new SupabaseQueryError(readError);
-    return data;
+    if (!data) return null;
+    // Linked already, at a chapter with no school (no PNM to carry): its
+    // own submissions point at it, which only a link does.
+    const { count, error: linkedError } = await this.supabase
+      .from('interest_form_submissions')
+      .select('id', { count: 'exact', head: true })
+      .eq('chapter_id', chapterId)
+      .eq('candidate_id', data.id);
+    if (linkedError) throw new SupabaseQueryError(linkedError);
+    return count ? null : data;
   }
 
   async linkNamesake(
