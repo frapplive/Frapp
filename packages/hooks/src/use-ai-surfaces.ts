@@ -12,7 +12,7 @@ import { useMyPermissions } from "./use-user";
  * Which AI features this member can reach right now, one answer for web and
  * the phone (`spec/behavior/ai.md` § Consent; ADR-28).
  *
- * There is one switch, and it is the server's: with `AI_ENABLED` off every AI
+ * The first gate is the server's: with no AI provider configured every AI
  * route answers 404 `ai.not_available`, `useAiConsent` reads that as `null`,
  * and nothing AI is drawn anywhere in the app. Over it sit the president's
  * switches for the chapter and the member's own `ai:use`.

@@ -14,6 +14,7 @@ import {
   type CouncilType,
   type SchoolLinkDecision,
 } from '@repo/validation';
+import { chapterCardMarkText } from '#domain/utils/chapter-card-mark';
 import {
   AFFILIATION_REPOSITORY,
   type IAffiliationRepository,
@@ -81,6 +82,8 @@ export interface ChapterListingView {
   name: string;
   org_archetype: string | null;
   university: string;
+  /** Its short name, else the Greek letters it shows, else null. */
+  mark_text: string | null;
 }
 
 export interface InviteCandidateView {
@@ -298,8 +301,8 @@ export class AffiliationService {
     const listings = await this.affiliations.findListings(
       atSchool.filter((id) => !taken.has(id) && id !== councilId),
     );
-    return listings
-      .filter((row) => row.kind === 'chapter')
+    const chapters = listings.filter((row) => row.kind === 'chapter');
+    return chapters
       .map((row) => ({
         chapter: chapterListing(row),
         offered: councilOffersArchetype(type, row.org_archetype),
@@ -374,12 +377,22 @@ function linkView(link: CouncilChapter): CouncilLinkView {
   };
 }
 
+/**
+ * A chapter's public listing: its name, kind and school, and its text mark
+ * (#6071: its short name, else the Greek letters it shows, the same a
+ * pre-sign-in invite card shows), never its branding, its logo or any
+ * chapter data (#4068 decision 11).
+ */
 function chapterListing(row: TenantListing): ChapterListingView {
   return {
     id: row.id,
     name: row.name,
     org_archetype: row.org_archetype,
     university: row.university,
+    mark_text: chapterCardMarkText({
+      name: row.name,
+      branding: row.branding ?? undefined,
+    }),
   };
 }
 

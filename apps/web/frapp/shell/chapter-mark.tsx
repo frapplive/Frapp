@@ -1,6 +1,18 @@
 import { chapterMarkFor } from "@repo/hooks/chapter-identity";
 import { cn } from "../ui/cn";
 
+/**
+ * `accent`: the space's own mark, on its colour. `neutral`: another
+ * chapter's, listed in this space (a council's Chapters, #6071), on the
+ * neutral tile a thing's face sits on: the space's colour marks only its
+ * own mark and what is selected (rulebook § Colour), never another
+ * group's.
+ */
+const MARK_TONE_CLASSES = {
+  accent: "fr:bg-accent-primary fr:text-accent-on-primary",
+  neutral: "fr:bg-fill-active fr:text-text",
+} as const;
+
 const MARK_SIZE_CLASSES = {
   base: "fr:size-mark fr:text-label",
   large: "fr:size-face-large fr:text-body",
@@ -22,6 +34,7 @@ export function ChapterMark({
   logoUrl,
   text,
   size = "base",
+  tone = "accent",
   className,
 }: {
   name: string | null | undefined;
@@ -33,6 +46,7 @@ export function ChapterMark({
   branding?: Record<string, unknown> | null;
   logoUrl?: string | null;
   size?: keyof typeof MARK_SIZE_CLASSES;
+  tone?: keyof typeof MARK_TONE_CLASSES;
   className?: string;
 }) {
   const mark = chapterMarkFor({ name, logo_url: logoUrl, branding });
@@ -40,7 +54,8 @@ export function ChapterMark({
     <span
       aria-hidden="true"
       className={cn(
-        "fr:grid fr:shrink-0 fr:place-items-center fr:overflow-hidden fr:rounded-tile fr:bg-accent-primary fr:font-bold fr:text-accent-on-primary fr:select-none",
+        "fr:grid fr:shrink-0 fr:place-items-center fr:overflow-hidden fr:rounded-tile fr:font-bold fr:select-none",
+        MARK_TONE_CLASSES[tone],
         MARK_SIZE_CLASSES[size],
         className,
       )}

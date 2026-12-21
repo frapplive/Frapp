@@ -11,7 +11,10 @@ import type {
 import { AI_CONSENT_REPOSITORY } from '#domain/repositories/ai-consent.repository.interface';
 import { CHAPTER_AUDIT_LOG_REPOSITORY } from '#domain/repositories/chapter-audit-log.repository.interface';
 import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface';
-import { AiGatewayService } from '../../application/services/ai/ai-gateway.service';
+import {
+  AiGatewayService,
+  type AiAgentRoundResult,
+} from '../../application/services/ai/ai-gateway.service';
 import { AiSpendLedgerService } from '../../application/services/ai/ai-spend-ledger.service';
 import { AnalyticsService } from '../../application/services/analytics.service';
 import { AiConsentService } from '../../application/services/ai/ai-consent.service';
@@ -80,15 +83,31 @@ const rpc = jest.fn((fn: string) => {
 })
 class FakeSupabaseModule {}
 
+/**
+ * Everything `isAiEnabled` and the registry read: the scripted switch and
+ * each provider's settings, and Cloud Run's marker, which lets Google sign
+ * in with a project alone.
+ */
+const AI_SETTINGS = [
+  'AI_PROVIDER',
+  'ANTHROPIC_API_KEY',
+  'GOOGLE_VERTEX_PROJECT',
+  'GOOGLE_VERTEX_CREDENTIALS_JSON',
+  'K_SERVICE',
+] as const;
+
+/** The process's AI settings set to exactly `env`, at boot and after. */
+function useAiSettings(env: Record<string, string>): void {
+  for (const name of AI_SETTINGS) delete process.env[name];
+  Object.assign(process.env, env);
+}
+
 async function compile(env: Record<string, string>) {
   const saved = { ...process.env };
   // Only what the test passes: a key or a switch exported in the shell (or
   // injected by Infisical once a real key exists) must not build the live
   // adapter here and send a unit test's prompt to the provider.
-  delete process.env.AI_ENABLED;
-  delete process.env.AI_PROVIDER;
-  delete process.env.ANTHROPIC_API_KEY;
-  Object.assign(process.env, env);
+  useAiSettings(env);
   try {
     return await Test.createTestingModule({
       imports: [FakeSupabaseModule, AiModule],
@@ -107,11 +126,39 @@ async function compile(env: Record<string, string>) {
   }
 }
 
+/** One round of Ask that must answer, and what it ended with. */
+async function askRound(
+  gateway: AiGatewayService,
+  question?: string,
+): Promise<AiAgentRoundResult | undefined> {
+  let result: AiAgentRoundResult | undefined;
+  for await (const event of gateway.streamAgentRound(
+    'ask.agent',
+    {
+      promptVersion: 'ask.agent@v1',
+      messages:
+        question === undefined ? [] : [{ role: 'user', content: question }],
+      tools: [],
+      context: [],
+      rounds: [],
+      mustAnswer: true,
+    },
+    { chapterId: 'c', actingUserId: 'u' },
+  )) {
+    if (event.type === 'end') result = event.result;
+  }
+  return result;
+}
+
 describe('AiModule', () => {
-  const original = process.env.AI_ENABLED;
+  const original = Object.fromEntries(
+    AI_SETTINGS.map((name) => [name, process.env[name]]),
+  );
   afterEach(() => {
-    if (original === undefined) delete process.env.AI_ENABLED;
-    else process.env.AI_ENABLED = original;
+    for (const name of AI_SETTINGS) {
+      if (original[name] === undefined) delete process.env[name];
+      else process.env[name] = original[name];
+    }
     track.mockClear();
     rpc.mockClear();
     consentRows.settings = null;
@@ -136,26 +183,31 @@ describe('AiModule', () => {
 
   it('boots with nothing configured and answers "not available"', async () => {
     const moduleRef = await compile({});
-    const gateway = moduleRef.get(AiGatewayService);
+    useAiSettings({});
 
-    delete process.env.AI_ENABLED;
-    await expect(
-      gateway.generateCited(
-        'ask.answer',
-        { promptVersion: 'ask@v1', messages: [], sources: [] },
-        { chapterId: 'c', actingUserId: 'u' },
-      ),
-    ).resolves.toEqual({ status: 'unavailable', reason: 'disabled' });
+    await expect(askRound(moduleRef.get(AiGatewayService))).resolves.toEqual({
+      status: 'unavailable',
+      reason: 'disabled',
+    });
+    expect(track).not.toHaveBeenCalled();
+    // Nothing was held: a call that is not made touches no ledger.
+    expect(rpc).not.toHaveBeenCalled();
+  });
 
-    // Switched on with no credential: still no call.
-    process.env.AI_ENABLED = 'true';
-    await expect(
-      gateway.generateCited(
-        'ask.answer',
-        { promptVersion: 'ask@v1', messages: [], sources: [] },
-        { chapterId: 'c', actingUserId: 'u' },
-      ),
-    ).resolves.toEqual({ status: 'unavailable', reason: 'not_configured' });
+  it('answers "not available" for a task whose provider has no credential here', async () => {
+    // Google is configured (on Cloud Run, the project alone signs in) and
+    // Anthropic is not, so the server has AI but not for Ask.
+    const google = {
+      GOOGLE_VERTEX_PROJECT: 'unit-test-project',
+      K_SERVICE: 'unit-test-service',
+    };
+    const moduleRef = await compile(google);
+    useAiSettings(google);
+
+    await expect(askRound(moduleRef.get(AiGatewayService))).resolves.toEqual({
+      status: 'unavailable',
+      reason: 'not_configured',
+    });
     expect(track).not.toHaveBeenCalled();
     // Nothing was held: a call that is not made touches no ledger.
     expect(rpc).not.toHaveBeenCalled();
@@ -163,15 +215,8 @@ describe('AiModule', () => {
 
   it('refuses a call for a member who has not said yes, or in a chapter with the family off', async () => {
     const moduleRef = await compile({ AI_PROVIDER: 'scripted' });
-    process.env.AI_ENABLED = 'true';
-    const ask = () =>
-      moduleRef
-        .get(AiGatewayService)
-        .generateCited(
-          'ask.answer',
-          { promptVersion: 'ask@v1', messages: [], sources: [] },
-          { chapterId: 'c', actingUserId: 'u' },
-        );
+    useAiSettings({ AI_PROVIDER: 'scripted' });
+    const ask = () => askRound(moduleRef.get(AiGatewayService));
 
     // A chapter's switches start on (#5294): this one's president turned
     // them all off.
@@ -209,7 +254,7 @@ describe('AiModule', () => {
 
   it('serves a call end to end through the scripted adapter', async () => {
     const moduleRef = await compile({ AI_PROVIDER: 'scripted' });
-    process.env.AI_ENABLED = 'true';
+    useAiSettings({ AI_PROVIDER: 'scripted' });
     consentRows.settings = {
       chapter_id: 'c',
       ask_enabled: true,
@@ -226,14 +271,9 @@ describe('AiModule', () => {
       answered_at: '2026-11-12T00:00:00.000Z',
     };
 
-    const result = await moduleRef.get(AiGatewayService).generateCited(
-      'ask.answer',
-      {
-        promptVersion: 'ask@v1',
-        messages: [{ role: 'user', content: 'When is formal?' }],
-        sources: [],
-      },
-      { chapterId: 'c', actingUserId: 'u' },
+    const result = await askRound(
+      moduleRef.get(AiGatewayService),
+      'When is formal?',
     );
 
     expect(result).toMatchObject({
@@ -257,7 +297,7 @@ describe('AiModule', () => {
     expect(held).toMatchObject({
       p_chapter_id: 'c',
       p_user_id: 'u',
-      p_task: 'ask.answer',
+      p_task: 'ask.agent',
       p_provider: 'scripted',
       // Scripted replies cost nothing: no platform cap.
       p_platform_cap_micro_usd: null,

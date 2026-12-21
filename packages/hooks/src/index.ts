@@ -39,6 +39,7 @@ export * from "./chat-record-writes";
 export * from "./coming-up-tracking";
 export * from "./composer-send-later";
 export * from "./conversation-read-cursor";
+export * from "./council-chapter-steps";
 export * from "./desktop-downloads";
 export * from "./directory-list";
 export * from "./directory-page";

@@ -9,7 +9,6 @@ import {
   type SchoolLinkDecision,
 } from "@repo/validation";
 import {
-  affiliationErrorCopy,
   useChapterAffiliations,
   useDecideChapterCouncil,
   useDecideChapterSchool,
@@ -18,6 +17,7 @@ import {
   type ChapterAffiliations,
   type ChapterCouncilRow,
 } from "./use-council-chapters";
+import { useAffiliationStepRunner } from "./council-chapter-steps";
 import { useMyPermissions } from "./use-user";
 
 /**
@@ -126,19 +126,11 @@ export function useSchoolAndCouncil(say: (line: string) => void) {
   const decideSchool = useDecideChapterSchool();
   const requestCouncil = useRequestCouncil();
   const decideCouncil = useDecideChapterCouncil();
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const runner = useAffiliationStepRunner(say);
+  const { busyId } = runner;
   const [asking, setAsking] = useState<AffiliationAsking | null>(null);
-
-  async function run(key: string, step: () => Promise<unknown>) {
-    setBusyId(key);
-    try {
-      await step();
-    } catch (error) {
-      say(affiliationErrorCopy(error, COPY.actionFailed));
-    } finally {
-      setBusyId(null);
-    }
-  }
+  const run = (key: string, step: () => Promise<unknown>) =>
+    runner.run(key, step, COPY.actionFailed);
 
   const school = (linkId: string, status: SchoolLinkDecision) =>
     run(linkId, () => decideSchool.mutateAsync({ linkId, status }));

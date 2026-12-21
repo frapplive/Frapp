@@ -5,7 +5,7 @@ import {
   AI_USAGE_REPOSITORY,
   type IAiUsageRepository,
 } from '#domain/repositories/ai-usage.repository.interface';
-import { isAiEnabled } from '#domain/utils/ai-enabled';
+import { isAiEnabled } from '../../config/ai-config';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 
 /**
@@ -23,7 +23,7 @@ export const AI_SPEND_HOLD_TTL_MS = 60 * 60 * 1000;
  * process died", and reports it, because each one is a call whose real cost
  * is unknown.
  *
- * Does nothing while `AI_ENABLED` is off: no call is made, so no hold exists.
+ * Does nothing while the server has no AI: no call is made, so no hold exists.
  */
 @Injectable()
 export class AiSpendSweepService {

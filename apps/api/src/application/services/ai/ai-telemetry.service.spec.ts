@@ -7,11 +7,11 @@ import { AI_CALL_EVENT, AiTelemetryService } from './ai-telemetry.service';
 const record: AiUsageRecord = {
   chapterId: 'chapter-1',
   actingUserId: 'user-1',
-  task: 'ask.answer',
+  task: 'ask.agent',
   family: 'ask',
   provider: 'anthropic',
   model: 'claude-sonnet-5-5',
-  promptVersion: 'ask@v1',
+  promptVersion: 'ask.agent@v1',
   reservationId: 'res-1',
   outcome: 'completed',
   errorKind: null,
@@ -37,7 +37,7 @@ describe('AiTelemetryService', () => {
 
   it('sends one content-free event per call, attributed to the chapter', async () => {
     await service.callFinished(record, {
-      kind: 'cited',
+      kind: 'agent',
       streamed: false,
       citationsKept: 2,
       citationsDropped: 1,
@@ -54,12 +54,12 @@ describe('AiTelemetryService', () => {
     expect(options.chapterId).toBe('chapter-1');
     expect(options.app).toBe('api');
     expect(options.properties).toEqual({
-      task: 'ask.answer',
+      task: 'ask.agent',
       family: 'ask',
-      kind: 'cited',
+      kind: 'agent',
       provider: 'anthropic',
       model: 'claude-sonnet-5-5',
-      prompt_version: 'ask@v1',
+      prompt_version: 'ask.agent@v1',
       outcome: 'completed',
       error_kind: null,
       input_tokens: 1200,
@@ -106,12 +106,16 @@ describe('AiTelemetryService', () => {
     const active = jest
       .mocked(Sentry.getActiveSpan)
       .mockReturnValue({ setAttributes } as unknown as Sentry.Span);
-    const shape = { kind: 'cited', citationsKept: 0, citationsDropped: 0 };
+    const shape = {
+      kind: 'agent' as const,
+      citationsKept: 0,
+      citationsDropped: 0,
+    };
 
-    await service.callFinished(record, { ...shape, streamed: true } as never);
+    await service.callFinished(record, { ...shape, streamed: true });
     expect(setAttributes).not.toHaveBeenCalled();
 
-    await service.callFinished(record, { ...shape, streamed: false } as never);
+    await service.callFinished(record, { ...shape, streamed: false });
     expect(setAttributes).toHaveBeenCalledWith({
       'ai.outcome': 'completed',
       'ai.input_tokens': 1200,

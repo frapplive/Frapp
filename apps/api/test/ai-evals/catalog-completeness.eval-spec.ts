@@ -2,7 +2,7 @@
  * Catalog completeness gate: every LLM generation task in `AI_MODEL_CATALOG`
  * must have a registered scripted eval suite under `test/ai-evals/`.
  *
- * Adding a new `structured`, `cited`, or `agent` task to `AI_MODEL_CATALOG`
+ * Adding a new `structured` or `agent` task to `AI_MODEL_CATALOG`
  * without adding and mapping its eval suite fails CI here.
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -10,12 +10,10 @@ import { join } from 'node:path';
 import {
   AI_MODEL_CATALOG,
   type AiAgentTaskName,
-  type AiCitedTaskName,
   type AiStructuredTaskName,
 } from '#domain/constants/ai-model-catalog';
 
-type GenerationTaskName =
-  AiStructuredTaskName | AiCitedTaskName | AiAgentTaskName;
+type GenerationTaskName = AiStructuredTaskName | AiAgentTaskName;
 
 /**
  * Every generation task in `AI_MODEL_CATALOG` mapped to the scripted eval
@@ -27,8 +25,6 @@ const TASK_EVAL_SPECS: Readonly<Record<GenerationTaskName, readonly string[]>> =
     'minutes.notes': ['minutes-notes.eval-spec.ts'],
     'minutes.suggest-tasks': ['bake-off.eval-spec.ts'],
     'agenda.suggest': ['agenda-suggest.eval-spec.ts'],
-    'ask.plan': ['ask-agent.eval-spec.ts'],
-    'ask.answer': ['adversarial.eval-spec.ts', 'ask-agent.eval-spec.ts'],
     'ask.agent': ['adversarial.eval-spec.ts', 'loop-agent.eval-spec.ts'],
     'ask.dictation': ['ask-dictation.eval-spec.ts'],
     'act.plan': ['act-agent.eval-spec.ts'],
@@ -42,10 +38,7 @@ const TASK_EVAL_SPECS: Readonly<Record<GenerationTaskName, readonly string[]>> =
 function catalogGenerationTasks(): string[] {
   return Object.entries(AI_MODEL_CATALOG)
     .filter(
-      ([, entry]) =>
-        entry.kind === 'structured' ||
-        entry.kind === 'cited' ||
-        entry.kind === 'agent',
+      ([, entry]) => entry.kind === 'structured' || entry.kind === 'agent',
     )
     .map(([task]) => task)
     .sort();

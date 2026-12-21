@@ -3,7 +3,7 @@ import type { ScriptedHandler } from './scripted-language-model';
 /**
  * The scripted adapter's reply for `tasks.extension-reason` (#6096), so
  * asking for more time can be walked locally with no key
- * (`AI_ENABLED=true AI_PROVIDER=scripted`).
+ * (`AI_PROVIDER=scripted`).
  *
  * It is not a model and proves nothing about one: a reason of four words or
  * more is valid, anything shorter invalid, so both paths can be seen.
