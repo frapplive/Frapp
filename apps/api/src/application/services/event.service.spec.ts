@@ -1028,15 +1028,11 @@ describe('EventService', () => {
 
     it('says what the caller may invite as', async () => {
       await expect(
-        service.inviteRights(limited as Event, 'ch-1', 'user-officer', [
-          'user-c',
-        ]),
+        service.inviteRights(limited, 'ch-1', 'user-officer', ['user-c']),
       ).resolves.toEqual({ optional: true, required: true });
       mockRbacService.memberHasAnyPermission.mockResolvedValue(false);
       await expect(
-        service.inviteRights(limited as Event, 'ch-1', 'user-other', [
-          'user-c',
-        ]),
+        service.inviteRights(limited, 'ch-1', 'user-other', ['user-c']),
       ).resolves.toEqual({ optional: false, required: false });
     });
   });

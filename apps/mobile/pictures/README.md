@@ -20,7 +20,8 @@ It exists because tests written with the code can't see a phone screen
 
 The scripts are in `scripts/phone-pictures/`: `walk-on-mac.sh` is the check
 (boot, walk, compare), `replay-server.mjs` answers the app from the
-recordings, `compare.mjs` compares pictures, `record.sh` records and
+recordings, `compare.mjs` compares pictures (`difference.mjs` says what
+counts as changed), `record.sh` records and
 `pictures-from-log.mjs` fetches a run's pictures. The job is `phone-pictures`
 in `.github/workflows/ci.yml`.
 
@@ -34,11 +35,20 @@ in `.github/workflows/ci.yml`.
   answers yes on one run and no on the next. Any other answer the app takes
   from the machine and draws needs the same pin.
 - Reduce Motion is on, which stills the season's snow and other motion.
-- The text cursor fades in and out, and nothing on the simulator stops it.
-  A screen with the cursor in it is taken three times (`<name>.png`,
-  `<name>~2.png`, `<name>~3.png`), and a difference that is only the cursor
-  (a thin blue strip a line of text tall) counts as the same. A screen may
-  also have more than one approved look, `<name>~<anything>.png`.
+
+Two things don't repeat, and nothing on the simulator stops either, so the
+comparison (`scripts/phone-pictures/difference.mjs`) takes them as the same
+screen:
+
+- The text cursor fades in and out. A screen with the cursor in it is taken
+  three times (`<name>.png`, `<name>~2.png`, `<name>~3.png`), and a
+  difference that is only the cursor (a thin blue strip a line of text tall)
+  counts as the same. A screen may also have more than one approved look,
+  `<name>~<anything>.png`.
+- A blurred bar is drawn one of two ways, each exact from run to run and 2
+  levels of 255 apart at most (#8446). A pixel within 2 levels of the approved
+  one on every channel is the same pixel, so a change nobody could see, a
+  colour moved by 2 levels or less, is not caught either.
 
 ## When a picture changes
 

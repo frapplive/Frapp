@@ -412,14 +412,29 @@ const LAST_YEAR = [
   anEvent(LAST_FORMAL, 'Spring Formal', '2026-04-04'),
 ];
 
+/** The settings `isAiEnabled` reads: any one configured turns AI on. */
+const AI_PROVIDER_KEYS = [
+  'AI_PROVIDER',
+  'ANTHROPIC_API_KEY',
+  'GOOGLE_VERTEX_PROJECT',
+  'GOOGLE_VERTEX_CREDENTIALS_JSON',
+] as const;
+
 describe('LastYearSuggestionsService', () => {
+  const saved = Object.fromEntries(
+    AI_PROVIDER_KEYS.map((key) => [key, process.env[key]]),
+  );
   beforeAll(() => {
     jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate'] });
-    process.env.AI_ENABLED = 'true';
+    for (const key of AI_PROVIDER_KEYS) delete process.env[key];
+    process.env.AI_PROVIDER = 'scripted';
   });
   afterAll(() => {
     jest.useRealTimers();
-    delete process.env.AI_ENABLED;
+    for (const key of AI_PROVIDER_KEYS) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
   });
 
   it('registers as a run kind that acts for a member', () => {
@@ -924,13 +939,13 @@ describe('LastYearSuggestionsService', () => {
       await expect(off.service.sweep(NOW)).resolves.toBe(0);
 
       const { service, runs, consent } = build();
-      delete process.env.AI_ENABLED;
+      delete process.env.AI_PROVIDER;
       try {
         await expect(service.sweep(NOW)).resolves.toBe(0);
         expect(consent.chaptersWithSwitchOn).not.toHaveBeenCalled();
         expect(runs.enqueue).not.toHaveBeenCalled();
       } finally {
-        process.env.AI_ENABLED = 'true';
+        process.env.AI_PROVIDER = 'scripted';
       }
     });
 

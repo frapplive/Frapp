@@ -20,7 +20,7 @@ import {
  * `spec/behavior/ai.md` § Consent), shared by web and mobile.
  *
  * **Whether this server has AI at all** is read from the same calls: with
- * `AI_ENABLED` off, every AI route answers 404 `ai.not_available`, which
+ * no AI provider configured, every AI route answers 404 `ai.not_available`, which
  * clients take as "hide every AI entry point" (`AiEnabledGuard`). These reads
  * turn that answer into `null` data rather than an error, so it is neither
  * retried nor reported to Sentry, and a screen hides its AI parts the same
@@ -45,7 +45,7 @@ function bodyOf<T>(data: T | undefined): T {
   return data;
 }
 
-/** True for the answer of a server with `AI_ENABLED` off. */
+/** True for the answer of a server with no AI. */
 export function isAiNotAvailable(error: unknown): boolean {
   return codeOf(error) === "ai.not_available";
 }

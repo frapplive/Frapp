@@ -101,8 +101,10 @@ describe("the Ask stream format", () => {
       v,
       type: "status",
       step: "reading",
-      reads: ["roster"],
-      found: 3,
+      tool: "roster",
+      label: "Reading the roster",
+      call: 1,
+      kind: "people",
     };
     expect(parseAskStreamEvent(JSON.stringify(event))).toEqual(event);
   });

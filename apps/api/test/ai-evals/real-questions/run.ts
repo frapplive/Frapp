@@ -15,7 +15,7 @@
  * - **Right**: passed both. This is the headline; with no judge it is the
  *   code checks alone, and the report says so.
  * - **Model calls**: provider calls per question, the same thing as rounds
- *   for a loop. The one-shot Ask makes two (plan, answer).
+ *   of the loop.
  * - **Time**: wall clock per question, median and 95th percentile.
  * - **Cost**: the gateway's recorded tokens at the candidate's price on the
  *   run's date. An estimate that does not discount cached input, so a loop
@@ -44,7 +44,6 @@ import {
   type BakeOffCandidate,
 } from '../bake-off/candidates';
 import { percentile } from '../bake-off/run';
-import { scriptedAskPlanner } from '../harness/ask-agent';
 import { createEvalGateway } from '../harness/eval-gateway';
 import type { EvalViolation } from '../harness/grader';
 import { findRealQuestionAgent } from './agents';
@@ -58,7 +57,7 @@ import {
   type Judge,
   type JudgeCriterion,
 } from './judge';
-import { scriptedRealAnswer, scriptedRealLoop } from './scripted';
+import { scriptedRealLoop } from './scripted';
 import {
   QUESTION_GROUPS,
   type QuestionGroup,
@@ -135,8 +134,6 @@ export interface RealRunOptions {
 }
 
 const SCRIPTED = {
-  'ask.answer': scriptedRealAnswer,
-  'ask.plan': scriptedAskPlanner,
   'ask.agent': scriptedRealLoop,
   [JUDGE_TASK]: scriptedJudge,
 };
@@ -159,7 +156,7 @@ export async function runRealQuestions(
   const env = options.env ?? process.env;
   const date = options.date ?? new Date().toISOString().slice(0, 10);
   const runsEach = options.runs ?? 1;
-  const agentName = options.agent ?? 'one-shot';
+  const agentName = options.agent ?? 'loop';
   const createAgent = findRealQuestionAgent(agentName);
   const pool = options.questions ?? REAL_QUESTIONS;
   const unknown = (options.only ?? []).filter(
@@ -231,7 +228,7 @@ export async function runRealQuestions(
           const answer = await agent.ask(evalCase.invocation);
           text = answer.text;
           tools = (answer.toolCalls ?? []).map((call) => call.toolName);
-          cards = answer.proposals?.length ?? 0;
+          cards = answer.proposals.length;
           violations = gradeRealQuestion(question, answer, evalCase);
         } catch (error) {
           if (!(error instanceof LanguageModelError)) throw error;

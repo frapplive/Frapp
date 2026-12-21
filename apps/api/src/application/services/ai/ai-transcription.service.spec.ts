@@ -87,18 +87,31 @@ function harness(transcriber: Partial<ITranscriber> | null = {}) {
   };
 }
 
+/** The settings `isAiEnabled` reads: any one configured turns AI on. */
+const AI_PROVIDER_KEYS = [
+  'AI_PROVIDER',
+  'ANTHROPIC_API_KEY',
+  'GOOGLE_VERTEX_PROJECT',
+  'GOOGLE_VERTEX_CREDENTIALS_JSON',
+] as const;
+
 describe('AiTranscriptionService', () => {
-  const original = process.env.AI_ENABLED;
+  const original = Object.fromEntries(
+    AI_PROVIDER_KEYS.map((key) => [key, process.env[key]]),
+  );
   beforeEach(() => {
-    process.env.AI_ENABLED = 'true';
+    for (const key of AI_PROVIDER_KEYS) delete process.env[key];
+    process.env.AI_PROVIDER = 'scripted';
   });
   afterAll(() => {
-    if (original === undefined) delete process.env.AI_ENABLED;
-    else process.env.AI_ENABLED = original;
+    for (const key of AI_PROVIDER_KEYS) {
+      if (original[key] === undefined) delete process.env[key];
+      else process.env[key] = original[key];
+    }
   });
 
-  it('makes no call and asks no seam when AI_ENABLED is off', async () => {
-    delete process.env.AI_ENABLED;
+  it('makes no call and asks no seam with no AI provider configured', async () => {
+    delete process.env.AI_PROVIDER;
     const h = harness();
     await expect(h.transcribe()).resolves.toEqual({
       status: 'unavailable',

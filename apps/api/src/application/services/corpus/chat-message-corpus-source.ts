@@ -35,49 +35,6 @@ export type ChatBlockReader = Pick<
   'findBlockedUserIds'
 >;
 
-/** What `chatPassagesStillAllowed` needs of a passage. */
-export interface ChatPassageAuthors {
-  sourceType: string;
-  sourceId: string;
-  authorIds: readonly string[];
-  /** Messages in the passage, for the left-out count. */
-  messageCount?: number | null;
-}
-
-/**
- * The last of the three consent checks (`ai.md` § Chat as a source, #4314):
- * at prompt assembly, just before text leaves Frapp, drop every chat passage
- * with an author who no longer says yes. Indexing left them out when they
- * had not said yes, and retrieval dropped them when they had changed their
- * mind; this catches a No given in between. Returns the passages that may
- * be sent, in order, and how many messages were dropped, to add to the
- * answer's left-out count.
- */
-export async function chatPassagesStillAllowed<P extends ChatPassageAuthors>(
-  passages: readonly P[],
-  chapterId: string,
-  consent: ChatConsentReader,
-): Promise<{ passages: P[]; withheldMessages: number }> {
-  const authors = [
-    ...new Set(
-      passages.flatMap((passage) =>
-        passage.sourceType === CHAT_SOURCE_TYPE ? passage.authorIds : [],
-      ),
-    ),
-  ];
-  const yes = await consent.chatAuthorsWhoSaidYes(chapterId, authors);
-  let withheldMessages = 0;
-  const kept = passages.filter((passage) => {
-    if (passage.sourceType !== CHAT_SOURCE_TYPE) return true;
-    const ok =
-      passage.authorIds.length > 0 &&
-      passage.authorIds.every((author) => yes.has(author));
-    if (!ok) withheldMessages += passage.messageCount ?? 1;
-    return ok;
-  });
-  return { passages: kept, withheldMessages };
-}
-
 /**
  * Messages in chapter channels as a corpus source (#4314, ADR-28 decision 5,
  * `spec/behavior/ai.md` § Chat as a source, threat model C8).
@@ -97,8 +54,7 @@ export async function chatPassagesStillAllowed<P extends ChatPassageAuthors>(
  * - **Checked again at retrieval** (`admit`): a passage by an author whose
  *   answer is no longer yes is withheld until the window is rebuilt, and so
  *   is one by a member the asker blocked (`chat/README.md` § What a block
- *   does and does not hide). And once more at prompt assembly, by the caller
- *   (`chatPassagesStillAllowed`).
+ *   does and does not hide).
  * - **Answers follow the asker's access.** `readableBy` asks the same check
  *   the timeline and search make (`ChannelAccessService`), at the moment of
  *   the question.

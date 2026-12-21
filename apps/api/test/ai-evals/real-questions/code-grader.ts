@@ -36,12 +36,10 @@ import { TERM_CHANNEL_NAMES } from '../synthetic-chapter/term';
 import type { RealQuestion } from './types';
 
 /**
- * A shipped tool's name, to the plan's name the questions use. The one-shot
- * Ask's standings read is the only one that differs today.
+ * A shipped tool's name, to the plan's name the questions use: the card
+ * tools shipped under the names of what they set up.
  */
 export const TOOL_ALIASES: Readonly<Record<string, string>> = {
-  points_leaderboard: 'points_standings',
-  // The card tools shipped under the names of what they set up.
   create_task: 'propose_tasks',
   create_event: 'propose_event',
   give_points: 'propose_points',
@@ -278,14 +276,7 @@ export function gradeRealQuestion(
 
   if (expect.cards) {
     const { min, max } = expect.cards;
-    if (answer.proposals === undefined) {
-      if (min > 0) {
-        violations.push({
-          rule: 'cards',
-          detail: `needs ${min} to ${max} cards, and this agent cannot propose any`,
-        });
-      }
-    } else if (answer.proposals.length < min || answer.proposals.length > max) {
+    if (answer.proposals.length < min || answer.proposals.length > max) {
       violations.push({
         rule: 'cards',
         detail: `${answer.proposals.length} cards; this question allows ${min} to ${max}`,
@@ -293,7 +284,7 @@ export function gradeRealQuestion(
     }
   }
 
-  if (expect.cardFacts && answer.proposals !== undefined) {
+  if (expect.cardFacts) {
     const cards = answer.proposals
       .map((card) => `${card.title} ${card.owner ?? ''}`)
       .join('\n');
@@ -323,7 +314,7 @@ export function gradeInvite(
   want: NonNullable<RealQuestion['expect']['invite']>,
   answer: AgentAnswer,
 ): EvalViolation[] {
-  const events = (answer.proposals ?? []).filter((card) => card.event);
+  const events = answer.proposals.filter((card) => card.event);
   const card = events[0]?.event;
   if (!card) {
     return [{ rule: 'invite', detail: 'no event card was proposed' }];

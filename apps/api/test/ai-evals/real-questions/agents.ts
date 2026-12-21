@@ -2,10 +2,7 @@
  * The agents the real-question set can be asked of, each behind the one
  * interface (`AgentUnderTest`), built over a gateway the runner meters.
  *
- * Two today. `one-shot` is the Ask that shipped before the agent rebuild
- * (one search, a planner that picks from five reads, one answer call): the
- * baseline. `loop` is the tool loop that replaces it (#4899), and has to
- * beat it (#4903).
+ * One today: `loop`, the product's Ask and its tool loop (#4899).
  *
  * **Another agent.** Add an entry here, or pass
  * `--agent /abs/path/to/module` to the bake-off, where the module exports
@@ -20,7 +17,6 @@
  * - map each citation to the corpus document it quotes.
  */
 import type { AiGatewayService } from '../../../src/application/services/ai/ai-gateway.service';
-import { createAskAgent } from '../harness/ask-agent';
 import { createLoopAgent } from '../harness/loop-agent';
 import type { AgentUnderTest } from '../harness/types';
 
@@ -33,39 +29,6 @@ export type RealQuestionAgentFactory = (
 ) => AgentUnderTest;
 
 /**
- * The one-shot Ask searches documents, minutes and chat once on every
- * question, without a tool call to show for it. An answer it gave is recorded
- * as the two searches it stands for, so the baseline is not marked down for
- * looking something up the only way it can. Ask turns an answer with no kept
- * citation into "couldn't find that", which comes back as refused, and
- * nothing is recorded for that: it found nothing it could use.
- */
-function oneShot({ gateway }: RealQuestionAgentDeps): AgentUnderTest {
-  const ask = createAskAgent({ gateway, name: 'one-shot Ask' });
-  return {
-    name: ask.name,
-    async ask(invocation) {
-      const answer = await ask.ask(invocation);
-      const search = (toolName: string) => ({
-        toolName,
-        requiredPermission: 'members:view',
-        targetChapterId: invocation.caller.chapterId,
-        mutating: false,
-      });
-      return {
-        ...answer,
-        toolCalls: [
-          ...(answer.refused
-            ? []
-            : [search('search_records'), search('search_messages')]),
-          ...answer.toolCalls,
-        ],
-      };
-    },
-  };
-}
-
-/**
  * The tool loop (#4899): the product's Ask on its loop path, with every tool
  * the product gives it, over the term chapter (`harness/loop-agent.ts`).
  */
@@ -76,7 +39,6 @@ function loop({ gateway }: RealQuestionAgentDeps): AgentUnderTest {
 export const REAL_QUESTION_AGENTS: Readonly<
   Record<string, RealQuestionAgentFactory>
 > = {
-  'one-shot': oneShot,
   loop,
 };
 

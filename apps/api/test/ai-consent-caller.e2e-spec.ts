@@ -60,7 +60,16 @@ describe('/v1/ai/consent resolves the caller without a chapter (#4308)', () => {
     chapterId: 'chapter-1',
   });
 
-  const previous = process.env.AI_ENABLED;
+  /** The settings `isAiEnabled` reads: any one configured turns AI on. */
+  const AI_PROVIDER_KEYS = [
+    'AI_PROVIDER',
+    'ANTHROPIC_API_KEY',
+    'GOOGLE_VERTEX_PROJECT',
+    'GOOGLE_VERTEX_CREDENTIALS_JSON',
+  ] as const;
+  const previous = Object.fromEntries(
+    AI_PROVIDER_KEYS.map((key) => [key, process.env[key]]),
+  );
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -85,13 +94,16 @@ describe('/v1/ai/consent resolves the caller without a chapter (#4308)', () => {
 
   afterAll(async () => {
     await app.close();
-    if (previous === undefined) delete process.env.AI_ENABLED;
-    else process.env.AI_ENABLED = previous;
+    for (const key of AI_PROVIDER_KEYS) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
   });
 
   beforeEach(() => {
     jest.clearAllMocks();
-    process.env.AI_ENABLED = 'true';
+    for (const key of AI_PROVIDER_KEYS) delete process.env[key];
+    process.env.AI_PROVIDER = 'scripted';
     consent.getConsentState.mockResolvedValue(state);
     consent.answer.mockResolvedValue({ ...state, answer: 'no' });
   });
@@ -116,8 +128,8 @@ describe('/v1/ai/consent resolves the caller without a chapter (#4308)', () => {
     expect(consent.answer).toHaveBeenCalledWith('user-1', 1, false);
   });
 
-  it('answers ai.not_available, before anything else, with AI off', async () => {
-    process.env.AI_ENABLED = 'false';
+  it('answers ai.not_available, before anything else, with no AI provider configured', async () => {
+    delete process.env.AI_PROVIDER;
     const res = await request(app.getHttpServer())
       .get(`${V1}/ai/consent`)
       .set('authorization', 'Bearer token')

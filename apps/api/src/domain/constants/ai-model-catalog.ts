@@ -36,7 +36,7 @@ interface CatalogEntryBase {
 }
 
 export interface GenerationCatalogEntry extends CatalogEntryBase {
-  kind: 'structured' | 'cited' | 'agent';
+  kind: 'structured' | 'agent';
   maxOutputTokens: number;
   effort: LanguageModelEffort;
   /**
@@ -168,26 +168,6 @@ export const AI_MODEL_CATALOG = {
     family: 'meetings',
     kind: 'structured',
     maxOutputTokens: 1_000,
-    effort: 'low',
-  },
-  /**
-   * Which live reads a question needs before it is answered (#450): the
-   * names of at most a few of Ask's read-only tools, picked from the
-   * question alone. Small on purpose; a cheaper model is the bake-off's call.
-   */
-  'ask.plan': {
-    ...CLAUDE_SONNET,
-    family: 'ask',
-    kind: 'structured',
-    maxOutputTokens: 300,
-    effort: 'low',
-  },
-  /** A member's question, answered from the sources retrieved for it (#450). */
-  'ask.answer': {
-    ...CLAUDE_SONNET,
-    family: 'ask',
-    kind: 'cited',
-    maxOutputTokens: 4_000,
     effort: 'low',
   },
   /**
@@ -364,7 +344,6 @@ type TasksOfKind<K extends AiCatalogEntry['kind']> = {
 }[AiTaskName];
 
 export type AiStructuredTaskName = TasksOfKind<'structured'>;
-export type AiCitedTaskName = TasksOfKind<'cited'>;
 export type AiAgentTaskName = TasksOfKind<'agent'>;
 export type AiEmbeddingTaskName = TasksOfKind<'embedding'>;
 export type AiTranscriptionTaskName = TasksOfKind<'transcription'>;

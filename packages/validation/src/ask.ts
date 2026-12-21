@@ -306,11 +306,9 @@ export const ASK_DICTATION_MAX_LENGTH = ASK_QUESTION_MAX_LENGTH;
  * What the server is doing while a turn works, each named when it happens
  * (`ai.md` § Frapp Intelligence, #4701):
  *
- * - `searching`: the index is being searched and the question read for which
- *   live records it needs.
- * - `reading`: something was found, or a live read was picked, and it is
- *   being read. Carries which reads (`reads`) and how many sources the
- *   search found (`found`). Not sent when there is nothing to read.
+ * - `searching`: the turn has started and the model is choosing what to read.
+ * - `reading`: one of the loop's reads has started (`tool`, `call`); its
+ *   `step` event says how it ended.
  * - `writing`: the first word of the answer has been written.
  * - `proposing`: the member's words were read as something to do, and the
  *   card's details are being looked up.
@@ -585,11 +583,7 @@ export const AskStreamEventSchema = z.discriminatedUnion("type", [
     v: version,
     type: z.literal("status"),
     step: z.string(),
-    /** With `reading`: the live reads being made, by name (`ASK_COPY.reads`). */
-    reads: z.array(z.string()).optional(),
-    /** With `reading`: how many sources the search found. */
-    found: z.number().int().nonnegative().optional(),
-    /** With `reading`, from the tool loop: the read that just started. */
+    /** With `reading`: the read that just started. */
     tool: z.string().optional(),
     /** With `tool`: the server's words for the read ("Searching #general"). */
     label: z.string().optional(),
@@ -903,18 +897,6 @@ export const ASK_COPY = {
     writing: "Writing",
     proposing: "Working out what that would change",
   } satisfies Record<AskStep, string>,
-  /**
-   * What each live read of the one-shot path is called in its step
-   * ("Reading the roster", `askStepsOn`), by the read's name. `ask-tools.spec.ts` in the API holds every class in
-   * `ASK_TOOL_CLASSES`, the list the server offers from, to an entry here.
-   */
-  reads: {
-    roster: "the roster",
-    events: "the events calendar",
-    my_points: "your points",
-    points_leaderboard: "the points standings",
-    my_tasks: "your tasks",
-  } as Record<string, string>,
   not_found:
     "I couldn't find that in your chapter's documents, minutes or records.",
   not_found_hint:

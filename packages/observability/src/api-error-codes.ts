@@ -185,7 +185,7 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // The same in the one channel an officer muted the member in (#6334),
   // answered with its "You're muted in #…" banner.
   "chat.muted",
-  // An AI route while `AI_ENABLED` is off on the server (#4310, and
+  // An AI route on a server with no AI provider configured (#4310, and
   // `AiEnabledGuard`, ADR-28). A state the deployment is in, and how a
   // client learns to hide its AI entry points.
   "ai.not_available",

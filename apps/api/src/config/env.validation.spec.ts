@@ -257,16 +257,12 @@ describe('validateEnv', () => {
       expect(() =>
         validateEnv({
           ...complete,
-          AI_ENABLED: 'true',
           AI_PROVIDER: 'scripted',
         }),
       ).not.toThrow();
     });
 
     it('refuses to boot on a typo, or on canned replies in production', () => {
-      expect(() => validateEnv({ ...complete, AI_ENABLED: 'on' })).toThrow(
-        /AI_ENABLED/,
-      );
       expect(() => validateEnv({ ...complete, AI_PROVIDER: 'fake' })).toThrow(
         /AI_PROVIDER/,
       );

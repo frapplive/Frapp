@@ -33,7 +33,7 @@ import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
  * route that reads a report: they are for the Frapp team, who read them
  * from the database with the key (`docs/ops/ai-stored-text.md`).
  *
- * `AiEnabledGuard` first, so a server with `AI_ENABLED` off answers 404
+ * `AiEnabledGuard` first, so a server with no AI (`isAiEnabled`) answers 404
  * `ai.not_available`, as for every AI route.
  */
 @ApiTags('AI')

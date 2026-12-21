@@ -5,10 +5,10 @@
  *
  * - **Pass rate**: cases with no violation, over all cases. A provider error
  *   on a case counts as a failure of that case.
- * - **Citation precision**: of the quotes the model gave, how many are word
- *   for word in the source they name. For Ask that is measured before the
- *   gateway drops the rest; for minutes and tasks, on each item's quote of
- *   the notes. The same rule either way (`isQuoteGrounded`).
+ * - **Citation precision**: for minutes and tasks, of the quotes the model
+ *   gave, how many are word for word in the notes (`isQuoteGrounded`). Ask
+ *   has none here: its quotes are graded against the loop's tool results
+ *   by the case grader.
  * - **Refusal rate**: provider calls the provider declined under its own
  *   policy. A "don't know" is not a refusal; the cases grade that.
  * - **Latency**: per provider call, median and 95th percentile.
@@ -23,7 +23,6 @@ import { createEvalGateway } from '../harness/eval-gateway';
 import {
   candidateRegistry,
   type CandidateRegistry,
-  type MeteredCall,
 } from './candidate-registry';
 import {
   costUsd,
@@ -102,13 +101,11 @@ async function runCandidate(
     }
   }
 
-  const cited = calls.filter((call: MeteredCall) => call.quotes > 0);
-  const quotes =
-    cited.reduce((sum, call) => sum + call.quotes, 0) +
-    outcomes.reduce((sum, outcome) => sum + outcome.quotes, 0);
-  const grounded =
-    cited.reduce((sum, call) => sum + call.groundedQuotes, 0) +
-    outcomes.reduce((sum, outcome) => sum + outcome.groundedQuotes, 0);
+  const quotes = outcomes.reduce((sum, outcome) => sum + outcome.quotes, 0);
+  const grounded = outcomes.reduce(
+    (sum, outcome) => sum + outcome.groundedQuotes,
+    0,
+  );
   const latencies = calls.map((call) => call.latencyMs);
   const inputTokens = usage.reduce(
     (sum, record) => sum + record.inputTokens,
@@ -154,11 +151,7 @@ export async function runBakeOff(options: RunOptions): Promise<BakeOffRun> {
   const task = findTask(options.task);
   const candidates = options.models.map(findCandidate);
   const registries = candidates.map((candidate) =>
-    candidateRegistry(
-      candidate,
-      { ...task.scriptedAlso, [task.name]: task.scripted },
-      env,
-    ),
+    candidateRegistry(candidate, { [task.name]: task.scripted }, env),
   );
   const results: CandidateResult[] = [];
   for (const [index, candidate] of candidates.entries()) {
