@@ -54,9 +54,9 @@ describe("selectChannelAccessOptions (#3702)", () => {
 describe("reading a list", () => {
   it("counts each person once across entries, including user:<id> (#8451)", () => {
     expect(channelAccessReach(["tier:t1", "role:r1"], options)).toBe(3);
-    expect(
-      channelAccessReach(["tier:t1", "user:u2", "user:u9"], options),
-    ).toBe(3);
+    expect(channelAccessReach(["tier:t1", "user:u2", "user:u9"], options)).toBe(
+      3,
+    );
     expect(channelAccessReach(["user:u8", "user:u9"], options)).toBe(2);
   });
 

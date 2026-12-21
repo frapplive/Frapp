@@ -68,7 +68,12 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
-  useWhoLooks: () => () => ({ src: null, tint: null, color: null, title: null }),
+  useWhoLooks: () => () => ({
+    src: null,
+    tint: null,
+    color: null,
+    title: null,
+  }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),

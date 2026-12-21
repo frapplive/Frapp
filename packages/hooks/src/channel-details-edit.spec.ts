@@ -50,7 +50,14 @@ describe("a channel's role pills (#7833)", () => {
     ]);
     expect(
       channelAccessPills(
-        ["user:u-zoe", "role:r1", "tier:t1", "user:u-ben", "user:u-me", "group:g1"],
+        [
+          "user:u-zoe",
+          "role:r1",
+          "tier:t1",
+          "user:u-ben",
+          "user:u-me",
+          "group:g1",
+        ],
         options,
         people,
         "u-me",
@@ -89,10 +96,7 @@ describe("a channel's role pills (#7833)", () => {
   });
 
   it("reads user:<id> names from access-names when no roster map is passed", () => {
-    const withUser = [
-      ...options,
-      option("user", "u1", "Jordan Lee"),
-    ];
+    const withUser = [...options, option("user", "u1", "Jordan Lee")];
     expect(channelAccessPills(["user:u1"], withUser)).toEqual([
       {
         entry: "user:u1",

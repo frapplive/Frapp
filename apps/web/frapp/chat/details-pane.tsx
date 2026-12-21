@@ -202,7 +202,12 @@ export function DetailsPane({
         disabled={edit.busy}
         summary={
           editing && lists
-            ? channelAccessSummaryLine(question, list, names.options, names.known)
+            ? channelAccessSummaryLine(
+                question,
+                list,
+                names.options,
+                names.known,
+              )
             : undefined
         }
         onChange={

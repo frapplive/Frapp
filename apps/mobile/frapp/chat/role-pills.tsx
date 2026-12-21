@@ -68,7 +68,9 @@ export function RolePills({
   const [expanded, setExpanded] = useState(false);
   const list = everyone ? null : pills.map((pill) => pill.entry);
   const collapses = pills.length > CHANNEL_PILLS_COLLAPSE_OVER && !expanded;
-  const shown = collapses ? pills.slice(0, CHANNEL_PILLS_COLLAPSED_SHOW) : pills;
+  const shown = collapses
+    ? pills.slice(0, CHANNEL_PILLS_COLLAPSED_SHOW)
+    : pills;
   const hiddenCount = pills.length - shown.length;
 
   return (

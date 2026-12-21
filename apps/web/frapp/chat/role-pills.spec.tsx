@@ -1,10 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import {
-  CHANNEL_EDIT_WORDS,
-  channelAccessPills,
-} from "@repo/hooks";
+import { CHANNEL_EDIT_WORDS, channelAccessPills } from "@repo/hooks";
 import type { ChannelAccessOption } from "@repo/hooks/channel-access";
 import { RolePills } from "./role-pills";
 
@@ -31,7 +28,12 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
-  useWhoLooks: () => () => ({ src: null, tint: null, color: null, title: null }),
+  useWhoLooks: () => () => ({
+    src: null,
+    tint: null,
+    color: null,
+    title: null,
+  }),
 }));
 
 const OPTIONS: ChannelAccessOption[] = [
