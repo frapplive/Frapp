@@ -90,8 +90,8 @@
   },
   // Every workspace lints through @repo/eslint-config, which owns eslint; the
   // rest are system binaries the scripts expect on PATH (faketime is
-  // libfaketime, which clock-ahead-tests.yml installs with apt; psql is how
-  // chapter-move-run.mjs reads counts, the client db-restore.sh loads with).
+  // libfaketime, which clock-ahead-tests.yml installs with apt; psql is the
+  // client db-restore.sh loads with).
   "ignoreBinaries": ["eslint", "gitleaks", "jq", "flock", "supabase", "faketime", "psql"],
   // The API's DTO drift guards (apps/api/src/interface/dtos/drift-guard.ts):
   // type aliases tsc checks and nothing imports, exported only so ESLint's

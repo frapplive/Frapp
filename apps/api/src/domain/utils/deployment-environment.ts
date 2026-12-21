@@ -42,7 +42,7 @@ export const MOVED_TO_PRODUCTION_ENV = 'MOVED_TO_PRODUCTION';
 
 /**
  * Whether this deployment is staging after its chapter moved to production
- * (#7334, `docs/ops/database/chapter-move.md` § Locking staging). One switch,
+ * (#7334). One switch,
  * `MOVED_TO_PRODUCTION=true` in staging's Infisical, does three things:
  * Frapp Staging and the staging web and desktop show a full-screen "Frapp has
  * moved" notice (`GET /v1/client-policy` answers `moved`), every scheduled
