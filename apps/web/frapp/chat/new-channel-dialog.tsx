@@ -13,14 +13,18 @@ import {
 import { channelAccessSummaryLine } from "@repo/hooks/channel-access";
 import {
   CHANNEL_SETTINGS_COPY,
-  CONTROL_WORDS,
   OFFLINE_WORD,
   SIDE_PANE_WORDS,
   can,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
-import { Dialog } from "../ui/dialog";
+import {
+  Dialog,
+  DialogCancel,
+  useDialogBusy,
+  useDialogChanged,
+} from "../ui/dialog";
 import { Field, TextArea, TextField } from "../ui/field";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
@@ -90,6 +94,8 @@ function NewChannelForm({
     startCategoryId,
     canSetAccess: can("channels:manage", usePermissionList()),
   });
+  useDialogChanged(form.changed);
+  useDialogBusy(form.sending);
   const access = form.access;
   return (
     <form
@@ -185,9 +191,7 @@ function NewChannelForm({
         </Group>
       ) : null}
       <div className="fr:flex fr:items-center fr:justify-end fr:gap-2">
-        <Button variant="quiet" onClick={() => onClose(null)}>
-          {CONTROL_WORDS.cancel}
-        </Button>
+        <DialogCancel />
         <Button
           type="submit"
           variant="main"

@@ -156,6 +156,8 @@ export function useMinutesDetailsForm(
   return {
     ...details,
     draft,
+    // The draft is plain words and picks, so equal text is an equal draft.
+    changed: JSON.stringify(draft) !== JSON.stringify(details.stored),
     problem,
     setName: (name: string) => edit({ ...draft, name }),
     setDay: (day: string) => edit(moveMinutesStart(draft, { day })),

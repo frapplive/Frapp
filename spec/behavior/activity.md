@@ -177,8 +177,8 @@ page on both clients. See [Week](#week).
 - **Names are never invented.** A task's or entry's member who can no longer be resolved has an
   empty name, the same convention as the roster.
 - **A badge reads a kept copy, not a read of its own** ([#6061](https://github.com/frapplive/Frapp/issues/6061)).
-  Web's sidebar row and the phone's Activity tab draw `needs_you_count` from the page's read
-  (`useActivityCountChip`). A count-only read would cost the server nearly the whole page, since the
+  Web's sidebar row and the phone's Activity tab draw `needs_you_count` from the page's read.
+  A count-only read would cost the server nearly the whole page, since the
   count spans every section. The page in front is read on every mount and window focus; behind it
   (the badge, or the phone's Activity screen under another tab) a focus or change of tab reads the
   copy again once it is two minutes old (`ACTIVITY_KEPT_MS`), or at once when the member has made
@@ -335,7 +335,7 @@ title", 2026-11-20; it was a card with a 96px ring and the next thing to do, #47
 - **A client keeps the count current between reads.** A poll or a card the read listed as open
   whose closing time has passed since leaves the client's To do list within a tick of its clock
   ([#4258](https://github.com/pdcarlson/Frapp/issues/4258)), and leaves the week's `total` on the
-  same tick (`activityWeekSummary` takes the clock), as the next read would leave it out. The ring
+  same tick (taking the clock), as the next read would leave it out. The ring
   never says "1 left this week" over a list that says nothing is.
 - **It adds little to the read.** The week's events come from the one events read Coming up
   already makes, widened to reach back to the week's start. The rest is a count of finished
@@ -654,7 +654,7 @@ What the web's Meetings page and the phone's Minutes list asked of a member befo
 filed as documents, so the list pages are gone). Served as `minutes` on `GET /v1/activity`
 (`ActivityMinutesService`) while the chapter has Meetings on, and drawn on both clients as a
 **Minutes** run in To do, after the days and Later and before No deadline, three rows before
-"Show N more", from the same rows in `@repo/hooks` (`activityToDos`), in this order:
+"Show N more", from the same rows in `@repo/hooks`, in this order:
 
 - **To write** (`to_write`), only for a holder of `meetings:record`: each event the member can
   see (the event read rule, as Coming up reads it) that ended in the last 30 days, whose name

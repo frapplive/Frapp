@@ -1,10 +1,8 @@
-import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   CHANNEL_DESCRIPTION_MAX,
   CHANNEL_EDIT_WORDS,
   CHAPTER_CHANNELS_WORDS as WORDS,
-  IN_NO_CATEGORY,
   channelAccessPills,
   useMemberDisplayNames,
   useNewChannelForm,
@@ -87,20 +85,13 @@ function NewChannelForm({
     startCategoryId,
     canSetAccess: can("channels:manage", usePermissionList()),
   });
-  // Who can see and who can post are typed work too, once changed.
-  const [accessTouched, setAccessTouched] = useState(false);
   const access = form.access;
-  const changed =
-    form.name !== "" ||
-    form.description !== "" ||
-    form.categoryId !== (startCategoryId ?? IN_NO_CATEGORY) ||
-    accessTouched;
   return (
     <Sheet
       open
       onClose={() => onClose(null)}
       title={WORDS.newChannel}
-      changed={changed}
+      changed={form.changed}
       commit={{
         label: WORDS.create,
         onPress: form.save,
@@ -166,10 +157,7 @@ function NewChannelForm({
                   access.options,
                   access.known,
                 )}
-                onChange={(next) => {
-                  setAccessTouched(true);
-                  access.setSee(next);
-                }}
+                onChange={access.setSee}
               />
             </Fact>
             <Fact label={SIDE_PANE_WORDS.whoCanPost}>
@@ -190,10 +178,7 @@ function NewChannelForm({
                   access.options,
                   access.known,
                 )}
-                onChange={(next) => {
-                  setAccessTouched(true);
-                  access.setPost(next);
-                }}
+                onChange={access.setPost}
               />
             </Fact>
           </Group>

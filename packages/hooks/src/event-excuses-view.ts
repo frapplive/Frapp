@@ -87,6 +87,7 @@ export function useAskExcuse(
   send: ReturnType<typeof useSendEventExcuse>,
   edit: ReturnType<typeof useEditEventExcuse>,
   editing: string | null,
+  open: boolean,
 ): {
   write:
     | ReturnType<typeof useSendEventExcuse>
@@ -96,28 +97,47 @@ export function useAskExcuse(
   problem: string | null;
   title: string;
   submitLabel: string;
+  /** True when reopened onto typed text kept across a dismiss. */
+  restored: boolean;
   type: (next: string) => void;
   clearProblem: () => void;
+  /** Empties the kept draft and clears the restored banner. */
+  discard: () => void;
   sent: () => void;
   failed: (error: unknown) => void;
 } {
   const [typed, setTyped] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [wasOpen, setWasOpen] = useState(open);
+  const [restored, setRestored] = useState(false);
   const reason = typed ?? editing ?? "";
+  const trimmed = reason.trim();
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setRestored(editing === null ? trimmed !== "" : reason !== editing);
+    }
+  }
+  const discard = () => {
+    setTyped(null);
+    setRestored(false);
+  };
   return {
     write: editing === null ? send : edit,
     reason,
-    trimmed: reason.trim(),
+    trimmed,
     problem,
     title: editing === null ? EVENT_PAGE_WORDS.ask : EVENT_PAGE_WORDS.askEdit,
     submitLabel:
       editing === null ? EVENT_PAGE_WORDS.send : EVENT_PAGE_WORDS.save,
+    restored,
     type: (next) => {
       setTyped(next);
       if (problem) setProblem(null);
     },
     clearProblem: () => setProblem(null),
-    sent: () => setTyped(null),
+    discard,
+    sent: discard,
     failed: (error) =>
       setProblem(`${EVENT_PAGE_WORDS.sendFailed} ${errorCopy(error)}`),
   };

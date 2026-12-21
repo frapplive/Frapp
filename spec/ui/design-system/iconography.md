@@ -663,7 +663,7 @@ Two of the swaps were corrections rather than a pack change, in §6.2.4's sense:
 Since #4173 (2026-11-11) every `/activity` row leads with a 40px tile
 holding its kind's glyph at 20px (neutral, in `--muted-foreground`, until
 #5311; since then an event, task, poll, sign-up or form tile wears its kind's
-hue, `activityRowHue`, and the glyph that hue)
+hue and the glyph that hue)
 (`apps/web/components/activity/activity-row-lead.tsx`),
 or, for an event, its month and day in place of a glyph. The phone's Activity
 rows draw the same lead at the same sizes in `text.mutedForeground`
@@ -671,9 +671,8 @@ rows draw the same lead at the same sizes in `text.mutedForeground`
 #4173 step 2). Since #4766 an event listed under a day's heading leads with
 the events glyph on both clients, the heading having said the day; the month
 and day stay where a row stands apart from a day (the week card, Now, Later,
-Events you made). Both read which shape a kind takes from one map,
-`ACTIVITY_GLYPH_NAV` in `@repo/hooks`. The glyphs are
-the nav set's (§1.1), so a row draws the shape of the place its record lives;
+Events you made). Both read which shape a kind takes from one shared map.
+The glyphs are the nav set's (§1.1), so a row draws the shape of the place its record lives;
 `link`, `confirm`, `signup` and `form` were added for the kinds that have no place of their own.
 They stay neutral: the page's colour is for asks and status.
 
