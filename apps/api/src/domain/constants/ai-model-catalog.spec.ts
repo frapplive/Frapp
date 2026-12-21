@@ -77,6 +77,20 @@ describe('AI_MODEL_CATALOG', () => {
       .sort();
     expect(cached).toEqual(['ask.agent', 'backwork.fill']);
   });
+
+  it('defines both cache write and cache read rates on every task with promptCaching', () => {
+    const cached = entries.filter(
+      ([, entry]) => 'promptCaching' in entry && entry.promptCaching,
+    );
+    expect(cached.length).toBeGreaterThan(0);
+    for (const [, entry] of cached) {
+      if (entry.kind === 'embedding' || entry.kind === 'transcription') {
+        throw new Error('promptCaching is only valid on generation entries');
+      }
+      expect(entry.cacheWriteUsdPerMillionTokens).toBeGreaterThan(0);
+      expect(entry.cacheReadUsdPerMillionTokens).toBeGreaterThan(0);
+    }
+  });
 });
 
 function tokenEntry(task: Parameters<typeof aiCatalogEntry>[0]) {

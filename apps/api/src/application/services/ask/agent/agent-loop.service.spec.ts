@@ -337,6 +337,30 @@ describe('AgentLoopService', () => {
     ]);
   });
 
+  it('carries cachedInputTokens and cacheCreationInputTokens from round usage into the round trace', async () => {
+    const { loop } = build([
+      round({
+        text: 'You owe $450.',
+        usage: {
+          inputTokens: 15_000,
+          outputTokens: 400,
+          cachedInputTokens: 3_000,
+          cacheCreationInputTokens: 11_000,
+        },
+      }),
+    ]);
+
+    const { outcome } = await run(loop, input());
+
+    expect(outcome?.rounds[0]).toMatchObject({
+      outcome: 'ok',
+      inputTokens: 15_000,
+      outputTokens: 400,
+      cachedInputTokens: 3_000,
+      cacheCreationInputTokens: 11_000,
+    });
+  });
+
   describe('what it refuses to run', () => {
     it('a tool that was not offered, whatever it is called', async () => {
       const search = tool('search_messages');
