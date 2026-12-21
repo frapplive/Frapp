@@ -8,6 +8,8 @@ import {
   rushProspectPickStage,
   rushProspectSideView,
   rushSignUpRows,
+  rushSignUpView,
+  type RushSignUpSubmission,
 } from "./rush-prospect-side";
 import type { RushPipelineCandidate, RushStage } from "./use-rush-pipeline";
 
@@ -229,5 +231,80 @@ describe("rushSignUpRows", () => {
         (row) => row.key,
       ),
     ).toEqual(["email"]);
+  });
+});
+
+describe("rushSignUpView", () => {
+  const RECRUITER = rushPipelineAccess([
+    "members:view",
+    "rush:view",
+    "rush:add",
+  ]);
+  const submission: RushSignUpSubmission = {
+    answers: [],
+    email: "owen@example.edu",
+    referrer_text: "Adrian",
+    referrer_suggestion: { display_name: "Adrian Ruiz" },
+    referrer_confirmed: false,
+    namesake: { candidate_id: "p0", display_name: "Owen Bradley" },
+  };
+
+  it("asks a recruiter about the namesake and the suggested referrer", () => {
+    const view = rushSignUpView(submission, {
+      access: RECRUITER,
+      writable: true,
+    });
+    expect(view.namesake).toEqual({
+      candidateId: "p0",
+      name: "Owen Bradley",
+      ask: "Same person as Owen Bradley, added by hand?",
+    });
+    expect(view.rows.find((row) => row.key === "referrer")).toEqual({
+      key: "referrer",
+      label: "Referred by",
+      value: "Adrian Ruiz",
+      confirm: { name: "Adrian Ruiz" },
+    });
+  });
+
+  it("asks nothing once confirmed, without rush:add, or under a hold", () => {
+    const asks = (
+      extra: Partial<RushSignUpSubmission>,
+      access = RECRUITER,
+      writable = true,
+    ) => {
+      const view = rushSignUpView(
+        { ...submission, ...extra },
+        { access, writable },
+      );
+      return {
+        namesake: view.namesake,
+        confirm: view.rows.find((row) => row.key === "referrer")?.confirm,
+      };
+    };
+    expect(asks({ referrer_confirmed: true, namesake: null })).toEqual({
+      namesake: null,
+      confirm: undefined,
+    });
+    expect(asks({}, rushPipelineAccess(["rush:view"]))).toEqual({
+      namesake: null,
+      confirm: undefined,
+    });
+    expect(asks({}, RECRUITER, false)).toEqual({
+      namesake: null,
+      confirm: undefined,
+    });
+  });
+
+  it("reads the typed answer, with nothing to confirm, once the match is dropped", () => {
+    const view = rushSignUpView(
+      { ...submission, referrer_suggestion: null, namesake: null },
+      { access: RECRUITER, writable: true },
+    );
+    expect(view.rows.find((row) => row.key === "referrer")).toEqual({
+      key: "referrer",
+      label: "Referred by",
+      value: "Adrian",
+    });
   });
 });

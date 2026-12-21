@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Linking, StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
 import {
   RUSH_NEEDS_FOLLOW_UP,
   rushStageLabel,
@@ -12,7 +13,7 @@ import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
 import {
   RUSH_RATING_STEPS,
   rushProspectPickStage,
-  rushSignUpRows,
+  rushSignUpView,
   rushProspectSideRows,
   useRushFollowUpNote,
   useRushProspectFollowUp,
@@ -20,12 +21,15 @@ import {
   useRushProspectRating,
   useRushProspectTags,
   useRushProspectVote,
+  useRushSignUpDecisions,
   useRushTagSearch,
   type RushProspectFollowUpProps,
   type RushProspectOwnerProps,
   type RushProspectSideProps,
+  type RushSignUpSubmission,
 } from "@repo/hooks/rush-prospect-side";
 import { RUSH_FOLLOW_UP_NOTE_MAX, RUSH_RATING_MAX } from "@repo/validation";
+import { prospectPath } from "../shell/places";
 import { color, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";
@@ -137,9 +141,12 @@ function ProspectDetails(props: ProspectDetailsProps) {
 
       <Tags {...view.tags} />
 
-      {candidate.origin === "pnm" ? (
-        <SignUpForm candidateId={candidate.id} />
-      ) : null}
+      <SignUpForm
+        candidateId={candidate.id}
+        signedUp={candidate.origin === "pnm"}
+        access={access}
+        writable={writable}
+      />
     </View>
   );
 }
@@ -527,16 +534,29 @@ function TagSheet({
 const COULD_NOT_OPEN = "Couldn't open that";
 
 /**
- * What a prospect gave on the chapter's sign-up form (`rush:view`), only
- * for one their own form created, in the board's order: class, their
- * answers, who referred them, then how to reach them.
+ * What a prospect gave on the chapter's sign-up form (`rush:view`), in the
+ * board's order: class, their answers, who referred them, then how to reach
+ * them. A form prospect's own, or a hand-added one's once a form prospect
+ * was linked to them; a hand-added one with none draws nothing, not even
+ * while loading (`signedUp` false). Above the rows, the ask whether a
+ * hand-added namesake is the same person; the referrer row carries its own
+ * Confirm and Not them (`rushSignUpView`, web's the same).
  */
-function SignUpForm({ candidateId }: { candidateId: string }) {
+function SignUpForm({
+  candidateId,
+  signedUp,
+  access,
+  writable,
+}: {
+  candidateId: string;
+  signedUp: boolean;
+  access: RushPipelineAccess;
+  writable: boolean;
+}) {
   const form = useCandidateForm(candidateId);
-  const open = (address: string) =>
-    void Linking.openURL(address).catch(failed(COULD_NOT_OPEN));
   let body: ReactNode;
   if (form.isPending) {
+    if (!signedUp) return null;
     body = (
       <Skeleton label={WORDS.fromForm}>
         <SkeletonLine width="long" />
@@ -555,8 +575,72 @@ function SignUpForm({ candidateId }: { candidateId: string }) {
     return null;
   } else {
     body = (
+      <SignUpAnswers
+        candidateId={candidateId}
+        submission={form.data}
+        access={access}
+        writable={writable}
+      />
+    );
+  }
+  return (
+    <View style={styles.section}>
+      <SectionHeader title={WORDS.fromForm} />
+      {body}
+    </View>
+  );
+}
+
+/** The section's rows and its asks, once the form has loaded. */
+function SignUpAnswers({
+  candidateId,
+  submission,
+  access,
+  writable,
+}: {
+  candidateId: string;
+  submission: RushSignUpSubmission;
+  access: RushPipelineAccess;
+  writable: boolean;
+}) {
+  const router = useRouter();
+  const decide = useRushSignUpDecisions({
+    candidateId,
+    // The prospect on screen is gone: open the one that remains in its place.
+    onLinked: (id) => router.replace(prospectPath(id)),
+    failed,
+  });
+  const open = (address: string) =>
+    void Linking.openURL(address).catch(failed(COULD_NOT_OPEN));
+  const view = rushSignUpView(submission, { access, writable });
+  const namesake = view.namesake;
+  return (
+    <>
+      {namesake ? (
+        <View style={styles.ask}>
+          <Text style={styles.value}>{namesake.ask}</Text>
+          <View style={styles.inline}>
+            <Button
+              variant="quiet"
+              size="base"
+              label={WORDS.samePerson}
+              pending={decide.namesakePending}
+              onPress={decide.link}
+            />
+            <Button
+              variant="quiet"
+              size="base"
+              label={WORDS.notThem}
+              accessibilityLabel={WORDS.notNamesake(namesake.name)}
+              track="prospect-details-sheet: not namesake"
+              pending={decide.namesakePending}
+              onPress={decide.notNamesake}
+            />
+          </View>
+        </View>
+      ) : null}
       <View style={styles.rows}>
-        {rushSignUpRows(form.data).map((row) => {
+        {view.rows.map((row) => {
           const href = row.href;
           return (
             <PropertyRow key={row.key} label={row.label}>
@@ -569,17 +653,33 @@ function SignUpForm({ candidateId }: { candidateId: string }) {
               ) : (
                 <Value>{row.value}</Value>
               )}
+              {row.confirm ? (
+                <View style={styles.inline}>
+                  <Button
+                    variant="quiet"
+                    size="base"
+                    label={WORDS.confirm}
+                    accessibilityLabel={WORDS.confirmReferrer(row.confirm.name)}
+                    track="prospect-details-sheet: confirm referrer"
+                    pending={decide.referrerPending}
+                    onPress={decide.confirmReferrer}
+                  />
+                  <Button
+                    variant="quiet"
+                    size="base"
+                    label={WORDS.notThem}
+                    accessibilityLabel={WORDS.notReferrer(row.confirm.name)}
+                    track="prospect-details-sheet: not referrer"
+                    pending={decide.referrerPending}
+                    onPress={decide.notReferrer}
+                  />
+                </View>
+              ) : null}
             </PropertyRow>
           );
         })}
       </View>
-    );
-  }
-  return (
-    <View style={styles.section}>
-      <SectionHeader title={WORDS.fromForm} />
-      {body}
-    </View>
+    </>
   );
 }
 
@@ -587,6 +687,7 @@ const styles = StyleSheet.create({
   body: { gap: space[5], paddingBottom: space[4] },
   rows: { gap: space[1] },
   section: { gap: space[1] },
+  ask: { gap: space[2], paddingVertical: space[1] },
   property: {
     flexDirection: "row",
     alignItems: "flex-start",

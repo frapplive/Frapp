@@ -23,6 +23,12 @@ import { rushFollowUpFor, rushOwnerProblem, rushRowMark } from "./rush-work";
 import { useMemberDisplayNames } from "./use-members";
 import { useVoteRushCandidate } from "./use-rush";
 import {
+  useConfirmFormReferrer,
+  useDismissFormNamesake,
+  useDismissFormReferrer,
+  useLinkFormNamesake,
+} from "./use-interest-form";
+import {
   useClearRushFollowUp,
   useCreateRushTag,
   useRateRushCandidate,
@@ -502,6 +508,8 @@ export type RushSignUpRow = {
   value: string;
   /** The `tel:` or `mailto:` address that reaches them, for a phone or email. */
   href?: string;
+  /** The referrer row's suggested member, for Confirm and Not them. */
+  confirm?: { name: string };
 };
 
 /**
@@ -553,4 +561,86 @@ export function rushSignUpRows(submission: {
       href: `mailto:${submission.email}`,
     },
   ];
+}
+
+/** What `rushSignUpView` reads of a submission (`useCandidateForm`). */
+export type RushSignUpSubmission = Parameters<typeof rushSignUpRows>[0] & {
+  referrer_confirmed?: boolean;
+  namesake?: { candidate_id: string; display_name: string } | null;
+};
+
+/**
+ * The sign-up form's section (#5985): its rows, and what the chapter is
+ * asked to decide there. A hand-added prospect of the same name is offered
+ * to link ("Same person" or "Not them"), and a referrer the form matched to
+ * a member shows Confirm and Not them beside it until someone answers.
+ * Both only to a role that adds prospects (`rush:add`), and only while a
+ * paid write is open (`writable`); anyone else reads the rows.
+ */
+export function rushSignUpView(
+  submission: RushSignUpSubmission,
+  { access, writable }: { access: RushPipelineAccess; writable: boolean },
+) {
+  const decide = access.add && writable;
+  const suggested = submission.referrer_suggestion;
+  const confirm =
+    decide && suggested && !submission.referrer_confirmed
+      ? { name: suggested.display_name }
+      : undefined;
+  const namesake = decide ? (submission.namesake ?? null) : null;
+  return {
+    namesake: namesake
+      ? {
+          candidateId: namesake.candidate_id,
+          name: namesake.display_name,
+          ask: WORDS.sameAs(namesake.display_name),
+        }
+      : null,
+    rows: rushSignUpRows(submission).map((row) =>
+      row.key === "referrer" && confirm ? { ...row, confirm } : row,
+    ),
+  };
+}
+
+/**
+ * The section's four answers. A link opens the prospect that remains
+ * (`onLinked`), since the one on screen is gone; a refusal (a bid to settle
+ * first) is said the app's own way (`failed`).
+ */
+export function useRushSignUpDecisions({
+  candidateId,
+  onLinked,
+  failed,
+}: {
+  candidateId: string;
+  onLinked: (remainingId: string) => void;
+  failed: RushWriteFailed;
+}) {
+  const link = useLinkFormNamesake();
+  const notNamesake = useDismissFormNamesake();
+  const confirmReferrer = useConfirmFormReferrer();
+  const notReferrer = useDismissFormReferrer();
+  return {
+    namesakePending: link.isPending || notNamesake.isPending,
+    referrerPending: confirmReferrer.isPending || notReferrer.isPending,
+    link: () =>
+      link.mutate(candidateId, {
+        onSuccess: (remainingId) => {
+          if (remainingId) onLinked(remainingId);
+        },
+        onError: failed(WORDS.failed.link),
+      }),
+    notNamesake: () =>
+      notNamesake.mutate(candidateId, {
+        onError: failed(WORDS.failed.notNamesake),
+      }),
+    confirmReferrer: () =>
+      confirmReferrer.mutate(candidateId, {
+        onError: failed(WORDS.failed.confirmReferrer),
+      }),
+    notReferrer: () =>
+      notReferrer.mutate(candidateId, {
+        onError: failed(WORDS.failed.notReferrer),
+      }),
+  };
 }

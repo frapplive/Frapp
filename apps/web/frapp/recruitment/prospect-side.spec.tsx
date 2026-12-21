@@ -29,6 +29,11 @@ const state = vi.hoisted(() => ({
   vote: vi.fn(),
   changeTags: vi.fn(),
   createTag: vi.fn(),
+  link: vi.fn(),
+  notNamesake: vi.fn(),
+  confirmReferrer: vi.fn(),
+  notReferrer: vi.fn(),
+  replace: vi.fn(),
   form: null as unknown,
 }));
 
@@ -69,7 +74,21 @@ vi.mock("@repo/hooks/use-interest-form", () => ({
     error: null,
     refetch: vi.fn(),
   }),
+  useLinkFormNamesake: () => ({ mutate: state.link, isPending: false }),
+  useDismissFormNamesake: () => ({
+    mutate: state.notNamesake,
+    isPending: false,
+  }),
+  useConfirmFormReferrer: () => ({
+    mutate: state.confirmReferrer,
+    isPending: false,
+  }),
+  useDismissFormReferrer: () => ({
+    mutate: state.notReferrer,
+    isPending: false,
+  }),
 }));
+vi.mock("@/lib/address/address", () => ({ replaceAddress: state.replace }));
 
 const MEMBER = [
   "members:view",
@@ -362,6 +381,101 @@ describe("ProspectSide", () => {
     expect(
       within(form).getByRole("link", { name: "owen@example.edu" }),
     ).toHaveAttribute("href", "mailto:owen@example.edu");
+  });
+
+  describe("the sign-up form's asks (#5985)", () => {
+    const signedUp = () => prospect({ origin: "pnm", created_by_name: null });
+    const submission = (extra: Record<string, unknown> = {}) => ({
+      submitted_at: new Date().toISOString(),
+      email: "owen@example.edu",
+      first_name: "Owen",
+      last_name: "Bradley",
+      preferred_name: null,
+      class_year: 2029,
+      phone: null,
+      source_label: null,
+      referrer_text: "Adrian",
+      referrer_suggestion: { user_id: "u9", display_name: "Adrian Ruiz" },
+      referrer_confirmed: false,
+      namesake: { candidate_id: "p0", display_name: "Owen Bradley" },
+      answers: [],
+      ...extra,
+    });
+
+    it("links a hand-added namesake and opens the prospect that remains", async () => {
+      const user = userEvent.setup();
+      state.form = submission();
+      state.link.mockImplementation(
+        (_id: string, options: { onSuccess: (id: string) => void }) =>
+          options.onSuccess("p0"),
+      );
+      renderSide({ candidate: signedUp() });
+      expect(
+        screen.getByText("Same person as Owen Bradley, added by hand?"),
+      ).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Same person" }));
+      expect(state.link).toHaveBeenCalledWith("p1", expect.anything());
+      expect(state.replace).toHaveBeenCalledWith({ prospect: "p0" });
+    });
+
+    it("says Not them to the namesake, and confirms or drops the referrer", async () => {
+      const user = userEvent.setup();
+      state.form = submission();
+      renderSide({ candidate: signedUp() });
+      await user.click(
+        screen.getByRole("button", {
+          name: "Not them: not the same as Owen Bradley",
+        }),
+      );
+      expect(state.notNamesake).toHaveBeenCalledWith("p1", expect.anything());
+      expect(screen.getByText("Adrian Ruiz")).toBeInTheDocument();
+      await user.click(
+        screen.getByRole("button", {
+          name: "Confirm Adrian Ruiz referred them",
+        }),
+      );
+      expect(state.confirmReferrer).toHaveBeenCalledWith(
+        "p1",
+        expect.anything(),
+      );
+      await user.click(
+        screen.getByRole("button", {
+          name: "Not them: Adrian Ruiz didn't refer them",
+        }),
+      );
+      expect(state.notReferrer).toHaveBeenCalledWith("p1", expect.anything());
+    });
+
+    it("asks nothing without rush:add, under a hold, or once confirmed", () => {
+      state.form = submission({ referrer_confirmed: true });
+      renderSide({
+        permissions: ["members:view", "rush:view"],
+        candidate: signedUp(),
+      });
+      expect(screen.getByText("Adrian Ruiz")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Same person" })).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: /referred them/ }),
+      ).toBeNull();
+      cleanup();
+      state.form = submission();
+      renderSide({ candidate: signedUp(), writable: false });
+      expect(screen.queryByRole("button", { name: "Same person" })).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: /referred them/ }),
+      ).toBeNull();
+    });
+
+    it("shows a hand-added prospect the form a link gave them", () => {
+      state.form = submission({ namesake: null, referrer_confirmed: true });
+      renderSide();
+      expect(
+        screen.getByRole("heading", { name: "From the sign-up form" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("link", { name: "owen@example.edu" }),
+      ).toBeInTheDocument();
+    });
   });
 
   it("takes every write away under a paid-write hold", () => {

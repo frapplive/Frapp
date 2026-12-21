@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RushPipelineCandidate } from "@repo/hooks";
@@ -19,6 +20,7 @@ const { state, mutation } = vi.hoisted(() => {
     hold: null as string | null,
     contacts: [] as unknown[],
     notes: [] as unknown[],
+    form: null as unknown,
     calls: {} as Record<string, ReturnType<typeof vi.fn>>,
   };
   /** A write's stand-in, its calls kept under its name. */
@@ -105,11 +107,15 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/use-interest-form", () => ({
   useCandidateForm: () => ({
-    data: null,
+    data: state.form,
     isPending: false,
     isError: false,
     refetch: vi.fn(),
   }),
+  useLinkFormNamesake: mutation("link"),
+  useDismissFormNamesake: mutation("notNamesake"),
+  useConfirmFormReferrer: mutation("confirmReferrer"),
+  useDismissFormReferrer: mutation("notReferrer"),
 }));
 
 import {
@@ -129,6 +135,7 @@ import {
   PROSPECT_PHONE_WORDS,
   ProspectScreen,
 } from "@/frapp/recruitment/prospect-screen";
+import { prospectPath } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
@@ -208,6 +215,7 @@ beforeEach(() => {
   state.hold = null;
   state.contacts = [];
   state.notes = [];
+  state.form = null;
   state.entry = entry(MEMBER);
   state.pipeline = pipeline();
 });
@@ -458,5 +466,85 @@ describe("the Details sheet", () => {
     expect(text()).toContain("Legacy");
     expect(labels()).toContain("Remove Legacy");
     expect(labels()).toContain(`${WORDS.addTag} a tag to Owen Bradley`);
+  });
+
+  describe("the sign-up form's asks (#5985)", () => {
+    const signedUp = () =>
+      candidate({ origin: "pnm", created_by: null, created_by_name: null });
+    const submission = (extra: Record<string, unknown> = {}) => ({
+      submitted_at: `${TODAY}T03:00:00.000Z`,
+      email: "owen@example.edu",
+      first_name: "Owen",
+      last_name: "Bradley",
+      preferred_name: null,
+      class_year: 2029,
+      phone: null,
+      source_label: null,
+      referrer_text: "Adrian",
+      referrer_suggestion: { user_id: "u9", display_name: "Adrian Ruiz" },
+      referrer_confirmed: false,
+      namesake: { candidate_id: "p0", display_name: "Owen Bradley" },
+      answers: [],
+      ...extra,
+    });
+
+    it("links a hand-added namesake and opens the prospect that remains", async () => {
+      state.pipeline = pipeline([signedUp()]);
+      state.form = submission();
+      state.calls.link = vi.fn(
+        (_id: string, options: { onSuccess: (id: string) => void }) =>
+          options.onSuccess("p0"),
+      );
+      await draw();
+      await press(PROSPECT_PHONE_WORDS.details);
+      expect(text()).toContain(WORDS.sameAs("Owen Bradley"));
+      await press(WORDS.samePerson);
+      expect(state.calls.link).toHaveBeenCalledWith("p1", expect.anything());
+      expect(vi.mocked(useRouter)().replace).toHaveBeenCalledWith(
+        prospectPath("p0"),
+      );
+    });
+
+    it("says Not them to the namesake, and confirms or drops the referrer", async () => {
+      state.pipeline = pipeline([signedUp()]);
+      state.form = submission();
+      await draw();
+      await press(PROSPECT_PHONE_WORDS.details);
+      await press(WORDS.notNamesake("Owen Bradley"));
+      expect(state.calls.notNamesake).toHaveBeenCalledWith(
+        "p1",
+        expect.anything(),
+      );
+      expect(text()).toContain("Adrian Ruiz");
+      await press(WORDS.confirmReferrer("Adrian Ruiz"));
+      expect(state.calls.confirmReferrer).toHaveBeenCalledWith(
+        "p1",
+        expect.anything(),
+      );
+      await press(WORDS.notReferrer("Adrian Ruiz"));
+      expect(state.calls.notReferrer).toHaveBeenCalledWith(
+        "p1",
+        expect.anything(),
+      );
+    });
+
+    it("asks nothing of a role without rush:add, nor once the referrer is confirmed", async () => {
+      state.entry = entry(["members:view", "rush:view"]);
+      state.pipeline = pipeline([signedUp()]);
+      state.form = submission({ referrer_confirmed: true });
+      await draw();
+      await press(PROSPECT_PHONE_WORDS.details);
+      expect(text()).toContain("Adrian Ruiz");
+      expect(text()).not.toContain(WORDS.sameAs("Owen Bradley"));
+      expect(labels()).not.toContain(WORDS.confirmReferrer("Adrian Ruiz"));
+    });
+
+    it("shows a hand-added prospect the form a link gave them", async () => {
+      state.form = submission({ namesake: null, referrer_confirmed: true });
+      await draw();
+      await press(PROSPECT_PHONE_WORDS.details);
+      expect(text()).toContain(WORDS.fromForm);
+      expect(text()).toContain("owen@example.edu");
+    });
   });
 });

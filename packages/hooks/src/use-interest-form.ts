@@ -2,8 +2,9 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
-import { errorCopy } from "./error-copy";
+import { errorCopy, MemberFacingError } from "./error-copy";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import { rushPipelineKeys } from "./use-rush-pipeline";
 
 /**
  * A chapter's interest form (#5977, `spec/behavior/ifc-recruitment.md`
@@ -139,6 +140,95 @@ export function useCandidateForm(
   });
 }
 
+/**
+ * What the chapter decides about a form prospect (`rush:add`, #5985): the
+ * same person as a hand-added namesake or not, and the referrer the form
+ * matched or not. Each refreshes the prospect's form and the pipeline, so
+ * the board loses a linked prospect at once. A refusal the API words for
+ * members (`interest_form.*`) is shown as sent.
+ */
+function useCandidateFormDecision<R>(
+  key: string,
+  write: (
+    client: ReturnType<typeof useFrappClient>,
+    candidateId: string,
+  ) => Promise<{ data?: R; error?: unknown }>,
+) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: ["interest-form", "decide", key],
+    mutationFn: async (candidateId: string) => {
+      const { data, error } = await write(client, candidateId);
+      if (error) throw forMembers(error);
+      return data as R;
+    },
+    onSuccess: (data, candidateId) => {
+      // Not awaited: a link opens the prospect that remains at once, before
+      // the board's read says the form one is gone. The gone one's form is
+      // only marked stale, never read again: it would answer not found.
+      const remaining = typeof data === "string" ? data : null;
+      void queryClient.invalidateQueries({
+        queryKey: interestFormKeys.candidate(chapterId, candidateId),
+        refetchType: remaining ? "none" : "active",
+      });
+      if (remaining) {
+        void queryClient.invalidateQueries({
+          queryKey: interestFormKeys.candidate(chapterId, remaining),
+        });
+      }
+      void queryClient.invalidateQueries({
+        queryKey: rushPipelineKeys.pipeline(chapterId),
+      });
+    },
+  });
+}
+
+/** An `interest_form.*` refusal keeps its sentence through `errorCopy`. */
+function forMembers(error: unknown): unknown {
+  const sentence = interestFormRefusal(error);
+  return sentence ? new MemberFacingError(sentence) : error;
+}
+
+/** Same person: folds the form prospect into the hand-added one, its id. */
+export function useLinkFormNamesake() {
+  return useCandidateFormDecision("link-namesake", (client, id) =>
+    client
+      .POST("/v1/rush/candidates/{id}/form/namesake", {
+        params: { path: { id } },
+      })
+      .then(({ data, error }) => ({ data: data?.candidate_id, error })),
+  );
+}
+
+/** Not them: stops offering the hand-added namesake. */
+export function useDismissFormNamesake() {
+  return useCandidateFormDecision<void>("dismiss-namesake", (client, id) =>
+    client.DELETE("/v1/rush/candidates/{id}/form/namesake", {
+      params: { path: { id } },
+    }),
+  );
+}
+
+/** Confirms the member the "Who referred you?" answer names. */
+export function useConfirmFormReferrer() {
+  return useCandidateFormDecision<void>("confirm-referrer", (client, id) =>
+    client.POST("/v1/rush/candidates/{id}/form/referrer", {
+      params: { path: { id } },
+    }),
+  );
+}
+
+/** Not that member: drops the match and keeps what they typed. */
+export function useDismissFormReferrer() {
+  return useCandidateFormDecision<void>("dismiss-referrer", (client, id) =>
+    client.DELETE("/v1/rush/candidates/{id}/form/referrer", {
+      params: { path: { id } },
+    }),
+  );
+}
+
 // The public page -------------------------------------------------------------
 
 /** The form's public fields, with no account. */
@@ -214,6 +304,11 @@ export function interestFormErrorCopy(
   error: unknown,
   fallback: string,
 ): string {
+  return interestFormRefusal(error) ?? errorCopy(error, fallback);
+}
+
+/** An `interest_form.*` refusal's sentence, or null for anything else. */
+function interestFormRefusal(error: unknown): string | null {
   if (error && typeof error === "object") {
     const { code, message } = error as { code?: unknown; message?: unknown };
     if (
@@ -225,7 +320,7 @@ export function interestFormErrorCopy(
       return message;
     }
   }
-  return errorCopy(error, fallback);
+  return null;
 }
 
 // The withdraw link ------------------------------------------------------------

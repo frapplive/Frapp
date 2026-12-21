@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { replaceAddress } from "@/lib/address/address";
 import {
   RUSH_NEEDS_FOLLOW_UP,
   rushStageLabel,
@@ -13,7 +14,7 @@ import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
 import {
   RUSH_RATING_STEPS,
   rushProspectPickStage,
-  rushSignUpRows,
+  rushSignUpView,
   rushProspectSideRows,
   useRushFollowUpNote,
   useRushProspectFollowUp,
@@ -21,13 +22,19 @@ import {
   useRushProspectRating,
   useRushProspectTags,
   useRushProspectVote,
+  useRushSignUpDecisions,
   useRushTagSearch,
   type RushProspectFollowUpProps,
   type RushProspectMember,
   type RushProspectOwnerProps,
   type RushProspectSideProps,
+  type RushSignUpSubmission,
 } from "@repo/hooks/rush-prospect-side";
-import { RUSH_FOLLOW_UP_NOTE_MAX, RUSH_RATING_MAX } from "@repo/validation";
+import {
+  RUSH_FOLLOW_UP_NOTE_MAX,
+  RUSH_RATING_MAX,
+  WEB_ADDRESS_PARAMS,
+} from "@repo/validation";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
@@ -121,9 +128,12 @@ export function ProspectSide(props: ProspectSideProps) {
 
       <Tags {...view.tags} />
 
-      {candidate.origin === "pnm" ? (
-        <SignUpForm candidateId={candidate.id} />
-      ) : null}
+      <SignUpForm
+        candidateId={candidate.id}
+        signedUp={candidate.origin === "pnm"}
+        access={access}
+        writable={writable}
+      />
     </div>
   );
 }
@@ -566,14 +576,30 @@ const TAG_ROW_CLASS =
   "fr:flex fr:min-h-menu-row fr:w-full fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-tile fr:border-0 fr:bg-transparent fr:px-2.5 fr:py-1.5 fr:text-left fr:font-sans fr:text-label fr:font-medium fr:text-text fr:hover:bg-fill-active";
 
 /**
- * What a prospect gave on the chapter's sign-up form (`rush:view`), only
- * for one their own form created, in the board's order: class, their
- * answers, who referred them, then how to reach them.
+ * What a prospect gave on the chapter's sign-up form (`rush:view`), in the
+ * board's order: class, their answers, who referred them, then how to reach
+ * them. A form prospect's own, or a hand-added one's once a form prospect
+ * was linked to them; a hand-added one with none draws nothing, not even
+ * while loading (`signedUp` false). Above the rows, the ask whether a
+ * hand-added namesake is the same person, as Google Contacts' "Merge & fix"
+ * and HubSpot's duplicate prompt ask it; the referrer row carries its own
+ * Confirm and Not them (`rushSignUpView`).
  */
-function SignUpForm({ candidateId }: { candidateId: string }) {
+function SignUpForm({
+  candidateId,
+  signedUp,
+  access,
+  writable,
+}: {
+  candidateId: string;
+  signedUp: boolean;
+  access: RushPipelineAccess;
+  writable: boolean;
+}) {
   const form = useCandidateForm(candidateId);
   let body: ReactNode;
   if (form.isPending) {
+    if (!signedUp) return null;
     body = (
       <Skeleton label={WORDS.fromForm}>
         <div className="fr:flex fr:flex-col fr:gap-3 fr:py-1">
@@ -594,8 +620,72 @@ function SignUpForm({ candidateId }: { candidateId: string }) {
     return null;
   } else {
     body = (
+      <SignUpAnswers
+        candidateId={candidateId}
+        submission={form.data}
+        access={access}
+        writable={writable}
+      />
+    );
+  }
+  return (
+    <section className="fr:flex fr:flex-col fr:gap-1">
+      <SectionHeader title={WORDS.fromForm} />
+      {body}
+    </section>
+  );
+}
+
+/** The section's rows and its asks, once the form has loaded. */
+function SignUpAnswers({
+  candidateId,
+  submission,
+  access,
+  writable,
+}: {
+  candidateId: string;
+  submission: RushSignUpSubmission;
+  access: RushPipelineAccess;
+  writable: boolean;
+}) {
+  const decide = useRushSignUpDecisions({
+    candidateId,
+    // The prospect on screen is gone: open the one that remains in its place.
+    onLinked: (id) =>
+      replaceAddress({ [WEB_ADDRESS_PARAMS.rush.prospect]: id }),
+    failed,
+  });
+  const view = rushSignUpView(submission, { access, writable });
+  const namesake = view.namesake;
+  return (
+    <>
+      {namesake ? (
+        <div className="fr:flex fr:flex-col fr:gap-2 fr:py-1">
+          <p className="fr:m-0 fr:text-label fr:break-words fr:text-text">
+            {namesake.ask}
+          </p>
+          <div className="fr:flex fr:flex-wrap fr:gap-2">
+            <Button
+              size="small"
+              pending={decide.namesakePending}
+              onClick={decide.link}
+            >
+              {WORDS.samePerson}
+            </Button>
+            <Button
+              size="small"
+              aria-label={WORDS.notNamesake(namesake.name)}
+              track="prospect-side: not namesake"
+              pending={decide.namesakePending}
+              onClick={decide.notNamesake}
+            >
+              {WORDS.notThem}
+            </Button>
+          </div>
+        </div>
+      ) : null}
       <dl className="fr:m-0 fr:flex fr:flex-col fr:gap-1">
-        {rushSignUpRows(form.data).map((row) => (
+        {view.rows.map((row) => (
           <PropertyRow key={row.key} label={row.label}>
             {row.href ? (
               <a href={row.href} className={LINK_CLASS}>
@@ -604,16 +694,32 @@ function SignUpForm({ candidateId }: { candidateId: string }) {
             ) : (
               <Value>{row.value}</Value>
             )}
+            {row.confirm ? (
+              <span className="fr:flex fr:flex-wrap fr:gap-2">
+                <Button
+                  size="small"
+                  aria-label={WORDS.confirmReferrer(row.confirm.name)}
+                  track="prospect-side: confirm referrer"
+                  pending={decide.referrerPending}
+                  onClick={decide.confirmReferrer}
+                >
+                  {WORDS.confirm}
+                </Button>
+                <Button
+                  size="small"
+                  aria-label={WORDS.notReferrer(row.confirm.name)}
+                  track="prospect-side: not referrer"
+                  pending={decide.referrerPending}
+                  onClick={decide.notReferrer}
+                >
+                  {WORDS.notThem}
+                </Button>
+              </span>
+            ) : null}
           </PropertyRow>
         ))}
       </dl>
-    );
-  }
-  return (
-    <section className="fr:flex fr:flex-col fr:gap-1">
-      <SectionHeader title={WORDS.fromForm} />
-      {body}
-    </section>
+    </>
   );
 }
 
