@@ -1072,10 +1072,10 @@ export function Composer({
             // Typed words level with the placeholder's, which is a `Text`.
             fieldPad,
             model.shape === "stacked" && styles.fieldStacked,
-            // Emptied by a send, the phone's field can keep the height its
+            // Emptied by a send, an iPhone's field can keep the height its
             // words had, with the cursor a line over the placeholder (Paul,
             // 2026-12-21, #8533): with no words it is told its height.
-            text.length === 0 && { height: oneLine },
+            Platform.OS === "ios" && text.length === 0 && { height: oneLine },
             busy && styles.fieldBusy,
           ]}
         />
