@@ -215,6 +215,55 @@ describe("the composer's @ list (R6Composer)", () => {
     expect(onSend).not.toHaveBeenCalled();
   });
 
+  it("keeps the list open across a space while the words still spell a role, so Enter picks the plural", async () => {
+    const onSend = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <Harness
+        onSend={onSend}
+        mentions={{
+          ...MENTIONS,
+          roles: [
+            ...MENTIONS.roles,
+            {
+              role_id: "7a1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e01",
+              name: "New member",
+              kind: "role",
+              mentionable: true,
+              member_count: 1,
+            },
+            {
+              role_id: "7a1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e02",
+              name: "New members",
+              kind: "role",
+              mentionable: true,
+              member_count: 9,
+            },
+          ],
+          spacedNames: [...MENTIONS.spacedNames, "New members", "New member"],
+        }}
+      />,
+    );
+    await user.type(field(), "@new members");
+    expect(options()).toHaveLength(1);
+    expect(options()[0]).toContain("New members");
+    await user.keyboard("{Enter}");
+    expect(field()).toHaveValue("@New members ");
+    await user.keyboard("clean up{Enter}");
+    expect(onSend).toHaveBeenCalledWith(
+      "@New members clean up",
+      [],
+      [],
+      [
+        {
+          kind: "role",
+          id: "7a1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e02",
+          label: "New members",
+        },
+      ],
+    );
+  });
+
   it("picks a role with a click, which keeps the cursor in the field and sends no person", async () => {
     const onSend = vi.fn();
     const user = userEvent.setup();

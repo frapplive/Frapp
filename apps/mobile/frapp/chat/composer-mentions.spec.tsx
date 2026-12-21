@@ -188,7 +188,7 @@ function Harness({
         }}
         canSend
         error={null}
-        mentions={MENTIONS}
+        mentions={mentions}
         ask={ask}
         draftPicks={picks}
         onDraftPicksChange={(change) => {
@@ -203,8 +203,11 @@ function Harness({
 
 let tree: ReactTestRenderer | undefined;
 const onSend = vi.fn();
+/** The roster and roles the list reads; a test may swap them. */
+let mentions: ComposerMentions = MENTIONS;
 
 beforeEach(() => {
+  mentions = MENTIONS;
   kept = { draft: "", picks: NO_DRAFT_PICKS };
   onSend.mockReset();
   state.tasksOn = true;
@@ -402,6 +405,66 @@ describe("the phone composer's @ list (R6Composer)", () => {
         rolePicks: [{ kind: "role", id: CABINET, label: "Cabinet" }],
       }),
     );
+  });
+
+  it("keeps the list open across a space while the words still spell a role, so the plural can be picked", async () => {
+    // A chapter with both "New member" and "New members" (Dec 21 report).
+    const NEW_MEMBER = "7a1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e01";
+    const NEW_MEMBERS = "7a1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e02";
+    mentions = {
+      ...MENTIONS,
+      roles: [
+        ...MENTIONS.roles,
+        {
+          role_id: NEW_MEMBER,
+          name: "New member",
+          mentionable: true,
+          member_count: 1,
+        },
+        {
+          role_id: NEW_MEMBERS,
+          name: "New members",
+          mentionable: true,
+          member_count: 9,
+        },
+      ],
+      spacedNames: [...MENTIONS.spacedNames, "New members", "New member"],
+    };
+    await draw();
+    await focus();
+    await type("Oh and @new");
+    expect(options().filter((row) => row.startsWith("New"))).toHaveLength(2);
+    // The space no longer closes it: "members" narrows it to the plural.
+    await type("Oh and @new members");
+    expect(list()).not.toBeNull();
+    expect(options()).toHaveLength(1);
+    expect(options()[0]).toContain("New members");
+    await pickRow(0);
+    expect(words()).toBe("Oh and @New members ");
+    await type("Oh and @New members clean up");
+    await send();
+    expect(onSend).toHaveBeenCalledWith(
+      expect.objectContaining({
+        rolePicks: [{ kind: "role", id: NEW_MEMBERS, label: "New members" }],
+      }),
+    );
+  });
+
+  it("picks the top row on return while the list is open, instead of a new line", async () => {
+    await draw();
+    await focus();
+    await type("@cab");
+    await act(async () => field().props.onChangeText("@cab\n"));
+    expect(words()).toBe("@Cabinet ");
+    expect(list()).toBeNull();
+  });
+
+  it("writes a new line on return after a bare `@`, where no row is named yet", async () => {
+    await draw();
+    await focus();
+    await type("@");
+    await act(async () => field().props.onChangeText("@\n"));
+    expect(words()).toBe("@\n");
   });
 
   it("drops a role pick whose name was taken back out of the words", async () => {

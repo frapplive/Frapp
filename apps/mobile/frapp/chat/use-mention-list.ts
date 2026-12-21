@@ -380,6 +380,15 @@ export function useMentionList({
     fieldProps: {
       onChangeText: (next: string) => {
         setTypedText(next);
+        // Return while the list is open picks its first row, as Enter does
+        // on web, rather than writing a new line after half a name. The
+        // render `setTypedText` brings puts the field's words back.
+        // Not on a bare `@` or `+`, where nothing names a row yet.
+        const top = (active ?? taskActive)?.query ? rows[0] : undefined;
+        if (top && next === `${text.slice(0, at)}\n${text.slice(at)}`) {
+          pick(top);
+          return;
+        }
         write(next);
       },
       onSelectionChange: (event: Selection) => {

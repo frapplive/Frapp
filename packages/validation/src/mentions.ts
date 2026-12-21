@@ -1445,6 +1445,33 @@ export interface ActiveMentionQuery {
 const ACTIVE_MENTION =
   /(?<![\p{L}\p{N}\p{M}_@])@((?:\p{L}[\p{L}\p{M}\p{N}_'’.-]*)?)$/u;
 
+/**
+ * An `@` the tokenizer would accept, then a run of words with a space in it,
+ * up to the end of the string: "@New m" on the way to "@New members".
+ */
+const ACTIVE_SPACED_MENTION =
+  /(?<![\p{L}\p{N}\p{M}_@])@(\p{L}[\p{L}\p{M}\p{N}_'’.-]*(?: [\p{L}\p{M}\p{N}_'’.-]+)+)$/u;
+
+/**
+ * The `@`-query being typed into a name with a space in it (#3825), as
+ * `ACTIVE_MENTION` would match it: `null` unless what follows the `@` opens
+ * one of `names` ("@New m" for "New members"). Without it the list closed at
+ * the space, so the plural of "New member" could only be picked by scrolling
+ * for it, and a return typed to pick it wrote a new line instead. A space
+ * just typed keeps it closed until the next letter, and words that stop
+ * spelling a name close it again: "@Paul can" is past "Paul Carlson".
+ */
+function spacedMentionQuery(
+  before: string,
+  names: readonly string[],
+): RegExpExecArray | null {
+  if (names.length === 0) return null;
+  const match = ACTIVE_SPACED_MENTION.exec(before);
+  if (!match) return null;
+  const typed = matchable(match[1] ?? "");
+  return names.some((name) => matchable(name).startsWith(typed)) ? match : null;
+}
+
 /** The rest of a handle after the caret: what a token's body can hold. */
 const HANDLE_TAIL = /^[\p{L}\p{M}\p{N}_'’.-]*/u;
 
@@ -1453,8 +1480,8 @@ const HANDLE_TAIL = /^[\p{L}\p{M}\p{N}_'’.-]*/u;
  *
  * A plain text input has no editor plugin to say this (web's tiptap
  * suggestion does), so mobile's composer asks here on every change of text or
- * selection. The query never spans whitespace, as tiptap's default doesn't;
- * `names` (`spacedMentionNames`) only widens what a pick replaces.
+ * selection. The query spans a space only while it still opens one of
+ * `names` (`spacedMentionNames`), which also widen what a pick replaces.
  */
 export function activeMentionQuery(
   text: string,
@@ -1462,7 +1489,9 @@ export function activeMentionQuery(
   names: readonly string[] = [],
 ): ActiveMentionQuery | null {
   if (caret < 1 || caret > text.length) return null;
-  const match = ACTIVE_MENTION.exec(text.slice(0, caret));
+  const match =
+    ACTIVE_MENTION.exec(text.slice(0, caret)) ??
+    spacedMentionQuery(text.slice(0, caret), names);
   if (!match) return null;
   const query = match[1] ?? "";
   if (query.length > MAX_TOKEN_LENGTH) return null;
