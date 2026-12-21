@@ -67,6 +67,19 @@ jobs:
         working-directory: apps/mobile
         run: npx expo prebuild --no-install --clean --platform android
 
+      # Gradle's downloads only: the dependency jars and the wrapper's
+      # distribution. A pull request's cache is readable by that pull request
+      # alone, and no store or release build restores any cache.
+      - name: Restore Gradle's downloads
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'apps/mobile/package.json', 'apps/mobile/app.json', 'apps/mobile/app.config.js') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ runner.arch }}-
+
       # Every module under apps/mobile/modules that has Android code: its
       # Gradle project is named after its folder (Expo's autolinking).
       - name: Compile each module's Kotlin
@@ -79,3 +92,6 @@ jobs:
           done
           echo "Compiling: ${TASKS[*]}"
           ./gradlew --no-daemon "${TASKS[@]}"
+
+      - name: Clean Gradle cache lock files
+        run: rm -f ~/.gradle/caches/modules-2/modules-2.lock ~/.gradle/caches/modules-2/gc.properties

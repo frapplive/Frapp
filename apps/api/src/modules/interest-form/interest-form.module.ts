@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { InterestFormService } from '../../application/services/interest-form.service';
+import { InterestFormEmailSweepService } from '../../application/workers/interest-form-email-sweep.service';
 import {
   InterestFormController,
   PublicInterestFormController,
@@ -17,7 +18,8 @@ import { RbacModule } from '../rbac/rbac.module';
  * page, the public page's routes at `/f/<form-slug>`, and telling the
  * chapter. AuthModule → `USER_REPOSITORY`; ChapterModule → the chapter and
  * group repositories; EmailModule → the code, receipt and push-up emails;
- * NotificationModule → the push and inbox item; RbacModule → who holds
+ * NotificationModule → the push and inbox item; the sweep retries push-up
+ * emails that didn't go out; RbacModule → who holds
  * `rush:manage` and `rush:view`, and the guards.
  */
 @Module({
@@ -31,6 +33,7 @@ import { RbacModule } from '../rbac/rbac.module';
   controllers: [InterestFormController, PublicInterestFormController],
   providers: [
     InterestFormService,
+    InterestFormEmailSweepService,
     {
       provide: INTEREST_FORM_REPOSITORY,
       useClass: SupabaseInterestFormRepository,

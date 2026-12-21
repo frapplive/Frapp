@@ -5,7 +5,6 @@ import type { CalendarTask } from "./calendar-tasks";
 import {
   CALENDAR_WORDS,
   DEFAULT_CALENDAR_PICKS,
-  SCHEDULE_DAYS_AHEAD,
   calendarDay,
   calendarFilterCount,
   calendarMonth,
@@ -289,31 +288,6 @@ describe("calendarSchedule", () => {
     expect(schedule.days[1]!.rows[0]).toMatchObject({ required: true });
   });
 
-  it("lands on a day a link names past the twelve weeks", () => {
-    const far = SCHEDULE_DAYS_AHEAD + 30;
-    const schedule = calendarSchedule(
-      input({ events: events([eventRow("mine", far, 9)]), from: day(far) }),
-    );
-    const landed = schedule.days.find((d) => d.day === day(far));
-    expect(landed?.rows).toHaveLength(1);
-  });
-
-  it("keeps an overdue task on a past day a link names, and in the row under Today", () => {
-    const schedule = calendarSchedule(
-      input({ tasks: [task("late", -2, { state: "overdue" })], from: day(-2) }),
-    );
-    expect(schedule.overdue?.count).toBe(1);
-    expect(schedule.days[0]!.rows.map((row) => row.key)).toEqual(["late"]);
-    expect(schedule.days[1]!.rows).toEqual([]);
-  });
-
-  it("lands on a past day a link names", () => {
-    const schedule = calendarSchedule(
-      input({ events: events([eventRow("mine", -2, 9)]), from: day(-2) }),
-    );
-    expect(schedule.days.map((d) => d.day)).toEqual([day(-2), day(0)]);
-  });
-
   describe("Required", () => {
     const required = (
       id: string,
@@ -535,14 +509,13 @@ describe("posted minutes on Schedule (3B12, #7290; R7Phones)", () => {
     const minutesLines = scheduleMinutesLines(meetings, new Map([["m1", 2]]));
     const schedule = calendarSchedule(
       input({
-        events: events([eventRow("mine", -4, 18), eventRow("req", -4, 20)]),
-        from: day(-4),
+        events: events([eventRow("mine", 0, 18), eventRow("req", 0, 20)]),
         minutesLines,
       }),
     );
-    const past = schedule.days.find((entry) => entry.day === day(-4))!;
+    const today = schedule.days.find((entry) => entry.day === day(0))!;
     expect(
-      past.rows.map((row) => (row.kind === "event" ? row.meta : null)),
+      today.rows.map((row) => (row.kind === "event" ? row.meta : null)),
     ).toEqual([
       "Minutes posted · 2 tasks for you",
       expect.not.stringContaining("Minutes"),

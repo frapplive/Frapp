@@ -363,15 +363,74 @@ try {
     [CH_B],
   );
   await councilLink(CH_B, "chapter", "accepted");
-  const pushed = await fn(`select public.push_up_chapter_form_interests($1)`, [
-    CH_B,
-  ]);
+  const pushed = await fn(
+    `select public.push_up_chapter_form_interests($1, true)`,
+    [CH_B],
+  );
   const pushedAgain = await fn(
     `select public.push_up_chapter_form_interests($1)`,
     [CH_B],
   );
   const afterAccept = await one(
     `select count(*)::int as n from pnm_interests where chapter_id = $1 and registration_id is not null`,
+    [CH_B],
+  );
+
+  // ── A push-up email that didn't go out is owed, and claimed to retry (#5985) ──
+  const boOwed = () =>
+    one(
+      `select round(extract(epoch from i.push_up_email_due_at - now()) / 60)::int as due_in_min,
+              i.push_up_email_attempts as attempts
+         from pnm_interests i join pnms p on p.id = i.pnm_id
+        where i.chapter_id = $1 and p.school_email = 'bo@fts-tier.edu'`,
+      [CH_B],
+    );
+  const boInterest = `(select i.id from pnm_interests i join pnms p on p.id = i.pnm_id
+     where i.chapter_id = $1 and p.school_email = 'bo@fts-tier.edu')`;
+  const makeDue = (attempts) =>
+    db.query(
+      `update pnm_interests set push_up_email_due_at = now() - interval '1 minute',
+              push_up_email_attempts = coalesce($2, push_up_email_attempts)
+        where id = ${boInterest}`,
+      [CH_B, attempts],
+    );
+  const claim = () => fn(`select public.claim_push_up_emails(10)`, []);
+  const owedAfterPush = await boOwed();
+  const claimNotDue = await claim();
+  await makeDue(null);
+  const claimed = await claim();
+  const claimedAgain = await claim();
+  const owedAfterClaim = await boOwed();
+  await makeDue(null);
+  await claim();
+  const owedAfterSecond = await boOwed();
+  await makeDue(null);
+  await db.query(
+    `update pnm_interests set withdrawn_at = now() where id = ${boInterest}`,
+    [CH_B],
+  );
+  const claimWithdrawn = await claim();
+  await db.query(
+    `update pnm_interests set withdrawn_at = null where id = ${boInterest}`,
+    [CH_B],
+  );
+  await db.query(
+    `update pnm_council_registrations set status = 'withdrawn'
+      where id = (select registration_id from pnm_interests where id = ${boInterest})`,
+    [CH_B],
+  );
+  const claimNoCouncil = await claim();
+  await db.query(
+    `update pnm_council_registrations set status = 'registered'
+      where id = (select registration_id from pnm_interests where id = ${boInterest})`,
+    [CH_B],
+  );
+  await makeDue(5);
+  const claimLast = await claim();
+  await makeDue(null);
+  const claimSpent = await claim();
+  await db.query(
+    `update pnm_interests set push_up_email_due_at = null where chapter_id = $1`,
     [CH_B],
   );
 
@@ -466,7 +525,8 @@ try {
           ('public.start_interest_form_code(uuid, text, text, text, text, integer, integer, integer, integer, integer)'),
           ('public.confirm_interest_form_code(uuid, uuid, text, text, integer, integer)'),
           ('public.submit_interest_form(uuid, uuid, text, text, text, text, smallint, text, jsonb, text, text, text, text[], text, integer)'),
-          ('public.push_up_chapter_form_interests(uuid)'),
+          ('public.push_up_chapter_form_interests(uuid, boolean)'),
+          ('public.claim_push_up_emails(integer)'),
           ('public.interest_form_push_target(uuid, uuid)'),
           ('public.interest_form_school_for(uuid, text)'),
           ('public.replace_interest_form(uuid, text, uuid)'),
@@ -656,6 +716,39 @@ try {
         afterAccept.n,
       ],
       want: [false, 0, ["bo@fts-tier.edu"], 0, 2],
+    },
+    {
+      name: "a newly listed PNM's push-up email is owed; the sweep claims it once when due, backs off, skips a withdrawn interest, names no withdrawn council, and stops after the sixth try",
+      got: [
+        owedAfterPush,
+        claimNotDue.length,
+        claimed.map((c) => [
+          c.email,
+          c.chapter_name,
+          c.council_name,
+          c.attempts,
+          c.last_try,
+        ]),
+        claimedAgain.length,
+        owedAfterClaim,
+        owedAfterSecond,
+        claimWithdrawn.length,
+        claimNoCouncil.map((c) => c.council_name),
+        claimLast.map((c) => [c.attempts, c.last_try]),
+        claimSpent.length,
+      ],
+      want: [
+        { due_in_min: 30, attempts: 1 },
+        0,
+        [["bo@fts-tier.edu", "Form Beta", "Form IFC", 2, false]],
+        0,
+        { due_in_min: 30, attempts: 2 },
+        { due_in_min: 60, attempts: 3 },
+        0,
+        [null],
+        [[6, true]],
+        0,
+      ],
     },
     {
       name: "a chapter with no school matches its own submissions, with no school-wide record",

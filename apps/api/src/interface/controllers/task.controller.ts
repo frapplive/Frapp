@@ -116,21 +116,31 @@ export class TaskController {
   @Get()
   @VerifySessionLocally()
   @ApiOperation({
-    summary: 'List tasks (own or all for admins)',
+    summary:
+      'List tasks (own or all for admins; own open only with scope=mine_open)',
     description:
-      'Newest first, by `created_at` then `id`. Send `limit` (and, for the next page, `before` and `before_id` from the last task received) to page; a page shorter than `limit` is the last. With neither, every task is returned, as before paging existed.',
+      'Newest first, by `created_at` then `id`. Send `limit` (and, for the next page, `before` and `before_id` from the last task received) to page; a page shorter than `limit` is the last. Without paging, every matching task is returned, as before paging existed. With `scope=mine_open`, every caller (including admins) receives only their own non-COMPLETED bare task rows, without checklists, groups, series, or signed photo links.',
   })
   async list(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
     @Query() query: ListTasksQueryDto,
   ) {
+    const paged = query.limit !== undefined || query.before !== undefined;
+    const paging = {
+      ...(query.before && query.before_id
+        ? { after: { created_at: query.before, id: query.before_id } }
+        : {}),
+      ...(paged ? { limit: clampListLimit(query.limit) } : {}),
+    };
+    if (query.scope === 'mine_open') {
+      return this.taskService.listOwnOpen(chapterId, userId, paging);
+    }
     const isAdmin = await this.rbacService.memberHasAnyPermission(
       chapterId,
       userId,
       [SystemPermissions.TASKS_MANAGE],
     );
-    const paged = query.limit !== undefined || query.before !== undefined;
     // A member's board also holds the tasks a tier, role or group they're in
     // follows (#5473), read now, without their proof.
     const follows = isAdmin
@@ -140,12 +150,7 @@ export class TaskController {
       chapterId,
       userId,
       isAdmin,
-      {
-        ...(query.before && query.before_id
-          ? { after: { created_at: query.before, id: query.before_id } }
-          : {}),
-        ...(paged ? { limit: clampListLimit(query.limit) } : {}),
-      },
+      paging,
       follows,
     );
     // The page's photos, signed in one call (#4646), so a board draws its

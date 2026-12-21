@@ -185,8 +185,15 @@ export function MediaViewer({
   // What it showed last, for closing: by then nothing is open.
   const shown = useRef<string | null>(null);
   const showing = item?.id ?? null;
+  // A "..." row waiting for the viewer to close: it runs once the focus is
+  // back where the viewer gives it, never a frame later, which the focus
+  // could lose to (#8361).
+  const afterClose = useRef<(() => void) | null>(null);
   useEffect(() => {
-    if (showing) shown.current = showing;
+    if (!showing) return;
+    shown.current = showing;
+    // A row whose close never came doesn't run on a later one.
+    afterClose.current = null;
   }, [showing]);
 
   // The zoom belongs to the photo it was set on, so each photo opens fitted.
@@ -446,9 +453,8 @@ export function MediaViewer({
     track: "media-viewer: action label",
     icon: action.icon,
     onSelect: () => {
+      afterClose.current = action.run;
       onClose();
-      // Once the viewer and the menu have given the focus back.
-      requestAnimationFrame(action.run);
     },
   }));
 
@@ -470,6 +476,11 @@ export function MediaViewer({
           opener?.parentElement?.querySelector<HTMLElement>(tile) ??
           document.querySelector<HTMLElement>(tile)
         );
+      }}
+      onClosed={() => {
+        const run = afterClose.current;
+        afterClose.current = null;
+        run?.();
       }}
     >
       {item && index !== null ? (

@@ -675,8 +675,8 @@ Known limits until Stage 1:
   notification that names a message, a thread reply's among them, open the new chat at it), and
   `new` on `/messages` (the pilot's step 2c: New message is written in the new Messages, and stays in
   the address while it is, so Back closes it), `event` and `excuse` on `/events` since 3A6 (#7005: an
-  event's page and its Ask to be excused), `day` on `/events` since 2026-12-08 (#7002: the new
-  Calendar lands on that day in Schedule), `tab` and `part` on `/events` since 3B2 and 3B4 (#7280,
+  event's page and its Ask to be excused), `day` on `/events` since 2026-12-08 (#7002; corrected
+  2026-12-20, #8480: the new Calendar opens Month with that day beside it in the side pane), `tab` and `part` on `/events` since 3B2 and 3B4 (#7280,
   #7287: a posted meeting's tab and a part of its minutes), `minutes` on `/events` since 3B6
   (#7288: the one-page minutes editor), `attend` on `/events` since 3A7 (#7006: Take / Edit
   attendance over the event's page), `task` since 3A8 (#7007: a task's page), and `view` and

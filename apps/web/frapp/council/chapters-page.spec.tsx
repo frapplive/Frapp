@@ -54,10 +54,18 @@ vi.mock("@repo/hooks", async (importOriginal) => {
         university: "Rensselaer Polytechnic Institute",
       },
     }),
-    useDecideCouncilChapter: () => ({ mutateAsync: state.decide }),
-    useInviteChapter: () => ({ mutateAsync: state.invite, isPending: false }),
   };
 });
+
+// The page's presses run through `useCouncilChapterSteps`, which reads the
+// mutations from their own module.
+vi.mock("@repo/hooks/use-council-chapters", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@repo/hooks/use-council-chapters")
+  >()),
+  useDecideCouncilChapter: () => ({ mutateAsync: state.decide }),
+  useInviteChapter: () => ({ mutateAsync: state.invite, isPending: false }),
+}));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push }),
@@ -84,6 +92,7 @@ const { ChaptersPage } = await import("./chapters-page");
 const listing = {
   org_archetype: "ifc",
   university: "Rensselaer Polytechnic Institute",
+  mark_text: null as string | null,
 };
 
 function row(
@@ -144,6 +153,27 @@ describe("a council's Chapters", () => {
     expect(within(members).getByText(/Suspended/)).toBeTruthy();
     expect(within(section(/^Invited$/)).getByText("Omega Pi")).toBeTruthy();
     expect(screen.getByText(/isn't verified yet/)).toBeInTheDocument();
+  });
+
+  it("leads each chapter with its own letters on a neutral tile, else its initials (#6071)", () => {
+    state.chapters.data = [
+      {
+        ...row("1", "Sigma Chi", "accepted"),
+        chapter: {
+          ...row("1", "Sigma Chi", "accepted").chapter,
+          mark_text: "ΣΧ",
+        },
+      },
+      row("3", "Northfield", "accepted"),
+    ];
+    render(<ChaptersPage />);
+    const members = section(/Member chapters/);
+    const letters = within(members).getByText("ΣΧ");
+    expect(within(members).queryByText("SC")).toBeNull();
+    expect(within(members).getByText("NO")).toBeTruthy();
+    // Another chapter's mark, never in the council's colour.
+    expect(letters.className).toContain("fr:bg-fill-active");
+    expect(letters.className).not.toContain("fr:bg-accent-primary");
   });
 
   it("accepts a request with its one button", async () => {
@@ -277,7 +307,12 @@ describe("a council's Chapters", () => {
         offered: false,
       },
       {
-        chapter: { id: "chapter-8", name: "Alpha Kappa", ...listing },
+        chapter: {
+          id: "chapter-8",
+          name: "Alpha Kappa",
+          ...listing,
+          mark_text: "AK·Δ",
+        },
         offered: true,
       },
     ];
@@ -289,6 +324,9 @@ describe("a council's Chapters", () => {
       expect.stringContaining("Alpha Kappa"),
       expect.stringContaining("Delta Rho"),
     ]);
+    // Each by its own mark (#6071): its letters, else its initials.
+    expect(options[0]!.textContent).toContain("AK·Δ");
+    expect(options[1]!.textContent).toContain("DR");
     await user.click(options[1]!);
     expect(state.invite).toHaveBeenCalledWith("chapter-9");
   });

@@ -439,8 +439,6 @@ export interface CalendarScheduleInput {
   required: (event: EventAttendanceFields) => boolean;
   /** With Required on: the semester's required events and how each went. */
   requiredEvents?: readonly RequiredEvent[];
-  /** The first day listed, when it is before today: a link to a past day. */
-  from?: string;
   /**
    * A meeting with posted minutes: its row's line, by event id, in place of
    * its time and place (R7Phones, {@link scheduleMinutesLines}).
@@ -621,7 +619,7 @@ function fileBy<T>(items: readonly T[], dayOf: (item: T) => string) {
  * birthdays.
  */
 function dayParts(
-  input: Omit<CalendarScheduleInput, "from" | "requiredEvents">,
+  input: Omit<CalendarScheduleInput, "requiredEvents">,
 ): DayParts {
   const { picks, now } = input;
   const events = eventsInScope(input.events, picks.scope, input.invited).filter(
@@ -643,6 +641,29 @@ function dayParts(
 }
 
 /**
+ * The order tasks sit in within a single day: due at a time first, by the
+ * time, then by title. Shared between a day's rows and Month's unfolded
+ * task chips so both agree.
+ */
+export function compareCalendarDayTasks(
+  a: CalendarTask,
+  b: CalendarTask,
+): number {
+  return (
+    (a.dueMinute ?? 24 * 60) - (b.dueMinute ?? 24 * 60) ||
+    a.title.localeCompare(b.title)
+  );
+}
+
+/**
+ * The task id a calendar task row or chip opens: the member's own task on a
+ * `mine` row, or the first assignee's copy on an `assigned` row.
+ */
+export function calendarTaskOpenId(task: CalendarTask): string | undefined {
+  return task.kind === "mine" ? task.taskId : task.assignees[0]?.taskId;
+}
+
+/**
  * One day's rows, in the order every list gives a day: its all-day events,
  * its birthdays, its tasks (due at a time first, by the time), then its
  * timed events by start (R2Phones: "Tasks sit on the day they are due,
@@ -658,11 +679,7 @@ function rowsOfDay(
   >,
 ): ScheduleRow[] {
   const events = parts.events.get(day) ?? [];
-  const tasks = [...(parts.tasks.get(day) ?? [])].sort(
-    (a, b) =>
-      (a.dueMinute ?? 24 * 60) - (b.dueMinute ?? 24 * 60) ||
-      a.title.localeCompare(b.title),
-  );
+  const tasks = [...(parts.tasks.get(day) ?? [])].sort(compareCalendarDayTasks);
   return [
     ...events
       .filter((event) => eventIsDated(event))
@@ -701,17 +718,15 @@ function isOverdue(task: CalendarTask, today: string): boolean {
  * device's day, so it isn't late until tomorrow), the same word its label
  * and Calendar's Tasks give it.
  */
-function taskDue(task: CalendarTask, now: Date): ScheduleTaskDue {
+export function taskDue(task: CalendarTask, now: Date): ScheduleTaskDue {
   const today = localIsoDate(now);
   if (task.day < today || task.state === "overdue") return "late";
   return task.day === today ? "today" : "ahead";
 }
 
 /**
- * What Schedule lists, day by day, from today (or a past day an address
- * names) through {@link SCHEDULE_DAYS_AHEAD}, or through a later day an
- * address names. Overdue tasks are one row under Today; on a past day that
- * is listed they also stay on their day, as Month counts them there.
+ * What Schedule lists, day by day, from today through
+ * {@link SCHEDULE_DAYS_AHEAD}. Overdue tasks are one row under Today.
  */
 export function calendarSchedule(
   input: CalendarScheduleInput,
@@ -722,17 +737,14 @@ export function calendarSchedule(
   if (picks.required) {
     return requiredSchedule(input, colors, today);
   }
-  const first = input.from && input.from < today ? input.from : today;
-  const ahead = addIsoDays(today, SCHEDULE_DAYS_AHEAD);
-  const last = input.from && input.from > ahead ? input.from : ahead;
+  const first = today;
+  const last = addIsoDays(today, SCHEDULE_DAYS_AHEAD);
   const parts = dayParts(input);
   const overdueTasks = [...parts.tasks.values()]
     .flat()
     .filter((task) => isOverdue(task, today));
 
   const listed = new Set<string>([today]);
-  // A day an address names is listed, so the link lands somewhere.
-  if (input.from) listed.add(input.from);
   for (const map of [parts.events, parts.birthdays, parts.tasks]) {
     for (const [day, list] of map) {
       if (list.length > 0 && day >= first && day <= last) listed.add(day);
@@ -770,7 +782,7 @@ export function calendarSchedule(
  * the dots are drawn from.
  */
 export function calendarDay(
-  input: Omit<CalendarScheduleInput, "from" | "requiredEvents">,
+  input: Omit<CalendarScheduleInput, "requiredEvents">,
   day: string,
 ): ScheduleDay {
   return {
@@ -972,7 +984,6 @@ export type CalendarData = ReturnType<typeof useCalendarData>;
 export function useCalendarSchedule(
   data: CalendarData,
   now: Date,
-  from?: string,
 ): CalendarSchedule {
   const day = localIsoDate(now);
   return useMemo(
@@ -988,7 +999,6 @@ export function useCalendarSchedule(
         requiredEvents: data.requiredEvents,
         minutesLines: data.minutesLines,
         words: data.words,
-        from,
         now,
       }),
     // `now` moves every render; the day is what changes the rows.
@@ -1003,8 +1013,48 @@ export function useCalendarSchedule(
       data.requiredEvents,
       data.minutesLines,
       data.words,
-      from,
       day,
+    ],
+  );
+}
+
+/** One day's rows from {@link useCalendarData}'s answer. */
+export function useCalendarDay(
+  data: CalendarData,
+  now: Date,
+  selected: string,
+): ScheduleDay {
+  const today = localIsoDate(now);
+  return useMemo(
+    () =>
+      calendarDay(
+        {
+          events: data.events,
+          tasks: data.tasks,
+          birthdays: data.birthdays,
+          types: data.types,
+          picks: data.picks,
+          invited: data.attendance.invited,
+          required: data.attendance.required,
+          minutesLines: data.minutesLines,
+          words: data.words,
+          now,
+        },
+        selected,
+      ),
+    // `now` moves every render; the day is what changes the rows.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      data.events,
+      data.tasks,
+      data.birthdays,
+      data.types,
+      data.picks,
+      data.attendance,
+      data.minutesLines,
+      data.words,
+      selected,
+      today,
     ],
   );
 }

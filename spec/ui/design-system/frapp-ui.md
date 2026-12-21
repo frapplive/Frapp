@@ -283,7 +283,8 @@ The chapter's colour marks a chip that is on.
 
 ### MonthGrid
 
-A month in seven columns (R2Month, #7003): each day its number, a chip per event with its type's colour on its edge, and one quiet line for what didn't fit and the tasks due (`monthCellSummary`).
+A month in seven columns (R2Month, #7003): each day its number, a chip per event with its type's colour on its edge, and quiet controls under them (`+N` and `N tasks due`, from `monthCellSummary`) that unfold the hidden events and tasks in place inside the cell.
+A click anywhere on a day opens that day beside the month (`/events?day=YYYY-MM-DD`) and holds the day grey (`aria-selected`), while event and task chips open beside the month and event chips keep their right-click menu.
 Today's number sits on the chapter's colour. The phone draws `MonthDots` instead (R2Phones): a dot per event in its type's colour and one plain dot for the day's tasks and birthdays, three at most (`monthDot`), and the chosen day's rows under the grid (`calendarDay`, the rule the dots are drawn from).
 
 ### MessageCard
@@ -466,6 +467,7 @@ A form dialog passes `changed`; a dialog that keeps its draft passes none and sh
 
 One muted line where the rows would be, with at most one link after it.
 A search or a filter that matched nothing, and a list with nothing yet, are both this line and never a card (P1.3).
+Changed in #8480 by stitch, 2026-12-20 (Paul's ask of 2026-12-20): the one exception is an empty day opened in Month's side pane (`DayPane`), which draws its desk-calendar picture (`DayArt`) above the line and New task / New event buttons for whoever may make one.
 
 ### ErrorCard
 

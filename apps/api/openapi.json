@@ -14040,9 +14040,21 @@
     },
     "/v1/tasks": {
       "get": {
-        "description": "Newest first, by `created_at` then `id`. Send `limit` (and, for the next page, `before` and `before_id` from the last task received) to page; a page shorter than `limit` is the last. With neither, every task is returned, as before paging existed.",
+        "description": "Newest first, by `created_at` then `id`. Send `limit` (and, for the next page, `before` and `before_id` from the last task received) to page; a page shorter than `limit` is the last. Without paging, every matching task is returned, as before paging existed. With `scope=mine_open`, every caller (including admins) receives only their own non-COMPLETED bare task rows, without checklists, groups, series, or signed photo links.",
         "operationId": "TaskController_list_v1",
         "parameters": [
+          {
+            "name": "scope",
+            "required": false,
+            "in": "query",
+            "description": "Narrow the list to the caller's own open bare task rows (not `COMPLETED`), regardless of permissions.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mine_open"
+              ]
+            }
+          },
           {
             "name": "limit",
             "required": false,
@@ -14098,7 +14110,7 @@
             "bearer": []
           }
         ],
-        "summary": "List tasks (own or all for admins)",
+        "summary": "List tasks (own or all for admins; own open only with scope=mine_open)",
         "tags": [
           "Tasks"
         ]
@@ -59652,13 +59664,20 @@
           "university": {
             "type": "string",
             "example": "Rensselaer Polytechnic Institute"
+          },
+          "mark_text": {
+            "type": "string",
+            "nullable": true,
+            "example": "FIJI",
+            "description": "The chapter's text mark: its short name, else its Greek letters if it shows them, else null (draw its initials). Never letters the chapter hides, nor those of an organization that never displays them."
           }
         },
         "required": [
           "id",
           "name",
           "org_archetype",
-          "university"
+          "university",
+          "mark_text"
         ]
       },
       "CouncilChapterDto": {

@@ -172,6 +172,15 @@ export class ChapterListingDto {
 
   @ApiProperty({ example: 'Rensselaer Polytechnic Institute' })
   university: string;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    example: 'FIJI',
+    description:
+      "The chapter's text mark: its short name, else its Greek letters if it shows them, else null (draw its initials). Never letters the chapter hides, nor those of an organization that never displays them.",
+  })
+  mark_text: string | null;
 }
 
 export class CouncilChapterDto {
