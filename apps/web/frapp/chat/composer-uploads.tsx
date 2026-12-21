@@ -16,7 +16,7 @@ const RemoveGlyph = COMPOSER_GLYPH[composerAnatomy.glyph.remove];
  * What a tile draws: a photo or file staged in a chat's composer, or a
  * photo on Ask's field (#8327), which goes up the same way. `attachment` is
  * set once it is in; `failed` marks one that didn't go up, which stays grey
- * with no ring until its X takes it off.
+ * under the retry symbol: a press tries it again, and its X takes it off.
  */
 export type UploadTileFile = Pick<
   StagedFile,
@@ -45,15 +45,19 @@ export const pictureRowClass = (under: UnderPictures): string =>
  * with its own remove on the corner. While it goes up it is grey, under the
  * scrim, with a ring in its middle that fills with what has gone up; once
  * it is in, the scrim and ring fade and it is at full brightness. Send
- * stays grey until every one is in (the shared composer model).
+ * stays grey until every one is in (the shared composer model). One that
+ * didn't upload shows the retry symbol in the ring's place, and a press
+ * tries it again.
  */
 export function ComposerUploads({
   files,
   onRemove,
+  onRetry,
   under,
 }: {
   files: readonly UploadTileFile[];
   onRemove: (key: string) => void;
+  onRetry: (key: string) => void;
   under: UnderPictures;
 }) {
   return (
@@ -69,6 +73,7 @@ export function ComposerUploads({
           key={file.key}
           file={file}
           onRemove={() => onRemove(file.key)}
+          onRetry={() => onRetry(file.key)}
         />
       ))}
     </ul>
@@ -79,9 +84,11 @@ export function ComposerUploads({
 function UploadTile({
   file,
   onRemove,
+  onRetry,
 }: {
   file: UploadTileFile;
   onRemove: () => void;
+  onRetry: () => void;
 }) {
   const waiting = !file.attachment;
   const uploading = waiting && !file.failed;
@@ -120,7 +127,7 @@ function UploadTile({
         {/* Grey until it is in: the scrim over it and the ring in its
             middle, fading as it lands. */}
         <span
-          aria-hidden={!uploading || undefined}
+          aria-hidden={!waiting || undefined}
           className={cn(
             "fr:absolute fr:inset-0 fr:grid fr:place-items-center fr:bg-scrim fr:transition-opacity fr:duration-standard fr:motion-reduce:transition-none",
             waiting
@@ -130,6 +137,19 @@ function UploadTile({
         >
           {uploading ? (
             <UploadRing progress={file.progress} percent={percent} />
+          ) : file.failed ? (
+            <button
+              {...pressAttributes("composer-uploads: retry")}
+              type="button"
+              aria-label={COMPOSER_WORDS.retryUpload(file.filename)}
+              onClick={onRetry}
+              className={cn(
+                "fr:grid fr:size-full fr:cursor-pointer fr:place-items-center fr:rounded-tile fr:border-0 fr:bg-transparent fr:p-0 fr:text-text",
+                FOCUS_CLASS,
+              )}
+            >
+              <S.retry aria-hidden="true" className="fr:size-icon" />
+            </button>
           ) : null}
         </span>
         {length ? (

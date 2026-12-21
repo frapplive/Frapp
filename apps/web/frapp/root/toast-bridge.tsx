@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useToast } from "@/lib/hooks/use-toast";
+import { toastLine as joinedLine } from "@repo/validation";
 import { toast } from "../ui/toast";
 
 /**
@@ -40,7 +41,6 @@ export function toastLine(title: unknown, description: unknown): string {
     .filter((part): part is string => typeof part === "string")
     .map((part) => part.trim())
     .filter(Boolean);
-  const [first = "", second] = parts;
-  if (second === undefined) return first;
-  return /[.!?]$/.test(first) ? `${first} ${second}` : `${first}. ${second}`;
+  const [first = "", second = ""] = parts;
+  return joinedLine(first, second);
 }

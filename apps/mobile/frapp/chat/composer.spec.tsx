@@ -210,6 +210,8 @@ import {
   ASK_POST_COPY,
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   COMPOSER_CARD_WORDS,
+  CONTROL_WORDS,
+  TOAST_RETRY_WORD,
   COMPOSER_WORDS,
   CREATE_CARD_WORDS,
   GIF_PICKER_WORDS,
@@ -217,6 +219,7 @@ import {
   tooLongRefusal,
 } from "@repo/validation";
 import { FORWARD_UNAVAILABLE_BODY } from "@repo/hooks/forward-destinations";
+import { dismissToast, Toaster } from "@/frapp/ui/toast";
 import { forgetCreateDrafts, keepCreateDraft } from "@repo/hooks/create-drafts";
 import { screenText } from "@/test/screen-text";
 import { Face } from "@/frapp/ui/face";
@@ -262,11 +265,13 @@ function photo(
     progress: status === "ready" ? 1 : 0.4,
     attachment: null,
     reason: status === "failed" ? "It didn't upload." : null,
+    retry: true,
   };
 }
 
 // Each test starts with a phone that can dictate, idle, and no camera shot.
 beforeEach(() => {
+  dismissToast();
   Object.assign(state.dictation, {
     available: true,
     phase: "idle",
@@ -343,10 +348,10 @@ describe("the composer's plus on the phone", () => {
           onDraft={vi.fn()}
           onSend={vi.fn()}
           canSend
-          error={null}
           mentions={null}
           {...props}
         />
+        <Toaster />
       </FrappUi>
     );
     await act(async () => {
@@ -701,6 +706,55 @@ describe("the composer's plus on the phone", () => {
     expect(focusField).toHaveBeenCalledOnce();
   });
 
+  it("says a pick's failed photos once, when the last has settled, and Try again tries them all (#8544)", async () => {
+    const failed = [photo("p1", "failed"), photo("p2", "failed")];
+    // One still going up: the marks say it, not yet the toast.
+    await draw({
+      attach: attachOf({ photos: [...failed, photo("p3", "uploading")] }),
+    });
+    expect(screenText(tree!)).not.toContain("didn't upload");
+    const attach = attachOf({ photos: [...failed, photo("p3")] });
+    await draw({ attach });
+    const line = `${COMPOSER_WORDS.uploadsFailed(2)}. It didn't upload.`;
+    expect(screenText(tree!)).toContain(line);
+    // Nothing over the box.
+    expect(
+      tree!.root.findAll((node) => node.props.testID === "composer-over"),
+    ).toHaveLength(0);
+    // Closed, it stays closed, until Send is pressed on them.
+    await press(CONTROL_WORDS.dismiss);
+    expect(screenText(tree!)).not.toContain(line);
+    await press(COMPOSER_WORDS.send);
+    expect(screenText(tree!)).toContain(line);
+    await press(TOAST_RETRY_WORD);
+    expect(vi.mocked(attach.retryPhoto).mock.calls).toEqual([["p1"], ["p2"]]);
+    // Taken off, there is nothing left to say.
+    await press(COMPOSER_WORDS.send);
+    await draw({ attach: attachOf({ photos: [photo("p3")] }) });
+    expect(screenText(tree!)).not.toContain("didn't upload");
+  });
+
+  it("offers no Try again for photos the server refused for good", async () => {
+    await draw({
+      attach: attachOf({
+        photos: [{ ...photo("p1", "failed"), retry: false }],
+      }),
+    });
+    expect(screenText(tree!)).toContain(COMPOSER_WORDS.uploadsFailed(1));
+    expect(byLabel(TOAST_RETRY_WORD)).toHaveLength(0);
+  });
+
+  it("says a send that couldn't be queued, and Try again sends what is back in the box", async () => {
+    const onSend = vi.fn();
+    const error = { line: "Couldn't queue that message.", retry: true };
+    await draw({ draft: "Rides at six?", error, onSend });
+    expect(screenText(tree!)).toContain(error.line);
+    await press(TOAST_RETRY_WORD);
+    expect(onSend).toHaveBeenCalledWith(
+      expect.objectContaining({ body: "Rides at six?" }),
+    );
+  });
+
   it("tries a photo that didn't upload again on a tap", async () => {
     const attach = attachOf({ photos: [photo("p1", "failed")] });
     await draw({ attach });
@@ -1043,13 +1097,13 @@ describe("a message waiting to be forwarded on the phone", () => {
           onDraft={vi.fn()}
           onSend={vi.fn()}
           canSend
-          error={null}
           mentions={null}
           target={TARGET}
           onCancelTarget={vi.fn()}
           onForward={vi.fn(async () => undefined)}
           {...props}
         />
+        <Toaster />
       </FrappUi>
     );
     await act(async () => {
@@ -1147,7 +1201,7 @@ describe("a message waiting to be forwarded on the phone", () => {
     expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(1);
   });
 
-  it("stays waiting with its note when it fails, and says why in the picker's words", async () => {
+  it("stays waiting with its note when it fails, and an error toast says why (#8544)", async () => {
     const onCancelTarget = vi.fn();
     const onDraft = vi.fn();
     const onForward = vi.fn(async () => {
@@ -1162,8 +1216,10 @@ describe("a message waiting to be forwarded on the phone", () => {
     // Send again tries again.
     await press(COMPOSER_WORDS.send);
     expect(onForward).toHaveBeenCalledTimes(2);
-    // The line goes once the note changes.
-    await act(async () => field().props.onChangeText("For Saturday"));
+    // Refused for good: nothing offers to try it again.
+    expect(byLabel(TOAST_RETRY_WORD)).toHaveLength(0);
+    // The toast goes with the message it is about.
+    await draw({ draft: "For Friday", onForward, target: null });
     expect(said()).not.toContain(FORWARD_UNAVAILABLE_BODY);
   });
 
@@ -1285,7 +1341,6 @@ describe("a reply or an edit waiting above the field on the phone", () => {
           onDraft={vi.fn()}
           onSend={vi.fn()}
           canSend
-          error={null}
           mentions={null}
           target={REPLY}
           onCancelTarget={vi.fn()}
@@ -1293,6 +1348,7 @@ describe("a reply or an edit waiting above the field on the phone", () => {
           attach={attachOf()}
           {...props}
         />
+        <Toaster />
       </FrappUi>
     );
     await act(async () => {
@@ -1444,7 +1500,38 @@ describe("a reply or an edit waiting above the field on the phone", () => {
     expect(
       byLabel(COMPOSER_WORDS.saveEdit)[0]!.props.accessibilityState,
     ).toEqual({ disabled: false });
-    expect(said()).toMatch(/try again/i);
+    expect(said()).toContain(COMPOSER_WORDS.editNotSaved);
+    // Try again saves the words as they stand now.
+    await type("Count me out, sorry");
+    await press(TOAST_RETRY_WORD);
+    expect(onSaveEdit).toHaveBeenLastCalledWith(
+      "m2",
+      "Count me out, sorry",
+      [],
+      [],
+    );
+    // It failed again, so it is said again; closed, it stays closed.
+    expect(said()).toContain(COMPOSER_WORDS.editNotSaved);
+    await press(CONTROL_WORDS.dismiss);
+    expect(said()).not.toContain(COMPOSER_WORDS.editNotSaved);
+    expect(said()).toContain(COMPOSER_WORDS.editing);
+  });
+
+  it("still says an edit given up while it was being saved didn't save", async () => {
+    let refuse = () => undefined as void;
+    const onSaveEdit = vi.fn(
+      () =>
+        new Promise<void>((_, reject) => {
+          refuse = () => reject(new Error("refused"));
+        }),
+    );
+    await draw({ target: EDIT, onSaveEdit });
+    await type("Count me out");
+    await press(COMPOSER_WORDS.saveEdit);
+    await draw({ target: null });
+    state.toasts = [];
+    await act(async () => refuse());
+    expect(state.toasts).toEqual([COMPOSER_WORDS.editNotSaved]);
   });
 
   it("shows a linked task as its label, and saves it as its token", async () => {
@@ -1693,7 +1780,6 @@ describe("the phone's composer against the shared composer states", () => {
           draft={input.target === "edit" ? "" : input.text}
           onDraft={vi.fn()}
           canSend={input.canSend}
-          error={input.error}
           mentions={null}
           hold={input.hold}
           needs={input.needs}
@@ -1714,6 +1800,7 @@ describe("the phone's composer against the shared composer states", () => {
           card={{ onEdit: vi.fn(), onRemove: vi.fn(), onSend: sendCard }}
           {...handlers}
         />
+        <Toaster />
       </FrappUi>
     );
     const ui = make();
@@ -1765,7 +1852,7 @@ describe("the phone's composer against the shared composer states", () => {
     "%s",
     async (_name, s) => {
       const handlers = await drawState(s);
-      const parts = ["drop", "error", "target", "status", "dictated", "box"];
+      const parts = ["drop", "target", "status", "dictated", "box"];
       expect(inOrder(parts.map((part) => `composer-${part}`))).toEqual(
         s.expect.parts.map((part) => `composer-${part}`),
       );
@@ -1896,6 +1983,10 @@ describe("the phone's composer against the shared composer states", () => {
           expect(went).toBe(0);
           expect(inOrder(["composer-status"])).toHaveLength(1);
           break;
+        case "failed":
+          expect(went).toBe(0);
+          expect(said).toContain(COMPOSER_WORDS.uploadsFailed(s.input.failed));
+          break;
         case "wait":
           expect(went).toBe(0);
           break;
@@ -1924,11 +2015,11 @@ describe("the phone composer's mic, camera and two rows", () => {
         onDraft={vi.fn()}
         onSend={vi.fn()}
         canSend
-        error={null}
         mentions={null}
         dictation={{ key: "c1", tidy: true }}
         {...over}
       />
+      <Toaster />
     </FrappUi>
   );
   const draw = async (over: Props = {}) => {
@@ -2238,10 +2329,10 @@ describe("asking Frapp from the phone's composer", () => {
             onDraft={vi.fn()}
             onSend={vi.fn()}
             canSend
-            error={null}
             mentions={null}
             {...over}
           />
+          <Toaster />
         </FrappUi>,
       );
     });
@@ -2394,7 +2485,6 @@ describe("Send later from the phone's composer (R15Messages)", () => {
         onDraft={setDraft}
         onSend={vi.fn()}
         canSend
-        error={null}
         mentions={null}
         attach={attachOf()}
         sendLater={sendLater}
@@ -2411,6 +2501,7 @@ describe("Send later from the phone's composer (R15Messages)", () => {
       tree = create(
         <FrappUi>
           <Harness start={start} sendLater={sendLater} props={props} />
+          <Toaster />
         </FrappUi>,
       );
     });
@@ -2523,7 +2614,7 @@ describe("Send later from the phone's composer (R15Messages)", () => {
     return { schedule, settle };
   };
 
-  it("says a photo that didn't upload over the box at once, and offers no Send later until it is fixed (#8179)", async () => {
+  it("offers no Send later while a photo that didn't upload waits (#8179)", async () => {
     const schedule = vi.fn(async () => undefined);
     await draw(
       "On my way",
@@ -2532,9 +2623,7 @@ describe("Send later from the phone's composer (R15Messages)", () => {
     );
     expect(sendButton().props.onLongPress).toBeUndefined();
     expect(schedule).not.toHaveBeenCalled();
-    expect(screenText(tree!)).toContain(
-      "A photo didn't upload. Tap it to try again, or remove it.",
-    );
+    expect(screenText(tree!)).toContain(COMPOSER_WORDS.uploadsFailed(1));
   });
 
   it("holds Send while it is out, keeps the photos in the tray until it is scheduled, then lets them go", async () => {
@@ -2613,7 +2702,6 @@ describe("the card waiting in the phone's box", () => {
             onDraft={setDraft}
             onSend={vi.fn()}
             canSend
-            error={null}
             mentions={null}
             target={card}
             card={{
@@ -2622,6 +2710,7 @@ describe("the card waiting in the phone's box", () => {
               onSend: controls.onSend,
             }}
           />
+          <Toaster />
         </FrappUi>
       );
     }
@@ -2687,7 +2776,6 @@ describe("the card waiting in the phone's box", () => {
         onDraft={vi.fn()}
         onSend={vi.fn()}
         canSend
-        error={null}
         mentions={null}
         attach={attach}
         target={{
@@ -2707,6 +2795,7 @@ describe("the card waiting in the phone's box", () => {
           ...over,
         }}
       />
+      <Toaster />
     </FrappUi>
   );
 
@@ -2774,7 +2863,7 @@ describe("the card waiting in the phone's box", () => {
     expect(field().props.value).toBe("");
   });
 
-  it("says Couldn't send and keeps the card and the words; Retry sends again", async () => {
+  it("says Couldn't send and keeps the card and the words; Try again sends again", async () => {
     const onSend = vi
       .fn<(note: string) => Promise<void>>()
       .mockRejectedValueOnce(new Error("down"))
@@ -2783,21 +2872,13 @@ describe("the card waiting in the phone's box", () => {
     await act(async () => sendButton().props.onPress());
     expect(screenText(tree!)).toContain(COMPOSER_CARD_WORDS.couldntSend);
     expect(field().props.value).toBe("Rides at six?");
-    const retry = tree!.root.find(
-      (node) =>
-        node.props.accessibilityRole === "button" &&
-        typeof node.props.onPress === "function" &&
-        node.findAll((each) =>
-          each.children.includes(COMPOSER_CARD_WORDS.retry),
-        ).length > 0,
-    );
-    await act(async () => retry.props.onPress());
+    await act(async () => button(TOAST_RETRY_WORD).props.onPress());
     expect(onSend).toHaveBeenCalledTimes(2);
     expect(screenText(tree!)).not.toContain(COMPOSER_CARD_WORDS.couldntSend);
     expect(field().props.value).toBe("");
   });
 
-  it("offers Remove, never Retry, when the API refused the card (#8279)", async () => {
+  it("offers no Try again when the API refused the card (#8279)", async () => {
     const onRemove = vi.fn();
     const onSend = vi.fn<(note: string) => Promise<void>>(() =>
       Promise.reject(
@@ -2811,15 +2892,11 @@ describe("the card waiting in the phone's box", () => {
     await act(async () => sendButton().props.onPress());
     const said = screenText(tree!);
     expect(said).toContain("You can't post in this channel.");
-    expect(said).not.toContain(COMPOSER_CARD_WORDS.retry);
-    const remove = tree!.root
-      .find((node) => node.props.testID === "composer-error")
-      .find(
-        (node) =>
-          node.props.accessibilityRole === "button" &&
-          typeof node.props.onPress === "function",
-      );
-    await act(async () => remove.props.onPress());
+    expect(said).not.toContain(TOAST_RETRY_WORD);
+    // The card's own X takes it off, and the toast with it.
+    await act(async () =>
+      button(COMPOSER_CARD_WORDS.remove("poll")).props.onPress(),
+    );
     expect(onRemove).toHaveBeenCalledOnce();
     expect(onSend).toHaveBeenCalledOnce();
   });

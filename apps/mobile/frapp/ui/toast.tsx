@@ -1,15 +1,27 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { AccessibilityInfo, Platform, StyleSheet, Text } from "react-native";
+import { AccessibilityInfo, Platform, StyleSheet, Text, View } from "react-native";
 import { usePathname } from "expo-router";
 import Animated, { FadeInUp, FadeOutUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { captureUiEvent } from "@repo/observability/identified-posthog";
-import { CONTROL_WORDS, toastSpokenLine } from "@repo/validation";
+import {
+  createToastStore,
+  useFailureToast,
+  useSecondMoveDismiss,
+  type ToastedFailure,
+  type ToastMessage,
+} from "@repo/hooks/toast-store";
+import {
+  CONTROL_WORDS,
+  TOAST_RETRY_WORD,
+  toastLine,
+  toastSpokenLine,
+} from "@repo/validation";
 import { color, lifted, motion, radius, size, space, text } from "../theme";
 import { IconButton } from "./button";
 import { Layer } from "./layer";
 import { useUi } from "./provider";
 import { LinkButton } from "./section-header";
+import { Symbol } from "./symbol";
 
 /**
  * A toast: one solid floating line that comes down from the top of the
@@ -20,8 +32,14 @@ import { LinkButton } from "./section-header";
  * #8045: every phone toast drops from the top).
  *
  * It is never the only sign of a success the screen itself could show
- * (P4.7), never an error that needs reading (that is the error card, in
- * place), and never a stack: a new one replaces the one showing.
+ * (P4.7) and never a stack: a new one replaces the one showing.
+ *
+ * An action that failed is an error toast (`tone: "error"`, #8544): the
+ * problem symbol in the bad colour, what failed and why, Try again where
+ * that can work, and an X. It stays until answered, or until its caller
+ * takes it down (`useErrorToast`); an ordinary toast only covers it for its
+ * five seconds. A screen that couldn't load is an error card instead, and a
+ * field's check stays beside its field.
  *
  * It leaves by itself after five seconds, and a screen reader is told its
  * line and that its action is there. Five seconds is not long enough to find
@@ -32,67 +50,23 @@ import { LinkButton } from "./section-header";
  * person's "Time to take action" setting asks. A `lasting` one stays until
  * its Dismiss is pressed, as web's does.
  *
- * A toast that waits for its action follows the person to the next screen,
+ * A toast that waits for an answer follows the person to the next screen,
  * since the one `Toaster` sits over all of them, so delete and then back to
  * the list still offers Undo. It comes down on the second move to another
  * screen after it appeared, so an action never runs long after from
  * somewhere unrelated (#6898), with no time limit to beat. A `lasting` one
  * stays through any number of moves.
  */
-export type ToastMessage = {
-  /** What happened, in a few words. */
-  line: string;
-  /**
-   * The name it is recorded under when it shows (#8313), when the line is
-   * built at runtime (a member's name, a reason). Fixed wording needs none:
-   * the line is the name (`press-name.ts`).
-   */
-  track?: string;
-  /** The one action it offers, and what pressing it does. */
-  action?: { label: string; track?: string; onAction: () => void };
-  /**
-   * Stays until dismissed: a post that went but couldn't be confirmed, said
-   * until read, so nobody makes it twice (web's `lasting`).
-   */
-  lasting?: boolean;
-};
+const store = createToastStore();
 
-type Shown = ToastMessage & { id: number };
-
-let current: Shown | null = null;
-let nextId = 1;
-const listeners = new Set<() => void>();
-
-function publish(next: Shown | null) {
-  current = next;
-  for (const listener of listeners) listener();
-}
-
-/**
- * What failed and why, as one toast line: "Couldn't pin message. You can't
- * pin here." (web's `toastLine`). A reason that already starts with the
- * title isn't given it twice, and an empty one leaves the title alone.
- */
-export function toastLine(title: string, reason: string): string {
-  const head = title.trim();
-  const tail = reason.trim();
-  if (!tail) return head;
-  if (tail.startsWith(head)) return tail;
-  return /[.!?]$/.test(head) ? `${head} ${tail}` : `${head}. ${tail}`;
-}
+export { toastLine };
 
 /**
  * Shows a toast from anywhere in the new tree. Returns its id, for taking
  * down that one toast once what it offers is gone (`dismissToast`).
  */
 export function toast(message: ToastMessage): number {
-  captureUiEvent("toast-shown", {
-    toast: message.track ?? message.line,
-    tone: message.action ? "action" : "plain",
-  });
-  const id = nextId++;
-  publish({ ...message, id });
-  return id;
+  return store.show(message);
 }
 
 /**
@@ -100,15 +74,15 @@ export function toast(message: ToastMessage): number {
  * With an id, only that toast: one that has since been replaced stays.
  */
 export function dismissToast(id?: number): void {
-  if (id !== undefined && current?.id !== id) return;
-  publish(null);
+  store.dismiss(id);
 }
 
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+/**
+ * Says a failure in one error toast while it lasts (`useFailureToast`): a
+ * photo that didn't upload, an edit that didn't save.
+ */
+export function useErrorToast(failure: ToastedFailure | null): void {
+  useFailureToast(store, TOAST_RETRY_WORD, failure);
 }
 
 const TOAST_MILLISECONDS = 5000;
@@ -130,29 +104,36 @@ export async function actionToastMillis(): Promise<number> {
   }
 }
 
+const nothing = () => null;
+
 /**
  * Draws the showing toast under the status bar, clear of the notch.
  * Mounted once, by the shell.
  */
 export function Toaster() {
-  const shown = useSyncExternalStore(
-    subscribe,
-    () => current,
-    () => null,
-  );
+  const shown = useSyncExternalStore(store.subscribe, store.current, nothing);
   const top = useSafeAreaInsets().top + space[2];
   const { screenReader } = useUi();
-  // Said once per toast, not again when a screen reader comes on under it.
+  // Said once per toast, not again when a screen reader comes on under it,
+  // or when an error comes back from under a newer toast.
+  const lastSaid = useRef(0);
   useEffect(() => {
-    if (!shown) return;
+    if (!shown || shown.id <= lastSaid.current) return;
+    lastSaid.current = shown.id;
     AccessibilityInfo.announceForAccessibility(
       toastSpokenLine(shown.line, shown.action?.label),
     );
   }, [shown]);
-  const waitsForAction =
-    shown?.lasting !== true && Boolean(shown?.action) && screenReader;
-  const waits = shown?.lasting === true || waitsForAction;
-  useComesDownOnSecondMove(shown, waitsForAction);
+  const error = shown?.tone === "error";
+  const waitsForAnswer =
+    shown?.lasting !== true &&
+    (error || (Boolean(shown?.action) && screenReader));
+  const waits = shown?.lasting === true || waitsForAnswer;
+  useSecondMoveDismiss(
+    shown && waitsForAnswer ? shown.id : null,
+    usePathname(),
+    store.dismiss,
+  );
   useEffect(() => {
     if (!shown || waits) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -160,7 +141,7 @@ export function Toaster() {
     const leaveAfter = (milliseconds: number) => {
       if (over) return;
       timer = setTimeout(() => {
-        if (current?.id === shown.id) publish(null);
+        store.dismiss(shown.id);
       }, milliseconds);
     };
     // Only Android has a setting for how long something with an action
@@ -175,7 +156,7 @@ export function Toaster() {
   }, [shown, waits]);
   // When the new Frapp goes away the toast goes too, and never comes back
   // with a stale Undo.
-  useEffect(() => () => publish(null), []);
+  useEffect(() => () => store.dismiss(), []);
   if (!shown) return null;
   return (
     // A layer of its own per toast, so a new one draws over whatever opened
@@ -186,9 +167,16 @@ export function Toaster() {
         exiting={FadeOutUp.duration(motion.standard.duration)}
         style={[styles.toast, waits && styles.dismissable, { top }]}
         testID="toast"
-        onAccessibilityEscape={waits ? () => dismissToast() : undefined}
+        onAccessibilityEscape={
+          waits ? () => store.press(shown.id, "dismiss") : undefined
+        }
       >
-        <Text style={styles.line} numberOfLines={2}>
+        {error ? (
+          <View style={styles.problem}>
+            <Symbol name="problem" tint={color.bad} />
+          </View>
+        ) : null}
+        <Text style={styles.line} numberOfLines={error ? 4 : 2}>
           {shown.line}
         </Text>
         {shown.action ? (
@@ -197,7 +185,7 @@ export function Toaster() {
             track={shown.action.track}
             onPress={() => {
               const { onAction } = shown.action!;
-              publish(null);
+              store.press(shown.id, "action");
               onAction();
             }}
           />
@@ -207,47 +195,12 @@ export function Toaster() {
             symbol="close"
             label={CONTROL_WORDS.dismiss}
             size="base"
-            onPress={() => dismissToast()}
+            onPress={() => store.press(shown.id, "dismiss")}
           />
         ) : null}
       </Animated.View>
     </Layer>
   );
-}
-
-/**
- * Takes a toast that waits for its action down on the second move to another
- * screen after it appeared (#6898). The first is usually the move it was
- * shown with (delete, then back to the list), which happens in the same
- * render as the toast or just after: either way it is counted from the
- * screen the `Toaster` last drew under before the toast.
- */
-function useComesDownOnSecondMove(
-  shown: Shown | null,
-  waitsForAction: boolean,
-): void {
-  const pathname = usePathname();
-  const lastPath = useRef(pathname);
-  const watched = useRef<{ id: number; path: string; moves: number } | null>(
-    null,
-  );
-  useEffect(() => {
-    const before = lastPath.current;
-    lastPath.current = pathname;
-    if (!shown || !waitsForAction) {
-      watched.current = null;
-      return;
-    }
-    let watch = watched.current;
-    if (watch?.id !== shown.id) {
-      watch = { id: shown.id, path: before, moves: 0 };
-      watched.current = watch;
-    }
-    if (pathname === watch.path) return;
-    watch.path = pathname;
-    watch.moves += 1;
-    if (watch.moves >= 2) dismissToast(shown.id);
-  }, [shown, waitsForAction, pathname]);
 }
 
 const styles = StyleSheet.create({
@@ -268,5 +221,7 @@ const styles = StyleSheet.create({
   },
   // The Dismiss is a round control with its own room around its symbol.
   dismissable: { paddingRight: space[2] },
+  // Its line follows it closer than a control follows the line.
+  problem: { marginRight: -space[2] },
   line: { flexShrink: 1, ...text("label", "semibold"), color: color.text },
 });

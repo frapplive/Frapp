@@ -6,7 +6,6 @@
  * the same conversations and say the same things.
  */
 
-import { statusOf } from "@repo/api-sdk";
 import { isDirectChannel } from "@repo/validation";
 import {
   directChannelDisplayName,
@@ -28,23 +27,9 @@ export const FORWARD_UNAVAILABLE_BODY =
   "You can't forward this message there anymore. It may have been deleted, or you may no longer be able to post in that conversation.";
 /** A 400: the API says this message can't be forwarded. */
 export const FORWARD_REFUSED_BODY = "This message can't be forwarded.";
-/** Anything else: no response, a 5xx. */
-export const FORWARD_RETRY_BODY =
-  "Something went wrong. Check your connection and try again.";
 export const FORWARD_NO_MATCHES = "No channels or people match that search.";
 export const FORWARD_NO_DESTINATIONS =
   "There's nowhere you can post right now.";
-
-/**
- * What a failed forward says: whether trying again can help, the way
- * `reportFailureBody` reads a failed report.
- */
-export function forwardFailureBody(error: unknown): string {
-  const status = statusOf(error);
-  if (status === 403 || status === 404) return FORWARD_UNAVAILABLE_BODY;
-  if (status === 400) return FORWARD_REFUSED_BODY;
-  return FORWARD_RETRY_BODY;
-}
 
 /** What the picker reads off a channel-list row. */
 export interface ForwardableChannel extends Omit<

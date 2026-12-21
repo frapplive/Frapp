@@ -1888,7 +1888,9 @@ export function Conversation({
               setTarget(null);
               void chat
                 .send(text, { replyToId, attachments, mentionPicks, rolePicks })
-                .catch((error: unknown) => toast({ line: errorCopy(error) }));
+                .catch((error: unknown) =>
+                  toast({ tone: "error", line: errorCopy(error) }),
+                );
             }}
             uploadTo={channelId}
             dropZone={pane}
@@ -1899,7 +1901,9 @@ export function Conversation({
               if (replyToId) setTarget(null);
               void chat
                 .sendGif(gif, { replyToId })
-                .catch((error: unknown) => toast({ line: errorCopy(error) }));
+                .catch((error: unknown) =>
+                  toast({ tone: "error", line: errorCopy(error) }),
+                );
             }}
             onSaveEdit={(messageId, text, mentionPicks, rolePicks) =>
               chat.edit(messageId, text, null, mentionPicks, rolePicks)

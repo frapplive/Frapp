@@ -218,6 +218,7 @@ function Thread({
   const notSent = useCallback((error: string | null) => {
     if (error)
       toast({
+        tone: "error",
         line: `${SIDE_PANE_WORDS.replyNotSent} ${error}`,
         track: "thread-screen: reply not sent",
       });
@@ -619,7 +620,6 @@ function Thread({
                   onSend={sendDraft}
                   canSend={!!viewerId}
                   mentions={composerMentions}
-                  error={null}
                   hold={isOffline ? SIDE_PANE_WORDS.offline : null}
                   onTyping={thread.emitTyping}
                   attach={threadAttach}

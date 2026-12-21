@@ -13,6 +13,7 @@ import {
 import { trackUpload } from "@/lib/uploads-in-flight";
 import { CHAT_FILE_LIMIT } from "@repo/chat-core/attachments";
 import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
+import { failureReason } from "@repo/hooks/action-failure";
 import {
   AVATAR_MAX_EDGE,
   MAX_UPLOAD_LABEL,
@@ -119,9 +120,10 @@ export type AttachmentPickResult =
    * Nothing was uploaded and the member needs to be told why, in one sentence
    * fit for the composer hint. Never a thrown error: the mobile composer has
    * no toast (chat-core's toasts are no-ops here), so an exception would be
-   * invisible.
+   * invisible. `reason` is empty when nothing more is known than that it
+   * didn't upload; `retry` says whether trying it again can work.
    */
-  | { status: "refused"; reason: string };
+  | { status: "refused"; reason: string; retry: boolean };
 
 /** Type + 25 MB gate copy, kept in the words web already uses. */
 const TYPE_REFUSAL =
@@ -483,7 +485,8 @@ export interface UploadedImage {
 export type ImageUploadResult =
   | { status: "cancelled" }
   | { status: "uploaded"; image: UploadedImage }
-  | { status: "refused"; reason: string };
+  /** `cause` is what was thrown, for a caller that words it itself. */
+  | { status: "refused"; reason: string; cause?: unknown };
 
 const UPLOAD_FAILED = "Couldn't upload that photo. Try again in a moment.";
 
@@ -838,6 +841,7 @@ async function uploadPickedImageUntracked(
     return {
       status: "refused",
       reason: definitiveRefusalMessage(err) ?? failedCopy,
+      cause: err,
     };
   }
 }
@@ -1164,7 +1168,10 @@ export async function uploadChatPhoto(
     kind: "document",
     copy: CHAT_COPY,
   });
-  if (prepared.status !== "picked") return prepared;
+  if (prepared.status === "refused") {
+    // Its type or its size: the same photo would be refused again.
+    return { ...prepared, retry: false };
+  }
   // Size, placeholder and preview copy, from the exact bytes being uploaded
   // (after any shrink or transcode). Never throws; anything it could not make
   // is simply not sent, and readers fall back to the original.
@@ -1184,7 +1191,9 @@ export async function uploadChatPhoto(
     undefined,
     onProgress,
   );
-  if (result.status !== "uploaded") return result;
+  if (result.status !== "uploaded") {
+    return { status: "refused", ...failureReason(result.cause) };
+  }
   return {
     status: "attached",
     attachment: {

@@ -239,11 +239,18 @@ export async function withFailureMessage(
     await run((input) => {
       described = input.description ?? input.title;
     });
-  } catch {
+  } catch (error) {
     // chat-core already worded it for the member (`classifyChatError`).
-    throw new MemberFacingError(described ?? fallback);
+    throw new MemberFacingError(described ?? fallback, { cause: error });
   }
 }
+
+/** A send that couldn't be queued. */
+export type SendError = {
+  line: string;
+  /** The message is back in the composer, so sending it again can work. */
+  retry: boolean;
+};
 
 export interface UseChatChannelResult {
   messages: ChatMessage[];
@@ -479,9 +486,9 @@ export interface UseChatChannelResult {
    * member switches channels (#1431 — this used to outlive a channel
    * switch, unlike `reactionError`). Editing the draft or calling `retry`
    * does **not** clear it on its own — neither touches `sendError` — so a
-   * failed-send composer hint persists until one of the two above.
+   * failed send's error toast stays until one of the two above.
    */
-  sendError: string | null;
+  sendError: SendError | null;
   /**
    * Last `react`/`unreact` rejection. `chat-core` already rolls the
    * optimistic toggle back on failure; this is only the explanation, since
@@ -822,8 +829,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   const composerChanged = useCallback(() => {
     composerRevisionRef.current += 1;
   }, []);
-  /** Last send failure, surfaced by the composer since mobile has no toast. */
-  const [sendError, setSendError] = useState<string | null>(null);
+  /** Last send failure, which the composer says in an error toast. */
+  const [sendError, setSendError] = useState<SendError | null>(null);
   const clearSendError = useCallback(() => setSendError(null), []);
   const {
     photos,
@@ -1211,9 +1218,10 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
             // photos and text with words never written for them. Keep their
             // typing and say plainly that the earlier message is gone, as
             // web's toast does.
-            setSendError(
-              "Your last message couldn't be queued and was discarded. Re-enter it to try again.",
-            );
+            setSendError({
+              line: "Your last message couldn't be queued and was discarded.",
+              retry: false,
+            });
           } else {
             const restored = options?.restoreText ?? body;
             // Back in the composer, it is a message to send again, even
@@ -1228,9 +1236,10 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
             if (staged.length > 0) {
               setPhotos((current) => [...staged, ...current]);
             }
-            setSendError(
-              errorCopy(error, "Couldn't queue that message. Try again."),
-            );
+            setSendError({
+              line: errorCopy(error, "Couldn't queue that message."),
+              retry: true,
+            });
           }
         }
       } finally {
@@ -1370,7 +1379,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       rolePicks?: readonly MentionRolePick[],
     ) => {
       if (!channelId || !ctx) {
-        throw new MemberFacingError("Couldn't edit message. Try again.");
+        throw new MemberFacingError("Chat isn't ready on this phone yet.");
       }
       await withFailureMessage(
         (onError) =>

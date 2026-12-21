@@ -142,8 +142,13 @@ export const UI_EVENTS = {
    * or `app` (its own button, or the screen closed it).
    */
   "sheet-closed": ["sheet", "how"],
-  /** A toast showed. `toast` is its fixed line or name; `tone` plain or action. */
+  /**
+   * A toast showed. `toast` is its fixed line or name; `tone` is `plain`,
+   * `action` (it offers one), or `error` (an action failed, #8544).
+   */
   "toast-shown": ["toast", "tone"],
+  /** A toast was answered: `press` is `action` (its Undo, its Try again) or `dismiss` (its X). */
+  "toast-pressed": ["toast", "tone", "press"],
   /** A copy to the clipboard, and whether the clipboard took it. */
   copied: ["target", "ok"],
   /**

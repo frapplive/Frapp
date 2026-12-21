@@ -490,6 +490,12 @@ It leaves by itself after five seconds.
 On web it waits while it is under the pointer or focused.
 On both apps a `lasting` one stays until its Dismiss is pressed, and shows that Dismiss to everyone: for an outcome nobody could piece together later.
 
+An action that failed (a send, a save, an upload) is an **error toast** (`tone: "error"`, [#8544](https://github.com/frapplive/Frapp/issues/8544), Paul, 2026-12-21): the same surface, the problem symbol in the bad colour, one line saying what failed and why, `Try again` only where trying again can work, and an X.
+It stays until it is acted on or closed, until the failure clears by itself, or until the second move to another screen; an ordinary toast only covers it, and it comes back when that one leaves.
+A screen holds the failure and `useErrorToast` says it while it lasts, so a failure is said once: what is still on screen (a photo, a message) keeps its own mark and gets no line of its own.
+A field check stays beside its field, and a screen that couldn't load keeps its error card.
+The chat composer's failures are error toasts; the other screens' inline failure lines are moving to it.
+
 A screen reader is told its line and that its action is there, in one sentence both apps build the same way (`toastSpokenLine` in `@repo/validation`): "Deleted. Undo available."
 On the phone, with VoiceOver or TalkBack on, a toast that has an action does not leave by itself: it stays until its action is pressed, it is dismissed, or a new toast replaces it, and it carries a Dismiss control (and answers VoiceOver's two-finger scrub) for that.
 It stays through one move to another screen, so delete and then back to the list still offers Undo, and comes down on the second move after it appeared, so its action never runs from an unrelated screen long after (#6898). The bound is the moves, not a time limit, since a time limit is what a screen reader user can't beat (WCAG 2.2.1). A `lasting` toast stays through any number of moves.

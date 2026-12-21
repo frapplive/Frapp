@@ -299,6 +299,7 @@ export function ThreadPane({
   const notSent = useCallback((error: string | null) => {
     if (error)
       toast({
+        tone: "error",
         line: `${SIDE_PANE_WORDS.replyNotSent} ${error}`,
         track: "thread-pane: reply not sent",
       });

@@ -159,6 +159,22 @@ export const ERROR_CARD_WORDS = {
 /** The action a toast offers to take back what was just done. */
 export const TOAST_UNDO_WORD = "Undo";
 
+/** The action an error toast offers, only where trying again can work. */
+export const TOAST_RETRY_WORD = "Try again";
+
+/**
+ * What failed and why, as one toast line: "Couldn't pin message. You can't
+ * pin here." A reason that already starts with the title isn't given it
+ * twice, and an empty one leaves the title alone.
+ */
+export function toastLine(title: string, reason: string): string {
+  const head = title.trim();
+  const tail = reason.trim();
+  if (!tail) return head;
+  if (!head || tail.startsWith(head)) return tail;
+  return /[.!?]$/.test(head) ? `${head} ${tail}` : `${head}. ${tail}`;
+}
+
 /**
  * What a screen reader hears when a toast appears: its line, then that its
  * action is there, so nobody has to go looking to learn that Undo is on

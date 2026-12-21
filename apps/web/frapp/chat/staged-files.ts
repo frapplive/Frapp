@@ -17,11 +17,8 @@ import {
   isAllowedUploadExtension,
   isAllowedUploadMime,
 } from "@repo/validation";
-import {
-  uploadChatFile,
-  uploadChatVideo,
-  uploadFailureDescription,
-} from "@/lib/chat/chat-upload";
+import { failureReason, type FailureReason } from "@repo/hooks/action-failure";
+import { uploadChatFile, uploadChatVideo } from "@/lib/chat/chat-upload";
 import { toast } from "../ui/toast";
 import { prepareChatVideo, VideoRefusedError } from "./video-prepare";
 
@@ -41,6 +38,11 @@ export type StagedFile = {
   /** How much has gone up, from 0 to 1: the ring over it. */
   progress: number;
   attachment: OutboxAttachment | null;
+  /**
+   * Set once it didn't upload: why, and whether trying it again can work.
+   * It stays in the box with a retry mark (#8544), as the phone's does.
+   */
+  failed?: FailureReason | null;
 };
 
 /*
@@ -57,6 +59,8 @@ const listeners = new Set<() => void>();
 const removed = new Set<string>();
 // Per-video AbortController so removing a staged video stops its upload.
 const controllers = new Map<string, AbortController>();
+// Each waiting file's upload, kept to try again.
+const uploads = new Map<string, () => void>();
 
 function rowsOf(channelId: string | null): StagedFile[] {
   return (channelId && waiting.get(channelId)) || NONE;
@@ -81,12 +85,26 @@ function release(url: string | null): void {
   if (url) URL.revokeObjectURL(url);
 }
 
+/** Lets a row go: its preview, and the file kept to try it again. */
+function letGo(row: StagedFile): void {
+  release(row.previewUrl);
+  uploads.delete(row.key);
+}
+
+/** One row's change, where it still waits. */
+function patch(scope: string, key: string, to: Partial<StagedFile>): void {
+  change(scope, (rows) =>
+    rows.map((row) => (row.key === key ? { ...row, ...to } : row)),
+  );
+}
+
 /** Test seam: nothing waiting anywhere. */
 export function resetStagedFilesForTests(): void {
   waiting.clear();
   removed.clear();
   for (const controller of controllers.values()) controller.abort();
   controllers.clear();
+  uploads.clear();
 }
 
 function scopeKey(
@@ -103,7 +121,8 @@ function scopeKey(
  * (`CHAT_FILE_LIMIT`), and refusal toasts: photos and documents check
  * `inspectUploadFile("document")`, while a video takes its own path with the
  * `video` kind and its own size limit. Removing one drops it from the message;
- * one still uploading is forgotten when it lands.
+ * one still uploading is forgotten when it lands. One that didn't upload stays
+ * to be tried again (`retry`), and the composer's error toast says so (#8544).
  *
  * Passing `threadRootId` isolates staged thread files from the parent channel
  * and passes `for_thread: true` when minting signed upload URLs so read-only
@@ -152,8 +171,6 @@ export function useStagedFiles(
           allowed += 1;
           if (taken.length >= room) continue;
           const key = `${file.name}:${file.size}:${Math.random().toString(36).slice(2)}`;
-          const controller = new AbortController();
-          controllers.set(key, controller);
           taken.push({
             key,
             filename: file.name,
@@ -163,8 +180,10 @@ export function useStagedFiles(
             progress: 0,
             attachment: null,
           });
-          let shown = 0;
-          void (async () => {
+          const upload = async () => {
+            const controller = new AbortController();
+            controllers.set(key, controller);
+            let shown = 0;
             try {
               const prepared = await prepareChatVideo(
                 file,
@@ -183,6 +202,8 @@ export function useStagedFiles(
                 rows.map((row) => {
                   if (row.key !== key) return row;
                   kept = true;
+                  // Another try draws its own first frame.
+                  release(row.previewUrl);
                   return {
                     ...row,
                     previewUrl: posterUrl,
@@ -230,13 +251,12 @@ export function useStagedFiles(
             } catch (error: unknown) {
               controllers.delete(key);
               if (removed.delete(key) || controller.signal.aborted) return;
-              change(scope, (rows) => {
-                release(
-                  rows.find((row) => row.key === key)?.previewUrl ?? null,
-                );
-                return rows.filter((row) => row.key !== key);
-              });
               if (error instanceof VideoRefusedError) {
+                // Refused for what it is, so it leaves the box.
+                change(scope, (rows) => {
+                  for (const row of rows) if (row.key === key) letGo(row);
+                  return rows.filter((row) => row.key !== key);
+                });
                 Sentry.captureMessage("chat video refused", {
                   level: "info",
                   tags: { reason: error.refusal },
@@ -248,12 +268,11 @@ export function useStagedFiles(
                 toast({ line, track: "staged-files: video refused" });
                 return;
               }
-              toast({
-                line: `${COMPOSER_WORDS.uploadFailed(file.name)}. ${uploadFailureDescription(error)}`,
-                track: "staged-files: upload failed",
-              });
+              patch(scope, key, { failed: failureReason(error) });
             }
-          })();
+          };
+          uploads.set(key, () => void upload());
+          void upload();
           continue;
         }
         const inspected = inspectUploadFile("document", file);
@@ -275,48 +294,41 @@ export function useStagedFiles(
           progress: 0,
           attachment: null,
         });
-        let shown = 0;
-        void uploadChatFile({
-          file,
-          contentType: inspected.contentType,
-          channelId,
-          mint,
-          put,
-          forThread,
-          onProgress: (sent) => {
-            if (removed.has(key)) return;
-            const now = nextUploadProgress(shown, sent);
-            if (now === null) return;
-            shown = now;
-            change(scope, (rows) =>
-              rows.map((row) =>
-                row.key === key && !row.attachment
-                  ? { ...row, progress: now }
-                  : row,
-              ),
-            );
-          },
-        }).then(
-          (attachment) => {
-            if (removed.delete(key)) return;
-            change(scope, (rows) =>
-              rows.map((row) =>
-                row.key === key ? { ...row, progress: 1, attachment } : row,
-              ),
-            );
-          },
-          (error: unknown) => {
-            if (removed.delete(key)) return;
-            change(scope, (rows) => {
-              release(rows.find((row) => row.key === key)?.previewUrl ?? null);
-              return rows.filter((row) => row.key !== key);
-            });
-            toast({
-              line: `${COMPOSER_WORDS.uploadFailed(file.name)}. ${uploadFailureDescription(error)}`,
-              track: "staged-files: upload failed",
-            });
-          },
-        );
+        const upload = () => {
+          let shown = 0;
+          void uploadChatFile({
+            file,
+            contentType: inspected.contentType,
+            channelId,
+            mint,
+            put,
+            forThread,
+            onProgress: (sent) => {
+              if (removed.has(key)) return;
+              const now = nextUploadProgress(shown, sent);
+              if (now === null) return;
+              shown = now;
+              change(scope, (rows) =>
+                rows.map((row) =>
+                  row.key === key && !row.attachment
+                    ? { ...row, progress: now }
+                    : row,
+                ),
+              );
+            },
+          }).then(
+            (attachment) => {
+              if (removed.delete(key)) return;
+              patch(scope, key, { progress: 1, attachment });
+            },
+            (error: unknown) => {
+              if (removed.delete(key)) return;
+              patch(scope, key, { failed: failureReason(error) });
+            },
+          );
+        };
+        uploads.set(key, upload);
+        upload();
       }
       if (taken.length > 0) change(scope, (rows) => [...rows, ...taken]);
       // Everything left out is said, in one line: a refusal, and the files
@@ -346,10 +358,22 @@ export function useStagedFiles(
       change(scope, (rows) => {
         const row = rows.find((entry) => entry.key === key);
         // One still going up is forgotten when it lands.
-        if (row && !row.attachment) removed.add(key);
-        release(row?.previewUrl ?? null);
+        if (row && !row.attachment && !row.failed) removed.add(key);
+        if (row) letGo(row);
         return rows.filter((entry) => entry.key !== key);
       });
+    },
+    [scope],
+  );
+
+  /** Tries a file that didn't upload again. */
+  const retry = useCallback(
+    (key: string) => {
+      const upload = uploads.get(key);
+      const row = rowsOf(scope).find((entry) => entry.key === key);
+      if (!scope || !upload || !row?.failed) return;
+      patch(scope, key, { failed: null, progress: 0 });
+      upload();
     },
     [scope],
   );
@@ -358,7 +382,7 @@ export function useStagedFiles(
   const clear = useCallback(() => {
     if (!scope) return;
     change(scope, (rows) => {
-      for (const row of rows) release(row.previewUrl);
+      for (const row of rows) letGo(row);
       return NONE;
     });
   }, [scope]);
@@ -384,7 +408,7 @@ export function useStagedFiles(
     (taken: readonly StagedFile[]): boolean => {
       if (taken.length === 0) return true;
       if (!scope || rowsOf(scope).length > 0) {
-        for (const row of taken) release(row.previewUrl);
+        for (const row of taken) letGo(row);
         return false;
       }
       change(scope, () => [...taken]);
@@ -395,16 +419,19 @@ export function useStagedFiles(
 
   /** Lets taken files go: their previews are released. */
   const drop = useCallback((taken: readonly StagedFile[]) => {
-    for (const row of taken) release(row.previewUrl);
+    for (const row of taken) letGo(row);
   }, []);
 
   return {
     files,
-    uploading: files.some((row) => !row.attachment),
+    uploading: files.some((row) => !row.attachment && !row.failed),
+    /** Those that didn't upload, each still in the box to try again. */
+    failed: files.filter((row) => row.failed),
     /** What a send carries now: every file the bucket already has. */
     ready: files.flatMap((row) => (row.attachment ? [row.attachment] : [])),
     add,
     remove,
+    retry,
     clear,
     take,
     putBack,

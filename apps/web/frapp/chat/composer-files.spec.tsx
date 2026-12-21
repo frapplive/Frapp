@@ -33,11 +33,13 @@ import {
   COMPOSER_WORDS,
   CREATE_CARD_WORDS,
   GIF_PICKER_WORDS,
+  TOAST_RETRY_WORD,
   type AskAccess,
 } from "@repo/validation";
 import { Composer, type ComposerCreate } from "./composer";
 import { resetStagedFilesForTests } from "./staged-files";
 import { REACH_CLASS } from "../ui/focus";
+import { dismissToast, Toaster } from "../ui/toast";
 import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**
@@ -145,8 +147,12 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  dismissToast();
   resetStagedFilesForTests();
 });
+
+/** What the toast on screen reads, apart from Send's own spoken reason. */
+const toasted = () => document.querySelector("ol > li")?.textContent ?? "";
 
 function photo(name = "beach.png", type = "image/png", bytes = 1200) {
   return new File([new Uint8Array(bytes)], name, { type });
@@ -603,15 +609,59 @@ describe("photos waiting in the box", () => {
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
 
-  it("drops a photo whose upload failed, and says so", async () => {
+  it("keeps a photo whose upload failed with a retry mark, and says so in one error toast (#8544)", async () => {
     hooks.mint.mockRejectedValue(new Error("Failed to fetch"));
-    render(<Harness />);
-    fireEvent.change(fileInput(), { target: { files: [photo()] } });
-    await waitFor(() => expect(toast).toHaveBeenCalled());
-    expect(toast.mock.calls[0]![0].line).toMatch(
-      COMPOSER_WORDS.uploadFailed("beach.png"),
+    const { container } = render(<Harness />);
+    render(<Toaster />);
+    fireEvent.change(fileInput(), {
+      target: { files: [photo(), photo("lake.png")] },
+    });
+    await waitFor(() =>
+      expect(toasted()).toContain(COMPOSER_WORDS.uploadsFailed(2)),
     );
-    expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
+    // Nothing over the box, and Send waits for them.
+    expect(container.querySelector('[data-part="status"]')).toBeNull();
+    expect(
+      screen.getByRole("button", { name: COMPOSER_WORDS.send }),
+    ).toHaveAttribute("aria-disabled", "true");
+    hooks.mint.mockImplementation(async () => ({
+      upload_url: "https://storage.test/put/9",
+      storage_path: "chat/c1/9.png",
+    }));
+    const user = userEvent.setup();
+    // The mark tries one, and the toast then counts what is left.
+    await user.click(
+      screen.getByRole("button", {
+        name: COMPOSER_WORDS.retryUpload("beach.png"),
+      }),
+    );
+    await waitFor(() =>
+      expect(toasted()).toContain(COMPOSER_WORDS.uploadsFailed(1)),
+    );
+    await user.click(screen.getByRole("button", { name: TOAST_RETRY_WORD }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: COMPOSER_WORDS.send }),
+      ).toHaveAttribute("aria-disabled", "false"),
+    );
+    expect(toasted()).toBe("");
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("tells a photo refused for good, with no Try again", async () => {
+    hooks.mint.mockRejectedValue({
+      statusCode: 403,
+      message: "You don't have access to this channel",
+    });
+    render(<Harness />);
+    render(<Toaster />);
+    fireEvent.change(fileInput(), { target: { files: [photo()] } });
+    await waitFor(() =>
+      expect(toasted()).toContain(COMPOSER_WORDS.uploadsFailed(1)),
+    );
+    expect(
+      screen.queryByRole("button", { name: TOAST_RETRY_WORD }),
+    ).toBeNull();
   });
 
   it("stages a picked .mov with its poster, 0:42 length chip, progress ring, and Send waiting until uploaded", async () => {
@@ -869,7 +919,12 @@ describe("web's composer against the shared composer states", () => {
     const post = vi.fn();
     const sendCard = vi.fn(async () => undefined);
     hooks.gifs = { available: input.adds.gif, provider: "KLIPY" };
-    hooks.put.mockImplementation(() => new Promise<void>(() => undefined));
+    hooks.put.mockImplementation(() =>
+      input.failed > 0
+        ? Promise.reject(new Error("Failed to fetch"))
+        : new Promise<void>(() => undefined),
+    );
+    render(<Toaster />);
     const view = render(
       <Composer
         placeholder="Message # general"
@@ -915,9 +970,13 @@ describe("web's composer against the shared composer states", () => {
           ),
         },
       });
-      await screen.findAllByRole("img", {
-        name: COMPOSER_WORDS.uploading("p0.png"),
-      });
+      await (input.failed > 0
+        ? screen.findByRole("button", {
+            name: COMPOSER_WORDS.retryUpload("p0.png"),
+          })
+        : screen.findAllByRole("img", {
+            name: COMPOSER_WORDS.uploading("p0.png"),
+          }));
     }
     return { view, handlers: { ...handlers, post, card: sendCard } };
   };
@@ -1036,6 +1095,14 @@ describe("web's composer against the shared composer states", () => {
         case "say":
           expect(went).toBe(0);
           expect(parts()).toContain("status");
+          break;
+        case "failed":
+          expect(went).toBe(0);
+          await waitFor(() =>
+            expect(toasted()).toContain(
+              COMPOSER_WORDS.uploadsFailed(s.input.failed),
+            ),
+          );
           break;
         case "wait":
           expect(went).toBe(0);
@@ -1363,6 +1430,7 @@ describe("a GIF waiting in the box", () => {
         composerCardSendError({ error: "", cause: { statusCode: 503 } }),
       );
     const { rerender } = render(waiting("wave", { onSend }));
+    render(<Toaster />);
     const picture = () =>
       screen
         .getByRole("button", { name: COMPOSER_CARD_WORDS.changeGif })
@@ -1371,9 +1439,9 @@ describe("a GIF waiting in the box", () => {
     await userEvent
       .setup()
       .click(screen.getByRole("button", { name: COMPOSER_WORDS.send }));
-    await screen.findByRole("alert");
+    await screen.findByText(COMPOSER_CARD_WORDS.couldntSend);
     rerender(waiting("clap", { onSend }));
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(COMPOSER_CARD_WORDS.couldntSend)).toBeNull();
     // A new element: a reused one shows the last GIF until this one loads.
     expect(picture()).not.toBe(first);
     expect(picture()).toHaveAttribute(
@@ -1405,6 +1473,7 @@ describe("a waiting card's foot and its failed Send (#8279)", () => {
         card={{ editing: false, warn, onEdit: vi.fn(), onRemove, onSend }}
       />,
     );
+    render(<Toaster />);
     return { onRemove };
   };
 
@@ -1423,7 +1492,7 @@ describe("a waiting card's foot and its failed Send (#8279)", () => {
     expect(onPress).toHaveBeenCalledOnce();
   });
 
-  it("offers Remove, never Retry, when the API refused the card", async () => {
+  it("says why in an error toast with no Try again when the API refused the card", async () => {
     const { onRemove } = drawCard(() =>
       Promise.reject(
         composerCardSendError({
@@ -1434,27 +1503,33 @@ describe("a waiting card's foot and its failed Send (#8279)", () => {
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: COMPOSER_WORDS.send }));
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("You can't post in this channel.");
+    await screen.findByText(/You can't post in this channel\./);
     expect(
-      within(alert).queryByRole("button", { name: COMPOSER_CARD_WORDS.retry }),
+      screen.queryByRole("button", { name: TOAST_RETRY_WORD }),
     ).toBeNull();
-    await user.click(within(alert).getByRole("button", { name: /^Remove/ }));
+    // The card's own X is what takes it off.
+    await user.click(
+      screen.getByRole("button", { name: COMPOSER_CARD_WORDS.remove("poll") }),
+    );
     expect(onRemove).toHaveBeenCalledOnce();
   });
 
-  it("keeps Retry when the send may go through next time", async () => {
-    drawCard(() =>
+  it("offers Try again when the send may go through next time", async () => {
+    const onSend = vi.fn(() =>
       Promise.reject(
         composerCardSendError({ error: "", cause: { statusCode: 503 } }),
       ),
     );
-    await userEvent
-      .setup()
-      .click(screen.getByRole("button", { name: COMPOSER_WORDS.send }));
-    const alert = await screen.findByRole("alert");
+    drawCard(onSend);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: COMPOSER_WORDS.send }));
+    await user.click(
+      await screen.findByRole("button", { name: TOAST_RETRY_WORD }),
+    );
+    expect(onSend).toHaveBeenCalledTimes(2);
+    // Failed again, so said again.
     expect(
-      within(alert).getByRole("button", { name: COMPOSER_CARD_WORDS.retry }),
-    ).toBeTruthy();
+      await screen.findByText(COMPOSER_CARD_WORDS.couldntSend),
+    ).toBeVisible();
   });
 });

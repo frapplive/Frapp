@@ -300,6 +300,7 @@ export function NewMessagePane({
         // The words are still in the box: nothing was sent.
         setStarting(false);
         toast({
+          tone: "error",
           line:
             picked.length === 1
               ? errorCopy(error, NEW_MESSAGE_WORDS.startFailed)

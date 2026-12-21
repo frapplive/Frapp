@@ -1,6 +1,4 @@
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
-import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
-import { errorCopy } from "@repo/hooks/error-copy";
 import { blobSource, uploadResumable } from "@repo/hooks/resumable-upload";
 import {
   readPreviewUpload,
@@ -174,25 +172,4 @@ export async function uploadChatVideo({
     durationSeconds: prepared.seconds,
     ...(posterPath ? { previewStoragePath: posterPath } : {}),
   };
-}
-
-/**
- * Why an upload failed, in words (#2199).
- *
- * The mint rethrows the API's parsed error body, a plain object, and
- * `definitiveRefusalMessage` reads it the way mobile's photo upload does. A
- * definitive refusal is the server telling the member why, and retrying
- * can't change it: a member who lost posting rights inside the channel
- * list's staleTime (the mint authorizes as a post), or a file the API
- * refuses. A 429 reads as the rate-limit sentence, a wait of a minute.
- * Anything else a retry could fix (a 5xx, no status) gets retry advice.
- *
- * A thrown `Error` is not an API body (`readSignedUpload`'s contract error,
- * the storage PUT's `SignedUploadError`, a network failure) and goes through
- * the shared `errorCopy`, which never shows a storage status or `Failed to
- * fetch`.
- */
-export function uploadFailureDescription(err: unknown): string {
-  if (err instanceof Error) return errorCopy(err, "Retry in a moment.");
-  return definitiveRefusalMessage(err) ?? "Retry in a moment.";
 }

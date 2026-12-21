@@ -2,10 +2,18 @@
 
 import * as RadixToast from "@radix-ui/react-toast";
 import { useEffect, useSyncExternalStore } from "react";
-import { captureUiEvent } from "@repo/observability/identified-posthog";
+import { usePathname } from "next/navigation";
+import {
+  createToastStore,
+  useFailureToast,
+  useSecondMoveDismiss,
+  type ToastedFailure,
+  type ToastMessage,
+} from "@repo/hooks/toast-store";
 import { timing } from "@repo/theme/tokens";
 import {
   CONTROL_WORDS,
+  TOAST_RETRY_WORD,
   TOAST_UNDO_WORD,
   toastSpokenLine,
 } from "@repo/validation";
@@ -22,10 +30,15 @@ import { isTextEntry } from "./text-entry";
  * with at most one action, usually Undo.
  *
  * It is never the only sign of a success the screen itself could show
- * (P4.7), never an error that needs reading (that is the error card, in
- * place), and never a stack: a new one replaces the one showing. It leaves
+ * (P4.7) and never a stack: a new one replaces the one showing. It leaves
  * on its own after five seconds and waits while it is hovered or focused;
  * a `lasting` one stays until its Dismiss is pressed.
+ *
+ * An action that failed is an error toast (`tone: "error"`, #8544), as the
+ * phone's: the problem symbol in the bad colour, what failed and why, Try
+ * again where that can work, and an X. It stays until answered, until its
+ * caller takes it down (`useErrorToast`), or until the second move to
+ * another page; an ordinary toast only covers it for its five seconds.
  *
  * A screen reader hears it the way the phone says it, in one line
  * (`toastSpokenLine`): "Deleted. Undo available."
@@ -36,31 +49,7 @@ import { isTextEntry } from "./text-entry";
  * reachable, it runs once, and a key pressed in a box that takes typing is
  * the box's own undo.
  */
-export type ToastMessage = {
-  /** What happened, in a few words. No full stop needed for one word. */
-  line: string;
-  /**
-   * The name it is recorded under when it shows (#8313), when the line is
-   * built at runtime (a member's name, a reason). Fixed wording needs none:
-   * the line is the name (`press-name.ts`).
-   */
-  track?: string;
-  /** The one action it offers, and what pressing it does. */
-  action?: { label: string; track?: string; onAction: () => void };
-  /**
-   * Stays until its Dismiss is pressed, rather than leaving after five
-   * seconds: for an outcome nobody could piece together later ("Couldn't
-   * confirm the event was created"), which, missed, gets the thing made
-   * twice.
-   */
-  lasting?: boolean;
-};
-
-type Shown = ToastMessage & { id: number };
-
-let current: Shown | null = null;
-let nextId = 1;
-const listeners = new Set<() => void>();
+const store = createToastStore();
 
 /** How long Ctrl+Z still reaches the newest Undo. */
 export const UNDO_KEY_MS = timing.undoKey;
@@ -68,38 +57,40 @@ export const UNDO_KEY_MS = timing.undoKey;
 /** The newest Undo offered, while Ctrl+Z may still run it. */
 let lastUndo: { id: number; at: number; run: () => void } | null = null;
 
-function publish(next: Shown | null) {
-  current = next;
-  for (const listener of listeners) listener();
-}
-
-/** Shows a toast from anywhere in the new tree. */
-export function toast(message: ToastMessage): void {
-  captureUiEvent("toast-shown", {
-    toast: message.track ?? message.line,
-    tone: message.action ? "action" : "plain",
-  });
-  const id = nextId++;
+/**
+ * Shows a toast from anywhere in the new tree. Returns its id, for taking
+ * down that one toast once what it says has cleared (`dismissToast`).
+ */
+export function toast(message: ToastMessage): number {
   const action = message.action;
-  if (action?.label === TOAST_UNDO_WORD) {
-    // Pressed or keyed, an Undo runs once.
-    const once = () => {
-      if (lastUndo?.id === id) lastUndo = null;
-      action.onAction();
-    };
-    lastUndo = { id, at: Date.now(), run: once };
-    publish({ ...message, id, action: { ...action, onAction: once } });
-    return;
-  }
   // A newer toast says something else happened since: Ctrl+Z no longer
   // reaches back past it to an Undo no longer on screen.
   lastUndo = null;
-  publish({ ...message, id });
+  if (action?.label !== TOAST_UNDO_WORD) return store.show(message);
+  // Pressed or keyed, an Undo runs once.
+  const once = () => {
+    if (lastUndo?.id === id) lastUndo = null;
+    action.onAction();
+  };
+  const id = store.show({ ...message, action: { ...action, onAction: once } });
+  lastUndo = { id, at: Date.now(), run: once };
+  return id;
 }
 
-/** Takes the showing toast down (a test, or the thing it was about is back). */
-export function dismissToast(): void {
-  publish(null);
+/**
+ * Takes the showing toast down (a test, or the thing it was about is back).
+ * With an id, only that toast: one that has since been replaced stays.
+ */
+export function dismissToast(id?: number): void {
+  store.dismiss(id);
+}
+
+/**
+ * Says a failure in one error toast while it lasts (`useFailureToast`): a
+ * photo that didn't upload, an edit that didn't save.
+ */
+export function useErrorToast(failure: ToastedFailure | null): void {
+  useFailureToast(store, TOAST_RETRY_WORD, failure);
 }
 
 /**
@@ -111,7 +102,7 @@ export function runLastUndo(now: number = Date.now()): boolean {
   if (!undo || now - undo.at > UNDO_KEY_MS) return false;
   lastUndo = null;
   // Its toast, if it still shows, is about something now taken back.
-  if (current?.id === undo.id) publish(null);
+  store.dismiss(undo.id);
   undo.run();
   return true;
 }
@@ -156,35 +147,39 @@ function onUndoKey(event: KeyboardEvent) {
   if (runLastUndo()) event.preventDefault();
 }
 
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+const nothing = () => null;
 
 /** Mounted once, by the Window. */
 export function Toaster() {
-  const shown = useSyncExternalStore(
-    subscribe,
-    () => current,
-    () => null,
+  const shown = useSyncExternalStore(store.subscribe, store.current, nothing);
+  const error = shown?.tone === "error";
+  useSecondMoveDismiss(
+    shown && error && !shown.lasting ? shown.id : null,
+    usePathname(),
+    store.dismiss,
   );
   useEffect(() => {
     window.addEventListener("keydown", onUndoKey);
     return () => window.removeEventListener("keydown", onUndoKey);
   }, []);
+  const waits = error || shown?.lasting === true;
   return (
     <RadixToast.Provider duration={timing.toast} swipeDirection="down">
       {shown ? (
         <RadixToast.Root
           key={shown.id}
-          duration={shown.lasting ? Infinity : undefined}
+          duration={waits ? Infinity : undefined}
           onOpenChange={(open) => {
-            if (!open && current?.id === shown.id) publish(null);
+            if (!open) store.dismiss(shown.id);
           }}
           className="fr:pointer-events-auto fr:flex fr:max-w-toast fr:items-center fr:gap-4 fr:rounded-group fr:border fr:border-lift-on-page-edge fr:bg-lift-on-page fr:py-2.5 fr:pr-3 fr:pl-4 fr:font-sans fr:text-label fr:font-medium fr:text-text fr:shadow-lift-on-page fr:transition-opacity fr:duration-standard fr:starting:opacity-hidden fr:motion-reduce:transition-none"
         >
+          {error ? (
+            <S.problem
+              aria-hidden="true"
+              className="fr:-mr-2 fr:size-icon fr:shrink-0 fr:text-bad"
+            />
+          ) : null}
           <RadixToast.Description
             className="fr:min-w-0 fr:flex-1"
             // Radix reads out the toast's own text, then each action's
@@ -198,7 +193,11 @@ export function Toaster() {
             <RadixToast.Action
               {...pressAttributes(shown.action.track ?? shown.action.label)}
               altText={toastSpokenLine(shown.line, shown.action.label)}
-              onClick={shown.action.onAction}
+              onClick={() => {
+                const { onAction } = shown.action!;
+                store.press(shown.id, "action");
+                onAction();
+              }}
               className={cn(
                 "fr:shrink-0 fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:px-1 fr:font-semibold fr:text-accent-text fr:hover:underline",
                 FOCUS_CLASS,
@@ -207,9 +206,13 @@ export function Toaster() {
               {shown.action.label}
             </RadixToast.Action>
           ) : null}
-          {shown.lasting ? (
+          {waits ? (
             <RadixToast.Close asChild>
-              <IconButton label={CONTROL_WORDS.dismiss} size="small">
+              <IconButton
+                label={CONTROL_WORDS.dismiss}
+                size="small"
+                onClick={() => store.press(shown.id, "dismiss")}
+              >
                 <S.close aria-hidden="true" />
               </IconButton>
             </RadixToast.Close>

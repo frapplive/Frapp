@@ -2,7 +2,7 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CONTROL_WORDS, STATUS_SYMBOLS, STATUS_WORDS } from "@repo/validation";
+import { CONTROL_WORDS, TOAST_RETRY_WORD, STATUS_SYMBOLS, STATUS_WORDS } from "@repo/validation";
 import { Gallery } from "../gallery/gallery";
 import { Button } from "./button";
 import { Dialog } from "./dialog";
@@ -818,6 +818,34 @@ describe("floating layers mount inside the Window, where the chapter's colour is
         /^Notification Deleted\. Undo available\.$/,
       ),
     );
+  });
+
+  it("an error toast says what failed with the problem symbol, Try again and an X, and returns its id (#8544)", async () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+    render(<Window>{null}</Window>);
+    const failed = {
+      tone: "error" as const,
+      line: "Couldn't save your edit",
+      action: { label: TOAST_RETRY_WORD, onAction },
+    };
+    let id = 0;
+    act(() => {
+      id = toast(failed);
+    });
+    const line = await screen.findByText("Couldn't save your edit");
+    expect(line.parentElement!.querySelector("svg.fr\\:text-bad")).not.toBeNull();
+    expect(
+      screen.getByRole("button", { name: CONTROL_WORDS.dismiss }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: TOAST_RETRY_WORD }));
+    expect(onAction).toHaveBeenCalledOnce();
+    expect(screen.queryByText("Couldn't save your edit")).toBeNull();
+    act(() => {
+      id = toast(failed);
+    });
+    act(() => dismissToast(id));
+    expect(screen.queryByText("Couldn't save your edit")).toBeNull();
   });
 
   it("a lasting toast stays until its Dismiss is pressed (#6897)", async () => {

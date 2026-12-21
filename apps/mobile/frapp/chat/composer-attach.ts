@@ -292,7 +292,11 @@ export function useComposerAttach(
       }).then((result) => {
         if (result.ok) return;
         reply?.giveBack();
-        toast({ line: result.error, track: "composer-attach: result error" });
+        toast({
+          tone: "error",
+          line: result.error,
+          track: "composer-attach: result error",
+        });
       });
     },
     [sendGif, provider, onSent, takeReply, stageGif],

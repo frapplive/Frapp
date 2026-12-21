@@ -79,8 +79,8 @@ export function AskAttachedChips({
 
 /**
  * The photos on the field (#8327), as the chat composer's waiting photos
- * are drawn (`ComposerUploads`): grey with a ring while one goes up, grey
- * without one when it didn't, each with its X.
+ * are drawn (`ComposerUploads`): grey with a ring while one goes up, the
+ * retry symbol on one that didn't, which a press tries again, each with its X.
  */
 export function AskFieldPhotos({
   photos,
@@ -100,6 +100,7 @@ export function AskFieldPhotos({
         failed: chip.status === "failed",
       }))}
       onRemove={photos.remove}
+      onRetry={photos.retry}
     />
   );
 }

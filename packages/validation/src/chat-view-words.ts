@@ -314,9 +314,8 @@ export const COMPOSER_CARD_WORDS = {
    * time is set when it posts, not when it was added.
    */
   closesIn: (choice: string) => `Closes in ${choice}`,
-  /** Over the box when a card's Send failed: the card and words stay. */
+  /** The error toast when a card's Send failed: the card and words stay. */
   couldntSend: "Couldn't send",
-  retry: "Retry",
   /** Send, greyed while the card's form is open. */
   stillEditing: "Still editing",
   /** A shared document: how many here can't open it. */
@@ -562,16 +561,19 @@ export const COMPOSER_WORDS = {
   /** Send, greyed while a photo is still on its way up. */
   stillUploading: "Photos uploading",
   /**
-   * Over the box, and Send's reason, while a photo that didn't upload waits
-   * in it (the phone keeps one to try again, #8179).
+   * Send's reason, and what the error toast says failed (#8544), while
+   * photos or files that didn't upload wait in the box: "A photo didn't
+   * upload", "3 files didn't upload".
    */
-  photosFailed: (count: number) =>
-    count === 1
-      ? "A photo didn't upload. Tap it to try again, or remove it."
-      : "Some photos didn't upload. Tap them to try again, or remove them.",
+  uploadsFailed: (count: number, noun: "photo" | "file" = "photo") =>
+    count === 1 ? `A ${noun} didn't upload` : `${count} ${noun}s didn't upload`,
+  /** The error toast for an edit the server didn't take. */
+  editNotSaved: "Couldn't save your edit",
   /** Over the conversation while files are held above it. */
   dropHere: "Drop to add to the message",
   uploadFailed: (name: string) => `${name} didn't upload`,
+  /** The retry mark over it on web: "beach.png didn't upload. Try again". */
+  retryUpload: (name: string) => `${name} didn't upload. Try again`,
   tooLarge: (limit: string) => `Photos and files can be up to ${limit}`,
   videoTooLarge: (limit: string) => `Videos can be up to ${limit}`,
   videoUnplayable:

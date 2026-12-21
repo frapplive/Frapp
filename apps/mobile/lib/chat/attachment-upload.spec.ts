@@ -429,6 +429,7 @@ describe("pickAndUploadPhoto — size accounting", () => {
     expect(result).toEqual({
       status: "refused",
       reason: "Photos can be up to 25 MB.",
+      retry: false,
     });
     expect(requestUploadUrl).not.toHaveBeenCalled();
   });
@@ -531,6 +532,7 @@ describe("pickAndUploadPhoto", () => {
     expect(result).toEqual({
       status: "refused",
       reason: "Photos can be up to 25 MB.",
+      retry: false,
     });
     expect(requestUploadUrl).not.toHaveBeenCalled();
     expect(fs.uploadAsync).not.toHaveBeenCalled();
@@ -870,6 +872,7 @@ describe("uploadFailureReason", () => {
     expect(result).toEqual({
       status: "refused",
       reason: "You don't have access to this channel.",
+      retry: false,
     });
   });
 

@@ -35,8 +35,10 @@ export interface StagedPhoto {
   /** How much has gone up, from 0 to 1: the ring over the photo. */
   progress: number;
   attachment: OutboxAttachment | null;
-  /** Why it failed, in a sentence. */
+  /** Why it failed, in a sentence, when more is known than that it did. */
   reason: string | null;
+  /** Failed: whether trying it again can work. */
+  retry: boolean;
 }
 
 interface PhotoJob {
@@ -44,9 +46,6 @@ interface PhotoJob {
   /** Which attempt this is: a queued attempt whose job was replaced or removed is skipped. */
   token: object;
 }
-
-/** Couldn't upload, with no reason given back. */
-const PHOTO_FAILED = "A photo didn't upload. Tap it to try again.";
 
 let photoKeySeq = 0;
 
@@ -139,7 +138,8 @@ export function useStagedPhotos(
               updatePhoto(key, {
                 status: "failed",
                 reason:
-                  result.status === "refused" ? result.reason : PHOTO_FAILED,
+                  (result.status === "refused" && result.reason) || null,
+                retry: result.status !== "refused" || result.retry,
               });
             }
           })
@@ -165,6 +165,7 @@ export function useStagedPhotos(
         progress: 0,
         attachment: null,
         reason: null,
+        retry: true,
       }));
       onMutateRef.current?.();
       setPhotos((current) => [...current, ...staged]);

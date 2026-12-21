@@ -14,10 +14,11 @@ import {
   CONTROL_WORDS,
   jpegWithExif,
   MESSAGE_MENU_WORDS,
+  TOAST_RETRY_WORD,
   tooLongRefusal,
 } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
-import { dismissToast } from "../ui/toast";
+import { dismissToast, Toaster } from "../ui/toast";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
 import {
@@ -487,7 +488,7 @@ describe("a message waiting to be forwarded (#6524)", () => {
     expect(onForward).not.toHaveBeenCalled();
   });
 
-  it("stays waiting with its note when it couldn't be forwarded, and says why over the field", async () => {
+  it("stays waiting with its note when it couldn't be forwarded, and an error toast says why (#8544)", async () => {
     const user = userEvent.setup();
     const onForward = vi.fn(async () => {
       throw Object.assign(new Error("gone"), { status: 404 });
@@ -500,11 +501,14 @@ describe("a message waiting to be forwarded (#6524)", () => {
         onCancelTarget={onCancelTarget}
       />,
     );
+    render(<Toaster />);
     const box = screen.getByRole("textbox");
     await user.type(box, "fyi{Enter}");
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      FORWARD_UNAVAILABLE_BODY,
-    );
+    expect(await screen.findByText(FORWARD_UNAVAILABLE_BODY)).toBeVisible();
+    // Refused for good: nothing offers to try it again.
+    expect(
+      screen.queryByRole("button", { name: TOAST_RETRY_WORD }),
+    ).not.toBeInTheDocument();
     expect(box).toHaveValue("fyi");
     expect(onCancelTarget).not.toHaveBeenCalled();
   });
@@ -566,18 +570,19 @@ describe("a message waiting to be forwarded (#6524)", () => {
     expect(onCancelTarget).not.toHaveBeenCalled();
   });
 
-  it("takes its failure line with it when it is removed", async () => {
+  it("takes its error toast with it when it is removed", async () => {
     const user = userEvent.setup();
     const onForward = vi.fn(async () => {
       throw Object.assign(new Error("gone"), { status: 404 });
     });
-    render(<Harness target={WAITING} onForward={onForward} />);
-    await user.type(screen.getByRole("textbox"), "{Enter}");
-    await screen.findByRole("status");
-    await user.click(
-      screen.getByRole("button", { name: COMPOSER_WORDS.stopForwarding }),
+    const { rerender } = render(
+      <Harness target={WAITING} onForward={onForward} />,
     );
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    render(<Toaster />);
+    await user.type(screen.getByRole("textbox"), "{Enter}");
+    await screen.findByText(FORWARD_UNAVAILABLE_BODY);
+    rerender(<Harness target={null} onForward={onForward} />);
+    expect(screen.queryByText(FORWARD_UNAVAILABLE_BODY)).toBeNull();
   });
 
   it("holds a note longer than a message may be, in the words a post is refused in", async () => {

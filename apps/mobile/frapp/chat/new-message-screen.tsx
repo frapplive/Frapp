@@ -271,6 +271,7 @@ export function NewMessageScreen() {
         startingNow.current = false;
         setStarting(false);
         toast({
+          tone: "error",
           line:
             picked.length === 1
               ? errorCopy(error, NEW_MESSAGE_WORDS.startFailed)
@@ -468,7 +469,6 @@ export function NewMessageScreen() {
             onDraft={setWords}
             onSend={send}
             canSend
-            error={null}
             mentions={null}
             hold={isOffline ? NEW_MESSAGE_WORDS.offline : null}
             needs={picked.length === 0 ? NEW_MESSAGE_WORDS.needsSomeone : null}

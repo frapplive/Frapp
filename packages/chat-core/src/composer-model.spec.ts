@@ -218,13 +218,12 @@ describe("the composer model", () => {
   it("draws the parts in one order, top to bottom", () => {
     const model = at({
       dragging: true,
-      error: "e",
       files: 1,
       target: "reply",
       held: "h",
       adds: { photos: true, gif: false, forms: 0 },
     });
-    expect(model.parts).toEqual(["drop", "error", "target", "status", "box"]);
+    expect(model.parts).toEqual(["drop", "target", "status", "box"]);
   });
 
   it("draws the photos waiting inside the box, never as a part over it (Paul, 2026-12-17)", () => {
@@ -243,14 +242,19 @@ describe("the composer model", () => {
     expect(at({ files: 2, uploading: false }).send.state).toBe("ready");
   });
 
-  it("holds Send while a photo that didn't upload waits, and says so over the box at once", () => {
+  it("holds Send while a photo that didn't upload waits, with no line over the box (#8544)", () => {
     const one = at({ text: "hi", files: 2, failed: 1 });
     expect(one.send.state).toBe("off");
-    expect(one.send.why).toBe(COMPOSER_WORDS.photosFailed(1));
-    expect(one.status).toEqual([COMPOSER_WORDS.photosFailed(1)]);
+    expect(one.send.why).toBe(COMPOSER_WORDS.uploadsFailed(1));
+    expect(one.status).toEqual([]);
+    // A press says it again in the shell's error toast.
+    expect(one.send.press).toBe("failed");
+    expect(at({ files: 2, failed: 2, failedNoun: "file" }).send.why).toBe(
+      "2 files didn't upload",
+    );
     // Said before "still uploading", since only the member can fix it.
     expect(at({ files: 3, failed: 2, uploading: true }).send.why).toBe(
-      COMPOSER_WORDS.photosFailed(2),
+      COMPOSER_WORDS.uploadsFailed(2),
     );
     // A forward carries no photos, so none of them holds it.
     expect(at({ files: 1, failed: 1, target: "forward" }).send.state).toBe(

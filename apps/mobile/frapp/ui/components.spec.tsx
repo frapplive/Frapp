@@ -26,6 +26,7 @@ vi.mock("react-native", async () => {
 
 import {
   CONTROL_WORDS,
+  TOAST_RETRY_WORD,
   ERROR_CARD_WORDS,
   nothingMatchesLine,
   STATUS_SYMBOLS,
@@ -1524,6 +1525,78 @@ describe("a toast", () => {
       vi.advanceTimersByTime(200);
     });
     expect(texts()).toEqual(["The screen"]);
+  });
+
+  describe("for an action that failed (#8544)", () => {
+    const failed = (onAction = vi.fn()) => ({
+      tone: "error" as const,
+      line: "Couldn't save your edit",
+      action: { label: TOAST_RETRY_WORD, onAction },
+    });
+
+    it("carries the problem symbol, Try again and an X, and stays", async () => {
+      vi.useFakeTimers();
+      await draw(<Toaster />);
+      const again = vi.fn();
+      act(() => {
+        toast(failed(again));
+      });
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(texts()).toEqual(["Couldn't save your edit", TOAST_RETRY_WORD]);
+      expect(tree!.root.findAllByProps({ name: "problem" })).not.toHaveLength(0);
+      expect(pressables(CONTROL_WORDS.dismiss)).toHaveLength(1);
+      act(() => pressable(TOAST_RETRY_WORD).props.onPress());
+      expect(again).toHaveBeenCalledOnce();
+      expect(texts()).toEqual([]);
+      act(() => {
+        toast(failed(again));
+      });
+      act(() => pressable(CONTROL_WORDS.dismiss).props.onPress());
+      expect(texts()).toEqual([]);
+      expect(again).toHaveBeenCalledOnce();
+    });
+
+    it("comes back once an ordinary toast over it has left, said once", async () => {
+      vi.useFakeTimers();
+      await draw(<Toaster />);
+      act(() => {
+        toast(failed());
+      });
+      vi.mocked(AccessibilityInfo.announceForAccessibility).mockClear();
+      act(() => {
+        toast({ line: "Link copied" });
+      });
+      expect(texts()).toEqual(["Link copied"]);
+      act(() => {
+        vi.advanceTimersByTime(5100);
+      });
+      expect(texts()).toEqual(["Couldn't save your edit", TOAST_RETRY_WORD]);
+      expect(
+        vi.mocked(AccessibilityInfo.announceForAccessibility).mock.calls,
+      ).toEqual([["Link copied"]]);
+    });
+
+    it("is taken down by its caller, by its id, and on the second move", async () => {
+      await draw(<Toaster />);
+      let id = 0;
+      act(() => {
+        id = toast(failed());
+      });
+      act(() => dismissToast(id));
+      expect(texts()).toEqual([]);
+      act(() => {
+        toast(failed());
+      });
+      vi.mocked(usePathname).mockReturnValue("/tasks");
+      await draw(<Toaster />);
+      expect(texts()).not.toEqual([]);
+      vi.mocked(usePathname).mockReturnValue("/chat");
+      await draw(<Toaster />);
+      expect(texts()).toEqual([]);
+      vi.mocked(usePathname).mockReturnValue("/");
+    });
   });
 
   describe("with a screen reader on", () => {

@@ -218,7 +218,7 @@ export function useThreadRowWrites({
       rolePicks?: readonly MentionRolePick[],
     ) => {
       const failure = "Couldn't edit message. Try again.";
-      if (!ctx) throw new MemberFacingError(failure);
+      if (!ctx) throw new MemberFacingError("Chat isn't ready on this phone yet.");
       await settle(
         messageId,
         withFailureMessage(

@@ -29,10 +29,12 @@ export type ComposerInput = {
   /** Whether one of those is still going up. */
   uploading: boolean;
   /**
-   * How many of those didn't upload (#8179). The phone keeps one in the box
-   * to try again; web drops it with a toast, so web's is always 0.
+   * How many of those didn't upload (#8179). Each stays in the box with a
+   * retry mark, and the shell's error toast says so once (#8544).
    */
   failed: number;
+  /** What those are, for the words: a box holding only photos says "photo". */
+  failedNoun?: "photo" | "file";
   /**
    * What waits: a reply, an edit or a forward above the field, a Frapp
    * Intelligence answer to post here (#7370), or a card in the box (#8187).
@@ -71,7 +73,7 @@ export type ComposerInput = {
    * open what it drew on, so Send reads "Post anyway".
    */
   warned: boolean;
-  /** Why the last press didn't go (a held slash command, a refused forward). */
+  /** Why the last press didn't go as it is written (a held slash command, words past the limit). */
   held: string | null;
   /**
    * What a press on a grey Send said (`send.why` at the time). Shown only
@@ -80,8 +82,6 @@ export type ComposerInput = {
    * forgets it once a send goes.
    */
   said: string | null;
-  /** A send the outbox refused, in plain words (the phone's channel). */
-  error: string | null;
   /** Files dragged over the conversation (web). */
   dragging: boolean;
   /**
@@ -126,7 +126,7 @@ export type ComposerInput = {
  * `@` and `+` list floats over the box and is not one of them.
  */
 export type ComposerPart =
-  "drop" | "error" | "target" | "status" | "dictated" | "box";
+  "drop" | "target" | "status" | "dictated" | "box";
 
 /**
  * The parts inside the box, start to end. Web adds its emoji button before
@@ -156,10 +156,11 @@ export type ComposerShape = "row" | "stacked";
 /**
  * What a press on Send does: `send` sends (or saves, or forwards); `needs`
  * says what the send still needs until it is met; `say` says `send.why`
- * over the box (nothing written, a photo still going up); `wait` does
- * nothing, because the reason is already showing or something is on its way.
+ * over the box (nothing written, a photo still going up); `failed` says the
+ * failed photos again in the error toast (#8544); `wait` does nothing,
+ * because the reason is already showing or something is on its way.
  */
-export type SendPress = "send" | "needs" | "say" | "wait";
+export type SendPress = "send" | "needs" | "say" | "failed" | "wait";
 
 export type ComposerModel = {
   /** Photos, GIFs and forms join a new message or a reply, never an edit or a forward. */
@@ -189,8 +190,8 @@ export type ComposerModel = {
   };
   /**
    * The lines over the box, each once: a hold, what a send needs, why a
-   * press on a grey Send didn't go, and why the last send didn't (a refused
-   * forward stays said while a hold comes and goes).
+   * press on a grey Send didn't go, and why what is written can't be sent
+   * as it is. An action that failed is the shell's error toast (#8544).
    */
   status: readonly string[];
   parts: readonly ComposerPart[];
@@ -229,9 +230,9 @@ export function composerModel(input: ComposerInput): ComposerModel {
   const wordsOnly = editing || (carrying && !card);
   const files = wordsOnly ? 0 : input.files;
   const uploading = !wordsOnly && input.uploading;
-  // A photo that didn't upload holds Send like one still going up, and says
-  // so over the box at once: a message never drops a picture the member
-  // can still see in the box (#8179).
+  // A photo that didn't upload holds Send like one still going up: a message
+  // never drops a picture the member can still see in the box (#8179). The
+  // shell's error toast says so, never a line over the box (#8544).
   const failed = wordsOnly ? 0 : input.failed;
   const unfinished = uploading || failed > 0;
   // A forward, an answer or a card go with or without a note.
@@ -250,7 +251,8 @@ export function composerModel(input: ComposerInput): ComposerModel {
   const dictationSends = dictating && !blocked && !input.needs && !unfinished;
   const ready =
     dictationSends || (!stopped && !input.needs && !empty && !unfinished);
-  const failedLine = failed > 0 ? COMPOSER_WORDS.photosFailed(failed) : null;
+  const failedLine =
+    failed > 0 ? COMPOSER_WORDS.uploadsFailed(failed, input.failedNoun) : null;
   const why =
     input.hold ??
     (card && input.cardEditing ? COMPOSER_CARD_WORDS.stillEditing : null) ??
@@ -266,7 +268,9 @@ export function composerModel(input: ComposerInput): ComposerModel {
         ? "wait"
         : input.needs
           ? "needs"
-          : "say";
+          : failedLine !== null && why === failedLine
+            ? "failed"
+            : "say";
 
   const adds =
     input.canSend && !input.hold && !input.busy && !wordsOnly && !dictating;
@@ -284,7 +288,6 @@ export function composerModel(input: ComposerInput): ComposerModel {
     ...new Set(
       [
         input.hold,
-        failedLine,
         input.needs && input.needsSaid ? input.needs : null,
         input.said !== null && input.said === why ? input.said : null,
         input.held,
@@ -295,7 +298,6 @@ export function composerModel(input: ComposerInput): ComposerModel {
 
   const parts: ComposerPart[] = [];
   if (input.dragging && addsPhotos && input.adds.photos) parts.push("drop");
-  if (input.error) parts.push("error");
   // A card waits inside the box, over the words, like photos (#8187):
   // never a strip of its own over it.
   if (input.target && !card) parts.push("target");
@@ -407,7 +409,6 @@ export const COMPOSER_AT_REST: ComposerInput = {
   warned: false,
   held: null,
   said: null,
-  error: null,
   dragging: false,
   adds: { photos: false, gif: false, forms: 0 },
   focused: false,

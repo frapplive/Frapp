@@ -1312,7 +1312,10 @@ export async function editMessage(
   ctx: ChatActionContext,
   args: EditMessageArgs,
 ): Promise<void> {
-  await writeHeldRow(ctx, args, "Couldn't edit message", () =>
+  // The composer still holds the edit, and says why it didn't save with a
+  // Try again (#8544), so the write itself toasts nothing.
+  const quiet = { ...ctx, toast: undefined };
+  await writeHeldRow(quiet, args, "Couldn't edit message", () =>
     ctx.apiClient.PATCH("/v1/channels/messages/{messageId}", {
       params: { path: { messageId: args.messageId } },
       body: {

@@ -478,9 +478,10 @@ describe("a message written while an earlier send is out (#3464)", () => {
     });
 
     expect(result.current.draft).toBe("");
-    expect(result.current.sendError).toBe(
-      "Your last message couldn't be queued and was discarded. Re-enter it to try again.",
-    );
+    expect(result.current.sendError).toEqual({
+      line: "Your last message couldn't be queued and was discarded.",
+      retry: false,
+    });
   });
 
   it("lets a failed send that came back to the composer go again while an earlier one is out", async () => {
@@ -619,9 +620,10 @@ describe("send() failure", () => {
     });
 
     expect(result.current.draft).toBe("unsent text");
-    expect(result.current.sendError).toBe(
-      "Couldn't queue that message. Try again.",
-    );
+    expect(result.current.sendError).toEqual({
+      line: "Couldn't queue that message.",
+      retry: true,
+    });
   });
 
   it("restores the text the member typed, not the body with its task tokens (#6485)", async () => {
@@ -675,9 +677,10 @@ describe("send() failure", () => {
     await act(async () => {
       await result.current.send("delivered");
     });
-    expect(result.current.sendError).toBe(
-      "Couldn't queue that message. Try again.",
-    );
+    expect(result.current.sendError).toEqual({
+      line: "Couldn't queue that message.",
+      retry: true,
+    });
     expect(result.current.draft).toBe("delivered");
 
     await act(async () => {
@@ -709,9 +712,10 @@ describe("send() failure", () => {
     await act(async () => {
       await result.current.send("unsent text");
     });
-    expect(result.current.sendError).toBe(
-      "Couldn't queue that message. Try again.",
-    );
+    expect(result.current.sendError).toEqual({
+      line: "Couldn't queue that message.",
+      retry: true,
+    });
 
     rerender({ channelId: "channel-2" });
 
@@ -814,9 +818,10 @@ describe("send() and typing during a pending send (#4141)", () => {
     });
 
     expect(result.current.draft).toBe("and the se");
-    expect(result.current.sendError).toBe(
-      "Your last message couldn't be queued and was discarded. Re-enter it to try again.",
-    );
+    expect(result.current.sendError).toEqual({
+      line: "Your last message couldn't be queued and was discarded.",
+      retry: false,
+    });
   });
 });
 

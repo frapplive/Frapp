@@ -165,7 +165,7 @@ export function useAskPhotos() {
       run(key);
       return key;
     },
-    /** A photo that didn't go up, tried again (the phone's tap on it). */
+    /** A photo that didn't go up, tried again (a press on it). */
     retry: (key: string) => {
       if (!jobs.current.has(key)) return;
       patch(key, { status: "uploading" });

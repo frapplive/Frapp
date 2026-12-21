@@ -451,12 +451,12 @@ describe("editMessage", () => {
       }),
     ).rejects.toThrow();
 
-    expect(toast).toHaveBeenCalledWith(
+    expect(onError).toHaveBeenCalledWith(
       expect.objectContaining({ title: "Couldn't edit message" }),
     );
   });
 
-  it("fires both toast and onError, with the same message, and rejects on a denied edit", async () => {
+  it("reports a denied edit through onError and rejects, toasting nothing: the composer says it (#8544)", async () => {
     const apiClient = {
       PATCH: vi.fn().mockResolvedValue({
         data: null,
@@ -478,12 +478,7 @@ describe("editMessage", () => {
       }),
     ).rejects.toThrow();
 
-    expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        title: "Couldn't edit message",
-        description: "You can only edit your own messages.",
-      }),
-    );
+    expect(toast).not.toHaveBeenCalled();
     expect(onError).toHaveBeenCalledWith({
       title: "Couldn't edit message",
       description: "You can only edit your own messages.",
@@ -519,7 +514,7 @@ describe("editMessage", () => {
       }),
     ).rejects.toThrow();
 
-    expect(toast).toHaveBeenCalledWith(
+    expect(onError).toHaveBeenCalledWith(
       expect.objectContaining({
         title: "Couldn't edit message",
         description: "Try again in a moment.",

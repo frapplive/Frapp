@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  FORWARD_REFUSED_BODY,
-  FORWARD_RETRY_BODY,
-  FORWARD_UNAVAILABLE_BODY,
   filterForwardDestinations,
   forwardDestinations,
-  forwardFailureBody,
   tellPeopleOf,
   tellRecipientOf,
 } from "./forward-destinations";
@@ -95,22 +91,6 @@ describe("forwardDestinations", () => {
       { id: ALICE, label: "Alice Chen", direct: true, userId: ALICE },
       { id: CARA, label: "Cara Diaz", direct: true, userId: CARA },
     ]);
-  });
-});
-
-describe("forwardFailureBody", () => {
-  it("says a refusal can't be retried, and anything else can", () => {
-    expect(forwardFailureBody({ statusCode: 403 })).toBe(
-      FORWARD_UNAVAILABLE_BODY,
-    );
-    expect(forwardFailureBody({ statusCode: 404 })).toBe(
-      FORWARD_UNAVAILABLE_BODY,
-    );
-    expect(forwardFailureBody({ statusCode: 400 })).toBe(FORWARD_REFUSED_BODY);
-    expect(forwardFailureBody({ statusCode: 503 })).toBe(FORWARD_RETRY_BODY);
-    expect(forwardFailureBody(new TypeError("Network request failed"))).toBe(
-      FORWARD_RETRY_BODY,
-    );
   });
 });
 
