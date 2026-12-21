@@ -327,7 +327,7 @@ It runs only on a server with an AI provider configured, once the chapter's pres
   It is not a source: anything Frapp says about that channel, event or task it reads with a tool and cites.
 - **Live data is read through tools, never the index:** the roster (names and roles, no contact details), events and attendance, points and standings, service hours, the backwork catalog (never a file's contents, [Live structured data](#live-structured-data-tool-called-never-embedded); #5209, 2026-11-16), and the asker's own unfinished tasks (added in #4700 by pdcarlson, 2026-11-13: what is assigned to them, when each is due, and whether it is past due, sent back or waiting on an officer;
   an officer asking gets their own tasks, not the chapter's).
-  Changed in #PR by pdcarlson, 2026-12-21: a `tasks:manage` holder can also read the chapter's tasks.
+  Changed in #8517 by pdcarlson, 2026-12-21: a `tasks:manage` holder can also read the chapter's tasks.
   Each tool mirrors a route, needs that route's permission and module, and only reads, or prepares a card a member who may have Frapp act confirms ([Asking Frapp to do something](#asking-frapp-to-do-something)).
   Dues have no tool yet.
 - **No answer without a source.**
@@ -401,7 +401,7 @@ It runs only on a server with an AI provider configured, once the chapter's pres
 > Everything else on this page holds: reads run as the asker, chat only from members who said yes, who is asking is context and never a source, and no answer without a checked source.
 > The rules that changed to allow it are in [`ai-prompt-injection.md` § The tool loop](../../docs/security/ai-prompt-injection.md#the-tool-loop-added-2026-11-13-epic-4898).
 > *(Corrected 2026-12-12: the authoritative tool-loop registries are `CONVERSATION_AGENT_TOOLS` in `apps/api/src/application/services/ask/agent/tools-conversations/index.ts` (#4900) and `CHAPTER_AGENT_TOOLS` in `apps/api/src/application/services/ask/agent/tools-chapter/index.ts` (#4901). The loop offers attendance reads (`MyAttendanceAgentTool`, `EventAttendanceAgentTool`, `AttendanceSummaryAgentTool`), service hours, standings, chapter-wide tasks (`ChapterTasksAgentTool`), and contact cards (`MemberContactAgentTool`); dues still have no tool.)*
-> Changed in #PR by pdcarlson, 2026-12-21.
+> Changed in #8517 by pdcarlson, 2026-12-21.
 
 > **Added 2026-11-12 (#450, the building session's, Paul's to change).**
 > Not stated before: single questions with no follow-ups; the pill hidden rather than disabled when the president has Ask off; no relevance threshold (the no-source rule is the only "couldn't find it" test); an event's location text is given to the model; and the rate of ten a minute.
@@ -905,7 +905,7 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
 - **Where it is.**
   In the Ask conversation, in the same field a question goes in ([One conversation](#one-conversation)).
   Changed in #4699 by pdcarlson, 2026-11-13: until then the panel had two sides, Ask and Do, and a question and a request used separate routes.
-  Changed in #PR by pdcarlson, 2026-12-21: one model reads each turn and may offer cards with its answer (below, "A card can rest on what Frapp read").
+  Changed in #8517 by pdcarlson, 2026-12-21: one model reads each turn and may offer cards with its answer (below, "A card can rest on what Frapp read").
 - **On the phone** it is the same thread in the Ask sheet ([`../ui/mobile/screens.md`](../ui/mobile/screens.md) s17), on the same terms.
   The card says the same things in the same words.
   Two things differ, both because of the size of the screen.
@@ -993,7 +993,7 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
     For one meeting of a repeating series, the card asks This event or All events (every meeting from this one on) when the change can go to all of them; a new time and notes added to stay with this meeting, as a series is moved from its first meeting in the event form.
   - These two are offered only through the tool loop, in a client that draws them (`card_edits` on the request, sent by the new look's Ask on web and the phone), never by the older one-shot reading (`POST /v1/act`, whose status lists neither).
 - **A card can rest on what Frapp read** (changed in #4899 by pdcarlson, 2026-11-13, approved by Paul the same day).
-  Changed in #PR by pdcarlson, 2026-12-21.
+  Changed in #8517 by pdcarlson, 2026-12-21.
   The model that reads the chapter is also offered these actions, for a member who holds `ai:act` in a client that draws cards, so "make a task for each action item in last night's minutes" reads the minutes and comes back with a card for each.
   A card is still only a card: nothing changes until Confirm, which checks the permission again, and Frapp never says a change was made.
   At most ten cards come with one turn, to a client that sends `card_shapes`; any other gets at most five, which is all a build from before #6099 can read.

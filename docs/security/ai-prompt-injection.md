@@ -246,7 +246,7 @@ Read-only Q&A turns must have no mutating tool available at all.
 > not before. What that costs is one small planning call a turn, and a card the member did not
 > expect if a question is misread as a request; it cannot cost a change they did not confirm.
 >
-> Changed in #PR by pdcarlson, 2026-12-21: there is no separate request reading any more; what
+> Changed in #8517 by pdcarlson, 2026-12-21: there is no separate request reading any more; what
 > holds is C5 as changed in [§ The tool loop](#the-tool-loop-added-2026-11-13-epic-4898).
 
 **C6 — Citations are checked by Frapp's server, and grounded.** The model returns each cited claim
