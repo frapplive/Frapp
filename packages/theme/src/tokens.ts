@@ -1020,6 +1020,11 @@ export const composerAnatomy = {
   /** Between two waiting photos, and from the row to the words under it. */
   uploadGap: space[2],
   /**
+   * A GIF waiting in the box, at its own shape: how tall it stands, and the
+   * least and most it is across before it is cut to fit (`waitingGifSize`).
+   */
+  gif: { height: 96, least: space[16], most: 240 },
+  /**
    * The ring over a waiting photo that fills with what has gone up, across,
    * and its line: grey photo, filling ring, then the photo at full
    * brightness once it is in.

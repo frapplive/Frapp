@@ -226,7 +226,10 @@ import type { ComposerSendLater } from "@repo/hooks/composer-send-later";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { flatStyle } from "@/test/flat-style";
 import { Composer } from "./composer";
-import { composerCardSendError } from "@repo/chat-core/composer-card";
+import {
+  composerCardSendError,
+  gifComposerCard,
+} from "@repo/chat-core/composer-card";
 import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
 import { type ReactElement, useState } from "react";
 import { Symbol } from "@/frapp/ui/symbol";
@@ -2211,7 +2214,6 @@ describe("the phone composer's mic, camera and two rows", () => {
       composerAnatomy.maxLines * 22 + 2 * composerAnatomy.fieldPad,
     );
   });
-
 });
 
 /**
@@ -2669,6 +2671,54 @@ describe("the card waiting in the phone's box", () => {
     expect(onEdit).toHaveBeenCalledTimes(2);
     await act(async () =>
       button(COMPOSER_CARD_WORDS.remove("poll")).props.onPress(),
+    );
+    expect(onRemove).toHaveBeenCalledOnce();
+  });
+
+  it("draws a GIF as a photo waits: a press picks another, its X takes it off", async () => {
+    const onRemove = vi.fn();
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <Composer
+            placeholder="Message # Brothers"
+            draft=""
+            onDraft={vi.fn()}
+            onSend={vi.fn()}
+            canSend
+            error={null}
+            mentions={null}
+            attach={attachOf()}
+            target={{
+              kind: "card",
+              card: gifComposerCard({
+                id: "g1",
+                url: "https://static.klipy.com/wave.gif",
+                width: 320,
+                height: 180,
+                title: "Wave",
+              } as Parameters<typeof gifComposerCard>[0]),
+            }}
+            card={{
+              onEdit: vi.fn(),
+              onRemove,
+              onSend: async () => undefined,
+            }}
+          />
+        </FrappUi>,
+      );
+    });
+    // `button` finds one of each: no pencil beside the picture.
+    await act(async () =>
+      button(COMPOSER_CARD_WORDS.changeGif).props.onPress(),
+    );
+    expect(
+      tree!.root.findAll(
+        (node) => node.props.accessibilityLabel === GIF_PICKER_WORDS.label,
+      ),
+    ).not.toHaveLength(0);
+    await act(async () =>
+      button(COMPOSER_CARD_WORDS.remove("GIF")).props.onPress(),
     );
     expect(onRemove).toHaveBeenCalledOnce();
   });

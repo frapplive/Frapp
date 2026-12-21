@@ -21,7 +21,10 @@ import {
   type ComposerState,
 } from "@repo/chat-core/composer-states";
 import { composerAnatomy, size } from "@repo/theme/tokens";
-import { composerCardSendError } from "@repo/chat-core/composer-card";
+import {
+  composerCardSendError,
+  gifComposerCard,
+} from "@repo/chat-core/composer-card";
 import {
   acceptAttribute,
   ASK_COPY,
@@ -1296,6 +1299,56 @@ describe("asking Frapp from a channel's composer", () => {
     await user.click(screen.getByRole("button", { name: COMPOSER_WORDS.send }));
     expect(onSend).not.toHaveBeenCalled();
     expect(screen.getByRole("status")).toHaveTextContent(ASK_COPY.not_in_new);
+  });
+});
+
+describe("a GIF waiting in the box", () => {
+  it("is the picture with one remove; a press on it opens the picker again", async () => {
+    const onRemove = vi.fn();
+    render(
+      <Composer
+        placeholder="Message # general"
+        draft=""
+        onDraftChange={() => undefined}
+        target={{
+          kind: "card",
+          card: gifComposerCard({
+            id: "g1",
+            url: "https://static.klipy.com/wave.gif",
+            width: 320,
+            height: 180,
+            title: "Wave",
+          } as Parameters<typeof gifComposerCard>[0]),
+        }}
+        onCancelTarget={() => undefined}
+        onSaveEdit={() => Promise.resolve()}
+        onTyping={() => undefined}
+        onSend={vi.fn()}
+        onSendGif={vi.fn()}
+        card={{
+          editing: false,
+          onEdit: vi.fn(),
+          onRemove,
+          onSend: async () => undefined,
+          onStageGif: vi.fn(),
+        }}
+      />,
+    );
+    const user = userEvent.setup();
+    const change = screen.getByRole("button", {
+      name: COMPOSER_CARD_WORDS.changeGif,
+    });
+    await user.click(change);
+    expect(
+      await screen.findByRole("searchbox", {
+        name: GIF_PICKER_WORDS.field("KLIPY"),
+      }),
+    ).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await user.click(
+      screen.getByRole("button", { name: COMPOSER_CARD_WORDS.remove("GIF") }),
+    );
+    expect(onRemove).toHaveBeenCalledOnce();
   });
 });
 

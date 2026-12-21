@@ -12,6 +12,7 @@ import {
   size,
   space,
 } from "../theme";
+import { pressTag } from "../ui/press-name";
 import { useUi } from "../ui/provider";
 import { Symbol } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
@@ -115,19 +116,11 @@ export function ComposerUploads({
                 </Animated.View>
               ) : null}
             </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={COMPOSER_WORDS.removeFile(name)}
-              hitSlop={REMOVE_REACH}
+            <PictureRemove
+              label={COMPOSER_WORDS.removeFile(name)}
+              track="composer-uploads: remove"
               onPress={() => onRemove(photo.key)}
-              style={({ pressed }) => [styles.remove, pressed && styles.held]}
-            >
-              <Symbol
-                name={anatomy.glyph.remove}
-                size="small"
-                tint={color.text}
-              />
-            </Pressable>
+            />
           </View>
         );
       })}
@@ -149,6 +142,35 @@ export function ComposerUploads({
         </Animated.View>
       ) : null}
     </ScrollView>
+  );
+}
+
+/** The remove on the corner of a picture waiting in the box: a photo, a GIF. */
+export function PictureRemove({
+  label,
+  track,
+  disabled = false,
+  onPress,
+}: {
+  label: string;
+  /** Its recorded name (`press-name.ts`): the label names the picture. */
+  track: string;
+  /** While it is on its way with Send. */
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      {...pressTag(track)}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={disabled}
+      hitSlop={REMOVE_REACH}
+      onPress={onPress}
+      style={({ pressed }) => [styles.remove, pressed && styles.held]}
+    >
+      <Symbol name={anatomy.glyph.remove} size="small" tint={color.text} />
+    </Pressable>
   );
 }
 

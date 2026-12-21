@@ -102,6 +102,7 @@ import { S } from "../ui/symbol";
 import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import { ComposerUploads } from "./composer-uploads";
 import { WaitingCard } from "./composer-card";
+import { WaitingGif } from "./composer-gif";
 import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
 import {
   composerCardKey,
@@ -1263,18 +1264,28 @@ export function Composer({
         />
       ) : null}
       {model.card && cardWaiting ? (
-        <WaitingCard
-          card={cardWaiting}
-          popKey={composerCardKey(cardWaiting)}
-          editing={card?.editing ?? false}
-          sending={saving}
-          warn={card?.warn ?? null}
-          onEdit={() =>
-            // Change GIF picks another in place of this one.
-            cardWaiting.kind === "gif" ? setPickingGif(true) : card?.onEdit()
-          }
-          onRemove={removeCard}
-        />
+        cardWaiting.face.picture ? (
+          <WaitingGif
+            card={cardWaiting}
+            picture={cardWaiting.face.picture}
+            popKey={composerCardKey(cardWaiting)}
+            picking={pickingGif}
+            sending={saving}
+            under={plus ? "plus" : "words"}
+            onChange={() => setPickingGif(true)}
+            onRemove={removeCard}
+          />
+        ) : (
+          <WaitingCard
+            card={cardWaiting}
+            popKey={composerCardKey(cardWaiting)}
+            editing={card?.editing ?? false}
+            sending={saving}
+            warn={card?.warn ?? null}
+            onEdit={() => card?.onEdit()}
+            onRemove={removeCard}
+          />
+        )
       ) : null}
       {model.uploads ? (
         <ComposerUploads

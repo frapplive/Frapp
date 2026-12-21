@@ -251,6 +251,26 @@ export function gifComposerCard(gif: OutgoingGif): ComposerCard {
   };
 }
 
+/**
+ * How big a waiting GIF is drawn: one height, across as its own shape makes
+ * it, so no blank is ever left beside it. Past the least or the most across
+ * it is cut to fit, never squeezed. The sizes are the composer anatomy's.
+ */
+export function waitingGifSize(
+  picture: { width: number; height: number },
+  fit: { height: number; least: number; most: number },
+): { width: number; height: number } {
+  const shape =
+    picture.width > 0 && picture.height > 0
+      ? picture.width / picture.height
+      : 1;
+  const across = Math.round(fit.height * shape);
+  return {
+    width: Math.min(fit.most, Math.max(fit.least, across)),
+    height: fit.height,
+  };
+}
+
 /** An existing task, sent here from its own menu. */
 export function sharedTaskComposerCard(
   taskId: string,
