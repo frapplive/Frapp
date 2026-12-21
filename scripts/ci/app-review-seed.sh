@@ -4,7 +4,7 @@
 # chapter Apple's reviewer signs in to, in namespace a9900000, with the login
 # App Store Connect hands them.
 #
-#   scripts/ci/app-review-seed.sh [--remove-copied-login]
+#   scripts/ci/app-review-seed.sh
 #
 # The hand steps of docs/guides/demo-data.md § Production (App Review) as one
 # command, with everything that can refuse first, so a refusal leaves the
@@ -24,12 +24,6 @@
 #
 # Steps 3 and 4 are no-ops when there is no chapter.
 #
-# --remove-copied-login, which only the chapter move's `move` job passes
-# (#7334), first removes a login with the App Review address that step 1
-# didn't make, with its "App Review" chapter (seed-demo sql --copied-login,
-# whose comment says what it refuses): the move copies staging's hand-made one
-# into production, and the owner chose on 2026-12-18 to remove it so
-# production seeds its own. A no-op when there is no such login.
 # Each step stops the run when it fails. Step 1 sets the login's password to
 # DEMO_PASSWORD every time, so that secret must hold App Store Connect's value.
 #
@@ -46,8 +40,7 @@
 # `supabase` and `psql` on PATH. APP_REVIEW_API_URL overrides the API that
 # `verify` signs in through.
 #
-# The database is reached the way the chapter move reaches it
-# (scripts/ci/link-db-url.sh): `supabase link` resolves production's session
+# The database is reached through scripts/ci/link-db-url.sh: `supabase link` resolves production's session
 # pooler, linked-db-url.mjs refuses any address that isn't production's, and
 # psql gets the password as PGPASSWORD. Nothing here names a host. The SQL files carry the login's email,
 # so they are written under a temporary directory removed on exit; psql's
@@ -60,12 +53,10 @@
 
 set -euo pipefail
 
-REMOVE_COPIED_LOGIN=false
-case "${1:-}" in
-  "") ;;
-  --remove-copied-login) REMOVE_COPIED_LOGIN=true ;;
-  *) echo "::error::usage: app-review-seed.sh [--remove-copied-login]" >&2; exit 1 ;;
-esac
+if [ "$#" -ne 0 ]; then
+  echo "::error::usage: app-review-seed.sh (it takes no arguments)" >&2
+  exit 1
+fi
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
@@ -126,10 +117,6 @@ one_transaction() {
   }
 }
 
-if [ "$REMOVE_COPIED_LOGIN" = true ]; then
-  echo "0/7 Removing a copied App Review login the seed didn't make, with its App Review chapter"
-  apply_sql --copied-login
-fi
 echo "1/7 Creating the login, or setting its password"
 seed auth
 echo "2/7 Dry run of the removal and the seed, rolled back"

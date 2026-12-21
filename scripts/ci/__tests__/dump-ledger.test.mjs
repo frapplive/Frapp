@@ -5,13 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { safeLoadLines } from "../../chapter-move.mjs";
 import { compareLedgers } from "../../lib/dump-ledger.mjs";
 
 /**
  * The one judgement of "has the target applied the dump's migrations", which
- * `db-restore.sh --data-only` refuses on and `chapter-move-run.mjs plan`
- * reports (#7334).
+ * `db-restore.sh --data-only` refuses on (#7334).
  */
 
 const SCRIPT = join(import.meta.dirname, "..", "..", "lib", "dump-ledger.mjs");
@@ -56,14 +54,13 @@ test("the command prints the count on a match", () => {
   assert.equal(result.stdout, "    ledger matches: 2 migrations on both sides\n");
 });
 
-test("the command refuses a difference in lines a public log may show", () => {
+test("the command refuses a difference and prints only versions", () => {
   const result = run("20261211033614\n20261217120000\n1\n", "1\n");
   assert.equal(result.status, 1);
   const lines = result.stderr.trimEnd().split("\n");
   assert.equal(lines[0], "Error: the target's applied migrations differ from the ones the dump was taken under.");
   assert.equal(lines[1], "  only in dump:   20261211033614 20261217120000 ");
   assert.equal(lines[2], "  only in target: ");
-  assert.deepEqual(safeLoadLines(result.stderr).shown, lines);
 });
 
 test("the command refuses a dump with no versions, and a call without both files", () => {

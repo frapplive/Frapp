@@ -6,7 +6,7 @@ import { NATIVE_APP_ID, STORE_LISTING_URLS } from "./native-app";
  * the same words on Frapp Staging (`client-policy-gate.tsx`) and the staging
  * web and desktop (`apps/web/frapp/root/app-moved.tsx`). The API says when:
  * `moved` on `GET /v1/client-policy`, set by one staging switch
- * (`docs/ops/database/chapter-move.md` § Locking staging). Each app draws it
+ * (`MOVED_TO_PRODUCTION`). Each app draws it
  * full screen with no way past it, because a member who kept using the old
  * app would be posting into a copy nobody reads.
  */
