@@ -86,6 +86,20 @@ const FAKE_MODULE = {
 
 let originalOS: string;
 
+/** The timeline's drag, as `useKeyboardDrag` hands it to a list. */
+let drag: { onScrollBeginDrag: () => void; onScrollEndDrag: () => void };
+function Drag({
+  use,
+}: {
+  use: () => {
+    onScrollBeginDrag: () => void;
+    onScrollEndDrag: () => void;
+  };
+}) {
+  drag = use();
+  return null;
+}
+
 beforeEach(async () => {
   vi.resetModules();
   const { Platform } = await import("react-native");
@@ -113,7 +127,7 @@ async function renderArea(
 
   let tree!: ReactTestRenderer;
   act(() => {
-    tree = create(
+    const area = (
       <keyboard.KeyboardAvoidingArea
         style={{ flex: 1 }}
         collapsable={false}
@@ -121,7 +135,19 @@ async function renderArea(
         atScreenBottom={atScreenBottom}
       >
         <React.Fragment />
-      </keyboard.KeyboardAvoidingArea>,
+      </keyboard.KeyboardAvoidingArea>
+    );
+    // A conversation sits inside the app's keyboard provider; the plain
+    // cases are checked for whether they load the library at all.
+    tree = create(
+      atScreenBottom ? (
+        <keyboard.KeyboardProviderGuarded>
+          <Drag use={keyboard.useKeyboardDrag} />
+          {area}
+        </keyboard.KeyboardProviderGuarded>
+      ) : (
+        area
+      ),
     );
   });
   return { tree, loader };
@@ -253,6 +279,7 @@ describe("KeyboardAvoidingArea atScreenBottom (#4010, #8028)", () => {
     // gave a screen in a bottom-padded SafeAreaView.
     expect(paddingBottom(view)).toBe(302);
 
+    act(() => drag.onScrollBeginDrag());
     keyboardAt(200, "onInteractive");
     expect(paddingBottom(view)).toBe(166);
     keyboardAt(20, "onInteractive");
@@ -295,14 +322,19 @@ describe("ScreenBottomEdge", () => {
     let tree!: ReactTestRenderer;
     act(() => {
       tree = create(
-        <keyboard.ScreenBottomEdge gap={8} style={{ paddingTop: 4 }}>
-          <React.Fragment />
-        </keyboard.ScreenBottomEdge>,
+        <keyboard.KeyboardProviderGuarded>
+          <Drag use={keyboard.useKeyboardDrag} />
+          <keyboard.ScreenBottomEdge gap={8} style={{ paddingTop: 4 }}>
+            <React.Fragment />
+          </keyboard.ScreenBottomEdge>
+        </keyboard.KeyboardProviderGuarded>,
       );
     });
     return { tree };
   }
 
+  const paddingBottomOf = (node: ReturnType<typeof only>[number]) =>
+    (node.props.style as [unknown, { paddingBottom: number }])[1].paddingBottom;
   const padOf = (node: ReturnType<typeof only>[number]) =>
     (node.props.style as [unknown, { paddingBottom: number }])[1].paddingBottom;
 
@@ -314,12 +346,89 @@ describe("ScreenBottomEdge", () => {
     // Up: the inset the area's lift leaves out, plus the gap.
     expect(padOf(edge)).toBe(42);
 
+    act(() => drag.onScrollBeginDrag());
     keyboardAt(20, "onInteractive");
     expect(padOf(edge)).toBe(34);
     keyboardAt(30, "onInteractive");
     expect(padOf(edge)).toBe(38);
     keyboardAt(0, "onEnd");
     expect(padOf(edge)).toBe(34);
+  });
+
+  /**
+   * #8533 (Paul's iPhone, 2026-12-21): the box sat behind an open keyboard
+   * after a photo send. The library reports moves nobody made as
+   * interactive on iOS 26 (upstream #1864); with no drag they are not
+   * followed.
+   */
+  it("follows the keyboard's interactive moves only while the messages are dragged", async () => {
+    device.bottomInset = 34;
+    device.keyboardHeight = 336;
+    const { tree } = await renderEdge("ios", "native");
+    const [edge] = only(tree, "Animated.View");
+    expect(padOf(edge)).toBe(42);
+
+    keyboardAt(0, "onInteractive");
+    expect(padOf(edge)).toBe(42);
+
+    act(() => drag.onScrollBeginDrag());
+    keyboardAt(0, "onInteractive");
+    expect(padOf(edge)).toBe(34);
+  });
+
+  it("puts the box back on the keyboard where UIKit says it rests, when the box changes size", async () => {
+    const { Keyboard } = await import("react-native");
+    device.bottomInset = 34;
+    device.keyboardHeight = 336;
+    const { tree } = await renderEdge("ios", "native");
+    const [edge] = only(tree, "Animated.View");
+    // Whatever event was lost: the seat says the keyboard is down, UIKit
+    // that it is up.
+    keyboardAt(0, "onEnd");
+    expect(padOf(edge)).toBe(34);
+    const uikit = Keyboard as unknown as {
+      isVisible: () => boolean;
+      metrics: () => { height: number } | undefined;
+    };
+    const { isVisible, metrics } = uikit;
+    uikit.isVisible = () => true;
+    uikit.metrics = () => ({ height: 336 });
+    try {
+      act(() =>
+        edge.props.onLayout({ nativeEvent: { layout: { height: 60 } } }),
+      );
+      expect(padOf(edge)).toBe(42);
+    } finally {
+      uikit.isVisible = isVisible;
+      uikit.metrics = metrics;
+    }
+  });
+
+  it("gives the lift and the foot one keyboard, so they can't disagree", async () => {
+    const { Platform } = await import("react-native");
+    (Platform as { OS: string }).OS = "ios";
+    env.executionEnvironment = "bare";
+    device.bottomInset = 34;
+    const keyboard = await import("./keyboard");
+    keyboard.setKeyboardControllerLoaderForTests(() => FAKE_MODULE);
+    let tree!: ReactTestRenderer;
+    act(() => {
+      tree = create(
+        <keyboard.KeyboardProviderGuarded>
+          <keyboard.KeyboardAvoidingArea atScreenBottom>
+            <keyboard.ScreenBottomEdge gap={8}>
+              <React.Fragment />
+            </keyboard.ScreenBottomEdge>
+          </keyboard.KeyboardAvoidingArea>
+        </keyboard.KeyboardProviderGuarded>,
+      );
+    });
+    // One handler for the app, not one per view.
+    expect(device.handlers).toHaveLength(1);
+    keyboardAt(336, "onEnd");
+    const [area, edge] = only(tree, "Animated.View");
+    expect(paddingBottomOf(area)).toBe(302);
+    expect(padOf(edge)).toBe(42);
   });
 
   it("keeps the event-driven pad on the fallback path", async () => {
