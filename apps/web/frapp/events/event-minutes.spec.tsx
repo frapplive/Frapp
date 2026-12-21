@@ -1382,6 +1382,34 @@ describe("a draft's To tell (#7531)", () => {
       action_items: [items[0], items[2]],
     });
   });
+
+  it("closes message edit on Escape when untouched and asks before discarding edited words", async () => {
+    state.minutes = draftMinutes(items, { edit: vi.fn() });
+    state.params = new URLSearchParams("event=e1&tab=tasks");
+    render(<EventPage eventId="e1" />);
+    const openEdit = async () => {
+      await userEvent.click(
+        screen.getByRole("button", {
+          name: "More for The retreat moved to Saturday.",
+        }),
+      );
+      await userEvent.click(
+        screen.getByRole("menuitem", { name: "Edit message" }),
+      );
+      return screen.getByRole("textbox", { name: "Message" });
+    };
+
+    await openEdit();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+
+    const field = await openEdit();
+    await userEvent.type(field, " at noon");
+    await userEvent.keyboard("{Escape}");
+    expect(
+      screen.getByRole("dialog", { name: "Discard your changes?" }),
+    ).toBeInTheDocument();
+  });
 });
 
 function card(patch: Partial<SuggestedTaskCard> = {}): SuggestedTaskCard {

@@ -357,6 +357,12 @@ export function useNewChannelForm({
   const post = chosen ? chosen.post : (category?.who_can_post ?? null);
   const descriptionTooLong =
     description.trim().length > CHANNEL_DESCRIPTION_MAX;
+  const changed =
+    name !== "" ||
+    description !== "" ||
+    isPrivate ||
+    categoryId !== (startCategoryId ?? IN_NO_CATEGORY) ||
+    chosen !== null;
   const unmet = !trimmed
     ? CHAPTER_CHANNELS_WORDS.nameFirst
     : tooLong
@@ -373,6 +379,7 @@ export function useNewChannelForm({
     setCategoryId,
     isPrivate,
     setPrivate,
+    changed,
     /**
      * Who can see and who can post, for whoever may set them on a channel
      * that isn't private; `null` otherwise. `null` lists are everyone.
