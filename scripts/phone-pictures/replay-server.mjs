@@ -17,6 +17,8 @@
  * (default /tmp/phone-pictures-misses.txt), which the check reads: a screen
  * drawn from a 404 would be a picture of an error, so a miss fails the run
  * and names what to record.
+ * The one read answered without a recording is chat's backfill
+ * (`isBackfillRead`), which only a slow run makes.
  *
  *   node scripts/phone-pictures/replay-server.mjs apps/mobile/pictures/recordings.json
  */
@@ -91,6 +93,18 @@ function bootstrapAnswer(url, signedIn) {
  */
 const SENT_AND_FORGOTTEN = new Set(["/v1/analytics/events"]);
 
+/**
+ * Chat's backfill read: the messages after the newest one the app holds
+ * (`since`). The app makes it when Realtime rejoins or stays down, which a
+ * slow runner brings on and the recording walk doesn't, so re-recording
+ * can't add it (#8446). Realtime here never pushes a message, so none is
+ * newer than the app's own: the true answer is an empty page.
+ */
+function isBackfillRead(method, url) {
+  const u = new URL(url, "http://replay");
+  return method === "GET" && /^\/v1\/channels\/[^/]+\/messages$/.test(u.pathname) && u.searchParams.has("since");
+}
+
 const CORS = {
   "access-control-allow-origin": "*",
   "access-control-allow-headers": "*",
@@ -107,6 +121,10 @@ function serve(backend, port) {
       const path = new URL(req.url, "http://replay").pathname;
       if (backend === "api" && req.method === "POST" && SENT_AND_FORGOTTEN.has(path)) {
         return res.writeHead(204, CORS).end();
+      }
+      if (backend === "api" && signedIn && !answers.has(key) && isBackfillRead(req.method, req.url)) {
+        console.log(`[replay] 200 ${key} (nothing newer)`);
+        return res.writeHead(200, { ...CORS, "content-type": "application/json" }).end("[]");
       }
       const boot = backend === "api" && req.method === "GET" && !answers.has(key) ? bootstrapAnswer(req.url, signedIn) : null;
       if (boot?.json) {
