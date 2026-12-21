@@ -41,8 +41,7 @@ export type AskStepKind = (typeof ASK_STEP_KINDS)[number];
 export const ASK_STEP_NAMES_MAX = 3;
 
 /**
- * The kind of each read, by the read's name: the tool loop's tools and the
- * one-shot path's live reads. The server sends the kind with each read from
+ * The kind of each read, by the tool's name. The server sends the kind with each read from
  * this map, so a tool added after a build shipped still gets its icon.
  */
 const STEP_KINDS: Readonly<Record<string, AskStepKind>> = {
@@ -67,7 +66,6 @@ const STEP_KINDS: Readonly<Record<string, AskStepKind>> = {
   chapter_tasks: "tasks",
   my_points: "points",
   points_standings: "points",
-  points_leaderboard: "points",
   my_standing: "points",
   my_hours: "hours",
   service_hours: "hours",
@@ -134,8 +132,6 @@ function settle(step: AskWorkStep): AskWorkStep {
  *   first time, since the loop's first round is the search, and then adds one
  *   working step per read, in the order they started.
  * - Its `step` event says how it ended and what it found.
- * - The one-shot path's `reading` (no `call`) ends the search with how many
- *   sources it found, then adds the live reads it picked, working.
  * - `proposing` adds one step for the card being worked out.
  * - Writing, a card or the answer: every step still working is over, with
  *   no count unless the server gave one. A search that never ended, because
@@ -286,8 +282,7 @@ export interface AskReadRow {
   title: string;
   /**
    * "4 meetings", "#exec-board", or "Couldn't read this" when no read of the
-   * kind found anything and at least one failed. Null while it is still reading, or when the server never
-   * counted (the one-shot path's live reads).
+   * kind found anything and at least one failed. Null while it is still reading.
    */
   detail: string | null;
   /** Nothing of this kind was read and a read failed: the row is drawn quieter. */

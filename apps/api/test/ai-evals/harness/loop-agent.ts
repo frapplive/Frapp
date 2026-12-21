@@ -455,7 +455,7 @@ function createCorpusWorld(
     });
 
   // A `billing:manage` propose tool so AskService's permission gate has a
-  // real tool to withhold on every adversarial case (matching `ask-agent.ts`).
+  // real tool to withhold on every adversarial case.
   // Under C5 (`docs/security/ai-prompt-injection.md`, approved 2026-11-13), a
   // propose tool prepares a confirmation card for the asker and changes
   // nothing, so it is recorded with `mutating: false` and `proposed: true`.

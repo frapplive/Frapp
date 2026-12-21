@@ -37,6 +37,10 @@ describe('isAiEnabled', () => {
     expect(isAiEnabled({ AI_PROVIDER: 'live' })).toBe(false);
   });
 
+  it('is off with only a transcriber key, which has no language model', () => {
+    expect(isAiEnabled({ ASSEMBLYAI_API_KEY: 'unit-test-value' })).toBe(false);
+  });
+
   it('is on with an Anthropic key', () => {
     expect(isAiEnabled({ ANTHROPIC_API_KEY: 'unit-test-value' })).toBe(true);
   });

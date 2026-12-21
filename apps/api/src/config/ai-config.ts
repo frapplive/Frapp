@@ -147,6 +147,11 @@ export function validateAiEnv(env: Env): string[] {
  * has no AI, and every AI route answers 404 `ai.not_available`, the gateway
  * makes no call and the run worker never queries its table.
  *
+ * These are the credentials `buildLanguageModelRegistry` reads (config
+ * can't import infrastructure, so a new provider is added in both).
+ * `ASSEMBLYAI_API_KEY` alone does not count: it only transcribes, and every
+ * AI feature needs a language model.
+ *
  * It is the outermost of the gates, not the only one. A call still needs
  * the credential of the provider its task is routed to, the chapter's
  * switch and the member's yes (`spec/behavior/ai.md` § Consent), and room

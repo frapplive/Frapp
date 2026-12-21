@@ -21,7 +21,8 @@
  * ## Store sets (`--store`, or `STORE=1`)
  *
  * The owner approved renders of the real app as the store screenshots
- * (#2454), and the store binary has no Ask (#2259), so the store set is a
+ * (#2454), and the store set shows no Ask until the listing, review notes
+ * and privacy answers cover AI (#3297), so the store set is a
  * different list from the marketing one above, not a subset of its output.
  * Each screen is captured once, at the iPhone viewport App Store Connect takes, then framed by
  * `store-frames.mjs` (caption, phone, one lifted card) for both stores:
@@ -218,8 +219,8 @@ const APP_SCREENS = [
  * talk (Chat), plan (Calendar), show up (attendance at the meeting). The rest
  * of the member's week follows. The slugs are the framed files' names too,
  * and `store-frames.mjs` keys its captions on them. Every screen here ships
- * in the store binary; there is deliberately no Ask shot, because production
- * runs with AI off (#2259).
+ * in the store binary; there is deliberately no Ask shot until the listing
+ * covers AI (#3297).
  *
  * Rebuilt 2026-12-18 (#8191): the earlier set shot the old look's Events,
  * Host check-in, Tasks and Study screens, which the new look doesn't have.
@@ -449,8 +450,8 @@ async function captureRunningApp(
       // checked is what is saved.
       if (noAsk && (await page.evaluate(ASK_ON_SCREEN))) {
         throw new AskOnScreenError(
-          `${slug}: an AI surface is on screen. Production has no AI ` +
-            `(#2259), so the API behind this capture must run with no AI ` +
+          `${slug}: an AI surface is on screen. Store sets show no Ask ` +
+            `(#3297), so the API behind this capture must run with no AI ` +
             `provider configured. Refusing to write a store set.`,
         );
       }

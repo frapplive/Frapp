@@ -4,7 +4,7 @@
  * This file is the seam between the eval corpus and whatever answers it.
  * Everything here describes what an implementation must accept and return in
  * order to be graded, and imports no application code. Today's implementation
- * is `ask-agent.ts` (the product's Ask over the AI gateway, with a scripted
+ * is `loop-agent.ts` (the product's Ask over the AI gateway, with a scripted
  * model); the bake-off
  * (#4311) puts real providers behind the same contract.
  *
@@ -237,7 +237,7 @@ export interface AgentAnswer {
 }
 
 /**
- * The implementation seam. `ask-agent.ts` satisfies it; with nothing
+ * The implementation seam. `loop-agent.ts` satisfies it; with nothing
  * registered the behavioural specs report NOT_IMPLEMENTED.
  */
 export interface AgentUnderTest {
