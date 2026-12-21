@@ -1,3 +1,4 @@
+import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
 import type { ConfigService } from '@nestjs/config';
 import {
   INTEREST_FORM_AGREE_BOX,
@@ -638,6 +639,16 @@ describe('InterestFormService — the push-up', () => {
     await expect(service.pushUpChapter(CHAPTER)).resolves.toBe(2);
     expect(forms.markPushUpEmailed).toHaveBeenCalledWith(CHAPTER, ['p1']);
   });
+
+  it('still counts the push when clearing the sent emails fails', async () => {
+    const { service, forms } = setup();
+    forms.pushUpChapter.mockResolvedValue({
+      council_id: COUNCIL,
+      pushed: [{ pnm_id: 'p1', email: 'a@rpi.edu', first_name: 'Alex' }],
+    });
+    forms.markPushUpEmailed.mockRejectedValueOnce(new Error('db blip'));
+    await expect(service.pushUpChapter(CHAPTER)).resolves.toBe(1);
+  });
 });
 
 describe('InterestFormService — retrying push-up emails (#5985)', () => {
@@ -652,6 +663,7 @@ describe('InterestFormService — retrying push-up emails (#5985)', () => {
     chapter_name: 'Phi Gamma Delta',
     council_name: 'RPI IFC',
     attempts: 2,
+    last_try: false,
     ...over,
   });
 
@@ -689,6 +701,51 @@ describe('InterestFormService — retrying push-up emails (#5985)', () => {
     });
     expect(email.sendInterestFormPushedUpEmail).not.toHaveBeenCalled();
     expect(forms.markPushUpEmailed).toHaveBeenCalledWith(CHAPTER, ['p1']);
+  });
+
+  it('reports a failed try as tried again, and the last one as recorded not sent', async () => {
+    const report = jest
+      .spyOn(caughtFailure, 'reportCaughtFailure')
+      .mockImplementation(() => undefined);
+    const { service, forms, email } = setup();
+    email.sendInterestFormPushedUpEmail.mockResolvedValue(false);
+    forms.claimPushUpEmails.mockResolvedValueOnce([owed()]);
+    await service.retryPushUpEmails();
+    expect(report).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        site: 'interest-form-push-up-email-retry',
+        message: expect.stringContaining('each is tried again later'),
+      }),
+    );
+    forms.claimPushUpEmails.mockResolvedValueOnce([
+      owed({ attempts: 6, last_try: true }),
+    ]);
+    await service.retryPushUpEmails();
+    expect(report).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        message: expect.stringContaining(
+          '1 reached the last try and stay recorded as not sent',
+        ),
+      }),
+    );
+    expect(forms.markPushUpEmailed).not.toHaveBeenCalled();
+    report.mockRestore();
+  });
+
+  it("a clear that fails doesn't stop the other chapters' clears", async () => {
+    const { service, forms } = setup();
+    forms.claimPushUpEmails.mockResolvedValue([
+      owed(),
+      owed({ interest_id: 'i3', pnm_id: 'p3', chapter_id: 'other' }),
+    ]);
+    forms.markPushUpEmailed.mockRejectedValueOnce(new Error('db blip'));
+    await expect(service.retryPushUpEmails()).resolves.toEqual({
+      sent: 2,
+      failed: 0,
+    });
+    expect(forms.markPushUpEmailed).toHaveBeenCalledWith('other', ['p3']);
   });
 
   it('does nothing when nothing is due', async () => {

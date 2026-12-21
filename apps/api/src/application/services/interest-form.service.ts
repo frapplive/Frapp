@@ -187,12 +187,6 @@ export function hashInterestFormIp(ip: string | undefined): string | null {
 /** Owed push-up emails one sweep tick tries, across every chapter. */
 export const PUSH_UP_EMAIL_RETRY_BATCH = 50;
 
-/**
- * Tries at a push-up email before it is left recorded as not sent: the
- * push-up's own and five more (`claim_push_up_emails`, 20261221085559).
- */
-export const PUSH_UP_EMAIL_MAX_ATTEMPTS = 6;
-
 /** A form slug: 10 characters a printed QR code and a phone both read cleanly. */
 const SLUG_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 const SLUG_LENGTH = 10;
@@ -454,7 +448,7 @@ export class InterestFormService {
               councilName: council.name,
             }),
         );
-        await this.forms.markPushUpEmailed(
+        await this.clearOwedPushUpEmails(
           chapterId,
           result.pushed.filter((_, i) => sent[i]).map((pnm) => pnm.pnm_id),
         );
@@ -512,12 +506,10 @@ export class InterestFormService {
       ]);
     });
     for (const [chapterId, pnmIds] of byChapter) {
-      await this.forms.markPushUpEmailed(chapterId, pnmIds);
+      await this.clearOwedPushUpEmails(chapterId, pnmIds);
     }
     const failed = claimed.filter((_, i) => !sent[i]);
-    const gaveUp = failed.filter(
-      (owed) => owed.attempts >= PUSH_UP_EMAIL_MAX_ATTEMPTS,
-    ).length;
+    const gaveUp = failed.filter((owed) => owed.last_try).length;
     if (failed.length > 0) {
       reportCaughtFailure(this.logger, {
         level: 'warning',
@@ -526,6 +518,27 @@ export class InterestFormService {
       });
     }
     return { sent: claimed.length - failed.length, failed: failed.length };
+  }
+
+  /**
+   * Clears the push-up emails that went. Never throws: the emails are out,
+   * and a clear that fails only means the sweep sends them once more, so it
+   * is reported as that, not as a failed push-up.
+   */
+  private async clearOwedPushUpEmails(
+    chapterId: string,
+    pnmIds: string[],
+  ): Promise<void> {
+    try {
+      await this.forms.markPushUpEmailed(chapterId, pnmIds);
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'interest-form-push-up-email-clear',
+        message: `${pnmIds.length} sent push-up emails were not cleared (chapter ${chapterId}); the sweep will send them again`,
+        error,
+      });
+    }
   }
 
   // The public page --------------------------------------------------------------

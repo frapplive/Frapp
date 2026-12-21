@@ -5,23 +5,28 @@
 -- council.
 --
 -- * `pnm_interests` gains `push_up_email_due_at` (null: nothing owed) and
---   `push_up_email_attempts`. `push_up_chapter_form_interests` marks each
---   newly listed PNM's interest as owed, counting the API's own send right
---   after it as the first try, and next due 30 minutes on.
+--   `push_up_email_attempts`.
+-- * `push_up_chapter_form_interests` takes `p_owe_email` (default false).
+--   With it, each newly listed PNM's interest is marked owed, the API's own
+--   send right after counting as the first try, next due 30 minutes on. The
+--   default keeps an API that predates this from marking emails it never
+--   clears, which the sweep would send a second time.
 -- * `claim_push_up_emails` hands the API's sweep the owed emails that are
 --   due, each claimed once under `for update skip locked` (one replica sends
---   each), its count raised and its next try pushed back (30 minutes, then 1,
---   2, 4 and 8 hours). After the sixth try it is no longer claimed: the row
---   keeps `push_up_email_due_at` set with six attempts, the record that it
---   never went. The API clears `push_up_email_due_at` when a send succeeds.
+--   each), its count raised and its next try pushed back. Six tries in all,
+--   30 minutes, 30 minutes, 1, 2 and 4 hours apart; `last_try` marks the
+--   sixth. After it the row keeps `push_up_email_due_at` set with six
+--   attempts, the record that it never went. The API clears
+--   `push_up_email_due_at` when a send succeeds. An interest withdrawn since,
+--   or whose registration is gone or withdrawn, comes back with no council
+--   name: nothing true to send, and the API clears it.
 --
--- Promotion: apply before the API that calls `claim_push_up_emails`; an older
--- API never reads the columns and its pushes still mark them (no email is
--- re-sent until the new API runs). Writes no existing rows. Check:
+-- Promotion: apply before the API that calls `claim_push_up_emails`. Writes
+-- no existing rows. Check:
 --   select count(*) from pnm_interests where push_up_email_due_at is not null;
--- Rollback: a forward migration that restores the 20261125005308 body of
--- push_up_chapter_form_interests, drops claim_push_up_emails(integer), and
--- drops the two columns and their index.
+-- Rollback: a forward migration that drops push_up_chapter_form_interests
+-- (uuid, boolean) and restores the 20261125005308 one-argument body, drops
+-- claim_push_up_emails(integer), and drops the two columns and their index.
 
 alter table public.pnm_interests
   add column if not exists push_up_email_due_at timestamptz,
@@ -31,7 +36,12 @@ create index if not exists idx_pnm_interests_push_up_email_due
   on public.pnm_interests (push_up_email_due_at)
   where push_up_email_due_at is not null;
 
-create or replace function public.push_up_chapter_form_interests(p_chapter_id uuid)
+drop function if exists public.push_up_chapter_form_interests(uuid);
+
+create or replace function public.push_up_chapter_form_interests(
+  p_chapter_id uuid,
+  p_owe_email boolean default false
+)
 returns jsonb
 language plpgsql
 security definer
@@ -74,10 +84,12 @@ begin
       );
       if (v_result ->> 'ok')::boolean and not v_listed then
         -- Owed until the API says it went; the API's own send is try one.
-        update public.pnm_interests
-           set push_up_email_due_at = now() + interval '30 minutes',
-               push_up_email_attempts = 1
-         where id = v_interest.id;
+        if p_owe_email then
+          update public.pnm_interests
+             set push_up_email_due_at = now() + interval '30 minutes',
+                 push_up_email_attempts = 1
+           where id = v_interest.id;
+        end if;
         v_pushed := v_pushed || jsonb_build_array(jsonb_build_object(
           'pnm_id', v_interest.pnm_id, 'email', v_interest.school_email,
           'first_name', v_interest.first_name
@@ -88,11 +100,12 @@ begin
   return jsonb_build_object('council_id', v_council, 'pushed', v_pushed);
 end;
 $$;
-revoke all on function public.push_up_chapter_form_interests(uuid) from public, anon, authenticated;
-grant execute on function public.push_up_chapter_form_interests(uuid) to service_role;
+revoke all on function public.push_up_chapter_form_interests(uuid, boolean) from public, anon, authenticated;
+grant execute on function public.push_up_chapter_form_interests(uuid, boolean) to service_role;
 
 -- The owed push-up emails that are due, claimed: each comes back once per
--- try, with what the email says (the chapter and the council by name).
+-- try, with what the email says (the chapter and the council by name) and
+-- whether it is the last. The six-try limit lives here alone.
 create or replace function public.claim_push_up_emails(p_limit integer)
 returns jsonb
 language plpgsql
@@ -101,13 +114,14 @@ set search_path = public, pg_temp
 as $$
 declare
   v_claimed jsonb;
+  v_max_tries constant smallint := 6;
 begin
   with due as (
     select i.id
       from public.pnm_interests i
      where i.push_up_email_due_at is not null
        and i.push_up_email_due_at <= now()
-       and i.push_up_email_attempts < 6
+       and i.push_up_email_attempts < v_max_tries
        and i.withdrawn_at is null
      order by i.push_up_email_due_at
      limit greatest(p_limit, 0)
@@ -129,13 +143,15 @@ begin
            'first_name', p.first_name,
            'chapter_name', ch.name,
            'council_name', co.name,
-           'attempts', b.push_up_email_attempts
+           'attempts', b.push_up_email_attempts,
+           'last_try', b.push_up_email_attempts >= v_max_tries
          )), '[]'::jsonb)
     into v_claimed
     from bumped b
     join public.pnms p on p.id = b.pnm_id
     join public.chapters ch on ch.id = b.chapter_id
-    left join public.pnm_council_registrations r on r.id = b.registration_id
+    left join public.pnm_council_registrations r
+      on r.id = b.registration_id and r.status <> 'withdrawn'
     left join public.chapters co on co.id = r.council_id;
   return v_claimed;
 end;

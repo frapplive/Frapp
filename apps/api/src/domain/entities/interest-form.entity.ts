@@ -140,6 +140,8 @@ export interface ClaimedPushUpEmail {
   council_name: string | null;
   /** Tries so far, this one included. */
   attempts: number;
+  /** This is the last try: if it fails, the row stays recorded as not sent. */
+  last_try: boolean;
 }
 
 /** What `push_up_chapter_form_interests` answers. */

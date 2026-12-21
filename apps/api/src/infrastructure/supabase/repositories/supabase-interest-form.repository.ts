@@ -402,7 +402,8 @@ export class SupabaseInterestFormRepository implements IInterestFormRepository {
   async pushUpChapter(chapterId: string): Promise<PushUpChapterFormResult> {
     const { data, error } = await this.supabase.rpc(
       'push_up_chapter_form_interests',
-      { p_chapter_id: chapterId },
+      // Each newly listed PNM's email is owed until `markPushUpEmailed`.
+      { p_chapter_id: chapterId, p_owe_email: true },
     );
     if (error) throw new SupabaseQueryError(error);
     return data as unknown as PushUpChapterFormResult;
