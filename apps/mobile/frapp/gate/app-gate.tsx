@@ -28,7 +28,11 @@ import {
 } from "../onboarding/join/join-paths";
 import { useWelcomeBackGate } from "../onboarding/welcome-back/use-welcome-back-gate";
 import { welcomeBackHref } from "../onboarding/welcome-back/welcome-back-return";
-import { CHAPTER_ONLY_PATHS, HOME_PATH } from "../shell/places";
+import {
+  CHAPTER_ONLY_PATHS,
+  COUNCIL_ONLY_PATHS,
+  HOME_PATH,
+} from "../shell/places";
 import { LoadingScreen } from "../shell/loading-screen";
 import { size, space } from "../theme";
 import { Button } from "../ui/button";
@@ -114,10 +118,13 @@ export function AppGate({ children }: { children: ReactNode }) {
       failed: permissions.isError,
     },
     // A council's space has no Calendar, Resources or Recruitment: each
-    // reads a chapter route that refuses a council.
+    // reads a chapter route that refuses a council. A chapter's has no
+    // council Chapters.
     outsideSpace:
-      kind === "council" &&
-      CHAPTER_ONLY_PATHS.some((route) => isUnderRoute(pathname, route)),
+      (kind === "council" &&
+        CHAPTER_ONLY_PATHS.some((route) => isUnderRoute(pathname, route))) ||
+      (kind === "chapter" &&
+        COUNCIL_ONLY_PATHS.some((route) => isUnderRoute(pathname, route))),
     previewingRole,
     welcomeBack,
     realNameOwed: {

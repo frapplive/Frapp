@@ -631,6 +631,22 @@ describe("the phone's shell", () => {
       // shell's first guess: a place alone opens nothing.
       expect(chapterPageHasRows([], 1, true)).toBe(true);
       expect(chapterPageHasRows(["chapterSettings"], 1, false)).toBe(false);
+      // A council's Chapters (#8307).
+      expect(chapterPageHasRows([], 1, false, true)).toBe(true);
+    });
+
+    it("leads a council's page with its Chapters (#8307)", async () => {
+      state.chapter = { ...state.chapter, kind: "council" };
+      await draw(<ChapterPage />);
+      expect(labels("button").slice(0, 3)).toEqual([
+        "Back to Chat",
+        "Chapters",
+        "Directory",
+      ]);
+      await press("Chapters");
+      expect(vi.mocked(router.push).mock.calls).toEqual([
+        ["/council-chapters"],
+      ]);
     });
 
     it("lists the chapter's places this member has, in the boards' order", async () => {

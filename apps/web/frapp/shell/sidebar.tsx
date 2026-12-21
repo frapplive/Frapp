@@ -65,7 +65,8 @@ type NavRow = {
 
 /**
  * A council's Chapters, its home (3H step 3, #7695): first after Messages,
- * as today's council sidebar has it, on web only (`hasCouncilChapters`).
+ * as today's council sidebar has it (`hasCouncilChapters`; the phone's
+ * council page leads with it, #8307).
  */
 const CHAPTERS_ROW: NavRow = {
   key: "chapters",
