@@ -30,10 +30,14 @@ import {
 } from "@repo/validation";
 import {
   CalendarPanelHost,
+  dayPanelAddress,
+  panelAddress,
   postingPanelAddress,
+  validDayParam,
   type PanelItem,
 } from "../calendar/calendar-panel";
 import { CalendarPage } from "../calendar/calendar-page";
+import { DayPane } from "../calendar/day-pane";
 import { LastYearEventPlace, LastYearTaskPlace } from "../calendar/last-year";
 import { MinutesEditorPage } from "../minutes/minutes-editor";
 import { PLACE_PATHS } from "../shell/pages";
@@ -145,6 +149,7 @@ export function EventsPlace() {
     }
     return <TaskPage key={taskId} taskId={taskId} />;
   }
+  const day = validDayParam(params.get(WEB_ADDRESS_PARAMS.events.day));
   const fromSuggestion = params.get(WEB_ADDRESS_PARAMS.events.suggestion);
   if (intent === NEW_TASK_INTENT && canAll(TASK_CREATE_PERMISSIONS, granted)) {
     if (fromSuggestion) {
@@ -169,9 +174,12 @@ export function EventsPlace() {
     return (
       <NewTaskPane
         width="fill"
+        prefill={day ? { due: day } : undefined}
         // `new` is a one-shot mark: leaving replaces it, so Back never
         // opens the form again.
-        onClose={() => router.replace(CALENDAR_TASKS_PATH)}
+        onClose={() =>
+          router.replace(day ? dayPanelAddress(day) : CALENDAR_TASKS_PATH)
+        }
       />
     );
   }
@@ -203,22 +211,29 @@ export function EventsPlace() {
         />
       );
     }
-    const day = params.get(WEB_ADDRESS_PARAMS.events.day);
-    const name = handedEventFormName(day);
+    const rawDay = params.get(WEB_ADDRESS_PARAMS.events.day);
+    const name = handedEventFormName(rawDay);
+    const leavePath = day ? dayPanelAddress(day) : PLACE_PATHS.calendar;
     return (
       <NewEventPane
         width="fill"
         prefill={{
-          ...(day ? { date: day } : {}),
+          ...(rawDay ? { date: rawDay } : {}),
           ...(name ? { name } : {}),
         }}
         onClose={() => {
           handEventFormPrefill(null);
-          router.replace(PLACE_PATHS.calendar);
+          router.replace(leavePath);
         }}
         onCreated={(id) => {
           handEventFormPrefill(null);
-          router.replace(id ? eventWebHref(id) : PLACE_PATHS.calendar);
+          router.replace(
+            id
+              ? day
+                ? panelAddress(params, { kind: "event", id })
+                : eventWebHref(id)
+              : leavePath,
+          );
         }}
       />
     );
@@ -228,7 +243,8 @@ export function EventsPlace() {
   // Calendar is drawn in the same place either way, so opening and closing
   // a task keeps its view, its scope and where it was scrolled. A posting
   // up for grabs opens there the same way (`&posting=<id>`, #7840), and so
-  // does its Edit, for a manager.
+  // does its Edit, for a manager. A day (`?day=YYYY-MM-DD`) opens beside
+  // Month in the same side pane.
   const postingId =
     taskId || eventId ? null : params.get(CALENDAR_POSTING_PARAM);
   const open: PanelItem | null = eventId
@@ -237,7 +253,9 @@ export function EventsPlace() {
       ? { kind: "task", id: taskId }
       : postingId
         ? { kind: "posting", id: postingId }
-        : null;
+        : day
+          ? { kind: "day", id: day }
+          : null;
   const side = eventBeside ? (
     eventBeside
   ) : taskId ? (
@@ -261,6 +279,8 @@ export function EventsPlace() {
     ) : (
       <PostingPage key={postingId} postingId={postingId} narrow={narrow} />
     )
+  ) : day ? (
+    <DayPane key={day} day={day} narrow={narrow} />
   ) : null;
   return beside(open, side, !editing);
 }

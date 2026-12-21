@@ -37,15 +37,12 @@ export function DayList({
 }
 
 export function DaySection({
-  id,
   heading,
   date,
   current = false,
   above,
   children,
 }: {
-  /** The section's anchor, so an address can land on the day. */
-  id?: string;
   /** "Today", "Saturday". */
   heading: string;
   /** "Thursday, December 3", "December 5", or nothing. */
@@ -58,11 +55,7 @@ export function DaySection({
   children: ReactNode;
 }) {
   return (
-    <section
-      id={id}
-      aria-label={date ? `${heading}, ${date}` : heading}
-      className="fr:scroll-mt-4"
-    >
+    <section aria-label={date ? `${heading}, ${date}` : heading}>
       <div className="fr:flex">
         <div className="fr:w-day-column fr:shrink-0 fr:pt-3">
           <p

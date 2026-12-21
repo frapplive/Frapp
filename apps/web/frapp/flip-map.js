@@ -161,7 +161,7 @@ export const WEB_FLIP_MAP = Object.freeze({
     },
   }),
   "/documents": HOME,
-  // The old hour grid opens its day in Schedule, and Google Calendar's
+  // The old hour grid opens Month with its day beside it, and Google Calendar's
   // sign-in return goes to Linked apps, which spends it (#7713).
   "/events": {
     kind: "home",
