@@ -15,7 +15,7 @@ It exists because tests written with the code can't see a phone screen
 | --- | --- |
 | `flow.yaml` | The walk (Maestro). One `takeScreenshot` per picture. |
 | `recordings.json` | The answers the walk is served: recorded from the real local stack with the demo chapter. |
-| `entry.ts`, `picture-clock.ts` | The app's entry for this check only: sets the app's clock to the recording's time, then starts the app. |
+| `entry.ts`, `picture-clock.ts`, `picture-dictation.ts` | The app's entry for this check only: sets the app's clock to the recording's time, starts the app, and pins the composer's mic on. |
 | `approved/` | The approved pictures, at half size (603 px wide). |
 
 The scripts are in `scripts/phone-pictures/`: `walk-on-mac.sh` is the check
@@ -29,6 +29,10 @@ in `.github/workflows/ci.yml`.
 - The app talks to the replay server, never a live stack: same answers every run.
 - The app's clock starts at the recording's time, so times and "Today" read the same.
 - The simulator's status bar shows 9:41 and a full battery.
+- The composer's mic is always drawn (#8446). The app draws it only where the
+  phone's speech recogniser says it can run, and a simulator on a CI Mac
+  answers yes on one run and no on the next. Any other answer the app takes
+  from the machine and draws needs the same pin.
 - Reduce Motion is on, which stills the season's snow and other motion.
 - The text cursor fades in and out, and nothing on the simulator stops it.
   A screen with the cursor in it is taken three times (`<name>.png`,
