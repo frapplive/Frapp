@@ -731,8 +731,6 @@ describe('failedClaimCheck (#5043)', () => {
     ['refuses exp now', es256, { ...base, exp: now }, 'expired'],
     ['refuses a missing exp', es256, { ...base, exp: undefined }, 'expired'],
   ])('%s', (_label, header, payload, expected) => {
-    expect(
-      failedClaimCheck(header, payload as Record<string, unknown>, ISSUER, now),
-    ).toBe(expected);
+    expect(failedClaimCheck(header, payload, ISSUER, now)).toBe(expected);
   });
 });
