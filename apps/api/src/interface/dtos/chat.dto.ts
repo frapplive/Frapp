@@ -47,6 +47,7 @@ import {
   CHAT_CARD_PAYLOAD_MAX_CHARS,
   CHAT_FORM_CARD_PAYLOAD_MAX_CHARS,
   CHAT_MESSAGE_METADATA_MAX_CHARS,
+  MAX_ATTACHMENTS_PER_MESSAGE,
   MAX_GROUP_DM_MEMBERS,
 } from '#domain/constants/chat';
 import {
@@ -1138,7 +1139,8 @@ export class ReactionDto {
   emoji: string;
 }
 
-export class RequestChatUploadUrlDto extends RequestPresignedUploadUrlDto {
+/** One file a chat upload link is asked for. */
+export class ChatUploadFileDto extends RequestPresignedUploadUrlDto {
   @ApiProperty({ description: 'MIME content type (e.g. image/png)' })
   content_type: string;
 
@@ -1161,11 +1163,34 @@ export class RequestChatUploadUrlDto extends RequestPresignedUploadUrlDto {
   @IsInt()
   @Max(INT4_MAX)
   duration_seconds?: number;
+}
 
-  @ApiPropertyOptional({
+const FOR_THREAD_DESCRIPTION =
+  'The file is for a reply inside a message thread (#3785). Authorizes as a thread write, which a read-only channel allows, so mint and send agree for a thread reply under an announcement.';
+
+export class RequestChatUploadUrlDto extends ChatUploadFileDto {
+  @ApiPropertyOptional({ description: FOR_THREAD_DESCRIPTION })
+  @IsOptional()
+  @IsStrictBoolean()
+  for_thread?: boolean;
+}
+
+export class RequestChatUploadUrlsDto {
+  @ApiProperty({
+    type: [ChatUploadFileDto],
+    minItems: 1,
+    maxItems: MAX_ATTACHMENTS_PER_MESSAGE,
     description:
-      'The file is for a reply inside a message thread (#3785). Authorizes as a thread write, which a read-only channel allows, so mint and send agree for a thread reply under an announcement.',
+      'Every file of one pick, at most as many as a message carries. The answer’s tickets are in the same order.',
   })
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(MAX_ATTACHMENTS_PER_MESSAGE)
+  @ValidateNested({ each: true })
+  @Type(() => ChatUploadFileDto)
+  files: ChatUploadFileDto[];
+
+  @ApiPropertyOptional({ description: FOR_THREAD_DESCRIPTION })
   @IsOptional()
   @IsStrictBoolean()
   for_thread?: boolean;
@@ -1221,6 +1246,14 @@ export class ChatUploadUrlResponseDto {
       'Only for a video: the same object for a resumable upload, which survives a dropped connection. Use it or upload_url, not both.',
   })
   resumable?: ChatResumableUploadDto;
+}
+
+export class ChatUploadTicketsDto {
+  @ApiProperty({
+    type: [ChatUploadUrlResponseDto],
+    description: 'One per file asked for, in the same order.',
+  })
+  tickets: ChatUploadUrlResponseDto[];
 }
 
 /**

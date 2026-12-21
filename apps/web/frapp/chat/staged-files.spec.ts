@@ -27,7 +27,7 @@ vi.mock("@sentry/nextjs", () => ({
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
-  useRequestChatUploadUrl: () => ({ mutateAsync: mocks.mint }),
+  useRequestChatUploadUrls: () => ({ mutateAsync: mocks.mint }),
   useUploadSignedUrl: () => ({ mutateAsync: mocks.put }),
 }));
 

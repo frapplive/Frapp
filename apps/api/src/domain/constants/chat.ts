@@ -46,3 +46,13 @@ export const CHAT_FORM_CARD_PAYLOAD_MAX_CHARS = 65_536;
  * `@repo/validation`, so the phone's New message stops at the same count.
  */
 export { MAX_GROUP_DM_MEMBERS } from '@repo/validation';
+
+/**
+ * Upper bound on attachments per message, and so on the upload links one
+ * request for them mints (`POST /v1/channels/{id}/upload-urls`).
+ *
+ * A bound so a single send cannot fan out into an unbounded insert and an
+ * unbounded number of signed-URL mints on read. The composers hold the same
+ * ten (`CHAT_PHOTO_LIMIT`, `CHAT_FILE_LIMIT`).
+ */
+export const MAX_ATTACHMENTS_PER_MESSAGE = 10;
