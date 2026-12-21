@@ -13,7 +13,6 @@ import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
 import {
   RUSH_RATING_STEPS,
   rushProspectPickStage,
-  rushSignUpView,
   rushProspectSideRows,
   useRushFollowUpNote,
   useRushProspectFollowUp,
@@ -21,7 +20,7 @@ import {
   useRushProspectRating,
   useRushProspectTags,
   useRushProspectVote,
-  useRushSignUpDecisions,
+  useRushSignUpAnswers,
   useRushTagSearch,
   type RushProspectFollowUpProps,
   type RushProspectOwnerProps,
@@ -34,6 +33,7 @@ import { color, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
+import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
 import { SearchField, TextField } from "../ui/field";
 import { Picker, type PickerOption } from "../ui/picker";
@@ -142,8 +142,8 @@ function ProspectDetails(props: ProspectDetailsProps) {
       <Tags {...view.tags} />
 
       <SignUpForm
-        candidateId={candidate.id}
-        signedUp={candidate.origin === "pnm"}
+        candidate={candidate}
+        stages={stages}
         access={access}
         writable={writable}
       />
@@ -537,23 +537,24 @@ const COULD_NOT_OPEN = "Couldn't open that";
  * What a prospect gave on the chapter's sign-up form (`rush:view`), in the
  * board's order: class, their answers, who referred them, then how to reach
  * them. A form prospect's own, or a hand-added one's once a form prospect
- * was linked to them; a hand-added one with none draws nothing, not even
- * while loading (`signedUp` false). Above the rows, the ask whether a
+ * was linked to them; a hand-added one with none draws nothing, not while
+ * loading and not on a failed read. Above the rows, the ask whether a
  * hand-added namesake is the same person; the referrer row carries its own
- * Confirm and Not them (`rushSignUpView`, web's the same).
+ * Confirm and Not them (`useRushSignUpAnswers`, web's the same).
  */
 function SignUpForm({
-  candidateId,
-  signedUp,
+  candidate,
+  stages,
   access,
   writable,
 }: {
-  candidateId: string;
-  signedUp: boolean;
+  candidate: RushPipelineCandidate;
+  stages: ProspectDetailsProps["stages"];
   access: RushPipelineAccess;
   writable: boolean;
 }) {
-  const form = useCandidateForm(candidateId);
+  const form = useCandidateForm(candidate.id);
+  const signedUp = candidate.origin === "pnm";
   let body: ReactNode;
   if (form.isPending) {
     if (!signedUp) return null;
@@ -564,6 +565,7 @@ function SignUpForm({
       </Skeleton>
     );
   } else if (form.isError) {
+    if (!signedUp) return null;
     body = (
       <ErrorCard
         title={WORDS.cantLoadForm}
@@ -576,7 +578,8 @@ function SignUpForm({
   } else {
     body = (
       <SignUpAnswers
-        candidateId={candidateId}
+        candidate={candidate}
+        stages={stages}
         submission={form.data}
         access={access}
         writable={writable}
@@ -593,39 +596,51 @@ function SignUpForm({
 
 /** The section's rows and its asks, once the form has loaded. */
 function SignUpAnswers({
-  candidateId,
+  candidate,
+  stages,
   submission,
   access,
   writable,
 }: {
-  candidateId: string;
+  candidate: RushPipelineCandidate;
+  stages: ProspectDetailsProps["stages"];
   submission: RushSignUpSubmission;
   access: RushPipelineAccess;
   writable: boolean;
 }) {
   const router = useRouter();
-  const decide = useRushSignUpDecisions({
-    candidateId,
-    // The prospect on screen is gone: open the one that remains in its place.
+  const answers = useRushSignUpAnswers({
+    candidate,
+    stages,
+    submission,
+    access,
+    writable,
+    // The prospect on screen is gone: open the one that remains in its
+    // place. Held by the write itself, so it runs even if the sheet closed.
     onLinked: (id) => router.replace(prospectPath(id)),
     failed,
   });
   const open = (address: string) =>
     void Linking.openURL(address).catch(failed(COULD_NOT_OPEN));
-  const view = rushSignUpView(submission, { access, writable });
-  const namesake = view.namesake;
+  const namesake = answers.namesake;
   return (
     <>
       {namesake ? (
         <View style={styles.ask}>
-          <Text style={styles.value}>{namesake.ask}</Text>
+          <View>
+            <Text style={styles.value}>{namesake.ask}</Text>
+            {namesake.facts ? (
+              <Text style={styles.muted}>{namesake.facts}</Text>
+            ) : null}
+          </View>
           <View style={styles.inline}>
             <Button
               variant="quiet"
               size="base"
               label={WORDS.samePerson}
-              pending={decide.namesakePending}
-              onPress={decide.link}
+              unmet={namesake.held}
+              pending={answers.namesakePending}
+              onPress={answers.askLink}
             />
             <Button
               variant="quiet"
@@ -633,14 +648,38 @@ function SignUpAnswers({
               label={WORDS.notThem}
               accessibilityLabel={WORDS.notNamesake(namesake.name)}
               track="prospect-details-sheet: not namesake"
-              pending={decide.namesakePending}
-              onPress={decide.notNamesake}
+              pending={answers.namesakePending}
+              onPress={answers.notNamesake}
             />
           </View>
+          <Dialog
+            open={answers.asking}
+            onClose={answers.cancelLink}
+            title={WORDS.linkQuestion}
+            line={WORDS.linkLine(namesake.name)}
+            track="prospect-details-sheet: link question"
+            actions={
+              <>
+                <Button
+                  size="base"
+                  variant="quiet"
+                  label={WORDS.cancel}
+                  onPress={answers.cancelLink}
+                />
+                <Button
+                  size="base"
+                  variant="main"
+                  label={WORDS.link}
+                  pending={answers.namesakePending}
+                  onPress={answers.link}
+                />
+              </>
+            }
+          />
         </View>
       ) : null}
       <View style={styles.rows}>
-        {view.rows.map((row) => {
+        {answers.rows.map((row) => {
           const href = row.href;
           return (
             <PropertyRow key={row.key} label={row.label}>
@@ -651,8 +690,17 @@ function SignUpAnswers({
                   onPress={() => open(href)}
                 />
               ) : (
-                <Value>{row.value}</Value>
+                <View style={styles.inline}>
+                  <Value>{row.value}</Value>
+                  {row.confirmed ? (
+                    <StatusSymbol
+                      status="done"
+                      word={WORDS.referrerConfirmed}
+                    />
+                  ) : null}
+                </View>
               )}
+              {row.typed ? <Value muted>{row.typed}</Value> : null}
               {row.confirm ? (
                 <View style={styles.inline}>
                   <Button
@@ -661,8 +709,8 @@ function SignUpAnswers({
                     label={WORDS.confirm}
                     accessibilityLabel={WORDS.confirmReferrer(row.confirm.name)}
                     track="prospect-details-sheet: confirm referrer"
-                    pending={decide.referrerPending}
-                    onPress={decide.confirmReferrer}
+                    pending={answers.referrerPending}
+                    onPress={answers.confirmReferrer}
                   />
                   <Button
                     variant="quiet"
@@ -670,8 +718,8 @@ function SignUpAnswers({
                     label={WORDS.notThem}
                     accessibilityLabel={WORDS.notReferrer(row.confirm.name)}
                     track="prospect-details-sheet: not referrer"
-                    pending={decide.referrerPending}
-                    onPress={decide.notReferrer}
+                    pending={answers.referrerPending}
+                    onPress={answers.notReferrer}
                   />
                 </View>
               ) : null}

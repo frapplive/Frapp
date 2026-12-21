@@ -243,68 +243,103 @@ describe("rushSignUpView", () => {
   const submission: RushSignUpSubmission = {
     answers: [],
     email: "owen@example.edu",
-    referrer_text: "Adrian",
-    referrer_suggestion: { display_name: "Adrian Ruiz" },
+    referrer_text: "Mike from my dorm",
+    referrer_suggestion: { display_name: "Michael Smith" },
     referrer_confirmed: false,
     namesake: { candidate_id: "p0", display_name: "Owen Bradley" },
   };
+  const handAdded = candidate({
+    id: "p0",
+    display_name: "Owen Bradley",
+    stage: "met",
+    origin: "manual",
+    created_by_name: "Cole Hartman",
+  });
+  const view = (
+    extra: Partial<RushSignUpSubmission> = {},
+    {
+      access = RECRUITER,
+      writable = true,
+      bid = "none" as RushPipelineCandidate["bid_state"],
+    } = {},
+  ) =>
+    rushSignUpView(
+      { ...submission, ...extra },
+      {
+        access,
+        writable,
+        candidate: { bid_state: bid },
+        stages: STAGES,
+        others: [handAdded],
+      },
+    );
+  const referrer = (v: ReturnType<typeof view>) =>
+    v.rows.find((row) => row.key === "referrer");
 
-  it("asks a recruiter about the namesake and the suggested referrer", () => {
-    const view = rushSignUpView(submission, {
-      access: RECRUITER,
-      writable: true,
-    });
-    expect(view.namesake).toEqual({
+  it("asks a recruiter about the namesake, with what tells it apart", () => {
+    expect(view().namesake).toEqual({
       candidateId: "p0",
       name: "Owen Bradley",
       ask: "Same person as Owen Bradley, added by hand?",
-    });
-    expect(view.rows.find((row) => row.key === "referrer")).toEqual({
-      key: "referrer",
-      label: "Referred by",
-      value: "Adrian Ruiz",
-      confirm: { name: "Adrian Ruiz" },
+      facts: "Added by Cole Hartman · met",
+      held: null,
     });
   });
 
-  it("asks nothing once confirmed, without rush:add, or under a hold", () => {
-    const asks = (
-      extra: Partial<RushSignUpSubmission>,
-      access = RECRUITER,
-      writable = true,
-    ) => {
-      const view = rushSignUpView(
-        { ...submission, ...extra },
-        { access, writable },
-      );
-      return {
-        namesake: view.namesake,
-        confirm: view.rows.find((row) => row.key === "referrer")?.confirm,
-      };
-    };
-    expect(asks({ referrer_confirmed: true, namesake: null })).toEqual({
-      namesake: null,
-      confirm: undefined,
-    });
-    expect(asks({}, rushPipelineAccess(["rush:view"]))).toEqual({
-      namesake: null,
-      confirm: undefined,
-    });
-    expect(asks({}, RECRUITER, false)).toEqual({
-      namesake: null,
-      confirm: undefined,
-    });
-  });
-
-  it("reads the typed answer, with nothing to confirm, once the match is dropped", () => {
-    const view = rushSignUpView(
-      { ...submission, referrer_suggestion: null, namesake: null },
-      { access: RECRUITER, writable: true },
+  it("greys Same person while this prospect holds a live bid", () => {
+    expect(view({}, { bid: "extended" }).namesake?.held).toBe(
+      "Rescind the bid first",
     );
-    expect(view.rows.find((row) => row.key === "referrer")).toEqual({
+    expect(view({}, { bid: "accepted" }).namesake?.held).toBe(
+      "Rescind the bid first",
+    );
+    expect(view({}, { bid: "declined" }).namesake?.held).toBeNull();
+  });
+
+  it("offers Confirm on the suggested referrer with what they typed", () => {
+    expect(referrer(view())).toEqual({
       key: "referrer",
       label: "Referred by",
-      value: "Adrian",
+      value: "Michael Smith",
+      confirm: { name: "Michael Smith" },
+      typed: "Wrote “Mike from my dorm”",
+    });
+    expect(
+      referrer(view({ referrer_text: "michael smith " }))?.typed,
+    ).toBeUndefined();
+  });
+
+  it("says a confirmed referrer to everyone, and asks no one", () => {
+    const confirmed = view(
+      { referrer_confirmed: true, namesake: null },
+      { access: rushPipelineAccess(["members:view", "rush:view"]) },
+    );
+    expect(referrer(confirmed)).toEqual({
+      key: "referrer",
+      label: "Referred by",
+      value: "Michael Smith",
+      confirmed: true,
+    });
+  });
+
+  it("asks nothing without rush:add or under a hold, but shows the typed answer", () => {
+    for (const v of [
+      view({}, { access: rushPipelineAccess(["members:view", "rush:view"]) }),
+      view({}, { writable: false }),
+    ]) {
+      expect(v.namesake).toBeNull();
+      expect(referrer(v)?.confirm).toBeUndefined();
+      expect(referrer(v)?.typed).toBe("Wrote “Mike from my dorm”");
+    }
+  });
+
+  it("reads the typed answer alone once the match is dropped", () => {
+    expect(
+      referrer(view({ referrer_suggestion: null, namesake: null })),
+    ).toEqual({
+      key: "referrer",
+      label: "Referred by",
+      value: "Mike from my dorm",
     });
   });
 });

@@ -143,45 +143,46 @@ export function useCandidateForm(
 /**
  * What the chapter decides about a form prospect (`rush:add`, #5985): the
  * same person as a hand-added namesake or not, and the referrer the form
- * matched or not. Each refreshes the prospect's form and the pipeline, so
- * the board loses a linked prospect at once. A refusal the API words for
- * members (`interest_form.*`) is shown as sent.
+ * matched or not. A refusal the API words for members (`interest_form.*`)
+ * is shown as sent.
  */
-function useCandidateFormDecision<R>(
+
+/** Reloads a prospect's form and the pipeline, resolving once both land. */
+function useFormDecisionReload() {
+  const chapterId = useActiveChapterId();
+  const queryClient = useQueryClient();
+  return (candidateId: string) =>
+    Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: interestFormKeys.candidate(chapterId, candidateId),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: rushPipelineKeys.pipeline(chapterId),
+      }),
+    ]);
+}
+
+/**
+ * Not them, Confirm: pending until the reload lands, so the answered ask
+ * never shows live buttons a second tap could undo it with. A refusal
+ * (someone answered first) reloads too, so the stale ask goes.
+ */
+function useCandidateFormDecision(
   key: string,
   write: (
     client: ReturnType<typeof useFrappClient>,
     candidateId: string,
-  ) => Promise<{ data?: R; error?: unknown }>,
+  ) => Promise<{ error?: unknown }>,
 ) {
   const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  const queryClient = useQueryClient();
+  const reload = useFormDecisionReload();
   return useMutation({
     mutationKey: ["interest-form", "decide", key],
     mutationFn: async (candidateId: string) => {
-      const { data, error } = await write(client, candidateId);
+      const { error } = await write(client, candidateId);
       if (error) throw forMembers(error);
-      return data as R;
     },
-    onSuccess: (data, candidateId) => {
-      // Not awaited: a link opens the prospect that remains at once, before
-      // the board's read says the form one is gone. The gone one's form is
-      // only marked stale, never read again: it would answer not found.
-      const remaining = typeof data === "string" ? data : null;
-      void queryClient.invalidateQueries({
-        queryKey: interestFormKeys.candidate(chapterId, candidateId),
-        refetchType: remaining ? "none" : "active",
-      });
-      if (remaining) {
-        void queryClient.invalidateQueries({
-          queryKey: interestFormKeys.candidate(chapterId, remaining),
-        });
-      }
-      void queryClient.invalidateQueries({
-        queryKey: rushPipelineKeys.pipeline(chapterId),
-      });
-    },
+    onSettled: (_data, _error, candidateId) => reload(candidateId),
   });
 }
 
@@ -191,20 +192,53 @@ function forMembers(error: unknown): unknown {
   return sentence ? new MemberFacingError(sentence) : error;
 }
 
-/** Same person: folds the form prospect into the hand-added one, its id. */
-export function useLinkFormNamesake() {
-  return useCandidateFormDecision("link-namesake", (client, id) =>
-    client
-      .POST("/v1/rush/candidates/{id}/form/namesake", {
-        params: { path: { id } },
-      })
-      .then(({ data, error }) => ({ data: data?.candidate_id, error })),
-  );
+/**
+ * Same person: folds the form prospect into the hand-added one. `onLinked`
+ * gets the one that remains, and runs even when the screen that asked has
+ * closed meanwhile (a hook-level callback outlives its component). The gone
+ * one's form is only marked stale, never read again: it would answer not
+ * found. The remaining one's form, notes and contacts gained what moved.
+ */
+export function useLinkFormNamesake(options?: {
+  onLinked?: (remainingId: string) => void;
+}) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  const queryClient = useQueryClient();
+  const reload = useFormDecisionReload();
+  return useMutation({
+    mutationKey: ["interest-form", "decide", "link-namesake"],
+    mutationFn: async (candidateId: string) => {
+      const { data, error } = await client.POST(
+        "/v1/rush/candidates/{id}/form/namesake",
+        { params: { path: { id: candidateId } } },
+      );
+      if (error) throw forMembers(error);
+      return data.candidate_id;
+    },
+    onSuccess: (remainingId, candidateId) => {
+      void queryClient.invalidateQueries({
+        queryKey: interestFormKeys.candidate(chapterId, candidateId),
+        refetchType: "none",
+      });
+      for (const queryKey of [
+        interestFormKeys.candidate(chapterId, remainingId),
+        rushPipelineKeys.notes(chapterId, remainingId),
+        rushPipelineKeys.contacts(chapterId, remainingId),
+        rushPipelineKeys.pipeline(chapterId),
+      ]) {
+        // Not awaited: the prospect that remains opens at once.
+        void queryClient.invalidateQueries({ queryKey });
+      }
+      options?.onLinked?.(remainingId);
+    },
+    onError: (_error, candidateId) => reload(candidateId),
+  });
 }
 
 /** Not them: stops offering the hand-added namesake. */
 export function useDismissFormNamesake() {
-  return useCandidateFormDecision<void>("dismiss-namesake", (client, id) =>
+  return useCandidateFormDecision("dismiss-namesake", (client, id) =>
     client.DELETE("/v1/rush/candidates/{id}/form/namesake", {
       params: { path: { id } },
     }),
@@ -213,7 +247,7 @@ export function useDismissFormNamesake() {
 
 /** Confirms the member the "Who referred you?" answer names. */
 export function useConfirmFormReferrer() {
-  return useCandidateFormDecision<void>("confirm-referrer", (client, id) =>
+  return useCandidateFormDecision("confirm-referrer", (client, id) =>
     client.POST("/v1/rush/candidates/{id}/form/referrer", {
       params: { path: { id } },
     }),
@@ -222,7 +256,7 @@ export function useConfirmFormReferrer() {
 
 /** Not that member: drops the match and keeps what they typed. */
 export function useDismissFormReferrer() {
-  return useCandidateFormDecision<void>("dismiss-referrer", (client, id) =>
+  return useCandidateFormDecision("dismiss-referrer", (client, id) =>
     client.DELETE("/v1/rush/candidates/{id}/form/referrer", {
       params: { path: { id } },
     }),

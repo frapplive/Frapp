@@ -58,6 +58,13 @@ export const RUSH_PROSPECT_WORDS = {
   notThem: "Not them",
   notNamesake: (name: string) => `Not them: not the same as ${name}`,
   confirm: "Confirm",
+  typedReferrer: (typed: string) => `Wrote “${typed}”`,
+  referrerConfirmed: "Confirmed",
+  linkQuestion: "Link them as one prospect?",
+  linkLine: (name: string) =>
+    `The sign-up, notes and contacts move to ${name}, added by hand. This can't be undone.`,
+  link: "Link",
+  linkHeld: "Rescind the bid first",
   confirmReferrer: (name: string) => `Confirm ${name} referred them`,
   notReferrer: (name: string) => `Not them: ${name} didn't refer them`,
   phone: "Phone",

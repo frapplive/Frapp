@@ -9,8 +9,10 @@ import {
 import { errorCopy } from "./error-copy";
 import { matchesWordStarts } from "./fuzzy-match";
 import {
+  rushAddedByLine,
   rushAppliedTags,
   rushRatingSummary,
+  rushStageLabel,
   type RushPipelineAccess,
 } from "./rush-pipeline";
 import { rushGiveToChoices, type RushGiveToChoice } from "./rush-list";
@@ -35,6 +37,7 @@ import {
   useSetRushCandidateTags,
   useSetRushFollowUp,
   useSetRushOwner,
+  useRushPipeline,
   type RushPipelineCandidate,
   type RushStage,
   type RushTag,
@@ -510,6 +513,10 @@ export type RushSignUpRow = {
   href?: string;
   /** The referrer row's suggested member, for Confirm and Not them. */
   confirm?: { name: string };
+  /** What the prospect typed, when the suggested member's name differs. */
+  typed?: string;
+  /** The referrer row's member was confirmed by the chapter. */
+  confirmed?: true;
 };
 
 /**
@@ -572,75 +579,132 @@ export type RushSignUpSubmission = Parameters<typeof rushSignUpRows>[0] & {
 /**
  * The sign-up form's section (#5985): its rows, and what the chapter is
  * asked to decide there. A hand-added prospect of the same name is offered
- * to link ("Same person" or "Not them"), and a referrer the form matched to
- * a member shows Confirm and Not them beside it until someone answers.
- * Both only to a role that adds prospects (`rush:add`), and only while a
- * paid write is open (`writable`); anyone else reads the rows.
+ * to link ("Same person" or "Not them"), with what tells it apart (who
+ * added it, its stage), greyed while this one holds a live bid, which the
+ * API refuses to link. A referrer the form matched to a member shows
+ * Confirm and Not them beside it until someone answers, with what the
+ * prospect typed when it reads differently; once confirmed, it says so to
+ * everyone. The asks only to a role that adds prospects (`rush:add`), and
+ * only while a paid write is open (`writable`); anyone else reads the rows.
  */
 export function rushSignUpView(
   submission: RushSignUpSubmission,
-  { access, writable }: { access: RushPipelineAccess; writable: boolean },
+  {
+    access,
+    writable,
+    candidate,
+    stages,
+    others,
+  }: {
+    access: RushPipelineAccess;
+    writable: boolean;
+    candidate: Pick<RushPipelineCandidate, "bid_state">;
+    stages: readonly RushStage[];
+    /** The pipeline's prospects, to find the namesake in; absent until read. */
+    others?: readonly RushPipelineCandidate[];
+  },
 ) {
   const decide = access.add && writable;
   const suggested = submission.referrer_suggestion;
-  const confirm =
-    decide && suggested && !submission.referrer_confirmed
-      ? { name: suggested.display_name }
-      : undefined;
+  const confirmed = !!suggested && submission.referrer_confirmed === true;
+  const typed = submission.referrer_text?.trim();
+  const referrer: Partial<RushSignUpRow> = {
+    ...(decide && suggested && !confirmed
+      ? { confirm: { name: suggested.display_name } }
+      : {}),
+    ...(suggested &&
+    !confirmed &&
+    typed &&
+    typed.toLowerCase() !== suggested.display_name.toLowerCase()
+      ? { typed: WORDS.typedReferrer(typed) }
+      : {}),
+    ...(confirmed ? { confirmed: true as const } : {}),
+  };
   const namesake = decide ? (submission.namesake ?? null) : null;
+  const row = namesake
+    ? others?.find((other) => other.id === namesake.candidate_id)
+    : undefined;
   return {
     namesake: namesake
       ? {
           candidateId: namesake.candidate_id,
           name: namesake.display_name,
           ask: WORDS.sameAs(namesake.display_name),
+          facts: row
+            ? `${rushAddedByLine(row)} · ${rushStageLabel(stages, row)}`
+            : null,
+          held:
+            candidate.bid_state === "extended" ||
+            candidate.bid_state === "accepted"
+              ? WORDS.linkHeld
+              : null,
         }
       : null,
     rows: rushSignUpRows(submission).map((row) =>
-      row.key === "referrer" && confirm ? { ...row, confirm } : row,
+      row.key === "referrer" ? { ...row, ...referrer } : row,
     ),
   };
 }
 
 /**
- * The section's four answers. A link opens the prospect that remains
- * (`onLinked`), since the one on screen is gone; a refusal (a bid to settle
- * first) is said the app's own way (`failed`).
+ * The section, with its answers. Same person asks first, in a dialog, since
+ * a link deletes the form prospect for good; it then opens the prospect that
+ * remains (`onLinked`), even if the screen closed meanwhile. A refusal is
+ * said the app's own way (`failed`). Each answer stays pending until the
+ * form reloads, so a second tap can't undo the first.
  */
-export function useRushSignUpDecisions({
-  candidateId,
+export function useRushSignUpAnswers({
+  candidate,
+  stages,
+  submission,
+  access,
+  writable,
   onLinked,
   failed,
 }: {
-  candidateId: string;
+  candidate: RushPipelineCandidate;
+  stages: readonly RushStage[];
+  submission: RushSignUpSubmission;
+  access: RushPipelineAccess;
+  writable: boolean;
   onLinked: (remainingId: string) => void;
   failed: RushWriteFailed;
 }) {
-  const link = useLinkFormNamesake();
+  const pipeline = useRushPipeline();
+  const [asking, setAsking] = useState(false);
+  const link = useLinkFormNamesake({ onLinked });
   const notNamesake = useDismissFormNamesake();
   const confirmReferrer = useConfirmFormReferrer();
   const notReferrer = useDismissFormReferrer();
+  const view = rushSignUpView(submission, {
+    access,
+    writable,
+    candidate,
+    stages,
+    others: pipeline.data?.candidates,
+  });
+  const id = candidate.id;
   return {
+    ...view,
     namesakePending: link.isPending || notNamesake.isPending,
     referrerPending: confirmReferrer.isPending || notReferrer.isPending,
+    asking,
+    askLink: () => setAsking(true),
+    cancelLink: () => setAsking(false),
     link: () =>
-      link.mutate(candidateId, {
-        onSuccess: (remainingId) => {
-          if (remainingId) onLinked(remainingId);
+      link.mutate(id, {
+        onError: (error) => {
+          setAsking(false);
+          failed(WORDS.failed.link)(error);
         },
-        onError: failed(WORDS.failed.link),
       }),
     notNamesake: () =>
-      notNamesake.mutate(candidateId, {
-        onError: failed(WORDS.failed.notNamesake),
-      }),
+      notNamesake.mutate(id, { onError: failed(WORDS.failed.notNamesake) }),
     confirmReferrer: () =>
-      confirmReferrer.mutate(candidateId, {
+      confirmReferrer.mutate(id, {
         onError: failed(WORDS.failed.confirmReferrer),
       }),
     notReferrer: () =>
-      notReferrer.mutate(candidateId, {
-        onError: failed(WORDS.failed.notReferrer),
-      }),
+      notReferrer.mutate(id, { onError: failed(WORDS.failed.notReferrer) }),
   };
 }

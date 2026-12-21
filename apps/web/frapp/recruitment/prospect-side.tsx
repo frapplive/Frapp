@@ -14,7 +14,6 @@ import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
 import {
   RUSH_RATING_STEPS,
   rushProspectPickStage,
-  rushSignUpView,
   rushProspectSideRows,
   useRushFollowUpNote,
   useRushProspectFollowUp,
@@ -22,7 +21,7 @@ import {
   useRushProspectRating,
   useRushProspectTags,
   useRushProspectVote,
-  useRushSignUpDecisions,
+  useRushSignUpAnswers,
   useRushTagSearch,
   type RushProspectFollowUpProps,
   type RushProspectMember,
@@ -39,6 +38,7 @@ import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
+import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
 import { TextField } from "../ui/field";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -129,8 +129,8 @@ export function ProspectSide(props: ProspectSideProps) {
       <Tags {...view.tags} />
 
       <SignUpForm
-        candidateId={candidate.id}
-        signedUp={candidate.origin === "pnm"}
+        candidate={candidate}
+        stages={stages}
         access={access}
         writable={writable}
       />
@@ -579,24 +579,25 @@ const TAG_ROW_CLASS =
  * What a prospect gave on the chapter's sign-up form (`rush:view`), in the
  * board's order: class, their answers, who referred them, then how to reach
  * them. A form prospect's own, or a hand-added one's once a form prospect
- * was linked to them; a hand-added one with none draws nothing, not even
- * while loading (`signedUp` false). Above the rows, the ask whether a
+ * was linked to them; a hand-added one with none draws nothing, not while
+ * loading and not on a failed read. Above the rows, the ask whether a
  * hand-added namesake is the same person, as Google Contacts' "Merge & fix"
  * and HubSpot's duplicate prompt ask it; the referrer row carries its own
- * Confirm and Not them (`rushSignUpView`).
+ * Confirm and Not them (`useRushSignUpAnswers`).
  */
 function SignUpForm({
-  candidateId,
-  signedUp,
+  candidate,
+  stages,
   access,
   writable,
 }: {
-  candidateId: string;
-  signedUp: boolean;
+  candidate: RushPipelineCandidate;
+  stages: RushProspectSideProps["stages"];
   access: RushPipelineAccess;
   writable: boolean;
 }) {
-  const form = useCandidateForm(candidateId);
+  const form = useCandidateForm(candidate.id);
+  const signedUp = candidate.origin === "pnm";
   let body: ReactNode;
   if (form.isPending) {
     if (!signedUp) return null;
@@ -609,6 +610,7 @@ function SignUpForm({
       </Skeleton>
     );
   } else if (form.isError) {
+    if (!signedUp) return null;
     body = (
       <ErrorCard
         title={WORDS.cantLoadForm}
@@ -621,7 +623,8 @@ function SignUpForm({
   } else {
     body = (
       <SignUpAnswers
-        candidateId={candidateId}
+        candidate={candidate}
+        stages={stages}
         submission={form.data}
         access={access}
         writable={writable}
@@ -638,37 +641,50 @@ function SignUpForm({
 
 /** The section's rows and its asks, once the form has loaded. */
 function SignUpAnswers({
-  candidateId,
+  candidate,
+  stages,
   submission,
   access,
   writable,
 }: {
-  candidateId: string;
+  candidate: RushPipelineCandidate;
+  stages: RushProspectSideProps["stages"];
   submission: RushSignUpSubmission;
   access: RushPipelineAccess;
   writable: boolean;
 }) {
-  const decide = useRushSignUpDecisions({
-    candidateId,
+  const answers = useRushSignUpAnswers({
+    candidate,
+    stages,
+    submission,
+    access,
+    writable,
     // The prospect on screen is gone: open the one that remains in its place.
     onLinked: (id) =>
       replaceAddress({ [WEB_ADDRESS_PARAMS.rush.prospect]: id }),
     failed,
   });
-  const view = rushSignUpView(submission, { access, writable });
-  const namesake = view.namesake;
+  const namesake = answers.namesake;
   return (
     <>
       {namesake ? (
         <div className="fr:flex fr:flex-col fr:gap-2 fr:py-1">
-          <p className="fr:m-0 fr:text-label fr:break-words fr:text-text">
-            {namesake.ask}
-          </p>
+          <div className="fr:flex fr:flex-col">
+            <p className="fr:m-0 fr:text-label fr:break-words fr:text-text">
+              {namesake.ask}
+            </p>
+            {namesake.facts ? (
+              <p className="fr:m-0 fr:text-meta fr:break-words fr:text-text-muted">
+                {namesake.facts}
+              </p>
+            ) : null}
+          </div>
           <div className="fr:flex fr:flex-wrap fr:gap-2">
             <Button
               size="small"
-              pending={decide.namesakePending}
-              onClick={decide.link}
+              unmet={namesake.held}
+              pending={answers.namesakePending}
+              onClick={answers.askLink}
             >
               {WORDS.samePerson}
             </Button>
@@ -676,32 +692,61 @@ function SignUpAnswers({
               size="small"
               aria-label={WORDS.notNamesake(namesake.name)}
               track="prospect-side: not namesake"
-              pending={decide.namesakePending}
-              onClick={decide.notNamesake}
+              pending={answers.namesakePending}
+              onClick={answers.notNamesake}
             >
               {WORDS.notThem}
             </Button>
           </div>
+          <Dialog
+            open={answers.asking}
+            onOpenChange={(open) => !open && answers.cancelLink()}
+            busy={answers.namesakePending}
+            title={WORDS.linkQuestion}
+            line={WORDS.linkLine(namesake.name)}
+            track="prospect-side: link question"
+            actions={
+              <>
+                <Button size="small" onClick={answers.cancelLink}>
+                  {WORDS.cancel}
+                </Button>
+                <Button
+                  size="small"
+                  variant="main"
+                  pending={answers.namesakePending}
+                  onClick={answers.link}
+                >
+                  {WORDS.link}
+                </Button>
+              </>
+            }
+          />
         </div>
       ) : null}
       <dl className="fr:m-0 fr:flex fr:flex-col fr:gap-1">
-        {view.rows.map((row) => (
+        {answers.rows.map((row) => (
           <PropertyRow key={row.key} label={row.label}>
             {row.href ? (
               <a href={row.href} className={LINK_CLASS}>
                 {row.value}
               </a>
             ) : (
-              <Value>{row.value}</Value>
+              <span className="fr:flex fr:min-w-0 fr:items-center fr:gap-1">
+                <Value>{row.value}</Value>
+                {row.confirmed ? (
+                  <StatusSymbol status="done" word={WORDS.referrerConfirmed} />
+                ) : null}
+              </span>
             )}
+            {row.typed ? <Value muted>{row.typed}</Value> : null}
             {row.confirm ? (
               <span className="fr:flex fr:flex-wrap fr:gap-2">
                 <Button
                   size="small"
                   aria-label={WORDS.confirmReferrer(row.confirm.name)}
                   track="prospect-side: confirm referrer"
-                  pending={decide.referrerPending}
-                  onClick={decide.confirmReferrer}
+                  pending={answers.referrerPending}
+                  onClick={answers.confirmReferrer}
                 >
                   {WORDS.confirm}
                 </Button>
@@ -709,8 +754,8 @@ function SignUpAnswers({
                   size="small"
                   aria-label={WORDS.notReferrer(row.confirm.name)}
                   track="prospect-side: not referrer"
-                  pending={decide.referrerPending}
-                  onClick={decide.notReferrer}
+                  pending={answers.referrerPending}
+                  onClick={answers.notReferrer}
                 >
                   {WORDS.notThem}
                 </Button>

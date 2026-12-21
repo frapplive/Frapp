@@ -21,6 +21,7 @@ const { state, mutation } = vi.hoisted(() => {
     contacts: [] as unknown[],
     notes: [] as unknown[],
     form: null as unknown,
+    formRead: "done" as "done" | "pending" | "error",
     calls: {} as Record<string, ReturnType<typeof vi.fn>>,
   };
   /** A write's stand-in, its calls kept under its name. */
@@ -107,12 +108,20 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/use-interest-form", () => ({
   useCandidateForm: () => ({
-    data: state.form,
-    isPending: false,
-    isError: false,
+    data: state.formRead === "done" ? state.form : undefined,
+    isPending: state.formRead === "pending",
+    isError: state.formRead === "error",
+    error: state.formRead === "error" ? new Error("down") : null,
     refetch: vi.fn(),
   }),
-  useLinkFormNamesake: mutation("link"),
+  // The link's onLinked is the hook's own, as the real one holds it.
+  useLinkFormNamesake: (options: { onLinked: (id: string) => void }) => {
+    const write = mutation("link")();
+    return {
+      ...write,
+      mutate: (id: string) => write.mutate(id, options),
+    };
+  },
   useDismissFormNamesake: mutation("notNamesake"),
   useConfirmFormReferrer: mutation("confirmReferrer"),
   useDismissFormReferrer: mutation("notReferrer"),
@@ -216,6 +225,7 @@ beforeEach(() => {
   state.contacts = [];
   state.notes = [];
   state.form = null;
+  state.formRead = "done";
   state.entry = entry(MEMBER);
   state.pipeline = pipeline();
 });
@@ -469,8 +479,18 @@ describe("the Details sheet", () => {
   });
 
   describe("the sign-up form's asks (#5985)", () => {
-    const signedUp = () =>
-      candidate({ origin: "pnm", created_by: null, created_by_name: null });
+    const signedUp = (extra: Partial<RushPipelineCandidate> = {}) =>
+      candidate({
+        origin: "pnm",
+        created_by: null,
+        created_by_name: null,
+        ...extra,
+      });
+    const handAdded = candidate({
+      id: "p0",
+      stage: "met",
+      created_by_name: "Cole Hartman",
+    });
     const submission = (extra: Record<string, unknown> = {}) => ({
       submitted_at: `${TODAY}T03:00:00.000Z`,
       email: "owen@example.edu",
@@ -480,32 +500,47 @@ describe("the Details sheet", () => {
       class_year: 2029,
       phone: null,
       source_label: null,
-      referrer_text: "Adrian",
-      referrer_suggestion: { user_id: "u9", display_name: "Adrian Ruiz" },
+      referrer_text: "Mike from my dorm",
+      referrer_suggestion: { user_id: "u9", display_name: "Michael Smith" },
       referrer_confirmed: false,
       namesake: { candidate_id: "p0", display_name: "Owen Bradley" },
       answers: [],
       ...extra,
     });
 
-    it("links a hand-added namesake and opens the prospect that remains", async () => {
-      state.pipeline = pipeline([signedUp()]);
+    it("asks before linking, says what tells the namesake apart, and opens the one that remains", async () => {
+      state.pipeline = pipeline([signedUp(), handAdded]);
       state.form = submission();
       state.calls.link = vi.fn(
-        (_id: string, options: { onSuccess: (id: string) => void }) =>
-          options.onSuccess("p0"),
+        (_id: string, options: { onLinked: (id: string) => void }) =>
+          options.onLinked("p0"),
       );
       await draw();
       await press(PROSPECT_PHONE_WORDS.details);
       expect(text()).toContain(WORDS.sameAs("Owen Bradley"));
+      expect(text()).toContain("Added by Cole Hartman · Met");
       await press(WORDS.samePerson);
+      expect(state.calls.link).not.toHaveBeenCalled();
+      expect(text()).toContain(WORDS.linkQuestion);
+      expect(text()).toContain(WORDS.linkLine("Owen Bradley"));
+      await press(WORDS.link);
       expect(state.calls.link).toHaveBeenCalledWith("p1", expect.anything());
       expect(vi.mocked(useRouter)().replace).toHaveBeenCalledWith(
         prospectPath("p0"),
       );
     });
 
-    it("says Not them to the namesake, and confirms or drops the referrer", async () => {
+    it("greys Same person while the prospect holds a live bid", async () => {
+      state.pipeline = pipeline([signedUp({ bid_state: "accepted" })]);
+      state.form = submission();
+      await draw();
+      await press(PROSPECT_PHONE_WORDS.details);
+      await press(WORDS.samePerson);
+      expect(text()).not.toContain(WORDS.linkQuestion);
+      expect(state.calls.link).not.toHaveBeenCalled();
+    });
+
+    it("says Not them to the namesake, and confirms or drops the referrer, showing what they typed", async () => {
       state.pipeline = pipeline([signedUp()]);
       state.form = submission();
       await draw();
@@ -515,28 +550,43 @@ describe("the Details sheet", () => {
         "p1",
         expect.anything(),
       );
-      expect(text()).toContain("Adrian Ruiz");
-      await press(WORDS.confirmReferrer("Adrian Ruiz"));
+      expect(text()).toContain("Michael Smith");
+      expect(text()).toContain(WORDS.typedReferrer("Mike from my dorm"));
+      await press(WORDS.confirmReferrer("Michael Smith"));
       expect(state.calls.confirmReferrer).toHaveBeenCalledWith(
         "p1",
         expect.anything(),
       );
-      await press(WORDS.notReferrer("Adrian Ruiz"));
+      await press(WORDS.notReferrer("Michael Smith"));
       expect(state.calls.notReferrer).toHaveBeenCalledWith(
         "p1",
         expect.anything(),
       );
     });
 
-    it("asks nothing of a role without rush:add, nor once the referrer is confirmed", async () => {
+    it("marks a confirmed referrer for a role without rush:add, and asks it nothing", async () => {
       state.entry = entry(["members:view", "rush:view"]);
       state.pipeline = pipeline([signedUp()]);
       state.form = submission({ referrer_confirmed: true });
       await draw();
       await press(PROSPECT_PHONE_WORDS.details);
-      expect(text()).toContain("Adrian Ruiz");
+      expect(text()).toContain("Michael Smith");
+      expect(labels()).toContain(WORDS.referrerConfirmed);
       expect(text()).not.toContain(WORDS.sameAs("Owen Bradley"));
-      expect(labels()).not.toContain(WORDS.confirmReferrer("Adrian Ruiz"));
+      expect(labels()).not.toContain(WORDS.confirmReferrer("Michael Smith"));
+    });
+
+    it("asks nothing under a paid-write hold, and still shows the form", async () => {
+      state.hold = "lapsed";
+      state.pipeline = pipeline([signedUp()]);
+      state.form = submission();
+      await draw();
+      await press(PROSPECT_PHONE_WORDS.details);
+      expect(text()).toContain(WORDS.fromForm);
+      expect(text()).toContain("Michael Smith");
+      expect(text()).not.toContain(WORDS.sameAs("Owen Bradley"));
+      expect(labels()).not.toContain(WORDS.samePerson);
+      expect(labels()).not.toContain(WORDS.confirmReferrer("Michael Smith"));
     });
 
     it("shows a hand-added prospect the form a link gave them", async () => {
@@ -545,6 +595,17 @@ describe("the Details sheet", () => {
       await press(PROSPECT_PHONE_WORDS.details);
       expect(text()).toContain(WORDS.fromForm);
       expect(text()).toContain("owen@example.edu");
+    });
+
+    it("draws nothing for a hand-added prospect while its form loads or if the read fails", async () => {
+      for (const read of ["pending", "error"] as const) {
+        state.formRead = read;
+        await draw();
+        await press(PROSPECT_PHONE_WORDS.details);
+        expect(text()).not.toContain(WORDS.fromForm);
+        expect(text()).not.toContain(WORDS.cantLoadForm);
+        act(() => tree?.unmount());
+      }
     });
   });
 });

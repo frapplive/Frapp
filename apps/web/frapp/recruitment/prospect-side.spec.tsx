@@ -35,6 +35,8 @@ const state = vi.hoisted(() => ({
   notReferrer: vi.fn(),
   replace: vi.fn(),
   form: null as unknown,
+  formRead: "done" as "done" | "pending" | "error",
+  others: [] as unknown[],
 }));
 
 // The details' writes come from `@repo/hooks/rush-prospect-side`, which
@@ -61,6 +63,7 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
     change: state.changeTags,
     isPending: false,
   }),
+  useRushPipeline: () => ({ data: { candidates: state.others } }),
 }));
 vi.mock("@repo/hooks/use-rush", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-rush")>()),
@@ -68,13 +71,17 @@ vi.mock("@repo/hooks/use-rush", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/use-interest-form", () => ({
   useCandidateForm: () => ({
-    data: state.form,
-    isPending: false,
-    isError: false,
-    error: null,
+    data: state.formRead === "done" ? state.form : undefined,
+    isPending: state.formRead === "pending",
+    isError: state.formRead === "error",
+    error: state.formRead === "error" ? new Error("down") : null,
     refetch: vi.fn(),
   }),
-  useLinkFormNamesake: () => ({ mutate: state.link, isPending: false }),
+  // The link's onLinked is the hook's own, as the real one holds it.
+  useLinkFormNamesake: (options: { onLinked: (id: string) => void }) => ({
+    mutate: (id: string) => state.link(id, options),
+    isPending: false,
+  }),
   useDismissFormNamesake: () => ({
     mutate: state.notNamesake,
     isPending: false,
@@ -173,6 +180,8 @@ function renderSide({
 
 beforeEach(() => {
   state.form = null;
+  state.formRead = "done";
+  state.others = [];
   vi.clearAllMocks();
 });
 afterEach(cleanup);
@@ -384,7 +393,8 @@ describe("ProspectSide", () => {
   });
 
   describe("the sign-up form's asks (#5985)", () => {
-    const signedUp = () => prospect({ origin: "pnm", created_by_name: null });
+    const signedUp = (extra: Partial<RushPipelineCandidate> = {}) =>
+      prospect({ origin: "pnm", created_by_name: null, ...extra });
     const submission = (extra: Record<string, unknown> = {}) => ({
       submitted_at: new Date().toISOString(),
       email: "owen@example.edu",
@@ -394,31 +404,53 @@ describe("ProspectSide", () => {
       class_year: 2029,
       phone: null,
       source_label: null,
-      referrer_text: "Adrian",
-      referrer_suggestion: { user_id: "u9", display_name: "Adrian Ruiz" },
+      referrer_text: "Mike from my dorm",
+      referrer_suggestion: { user_id: "u9", display_name: "Michael Smith" },
       referrer_confirmed: false,
       namesake: { candidate_id: "p0", display_name: "Owen Bradley" },
       answers: [],
       ...extra,
     });
 
-    it("links a hand-added namesake and opens the prospect that remains", async () => {
+    it("asks before linking, says what tells the namesake apart, and opens the one that remains", async () => {
       const user = userEvent.setup();
       state.form = submission();
+      state.others = [
+        prospect({ id: "p0", stage: "met", created_by_name: "Cole Hartman" }),
+      ];
       state.link.mockImplementation(
-        (_id: string, options: { onSuccess: (id: string) => void }) =>
-          options.onSuccess("p0"),
+        (_id: string, options: { onLinked: (id: string) => void }) =>
+          options.onLinked("p0"),
       );
       renderSide({ candidate: signedUp() });
       expect(
         screen.getByText("Same person as Owen Bradley, added by hand?"),
       ).toBeInTheDocument();
+      expect(
+        screen.getByText("Added by Cole Hartman · Met"),
+      ).toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: "Same person" }));
+      expect(state.link).not.toHaveBeenCalled();
+      const dialog = await screen.findByRole("dialog");
+      expect(
+        within(dialog).getByText("Link them as one prospect?"),
+      ).toBeInTheDocument();
+      expect(within(dialog).getByText(/can't be undone/)).toBeInTheDocument();
+      await user.click(within(dialog).getByRole("button", { name: "Link" }));
       expect(state.link).toHaveBeenCalledWith("p1", expect.anything());
       expect(state.replace).toHaveBeenCalledWith({ prospect: "p0" });
     });
 
-    it("says Not them to the namesake, and confirms or drops the referrer", async () => {
+    it("greys Same person while the prospect holds a live bid", async () => {
+      const user = userEvent.setup();
+      state.form = submission();
+      renderSide({ candidate: signedUp({ bid_state: "extended" }) });
+      await user.click(screen.getByRole("button", { name: "Same person" }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(state.link).not.toHaveBeenCalled();
+    });
+
+    it("says Not them to the namesake, and confirms or drops the referrer, showing what they typed", async () => {
       const user = userEvent.setup();
       state.form = submission();
       renderSide({ candidate: signedUp() });
@@ -428,10 +460,11 @@ describe("ProspectSide", () => {
         }),
       );
       expect(state.notNamesake).toHaveBeenCalledWith("p1", expect.anything());
-      expect(screen.getByText("Adrian Ruiz")).toBeInTheDocument();
+      expect(screen.getByText("Michael Smith")).toBeInTheDocument();
+      expect(screen.getByText("Wrote “Mike from my dorm”")).toBeInTheDocument();
       await user.click(
         screen.getByRole("button", {
-          name: "Confirm Adrian Ruiz referred them",
+          name: "Confirm Michael Smith referred them",
         }),
       );
       expect(state.confirmReferrer).toHaveBeenCalledWith(
@@ -440,23 +473,24 @@ describe("ProspectSide", () => {
       );
       await user.click(
         screen.getByRole("button", {
-          name: "Not them: Adrian Ruiz didn't refer them",
+          name: "Not them: Michael Smith didn't refer them",
         }),
       );
       expect(state.notReferrer).toHaveBeenCalledWith("p1", expect.anything());
     });
 
-    it("asks nothing without rush:add, under a hold, or once confirmed", () => {
+    it("marks a confirmed referrer for anyone, and asks nothing without rush:add or under a hold", () => {
       state.form = submission({ referrer_confirmed: true });
       renderSide({
         permissions: ["members:view", "rush:view"],
         candidate: signedUp(),
       });
-      expect(screen.getByText("Adrian Ruiz")).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Same person" })).toBeNull();
+      expect(screen.getByText("Michael Smith")).toBeInTheDocument();
       expect(
-        screen.queryByRole("button", { name: /referred them/ }),
-      ).toBeNull();
+        screen.getByRole("button", { name: "Confirmed" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Mike from my dorm/)).toBeNull();
+      expect(screen.queryByRole("button", { name: "Same person" })).toBeNull();
       cleanup();
       state.form = submission();
       renderSide({ candidate: signedUp(), writable: false });
@@ -475,6 +509,18 @@ describe("ProspectSide", () => {
       expect(
         screen.getByRole("link", { name: "owen@example.edu" }),
       ).toBeInTheDocument();
+    });
+
+    it("draws nothing for a hand-added prospect while its form loads or if the read fails", () => {
+      for (const read of ["pending", "error"] as const) {
+        state.formRead = read;
+        renderSide();
+        expect(screen.queryByText("From the sign-up form")).toBeNull();
+        cleanup();
+      }
+      state.formRead = "pending";
+      renderSide({ candidate: signedUp() });
+      expect(screen.getByText("From the sign-up form")).toBeInTheDocument();
     });
   });
 
