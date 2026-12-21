@@ -618,7 +618,6 @@ describe('maskBlockedReminderMessage', () => {
     created_at: '2026-03-01T00:00:00.000Z',
     thread_root_id: null,
     forwarded_from: null,
-    has_gif: true,
     metadata: { attachment_count: 2 },
     ...overrides,
   });
@@ -631,7 +630,6 @@ describe('maskBlockedReminderMessage', () => {
     expect(masked).toEqual({
       ...row({ sender_id: BLOCKED }),
       content: BLOCKED_MESSAGE_CONTENT,
-      has_gif: false,
       metadata: undefined,
       sender_blocked: true,
     });

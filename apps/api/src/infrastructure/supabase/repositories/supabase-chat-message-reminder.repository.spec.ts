@@ -1,4 +1,7 @@
-import { SupabaseChatMessageReminderRepository } from './supabase-chat-message-reminder.repository';
+import {
+  REMINDER_MESSAGE_COLUMNS,
+  SupabaseChatMessageReminderRepository,
+} from './supabase-chat-message-reminder.repository';
 import {
   CHAPTER_A,
   USER_SHARED,
@@ -55,6 +58,26 @@ const seed = () => ({
     inA(row(REMINDER_A_OTHER_USER, USER_A, MESSAGE_A_OTHER_USER)),
     inB(row(REMINDER_B_OTHER_USER, USER_A, MESSAGE_B_OTHER_USER)),
   ],
+});
+
+describe('REMINDER_MESSAGE_COLUMNS', () => {
+  it('reads no column that could serve a deleted card, such as payload', () => {
+    expect(REMINDER_MESSAGE_COLUMNS.split(', ').sort()).toEqual([
+      'author_avatar_path',
+      'author_external_id',
+      'author_name',
+      'channel_id',
+      'content',
+      'created_at',
+      'forwarded_from',
+      'gif:metadata->gif',
+      'id',
+      'is_deleted',
+      'metadata',
+      'sender_id',
+      'thread_root_id',
+    ]);
+  });
 });
 
 describe('SupabaseChatMessageReminderRepository — tenant scope', () => {

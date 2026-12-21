@@ -17,7 +17,7 @@ const REMINDER_COLUMNS =
  * is `metadata.gif` alone. Activity's `activity_member_reads` builds the same
  * object in SQL: change them together.
  */
-const REMINDER_MESSAGE_COLUMNS =
+export const REMINDER_MESSAGE_COLUMNS =
   'id, channel_id, sender_id, author_name, author_avatar_path, author_external_id, content, is_deleted, created_at, thread_root_id, forwarded_from, gif:metadata->gif, metadata';
 
 const REMINDER_WITH_MESSAGE_SELECT = `${REMINDER_COLUMNS}, message:chat_messages!inner(${REMINDER_MESSAGE_COLUMNS})`;

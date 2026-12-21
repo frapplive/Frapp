@@ -871,11 +871,6 @@ export interface ReminderMessage {
    */
   forwarded_from: ChatForwardedMessage | null;
   /**
-   * The message is a GIF (#4657), which has no text, so its preview says so.
-   * False once withheld (a block, a delete).
-   */
-  has_gif: boolean;
-  /**
    * Whether the caller has blocked this message's sender (#2257).
    *
    * Computed per viewer (`maskBlockedReminderMessage`), not a column, and

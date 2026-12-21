@@ -152,7 +152,7 @@ This page replaced a 68,621-word spec in December 2026 (#8478). A line belongs h
 - Opening a message link still needs read access to its channel.
 - A pin, like a flag, is chapter state that a block counts rather than hides. Masked reads withhold `pinned_by`. Realtime echoes carry the raw value, so clients apply their own block list.
 - Reminders are private by construction. No route takes a user id. There is no by-message query and no count. RLS is on with no policies, and that is the guarantee, not a missing policy. `channels:manage` grants nothing here.
-- `user_id` is stripped in the repository, because this API has no serializer: a response DTO filters nothing.
+- A response DTO filters nothing, because this API has no serializer: the service builds a reminder's response field by field, and that is what leaves `user_id` out.
 - When a member loses access to a reminder's channel, the row stays without its message and can still be removed, and removing it never checks access. The message's columns are spelled out in places that must stay in step: `REMINDER_MESSAGE_COLUMNS`, the entity and Activity's SQL.
 - Account deletion removes reminders explicitly, because user rows are tombstoned and the cascade never fires.
 - Saved messages were taken out (Paul, 2026-12-18). Their routes answer empty, or Gone, only until older phone builds stop calling them.
