@@ -37,7 +37,7 @@ const PLAINTEXT_PREFIX = 'z1:';
  * Where one thing the model was handed came from, by id and never by text
  * (#4713). Posting an answer to a channel reads these to check, when the
  * asker posts, whether everyone in that channel could open each one
- * (`AskPostService`). `reach` is the tool's own (`AskTool.reach`), and
+ * (`AskPostService`). `reach` is who the tool's source can be seen by (`AskService`), and
  * `events` the events it listed that not every member can see.
  */
 export type AskGivenRef =

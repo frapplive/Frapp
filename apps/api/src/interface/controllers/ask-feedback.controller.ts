@@ -46,7 +46,7 @@ const NOT_FOUND = {
  * returns a word of a question or an answer, and none reads another
  * member's thumbs.
  *
- * `AiEnabledGuard` first, so a server with `AI_ENABLED` off answers 404
+ * `AiEnabledGuard` first, so a server with no AI (`isAiEnabled`) answers 404
  * `ai.not_available`, as for every AI route. Then the member, their chapter
  * and `ai:use`, as for the ask itself.
  */

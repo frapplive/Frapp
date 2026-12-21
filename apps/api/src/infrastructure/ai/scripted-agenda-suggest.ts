@@ -4,7 +4,7 @@ import type { ScriptedHandler } from './scripted-language-model';
 /**
  * The scripted adapter's reply for `agenda.suggest` (#5534), so the
  * Suggested section can be walked locally with no key
- * (`AI_ENABLED=true AI_PROVIDER=scripted`).
+ * (`AI_PROVIDER=scripted`).
  *
  * It is not a model and proves nothing about one. It reads the prompt's
  * last meeting (`M1`): an open action item becomes a check-in, a report

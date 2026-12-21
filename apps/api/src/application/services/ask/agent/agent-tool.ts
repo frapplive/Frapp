@@ -8,11 +8,7 @@ import type { AgentToolSpec } from '../ask-tool';
  * The contract between Ask's agent loop and the tools it can call (epic
  * #4898, `spec/behavior/ai.md` § Frapp Intelligence). Paul approved the loop and the
  * rule changes it needs on 2026-11-13; this file is the shape every tool is
- * written against, so the tools and the loop can be built side by side.
- * `AgentLoopService` runs them, for a server with `ASK_AGENT=on`.
- *
- * What differs from `AskTool` (`../ask-tool.ts`), the no-argument read the
- * one-shot pipeline runs:
+ * written against. `AgentLoopService` runs them.
  *
  * - **A tool takes arguments the model wrote.** `input` is their schema. The
  *   loop parses the model's arguments with it before `run` is called, and a
@@ -35,7 +31,7 @@ import type { AgentToolSpec } from '../ask-tool';
  *   answer show `@Jordan Lee` and `#general` as links without the model
  *   writing an id.
  *
- * What does not change: a tool names the permission and module of the route
+ * And: a tool names the permission and module of the route
  * it mirrors and is offered only to a member who passes both
  * (`toolsMemberMayUse`); it reads through the same application service the
  * route calls; it says which chapter it read; no contact detail (email,

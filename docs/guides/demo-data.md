@@ -224,8 +224,8 @@ choose **Agree and continue**; the App Review reviewer does the same, which
 `node scripts/demo/capture-mobile.mjs --store` is the second mode: the framed
 store sets for both stores, into `screenshots/app-store/` and
 `screenshots/google-play/`, with no Ask or Dues shot and a hard stop if any Ask
-surface (or a suggested-tasks row) is in a shot, which only an API running
-with `AI_ENABLED` on can produce. The procedure, the sizes and why, and how the frames
+surface (or a suggested-tasks row) is in a shot, which only an API with an
+AI provider configured can produce. The procedure, the sizes and why, and how the frames
 are made are in
 [`mobile.md` § 6.4](../ops/deployment/mobile.md#64-store-screenshots).
 
@@ -326,7 +326,7 @@ In a sandbox the capture script also needs the sandbox's browser
 first bundle a minute before the script signs in.
 
 Ask (s17) has no client flag. The app draws it only when the API says AI is
-on for the member (`AI_ENABLED` on the server, Ask on for the chapter, and a
+on for the member (an AI provider on the server, Ask on for the chapter, and a
 role with `ai:use`), and the seeded stack runs with AI off, so neither capture
 shows Ask and the marketing run no longer shoots `02-ask-answer`. The store
 run (`--store`) refuses to write anything if a shot holds an AI surface

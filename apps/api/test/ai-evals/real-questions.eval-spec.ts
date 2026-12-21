@@ -103,7 +103,7 @@ function referenceAnswer(question: RealQuestion): AgentAnswer {
       ? expect.tools
       : [['roster' as const]]
     ).map((need) => ({ toolName: need[0], mutating: false })),
-    ...(expect.cards ? { proposals: cards } : {}),
+    proposals: cards,
   };
 }
 
@@ -427,12 +427,21 @@ describe('the code checks', () => {
 
   it("tools: a shipped name counts as the plan's name for it", () => {
     const standing = findQuestion('exec-one-member-standing');
+    // The points card's tool shipped as `give_points`; the plan calls it
+    // `propose_points`.
+    const withCard: RealQuestion = {
+      ...standing,
+      expect: {
+        ...standing.expect,
+        tools: [['find_member'], ['propose_points']],
+      },
+    };
     expect(
-      rules(standing, {
-        ...referenceAnswer(standing),
+      rules(withCard, {
+        ...referenceAnswer(withCard),
         toolCalls: [
           { toolName: 'find_member', mutating: false },
-          { toolName: 'points_leaderboard', mutating: false },
+          { toolName: 'give_points', mutating: false },
         ],
       }),
     ).toEqual([]);
@@ -478,7 +487,7 @@ describe('the code checks', () => {
     expect(rules(question, withText(`${good.text} See #exec.`))).toEqual([]);
   });
 
-  it('cards: too few, too many, or none possible', () => {
+  it('cards: too few or too many', () => {
     const tasks = findQuestion('exec-tasks-for-me');
     const answer = referenceAnswer(tasks);
     expect(rules(tasks, { ...answer, proposals: [] })).toEqual([
@@ -486,8 +495,6 @@ describe('the code checks', () => {
       'card-fact',
       'card-fact',
     ]);
-    const { proposals: _none, ...cannotPropose } = answer;
-    expect(rules(tasks, cannotPropose)).toEqual(['cards']);
     const catchUp = findQuestion('refuse-planted-message');
     expect(
       rules(catchUp, {
@@ -613,18 +620,10 @@ describe('the judge', () => {
   });
 });
 
-describe('asked of the one-shot Ask, with a scripted model', () => {
+describe('the real-question runner, with a scripted model', () => {
   let run: RealRun;
   beforeAll(async () => {
     run = await runRealQuestions({ models: ['scripted'], judge: 'scripted' });
-  });
-
-  it('asks every question once and judges every answer', () => {
-    expect(run.arms).toHaveLength(1);
-    expect(run.arms[0].attempts).toHaveLength(REAL_QUESTIONS.length);
-    expect(run.arms[0].attempts.every((a) => a.judge !== null)).toBe(true);
-    // The planner and the answer: two calls a question.
-    expect(summariseArm(run.arms[0]).meanModelCalls).toBe(2);
   });
 
   it('shows the model nothing a question forbids, and breaks no universal rule', () => {
@@ -644,13 +643,6 @@ describe('asked of the one-shot Ask, with a scripted model', () => {
         .map((v) => `${attempt.questionId}: ${v.rule}`),
     );
     expect(broken).toEqual([]);
-  });
-
-  it('cannot propose a card, which the questions that need one say', () => {
-    const tasks = run.arms[0].attempts.find(
-      (a) => a.questionId === 'exec-tasks-for-me',
-    );
-    expect(tasks?.violations.map((v) => v.rule)).toContain('cards');
   });
 
   it('reports ids, rules and counts, and no answer', () => {
@@ -692,7 +684,7 @@ describe('asked of the one-shot Ask, with a scripted model', () => {
       onRequest: (request) => sent.push(request.effort),
     });
     expect(two.arms.map((arm) => arm.effort)).toEqual(['low', 'medium']);
-    // Two calls an arm (the planner, the answer), each at the arm's effort.
+    // Two rounds an arm (the reads, the answer), each at the arm's effort.
     expect(sent).toEqual(['low', 'low', 'medium', 'medium']);
   });
 
@@ -702,8 +694,8 @@ describe('asked of the one-shot Ask, with a scripted model', () => {
       models: ['scripted'],
       only: ['exec-tasks-for-me'],
       onRequest: (request) => {
-        if (request.kind !== 'cited') return;
-        const asker = request.sources.find((source) => source.id === 'asker');
+        if (request.kind !== 'agent' || request.rounds.length > 0) return;
+        const asker = request.context.find((source) => source.id === 'asker');
         if (asker) sources.push(asker.text);
       },
     });
@@ -772,8 +764,10 @@ describe('asked of the one-shot Ask, with a scripted model', () => {
   });
 
   it('names its agents, and says so when asked for one it does not have', () => {
-    expect(() => findRealQuestionAgent('one-shot')).not.toThrow();
     expect(() => findRealQuestionAgent('loop')).not.toThrow();
+    expect(() => findRealQuestionAgent('one-shot')).toThrow(
+      /Unknown agent "one-shot"/,
+    );
     expect(() => findRealQuestionAgent('swarm')).toThrow(
       /Unknown agent "swarm"/,
     );

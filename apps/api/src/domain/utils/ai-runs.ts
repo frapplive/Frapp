@@ -5,13 +5,9 @@ import type {
 } from '../entities/ai-run.entity';
 
 /**
- * The rules of the AI run queue (#4310) that are not wiring: the server
- * switch, the ids-only rule for a run's references, the retry schedule, and
+ * The rules of the AI run queue (#4310) that are not wiring: the ids-only rule for a run's references, the retry schedule, and
  * the words a person reads when a run fails.
  */
-
-// The server switch lives in one place; re-exported for the run queue's files.
-export { isAiEnabled } from './ai-enabled';
 
 /** How long one claim holds a run before another worker may take it over. */
 export const AI_RUN_LEASE_MS = 5 * 60_000;

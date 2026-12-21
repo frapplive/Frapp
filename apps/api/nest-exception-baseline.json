@@ -21,7 +21,6 @@
     "src/application/services/ask-post/ask-post.service.ts",
     "src/application/services/ask/agent/tools-chapter/event-lines.ts",
     "src/application/services/ask/agent/tools-conversations/read-minutes.tool.ts",
-    "src/application/services/ask/ask-conversation.service.ts",
     "src/application/services/ask/ask-diagnostics.service.ts",
     "src/application/services/ask/ask-dictation.service.ts",
     "src/application/services/ask/ask-history-access.service.ts",

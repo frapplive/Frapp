@@ -13,9 +13,9 @@ import {
   AI_RUN_DEDUPE_KEY,
   AI_RUN_DEFAULT_MAX_ATTEMPTS,
   aiRunFailureMessage,
-  isAiEnabled,
   isAiRunRef,
 } from '#domain/utils/ai-runs';
+import { isAiEnabled } from '../../config/ai-config';
 import { AiRunRegistry } from './ai-run-registry';
 import {
   AiRunWorkerService,
@@ -23,7 +23,7 @@ import {
 } from '../workers/ai-run-worker.service';
 import { ServerError } from '#domain/errors/domain-error';
 
-/** The refusal every AI run route gives while `AI_ENABLED` is off. */
+/** The refusal every AI run route gives while the server has no AI. */
 function aiNotAvailable(): NotFoundException {
   return new NotFoundException({
     code: 'ai.not_available',

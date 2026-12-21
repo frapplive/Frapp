@@ -240,8 +240,10 @@ async function runSuggestWith(
     chapterId?: string;
   } = {},
 ) {
-  const prevAiEnabled = process.env.AI_ENABLED;
-  process.env.AI_ENABLED = 'true';
+  // Any configured provider turns AI on (`isAiEnabled`); the scripted one
+  // needs no key, and the model this run calls is the one passed above.
+  const prevAiProvider = process.env.AI_PROVIDER;
+  process.env.AI_PROVIDER = 'scripted';
   try {
     const chapterId = options.chapterId ?? SYNTHETIC_CHAPTER;
     const repo = new FakeRepo();
@@ -338,8 +340,8 @@ async function runSuggestWith(
     });
     return { list, seen, usage };
   } finally {
-    if (prevAiEnabled === undefined) delete process.env.AI_ENABLED;
-    else process.env.AI_ENABLED = prevAiEnabled;
+    if (prevAiProvider === undefined) delete process.env.AI_PROVIDER;
+    else process.env.AI_PROVIDER = prevAiProvider;
   }
 }
 

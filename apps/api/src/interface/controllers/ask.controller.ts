@@ -90,7 +90,7 @@ export const ASK_QUESTION_EVENT = 'ai-question-asked';
  * to confirm instead (`AskConversationService`); the route still changes
  * nothing.
  *
- * `AiEnabledGuard` first, so a server with `AI_ENABLED` off answers 404
+ * `AiEnabledGuard` first, so a server with no AI (`isAiEnabled`) answers 404
  * `ai.not_available` on every route here. Then the member, their chapter and
  * `ai:use`. The chapter's Ask switch and the member's answer on the AI sheet
  * are checked before the stream opens and again by the gateway before every
@@ -418,7 +418,7 @@ export class AskController {
 /**
  * Turning the Ask diagnostics window off (#4315). Its own controller, without
  * `AiEnabledGuard`, so a president can end a window and delete what it kept
- * even after `AI_ENABLED` goes off (#4504); otherwise only the 14-day sweep,
+ * even after the server's AI goes off (#4504); otherwise only the 14-day sweep,
  * which runs either way, would end it. Nor does it need `ai:use`: the service
  * lets only the chapter's president stop a window, and it starts nothing.
  */

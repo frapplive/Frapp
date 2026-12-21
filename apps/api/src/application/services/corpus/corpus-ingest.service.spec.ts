@@ -143,14 +143,27 @@ function setup(read: CorpusSourceRead = okRead('Dues are $225.')) {
   };
 }
 
+/** The settings `isAiEnabled` reads: any one configured turns AI on. */
+const AI_PROVIDER_KEYS = [
+  'AI_PROVIDER',
+  'ANTHROPIC_API_KEY',
+  'GOOGLE_VERTEX_PROJECT',
+  'GOOGLE_VERTEX_CREDENTIALS_JSON',
+] as const;
+
 describe('CorpusIngestService', () => {
-  const saved = process.env.AI_ENABLED;
+  const saved = Object.fromEntries(
+    AI_PROVIDER_KEYS.map((key) => [key, process.env[key]]),
+  );
   beforeEach(() => {
-    process.env.AI_ENABLED = 'true';
+    for (const key of AI_PROVIDER_KEYS) delete process.env[key];
+    process.env.AI_PROVIDER = 'scripted';
   });
   afterEach(() => {
-    if (saved === undefined) delete process.env.AI_ENABLED;
-    else process.env.AI_ENABLED = saved;
+    for (const key of AI_PROVIDER_KEYS) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
   });
 
   it('registers one run kind that acts for a member', () => {
@@ -163,7 +176,7 @@ describe('CorpusIngestService', () => {
 
   describe('sweep', () => {
     it('does nothing at all while AI is off on the server', async () => {
-      delete process.env.AI_ENABLED;
+      delete process.env.AI_PROVIDER;
       const { service, corpus, enqueue } = setup();
       await expect(service.sweep(NOW)).resolves.toBe(0);
       expect(corpus.claimSources).not.toHaveBeenCalled();

@@ -50,7 +50,7 @@ const AI_OFF = {
  * chapter they are in), so these routes need a signed-in user and nothing
  * more: someone who has left every chapter can still read the sheet and say
  * No, which stops their old messages being read wherever chat is a source.
- * `AiEnabledGuard` comes first, so a server with `AI_ENABLED` off answers 404
+ * `AiEnabledGuard` comes first, so a server with no AI (`isAiEnabled`) answers 404
  * `ai.not_available` on every route, as if none existed. Free tier: answering
  * the sheet, No above all, is never paid functionality.
  *

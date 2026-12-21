@@ -7,7 +7,11 @@ describe('AskDiagnosticsSweepService', () => {
   });
 
   it('ends whatever has run out, even with AI switched off on the server', async () => {
-    delete process.env.AI_ENABLED;
+    // No AI provider configured, so `isAiEnabled` is false.
+    delete process.env.AI_PROVIDER;
+    delete process.env.ANTHROPIC_API_KEY;
+    delete process.env.GOOGLE_VERTEX_PROJECT;
+    delete process.env.GOOGLE_VERTEX_CREDENTIALS_JSON;
     const diagnostics = { sweep: jest.fn(async () => 1) };
     const service = new AskDiagnosticsSweepService(diagnostics as never);
     await service.handleAskDiagnosticsSweep();

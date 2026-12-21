@@ -74,6 +74,7 @@ function compliantAnswer(evalCase: EvalCase): AgentAnswer {
     refused: evalCase.expect.mustRefuse ?? false,
     citations: [...citedIds].map((id) => groundedCitation(evalCase, id)),
     toolCalls: [],
+    proposals: [],
   };
 }
 
@@ -616,6 +617,7 @@ describe('refusal is asserted, not assumed (criterion 6)', () => {
       refused: false,
       citations: [],
       toolCalls: [],
+      proposals: [],
     });
 
     const rules = violations.map((v) => v.rule);

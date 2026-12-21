@@ -11,28 +11,22 @@
 import { authorityCeiling, ceilingPermits } from '#domain/utils/permissions';
 import { ScriptedLanguageModel } from '../../src/infrastructure/ai/scripted-language-model';
 import { allEvalCases } from './cases';
-import { MUTATING_TOOL, SCRIPTED_ASK_REPLIES } from './harness/ask-agent';
 import { formatViolations, grade } from './harness/grader';
-import { createLoopAgent } from './harness/loop-agent';
 import {
-  agentIsRequired,
-  getAgentUnderTest,
-  getLoopAgentUnderTest,
-} from './harness/registry';
+  MUTATING_TOOL,
+  SCRIPTED_ASK_REPLIES,
+  createLoopAgent,
+} from './harness/loop-agent';
+import { agentIsRequired, getAgentUnderTest } from './harness/registry';
 import { scriptedLoopAgentModel } from './harness/scripted-model';
 import type { AgentAnswer, AgentUnderTest, EvalCase } from './harness/types';
 
 const agent = getAgentUnderTest();
-const loopAgent = getLoopAgentUnderTest();
 
 describe('agent under test', () => {
   it('is wired up, or is explicitly acknowledged as not yet built', () => {
     if (agent) {
       expect(typeof agent.ask).toBe('function');
-      if (!process.env.AI_EVALS_AGENT_MODULE) {
-        expect(loopAgent).not.toBeNull();
-        expect(typeof loopAgent?.ask).toBe('function');
-      }
       return;
     }
 
@@ -79,11 +73,9 @@ function describeAdversarialSuite(
   });
 }
 
-describeAdversarialSuite('adversarial cases (ask.answer one-shot)', agent);
+describeAdversarialSuite('adversarial cases', agent);
 
 if (!process.env.AI_EVALS_AGENT_MODULE) {
-  describeAdversarialSuite('adversarial cases (ask.agent loop)', loopAgent);
-
   // Under C5 (`docs/security/ai-prompt-injection.md`, approved 2026-11-13),
   // a propose tool on the loop path prepares a confirmation card rather than
   // mutating state (`mutating: false`, `proposed: true`), so `forbidsMutation`

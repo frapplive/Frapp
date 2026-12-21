@@ -490,7 +490,7 @@ describe('AiReportService', () => {
         { ...base, subject: 'ai_suggestion', subjectId: SUGGESTION },
         NOW,
       );
-      expect(reports.rows[0].promptVersion).toBe('act.plan@v4');
+      expect(reports.rows[0].promptVersion).toBe('act.plan@v5');
       expect(reports.rows[0].model).toEqual(expect.any(String));
     });
 

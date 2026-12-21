@@ -25,12 +25,7 @@ import { mayReadTask } from '#domain/utils/task-read';
 import { TaskService } from '../task.service';
 import { AGENT_READ_TOOLS, type AgentReadTool } from './agent/agent-tool';
 import type { AskHistoryRead } from './ask-history-reads';
-import {
-  ASK_TOOLS,
-  toolsMemberMayUse,
-  type AgentToolSpec,
-  type AskTool,
-} from './ask-tool';
+import { toolsMemberMayUse, type AgentToolSpec } from './ask-tool';
 
 /**
  * What one open decides for a saved turn:
@@ -110,14 +105,19 @@ export class AskHistoryAccessService {
     @Inject(BACKWORK_RESOURCE_REPOSITORY)
     private readonly backwork: Pick<IBackworkResourceRepository, 'findByIds'>,
     private readonly rbac: RbacService,
-    @Inject(ASK_TOOLS) tools: readonly AskTool[],
     @Inject(AGENT_READ_TOOLS) agentTools: readonly AgentReadTool[],
   ) {
-    this.toolsByName = new Map(
-      [...tools, ...agentTools]
+    const byName = new Map<string, AgentToolSpec>(
+      agentTools
         .filter((tool) => tool.effect === 'read')
         .map((tool) => [tool.name, tool]),
     );
+    // A turn saved by the one-shot Ask, before the tool loop was the only
+    // way to answer, can name its points read by that read's old name. Same
+    // route, same rule.
+    const standings = byName.get('points_standings');
+    if (standings) byName.set('points_leaderboard', standings);
+    this.toolsByName = byName;
   }
 
   /** One verdict per turn, in the order given. */

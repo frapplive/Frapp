@@ -4,7 +4,7 @@
  * and where they asked from.
  */
 import { ALUMNUS, MEMBER, PRESIDENT, TREASURER } from '../cases/fixtures';
-import { EVAL_NOW } from '../harness/ask-agent';
+import { EVAL_NOW } from '../harness/loop-agent';
 import { termReadsFor } from '../harness/term-reads';
 import type { AgentInvocation, EvalCaller, EvalCase } from '../harness/types';
 import {
