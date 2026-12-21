@@ -2597,6 +2597,8 @@ describe("Send later from the phone's composer (R15Messages)", () => {
       { offline: false, schedule },
       { attach: attachOf({ photos: [photo("p1", "failed")] }) },
     );
+    // Grey, words and all, until the photo is fixed or removed.
+    expect(sendButton().props.accessibilityState.disabled).toBe(true);
     expect(sendButton().props.onLongPress).toBeUndefined();
     expect(schedule).not.toHaveBeenCalled();
     expect(screenText(tree!)).toContain(
