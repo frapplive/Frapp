@@ -127,6 +127,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     title: "New in this update",
     changes: [
       "Ask can answer from a short line, like a door code.",
+      "A channel's Who can see can name people as well as roles, so New channel no longer has a Private switch.",
     ],
     web: [
       "Chat on web and the desktop app sends videos up to 100 MB.",
