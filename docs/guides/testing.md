@@ -31,7 +31,8 @@ Jest is configured in `apps/api/package.json` with scripts:
 - `npm run test:e2e` — E2E tests (uses `test/jest-e2e.json`)
 - `npm run test:ai-evals` — adversarial AI evals (uses `test/ai-evals/jest-ai-evals.json`)
 - `npm run test:integration` — live-PostgREST integration tests (uses
-  `test/integration/jest-integration.json`); **not run in CI** — see §6a
+  `test/integration/jest-integration.json`); run in CI by the advisory
+  **`api-integration-tests`** job — see §6a
 
 All three CI suites run in the **`api-tests`** job (`.github/workflows/ci.yml`) — it runs
 `npm run test -w apps/api`, then `npm run test:e2e -w apps/api`, then
@@ -429,10 +430,12 @@ real service-role read rather than a liveness ping, so a stack that answers but 
 for `service_role` (the #703/#725 state) also skips instead of failing 12 tests with a confusing
 error.
 
-**These do not run in CI, deliberately.** CI has no PostgREST — `pglite-migrations` applies
-migrations to Postgres-in-WASM, and `api-tests` is hermetic. Adding the suite to a CI job without a
-stack would produce a permanently-skipped green check, which reads as coverage that isn't there.
-Standing up a full Supabase stack in CI is its own piece of work.
+**CI runs this suite in the advisory `api-integration-tests` job** (`.github/workflows/ci.yml`),
+on API, migration, and shared-package changes (`changes.api`), against the disposable Supabase
+stack (`scripts/ci/api-integration-stack.sh`). That job exports `INTEGRATION_REQUIRE_STACK=1` so
+`global-setup.ts` fails loudly if the stack is unreachable instead of skipping cleanly, and fails
+if any spec is pending, todo, or uncollected. The job stays advisory (`continue-on-error: true`,
+excluded from `CI_CHECKS`) until its runner stability is proven and Paul promotes it.
 
 **What belongs here:** assertions only a real server can answer — that embeds resolve, that FK
 hints name the right relationship, that a filter is applied server-side, that paging survives the
@@ -487,8 +490,8 @@ green; and before #937 C1, `hasMention` was always false because the worker read
 not exist, again with every test green.
 
 **Test through the subscription, not around it, and stay in the unit tier.** The integration tier
-(§6a) is deliberately not run by CI, so a recipient-filter proof placed there defends nothing while
-reading in the tracker as though it does. The pattern
+(§6a) runs in CI only as the advisory `api-integration-tests` job, so a recipient-filter proof
+placed there is not yet merge-blocking; keep it in the required unit suite. The pattern
 (`apps/api/src/application/workers/chat-push-worker.realtime.spec.ts`):
 
 - Provide a Supabase stand-in whose `channel().on()` **captures** the callback the worker registers,

@@ -9,7 +9,7 @@
 // the cards it read.
 //
 // Run: `npm run test:integration -w apps/api` (needs a local Supabase stack;
-// skips cleanly without one). Not run by CI (#1568).
+// skips cleanly without one). CI runs it in the advisory `api-integration-tests` job (docs/guides/testing.md §6a).
 
 import { randomUUID } from 'node:crypto';
 import { SupabaseChatMessageRepository } from '../../src/infrastructure/supabase/repositories/supabase-chat-message.repository';

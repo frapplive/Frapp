@@ -501,8 +501,38 @@ export class CandidateFormSubmissionDto {
   })
   referrer_suggestion: CandidateFormReferrerDto | null;
 
+  @ApiProperty({
+    description:
+      'Whether a member confirmed `referrer_suggestion`; false when there is none.',
+  })
+  referrer_confirmed: boolean;
+
+  @ApiProperty({
+    type: () => CandidateFormNamesakeDto,
+    nullable: true,
+    description:
+      'A hand-added prospect of the same name the chapter is asked to link (`rush:add`); null for none.',
+  })
+  namesake: CandidateFormNamesakeDto | null;
+
   @ApiProperty({ type: [CandidateFormAnswerDto] })
   answers: CandidateFormAnswerDto[];
+}
+
+export class CandidateFormNamesakeDto {
+  @ApiProperty({ format: 'uuid' })
+  candidate_id: string;
+
+  @ApiProperty()
+  display_name: string;
+}
+
+export class LinkedCandidateDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'The hand-added prospect that remains; the form one is gone.',
+  })
+  candidate_id: string;
 }
 
 export class CandidateFormDto {

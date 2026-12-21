@@ -170,6 +170,13 @@ export interface CandidateFormView {
   source_label: string | null;
   referrer_text: string | null;
   referrer_suggestion: { user_id: string; display_name: string } | null;
+  /** Whether a member confirmed `referrer_suggestion` (#5985). */
+  referrer_confirmed: boolean;
+  /**
+   * A hand-added candidate of the same name the chapter is asked to link
+   * (`rush:add`), while it still can be; null for none.
+   */
+  namesake: { candidate_id: string; display_name: string } | null;
   answers: { question: string; answer: string }[];
 }
 
@@ -186,6 +193,14 @@ export function hashInterestFormIp(ip: string | undefined): string | null {
 
 /** Owed push-up emails one sweep tick tries, across every chapter. */
 export const PUSH_UP_EMAIL_RETRY_BATCH = 50;
+
+/** The namesake offer is gone: linked, dismissed, or the row removed since. */
+function namesakeGone(): ConflictException {
+  return new ConflictException({
+    code: INTEREST_FORM_REFUSAL.noNamesake,
+    message: 'That prospect is no longer offered as the same person.',
+  });
+}
 
 /** A form slug: 10 characters a printed QR code and a phone both read cleanly. */
 const SLUG_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -401,9 +416,12 @@ export class InterestFormService {
     // The questions as the PNM saw them: an officer may have since retitled,
     // retyped or removed one, and the answers belong to the asked words.
     const questions = submission.questions ?? [];
-    const referrer = submission.referrer_user_id
-      ? await this.users.findById(submission.referrer_user_id)
-      : null;
+    const [referrer, namesake] = await Promise.all([
+      submission.referrer_user_id
+        ? this.users.findById(submission.referrer_user_id)
+        : Promise.resolve(null),
+      this.forms.findNamesakeOffer(chapterId, candidateId),
+    ]);
     return {
       submitted_at: submission.created_at,
       email: submission.email,
@@ -417,8 +435,75 @@ export class InterestFormService {
       referrer_suggestion: referrer
         ? { user_id: referrer.id, display_name: referrer.display_name }
         : null,
+      referrer_confirmed:
+        referrer !== null && !!submission.referrer_confirmed_at,
+      namesake: namesake
+        ? { candidate_id: namesake.id, display_name: namesake.display_name }
+        : null,
       answers: answerLines(questions, submission),
     };
+  }
+
+  /**
+   * "Same person": folds the form-created candidate into the hand-added one
+   * of the same name its submission offered (§ What a submission does, 3).
+   * Answers the candidate that remains, the hand-added one.
+   */
+  async linkNamesake(
+    chapterId: string,
+    candidateId: string,
+  ): Promise<{ candidate_id: string }> {
+    const result = await this.forms.linkNamesake(chapterId, candidateId);
+    if (result.ok && result.candidate_id) {
+      return { candidate_id: result.candidate_id };
+    }
+    if (result.reason === 'not_found') {
+      throw new NotFoundException('Prospect not found');
+    }
+    if (result.reason === 'has_bid') {
+      // A live bid is the chapter's word to the PNM: rescinded first.
+      throw new ConflictException({
+        code: INTEREST_FORM_REFUSAL.namesakeHasBid,
+        message:
+          'This prospect has an open or accepted bid. Rescind it before linking them.',
+      });
+    }
+    throw namesakeGone();
+  }
+
+  /** "Not the same person": the offer goes, and both candidates stay. */
+  async dismissNamesake(chapterId: string, candidateId: string): Promise<void> {
+    if (!(await this.forms.findNamesakeOffer(chapterId, candidateId))) {
+      throw namesakeGone();
+    }
+    await this.forms.dismissNamesake(chapterId, candidateId);
+  }
+
+  /**
+   * Confirms or dismisses the member the newest submission's "Who referred
+   * you?" text named (§ Fields). Dismissing keeps the text.
+   */
+  async decideReferrer(
+    chapterId: string,
+    candidateId: string,
+    actorId: string,
+    decision: 'confirm' | 'dismiss',
+  ): Promise<void> {
+    const submission = await this.forms.findLatestSubmission(
+      chapterId,
+      candidateId,
+    );
+    if (!submission) throw new NotFoundException('Prospect not found');
+    const changed =
+      decision === 'confirm'
+        ? await this.forms.confirmReferrer(chapterId, submission.id, actorId)
+        : await this.forms.dismissReferrer(chapterId, submission.id);
+    if (!changed) {
+      throw new ConflictException({
+        code: INTEREST_FORM_REFUSAL.noReferrer,
+        message: 'The form names no member as the referrer any more.',
+      });
+    }
   }
 
   /**

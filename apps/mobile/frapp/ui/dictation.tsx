@@ -22,7 +22,7 @@ import { touchReach } from "./touch";
 
 /** A control in the box answers a touch across 44, as the plus does. */
 const CONTROL_REACH = touchReach(anatomy.control, { width: anatomy.control });
-/** A line of small words (Open Settings, Original) answers one too. */
+/** A line of small words (Open Settings) answers one too. */
 const LINE_REACH = touchReach(typeRole.small.lineHeight);
 /** A quiet bar is a dot; a voiced one grows from it to most of a control. */
 const BAR_FLOOR = space[1];
@@ -43,8 +43,7 @@ const BAR_SPAN = anatomy.control - space[3];
  *   the words, as Claude's phone app draws it (Paul, 2026-12-14).
  * - {@link DictationStop}: stops listening and keeps the words to fix.
  * - {@link DictationOver}: over the box once a try is over: why it ended
- *   short, with Open Settings where the microphone is off, or the Original
- *   chip that puts back exactly what was said.
+ *   short, with Open Settings where the microphone is off.
  *
  * The heard line reads the live values itself (`useDictationLive`), so a
  * level sample redraws it and nothing else.
@@ -52,12 +51,14 @@ const BAR_SPAN = anatomy.control - space[3];
 export function DictationHeard({
   live,
   before,
+  after = "",
   tidying,
   fit = "composer",
 }: {
   live: DictationLive;
-  /** What the field held when dictation began: the words join it. */
+  /** What the field holds before and after the cursor: the words go between. */
   before: string;
+  after?: string;
   tidying: boolean;
   /**
    * Where it sits: the composer's glass, or a `WriteBox` (Ask's field),
@@ -68,6 +69,7 @@ export function DictationHeard({
   const { words } = useDictationLive(live);
   const heard = words.trim();
   const written = before.trimEnd();
+  const rest = after.trimStart();
   return (
     <View
       testID="composer-heard"
@@ -86,8 +88,10 @@ export function DictationHeard({
         {written}
         {written && heard ? " " : ""}
         <Text style={tidying || !heard ? styles.wordsWaiting : undefined}>
-          {heard || (written ? "" : `${DICTATION_COPY.listening}…`)}
+          {heard || (written || rest ? "" : `${DICTATION_COPY.listening}…`)}
         </Text>
+        {rest && (written || heard) ? " " : ""}
+        {rest}
       </Text>
     </View>
   );
@@ -199,16 +203,11 @@ export function DictationOver({
   notice,
   fullText,
   onDismiss,
-  original,
-  onOriginal,
 }: {
   notice: DictationNotice | null;
   /** What `full` says: the message is full, or one go is. */
   fullText: string;
   onDismiss: () => void;
-  /** Whether the Original chip shows. */
-  original: boolean;
-  onOriginal: () => void;
 }) {
   return (
     <View testID="composer-dictated" style={styles.over}>
@@ -232,19 +231,6 @@ export function DictationOver({
             </Pressable>
           ) : null}
         </View>
-      ) : null}
-      {original ? (
-        <Pressable
-          testID="composer-original"
-          accessibilityRole="button"
-          accessibilityLabel={DICTATION_COPY.original}
-          accessibilityHint={DICTATION_COPY.originalHint}
-          hitSlop={LINE_REACH}
-          onPress={onOriginal}
-          style={({ pressed }) => [styles.chip, pressed && styles.controlHeld]}
-        >
-          <Text style={styles.chipText}>{DICTATION_COPY.original}</Text>
-        </Pressable>
       ) : null}
     </View>
   );
@@ -323,13 +309,4 @@ const styles = StyleSheet.create({
     color: color.text,
     textDecorationLine: "underline",
   },
-  chip: {
-    marginLeft: "auto",
-    paddingHorizontal: space[3],
-    paddingVertical: space[1],
-    borderRadius: radius.control,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.fieldEdge,
-  },
-  chipText: { ...text("meta"), color: color.textMuted },
 });

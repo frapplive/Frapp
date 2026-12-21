@@ -194,6 +194,20 @@ describe("a run's answer", () => {
     expect(slashRunOutcome({ ok: false }, poll)).toEqual({
       failure: SLASH_WORDS.didntRun("poll"),
     });
+    // Several matches carry what to pick from; an empty list is a refusal.
+    const choices = {
+      title: 'Several prospects match "Jake Smith"',
+      options: [{ label: "Jake Smith", detail: "Met", args: "vote c-1" }],
+    };
+    expect(
+      slashRunOutcome({ ok: false, error: "Pick one.", choices }, poll),
+    ).toEqual({ failure: "Pick one.", choices });
+    expect(
+      slashRunOutcome(
+        { ok: false, error: "Pick one.", choices: { ...choices, options: [] } },
+        poll,
+      ),
+    ).toEqual({ failure: "Pick one." });
     expect(slashRunOutcome({ ok: true, unconfirmed: true }, poll)).toEqual({
       failure: null,
       lasting: SLASH_WORDS.unconfirmed("poll"),

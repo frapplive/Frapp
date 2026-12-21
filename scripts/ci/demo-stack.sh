@@ -3,7 +3,7 @@
 # `anon` for the caller.
 #
 #   - a disposable local Supabase with every migration
-#     (supabase-start-disposable.sh)
+#     (via disposable-stack-env.sh -> supabase-start-disposable.sh)
 #   - the demo chapter (scripts/demo/), with its president previewing the new
 #     look and What's new already seen
 #   - the API built and answering on http://127.0.0.1:3001 (log:
@@ -11,31 +11,16 @@
 #
 # Callers: web-walk-stack.sh (the web walks, ci.yml `web-app-walk` and
 # `web-request-budget`) and mobile-emulator-proof.yml (#8066). Every value is
-# the local stack's own (`supabase status`), nothing from Infisical; the anon
-# key is public by construction and the service key is masked.
+# the local stack's own (`supabase status`, read by disposable-stack-env.sh),
+# nothing from Infisical; the anon key is public by construction and the
+# service key is masked.
 #
 # Sourced so the caller's `set -euo pipefail` applies and `url`/`anon` stay
 # shell variables, never files a later step could upload.
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
-bash scripts/ci/supabase-start-disposable.sh
-
-status="$(supabase status -o env \
-  --override-name api.url=SUPABASE_URL \
-  --override-name auth.anon_key=SUPABASE_ANON_KEY \
-  --override-name auth.service_role_key=SUPABASE_SERVICE_ROLE_KEY)"
-# `|| true`: a missing name is reported below, not by `set -e` with no message.
-value() { printf '%s\n' "$status" | grep "^$1=" | cut -d'"' -f2 || true; }
-url="$(value SUPABASE_URL)"
-anon="$(value SUPABASE_ANON_KEY)"
-service="$(value SUPABASE_SERVICE_ROLE_KEY)"
-for name in url anon service; do
-  if [ -z "${!name}" ]; then
-    echo "::error::supabase status gave no ${name}; is gotrue running?"
-    exit 1
-  fi
-done
-echo "::add-mask::${service}"
+# shellcheck source=disposable-stack-env.sh
+source scripts/ci/disposable-stack-env.sh
 
 # The API's file, as the cloud sandbox writes it (scripts/cloud-sandbox-up.sh);
 # Stripe and the check-in secret are placeholders the routes walked never use.

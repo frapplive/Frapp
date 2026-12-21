@@ -9,7 +9,7 @@
 // request, so its own database connection.
 //
 // Run: `npm run test:integration -w apps/api` (needs a local Supabase stack;
-// skips cleanly without one). Not run by CI today (#1568); the PGlite tier is
+// skips cleanly without one). CI runs it in the advisory `api-integration-tests` job (docs/guides/testing.md §6a); the PGlite tier is
 // the CI-run proof of everything here but the concurrent race.
 
 import { randomUUID } from 'node:crypto';

@@ -16,13 +16,11 @@ It exists because tests written with the code can't see a phone screen
 | `flow.yaml` | The walk (Maestro). One `takeScreenshot` per picture. |
 | `recordings.json` | The answers the walk is served: recorded from the real local stack with the demo chapter. |
 | `entry.ts`, `picture-clock.ts`, `picture-dictation.ts` | The app's entry for this check only: sets the app's clock to the recording's time, starts the app, and pins the composer's mic on. |
-| `photos/` | Eight photos the check adds to the simulator's library before the walk, which picks them in the system's own photo picker. |
 | `approved/` | The approved pictures, at half size (603 px wide). |
 
 The scripts are in `scripts/phone-pictures/`: `walk-on-mac.sh` is the check
 (boot, walk, compare), `replay-server.mjs` answers the app from the
-recordings, and answers the composer's photo uploads and sends itself
-(`composer-sends.mjs`), since no recording can, `compare.mjs` compares pictures (`difference.mjs` says what
+recordings, `compare.mjs` compares pictures (`difference.mjs` says what
 counts as changed), `record.sh` records and
 `pictures-from-log.mjs` fetches a run's pictures. The job is `phone-pictures`
 in `.github/workflows/ci.yml`.

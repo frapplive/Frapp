@@ -1470,6 +1470,14 @@ export interface Database {
         }[];
       };
       /**
+       * `20261221091358` (#5985). Folds a form-created candidate into the
+       * hand-added namesake its submission offered: `LinkInterestFormNamesakeResult`.
+       */
+      link_interest_form_namesake: {
+        Args: { p_chapter_id: string; p_candidate_id: string };
+        Returns: Json;
+      };
+      /**
        * `20261216064227` (#6564). The signed-in devices: record a request
        * from an Auth session, list the member's live sessions, sign one or
        * all others out, and whether a session is still live. Each takes the

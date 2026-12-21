@@ -1,0 +1,448 @@
+import { useMemo, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import {
+  chapterListingLine,
+  councilChapterRowMeta,
+  councilChaptersEmpty,
+  councilChaptersMeta,
+  councilChaptersView,
+  councilMemberSteps,
+  COUNCIL_MEMBER_STEP_WORDS,
+  councilIdentity,
+  groupCouncilChapters,
+  inviteCandidateGroups,
+  inviteCandidatesStatus,
+  useCouncil,
+  useCouncilChapters,
+  useCouncilChapterSteps,
+  useCouncilInviteCandidates,
+  type CouncilChapterRow,
+  type CouncilMemberStep,
+  type InviteCandidate,
+} from "@repo/hooks";
+import {
+  COUNCIL_CHAPTERS_COPY as COPY,
+  COUNCIL_HOME_COPY,
+  CONTROL_WORDS,
+  can,
+  hasCouncilChapters,
+  moreLabel,
+} from "@repo/validation";
+import { ChapterMark } from "../shell/chapter-mark";
+import { InviteSheet } from "../directory/invite-sheet";
+import { useShellAccess } from "../shell/use-shell-access";
+import { color, size, space, text } from "../theme";
+import { Button, IconButton } from "../ui/button";
+import { Dialog } from "../ui/dialog";
+import { MoreMenu, type MenuEntry } from "../ui/menu";
+import type { SymbolName } from "../ui/symbol";
+import { PickerList } from "../ui/picker";
+import { Group, Row } from "../ui/row";
+import { Screen } from "../ui/screen";
+import { Header } from "../ui/header";
+import { SectionHeader } from "../ui/section-header";
+import { Sheet } from "../ui/sheet";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { toast } from "../ui/toast";
+
+/**
+ * A council's Chapters on the phone (#8307): web's
+ * `frapp/council/chapters-page.tsx` on the same hooks, model and steps
+ * (`useCouncilChapterSteps`), pushed from the council's page, where web's
+ * sidebar opens it.
+ *
+ * What needs the council's answer comes first (chapters asking to join,
+ * each with Accept and a quiet Decline), then the member chapters (Suspend
+ * or Reinstate and Remove from council in the row's "..." and its long
+ * press), then invites still out (a quiet Cancel invite). Anything that
+ * takes something away is asked first. Slack Connect's invitations,
+ * GitHub's membership requests and Discord's members lay out who is
+ * waiting, who is in and who was invited the same way.
+ *
+ * Each chapter shows by its public listing only: its own text mark on a
+ * neutral tile (#6071; its logo is Paul's call, #8493), its name, kind and
+ * school. Every council member reads the list; only
+ * `council:chapters_manage` invites, answers, suspends and removes.
+ */
+export function ChaptersScreen() {
+  const {
+    chapter,
+    permissions = [],
+    access,
+    council: isCouncil,
+  } = useShellAccess();
+  const canManage = can("council:chapters_manage", permissions);
+  const canInviteDelegates = can("members:invite", permissions);
+  const view = councilChaptersView({
+    council: isCouncil,
+    read: hasCouncilChapters(access),
+    canManage,
+  });
+  // Held until the space is known to be a council that this member may
+  // read: a chapter's space never sends a read the API refuses (the gate
+  // moves it on).
+  const chaptersQuery = useCouncilChapters({ enabled: view.read });
+  const space = chapter as
+    | {
+        id?: string;
+        name?: string | null;
+        council_type?: unknown;
+        university?: string | null;
+      }
+    | undefined;
+  const { data: council } = useCouncil(space?.id, { enabled: isCouncil });
+  const steps = useCouncilChapterSteps({
+    report: (line) =>
+      toast({ line, track: "chapters-screen: affiliation error copy" }),
+  });
+  const [inviting, setInviting] = useState(false);
+  const [invitingDelegates, setInvitingDelegates] = useState(false);
+
+  const sets = useMemo(
+    () => groupCouncilChapters(chaptersQuery.data ?? []),
+    [chaptersQuery.data],
+  );
+  const name = council?.name ?? space?.name ?? "";
+  const meta = councilChaptersMeta(
+    name,
+    councilIdentity(council, space ?? undefined),
+  );
+
+  // Council settings stay on web: a council's settings aren't on the phone
+  // (Paul, 2026-12-11, `settings-pages.ts`), so the "..." holds Invite
+  // delegates alone, drawn over this screen as web's dialog is.
+  const more: MenuEntry[] = canInviteDelegates
+    ? [
+        {
+          label: COUNCIL_HOME_COPY.invite,
+          icon: "invite",
+          onSelect: () => setInvitingDelegates(true),
+        },
+      ]
+    : [];
+
+  // A member's menu, by the shared steps (`councilMemberSteps`), as web's.
+  // While its step runs the rows stay, held, so the "..." never vanishes.
+  const memberEntries = (row: CouncilChapterRow): MenuEntry[] => {
+    const busy = steps.busy(row);
+    return councilMemberSteps(row, canManage).flatMap((step): MenuEntry[] => {
+      const entry: MenuEntry = {
+        label: COUNCIL_MEMBER_STEP_WORDS[step].label,
+        icon: MEMBER_STEP_ICONS[step],
+        danger: COUNCIL_MEMBER_STEP_WORDS[step].danger || undefined,
+        disabled: busy || undefined,
+        onSelect: () => steps.member(row, step),
+      };
+      return COUNCIL_MEMBER_STEP_WORDS[step].danger
+        ? ["separator", entry]
+        : [entry];
+    });
+  };
+
+  let body;
+  if (isCouncil && !view.read) {
+    body = <EmptyLine line={COPY.noAccess} />;
+  } else if (chaptersQuery.isPending) {
+    body = (
+      <Skeleton label={COPY.candidatesLoading}>
+        <SkeletonRow lead="thing" />
+        <SkeletonRow lead="thing" />
+        <SkeletonRow lead="thing" />
+      </Skeleton>
+    );
+  } else if (chaptersQuery.isError && !chaptersQuery.data) {
+    body = (
+      <ErrorCard
+        title={COPY.loadFailedTitle}
+        error={chaptersQuery.error}
+        onRetry={() => void chaptersQuery.refetch()}
+        retrying={chaptersQuery.isFetching}
+      />
+    );
+  } else {
+    const nothing = councilChaptersEmpty(sets, canManage);
+    body = (
+      <View style={styles.sections}>
+        {view.requests && sets.requests.length > 0 ? (
+          <View>
+            <SectionHeader title={COPY.requests} count={sets.requests.length} />
+            <Group>
+              {sets.requests.map((row) => (
+                <ChapterRow
+                  key={row.link.id}
+                  row={row}
+                  trailing={
+                    <>
+                      <Button
+                        size="base"
+                        label={COPY.accept}
+                        accessibilityLabel={`${COPY.accept}: ${row.chapter.name}`}
+                        track={COPY.accept}
+                        pending={steps.busy(row)}
+                        onPress={() => steps.accept(row)}
+                      />
+                      {/* One rare step: a quiet button that asks first,
+                          never a "..." holding one item (#7900). */}
+                      <IconButton
+                        size="base"
+                        symbol="close"
+                        label={`${COPY.decline}: ${row.chapter.name}`}
+                        track={COPY.decline}
+                        busy={steps.busy(row)}
+                        onPress={() => steps.ask(row, "decline")}
+                      />
+                    </>
+                  }
+                />
+              ))}
+            </Group>
+          </View>
+        ) : null}
+
+        <View>
+          <SectionHeader
+            title={COPY.members}
+            count={sets.members.length > 0 ? sets.members.length : undefined}
+          />
+          {sets.members.length === 0 ? (
+            <EmptyLine
+              line={`${COPY.empty}.${nothing && canManage ? ` ${COPY.emptyBody}` : ""}`}
+            />
+          ) : (
+            <Group>
+              {sets.members.map((row) => {
+                const entries = memberEntries(row);
+                return (
+                  <ChapterRow
+                    key={row.link.id}
+                    row={row}
+                    menu={entries.length > 0 ? entries : undefined}
+                    trailing={
+                      entries.length > 0 ? (
+                        <MoreMenu
+                          size="base"
+                          label={moreLabel(row.chapter.name)}
+                          track="Chapter actions"
+                          entries={entries}
+                        />
+                      ) : undefined
+                    }
+                  />
+                );
+              })}
+            </Group>
+          )}
+        </View>
+
+        {view.invited && sets.invited.length > 0 ? (
+          <View>
+            <SectionHeader title={COPY.invited} count={sets.invited.length} />
+            <Group>
+              {sets.invited.map((row) => (
+                <ChapterRow
+                  key={row.link.id}
+                  row={row}
+                  emphasis="read"
+                  trailing={
+                    <IconButton
+                      size="base"
+                      symbol="close"
+                      label={`${COPY.cancelInvite}: ${row.chapter.name}`}
+                      track={COPY.cancelInvite}
+                      busy={steps.busy(row)}
+                      onPress={() => steps.ask(row, "cancel")}
+                    />
+                  }
+                />
+              ))}
+            </Group>
+          </View>
+        ) : null}
+
+        {view.unverifiedNote && council && !council.verified ? (
+          <Text style={[styles.note, styles.inset]}>{COPY.unverified}</Text>
+        ) : null}
+      </View>
+    );
+  }
+
+  const { asking } = steps;
+  return (
+    <Screen
+      refreshable
+      header={
+        <Header
+          lead="back"
+          backTo={name || undefined}
+          title={COPY.title}
+          action={
+            view.invite ? (
+              <IconButton
+                surface="glass"
+                symbol="plus"
+                label={COPY.invite}
+                busy={steps.inviting}
+                onPress={() => setInviting(true)}
+              />
+            ) : undefined
+          }
+          more={more}
+        />
+      }
+    >
+      {meta ? <Text style={[styles.meta, styles.inset]}>{meta}</Text> : null}
+      {body}
+      <Dialog
+        track="chapters-screen: title"
+        open={asking !== null}
+        onClose={steps.dismiss}
+        title={asking ? asking.words.title(asking.row.chapter.name) : ""}
+        line={asking?.words.line}
+        actions={
+          <>
+            <Button
+              size="base"
+              variant="quiet"
+              label={CONTROL_WORDS.cancel}
+              onPress={steps.dismiss}
+            />
+            <Button
+              size="base"
+              variant="danger"
+              label={asking?.words.confirm ?? ""}
+              track="Confirm chapter step"
+              onPress={steps.confirm}
+            />
+          </>
+        }
+      />
+      {canInviteDelegates ? (
+        <InviteSheet
+          open={invitingDelegates}
+          onClose={() => setInvitingDelegates(false)}
+          chapterName={name || null}
+        />
+      ) : null}
+      {view.invite ? (
+        <InviteChapterSheet
+          open={inviting}
+          onClose={() => setInviting(false)}
+          onPick={(candidate) => {
+            setInviting(false);
+            steps.invite(candidate);
+          }}
+        />
+      ) : null}
+    </Screen>
+  );
+}
+
+/** One chapter: its mark, its name, its public listing, and what can be done. */
+function ChapterRow({
+  row,
+  trailing,
+  menu,
+  emphasis,
+}: {
+  row: CouncilChapterRow;
+  trailing?: React.ReactNode;
+  menu?: readonly MenuEntry[];
+  emphasis?: "read";
+}) {
+  return (
+    <Row
+      lead={
+        <ChapterMark
+          name={row.chapter.name}
+          tone="neutral"
+          text={row.chapter.mark_text}
+        />
+      }
+      title={row.chapter.name}
+      meta={councilChapterRowMeta(row) || undefined}
+      emphasis={emphasis}
+      menu={menu}
+      track="Council chapter"
+      trailing={trailing}
+    />
+  );
+}
+
+/**
+ * Invite a chapter: the chapters at the council's school it can invite,
+ * suggested ones (the council type's archetypes) first, with a search
+ * line, in a sheet as the phone's long pickers open. Read only while open.
+ */
+function InviteChapterSheet({
+  open,
+  onClose,
+  onPick,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onPick: (candidate: InviteCandidate) => void;
+}) {
+  const candidates = useCouncilInviteCandidates({ enabled: open });
+  const status = inviteCandidatesStatus(candidates);
+  const groups = inviteCandidateGroups(candidates.data ?? [], "");
+  const byId = new Map(
+    (candidates.data ?? []).map((item) => [item.chapter.id, item]),
+  );
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={COPY.invite}
+      meta={COPY.inviteHint}
+      height="tall"
+      scrolls={false}
+      edge="flush"
+    >
+      {status ? (
+        <EmptyLine line={status} />
+      ) : (
+        <PickerList
+          value={null}
+          search={COPY.findChapter}
+          options={groups.flatMap((group) =>
+            group.items.map((item) => ({
+              value: item.chapter.id,
+              label: item.chapter.name,
+              detail: chapterListingLine(item.chapter) || undefined,
+              group: group.heading,
+              lead: (
+                <ChapterMark
+                  name={item.chapter.name}
+                  tone="neutral"
+                  text={item.chapter.mark_text}
+                />
+              ),
+            })),
+          )}
+          onPick={(id) => {
+            const picked = byId.get(id);
+            if (picked) onPick(picked);
+          }}
+        />
+      )}
+    </Sheet>
+  );
+}
+
+/** Each member step's symbol on the phone. */
+const MEMBER_STEP_ICONS: Record<CouncilMemberStep, SymbolName> = {
+  reinstate: "retry",
+  suspend: "block",
+  remove: "close",
+};
+
+const styles = StyleSheet.create({
+  inset: { paddingHorizontal: size.screenInset },
+  meta: {
+    ...text("meta"),
+    color: color.textMuted,
+    paddingBottom: space[3],
+  },
+  sections: { gap: space[4] },
+  note: { ...text("meta"), color: color.textMuted },
+});

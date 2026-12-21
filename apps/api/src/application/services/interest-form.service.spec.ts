@@ -10,6 +10,7 @@ import type { Chapter } from '#domain/entities/chapter.entity';
 import type {
   ChapterInterestForm,
   ClaimedPushUpEmail,
+  InterestFormSubmission,
 } from '#domain/entities/interest-form.entity';
 import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
 import type { IInterestFormRepository } from '#domain/repositories/interest-form.repository.interface';
@@ -121,6 +122,11 @@ function setup() {
       .fn()
       .mockResolvedValue({ council_id: null, pushed: [] }),
     findLatestSubmission: jest.fn().mockResolvedValue(null),
+    findNamesakeOffer: jest.fn().mockResolvedValue(null),
+    linkNamesake: jest.fn(),
+    dismissNamesake: jest.fn().mockResolvedValue(undefined),
+    confirmReferrer: jest.fn().mockResolvedValue(true),
+    dismissReferrer: jest.fn().mockResolvedValue(true),
     claimPushUpEmails: jest.fn().mockResolvedValue([]),
     markPushUpEmailed: jest.fn().mockResolvedValue(undefined),
   } as unknown as jest.Mocked<IInterestFormRepository>;
@@ -756,6 +762,127 @@ describe('InterestFormService — retrying push-up emails (#5985)', () => {
     });
     expect(forms.claimPushUpEmails).toHaveBeenCalledWith(50);
     expect(email.sendInterestFormPushedUpEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe("InterestFormService — a prospect's page: namesake and referrer (#5985)", () => {
+  const CANDIDATE = 'cand-form';
+  const latest = (over: Partial<InterestFormSubmission> = {}) =>
+    ({
+      id: 'sub-2',
+      chapter_id: CHAPTER,
+      candidate_id: CANDIDATE,
+      created_at: '2026-12-01T00:00:00Z',
+      email: 'a@rpi.edu',
+      first_name: 'Alex',
+      last_name: 'Smith',
+      preferred_name: null,
+      class_year: 2030,
+      phone: null,
+      source_label: null,
+      referrer_text: 'Sam Lee',
+      referrer_user_id: 'sam',
+      referrer_confirmed_at: null,
+      referrer_confirmed_by: null,
+      link_candidate_id: null,
+      answers: {},
+      questions: [],
+      ...over,
+    }) as InterestFormSubmission;
+
+  it('offers the hand-added namesake and says whether the referrer is confirmed', async () => {
+    const { service, forms, users } = setup();
+    forms.findLatestSubmission.mockResolvedValue(
+      latest({ referrer_confirmed_at: '2026-12-02T00:00:00Z' }),
+    );
+    forms.findNamesakeOffer.mockResolvedValue({
+      id: 'cand-manual',
+      display_name: 'Alex Smith',
+    });
+    users.findById.mockResolvedValue({ id: 'sam', display_name: 'Sam Lee' });
+    const view = await service.candidateForm(CHAPTER, CANDIDATE);
+    expect(view).toMatchObject({
+      referrer_suggestion: { user_id: 'sam', display_name: 'Sam Lee' },
+      referrer_confirmed: true,
+      namesake: { candidate_id: 'cand-manual', display_name: 'Alex Smith' },
+    });
+    expect(forms.findNamesakeOffer).toHaveBeenCalledWith(CHAPTER, CANDIDATE);
+  });
+
+  it('links the namesake and answers the prospect that remains', async () => {
+    const { service, forms } = setup();
+    forms.linkNamesake.mockResolvedValue({
+      ok: true,
+      candidate_id: 'cand-manual',
+    });
+    await expect(service.linkNamesake(CHAPTER, CANDIDATE)).resolves.toEqual({
+      candidate_id: 'cand-manual',
+    });
+  });
+
+  it('refuses a link no longer offered, and an unknown prospect', async () => {
+    const { service, forms } = setup();
+    forms.linkNamesake.mockResolvedValueOnce({
+      ok: false,
+      reason: 'no_namesake',
+    });
+    await expect(
+      service.linkNamesake(CHAPTER, CANDIDATE),
+    ).rejects.toMatchObject({
+      response: { code: 'interest_form.namesake.gone' },
+    });
+    forms.linkNamesake.mockResolvedValueOnce({ ok: false, reason: 'has_bid' });
+    await expect(
+      service.linkNamesake(CHAPTER, CANDIDATE),
+    ).rejects.toMatchObject({
+      response: { code: 'interest_form.namesake.has_bid' },
+    });
+    forms.linkNamesake.mockResolvedValueOnce({
+      ok: false,
+      reason: 'not_found',
+    });
+    await expect(
+      service.linkNamesake(CHAPTER, CANDIDATE),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('dismisses an offered namesake, and refuses when none is offered', async () => {
+    const { service, forms } = setup();
+    await expect(
+      service.dismissNamesake(CHAPTER, CANDIDATE),
+    ).rejects.toMatchObject({
+      response: { code: 'interest_form.namesake.gone' },
+    });
+    expect(forms.dismissNamesake).not.toHaveBeenCalled();
+    forms.findNamesakeOffer.mockResolvedValue({
+      id: 'cand-manual',
+      display_name: 'Alex Smith',
+    });
+    await service.dismissNamesake(CHAPTER, CANDIDATE);
+    expect(forms.dismissNamesake).toHaveBeenCalledWith(CHAPTER, CANDIDATE);
+  });
+
+  it('confirms or dismisses the referrer on the newest submission', async () => {
+    const { service, forms } = setup();
+    forms.findLatestSubmission.mockResolvedValue(latest());
+    await service.decideReferrer(CHAPTER, CANDIDATE, 'me', 'confirm');
+    expect(forms.confirmReferrer).toHaveBeenCalledWith(CHAPTER, 'sub-2', 'me');
+    await service.decideReferrer(CHAPTER, CANDIDATE, 'me', 'dismiss');
+    expect(forms.dismissReferrer).toHaveBeenCalledWith(CHAPTER, 'sub-2');
+  });
+
+  it('refuses a referrer decision when no member is named, or no submission', async () => {
+    const { service, forms } = setup();
+    await expect(
+      service.decideReferrer(CHAPTER, CANDIDATE, 'me', 'confirm'),
+    ).rejects.toMatchObject({ status: 404 });
+    forms.findLatestSubmission.mockResolvedValue(latest());
+    forms.confirmReferrer.mockResolvedValueOnce(false);
+    await expect(
+      service.decideReferrer(CHAPTER, CANDIDATE, 'me', 'confirm'),
+    ).rejects.toMatchObject({
+      response: { code: 'interest_form.referrer.gone' },
+    });
   });
 });
 
