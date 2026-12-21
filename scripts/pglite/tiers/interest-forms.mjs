@@ -469,6 +469,15 @@ try {
     "Lee",
     "Lone",
   );
+  // Before the link, a repeat lands on Lee's form prospect, never on the
+  // hand-added namesake still on offer.
+  const leeOpenOffer = await submit(
+    FORM_LONE,
+    await verified(FORM_LONE, "lee@gmail.com", "proof-lee0"),
+    "proof-lee0",
+    "Lee",
+    "Lone",
+  );
   const leeLinked = await link(CH_LONE, leeFirst.candidate_id);
   const leeAgain = await submit(
     FORM_LONE,
@@ -477,17 +486,28 @@ try {
     "Lee",
     "Lone",
   );
+  // Another Lee Lone, another address: the linked hand-added row is no
+  // namesake to offer any more.
+  const otherLee = await submit(
+    FORM_LONE,
+    await verified(FORM_LONE, "lee2@gmail.com", "proof-lee3"),
+    "proof-lee3",
+    "Lee",
+    "Lone",
+  );
   const afterResubmit = await one(
     `select
        (select display_name from rush_candidates where id = $1) as jordan_name,
        (select count(*)::int from rush_candidates where chapter_id = $2 and name_key = 'lee lone') as lees,
        (select count(*)::int from interest_form_submissions
-         where chapter_id = $2 and email = 'lee@gmail.com' and link_candidate_id is not null) as lee_offers`,
+         where chapter_id = $2 and email = 'lee@gmail.com' and link_candidate_id is not null) as lee_offers,
+       (select count(*)::int from interest_form_submissions
+         where chapter_id = $2 and email = 'lee2@gmail.com' and link_candidate_id is not null) as other_lee_offers`,
     [manualJordan, CH_LONE],
   );
   // Lee's rows go, so the no-school checks below count only their own.
   await db.query(
-    `delete from interest_form_submissions where chapter_id = $1 and email = 'lee@gmail.com'`,
+    `delete from interest_form_submissions where chapter_id = $1 and email in ('lee@gmail.com', 'lee2@gmail.com')`,
     [CH_LONE],
   );
   await db.query(
@@ -893,10 +913,13 @@ try {
       ],
     },
     {
-      name: "a re-submission after a link updates the hand-added prospect, keeps its typed name, and offers no link again (#8496)",
+      name: "a re-submission after a link updates the hand-added prospect, keeps and answers its typed name, and offers no link again; before a link it never lands on the namesake, and a linked one is offered to nobody else (#8496)",
       got: [
         reason(jordanAgain),
         jordanAgain.candidate_id === manualJordan,
+        jordanAgain.display_name,
+        leeOpenOffer.candidate_id === leeFirst.candidate_id,
+        otherLee.candidate_created,
         reason(leeLinked),
         reason(leeAgain),
         leeAgain.candidate_id === leeLinked.candidate_id,
@@ -905,10 +928,18 @@ try {
       want: [
         "ok",
         true,
+        "Jordan Ray",
+        true,
+        true,
         "ok",
         "ok",
         true,
-        { jordan_name: "Jordan Ray", lees: 1, lee_offers: 0 },
+        {
+          jordan_name: "Jordan Ray",
+          lees: 2,
+          lee_offers: 0,
+          other_lee_offers: 0,
+        },
       ],
     },
     {

@@ -2,7 +2,7 @@
 -- `link_interest_form_namesake` (20261221091358) gives a hand-added
 -- prospect the PNM and points the address's submissions at it; this
 -- function predates that. Re-created from the 20261125005308 body with
--- three changes:
+-- these changes:
 --
 -- * A repeat submission no longer renames a hand-added (`origin = 'manual'`)
 --   prospect, which kept the submitted name and could fail the whole
@@ -10,9 +10,15 @@
 -- * At a chapter with no school, the earlier submission's prospect is found
 --   whatever its origin (a hand-added one is reachable only through a link),
 --   so the re-submission updates it rather than making a new form prospect.
--- * The lookup by `pnm_id` reads once more when the first read comes back
---   empty: a lock wait on a form row a concurrent link deleted would
---   otherwise end in an insert that breaks the (chapter, pnm) unique index.
+-- * Each lookup (by `pnm_id`, and by the address's earlier submission) reads
+--   once more when the first read comes back empty: a lock wait on a form
+--   row a concurrent link deleted would otherwise end in a new prospect
+--   (at a school, one that breaks the (chapter, pnm) unique index).
+-- * A hand-added namesake is offered only while unlinked: no PNM, and no
+--   submission pointing at it (a link at a chapter with no school carries
+--   no PNM).
+-- * It answers the prospect's own name, so the push names the card it
+--   opens.
 --
 -- Promotion: replaces one function; apply with or before the API, which
 -- calls it unchanged. Writes no data. Check: a repeat submission from a
@@ -154,6 +160,19 @@ begin
      order by s.created_at desc
      limit 1
      for update of rc;
+    -- Once more, as for the PNM above: a lock wait can end on a form row a
+    -- concurrent link deleted after moving these submissions (#8496).
+    if v_candidate_id is null then
+      select rc.id into v_candidate_id
+        from public.interest_form_submissions s
+        join public.rush_candidates rc on rc.id = s.candidate_id
+       where s.chapter_id = v_form.chapter_id
+         and s.email = v_email
+         and rc.pnm_id is null
+       order by s.created_at desc
+       limit 1
+       for update of rc;
+    end if;
   end if;
 
   if v_candidate_id is null then
@@ -169,10 +188,16 @@ begin
 
     -- A hand-added candidate with the name: the chapter confirms a link
     -- (rush:add); it never links on its own.
-    select id into v_link_id
-      from public.rush_candidates
-     where chapter_id = v_form.chapter_id and origin = 'manual' and pnm_id is null
-       and name_key = lower(trim(left(v_name, 200)))
+    -- Only one still unlinked: no PNM, and no submission pointing at it
+    -- (a link at a chapter with no school carries no PNM, #8496).
+    select rc.id into v_link_id
+      from public.rush_candidates rc
+     where rc.chapter_id = v_form.chapter_id and rc.origin = 'manual'
+       and rc.pnm_id is null
+       and rc.name_key = lower(trim(left(v_name, 200)))
+       and not exists (
+         select 1 from public.interest_form_submissions s where s.candidate_id = rc.id
+       )
      limit 1;
   else
     -- A hand-added row keeps the name a member typed (#8496).
@@ -222,7 +247,8 @@ begin
     'pushed_up', v_pushed,
     'council_id', v_council_id,
     'email', v_email,
-    'display_name', left(v_name, 200)
+    -- The prospect's own name, which a hand-added one keeps (#8496).
+    'display_name', (select display_name from public.rush_candidates where id = v_candidate_id)
   );
 end;
 $$;
