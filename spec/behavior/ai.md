@@ -1489,7 +1489,7 @@ _(Changed in #7430 by shawnatomklein-eng, 2026-12-08: five became six with Ask H
   The asker's thumbs and reason ([Feedback on an answer](#feedback-on-an-answer)) are kept with it.
   Both are deleted after 90 days, and sooner when the member leaves the chapter, deletes their account or answers No on the AI sheet.
   The Frapp team reads them; nobody in the chapter does.
-  The same numbers go to analytics under the member's pseudonym, like every server event ([`observability.md` § AI answer events](observability.md#ai-answer-events)).
+  The same numbers go to analytics under the member's pseudonym, like every server event ([`observability.md` § AI question events](observability.md#ai-question-events)).
   How the team reads them: [`docs/ops/ask-answer-quality.md`](../../docs/ops/ask-answer-quality.md).
   The privacy page names it (#4914, 2026-11-16).
 - No prompt or answer text goes to any outside service: not to error tracking, not to analytics, not to a provider's own request logs.
