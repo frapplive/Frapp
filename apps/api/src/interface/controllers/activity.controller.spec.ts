@@ -8,10 +8,12 @@ import { ActivityStandingService } from '../../application/services/activity-sta
 import { ActivityRecapService } from '../../application/services/activity-recap.service';
 import { ActivityGivenService } from '../../application/services/activity-given.service';
 import { ActivityLinkService } from '../../application/services/activity-link.service';
+import { ActivityNeedsYouService } from '../../application/services/activity-needs-you.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
+import { TENANT_KINDS_KEY } from '../decorators/tenant-kinds.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -30,6 +32,7 @@ describe('ActivityController', () => {
   };
   const recapService = { getRecap: jest.fn() };
   const givenService = { getGiven: jest.fn() };
+  const needsYouService = { getNeedsYou: jest.fn() };
   const linkService = {
     listForChannel: jest.fn().mockResolvedValue([]),
     setState: jest.fn(),
@@ -46,6 +49,7 @@ describe('ActivityController', () => {
         { provide: ActivityStandingService, useValue: standingService },
         { provide: ActivityRecapService, useValue: recapService },
         { provide: ActivityGivenService, useValue: givenService },
+        { provide: ActivityNeedsYouService, useValue: needsYouService },
       ],
     }).compile();
     controller = module.get(ActivityController);
@@ -156,6 +160,33 @@ describe('ActivityController', () => {
         extensions: true,
       },
     );
+  });
+
+  describe('needs you (#8301)', () => {
+    it('hands the service the caller, the toggles and the time', async () => {
+      const view = { asks: [], reminders: [] };
+      needsYouService.getNeedsYou.mockResolvedValue(view);
+      const enabledModules = { polls: false };
+
+      expect(
+        await controller.getNeedsYou('chapter-1', 'user-1', enabledModules),
+      ).toBe(view);
+      expect(needsYouService.getNeedsYou).toHaveBeenCalledWith(
+        'chapter-1',
+        'user-1',
+        enabledModules,
+        expect.any(Date),
+      );
+    });
+
+    it('serves a council, whose channels hold polls and reminders too', () => {
+      expect(
+        Reflect.getMetadata(
+          TENANT_KINDS_KEY,
+          ActivityController.prototype.getNeedsYou,
+        ),
+      ).toEqual(['chapter', 'council']);
+    });
   });
 
   describe('given', () => {
