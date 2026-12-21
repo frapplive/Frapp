@@ -14,7 +14,7 @@ import {
 } from "@repo/validation";
 import { Button } from "../ui/button";
 import { DateField } from "../ui/date-field";
-import { Dialog } from "../ui/dialog";
+import { Dialog, DialogCancel } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { Choice } from "../ui/segments";
 import { TimeField } from "../ui/time-field";
@@ -58,6 +58,8 @@ export function MinutesDetailsDialog({
       onOpenChange={(next) => {
         if (!next && !details.saving) onClose();
       }}
+      changed={details.changed}
+      busy={details.saving}
       title={details.eventFields ? WORDS.title : WORDS.typeTitle}
       line={
         !details.eventFields
@@ -69,9 +71,9 @@ export function MinutesDetailsDialog({
       size="wide"
       actions={
         <>
-          <Button size="small" onClick={onClose} disabled={details.saving}>
+          <DialogCancel size="small" disabled={details.saving}>
             {CANCEL}
-          </Button>
+          </DialogCancel>
           <Button
             size="small"
             variant="main"

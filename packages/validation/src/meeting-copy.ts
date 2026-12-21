@@ -153,7 +153,7 @@ export const MINUTES_WITHOUT_MEETING_NAME = "Minutes";
  */
 export type MinutesDraftState = "recording" | "drafting" | "notStarted";
 
-export function minutesDraftState(minutes: {
+function minutesDraftState(minutes: {
   status: string;
   started?: boolean;
   recording_by?: string | null;
@@ -531,7 +531,7 @@ export const MEETING_NOTES_COPY = {
  * Several members taking notes on one meeting (`meetings.md` § Several
  * note-takers, #4935). Web and phone say the same words.
  */
-export const MEETING_NOTE_TAKERS_COPY = {
+const MEETING_NOTE_TAKERS_COPY = {
   heading: "Notes for this meeting",
   /** The author's draft button once anyone else's notes or a transcript are in. */
   draftAll: "Draft from all notes",

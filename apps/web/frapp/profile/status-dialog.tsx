@@ -14,7 +14,7 @@ import {
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { useOwnStatus } from "../shell/own-status";
 import { Button } from "../ui/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog, DialogCancel } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { Picker } from "../ui/picker";
 import { toast } from "../ui/toast";
@@ -52,6 +52,7 @@ function StatusForm({ onClose }: { onClose: () => void }) {
   const [saving, setSaving] = useState(false);
   const problem = lineProblem(text, CUSTOM_STATUS_MAX);
   const trimmed = text.trim();
+  const changed = trimmed !== (current ?? "").trim() || touchedClearAfter;
 
   const write = (line: string | null, endsAt: string | null) => {
     setSaving(true);
@@ -83,7 +84,11 @@ function StatusForm({ onClose }: { onClose: () => void }) {
   return (
     <Dialog
       open
-      onOpenChange={(next) => !next && onClose()}
+      onOpenChange={(next) => {
+        if (!next && !saving) onClose();
+      }}
+      changed={changed}
+      busy={saving}
       title={WORDS.customStatus}
       line={
         current && endsAt !== null ? untilLabel(endsAt, new Date()) : undefined
@@ -99,9 +104,9 @@ function StatusForm({ onClose }: { onClose: () => void }) {
               {WORDS.clearStatus}
             </Button>
           ) : (
-            <Button size="small" onClick={onClose}>
+            <DialogCancel size="small" disabled={saving}>
               {WORDS.cancel}
-            </Button>
+            </DialogCancel>
           )}
           <Button
             size="small"

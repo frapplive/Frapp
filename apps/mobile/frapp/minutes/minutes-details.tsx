@@ -45,15 +45,13 @@ export function MinutesDetailsSheet({
     onSaved: onClose,
   });
   const { draft, problem } = details;
-  // The draft is plain words and picks, so equal text is an equal draft.
-  const changed = JSON.stringify(draft) !== JSON.stringify(details.stored);
 
   return (
     <Sheet
       open
       onClose={() => (details.saving ? undefined : onClose())}
       title={details.eventFields ? WORDS.title : WORDS.typeTitle}
-      changed={changed}
+      changed={details.changed}
       commit={{
         label: WORDS.save,
         pending: details.saving,

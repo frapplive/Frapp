@@ -27,6 +27,7 @@ import { Group, Row } from "../ui/row";
 import { StatusSymbol } from "../ui/status-symbol";
 import { SectionHeader } from "../ui/section-header";
 import { toast } from "../ui/toast";
+import { DraftRestored } from "../ui/unsaved-guard";
 
 /**
  * The organizer's excuses (R3Event): "Excuses · 1 to decide", each with its
@@ -190,7 +191,12 @@ export function AskExcuseDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const ask = useAskExcuse(useSendEventExcuse(), useEditEventExcuse(), editing);
+  const ask = useAskExcuse(
+    useSendEventExcuse(),
+    useEditEventExcuse(),
+    editing,
+    open,
+  );
   const { write, trimmed } = ask;
 
   async function submit() {
@@ -209,6 +215,7 @@ export function AskExcuseDialog({
     <Dialog
       track="event-excuses: ask title"
       open={open}
+      busy={write.isPending}
       onOpenChange={(next) => {
         if (!next && write.isPending) return;
         ask.clearProblem();
@@ -243,11 +250,13 @@ export function AskExcuseDialog({
     >
       <form
         id="event-ask-excuse"
+        className="fr:flex fr:flex-col fr:gap-3"
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
         }}
       >
+        {ask.restored ? <DraftRestored onDiscard={ask.discard} /> : null}
         <Field label={EVENT_PAGE_WORDS.askPlaceholder} error={ask.problem}>
           <TextArea
             value={ask.reason}
