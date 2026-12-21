@@ -86,7 +86,11 @@ export function RolePills({
               />
             ))}
             {hiddenCount > 0 ? (
-              <LinkButton size="meta" onClick={expand}>
+              <LinkButton
+                track="role-pills: show more"
+                size="meta"
+                onClick={expand}
+              >
                 {CHANNEL_EDIT_WORDS.moreCount(hiddenCount)}
               </LinkButton>
             ) : null}

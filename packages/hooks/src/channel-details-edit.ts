@@ -542,9 +542,6 @@ export function useChannelAccessFinder(
   return {
     choices,
     loading: allowPeople ? who.loading : false,
-    failed: allowPeople ? who.failed : false,
-    retrying: allowPeople ? Boolean(who.retrying) : false,
-    retry: allowPeople ? who.retry : undefined,
     words: allowPeople ? TASK_WHO_FINDER_WORDS : CHANNEL_CATEGORY_FINDER_WORDS,
     picked,
     toggle,

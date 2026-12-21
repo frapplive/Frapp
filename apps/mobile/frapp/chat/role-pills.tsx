@@ -99,6 +99,7 @@ export function RolePills({
             ))}
             {hiddenCount > 0 ? (
               <LinkButton
+                track="role-pills: show more"
                 size="meta"
                 label={CHANNEL_EDIT_WORDS.moreCount(hiddenCount)}
                 onPress={expand}
