@@ -46,6 +46,8 @@ export function WhoFinder({
   onToggle,
   peopleOnly = false,
   words,
+  everyone,
+  align = "end",
   defaultOpen = false,
   onDone,
   onDismiss,
@@ -64,6 +66,10 @@ export function WhoFinder({
    * names and roles: a task's finder says "Find a name, role or tier".
    */
   words?: { search: string; none: string };
+  /** A line above the list: "Open to everyone", "Everyone who can see it". */
+  everyone?: { label: string; on: boolean; onToggle: (on: boolean) => void };
+  /** Which edge the popover aligns to. */
+  align?: "start" | "end";
   /** Opens with the form, as a task's Reassign does (#8003). */
   defaultOpen?: boolean;
   /**
@@ -142,7 +148,7 @@ export function WhoFinder({
         }
       }}
       label={label}
-      align="end"
+      align={align}
       trigger={trigger}
     >
       {/* The list gives way when the window is short, so the search and
@@ -162,6 +168,20 @@ export function WhoFinder({
           controls={listId}
           activeDescendant={active !== null ? lineId(active) : undefined}
         />
+        {everyone && !query.trim() ? (
+          <WhoLine
+            id={`${listId}-everyone`}
+            choice={{
+              kind: "role",
+              id: "everyone",
+              name: everyone.label,
+              mark: "chapter",
+            }}
+            on={everyone.on}
+            lit={false}
+            onPress={() => everyone.onToggle(!everyone.on)}
+          />
+        ) : null}
         {loading && choices.length === 0 ? (
           <EmptyLine>{WHO_FINDER_WORDS.loading}</EmptyLine>
         ) : found.length === 0 ? (

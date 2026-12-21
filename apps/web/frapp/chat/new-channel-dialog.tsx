@@ -5,10 +5,12 @@ import {
   CHANNEL_EDIT_WORDS,
   CHAPTER_CHANNELS_WORDS as WORDS,
   channelAccessPills,
+  useMemberDisplayNames,
   useNewChannelForm,
   usePermissionList,
   type ChapterCategoryRow,
 } from "@repo/hooks";
+import { channelAccessSummaryLine } from "@repo/hooks/channel-access";
 import {
   CHANNEL_SETTINGS_COPY,
   CONTROL_WORDS,
@@ -22,7 +24,6 @@ import { Dialog } from "../ui/dialog";
 import { Field, TextArea, TextField } from "../ui/field";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
-import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
 import { Fact } from "./fact";
 import { RolePills } from "./role-pills";
@@ -81,6 +82,7 @@ function NewChannelForm({
   onClose: (channelId: string | null) => void;
 }) {
   const { isOffline } = useNetwork();
+  const { byId } = useMemberDisplayNames();
   const form = useNewChannelForm({
     categories,
     tell,
@@ -133,18 +135,6 @@ function NewChannelForm({
             />
           }
         />
-        <Row
-          size="compact"
-          title={WORDS.private}
-          meta={WORDS.privateLine}
-          trailing={
-            <Switch
-              label={WORDS.private}
-              checked={form.isPrivate}
-              onCheckedChange={form.setPrivate}
-            />
-          }
-        />
       </Group>
       {access ? (
         <Group role="group" aria-label={WORDS.newChannel}>
@@ -153,9 +143,20 @@ function NewChannelForm({
               <RolePills
                 question="see"
                 everyone={access.see === null}
-                pills={channelAccessPills(access.see, access.options)}
+                pills={channelAccessPills(
+                  access.see,
+                  access.options,
+                  byId,
+                  form.viewerId,
+                )}
                 options={access.options}
                 disabled={!access.known}
+                summary={channelAccessSummaryLine(
+                  "see",
+                  access.see,
+                  access.options,
+                  access.known,
+                )}
                 onChange={access.setSee}
               />
             </Fact>
@@ -163,9 +164,20 @@ function NewChannelForm({
               <RolePills
                 question="post"
                 everyone={access.post === null}
-                pills={channelAccessPills(access.post, access.options)}
+                pills={channelAccessPills(
+                  access.post,
+                  access.options,
+                  byId,
+                  form.viewerId,
+                )}
                 options={access.options}
                 disabled={!access.known}
+                summary={channelAccessSummaryLine(
+                  "post",
+                  access.post,
+                  access.options,
+                  access.known,
+                )}
                 onChange={access.setPost}
               />
             </Fact>

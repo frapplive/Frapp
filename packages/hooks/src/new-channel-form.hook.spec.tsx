@@ -9,6 +9,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const server = vi.hoisted(() => ({
   create: vi.fn(),
   optionsEnabled: [] as boolean[],
+  viewerId: "u-creator" as string | null,
+}));
+
+vi.mock("./use-user", () => ({
+  useViewerUserId: () => server.viewerId,
 }));
 
 vi.mock("./use-chat", async (importOriginal) => ({
@@ -18,7 +23,22 @@ vi.mock("./use-chat", async (importOriginal) => ({
     server.optionsEnabled.push(enabled);
     return {
       data: enabled
-        ? [{ entry: "tier:t1", kind: "tier", id: "t1", name: "Actives" }]
+        ? [
+            {
+              entry: "tier:t1",
+              kind: "tier",
+              id: "t1",
+              name: "Actives",
+              user_ids: ["u-other"],
+            },
+            {
+              entry: "role:r-mine",
+              kind: "role",
+              id: "r-mine",
+              name: "Officers",
+              user_ids: ["u-creator"],
+            },
+          ]
         : undefined,
     };
   },
@@ -98,20 +118,31 @@ describe("New channel's form", () => {
     });
   });
 
-  it("asks no lists of a private channel, and sends none", () => {
-    const { result } = form(true, "k1");
-    act(() => result.current.access?.setSee(null));
-    act(() => {
-      result.current.setPrivate(true);
-      result.current.setName("bids");
-    });
-    expect(result.current.access).toBeNull();
+  it("auto-adds the creator when the first person is added to who_can_see and they are not reached, and lets them remove themselves (#8451)", () => {
+    const { result } = form(true, "k2");
+    act(() => result.current.access?.setSee(["user:u-other"]));
+    expect(result.current.access?.see).toEqual([
+      "user:u-creator",
+      "user:u-other",
+    ]);
+    // Removing their own pill is allowed and doesn't re-add them.
+    act(() => result.current.access?.setSee(["user:u-other"]));
+    expect(result.current.access?.see).toEqual(["user:u-other"]);
+    act(() => result.current.setName("bids"));
     act(() => result.current.save());
     expect(server.create).toHaveBeenCalledWith({
       name: "bids",
       description: undefined,
-      type: "PRIVATE",
-      category_id: "k1",
+      type: "ROLE_GATED",
+      category_id: "k2",
+      who_can_see: ["user:u-other"],
+      who_can_post: null,
     });
+  });
+
+  it("does not auto-add the creator when a role on who_can_see already reaches them", () => {
+    const { result } = form(true, "k2");
+    act(() => result.current.access?.setSee(["role:r-mine", "user:u-other"]));
+    expect(result.current.access?.see).toEqual(["role:r-mine", "user:u-other"]);
   });
 });

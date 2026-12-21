@@ -66,8 +66,13 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
     return { data: enabled ? state.accessNames : undefined };
   },
 }));
+vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
+  useWhoLooks: () => () => ({ src: null, tint: null, color: null, title: null }),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useMembers: () => ({ data: [], isLoading: false }),
   useSidebarPreferences: () => ({ pinnedIds: state.pinned }),
   useSidebarPinsKnown: () => state.pinsKnown,
   useSetChannelPinned: () => ({ mutate: state.setPinned }),
@@ -212,7 +217,7 @@ describe("a channel's details", () => {
       { entry: "role:r2", kind: "role", id: "r2", name: "Rush chairs" },
     ];
     pane(gated, { canManage: true });
-    expect(fact(SIDE_PANE_WORDS.whoCanSee)).toBe("Cabinet");
+    expect(fact(SIDE_PANE_WORDS.whoCanSee)).toContain("Cabinet");
     // The only pill can't be taken off: the list would be empty.
     expect(
       screen.queryByRole("button", {
@@ -222,7 +227,9 @@ describe("a channel's details", () => {
     await userEvent.click(
       screen.getByRole("button", { name: CHANNEL_EDIT_WORDS.addTo("see") }),
     );
-    await userEvent.click(screen.getByRole("option", { name: "Rush chairs" }));
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: /Rush chairs/ }),
+    );
     expect(state.update).toHaveBeenCalledWith({
       id: "c1",
       body: { who_can_see: ["role:r1", "role:r2"] },

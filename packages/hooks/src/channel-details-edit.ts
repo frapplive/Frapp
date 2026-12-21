@@ -5,19 +5,24 @@ import {
   CHAT_NOTIFICATION_LEVELS,
   SIDE_PANE_WORDS,
   builtInChannelDefault,
+  channelListEntry,
+  roleColorOrNull,
   sameChannelAccessList,
   standardLevelLabel,
   type ChatNotificationLevel,
   TOAST_UNDO_WORD,
 } from "@repo/validation";
 import {
+  channelAccessKindHeading,
   compareChannelAccessKinds,
   selectChannelAccessOptions,
   type ChannelAccessOption,
   type ChannelAccessQuestion,
 } from "./channel-access";
 import { IN_NO_CATEGORY } from "./chapter-channels";
+import type { WhoChoice, WhoLook } from "./event-who-choices";
 import { useHeldRowSaves } from "./held-row-saves";
+import { TASK_WHO_FINDER_WORDS } from "./task-who-finder";
 import {
   useChannelAccessNamesQuery,
   useChannelAccessOptions,
@@ -81,8 +86,6 @@ export const CHANNEL_EDIT_WORDS = {
     question === "see" ? "Add who can see" : "Add who can post",
   /** A pill's X: "Remove Rush chairs". */
   remove: (name: string) => `Remove ${name}`,
-  /** The picker's search field. */
-  findRole: "Find a tier, role or pledge class",
   /** The picker's first row, which opens the list up again. */
   openToEveryone: {
     see: "Open to everyone",
@@ -91,6 +94,10 @@ export const CHANNEL_EDIT_WORDS = {
   noMatch: "Nothing matches.",
   /** A list naming something this member's read doesn't (a removed role). */
   unknownRole: "Another role",
+  /** A list naming a person the roster hasn't named yet. */
+  unknownPerson: "Another member",
+  /** Collapsed pill row overflow: "and 4 more". */
+  moreCount: (count: number) => `and ${count} more`,
   /** The fields that are new to Details, each with its row's name. */
   descriptionPlaceholder: "What it's for",
   defaultNotifications: CHANNEL_SETTINGS_COPY.defaultNotifications,
@@ -269,41 +276,78 @@ export function useChannelDetailsEdit(
   return { shown, change, matchCategory, busy: rows.busy };
 }
 
-/** One thing a list names, as a pill: its name and its role's colour. */
+/** Collapse a pill row once it exceeds 12 entries, showing 10 + "and N more". */
+export const CHANNEL_PILLS_COLLAPSE_OVER = 12;
+export const CHANNEL_PILLS_COLLAPSED_SHOW = 10;
+
+/** One thing a list names, as a pill: its name, kind, and optional colour or userId. */
 export interface ChannelAccessPill {
   entry: string;
   name: string;
   kind: string;
   /** The stored colour; each app paints it through `roleColorOrNull`. */
   color: string | null;
+  /** Set when `kind === "user"`, so the pill can paint the member's `Face`. */
+  userId?: string;
 }
 
 /**
- * The pills a list draws, in its own order. `null` (everyone) draws none: a
- * row says "Open to everyone" in words instead.
+ * The pills a list draws, sorted tiers → roles → pledge classes → people,
+ * each kind A to Z. `null` (everyone) draws none: a row says "Open to
+ * everyone" in words instead.
  */
 export function channelAccessPills(
   list: readonly string[] | null | undefined,
   options: readonly ChannelAccessOption[],
+  people?: ReadonlyMap<string, string> | Readonly<Record<string, string>>,
+  selfUserId?: string | null,
 ): ChannelAccessPill[] {
   if (list == null) return [];
   const byEntry = new Map(options.map((option) => [option.entry, option]));
-  return list.map((entry) => {
-    const option = byEntry.get(entry);
-    return option
-      ? {
+  const lookupPerson = (userId: string): string | undefined => {
+    if (!people) return undefined;
+    if (people instanceof Map) return people.get(userId);
+    return (people as Readonly<Record<string, string>>)[userId];
+  };
+  return list
+    .map((entry): ChannelAccessPill => {
+      if (entry.startsWith("user:")) {
+        const userId = entry.slice("user:".length);
+        const option = byEntry.get(entry);
+        const name =
+          selfUserId && userId === selfUserId
+            ? "You"
+            : (lookupPerson(userId) ??
+              option?.name ??
+              CHANNEL_EDIT_WORDS.unknownPerson);
+        return {
           entry,
-          name: option.name,
-          kind: option.kind,
-          color: option.color,
-        }
-      : {
-          entry,
-          name: CHANNEL_EDIT_WORDS.unknownRole,
-          kind: entry.split(":")[0] ?? "role",
+          name,
+          kind: "user",
           color: null,
+          userId,
         };
-  });
+      }
+      const option = byEntry.get(entry);
+      return option
+        ? {
+            entry,
+            name: option.name,
+            kind: option.kind,
+            color: option.color,
+          }
+        : {
+            entry,
+            name: CHANNEL_EDIT_WORDS.unknownRole,
+            kind: entry.split(":")[0] ?? "role",
+            color: null,
+          };
+    })
+    .sort(
+      (a, b) =>
+        compareChannelAccessKinds(a.kind, b.kind) ||
+        a.name.localeCompare(b.name),
+    );
 }
 
 /**
@@ -381,6 +425,85 @@ export function channelAccessChoices(
         compareChannelAccessKinds(a.kind, b.kind) ||
         a.name.localeCompare(b.name),
     );
+}
+
+/** One member row handed to `channelWhoChoices`. */
+export interface ChannelAccessPerson {
+  userId: string;
+  name: string;
+  look?: WhoLook;
+}
+
+/** The `who_can_see` / `who_can_post` entry a `WhoChoice` stands for. */
+export function channelChoiceEntry(choice: WhoChoice): string {
+  return choice.kind === "person"
+    ? channelListEntry("user", choice.id)
+    : choice.id;
+}
+
+/**
+ * The choices a channel (or category) access `WhoFinder` lists: non-hidden
+ * tiers, roles, and pledge classes (each kind A–Z) with their reach, plus
+ * chapter people (A–Z) when `allowPeople` is true.
+ */
+export function channelWhoChoices(
+  options: readonly ChannelAccessOption[],
+  people: readonly ChannelAccessPerson[] = [],
+  { allowPeople = true }: { allowPeople?: boolean } = {},
+): WhoChoice[] {
+  const sets: WhoChoice[] = options
+    .filter((option) => !option.hidden)
+    .sort(
+      (a, b) =>
+        compareChannelAccessKinds(a.kind, b.kind) ||
+        a.name.localeCompare(b.name),
+    )
+    .map((option) => ({
+      kind: "role",
+      id: option.entry,
+      name: option.name,
+      detail:
+        option.kind === "tier"
+          ? TASK_WHO_FINDER_WORDS.tier(option.user_ids.length)
+          : TASK_WHO_FINDER_WORDS.count(option.user_ids.length),
+      section: channelAccessKindHeading(option.kind),
+      mark:
+        option.kind === "tier"
+          ? "tier"
+          : option.kind === "group"
+            ? "group"
+            : "role",
+      color: roleColorOrNull(option.color),
+    }));
+  if (!allowPeople) return sets;
+  const members: WhoChoice[] = [...people]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((person) => ({
+      kind: "person",
+      id: person.userId,
+      name: person.name,
+      section: channelAccessKindHeading("user"),
+      ...(person.look ? { look: person.look } : {}),
+    }));
+  return [...sets, ...members];
+}
+
+/**
+ * Toggle one `WhoChoice` on a channel access list. `null` (everyone) becomes
+ * a list of that one entry; unticking the last remaining entry is refused
+ * (Open to everyone opens the list back up).
+ */
+export function toggleChannelAccessChoice(
+  list: readonly string[] | null,
+  choice: WhoChoice,
+): string[] {
+  const entry = channelChoiceEntry(choice);
+  if (list === null) return [entry];
+  if (list.includes(entry)) {
+    if (list.length <= 1) return [...list];
+    return list.filter((value) => value !== entry);
+  }
+  return [...list, entry];
 }
 
 /**

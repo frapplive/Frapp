@@ -81,7 +81,10 @@ describe('MemberService', () => {
     deleteFiles: jest.Mock;
     getSignedDownloadUrls: jest.Mock;
   };
-  let mockChannelRepo: { removeUserFromPrivateChannels: jest.Mock };
+  let mockChannelRepo: {
+    removeUserFromPrivateChannels: jest.Mock;
+    removeUserFromChannelAccessLists: jest.Mock;
+  };
   let mockChannelCache: { invalidate: jest.Mock };
 
   const mockTierRepo = {
@@ -178,6 +181,7 @@ describe('MemberService', () => {
     };
     mockChannelRepo = {
       removeUserFromPrivateChannels: jest.fn().mockResolvedValue([]),
+      removeUserFromChannelAccessLists: jest.fn().mockResolvedValue([]),
     };
     mockChannelCache = { invalidate: jest.fn() };
 
@@ -2053,16 +2057,24 @@ describe('MemberService', () => {
         'chan-a',
         'chan-b',
       ]);
+      mockChannelRepo.removeUserFromChannelAccessLists.mockResolvedValue([
+        'chan-c',
+      ]);
 
       await service.remove('member-1', 'chapter-1', 'actor-1');
 
+      expect(
+        mockChannelRepo.removeUserFromChannelAccessLists,
+      ).toHaveBeenCalledWith('chapter-1', 'user-1');
       expect(mockChannelCache.invalidate).toHaveBeenCalledWith('chan-a');
       expect(mockChannelCache.invalidate).toHaveBeenCalledWith('chan-b');
+      expect(mockChannelCache.invalidate).toHaveBeenCalledWith('chan-c');
       expect(mockAuditLogService.record).toHaveBeenCalledWith(
         expect.objectContaining({
           diff: {
             user_id: existingMember.user_id,
             private_channel_ids: ['chan-a', 'chan-b'],
+            channel_list_ids: ['chan-c'],
           },
         }),
       );
@@ -2094,7 +2106,11 @@ describe('MemberService', () => {
         action: 'member_removed',
         targetType: 'member',
         targetId: 'member-1',
-        diff: { user_id: existingMember.user_id, private_channel_ids: [] },
+        diff: {
+          user_id: existingMember.user_id,
+          private_channel_ids: [],
+          channel_list_ids: [],
+        },
       });
     });
 

@@ -413,3 +413,137 @@ console.log("\n=== Functional: who can see and post (20261111233000) ===");
     }
   }
 }
+
+// ─── Functional: channel lists name people (20261220233710, #8451) ──────────
+console.log("\n=== Functional: channel lists name people (20261220233710) ===");
+{
+  const CH = "c8451000-0000-4000-8000-00000000000a";
+  const T_TOP = "c8451000-0000-4000-8000-0000000000e1";
+  const T_MEM = "c8451000-0000-4000-8000-0000000000e2";
+  const R_PRES = "c8451000-0000-4000-8000-000000000001";
+  const R_BRO = "c8451000-0000-4000-8000-000000000005";
+  const U_PRES = "c8451000-0000-4000-8000-0000000000a1";
+  const A_PRES = "c8451000-0000-4000-8000-0000000000b1";
+  const U_A = "c8451000-0000-4000-8000-0000000000a2";
+  const A_A = "c8451000-0000-4000-8000-0000000000b2";
+  const U_B = "c8451000-0000-4000-8000-0000000000a3";
+  const A_B = "c8451000-0000-4000-8000-0000000000b3";
+  const CAT = "c8451000-0000-4000-8000-0000000000ca";
+  const C_SOLO = "c8451000-0000-4000-8000-0000000c0001";
+  const C_MIXED = "c8451000-0000-4000-8000-0000000c0002";
+  const results = [];
+  const check = (name, ok, detail) => results.push({ name, ok, detail });
+  const rows = async (text, params = []) => (await db.query(text, params)).rows;
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const refused = async (text) => {
+    await db.exec("savepoint expect_refusal_8451");
+    try {
+      await db.exec(text);
+      await db.exec("release savepoint expect_refusal_8451");
+      return false;
+    } catch {
+      await db.exec("rollback to savepoint expect_refusal_8451");
+      return true;
+    }
+  };
+
+  try {
+    await db.exec(`
+      begin;
+      drop trigger if exists trg_roles_sync_permissions on roles;
+      drop trigger if exists trg_role_tiers_sync_roles on role_tiers;
+      insert into chapters (id, name, university) values ('${CH}', 'PeopleList', 'U');
+      insert into role_tiers (id, chapter_id, position, name, permissions) values
+        ('${T_TOP}', '${CH}', 1, 'Executive', '{}'),
+        ('${T_MEM}', '${CH}', 2, 'Members', '{}');
+      insert into roles (id, chapter_id, name, system_key, tier_id, display_order, permissions) values
+        ('${R_PRES}', '${CH}', 'President', 'PRESIDENT', '${T_TOP}', 1, '{*}'),
+        ('${R_BRO}', '${CH}', 'Brother', 'MEMBER', '${T_MEM}', 5, '{members:view}');
+      insert into users (id, supabase_auth_id, email) values
+        ('${U_PRES}', '${A_PRES}', 'pres8451@test.local'),
+        ('${U_A}', '${A_A}', 'a8451@test.local'),
+        ('${U_B}', '${A_B}', 'b8451@test.local');
+      insert into members (user_id, chapter_id, role_ids) values
+        ('${U_PRES}', '${CH}', '{${R_PRES}}'),
+        ('${U_A}', '${CH}', '{${R_BRO}}'),
+        ('${U_B}', '${CH}', '{${R_BRO}}');
+      insert into chat_channel_categories (id, chapter_id, name) values
+        ('${CAT}', '${CH}', 'Cat');
+      insert into chat_channels (id, chapter_id, name, type, is_read_only, who_can_see, who_can_post) values
+        ('${C_SOLO}', '${CH}', 'solo', 'ROLE_GATED', true, '{user:${U_A}}', '{user:${U_A}}'),
+        ('${C_MIXED}', '${CH}', 'mixed', 'ROLE_GATED', true, '{role:${R_BRO},user:${U_A}}', '{user:${U_A},user:${U_B}}');
+    `);
+
+    check(
+      "categories still refuse user:<uuid> entries",
+      await refused(
+        `update chat_channel_categories set who_can_see = '{user:${U_A}}' where id = '${CAT}'`,
+      ),
+      {},
+    );
+
+    await setAuth({ uid: A_A, jwtRole: "authenticated" });
+    const aReads = (
+      await rows(`select can_read_chat_channel($1) as ok`, [C_SOLO])
+    )[0].ok;
+    await setAuth({ uid: A_B, jwtRole: "authenticated" });
+    const bReads = (
+      await rows(`select can_read_chat_channel($1) as ok`, [C_SOLO])
+    )[0].ok;
+    await setAuth({ uid: A_PRES, jwtRole: "authenticated" });
+    const presReads = (
+      await rows(`select can_read_chat_channel($1) as ok`, [C_SOLO])
+    )[0].ok;
+    await setAuth({ uid: null, jwtRole: "service_role" });
+    check(
+      "can_read_chat_channel admits the named user and President (*), refuses others",
+      aReads === true && bReads === false && presReads === true,
+      { aReads, bReads, presReads },
+    );
+
+    const stripped = (
+      await rows(`select chat_access_strip_user($1, $2) as id`, [CH, U_A])
+    )
+      .map((r) => r.id)
+      .sort();
+    const [soloAfter] = await rows(
+      `select who_can_see, who_can_post from chat_channels where id = $1`,
+      [C_SOLO],
+    );
+    const [mixedAfter] = await rows(
+      `select who_can_see, who_can_post from chat_channels where id = $1`,
+      [C_MIXED],
+    );
+    check(
+      "chat_access_strip_user strips user:<id> and falls back to the top tier when emptied",
+      same(stripped, [C_SOLO, C_MIXED].sort()) &&
+        same(soloAfter, {
+          who_can_see: [`tier:${T_TOP}`],
+          who_can_post: [`tier:${T_TOP}`],
+        }) &&
+        same(mixedAfter, {
+          who_can_see: [`role:${R_BRO}`],
+          who_can_post: [`user:${U_B}`],
+        }),
+      { stripped, soloAfter, mixedAfter },
+    );
+  } catch (e) {
+    check("the #8451 tier ran to the end", false, {
+      error: String(e?.message ?? e).split("\n")[0],
+    });
+  } finally {
+    await db.exec("rollback");
+    await setAuth({ uid: null, jwtRole: "service_role" });
+  }
+
+  for (const r of results) {
+    if (r.ok) {
+      console.log(`OK    ${r.name}`);
+    } else {
+      miss();
+      console.log(
+        `MISS  ${r.name}\n        ↳ ${JSON.stringify(r.detail).slice(0, 600)}`,
+      );
+    }
+  }
+}

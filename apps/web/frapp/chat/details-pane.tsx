@@ -35,6 +35,7 @@ import {
 } from "@repo/hooks";
 import { setChannelLocked } from "@repo/chat-core/density";
 import {
+  channelAccessSummaryLine,
   matchesCategoryAccess,
   takesChannelAccessLists,
   type ChannelAccessQuestion,
@@ -196,9 +197,14 @@ export function DetailsPane({
       <RolePills
         question={question}
         everyone={list === null}
-        pills={channelAccessPills(list, names.options)}
+        pills={channelAccessPills(list, names.options, byId)}
         options={names.options}
         disabled={edit.busy}
+        summary={
+          editing && lists
+            ? channelAccessSummaryLine(question, list, names.options, names.known)
+            : undefined
+        }
         onChange={
           editing && lists ? (next) => void edit.change(field, next) : undefined
         }

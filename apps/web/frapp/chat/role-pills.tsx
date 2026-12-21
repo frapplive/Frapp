@@ -1,41 +1,45 @@
 "use client";
 
-import { Command } from "cmdk";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   CHANNEL_EDIT_WORDS,
-  channelAccessChoices,
-  withAccessEntry,
+  CHANNEL_PILLS_COLLAPSED_SHOW,
+  CHANNEL_PILLS_COLLAPSE_OVER,
+  channelChoiceEntry,
+  channelWhoChoices,
+  memberLabel,
+  toggleChannelAccessChoice,
+  useMemberDisplayNames,
+  useMembers,
   withoutAccessEntry,
+  type ChannelAccessPerson,
   type ChannelAccessPill,
 } from "@repo/hooks";
 import {
   CHANNEL_ACCESS_MODE_LABELS,
-  channelAccessKindHeading,
   type ChannelAccessOption,
   type ChannelAccessQuestion,
 } from "@repo/hooks/channel-access";
-import { nothingMatchesLine, roleColorOrNull } from "@repo/validation";
+import { useWhoLooks } from "@repo/hooks/event-who-choices";
+import { TASK_WHO_FINDER_WORDS } from "@repo/hooks/task-who-finder";
+import { roleColorOrNull } from "@repo/validation";
+import { WhoFinder } from "../calendar/who-finder";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
+import { Face } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
-import {
-  OPTION_EMPTY_CLASS,
-  OPTION_LIST_CLASS,
-  OPTION_ROW_CLASS,
-  OPTION_SEARCH_CLASS,
-} from "../ui/picker";
-import { Popover } from "../ui/popover";
+import { LinkButton } from "../ui/section-header";
 import { S } from "../ui/symbol";
 
 /**
  * Who can see a channel, or post in it, as pills in each role's own colour
- * (#7833; Paul, 12-13: "the roles should show up as pills ... they should
- * inherit their color"). Everyone reads them; whoever may manage channels
- * gets an X on each and a + after them, which opens a searchable list.
+ * or a member's face (#7833, #8451). Everyone reads them; whoever may manage
+ * channels gets an X on each and a + after them, which opens the shared
+ * `WhoFinder` (tiers, roles, pledge classes, and chapter people unless
+ * `allowPeople={false}`, as on a category).
  *
  * The last pill has no X: the API refuses an empty list, so "Open to
- * everyone", the list's first row, is how a channel opens up again.
+ * everyone", the finder's first row, is how a channel opens up again.
  */
 export function RolePills({
   question,
@@ -44,6 +48,8 @@ export function RolePills({
   everyone,
   onChange,
   disabled = false,
+  allowPeople = true,
+  summary,
 }: {
   question: ChannelAccessQuestion;
   pills: readonly ChannelAccessPill[];
@@ -54,43 +60,84 @@ export function RolePills({
   /** Changes the list, `null` for everyone. Without it the pills only read. */
   onChange?: (list: string[] | null) => void;
   disabled?: boolean;
+  /** Whether the finder offers individual chapter members (false for categories). */
+  allowPeople?: boolean;
+  /** Reach summary line rendered under the pills for editors. */
+  summary?: string;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const list = everyone ? null : pills.map((pill) => pill.entry);
+  const collapses = pills.length > CHANNEL_PILLS_COLLAPSE_OVER && !expanded;
+  const shown = collapses ? pills.slice(0, CHANNEL_PILLS_COLLAPSED_SHOW) : pills;
+  const hiddenCount = pills.length - shown.length;
+
   return (
-    <div className="fr:flex fr:min-w-0 fr:flex-wrap fr:items-center fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5">
-      {everyone ? (
-        <span className="fr:text-label fr:text-text">
-          {CHANNEL_ACCESS_MODE_LABELS[question].everyone}
-        </span>
-      ) : (
-        pills.map((pill) => (
-          <RolePill
-            key={pill.entry}
-            pill={pill}
-            onRemove={
-              onChange && pills.length > 1 && !disabled
-                ? () => onChange(withoutAccessEntry(list ?? [], pill.entry))
-                : undefined
-            }
-          />
-        ))
-      )}
-      {onChange ? (
-        <RoleAddPicker
-          question={question}
-          list={list}
-          options={options}
-          disabled={disabled}
-          onPick={(entry) =>
-            onChange(entry === null ? null : withAccessEntry(list, entry))
-          }
-        />
+    <div className="fr:flex fr:min-w-0 fr:flex-col fr:gap-1.5">
+      <div className="fr:flex fr:min-w-0 fr:flex-wrap fr:items-center fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5">
+        {everyone ? (
+          <span className="fr:text-label fr:text-text">
+            {CHANNEL_ACCESS_MODE_LABELS[question].everyone}
+          </span>
+        ) : (
+          <>
+            {shown.map((pill) => (
+              <RolePill
+                key={pill.entry}
+                pill={pill}
+                onRemove={
+                  onChange && pills.length > 1 && !disabled
+                    ? () => onChange(withoutAccessEntry(list ?? [], pill.entry))
+                    : undefined
+                }
+              />
+            ))}
+            {hiddenCount > 0 ? (
+              <LinkButton size="meta" onClick={() => setExpanded(true)}>
+                {CHANNEL_EDIT_WORDS.moreCount(hiddenCount)}
+              </LinkButton>
+            ) : null}
+          </>
+        )}
+        {onChange ? (
+          allowPeople ? (
+            <ChannelAccessPeopleFinder
+              question={question}
+              list={list}
+              options={options}
+              disabled={disabled}
+              onChange={onChange}
+            />
+          ) : (
+            <ChannelAccessSetsFinder
+              question={question}
+              list={list}
+              options={options}
+              disabled={disabled}
+              onChange={onChange}
+            />
+          )
+        ) : null}
+      </div>
+      {summary ? (
+        <p className="fr:m-0 fr:text-meta fr:text-text-muted">{summary}</p>
       ) : null}
     </div>
   );
 }
 
-/** One role, tier or pledge class, as a chip in its colour. */
+function UserPillFace({ userId, name }: { userId: string; name: string }) {
+  const { avatarFor, avatarTintFor } = useMemberDisplayNames();
+  return (
+    <Face
+      size="tiny"
+      name={name}
+      src={avatarFor(userId)}
+      tint={avatarTintFor(userId)}
+    />
+  );
+}
+
+/** One tier, role, pledge class, or person as a chip. */
 function RolePill({
   pill,
   onRemove,
@@ -99,19 +146,23 @@ function RolePill({
   onRemove?: () => void;
 }) {
   const paint = roleColorOrNull(pill.color);
+  const lead =
+    pill.kind === "user" && pill.userId ? (
+      <UserPillFace userId={pill.userId} name={pill.name} />
+    ) : (
+      <span
+        aria-hidden="true"
+        className={cn(
+          "fr:block fr:size-dot fr:shrink-0 fr:rounded-full",
+          paint ? null : "fr:border fr:border-line",
+        )}
+        style={paint ? { backgroundColor: paint } : undefined}
+      />
+    );
   return (
     <Chip
       tint={paint}
-      lead={
-        <span
-          aria-hidden="true"
-          className={cn(
-            "fr:block fr:size-dot fr:shrink-0 fr:rounded-full",
-            paint ? null : "fr:border fr:border-line",
-          )}
-          style={paint ? { backgroundColor: paint } : undefined}
-        />
-      }
+      lead={lead}
       onRemove={onRemove}
       removeLabel={CHANNEL_EDIT_WORDS.remove(pill.name)}
       className="fr:max-w-full"
@@ -121,47 +172,140 @@ function RolePill({
   );
 }
 
-/**
- * The + after a list's pills: every tier, role and pledge class it doesn't
- * hold, searchable, each with its colour, and first "Open to everyone"
- * while the list is protected.
- */
-function RoleAddPicker({
+const CATEGORY_FINDER_WORDS = {
+  search: "Find a tier, role or pledge class",
+  none: TASK_WHO_FINDER_WORDS.none,
+};
+
+function ChannelAccessSetsFinder({
   question,
   list,
   options,
   disabled,
-  onPick,
+  onChange,
 }: {
   question: ChannelAccessQuestion;
   list: readonly string[] | null;
   options: readonly ChannelAccessOption[];
   disabled: boolean;
-  /** An entry to add, or `null` to open the list to everyone. */
-  onPick: (entry: string | null) => void;
+  onChange: (next: string[] | null) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const choices = channelAccessChoices(list, options, query);
-  const label = CHANNEL_EDIT_WORDS.addTo(question);
-  const pick = (entry: string | null) => {
-    setOpen(false);
-    setQuery("");
-    onPick(entry);
-  };
+  const choices = useMemo(
+    () => channelWhoChoices(options, [], { allowPeople: false }),
+    [options],
+  );
   return (
-    <Popover
-      track="role-pills: label"
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) setQuery("");
-      }}
-      align="start"
-      width="content"
-      padded={false}
+    <ChannelAccessFinderView
+      question={question}
+      list={list}
+      choices={choices}
+      loading={false}
+      disabled={disabled}
+      words={CATEGORY_FINDER_WORDS}
+      onChange={onChange}
+    />
+  );
+}
+
+function ChannelAccessPeopleFinder({
+  question,
+  list,
+  options,
+  disabled,
+  onChange,
+}: {
+  question: ChannelAccessQuestion;
+  list: readonly string[] | null;
+  options: readonly ChannelAccessOption[];
+  disabled: boolean;
+  onChange: (next: string[] | null) => void;
+}) {
+  const membersQuery = useMembers();
+  const lookOf = useWhoLooks();
+  const people = useMemo<ChannelAccessPerson[]>(() => {
+    if (!Array.isArray(membersQuery.data)) return [];
+    const seen = new Set<string>();
+    const rows: ChannelAccessPerson[] = [];
+    for (const member of membersQuery.data as {
+      user_id?: string | null;
+      display_name?: string | null;
+    }[]) {
+      const userId = member.user_id;
+      if (!userId || seen.has(userId)) continue;
+      seen.add(userId);
+      rows.push({
+        userId,
+        name: memberLabel(member.display_name, userId),
+        look: lookOf(userId),
+      });
+    }
+    return rows;
+  }, [membersQuery.data, lookOf]);
+
+  const choices = useMemo(
+    () => channelWhoChoices(options, people, { allowPeople: true }),
+    [options, people],
+  );
+  return (
+    <ChannelAccessFinderView
+      question={question}
+      list={list}
+      choices={choices}
+      loading={membersQuery.isLoading}
+      disabled={disabled}
+      words={TASK_WHO_FINDER_WORDS}
+      onChange={onChange}
+    />
+  );
+}
+
+function ChannelAccessFinderView({
+  question,
+  list,
+  choices,
+  loading,
+  disabled,
+  words,
+  onChange,
+}: {
+  question: ChannelAccessQuestion;
+  list: readonly string[] | null;
+  choices: ReturnType<typeof channelWhoChoices>;
+  loading: boolean;
+  disabled: boolean;
+  words: { search: string; none: string };
+  onChange: (next: string[] | null) => void;
+}) {
+  const label = CHANNEL_EDIT_WORDS.addTo(question);
+
+  return (
+    <WhoFinder
       label={label}
-      className="fr:min-w-menu"
+      align="start"
+      choices={choices}
+      loading={loading}
+      picked={(choice) =>
+        list !== null && list.includes(channelChoiceEntry(choice))
+      }
+      onToggle={(choice) => {
+        const next = toggleChannelAccessChoice(list, choice);
+        if (
+          list !== null &&
+          next.length === list.length &&
+          next.every((entry, idx) => entry === list[idx])
+        ) {
+          return;
+        }
+        onChange(next);
+      }}
+      words={words}
+      everyone={{
+        label: CHANNEL_EDIT_WORDS.openToEveryone[question],
+        on: list === null,
+        onToggle: (on) => {
+          if (on && list !== null) onChange(null);
+        },
+      }}
       trigger={
         <IconButton
           track="role-pills: label"
@@ -172,68 +316,6 @@ function RoleAddPicker({
           <S.plus aria-hidden="true" />
         </IconButton>
       }
-    >
-      <Command label={label} shouldFilter={false} className="fr:outline-none">
-        <Command.Input
-          value={query}
-          onValueChange={setQuery}
-          placeholder={CHANNEL_EDIT_WORDS.findRole}
-          className={OPTION_SEARCH_CLASS}
-        />
-        <Command.List className={OPTION_LIST_CLASS}>
-          <Command.Empty className={OPTION_EMPTY_CLASS}>
-            {nothingMatchesLine(query)}
-          </Command.Empty>
-          {list !== null && !query ? (
-            <Command.Item
-              value="everyone"
-              onSelect={() => pick(null)}
-              className={OPTION_ROW_CLASS}
-            >
-              <S.public
-                aria-hidden="true"
-                className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
-              />
-              <span className="fr:min-w-0 fr:flex-1 fr:truncate">
-                {CHANNEL_EDIT_WORDS.openToEveryone[question]}
-              </span>
-            </Command.Item>
-          ) : null}
-          {choices.map((option, index) => {
-            const heading =
-              option.kind !== choices[index - 1]?.kind
-                ? channelAccessKindHeading(option.kind)
-                : null;
-            const paint = roleColorOrNull(option.color);
-            return (
-              <div key={option.entry}>
-                {heading ? (
-                  <div className="fr:px-2.5 fr:pt-2 fr:pb-1 fr:text-small fr:font-semibold fr:text-text-faint">
-                    {heading}
-                  </div>
-                ) : null}
-                <Command.Item
-                  value={option.entry}
-                  onSelect={() => pick(option.entry)}
-                  className={OPTION_ROW_CLASS}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "fr:block fr:size-dot fr:shrink-0 fr:rounded-full",
-                      paint ? null : "fr:border fr:border-line",
-                    )}
-                    style={paint ? { backgroundColor: paint } : undefined}
-                  />
-                  <span className="fr:min-w-0 fr:flex-1 fr:truncate">
-                    {option.name}
-                  </span>
-                </Command.Item>
-              </div>
-            );
-          })}
-        </Command.List>
-      </Command>
-    </Popover>
+    />
   );
 }

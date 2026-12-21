@@ -242,3 +242,81 @@ describe('ChannelAccessListService.normalize — groups (#4076)', () => {
     ).rejects.toThrow(/A major can't/);
   });
 });
+
+describe('ChannelAccessListService — named people (#8451)', () => {
+  const U1 = '00000000-0000-4000-8000-0000000000a1';
+  const U2 = '00000000-0000-4000-8000-0000000000a2';
+  const OUTSIDER = '00000000-0000-4000-8000-0000000000a9';
+
+  const makeService = () =>
+    new ChannelAccessListService(
+      {
+        findByChapter: jest.fn().mockResolvedValue([]),
+      } as unknown as IRoleRepository,
+      {
+        findByChapter: jest.fn().mockResolvedValue([]),
+      } as unknown as IRoleTierRepository,
+      {
+        findByChapter: jest.fn().mockResolvedValue([
+          { chapter_id: 'ch-1', user_id: U1, role_ids: [] },
+          { chapter_id: 'ch-1', user_id: U2, role_ids: [] },
+        ]),
+        findChapterMemberIdentities: jest.fn().mockResolvedValue([
+          {
+            user_id: U1,
+            display_name: 'Jordan Lee',
+          },
+          {
+            user_id: U2,
+            display_name: 'Alex Kim',
+          },
+        ]),
+      } as unknown as IMemberRepository,
+      {} as IChatCategoryRepository,
+      createChapterGroupRepoMock(),
+    );
+
+  it('keeps and sorts chapter member user: entries when allowUsers is true', async () => {
+    await expect(
+      makeService().forNewChannel('ch-1', 'ROLE_GATED', null, {
+        who_can_see: [`user:${U2}`, `user:${U1}`, `user:${U2}`],
+      }),
+    ).resolves.toMatchObject({
+      type: 'ROLE_GATED',
+      who_can_see: [`user:${U1}`, `user:${U2}`],
+    });
+  });
+
+  it('refuses a user: entry for someone outside the chapter', async () => {
+    await expect(
+      makeService().normalize(
+        'ch-1',
+        { who_can_see: [`user:${OUTSIDER}`] },
+        { allowUsers: true },
+      ),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('refuses user: entries on a category (default normalize without allowUsers)', async () => {
+    await expect(
+      makeService().normalize('ch-1', { who_can_see: [`user:${U1}`] }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('names listed chapter members in namesFor and omits departed members', async () => {
+    const names = await makeService().namesFor('ch-1', [
+      `user:${U1}`,
+      `user:${U2}`,
+      `user:${OUTSIDER}`,
+    ]);
+    expect(names).toEqual([
+      { entry: `user:${U1}`, kind: 'user', name: 'Jordan Lee', color: null },
+      {
+        entry: `user:${U2}`,
+        kind: 'user',
+        name: 'Alex Kim',
+        color: null,
+      },
+    ]);
+  });
+});
