@@ -299,6 +299,8 @@ function NeedsYouLine({
 }) {
   const Icon = KIND[row.kind].icon;
   const reminder = row.kind === "reminder";
+  const late = row.kind === "task" && row.late;
+  const underTick = reminder && due;
   const line = (
     <div className="fr:group fr:relative fr:flex fr:h-nav-row-dense fr:shrink-0 fr:items-center fr:rounded-control fr:hover:bg-fill-hover fr:data-[state=open]:bg-fill-active">
       <button
@@ -322,10 +324,8 @@ function NeedsYouLine({
           <span
             className={cn(
               "fr:shrink-0 fr:text-meta",
-              row.kind === "task" && row.late
-                ? "fr:text-warn"
-                : "fr:text-text-faint",
-              reminder && due && DAY_UNDER_TICK_CLASS,
+              late ? "fr:text-warn" : "fr:text-text-faint",
+              underTick && DAY_UNDER_TICK_CLASS,
             )}
           >
             {row.day}
