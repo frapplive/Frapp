@@ -60,6 +60,7 @@ const listing = (over: Record<string, unknown>) => ({
   council_school_id: null,
   council_verified_at: null,
   recruitment_model: null,
+  branding: null,
   ...over,
 });
 
@@ -269,9 +270,32 @@ describe('AffiliationService — the council side', () => {
           name: 'Phi Gamma Delta',
           org_archetype: 'ifc',
           university: 'RPI',
+          mark_text: null,
         },
       },
     ]);
+  });
+
+  it("sends each chapter's text mark, never its branding or its logo (#6071)", async () => {
+    const { service, repo } = setup();
+    repo.findLiveLinksForCouncil.mockResolvedValue([
+      councilLink({ status: 'accepted' }),
+      councilLink({ id: 'cl-2', chapter_id: 'b', status: 'accepted' }),
+    ]);
+    repo.findListings.mockResolvedValue([
+      listing({ branding: { short_name: 'FIJI', accent_color: '#000000' } }),
+      listing({
+        id: 'b',
+        name: 'Sigma Chi',
+        branding: { greek_letters: 'ΣΧ', show_greek_letters: false },
+      }),
+    ]);
+
+    const rows = await service.listForCouncil(COUNCIL);
+
+    expect(rows.map((row) => row.chapter.mark_text)).toEqual(['FIJI', null]);
+    expect(rows[0].chapter).not.toHaveProperty('branding');
+    expect(rows[0].chapter).not.toHaveProperty('logo_url');
   });
 
   it('offers chapters at its school with no live link, offered archetypes first', async () => {
@@ -288,7 +312,12 @@ describe('AffiliationService — the council side', () => {
     ]);
     repo.findListings.mockResolvedValue([
       listing({ id: 'a', name: 'Alpha Phi', org_archetype: 'npc' }),
-      listing({ id: 'b', name: 'Zeta Psi', org_archetype: 'ifc' }),
+      listing({
+        id: 'b',
+        name: 'Zeta Psi',
+        org_archetype: 'ifc',
+        branding: { greek_letters: 'ΖΨ' },
+      }),
     ]);
 
     const rows = await service.inviteCandidates(COUNCIL);
@@ -299,6 +328,8 @@ describe('AffiliationService — the council side', () => {
       ['b', true],
       ['a', false],
     ]);
+    // Each candidate by its own text mark too (#6071).
+    expect(rows.map((r) => r.chapter.mark_text)).toEqual(['ΖΨ', null]);
   });
 
   it("decides only its own council's link", async () => {

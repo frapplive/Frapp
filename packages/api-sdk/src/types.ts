@@ -20090,6 +20090,11 @@ export interface components {
             org_archetype: string | null;
             /** @example Rensselaer Polytechnic Institute */
             university: string;
+            /**
+             * @description The chapter's text mark: its short name, else its Greek letters if it shows them, else null (draw its initials). Never letters the chapter hides, nor those of an organization that never displays them.
+             * @example FIJI
+             */
+            mark_text: string | null;
         };
         CouncilChapterDto: {
             link: components["schemas"]["CouncilLinkDto"];

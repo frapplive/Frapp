@@ -2,7 +2,7 @@
 
 **Invariant:** Every resource query and mutation must be scoped to a `chapter_id`. No endpoint may return or modify data belonging to a chapter the requesting user is not a member of.
 
-**The named cross-tenant reads (2026-11-24, #5974, [`school-layer.md`](../architecture/school-layer.md) § 4.2 rule 4).** A council reads, through endpoints built for it and scoped by a join, never by an id alone: the public listing (name, archetype, school) of chapters linked to it or that confirmed its school (`/v1/council/chapters`), and PNM records registered with it, at its school, with interests limited to its accepted chapters (`/v1/council/recruitment/*`). A chapter reads a PNM only when that PNM showed interest in it or its own candidate is linked (`/v1/pnms/:pnmId`), and any other id is `404`. None of them reads a chapter's own data: a council never reads a chapter live (#4068 decision 11).
+**The named cross-tenant reads (2026-11-24, #5974, [`school-layer.md`](../architecture/school-layer.md) § 4.2 rule 4).** A council reads, through endpoints built for it and scoped by a join, never by an id alone: the public listing (name, archetype, school, and its text mark `mark_text`, #6071) of chapters linked to it or that confirmed its school (`/v1/council/chapters`), and PNM records registered with it, at its school, with interests limited to its accepted chapters (`/v1/council/recruitment/*`). A chapter reads a PNM only when that PNM showed interest in it or its own candidate is linked (`/v1/pnms/:pnmId`), and any other id is `404`. None of them reads a chapter's own data: a council never reads a chapter live (#4068 decision 11).
 
 **Enforcement layers:**
 

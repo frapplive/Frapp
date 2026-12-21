@@ -59664,13 +59664,20 @@
           "university": {
             "type": "string",
             "example": "Rensselaer Polytechnic Institute"
+          },
+          "mark_text": {
+            "type": "string",
+            "nullable": true,
+            "example": "FIJI",
+            "description": "The chapter's text mark: its short name, else its Greek letters if it shows them, else null (draw its initials). Never letters the chapter hides, nor those of an organization that never displays them."
           }
         },
         "required": [
           "id",
           "name",
           "org_archetype",
-          "university"
+          "university",
+          "mark_text"
         ]
       },
       "CouncilChapterDto": {
