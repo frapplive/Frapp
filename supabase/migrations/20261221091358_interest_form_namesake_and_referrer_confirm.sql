@@ -68,15 +68,19 @@ begin
 
   -- Still unlinked: no PNM, and no submission points at it. A link at a
   -- chapter with no school carries no PNM, so the submissions are its mark.
+  -- The submissions are checked after the lock, in a statement of its own,
+  -- so a link that waited on another sees the submissions it moved.
   select * into v_manual
     from public.rush_candidates rc
    where rc.id = v_link_id and rc.chapter_id = p_chapter_id
      and rc.origin = 'manual' and rc.pnm_id is null
-     and not exists (
-       select 1 from public.interest_form_submissions s where s.candidate_id = rc.id
-     )
    for update;
-  if not found then
+  if found and exists (
+    select 1 from public.interest_form_submissions s where s.candidate_id = v_manual.id
+  ) then
+    v_manual := null;
+  end if;
+  if v_manual.id is null then
     -- Gone, or linked to someone else since: the offer is stale.
     update public.interest_form_submissions
        set link_candidate_id = null
