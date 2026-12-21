@@ -85,7 +85,9 @@ AI features ([`ai.md`](ai.md), meeting summarization in [`meetings.md`](meetings
 
 ### Caps
 
-Built 2026-11-12 (#714). Every call is held against three caps **before** it is made ([ADR-28](../architecture/adr/adr-28.md) decision 1). The gateway works out the call's worst case (its estimated input plus its whole output ceiling, at the [model catalog](../../apps/api/src/domain/constants/ai-model-catalog.ts)'s prices) and `reserve_ai_spend` holds that amount in one transaction, under a lock per chapter and per provider, so two calls at once can't both take the last of a cap. A call that would cross a cap is not made: the gateway answers `unavailable: spend_cap`, naming the cap.
+Built 2026-11-12 (#714). Every call is held against three caps **before** it is made ([ADR-28](../architecture/adr/adr-28.md) decision 1). The gateway works out the call's worst case (its estimated input plus its whole output ceiling, at the [model catalog](../../apps/api/src/domain/constants/ai-model-catalog.ts)'s prices) and `reserve_ai_spend` holds that amount in one transaction, under a lock per chapter and per provider, so two calls at once can't both take the last of a cap. Input the provider read from its cache, or wrote to it, is priced at the catalog's cache rates, and a task that caches holds its estimated input at the write rate. A call that would cross a cap is not made: the gateway answers `unavailable: spend_cap`, naming the cap.
+
+Changed in #8421 by pdcarlson, 2026-12-20.
 
 | Cap | Period | Default | Variable | Stops |
 | --- | --- | --- | --- | --- |

@@ -75,7 +75,7 @@ A screen shows what it is through its layout. Words that describe the screen, te
 | --- | --- |
 | P1.1 | A line under a title restates the title or says what the page is for ("Manage your chapter's events here"). |
 | P1.2 | A helper sentence sits under a control whose label, placeholder or glyph already says it. |
-| P1.3 | A search, filter or quiet period that matched nothing shows a card instead of one line where the rows would be, or an empty state carries more than its title, a line that says something new, and its first action. |
+| P1.3 | A search, filter or quiet period that matched nothing shows a card instead of one line where the rows would be, or an empty state carries more than its title, a line that says something new, and its first action. Changed in #8480 by stitch, 2026-12-20 (Paul's ask of 2026-12-20): the one exception is an empty day in Month's side pane (`DayPane`), which draws its desk-calendar picture (`DayArt`) above the line and New task / New event buttons. |
 | P1.4 | A feature a member will never use here (no permission, module off, not set up and can't be set up by them) shows a page explaining that instead of being hidden. Recoverable states (a lapsed subscription, a permission check that couldn't run) stay visible, disabled, with their reason. |
 | P1.5 | A dialog or sheet opens with a paragraph before the first thing to do. |
 | P1.6 | A notice or banner stays on screen after the member has acted on it, or after what it reports has cleared. |

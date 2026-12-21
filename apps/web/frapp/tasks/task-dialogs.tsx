@@ -21,7 +21,7 @@ import {
 } from "@repo/validation";
 import { Button } from "../ui/button";
 import { DateField } from "../ui/date-field";
-import { Dialog } from "../ui/dialog";
+import { Dialog, DialogCancel } from "../ui/dialog";
 import { Field, TextArea } from "../ui/field";
 import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
@@ -87,17 +87,13 @@ export function ReasonDialog({
         setProblem(null);
         onOpenChange(next);
       }}
+      changed={trimmed !== ""}
+      busy={pending}
       title={title}
       line={line}
       actions={
         <>
-          <Button
-            variant="quiet"
-            disabled={pending}
-            onClick={() => onOpenChange(false)}
-          >
-            {CONTROL_WORDS.cancel}
-          </Button>
+          <DialogCancel disabled={pending} />
           <Button
             track="task-dialogs: commit"
             type="submit"
@@ -221,10 +217,15 @@ export function AskMoreTimeDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const request = useRequestTaskExtension();
-  const [draft, setDraft] = useState(() => extensionDraftOf(task, now));
+  const [opening] = useState(() => extensionDraftOf(task, now));
+  const [draft, setDraft] = useState(opening);
   const [reason, setReason] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const ask = draft ? extensionAsk(task, draft, reason, now) : null;
+  const changed =
+    reason.trim() !== "" ||
+    draft?.date !== opening?.date ||
+    draft?.time !== opening?.time;
 
   async function submit() {
     if (!ask || request.isPending) return;
@@ -254,17 +255,13 @@ export function AskMoreTimeDialog({
         setProblem(null);
         onOpenChange(next);
       }}
+      changed={changed}
+      busy={request.isPending}
       title={TASK_PAGE_WORDS.askTitle}
       line={TASK_PAGE_WORDS.askHint}
       actions={
         <>
-          <Button
-            variant="quiet"
-            disabled={request.isPending}
-            onClick={() => onOpenChange(false)}
-          >
-            {CONTROL_WORDS.cancel}
-          </Button>
+          <DialogCancel disabled={request.isPending} />
           <Button
             type="submit"
             form="task-ask-more-time"

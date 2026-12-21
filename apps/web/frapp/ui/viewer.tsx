@@ -42,7 +42,8 @@ const isOff = (target: EventTarget | null): boolean =>
  *   swipe). `onEscapeKeyDown` may hold an Escape for something of its own
  *   first (a zoomed photo fits before it closes).
  * - On closing, the focus goes to what `returnFocus` answers, given what
- *   had it when the viewer opened, or back to that.
+ *   had it when the viewer opened, or back to that. `onClosed` runs right
+ *   after, for what must start from there (a row that moves the focus on).
  * - It is portaled, but React still bubbles its events up the tree it is
  *   drawn from: a message row's right-click menu would open over it, and
  *   the row's keys would fire. So its key, press and right-click events
@@ -56,6 +57,7 @@ export function Viewer({
   onKeyDown,
   onEscapeKeyDown,
   returnFocus,
+  onClosed,
   children,
 }: {
   open: boolean;
@@ -67,6 +69,8 @@ export function Viewer({
   onEscapeKeyDown?: (event: globalThis.KeyboardEvent) => void;
   /** Where the focus goes on closing; null for what opened it. */
   returnFocus?: (opener: HTMLElement | null) => HTMLElement | null;
+  /** Once it has closed and given the focus back. */
+  onClosed?: () => void;
   children: ReactNode;
 }) {
   const host = useLayerHost();
@@ -99,6 +103,7 @@ export function Viewer({
             event.preventDefault();
             const target = returnFocus?.(opener.current) ?? opener.current;
             if (target) target.focus();
+            onClosed?.();
           }}
           onKeyDown={(event) => {
             onKeyDown?.(event);

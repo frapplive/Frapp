@@ -1,4 +1,4 @@
-import { channelAccessEntry } from '@repo/validation';
+import { channelAccessEntry, channelListEntry } from '@repo/validation';
 import { SystemPermissions, SystemRoleKeys } from '../constants/permissions';
 import type { ChannelType } from '../entities/chat.entity';
 import type { Role } from '../entities/role.entity';
@@ -34,8 +34,8 @@ export interface ChannelAccessRecord {
   /**
    * Who can see a PUBLIC or ROLE_GATED channel (#3722): `null` is everyone in
    * the chapter, a list admits members holding any entry in it
-   * (`tier:<id>`, `role:<id>`, `group:<id>`). An empty list admits nobody
-   * but `*`.
+   * (`tier:<id>`, `role:<id>`, `group:<id>`, `user:<id>`). An empty list admits
+   * nobody but `*`.
    * Ignored for PRIVATE / DM / GROUP_DM, which `member_ids` decides.
    */
   who_can_see: string[] | null;
@@ -102,8 +102,9 @@ export type ChannelOperation =
  */
 export interface ChannelAccessHolder {
   /**
-   * `role:<id>` for each role they hold here, `tier:<id>` for its tier, and
-   * `group:<id>` for each group they are in (#4076) when those were read.
+   * `role:<id>` for each role they hold here, `tier:<id>` for its tier,
+   * `group:<id>` for each group they are in (#4076) when those were read, and
+   * `user:<id>` for the member themselves (#8451).
    */
   entries: ReadonlySet<string>;
   /**
@@ -164,10 +165,12 @@ export const MEMBER_ACCESS_HOLDER: ChannelAccessHolder = {
 export function accessHolderFromRoles(
   roles: readonly Pick<Role, 'id' | 'tier_id' | 'permissions' | 'system_key'>[],
   groupIds: readonly string[] = [],
+  userId?: string,
 ): ChannelAccessHolder {
   const entries = new Set<string>(
     groupIds.map((groupId) => channelAccessEntry('group', groupId)),
   );
+  if (userId) entries.add(channelListEntry('user', userId));
   let wildcard = false;
   let holdsMembersView = false;
   let alumniEntries: Set<string> | null = null;

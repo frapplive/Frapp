@@ -150,8 +150,9 @@ These cause most of the iterations, so they come first.
   after a form sheet's title (Paul, 2026-12-19, retiring the rule that forbade it).
 - **No heading that names the picked option** when the picked row already shows it.
 - **No helper sentence under a control** whose label already says it (P1.2).
-- **Show nothing for an option that's off.**
-- **One shared picker per job:** "Who" (people, then roles) and "Who's coming" (Everyone else first,
+- **Show nothing for an option that's off.** A control that can never work, or that only says a
+  feature is off or coming soon, is left out, not drawn disabled (App Review 2.1).
+- **One shared picker per job:** "Who" (people, then roles — used by events, tasks, and a channel's Who can see and Who can post, with people turned off on categories) and "Who's coming" (Everyone else first,
   then a row per role). Don't build another.
 - **Never give a person a raw token, ID or link to paste.** Offer email entry or the share sheet.
 - **A fact is not a control.** What the viewer can't change is drawn as a fact: its value in words
@@ -175,6 +176,12 @@ These cause most of the iterations, so they come first.
 - **Plain-words errors:** what happened and what to do, never a permission key, status code or raw
   provider error (P2.3).
 - **No fake or placeholder identity:** real names and faces; a photo shows as the photo (P2.4).
+- **A failed load is never a zero.** A count or total that couldn't be read shows a dash and says
+  so, and a part that couldn't be read is never drawn as empty.
+- **A failed refresh keeps what's on screen** and says it is the last that loaded. The error state is
+  only for having no data at all.
+- **No source, nothing drawn.** A value with no data behind it is left out, never a placeholder.
+- **No count, no bar:** never "0 of 0".
 
 ## 6. Words and dates
 

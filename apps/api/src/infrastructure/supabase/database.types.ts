@@ -687,6 +687,19 @@ export interface Database {
         };
         Returns: ChannelPhotoAttachment[];
       };
+      /**
+       * `20261220233710` (#8451). Strips `user:<p_user_id>` from every channel's
+       * `who_can_see` and `who_can_post` in the chapter, falling back to the
+       * chapter's top tier when a list would otherwise empty. Returns the ids
+       * of the channels it changed.
+       */
+      chat_access_strip_user: {
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string;
+        };
+        Returns: string[];
+      };
       /** `20261112170000` (#4314) — who the chapter's chat index holds or left out. */
       chat_corpus_authors: {
         Args: { p_chapter_id: string };
@@ -822,6 +835,14 @@ export interface Database {
           p_president_role_id: string;
         };
         Returns: boolean;
+      };
+      /**
+       * `20261221085559` (#5985). Owed push-up emails that are due, each
+       * claimed for one try: `ClaimedPushUpEmail[]` as jsonb.
+       */
+      claim_push_up_emails: {
+        Args: { p_limit: number };
+        Returns: Json;
       };
       claim_signup_slots: {
         Args: {
@@ -1590,7 +1611,8 @@ export interface Database {
        * master list once the link is accepted and a season is open.
        */
       push_up_chapter_form_interests: {
-        Args: { p_chapter_id: string };
+        /** `p_owe_email` since `20261221085559` (#5985). */
+        Args: { p_chapter_id: string; p_owe_email?: boolean };
         Returns: Json;
       };
       /**

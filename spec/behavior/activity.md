@@ -177,8 +177,8 @@ page on both clients. See [Week](#week).
 - **Names are never invented.** A task's or entry's member who can no longer be resolved has an
   empty name, the same convention as the roster.
 - **A badge reads a kept copy, not a read of its own** ([#6061](https://github.com/frapplive/Frapp/issues/6061)).
-  Web's sidebar row and the phone's Activity tab draw `needs_you_count` from the page's read
-  (`useActivityCountChip`). A count-only read would cost the server nearly the whole page, since the
+  Web's sidebar row and the phone's Activity tab draw `needs_you_count` from the page's read.
+  A count-only read would cost the server nearly the whole page, since the
   count spans every section. The page in front is read on every mount and window focus; behind it
   (the badge, or the phone's Activity screen under another tab) a focus or change of tab reads the
   copy again once it is two minutes old (`ACTIVITY_KEPT_MS`), or at once when the member has made
@@ -335,7 +335,7 @@ title", 2026-11-20; it was a card with a 96px ring and the next thing to do, #47
 - **A client keeps the count current between reads.** A poll or a card the read listed as open
   whose closing time has passed since leaves the client's To do list within a tick of its clock
   ([#4258](https://github.com/pdcarlson/Frapp/issues/4258)), and leaves the week's `total` on the
-  same tick (`activityWeekSummary` takes the clock), as the next read would leave it out. The ring
+  same tick (taking the clock), as the next read would leave it out. The ring
   never says "1 left this week" over a list that says nothing is.
 - **It adds little to the read.** The week's events come from the one events read Coming up
   already makes, widened to reach back to the week's start. The rest is a count of finished
@@ -387,7 +387,7 @@ made). The clients draw it as a thin bar with "41 of 60" under the row
   rule, the one its member list uses and a vote is checked against
   ([Polls and channel access](#polls-and-channel-access)). A member who has blocked the caller
   is on neither side: the poll is masked for them and they can't vote on it
-  ([`chat/README.md` § What a block does and does not hide](chat/README.md#what-a-block-does-and-does-not-hide)),
+  ([`chat/README.md` § What a block does and does not hide](chat/README.md#block)),
   so counting them would hold the bar short of full for good. A closed poll waits on nobody and
   has none.
 - **Events:** on an event the caller made, once its check-in has opened, and only for a caller
@@ -572,7 +572,7 @@ the same rule search and the poll list follow
   filtered through the predicate every chat read uses (`ChannelAccessService`). That holds for
   the caller's own polls too: a poll they posted in a channel they have since lost is not listed.
 - A poll whose author the caller has blocked is left out
-  ([`chat/README.md` § What a block does and does not hide](chat/README.md#what-a-block-does-and-does-not-hide)). If
+  ([`chat/README.md` § What a block does and does not hide](chat/README.md#block)). If
   the block list cannot be read, the polls section fails (empty, named in `unavailable`) instead
   of listing unmasked. The other sections are chapter records, which a block leaves alone.
 - A row is the poll's chat message (`message`, as chat serves it) plus what a list shows: the
@@ -654,7 +654,7 @@ What the web's Meetings page and the phone's Minutes list asked of a member befo
 filed as documents, so the list pages are gone). Served as `minutes` on `GET /v1/activity`
 (`ActivityMinutesService`) while the chapter has Meetings on, and drawn on both clients as a
 **Minutes** run in To do, after the days and Later and before No deadline, three rows before
-"Show N more", from the same rows in `@repo/hooks` (`activityToDos`), in this order:
+"Show N more", from the same rows in `@repo/hooks`, in this order:
 
 - **To write** (`to_write`), only for a holder of `meetings:record`: each event the member can
   see (the event read rule, as Coming up reads it) that ended in the last 30 days, whose name

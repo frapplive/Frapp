@@ -439,4 +439,16 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
     if (error) throw new SupabaseQueryError(error);
     return data ?? [];
   }
+
+  async removeUserFromChannelAccessLists(
+    chapterId: string,
+    userId: string,
+  ): Promise<string[]> {
+    const { data, error } = await this.supabase.rpc('chat_access_strip_user', {
+      p_chapter_id: chapterId,
+      p_user_id: userId,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
 }

@@ -145,7 +145,13 @@ export class AnthropicLanguageModel implements ILanguageModel {
     return {
       model: request.model,
       max_tokens: request.maxOutputTokens,
-      ...(request.system === undefined ? {} : { system: request.system }),
+      ...(request.system === undefined
+        ? {}
+        : {
+            system: request.cache
+              ? [{ type: 'text', text: request.system, ...CACHED }]
+              : request.system,
+          }),
       messages,
       output_config: {
         ...(request.effort === undefined ? {} : { effort: request.effort }),
@@ -516,12 +522,13 @@ const KIND_BY_ERROR_TYPE: Partial<
 
 function toUsage(usage: Anthropic.Usage): LanguageModelUsage {
   const cached = usage.cache_read_input_tokens ?? 0;
+  const created = usage.cache_creation_input_tokens ?? 0;
   return {
     // The API reports uncached, cache-written and cache-read input apart.
-    inputTokens:
-      usage.input_tokens + (usage.cache_creation_input_tokens ?? 0) + cached,
+    inputTokens: usage.input_tokens + created + cached,
     outputTokens: usage.output_tokens,
     cachedInputTokens: cached,
+    cacheCreationInputTokens: created,
   };
 }
 

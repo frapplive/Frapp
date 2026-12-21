@@ -1,4 +1,12 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -155,8 +163,8 @@ describe("MediaViewer", () => {
     );
     await user.click(await screen.findByRole("menuitem", { name: "Reply" }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    await act(() => new Promise((done) => requestAnimationFrame(done)));
-    expect(reply).toHaveBeenCalledTimes(1);
+    // It runs as the viewer gives the focus back, however long that takes.
+    await waitFor(() => expect(reply).toHaveBeenCalledTimes(1));
     // The row moves the focus on from there (Reply, to the composer).
     expect(focusAtRun[0]).toBe(tile());
   });

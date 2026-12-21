@@ -19,7 +19,7 @@ import {
 } from "@repo/hooks/rush-bid-strip";
 import { CONTROL_WORDS, RUSH_BID_RESCIND_REASON_MAX } from "@repo/validation";
 import { Button } from "../ui/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog, DialogCancel } from "../ui/dialog";
 import { Field, TextArea, TextField } from "../ui/field";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { StatusSymbol } from "../ui/status-symbol";
@@ -302,13 +302,12 @@ function RescindDialog({
       onOpenChange={(next) => {
         if (!next) onCancel();
       }}
+      changed={why.reason.trim() !== ""}
       title={RUSH_BID_WORDS.rescindQuestion(name)}
       line={RUSH_BID_WORDS.rescindLine}
       actions={
         <>
-          <Button variant="quiet" onClick={onCancel}>
-            {CONTROL_WORDS.cancel}
-          </Button>
+          <DialogCancel />
           <Button
             variant="danger"
             unmet={why.unmet}

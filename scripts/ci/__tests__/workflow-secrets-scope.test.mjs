@@ -44,6 +44,12 @@ import { actionFiles, workflowFiles } from "./helpers/workflow-yaml.mjs";
 //      A tag or branch is the publisher's to move, and the moved code would run
 //      in CI or with the job's credentials without any review in this repo
 //      seeing it.
+//   E. Every call into a reusable workflow that reads secrets passes
+//      `secrets: inherit`, so the called job's environment secrets do not read
+//      empty at run time.
+//   F. No job that references a secret or names an `environment:` uses
+//      `actions/cache`, `actions/cache/restore` or `actions/cache/save`,
+//      directly or through a local action (#8408).
 //
 // "References a secret" includes the dynamic forms, `secrets['NAME']` and
 // `toJSON(secrets)`, which dump what a name would have picked out.
@@ -280,6 +286,32 @@ function actionRefsOf(lines, via = "", seen = new Set()) {
   return refs;
 }
 
+const CACHE_ACTION_PATHS = new Set([
+  "actions/cache",
+  "actions/cache/restore",
+  "actions/cache/save",
+]);
+
+/**
+ * Cache actions used by a job that holds a secret or names an `environment:`,
+ * directly or through a local action, or [] when the job holds neither or uses
+ * none.
+ */
+function cacheViolationsOf(body) {
+  if (secretsOf(body).length === 0 && !environmentOf(body)) return [];
+  const hits = [];
+  for (const { ref, via } of actionRefsOf(body)) {
+    // A ref reached through `./.github/actions/node-setup` is left to
+    // `node-setup-action.test.mjs`'s "no job holding a secret installs through
+    // it", because that action restores nothing for `install: none`, which is
+    // what those jobs pass.
+    if (via.replace(/\/+\)$/, ")") === " (via ./.github/actions/node-setup)") continue;
+    const path = ref.split("@")[0].toLowerCase();
+    if (CACHE_ACTION_PATHS.has(path)) hits.push(`${ref}${via}`);
+  }
+  return hits;
+}
+
 const workflows = workflowFiles()
   .map((name) => {
     const lines = codeLines(readFileSync(join(WORKFLOWS, name), "utf8"));
@@ -489,6 +521,52 @@ describe("workflow secrets scope (#2518)", () => {
         "with `git ls-remote https://github.com/<owner>/<action> refs/tags/<tag>` (take the " +
         "`^{}` line for an annotated tag).",
     );
+  });
+
+  it("F: no job that references a secret or names an environment uses actions/cache (#8408)", () => {
+    const offenders = [];
+    let checked = 0;
+    for (const wf of workflows) {
+      for (const job of wf.jobs) {
+        if (secretsOf(job.body).length === 0 && !environmentOf(job.body)) continue;
+        checked += 1;
+        for (const hit of cacheViolationsOf(job.body)) {
+          offenders.push(`${wf.name} / ${job.id}: ${hit}`);
+        }
+      }
+    }
+    // Non-vacuity: verify the rule actually inspected the secret/environment jobs.
+    assert.ok(checked >= 10, `expected at least 10 secret- or environment-holding jobs, saw ${checked}`);
+    assert.deepEqual(
+      offenders,
+      [],
+      "A job that holds a secret or names an environment uses `actions/cache`, " +
+        "`actions/cache/restore` or `actions/cache/save`. Keep build and dependency caches out " +
+        "of credentialed jobs so cached state never crosses into a release, deploy or signing run.",
+    );
+
+    // Failing case: a job that names an environment and uses `actions/cache@v6`
+    // (or its restore/save variants) must be caught.
+    const badJob = jobsOf(
+      codeLines(
+        [
+          "on: workflow_dispatch",
+          "jobs:",
+          "  release:",
+          "    runs-on: ubuntu-latest",
+          "    environment: automation",
+          "    steps:",
+          "      - uses: actions/cache@v6",
+          "      - uses: actions/cache/restore@v6",
+          "      - uses: actions/cache/save@v6",
+        ].join("\n"),
+      ),
+    )[0];
+    assert.deepEqual(cacheViolationsOf(badJob.body), [
+      "actions/cache@v6",
+      "actions/cache/restore@v6",
+      "actions/cache/save@v6",
+    ]);
   });
 
   it("the parser reads the shapes it relies on", () => {

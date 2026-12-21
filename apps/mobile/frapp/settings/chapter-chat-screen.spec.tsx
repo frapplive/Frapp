@@ -69,8 +69,6 @@ vi.mock("@repo/hooks", async () => {
       setName: vi.fn(),
       categoryId: "none",
       setCategoryId: vi.fn(),
-      isPrivate: false,
-      setPrivate: vi.fn(),
       problem: null,
       unmet: null,
       sending: false,

@@ -9,7 +9,10 @@ export interface IMemberRepository {
     userId: string,
     chapterId: string,
   ): Promise<Member | null>;
-  findByChapter(chapterId: string): Promise<Member[]>;
+  findByChapter(
+    chapterId: string,
+    userIds?: readonly string[],
+  ): Promise<Member[]>;
   /** How many members a chapter has, counted in the database (#5625). */
   countByChapter(chapterId: string): Promise<number>;
   /**

@@ -30,7 +30,11 @@ import {
   minutesTabAddressValue,
 } from "@repo/validation";
 import { replaceAddress } from "@/lib/address/address";
-import { PANEL_MARK, useClosePanel } from "../calendar/calendar-panel";
+import {
+  PANEL_MARK,
+  useClosePanel,
+  usePanelDayBack,
+} from "../calendar/calendar-panel";
 import { SeriesQuestion } from "../calendar/series-question";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
@@ -149,6 +153,7 @@ export function EventPage({
   // Beside the list, leaving closes the panel over the list as it was; the
   // event's own page goes back to Calendar.
   const closePanel = useClosePanel();
+  const dayBack = usePanelDayBack();
   const leave = () => (side ? closePanel() : router.push(PLACE_PATHS.calendar));
   const params = useSearchParams();
   const page = useEventPage(eventId);
@@ -309,7 +314,11 @@ export function EventPage({
               ? EVENT_PAGE_WORDS.eyebrow
               : title
         }
-        back={docked ? undefined : { to: EVENT_PAGE_WORDS.back, onBack: leave }}
+        back={
+          docked
+            ? dayBack
+            : dayBack ?? { to: EVENT_PAGE_WORDS.back, onBack: leave }
+        }
         action={
           page.status === "ready" && draft ? (
             <div className="fr:flex fr:items-center fr:gap-2">

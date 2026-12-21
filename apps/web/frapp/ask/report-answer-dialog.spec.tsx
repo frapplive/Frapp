@@ -9,7 +9,8 @@ const state = vi.hoisted(() => ({
 const toast = vi.hoisted(() => vi.fn());
 
 vi.mock("../ui/toast", () => ({ toast }));
-vi.mock("@repo/hooks", () => ({
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
   useAiReportPolicy: () => ({
     data: { keeps_text: state.keepsText },
     isError: false,
@@ -102,5 +103,30 @@ describe("ReportAnswerDialog", () => {
       "This answer is too old to report.",
     );
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("closes on Escape when untouched and asks before discarding a typed note", async () => {
+    const onClose = vi.fn();
+    const { unmount } = render(
+      <ReportAnswerDialog
+        askId="ask-1"
+        receipt="sealed"
+        initialReason="wrong"
+        onClose={onClose}
+        onReported={vi.fn()}
+      />,
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+    unmount();
+
+    onClose.mockReset();
+    open("sealed", onClose);
+    await userEvent.type(screen.getByRole("textbox"), "Wrong date");
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("dialog", { name: "Discard your changes?" }),
+    ).toBeInTheDocument();
   });
 });

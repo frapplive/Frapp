@@ -199,6 +199,8 @@ describe('SupabaseTaskRepository — tenant scope', () => {
       ],
       ['creator', { createdBy: USER_SHARED }, [2, 1]],
       ['status', { status: TaskStatus.TODO }, [1]],
+      ['open', { open: true }, [1]],
+      ['assignee-open', { assigneeId: USER_SHARED, open: true }, [1]],
       ['unconfirmed', { confirmed: false }, [3, 2, 1]],
       ['confirmed', { confirmed: true }, [4]],
       // Marked done at or after the instant; a task never done has no time.
@@ -213,6 +215,75 @@ describe('SupabaseTaskRepository — tenant scope', () => {
         expect(tasks.map((t) => t.id)).toEqual(expected.map(id));
       },
     );
+
+    it('open: true filters out COMPLETED alongside assignee_id and keeps paging (#8448)', async () => {
+      const moreOpen = (scope: typeof inA, prefix: string) => [
+        scope({
+          id: `${prefix}000000-0000-4000-a000-000000000005`,
+          title: 'Task 5',
+          description: null,
+          due_date: '2026-09-01',
+          point_reward: null,
+          points_awarded: 0,
+          completed_at: null,
+          confirmed_at: null,
+          created_at: '2026-01-05T00:00:00.000Z',
+          status: 'IN_PROGRESS',
+          assignee_id: USER_SHARED,
+          created_by: USER_SHARED,
+        }),
+        scope({
+          id: `${prefix}000000-0000-4000-a000-000000000006`,
+          title: 'Task 6',
+          description: null,
+          due_date: '2026-09-01',
+          point_reward: null,
+          points_awarded: 0,
+          completed_at: null,
+          confirmed_at: null,
+          created_at: '2026-01-06T00:00:00.000Z',
+          status: 'TODO',
+          assignee_id: USER_SHARED,
+          created_by: USER_SHARED,
+        }),
+      ];
+      harness = createTenantHarness({
+        tables: {
+          tasks: [
+            ...rows(inA, '0a'),
+            ...moreOpen(inA, '0a'),
+            ...rows(inB, '0b'),
+            ...moreOpen(inB, '0b'),
+          ],
+        },
+      });
+      repo = new SupabaseTaskRepository(harness.client);
+
+      const first = await harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.findByChapter(CHAPTER_B, {
+          assigneeId: USER_SHARED,
+          open: true,
+          limit: 2,
+        }),
+      );
+      expect(first.map((t) => t.id)).toEqual([
+        '0b000000-0000-4000-a000-000000000006',
+        '0b000000-0000-4000-a000-000000000005',
+      ]);
+
+      const second = await harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.findByChapter(CHAPTER_B, {
+          assigneeId: USER_SHARED,
+          open: true,
+          limit: 2,
+          after: {
+            created_at: first[1].created_at,
+            id: first[1].id,
+          },
+        }),
+      );
+      expect(second.map((t) => t.id)).toEqual([id(1)]);
+    });
 
     it('counts a filtered list in SQL', async () => {
       const count = await harness.expectTenantScoped(CHAPTER_B, () =>

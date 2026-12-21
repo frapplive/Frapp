@@ -4385,8 +4385,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List tasks (own or all for admins)
-         * @description Newest first, by `created_at` then `id`. Send `limit` (and, for the next page, `before` and `before_id` from the last task received) to page; a page shorter than `limit` is the last. With neither, every task is returned, as before paging existed.
+         * List tasks (own or all for admins; own open only with scope=mine_open)
+         * @description Newest first, by `created_at` then `id`. Send `limit` (and, for the next page, `before` and `before_id` from the last task received) to page; a page shorter than `limit` is the last. Without paging, every matching task is returned, as before paging existed. With `scope=mine_open`, every caller (including admins) receives only their own non-COMPLETED bare task rows, without checklists, groups, series, or signed photo links.
          */
         get: operations["TaskController_list_v1"];
         put?: never;
@@ -10616,9 +10616,9 @@ export interface components {
              * @enum {string}
              */
             type: "PUBLIC" | "PRIVATE" | "ROLE_GATED";
-            /** @description Who can see the channel (#3722): null for everyone in the chapter, or the tiers, roles and groups named, each as `tier:<id>`, `role:<id>` or `group:<id>` from GET /v1/channels/access-options. Not empty. Left out, a new channel copies its category's list (everyone with no category). */
+            /** @description Who can see the channel (#3722, #8451): null for everyone in the chapter, or the tiers, roles, pledge classes and people named, each as `tier:<id>`, `role:<id>`, `group:<id>` or `user:<id>`. Not empty. Left out, a new channel copies its category's list (everyone with no category). */
             who_can_see?: string[] | null;
-            /** @description Who can post (#3722): null for everyone who can see it, or the tiers, roles and groups named, each as `tier:<id>`, `role:<id>` or `group:<id>`. Not empty. Someone on this list who cannot see the channel still cannot post. Left out, a new channel copies its category's list. */
+            /** @description Who can post (#3722, #8451): null for everyone who can see it, or the tiers, roles, pledge classes and people named, each as `tier:<id>`, `role:<id>`, `group:<id>` or `user:<id>`. Not empty. Someone on this list who cannot see the channel still cannot post. Left out, a new channel copies its category's list. */
             who_can_post?: string[] | null;
             /**
              * @deprecated
@@ -10637,9 +10637,9 @@ export interface components {
         UpdateChannelDto: {
             name?: string;
             description?: string;
-            /** @description Who can see the channel (#3722): null for everyone in the chapter, or the tiers, roles and groups named, each as `tier:<id>`, `role:<id>` or `group:<id>` from GET /v1/channels/access-options. Not empty. Left out, a new channel copies its category's list (everyone with no category). */
+            /** @description Who can see the channel (#3722, #8451): null for everyone in the chapter, or the tiers, roles, pledge classes and people named, each as `tier:<id>`, `role:<id>`, `group:<id>` or `user:<id>`. Not empty. Left out, a new channel copies its category's list (everyone with no category). */
             who_can_see?: string[] | null;
-            /** @description Who can post (#3722): null for everyone who can see it, or the tiers, roles and groups named, each as `tier:<id>`, `role:<id>` or `group:<id>`. Not empty. Someone on this list who cannot see the channel still cannot post. Left out, a new channel copies its category's list. */
+            /** @description Who can post (#3722, #8451): null for everyone who can see it, or the tiers, roles, pledge classes and people named, each as `tier:<id>`, `role:<id>`, `group:<id>` or `user:<id>`. Not empty. Someone on this list who cannot see the channel still cannot post. Left out, a new channel copies its category's list. */
             who_can_post?: string[] | null;
             /** @description Copy both lists from the channel's category (the one it ends up in, when `category_id` moves it in the same request), so it matches the category again and follows its later changes. Refused with `who_can_see` or `who_can_post`, and on a channel with no category. */
             match_category_access?: boolean;
@@ -10710,12 +10710,12 @@ export interface components {
             tier_rank: number | null;
         };
         ChannelAccessNameDto: {
-            /** @description The entry as the list stores it: `tier:<id>`, `role:<id>` or `group:<id>`. */
+            /** @description The entry as the list stores it: `tier:<id>`, `role:<id>`, `group:<id>` or `user:<id>`. */
             entry: string;
             /** @enum {string} */
-            kind: "tier" | "role" | "group";
+            kind: "tier" | "role" | "group" | "user";
             name: string;
-            /** @description A role's or group's color; null for a tier or an uncolored one. */
+            /** @description A role's or group's color; null for a tier, a person, or an uncolored one. */
             color: string | null;
         };
         AddChannelMemberDto: {
@@ -20090,6 +20090,11 @@ export interface components {
             org_archetype: string | null;
             /** @example Rensselaer Polytechnic Institute */
             university: string;
+            /**
+             * @description The chapter's text mark: its short name, else its Greek letters if it shows them, else null (draw its initials). Never letters the chapter hides, nor those of an organization that never displays them.
+             * @example FIJI
+             */
+            mark_text: string | null;
         };
         CouncilChapterDto: {
             link: components["schemas"]["CouncilLinkDto"];
@@ -29632,6 +29637,8 @@ export interface operations {
     TaskController_list_v1: {
         parameters: {
             query?: {
+                /** @description Narrow the list to the caller's own open bare task rows (not `COMPLETED`), regardless of permissions. */
+                scope?: "mine_open";
                 /** @description Page size. Integers outside 1–200 are rejected. Sending `limit` or `before` pages the list (default 50); sending neither returns every task. */
                 limit?: number;
                 /** @description Cursor: the `created_at` of the last task of the previous page, fed back exactly as received. Tasks come newest first, by `created_at` then `id`. Requires `before_id`. */

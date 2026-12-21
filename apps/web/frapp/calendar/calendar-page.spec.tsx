@@ -42,6 +42,7 @@ const state = vi.hoisted(() => ({
   data: null as unknown,
   params: new URLSearchParams(),
   push: vi.fn(),
+  replace: vi.fn(),
   permissions: ["members:view", "events:create"] as string[],
   hold: null as string | null,
   scrolled: [] as (string | null)[],
@@ -74,7 +75,7 @@ vi.mock("@repo/hooks/use-task-nudges", async (importOriginal) => ({
   useNudgeTasks: () => ({ mutate: state.nudgeMany, isPending: false }),
 }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: state.push }),
+  useRouter: () => ({ push: state.push, replace: state.replace }),
   useSearchParams: () => state.params,
 }));
 vi.mock("../chat/chapter-modules", () => ({
@@ -359,6 +360,9 @@ describe("Schedule", () => {
     state.params = new URLSearchParams("day=2026-12-18");
     draw();
     expect(
+      screen.getByRole("tab", { name: "Month", selected: true }),
+    ).toBeTruthy();
+    expect(
       screen
         .getByRole("link", { name: "Power Point Night" })
         .getAttribute("href"),
@@ -407,27 +411,15 @@ describe("Schedule", () => {
     ).toBeTruthy();
   });
 
-  it("lands on the day a link names", () => {
-    state.params = new URLSearchParams({ day: day(3) });
-    draw();
-    expect(state.scrolled).toEqual([`calendar-day-${day(3)}`]);
-  });
-
   it("reads a date the calendar doesn't have as no day", () => {
     state.params = new URLSearchParams({ day: "2026-02-31" });
     draw();
-    expect(state.scrolled).toEqual([]);
+    expect(
+      screen.getByRole("tab", { name: "Schedule", selected: true }),
+    ).toBeTruthy();
     expect(
       screen.getAllByRole("region")[0]!.getAttribute("aria-label"),
     ).toMatch(/^Today/);
-  });
-
-  it("lists a past day a link names", () => {
-    state.params = new URLSearchParams({ day: day(-2) });
-    draw();
-    expect(
-      screen.getAllByRole("region")[0]!.getAttribute("aria-label"),
-    ).not.toMatch(/^Today/);
   });
 });
 
@@ -482,8 +474,12 @@ describe("Month", () => {
     expect(chip).toHaveAttribute("aria-current", "true");
   });
 
-  it("draws the month with each day's events and tasks, and a day opens it in Schedule", async () => {
-    draw();
+  it("draws the month with day links, holds the open day, clears day on Schedule, and pages", async () => {
+    view = render(
+      <CalendarPanelHost open={null}>
+        <CalendarPage />
+      </CalendarPanelHost>,
+    );
     await userEvent.click(screen.getByRole("tab", { name: "Month" }));
     const grid = screen.getByRole("grid", { name: "December" });
     expect(
@@ -492,28 +488,44 @@ describe("Month", () => {
     const today = within(grid)
       .getAllByRole("gridcell")
       .find((cell) => cell.getAttribute("aria-current") === "date")!;
-    expect(within(today).getByText("1 task due")).toBeTruthy();
+    expect(within(today).getByRole("button", { name: "1 task due" })).toBeTruthy();
     expect(
       within(today)
         .getByRole("link", { name: /Submit|1 task due/ })
         .getAttribute("href"),
     ).toBe(`/events?day=${day(0)}`);
-    // Pressing a day goes back to Schedule, even the day already named.
-    state.params = new URLSearchParams({ day: day(0) });
-    view!.rerender(<CalendarPage />);
-    await userEvent.click(screen.getByRole("tab", { name: "Month" }));
-    await userEvent.click(
-      screen
-        .getAllByRole("gridcell")
-        .find((cell) => cell.getAttribute("aria-current") === "date")!
-        .querySelector("a")!,
+
+    // An address with day opens Month on that month with the day held.
+    state.params = new URLSearchParams({ day: "2027-01-12" });
+    view.rerender(
+      <CalendarPanelHost open={{ kind: "day", id: "2027-01-12" }}>
+        <CalendarPage />
+      </CalendarPanelHost>,
     );
     expect(
-      screen.getByRole("tab", { name: "Schedule", selected: true }),
+      screen.getByRole("tab", { name: "Month", selected: true }),
     ).toBeTruthy();
+    const janGrid = screen.getByRole("grid", { name: /January/ });
+    const held = within(janGrid)
+      .getAllByRole("gridcell")
+      .find((cell) => cell.getAttribute("aria-selected") === "true");
+    expect(held).toBeTruthy();
+    expect(within(held!).getByText("12")).toBeTruthy();
+
+    // Switching off Month replaces the address without day.
+    await userEvent.click(screen.getByRole("tab", { name: "Schedule" }));
+    expect(state.replace).toHaveBeenCalledWith("/events");
+
+    // Next month still pages.
+    state.params = new URLSearchParams();
+    view.rerender(
+      <CalendarPanelHost open={null}>
+        <CalendarPage />
+      </CalendarPanelHost>,
+    );
     await userEvent.click(screen.getByRole("tab", { name: "Month" }));
     await userEvent.click(screen.getByRole("button", { name: "Next month" }));
-    expect(screen.getByRole("grid", { name: /January/ })).toBeTruthy();
+    expect(screen.getByRole("grid", { name: /February/ })).toBeTruthy();
   });
 
   it("opens an event chip's own menu on a right click, as Schedule's (#7925)", async () => {

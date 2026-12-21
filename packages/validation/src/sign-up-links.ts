@@ -6,9 +6,8 @@
  * (`20261111030000_activity_links.sql`, last redefined in
  * `20261207111310_activity_links_dot_segments.sql`: widen from the newest
  * definition) decides what is gathered, and this
- * matcher is the TypeScript one: the page's kind label (`activityLinkKind` in
- * `@repo/hooks`) and the API's title read allowlist (`fetchableUrl` in
- * `apps/api`) both call it. SQL can't share code, so
+ * matcher is the TypeScript one, called by the API's title read allowlist
+ * (`fetchableUrl` in `apps/api`). SQL can't share code, so
  * `sign-up-link-fixtures.json` holds the URLs both must agree on: this
  * package's spec runs them through the matcher, and the PGlite
  * `activity-links` tier runs them through the database function. That holds

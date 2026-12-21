@@ -1,16 +1,14 @@
-import { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
   CALENDAR_WORDS,
-  calendarDay,
   shiftMonth,
+  useCalendarDay,
   useCalendarMonth,
   type CalendarData,
   type MonthDay,
 } from "@repo/hooks";
 import {
   formatWeekdayDay,
-  localIsoDate,
   parseBareDateLocalNoon,
 } from "@repo/formatting";
 import { color, size, space, text } from "../theme";
@@ -82,39 +80,7 @@ export function MonthView({
   );
   // The chosen day's rows, by the rule the dots are drawn from, so the two
   // never disagree (Required, a past day's open task, a day months ahead).
-  const today = localIsoDate(now);
-  const chosen = useMemo(
-    () =>
-      calendarDay(
-        {
-          events: data.events,
-          tasks: data.tasks,
-          birthdays: data.birthdays,
-          types: data.types,
-          picks: data.picks,
-          invited: data.attendance.invited,
-          required: data.attendance.required,
-          minutesLines: data.minutesLines,
-          words: data.words,
-          now,
-        },
-        selected,
-      ),
-    // `now` moves every render; the day is what changes the rows.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      data.events,
-      data.tasks,
-      data.birthdays,
-      data.types,
-      data.picks,
-      data.attendance,
-      data.minutesLines,
-      data.words,
-      selected,
-      today,
-    ],
-  );
+  const chosen = useCalendarDay(data, now, selected);
 
   return (
     <View style={styles.month}>

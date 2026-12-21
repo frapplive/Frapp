@@ -89,7 +89,11 @@ import {
   taskFullPagePath,
   taskPagePath,
 } from "./task-paths";
-import { PANEL_MARK, useClosePanel } from "../calendar/calendar-panel";
+import {
+  PANEL_MARK,
+  useClosePanel,
+  usePanelDayBack,
+} from "../calendar/calendar-panel";
 
 type Ready = Extract<TaskPageData, { status: "ready" }>;
 
@@ -138,6 +142,7 @@ export function TaskPage({
   // Beside the list, leaving closes the panel over the list as it was;
   // the task's own page goes back to Calendar's Tasks.
   const closePanel = useClosePanel();
+  const dayBack = usePanelDayBack();
   const back = () => (side ? closePanel() : router.push(CALENDAR_TASKS_PATH));
   const pathOf = side ? taskPagePath : taskFullPagePath;
   const editOf = side ? taskEditPath : taskFullEditPath;
@@ -176,7 +181,11 @@ export function TaskPage({
               ? TASK_PAGE_WORDS.eyebrow
               : calendar.title
         }
-        back={docked ? undefined : { to: TASK_PAGE_WORDS.back, onBack: back }}
+        back={
+          docked
+            ? dayBack
+            : dayBack ?? { to: TASK_PAGE_WORDS.back, onBack: back }
+        }
         action={
           lone || ready?.controls.edit || docked ? (
             <>

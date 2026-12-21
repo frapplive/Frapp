@@ -283,7 +283,8 @@ The chapter's colour marks a chip that is on.
 
 ### MonthGrid
 
-A month in seven columns (R2Month, #7003): each day its number, a chip per event with its type's colour on its edge, and one quiet line for what didn't fit and the tasks due (`monthCellSummary`).
+A month in seven columns (R2Month, #7003): each day its number, a chip per event with its type's colour on its edge, and quiet controls under them (`+N` and `N tasks due`, from `monthCellSummary`) that unfold the hidden events and tasks in place inside the cell.
+A click anywhere on a day opens that day beside the month (`/events?day=YYYY-MM-DD`) and holds the day grey (`aria-selected`), while event and task chips open beside the month and event chips keep their right-click menu.
 Today's number sits on the chapter's colour. The phone draws `MonthDots` instead (R2Phones): a dot per event in its type's colour and one plain dot for the day's tasks and birthdays, three at most (`monthDot`), and the chosen day's rows under the grid (`calendarDay`, the rule the dots are drawn from).
 
 ### MessageCard
@@ -358,6 +359,7 @@ A record, a long form or anything that scrolls is a pane or a page, not a dialog
 Its buttons are compact and on the right, and it opens on the first thing to do, not a paragraph (P1.5).
 A dialog whose pick hands the focus on keeps it from going back to what opened it (`onCloseAutoFocus`, as `Menu` has): Forward to (`chat/forward-picker.tsx`, #6524) puts the cursor in the composer the message then waits above.
 Forward to is also the one dialog that holds a list, as Search is: a search line over the conversations to pick from, at a fixed height so it never grows, and the pick is the commit.
+A form dialog passes `changed` (or its child calls `useDialogChanged`), so Escape, a click outside and `DialogCancel` ask "Discard your changes?" before losing typed work; confirm dialogs and one-line name dialogs leave it out.
 
 ### Viewer
 
@@ -457,6 +459,7 @@ An emailed code typed one box a digit (`apps/web/frapp/ui/code-boxes.tsx`, `apps
 `useUnsavedGuard` and `DraftRestored`: never lose someone's work (principle 21).
 Leaving keeps the draft, and the form says so when it opens with one.
 Cancel and the X ask first, and only when something would be lost.
+A form dialog passes `changed`; a dialog that keeps its draft passes none and shows `DraftRestored`.
 
 ## States
 
@@ -464,6 +467,7 @@ Cancel and the X ask first, and only when something would be lost.
 
 One muted line where the rows would be, with at most one link after it.
 A search or a filter that matched nothing, and a list with nothing yet, are both this line and never a card (P1.3).
+Changed in #8480 by stitch, 2026-12-20 (Paul's ask of 2026-12-20): the one exception is an empty day opened in Month's side pane (`DayPane`), which draws its desk-calendar picture (`DayArt`) above the line and New task / New event buttons for whoever may make one.
 
 ### ErrorCard
 

@@ -36,6 +36,7 @@ import {
   panelAddress,
   postingPanelAddress,
   useClosePanel,
+  usePanelDayBack,
 } from "../calendar/calendar-panel";
 import { TaskHeadView } from "./task-page";
 
@@ -62,6 +63,7 @@ export function PostingPage({
   const params = useSearchParams();
   const page = usePostingPage(postingId);
   const back = useClosePanel();
+  const dayBack = usePanelDayBack();
   const hold = usePaidWriteHold();
   const docked = !narrow;
   const ready = page.status === "ready" ? page : null;
@@ -100,7 +102,9 @@ export function PostingPage({
         titleHidden={docked}
         title={ready ? ready.posting.title : POSTING_PAGE_WORDS.eyebrow}
         back={
-          docked ? undefined : { to: POSTING_PAGE_WORDS.back, onBack: back }
+          docked
+            ? dayBack
+            : dayBack ?? { to: POSTING_PAGE_WORDS.back, onBack: back }
         }
         action={
           ready && (ready.canClaim || ready.canManage) ? (

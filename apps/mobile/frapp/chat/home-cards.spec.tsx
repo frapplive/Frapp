@@ -58,7 +58,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useChannelLatestMessages: () => ({ data: data.latest }),
   useMemberDisplayNames: () => ({ nameFor: () => null }),
   useEvents: () => ({ data: data.events }),
-  useTasks: () => ({ data: data.tasks }),
+  useOwnOpenTasks: () => ({ data: data.tasks }),
   useNowDate: () => data.now,
 }));
 

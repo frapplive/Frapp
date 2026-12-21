@@ -74,4 +74,36 @@ describe("the write box", () => {
     window.fontScale = 0.8;
     expect(tallest("row")).toBe(size.fieldArea);
   });
+
+  // #8457: tapping the empty foot of the tall box puts the cursor in the words.
+  it("focuses the field when the tall box's empty foot is pressed", () => {
+    const focus = vi.fn();
+    act(() => {
+      tree = create(
+        <FrappUi>
+          <WriteBox
+            layout="tall"
+            value=""
+            onChange={() => undefined}
+            placeholder="What do you need?"
+            label="What do you need?"
+            maxLength={100}
+            send={null}
+          />
+        </FrappUi>,
+        {
+          createNodeMock: (element) =>
+            element.type === "TextInput" ? { focus } : null,
+        },
+      );
+    });
+    const [foot] = tree!.root.findAll(
+      (node) => (node.type as unknown) === "Pressable",
+    );
+    expect(foot).toBeDefined();
+    act(() => {
+      foot!.props.onPress();
+    });
+    expect(focus).toHaveBeenCalledTimes(1);
+  });
 });
