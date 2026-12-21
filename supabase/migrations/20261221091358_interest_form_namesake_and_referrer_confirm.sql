@@ -9,8 +9,9 @@
 --   wins), and the form-created row is deleted. The hand-added row keeps its
 --   own owner, follow-up and stage, taking the form one's where it has none
 --   (a stage only while its own is a New one), and the later last contact.
---   A form row that holds a bid is refused (`has_bid`): a bid is settled or
---   rescinded first, which `rush:manage` does, never lost by a link. Every
+--   A form row whose bid is live (extended or accepted) is refused
+--   (`has_bid`): it is rescinded first, which `rush:manage` does, never lost
+--   by a link. Every
 --   other offer of that hand-added row is cleared, since it is linked now.
 --   "Linked" is a PNM on the row or a submission pointing at it: at a
 --   chapter with no school a link carries no PNM.
@@ -68,15 +69,19 @@ begin
 
   -- Still unlinked: no PNM, and no submission points at it. A link at a
   -- chapter with no school carries no PNM, so the submissions are its mark.
+  -- The submissions are checked after the lock, in a statement of its own,
+  -- so a link that waited on another sees the submissions it moved.
   select * into v_manual
     from public.rush_candidates rc
    where rc.id = v_link_id and rc.chapter_id = p_chapter_id
      and rc.origin = 'manual' and rc.pnm_id is null
-     and not exists (
-       select 1 from public.interest_form_submissions s where s.candidate_id = rc.id
-     )
    for update;
-  if not found then
+  if found and exists (
+    select 1 from public.interest_form_submissions s where s.candidate_id = v_manual.id
+  ) then
+    v_manual := null;
+  end if;
+  if v_manual.id is null then
     -- Gone, or linked to someone else since: the offer is stale.
     update public.interest_form_submissions
        set link_candidate_id = null
@@ -84,8 +89,9 @@ begin
     return jsonb_build_object('ok', false, 'reason', 'no_namesake');
   end if;
 
-  -- A bid is the chapter's word to the PNM: settled or rescinded first.
-  if v_form.bid_state <> 'none' then
+  -- A live bid is the chapter's word to the PNM: rescinded, declined or run
+  -- out first. A closed one (no state returns to 'none') doesn't block.
+  if v_form.bid_state in ('extended', 'accepted') then
     return jsonb_build_object('ok', false, 'reason', 'has_bid');
   end if;
 
