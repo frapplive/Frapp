@@ -228,7 +228,12 @@ export class GoogleLanguageModel implements ILanguageModel {
       const error = toLanguageModelError(rejected.reason);
       throw new LanguageModelError(error.kind, 'google', {
         ...error.details,
-        usage: { inputTokens, outputTokens: 0, cachedInputTokens: 0 },
+        usage: {
+          inputTokens,
+          outputTokens: 0,
+          cachedInputTokens: 0,
+          cacheCreationInputTokens: 0,
+        },
       });
     }
     return { vectors, inputTokens };
@@ -387,6 +392,7 @@ function toUsage(
       (metadata?.candidatesTokenCount ?? 0) +
       (metadata?.thoughtsTokenCount ?? 0),
     cachedInputTokens: metadata?.cachedContentTokenCount ?? 0,
+    cacheCreationInputTokens: 0,
   };
 }
 

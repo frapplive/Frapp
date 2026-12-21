@@ -133,6 +133,31 @@ describe('the same people rule (#7689)', () => {
     ).toBeNull();
   });
 
+  it('matches a people-only channel list and skips a mixed role+user list (#8451)', () => {
+    expect(
+      channelAudienceKey(
+        channel('c', { who_can_see: [`user:${U2}`, `user:${U1}`] }),
+        roles,
+      ),
+    ).toBe(`user:${U1},${U2}`);
+    expect(
+      channelAudienceKey(
+        channel('c', { who_can_see: [`role:${R1}`, `user:${U1}`] }),
+        roles,
+      ),
+    ).toBeNull();
+    const channels = [
+      channel('people', { who_can_see: [`user:${U2}`, `user:${U1}`] }),
+    ];
+    expect(
+      channelOfEvent(
+        event({ required_user_ids: [U1], optional_user_ids: [U2] }),
+        channels,
+        roles,
+      ),
+    ).toBe('people');
+  });
+
   it('shows in neither when two channels have the same readers', () => {
     const channels = [
       channel('a', { who_can_see: [`role:${R3}`] }),

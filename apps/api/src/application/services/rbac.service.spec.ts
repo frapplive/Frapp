@@ -2374,6 +2374,7 @@ describe('RbacService', () => {
           `tier:${TIER}`,
           'role:r-alumni',
           'role:r-pres',
+          'user:u-1',
         ]),
       );
       expect(holder.wildcard).toBe(true);
@@ -2394,16 +2395,26 @@ describe('RbacService', () => {
         role_ids: ['r-foreign'],
       });
 
-      expect(holder).toEqual(EMPTY_ACCESS_HOLDER);
+      expect(holder).toEqual({
+        entries: new Set(['user:u-1']),
+        wildcard: false,
+        alumniEntries: null,
+        holdsMembersView: false,
+      });
     });
 
-    it('reads nothing for a member with no roles', async () => {
+    it('reads only user:<id> for a member with no roles', async () => {
       await expect(
         service.getChannelAccessHolder('ch-1', {
           user_id: 'u-1',
           role_ids: [],
         }),
-      ).resolves.toBe(EMPTY_ACCESS_HOLDER);
+      ).resolves.toEqual({
+        entries: new Set(['user:u-1']),
+        wildcard: false,
+        alumniEntries: null,
+        holdsMembersView: false,
+      });
       expect(mockRoleRepo.findByIds).not.toHaveBeenCalled();
       expect(mockGroupRepo.findGroupIdsForUser).not.toHaveBeenCalled();
     });
@@ -2426,7 +2437,7 @@ describe('RbacService', () => {
         role_ids: ['r-officer'],
       });
       expect(mockGroupRepo.findGroupIdsForUser).not.toHaveBeenCalled();
-      expect(without.entries).toEqual(new Set(['role:r-officer']));
+      expect(without.entries).toEqual(new Set(['role:r-officer', 'user:u-1']));
 
       const withGroups = await service.getChannelAccessHolder(
         'ch-1',
@@ -2438,7 +2449,7 @@ describe('RbacService', () => {
         'u-1',
       );
       expect(withGroups.entries).toEqual(
-        new Set(['role:r-officer', 'group:g-floor']),
+        new Set(['role:r-officer', 'group:g-floor', 'user:u-1']),
       );
       expect(withGroups.wildcard).toBe(false);
       expect(withGroups.alumniEntries).toBeNull();
@@ -2451,7 +2462,7 @@ describe('RbacService', () => {
         { user_id: 'u-1', role_ids: [] },
         true,
       );
-      expect(holder.entries).toEqual(new Set(['group:g-floor']));
+      expect(holder.entries).toEqual(new Set(['group:g-floor', 'user:u-1']));
     });
   });
 
@@ -2536,7 +2547,11 @@ describe('RbacService', () => {
             title: null,
           },
           channel_access: {
-            entries: new Set(['role:role-member', 'role:role-officer']),
+            entries: new Set([
+              'user:user-officer',
+              'role:role-member',
+              'role:role-officer',
+            ]),
             wildcard: false,
             alumniEntries: null,
             holdsMembersView: false,
@@ -2549,7 +2564,12 @@ describe('RbacService', () => {
           top_role_rank: null,
           top_tier: null,
           top_role: null,
-          channel_access: EMPTY_ACCESS_HOLDER,
+          channel_access: {
+            entries: new Set(['user:user-none']),
+            wildcard: false,
+            alumniEntries: null,
+            holdsMembersView: false,
+          },
         },
       ]);
     });
@@ -2715,13 +2735,15 @@ describe('RbacService', () => {
       const [without] = await service.getChapterMemberAccess('ch-1');
       const [withGroups] = await service.getChapterMemberAccess('ch-1', true);
 
-      expect([...(without?.channel_access.entries ?? [])]).toEqual([
+      expect([...(without?.channel_access.entries ?? [])].sort()).toEqual([
         'role:role-member',
+        'user:user-1',
       ]);
       expect([...(withGroups?.channel_access.entries ?? [])].sort()).toEqual([
         'group:g-alpha',
         'group:g-floor',
         'role:role-member',
+        'user:user-1',
       ]);
       expect(mockGroupRepo.findMemberships).toHaveBeenCalledTimes(1);
     });
@@ -2744,8 +2766,9 @@ describe('RbacService', () => {
         name: 'role-role-officer',
         title: null,
       });
-      expect([...(entry?.channel_access.entries ?? [])]).toEqual([
+      expect([...(entry?.channel_access.entries ?? [])].sort()).toEqual([
         'role:role-officer',
+        'user:user-1',
       ]);
     });
 
@@ -2769,7 +2792,12 @@ describe('RbacService', () => {
         top_tier: null,
         top_role: null,
         // A foreign role's `*` must not pass a channel's lists either.
-        channel_access: EMPTY_ACCESS_HOLDER,
+        channel_access: {
+          entries: new Set(['user:user-1']),
+          wildcard: false,
+          alumniEntries: null,
+          holdsMembersView: false,
+        },
       });
     });
 
@@ -2801,7 +2829,7 @@ describe('RbacService', () => {
             title: null,
           },
           channel_access: {
-            entries: new Set(['role:role-a', 'role:role-b']),
+            entries: new Set(['user:user-1', 'role:role-a', 'role:role-b']),
             wildcard: false,
             alumniEntries: null,
             holdsMembersView: true,

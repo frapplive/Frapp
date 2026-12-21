@@ -147,6 +147,7 @@ export interface AgentRoundTrace {
   inputTokens: number;
   outputTokens: number;
   cachedInputTokens: number;
+  cacheCreationInputTokens: number;
   ms: number;
   calls: AgentCallTrace[];
 }
@@ -378,6 +379,7 @@ export class AgentLoopService {
             inputTokens: 0,
             outputTokens: 0,
             cachedInputTokens: 0,
+            cacheCreationInputTokens: 0,
             ms: clock() - roundStartedAt,
             calls: [],
           });
@@ -396,6 +398,7 @@ export class AgentLoopService {
         inputTokens: result.usage.inputTokens,
         outputTokens: result.usage.outputTokens,
         cachedInputTokens: result.usage.cachedInputTokens,
+        cacheCreationInputTokens: result.usage.cacheCreationInputTokens,
         ms: clock() - roundStartedAt,
         calls: [],
       };

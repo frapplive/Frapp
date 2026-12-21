@@ -94,6 +94,9 @@ export function AskStart({
               {ASK_STARTER.answer_act}
             </p>
           ) : null}
+          <p className="fr:m-0 fr:text-body fr:text-text">
+            {ASK_STARTER.channel}
+          </p>
         </div>
       ) : (
         <AskGreeting displayName={displayName} hidden={mode === "deciding"} />

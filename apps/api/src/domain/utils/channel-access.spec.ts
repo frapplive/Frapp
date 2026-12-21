@@ -192,6 +192,51 @@ describe('canAccessChannel — groups (#4076)', () => {
   });
 });
 
+describe('canAccessChannel — named people (#8451)', () => {
+  const ALICE = '00000000-0000-4000-8000-0000000000a1';
+  const BOB = '00000000-0000-4000-8000-0000000000b2';
+
+  it('admits a named person to read and post, refuses another, and still lets the wildcard in', () => {
+    const listed = channel({
+      type: 'ROLE_GATED',
+      who_can_see: [`user:${ALICE}`],
+    });
+    const alice = accessHolderFromRoles([roles.brother], [], ALICE);
+    const bob = accessHolderFromRoles([roles.brother], [], BOB);
+    const president = accessHolderFromRoles([roles.president], [], BOB);
+    expect(check(listed, alice, 'read', { userId: ALICE })).toBe(true);
+    expect(check(listed, alice, 'post', { userId: ALICE })).toBe(true);
+    expect(check(listed, bob, 'read', { userId: BOB })).toBe(false);
+    expect(check(listed, president, 'read', { userId: BOB })).toBe(true);
+  });
+
+  it('admits a named person alongside a role or tier in a mixed list', () => {
+    const mixed = channel({
+      type: 'ROLE_GATED',
+      who_can_see: [`tier:${EXEC_TIER}`, `user:${ALICE}`],
+    });
+    const alice = accessHolderFromRoles([roles.brother], [], ALICE);
+    const bob = accessHolderFromRoles([roles.brother], [], BOB);
+    const treasurer = accessHolderFromRoles([roles.treasurer], [], BOB);
+    expect(check(mixed, alice, 'read', { userId: ALICE })).toBe(true);
+    expect(check(mixed, treasurer, 'read', { userId: BOB })).toBe(true);
+    expect(check(mixed, bob, 'read', { userId: BOB })).toBe(false);
+  });
+
+  it('lets a named person in who_can_post post while other readers only read', () => {
+    const postListed = channel({
+      who_can_post: [`user:${ALICE}`],
+    });
+    const alice = accessHolderFromRoles([roles.brother], [], ALICE);
+    const bob = accessHolderFromRoles([roles.brother], [], BOB);
+    const president = accessHolderFromRoles([roles.president], [], BOB);
+    expect(check(postListed, alice, 'post', { userId: ALICE })).toBe(true);
+    expect(check(postListed, bob, 'read', { userId: BOB })).toBe(true);
+    expect(check(postListed, bob, 'post', { userId: BOB })).toBe(false);
+    expect(check(postListed, president, 'post', { userId: BOB })).toBe(true);
+  });
+});
+
 describe('canAccessChannel', () => {
   it('denies anyone who is not a member of the owning chapter', () => {
     expect(

@@ -1515,11 +1515,12 @@ export class RbacService {
         : Promise.resolve([]),
     ]);
     if (roles.length === 0 && groupIds.length === 0) {
-      return EMPTY_ACCESS_HOLDER;
+      return accessHolderFromRoles([], [], member.user_id);
     }
     return accessHolderFromRoles(
       roles.filter((role) => role.chapter_id === chapterId),
       groupIds,
+      member.user_id,
     );
   }
 
@@ -1727,6 +1728,7 @@ export class RbacService {
         channel_access: accessHolderFromRoles(
           liveRoles,
           groupsOf.get(userId) ?? [],
+          userId,
         ),
       };
     });

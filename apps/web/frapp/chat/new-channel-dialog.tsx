@@ -5,10 +5,12 @@ import {
   CHANNEL_EDIT_WORDS,
   CHAPTER_CHANNELS_WORDS as WORDS,
   channelAccessPills,
+  useMemberDisplayNames,
   useNewChannelForm,
   usePermissionList,
   type ChapterCategoryRow,
 } from "@repo/hooks";
+import { channelAccessSummaryLine } from "@repo/hooks/channel-access";
 import {
   CHANNEL_SETTINGS_COPY,
   OFFLINE_WORD,
@@ -26,7 +28,6 @@ import {
 import { Field, TextArea, TextField } from "../ui/field";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
-import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
 import { Fact } from "./fact";
 import { RolePills } from "./role-pills";
@@ -36,9 +37,9 @@ function tell(line: string) {
 }
 
 /**
- * New channel (#7449, #7833, #7899 row 12): a name, what it's for, a
- * category and Private, in a dialog, and for whoever may manage channels who
- * can see and who can post, as Details' role pills, showing the category's
+ * New channel (#7449, #7833, #7899 row 12, #8451): a name, what it's for,
+ * and a category in a dialog, and for whoever may manage channels who can
+ * see and who can post, as Details' role pills, showing the category's
  * until they're changed (`useNewChannelForm`). Opened from Settings ›
  * Channels, from the + at the top of the sidebar's list, and from a
  * channel's or a category's right click, which starts it in that category.
@@ -85,6 +86,7 @@ function NewChannelForm({
   onClose: (channelId: string | null) => void;
 }) {
   const { isOffline } = useNetwork();
+  const { byId } = useMemberDisplayNames();
   const form = useNewChannelForm({
     categories,
     tell,
@@ -139,18 +141,6 @@ function NewChannelForm({
             />
           }
         />
-        <Row
-          size="compact"
-          title={WORDS.private}
-          meta={WORDS.privateLine}
-          trailing={
-            <Switch
-              label={WORDS.private}
-              checked={form.isPrivate}
-              onCheckedChange={form.setPrivate}
-            />
-          }
-        />
       </Group>
       {access ? (
         <Group role="group" aria-label={WORDS.newChannel}>
@@ -159,9 +149,20 @@ function NewChannelForm({
               <RolePills
                 question="see"
                 everyone={access.see === null}
-                pills={channelAccessPills(access.see, access.options)}
+                pills={channelAccessPills(
+                  access.see,
+                  access.options,
+                  byId,
+                  form.viewerId,
+                )}
                 options={access.options}
                 disabled={!access.known}
+                summary={channelAccessSummaryLine(
+                  "see",
+                  access.see,
+                  access.options,
+                  access.known,
+                )}
                 onChange={access.setSee}
               />
             </Fact>
@@ -169,9 +170,20 @@ function NewChannelForm({
               <RolePills
                 question="post"
                 everyone={access.post === null}
-                pills={channelAccessPills(access.post, access.options)}
+                pills={channelAccessPills(
+                  access.post,
+                  access.options,
+                  byId,
+                  form.viewerId,
+                )}
                 options={access.options}
                 disabled={!access.known}
+                summary={channelAccessSummaryLine(
+                  "post",
+                  access.post,
+                  access.options,
+                  access.known,
+                )}
                 onChange={access.setPost}
               />
             </Fact>

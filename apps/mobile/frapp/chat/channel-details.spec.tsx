@@ -63,9 +63,26 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
     return { data: enabled ? state.accessNames : undefined };
   },
 }));
+vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
+  useWhoChoices: () => ({
+    choices: [],
+    memberCount: 0,
+    nameOf: () => "",
+    loading: false,
+    failed: false,
+  }),
+  useWhoLooks: () => () => undefined,
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,
+  useMembers: () => ({ data: [], isLoading: false }),
+  useMemberDisplayNames: () => ({
+    byId: new Map(),
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
   useSidebarPreferences: () => ({ pinnedIds: state.pinned }),
   useSidebarPinsKnown: () => state.pinsKnown,
   useSetChannelPinned: () => ({ mutate: state.setPinned }),

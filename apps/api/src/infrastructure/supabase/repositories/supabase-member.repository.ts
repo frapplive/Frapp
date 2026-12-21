@@ -121,13 +121,34 @@ export class SupabaseMemberRepository implements IMemberRepository {
    * go missing, as an offset window would. Counted on the first page, so a
    * roster under one page stays one request on these hot paths.
    */
-  findByChapter(chapterId: string): Promise<Member[]> {
+  findByChapter(
+    chapterId: string,
+    userIds?: readonly string[],
+  ): Promise<Member[]> {
+    if (userIds !== undefined) {
+      return this.findByChapterAndUserIds(chapterId, userIds);
+    }
     // Shared inside a read-only scope (`readOnceShared`): the channel open
     // (#7465) reads the roster for its member list and again for its mention
     // picker. Outside a scope it reads every time.
     return readOnceShared(`members:chapter:${chapterId}`, () =>
       this.findByChapterQuery(chapterId),
     );
+  }
+
+  private async findByChapterAndUserIds(
+    chapterId: string,
+    userIds: readonly string[],
+  ): Promise<Member[]> {
+    const ids = [...new Set(userIds)];
+    if (ids.length === 0) return [];
+    const { data, error } = await this.supabase
+      .from('members')
+      .select('*')
+      .eq('chapter_id', chapterId)
+      .in('user_id', ids);
+    if (error) throw new SupabaseQueryError(error);
+    return data || [];
   }
 
   private findByChapterQuery(chapterId: string): Promise<Member[]> {

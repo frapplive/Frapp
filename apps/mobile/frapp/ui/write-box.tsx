@@ -1,5 +1,11 @@
-import type { ReactNode, RefObject } from "react";
-import { StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
+import { useRef, type ReactNode, type RefObject } from "react";
+import {
+  Pressable,
+  StyleSheet,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import {
   color,
   composerAnatomy,
@@ -74,12 +80,14 @@ export function WriteBox({
   onBlur?: () => void;
 }) {
   const tall = layout === "tall";
+  const ownField = useRef<TextInput | null>(null);
+  const inputRef = field ?? ownField;
   // The tallest it grows is set in points for the app's own type size.
   const scale = Math.max(1, useWindowDimensions().fontScale);
   const pad = useEntryPad("body", space[1.5]);
   const words = (
     <TextInput
-      ref={field}
+      ref={inputRef}
       multiline
       value={value}
       maxLength={maxLength}
@@ -110,13 +118,17 @@ export function WriteBox({
       <View style={[styles.box, styles.boxTall]}>
         {top}
         {words}
-        <View style={styles.tallFoot}>
+        <Pressable
+          accessible={false}
+          onPress={() => inputRef.current?.focus()}
+          style={styles.tallFoot}
+        >
           {plus ?? mark}
           <View style={styles.footEnd}>
             {mic}
             {send}
           </View>
-        </View>
+        </Pressable>
       </View>
     );
   }

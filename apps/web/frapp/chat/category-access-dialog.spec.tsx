@@ -22,6 +22,16 @@ const state = vi.hoisted(() => ({
 const toast = vi.hoisted(() => vi.fn());
 
 vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
+  useWhoChoices: () => ({
+    choices: [],
+    memberCount: 0,
+    nameOf: () => "",
+    loading: false,
+    failed: false,
+  }),
+}));
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
   useCategories: () => ({ data: state.categories }),

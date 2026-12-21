@@ -20,6 +20,9 @@ import { AUTH_ADMIN_PROVIDER } from '#domain/adapters/auth-admin.interface';
 import { SupabaseAuthAdminService } from '../../infrastructure/supabase/supabase-auth-admin.service';
 import { ProfilePhotoModule } from '../profile-photo/profile-photo.module';
 import { ChatModule } from '../chat/chat.module';
+import { ChannelCacheModule } from '../channel-cache/channel-cache.module';
+import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.interface';
+import { SupabaseChatChannelRepository } from '../../infrastructure/supabase/repositories/supabase-chat-channel.repository';
 
 @Module({
   imports: [
@@ -34,6 +37,8 @@ import { ChatModule } from '../chat/chat.module';
     // `ChatAttachmentService`: deletion discards the uploads of the scheduled
     // messages `anonymize_user`'s cascade takes (#5017).
     ChatModule,
+    // `AccountDeletionService` evicts channels whose access lists it strips (#8451).
+    ChannelCacheModule,
   ],
   controllers: [UserController],
   providers: [
@@ -51,6 +56,12 @@ import { ChatModule } from '../chat/chat.module';
     { provide: MEMBER_REPOSITORY, useClass: SupabaseMemberRepository },
     { provide: STORAGE_PROVIDER, useClass: SupabaseStorageService },
     { provide: AUTH_ADMIN_PROVIDER, useClass: SupabaseAuthAdminService },
+    // `AccountDeletionService` strips `user:<id>` from channel access lists
+    // before `anonymize_user` deletes the memberships (#8451).
+    {
+      provide: CHAT_CHANNEL_REPOSITORY,
+      useClass: SupabaseChatChannelRepository,
+    },
   ],
   // `BootstrapModule` reads the profile and What's new from it (#4709).
   exports: [UserService],

@@ -335,11 +335,14 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
 
   it("is New, with the greeting and what they can start and no field, for a member without it (R15Ask)", async () => {
     state.access = "no";
+    state.starterMode = "starter";
     await draw();
     expect(words()).toContain(SHELL_WORDS.new);
     expect(words()).toContain("Jordan");
     expect(labelled("New event")).not.toHaveLength(0);
     expect(hosts("TextInput")).toHaveLength(0);
+    expect(words()).not.toContain(ASK_STARTER.answer);
+    expect(words()).not.toContain(ASK_STARTER.channel);
   });
 
   it("holds the field's place while it isn't known whether the member has it", async () => {
@@ -382,6 +385,12 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     state.starterMode = "starter";
     await draw();
     expect(state.starterInput?.canAct).toBe(true);
+    const shown = words();
+    expect(shown).toContain(ASK_STARTER.answer_act);
+    expect(shown).toContain(ASK_STARTER.channel);
+    expect(shown.indexOf(ASK_STARTER.channel)).toBeGreaterThan(
+      shown.indexOf(ASK_STARTER.answer_act),
+    );
     await act(async () => field().props.onChangeText("make a task for me"));
     await press(ASK_COPY.send);
     expect(state.ask).toHaveBeenCalledWith(
@@ -396,9 +405,15 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     expect(words()).toContain(ASK_STARTER.question);
     expect(words()).toContain(ASK_STARTER.answer);
     expect(words()).not.toContain(ASK_STARTER.answer_act);
+    expect(words()).toContain(ASK_STARTER.channel);
     expect(state.starterShown).toHaveBeenCalled();
     expect(state.starterInput?.canAct).toBe(false);
     expect(state.starterInput?.store.keyPrefix).toBe("phone-prefix");
+
+    state.starterMode = "greeting";
+    await redraw();
+    expect(words()).not.toContain(ASK_STARTER.answer);
+    expect(words()).not.toContain(ASK_STARTER.channel);
   });
 
   it("sends what is typed, through the consent gate, and says when answers are saved", async () => {

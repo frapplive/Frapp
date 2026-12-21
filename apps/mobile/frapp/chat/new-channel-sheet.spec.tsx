@@ -22,6 +22,7 @@ vi.mock("@/lib/connection/use-connection", () => ({
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   usePermissionList: () => state.permissions,
+  useViewerUserId: () => "u-me",
 }));
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
@@ -32,9 +33,26 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
       : undefined,
   }),
 }));
+vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
+  useWhoChoices: () => ({
+    choices: [],
+    memberCount: 0,
+    nameOf: () => "",
+    loading: false,
+    failed: false,
+  }),
+  useWhoLooks: () => () => undefined,
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,
+  useMembers: () => ({ data: [], isLoading: false }),
+  useMemberDisplayNames: () => ({
+    byId: new Map(),
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
 }));
 
 import { CHAPTER_CHANNELS_WORDS as WORDS } from "@repo/hooks";
@@ -86,10 +104,11 @@ describe("New channel on the phone", () => {
         node.props.accessibilityLabel === label,
     );
 
-  it("asks for a description, with no line restating what it does", async () => {
+  it("asks for a description, with no line restating what it does and no Private row", async () => {
     await draw();
     expect(input(CHANNEL_SETTINGS_COPY.description)).toBeTruthy();
     expect(screenText(tree!)).not.toMatch(/copies its category/);
+    expect(screenText(tree!)).not.toContain("Private");
   });
 
   it("asks who can see and post only of whoever may manage channels", async () => {

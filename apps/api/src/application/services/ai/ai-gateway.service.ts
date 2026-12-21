@@ -197,6 +197,7 @@ const NO_USAGE: LanguageModelUsage = {
   inputTokens: 0,
   outputTokens: 0,
   cachedInputTokens: 0,
+  cacheCreationInputTokens: 0,
 };
 
 /**
@@ -411,7 +412,6 @@ export class AiGatewayService {
       context: prompt.context,
       rounds: prompt.rounds,
       ...(prompt.mustAnswer ? { mustAnswer: true } : {}),
-      cache: true,
     };
     yield* this.streamed(admitted, request, 'agent', (result) =>
       agentOutcome(result, returned),
@@ -609,6 +609,9 @@ export class AiGatewayService {
       maxCostMicroUsd: aiCostMicroUsd(entry, {
         inputTokens,
         outputTokens: maxOutputTokens,
+        ...(entry.kind !== 'embedding' && entry.promptCaching
+          ? { cacheCreationInputTokens: inputTokens }
+          : {}),
       }),
     });
     if (!reservation.granted) {
@@ -713,6 +716,7 @@ export class AiGatewayService {
       maxOutputTokens: admitted.entry.maxOutputTokens,
       effort: admitted.entry.effort,
       ...(prompt.signal === undefined ? {} : { signal: prompt.signal }),
+      ...(admitted.entry.promptCaching ? { cache: true } : {}),
     };
   }
 

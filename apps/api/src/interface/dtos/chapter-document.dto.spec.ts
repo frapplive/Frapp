@@ -1,6 +1,10 @@
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
-import { MoveDocumentsDto, UpdateDocumentDto } from './chapter-document.dto';
+import {
+  MoveDocumentsDto,
+  SetDocumentAccessDto,
+  UpdateDocumentDto,
+} from './chapter-document.dto';
 
 const errorsFor = <T extends object>(
   cls: new () => T,
@@ -25,6 +29,16 @@ describe('UpdateDocumentDto', () => {
     expect(errorsFor(UpdateDocumentDto, { folder: 'x'.repeat(101) })).toEqual([
       'folder',
     ]);
+  });
+
+  it('still refuses user:<uuid> on document who_can_see lists (#8451)', () => {
+    const id = '0a000000-0000-4000-8000-0000000000a0';
+    expect(
+      errorsFor(SetDocumentAccessDto, { who_can_see: [`role:${id}`] }),
+    ).toEqual([]);
+    expect(
+      errorsFor(SetDocumentAccessDto, { who_can_see: [`user:${id}`] }),
+    ).toEqual(['who_can_see']);
   });
 });
 
