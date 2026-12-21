@@ -636,6 +636,9 @@ export class RushPipelineService {
    * unowned candidate or lets go of their own; anything else, assigning
    * someone else or taking one over, needs `rush:manage`. The owner must be
    * a member who can work prospects (`rush:add`).
+   *
+   * `onlyIfUnowned` is what a caller who saw nobody there sends: someone who
+   * claimed them since keeps them, from a `rush:manage` holder too.
    */
   async setOwner(
     candidateId: string,
@@ -643,6 +646,7 @@ export class RushPipelineService {
     actorId: string,
     ownerId: string | null,
     canManage: boolean,
+    onlyIfUnowned = false,
   ): Promise<{
     id: string;
     owner_id: string | null;
@@ -654,11 +658,13 @@ export class RushPipelineService {
     }
     if (ownerId !== null) await this.requireWorker(chapterId, ownerId);
 
+    const claims = onlyIfUnowned && ownerId !== null;
     let saved: RushCandidateRow | null;
-    if (canManage) {
+    if (canManage && !claims) {
       saved = await this.pipelineRepo.setOwner(candidateId, chapterId, ownerId);
-    } else if (ownerId === actorId) {
-      if (candidate.owner_id === actorId) saved = candidate;
+    } else if (ownerId !== null && (canManage || ownerId === actorId)) {
+      if (candidate.owner_id === ownerId) saved = candidate;
+      else if (candidate.owner_id !== null && claims) saved = null;
       else if (candidate.owner_id !== null) {
         throw new ForbiddenException(
           'Someone already owns this prospect. Someone who manages recruitment can reassign them.',
@@ -667,7 +673,7 @@ export class RushPipelineService {
         saved = await this.pipelineRepo.setOwner(
           candidateId,
           chapterId,
-          actorId,
+          ownerId,
           null,
         );
       }

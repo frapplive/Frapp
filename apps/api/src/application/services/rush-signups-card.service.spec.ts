@@ -6,7 +6,7 @@ import { RushSignupsCardService } from './rush-signups-card.service';
 import type { RushSettingsService } from './rush-settings.service';
 
 const CHAPTER = 'chapter-1';
-const CHANNEL = { id: 'chan-1', name: 'recruitment' };
+const CHANNEL = { id: 'chan-1', name: 'exec-recruitment' };
 /** 11:30 PM on Monday in New York; already Tuesday in UTC. */
 const LATE_MONDAY = new Date('2026-12-22T04:30:00.000Z');
 
@@ -33,7 +33,9 @@ function setup() {
         ['u3', 'Asia/Tokyo'],
       ]),
     ),
-    notifyMembers: jest.fn().mockResolvedValue(undefined),
+    notifyMembers: jest
+      .fn()
+      .mockResolvedValue({ insertedUserIds: ['chair', 'president'] }),
   };
   const member = (user_id: string, ...permissions: string[]) => ({
     user_id,
@@ -126,7 +128,7 @@ describe("RushSignupsCardService: the day's card", () => {
   it('posts nothing with no channel', async () => {
     const { service, settings, messages, notifications } = setup();
     settings.cardChannelCheck.mockResolvedValue({ status: 'none' });
-    await service.addSignUp(CHAPTER);
+    await service.addSignUp(CHAPTER, LATE_MONDAY);
     expect(messages.insertIdempotent).not.toHaveBeenCalled();
     expect(notifications.notifyMembers).not.toHaveBeenCalled();
   });
@@ -134,7 +136,9 @@ describe("RushSignupsCardService: the day's card", () => {
   it('never throws: the sign-up stands without the card', async () => {
     const { service, messages } = setup();
     messages.insertIdempotent.mockRejectedValue(new Error('chat down'));
-    await expect(service.addSignUp(CHAPTER)).resolves.toBeUndefined();
+    await expect(
+      service.addSignUp(CHAPTER, LATE_MONDAY),
+    ).resolves.toBeUndefined();
   });
 });
 
@@ -150,33 +154,42 @@ describe('RushSignupsCardService: a channel that opened up', () => {
 
   it('posts nothing and tells rush:manage holders, once', async () => {
     const { service, messages, settings, notifications } = opened();
-    await service.addSignUp(CHAPTER);
+    await service.addSignUp(CHAPTER, LATE_MONDAY);
     expect(messages.insertIdempotent).not.toHaveBeenCalled();
     expect(notifications.notifyMembers).toHaveBeenCalledWith(
       CHAPTER,
       ['chair', 'president'],
       expect.objectContaining({
         title: 'Recruitment cards stopped',
-        body: expect.stringContaining('#recruitment'),
+        // No switch mutes it (`notification-categories.ts`).
+        category: 'rush',
         data: { target: { screen: 'rush_settings' } },
       }),
     );
+    // A manager may not be able to read the channel, so it isn't named.
+    expect(
+      JSON.stringify(notifications.notifyMembers.mock.calls[0]),
+    ).not.toContain(CHANNEL.name);
     expect(settings.releaseCardChannelWarning).not.toHaveBeenCalled();
 
     settings.claimCardChannelWarning.mockResolvedValue(false);
-    await service.addSignUp(CHAPTER);
+    await service.addSignUp(CHAPTER, LATE_MONDAY);
     expect(notifications.notifyMembers).toHaveBeenCalledTimes(1);
   });
 
-  it("gives the notice back when it couldn't be sent, or had nobody to go to", async () => {
+  it('gives the notice back when it failed, reached nobody, or had nobody to go to', async () => {
     const { service, settings, notifications, rbac, member } = opened();
     notifications.notifyMembers.mockRejectedValueOnce(new Error('push down'));
-    await service.addSignUp(CHAPTER);
+    await service.addSignUp(CHAPTER, LATE_MONDAY);
+    // `notifyMembers` reports a failed write in its result, not by throwing.
+    notifications.notifyMembers.mockResolvedValueOnce({ insertedUserIds: [] });
+    await service.addSignUp(CHAPTER, LATE_MONDAY);
     rbac.getChapterMemberAccess.mockResolvedValue([
       member('member', 'rush:view'),
     ]);
-    await service.addSignUp(CHAPTER);
+    await service.addSignUp(CHAPTER, LATE_MONDAY);
     expect(settings.releaseCardChannelWarning.mock.calls).toEqual([
+      [CHAPTER, 'chan-1'],
       [CHAPTER, 'chan-1'],
       [CHAPTER, 'chan-1'],
     ]);

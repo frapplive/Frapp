@@ -16,6 +16,7 @@ import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { useChapterModules, usePaidWriteHold } from "./chapter-modules";
+import { useShowFromTop } from "./show-from-top";
 
 /**
  * The day's sign-ups in the recruitment channel (#5985,
@@ -29,11 +30,17 @@ import { useChapterModules, usePaidWriteHold } from "./chapter-modules";
  * viewer who can't see prospects gets the title alone.
  */
 export function RushSignupsCard({
+  messageId,
   payload,
+  onHold,
 }: {
+  messageId: string;
   payload: RushSignupsCardPayload;
+  /** Press and hold on the message, which the card's rows cover. */
+  onHold?: () => void;
 }) {
   const router = useRouter();
+  const showFromTop = useShowFromTop();
   const modules = useChapterModules();
   const { hold, loading } = usePaidWriteHold();
   const card = useRushSignupsCard(payload, {
@@ -41,6 +48,12 @@ export function RushSignupsCard({
     onRefused: (line) =>
       toast({ line, track: "rush-signups-card: claim refused" }),
   });
+  const more = card.state === "ready" ? card.more : null;
+  const toggleMore = () => {
+    if (!more) return;
+    if (!more.open) showFromTop(messageId);
+    more.toggle();
+  };
 
   return (
     <CardShell flush>
@@ -81,6 +94,7 @@ export function RushSignupsCard({
                 wrap
                 track="rush-signups-card: prospect"
                 onOpen={() => router.push(prospectPath(row.id))}
+                onHold={onHold}
                 trailing={
                   row.duplicate || row.owner || row.claim ? (
                     <>
@@ -111,14 +125,14 @@ export function RushSignupsCard({
             </Fragment>
           ))
         : null}
-      {card.state === "ready" && card.more ? (
+      {more ? (
         <>
           <View style={styles.rule} />
           <View style={styles.foot}>
             <LinkButton
               track="rush-signups-card: show all"
-              label={card.more.label}
-              onPress={card.more.toggle}
+              label={more.label}
+              onPress={toggleMore}
             />
           </View>
         </>

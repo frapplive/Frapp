@@ -2,6 +2,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsEmail,
   IsIn,
   IsInt,
@@ -592,7 +593,7 @@ export class RushSettingsDto implements RushSettings {
     format: 'uuid',
     nullable: true,
     description:
-      'Where an interest-form submission’s candidate card is posted, and a bid’s yes (#6561). Null posts none.',
+      'Where the day’s sign-ups card is posted (#5985), and a bid’s yes (#6561). Null posts neither.',
   })
   card_channel_id: string | null;
 
@@ -767,6 +768,14 @@ export class SetRushOwnerDto {
   @ValidateIf((_dto, value) => value !== null)
   @IsUUID()
   owner_id: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Take the prospect only while nobody owns them, for a caller who saw nobody there: 409 when someone claimed them since, with `rush:manage` too.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  only_if_unowned?: boolean;
 }
 
 export class RushOwnerDto {

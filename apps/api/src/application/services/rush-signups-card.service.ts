@@ -8,6 +8,7 @@ import type { IChatMessageRepository } from '#domain/repositories/chat.repositor
 import type { ChatChannel } from '#domain/entities/chat.entity';
 import { SYSTEM_SENDER_ID } from '#domain/constants/chat';
 import { SystemPermissions, WILDCARD } from '#domain/constants/permissions';
+import { RUSH_NOTIFICATION_CATEGORY } from '#domain/constants/rush';
 import { ServerError } from '#domain/errors/domain-error';
 import { localDateIn, zonedTimeToUtc } from '#domain/utils/zoned-time';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
@@ -57,14 +58,14 @@ export class RushSignupsCardService {
   ) {}
 
   /**
-   * Puts a sign-up made at `now` on its day's card, posting the card if it's
+   * Puts a sign-up made at `at` on its day's card, posting the card if it's
    * the day's first. Never throws: the sign-up stands without it.
    */
-  async addSignUp(chapterId: string, now: Date = new Date()): Promise<void> {
+  async addSignUp(chapterId: string, at: Date): Promise<void> {
     try {
       const check = await this.settings.cardChannelCheck(chapterId);
       if (check.status === 'postable') {
-        await this.post(check.channel.id, check.readerIds, now);
+        await this.post(check.channel.id, check.readerIds, at);
       } else if (check.status === 'not_private') {
         await this.warn(chapterId, check.channel);
       }
@@ -81,9 +82,9 @@ export class RushSignupsCardService {
   private async post(
     channelId: string,
     readerIds: readonly string[],
-    now: Date,
+    at: Date,
   ): Promise<void> {
-    const payload = dayOf(now, await this.zoneOf(readerIds));
+    const payload = dayOf(at, await this.zoneOf(readerIds));
     const key = rushSignupsCardKey(payload.day);
     const outcome = await this.messages.insertIdempotent({
       channel_id: channelId,
@@ -110,9 +111,11 @@ export class RushSignupsCardService {
   /**
    * Tells `rush:manage` holders, once per pick, that the channel stopped being
    * private enough. The mark is claimed first, so two sign-ups at once send
-   * one notice, and given back when it doesn't go out (nobody to tell, or the
-   * send failed), so the next sign-up tries again. The bid card's check is
-   * the same one, so both kinds of card stop.
+   * one notice, and given back when it reached nobody (`notifyMembers` says
+   * so in its result; it doesn't throw), so the next sign-up tries again. The
+   * bid card's check is the same one, so both kinds of card stop.
+   *
+   * The channel isn't named: it can be one a manager can't read.
    */
   private async warn(chapterId: string, channel: ChatChannel): Promise<void> {
     if (!(await this.settings.claimCardChannelWarning(chapterId, channel.id))) {
@@ -128,14 +131,14 @@ export class RushSignupsCardService {
         )
         .map(({ user_id }) => user_id);
       if (managers.length === 0) return;
-      await this.notifications.notifyMembers(chapterId, managers, {
+      const told = await this.notifications.notifyMembers(chapterId, managers, {
         title: 'Recruitment cards stopped',
-        body: `Someone who can read #${channel.name} can't open recruitment, so sign-ups and bids are no longer posted there.`,
+        body: "Someone who can read the recruitment card channel can't open recruitment, so sign-ups and bids are no longer posted there.",
         priority: 'NORMAL',
-        category: 'members',
+        category: RUSH_NOTIFICATION_CATEGORY,
         data: { target: { screen: RUSH_SETTINGS_NOTIFICATION_SCREEN } },
       });
-      sent = true;
+      sent = told.insertedUserIds.length > 0;
     } finally {
       if (!sent) {
         await this.settings.releaseCardChannelWarning(chapterId, channel.id);
@@ -161,20 +164,20 @@ export class RushSignupsCardService {
   }
 }
 
-/** The card's payload for the day `now` falls on in `zone`. */
-function dayOf(now: Date, zone: string): RushSignupsCardPayload {
-  const day = localDateIn(now, zone);
+/** The card's payload for the day `at` falls on in `zone`. */
+function dayOf(at: Date, zone: string): RushSignupsCardPayload {
+  const day = localDateIn(at, zone);
   const next = new Date(`${day}T00:00:00Z`);
   next.setUTCDate(next.getUTCDate() + 1);
   const midnight = (date: string): string => {
-    const at = zonedTimeToUtc(date, '00:00', zone);
-    if (!at) throw new ServerError(`Not a day: ${date}`);
-    return at.toISOString();
+    const start = zonedTimeToUtc(date, '00:00', zone);
+    if (!start) throw new ServerError(`Not a day: ${date}`);
+    return start.toISOString();
   };
   return {
     day,
     starts_at: midnight(day),
     ends_at: midnight(next.toISOString().slice(0, 10)),
-    newest_at: now.toISOString(),
+    newest_at: at.toISOString(),
   };
 }

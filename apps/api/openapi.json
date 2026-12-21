@@ -48993,7 +48993,7 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "Where an interest-form submission’s candidate card is posted, and a bid’s yes (#6561). Null posts none."
+            "description": "Where the day’s sign-ups card is posted (#5985), and a bid’s yes (#6561). Null posts neither."
           },
           "new_member_class_id": {
             "type": "string",
@@ -49160,6 +49160,10 @@
             "format": "uuid",
             "nullable": true,
             "description": "The new owner, or null to leave the prospect unowned. Claiming an unowned prospect or letting go of your own needs `rush:add`; anything else needs `rush:manage`."
+          },
+          "only_if_unowned": {
+            "type": "boolean",
+            "description": "Take the prospect only while nobody owns them, for a caller who saw nobody there: 409 when someone claimed them since, with `rush:manage` too."
           }
         },
         "required": [

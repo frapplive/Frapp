@@ -3,15 +3,10 @@
 import { useEffect, useRef } from "react";
 import { formatPastDayHeading, parseBareDateLocalNoon } from "@repo/formatting";
 import type { RushSignupsCardPayload } from "@repo/validation";
-import { errorCopy } from "./error-copy";
-import { RUSH_LIST_WORDS, rushGiveToChoices } from "./rush-list";
+import { rushGiveFailedLine, rushGiveToChoices } from "./rush-list";
 import { rushPipelineAccess, type RushPipelineAccess } from "./rush-pipeline";
 import { RUSH_SIGNUPS_WORDS, rushSignupsNewestFirst } from "./rush-signups";
-import {
-  RUSH_FIELD_WORDS,
-  rushMayBeDuplicate,
-  rushOwnerProblem,
-} from "./rush-work";
+import { RUSH_FIELD_WORDS, rushMayBeDuplicate } from "./rush-work";
 import { useShownRows } from "./shown-rows";
 import { useMemberDisplayNames } from "./use-members";
 import { useNowSelect } from "./use-now";
@@ -130,8 +125,8 @@ export type RushSignupsCardView = {
       state: "ready";
       count: number;
       rows: RushSignupsCardRow[];
-      /** Show all N, or Show fewer; `null` when they all fit. */
-      more: { label: string; toggle: () => void } | null;
+      /** Show all N, or Show fewer once `open`; `null` when they all fit. */
+      more: { label: string; open: boolean; toggle: () => void } | null;
     }
 );
 
@@ -203,13 +198,10 @@ export function useRushSignupsCard(
         candidateId: candidate.id,
         ownerId: viewer,
         ownerName: faces.nameFor(viewer),
+        onlyIfUnowned: true,
       })
       .catch((error: unknown) =>
-        onRefused(
-          `${RUSH_LIST_WORDS.giveFailed(candidate.display_name)}. ${
-            rushOwnerProblem(error) ?? errorCopy(error)
-          }`,
-        ),
+        onRefused(rushGiveFailedLine(candidate.display_name, error)),
       );
 
   return {
@@ -233,6 +225,8 @@ export function useRushSignupsCard(
           ? claim(candidate, viewerId)
           : null,
     })),
-    more: list.cuts ? { label: list.label, toggle: list.toggle } : null,
+    more: list.cuts
+      ? { label: list.label, open: list.open, toggle: list.toggle }
+      : null,
   };
 }

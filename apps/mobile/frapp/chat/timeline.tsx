@@ -58,6 +58,7 @@ import { Button, IconButton } from "../ui/button";
 import { Symbol } from "../ui/symbol";
 import { placedOffset, placeInSeen, useHeldInView } from "./held-in-view";
 import type { JumpLanding, JumpNotice } from "./message-jump";
+import { ShowFromTopProvider } from "./show-from-top";
 import type { AlbumOfferKit } from "./album-offer";
 import { MessageRow, type RowKit } from "./message-row";
 import { MovedInTile } from "./moved-in-tile";
@@ -309,6 +310,12 @@ export function Timeline({
       jumpToMessage(messageId, { viewPosition: 1, animated: false }),
     [jumpToMessage],
   );
+  // A card its reader opened (`useShowFromTop`): shown from its top once its
+  // row has drawn at its new height, which is what places it.
+  const opened = useRef<string | null>(null);
+  const showFromTop = useCallback((messageId: string) => {
+    opened.current = messageId;
+  }, []);
   const place = useThreadPlace({
     channelId,
     resume,
@@ -490,6 +497,10 @@ export function Timeline({
           onLayout={(event) => {
             drawn.current.rows.set(key, event.nativeEvent.layout.height);
             placeAgain();
+            if (opened.current === item.row.message.id) {
+              opened.current = null;
+              placeAtTop(item.row.message.id);
+            }
           }}
         >
           {arrivals.tiles}
@@ -528,6 +539,7 @@ export function Timeline({
       movedInBefore,
       albumOffer,
       placeAgain,
+      placeAtTop,
     ],
   );
 
@@ -590,57 +602,62 @@ export function Timeline({
 
   return (
     <View ref={wrap} collapsable={false} style={styles.fill} testID="timeline">
-      <AskPlacement channelId={channelId} rows={askRows}>
-        <FlatList
-          key={channelId}
-          ref={listRef}
-          inverted
-          data={items}
-          keyExtractor={(item) => item.row.message.client_message_id}
-          renderItem={renderItem}
-          accessibilityLabel={CHANNEL_VIEW_WORDS.conversation(name)}
-          ListFooterComponent={top}
-          // The foot of the inverted list: room for the sheet while a
-          // message is held.
-          ListHeaderComponent={
-            <View
-              onLayout={(event) => {
-                drawn.current.foot = event.nativeEvent.layout.height;
-                placeAgain();
-              }}
-            >
-              {movedInBefore(rows.length).tiles}
-              {typing}
-              {room > 0 ? (
-                <View style={{ height: room }} testID="held-room" />
-              ) : null}
-            </View>
-          }
-          onLayout={(event) => {
-            drawn.current.list = event.nativeEvent.layout.height;
-            placeAgain();
-          }}
-          onEndReached={onEndReached}
-          onEndReachedThreshold={0.5}
-          onScrollBeginDrag={onScrollBeginDrag}
-          onScrollToIndexFailed={onScrollToIndexFailed}
-          maintainVisibleContentPosition={MAINTAIN_POSITION}
-          viewabilityConfigCallbackPairs={viewabilityPairs}
-          keyboardShouldPersistTaps="handled"
-          // A drag down the messages takes the keyboard with it, as in
-          // Messages. Android has no interactive dismissal: React Native
-          // reads `interactive` there as `none`, and the keyboard stayed up
-          // however far the member scrolled (#8028).
-          keyboardDismissMode={keyboardDismissFor(Platform.OS)}
-          indicatorStyle={scrollbar.indicatorOnPhone}
-          // Flipped, as the list is: its top is the foot, the composer's.
-          contentContainerStyle={[
-            styles.content,
-            { paddingTop: chrome.bottom, paddingBottom: space[2] + chrome.top },
-          ]}
-          scrollIndicatorInsets={{ top: chrome.bottom, bottom: chrome.top }}
-        />
-      </AskPlacement>
+      <ShowFromTopProvider value={showFromTop}>
+        <AskPlacement channelId={channelId} rows={askRows}>
+          <FlatList
+            key={channelId}
+            ref={listRef}
+            inverted
+            data={items}
+            keyExtractor={(item) => item.row.message.client_message_id}
+            renderItem={renderItem}
+            accessibilityLabel={CHANNEL_VIEW_WORDS.conversation(name)}
+            ListFooterComponent={top}
+            // The foot of the inverted list: room for the sheet while a
+            // message is held.
+            ListHeaderComponent={
+              <View
+                onLayout={(event) => {
+                  drawn.current.foot = event.nativeEvent.layout.height;
+                  placeAgain();
+                }}
+              >
+                {movedInBefore(rows.length).tiles}
+                {typing}
+                {room > 0 ? (
+                  <View style={{ height: room }} testID="held-room" />
+                ) : null}
+              </View>
+            }
+            onLayout={(event) => {
+              drawn.current.list = event.nativeEvent.layout.height;
+              placeAgain();
+            }}
+            onEndReached={onEndReached}
+            onEndReachedThreshold={0.5}
+            onScrollBeginDrag={onScrollBeginDrag}
+            onScrollToIndexFailed={onScrollToIndexFailed}
+            maintainVisibleContentPosition={MAINTAIN_POSITION}
+            viewabilityConfigCallbackPairs={viewabilityPairs}
+            keyboardShouldPersistTaps="handled"
+            // A drag down the messages takes the keyboard with it, as in
+            // Messages. Android has no interactive dismissal: React Native
+            // reads `interactive` there as `none`, and the keyboard stayed up
+            // however far the member scrolled (#8028).
+            keyboardDismissMode={keyboardDismissFor(Platform.OS)}
+            indicatorStyle={scrollbar.indicatorOnPhone}
+            // Flipped, as the list is: its top is the foot, the composer's.
+            contentContainerStyle={[
+              styles.content,
+              {
+                paddingTop: chrome.bottom,
+                paddingBottom: space[2] + chrome.top,
+              },
+            ]}
+            scrollIndicatorInsets={{ top: chrome.bottom, bottom: chrome.top }}
+          />
+        </AskPlacement>
+      </ShowFromTopProvider>
       {dayShown ? (
         <FloatingDay label={floatingDay.label!} top={chrome.top + space[2]} />
       ) : null}

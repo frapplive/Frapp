@@ -2,6 +2,7 @@ import { localIsoDate } from "@repo/formatting";
 import { RUSH_SIGNUPS_CARD_LABEL } from "@repo/validation";
 import type { RushPipelineCandidate } from "./use-rush-pipeline";
 import type { InterestFormSettings } from "./use-interest-form";
+import { RUSH_FIELD_WORDS } from "./rush-work";
 
 /**
  * Recruitment's Sign-ups (R14Signups, #6457 steps 3G6 and 3G10): the
@@ -124,9 +125,8 @@ export const RUSH_SIGNUPS_WORDS = {
     return `${RUSH_SIGNUPS_CARD_LABEL} ${day}`;
   },
   referredBy: (name: string) => `Referred by ${name}`,
-  /** Claims a prospect nobody has. */
-  claim: "Claim",
-  claimFor: (name: string) => `Claim ${name}`,
+  claim: RUSH_FIELD_WORDS.claim,
+  claimFor: (name: string) => `${RUSH_FIELD_WORDS.claim} ${name}`,
   cardFailed: "Couldn't load sign-ups",
   tryAgain: "Try again",
   notOffered:

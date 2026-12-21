@@ -16157,7 +16157,7 @@ export interface components {
             contacts_role_skipped: components["schemas"]["RushSettingsSkippedMemberDto"][];
             /**
              * Format: uuid
-             * @description Where an interest-form submission’s candidate card is posted, and a bid’s yes (#6561). Null posts none.
+             * @description Where the day’s sign-ups card is posted (#5985), and a bid’s yes (#6561). Null posts neither.
              */
             card_channel_id: string | null;
             /**
@@ -16234,6 +16234,8 @@ export interface components {
              * @description The new owner, or null to leave the prospect unowned. Claiming an unowned prospect or letting go of your own needs `rush:add`; anything else needs `rush:manage`.
              */
             owner_id: string | null;
+            /** @description Take the prospect only while nobody owns them, for a caller who saw nobody there: 409 when someone claimed them since, with `rush:manage` too. */
+            only_if_unowned?: boolean;
         };
         RushOwnerDto: {
             /** Format: uuid */

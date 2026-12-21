@@ -36,6 +36,7 @@ export function MessageCard({
   card,
   kit,
   onChip = null,
+  onHold,
 }: {
   message: ChatMessage;
   card: DrawnCard;
@@ -45,6 +46,11 @@ export function MessageCard({
    * hold), for the cards that draw a message's words: an announcement.
    */
   onChip?: ChipPress | null;
+  /**
+   * The row's press and hold, for a card that is rows its reader presses: a
+   * hold on one still opens the message's sheet.
+   */
+  onHold?: () => void;
 }) {
   const confirmed = message._status === "confirmed";
   switch (card.kind) {
@@ -79,7 +85,13 @@ export function MessageCard({
     case "rush":
       return <RushCard payload={card.payload} confirmed={confirmed} />;
     case "rush_signups":
-      return <RushSignupsCard payload={card.payload} />;
+      return (
+        <RushSignupsCard
+          messageId={message.id}
+          payload={card.payload}
+          onHold={onHold}
+        />
+      );
     case "announcement":
       return (
         <AnnouncementCard

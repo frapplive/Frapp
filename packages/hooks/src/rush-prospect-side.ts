@@ -210,6 +210,7 @@ export function useRushProspectOwner({
         candidateId: candidate.id,
         ownerId: choice.ownerId,
         ownerName: choice.ownerName,
+        onlyIfUnowned: candidate.owner_id === null,
       },
       {
         onError: (error) =>

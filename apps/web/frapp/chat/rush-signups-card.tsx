@@ -1,5 +1,6 @@
 "use client";
 
+import { useLayoutEffect, useRef } from "react";
 import { useRushSignupsCard } from "@repo/hooks/rush-signups-card";
 import { RUSH_SIGNUPS_WORDS as WORDS } from "@repo/hooks/rush-signups";
 import {
@@ -11,6 +12,7 @@ import { Button } from "../ui/button";
 import { Face } from "../ui/face";
 import { CardLine, CardShell, CardTitle } from "../ui/message-card";
 import { Row } from "../ui/row";
+import { scrollWithin } from "../ui/scroll-within";
 import { LinkButton } from "../ui/section-header";
 import { Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
@@ -45,10 +47,21 @@ export function RushSignupsCard({
     onRefused: (line) =>
       toast({ line, track: "rush-signups-card: claim refused" }),
   });
+  const more = card.state === "ready" ? card.more : null;
+  const head = useRef<HTMLDivElement>(null);
+  const open = more?.open ?? false;
+  // The conversation follows its newest message, so a list opened there would
+  // leave the reader at its last row: the card is shown from its top instead.
+  useLayoutEffect(() => {
+    if (open) scrollWithin(head.current, { block: "start" });
+  }, [open]);
 
   return (
     <CardShell flush>
-      <div className="fr:flex fr:items-center fr:gap-2.5 fr:px-control-inset fr:py-3">
+      <div
+        ref={head}
+        className="fr:flex fr:items-center fr:gap-2.5 fr:px-control-inset fr:py-3"
+      >
         <S.qrCode
           aria-hidden="true"
           className="fr:size-icon fr:shrink-0 fr:text-text-muted"
@@ -111,13 +124,10 @@ export function RushSignupsCard({
           ))}
         </div>
       ) : null}
-      {card.state === "ready" && card.more ? (
+      {more ? (
         <div className="fr:border-t fr:border-line fr:px-control-inset fr:py-2.5">
-          <LinkButton
-            track="rush-signups-card: show all"
-            onClick={card.more.toggle}
-          >
-            {card.more.label}
+          <LinkButton track="rush-signups-card: show all" onClick={more.toggle}>
+            {more.label}
           </LinkButton>
         </div>
       ) : null}

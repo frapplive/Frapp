@@ -42,6 +42,7 @@ import { screenText } from "@/test/screen-text";
 import { prospectPath } from "../shell/places";
 import { FrappUi } from "../ui/provider";
 import { RushSignupsCard } from "./rush-signups-card";
+import { ShowFromTopProvider } from "./show-from-top";
 
 const PAYLOAD = {
   day: "2026-12-21",
@@ -51,6 +52,8 @@ const PAYLOAD = {
 };
 const claim = vi.fn();
 const toggle = vi.fn();
+const hold = vi.fn();
+const showFromTop = vi.fn();
 const VIEW: RushSignupsCardView = {
   title: "Sign-ups today",
   state: "ready",
@@ -73,7 +76,7 @@ const VIEW: RushSignupsCardView = {
       claim: null,
     },
   ],
-  more: { label: "Show all 7", toggle },
+  more: { label: "Show all 7", open: false, toggle },
 };
 
 describe("the day's sign-ups card", () => {
@@ -96,7 +99,13 @@ describe("the day's sign-ups card", () => {
     act(() => {
       tree = create(
         <FrappUi>
-          <RushSignupsCard payload={PAYLOAD} />
+          <ShowFromTopProvider value={showFromTop}>
+            <RushSignupsCard
+              messageId="card-1"
+              payload={PAYLOAD}
+              onHold={hold}
+            />
+          </ShowFromTopProvider>
         </FrappUi>,
       );
     });
@@ -138,10 +147,32 @@ describe("the day's sign-ups card", () => {
     expect(button.props.accessibilityHint).toBe("Offline");
   });
 
-  it("opens to all of them", async () => {
+  it("opens to all of them from its top, and folds where it is", async () => {
     draw();
     await press.press("Show all 7");
     expect(toggle).toHaveBeenCalledOnce();
+    expect(showFromTop).toHaveBeenCalledExactlyOnceWith("card-1");
+    draw({
+      ...VIEW,
+      more: { label: "Show fewer", open: true, toggle },
+    } as RushSignupsCardView);
+    await press.press("Show fewer");
+    expect(toggle).toHaveBeenCalledTimes(2);
+    expect(showFromTop).toHaveBeenCalledOnce();
+  });
+
+  it("opens the message's sheet on a press and hold anywhere on a row", () => {
+    draw();
+    const rows = tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        node.props.onLongPress !== undefined,
+    );
+    // Each row's words and the end beside them.
+    expect(rows).toHaveLength(4);
+    for (const row of rows) act(() => row.props.onLongPress());
+    expect(hold).toHaveBeenCalledTimes(4);
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it("is its title alone when the viewer can't see prospects", () => {

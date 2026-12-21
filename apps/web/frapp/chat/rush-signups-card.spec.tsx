@@ -17,7 +17,9 @@ const data = vi.hoisted(() => ({
   rushOn: true,
   hold: null as string | null,
   toast: vi.fn(),
+  scrollWithin: vi.fn(),
 }));
+vi.mock("../ui/scroll-within", () => ({ scrollWithin: data.scrollWithin }));
 vi.mock("@repo/hooks/rush-signups-card", () => ({
   useRushSignupsCard: (_payload: unknown, options: typeof data.options) => {
     data.options = options;
@@ -74,11 +76,11 @@ const VIEW: RushSignupsCardView = {
       claim: null,
     },
   ],
-  more: { label: "Show all 7", toggle },
+  more: { label: "Show all 7", open: false, toggle },
 };
 const draw = (view: RushSignupsCardView = VIEW) => {
   data.view = view;
-  render(<RushSignupsCard payload={PAYLOAD} />);
+  return render(<RushSignupsCard payload={PAYLOAD} />);
 };
 const row = (name: string) =>
   within(
@@ -138,6 +140,20 @@ describe("the day's sign-ups card", () => {
     draw();
     await userEvent.click(screen.getByRole("button", { name: "Show all 7" }));
     expect(toggle).toHaveBeenCalledOnce();
+  });
+
+  it("is shown from its top once open, where the conversation follows its end", () => {
+    const { rerender } = draw();
+    expect(data.scrollWithin).not.toHaveBeenCalled();
+    data.view = {
+      ...VIEW,
+      more: { label: "Show fewer", open: true, toggle },
+    };
+    rerender(<RushSignupsCard payload={PAYLOAD} />);
+    expect(data.scrollWithin).toHaveBeenCalledExactlyOnceWith(
+      screen.getByText("Sign-ups today").parentElement,
+      { block: "start" },
+    );
   });
 
   it("is its title alone when the viewer can't see prospects", () => {

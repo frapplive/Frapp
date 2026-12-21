@@ -169,10 +169,14 @@ describe("useRushSignupsCard", () => {
     PUT.mockReset().mockResolvedValue({ data: {} });
   });
 
-  const start = (over: { recruitmentOff?: boolean } = {}) => {
-    const queryClient = new QueryClient({
+  const cache = () =>
+    new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Infinity } },
     });
+  const start = (
+    over: { recruitmentOff?: boolean; queryClient?: QueryClient } = {},
+  ) => {
+    const queryClient = over.queryClient ?? cache();
     const onRefused = vi.fn();
     const client = { GET, PUT } as unknown as ReturnType<
       typeof createFrappClient
@@ -240,6 +244,28 @@ describe("useRushSignupsCard", () => {
     expect(GET).toHaveBeenCalledTimes(reads + 1);
   });
 
+  it("reads again on opening when the list in hand is older than the last sign-up", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const queryClient = cache();
+      // Read before the day's last sign-up, and again after it.
+      vi.setSystemTime("2026-12-21T17:00:00.000Z");
+      const first = start({ queryClient });
+      await ready(first);
+      first.unmount();
+      const reads = GET.mock.calls.length;
+      vi.setSystemTime("2026-12-21T19:00:00.000Z");
+      await ready(start({ queryClient }));
+      await waitFor(() => expect(GET).toHaveBeenCalledTimes(reads + 1));
+
+      const third = start({ queryClient });
+      await ready(third);
+      expect(GET).toHaveBeenCalledTimes(reads + 1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("claims for the viewer, whose face takes the button's place", async () => {
     const hook = start();
     const card = await ready(hook);
@@ -264,7 +290,8 @@ describe("useRushSignupsCard", () => {
       "/v1/rush/candidates/{id}/owner",
       expect.objectContaining({
         params: { path: { id: "5" } },
-        body: { owner_id: ME },
+        // Not from someone who took them since this list was read.
+        body: { owner_id: ME, only_if_unowned: true },
       }),
     );
   });

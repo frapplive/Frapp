@@ -1329,6 +1329,38 @@ describe('RushPipelineService', () => {
         ).rejects.toBeInstanceOf(ConflictException);
       });
 
+      it('takes a prospect only while unowned when asked to, from rush:manage too', async () => {
+        const claim = (ownerId = 'author-1') =>
+          service.setOwner('cand-1', CHAPTER, 'author-1', ownerId, true, true);
+        await claim();
+        expect(pipelineRepo.setOwner).toHaveBeenLastCalledWith(
+          'cand-1',
+          CHAPTER,
+          'author-1',
+          null,
+        );
+        await claim('user-1');
+        expect(pipelineRepo.setOwner).toHaveBeenLastCalledWith(
+          'cand-1',
+          CHAPTER,
+          'user-1',
+          null,
+        );
+
+        // Someone has them already, or took them between the two.
+        pipelineRepo.setOwner.mockClear();
+        pipelineRepo.findCandidate.mockResolvedValue({
+          ...baseRow,
+          owner_id: 'user-1',
+        });
+        await expect(claim()).rejects.toBeInstanceOf(ConflictException);
+        // Theirs already.
+        await expect(claim('user-1')).resolves.toMatchObject({
+          owner_id: 'user-1',
+        });
+        expect(pipelineRepo.setOwner).not.toHaveBeenCalled();
+      });
+
       it('lets an owner let go, and refuses taking over without rush:manage', async () => {
         pipelineRepo.findCandidate.mockResolvedValue({
           ...baseRow,
