@@ -454,9 +454,13 @@ describe("the phone composer's @ list (R6Composer)", () => {
     await draw();
     await focus();
     await type("@cab");
-    await act(async () => field().props.onChangeText("@cab\n"));
+    // Return submits rather than writing a new line while the list is open.
+    expect(field().props.submitBehavior).toBe("submit");
+    await act(async () => field().props.onSubmitEditing());
     expect(words()).toBe("@Cabinet ");
     expect(list()).toBeNull();
+    // With the list shut, return writes a new line again.
+    expect(field().props.submitBehavior).toBe("newline");
   });
 
   it("writes a new line on return after a name already written whole, as the pick would change nothing", async () => {
@@ -469,16 +473,15 @@ describe("the phone composer's @ list (R6Composer)", () => {
       }),
     );
     expect(list()).not.toBeNull();
-    await act(async () => field().props.onChangeText("@Cabinet\n hi"));
-    expect(words()).toBe("@Cabinet\n hi");
+    expect(field().props.submitBehavior).toBe("newline");
   });
 
   it("writes a new line on return after a bare `@`, where no row is named yet", async () => {
     await draw();
     await focus();
     await type("@");
-    await act(async () => field().props.onChangeText("@\n"));
-    expect(words()).toBe("@\n");
+    expect(list()).not.toBeNull();
+    expect(field().props.submitBehavior).toBe("newline");
   });
 
   it("drops a role pick whose name was taken back out of the words", async () => {

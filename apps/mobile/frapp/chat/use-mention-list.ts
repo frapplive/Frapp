@@ -351,6 +351,9 @@ export function useMentionList({
     write(next.text);
   };
 
+  const top = (active ?? taskActive)?.query ? rows[0] : undefined;
+  const returnPicks = top && changesWords(top) ? top : null;
+
   return {
     open: rows.length > 0,
     rows,
@@ -396,22 +399,16 @@ export function useMentionList({
     fieldProps: {
       onChangeText: (next: string) => {
         setTypedText(next);
-        // Return while the list is open picks its first row, as Enter does
-        // on web, rather than writing a new line after half a name. The
-        // render `setTypedText` brings puts the field's words back.
-        // Not on a bare `@` or `+`, where nothing names a row yet, nor on
-        // a handle already written whole, whose pick would change no words
-        // and so leave the new line standing in the field.
-        const top = (active ?? taskActive)?.query ? rows[0] : undefined;
-        if (
-          top &&
-          next === `${text.slice(0, at)}\n${text.slice(at)}` &&
-          changesWords(top)
-        ) {
-          pick(top);
-          return;
-        }
         write(next);
+      },
+      // Return while the list is open picks its top row, as Enter does on
+      // web, and never reaches the field as a new line (a new line written
+      // first and taken back stays in the field's height). Not on a bare `@`
+      // or `+`, where nothing names a row yet, nor on a handle already
+      // written whole, where the pick would change nothing.
+      submitBehavior: returnPicks ? ("submit" as const) : ("newline" as const),
+      onSubmitEditing: () => {
+        if (returnPicks) pick(returnPicks);
       },
       onSelectionChange: (event: Selection) => {
         const { start, end } = event.nativeEvent.selection;
