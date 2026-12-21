@@ -838,11 +838,17 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     ],
   },
   'application/services/interest-form.service.ts': {
-    calls: 1,
+    // `notifyChapter` (the wrapper, called once) and its `notifyMembers`,
+    // plus the card channel's once-only warning (#5985).
+    calls: 3,
     entries: [
       {
         status: 'not-hidden',
         why: 'A new interest-form submission, to rush:manage and the recruitment contacts (#5977). It names a prospect, never a member, so a block has nothing to hide.',
+      },
+      {
+        status: 'no-foreign-content',
+        why: "Fixed text to rush:manage when the recruitment card channel is no longer private enough (#5985): it names the channel, never a member or a member's words.",
       },
     ],
   },
