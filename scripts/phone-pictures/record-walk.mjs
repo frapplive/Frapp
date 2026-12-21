@@ -127,6 +127,12 @@ try {
   await settle();
   await page.getByTestId("composer-field").press("Enter");
   await settle();
+  step("@ list, a name tapped");
+  await page.getByTestId("composer-field").fill("");
+  await page.getByTestId("composer-field").pressSequentially("@new mem", { delay: 20 });
+  await settle();
+  await page.getByText("New members", { exact: true }).first().click();
+  await settle();
   await page.getByTestId("composer-field").fill("");
   // The plus menu reads nothing, and on the web it waits for a keyboard
   // that never goes down, so the walk leaves it to the iPhone.

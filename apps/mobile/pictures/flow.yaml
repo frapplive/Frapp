@@ -133,6 +133,19 @@ appId: live.frapp.mobile
 - takeScreenshot: composer-mention-picked
 - takeScreenshot: composer-mention-picked~2
 - takeScreenshot: composer-mention-picked~3
+# The same name tapped in the list rather than picked with return: one look.
+- retry:
+    maxRetries: 3
+    commands:
+      - eraseText: 20
+      - inputText: "@new mem"
+      - assertVisible: "New members"
+- tapOn: "New members"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: composer-mention-tapped
+- takeScreenshot: composer-mention-tapped~2
+- takeScreenshot: composer-mention-tapped~3
 - eraseText: 20
 # The Chat tab under the channel, with the tab bar and its counts (12-19:
 # a count landed under the wrong tab).
