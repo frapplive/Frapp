@@ -25,7 +25,8 @@ import { PickerList, PickerPill } from "../ui/picker";
 import { LinkButton } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { toast, toastLine } from "../ui/toast";
-import { copyText } from "../ui/copy";
+import { useCopying } from "../ui/copy";
+import { CopyWordsButton } from "../ui/copy-button";
 
 /**
  * Inviting, on the phone (R15Directory's "Inviting"; the Invited list's
@@ -36,8 +37,9 @@ import { copyText } from "../ui/copy";
  * roles the viewer may invite into: pressed, the sheet shows the roles in
  * its place and a pick comes back. Under it, the other way in: the
  * chapter's link for that role, with when it stops working and Copy link,
- * or Make a link when the role has none. Nobody is ever handed a token
- * (rulebook § 4).
+ * or Make a link when the role has none, which copies the link it makes. The
+ * button itself says Copied or Couldn't copy (#8554). Nobody is ever handed a
+ * token (rulebook § 4).
  */
 export function InviteSheet({
   open,
@@ -61,6 +63,7 @@ export function InviteSheet({
   const linksRead = useChapterLinks({ enabled: open });
   const links = useChapterLinkPicker(linksRead.data, roles);
   const makeLink = useCreateChapterLink();
+  const copying = useCopying();
   const link =
     links.links.find(
       (entry) => entry.role === picked && entry.status === "pending",
@@ -139,15 +142,8 @@ export function InviteSheet({
       () => undefined,
     );
   };
-  const copyLink = () => {
-    if (!link) return;
-    copyText(
-      webJoinUrl(link.token),
-      WORDS.linkCopied,
-      "Copy link",
-      WORDS.copyLinkFailed,
-    );
-  };
+  const copyLink = (of: { id: string; token: string }, target: string) =>
+    void copying.copy(of.id, () => webJoinUrl(of.token), target);
 
   return (
     <Sheet
@@ -258,18 +254,17 @@ export function InviteSheet({
             <View style={styles.fill}>
               <Text style={styles.linkTitle}>{WORDS.linkTitle}</Text>
               {link ? (
-                <Text style={styles.linkLine} numberOfLines={1}>
+                <Text style={styles.linkLine} numberOfLines={2}>
                   {WORDS.linkLine(roleLabel, chapterLinkExpiryLabel(link))}
                 </Text>
               ) : null}
             </View>
             {link ? (
               <>
-                <Button
-                  size="base"
-                  variant="quiet"
+                <CopyWordsButton
                   label={WORDS.copyLink}
-                  onPress={copyLink}
+                  shown={copying.shownFor(link.id)}
+                  onCopy={() => copyLink(link, "Copy link")}
                 />
                 <IconButton
                   size="base"
@@ -287,6 +282,7 @@ export function InviteSheet({
                 unmet={picked ? null : WORDS.addAddressFirst}
                 onPress={() =>
                   makeLink.mutate(picked ? { role: picked } : undefined, {
+                    onSuccess: (made) => copyLink(made, "Make a link"),
                     onError: (error) =>
                       toast({
                         line: toastLine(WORDS.makeLinkFailed, errorCopy(error)),

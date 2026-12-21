@@ -1,5 +1,7 @@
 import * as Clipboard from "expo-clipboard";
+import { useCopyState } from "@repo/hooks/use-copy-state";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
+import { timing } from "@repo/theme/tokens";
 import { MESSAGE_MENU_WORDS } from "@repo/validation";
 import { toast } from "./toast";
 
@@ -42,3 +44,11 @@ export function copyText(
     () => toast({ line: failed, track: "copy: failed" }),
   );
 }
+
+/**
+ * For a worded copy button that says how its copy went in its own words
+ * (`CopyWordsButton`), where the button is still on screen after the press.
+ * A menu closes on its press, so its copy keeps the toast (`copyText`).
+ */
+export const useCopying = () =>
+  useCopyState(writeClipboard, timing.copiedShown);

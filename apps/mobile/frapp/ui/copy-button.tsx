@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import { AccessibilityInfo } from "react-native";
-import { timing } from "@repo/theme/tokens";
+import { COPY_STATE_WORDS, type CopyShown } from "@repo/hooks/use-copy-state";
 import { MEMBER_CONTACT_COPY } from "@repo/validation";
-import { IconButton } from "./button";
-import { writeClipboard } from "./copy";
+import { Button, type ButtonProps, IconButton } from "./button";
+import { useCopying } from "./copy";
 import { toast } from "./toast";
 
 /**
@@ -28,26 +28,18 @@ export function CopyButton({
   /** The toast's line when the clipboard refuses. */
   failed: string;
 }) {
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
+  const copying = useCopying();
+  const copied = copying.shownFor("value") === "copied";
   const copy = () => {
-    writeClipboard(value, track ?? label).then(
-      () => {
-        setCopied(true);
-        AccessibilityInfo.announceForAccessibility?.(
-          MEMBER_CONTACT_COPY.copied,
-        );
-        if (timer.current) clearTimeout(timer.current);
-        timer.current = setTimeout(() => setCopied(false), timing.copiedShown);
-      },
-      () => toast({ line: failed, track: "copy-button: failed" }),
-    );
+    void copying
+      .copy("value", () => value, track ?? label)
+      .then((took) => {
+        if (took)
+          AccessibilityInfo.announceForAccessibility?.(
+            MEMBER_CONTACT_COPY.copied,
+          );
+        else toast({ line: failed, track: "copy-button: failed" });
+      });
   };
   return (
     <IconButton
@@ -56,6 +48,47 @@ export function CopyButton({
       label={copied ? MEMBER_CONTACT_COPY.copied : label}
       track={track ?? label}
       onPress={copy}
+    />
+  );
+}
+
+/**
+ * A copy button with words ("Copy the link"), for a thing whose words a row
+ * already carries. The button itself says how its press went: Copied with a
+ * check for two seconds, or Couldn't copy in red until it is pressed again,
+ * since a toast at the top of the screen is easy to miss from a sheet at its
+ * foot (#8554). `shown` comes from the screen's `useCopying`, since a link
+ * may be copied by the press that made it. Web's twin:
+ * `apps/web/frapp/ui/copy-button.tsx`.
+ */
+export function CopyWordsButton({
+  label,
+  track,
+  shown,
+  onCopy,
+  unmet,
+}: {
+  /** "Copy the link". */
+  label: string;
+  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  track?: string;
+  shown: CopyShown | null;
+  onCopy: () => void;
+  unmet?: ButtonProps["unmet"];
+}) {
+  useEffect(() => {
+    if (shown)
+      AccessibilityInfo.announceForAccessibility?.(COPY_STATE_WORDS[shown]);
+  }, [shown]);
+  return (
+    <Button
+      size="base"
+      variant={shown === "failed" ? "quietDanger" : "quiet"}
+      symbol={shown === "copied" ? "check" : undefined}
+      label={shown ? COPY_STATE_WORDS[shown] : label}
+      track={track ?? label}
+      unmet={unmet}
+      onPress={onCopy}
     />
   );
 }

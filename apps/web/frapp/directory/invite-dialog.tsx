@@ -21,7 +21,8 @@ import {
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
-import { copyText } from "../ui/copy";
+import { useCopying } from "../ui/copy";
+import { CopyWordsButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
 import {
   FILLED_FIELD_CLASS,
@@ -61,6 +62,13 @@ export function InviteDialog({
   const linksRead = useChapterLinks({ enabled: open });
   const links = useChapterLinkPicker(linksRead.data, roles);
   const makeLink = useCreateChapterLink();
+  const copying = useCopying();
+  const copyLink = (of: { id: string; token: string }, target: string) =>
+    void copying.copy(
+      of.id,
+      () => mintJoinUrl(window.location.origin, of.token),
+      target,
+    );
   const link =
     links.links.find(
       (entry) => entry.role === picked && entry.status === "pending",
@@ -241,26 +249,11 @@ export function InviteDialog({
             ) : null}
           </div>
           {link ? (
-            <Button
-              size="small"
-              onClick={() => {
-                let url: string;
-                try {
-                  url = mintJoinUrl(window.location.origin, link.token);
-                } catch {
-                  toast({ line: WORDS.copyLinkFailed });
-                  return;
-                }
-                copyText(
-                  url,
-                  WORDS.linkCopied,
-                  "Copy link",
-                  WORDS.copyLinkFailed,
-                );
-              }}
-            >
-              {WORDS.copyLink}
-            </Button>
+            <CopyWordsButton
+              label={WORDS.copyLink}
+              shown={copying.shownFor(link.id)}
+              onCopy={() => copyLink(link, "Copy link")}
+            />
           ) : (
             <Button
               size="small"
@@ -268,6 +261,7 @@ export function InviteDialog({
               disabled={!picked}
               onClick={() =>
                 makeLink.mutate(picked ? { role: picked } : undefined, {
+                  onSuccess: (made) => copyLink(made, "Make a link"),
                   onError: (error) =>
                     toast({
                       line: `${WORDS.makeLinkFailed}. ${errorCopy(error)}`,

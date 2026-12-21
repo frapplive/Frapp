@@ -101,17 +101,54 @@ describe("InviteDialog", () => {
     expect(screen.getByText(/New Member · Works until/)).toBeInTheDocument();
   });
 
+  it("copies the link that Make a link makes, and the button says how it went (#8554)", async () => {
+    const user = userEvent.setup();
+    const write = vi.spyOn(navigator.clipboard, "writeText");
+    const made = {
+      id: "l9",
+      role: "New Member",
+      status: "pending",
+      token: "made-token",
+      expires_at: "2026-12-07T12:00:00Z",
+    };
+    // What the hook does: the new link is in the list when the press hears back.
+    state.makeLink.mockImplementation((_input, on) => {
+      state.links = [made];
+      on.onSuccess(made);
+    });
+    open();
+    await user.click(screen.getByRole("button", { name: "Make a link" }));
+    expect(write).toHaveBeenCalledWith(
+      `${window.location.origin}/join?token=made-token`,
+    );
+    const button = await screen.findByRole("button", { name: "Copied" });
+
+    write.mockRejectedValueOnce(new Error("refused"));
+    await user.click(button);
+    expect(
+      await screen.findByRole("button", { name: "Couldn't copy" }),
+    ).toBeInTheDocument();
+  });
+
   it("closes on Escape when untouched and asks before discarding typed addresses", async () => {
     const onOpenChange = vi.fn();
     const { rerender } = render(
-      <InviteDialog open onOpenChange={onOpenChange} chapterName="Northfield" />,
+      <InviteDialog
+        open
+        onOpenChange={onOpenChange}
+        chapterName="Northfield"
+      />,
     );
     await userEvent.keyboard("{Escape}");
     expect(onOpenChange).toHaveBeenCalledWith(false);
 
     onOpenChange.mockReset();
     rerender(
-      <InviteDialog open onOpenChange={onOpenChange} chapterName="Northfield" />,
+      <InviteDialog
+        open
+        onOpenChange={onOpenChange}
+        chapterName="Northfield"
+      />,
     );
     await userEvent.type(
       screen.getByRole("textbox", { name: "Email addresses" }),
@@ -135,7 +172,11 @@ describe("InviteDialog", () => {
       />,
     );
     rerender(
-      <InviteDialog open onOpenChange={onOpenChange} chapterName="Northfield" />,
+      <InviteDialog
+        open
+        onOpenChange={onOpenChange}
+        chapterName="Northfield"
+      />,
     );
     expect(
       screen.getByRole("textbox", { name: "Email addresses" }),
@@ -156,7 +197,11 @@ describe("InviteDialog", () => {
       },
     );
     render(
-      <InviteDialog open onOpenChange={onOpenChange} chapterName="Northfield" />,
+      <InviteDialog
+        open
+        onOpenChange={onOpenChange}
+        chapterName="Northfield"
+      />,
     );
     await userEvent.type(
       screen.getByRole("textbox", { name: "Email addresses" }),

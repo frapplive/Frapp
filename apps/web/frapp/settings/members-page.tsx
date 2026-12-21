@@ -29,7 +29,8 @@ import { WEB_ADDRESS_PARAMS, can, mintJoinUrl } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { PLACE_PATHS } from "../shell/pages";
 import { Button } from "../ui/button";
-import { copyText } from "../ui/copy";
+import { useCopying } from "../ui/copy";
+import { CopyWordsButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
@@ -193,7 +194,7 @@ function JoinLinkRow() {
     refuseOffline: useRefuseOffline(),
     say,
     mint: (token) => mintJoinUrl(window.location.origin, token),
-    copy: copyText,
+    copying: useCopying(),
   });
   return (
     <>
@@ -253,14 +254,15 @@ function JoinLinkRow() {
                 <Row
                   key={entry.id}
                   size="compact"
+                  wrap
                   title={controls.rowTitle(entry)}
+                  meta={controls.rowMeta(entry)}
                   trailing={
-                    <Button
-                      size="small"
-                      onClick={() => controls.copyLink(entry)}
-                    >
-                      {WORDS.copyLink}
-                    </Button>
+                    <CopyWordsButton
+                      label={WORDS.copyLink}
+                      shown={controls.copyShown(entry)}
+                      onCopy={() => controls.copyLink(entry)}
+                    />
                   }
                 />
               ))}
