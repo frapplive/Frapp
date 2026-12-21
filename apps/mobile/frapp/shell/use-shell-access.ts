@@ -1,5 +1,10 @@
 import { useMemo } from "react";
-import { useCurrentChapter, useMyPermissions } from "@repo/hooks";
+import {
+  chapterSettingsPages,
+  useCurrentChapter,
+  useMyPermissions,
+  useSettingsPages,
+} from "@repo/hooks";
 import {
   isTenantKind,
   shellPlaces,
@@ -47,4 +52,15 @@ export function useShellAccess(): {
       council: kind === "council",
     };
   }, [chapter, permissions, enabledModules, kind]);
+}
+
+/**
+ * Whether this member has Chapter settings: a Chapter page holding a
+ * setting they can change, by the Settings lists' own rule (3F, #6456), as
+ * web's chapter button reads it. The chapter's name, the chapter's page's
+ * row and a council's Chapters "..." all read this, so none opens a page
+ * without the row it promised.
+ */
+export function useHasChapterSettings(): boolean {
+  return chapterSettingsPages(useSettingsPages("phone").pages).length > 0;
 }

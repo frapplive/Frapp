@@ -3,7 +3,12 @@ import type { ScrollView } from "react-native";
 import type { UnreadJumpTarget } from "@repo/hooks/unread-jump";
 import { useUnreadJump } from "@/lib/chat/use-unread-jump";
 import { useListChapters, usePermissionList } from "@repo/hooks";
-import { SHELL_WORDS, can, chapterPageLabel } from "@repo/validation";
+import {
+  SHELL_WORDS,
+  can,
+  chapterPageLabel,
+  hasCouncilChapters,
+} from "@repo/validation";
 import { ChannelList } from "../chat/channel-list";
 import { AwayCard, UpNext } from "../chat/home-cards";
 import { useLaunchChannel } from "../chat/launch-channel";
@@ -16,10 +21,10 @@ import { Header } from "../ui/header";
 import { useUi } from "../ui/provider";
 import { Screen } from "../ui/screen";
 import { BellButton } from "./bell-button";
-import { chapterPageHasRows, useHasChapterSettings } from "./chapter-page";
+import { chapterPageHasRows } from "./chapter-page";
 import { useLandingThen } from "./land-in-app";
 import { SHELL_PATHS, channelPath } from "./places";
-import { useShellAccess } from "./use-shell-access";
+import { useHasChapterSettings, useShellAccess } from "./use-shell-access";
 import { useShellNav } from "./use-shell-nav";
 
 /**
@@ -44,7 +49,7 @@ import { useShellNav } from "./use-shell-nav";
  */
 export function ChatTab() {
   const open = useShellNav();
-  const { chapter, places } = useShellAccess();
+  const { chapter, places, access } = useShellAccess();
   const memberships = useListChapters().data;
   const name = chapter?.name?.trim() || SHELL_WORDS.chat;
   // A landing from outside the app's stack opens its page over the tab
@@ -98,6 +103,7 @@ export function ChatTab() {
     places,
     Array.isArray(memberships) ? memberships.length : 0,
     chapterSettings,
+    hasCouncilChapters(access),
   );
   return swipe.area(
     <Screen

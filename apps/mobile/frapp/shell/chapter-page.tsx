@@ -1,14 +1,12 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { useListChapters } from "@repo/hooks";
 import {
-  chapterSettingsPages,
-  useListChapters,
-  useSettingsPages,
-} from "@repo/hooks";
-import {
+  COUNCIL_CHAPTERS_COPY,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
   SWITCH_CHAPTER_FAILED,
+  hasCouncilChapters,
   type ShellPlace,
 } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
@@ -22,8 +20,8 @@ import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { ChapterMark } from "./chapter-mark";
-import { HOME_PATH, PLACE_PATHS, PLACE_SYMBOLS } from "./places";
-import { useShellAccess } from "./use-shell-access";
+import { HOME_PATH, PLACE_PATHS, PLACE_SYMBOLS, SHELL_PATHS } from "./places";
+import { useHasChapterSettings, useShellAccess } from "./use-shell-access";
 import { useShellNav } from "./use-shell-nav";
 
 /**
@@ -41,7 +39,8 @@ const PAGE_PLACES: readonly ShellPlace[] = [
 
 /**
  * Whether the chapter's page would hold a row for this member: a place of
- * the chapter's, its settings, or another chapter to switch to. With none,
+ * the chapter's, its settings, a council's Chapters, or another chapter to
+ * switch to. With none,
  * the chapter's name atop Chat is a plain title, not a door to an empty page.
  */
 export function chapterPageHasRows(
@@ -49,29 +48,24 @@ export function chapterPageHasRows(
   chapterCount: number,
   /** Whether they have a Chapter settings page (`useHasChapterSettings`). */
   chapterSettings: boolean,
+  /** Whether it is a council's, read by them (`hasCouncilChapters`). */
+  councilChapters = false,
 ): boolean {
   return (
     chapterCount > 1 ||
     chapterSettings ||
+    councilChapters ||
     PAGE_PLACES.some((place) => places.includes(place))
   );
-}
-
-/**
- * Whether this member has Chapter settings: a Chapter page holding a
- * setting they can change, by the Settings lists' own rule (3F, #6456), as
- * web's chapter button reads it. The chapter's name and the page's row both
- * read this, so the name never opens a page without the row it promised.
- */
-export function useHasChapterSettings(): boolean {
-  return chapterSettingsPages(useSettingsPages("phone").pages).length > 0;
 }
 
 /**
  * The chapter's page (R10Phones; Paul, 2026-11-30, 11:50 AM): everything
  * that is the chapter's, in one place. Its mark and name, then the
  * Directory, Resources, Recruitment and Photos, then Chapter settings and Switch
- * chapter, each drawn only for someone who has it (`shellPlaces`).
+ * chapter, each drawn only for someone who has it (`shellPlaces`). A
+ * council's page leads with its Chapters (#8307), as web's council sidebar
+ * draws it first after Messages.
  *
  * Switch chapter opens a sheet of the member's chapters: one short pick
  * over the page, with a check on the one that is open. The board draws the
@@ -84,7 +78,7 @@ export function useHasChapterSettings(): boolean {
  */
 export function ChapterPage() {
   const open = useShellNav();
-  const { chapter, places } = useShellAccess();
+  const { chapter, places, access } = useShellAccess();
   const { chapterId } = useAuthSession();
   const chapters = useListChapters();
   const selectChapter = useSelectChapter();
@@ -95,6 +89,7 @@ export function ChapterPage() {
   const pagePlaces = PAGE_PLACES.filter((place) => places.includes(place));
   const settings = useHasChapterSettings();
   const several = memberships.length > 1;
+  const councilChapters = hasCouncilChapters(access);
 
   const pick = (id: string) => {
     if (id === chapterId) {
@@ -147,8 +142,22 @@ export function ChapterPage() {
         ) : null}
       </View>
       <View style={styles.groups}>
-        {pagePlaces.length > 0 ? (
-          <Group>{pagePlaces.map(placeRow)}</Group>
+        {pagePlaces.length > 0 || councilChapters ? (
+          <Group>
+            {councilChapters ? (
+              <Row
+                key="council-chapters"
+                size="base"
+                lead={<Symbol name="council" tint={color.textMuted} />}
+                title={COUNCIL_CHAPTERS_COPY.title}
+                trailing={
+                  <Symbol name="open" size="small" tint={color.textFaint} />
+                }
+                onOpen={() => open(SHELL_PATHS.councilChapters)}
+              />
+            ) : null}
+            {pagePlaces.map(placeRow)}
+          </Group>
         ) : null}
         {settings || several ? (
           <Group>
