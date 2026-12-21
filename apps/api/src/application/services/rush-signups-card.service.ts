@@ -17,9 +17,9 @@ import { RbacService } from './rbac.service';
 import { RushSettingsService } from './rush-settings.service';
 
 /**
- * Where a tap on "Recruitment cards stopped" goes. No app routes it yet, so
- * it opens the notification list: `rush` would open the pipeline and mark
- * its own rows read.
+ * Where a tap on "Recruitment cards stopped" goes. No app opens it yet
+ * (#8526). Not `rush`, which would open the pipeline and mark this read
+ * there.
  */
 export const RUSH_SETTINGS_NOTIFICATION_SCREEN = 'rush_settings';
 
