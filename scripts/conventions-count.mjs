@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Counts how many ways the code does each concern in `spec/engineering.md`
-// § How Frapp is built, so the guide's numbers are re-run by code and a
-// drift (a count that rises) shows up as a number, not a feeling (#7760).
+// § How Frapp is built, so drift (a count that rises) shows up as a number,
+// not a feeling (#7760). The page holds the rules; this holds the counts.
 //
 // It reads files and counts regex matches, nothing else: a measurement, never
 // a gate. It never decides which way is right; the guide does.

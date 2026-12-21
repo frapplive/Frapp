@@ -76,7 +76,7 @@ Frapp/
 
 - **Framework:** Next.js (App Router), React, Tailwind CSS, ShadCN UI.
 - **Data fetching:** TanStack Query + `@repo/api-sdk`.
-- **Client state:** Server state lives in TanStack Query, UI state in the component or a context, and navigable state in the URL; see [`engineering.md` § 8](../engineering.md#8-client-state) for the rules and the legacy exceptions.
+- **Client state:** Server state lives in TanStack Query, UI state in the component or a context, and navigable state in the URL; see [`engineering.md` § 8](../engineering.md#8-client-state) for the rules.
 - **Auth:** Supabase Auth (browser client via `@supabase/ssr`). Session token forwarded to API.
 - **Role:** Admin console for Presidents, Treasurers, and officers.
 - **Server Components** by default; Client Components marked with `'use client'` only where interactivity requires it.
