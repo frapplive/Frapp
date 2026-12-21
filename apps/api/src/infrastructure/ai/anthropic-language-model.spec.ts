@@ -109,7 +109,12 @@ describe('AnthropicLanguageModel', () => {
         object: { title: 'Chapter' },
         citations: [],
         truncated: false,
-        usage: { inputTokens: 100, outputTokens: 20, cachedInputTokens: 0 },
+        usage: {
+          inputTokens: 100,
+          outputTokens: 20,
+          cachedInputTokens: 0,
+          cacheCreationInputTokens: 0,
+        },
       });
     });
 
@@ -126,7 +131,12 @@ describe('AnthropicLanguageModel', () => {
         kind: 'invalid_output',
         // The reply was generated and billed, so the ledger gets its counts.
         details: {
-          usage: { inputTokens: 100, outputTokens: 20, cachedInputTokens: 0 },
+          usage: {
+            inputTokens: 100,
+            outputTokens: 20,
+            cachedInputTokens: 0,
+            cacheCreationInputTokens: 0,
+          },
         },
       });
       expect(JSON.stringify(error) + (error as Error).message).not.toContain(
@@ -169,6 +179,23 @@ describe('AnthropicLanguageModel', () => {
         },
       });
     });
+
+    it('marks system for prompt caching when cache is true, and leaves user messages unmarked', async () => {
+      const { create, model } = clientReturning(
+        message({ content: [{ type: 'text', text: '{"title":"Chapter"}' }] }),
+      );
+      await model.generate({ ...structured, cache: true });
+
+      const [params] = create.mock.calls[0] as [Anthropic.MessageCreateParams];
+      expect(params.system).toEqual([
+        {
+          type: 'text',
+          text: 'Draft minutes.',
+          cache_control: { type: 'ephemeral' },
+        },
+      ]);
+      expect(params.messages).toEqual([{ role: 'user', content: SECRET }]);
+    });
   });
 
   describe('a cited request', () => {
@@ -209,6 +236,37 @@ describe('AnthropicLanguageModel', () => {
       ]);
       // Citations and structured outputs cannot share a request.
       expect(params.output_config).toEqual({ effort: 'low' });
+    });
+
+    it('marks system for prompt caching on a cited call when cache is true, without marking documents or user messages', async () => {
+      const { create, model } = clientReturning(
+        message({ content: [{ type: 'text', text: 'ok' }] }),
+      );
+      await model.generate({
+        ...cited,
+        system: 'Answer from the sources.',
+        cache: true,
+      });
+
+      const [params] = create.mock.calls[0] as [Anthropic.MessageCreateParams];
+      expect(params.system).toEqual([
+        {
+          type: 'text',
+          text: 'Answer from the sources.',
+          cache_control: { type: 'ephemeral' },
+        },
+      ]);
+      expect(JSON.stringify(params.messages)).not.toContain('cache_control');
+    });
+
+    it('sends system as a plain string on a cited call without cache', async () => {
+      const { create, model } = clientReturning(
+        message({ content: [{ type: 'text', text: 'ok' }] }),
+      );
+      await model.generate({ ...cited, system: 'Answer from the sources.' });
+
+      const [params] = create.mock.calls[0] as [Anthropic.MessageCreateParams];
+      expect(params.system).toBe('Answer from the sources.');
     });
 
     it('sends no document message when there are no sources', async () => {
@@ -611,7 +669,12 @@ describe('AnthropicLanguageModel', () => {
     await expect(model.generate(cited)).resolves.toEqual({
       outcome: 'refused',
       category: 'cyber',
-      usage: { inputTokens: 100, outputTokens: 20, cachedInputTokens: 0 },
+      usage: {
+        inputTokens: 100,
+        outputTokens: 20,
+        cachedInputTokens: 0,
+        cacheCreationInputTokens: 0,
+      },
     });
   });
 
@@ -627,7 +690,7 @@ describe('AnthropicLanguageModel', () => {
     });
   });
 
-  it('counts cache writes and reads as input, and reads as cached', async () => {
+  it('counts cache writes and reads as input, and reports reads and writes apart', async () => {
     const { model } = clientReturning(
       message({
         content: [{ type: 'text', text: 'ok' }],
@@ -640,7 +703,12 @@ describe('AnthropicLanguageModel', () => {
       }),
     );
     await expect(model.generate(cited)).resolves.toMatchObject({
-      usage: { inputTokens: 3210, outputTokens: 5, cachedInputTokens: 3000 },
+      usage: {
+        inputTokens: 3210,
+        outputTokens: 5,
+        cachedInputTokens: 3000,
+        cacheCreationInputTokens: 200,
+      },
     });
   });
 

@@ -2,7 +2,11 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AskExchange } from "@repo/hooks";
-import type { AskAnswer, AskSuggestion } from "@repo/validation";
+import {
+  ASK_STARTER,
+  type AskAnswer,
+  type AskSuggestion,
+} from "@repo/validation";
 
 const state = vi.hoisted(() => ({
   attachKinds: ["channel", "event", "task"] as string[],
@@ -128,7 +132,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     refetch: async () => undefined,
   }),
   useAskSuggestions: () => ({ suggestions: state.suggestions }),
-  useActStatus: () => ({ data: ["task"] }),
+  useActStatus: (options?: { enabled?: boolean }) => ({
+    data: options?.enabled === false ? undefined : ["task"],
+  }),
   useMinutesMeetings: () => ({ byId: new Map() }),
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
   useCurrentChapter: () => ({ data: { enabled_modules: {} } }),
@@ -269,6 +275,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
 
   it("is New, with the greeting and what they can start and no field, for a member without it (R15Ask)", () => {
     state.access = "no";
+    state.starterMode = "starter";
     render(<AskPage />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("New");
     expect(screen.getByText(/Jordan/)).toBeInTheDocument();
@@ -277,6 +284,8 @@ describe("New and Frapp Intelligence (3E4)", () => {
       within(starts).getByRole("link", { name: "New event" }),
     ).toHaveAttribute("href", "/events?new=1");
     expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByText(ASK_STARTER.answer)).toBeNull();
+    expect(screen.queryByText(ASK_STARTER.channel)).toBeNull();
   });
 
   it("holds the field's place while it isn't known whether the member has it", () => {
@@ -342,11 +351,36 @@ describe("New and Frapp Intelligence (3E4)", () => {
     expect(
       screen.getByRole("heading", { level: 3, name: "What can you do?" }),
     ).toBeInTheDocument();
+    const answerLine = screen.getByText(ASK_STARTER.answer);
+    const actLine = screen.getByText(ASK_STARTER.answer_act);
+    const channelLine = screen.getByText(ASK_STARTER.channel);
+    expect(
+      answerLine.compareDocumentPosition(actLine) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      actLine.compareDocumentPosition(channelLine) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(state.starterShown).toHaveBeenCalled();
     expect(state.starterInput?.canAct).toBe(true);
     expect(state.starterInput?.store).toMatchObject({
       keyPrefix: "web-prefix",
     });
+  });
+
+  it("draws the @Frapp channel line on the starter for a member who can't act, and leaves it off the greeting (#8457)", () => {
+    state.permissions = ["ai:use", "members:view"];
+    state.starterMode = "starter";
+    const { rerender } = render(<AskPage />);
+    expect(screen.getByText(ASK_STARTER.answer)).toBeInTheDocument();
+    expect(screen.queryByText(ASK_STARTER.answer_act)).toBeNull();
+    expect(screen.getByText(ASK_STARTER.channel)).toBeInTheDocument();
+
+    state.starterMode = "greeting";
+    rerender(<AskPage />);
+    expect(screen.queryByText(ASK_STARTER.answer)).toBeNull();
+    expect(screen.queryByText(ASK_STARTER.channel)).toBeNull();
   });
 
   it("sends what is typed on Enter, through the consent gate, and says when answers are saved", async () => {

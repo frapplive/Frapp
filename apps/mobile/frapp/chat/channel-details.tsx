@@ -17,6 +17,7 @@ import {
   useChapterChatBackground,
   useChatBackground,
   useChatReports,
+  useMemberDisplayNames,
   useNotificationLevel,
   usePermissionList,
   useRequestChatBackgroundPhotoUrl,
@@ -30,6 +31,7 @@ import {
 } from "@repo/hooks";
 import {
   CHANNEL_ACCESS_MODE_LABELS,
+  channelAccessSummaryLine,
   matchesCategoryAccess,
   takesChannelAccessLists,
   type ChannelAccessQuestion,
@@ -160,6 +162,7 @@ export function ChannelDetails({
   const reports = useChatReports("open", channelId, reviews);
   const nav = useShellNav();
 
+  const { byId } = useMemberDisplayNames();
   const changesLists = editing && lists;
   const access = (question: ChannelAccessQuestion) => {
     const list = question === "see" ? see : post;
@@ -180,7 +183,7 @@ export function ChannelDetails({
         />
       );
     }
-    const pills = channelAccessPills(list, names.options);
+    const pills = channelAccessPills(list, names.options, byId);
     // A private channel made read-only before #3722 kept the roles that
     // could post there; the pills' Open to everyone is only for channels
     // that take lists, so it opens to everyone in it from here (today's
@@ -205,6 +208,16 @@ export function ChannelDetails({
           pills={pills}
           options={names.options}
           disabled={edit.busy}
+          summary={
+            changesLists
+              ? channelAccessSummaryLine(
+                  question,
+                  list,
+                  names.options,
+                  names.known,
+                )
+              : undefined
+          }
           onChange={
             changesLists ? (next) => void edit.change(field, next) : undefined
           }

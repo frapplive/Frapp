@@ -89,7 +89,12 @@ const round = (
   toolCalls: [],
   replay: { n: Math.random() },
   truncated: false,
-  usage: { inputTokens: 100, outputTokens: 10, cachedInputTokens: 0 },
+  usage: {
+    inputTokens: 100,
+    outputTokens: 10,
+    cachedInputTokens: 0,
+    cacheCreationInputTokens: 0,
+  },
   ...over,
 });
 
@@ -330,6 +335,30 @@ describe('AgentLoopService', () => {
       'text',
       'end',
     ]);
+  });
+
+  it('carries cachedInputTokens and cacheCreationInputTokens from round usage into the round trace', async () => {
+    const { loop } = build([
+      round({
+        text: 'You owe $450.',
+        usage: {
+          inputTokens: 15_000,
+          outputTokens: 400,
+          cachedInputTokens: 3_000,
+          cacheCreationInputTokens: 11_000,
+        },
+      }),
+    ]);
+
+    const { outcome } = await run(loop, input());
+
+    expect(outcome?.rounds[0]).toMatchObject({
+      outcome: 'ok',
+      inputTokens: 15_000,
+      outputTokens: 400,
+      cachedInputTokens: 3_000,
+      cacheCreationInputTokens: 11_000,
+    });
   });
 
   describe('what it refuses to run', () => {

@@ -1622,7 +1622,12 @@ describe('AskService', () => {
         toolCalls: [],
         replay: null,
         truncated: false,
-        usage: { inputTokens: 1, outputTokens: 1, cachedInputTokens: 0 },
+        usage: {
+          inputTokens: 1,
+          outputTokens: 1,
+          cachedInputTokens: 0,
+          cacheCreationInputTokens: 0,
+        },
       },
       sources: [source()],
       entities: [],
@@ -1637,6 +1642,7 @@ describe('AskService', () => {
           inputTokens: 1,
           outputTokens: 1,
           cachedInputTokens: 0,
+          cacheCreationInputTokens: 0,
           ms: 1,
           calls: [
             {
@@ -1664,6 +1670,7 @@ describe('AskService', () => {
           inputTokens: 1,
           outputTokens: 1,
           cachedInputTokens: 0,
+          cacheCreationInputTokens: 0,
           ms: 1,
           calls: [],
         },
@@ -1739,6 +1746,7 @@ describe('AskService', () => {
                   inputTokens: 1,
                   outputTokens: 1,
                   cachedInputTokens: 0,
+                  cacheCreationInputTokens: 0,
                   ms: 1,
                   calls: [
                     {

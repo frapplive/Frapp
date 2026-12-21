@@ -10,10 +10,14 @@
  * - `group:<chapter_groups.id>`: a pledge class's group's members (#4076).
  *   Manual groups are gone (#6290), and class years and majors never go on
  *   a list.
+ * - `user:<users.id>`: that chapter member, on a channel's lists only (#8451).
+ *   Categories, documents, drive folders, minutes, tasks and AI suggestions
+ *   keep the three-kind `CHANNEL_ACCESS_ENTRY_*` spelling and never name people.
  *
- * A new kind is added here, in the database's `chat_access_list_valid`, and
- * in the member's held entries in the API (`RbacService`). Nothing else
- * branches on the kind.
+ * A new shared kind is added here, in the database's `chat_access_list_valid`,
+ * and in the member's held entries in the API (`RbacService`). A channel-only
+ * kind (`user`) is added to `CHANNEL_LIST_ENTRY_*`, `chat_channel_list_valid`,
+ * `can_read_chat_channel`, and `accessHolderFromRoles`.
  *
  * The API owns the decision (`canAccessChannel`); this module is the shared
  * spelling, so the editor never sends an entry the server can't parse.
@@ -24,11 +28,24 @@ export const CHANNEL_ACCESS_ENTRY_KINDS = ["tier", "role", "group"] as const;
 export type ChannelAccessEntryKind =
   (typeof CHANNEL_ACCESS_ENTRY_KINDS)[number];
 
+/** Entries a channel's own lists may hold (#8451): sets plus individual people. */
+export const CHANNEL_LIST_ENTRY_KINDS = [
+  ...CHANNEL_ACCESS_ENTRY_KINDS,
+  "user",
+] as const;
+
+export type ChannelListEntryKind = (typeof CHANNEL_LIST_ENTRY_KINDS)[number];
+
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
 /** One entry, exactly as stored: a kind, a colon, a lowercase uuid. */
 export const CHANNEL_ACCESS_ENTRY_PATTERN = new RegExp(
   `^(${CHANNEL_ACCESS_ENTRY_KINDS.join("|")}):${UUID}$`,
+);
+
+/** One channel-list entry, as stored: `tier:`, `role:`, `group:` or `user:` + lowercase uuid. */
+export const CHANNEL_LIST_ENTRY_PATTERN = new RegExp(
+  `^(${CHANNEL_LIST_ENTRY_KINDS.join("|")}):${UUID}$`,
 );
 
 /** The most entries one list may hold (a chapter imported from Discord can hold 112 roles). */
@@ -41,6 +58,13 @@ export function channelAccessEntry(
   return `${kind}:${id.toLowerCase()}`;
 }
 
+export function channelListEntry(
+  kind: ChannelListEntryKind,
+  id: string,
+): string {
+  return `${kind}:${id.toLowerCase()}`;
+}
+
 export function parseChannelAccessEntry(
   entry: string,
 ): { kind: ChannelAccessEntryKind; id: string } | null {
@@ -48,6 +72,17 @@ export function parseChannelAccessEntry(
   const colon = entry.indexOf(":");
   return {
     kind: entry.slice(0, colon) as ChannelAccessEntryKind,
+    id: entry.slice(colon + 1),
+  };
+}
+
+export function parseChannelListEntry(
+  entry: string,
+): { kind: ChannelListEntryKind; id: string } | null {
+  if (!CHANNEL_LIST_ENTRY_PATTERN.test(entry)) return null;
+  const colon = entry.indexOf(":");
+  return {
+    kind: entry.slice(0, colon) as ChannelListEntryKind,
     id: entry.slice(colon + 1),
   };
 }

@@ -212,6 +212,15 @@ export interface IChatChannelRepository {
     chapterId: string,
     userId: string,
   ): Promise<string[]>;
+  /**
+   * Strip `user:<userId>` from every channel's who-can-see and who-can-post
+   * lists in `chapterId` (#8451), falling back to the chapter's top tier when
+   * a list would be emptied. Returns the ids of the channels it changed.
+   */
+  removeUserFromChannelAccessLists(
+    chapterId: string,
+    userId: string,
+  ): Promise<string[]>;
 }
 
 export interface IChatCategoryRepository {

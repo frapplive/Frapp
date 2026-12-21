@@ -3,9 +3,11 @@ import type { LiveTask } from "./task-card";
 import {
   isAwaitingReview,
   sendBackReasonChips,
+  taskAwaitsReview,
   taskHandedInLine,
   taskReview,
   withReasonChip,
+  type TaskReviewer,
 } from "./task-review";
 
 // Both instants fall on Nov 4 in UTC and in US zones, so "today" holds wherever this runs.
@@ -164,5 +166,41 @@ describe("taskHandedInLine (#5732)", () => {
         NOW,
       ),
     ).toBeNull();
+  });
+});
+
+describe("taskAwaitsReview (#5492, #5513)", () => {
+  const officer: TaskReviewer = { viewerId: "me", canManage: true };
+  type ReviewTask = Parameters<typeof taskAwaitsReview>[0];
+  /** A member's completion of a task the viewer assigned. */
+  const done = (overrides: Partial<ReviewTask> = {}): ReviewTask => ({
+    assignee_id: "sam",
+    stored_status: "COMPLETED",
+    confirmed_at: null,
+    points_awarded: false,
+    point_reward: 10,
+    proof_kind: "none",
+    ...overrides,
+  });
+  const awaits = (overrides: Partial<ReviewTask> = {}, who = officer) =>
+    taskAwaitsReview(done(overrides), who);
+
+  it("is a member's completion waiting on an officer's sign-off", () => {
+    expect(awaits()).toBe(true);
+    // A proof task too, which needs a sign-off with no points.
+    expect(awaits({ point_reward: null, proof_kind: "photo" })).toBe(true);
+  });
+
+  it("is not one the viewer can't or needn't sign off", () => {
+    // No tasks:manage, or no viewer yet.
+    expect(awaits({}, { viewerId: "me", canManage: false })).toBe(false);
+    expect(awaits({}, { viewerId: null, canManage: true })).toBe(false);
+    // Their own: the API refuses a self-confirm.
+    expect(awaits({ assignee_id: "me" })).toBe(false);
+    // Confirmed, paid, not done, or needing no sign-off.
+    expect(awaits({ confirmed_at: "2026-11-03T00:00:00.000Z" })).toBe(false);
+    expect(awaits({ points_awarded: true })).toBe(false);
+    expect(awaits({ stored_status: "TODO" })).toBe(false);
+    expect(awaits({ point_reward: null, proof_kind: "none" })).toBe(false);
   });
 });

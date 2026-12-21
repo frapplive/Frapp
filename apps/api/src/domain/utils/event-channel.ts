@@ -1,4 +1,4 @@
-import { eventOthersInvited, parseChannelAccessEntry } from '@repo/validation';
+import { eventOthersInvited, parseChannelListEntry } from '@repo/validation';
 import type { ChatChannel } from '../entities/chat.entity';
 import type { Event } from '../entities/event.entity';
 import type { Role } from '../entities/role.entity';
@@ -82,20 +82,26 @@ export function channelAudienceKey(
   if (channel.type !== 'PUBLIC' && channel.type !== 'ROLE_GATED') return null;
   // Null is everyone in the chapter; an empty list admits nobody.
   if (!channel.who_can_see || channel.who_can_see.length === 0) return null;
-  const admitted: string[] = [];
+  const admittedRoles: string[] = [];
+  const admittedUsers: string[] = [];
   for (const entry of channel.who_can_see) {
-    const parsed = parseChannelAccessEntry(entry.toLowerCase());
+    const parsed = parseChannelListEntry(entry.toLowerCase());
     if (!parsed || parsed.kind === 'group') return null;
-    if (parsed.kind === 'role') admitted.push(parsed.id);
-    else {
-      admitted.push(
+    if (parsed.kind === 'user') {
+      admittedUsers.push(parsed.id);
+    } else if (parsed.kind === 'role') {
+      admittedRoles.push(parsed.id);
+    } else {
+      admittedRoles.push(
         ...roles
           .filter((role) => role.tier_id?.toLowerCase() === parsed.id)
           .map((role) => role.id),
       );
     }
   }
-  return admitted.length > 0 ? `role:${key(admitted)}` : null;
+  if (admittedUsers.length > 0 && admittedRoles.length > 0) return null;
+  if (admittedUsers.length > 0) return `user:${key(admittedUsers)}`;
+  return admittedRoles.length > 0 ? `role:${key(admittedRoles)}` : null;
 }
 
 /**

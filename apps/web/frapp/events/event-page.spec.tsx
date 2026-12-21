@@ -302,6 +302,25 @@ describe("the event page", () => {
     });
   });
 
+  it("shows Draft restored on reopen after Escape, and Discard empties the reason", async () => {
+    state.page = ready();
+    const user = userEvent.setup();
+    render(<EventPage eventId="e1" />);
+    await user.click(screen.getByRole("button", { name: "Ask to be excused" }));
+    const first = screen.getByRole("dialog");
+    await user.type(within(first).getByRole("textbox"), "family thing");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Ask to be excused" }));
+    const reopened = screen.getByRole("dialog");
+    expect(within(reopened).getByText("Draft restored")).toBeInTheDocument();
+    expect(within(reopened).getByRole("textbox")).toHaveValue("family thing");
+    await user.click(within(reopened).getByRole("button", { name: "Discard" }));
+    expect(within(reopened).getByRole("textbox")).toHaveValue("");
+    expect(within(reopened).queryByText("Draft restored")).toBeNull();
+  });
+
   it("opens the ask from a link's ?excuse=1, once", () => {
     state.page = ready();
     state.params = new URLSearchParams({ event: "e1", excuse: "1" });

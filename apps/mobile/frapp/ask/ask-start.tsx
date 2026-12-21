@@ -84,6 +84,7 @@ export function AskStart({
           {canAct ? (
             <Text style={styles.answer}>{ASK_STARTER.answer_act}</Text>
           ) : null}
+          <Text style={styles.answer}>{ASK_STARTER.channel}</Text>
         </View>
       ) : (
         <AskGreeting displayName={displayName} hidden={mode === "deciding"} />

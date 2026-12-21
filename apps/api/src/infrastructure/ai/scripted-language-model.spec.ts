@@ -46,7 +46,12 @@ describe('ScriptedLanguageModel', () => {
       text: 'Formal is April 12.',
       citations: [{ sourceId: 'minutes', quote: 'Formal is April 12.' }],
       truncated: false,
-      usage: { inputTokens: 9, outputTokens: 5, cachedInputTokens: 0 },
+      usage: {
+        inputTokens: 9,
+        outputTokens: 5,
+        cachedInputTokens: 0,
+        cacheCreationInputTokens: 0,
+      },
     });
   });
 

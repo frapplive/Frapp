@@ -28,6 +28,7 @@ import { RequestPresignedUploadUrlDto } from './presigned-upload-url.dto';
 import {
   CHANNEL_ACCESS_ENTRY_PATTERN,
   CHANNEL_ACCESS_LIST_MAX,
+  CHANNEL_LIST_ENTRY_PATTERN,
   CHAT_CHAPTER_LEVELS,
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   MAX_MENTION_LABEL_LENGTH,
@@ -81,11 +82,14 @@ const CHANNEL_TYPES = ['PUBLIC', 'PRIVATE', 'ROLE_GATED'] as const;
 const ENTRY_MESSAGE =
   'each entry must be tier:<id>, role:<id> or group:<id>, as GET /v1/channels/access-options lists them';
 
+const CHANNEL_ENTRY_MESSAGE =
+  'each entry must be tier:<id>, role:<id>, group:<id> or user:<id>';
+
 const WHO_CAN_SEE_DESCRIPTION =
-  "Who can see the channel (#3722): null for everyone in the chapter, or the tiers, roles and groups named, each as `tier:<id>`, `role:<id>` or `group:<id>` from GET /v1/channels/access-options. Not empty. Left out, a new channel copies its category's list (everyone with no category).";
+  "Who can see the channel (#3722, #8451): null for everyone in the chapter, or the tiers, roles, pledge classes and people named, each as `tier:<id>`, `role:<id>`, `group:<id>` or `user:<id>`. Not empty. Left out, a new channel copies its category's list (everyone with no category).";
 
 const WHO_CAN_POST_DESCRIPTION =
-  "Who can post (#3722): null for everyone who can see it, or the tiers, roles and groups named, each as `tier:<id>`, `role:<id>` or `group:<id>`. Not empty. Someone on this list who cannot see the channel still cannot post. Left out, a new channel copies its category's list.";
+  "Who can post (#3722, #8451): null for everyone who can see it, or the tiers, roles, pledge classes and people named, each as `tier:<id>`, `role:<id>`, `group:<id>` or `user:<id>`. Not empty. Someone on this list who cannot see the channel still cannot post. Left out, a new channel copies its category's list.";
 
 const LEGACY_FIELD_DESCRIPTION =
   'Replaced by `who_can_see` and `who_can_post` (#3722); kept so an open page from before the change gets a clear refusal. A value that would change who can see or post is refused with a reload message.';
@@ -119,7 +123,10 @@ export class CreateChannelDto {
   @IsArray()
   @ArrayMaxSize(CHANNEL_ACCESS_LIST_MAX)
   @IsString({ each: true })
-  @Matches(CHANNEL_ACCESS_ENTRY_PATTERN, { each: true, message: ENTRY_MESSAGE })
+  @Matches(CHANNEL_LIST_ENTRY_PATTERN, {
+    each: true,
+    message: CHANNEL_ENTRY_MESSAGE,
+  })
   who_can_see?: string[] | null;
 
   @ApiPropertyOptional({
@@ -132,7 +139,10 @@ export class CreateChannelDto {
   @IsArray()
   @ArrayMaxSize(CHANNEL_ACCESS_LIST_MAX)
   @IsString({ each: true })
-  @Matches(CHANNEL_ACCESS_ENTRY_PATTERN, { each: true, message: ENTRY_MESSAGE })
+  @Matches(CHANNEL_LIST_ENTRY_PATTERN, {
+    each: true,
+    message: CHANNEL_ENTRY_MESSAGE,
+  })
   who_can_post?: string[] | null;
 
   @ApiPropertyOptional({
@@ -206,7 +216,10 @@ export class UpdateChannelDto {
   @IsArray()
   @ArrayMaxSize(CHANNEL_ACCESS_LIST_MAX)
   @IsString({ each: true })
-  @Matches(CHANNEL_ACCESS_ENTRY_PATTERN, { each: true, message: ENTRY_MESSAGE })
+  @Matches(CHANNEL_LIST_ENTRY_PATTERN, {
+    each: true,
+    message: CHANNEL_ENTRY_MESSAGE,
+  })
   who_can_see?: string[] | null;
 
   @ApiPropertyOptional({
@@ -219,7 +232,10 @@ export class UpdateChannelDto {
   @IsArray()
   @ArrayMaxSize(CHANNEL_ACCESS_LIST_MAX)
   @IsString({ each: true })
-  @Matches(CHANNEL_ACCESS_ENTRY_PATTERN, { each: true, message: ENTRY_MESSAGE })
+  @Matches(CHANNEL_LIST_ENTRY_PATTERN, {
+    each: true,
+    message: CHANNEL_ENTRY_MESSAGE,
+  })
   who_can_post?: string[] | null;
 
   @ApiPropertyOptional({
@@ -1348,11 +1364,11 @@ export class ChannelAccessOptionDto {
 export class ChannelAccessNameDto {
   @ApiProperty({
     description:
-      'The entry as the list stores it: `tier:<id>`, `role:<id>` or `group:<id>`.',
+      'The entry as the list stores it: `tier:<id>`, `role:<id>`, `group:<id>` or `user:<id>`.',
   })
   entry: string;
 
-  @ApiProperty({ enum: ['tier', 'role', 'group'] })
+  @ApiProperty({ enum: ['tier', 'role', 'group', 'user'] })
   kind: string;
 
   @ApiProperty()
@@ -1362,7 +1378,7 @@ export class ChannelAccessNameDto {
     type: String,
     nullable: true,
     description:
-      "A role's or group's color; null for a tier or an uncolored one.",
+      "A role's or group's color; null for a tier, a person, or an uncolored one.",
   })
   color: string | null;
 }

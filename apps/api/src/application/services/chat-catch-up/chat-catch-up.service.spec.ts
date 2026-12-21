@@ -17,7 +17,12 @@ const CHAPTER = 'chapter-a';
 const READER = 'lee';
 const CHANNEL = 'channel-general';
 const NOW = new Date('2026-11-12T18:00:00.000Z');
-const USAGE = { inputTokens: 1, outputTokens: 1, cachedInputTokens: 0 };
+const USAGE = {
+  inputTokens: 1,
+  outputTokens: 1,
+  cachedInputTokens: 0,
+  cacheCreationInputTokens: 0,
+};
 
 const NAMES: Record<string, string> = {
   lee: 'Lee Park',

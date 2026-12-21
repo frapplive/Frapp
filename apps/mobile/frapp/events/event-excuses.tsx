@@ -26,6 +26,7 @@ import { SectionHeader } from "../ui/section-header";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
+import { DraftRestored } from "../ui/unsaved-guard";
 
 /**
  * The organizer's excuses (R3Phones, the third phone), web's
@@ -174,7 +175,12 @@ export function AskExcuseSheet({
   open: boolean;
   onClose: () => void;
 }) {
-  const ask = useAskExcuse(useSendEventExcuse(), useEditEventExcuse(), editing);
+  const ask = useAskExcuse(
+    useSendEventExcuse(),
+    useEditEventExcuse(),
+    editing,
+    open,
+  );
   const { write, trimmed, title } = ask;
 
   const close = () => {
@@ -216,6 +222,7 @@ export function AskExcuseSheet({
       }}
     >
       <View style={styles.sheet}>
+        {ask.restored ? <DraftRestored onDiscard={ask.discard} /> : null}
         <TextArea
           value={ask.reason}
           autoFocus
