@@ -426,14 +426,18 @@ try {
     `insert into chat_channels (id, chapter_id, name, type) values ($1, $2, 'rush', 'PUBLIC')`,
     [CARD_CHAN, CH_A],
   );
+  // As `InterestFormCardService` posts it: the system's, keyed on the
+  // candidate.
+  const SYSTEM = "00000000-0000-0000-0000-000000000000";
   const formCard = (candidate, name) =>
     one(
-      `insert into chat_messages (channel_id, sender_id, content, kind, payload)
+      `insert into chat_messages (channel_id, sender_id, content, kind, payload, client_message_id)
        values ($1, $2, $3 || ' filled in the interest form', 'rush',
                jsonb_build_object('candidate_id', $4::text, 'display_name', $3::text,
-                                  'stage', 'new', 'from_interest_form', true))
+                                  'stage', 'new', 'from_interest_form', true),
+               'interest-form:' || $4::text)
        returning id`,
-      [CARD_CHAN, USER, name, candidate],
+      [CARD_CHAN, SYSTEM, name, candidate],
     );
   const jordanCard = (await formCard(jordan2.candidate_id, "Jordan Ray")).id;
   const linked = await link(CH_A, jordan2.candidate_id);
@@ -461,8 +465,10 @@ try {
   const jordan1Stale = await link(CH_A, jordan1.candidate_id);
   const jordanCardAfterLink = (
     await one(
-      `select payload ->> 'candidate_id' as id from chat_messages where id = $1`,
-      [jordanCard],
+      `select payload ->> 'candidate_id' = $2 and client_message_id = 'interest-form:' || $2
+                as id
+         from chat_messages where id = $1`,
+      [jordanCard, manualJordan],
     )
   ).id;
 
@@ -686,13 +692,20 @@ try {
      values ($1, $2, $3, 'other', 'Bo Kay filled in the interest form')`,
     [CH_A, boCard, REFERRER],
   );
+  // The in-app row the push worker wrote from the card quotes its text.
+  await db.query(
+    `insert into notifications (chapter_id, user_id, title, body, data, chat_message_id)
+     values ($1, $2, '#rush', 'Bo Kay filled in the interest form', '{}', $3)`,
+    [CH_A, REFERRER, boCard],
+  );
   const boGone = await withdrawWith("tok-bo", "everywhere");
   const boCards = await one(
     `select
        (select content || '|' || (payload ->> 'display_name') || '|' || (payload ->> 'stage')
           from chat_messages where id = $1) as form_card,
        (select content || '|' || (payload ->> 'display_name') from chat_messages where id = $2) as hand_card,
-       (select reported_content from chat_message_reports where message_id = $1) as reported`,
+       (select reported_content from chat_message_reports where message_id = $1) as reported,
+       (select body from notifications where chat_message_id = $1) as notified`,
     [boCard, boHandCard],
   );
   const afterBo = await one(
@@ -814,8 +827,8 @@ try {
       ],
     },
     {
-      name: "an interest-form card follows a namesake link, and deleting everywhere rewrites it to Withdrawn prospect (#5985)",
-      got: [jordanCardAfterLink === manualJordan, boCards],
+      name: "an interest-form card follows a namesake link (its dedupe key too), and deleting everywhere rewrites it, its report and its notification to Withdrawn prospect (#5985)",
+      got: [jordanCardAfterLink, boCards],
       want: [
         true,
         {
@@ -823,6 +836,7 @@ try {
             "Withdrawn prospect filled in the interest form|Withdrawn prospect|new",
           hand_card: "Added candidate Bo Kay|Bo Kay",
           reported: "Withdrawn prospect filled in the interest form",
+          notified: "Withdrawn prospect filled in the interest form",
         },
       ],
     },

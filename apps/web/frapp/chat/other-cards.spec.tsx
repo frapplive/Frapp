@@ -848,8 +848,39 @@ describe("the recruitment card", () => {
         },
       }),
     );
-    expect(screen.getByText("from interest form · 3 votes")).toBeTruthy();
+    expect(screen.getByText("From interest form · 3 votes")).toBeTruthy();
     expect(screen.queryByText(/added by/)).toBeNull();
+  });
+
+  it("keeps a deleted PNM's card as Withdrawn prospect, Closed, with no Vote or Extend bid (#5985)", () => {
+    // A namesake link left the card on a hand-added prospect, who keeps the
+    // name a member typed; deleting the PNM's information rewrote the card.
+    data.candidate = {
+      id: "c1",
+      display_name: "Jordan Ellis",
+      vote_count: 0,
+      viewer_has_voted: false,
+      bid_status: "none",
+      bid_state: "none",
+      stage: "closed",
+      closed_reason: "deleted_info",
+    };
+    draw(
+      message({
+        kind: "rush",
+        payload: {
+          candidate_id: "c1",
+          display_name: "Withdrawn prospect",
+          stage: "new",
+          from_interest_form: true,
+        },
+      }),
+    );
+    expect(screen.getByText("Withdrawn prospect")).toBeTruthy();
+    expect(screen.queryByText("Jordan Ellis")).toBeNull();
+    expect(screen.getByText("Rush · Closed")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Vote" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Extend bid" })).toBeNull();
   });
 
   it("votes and extends a bid with a press", async () => {

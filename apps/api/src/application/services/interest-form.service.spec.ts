@@ -170,6 +170,8 @@ function setup() {
   const config = { get: jest.fn().mockReturnValue('https://app.frapp.live') };
   const card = {
     post: jest.fn().mockResolvedValue({ status: 'none' }),
+    claimWarning: jest.fn().mockResolvedValue(true),
+    releaseWarning: jest.fn().mockResolvedValue(undefined),
   };
   const service = new InterestFormService(
     forms,
@@ -612,6 +614,12 @@ describe('InterestFormService — a submission', () => {
     expect(card.post).toHaveBeenCalledWith(CHAPTER, 'cand-1');
   });
 
+  const NOT_PRIVATE = {
+    status: 'not_private',
+    channelId: 'chan-open',
+    channelName: 'rush',
+  };
+
   it("tells rush:manage holders when the card channel isn't private enough, only on the claimed warning", async () => {
     const { service, card, rbac, member, notifications } = setup();
     rbac.getChapterMemberAccess.mockResolvedValue([
@@ -619,31 +627,50 @@ describe('InterestFormService — a submission', () => {
       member('viewer', ['rush:view']),
       member('president', ['*']),
     ]);
-    card.post.mockResolvedValue({
-      status: 'not_private',
-      channelName: 'rush',
-      warn: true,
-    });
+    card.post.mockResolvedValue(NOT_PRIVATE);
     await service.submit(SLUG, SUBMISSION);
+    expect(card.claimWarning).toHaveBeenCalledWith(CHAPTER, 'chan-open');
     // The submission's push still goes, then the one warning to managers.
     expect(notifications.notifyMembers).toHaveBeenCalledTimes(2);
     expect(notifications.notifyMembers.mock.calls[1]).toEqual([
       CHAPTER,
       ['manager', 'president'],
       expect.objectContaining({
-        title: 'Interest form cards stopped',
+        title: 'Recruitment cards stopped',
         body: expect.stringContaining('#rush'),
+        // Not `rush`: that opens the pipeline and marks its rows read.
+        data: { target: { screen: 'rush_settings' } },
       }),
     ]);
+    expect(card.releaseWarning).not.toHaveBeenCalled();
 
     notifications.notifyMembers.mockClear();
-    card.post.mockResolvedValue({
-      status: 'not_private',
-      channelName: 'rush',
-      warn: false,
-    });
+    card.claimWarning.mockResolvedValue(false);
     await service.submit(SLUG, SUBMISSION);
     expect(notifications.notifyMembers).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives the warning back when it could not be sent, so the next submission tells them', async () => {
+    const { service, card, notifications } = setup();
+    card.post.mockResolvedValue(NOT_PRIVATE);
+    notifications.notifyMembers
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('push down'));
+    await expect(service.submit(SLUG, SUBMISSION)).resolves.toEqual({
+      chapter_name: 'Phi Gamma Delta',
+    });
+    expect(card.releaseWarning).toHaveBeenCalledWith(CHAPTER, 'chan-open');
+  });
+
+  it('gives the warning back when no one manages recruitment', async () => {
+    const { service, card, rbac, member, notifications } = setup();
+    rbac.getChapterMemberAccess.mockResolvedValue([
+      member('viewer', ['rush:view']),
+    ]);
+    card.post.mockResolvedValue(NOT_PRIVATE);
+    await service.submit(SLUG, SUBMISSION);
+    expect(notifications.notifyMembers).toHaveBeenCalledTimes(0);
+    expect(card.releaseWarning).toHaveBeenCalledWith(CHAPTER, 'chan-open');
   });
 
   it('keeps the submission when the card fails', async () => {

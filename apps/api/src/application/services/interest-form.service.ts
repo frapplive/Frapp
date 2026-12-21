@@ -192,6 +192,12 @@ export function hashInterestFormIp(ip: string | undefined): string | null {
   return hashCodeIp(ip, 'interest-form-ip');
 }
 
+/**
+ * The card channel warning's target (#5985). No client routes it yet, so a
+ * tap lands on the notification list, not on the pipeline.
+ */
+export const RUSH_SETTINGS_NOTIFICATION_SCREEN = 'rush_settings';
+
 /** Owed push-up emails one sweep tick tries, across every chapter. */
 export const PUSH_UP_EMAIL_RETRY_BATCH = 50;
 
@@ -980,7 +986,33 @@ export class InterestFormService {
   ): Promise<void> {
     try {
       const outcome = await this.card.post(chapterId, candidateId);
-      if (outcome.status !== 'not_private' || !outcome.warn) return;
+      if (outcome.status === 'not_private') {
+        await this.warnCardChannel(chapterId, outcome);
+      }
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'interest-form-card',
+        message: `Could not post the interest form card in chapter ${chapterId} (candidate ${candidateId})`,
+        error,
+      });
+    }
+  }
+
+  /**
+   * Tells `rush:manage` holders, once, that the card channel stopped being
+   * private enough. The mark is claimed before the notice so two submissions
+   * at once send one, and released when the notice doesn't go out (no one
+   * to tell, or the send failed), so the next submission tries again. The
+   * bid card's check is the same one, so both kinds of card stop.
+   */
+  private async warnCardChannel(
+    chapterId: string,
+    channel: { channelId: string; channelName: string },
+  ): Promise<void> {
+    if (!(await this.card.claimWarning(chapterId, channel.channelId))) return;
+    let sent = false;
+    try {
       const access = await this.rbac.getChapterMemberAccess(chapterId);
       const managers = access
         .filter(
@@ -991,19 +1023,19 @@ export class InterestFormService {
         .map(({ user_id }) => user_id);
       if (managers.length === 0) return;
       await this.notifications.notifyMembers(chapterId, managers, {
-        title: 'Interest form cards stopped',
-        body: `Someone who can read #${outcome.channelName} can't open recruitment, so interest form cards aren't posted there. Pick a channel only recruitment can see.`,
+        title: 'Recruitment cards stopped',
+        body: `Someone who can read #${channel.channelName} can't open recruitment, so interest form and bid cards aren't posted there. Pick a channel only recruitment can see in Recruitment settings.`,
         priority: 'NORMAL',
         category: 'members',
-        data: { target: { screen: 'rush' } },
+        // No screen routes to the Recruitment settings yet, and `rush`
+        // would open the pipeline and mark its rows read.
+        data: { target: { screen: RUSH_SETTINGS_NOTIFICATION_SCREEN } },
       });
-    } catch (error) {
-      reportCaughtFailure(this.logger, {
-        level: 'warning',
-        site: 'interest-form-card',
-        message: `Could not post the interest form card in chapter ${chapterId} (candidate ${candidateId})`,
-        error,
-      });
+      sent = true;
+    } finally {
+      if (!sent) {
+        await this.card.releaseWarning(chapterId, channel.channelId);
+      }
     }
   }
 

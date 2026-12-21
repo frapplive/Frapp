@@ -199,6 +199,7 @@ describe('RushPipelineService', () => {
       findSettings: jest.fn().mockResolvedValue(null),
       saveSettings: jest.fn(),
       claimCardChannelWarning: jest.fn(),
+      releaseCardChannelWarning: jest.fn(),
     };
     rbac = { memberHasAnyPermission: jest.fn().mockResolvedValue(true) };
     candidateRepo = {

@@ -7,6 +7,7 @@ import {
   rushCardBadgeLabel,
   rushCardControls,
   rushCardGateRefusal,
+  rushCardName,
   rushCardTally,
   type LiveRushCandidate,
 } from "./rush-card";
@@ -34,6 +35,7 @@ function live(overrides: Partial<LiveRushCandidate> = {}): LiveRushCandidate {
     viewer_has_voted: false,
     bid_extended: false,
     bid_state: "none",
+    closed: false,
     ...overrides,
   };
 }
@@ -132,6 +134,13 @@ describe("rushCardControls", () => {
     expect(controls({ live: null })).toEqual([]);
   });
 
+  it("offers no Vote or Extend bid on a closed prospect, only a vote cast (#5985)", () => {
+    expect(controls({ live: live({ closed: true }) })).toEqual([]);
+    expect(
+      controls({ live: live({ closed: true, viewer_has_voted: true }) }),
+    ).toEqual(["voted"]);
+  });
+
   it("offers nothing while Recruitment is off", () => {
     expect(controls({ recruitmentOff: true })).toEqual([]);
   });
@@ -198,6 +207,58 @@ describe("rushCardBadgeLabel", () => {
     expect(rushCardBadgeLabel(live({ bid_state: "declined" }))).toBe(
       "Declined",
     );
+  });
+});
+
+describe("a closed prospect (#5985)", () => {
+  it("reads closed from closed_reason, whichever it is", () => {
+    for (const reason of ["deleted_info", "withdrew", "not_interested"]) {
+      expect(
+        readLiveRushCandidate({
+          ...VIEW,
+          stage: "closed",
+          closed_reason: reason,
+        })?.closed,
+      ).toBe(true);
+    }
+    expect(
+      readLiveRushCandidate({ ...VIEW, closed_reason: null })?.closed,
+    ).toBe(false);
+  });
+
+  it("badges Closed whatever the bid says", () => {
+    expect(
+      rushCardBadgeLabel(live({ closed: true, bid_state: "extended" })),
+    ).toBe("Closed");
+  });
+});
+
+describe("rushCardName (#5985)", () => {
+  const form = {
+    display_name: "Alex Smith",
+    from_interest_form: true as const,
+  };
+  it("draws the live name over the snapshot", () => {
+    expect(rushCardName(form, live({ display_name: "Alex S." }))).toBe(
+      "Alex S.",
+    );
+    expect(rushCardName(form, null)).toBe("Alex Smith");
+  });
+
+  it("keeps an interest-form card's Withdrawn prospect over a namesake's live name", () => {
+    expect(
+      rushCardName(
+        { ...form, display_name: "Withdrawn prospect" },
+        live({ display_name: "Alex Smith" }),
+      ),
+    ).toBe("Withdrawn prospect");
+    // A member's own card of that name is not the form's.
+    expect(
+      rushCardName(
+        { display_name: "Withdrawn prospect" },
+        live({ display_name: "Alex Smith" }),
+      ),
+    ).toBe("Alex Smith");
   });
 });
 

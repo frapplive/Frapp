@@ -929,6 +929,34 @@ describe("the rush card", () => {
     expect(text()).not.toContain("Added by");
   });
 
+  it("keeps a deleted PNM's card as Withdrawn prospect, Closed, with no Vote or Extend bid (#5985)", () => {
+    data.permissions = ["members:view", "rush:view", "rush:vote", "rush:bid"];
+    data.rush = {
+      id: "c1",
+      display_name: "Jamie Park",
+      vote_count: null,
+      viewer_has_voted: false,
+      bid_state: "none",
+      closed_reason: "deleted_info",
+    };
+    draw(
+      message({
+        kind: "rush",
+        payload: {
+          candidate_id: "c1",
+          display_name: "Withdrawn prospect",
+          stage: "new",
+          from_interest_form: true,
+        },
+      } as Partial<ChatMessage>),
+    );
+    expect(text()).toContain("Withdrawn prospect");
+    expect(text()).not.toContain("Jamie Park");
+    expect(text()).toContain("Closed");
+    expect(controls("button", MORE_CARD_WORDS.vote)).toEqual([]);
+    expect(controls("button", RUSH_BID_WORDS.extend)).toEqual([]);
+  });
+
   it("votes and extends a bid for a role that may", () => {
     data.permissions = ["members:view", "rush:view", "rush:vote", "rush:bid"];
     data.rush = {

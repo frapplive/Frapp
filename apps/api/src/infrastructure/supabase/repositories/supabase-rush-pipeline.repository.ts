@@ -524,4 +524,16 @@ export class SupabaseRushPipelineRepository implements IRushPipelineRepository {
     if (error) throw new SupabaseQueryError(error);
     return (data ?? []).length > 0;
   }
+
+  async releaseCardChannelWarning(
+    chapterId: string,
+    channelId: string,
+  ): Promise<void> {
+    const { error } = await this.supabase
+      .from('rush_settings')
+      .update({ card_channel_warned_at: null })
+      .eq('chapter_id', chapterId)
+      .eq('card_channel_id', channelId);
+    if (error) throw new SupabaseQueryError(error);
+  }
 }

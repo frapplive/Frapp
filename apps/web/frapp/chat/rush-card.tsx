@@ -9,6 +9,7 @@ import {
   rushCardBadgeLabel,
   rushCardControls,
   rushCardGateRefusal,
+  rushCardName,
   rushCardTally,
   RUSH_BID_WORDS,
   useBidRushCandidate,
@@ -89,10 +90,10 @@ export function RushCard({
       <CardType>
         {live ? CHAT_CARD_WORDS.typed(label, rushCardBadgeLabel(live)) : label}
       </CardType>
-      <CardTitle text={live?.display_name ?? payload.display_name} />
+      <CardTitle text={rushCardName(payload, live)} />
       <CardLine>
         {payload.from_interest_form ? (
-          MORE_CARD_WORDS.fromInterestFormAfter
+          MORE_CARD_WORDS.fromInterestForm
         ) : (
           <EmojiText
             text={MORE_CARD_WORDS.addedByAfter(payload.added_by_name)}

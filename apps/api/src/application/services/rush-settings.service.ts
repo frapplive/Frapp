@@ -271,6 +271,14 @@ export class RushSettingsService {
     return this.pipelineRepo.claimCardChannelWarning(chapterId, channelId);
   }
 
+  /** Undoes {@link claimCardChannelWarning} when the notice didn't go out. */
+  releaseCardChannelWarning(
+    chapterId: string,
+    channelId: string,
+  ): Promise<void> {
+    return this.pipelineRepo.releaseCardChannelWarning(chapterId, channelId);
+  }
+
   /**
    * The one privacy rule for the card channel, shared by the pick
    * ({@link requirePrivateEnoughChannel}) and every post

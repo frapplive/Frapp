@@ -960,8 +960,6 @@ export const MORE_CARD_WORDS = {
   addedBy: (name: string) => `Added by ${name}`,
   /** Web's, after the candidate: "Jordan Ellis · added by Sam Abernathy". */
   addedByAfter: (name: string) => `added by ${name}`,
-  /** The phone's line on an interest-form card (#5985): "From interest form". */
+  /** Both apps' line on an interest-form card (#5985): "From interest form". */
   fromInterestForm: "From interest form",
-  /** Web's: "Jordan Ellis · from interest form". */
-  fromInterestFormAfter: "from interest form",
 } as const;

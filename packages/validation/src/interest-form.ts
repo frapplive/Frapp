@@ -291,6 +291,12 @@ export function interestFormDoneLine(chapterName: string): string {
 }
 
 /** The withdraw link's page (`/withdraw`). */
+/**
+ * The name a form-made prospect, and every interest-form card, takes when
+ * the PNM deletes their information (`withdraw_interest_form` writes it).
+ */
+export const INTEREST_FORM_WITHDRAWN_NAME = "Withdrawn prospect";
+
 export const INTEREST_FORM_WITHDRAW_COPY = {
   title: "Your recruitment information",
   intro: (chapter: string) =>

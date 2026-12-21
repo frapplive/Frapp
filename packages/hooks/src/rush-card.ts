@@ -1,6 +1,7 @@
 import { serverMessageOf, statusOf } from "@repo/api-sdk";
 import { rushBidBadge } from "./rush-bids";
 import {
+  INTEREST_FORM_WITHDRAWN_NAME,
   RUSH_BID_STATES,
   can,
   canExtendRushBid,
@@ -38,6 +39,12 @@ export interface LiveRushCandidate {
    * only `bid_status`, read as `extended` or `none`.
    */
   bid_state: RushBidState;
+  /**
+   * In a Closed stage (#5985): `closed_reason` is set exactly then, since a
+   * move into Closed needs one and a move out clears it. A closed prospect
+   * reads Closed and offers no Vote or Extend bid.
+   */
+  closed: boolean;
 }
 
 /**
@@ -70,7 +77,27 @@ export function readLiveRushCandidate(data: unknown): LiveRushCandidate | null {
       : r.bid_status === "extended"
         ? "extended"
         : "none",
+    closed: typeof r.closed_reason === "string" && r.closed_reason !== "",
   };
+}
+
+/**
+ * The name a rush card draws: the live candidate's, so a rename shows,
+ * except on an interest-form card the PNM's deletion rewrote (#5985). That
+ * card says "Withdrawn prospect" even when the live candidate is a
+ * hand-added namesake that keeps the name a member typed.
+ */
+export function rushCardName(
+  payload: { display_name: string; from_interest_form?: true },
+  live: LiveRushCandidate | null,
+): string {
+  if (
+    payload.from_interest_form &&
+    payload.display_name === INTEREST_FORM_WITHDRAWN_NAME
+  ) {
+    return payload.display_name;
+  }
+  return live?.display_name ?? payload.display_name;
 }
 
 /**
@@ -130,6 +157,8 @@ export type RushCardControl = "vote" | "voted" | "bid";
  * - **Extend bid** with no bid out or an expired one, for a viewer who may
  *   (`rush:bid`). Once a bid is out, answered or rescinded the badge says so
  *   and the control goes: the server refuses a repeat (409, #5973).
+ * - **Nothing but Voted** for a closed prospect (#5985): withdrawn, deleted
+ *   or closed by the chapter, there is nothing left to vote on or bid.
  *
  * A control the viewer's role can't use is left out, not disabled (#4084):
  * a role without the key has nothing to wait for. `permissions` is read as
@@ -143,6 +172,10 @@ export function rushCardControls(input: {
   const { live, recruitmentOff, permissions } = input;
   if (!live || recruitmentOff) return [];
   const controls: RushCardControl[] = [];
+  if (live.closed) {
+    // A closed prospect takes no vote or bid; a vote already cast still says so.
+    return live.viewer_has_voted ? ["voted"] : [];
+  }
   if (live.viewer_has_voted) controls.push("voted");
   else if (rushCardMay("rush:vote", permissions)) controls.push("vote");
   if (
@@ -154,8 +187,9 @@ export function rushCardControls(input: {
   return controls;
 }
 
-/** What a rush card's badge says: where the bid stands, or Open. */
+/** What a rush card's badge says: where the bid stands, Closed, or Open. */
 export function rushCardBadgeLabel(live: LiveRushCandidate): string {
+  if (live.closed) return "Closed";
   // The card has no recorded-acceptance time, so a waiting bid reads as an
   // extended one there; the pipeline's badge tells the two apart.
   return (

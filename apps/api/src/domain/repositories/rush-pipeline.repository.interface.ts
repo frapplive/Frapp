@@ -169,4 +169,12 @@ export interface IRushPipelineRepository {
     chapterId: string,
     channelId: string,
   ): Promise<boolean>;
+  /**
+   * Clears that mark while the channel is still `channelId`, so the notice
+   * is tried again: the claimer couldn't send it, or had no one to tell.
+   */
+  releaseCardChannelWarning(
+    chapterId: string,
+    channelId: string,
+  ): Promise<void>;
 }

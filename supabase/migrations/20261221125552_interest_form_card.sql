@@ -11,13 +11,15 @@
 --   renames a form-made candidate "Withdrawn prospect", and now rewrites the
 --   name on every interest-form card of the address's candidates too (the
 --   payload's `display_name` and the fallback `content`), with the moderation
---   copy of a reported card re-synced. The same in-place rewrite `anonymize_user` does
+--   copy of a reported card and the in-app notifications written from the
+--   card (`notifications.chat_message_id`, #4418) re-synced. The same in-place rewrite `anonymize_user` does
 --   to cards (`spec/behavior/data-retention.md` § Individual account
 --   deletion). The rest of the function is unchanged.
 -- * A trigger keeps a card on its submission's candidate: when a submission
 --   moves to another candidate (`link_interest_form_namesake` folds the form
 --   one into a hand-added namesake and deletes it), the cards move with it,
---   so the rewrite above still finds them.
+--   dedupe key included, so the rewrite above still finds them and a repeat
+--   submission posts no second card.
 --
 -- Promotion: apply before the API that posts the card. Writes no existing
 -- rows. Check: select count(*) from rush_settings
@@ -39,11 +41,24 @@ security definer
 set search_path = public, pg_temp
 as $$
 begin
-  update public.chat_messages
-     set payload = jsonb_set(payload, '{candidate_id}', to_jsonb(new.candidate_id::text))
-   where kind = 'rush'
-     and payload ? 'from_interest_form'
-     and payload ->> 'candidate_id' = old.candidate_id::text;
+  -- The dedupe key (`interest-form:<candidate>`) moves too, so a repeat
+  -- submission after the link finds this card rather than posting a second.
+  -- Where the channel somehow holds that key already, the key stays: a link
+  -- must never fail on a card.
+  update public.chat_messages m
+     set payload = jsonb_set(m.payload, '{candidate_id}', to_jsonb(new.candidate_id::text)),
+         client_message_id = case
+           when m.client_message_id = 'interest-form:' || old.candidate_id
+            and not exists (
+              select 1 from public.chat_messages x
+               where x.channel_id = m.channel_id and x.sender_id = m.sender_id
+                 and x.client_message_id = 'interest-form:' || new.candidate_id)
+           then 'interest-form:' || new.candidate_id
+           else m.client_message_id
+         end
+   where m.kind = 'rush'
+     and m.payload ? 'from_interest_form'
+     and m.payload ->> 'candidate_id' = old.candidate_id::text;
   return null;
 end;
 $$;
@@ -117,16 +132,25 @@ begin
 
     -- Their interest-form cards (#5985) say "Withdrawn prospect", whichever
     -- candidate they are on now: a card is the form's, so the name on it is
-    -- what the PNM gave. The content is the server's own sentence around the
-    -- snapshot name, so the name is replaced in it.
+    -- what the PNM gave. The text is the server's own sentence, written again
+    -- (`interestFormCardContent`), and so is each in-app notification the
+    -- push worker wrote from it, whose body is that text (#4418). The apps
+    -- draw a card's stored "Withdrawn prospect" over the live candidate's
+    -- name, which a hand-added namesake keeps.
     v_renamed := (select array_agg(id::text) from unnest(v_candidates) as id);
-    update public.chat_messages
-       set payload = jsonb_set(payload, '{display_name}', to_jsonb('Withdrawn prospect'::text)),
-           content = replace(content, payload ->> 'display_name', 'Withdrawn prospect')
-     where kind = 'rush'
-       and payload ? 'from_interest_form'
-       and payload ->> 'candidate_id' = any(coalesce(v_renamed, '{}'))
-       and payload ->> 'display_name' is distinct from 'Withdrawn prospect';
+    with rewritten as (
+      update public.chat_messages
+         set payload = jsonb_set(payload, '{display_name}', to_jsonb('Withdrawn prospect'::text)),
+             content = 'Withdrawn prospect filled in the interest form'
+       where kind = 'rush'
+         and payload ? 'from_interest_form'
+         and payload ->> 'candidate_id' = any(coalesce(v_renamed, '{}'))
+      returning id
+    )
+    update public.notifications n
+       set body = 'Withdrawn prospect filled in the interest form'
+      from rewritten
+     where n.chat_message_id = rewritten.id;
     update public.chat_message_reports r
        set reported_content = m.content
       from public.chat_messages m
