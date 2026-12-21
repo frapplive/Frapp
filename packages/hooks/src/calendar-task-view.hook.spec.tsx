@@ -325,8 +325,8 @@ describe("useDueTaskCount (#8448)", () => {
       .mockResolvedValueOnce({ data: [{ ...task }], error: undefined })
       .mockResolvedValue({ data: [], error: undefined });
 
-    let resolveUndo: ((value: { data: unknown; error: unknown }) => void) | null =
-      null;
+    let resolveUndo:
+      ((value: { data: unknown; error: unknown }) => void) | null = null;
     const PATCH = vi
       .fn()
       .mockResolvedValueOnce({ data: { ok: true }, error: null })
@@ -402,8 +402,8 @@ describe("useDueTaskCount (#8448)", () => {
     ]);
 
     const GET = vi.fn().mockResolvedValue({ data: [], error: undefined });
-    let resolveUndo: ((value: { data: unknown; error: unknown }) => void) | null =
-      null;
+    let resolveUndo:
+      ((value: { data: unknown; error: unknown }) => void) | null = null;
     const PATCH = vi.fn(
       () =>
         new Promise<{ data: unknown; error: unknown }>((resolve) => {
@@ -464,8 +464,7 @@ describe("useDueTaskCount (#8448)", () => {
 
     const GET = vi.fn().mockResolvedValue({ data: [], error: undefined });
     let resolvePatch:
-      | ((value: { data: unknown; error: unknown }) => void)
-      | null = null;
+      ((value: { data: unknown; error: unknown }) => void) | null = null;
     const PATCH = vi.fn(
       () =>
         new Promise<{ data: unknown; error: unknown }>((resolve) => {

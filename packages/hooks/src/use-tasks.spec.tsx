@@ -921,12 +921,10 @@ describe("useOwnOpenTasks (#8448)", () => {
   const ownOpenKey = taskKeys.ownOpen(CHAPTER);
 
   it("reads GET /v1/tasks with scope=mine_open and refetches on invalidateTask", async () => {
-    const GET = vi
-      .fn()
-      .mockResolvedValue({
-        data: [{ id: TASK, created_at: "2026-01-01T00:00:00.000Z" }],
-        error: undefined,
-      });
+    const GET = vi.fn().mockResolvedValue({
+      data: [{ id: TASK, created_at: "2026-01-01T00:00:00.000Z" }],
+      error: undefined,
+    });
     const queryClient = createTestQueryClient();
 
     const { result } = renderHook(() => useOwnOpenTasks(), {
@@ -975,9 +973,7 @@ describe("useOwnOpenTasks (#8448)", () => {
       await patch.fail(0);
     });
 
-    await waitFor(() =>
-      expect(cachedListRow(queryClient).status).toBe("TODO"),
-    );
+    await waitFor(() => expect(cachedListRow(queryClient).status).toBe("TODO"));
     const ownOpenAfterRevert = (
       queryClient.getQueryData(ownOpenKey) as Record<string, unknown>[]
     ).find((item) => item.id === TASK)!;

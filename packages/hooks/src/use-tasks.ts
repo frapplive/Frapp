@@ -306,8 +306,7 @@ function applyTaskPatch(
     detailRestore,
     listRestores,
     insertedOwnOpen,
-    wrote:
-      detailRestore !== null || listRestores.length > 0 || insertedOwnOpen,
+    wrote: detailRestore !== null || listRestores.length > 0 || insertedOwnOpen,
   };
 }
 
