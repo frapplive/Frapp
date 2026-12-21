@@ -22,8 +22,18 @@ const minutes: AiRunHandler = {
   run: async () => undefined,
 };
 
+/** The settings `isAiEnabled` reads: any one configured turns AI on. */
+const AI_PROVIDER_KEYS = [
+  'AI_PROVIDER',
+  'ANTHROPIC_API_KEY',
+  'GOOGLE_VERTEX_PROJECT',
+  'GOOGLE_VERTEX_CREDENTIALS_JSON',
+] as const;
+
 describe('AiRunService', () => {
-  const env = process.env.AI_ENABLED;
+  const saved = Object.fromEntries(
+    AI_PROVIDER_KEYS.map((key) => [key, process.env[key]]),
+  );
   let runs: FakeAiRunRepository;
   let registry: AiRunRegistry;
   let worker: { wake: jest.Mock };
@@ -41,7 +51,8 @@ describe('AiRunService', () => {
     });
 
   beforeEach(() => {
-    process.env.AI_ENABLED = 'true';
+    for (const key of AI_PROVIDER_KEYS) delete process.env[key];
+    process.env.AI_PROVIDER = 'scripted';
     runs = new FakeAiRunRepository();
     registry = new AiRunRegistry();
     registry.register(minutes);
@@ -55,7 +66,10 @@ describe('AiRunService', () => {
   });
 
   afterAll(() => {
-    process.env.AI_ENABLED = env;
+    for (const key of AI_PROVIDER_KEYS) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
   });
 
   describe('enqueue', () => {
@@ -164,7 +178,7 @@ describe('AiRunService', () => {
     });
 
     it('answers not available while AI is off, and writes nothing', async () => {
-      process.env.AI_ENABLED = 'TRUE';
+      delete process.env.AI_PROVIDER;
       await expect(draft()).rejects.toMatchObject({
         response: { code: 'ai.not_available' },
       });
@@ -284,7 +298,7 @@ describe('AiRunService', () => {
     });
 
     it('answers not available while AI is off', async () => {
-      process.env.AI_ENABLED = '0';
+      delete process.env.AI_PROVIDER;
       await expect(
         service.getForMember(CHAPTER, OFFICER, runId),
       ).rejects.toMatchObject({

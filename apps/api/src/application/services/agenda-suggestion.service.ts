@@ -39,7 +39,7 @@ import {
   ROLE_TIER_REPOSITORY,
   type IRoleTierRepository,
 } from '#domain/repositories/role-tier.repository.interface';
-import { isAiEnabled } from '#domain/utils/ai-enabled';
+import { isAiEnabled } from '../../config/ai-config';
 import {
   AGENDA_SUGGEST_EXAMPLES_MAX,
   AGENDA_SUGGEST_MINUTES_MAX,

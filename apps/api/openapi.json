@@ -20230,7 +20230,7 @@
     },
     "/v1/rush/candidates/{id}/form/namesake": {
       "post": {
-        "description": "The hand-added prospect gains the PNM, the submissions, tags, notes, ratings, votes and contacts; this one is deleted. 409 `interest_form.namesake.gone` when no link is offered any more, `interest_form.namesake.has_bid` while this one holds a bid.",
+        "description": "The hand-added prospect gains the PNM, the submissions, tags, notes, ratings, votes and contacts; this one is deleted. 409 `interest_form.namesake.gone` when no link is offered any more, `interest_form.namesake.has_bid` while this prospect's bid is open or accepted.",
         "operationId": "InterestFormController_linkNamesake_v1",
         "parameters": [
           {
@@ -59872,13 +59872,20 @@
           "university": {
             "type": "string",
             "example": "Rensselaer Polytechnic Institute"
+          },
+          "mark_text": {
+            "type": "string",
+            "nullable": true,
+            "example": "FIJI",
+            "description": "The chapter's text mark: its short name, else its Greek letters if it shows them, else null (draw its initials). Never letters the chapter hides, nor those of an organization that never displays them."
           }
         },
         "required": [
           "id",
           "name",
           "org_archetype",
-          "university"
+          "university",
+          "mark_text"
         ]
       },
       "CouncilChapterDto": {

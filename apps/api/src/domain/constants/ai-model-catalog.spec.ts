@@ -101,7 +101,7 @@ function tokenEntry(task: Parameters<typeof aiCatalogEntry>[0]) {
 
 describe('aiCostMicroUsd', () => {
   it('prices input and output at the catalog rates', () => {
-    const entry = tokenEntry('ask.answer');
+    const entry = tokenEntry('ask.agent');
     // 1,000 in at $2/M and 500 out at $10/M = $0.002 + $0.005.
     expect(
       aiCostMicroUsd(entry, { inputTokens: 1000, outputTokens: 500 }),

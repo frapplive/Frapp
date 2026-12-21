@@ -16,6 +16,7 @@ import { randomUUID } from 'node:crypto';
 import { ConflictException } from '@nestjs/common';
 import { ChapterDocumentService } from '../../src/application/services/chapter-document.service';
 import { ChapterDocumentTypeService } from '../../src/application/services/chapter-document-type.service';
+import { SystemPermissions } from '../../src/domain/constants/permissions';
 import { SupabaseChapterDocumentRepository } from '../../src/infrastructure/supabase/repositories/supabase-chapter-document.repository';
 import type { FrappSupabaseClient } from '../../src/infrastructure/supabase/database.types';
 import { createServiceRoleClient, describeIntegration } from './stack';
@@ -59,18 +60,25 @@ describeIntegration(
     beforeAll(async () => {
       supabase = createServiceRoleClient();
       // With no folder, no type and no who-can-see list, `confirmUpload`
-      // reads neither the folder nor the type repository, nor storage, nor
-      // the member, rank and access-list services.
+      // reads neither the folder nor the type repository, nor the member,
+      // meeting and access-list services. It asks two things besides the
+      // document repository: what the uploader holds (the route's own
+      // permission, which both members here have), and storage for the
+      // photo, to take its place off it. No object is stored here, which
+      // storage answers with null.
       const unused = {} as never;
       repo = new SupabaseChapterDocumentRepository(supabase);
       documents = new ChapterDocumentService(
         repo,
         unused,
         unused,
-        unused,
+        { downloadFile: () => Promise.resolve(null) } as never,
         new ChapterDocumentTypeService(unused),
         unused,
-        unused,
+        {
+          getEffectivePermissions: () =>
+            Promise.resolve([SystemPermissions.CHAPTER_DOCS_UPLOAD]),
+        } as never,
         unused,
         unused,
         unused,

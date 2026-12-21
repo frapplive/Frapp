@@ -23,7 +23,7 @@ export type ScriptedReply =
       text: string;
       /** For a `structured` request: the value the model "returned". */
       object?: unknown;
-      /** For a `cited` or `agent` request: what the model "quoted", unchecked. */
+      /** For an `agent` request: what the model "quoted", unchecked. */
       citations?: LanguageModelCitation[];
       /** For an `agent` request: the calls the model "asks for" this round. */
       toolCalls?: LanguageModelToolCall[];
@@ -50,7 +50,7 @@ export type ScriptedReplies = Readonly<Record<string, ScriptedHandler>>;
  * misbehaves so Frapp's own enforcement is what gets graded), and in the
  * local app, so a flow can be walked end to end before any credential exists.
  *
- * Replies come from `scripts`, by task. A `cited` task with no script gets a
+ * Replies come from `scripts`, by task. An `agent` task with no script gets a
  * marker sentence and no citations; a `structured` task with no script fails
  * as `invalid_output`, because no marker can satisfy a schema. Usage is estimated from lengths, so the
  * ledger and the caps see plausible, repeatable numbers.
@@ -175,9 +175,6 @@ function requestText(request: LanguageModelRequest): string {
   return [
     request.system ?? '',
     ...request.messages.map((message) => message.content),
-    ...(request.kind === 'cited'
-      ? request.sources.map((source) => source.text)
-      : []),
     ...(request.kind === 'agent'
       ? [
           ...request.context.map((source) => source.text),
