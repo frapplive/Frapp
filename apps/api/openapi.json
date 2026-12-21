@@ -26958,7 +26958,7 @@
     },
     "/v1/ai/ask": {
       "get": {
-        "description": "Whether questions and answers are being kept by the beta diagnostics window, which a client must show before it sends a question.",
+        "description": "Phones already in the stores ask this when Ask opens and show a line when `saved_until` is set. Nothing keeps a question or an answer that way any more, so it is always null.",
         "operationId": "AskController_status_v1",
         "parameters": [],
         "responses": {
@@ -27193,95 +27193,6 @@
           }
         ],
         "summary": "Tidy up words dictated into Ask",
-        "tags": [
-          "AI"
-        ]
-      }
-    },
-    "/v1/ai/ask/diagnostics": {
-      "post": {
-        "description": "The president’s yes: for 14 days from now, questions asked in Ask and their answers are kept, encrypted, for the Frapp team. Offered to one chapter only. The end date is fixed; the window turns itself off and deletes what it kept. Recorded in the audit log.",
-        "operationId": "AskController_startDiagnostics_v1",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AskDiagnosticsDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller is not the chapter’s president (`ai.ask.diagnostics.president_only`)."
-          },
-          "404": {
-            "description": "AI is off (`ai.not_available`), or the window is not offered to this chapter (`ai.ask.diagnostics.not_offered`)."
-          },
-          "409": {
-            "description": "A window is already on (`ai.ask.diagnostics.already_on`)."
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Turn on the beta diagnostics window (president only)",
-        "tags": [
-          "AI"
-        ]
-      },
-      "delete": {
-        "description": "Ends the window now and deletes everything it kept. Recorded in the audit log.",
-        "operationId": "AskDiagnosticsStopController_stopDiagnostics_v1",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AskDiagnosticsDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller is not the chapter’s president (`ai.ask.diagnostics.president_only`)."
-          },
-          "404": {
-            "description": "No window is open and none is offered to this chapter (`ai.ask.diagnostics.not_offered`). Answers the same whether or not AI is on."
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Turn off the beta diagnostics window (president only)",
         "tags": [
           "AI"
         ]
@@ -56492,30 +56403,6 @@
           }
         }
       },
-      "AskDiagnosticsDto": {
-        "type": "object",
-        "properties": {
-          "offered": {
-            "type": "boolean",
-            "description": "Whether this chapter is the one the beta diagnostics window may be turned on for."
-          },
-          "can_change": {
-            "type": "boolean",
-            "description": "Whether the caller may turn it on or off: the chapter’s president."
-          },
-          "ends_at": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "description": "When the open window ends, or null when nothing is being kept."
-          }
-        },
-        "required": [
-          "offered",
-          "can_change",
-          "ends_at"
-        ]
-      },
       "AskStatusDto": {
         "type": "object",
         "properties": {
@@ -56523,15 +56410,11 @@
             "type": "string",
             "format": "date-time",
             "nullable": true,
-            "description": "While the beta diagnostics window is on for this chapter: questions and answers in Ask are kept until this time, and the client must say so before a question is sent. Null when nothing is kept."
-          },
-          "diagnostics": {
-            "$ref": "#/components/schemas/AskDiagnosticsDto"
+            "description": "Always null. Kept because phones already in the stores read it when Ask opens."
           }
         },
         "required": [
-          "saved_until",
-          "diagnostics"
+          "saved_until"
         ]
       },
       "AskSuggestionDto": {
@@ -56654,10 +56537,6 @@
             "example": "What do the bylaws say about quorum?",
             "maxLength": 1000
           },
-          "saved_notice_shown": {
-            "type": "boolean",
-            "description": "True when the client showed the \"answers are being saved\" line before sending. An exchange is kept by the beta diagnostics window only when this is true."
-          },
           "history": {
             "maxItems": 6,
             "description": "The conversation before this question, oldest first, so a follow-up is understood. The client holds the conversation and sends it; the server does not read a saved chat (`conversation_id`) back as history.",
@@ -56688,7 +56567,7 @@
               "ask",
               "chat_private"
             ],
-            "description": "Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer. A question from `chat_private` is never kept in the beta diagnostics window, whatever `saved_notice_shown` says, because a channel shows no notice. No door writes to a channel: this route never posts a message."
+            "description": "Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer. No door writes to a channel: this route never posts a message."
           },
           "save_history": {
             "type": "boolean",

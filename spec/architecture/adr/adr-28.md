@@ -148,6 +148,9 @@ under the AI epic, [#427](https://github.com/pdcarlson/Frapp/issues/427).
    notes for drafted minutes, and what the draft is checked against, are kept beside the unposted
    minutes and deleted when they post, at most 30 days
    ([`meetings.md` § Drafting from notes](../../behavior/meetings.md#drafting-from-notes)).
+   Changed 2026-12-21, Paul's pick: the 14-day diagnostics window is deleted. It was built, and
+   the settings list never named a chapter for it. Every case stored now:
+   [`ai.md` § Stored AI text](../../behavior/ai.md#stored-ai-text).
 9. **Google Cloud holds model calls only** (Paul: "no set date" for anything more). The calls run
    from two new projects, `frapp-ai-staging` and `frapp-ai-prod`. Hosting stays where
    [ADR-24](adr-24.md) put it, on that ADR's triggers. This record adds a vendor and changes nothing

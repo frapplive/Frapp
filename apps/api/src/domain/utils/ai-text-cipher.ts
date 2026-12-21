@@ -3,8 +3,8 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 /**
  * Encryption at rest for the places Frapp keeps AI text
  * (`spec/behavior/ai.md` § Stored AI text, ADR-28 decision 8): a reported
- * exchange (#4315), the beta diagnostics window on Ask, the suggestion
- * change log's words, and a member's Ask History chats (#7363).
+ * exchange (#4315), the suggestion change log's words, and a member's Ask
+ * History chats (#7363).
  *
  * AES-256-GCM with a fresh 96-bit nonce per value. The stored envelope names
  * the key that sealed it, so a key can be rotated: add the new key first in
@@ -16,7 +16,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
  * three in base64url. `context` is bound in as additional authenticated
  * data, so a row's ciphertext cannot be moved to another row (or another
  * table) and still open: pass something that names the row's owner, such as
- * `ask-diagnostics:<chapter id>`.
+ * `ai-report:<chapter id>`.
  *
  * With no key configured nothing can be sealed, and a caller must then store
  * nothing: there is no plaintext fallback.

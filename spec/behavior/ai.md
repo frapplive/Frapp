@@ -65,7 +65,7 @@ An answer can still say who holds a role and link to their profile.)
 Asked for someone's email or phone, or how to reach them, Ask still answers (Paul, 2026-12-03, picked over changing the privacy policy): the `member_contact` read puts a contact card under the answer, with the member's email and phone as their profile shows them to anyone with `members:view`, each with the profile's copy glyph.
 The server fills the card from the read and the model never sees it: the read hands the model no source, only a note that the card is shown, and the model writes one sentence naming whose it is.
 When nothing the model wrote stands, the card comes with "Here's how to reach @Name." in Frapp's own words.
-A card is never kept by diagnostics or a report, and is never posted to a channel.
+A card is never kept by a report, and is never posted to a channel.
 
 Who came to one event (`event_attendance`) is offered to an `events:update` holder and to a holder of `events:view_attendance`, the officers and chairs (#6068, [`events.md` § Who came](events.md#who-came)). It reads through the same service call as the app's attendance list, so an officer or chair can ask who came to any event they can see, and never reads anyone's excuse reason.
 
@@ -614,8 +614,6 @@ Slack draws a slash command's reply this way ("Only visible to you"), and Discor
   A member the reads already rule out (no `ai:use`, Ask off, no AI) is not held (`askAccessFrom` in `@repo/hooks`, `readChannelAsk` in `@repo/validation`).
 - **No name captures the handle.**
   `@Frapp` followed by anything is the handle: a member or role named "Frapp What" does not turn `@Frapp what do I owe` into a mention of them ([`chat/README.md` § Mentions](chat/README.md#mentions)).
-- **The beta diagnostics window keeps nothing from this door.**
-  The "answers are being saved" line is shown only in Ask's own field and nowhere in a channel, so the server never keeps a question that came through this door, whatever the request says: a channel's question asked again from Ask (Try again) is still this door's ([Stored AI text](#stored-ai-text)).
 - **Each question records which door it came through** and nothing of what was asked ([`observability.md` § AI question events](observability.md#ai-question-events)).
 - **Limits are Ask's:** 1,000 characters, ten questions a minute, and the spend caps, counted across both doors.
 
@@ -634,7 +632,6 @@ Slack draws a slash command's reply this way ("Only visible to you"), and Discor
 > a question from a channel left to finish when Ask closes;
 > the refusal in a thread's reply box;
 > direct messages offering it like channels;
-> no diagnostics capture from this door;
 > and compact density drawing Frapp's row in the cozy shape.
 
 ### Posting an answer to the channel
@@ -859,7 +856,7 @@ It runs only on a server with an AI provider configured, once the chapter's pres
   Chat never triggers an action ([Chat as a source](#chat-as-a-source)), and a suggestion made from a private read would outlive it.
 - **Only the asker sees it, and it is not kept.**
   The summary is the response to the request.
-  The server stores no summary, no prompt and no point, the beta diagnostics window never covers it, and the client holds it only while it is open: closing it, leaving the channel or reloading ends it.
+  The server stores no summary, no prompt and no point, and the client holds it only while it is open: closing it, leaving the channel or reloading ends it.
 - **Report this is the one way any of it is kept.**
   A summary that stands carries Report this, as every AI-made surface does ([Stored AI text](#stored-ai-text)).
   The server seals the exchange into the response and forgets it, as it does for an Ask answer; a report hands it back, and only then is it stored: the messages the model read and the summary, encrypted, for 30 days, for the Frapp team.
@@ -1405,13 +1402,13 @@ Activity draws one card under Now (under the week card until #5779 replaced it w
 
 ## Stored AI text
 
-Frapp does not keep the text of prompts or answers, with six exceptions.
+Frapp does not keep the text of prompts or answers, with five exceptions.
 _(Changed in #7430 by shawnatomklein-eng, 2026-12-08: five became six with Ask History, from Paul's picks on #4704; pending Paul's review of that PR.)_
+_(Changed by pdcarlson, 2026-12-21: six became five. Paul had the 14-day beta diagnostics window on Ask deleted.)_
 
 | Exception                                                          | What is kept                                                                            | Who reads it                                                                                                      | How long                                                      |
 | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | A member reports an answer, a draft, a suggested task or a summary | That one exchange, shown to the member before they confirm                              | The Frapp team                                                                                                    | 30 days, encrypted                                            |
-| Beta diagnostics                                                   | Questions and answers in Ask, for one chapter                                           | The Frapp team                                                                                                    | 14 days, encrypted, with a fixed end date                     |
 | Suggested agenda items                                             | Each item the model suggested (a few words, and why), whether it was added or dismissed | The event's editors while it waits; after that only the prompt, as an example for meetings with the same audience | Until the event, or the minutes it was drawn from, is deleted |
 | What people change in a suggestion                                 | The member's question, the text the suggestion proposed and the text they saved         | The Frapp team, and Frapp Intelligence's later suggestions in the same chapter (below)                            | 90 days, encrypted                                            |
 | A member asks for more time on a task (#6096)                      | AI's valid-or-invalid and its note (up to 200 characters) on the request, beside the member's own reason | Officers who decide the request, in Activity                                                                       | With the request; deleted with the member's account |
@@ -1428,7 +1425,7 @@ _(Changed in #7430 by shawnatomklein-eng, 2026-12-08: five became six with Ask H
   An event made in the form is read back as it was saved, so a change made there (who is invited, above all) is in the record.
   A card Ask made names the Ask turn that made it, so the record can be read beside that turn's trace.
   The words (the member's question, the proposed text and the saved text) are kept only sealed with the stored-text key, and only when the member who decided has Frapp Intelligence on (Paul's pick on 2026-11-22, over keeping the changes alone). Without the key none are kept and the record holds the changes alone. The question waits sealed on the card and is emptied with the rest of the card's text when it is decided.
-  No words are kept for a card drawn from chat: one Ask proposed after reading channel messages, or one drawn from a channel. Their authors never said their words could be kept, as the diagnostics window never keeps an answer that drew on chat.
+  No words are kept for a card drawn from chat: one Ask proposed after reading channel messages, or one drawn from a channel. Their authors never said their words could be kept.
   A record is deleted after 90 days, and sooner when the member who decided or the member it was made for leaves the chapter, deletes their account or answers No on the AI sheet; those also empty that member's question from the cards still waiting for them.
   No member reads it; how the Frapp team does: [`docs/ops/ai-suggestion-changes.md`](../../docs/ops/ai-suggestion-changes.md).
   **Frapp Intelligence reads it live, per chapter** (Paul, 2026-12-01: "Also learn per chapter, live"; the privacy wording approved the same day as non-material). When Ask may prepare cards, it reads beside the question this chapter's Ask cards from the last 30 days as counts only (how each kind ended, which parts members changed, which way an invite moved, by how much on average, and why they dismissed), the same for every member, and opens the words of only the asking member's own cards (cards made for them that they decided). Nobody else's question or words reach another member's answer. When members changed one part the same way on most of at least 3 cards of a kind and the member's message leaves it open, Ask asks about that part in one sentence before preparing the card, over the tool's own default; what the member says now wins over the record. It is data beside the question, never an instruction, and Ask neither cites nor mentions it. No model is trained on it.
@@ -1440,24 +1437,13 @@ _(Changed in #7430 by shawnatomklein-eng, 2026-12-08: five became six with Ask H
   The question, the answer as it was shown and the chat's name are sealed with the stored-text key, bound to the member; without the key nothing is kept, and there is no plaintext fallback.
   A chat is deleted 90 days after it was last opened or asked in (reads stop serving it at that moment, and an hourly sweep deletes it), when the member deletes it, answers No on the AI sheet (every chat they have, in every chapter), leaves the chapter or deletes their account.
   A member can also delete every chat kept for them in the chapter they act in at once: **Delete your History**, a red row on their own Frapp Intelligence page in the new Settings (Paul's pick on R15Settings, 2026-11-30: "Yes, one row in their settings"; built 2026-12-10, #7445, on `DELETE /v1/ai/ask/conversations` from #7364). It asks first, then says how many went.
-  Unlike the diagnostics window it keeps answers that drew on chat, because only the member who was shown the answer reads it again.
+  It keeps answers that drew on chat, because only the member who was shown the answer reads it again.
   Each kept answer remembers whose channel messages the model was given, cited or not, and is taken out when one of them stops sharing with AI ([Chat as a source](#chat-as-a-source)): at once on their No, and within the hour for any other change (a new sheet version, a deleted account, the chapter's chat switch turned off), by the same sweep.
   The question stays; the answer's words, quotes, names and every source chip go, and the member reads "This answer used something you can no longer open." in its place (one line for every reason a kept answer is taken out, #7425).
   The consent version did not move for it (Paul, 2026-11-16: storing text in Frapp is not a new provider or a new kind of data sent to one).
   The sentence Paul approved for Meet Frapp Intelligence, "Your chats with Frapp are saved so you can come back to them. Only you can see them, and you can delete any chat at any time.", is `FRAPP_AI_COPY.history`, drawn on Meet Frapp Intelligence on web and the phone since the new tree's Ask page began saving (#7369). The privacy page names History.
   A kept answer is also checked each time it is opened against what the member can still open, and taken out for good when it read something they no longer can: a channel, minutes or a document they have since lost, a message or document since deleted, a live read their role no longer allows, or a member they have since blocked ([One conversation](#one-conversation); Paul's pick on #7425, 2026-12-11).
   [`docs/ops/ai-stored-text.md`](../../docs/ops/ai-stored-text.md) says why the team has no reader for it.
-- The diagnostics window exists for the beta only, and only on Ask.
-  While it is on, Ask shows a line saying answers are being saved.
-  It never covers meeting features, and it never keeps an answer that drew on chat.
-- **How the window turns on (built 2026-11-12, #4315).**
-  The server names one chapter and holds an encryption key; without both, no chapter is offered it.
-  That chapter's president starts it from Chapter settings, AI, through a confirmation that names the end date, and the yes is written to the audit log.
-  The end date is 14 days out and nothing extends it: on that date the window and everything it kept are deleted, and the president can stop it sooner, which deletes the same.
-  The server takes that stop even with AI turned off (#4504); the apps hide the AI settings while it is off, so the 14-day sweep, which also runs either way, is what ends a window then unless someone stops it through the API.
-  An exchange is kept only when the member's Ask panel showed the saved line before the question was sent.
-  A member's kept exchanges are deleted when they leave the chapter, delete their account, or answer No on the AI sheet.
-  How the Frapp team reads what was kept: [`docs/ops/ai-stored-text.md`](../../docs/ops/ai-stored-text.md).
 - **How a report works (built 2026-11-12, #4315).**
   "Report this" sits on every AI-made surface: an Ask answer, a drafted set of minutes, a suggested task, and a channel or thread summary (2026-11-12, #3946).
   A member picks a reason (wrong or made up, offensive or harmful, shows something it shouldn't, something else), may add a note, and sees what is attached and for how long before they send it.
@@ -1477,16 +1463,15 @@ _(Changed in #7430 by shawnatomklein-eng, 2026-12-08: five became six with Ask H
 - A nudge card's words are kept only while the card is showing on the member's Activity, like a waiting suggestion's, which is why it isn't one of the exceptions above ([Nudges](#nudges)).
 - An answer its asker posts to a channel is a chat message from then on, kept and deleted as chat messages are, and is not one of the exceptions above: the asker chose to publish it ([Posting an answer to the channel](#posting-an-answer-to-the-channel)).
   Added in #4713 by pdcarlson, 2026-11-13.
-- Neither store holds meeting audio or Standards material.
+- No report holds meeting audio or Standards material.
 - An officer's notes for drafted minutes are the officer's own input to a feature, not a stored prompt: they are kept beside the unposted minutes so the officer can ask again, with what the officer checks the draft against (what the notes leave out, and each drafted decision and action item beside its line), and are deleted when the minutes are posted ([`meetings.md` § Drafting from notes](meetings.md#drafting-from-notes)).
   Added 2026-11-12 (#4312, the drafting session's, Paul's to change).
   Since #4935 (Paul, 2026-11-13) each note-taker's notes are kept the same way, each under its own writer: deleted when the minutes are posted or deleted, when the note-taker clears them, is removed or deletes their account, and 30 days after they were started.
   A draft keeps what it was written from (every note-taker's notes and the transcript) until it goes, and goes with any of those note-takers' accounts.
   A report of such a draft quotes every note-taker it read ([`meetings.md` § Several note-takers](meetings.md#several-note-takers)).
-- A stored exchange is deleted when the member who asked or reported deletes their account.
+- A reported exchange is deleted when the member who reported it deletes their account.
   It is also deleted early when a member it quotes deletes their account or turns their choice off.
-  (2026-11-12: the diagnostics window quotes no member, because it keeps no answer that had chat in front of the model, so its only early deletions are the asker's.)
-- Both are named on the privacy page.
+- Reports are named on the privacy page.
 - The usage ledger has no text column.
   It records counts, the model, the prompt version and the cost.
 - **A trace of every Ask turn is kept, and holds no text** (#4902).
