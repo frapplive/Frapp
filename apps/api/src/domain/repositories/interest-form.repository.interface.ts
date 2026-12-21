@@ -167,7 +167,8 @@ export interface IInterestFormRepository {
 
   /**
    * The hand-added namesake a candidate's submission offered to link, while
-   * it is still one: hand-added, in the chapter, and linked to no PNM.
+   * it is still one: hand-added, in the chapter, and linked to nobody (no
+   * PNM, and no submission pointing at it).
    */
   findNamesakeOffer(
     chapterId: string,

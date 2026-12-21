@@ -463,11 +463,11 @@ export class InterestFormService {
       throw new NotFoundException('Prospect not found');
     }
     if (result.reason === 'has_bid') {
-      // A bid is the chapter's word to the PNM: rescinded or settled first.
+      // A live bid is the chapter's word to the PNM: rescinded first.
       throw new ConflictException({
         code: INTEREST_FORM_REFUSAL.namesakeHasBid,
         message:
-          'This prospect has a bid. Settle or rescind it before linking them.',
+          'This prospect has an open or accepted bid. Rescind it before linking them.',
       });
     }
     throw namesakeGone();
