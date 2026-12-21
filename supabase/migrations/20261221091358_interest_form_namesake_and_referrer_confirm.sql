@@ -12,6 +12,8 @@
 --   A form row that holds a bid is refused (`has_bid`): a bid is settled or
 --   rescinded first, which `rush:manage` does, never lost by a link. Every
 --   other offer of that hand-added row is cleared, since it is linked now.
+--   "Linked" is a PNM on the row or a submission pointing at it: at a
+--   chapter with no school a link carries no PNM.
 --   One transaction, both rows locked.
 -- * `interest_form_submissions` gains `referrer_confirmed_at` and
 --   `referrer_confirmed_by`: the member who confirmed that the "Who referred
@@ -64,10 +66,15 @@ begin
     return jsonb_build_object('ok', false, 'reason', 'no_namesake');
   end if;
 
+  -- Still unlinked: no PNM, and no submission points at it. A link at a
+  -- chapter with no school carries no PNM, so the submissions are its mark.
   select * into v_manual
-    from public.rush_candidates
-   where id = v_link_id and chapter_id = p_chapter_id
-     and origin = 'manual' and pnm_id is null
+    from public.rush_candidates rc
+   where rc.id = v_link_id and rc.chapter_id = p_chapter_id
+     and rc.origin = 'manual' and rc.pnm_id is null
+     and not exists (
+       select 1 from public.interest_form_submissions s where s.candidate_id = rc.id
+     )
    for update;
   if not found then
     -- Gone, or linked to someone else since: the offer is stale.

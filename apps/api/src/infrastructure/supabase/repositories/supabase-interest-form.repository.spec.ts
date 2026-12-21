@@ -88,6 +88,8 @@ function setup(
   over: {
     candidate?: Record<string, unknown>;
     submission?: Record<string, unknown>;
+    /** A submission a link moved onto the namesake, in each chapter. */
+    linked?: boolean;
   } = {},
 ) {
   const twins = <T>(make: (chapterId: string) => T, extra = {}) => [
@@ -97,13 +99,25 @@ function setup(
   const harness = createTenantHarness({
     tables: {
       chapter_interest_forms: [form(CHAPTER_A), form(CHAPTER_B)],
-      interest_form_submissions: twins(submission, over.submission),
+      interest_form_submissions: [
+        ...twins(submission, over.submission),
+        ...(over.linked
+          ? [CHAPTER_A, CHAPTER_B].map((chapterId) => ({
+              ...submission(chapterId),
+              id: `l-${chapterId.slice(-4)}`,
+              candidate_id: namesakeOf(chapterId),
+              link_candidate_id: null,
+            }))
+          : []),
+      ],
       // One PNM owed the push-up email by both chapters (#5985).
       pnm_interests: [owedInterest(CHAPTER_A), owedInterest(CHAPTER_B)],
       rush_candidates: twins(manual, over.candidate),
     },
     // Each chapter's submission offers its own chapter's namesake.
-    collisionExempt: { interest_form_submissions: ['link_candidate_id'] },
+    collisionExempt: {
+      interest_form_submissions: ['link_candidate_id', 'candidate_id'],
+    },
   });
   return { harness, repo: new SupabaseInterestFormRepository(harness.client) };
 }
@@ -236,5 +250,14 @@ describe('SupabaseInterestFormRepository — two chapters', () => {
         .rows('interest_form_submissions')
         .every((row) => row.referrer_confirmed_at === null),
     ).toBe(true);
+  });
+
+  it('findNamesakeOffer offers no namesake a link already gave submissions (no school)', async () => {
+    const { harness, repo } = setup({ linked: true });
+    await expect(
+      harness.expectTenantScoped(CHAPTER_A, () =>
+        repo.findNamesakeOffer(CHAPTER_A, CANDIDATE),
+      ),
+    ).resolves.toBeNull();
   });
 });
