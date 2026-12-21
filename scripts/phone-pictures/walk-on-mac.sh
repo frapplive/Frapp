@@ -63,6 +63,15 @@ for _ in $(seq 1 40); do nc -z 127.0.0.1 3001 && nc -z 127.0.0.1 54321 && break;
 
 bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
 sed "s/^appId: .*/appId: ${bundle_id}/" "$pictures/flow.yaml" > "$results/flow.yaml"
+# The walk picks photos in the system's own picker, as a member does: the
+# picker's sheet opening over the conversation and closing again is part of
+# what moves the keyboard (12-21, the composer went under it after a photo
+# send). Its library is these eight photos, and access is granted up front, so
+# no permission prompt stands in the way.
+xcrun simctl privacy "$udid" grant photos "$bundle_id"
+for photo in "$pictures"/photos/*.jpg; do
+  xcrun simctl addmedia "$udid" "$photo"
+done
 
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
 walk() {

@@ -157,10 +157,11 @@ appId: live.frapp.mobile
 # 2026-12-21, three bugs in five minutes): a long message sent, eight photos
 # with the keyboard up, the photos sent, the keyboard down and back. The
 # sends and the photos going up are answered by the replay server itself
-# (scripts/phone-pictures/composer-sends.mjs), and the photos are the eight in
-# pictures/photos/, handed back in place of the system's picker
-# (picture-photos.ts). Nothing here asks for a recording, so
-# record-walk.mjs has no step for it; the field still has the focus.
+# (scripts/phone-pictures/composer-sends.mjs), and the photos are picked in
+# the system's own picker, from the eight in pictures/photos/ that
+# walk-on-mac.sh adds to the simulator's library. Nothing here asks for a
+# recording, so record-walk.mjs has no step for it; the field still has the
+# focus.
 # Words that wrap to a second line, then Send: the empty box after it is one
 # line again, its cursor on the placeholder's line (12-21: it stayed two
 # lines tall, the cursor over the placeholder).
@@ -189,6 +190,37 @@ appId: live.frapp.mobile
 - waitForAnimationToEnd:
     timeout: 5000
 - tapOn: "Photo"
+# The system's picker, over the conversation, as a member sees it: its
+# photos are read out as "Photo, <date>". Eight tapped, then Add; the
+# keyboard comes back as the picker closes.
+- extendedWaitUntil:
+    visible: "Photo, .*"
+    timeout: 20000
+- tapOn:
+    text: "Photo, .*"
+    index: 0
+- tapOn:
+    text: "Photo, .*"
+    index: 1
+- tapOn:
+    text: "Photo, .*"
+    index: 2
+- tapOn:
+    text: "Photo, .*"
+    index: 3
+- tapOn:
+    text: "Photo, .*"
+    index: 4
+- tapOn:
+    text: "Photo, .*"
+    index: 5
+- tapOn:
+    text: "Photo, .*"
+    index: 6
+- tapOn:
+    text: "Photo, .*"
+    index: 7
+- tapOn: "Add|Done"
 - extendedWaitUntil:
     visible:
       id: "composer-uploads"
