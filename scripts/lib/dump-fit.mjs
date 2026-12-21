@@ -13,8 +13,7 @@
 // So this file decides, before anything is emptied, what happens to each
 // table the dump names (`planLoad`), and writes the file that is loaded
 // (`filterDump`). It is the one reader of the dump's COPY blocks for the
-// restore and for `chapter-move-run.mjs`, which imports it so that `plan`
-// judges a dump exactly as the load will.
+// restore.
 //
 //   - The migration ledger is never loaded: `db push` wrote it.
 //   - A kept table (`--keep-table`) is neither emptied nor loaded.
@@ -42,8 +41,8 @@
 // <target-shape.txt> is the output of scripts/lib/target-shape.sql. Writes the
 // data file to load and the tables to empty first, one a line, and prints what
 // it left out. Exits 1 with the refusals on stderr and writes neither file.
-// Every line it prints is one `safeLoadLines` (scripts/chapter-move.mjs) lets
-// into a public log.
+// It prints table and column names and never a row, because this repository's
+// logs are public.
 //
 // Unit tests: scripts/ci/__tests__/dump-fit.test.mjs.
 

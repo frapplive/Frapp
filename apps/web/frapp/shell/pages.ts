@@ -97,9 +97,8 @@ export const PAGE_PATHS = {
   whatsNew: "/whats-new",
   /**
    * A council's Chapters, its home (3H step 3, #7695), at today's address.
-   * Not one of the shared places: the phone has no council home (Paul,
-   * 2026-12-11), so the sidebar draws its row for a council itself
-   * (`hasCouncilChapters`).
+   * Not one of the shared places: the sidebar draws its row for a council
+   * itself (`hasCouncilChapters`), as the phone's council page does (#8307).
    */
   chapters: "/chapters",
 } as const;

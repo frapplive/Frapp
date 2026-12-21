@@ -224,6 +224,22 @@ describe("the new Frapp's gate on the phone", () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
+  it("sends a chapter that lands on a council's Chapters to the first tab (#8307)", () => {
+    state.current = read({ kind: "chapter" });
+    vi.mocked(usePathname).mockReturnValue("/council-chapters");
+    draw();
+    expect(showsApp()).toBe(false);
+    expect(vi.mocked(router.dismissTo).mock.calls).toEqual([["/chat"]]);
+  });
+
+  it("leaves a council on its Chapters", () => {
+    state.current = read({ kind: "council" });
+    vi.mocked(usePathname).mockReturnValue("/council-chapters");
+    draw();
+    expect(showsApp()).toBe(true);
+    expectNoLeaving();
+  });
+
   it("leaves a council on a page its space has", () => {
     state.current = read({ kind: "council" });
     vi.mocked(usePathname).mockReturnValue("/directory");

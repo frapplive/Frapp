@@ -54,6 +54,11 @@ the skill if they say yes, and don't repeat the offer. Where the session would s
 
 Where the session has the suggested-task tool, the card can be the offer: the user starts or
 dismisses it. Queue it once and say so in one line, and don't queue it again after a dismissal.
+
+Whether, when and how many cards to queue is your call. Weigh what this chat is for (one supervising
+a track delegates the doing; one building a change stays on it), how much context it has left,
+whether the work is separable from this branch and actionable yet, and whether it's small enough to
+just do here.
 Whether a card is worth queuing at all is the judgment in
 [`AGENTS.md` § Operating mindset](../../../AGENTS.md#operating-mindset). A `continue` card hands
 this task over, so queue it when this session stops working the task, not while it carries on; two

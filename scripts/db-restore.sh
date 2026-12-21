@@ -61,9 +61,9 @@
 # which.
 #
 # ── `--keep-table` and `--empty-table`: one environment's dump into another ──
-# Both belong to `--data-only` and exist for the chapter move (#7334), where
-# staging's dump is loaded into production (`scripts/chapter-move-run.mjs`,
-# docs/ops/database/chapter-move.md). A disaster restore passes neither.
+# Both belong to `--data-only` and were written for the chapter move (#7334,
+# run once on 2026-12-20), where staging's dump was loaded into production. A
+# disaster restore passes neither.
 # Repeat either per table.
 #
 # `--keep-table public.waitlist_signups` leaves that table out of the load: its
@@ -172,8 +172,7 @@ fi
 command -v psql >/dev/null 2>&1 || { echo "Error: psql not found" >&2; exit 1; }
 # Several reads below are parsed (the target's migrations, its tables and
 # columns, its roles), so a `~/.psqlrc` that prints anything, `\timing` say,
-# must not reach them. `chapter-move-run.mjs` reads the same things with
-# `--no-psqlrc`.
+# must not reach them.
 export PSQLRC=/dev/null
 
 SAFE_URL="$(printf '%s' "$DB_URL" | sed -E 's#(://[^:]+:)[^@]+@#\1***@#')"
@@ -252,9 +251,7 @@ if [ "$DATA_ONLY" -eq 1 ]; then
     | sort -u > "$WORK/dump-versions.txt"
   psql --dbname "$DB_URL" -tAc "select version from supabase_migrations.schema_migrations order by 1" \
     | sort -u > "$WORK/target-versions.txt"
-  # scripts/lib/dump-ledger.mjs judges the two lists, for this script and for
-  # `chapter-move-run.mjs plan` alike, so the plan cannot call a match that
-  # this then refuses.
+  # scripts/lib/dump-ledger.mjs judges the two lists.
   node "$SCRIPT_DIR/lib/dump-ledger.mjs" --dump "$WORK/dump-versions.txt" --target "$WORK/target-versions.txt"
 
   # What is loaded, and what is emptied first. scripts/lib/dump-fit.mjs reads

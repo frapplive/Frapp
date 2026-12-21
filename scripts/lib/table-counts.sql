@@ -8,9 +8,8 @@
 -- tables only: a partitioned parent has no rows of its own, and none exists
 -- in these schemas today.
 --
--- One home, two readers: `db-restore-rehearsal.sh` compares a restore against
--- its baseline with it, and `chapter-move-run.mjs` compares a move against the
--- dump. Run with `-f`: psql fills `:'schemas'` in a file, never in `-c`.
+-- `db-restore-rehearsal.sh` compares a restore against its baseline with it.
+-- Run with `-f`: psql fills `:'schemas'` in a file, never in `-c`.
 SELECT format('%s.%s=%s', n.nspname, c.relname,
          (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', n.nspname, c.relname), false, true, '')))[1]::text)
   FROM pg_class c

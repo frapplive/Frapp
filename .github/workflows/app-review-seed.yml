@@ -6,10 +6,9 @@ name: App Review seed
 #
 # Deploy production runs the same script by itself on a run that makes an
 # iPhone store build (its `app-review-seed` job). This dispatch is for the
-# other times, such as before a resubmission with no new build. The chapter
-# move (#7334) runs the script itself after its load.
+# other times, such as before a resubmission with no new build.
 #
-# What it does: scripts/ci/app-review-seed.sh, whose header lists the six
+# What it does: scripts/ci/app-review-seed.sh, whose header lists the seven
 # steps. What it writes: the demo chapter's rows and files under namespace
 # a9900000, and the App Review login's password, which it sets to
 # APP_REVIEW_PASSWORD, the value App Store Connect hands the reviewer. It
