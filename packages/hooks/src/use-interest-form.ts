@@ -2,8 +2,9 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
-import { errorCopy } from "./error-copy";
+import { errorCopy, MemberFacingError } from "./error-copy";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import { rushPipelineKeys, type RushPipeline } from "./use-rush-pipeline";
 
 /**
  * A chapter's interest form (#5977, `spec/behavior/ifc-recruitment.md`
@@ -139,6 +140,143 @@ export function useCandidateForm(
   });
 }
 
+/**
+ * What the chapter decides about a form prospect (`rush:add`, #5985): the
+ * same person as a hand-added namesake or not, and the referrer the form
+ * matched or not. A refusal the API words for members (`interest_form.*`)
+ * is shown as sent.
+ */
+
+/** Reloads a prospect's form and the pipeline, resolving once both land. */
+function useFormDecisionReload() {
+  const chapterId = useActiveChapterId();
+  const queryClient = useQueryClient();
+  return (candidateId: string) =>
+    Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: interestFormKeys.candidate(chapterId, candidateId),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: rushPipelineKeys.pipeline(chapterId),
+      }),
+    ]);
+}
+
+/**
+ * Not them, Confirm: pending until the reload lands, so the answered ask
+ * never shows live buttons a second tap could undo it with. A refusal
+ * (someone answered first) reloads too, so the stale ask goes.
+ */
+function useCandidateFormDecision(
+  key: string,
+  write: (
+    client: ReturnType<typeof useFrappClient>,
+    candidateId: string,
+  ) => Promise<{ error?: unknown }>,
+) {
+  const client = useFrappClient();
+  const reload = useFormDecisionReload();
+  return useMutation({
+    mutationKey: ["interest-form", "decide", key],
+    mutationFn: async (candidateId: string) => {
+      const { error } = await write(client, candidateId);
+      if (error) throw forMembers(error);
+    },
+    onSettled: (_data, _error, candidateId) => reload(candidateId),
+  });
+}
+
+/** An `interest_form.*` refusal keeps its sentence through `errorCopy`. */
+function forMembers(error: unknown): unknown {
+  const sentence = interestFormRefusal(error);
+  return sentence ? new MemberFacingError(sentence) : error;
+}
+
+/**
+ * Same person: folds the form prospect into the hand-added one. `onLinked`
+ * gets the one that remains, and runs even when the screen that asked has
+ * closed meanwhile (a hook-level callback outlives its component). The gone
+ * one's form is only marked stale, never read again: it would answer not
+ * found. The remaining one's form, notes and contacts gained what moved.
+ */
+export function useLinkFormNamesake(options?: {
+  onLinked?: (remainingId: string) => void;
+}) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  const queryClient = useQueryClient();
+  const reload = useFormDecisionReload();
+  return useMutation({
+    mutationKey: ["interest-form", "decide", "link-namesake"],
+    mutationFn: async (candidateId: string) => {
+      const { data, error } = await client.POST(
+        "/v1/rush/candidates/{id}/form/namesake",
+        { params: { path: { id: candidateId } } },
+      );
+      if (error) throw forMembers(error);
+      return data.candidate_id;
+    },
+    onSuccess: (remainingId, candidateId) => {
+      // Answered at once: the remaining prospect opens before the list is
+      // read again, and would ask about the one that's gone.
+      queryClient.setQueryData<RushPipeline>(
+        rushPipelineKeys.pipeline(chapterId),
+        (pipeline) =>
+          pipeline && {
+            ...pipeline,
+            candidates: pipeline.candidates.map((candidate) =>
+              candidate.id === remainingId
+                ? { ...candidate, possible_duplicate_id: null }
+                : candidate,
+            ),
+          },
+      );
+      void queryClient.invalidateQueries({
+        queryKey: interestFormKeys.candidate(chapterId, candidateId),
+        refetchType: "none",
+      });
+      for (const queryKey of [
+        interestFormKeys.candidate(chapterId, remainingId),
+        rushPipelineKeys.notes(chapterId, remainingId),
+        rushPipelineKeys.contacts(chapterId, remainingId),
+        rushPipelineKeys.pipeline(chapterId),
+      ]) {
+        // Not awaited: the prospect that remains opens at once.
+        void queryClient.invalidateQueries({ queryKey });
+      }
+      options?.onLinked?.(remainingId);
+    },
+    onError: (_error, candidateId) => reload(candidateId),
+  });
+}
+
+/** Not them: stops offering the hand-added namesake. */
+export function useDismissFormNamesake() {
+  return useCandidateFormDecision("dismiss-namesake", (client, id) =>
+    client.DELETE("/v1/rush/candidates/{id}/form/namesake", {
+      params: { path: { id } },
+    }),
+  );
+}
+
+/** Confirms the member the "Who referred you?" answer names. */
+export function useConfirmFormReferrer() {
+  return useCandidateFormDecision("confirm-referrer", (client, id) =>
+    client.POST("/v1/rush/candidates/{id}/form/referrer", {
+      params: { path: { id } },
+    }),
+  );
+}
+
+/** Not that member: drops the match and keeps what they typed. */
+export function useDismissFormReferrer() {
+  return useCandidateFormDecision("dismiss-referrer", (client, id) =>
+    client.DELETE("/v1/rush/candidates/{id}/form/referrer", {
+      params: { path: { id } },
+    }),
+  );
+}
+
 // The public page -------------------------------------------------------------
 
 /** The form's public fields, with no account. */
@@ -214,6 +352,11 @@ export function interestFormErrorCopy(
   error: unknown,
   fallback: string,
 ): string {
+  return interestFormRefusal(error) ?? errorCopy(error, fallback);
+}
+
+/** An `interest_form.*` refusal's sentence, or null for anything else. */
+function interestFormRefusal(error: unknown): string | null {
   if (error && typeof error === "object") {
     const { code, message } = error as { code?: unknown; message?: unknown };
     if (
@@ -225,7 +368,7 @@ export function interestFormErrorCopy(
       return message;
     }
   }
-  return errorCopy(error, fallback);
+  return null;
 }
 
 // The withdraw link ------------------------------------------------------------

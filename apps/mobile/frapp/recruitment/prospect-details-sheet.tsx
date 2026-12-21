@@ -3,6 +3,7 @@ import { Linking, StyleSheet, Text, View } from "react-native";
 import {
   RUSH_NEEDS_FOLLOW_UP,
   rushStageLabel,
+  useMemberDisplayNames,
   type RushPipelineAccess,
   type RushPipelineCandidate,
   type RushTag,
@@ -20,10 +21,12 @@ import {
   useRushProspectRating,
   useRushProspectTags,
   useRushProspectVote,
+  useRushSignUpReferrer,
   useRushTagSearch,
   type RushProspectFollowUpProps,
   type RushProspectOwnerProps,
   type RushProspectSideProps,
+  type RushSignUpReferrer,
 } from "@repo/hooks/rush-prospect-side";
 import { RUSH_FOLLOW_UP_NOTE_MAX, RUSH_RATING_MAX } from "@repo/validation";
 import { color, size, space, text } from "../theme";
@@ -137,9 +140,7 @@ function ProspectDetails(props: ProspectDetailsProps) {
 
       <Tags {...view.tags} />
 
-      {candidate.origin === "pnm" ? (
-        <SignUpForm candidateId={candidate.id} />
-      ) : null}
+      <SignUpForm candidate={candidate} canAnswer={view.canAnswerReferrer} />
     </View>
   );
 }
@@ -352,17 +353,21 @@ function Rating({
       accessibilityLabel={WORDS.ratingOf(candidate.display_name)}
       style={styles.stars}
     >
-      {RUSH_RATING_STEPS.map((step) => (
-        <IconButton
-          track="prospect-details-sheet: rate step"
-          key={step}
-          size="base"
-          symbol="starred"
-          tone={value !== null && step <= value ? "on" : "plain"}
-          label={WORDS.rateStep(step, RUSH_RATING_MAX)}
-          onPress={() => rate(step)}
-        />
-      ))}
+      {RUSH_RATING_STEPS.map((step) => {
+        const given = value !== null && step <= value;
+        return (
+          <IconButton
+            track="prospect-details-sheet: rate step"
+            key={step}
+            size="base"
+            // Filled only up to the rating: five solid stars read as a five.
+            symbol={given ? "starred" : "star"}
+            tone={given ? "on" : "plain"}
+            label={WORDS.rateStep(step, RUSH_RATING_MAX)}
+            onPress={() => rate(step)}
+          />
+        );
+      })}
     </View>
   );
 }
@@ -527,16 +532,25 @@ function TagSheet({
 const COULD_NOT_OPEN = "Couldn't open that";
 
 /**
- * What a prospect gave on the chapter's sign-up form (`rush:view`), only
- * for one their own form created, in the board's order: class, their
- * answers, who referred them, then how to reach them.
+ * What a prospect gave on the chapter's sign-up form (`rush:view`), in the
+ * board's order: class, their answers, who referred them, then how to reach
+ * them. Read for everyone, since someone added by hand has one once a
+ * sign-up is merged into them; nothing shows, and nothing is said to be
+ * loading, for a hand-added prospect without one.
  */
-function SignUpForm({ candidateId }: { candidateId: string }) {
-  const form = useCandidateForm(candidateId);
+function SignUpForm({
+  candidate,
+  canAnswer,
+}: {
+  candidate: RushPipelineCandidate;
+  canAnswer: boolean;
+}) {
+  const form = useCandidateForm(candidate.id);
   const open = (address: string) =>
     void Linking.openURL(address).catch(failed(COULD_NOT_OPEN));
   let body: ReactNode;
   if (form.isPending) {
+    if (candidate.origin !== "pnm") return null;
     body = (
       <Skeleton label={WORDS.fromForm}>
         <SkeletonLine width="long" />
@@ -560,7 +574,13 @@ function SignUpForm({ candidateId }: { candidateId: string }) {
           const href = row.href;
           return (
             <PropertyRow key={row.key} label={row.label}>
-              {href ? (
+              {row.referrer ? (
+                <Referrer
+                  candidateId={candidate.id}
+                  referrer={row.referrer}
+                  canAnswer={canAnswer}
+                />
+              ) : href ? (
                 <LinkButton
                   track="prospect-details-sheet: row value"
                   label={row.value}
@@ -580,6 +600,65 @@ function SignUpForm({ candidateId }: { candidateId: string }) {
       <SectionHeader title={WORDS.fromForm} />
       {body}
     </View>
+  );
+}
+
+/**
+ * The member the form matched to "Who referred you?": their face and name,
+ * then yes or not them for a role that adds prospects, or the green check
+ * once someone said yes. What the prospect typed sits under it when it
+ * reads differently.
+ */
+function Referrer({
+  candidateId,
+  referrer: { member, typed, confirmed },
+  canAnswer,
+}: {
+  candidateId: string;
+  referrer: RushSignUpReferrer;
+  canAnswer: boolean;
+}) {
+  const faces = useMemberDisplayNames();
+  const answer = useRushSignUpReferrer(candidateId, failed);
+  return (
+    <>
+      <View style={styles.referrer}>
+        <Face
+          size="small"
+          name={member.name}
+          src={faces.avatarFor(member.id)}
+          tint={faces.avatarTintFor(member.id)}
+        />
+        <View style={styles.referrerName}>
+          <Value>{member.name}</Value>
+        </View>
+        {confirmed ? (
+          <StatusSymbol status="done" word={WORDS.referrerConfirmed} />
+        ) : canAnswer ? (
+          <>
+            <IconButton
+              size="base"
+              symbol="check"
+              label={WORDS.confirmReferrer(member.name)}
+              track="prospect-details-sheet: confirm referrer"
+              busy={answer.pending}
+              onPress={answer.confirm}
+            />
+            <IconButton
+              size="base"
+              symbol="close"
+              label={WORDS.notReferrer(member.name)}
+              track="prospect-details-sheet: not the referrer"
+              busy={answer.pending}
+              onPress={answer.drop}
+            />
+          </>
+        ) : null}
+      </View>
+      {typed && !confirmed ? (
+        <Text style={styles.typed}>{WORDS.typedReferrer(typed)}</Text>
+      ) : null}
+    </>
   );
 }
 
@@ -607,6 +686,14 @@ const styles = StyleSheet.create({
   },
   value: { ...text("label"), color: color.text },
   valueMuted: { color: color.textMuted },
+  referrer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2],
+    minHeight: size.controlSmall,
+  },
+  referrerName: { flexShrink: 1 },
+  typed: { ...text("meta"), color: color.textMuted },
   problem: { ...text("meta"), color: color.bad },
   inline: {
     flexDirection: "row",

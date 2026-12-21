@@ -1,5 +1,6 @@
 import type { RushWriteFailed } from "./rush-work";
 import { useRef, useState } from "react";
+import { formatPhone } from "@repo/formatting";
 import {
   RUSH_FOLLOW_UP_AHEAD_DAYS,
   RUSH_RATING_MAX,
@@ -22,6 +23,10 @@ import { rushDayInSentence } from "./rush-bids";
 import { rushFollowUpFor, rushOwnerProblem, rushRowMark } from "./rush-work";
 import { useMemberDisplayNames } from "./use-members";
 import { useVoteRushCandidate } from "./use-rush";
+import {
+  useConfirmFormReferrer,
+  useDismissFormReferrer,
+} from "./use-interest-form";
 import {
   useClearRushFollowUp,
   useCreateRushTag,
@@ -110,6 +115,8 @@ export function rushProspectSideView({
       label: stage.label,
     })),
     canEditFollowUp: access.add && writable && !self,
+    /** Say whether the member the sign-up form matched referred them. */
+    canAnswerReferrer: access.add && writable && !self,
     stale: rushRowMark(candidate, staleDays, today)?.tone === "stale",
     results,
     showVotes,
@@ -495,6 +502,26 @@ export function rushFormReferrer(submission: {
   );
 }
 
+/** What the sign-up form's rows read of a submission (`useCandidateForm`). */
+export type RushSignUpSubmission = {
+  class_year?: number | null;
+  answers: readonly { question: string; answer: string }[];
+  referrer_suggestion?: { user_id: string; display_name: string } | null;
+  referrer_text?: string | null;
+  referrer_confirmed?: boolean;
+  phone?: string | null;
+  email: string;
+};
+
+/** The member the form matched to "Who referred you?". */
+export type RushSignUpReferrer = {
+  member: { id: string; name: string };
+  /** What they typed, when it reads differently from the member's name. */
+  typed: string | null;
+  /** A member confirmed the match. */
+  confirmed: boolean;
+};
+
 /** One row of what a prospect gave on the sign-up form. */
 export type RushSignUpRow = {
   key: string;
@@ -502,6 +529,8 @@ export type RushSignUpRow = {
   value: string;
   /** The `tel:` or `mailto:` address that reaches them, for a phone or email. */
   href?: string;
+  /** The referrer's row, when the form matched a member. */
+  referrer?: RushSignUpReferrer;
 };
 
 /**
@@ -509,15 +538,12 @@ export type RushSignUpRow = {
  * their answers, who referred them, then how to reach them (phone, when
  * given, and email).
  */
-export function rushSignUpRows(submission: {
-  class_year?: number | null;
-  answers: readonly { question: string; answer: string }[];
-  referrer_suggestion?: { display_name: string } | null;
-  referrer_text?: string | null;
-  phone?: string | null;
-  email: string;
-}): RushSignUpRow[] {
+export function rushSignUpRows(
+  submission: RushSignUpSubmission,
+): RushSignUpRow[] {
   const referrer = rushFormReferrer(submission);
+  const suggested = submission.referrer_suggestion;
+  const typed = submission.referrer_text?.trim();
   return [
     ...(submission.class_year
       ? [
@@ -534,14 +560,37 @@ export function rushSignUpRows(submission: {
       value: line.answer,
     })),
     ...(referrer
-      ? [{ key: "referrer", label: WORDS.referredBy, value: referrer }]
+      ? [
+          {
+            key: "referrer",
+            label: WORDS.referredBy,
+            value: referrer,
+            ...(suggested
+              ? {
+                  referrer: {
+                    member: {
+                      id: suggested.user_id,
+                      name: suggested.display_name,
+                    },
+                    typed:
+                      typed &&
+                      typed.toLowerCase() !==
+                        suggested.display_name.toLowerCase()
+                        ? typed
+                        : null,
+                    confirmed: submission.referrer_confirmed === true,
+                  },
+                }
+              : {}),
+          },
+        ]
       : []),
     ...(submission.phone
       ? [
           {
             key: "phone",
             label: WORDS.phone,
-            value: submission.phone,
+            value: formatPhone(submission.phone),
             href: `tel:${submission.phone}`,
           },
         ]
@@ -553,4 +602,32 @@ export function rushSignUpRows(submission: {
       href: `mailto:${submission.email}`,
     },
   ];
+}
+
+/**
+ * The two answers to a referrer the form matched, for a role that adds
+ * prospects (`rushProspectSideView`'s `canAnswerReferrer`): yes, or not that
+ * member, which leaves what the prospect typed. Either stays pending until
+ * the form is read again, so a second press can't undo the first.
+ */
+export function useRushSignUpReferrer(
+  candidateId: string,
+  failed: RushWriteFailed,
+) {
+  const confirm = useConfirmFormReferrer();
+  const drop = useDismissFormReferrer();
+  const pending = confirm.isPending || drop.isPending;
+  return {
+    pending,
+    confirm: () => {
+      if (pending) return;
+      confirm.mutate(candidateId, {
+        onError: failed(WORDS.failed.confirmReferrer),
+      });
+    },
+    drop: () => {
+      if (pending) return;
+      drop.mutate(candidateId, { onError: failed(WORDS.failed.notReferrer) });
+    },
+  };
 }

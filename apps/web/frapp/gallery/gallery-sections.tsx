@@ -274,7 +274,7 @@ function MessageCards() {
 function StatusSymbols() {
   return (
     <Samples>
-      <Sample label="the five statuses, with their own words">
+      <Sample label="every status, with its own word">
         {STATUS_SYMBOLS.map((status) => (
           <StatusSymbol key={status} status={status} />
         ))}

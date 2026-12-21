@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { localIsoDate } from "@repo/formatting";
@@ -39,6 +39,12 @@ const state = vi.hoisted(() => ({
   decline: vi.fn(),
   confirm: vi.fn(),
   rescind: vi.fn(),
+  candidates: [] as unknown[],
+  form: null as unknown,
+  merge: vi.fn(),
+  different: vi.fn(),
+  onLinked: undefined as ((remainingId: string) => void) | undefined,
+  replaceAddress: vi.fn(),
 }));
 
 const query = (data: unknown) => ({
@@ -71,6 +77,7 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-rush-pipeline")>()),
+  useRushPipeline: () => query({ candidates: state.candidates }),
   useRushContacts: () => query(state.contacts),
   useRushNotes: (_id: string, options?: { enabled?: boolean }) => {
     state.notesEnabled.push(options?.enabled ?? true);
@@ -111,7 +118,20 @@ vi.mock("@repo/hooks/use-rush", async (importOriginal) => ({
   useBidRushCandidate: () => ({ mutate: state.extend, isPending: false }),
 }));
 vi.mock("@repo/hooks/use-interest-form", () => ({
-  useCandidateForm: () => query(null),
+  useCandidateForm: () => query(state.form),
+  useLinkFormNamesake: ({
+    onLinked,
+  }: {
+    onLinked?: (remainingId: string) => void;
+  }) => {
+    state.onLinked = onLinked;
+    return { mutate: state.merge, isPending: false };
+  },
+  useDismissFormNamesake: () => ({ mutate: state.different, isPending: false }),
+}));
+vi.mock("@/lib/address/address", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/address/address")>()),
+  replaceAddress: state.replaceAddress,
 }));
 vi.mock("@repo/hooks/kept-drafts", () => ({
   readKeptDraft: () => undefined,
@@ -224,6 +244,8 @@ beforeEach(() => {
   state.contacts = [];
   state.notes = [];
   state.notesEnabled = [];
+  state.candidates = [];
+  state.form = null;
   vi.clearAllMocks();
   state.addNote.mockResolvedValue({});
   state.logAsync.mockResolvedValue({});
@@ -902,5 +924,105 @@ describe("ProspectPane's bid and closing (R15Recruit, 3G5)", () => {
       expect.objectContaining({ id: "p1" }),
       [expect.objectContaining({ key: "withdrew" })],
     );
+  });
+});
+
+describe("ProspectPane's possible duplicate (#5985)", () => {
+  /** Added by hand, texted and claimed. */
+  const added = prospect({ possible_duplicate_id: "p2" });
+  /** The same name, from the form. */
+  const signedUp = prospect({
+    id: "p2",
+    origin: "pnm",
+    stage: "new",
+    created_by: null,
+    created_by_name: null,
+    created_at: daysAgo(0, 18, 12).toISOString(),
+    owner_id: null,
+    owner_name: null,
+    possible_duplicate_id: "p1",
+  });
+
+  beforeEach(() => {
+    state.candidates = [added, signedUp];
+    state.form = {
+      class_year: 2029,
+      answers: [],
+      referrer_suggestion: null,
+      referrer_text: null,
+      phone: null,
+      email: "owen@example.edu",
+    };
+  });
+
+  const compare = () => screen.queryByRole("button", { name: "Compare" });
+
+  it("says so on top of both prospects, and nothing on anyone else", () => {
+    const { unmount } = renderPane(ALL, added);
+    expect(screen.getByText("Possible duplicate")).toBeInTheDocument();
+    expect(screen.getByText(/Signed up today/)).toBeInTheDocument();
+    unmount();
+
+    const form = renderPane(ALL, signedUp);
+    expect(screen.getByText("Possible duplicate")).toBeInTheDocument();
+    expect(screen.getByText(/· Added by Cole Hartman/)).toBeInTheDocument();
+    form.unmount();
+
+    renderPane(ALL, prospect({ id: "p3" }));
+    expect(screen.queryByText("Possible duplicate")).toBeNull();
+  });
+
+  it("offers Compare to a role that adds prospects, and not under a paid-write hold", () => {
+    const viewer = renderPane(["members:view", "rush:view"], added);
+    expect(screen.getByText("Possible duplicate")).toBeInTheDocument();
+    expect(compare()).toBeNull();
+    viewer.unmount();
+
+    state.hold = "Payment past due";
+    renderPane(ALL, added);
+    expect(screen.getByText("Possible duplicate")).toBeInTheDocument();
+    expect(compare()).toBeNull();
+  });
+
+  it("puts the two side by side, with what merging drops crossed out", async () => {
+    const user = userEvent.setup();
+    renderPane(ALL, added);
+    await user.click(compare()!);
+    const dialog = screen.getByRole("dialog", { name: "Same person?" });
+    const row = (name: string) =>
+      within(dialog).getByRole("row", { name: new RegExp(`^${name}`) });
+    const [formStage, addedStage] = within(row("Stage")).getAllByRole("cell");
+    expect(formStage).toHaveTextContent("New, not kept");
+    expect(addedStage).toHaveTextContent(/^Engaged$/);
+    const [formOwner, addedOwner] = within(row("Owner")).getAllByRole("cell");
+    expect(formOwner).toHaveTextContent("None");
+    expect(addedOwner).toHaveTextContent("Finn Gallagher");
+    expect(row("Class")).toHaveTextContent("2029");
+    expect(within(dialog).queryByRole("row", { name: /^Phone/ })).toBeNull();
+  });
+
+  it("merges the sign-up, and opens the one that remains", async () => {
+    const user = userEvent.setup();
+    renderPane(ALL, signedUp);
+    await user.click(compare()!);
+    await user.click(screen.getByRole("button", { name: "Merge" }));
+    expect(state.merge).toHaveBeenCalledWith("p2", expect.anything());
+    act(() => state.onLinked?.("p1"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(state.replaceAddress).toHaveBeenCalledWith({ prospect: "p1" });
+  });
+
+  it("drops the question with Different people, and says a refusal", async () => {
+    const user = userEvent.setup();
+    renderPane(ALL, added);
+    await user.click(compare()!);
+    await user.click(screen.getByRole("button", { name: "Different people" }));
+    expect(state.different).toHaveBeenCalledWith("p2", expect.anything());
+    const { onError } = state.different.mock.calls[0]![1] as {
+      onError: (error: unknown) => void;
+    };
+    act(() => onError(new Error("offline")));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(state.toast).toHaveBeenCalled();
   });
 });
