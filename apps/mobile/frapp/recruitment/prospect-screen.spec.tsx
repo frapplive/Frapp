@@ -119,7 +119,8 @@ vi.mock("@repo/hooks/use-interest-form", () => ({
     const write = mutation("link")();
     return {
       ...write,
-      mutate: (id: string) => write.mutate(id, options),
+      mutate: (id: string) =>
+        (write.mutate as (...args: unknown[]) => void)(id, options),
     };
   },
   useDismissFormNamesake: mutation("notNamesake"),
