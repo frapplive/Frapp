@@ -83,6 +83,13 @@ const note = (id: string, candidate_id: string) => ({
   updated_at: AT,
 });
 
+const submission = (id: string, candidate_id: string, link: string | null) => ({
+  id,
+  candidate_id,
+  link_candidate_id: link,
+  created_at: AT,
+});
+
 /**
  * Twins in every pipeline table. The child tables point at their own
  * chapter's candidate and tag, so those columns are exempt from collision;
@@ -109,6 +116,12 @@ const seed = () => ({
     inA(note(NOTE_A, CANDIDATE_A)),
     inB(note(NOTE_B, CANDIDATE_B)),
   ],
+  interest_form_submissions: [
+    inA(submission('sub-a', CANDIDATE_A, CANDIDATE_A)),
+    inB(submission('sub-b', CANDIDATE_B, CANDIDATE_B)),
+    inA(submission('sub-a-answered', CANDIDATE_A, null)),
+    inB(submission('sub-b-answered', CANDIDATE_B, null)),
+  ],
 });
 
 const collisionExempt = {
@@ -116,6 +129,7 @@ const collisionExempt = {
   rush_candidate_ratings: ['candidate_id'],
   rush_candidate_votes: ['candidate_id'],
   rush_candidate_notes: ['candidate_id'],
+  interest_form_submissions: ['candidate_id', 'link_candidate_id'],
 };
 
 describe('SupabaseRushPipelineRepository — tenant scope', () => {
@@ -164,6 +178,15 @@ describe('SupabaseRushPipelineRepository — tenant scope', () => {
         repo.listVotes(CHAPTER_B),
       );
       expect(rows.map((r) => r.candidate_id)).toEqual([CANDIDATE_B]);
+    });
+
+    it('listNamesakeOffers, only the ones nobody has answered', async () => {
+      const rows = await harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.listNamesakeOffers(CHAPTER_B),
+      );
+      expect(rows).toEqual([
+        { candidate_id: CANDIDATE_B, link_candidate_id: CANDIDATE_B },
+      ]);
     });
 
     it("listNotes, and none for another chapter's candidate", async () => {

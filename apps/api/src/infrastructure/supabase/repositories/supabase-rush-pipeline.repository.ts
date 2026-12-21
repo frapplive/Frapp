@@ -309,6 +309,30 @@ export class SupabaseRushPipelineRepository implements IRushPipelineRepository {
     return rows;
   }
 
+  async listNamesakeOffers(
+    chapterId: string,
+  ): Promise<{ candidate_id: string; link_candidate_id: string }[]> {
+    // One page: an offer lasts only until a member answers it.
+    const { data, error } = await this.supabase
+      .from('interest_form_submissions')
+      .select('candidate_id, link_candidate_id')
+      .eq('chapter_id', chapterId)
+      .not('candidate_id', 'is', null)
+      .not('link_candidate_id', 'is', null)
+      .order('created_at', { ascending: false });
+    if (error) throw new SupabaseQueryError(error);
+    return (data ?? []).flatMap((row) =>
+      row.candidate_id && row.link_candidate_id
+        ? [
+            {
+              candidate_id: row.candidate_id,
+              link_candidate_id: row.link_candidate_id,
+            },
+          ]
+        : [],
+    );
+  }
+
   async listNotes(
     candidateId: string,
     chapterId: string,

@@ -42,6 +42,7 @@ import { SystemPermissions } from '#domain/constants/permissions';
 import type {
   RushCandidate,
   RushCandidateRow,
+  RushCandidateTableRow,
 } from '#domain/entities/rush-candidate.entity';
 import type {
   RushContactView,
@@ -195,6 +196,7 @@ export class RushPipelineService {
       staleDays,
       emailed,
       manager,
+      offers,
     ] = await Promise.all([
       this.listStages(chapterId),
       this.pipelineRepo.listTags(chapterId),
@@ -206,6 +208,7 @@ export class RushPipelineService {
       this.staleDays(chapterId),
       this.bidRepo.candidatesWithConfirmationEmail(chapterId),
       viewer.canManage ?? Promise.resolve(false),
+      this.pipelineRepo.listNamesakeOffers(chapterId),
     ]);
 
     const names = await this.userNames(
@@ -223,6 +226,7 @@ export class RushPipelineService {
     const tagIds = groupBy(candidateTags, (row) => row.candidate_id);
     const ratingsBy = groupBy(ratings, (row) => row.candidate_id);
     const votesBy = groupBy(votes, (row) => row.candidate_id);
+    const duplicates = possibleDuplicates(candidates, offers);
 
     return {
       stages,
@@ -270,6 +274,7 @@ export class RushPipelineService {
             candidate.user_id === viewer.id ? null : candidate.follow_up_note,
           follow_up_user_id: candidate.follow_up_user_id,
           follow_up_user_name: nameOf(candidate.follow_up_user_id),
+          possible_duplicate_id: duplicates.get(candidate.id) ?? null,
         };
       }),
     };
@@ -964,6 +969,28 @@ function groupBy<T>(
     const list = out.get(k);
     if (list) list.push(row);
     else out.set(k, [row]);
+  }
+  return out;
+}
+
+/**
+ * Each offered pair (#5985), by either one's id. An offer counts while its
+ * hand-added prospect has no PNM, as `findNamesakeOffer` has it. A hand-added
+ * one that several forms name is paired with the newest: answer that and the
+ * next takes its place.
+ */
+function possibleDuplicates(
+  candidates: readonly RushCandidateTableRow[],
+  offers: readonly { candidate_id: string; link_candidate_id: string }[],
+): Map<string, string> {
+  const byId = new Map(candidates.map((row) => [row.id, row]));
+  const out = new Map<string, string>();
+  for (const { candidate_id: form, link_candidate_id: added } of offers) {
+    const row = byId.get(added);
+    if (!byId.has(form) || !row) continue;
+    if (row.origin !== 'manual' || row.pnm_id !== null) continue;
+    if (!out.has(form)) out.set(form, added);
+    if (!out.has(added)) out.set(added, form);
   }
   return out;
 }
