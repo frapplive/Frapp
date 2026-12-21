@@ -38,6 +38,7 @@ describe("nowOrNext (#8304)", () => {
           title: "Chapter meeting",
           until: "Until 8:30 PM",
           rest: "Great Hall",
+          narrowRest: "Great Hall",
         },
       ],
     });
@@ -49,7 +50,10 @@ describe("nowOrNext (#8304)", () => {
       checked_in_at: at(21, 19, 4).toISOString(),
     });
     const now = nowOrNext([marked], upcoming, at(21, 19, 6));
-    expect(now?.kind === "now" && now.rows[0]?.rest).toBe("Checked in 7:04 PM");
+    expect(now?.kind === "now" && now.rows[0]).toMatchObject({
+      rest: "Checked in 7:04 PM",
+      narrowRest: "Checked in",
+    });
     const untimed = nowOrNext(
       [meeting({ checked_in: true })],
       [],

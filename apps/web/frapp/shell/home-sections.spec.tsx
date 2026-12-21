@@ -126,12 +126,14 @@ describe("Now and Up next (#8304)", () => {
           title: "Chapter meeting",
           until: "Until 8:30 PM",
           rest: "Great Hall",
+          narrowRest: "Great Hall",
         },
         {
           eventId: "e-2",
           title: "Study hours",
           until: "Until 9:00 PM",
           rest: null,
+          narrowRest: null,
         },
       ],
     };

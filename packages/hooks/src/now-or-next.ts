@@ -21,6 +21,8 @@ export interface NowRow {
   until: string;
   /** The member's own mark once it is taken, else where the event is. */
   rest: string | null;
+  /** `rest` in web's narrower sidebar, where the mark's time would be cut. */
+  narrowRest: string | null;
 }
 
 /**
@@ -39,16 +41,18 @@ function clock(instant: string): string {
 
 /** One event under way, in words. */
 export function nowRow(event: EventNow): NowRow {
+  const marked = event.checked_in === true;
+  const place = event.location?.trim() || null;
   return {
     eventId: event.id,
     title: event.name,
     until: CHANNELS_HOME_WORDS.until(clock(event.end_time)),
-    rest:
-      event.checked_in === true
-        ? CHANNELS_HOME_WORDS.checkedIn(
-            event.checked_in_at ? clock(event.checked_in_at) : null,
-          )
-        : event.location?.trim() || null,
+    rest: marked
+      ? CHANNELS_HOME_WORDS.checkedIn(
+          event.checked_in_at ? clock(event.checked_in_at) : null,
+        )
+      : place,
+    narrowRest: marked ? CHANNELS_HOME_WORDS.checkedIn(null) : place,
   };
 }
 

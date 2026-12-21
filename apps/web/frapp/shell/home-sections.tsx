@@ -83,7 +83,7 @@ function NowOrNext() {
   const on = shown.kind === "now";
   const rows = on
     ? shown.rows
-    : [{ ...shown, until: null, rest: shown.meta || null }];
+    : [{ ...shown, until: null, narrowRest: shown.meta || null }];
   const title = on ? CHANNELS_HOME_WORDS.now : CHANNELS_HOME_WORDS.upNext;
   return (
     <section aria-label={title}>
@@ -116,13 +116,13 @@ function NowOrNext() {
               <span className="fr:truncate fr:text-label fr:text-text">
                 <EmojiText text={row.title} />
               </span>
-              {row.until || row.rest ? (
+              {row.until || row.narrowRest ? (
                 <span className="fr:truncate fr:text-meta fr:text-text-muted">
                   {row.until ? (
                     <span className="fr:text-ok">{row.until}</span>
                   ) : null}
-                  {row.until && row.rest ? " · " : null}
-                  {row.rest}
+                  {row.until && row.narrowRest ? " · " : null}
+                  {row.narrowRest}
                 </span>
               ) : null}
             </span>

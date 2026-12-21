@@ -2838,6 +2838,149 @@
   },
   {
    "backend": "api",
+   "at": "2026-12-21T01:28:46.077Z",
+   "method": "GET",
+   "url": "/v1/activity/now",
+   "signedIn": true,
+   "status": 200,
+   "contentType": "application/json; charset=utf-8",
+   "json": {
+    "events": [
+     {
+      "id": "c0ffee00-0000-4000-8000-3000000000fa",
+      "name": "Study Hours",
+      "event_type_id": null,
+      "location": "Library, second floor",
+      "start_time": "2026-12-21T00:00:00+00:00",
+      "end_time": "2026-12-21T03:00:00+00:00",
+      "timing": "timed",
+      "start_date": null,
+      "end_date": null,
+      "is_tentative": false,
+      "calendar_only": false,
+      "attendance": "required",
+      "point_value": 10,
+      "check_in_opens_minutes": 10,
+      "check_in_open": true,
+      "check_in_needs_location": false,
+      "check_in_needs_code": false,
+      "checked_in": false,
+      "checked_in_at": null,
+      "created_by": null,
+      "progress": null,
+      "created_at": "2026-12-14T18:00:00+00:00",
+      "unread": false,
+      "snoozed_until": null
+     }
+    ]
+   }
+  },
+  {
+   "backend": "api",
+   "at": "2026-12-21T01:28:46.077Z",
+   "method": "GET",
+   "url": "/v1/activity/needs-you",
+   "signedIn": true,
+   "status": 200,
+   "contentType": "application/json; charset=utf-8",
+   "json": {
+    "asks": [
+     {
+      "kind": "signup",
+      "message_id": "c0ffee00-0000-4000-8000-700000000001",
+      "thread_root_id": null,
+      "channel_id": "c0ffee00-0000-4000-8000-4000000000b4",
+      "channel_name": "intramurals",
+      "channel_type": "PUBLIC",
+      "title": "Championship ride list",
+      "closes_at": "2026-12-22T23:00:00+00:00",
+      "created_at": "2026-12-19T17:00:00+00:00"
+     },
+     {
+      "kind": "poll",
+      "message_id": "c0ffee00-0000-4000-8000-700000000002",
+      "thread_root_id": null,
+      "channel_id": "c0ffee00-0000-4000-8000-4000000000b2",
+      "channel_name": "general",
+      "channel_type": "PUBLIC",
+      "title": "Which night works for formal?",
+      "closes_at": "2026-12-23T23:00:00+00:00",
+      "created_at": "2026-12-20T17:00:00+00:00"
+     },
+     {
+      "kind": "headcount",
+      "message_id": "c0ffee00-0000-4000-8000-700000000003",
+      "thread_root_id": null,
+      "channel_id": "c0ffee00-0000-4000-8000-4000000000b2",
+      "channel_name": "general",
+      "channel_type": "PUBLIC",
+      "title": "Dinner before the banquet",
+      "closes_at": null,
+      "created_at": "2026-12-20T19:00:00+00:00"
+     },
+     {
+      "kind": "form",
+      "message_id": "c0ffee00-0000-4000-8000-700000000004",
+      "thread_root_id": null,
+      "channel_id": "c0ffee00-0000-4000-8000-4000000000b2",
+      "channel_name": "general",
+      "channel_type": "PUBLIC",
+      "title": "Shirt sizes",
+      "closes_at": null,
+      "created_at": "2026-12-18T19:00:00+00:00"
+     }
+    ],
+    "reminders": [
+     {
+      "id": "c0ffee00-0000-4000-8000-710000000005",
+      "message_id": "c0ffee00-0000-4000-8000-700000000005",
+      "thread_root_id": null,
+      "channel_id": "c0ffee00-0000-4000-8000-4000000000b2",
+      "channel_name": "general",
+      "channel_type": "PUBLIC",
+      "author_name": "Miles Guerrero",
+      "preview": "Send the venue contract to the banquet hall",
+      "message_created_at": "2026-12-19T18:12:00.000Z",
+      "message_available": true,
+      "remind_at": "2026-12-20T22:00:00+00:00",
+      "fired_at": "2026-12-20T22:00:00+00:00",
+      "due": true
+     },
+     {
+      "id": "c0ffee00-0000-4000-8000-710000000006",
+      "message_id": "c0ffee00-0000-4000-8000-700000000006",
+      "thread_root_id": null,
+      "channel_id": "c0ffee00-0000-4000-8000-4000000000b4",
+      "channel_name": "intramurals",
+      "channel_type": "PUBLIC",
+      "author_name": "Miles Guerrero",
+      "preview": "Court times for the final are up",
+      "message_created_at": "2026-12-19T18:12:00.000Z",
+      "message_available": true,
+      "remind_at": "2026-12-22T15:00:00+00:00",
+      "fired_at": null,
+      "due": false
+     },
+     {
+      "id": "c0ffee00-0000-4000-8000-710000000007",
+      "message_id": "c0ffee00-0000-4000-8000-700000000007",
+      "thread_root_id": null,
+      "channel_id": "c0ffee00-0000-4000-8000-4000000000b2",
+      "channel_name": "general",
+      "channel_type": "PUBLIC",
+      "author_name": "Miles Guerrero",
+      "preview": "Photos from the cleanup are in the album",
+      "message_created_at": "2026-12-19T18:12:00.000Z",
+      "message_available": true,
+      "remind_at": "2026-12-24T15:00:00+00:00",
+      "fired_at": null,
+      "due": false
+     }
+    ]
+   }
+  },
+  {
+   "backend": "api",
    "at": "2026-12-21T01:28:46.078Z",
    "method": "GET",
    "url": "/v1/events/channel-meetings",
