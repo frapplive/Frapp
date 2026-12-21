@@ -345,7 +345,8 @@ function DoneLink({ href, children }: { href: string; children: string }) {
       {...pressAttributes(children)}
       href={href}
       className={cn(
-        "fr:inline-flex fr:h-control-small fr:items-center fr:gap-1.5 fr:rounded-button fr:px-2 fr:text-label fr:font-semibold fr:text-text fr:no-underline fr:transition-colors fr:hover:bg-fill-hover",
+        // Its press has room round the words, which stand at the card's inset.
+        "fr:-ml-2 fr:inline-flex fr:h-control-small fr:items-center fr:gap-1.5 fr:rounded-button fr:px-2 fr:text-label fr:font-semibold fr:text-text fr:no-underline fr:transition-colors fr:hover:bg-fill-hover",
         FOCUS_CLASS,
       )}
     >

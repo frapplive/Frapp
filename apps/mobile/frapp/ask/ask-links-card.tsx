@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { useLinkPreviewImage } from "@repo/hooks";
 import {
@@ -24,9 +24,11 @@ import { Button } from "../ui/button";
 import { copyText } from "../ui/copy";
 import { EdgeTaken } from "../ui/edge";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { pressTag } from "../ui/press-name";
 import { Group, Row } from "../ui/row";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
+import { touchReach } from "../ui/touch";
 import { AskLinkSymbol } from "./ask-link";
 import { useAskSourceOpened } from "./ask-sources";
 import { LinkFilingSheet } from "./link-filing-sheet";
@@ -191,12 +193,9 @@ function LinkItem({
               onPress={file}
             />
           ) : (
-            <Button
-              size="base"
-              variant="plain"
-              symbol="check"
+            <DoneLink
               label={ASK_LINK_WORDS.inDocuments}
-              onPress={openDocument}
+              onOpen={openDocument}
             />
           )}
           {more}
@@ -231,6 +230,23 @@ function LinkItem({
         />
       ) : null}
     </View>
+  );
+}
+
+/** What was done with the link, and the way to where it went. */
+function DoneLink({ label, onOpen }: { label: string; onOpen: () => void }) {
+  return (
+    <Pressable
+      {...pressTag(label)}
+      accessibilityRole="link"
+      accessibilityLabel={label}
+      hitSlop={touchReach(size.control)}
+      onPress={onOpen}
+      style={({ pressed }) => [styles.done, pressed && styles.donePressed]}
+    >
+      <Symbol name="check" size="small" tint={color.ok} />
+      <Text style={styles.doneWords}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -281,6 +297,18 @@ const styles = StyleSheet.create({
     paddingRight: space[2],
     paddingVertical: space[2.5],
   },
+  // Its press has room round the words, which stand at the card's own inset.
+  done: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[1.5],
+    height: size.control,
+    marginLeft: -space[2],
+    paddingHorizontal: space[2],
+    borderRadius: radius.button,
+  },
+  donePressed: { backgroundColor: color.fillActive },
+  doneWords: { ...text("label", "bold"), color: color.text },
   failure: {
     ...text("meta"),
     color: color.bad,

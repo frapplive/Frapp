@@ -42,10 +42,12 @@ export function AskLinkSymbol({
  * opens here in the app, any other in the in-app browser (`openBodyLink`).
  *
  * It is a run inside the block's `Text`, which takes a fill but no padding or
- * radius, so no-break spaces hold the fill off the name. The mark is an
- * inline view (`ui/emoji.tsx`), which iOS paints no fill behind, so it
- * stands before the fill on both phones, held to its name by a no-break space
- * (the phones' line breaking; a browser breaks beside any inline box).
+ * radius, as a task's or a document's pill in a message is (`RecordPill`), so
+ * no-break spaces hold the fill off the name. The mark is an inline view
+ * (`ui/emoji.tsx`), which iOS paints no fill behind, so on both phones it
+ * stands against the fill's edge; the fill's own first no-break space holds
+ * the two together (the phones' line breaking; a browser breaks beside any
+ * inline box).
  */
 export function AskLinkPill({ link }: { link: AskLink }) {
   const accent = useAccent();
@@ -65,7 +67,6 @@ export function AskLinkPill({ link }: { link: AskLink }) {
           tint={accent.text}
         />
       </View>
-      {"\u00A0"}
       <Text style={{ backgroundColor: accent.subtleBg }}>
         {`\u00A0${name}\u00A0`}
       </Text>

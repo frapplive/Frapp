@@ -217,14 +217,10 @@ const styles = StyleSheet.create({
     paddingTop: space[1.5],
   },
   value: { ...text("label"), color: color.textMuted, flexShrink: 1 },
-  note: {
-    flexDirection: "row",
-    gap: space[2],
-    paddingHorizontal: size.controlInset,
-  },
+  note: { flexDirection: "row", gap: space[2] },
   noteWords: { ...text("meta"), color: color.textMuted, flexShrink: 1 },
   noteWarns: { color: color.warn },
-  add: { alignItems: "flex-start", paddingHorizontal: size.controlInset },
+  add: { alignItems: "flex-start" },
   who: { gap: space[3], paddingBottom: space[3] },
   roles: { paddingHorizontal: size.controlInset },
 });
