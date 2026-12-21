@@ -321,6 +321,9 @@ The catalog names the models. This table is a dated observation, not a pin.
     filtered by chapter afterwards, so it returns mostly other chapters' neighbours and loses recall
     as chapters are added. HNSW with pgvector's iterative scan is the later, additive step once one
     chapter passes about 20,000 passages. The word half has a GIN index.
+  - **Corrected 2026-12-21 (#8551):** a chapter has passed 20,000 passages, and the exact scan still
+    takes about 0.2 s there, so the step to HNSW waits on measured time, not on that count. The
+    searches that were timing out at that size were slow for another reason, now fixed.
 - **AI over vault content, rush data and backwork.** All three stay out.
   [`ai.md`](../../behavior/ai.md)'s list of sources is closed.
   - **Changed in #5209 by pdcarlson, 2026-11-16, Paul's decision.** Backwork's catalog is in, its
