@@ -164,7 +164,7 @@ export class InterestFormController {
     summary:
       'Same person: fold this form prospect into the hand-added one of the same name',
     description:
-      'The hand-added prospect gains the PNM, the submissions, tags, notes, ratings, votes and contacts; this one is deleted. 409 `interest_form.namesake.gone` when no link is offered any more.',
+      'The hand-added prospect gains the PNM, the submissions, tags, notes, ratings, votes and contacts; this one is deleted. 409 `interest_form.namesake.gone` when no link is offered any more, `interest_form.namesake.has_bid` while this one holds a bid.',
   })
   @ApiOkResponse({ type: LinkedCandidateDto })
   linkNamesake(

@@ -831,6 +831,12 @@ describe("InterestFormService — a prospect's page: namesake and referrer (#598
     ).rejects.toMatchObject({
       response: { code: 'interest_form.namesake.gone' },
     });
+    forms.linkNamesake.mockResolvedValueOnce({ ok: false, reason: 'has_bid' });
+    await expect(
+      service.linkNamesake(CHAPTER, CANDIDATE),
+    ).rejects.toMatchObject({
+      response: { code: 'interest_form.namesake.has_bid' },
+    });
     forms.linkNamesake.mockResolvedValueOnce({
       ok: false,
       reason: 'not_found',

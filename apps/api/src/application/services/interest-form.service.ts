@@ -460,6 +460,14 @@ export class InterestFormService {
     if (result.reason === 'not_found') {
       throw new NotFoundException('Prospect not found');
     }
+    if (result.reason === 'has_bid') {
+      // A bid is the chapter's word to the PNM: rescinded or settled first.
+      throw new ConflictException({
+        code: INTEREST_FORM_REFUSAL.namesakeHasBid,
+        message:
+          'This prospect has a bid. Settle or rescind it before linking them.',
+      });
+    }
     throw namesakeGone();
   }
 

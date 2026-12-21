@@ -360,15 +360,68 @@ try {
      values ($1, $2, $3, 'Met at tabling')`,
     [jordan2.candidate_id, CH_A, USER],
   );
+  // A logged contact, a vote and a tag on the form one; its owner, where the
+  // hand-added one has none.
+  await db.query(
+    `insert into rush_candidate_contacts (candidate_id, chapter_id, logged_by, kind, contacted_on)
+     values ($1, $2, $3, 'text', '2026-12-18')`,
+    [jordan2.candidate_id, CH_A, USER],
+  );
+  await db.query(
+    `insert into rush_candidate_votes (candidate_id, chapter_id, voter_id) values ($1, $2, $3)`,
+    [jordan2.candidate_id, CH_A, USER],
+  );
+  const tag = (
+    await one(
+      `insert into rush_tags (chapter_id, label) values ($1, 'Legacy') returning id`,
+      [CH_A],
+    )
+  ).id;
+  await db.query(
+    `insert into rush_candidate_tags (candidate_id, tag_id, chapter_id) values ($1, $2, $3)`,
+    [jordan2.candidate_id, tag, CH_A],
+  );
+  await db.query(`update rush_candidates set owner_id = $2 where id = $1`, [
+    jordan2.candidate_id,
+    REFERRER,
+  ]);
+  // Alpha's stages: the hand-added Jordan sits in New, the form one in Met,
+  // with a later logged contact and a follow-up the hand-added one lacks.
+  await db.query(
+    `insert into rush_stages (chapter_id, key, label, category, position)
+     values ($1, 'new', 'New', 'new', 0), ($1, 'met', 'Met', 'met', 1)
+     on conflict (chapter_id, key) do nothing`,
+    [CH_A],
+  );
+  await db.query(
+    `update rush_candidates set stage = 'met', last_contact_on = '2026-12-18',
+            last_contact_by = $2, follow_up_on = '2026-12-24', follow_up_note = 'Coffee'
+      where id = $1`,
+    [jordan2.candidate_id, USER],
+  );
+  await db.query(
+    `update rush_candidates set stage = 'new', last_contact_on = '2026-12-01' where id = $1`,
+    [manualJordan],
+  );
+  await db.query(
+    `update rush_candidates set bid_state = 'extended' where id = $1`,
+    [jordan2.candidate_id],
+  );
   const link = (chapter, candidate) =>
     fn(`select public.link_interest_form_namesake($1, $2)`, [
       chapter,
       candidate,
     ]);
+  const linkWithBid = await link(CH_A, jordan2.candidate_id);
+  await db.query(
+    `update rush_candidates set bid_state = 'none' where id = $1`,
+    [jordan2.candidate_id],
+  );
   const linkOtherChapter = await link(CH_B, jordan2.candidate_id);
   const linked = await link(CH_A, jordan2.candidate_id);
   const linkedAgain = await link(CH_A, jordan2.candidate_id);
-  const jordan1Stale = await link(CH_A, jordan1.candidate_id);
+  // Read before Jordan 1's own link is tried, which would clear its stale
+  // offer itself: the link has to have cleared it already.
   const afterLink = await one(
     `select
        (select pnm_id = $3 from rush_candidates where id = $1) as manual_has_pnm,
@@ -378,9 +431,16 @@ try {
          where chapter_id = $4 and link_candidate_id is not null) as offers_left,
        (select count(*)::int from rush_candidate_notes where candidate_id = $1) as notes,
        (select string_agg(rating::text, ',' order by rating) from rush_candidate_ratings
-         where candidate_id = $1) as ratings`,
-    [manualJordan, jordan2.candidate_id, jordan2.pnm_id, CH_A],
+         where candidate_id = $1) as ratings,
+       (select stage || ':' || last_contact_on::text || ':' || follow_up_note
+          from rush_candidates where id = $1) as carried,
+       (select owner_id = $5 from rush_candidates where id = $1) as owner_carried,
+       (select count(*)::int from rush_candidate_contacts where candidate_id = $1) as contacts,
+       (select count(*)::int from rush_candidate_votes where candidate_id = $1) as votes,
+       (select count(*)::int from rush_candidate_tags where candidate_id = $1) as tags`,
+    [manualJordan, jordan2.candidate_id, jordan2.pnm_id, CH_A, REFERRER],
   );
+  const jordan1Stale = await link(CH_A, jordan1.candidate_id);
 
   // ── Pending link, then accepted ──
   // Pat is on the list already through Alpha; Bo only through Beta.
@@ -749,8 +809,9 @@ try {
       ],
     },
     {
-      name: "confirming a namesake folds the form prospect into the hand-added one, once, in its own chapter only",
+      name: "confirming a namesake folds the form prospect into the hand-added one, once, in its own chapter only, never over a bid, carrying its progress",
       got: [
+        reason(linkWithBid),
         reason(linkOtherChapter),
         linked.candidate_id === manualJordan,
         reason(linkedAgain),
@@ -758,6 +819,7 @@ try {
         afterLink,
       ],
       want: [
+        "has_bid",
         "not_found",
         true,
         "not_found",
@@ -769,6 +831,11 @@ try {
           offers_left: 0,
           notes: 1,
           ratings: "2,4",
+          carried: "met:2026-12-18:Coffee",
+          owner_carried: true,
+          contacts: 1,
+          votes: 1,
+          tags: 1,
         },
       ],
     },

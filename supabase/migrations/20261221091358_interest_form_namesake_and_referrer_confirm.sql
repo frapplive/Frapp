@@ -6,9 +6,13 @@
 --   hand-added one of the same name the submission offered: the hand-added
 --   row gains the PNM (`pnm_id`), every submission, tag, note, rating, vote
 --   and logged contact moves to it (a tag, rating or vote it already has
---   wins), its owner is kept (else the form one's), and the form-created row
---   is deleted. Every other offer of that hand-added row is cleared, since it
---   is linked now. One transaction, both rows locked.
+--   wins), and the form-created row is deleted. The hand-added row keeps its
+--   own owner, follow-up and stage, taking the form one's where it has none
+--   (a stage only while its own is a New one), and the later last contact.
+--   A form row that holds a bid is refused (`has_bid`): a bid is settled or
+--   rescinded first, which `rush:manage` does, never lost by a link. Every
+--   other offer of that hand-added row is cleared, since it is linked now.
+--   One transaction, both rows locked.
 -- * `interest_form_submissions` gains `referrer_confirmed_at` and
 --   `referrer_confirmed_by`: the member who confirmed that the "Who referred
 --   you?" text names `referrer_user_id`. Dismissing a match clears
@@ -73,12 +77,35 @@ begin
     return jsonb_build_object('ok', false, 'reason', 'no_namesake');
   end if;
 
+  -- A bid is the chapter's word to the PNM: settled or rescinded first.
+  if v_form.bid_state <> 'none' then
+    return jsonb_build_object('ok', false, 'reason', 'has_bid');
+  end if;
+
   -- One candidate per PNM in a chapter: free the PNM before it moves.
   update public.rush_candidates set pnm_id = null where id = v_form.id;
   update public.rush_candidates
      set pnm_id = v_form.pnm_id,
-         owner_id = coalesce(owner_id, v_form.owner_id)
+         user_id = coalesce(user_id, v_form.user_id),
+         owner_id = coalesce(owner_id, v_form.owner_id),
+         follow_up_on = coalesce(follow_up_on, v_form.follow_up_on),
+         follow_up_note = case when follow_up_on is null
+           then v_form.follow_up_note else follow_up_note end,
+         follow_up_user_id = case when follow_up_on is null
+           then v_form.follow_up_user_id else follow_up_user_id end,
+         last_contact_on = greatest(last_contact_on, v_form.last_contact_on),
+         last_contact_by = case
+           when v_form.last_contact_on is not null
+            and (last_contact_on is null or v_form.last_contact_on > last_contact_on)
+           then v_form.last_contact_by else last_contact_by end
    where id = v_manual.id;
+  -- Still where every hand add starts: the form prospect's progress counts.
+  update public.rush_candidates rc
+     set stage = v_form.stage, closed_reason = v_form.closed_reason
+   where rc.id = v_manual.id
+     and exists (select 1 from public.rush_stages s
+                  where s.chapter_id = p_chapter_id and s.key = rc.stage
+                    and s.category = 'new');
 
   insert into public.rush_candidate_tags (candidate_id, tag_id, chapter_id, created_at)
   select v_manual.id, t.tag_id, t.chapter_id, t.created_at
