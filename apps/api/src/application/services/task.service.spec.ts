@@ -4309,6 +4309,91 @@ describe('TaskService', () => {
         mockTaskRepo.findGroupCopies.mockResolvedValue([copies[0]]);
         const early = await service.doneMarks('ch-1', ['copy-user-1']);
         expect(early.get('copy-user-1')?.overdue).toBe(false);
+
+        // Given by you's group rows.
+        mockTaskRepo.findGroupCopyStates.mockResolvedValue(copies);
+        const given = await service.groupsWithCopies('ch-1', [copies[0]]);
+        expect(given.copies.get('group-1')?.map((copy) => copy.status)).toEqual(
+          [TaskStatus.TODO, TaskStatus.OVERDUE],
+        );
+      });
+
+      it("reads a group's copies in Activity by their own members' days, whoever else is on the page", async () => {
+        const copies = ['user-1', 'user-utc'].map((assignee_id) => ({
+          ...baseTask,
+          id: `copy-${assignee_id}`,
+          group_id: 'group-1',
+          assignee_id,
+          ...dueToday,
+        }));
+        const group = {
+          id: 'group-1',
+          chapter_id: 'ch-1',
+          created_by: 'admin-1',
+          audience: 'everyone' as const,
+          target_id: null,
+          target_name: null,
+          created_at: '2026-11-10T00:00:00.000Z',
+        };
+        // The members appear only in the copies' states.
+        mockTaskRepo.readActivityTasks.mockResolvedValue({
+          own: [],
+          waiting: [],
+          waiting_total: 0,
+          made: [],
+          singles: [],
+          made_groups: [group],
+          row_groups: [],
+          copy_states: copies,
+          shared: [copies[0]],
+          items_total: 1,
+          names: [],
+        });
+
+        const { items } = await service.activityLists('ch-1', 'admin-1', true, {
+          weekStart: new Date('2026-11-15T05:00:00.000Z'),
+          limit: 25,
+        });
+        expect(items).toHaveLength(1);
+        expect(
+          items[0].kind === 'group' &&
+            items[0].copies.map((copy) => copy.status),
+        ).toEqual([TaskStatus.TODO, TaskStatus.OVERDUE]);
+      });
+
+      it("answers isPastDue by the assignee's day, for a series' open copy", async () => {
+        const task = { ...baseTask, ...dueToday };
+        expect(
+          await service.isPastDue({ ...task, assignee_id: 'user-1' }),
+        ).toBe(false);
+        expect(
+          await service.isPastDue({ ...task, assignee_id: 'user-utc' }),
+        ).toBe(true);
+      });
+
+      it("shows a request for more time on a task by its assignee's day", async () => {
+        const tasks = ['user-1', 'user-utc'].map((assignee_id) => ({
+          ...baseTask,
+          id: `task-${assignee_id}`,
+          assignee_id,
+          ...dueToday,
+        }));
+        mockTaskRepo.findByIds.mockResolvedValue(tasks);
+        mockExtensionRepo.listPending.mockResolvedValue(
+          tasks.map((task) => ({
+            id: `request-${task.id}`,
+            task_id: task.id,
+            requester_id: task.assignee_id,
+            from_due_date: task.due_date,
+            from_due_at: null,
+          })) as never,
+        );
+
+        const waiting = await service.waitingExtensions('ch-1', 'admin-1', 25);
+        expect(waiting.map(({ task }) => task.status)).toEqual([
+          TaskStatus.TODO,
+          TaskStatus.OVERDUE,
+        ]);
       });
     });
 
