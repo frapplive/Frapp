@@ -1,4 +1,4 @@
-import { Keyboard } from "react-native";
+import { Keyboard, StyleSheet } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StagedPhoto } from "@/lib/chat/use-chat-channel";
@@ -2227,10 +2227,33 @@ describe("the phone composer's mic, camera and two rows", () => {
     expect(byId("composer-bar")[0]!.props.entering).toBeUndefined();
   });
 
+  it("keeps its rounded corners off a long draft's words, never a capsule (#7560)", async () => {
+    await draw({ draft: "A long note. ".repeat(40) });
+    // Six lines stand 132 tall, so round ends would be a radius of 66 or more
+    // and eat into the words; the corner stops at one line's.
+    const box = StyleSheet.flatten(byId("composer-bar")[0]!.props.style);
+    expect(box.borderRadius).toBeLessThanOrEqual(30);
+  });
+
+  it("clips the photo strip to the box's own edges and top corners (Paul, 2026-12-21)", async () => {
+    await draw({ attach: attachOf({ photos: [photo("p1"), photo("p2")] }) });
+    const box = StyleSheet.flatten(byId("composer-bar")[0]!.props.style);
+    const strip = StyleSheet.flatten(byId("composer-uploads")[0]!.props.style);
+    expect(strip.overflow).toBe("hidden");
+    // Out over the box's inset, so a photo is cut at the box's edge and
+    // nowhere short of it or past it.
+    expect(box.paddingLeft).toBe(box.paddingRight);
+    expect(strip.marginHorizontal).toBe(-Number(box.paddingRight));
+    expect(strip.marginTop).toBe(-Number(box.paddingVertical));
+    expect(strip.borderTopLeftRadius).toBe(box.borderRadius);
+    expect(strip.borderTopRightRadius).toBe(box.borderRadius);
+  });
+
   it("stands clear of the home bar, and a gap over the keyboard once it is up (Paul, 2026-12-19: no gap)", async () => {
     // The sums are `ScreenBottomEdge`'s own spec's; this is that the box
     // stands on it, with a gap. In points, not read back from the theme.
-    const under = () => flatStyle(byId("composer")[0]!.props.style).paddingBottom;
+    const under = () =>
+      flatStyle(byId("composer")[0]!.props.style).paddingBottom;
     state.inset = 34;
     try {
       await draw();
@@ -2258,7 +2281,6 @@ describe("the phone composer's mic, camera and two rows", () => {
       composerAnatomy.maxLines * 22 + 2 * composerAnatomy.fieldPad,
     );
   });
-
 });
 
 /**
