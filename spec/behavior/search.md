@@ -2,7 +2,7 @@
 
 A single search bar accessible from the top of the mobile and web app:
 
-> **Where it is today** (#5139, 2026-11-16). On web it is the top bar's find field and the Find dialog it opens. On the phone it is the Search screen, opened from the Search round in Chat home's title row, so every member has it ([`../ui/mobile/navigation.md` § Search](../ui/mobile/navigation.md#search)). From #4904 (2026-11-13) until #5139 the phone's only search was the field of the Frapp Intelligence sheet, so only a member with Ask had it.
+> **Where it is today** (#5139, 2026-11-16). On web it is the top bar's find field and the Find dialog it opens. On the phone it is the Search screen, opened from the Search round in Chat home's title row, so every member has it ([`../ui/mobile/navigation.md` § Search](../ui/mobile/navigation.md#global-entries-outside-the-tab-bar)). From #4904 (2026-11-13) until #5139 the phone's only search was the field of the Frapp Intelligence sheet, so only a member with Ask had it.
 
 - Searches across: Backwork resources (title, department, course, professor, tags), chat messages (content), events (name, description), and members (name).
 - Results are grouped by domain (Backwork, Chat, Events, Members).
@@ -33,7 +33,7 @@ Paul's pick of 2026-11-25 ([#6053](https://github.com/frapplive/Frapp/issues/605
   - **Unread**, up to ten: every channel whose row reads unread on the channel list (`countsLookUnread`, so a muted channel's plain unread is left out and its mention isn't), mentions first, then in the chapter's order. While the unread counts are unknown it lists none.
   - **Recently opened**, up to five: the channels this device opened last, newest first, less any listed under Unread. A device keeps up to eight, per member and chapter, beside the last channel and for its reason ([`chat/README.md`](chat/README.md), "it is where this device was"): localStorage on web, AsyncStorage on the phone, never sent. Web adds a channel when it becomes the open one; the phone adds it when its thread opens, once the channel is known not to be a direct message.
   - With neither group to show, once the counts are known, one line: `Nothing unread. Type a channel's name to jump to it.`
-  - On the phone the member's recent searches stay under them. With no recent search either, the phone draws its empty state in place of that line ([`../ui/mobile/navigation.md` § Search](../ui/mobile/navigation.md#search), #5574).
+  - On the phone the member's recent searches stay under them. With no recent search either, the phone draws its empty state in place of that line ([`../ui/mobile/navigation.md` § Search](../ui/mobile/navigation.md#global-entries-outside-the-tab-bar), #5574).
 - **A lone `#`** counts as nothing typed, so it shows the two groups.
 - **With one or two letters**, fewer than a search needs (§ MVP defaults), they list the channels the letters match, at once, from the channel list already in memory: a name that starts with them first (`ru` → `#rush-events`), then a word inside the name (`ev` → `#rush-events`), then anywhere; ties go to the shorter name, then A to Z, and a leading `#` is ignored. Up to ten. Under them, `Messages, events and more from 3 letters.`, left off in a council, which has only channels; with no match, `No channels match.` On web the list reads the raw text, so Enter opens a channel without the 200 ms wait a search's debounce needs, and the filter chips are not shown, since they narrow a search.
 - **From three letters** the search runs as before, and its Channels group ranks the same way.
