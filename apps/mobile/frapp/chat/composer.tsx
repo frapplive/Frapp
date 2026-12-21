@@ -64,6 +64,7 @@ import {
   space,
   text,
   useEntryPad,
+  useOneEntryLine,
 } from "../theme";
 import { IconButton } from "../ui/button";
 import { emojiText } from "../ui/emoji";
@@ -114,12 +115,6 @@ import {
 } from "@repo/chat-core/composer-card";
 import { type ComposerMentions, useMentionList } from "./use-mention-list";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
-
-/**
- * Past one line: the field's content is taller than one line and its pad
- * by more than the pad again (a second line adds a whole line height).
- */
-const ONE_LINE_UNDER = anatomy.control + anatomy.fieldPad;
 
 /**
  * What dictation needs from the screen (#7628): what the words are for (the
@@ -538,6 +533,10 @@ export function Composer({
   // the box's shape follows them (#7627).
   const [focused, setFocused] = useState(false);
   const fieldPad = useEntryPad(anatomy.field, anatomy.fieldPad);
+  const oneLine = Math.max(
+    anatomy.control,
+    useOneEntryLine(anatomy.field, anatomy.fieldPad),
+  );
   // The field's words wrapped, and how long they were when they did. The
   // field is wider in two rows than in one, so a line that wraps in one row
   // fits in two: the box stays two rows until the words get shorter than
@@ -1054,11 +1053,12 @@ export function Composer({
             setFocused(false);
           }}
           onContentSizeChange={(event) => {
-            // Only words count: an empty field is one line.
+            // Only words count: an empty field is one line. A second line
+            // adds a whole line's height, so more than the pad is a wrap.
             if (
               wrappedAt === null &&
               text.length > 0 &&
-              event.nativeEvent.contentSize.height > ONE_LINE_UNDER
+              event.nativeEvent.contentSize.height > oneLine + anatomy.fieldPad
             ) {
               setWrappedAt(text.length);
             }
@@ -1072,6 +1072,10 @@ export function Composer({
             // Typed words level with the placeholder's, which is a `Text`.
             fieldPad,
             model.shape === "stacked" && styles.fieldStacked,
+            // Emptied by a send, the phone's field can keep the height its
+            // words had, with the cursor a line over the placeholder (Paul,
+            // 2026-12-21, #8533): with no words it is told its height.
+            text.length === 0 && { height: oneLine },
             busy && styles.fieldBusy,
           ]}
         />

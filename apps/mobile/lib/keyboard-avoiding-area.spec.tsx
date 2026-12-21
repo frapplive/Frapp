@@ -338,6 +338,21 @@ describe("ScreenBottomEdge", () => {
   const padOf = (node: ReturnType<typeof only>[number]) =>
     (node.props.style as [unknown, { paddingBottom: number }])[1].paddingBottom;
 
+  /** UIKit's own word that the keyboard rests at `height`; call to undo. */
+  function uikitSaysUp(keyboard: object, height: number) {
+    const uikit = keyboard as {
+      isVisible: () => boolean;
+      metrics: () => { height: number } | undefined;
+    };
+    const { isVisible, metrics } = uikit;
+    uikit.isVisible = () => true;
+    uikit.metrics = () => ({ height });
+    return () => {
+      uikit.isVisible = isVisible;
+      uikit.metrics = metrics;
+    };
+  }
+
   it("rides the keyboard down a drag on a store build, to rest on the home bar", async () => {
     device.bottomInset = 34;
     device.keyboardHeight = 336;
@@ -376,6 +391,59 @@ describe("ScreenBottomEdge", () => {
     expect(padOf(edge)).toBe(34);
   });
 
+  it("goes with the keyboard after a drag is let go, until it has come to rest", async () => {
+    const { Keyboard } = await import("react-native");
+    device.bottomInset = 34;
+    device.keyboardHeight = 336;
+    const { tree } = await renderEdge("ios", "native");
+    const [edge] = only(tree, "Animated.View");
+    const restore = uikitSaysUp(Keyboard, 336);
+    vi.useFakeTimers();
+    try {
+      act(() => drag.onScrollBeginDrag());
+      keyboardAt(20, "onInteractive");
+      act(() => drag.onScrollEndDrag());
+      // Still on its way by itself: the box goes with it.
+      keyboardAt(30, "onInteractive");
+      expect(padOf(edge)).toBe(38);
+      // It went back up and nothing said so.
+      act(() => void vi.advanceTimersByTime(500));
+      expect(padOf(edge)).toBe(42);
+      // The drag is over: a stray move is nobody's again.
+      keyboardAt(0, "onInteractive");
+      expect(padOf(edge)).toBe(42);
+    } finally {
+      vi.useRealTimers();
+      restore();
+    }
+  });
+
+  it("takes UIKit's word for where the keyboard rests, though a move never ended", async () => {
+    const { Keyboard } = await import("react-native");
+    const heard: Record<string, (event: unknown) => void> = {};
+    const listen = vi
+      .spyOn(Keyboard, "addListener")
+      .mockImplementation((name, listener) => {
+        heard[name] = listener as (event: unknown) => void;
+        return { remove: () => {} } as ReturnType<typeof Keyboard.addListener>;
+      });
+    try {
+      device.bottomInset = 34;
+      const { tree } = await renderEdge("ios", "native");
+      const [edge] = only(tree, "Animated.View");
+      // A start with no end after it.
+      for (const handler of device.handlers) {
+        handler.onStart?.({ height: 0, progress: 0 });
+      }
+      act(() => heard.keyboardDidShow!({ endCoordinates: { height: 336 } }));
+      expect(padOf(edge)).toBe(42);
+      act(() => heard.keyboardDidHide!({}));
+      expect(padOf(edge)).toBe(34);
+    } finally {
+      listen.mockRestore();
+    }
+  });
+
   it("puts the box back on the keyboard where UIKit says it rests, when the box changes size", async () => {
     const { Keyboard } = await import("react-native");
     device.bottomInset = 34;
@@ -386,21 +454,14 @@ describe("ScreenBottomEdge", () => {
     // that it is up.
     keyboardAt(0, "onEnd");
     expect(padOf(edge)).toBe(34);
-    const uikit = Keyboard as unknown as {
-      isVisible: () => boolean;
-      metrics: () => { height: number } | undefined;
-    };
-    const { isVisible, metrics } = uikit;
-    uikit.isVisible = () => true;
-    uikit.metrics = () => ({ height: 336 });
+    const restore = uikitSaysUp(Keyboard, 336);
     try {
       act(() =>
         edge.props.onLayout({ nativeEvent: { layout: { height: 60 } } }),
       );
       expect(padOf(edge)).toBe(42);
     } finally {
-      uikit.isVisible = isVisible;
-      uikit.metrics = metrics;
+      restore();
     }
   });
 

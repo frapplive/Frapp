@@ -5,6 +5,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   type ReactNode,
 } from "react";
 import {
@@ -16,6 +17,7 @@ import {
   type ViewProps,
 } from "react-native";
 import Animated, {
+  runOnUI,
   useAnimatedStyle,
   useSharedValue,
   type SharedValue,
@@ -241,19 +243,21 @@ export function keyboardLift(keyboardHeight: number, bottomInset: number) {
  *   the end value as an animation starts and leaves the movement to the
  *   system's animation of a transform, which a padding doesn't get.
  * - It follows a drag that pulls the keyboard down (`onInteractive`) only
- *   while the member is dragging the messages (`useKeyboardDrag`), the one
- *   gesture that moves it. The library also reports keyboard moves nobody
- *   made as interactive on iOS 26 (upstream #1864: a keyboard that only
- *   changed its height), and one of those would set the box wherever it
- *   said, with nothing after it to put the box back.
+ *   while the member drags the messages and until the keyboard has come to
+ *   rest after it (`useKeyboardDrag`), the one gesture that moves it. The
+ *   library reports moves nobody made as interactive too: on iOS 26 it reads
+ *   the keyboard's place off a hidden view it hangs on whichever screen is
+ *   on top, and hanging that view somewhere else (the photo picker closing)
+ *   moves it with the keyboard at rest. One of those would set the box
+ *   wherever it said, with nothing after it to put the box back.
  * - On an iPhone, where the keyboard came to rest is also taken from UIKit's
  *   own word (React Native's `keyboardDidShow` and `keyboardDidHide`), and
  *   checked again whenever a foot on the keyboard changes size
  *   (`ScreenBottomEdge`). Paul's iPhone, 2026-12-21: after photos were
  *   picked and sent, the box and the messages sat behind an open keyboard,
- *   the lift at 0, until the keyboard next moved (#8533). Which event the
- *   library lost there is not known, so the box doesn't depend on any one of
- *   them.
+ *   the lift at 0, until the keyboard next moved (#8533). The rule above is
+ *   the likely cause, read from the library's source and not seen happening,
+ *   so the box doesn't depend on it alone.
  *
  * Its starting value is the library's, so a screen that mounts with the
  * keyboard already up starts there.
@@ -266,6 +270,15 @@ type Seat = {
 };
 
 const SeatContext = createContext<Seat | null>(null);
+
+/** Under a point is the same place, read two ways. */
+function setIfOff(height: SharedValue<number>, rest: number) {
+  "worklet";
+  if (Math.abs(height.get() - rest) > 1) height.set(rest);
+}
+
+/** After a drag is let go, how long the keyboard has to come to rest. */
+const DRAG_RESTS_MS = 500;
 
 function KeyboardSeat({
   keyboardController,
@@ -309,27 +322,33 @@ function KeyboardSeat({
     },
     [],
   );
-  const settleAt = useCallback(
-    (rest: number) => {
-      if (moving.get() || dragging.get()) return;
-      if (Math.abs(height.get() - rest) > 1) height.set(rest);
-    },
-    [height, moving, dragging],
-  );
   useEffect(() => {
     if (Platform.OS !== "ios") return;
+    // The keyboard is at rest once UIKit says so, whatever was heard before.
+    const restsAt = runOnUI((rest: number) => {
+      "worklet";
+      moving.set(false);
+      setIfOff(height, rest);
+    });
     const subscriptions = [
       Keyboard.addListener("keyboardDidShow", (event) =>
-        settleAt(event.endCoordinates.height),
+        restsAt(event.endCoordinates.height),
       ),
-      Keyboard.addListener("keyboardDidHide", () => settleAt(0)),
+      Keyboard.addListener("keyboardDidHide", () => restsAt(0)),
     ];
     return () => subscriptions.forEach((subscription) => subscription.remove());
-  }, [settleAt]);
+  }, [height, moving]);
+  // Read and set where the keyboard's events run: a foot's layout can change
+  // on every frame of an animation, and reading from here would wait each
+  // time.
   const settle = useCallback(() => {
     if (Platform.OS !== "ios") return;
-    settleAt(Keyboard.isVisible() ? (Keyboard.metrics()?.height ?? 0) : 0);
-  }, [settleAt]);
+    const rest = Keyboard.isVisible() ? (Keyboard.metrics()?.height ?? 0) : 0;
+    runOnUI(() => {
+      "worklet";
+      if (!moving.get() && !dragging.get()) setIfOff(height, rest);
+    })();
+  }, [height, moving, dragging]);
   const seat = useMemo(
     () => ({ height, dragging, settle }),
     [height, dragging, settle],
@@ -362,19 +381,39 @@ function WithSeat({
 /**
  * For a list whose drag can pull the keyboard down (the timeline's
  * `keyboardDismissMode="interactive"`): marks the drag, so the keyboard's
- * interactive moves are followed only then. Without the native module, it
- * marks nothing.
+ * interactive moves are followed only then and until it comes to rest.
+ * Without the native module, it marks nothing.
  */
 export function useKeyboardDrag() {
   const seat = useContext(SeatContext);
+  const resting = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onScrollBeginDrag = useCallback(() => {
+    if (resting.current) clearTimeout(resting.current);
+    resting.current = null;
     seat?.dragging.set(true);
   }, [seat]);
   const onScrollEndDrag = useCallback(() => {
-    seat?.dragging.set(false);
-    // A drag that let the keyboard go back up ends with no move to say so.
-    seat?.settle();
+    if (!seat) return;
+    // Let go part of the way, the keyboard goes back up or on down by
+    // itself, and the box goes with it. Going back up can end with no word
+    // that it did, so where it rests is checked once it has.
+    const rest = () => {
+      resting.current = null;
+      seat.dragging.set(false);
+      seat.settle();
+    };
+    if (resting.current) clearTimeout(resting.current);
+    resting.current = setTimeout(rest, DRAG_RESTS_MS);
   }, [seat]);
+  useEffect(
+    () => () => {
+      // The seat outlives the list, which can close mid-drag or before the
+      // keyboard rested.
+      if (resting.current) clearTimeout(resting.current);
+      seat?.dragging.set(false);
+    },
+    [seat],
+  );
   return { onScrollBeginDrag, onScrollEndDrag };
 }
 

@@ -217,6 +217,14 @@ export function useEntryPad(role: TypeRoleName, pad = 0) {
   return entryPad(role, pad, useWindowDimensions().fontScale);
 }
 
+/**
+ * How tall a `multiline` field with one line in it stands, at the phone's
+ * text size: its line and the `pad` on each side.
+ */
+export function useOneEntryLine(role: TypeRoleName, pad = 0) {
+  return typeRoles[role].lineHeight * useWindowDimensions().fontScale + 2 * pad;
+}
+
 /** A layer's shadow as a style. Panes cast none; only a floating layer does. */
 export function elevation(name: ShadowToken): Pick<ViewStyle, "boxShadow"> {
   const { y, blur, color: shadowColor } = shadow[name];

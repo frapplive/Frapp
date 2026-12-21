@@ -2174,6 +2174,24 @@ describe("the phone composer's mic, camera and two rows", () => {
     expect(byId("composer-placeholder")).toHaveLength(0);
   });
 
+  it("tells an empty field it is one line tall, and leaves its height to the words once there are some (#8533)", async () => {
+    // Sent from two lines, the phone's field kept their height with nothing
+    // in it, and its cursor stood a line over the placeholder.
+    await draw({ draft: "Practice moved to six.\nBring both jerseys." });
+    const height = () =>
+      Object.assign({}, ...[byId("composer-field")[0]!.props.style].flat(3))
+        .height;
+    expect(height()).toBeUndefined();
+    await act(async () => {
+      tree!.update(ui({ draft: "" }));
+    });
+    expect(height()).toBe(composerAnatomy.control);
+    await act(async () => {
+      tree!.update(ui({ draft: "h" }));
+    });
+    expect(height()).toBeUndefined();
+  });
+
   it("lets go of the field before listening, so its blur reaches the shape and the @ list", async () => {
     const blur = vi.fn();
     await act(async () => {
