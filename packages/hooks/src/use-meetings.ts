@@ -77,8 +77,7 @@ export function useMeetings(options?: { enabled?: boolean; eventId?: string }) {
 /** The key of the chapter's live recordings read. */
 export const liveMeetingRecordingsKey = (
   chapterId: string | null | undefined,
-) =>
-  [...meetingsKey(chapterId), "live-recordings"] as const;
+) => [...meetingsKey(chapterId), "live-recordings"] as const;
 
 /**
  * The meetings a phone is recording right now whose events this member can
@@ -917,23 +916,40 @@ export function useMeetingNoteTaking(options?: {
   });
 }
 
+/** A meeting to link minutes to, or one to add to the calendar for them. */
+export type LinkMeetingEventBody = components["schemas"]["LinkMeetingEventDto"];
+
+/** What a changed link leaves stale: the minutes as they are now, and both lists. */
+function useMeetingLinkLanded() {
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  return (data: MeetingMinutes) => {
+    queryClient.setQueryData(meetingKey(chapterId, data.id), data);
+    return Promise.all([
+      queryClient.invalidateQueries({ queryKey: meetingsKey(chapterId) }),
+      queryClient.invalidateQueries({ queryKey: eventsQueryKey(chapterId) }),
+    ]);
+  };
+}
+
 /**
- * Link minutes whose event was deleted to an event, or make one after the
- * fact (#4935). Refused with `meeting.already_started` when that event has
+ * Link minutes with no meeting to an event, or make one after the fact
+ * (#4935). Refused with `meeting.already_started` when that event has
  * minutes.
  */
 export function useLinkMeetingEvent() {
   const client = useFrappClient();
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
+  const landed = useMeetingLinkLanded();
   return useMutation({
     mutationKey: ["meetings", "link-event"],
+    // A retry after a lost answer is refused: the minutes have their event.
+    retry: false,
     mutationFn: async ({
       id,
       body,
     }: {
       id: string;
-      body: components["schemas"]["LinkMeetingEventDto"];
+      body: LinkMeetingEventBody;
     }) => {
       const { data, error } = await client.POST("/v1/meetings/{id}/event", {
         params: { path: { id } },
@@ -942,13 +958,28 @@ export function useLinkMeetingEvent() {
       if (error) throw error;
       return data;
     },
-    onSuccess: (data) => {
-      queryClient.setQueryData(meetingKey(chapterId, data.id), data);
-      return Promise.all([
-        queryClient.invalidateQueries({ queryKey: meetingsKey(chapterId) }),
-        queryClient.invalidateQueries({ queryKey: eventsQueryKey(chapterId) }),
-      ]);
+    onSuccess: landed,
+  });
+}
+
+/**
+ * Undo for a link just made (#8302): the minutes go back to no meeting, and
+ * an event the link added comes off the calendar.
+ */
+export function useUnlinkMeetingEvent() {
+  const client = useFrappClient();
+  const landed = useMeetingLinkLanded();
+  return useMutation({
+    mutationKey: ["meetings", "unlink-event"],
+    retry: false,
+    mutationFn: async (id: string) => {
+      const { data, error } = await client.DELETE("/v1/meetings/{id}/event", {
+        params: { path: { id } },
+      });
+      if (error) throw error;
+      return data;
     },
+    onSuccess: landed,
   });
 }
 

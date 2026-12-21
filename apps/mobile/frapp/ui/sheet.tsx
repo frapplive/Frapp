@@ -77,6 +77,12 @@ type SheetProps = {
    * menu) passes none, and `label` instead.
    */
   title?: string;
+  /**
+   * Back to the sheet's step before this one, as an arrow ahead of the
+   * title (Link a meeting's Add it to the calendar, #8302): `label` is what
+   * a screen reader says. The way out after the title still closes it all.
+   */
+  back?: { label: string; onBack: () => void };
   /** One quiet line under the title: whose, or for what ("Due Friday"). */
   meta?: string;
   /** What the sheet is, for a screen reader, when it has no title: "New". */
@@ -175,6 +181,7 @@ export function Sheet({
   open,
   onClose,
   title,
+  back,
   meta,
   label,
   track,
@@ -341,6 +348,15 @@ export function Sheet({
                 </View>
                 {title ? (
                   <View style={styles.head}>
+                    {back ? (
+                      <IconButton
+                        size="base"
+                        symbol="back"
+                        label={back.label}
+                        track="Sheet back"
+                        onPress={back.onBack}
+                      />
+                    ) : null}
                     <View style={styles.headWords}>
                       <Text
                         style={styles.title}

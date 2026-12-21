@@ -12,10 +12,12 @@ import {
   useMeetingMinutes,
   type MinutesTaskRow,
 } from "@repo/hooks/event-minutes";
+import { minutesEditorHead } from "@repo/hooks/minutes-editor";
 import { MINUTES_PAGE_COPY, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { pushAddress, replaceAddress } from "@/lib/address/address";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useMinutesMenu } from "../minutes/minutes-menu";
+import { LinkMeeting } from "../minutes/link-meeting";
 import { MinutesReadersChip } from "../minutes/minutes-readers";
 import { ActionItemTaskPane } from "../tasks/task-form";
 import type { MenuEntry } from "../ui/menu";
@@ -43,7 +45,8 @@ const PART_PARAM = WEB_ADDRESS_PARAMS.events.part;
  * Posted minutes with no event, on their own page (#7809): at
  * `/events?meeting=<id>` in Calendar's place, where `minutesOpening` sends
  * them. It draws what an event's page draws for its minutes, with nothing
- * of an event: the minutes' title and day as its head, who posted them,
+ * of an event: the minutes' name and day as its head, Link a meeting for an
+ * officer who can edit them (#8302), who posted them,
  * the suggested-task card, and the Summary, Notes and Tasks tabs. People
  * is left out: with no event there is no attendance to show. A Notes row
  * opens its part on its own page (`&part=`), as an event's does.
@@ -120,6 +123,17 @@ export function MeetingMinutesPage({ meetingId }: { meetingId: string }) {
         {posted ? (
           <PostedBody
             minutes={posted}
+            // Linking moved this page on to the event's; Undo comes back.
+            onUnlinked={() =>
+              router.push(
+                minutesOpeningWebHref(
+                  minutesOpening(posted.meeting.id, {
+                    ...posted.meeting,
+                    event_id: null,
+                  }),
+                ),
+              )
+            }
             tab={params.get(TAB_PARAM)}
             onChangeSuggestion={setChanging}
             onMakeTask={setMaking}
@@ -152,13 +166,17 @@ function PostedBody({
   tab,
   onChangeSuggestion,
   onMakeTask,
+  onUnlinked,
 }: {
   minutes: Extract<ReturnType<typeof useMeetingMinutes>, { status: "posted" }>;
   /** The address's `tab`. */
   tab: string | null;
   onChangeSuggestion: (opening: SuggestionOpening) => void;
   onMakeTask: (row: MinutesTaskRow) => void;
+  onUnlinked: () => void;
 }) {
+  const { meeting } = minutes;
+  const head = minutesEditorHead(meeting);
   const panels = minutesTabPanels({
     minutes,
     people: null,
@@ -169,9 +187,18 @@ function PostedBody({
   return (
     <>
       <div className="fr:flex fr:flex-col fr:gap-1">
+        <p className="fr:m-0 fr:text-label fr:text-text-muted">{head.type}</p>
         <p aria-hidden="true" className="fr:m-0 fr:text-display fr:text-text">
-          {minutes.title}
+          {meeting.event_name}
         </p>
+        {head.when ? (
+          <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
+            {head.when}
+          </p>
+        ) : null}
+        {meeting.can_edit ? (
+          <LinkMeeting meeting={meeting} onUndone={onUnlinked} />
+        ) : null}
         <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
           <p className="fr:m-0 fr:text-label fr:text-text-muted">
             {minutes.postedLine}

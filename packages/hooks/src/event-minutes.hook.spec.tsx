@@ -74,6 +74,8 @@ vi.mock("./use-meetings", () => ({
     state.draftingPending ? query(undefined) : query(state.drafting),
   useUpdateMeeting: () => ({ mutateAsync: state.update }),
   usePostMeeting: () => ({ mutateAsync: vi.fn() }),
+  useLinkMeetingEvent: () => ({ mutateAsync: vi.fn() }),
+  useUnlinkMeetingEvent: () => ({ mutateAsync: vi.fn() }),
 }));
 
 function meeting(fields: Record<string, unknown> = {}) {

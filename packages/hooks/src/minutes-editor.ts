@@ -2,21 +2,26 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { codeOf, statusOf } from "@repo/api-sdk";
-import { formatClockShort } from "@repo/formatting";
+import { formatClockShort, formatDayTimeRange } from "@repo/formatting";
 import {
   BLANK_MINUTES_ROW,
   MINUTES_PAGE_EDITOR_COPY,
   MINUTES_AUTOSAVE_MS,
   cleanMeetingContent,
+  meetingDayLabel,
+  meetingTypeLabel,
   minutesEditDraftOf,
   sameMinutesDraft,
   type MeetingContent,
   type MinutesEditDraft,
 } from "@repo/validation";
 import {
+  useLinkMeetingEvent,
   useMeeting,
   usePostMeeting,
+  useUnlinkMeetingEvent,
   useUpdateMeeting,
+  type LinkMeetingEventBody,
   type MeetingMinutes,
   type UpdateMeetingBody,
 } from "./use-meetings";
@@ -97,6 +102,13 @@ export interface MinutesEditor {
    * change their Documents row instead (`useMinutesReadersPicker`).
    */
   saveReaders: (list: string[] | null) => Promise<boolean>;
+  /**
+   * Link these minutes to a meeting, and Undo it (#8302), keeping the words
+   * typed meanwhile. The answer is the minutes as stored; a refusal is
+   * thrown for `useLinkMinutes` to word.
+   */
+  linkEvent: (body: LinkMeetingEventBody) => Promise<MeetingMinutes>;
+  unlinkEvent: () => Promise<MeetingMinutes>;
 }
 
 /**
@@ -128,6 +140,45 @@ export type MinutesEditorRead =
   | { status: "readOnly"; meeting: MeetingMinutes }
   | { status: "error"; error: unknown; retrying: boolean; retry: () => void }
   | ({ status: "ready" } & MinutesEditor);
+
+/**
+ * The head's two facts from the meeting: what kind it was ("Exec meeting",
+ * or No meeting until one is linked), and when. A draft with no meeting has
+ * no when, since the minutes' own start is only when they were begun;
+ * posted minutes whose event was deleted keep the day it was on.
+ */
+export function minutesEditorHead(
+  meeting: Pick<
+    MeetingMinutes,
+    | "event_id"
+    | "event_start_time"
+    | "event_end_time"
+    | "meeting_type"
+    | "other_label"
+    | "status"
+  >,
+): { type: string; when: string | null } {
+  if (!meeting.event_id) {
+    return {
+      type: MINUTES_PAGE_EDITOR_COPY.noMeeting,
+      when:
+        meeting.status === "posted"
+          ? meetingDayLabel(meeting.event_start_time) || null
+          : null,
+    };
+  }
+  return {
+    type:
+      meeting.meeting_type === "other"
+        ? meetingTypeLabel(meeting.meeting_type, meeting.other_label)
+        : MINUTES_PAGE_EDITOR_COPY.typeLine(
+            meetingTypeLabel(meeting.meeting_type),
+          ),
+    when:
+      formatDayTimeRange(meeting.event_start_time, meeting.event_end_time) ||
+      null,
+  };
+}
 
 /** The minutes by id, and the editor over them once they are read. */
 export function useMinutesEditor(meetingId: string): MinutesEditorRead {
@@ -162,6 +213,8 @@ export function useMinutesEditorOver(
 ): MinutesEditor | null {
   const update = useUpdateMeeting();
   const postMutation = usePostMeeting();
+  const linkMutation = useLinkMeetingEvent();
+  const unlinkMutation = useUnlinkMeetingEvent();
   const [base, setBase] = useState<MinutesEditDraft | null>(() =>
     meeting ? minutesEditDraftOf(meeting) : null,
   );
@@ -424,7 +477,50 @@ export function useMinutesEditorOver(
     },
     saveReaders: (list) =>
       saveAside({ readers_added: list }, undefined, { throwFailure: true }),
+    linkEvent: (body) =>
+      relink(() => linkMutation.mutateAsync({ id: meeting.id, body })),
+    unlinkEvent: () => relink(() => unlinkMutation.mutateAsync(meeting.id)),
   };
+
+  /**
+   * A change of the minutes' meeting. The server makes it on whatever is
+   * stored, not on the version this page holds, so the answer is taken as
+   * this page's version only when its words are the ones this page read:
+   * otherwise someone saved in between, and theirs shows, or with typing on
+   * screen the next save is refused as stale and says so.
+   */
+  async function relink(
+    send: () => Promise<MeetingMinutes>,
+  ): Promise<MeetingMinutes> {
+    while (inFlight.current) await inFlight.current;
+    const run = send();
+    // Held as a save is: an autosave waits for it, whether it lands or not.
+    const held = run.catch(() => null);
+    inFlight.current = held;
+    try {
+      const saved = await run;
+      const stored = minutesEditDraftOf(saved);
+      const type = {
+        meeting_type: stored.meeting_type,
+        other_label: stored.other_label,
+      };
+      const read = baseRef.current;
+      if (read && sameMinutesDraft({ ...read, ...type }, stored)) {
+        baseRef.current = stored;
+        loadedAtRef.current = saved.updated_at;
+        if (draftRef.current)
+          draftRef.current = { ...draftRef.current, ...type };
+        setBase(stored);
+        setDraft((typed) => (typed ? { ...typed, ...type } : typed));
+        setLoadedAt(saved.updated_at);
+      } else if (!dirtyNow()) {
+        adopt(saved);
+      }
+      return saved;
+    } finally {
+      if (inFlight.current === held) inFlight.current = null;
+    }
+  }
 
   /**
    * A save of something beside the words (the kind of meeting, the

@@ -86,7 +86,11 @@ vi.mock("@repo/hooks/use-meetings", () => ({
   useUpdateMeeting: () => ({ mutateAsync: state.update }),
   usePostMeeting: () => ({ mutateAsync: state.post }),
   useDeleteMeeting: () => ({ mutate: state.remove, isPending: false }),
+  useLinkMeetingEvent: () => ({ mutateAsync: vi.fn() }),
+  useUnlinkMeetingEvent: () => ({ mutateAsync: vi.fn() }),
 }));
+// Its popover is `link-meeting.spec.tsx`'s.
+vi.mock("./link-meeting", () => ({ LinkMeeting: () => <p>Link pill</p> }));
 // Who can read them (#7891): the server's answer stood in, read through the
 // real view; a tick goes through the editor's own `saveReaders`, so a draft's
 // change is the minutes' PATCH with `readers_added`. The hook's own rules
@@ -464,6 +468,10 @@ describe("writing minutes by hand", () => {
     expect(
       screen.getAllByText(MINUTES_PAGE_EDITOR_COPY.linkFirst).length,
     ).toBeGreaterThan(0);
+    // The pill is where the date goes; readers and folder wait for a meeting.
+    expect(screen.getByText("No meeting")).toBeTruthy();
+    expect(screen.getByText("Link pill")).toBeTruthy();
+    expect(screen.queryByText(MINUTES_READERS_COPY.filedIn)).toBeNull();
     await userEvent.click(
       screen.getByRole("button", { name: /^Back to Calendar/ }),
     );

@@ -5,8 +5,10 @@ import { minutesOpening } from "@repo/hooks";
 import { useMeetingMinutes } from "@repo/hooks/event-minutes";
 import type { EventPageTab } from "@repo/hooks/event-page-tabs";
 import { eventPageTabFromAddress } from "@repo/hooks/event-page-tabs";
+import { minutesEditorHead } from "@repo/hooks/minutes-editor";
 import { MINUTES_PAGE_COPY } from "@repo/validation";
 import { asRoute } from "@/lib/href";
+import { LinkMeeting } from "../minutes/link-meeting";
 import { useMinutesMenu } from "../minutes/minutes-menu";
 import { MinutesReadersChip } from "../minutes/minutes-readers";
 import { minutesOpeningRoute } from "../resources/open-file";
@@ -32,7 +34,8 @@ import { handSuggestionChange } from "./suggestion-change";
  * `MeetingMinutesPage` (`apps/web/frapp/events/meeting-minutes-page.tsx`):
  * pushed at `/meeting?id=<minutes>` where `minutesOpening` sends them.
  * What an event's screen draws for its minutes, with nothing of an event:
- * the minutes' title and day, who posted them, the suggested-task card,
+ * the minutes' name and day, Link a meeting for an officer who can edit
+ * them (#8302), who posted them, the suggested-task card,
  * and the Summary, Notes and Tasks tabs. People is left out, as on web:
  * with no event there is no attendance to show. A Notes row pushes its
  * part (`/minutes-part?meeting=`).
@@ -56,6 +59,7 @@ export function MeetingMinutesScreen({ meetingId }: { meetingId: string }) {
   }, [router, elsewhere]);
 
   const posted = minutes.status === "posted" ? minutes : null;
+  const head = posted ? minutesEditorHead(posted.meeting) : null;
   const parts = posted
     ? minutesMenu.entriesFor(posted.meeting, {})
     : { rows: [], last: [] };
@@ -89,12 +93,33 @@ export function MeetingMinutesScreen({ meetingId }: { meetingId: string }) {
       }
     >
       <View style={styles.body}>
-        {posted && panels ? (
+        {posted && panels && head ? (
           <>
             <View style={[styles.inset, styles.head]}>
+              <Text style={styles.subtitle}>{head.type}</Text>
               <Text accessibilityRole="header" style={styles.title}>
-                {posted.title}
+                {posted.meeting.event_name}
               </Text>
+              {head.when ? <Text style={styles.when}>{head.when}</Text> : null}
+              {posted.meeting.can_edit ? (
+                <LinkMeeting
+                  meeting={posted.meeting}
+                  // Linking moved this screen on to the event's; Undo comes
+                  // back to where minutes with no event open.
+                  onUndone={() =>
+                    router.replace(
+                      asRoute(
+                        minutesOpeningRoute(
+                          minutesOpening(posted.meeting.id, {
+                            ...posted.meeting,
+                            event_id: null,
+                          }),
+                        ),
+                      ),
+                    )
+                  }
+                />
+              ) : null}
               <Text style={styles.subtitle}>{posted.postedLine}</Text>
               <MinutesReadersChip meeting={posted.meeting} />
             </View>
@@ -147,5 +172,6 @@ const styles = StyleSheet.create({
   inset: { paddingHorizontal: size.screenInset },
   head: { gap: space[1], alignItems: "flex-start" },
   title: { ...text("display"), color: color.text },
+  when: { ...text("body", "semibold"), color: color.text },
   subtitle: { ...text("label"), color: color.textMuted },
 });

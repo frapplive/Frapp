@@ -6,7 +6,11 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_MEETING_CONTENT, MINUTES_AUTOSAVE_MS } from "@repo/validation";
-import { useMinutesEditor, type MinutesEditorRead } from "./minutes-editor";
+import {
+  minutesEditorHead,
+  useMinutesEditor,
+  type MinutesEditorRead,
+} from "./minutes-editor";
 
 type Meeting = Record<string, unknown> & { updated_at: string };
 
@@ -16,6 +20,8 @@ const state = vi.hoisted(() => ({
   refetch: vi.fn(),
   update: vi.fn(),
   post: vi.fn(),
+  link: vi.fn(),
+  unlink: vi.fn(),
 }));
 
 vi.mock("./use-meetings", () => ({
@@ -28,6 +34,8 @@ vi.mock("./use-meetings", () => ({
   }),
   useUpdateMeeting: () => ({ mutateAsync: state.update }),
   usePostMeeting: () => ({ mutateAsync: state.post }),
+  useLinkMeetingEvent: () => ({ mutateAsync: state.link }),
+  useUnlinkMeetingEvent: () => ({ mutateAsync: state.unlink }),
 }));
 
 function minutes(overrides: Partial<Meeting> = {}): Meeting {
@@ -306,5 +314,113 @@ describe("useMinutesEditor", () => {
     expect(thrown).toBe(refusal);
     expect(ready(result).failure).toBeNull();
     expect(ready(result).stale).toBe(false);
+  });
+
+  describe("linking a meeting (#8302)", () => {
+    const linked = (content: unknown = { ...EMPTY_MEETING_CONTENT }) =>
+      minutes({
+        event_id: "e9",
+        event_name: "Exec board",
+        meeting_type: "exec",
+        updated_at: "2026-11-29T22:10:00.000Z",
+        content,
+      });
+    beforeEach(() => {
+      state.meeting = minutes({ event_id: null, meeting_type: "other" });
+      state.link = vi.fn(async () => linked());
+      state.unlink = vi.fn(async () =>
+        minutes({
+          event_id: null,
+          meeting_type: "other",
+          updated_at: "2026-11-29T22:11:00.000Z",
+        }),
+      );
+    });
+
+    it("keeps what was typed and saves it over the linked version", async () => {
+      const { result } = renderHook(() => useMinutesEditor("m1"));
+      act(() => ready(result).edit({ tldr: "Formal moves" }));
+      await act(async () => {
+        await ready(result).linkEvent({ event_id: "e9" });
+      });
+      expect(state.link).toHaveBeenCalledWith({
+        id: "m1",
+        body: { event_id: "e9" },
+      });
+      expect(ready(result).draft.content.tldr).toBe("Formal moves");
+      expect(ready(result).draft.meeting_type).toBe("exec");
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(MINUTES_AUTOSAVE_MS);
+      });
+      expect(state.update.mock.calls[0]?.[0].body).toMatchObject({
+        expected_updated_at: "2026-11-29T22:10:00.000Z",
+        content: { tldr: "Formal moves" },
+      });
+    });
+
+    it("leaves the next save to be refused when someone saved in between", async () => {
+      state.link = vi.fn(async () =>
+        linked({ ...EMPTY_MEETING_CONTENT, tldr: "Theirs" }),
+      );
+      const { result } = renderHook(() => useMinutesEditor("m1"));
+      act(() => ready(result).edit({ tldr: "Mine" }));
+      await act(async () => {
+        await ready(result).linkEvent({ event_id: "e9" });
+      });
+      expect(ready(result).draft.content.tldr).toBe("Mine");
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(MINUTES_AUTOSAVE_MS);
+      });
+      expect(state.update.mock.calls[0]?.[0].body.expected_updated_at).toBe(
+        "2026-11-29T22:00:00.000Z",
+      );
+    });
+
+    it("throws a refusal, and saves again after it", async () => {
+      state.link = vi.fn(async () => {
+        throw new Error("no");
+      });
+      const { result } = renderHook(() => useMinutesEditor("m1"));
+      await act(async () => {
+        await expect(
+          ready(result).linkEvent({ event_id: "e9" }),
+        ).rejects.toThrow("no");
+      });
+      act(() => ready(result).edit({ tldr: "Still here" }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(MINUTES_AUTOSAVE_MS);
+      });
+      expect(state.update).toHaveBeenCalledTimes(1);
+    });
+
+    it("puts the type back on Undo", async () => {
+      const { result } = renderHook(() => useMinutesEditor("m1"));
+      await act(async () => {
+        await ready(result).linkEvent({ event_id: "e9" });
+        await ready(result).unlinkEvent();
+      });
+      expect(ready(result).draft.meeting_type).toBe("other");
+      expect(ready(result).dirty).toBe(false);
+    });
+  });
+});
+
+describe("minutesEditorHead", () => {
+  const at = {
+    event_start_time: "2026-12-16T20:00:00.000Z",
+    event_end_time: null,
+    other_label: null,
+  };
+  it("gives a draft with no meeting no date, and posted minutes their event's", () => {
+    const none = {
+      ...at,
+      event_id: null,
+      meeting_type: "other",
+      status: "draft",
+    } as const;
+    expect(minutesEditorHead(none)).toEqual({ type: "No meeting", when: null });
+    expect(minutesEditorHead({ ...none, status: "posted" }).when).toContain(
+      "December 16",
+    );
   });
 });
