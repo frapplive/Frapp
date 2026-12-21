@@ -210,8 +210,7 @@ export function rushCompareRows({
     {
       key: "email",
       label: WORDS.email,
-      // May wrap after the @, never mid-word.
-      form: answer(submission?.email.replace("@", "@\u200b")),
+      form: answer(submission?.email),
       added: NONE,
     },
     {

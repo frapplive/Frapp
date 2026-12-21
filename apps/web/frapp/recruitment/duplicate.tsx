@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { useMemberDisplayNames } from "@repo/hooks";
 import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
@@ -203,7 +203,7 @@ function Cell({ cell }: { cell: RushCompareCell }) {
             )}
           >
             {cell.kept ? (
-              text
+              <Breakable text={text} />
             ) : (
               <>
                 <s>{text}</s>
@@ -220,4 +220,18 @@ function Cell({ cell }: { cell: RushCompareCell }) {
       )}
     </td>
   );
+}
+
+/** Words that may wrap after an @, so a narrow column never splits one. */
+function Breakable({ text }: { text: string }) {
+  return text.split("@").map((part, index) => (
+    <Fragment key={index}>
+      {index > 0 ? (
+        <>
+          @<wbr />
+        </>
+      ) : null}
+      {part}
+    </Fragment>
+  ));
 }

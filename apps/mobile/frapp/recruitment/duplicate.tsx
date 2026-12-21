@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useMemberDisplayNames } from "@repo/hooks";
 import {
@@ -11,7 +11,7 @@ import {
 import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
 import type { RushProspectThreadProps } from "@repo/hooks/rush-prospect-pane";
 import { prospectPath } from "../shell/places";
-import { color, size, space, text } from "../theme";
+import { color, scrollbar, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Face } from "../ui/face";
 import { Sheet } from "../ui/sheet";
@@ -97,20 +97,27 @@ function CompareSheet(props: RushCompareProps) {
     );
   } else {
     body = (
-      <View>
+      <>
         <View style={[styles.row, styles.heads]}>
           <View style={styles.label} />
           <Head name={pair.form.display_name} line={compare.heads.form} />
           <Head name={pair.added.display_name} line={compare.heads.added} />
         </View>
-        {compare.rows.map((row) => (
-          <View key={row.key} style={[styles.row, styles.ruled]}>
-            <Text style={[styles.label, styles.labelWords]}>{row.label}</Text>
-            <Cell cell={row.form} />
-            <Cell cell={row.added} />
-          </View>
-        ))}
-      </View>
+        {/* The rows scroll under the two names, which say whose is whose. */}
+        <ScrollView
+          testID="compare-rows"
+          style={styles.rows}
+          indicatorStyle={scrollbar.indicatorOnPhone}
+        >
+          {compare.rows.map((row) => (
+            <View key={row.key} style={[styles.row, styles.ruled]}>
+              <Text style={[styles.label, styles.labelWords]}>{row.label}</Text>
+              <Cell cell={row.form} />
+              <Cell cell={row.added} />
+            </View>
+          ))}
+        </ScrollView>
+      </>
     );
   }
 
@@ -122,6 +129,7 @@ function CompareSheet(props: RushCompareProps) {
       }}
       title={WORDS.samePerson}
       changed={false}
+      scrolls={false}
       commit={
         compare.rows === null
           ? undefined
@@ -186,7 +194,8 @@ function Cell({ cell }: { cell: RushCompareCell }) {
           }
           numberOfLines={3}
         >
-          {words ?? WORDS.none}
+          {/* May wrap after an @, so a narrow column never splits a word. */}
+          {words?.replaceAll("@", "@\u200b") ?? WORDS.none}
         </Text>
         {cell.more ? (
           <Text style={styles.since}>{WORDS.moreNotes(cell.more)}</Text>
@@ -204,6 +213,7 @@ const styles = StyleSheet.create({
     paddingVertical: space[2.5],
   },
   heads: { alignItems: "flex-start", paddingTop: 0 },
+  rows: { flexGrow: 0, flexShrink: 1 },
   ruled: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: color.line,
