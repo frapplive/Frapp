@@ -158,6 +158,15 @@ export interface IRushPipelineRepository {
   /** Writes the fields `patch` names, creating the row on the first save. */
   saveSettings(
     chapterId: string,
-    patch: RushSettingsPatch,
+    patch: RushSettingsPatch & { card_channel_warned_at?: null },
   ): Promise<RushSettingsRow>;
+  /**
+   * Marks the card channel's "no longer private enough" notice as sent, if
+   * the channel is still `channelId` and no notice went yet (#5985). True
+   * when this call is the one that marked it, so the notice goes once.
+   */
+  claimCardChannelWarning(
+    chapterId: string,
+    channelId: string,
+  ): Promise<boolean>;
 }

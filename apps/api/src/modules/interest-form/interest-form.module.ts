@@ -12,6 +12,7 @@ import { ChapterModule } from '../chapter/chapter.module';
 import { EmailModule } from '../email/email.module';
 import { NotificationModule } from '../notification/notification.module';
 import { RbacModule } from '../rbac/rbac.module';
+import { RushModule } from '../rush/rush.module';
 
 /**
  * A chapter's interest form (#5977): its settings on the Recruitment module
@@ -20,7 +21,8 @@ import { RbacModule } from '../rbac/rbac.module';
  * group repositories; EmailModule → the code, receipt and push-up emails;
  * NotificationModule → the push and inbox item; the sweep retries push-up
  * emails that didn't go out; RbacModule → who holds
- * `rush:manage` and `rush:view`, and the guards.
+ * `rush:manage` and `rush:view`, and the guards; RushModule → the optional
+ * card in the chapter's card channel (#5985).
  */
 @Module({
   imports: [
@@ -29,6 +31,7 @@ import { RbacModule } from '../rbac/rbac.module';
     EmailModule,
     NotificationModule,
     RbacModule,
+    RushModule,
   ],
   controllers: [InterestFormController, PublicInterestFormController],
   providers: [

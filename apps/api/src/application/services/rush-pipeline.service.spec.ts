@@ -198,6 +198,7 @@ describe('RushPipelineService', () => {
       ),
       findSettings: jest.fn().mockResolvedValue(null),
       saveSettings: jest.fn(),
+      claimCardChannelWarning: jest.fn(),
     };
     rbac = { memberHasAnyPermission: jest.fn().mockResolvedValue(true) };
     candidateRepo = {
@@ -967,6 +968,7 @@ describe('RushPipelineService', () => {
         new_member_role_id: null,
         contacts_role_id: null,
         card_channel_id: null,
+        card_channel_warned_at: null,
         new_member_class_id: null,
         bid_night_screen: true,
         updated_at: 'x',

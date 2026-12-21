@@ -20,6 +20,7 @@ import {
   InterestFormService,
   mintInterestFormSlug,
 } from './interest-form.service';
+import type { InterestFormCardService } from './interest-form-card.service';
 import type { NotificationService } from './notification.service';
 import type { RbacService } from './rbac.service';
 
@@ -167,6 +168,9 @@ function setup() {
     notifyMembers: jest.fn().mockResolvedValue(undefined),
   };
   const config = { get: jest.fn().mockReturnValue('https://app.frapp.live') };
+  const card = {
+    post: jest.fn().mockResolvedValue({ status: 'none' }),
+  };
   const service = new InterestFormService(
     forms,
     chapters as unknown as IChapterRepository,
@@ -175,9 +179,11 @@ function setup() {
     rbac as unknown as RbacService,
     notifications as unknown as NotificationService,
     config as unknown as ConfigService,
+    card as unknown as InterestFormCardService,
   );
   return {
     service,
+    card,
     forms,
     chapters,
     rbac,
@@ -598,6 +604,55 @@ describe('InterestFormService — a submission', () => {
     await expect(service.submit(SLUG, SUBMISSION)).resolves.toEqual({
       chapter_name: 'Phi Gamma Delta',
     });
+  });
+
+  it('asks for the card on every submission, after the push (#5985)', async () => {
+    const { service, card } = setup();
+    await service.submit(SLUG, SUBMISSION);
+    expect(card.post).toHaveBeenCalledWith(CHAPTER, 'cand-1');
+  });
+
+  it("tells rush:manage holders when the card channel isn't private enough, only on the claimed warning", async () => {
+    const { service, card, rbac, member, notifications } = setup();
+    rbac.getChapterMemberAccess.mockResolvedValue([
+      member('manager', ['rush:manage', 'rush:view']),
+      member('viewer', ['rush:view']),
+      member('president', ['*']),
+    ]);
+    card.post.mockResolvedValue({
+      status: 'not_private',
+      channelName: 'rush',
+      warn: true,
+    });
+    await service.submit(SLUG, SUBMISSION);
+    // The submission's push still goes, then the one warning to managers.
+    expect(notifications.notifyMembers).toHaveBeenCalledTimes(2);
+    expect(notifications.notifyMembers.mock.calls[1]).toEqual([
+      CHAPTER,
+      ['manager', 'president'],
+      expect.objectContaining({
+        title: 'Interest form cards stopped',
+        body: expect.stringContaining('#rush'),
+      }),
+    ]);
+
+    notifications.notifyMembers.mockClear();
+    card.post.mockResolvedValue({
+      status: 'not_private',
+      channelName: 'rush',
+      warn: false,
+    });
+    await service.submit(SLUG, SUBMISSION);
+    expect(notifications.notifyMembers).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the submission when the card fails', async () => {
+    const { service, card, email } = setup();
+    card.post.mockRejectedValue(new Error('chat down'));
+    await expect(service.submit(SLUG, SUBMISSION)).resolves.toEqual({
+      chapter_name: 'Phi Gamma Delta',
+    });
+    expect(email.sendInterestFormReceiptEmail).toHaveBeenCalled();
   });
 
   it('answers a spent or expired proof with "verify again"', async () => {

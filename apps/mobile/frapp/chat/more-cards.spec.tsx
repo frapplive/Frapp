@@ -905,6 +905,30 @@ describe("the rush card", () => {
     expect(text()).toContain(MORE_CARD_WORDS.voted);
   });
 
+  it("says an interest-form card came from the form, not a member (#5985)", () => {
+    data.permissions = ["members:view", "rush:view", "rush:view_results"];
+    data.rush = {
+      id: "c1",
+      display_name: "Jamie Park",
+      vote_count: 3,
+      viewer_has_voted: false,
+      bid_state: "none",
+    };
+    draw(
+      message({
+        kind: "rush",
+        payload: {
+          candidate_id: "c1",
+          display_name: "Jamie Park",
+          stage: "new",
+          from_interest_form: true,
+        },
+      } as Partial<ChatMessage>),
+    );
+    expect(text()).toContain(`${MORE_CARD_WORDS.fromInterestForm} · 3 votes`);
+    expect(text()).not.toContain("Added by");
+  });
+
   it("votes and extends a bid for a role that may", () => {
     data.permissions = ["members:view", "rush:view", "rush:vote", "rush:bid"];
     data.rush = {

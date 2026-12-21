@@ -231,6 +231,12 @@ export interface RushPayload {
   stage: string;
   bid_status: "none" | "extended";
   created_at: string;
+  /**
+   * Posted for an interest-form submission (#5985), not by a member: the
+   * card says "from interest form" where it would say who added them, and
+   * `added_by_*` are empty. That card carries the name and stage only.
+   */
+  from_interest_form?: true;
 }
 
 /** Action type used for poll votes. Shared between the renderer and the API. */

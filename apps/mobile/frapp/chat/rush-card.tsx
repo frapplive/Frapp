@@ -30,7 +30,8 @@ import { useChapterModules, usePaidWriteHold } from "./chapter-modules";
 /**
  * A rush candidate added in a conversation (`kind: "rush"`, #3383), today's
  * phone card in the new look (R6Cards). The message is a snapshot of one
- * `/rush add` (the candidate's name and who added them); the bid, the vote
+ * `/rush add` (the candidate's name and who added them), or of an interest
+ * form submission ("From interest form", #5985); the bid, the vote
  * count and the viewer's own vote are the live candidate, read back through
  * `useRushCandidate`, so the card follows the candidate without the row ever
  * changing. Voter names are never on the wire.
@@ -93,7 +94,12 @@ export function RushCard({
       <CardTitle text={live?.display_name ?? payload.display_name} />
       <CardLine>
         {emojiText(
-          cardFacts(MORE_CARD_WORDS.addedBy(payload.added_by_name), tally),
+          cardFacts(
+            payload.from_interest_form
+              ? MORE_CARD_WORDS.fromInterestForm
+              : MORE_CARD_WORDS.addedBy(payload.added_by_name),
+            tally,
+          ),
           "meta",
         )}
       </CardLine>

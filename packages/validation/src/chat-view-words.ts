@@ -574,8 +574,7 @@ export const COMPOSER_WORDS = {
   uploadFailed: (name: string) => `${name} didn't upload`,
   tooLarge: (limit: string) => `Photos and files can be up to ${limit}`,
   videoTooLarge: (limit: string) => `Videos can be up to ${limit}`,
-  videoUnplayable:
-    "This browser can't play this video, so it can't be sent",
+  videoUnplayable: "This browser can't play this video, so it can't be sent",
   videoUnprepared:
     "Frapp couldn't remove where this video was filmed, so it wasn't sent",
   wrongType: "Chat takes photos, videos, PDFs, Office files, text and CSV",
@@ -961,4 +960,8 @@ export const MORE_CARD_WORDS = {
   addedBy: (name: string) => `Added by ${name}`,
   /** Web's, after the candidate: "Jordan Ellis · added by Sam Abernathy". */
   addedByAfter: (name: string) => `added by ${name}`,
+  /** The phone's line on an interest-form card (#5985): "From interest form". */
+  fromInterestForm: "From interest form",
+  /** Web's: "Jordan Ellis · from interest form". */
+  fromInterestFormAfter: "from interest form",
 } as const;

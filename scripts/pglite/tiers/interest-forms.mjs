@@ -418,6 +418,23 @@ try {
     [jordan2.candidate_id],
   );
   const linkOtherChapter = await link(CH_B, jordan2.candidate_id);
+  // The chapter's card channel, and the interest-form card for Jordan 2's
+  // form prospect (#5985): the link moves the card with the submission.
+  const CARD_CHAN = `${P}f1`;
+  await db.query(
+    `insert into chat_channels (id, chapter_id, name, type) values ($1, $2, 'rush', 'PUBLIC')`,
+    [CARD_CHAN, CH_A],
+  );
+  const formCard = (candidate, name) =>
+    one(
+      `insert into chat_messages (channel_id, sender_id, content, kind, payload)
+       values ($1, $2, $3 || ' filled in the interest form', 'rush',
+               jsonb_build_object('candidate_id', $4::text, 'display_name', $3::text,
+                                  'stage', 'new', 'from_interest_form', true))
+       returning id`,
+      [CARD_CHAN, USER, name, candidate],
+    );
+  const jordanCard = (await formCard(jordan2.candidate_id, "Jordan Ray")).id;
   const linked = await link(CH_A, jordan2.candidate_id);
   const linkedAgain = await link(CH_A, jordan2.candidate_id);
   // Read before Jordan 1's own link is tried, which would clear its stale
@@ -441,6 +458,12 @@ try {
     [manualJordan, jordan2.candidate_id, jordan2.pnm_id, CH_A, REFERRER],
   );
   const jordan1Stale = await link(CH_A, jordan1.candidate_id);
+  const jordanCardAfterLink = (
+    await one(
+      `select payload ->> 'candidate_id' as id from chat_messages where id = $1`,
+      [jordanCard],
+    )
+  ).id;
 
   // ── Pending link, then accepted ──
   // Pat is on the list already through Alpha; Bo only through Beta.
@@ -566,7 +589,38 @@ try {
        (select count(*)::int from pnms where school_email = 'pat@fts-tier.edu') as pnm`,
     [CH_A, CH_B],
   );
+  // Bo's interest-form card, reported, and a member's /rush add card of the
+  // same name, which deleting Bo's information leaves alone (#5985).
+  const boCandidate = (
+    await one(
+      `select candidate_id from interest_form_submissions where email = 'bo@fts-tier.edu'`,
+    )
+  ).candidate_id;
+  const boCard = (await formCard(boCandidate, "Bo Kay")).id;
+  const boHandCard = (
+    await one(
+      `insert into chat_messages (channel_id, sender_id, content, kind, payload)
+       values ($1, $2, 'Added candidate Bo Kay', 'rush',
+               jsonb_build_object('candidate_id', $3::text, 'display_name', 'Bo Kay',
+                                  'added_by_name', 'Form Officer'))
+       returning id`,
+      [CARD_CHAN, USER, boCandidate],
+    )
+  ).id;
+  await db.query(
+    `insert into chat_message_reports (chapter_id, message_id, reporter_user_id, reason, reported_content)
+     values ($1, $2, $3, 'other', 'Bo Kay filled in the interest form')`,
+    [CH_A, boCard, REFERRER],
+  );
   const boGone = await withdrawWith("tok-bo", "everywhere");
+  const boCards = await one(
+    `select
+       (select content || '|' || (payload ->> 'display_name') || '|' || (payload ->> 'stage')
+          from chat_messages where id = $1) as form_card,
+       (select content || '|' || (payload ->> 'display_name') from chat_messages where id = $2) as hand_card,
+       (select reported_content from chat_message_reports where message_id = $1) as reported`,
+    [boCard, boHandCard],
+  );
   const afterBo = await one(
     `select
        (select count(*)::int from pnms where school_email = 'bo@fts-tier.edu') as pnm,
@@ -683,6 +737,19 @@ try {
         },
         "ok",
         { answers: 0, candidate: "Withdrawn prospect:deleted_info" },
+      ],
+    },
+    {
+      name: "an interest-form card follows a namesake link, and deleting everywhere rewrites it to Withdrawn prospect (#5985)",
+      got: [jordanCardAfterLink === manualJordan, boCards],
+      want: [
+        true,
+        {
+          form_card:
+            "Withdrawn prospect filled in the interest form|Withdrawn prospect|new",
+          hand_card: "Added candidate Bo Kay|Bo Kay",
+          reported: "Withdrawn prospect filled in the interest form",
+        },
       ],
     },
     {

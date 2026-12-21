@@ -828,6 +828,30 @@ describe("the recruitment card", () => {
     ).toBe(true);
   });
 
+  it("says an interest-form card came from the form, not a member (#5985)", () => {
+    data.candidate = {
+      id: "c1",
+      display_name: "Jordan Ellis",
+      vote_count: 3,
+      viewer_has_voted: false,
+      bid_status: "none",
+      bid_state: "none",
+    };
+    draw(
+      message({
+        kind: "rush",
+        payload: {
+          candidate_id: "c1",
+          display_name: "Jordan Ellis",
+          stage: "new",
+          from_interest_form: true,
+        },
+      }),
+    );
+    expect(screen.getByText("from interest form · 3 votes")).toBeTruthy();
+    expect(screen.queryByText(/added by/)).toBeNull();
+  });
+
   it("votes and extends a bid with a press", async () => {
     data.candidate = {
       id: "c1",

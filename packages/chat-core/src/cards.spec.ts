@@ -479,6 +479,26 @@ describe("readRushPayload", () => {
     expect(readRushPayload(withPayload(null))).toBe(null);
   });
 
+  it("reads an interest-form card, which has no adder (#5985)", () => {
+    const form = {
+      candidate_id: "cand-1",
+      display_name: "Alex Smith",
+      stage: "new",
+      bid_status: "none",
+      created_at: "2026-12-21T12:00:00.000Z",
+      from_interest_form: true,
+    };
+    expect(readRushPayload(withPayload(form))).toEqual({
+      ...form,
+      added_by_user_id: "",
+      added_by_name: "",
+    });
+    // Only a real `true` marks it: anything else still needs the adder.
+    expect(
+      readRushPayload(withPayload({ ...form, from_interest_form: "yes" })),
+    ).toBe(null);
+  });
+
   it("always reports the creation-time bid, whatever the row says", () => {
     expect(
       readRushPayload(withPayload({ ...RUSH, bid_status: "extended" }))

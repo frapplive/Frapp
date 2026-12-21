@@ -80,6 +80,7 @@ import {
 import { resolveAppOrigin } from '../../infrastructure/email/invite-link.util';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { EMAIL_SEND_CONCURRENCY, mapWithConcurrency } from './email-send-pool';
+import { InterestFormCardService } from './interest-form-card.service';
 import { NotificationService } from './notification.service';
 import { hashCodeIp, hashSchoolCode } from './school.service';
 import { RbacService } from './rbac.service';
@@ -288,6 +289,7 @@ export class InterestFormService {
     private readonly rbac: RbacService,
     private readonly notifications: NotificationService,
     private readonly config: ConfigService,
+    private readonly card: InterestFormCardService,
   ) {}
 
   // The chapter's side ---------------------------------------------------------
@@ -955,11 +957,58 @@ export class InterestFormService {
   /**
    * A push and an inbox item to `rush:manage` holders and the recruitment
    * contacts role; a holder of the role without `rush:view` is skipped
-   * (§ What a submission does, 5). Best-effort: the submission stands.
+   * (§ What a submission does, 5). Then the optional card in the card
+   * channel ({@link postCard}). Best-effort: the submission stands.
    */
   private async tellChapter(
     chapter: Chapter,
     form: ChapterInterestForm,
+    candidate: { candidateId: string; displayName: string; created: boolean },
+  ): Promise<void> {
+    await this.notifyChapter(chapter, candidate);
+    await this.postCard(chapter.id, candidate.candidateId);
+  }
+
+  /**
+   * The card, once per prospect (`interestFormCardKey`): when the card
+   * channel no longer passes its privacy rule, nothing is posted and
+   * `rush:manage` holders are told once. Never throws.
+   */
+  private async postCard(
+    chapterId: string,
+    candidateId: string,
+  ): Promise<void> {
+    try {
+      const outcome = await this.card.post(chapterId, candidateId);
+      if (outcome.status !== 'not_private' || !outcome.warn) return;
+      const access = await this.rbac.getChapterMemberAccess(chapterId);
+      const managers = access
+        .filter(
+          ({ permissions }) =>
+            permissions.has('*') ||
+            permissions.has(SystemPermissions.RUSH_MANAGE),
+        )
+        .map(({ user_id }) => user_id);
+      if (managers.length === 0) return;
+      await this.notifications.notifyMembers(chapterId, managers, {
+        title: 'Interest form cards stopped',
+        body: `Someone who can read #${outcome.channelName} can't open recruitment, so interest form cards aren't posted there. Pick a channel only recruitment can see.`,
+        priority: 'NORMAL',
+        category: 'members',
+        data: { target: { screen: 'rush' } },
+      });
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'interest-form-card',
+        message: `Could not post the interest form card in chapter ${chapterId} (candidate ${candidateId})`,
+        error,
+      });
+    }
+  }
+
+  private async notifyChapter(
+    chapter: Chapter,
     candidate: { candidateId: string; displayName: string; created: boolean },
   ): Promise<void> {
     try {

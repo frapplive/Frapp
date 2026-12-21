@@ -30,7 +30,7 @@ import { useChapterModules, usePaidWriteHold } from "./chapter-modules";
 /**
  * A recruitment candidate posted in a conversation (#7590): the chapter's
  * word for recruitment with where the bid stands, the candidate's name, who
- * added them, the votes, and Vote and Extend bid. The snapshot it was posted
+ * added them (or "from interest form", #5985), the votes, and Vote and Extend bid. The snapshot it was posted
  * with has no votes and its bid is "none" forever, so nothing live is drawn
  * until the candidate is read. Which controls show, the bid's word and the
  * tally are `rushCardControls`, `rushCardBadgeLabel` and `rushCardTally` in
@@ -91,7 +91,13 @@ export function RushCard({
       </CardType>
       <CardTitle text={live?.display_name ?? payload.display_name} />
       <CardLine>
-        <EmojiText text={MORE_CARD_WORDS.addedByAfter(payload.added_by_name)} />
+        {payload.from_interest_form ? (
+          MORE_CARD_WORDS.fromInterestFormAfter
+        ) : (
+          <EmojiText
+            text={MORE_CARD_WORDS.addedByAfter(payload.added_by_name)}
+          />
+        )}
         {tally ? ` · ${tally}` : null}
       </CardLine>
       {controls.length > 0 ? (

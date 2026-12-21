@@ -97,6 +97,11 @@ export interface RushSettingsRow {
   contacts_role_id: string | null;
   /** Where an interest-form submission's card is posted; null posts none. */
   card_channel_id: string | null;
+  /**
+   * When `rush:manage` holders were told the card channel stopped being
+   * private enough (#5985), so they're told once; cleared by a new pick.
+   */
+  card_channel_warned_at: string | null;
   /** The class a bid is extended into (#6561); null means the newest. */
   new_member_class_id: string | null;
   /** Whether the bid-night screen is on (#6561). */

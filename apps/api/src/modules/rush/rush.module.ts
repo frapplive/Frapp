@@ -30,6 +30,7 @@ import { SupabasePledgeClassRepository } from '../../infrastructure/supabase/rep
 import { PLEDGE_CLASS_REPOSITORY } from '#domain/repositories/pledge-class.repository.interface';
 import { BidService } from '../../application/services/bid.service';
 import { BidWelcomeService } from '../../application/services/bid-welcome.service';
+import { InterestFormCardService } from '../../application/services/interest-form-card.service';
 import { BidController } from '../../interface/controllers/bid.controller';
 import { RushBidNightController } from '../../interface/controllers/rush-bid-night.controller';
 import { AuthSyncInterceptor } from '../../interface/interceptors/auth-sync.interceptor';
@@ -71,6 +72,7 @@ import { InviteCardModule } from '../invite-card/invite-card.module';
     RushBidService,
     BidService,
     BidWelcomeService,
+    InterestFormCardService,
     AuthSyncInterceptor,
     { provide: RUSH_BID_REPOSITORY, useClass: SupabaseRushBidRepository },
     // The bid's class, and the class channel it opens (#6561).
@@ -96,5 +98,7 @@ import { InviteCardModule } from '../invite-card/invite-card.module';
       useClass: SupabaseRushCandidateRepository,
     },
   ],
+  // The interest form's card in the card channel (#5985, InterestFormModule).
+  exports: [InterestFormCardService],
 })
 export class RushModule {}

@@ -15,6 +15,7 @@ import type { ChapterInterestForm } from '#domain/entities/interest-form.entity'
 import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
 import type { IInterestFormRepository } from '#domain/repositories/interest-form.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
+import type { InterestFormCardService } from '../../application/services/interest-form-card.service';
 import type { NotificationService } from '../../application/services/notification.service';
 import type { RbacService } from '../../application/services/rbac.service';
 
@@ -100,6 +101,7 @@ describe('PublicInterestFormController POST /v1/interest-forms/:slug/code', () =
       {} as RbacService,
       {} as NotificationService,
       { get: jest.fn().mockReturnValue(undefined) } as unknown as ConfigService,
+      {} as InterestFormCardService,
     );
 
     const moduleRef = await Test.createTestingModule({
