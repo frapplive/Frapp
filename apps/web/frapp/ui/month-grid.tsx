@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { cn } from "./cn";
 import { EVENT_COLOR_CLASSES, type EventColor } from "./chip";
+import { REACH_CLASS } from "./focus";
 import { ContextMenu, type MenuEntries } from "./menu";
 import { S } from "./symbol";
 
@@ -226,7 +227,10 @@ function Cell({ cell }: { cell: MonthGridCell }) {
               tabIndex={-1}
               aria-expanded={cell.hiddenEvents.expanded}
               onClick={cell.hiddenEvents.onToggle}
-              className="fr:inline-flex fr:cursor-pointer fr:items-center fr:gap-0.5 fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-meta fr:text-text-muted fr:transition-colors fr:hover:text-text"
+              className={cn(
+                "fr:inline-flex fr:cursor-pointer fr:items-center fr:gap-0.5 fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-meta fr:text-text-muted fr:transition-colors fr:hover:text-text",
+                REACH_CLASS,
+              )}
             >
               <span>{cell.hiddenEvents.label}</span>
               {cell.hiddenEvents.expanded ? (
@@ -242,7 +246,10 @@ function Cell({ cell }: { cell: MonthGridCell }) {
               tabIndex={-1}
               aria-expanded={cell.tasks.expanded}
               onClick={cell.tasks.onToggle}
-              className="fr:inline-flex fr:cursor-pointer fr:items-center fr:gap-0.5 fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-meta fr:text-text-muted fr:transition-colors fr:hover:text-text"
+              className={cn(
+                "fr:inline-flex fr:cursor-pointer fr:items-center fr:gap-0.5 fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-meta fr:text-text-muted fr:transition-colors fr:hover:text-text",
+                REACH_CLASS,
+              )}
             >
               <span>{cell.tasks.label}</span>
               {cell.tasks.expanded ? (
