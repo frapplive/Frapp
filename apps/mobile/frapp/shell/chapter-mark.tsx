@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { StyleSheet, Text, View } from "react-native";
 import { chapterMarkFor } from "@repo/hooks/chapter-identity";
-import { color, radius, size, text } from "../theme";
+import { color, radius, size, space, text } from "../theme";
 import { useAccent } from "../ui/provider";
 
 /**
@@ -35,8 +35,8 @@ export function ChapterMark({
    */
   tone?: "accent" | "neutral";
   /**
-   * `base` (30) in a row, `wide` (44 by 30) for another chapter's in a
-   * list, its letters whole, as web's, `house` (40, web's `large`) in the house of
+   * `base` (30) in a row, `wide` (44 by 30 at least) for another chapter's
+   * in a list, its letters never cut, as web's, `house` (40, web's `large`) in the house of
    * rooms' gable (#6559), `large` (56) on a page of its own.
    */
   size?: "base" | "wide" | "house" | "large";
@@ -99,7 +99,14 @@ const styles = StyleSheet.create({
     width: size.faceLarge,
     height: size.faceLarge,
   },
-  wide: { width: size.markWide },
+  // It grows with its letters: a longer short name, or larger system text.
+  wide: {
+    width: "auto",
+    height: "auto",
+    minWidth: size.markWide,
+    minHeight: size.mark,
+    paddingHorizontal: space[1],
+  },
   picture: { width: "100%", height: "100%" },
   letters: { ...text("label", "bold") },
   lettersWide: { ...text("meta", "bold") },

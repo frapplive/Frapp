@@ -595,9 +595,10 @@ export const size = {
   mark: 30,
   /**
    * How wide another chapter's mark is in a list (a council's Chapters,
-   * #8570), at `mark`'s height: a short name of six letters or three Greek
-   * ones read in full, which the square cuts, and every name starts on one
-   * edge.
+   * #8570), at `mark`'s height: three Greek letters or a short name of four
+   * read in full, which the square cuts, and the names beside them start on
+   * one edge. The least it is: a longer short name (six letters at most)
+   * widens its own tile rather than being cut.
    */
   markWide: 44,
 

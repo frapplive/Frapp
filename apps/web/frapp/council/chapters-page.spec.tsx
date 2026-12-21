@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -154,7 +160,7 @@ describe("a council's Chapters", () => {
     expect(within(members).getByText("Northfield")).toBeTruthy();
     // The one suspended member says so, in the warning colour.
     const standing = within(members).getByText("Suspended");
-    expect(standing.className).toContain("fr:text-warn");
+    expect(standing.closest(".fr\\:text-warn")).not.toBeNull();
     expect(standing.closest("[role=listitem]")).toHaveTextContent("Theta Xi");
     expect(within(section(/^Invited$/)).getByText("Omega Pi")).toBeTruthy();
     expect(screen.getByText(/isn't verified yet/)).toBeInTheDocument();
@@ -274,26 +280,33 @@ describe("a council's Chapters", () => {
     });
   });
 
-  it("offers nothing more on a row while its answer is on its way", async () => {
+  it('keeps a row\'s "..." in place, its steps held, while its answer is on its way (#8570)', async () => {
     let land: (value: unknown) => void = () => {};
     state.decide.mockReturnValue(new Promise((resolve) => (land = resolve)));
     const user = userEvent.setup();
     render(<ChaptersPage />);
-    await user.click(
-      screen.getByRole("button", { name: "More for Northfield" }),
-    );
+    const more = screen.getByRole("button", { name: "More for Northfield" });
+    await user.click(more);
     await user.click(await screen.findByRole("menuitem", { name: /Suspend/ }));
     const dialog = await screen.findByRole("dialog", {
       name: "Suspend Northfield?",
     });
     await user.click(within(dialog).getByRole("button", { name: "Suspend" }));
-    expect(
-      screen.queryByRole("button", { name: "More for Northfield" }),
-    ).toBeNull();
+    // The same button, never a new one: focus stays where it was.
+    expect(screen.getByRole("button", { name: "More for Northfield" })).toBe(
+      more,
+    );
+    await user.click(more);
+    for (const name of [/Suspend/, /Remove from council/]) {
+      const step = await screen.findByRole("menuitem", { name });
+      expect(step).toHaveAttribute("aria-disabled", "true");
+    }
     land({});
-    expect(
-      await screen.findByRole("button", { name: "More for Northfield" }),
-    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("menuitem", { name: /Suspend/ }),
+      ).not.toHaveAttribute("aria-disabled", "true"),
+    );
     expect(state.decide).toHaveBeenCalledTimes(1);
   });
 

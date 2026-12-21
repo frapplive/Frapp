@@ -59,8 +59,9 @@ import { toast } from "../ui/toast";
  * waiting, who is in and who was invited the same way.
  *
  * Each chapter shows by its public listing only: its own text mark on a
- * neutral tile (#6071; its logo is Paul's call, #8493), its name, kind and
- * school. Every council member reads the list; only
+ * neutral tile (#6071; its logo is Paul's call, #8493) and its name, with
+ * its kind and school in Invite a chapter, where they are searched; the
+ * council's school is said once, over the list (#8570). Every council member reads the list; only
  * `council:chapters_manage` invites, answers, suspends and removes.
  */
 export function ChaptersScreen() {
@@ -141,9 +142,9 @@ export function ChaptersScreen() {
   } else if (chaptersQuery.isPending) {
     body = (
       <Skeleton label={COPY.candidatesLoading}>
-        <SkeletonRow lead="thing" />
-        <SkeletonRow lead="thing" />
-        <SkeletonRow lead="thing" />
+        <SkeletonRow lead="thing" meta={false} />
+        <SkeletonRow lead="thing" meta={false} />
+        <SkeletonRow lead="thing" meta={false} />
       </Skeleton>
     );
   } else if (chaptersQuery.isError && !chaptersQuery.data) {
