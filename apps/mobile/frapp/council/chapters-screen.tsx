@@ -5,6 +5,9 @@ import {
   councilChapterRowMeta,
   councilChaptersEmpty,
   councilChaptersMeta,
+  councilChaptersView,
+  councilMemberSteps,
+  COUNCIL_MEMBER_STEP_WORDS,
   councilIdentity,
   groupCouncilChapters,
   inviteCandidateGroups,
@@ -14,6 +17,7 @@ import {
   useCouncilChapterSteps,
   useCouncilInviteCandidates,
   type CouncilChapterRow,
+  type CouncilMemberStep,
   type InviteCandidate,
 } from "@repo/hooks";
 import {
@@ -25,16 +29,13 @@ import {
   moreLabel,
 } from "@repo/validation";
 import { ChapterMark } from "../shell/chapter-mark";
-import { DIRECTORY_INVITE_PATH, PLACE_PATHS } from "../shell/places";
-import {
-  useHasChapterSettings,
-  useShellAccess,
-} from "../shell/use-shell-access";
-import { useShellNav } from "../shell/use-shell-nav";
+import { InviteSheet } from "../directory/invite-sheet";
+import { useShellAccess } from "../shell/use-shell-access";
 import { color, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
+import type { SymbolName } from "../ui/symbol";
 import { PickerList } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -64,7 +65,6 @@ import { toast } from "../ui/toast";
  * `council:chapters_manage` invites, answers, suspends and removes.
  */
 export function ChaptersScreen() {
-  const open = useShellNav();
   const {
     chapter,
     permissions = [],
@@ -73,12 +73,15 @@ export function ChaptersScreen() {
   } = useShellAccess();
   const canManage = can("council:chapters_manage", permissions);
   const canInviteDelegates = can("members:invite", permissions);
-  const canOpenSettings = useHasChapterSettings();
-  // Held until the space is known to be a council: a chapter's space never
-  // sends a read the API refuses (the gate moves it on).
-  const chaptersQuery = useCouncilChapters({
-    enabled: hasCouncilChapters(access),
+  const view = councilChaptersView({
+    council: isCouncil,
+    read: hasCouncilChapters(access),
+    canManage,
   });
+  // Held until the space is known to be a council that this member may
+  // read: a chapter's space never sends a read the API refuses (the gate
+  // moves it on).
+  const chaptersQuery = useCouncilChapters({ enabled: view.read });
   const space = chapter as
     | {
         id?: string;
@@ -93,6 +96,7 @@ export function ChaptersScreen() {
       toast({ line, track: "chapters-screen: affiliation error copy" }),
   });
   const [inviting, setInviting] = useState(false);
+  const [invitingDelegates, setInvitingDelegates] = useState(false);
 
   const sets = useMemo(
     () => groupCouncilChapters(chaptersQuery.data ?? []),
@@ -104,48 +108,41 @@ export function ChaptersScreen() {
     councilIdentity(council, space ?? undefined),
   );
 
-  const more: MenuEntry[] = [];
-  if (canInviteDelegates) {
-    more.push({
-      label: COUNCIL_HOME_COPY.invite,
-      icon: "invite",
-      onSelect: () => open(DIRECTORY_INVITE_PATH),
-    });
-  }
-  if (canOpenSettings) {
-    more.push({
-      label: COUNCIL_HOME_COPY.settings,
-      icon: "settings",
-      onSelect: () => open(PLACE_PATHS.chapterSettings),
-    });
-  }
+  // Council settings stay on web: a council's settings aren't on the phone
+  // (Paul, 2026-12-11, `settings-pages.ts`), so the "..." holds Invite
+  // delegates alone, drawn over this screen as web's dialog is.
+  const more: MenuEntry[] = canInviteDelegates
+    ? [
+        {
+          label: COUNCIL_HOME_COPY.invite,
+          icon: "invite",
+          onSelect: () => setInvitingDelegates(true),
+        },
+      ]
+    : [];
 
-  const memberEntries = (row: CouncilChapterRow): MenuEntry[] =>
-    canManage && steps.busyId !== row.link.id
-      ? [
-          row.link.status === "suspended"
-            ? {
-                label: COPY.reinstate,
-                icon: "retry",
-                onSelect: () => steps.accept(row),
-              }
-            : {
-                label: COPY.suspend,
-                icon: "block",
-                onSelect: () => steps.ask(row, "suspend"),
-              },
-          "separator",
-          {
-            label: COPY.remove,
-            icon: "close",
-            danger: true,
-            onSelect: () => steps.ask(row, "remove"),
-          },
-        ]
-      : [];
+  // A member's menu, by the shared steps (`councilMemberSteps`), as web's.
+  // While its step runs the rows stay, held, so the "..." never vanishes.
+  const memberEntries = (row: CouncilChapterRow): MenuEntry[] => {
+    const busy = steps.busy(row);
+    return councilMemberSteps(row, canManage).flatMap((step): MenuEntry[] => {
+      const entry: MenuEntry = {
+        label: COUNCIL_MEMBER_STEP_WORDS[step].label,
+        icon: MEMBER_STEP_ICONS[step],
+        danger: COUNCIL_MEMBER_STEP_WORDS[step].danger || undefined,
+        disabled: busy || undefined,
+        onSelect: () => steps.member(row, step),
+      };
+      return COUNCIL_MEMBER_STEP_WORDS[step].danger
+        ? ["separator", entry]
+        : [entry];
+    });
+  };
 
   let body;
-  if (chaptersQuery.isPending) {
+  if (isCouncil && !view.read) {
+    body = <EmptyLine line={COPY.noAccess} />;
+  } else if (chaptersQuery.isPending) {
     body = (
       <Skeleton label={COPY.candidatesLoading}>
         <SkeletonRow lead="thing" />
@@ -166,7 +163,7 @@ export function ChaptersScreen() {
     const nothing = councilChaptersEmpty(sets, canManage);
     body = (
       <View style={styles.sections}>
-        {canManage && sets.requests.length > 0 ? (
+        {view.requests && sets.requests.length > 0 ? (
           <View>
             <SectionHeader title={COPY.requests} count={sets.requests.length} />
             <Group>
@@ -181,7 +178,7 @@ export function ChaptersScreen() {
                         label={COPY.accept}
                         accessibilityLabel={`${COPY.accept}: ${row.chapter.name}`}
                         track={COPY.accept}
-                        pending={steps.busyId === row.link.id}
+                        pending={steps.busy(row)}
                         onPress={() => steps.accept(row)}
                       />
                       {/* One rare step: a quiet button that asks first,
@@ -191,7 +188,7 @@ export function ChaptersScreen() {
                         symbol="close"
                         label={`${COPY.decline}: ${row.chapter.name}`}
                         track={COPY.decline}
-                        busy={steps.busyId === row.link.id}
+                        busy={steps.busy(row)}
                         onPress={() => steps.ask(row, "decline")}
                       />
                     </>
@@ -237,7 +234,7 @@ export function ChaptersScreen() {
           )}
         </View>
 
-        {canManage && sets.invited.length > 0 ? (
+        {view.invited && sets.invited.length > 0 ? (
           <View>
             <SectionHeader title={COPY.invited} count={sets.invited.length} />
             <Group>
@@ -252,7 +249,7 @@ export function ChaptersScreen() {
                       symbol="close"
                       label={`${COPY.cancelInvite}: ${row.chapter.name}`}
                       track={COPY.cancelInvite}
-                      busy={steps.busyId === row.link.id}
+                      busy={steps.busy(row)}
                       onPress={() => steps.ask(row, "cancel")}
                     />
                   }
@@ -262,7 +259,7 @@ export function ChaptersScreen() {
           </View>
         ) : null}
 
-        {canManage && council && !council.verified ? (
+        {view.unverifiedNote && council && !council.verified ? (
           <Text style={[styles.note, styles.inset]}>{COPY.unverified}</Text>
         ) : null}
       </View>
@@ -279,7 +276,7 @@ export function ChaptersScreen() {
           backTo={name || undefined}
           title={COPY.title}
           action={
-            canManage && isCouncil ? (
+            view.invite ? (
               <IconButton
                 surface="glass"
                 symbol="plus"
@@ -319,7 +316,14 @@ export function ChaptersScreen() {
           </>
         }
       />
-      {canManage && isCouncil ? (
+      {canInviteDelegates ? (
+        <InviteSheet
+          open={invitingDelegates}
+          onClose={() => setInvitingDelegates(false)}
+          chapterName={name || null}
+        />
+      ) : null}
+      {view.invite ? (
         <InviteChapterSheet
           open={inviting}
           onClose={() => setInviting(false)}
@@ -391,6 +395,8 @@ function InviteChapterSheet({
       title={COPY.invite}
       meta={COPY.inviteHint}
       height="tall"
+      scrolls={false}
+      edge="flush"
     >
       {status ? (
         <EmptyLine line={status} />
@@ -422,6 +428,13 @@ function InviteChapterSheet({
     </Sheet>
   );
 }
+
+/** Each member step's symbol on the phone. */
+const MEMBER_STEP_ICONS: Record<CouncilMemberStep, SymbolName> = {
+  reinstate: "retry",
+  suspend: "block",
+  remove: "close",
+};
 
 const styles = StyleSheet.create({
   inset: { paddingHorizontal: size.screenInset },

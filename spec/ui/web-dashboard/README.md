@@ -1116,7 +1116,7 @@ Added in #6263 by `gampheadband`, 2026-11-30, from Winston's ask of 2026-11-29. 
 ### Council and school links
 
 Built for [#5974](https://github.com/frapplive/Frapp/issues/5974) (`school-layer.md` § 2.4, `council-types.md` § What each council's space shows).
-Two pages, one per side of a link. The phone draws the council's side as a section of the council home, in the same words (`COUNCIL_CHAPTERS_COPY` in `@repo/validation`); the chapter's side is web only for now (`CHAPTER_AFFILIATIONS_COPY`), and a chapter officer on the phone can't yet confirm a school or answer a council.
+Two pages, one per side of a link. The phone draws the council's side as its own screen, `/council-chapters`, from the same model in `@repo/hooks` and the same words (`COUNCIL_CHAPTERS_COPY` in `@repo/validation`); the chapter's side is web only for now (`CHAPTER_AFFILIATIONS_COPY`), and a chapter officer on the phone can't yet confirm a school or answer a council.
 
 - **Chapters (`/chapters`, a council's sidebar row).**
   `apps/web/frapp/council/chapters-page.tsx`.
@@ -1124,7 +1124,7 @@ Two pages, one per side of a link. The phone draws the council's side as a secti
   Invite a chapter is the header's main action, a searchable list of the chapters at the council's school, suggested ones (`COUNCIL_LINK_OFFERS`) first.
   A chapter shows by its public listing only (its text mark, name, kind, school): a council never reads a chapter's data (#4068 decision 11).
   A delegate (`members:view` without `council:chapters_manage`) sees Member chapters alone, read-only.
-  A chapter that opens the route is sent to chat (`COUNCIL_ONLY_ROUTES`, `council-route-gate.tsx`).
+  A chapter that opens the route is sent to chat (`COUNCIL_ONLY_ROUTES`, `council-route-gate.tsx`; the phone's `COUNCIL_ONLY_PATHS`).
 - **School and council (`/affiliations`, the member's menu).**
   `apps/web/components/affiliations/school-and-council-page.tsx`, reached from the member's menu at the sidebar's foot, under Chapter settings, by a chapter's holders of `chapter-config:view`.
   School: none offers a school search, whose pick links and confirms it; a proposed school offers Confirm and Not our school; a confirmed one has Unlink school in its menu, whose confirm says it also ends the chapter's council memberships there.

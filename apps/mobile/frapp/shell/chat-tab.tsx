@@ -21,10 +21,10 @@ import { Header } from "../ui/header";
 import { useUi } from "../ui/provider";
 import { Screen } from "../ui/screen";
 import { BellButton } from "./bell-button";
-import { chapterPageHasRows } from "./chapter-page";
+import { chapterPageHasRows, useHasChapterSettings } from "./chapter-page";
 import { useLandingThen } from "./land-in-app";
 import { SHELL_PATHS, channelPath } from "./places";
-import { useHasChapterSettings, useShellAccess } from "./use-shell-access";
+import { useShellAccess } from "./use-shell-access";
 import { useShellNav } from "./use-shell-nav";
 
 /**

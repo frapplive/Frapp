@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { useListChapters } from "@repo/hooks";
+import {
+  chapterSettingsPages,
+  useListChapters,
+  useSettingsPages,
+} from "@repo/hooks";
 import {
   COUNCIL_CHAPTERS_COPY,
   SHELL_PLACE_NAMES,
@@ -21,7 +25,7 @@ import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { ChapterMark } from "./chapter-mark";
 import { HOME_PATH, PLACE_PATHS, PLACE_SYMBOLS, SHELL_PATHS } from "./places";
-import { useHasChapterSettings, useShellAccess } from "./use-shell-access";
+import { useShellAccess } from "./use-shell-access";
 import { useShellNav } from "./use-shell-nav";
 
 /**
@@ -57,6 +61,16 @@ export function chapterPageHasRows(
     councilChapters ||
     PAGE_PLACES.some((place) => places.includes(place))
   );
+}
+
+/**
+ * Whether this member has Chapter settings: a Chapter page holding a
+ * setting they can change, by the Settings lists' own rule (3F, #6456), as
+ * web's chapter button reads it. The chapter's name and the page's row both
+ * read this, so the name never opens a page without the row it promised.
+ */
+export function useHasChapterSettings(): boolean {
+  return chapterSettingsPages(useSettingsPages("phone").pages).length > 0;
 }
 
 /**

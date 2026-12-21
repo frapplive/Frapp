@@ -19,6 +19,7 @@ const h = vi.hoisted(() => ({
   council: { verified: false, council_type: "ifc", name: "RPI IFC" } as
     Record<string, unknown> | undefined,
   toast: vi.fn(),
+  inviteSheet: vi.fn(),
   decide: vi.fn<(input: unknown) => Promise<unknown>>(),
   invite: vi.fn<(id: string) => Promise<unknown>>(),
 }));
@@ -29,6 +30,13 @@ vi.mock("react-native", async () => {
   return { ...reactNativeStub, FlatList: RenderingFlatList };
 });
 vi.mock("@/frapp/ui/toast", () => ({ toast: h.toast }));
+// The Directory's invite has its own spec; here it says whether it's open.
+vi.mock("@/frapp/directory/invite-sheet", () => ({
+  InviteSheet: (props: { open: boolean; chapterName: string | null }) => {
+    h.inviteSheet(props);
+    return null;
+  },
+}));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -55,7 +63,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     },
   }),
   useMyPermissions: () => ({ data: { permissions: h.permissions } }),
-  useSettingsPages: () => ({ pages: [] }),
   useCouncil: () => ({ data: h.council }),
 }));
 // The reads and writes are mocked where they live, so the shared steps
@@ -78,7 +85,10 @@ vi.mock("@repo/hooks/use-council-chapters", async (importOriginal) => ({
   useInviteChapter: () => ({ mutateAsync: h.invite, isPending: false }),
 }));
 
-import { COUNCIL_CHAPTERS_COPY as COPY } from "@repo/validation";
+import {
+  COUNCIL_CHAPTERS_COPY as COPY,
+  COUNCIL_HOME_COPY,
+} from "@repo/validation";
 import { ChaptersScreen } from "@/frapp/council/chapters-screen";
 import { color } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -304,6 +314,43 @@ describe("a council's Chapters on the phone", () => {
         {},
       );
     expect(fill.backgroundColor).toBe(color.fillActive);
+  });
+
+  it("opens Invite delegates over the screen, from its header's menu", async () => {
+    await draw();
+    expect(h.inviteSheet).toHaveBeenLastCalledWith(
+      expect.objectContaining({ open: false }),
+    );
+    await press(/^More/);
+    await press(COUNCIL_HOME_COPY.invite);
+    expect(h.inviteSheet).toHaveBeenLastCalledWith(
+      expect.objectContaining({ open: true, chapterName: "RPI IFC" }),
+    );
+    // A council's settings stay on web (Paul, 2026-12-11).
+    expect(find(COUNCIL_HOME_COPY.settings)).toHaveLength(0);
+  });
+
+  it("holds a member's menu while its step runs, and refuses a second press", async () => {
+    let settle: (value: unknown) => void = () => undefined;
+    h.decide.mockImplementation(
+      () => new Promise((resolve) => (settle = resolve)),
+    );
+    await draw();
+    await press(/More for Theta Xi|Theta Xi/);
+    await press(COPY.reinstate);
+    expect(h.decide).toHaveBeenCalledTimes(1);
+    // The "..." is still there; its rows are held until the step settles.
+    await press(/More for Theta Xi|Theta Xi/);
+    await press(COPY.reinstate);
+    expect(h.decide).toHaveBeenCalledTimes(1);
+    await act(async () => settle({}));
+  });
+
+  it("tells a council member who can't read the list so, never a skeleton", async () => {
+    h.permissions = [];
+    await draw();
+    expect(text()).toContain(COPY.noAccess);
+    expect(h.chaptersEnabled.every((enabled) => enabled === false)).toBe(true);
   });
 
   it("tells an officer how to fill an empty list", async () => {

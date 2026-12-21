@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { COUNCIL_CHAPTERS_COPY } from "@repo/validation";
 import {
   COUNCIL_CHAPTER_ASKS,
@@ -8,6 +8,7 @@ import {
   useDecideCouncilChapter,
   useInviteChapter,
   type CouncilChapterAsk,
+  type CouncilMemberStep,
   type CouncilChapterRow,
   type InviteCandidate,
 } from "./use-council-chapters";
@@ -19,37 +20,45 @@ export type CouncilChapterAsking = {
 };
 
 /**
- * One affiliation step at a time per row: `busyId` names the row whose step
- * is running, and a failed step is said through `say` in the API's own
+ * One affiliation step at a time per row: `isBusy(key)` says whether that
+ * row's step is still running, a second press on it does nothing until it
+ * settles, and a step settling clears only its own row, never another's
+ * still on its way. A failed step is said through `say` in the API's own
  * sentence where it has one (`affiliationErrorCopy`), else `fallback`. The
  * council's Chapters and a chapter's School and council both run their
  * steps through this.
  */
 export function useAffiliationStepRunner(say: (line: string) => void) {
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
+  // The keys running now, read synchronously so a double press is refused
+  // before React has drawn the first one's busy look.
+  const running = useRef(new Set<string>());
   async function run(
     key: string,
     step: () => Promise<unknown>,
     fallback: string,
   ) {
-    setBusyId(key);
+    if (running.current.has(key)) return;
+    running.current.add(key);
+    setBusy(new Set(running.current));
     try {
       await step();
     } catch (error) {
       say(affiliationErrorCopy(error, fallback));
     } finally {
-      setBusyId(null);
+      running.current.delete(key);
+      setBusy(new Set(running.current));
     }
   }
-  return { busyId, run };
+  return { isBusy: (key: string) => busy.has(key), run };
 }
 
 /**
  * What a council's Chapters page does, on web and the phone alike (#8307):
  * accept a request or reinstate a member in one press, ask first before
  * suspending, removing, declining or cancelling an invite, and invite a
- * chapter. One step runs at a time per chapter (`busyId`, its link's id or,
- * for an invite, the chapter's), and a failed one is said through `report`
+ * chapter. One step runs at a time per chapter (`isBusy`, by its link's id
+ * or, for an invite, the chapter's), and a failed one is said through `report`
  * in the API's own sentence where it has one (`affiliationErrorCopy`).
  */
 export function useCouncilChapterSteps({
@@ -60,7 +69,7 @@ export function useCouncilChapterSteps({
 }) {
   const decide = useDecideCouncilChapter();
   const invite = useInviteChapter();
-  const { busyId, run } = useAffiliationStepRunner(report);
+  const { isBusy, run } = useAffiliationStepRunner(report);
   const [asking, setAsking] = useState<CouncilChapterAsking | null>(null);
 
   const answer = (
@@ -74,8 +83,11 @@ export function useCouncilChapterSteps({
     );
 
   return {
-    /** The link (or invited chapter) whose step is running. */
-    busyId,
+    /** Whether this row's step is on its way. */
+    busy: (row: CouncilChapterRow) => isBusy(row.link.id),
+    /** A member's step from its menu (`councilMemberSteps`). */
+    member: (row: CouncilChapterRow, step: CouncilMemberStep) =>
+      step === "reinstate" ? answer(row, "accepted") : setAsking({ row, step }),
     /** The step waiting on the officer's answer, with its words. */
     asking: asking
       ? { ...asking, words: COUNCIL_CHAPTER_ASKS[asking.step] }
