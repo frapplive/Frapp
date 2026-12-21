@@ -10,8 +10,8 @@ import {
 } from '#test/helpers/tenant-scope.harness';
 
 /**
- * Tenant scope for `chat_message_reminders` (#4957), shaped like the bookmark
- * spec: the table has its own `chapter_id`, and a second scope the harness
+ * Tenant scope for `chat_message_reminders` (#4957).
+ * The table has its own `chapter_id`, and a second scope the harness
  * does not know about, `user_id`, which is the privacy guarantee. Both are
  * asserted on the member-facing reads. The sweep's `findDue` and `claimDue`
  * walk every chapter by design; what they write is pinned below, because the

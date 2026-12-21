@@ -7,15 +7,15 @@ import {
 } from './chat-reminder-sweep.service';
 import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
 import type { StoredChatMessageReminder } from '#domain/repositories/chat-message-reminder.repository.interface';
-import type { StoredBookmarkedMessage } from '#domain/entities/chat.entity';
+import type { StoredReminderMessage } from '#domain/repositories/chat-message-reminder.repository.interface';
 import { workDue } from '#test/helpers/scheduled-work-probe.stub';
 
 const NOW = Date.parse('2026-11-14T12:00:00.000Z');
 const AT = new Date(NOW).toISOString();
 
 const message = (
-  overrides: Partial<StoredBookmarkedMessage> = {},
-): StoredBookmarkedMessage => ({
+  overrides: Partial<StoredReminderMessage> = {},
+): StoredReminderMessage => ({
   id: 'msg-1',
   channel_id: 'ch-1',
   sender_id: 'author',

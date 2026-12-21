@@ -95,7 +95,7 @@ This page replaced a 68,621-word spec in December 2026 (#8478). A line belongs h
 ## Formatting
 - Links must pass `isSafeHref` (http, https, mailto or relative; never `//host`), because a protocol-relative link sends the reader to another site.
 - Raw HTML shows as the characters typed. Ask's answers don't render titles.
-- Every one-line surface (push, reply quote, search hit, pin or bookmark row) strips title marks through `withoutTitleMarkers`. A new one-line surface must use it too.
+- Every one-line surface (push, reply quote, search hit or pin row) strips title marks through `withoutTitleMarkers`. A new one-line surface must use it too.
 - A message nested past 32 levels renders as raw text, because a recursing renderer would crash for everyone who opens the channel.
 - A message estimated too slow to parse renders as raw text. The estimate errs high on purpose, because a hostile body once froze every reader's main thread for more than a second.
 
@@ -148,16 +148,16 @@ This page replaced a 68,621-word spec in December 2026 (#8478). A line belongs h
 - A stored object is kept while any undeleted message, scheduled message or report still names it. Only undeleted messages count. Attachment rows are never deleted, so this check stays correct.
 - Known gaps: the shared-object check doesn't look at avatar or import-file paths. Payloads deleted before #1575 stay readable under RLS until the cleanup migration runs.
 
-## Links, pins, bookmarks, reminders
+## Links, pins, reminders
 - Opening a message link still needs read access to its channel.
 - A pin, like a flag, is chapter state that a block counts rather than hides. Masked reads withhold `pinned_by`. Realtime echoes carry the raw value, so clients apply their own block list.
-- Bookmarks and reminders are private by construction. No route takes a user id. There is no by-message query and no count. RLS is on with no policies, and that is the guarantee, not a missing policy. `channels:manage` grants nothing here.
+- Reminders are private by construction. No route takes a user id. There is no by-message query and no count. RLS is on with no policies, and that is the guarantee, not a missing policy. `channels:manage` grants nothing here.
 - `user_id` is stripped in the repository, because this API has no serializer: a response DTO filters nothing.
-- When a member loses access, a bookmarked message is redacted to an allowlist of fields (id, channel_id, created_at), because a denylist would leak any column added later. The row stays and can still be removed, and removing it never checks access. The projection is spelled out in several places that must stay in step: `BOOKMARK_MESSAGE_COLUMNS`, the DTO and entity, `REMINDER_MESSAGE_COLUMNS` and Activity's SQL. The bookmarks query must not filter out deleted messages.
-- Account deletion removes bookmarks and reminders explicitly, because user rows are tombstoned and the cascade never fires.
-- The server routes for Saved stay only until older phone builds stop calling them.
-- A reminder is not a bookmark with a time, because un-Save would cancel it. No notification switch silences a reminder.
-- Senders can't extend their own message's lifetime. Pins and bookmarks are the only ways content lasts.
+- When a member loses access to a reminder's channel, the row stays without its message and can still be removed, and removing it never checks access. The message's columns are spelled out in places that must stay in step: `REMINDER_MESSAGE_COLUMNS`, the entity and Activity's SQL.
+- Account deletion removes reminders explicitly, because user rows are tombstoned and the cascade never fires.
+- Saved messages were taken out (Paul, 2026-12-18). Their routes answer empty, or Gone, only until older phone builds stop calling them.
+- No notification switch silences a reminder.
+- Senders can't extend their own message's lifetime. A pin is the only way content lasts.
 
 ## Forward
 - A forward reads only its snapshot, never the original live. It names the source channel only when the viewer can see that channel. *(untested guard)*

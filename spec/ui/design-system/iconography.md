@@ -426,7 +426,6 @@ composer controls, 16px in card eyebrows and inline metadata (§2).
 |---|---|
 | Pinned message (the "Pinned" marker), solid (#4292) | `PinGlyph` |
 | Pin a channel to the top of your own list (#2877), solid while pinned (#4292, §1 rule 1's exception) | `PinGlyph` |
-| Bookmarked message (personal), solid while bookmarked (#4292) | `BookmarkGlyph` |
 | Attach a file | `AttachGlyph` |
 | Add a reaction | `ReactionGlyph` |
 | The composer's **+**, which opens Attach a file, GIF, Title, Poll, Event, Find a time and Task (#3865; cut to Poll, Event and Task in #5772; Find a time added in #6335, Title in #6415): stroke only at 2, a plus has no area to fill | `PlusGlyph` |

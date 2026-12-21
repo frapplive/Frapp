@@ -5,7 +5,7 @@ import {
 } from './chat-reminder.service';
 import { BLOCKED_MESSAGE_CONTENT } from './chat-block-mask';
 import type { StoredChatMessageReminder } from '#domain/repositories/chat-message-reminder.repository.interface';
-import type { StoredBookmarkedMessage } from '#domain/entities/chat.entity';
+import type { StoredReminderMessage } from '#domain/repositories/chat-message-reminder.repository.interface';
 
 const CHAPTER = 'chap-1';
 const USER = 'user-1';
@@ -15,8 +15,8 @@ const NOW = new Date('2026-11-14T12:00:00.000Z');
 const MINUTE = 60 * 1000;
 
 const message = (
-  overrides: Partial<StoredBookmarkedMessage> = {},
-): StoredBookmarkedMessage => ({
+  overrides: Partial<StoredReminderMessage> = {},
+): StoredReminderMessage => ({
   id: MESSAGE,
   channel_id: 'ch-1',
   sender_id: AUTHOR,
