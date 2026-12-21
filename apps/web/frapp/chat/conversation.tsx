@@ -58,12 +58,11 @@ import {
   resolveAuthorLabel,
   useHouse,
   useChannelMembers,
-  reminderSetDescription,
   useChannels,
   useChapterRoster,
   useMemberDisplayNames,
   useMyPermissions,
-  useSetMessageReminder,
+  useRemindMe,
   useViewerUserId,
   useImportantMessages,
   canSetChannelBackground,
@@ -704,22 +703,7 @@ export function Conversation({
     else go(chatDeepLink(hit));
   };
 
-  const setReminder = useSetMessageReminder().mutate;
-  const remind = useCallback(
-    (messageId: string, at: Date) =>
-      setReminder(
-        { messageId, remindAt: at },
-        {
-          onSuccess: () =>
-            toast({
-              line: reminderSetDescription(at),
-              track: "conversation: reminder set description",
-            }),
-          onError: (error) => toast({ line: errorCopy(error) }),
-        },
-      ),
-    [setReminder],
-  );
+  const remind = useRemindMe(toast);
 
   // The header's ⋯ (#7899): the same rows, order and questions as the
   // conversation's own right click in the sidebar and on Messages

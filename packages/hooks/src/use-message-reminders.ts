@@ -1,8 +1,10 @@
 "use client";
 
+import { useCallback } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { formatActedLabel } from "@repo/formatting";
 import { REMINDER_WORDS } from "@repo/validation";
+import { errorCopy } from "./error-copy";
 import { pickedTimeWord } from "./scheduled-message-times";
 import { needsYouKeys, type NeedsYouRead } from "./needs-you";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
@@ -195,6 +197,31 @@ export function useSetMessageReminder() {
           ? { ...row, remind_at: remindAt.toISOString(), due: false }
           : row,
       ),
+  );
+}
+
+/**
+ * Remind me as every menu offers it: sets the time and says when it will
+ * be, or why it couldn't. `notify` is the app's `toast`.
+ */
+export function useRemindMe(
+  notify: (notice: { line: string; track?: string }) => void,
+): (messageId: string, at: Date) => void {
+  const set = useSetMessageReminder().mutate;
+  return useCallback(
+    (messageId, at) =>
+      set(
+        { messageId, remindAt: at },
+        {
+          onSuccess: () =>
+            notify({
+              line: reminderSetDescription(at),
+              track: "Reminder set",
+            }),
+          onError: (error) => notify({ line: errorCopy(error) }),
+        },
+      ),
+    [set, notify],
   );
 }
 

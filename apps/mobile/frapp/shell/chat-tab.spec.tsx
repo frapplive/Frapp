@@ -2,7 +2,7 @@ import { beforeEach, describe, it, vi } from "vitest";
 
 /**
  * Chat home drawn whole (#8114): the real `ChatTab`, its real `ChannelList`,
- * unread pills (`useUnreadJump`), away and up-next cards, launch jump and
+ * unread pills (`useUnreadJump`), the sections above it, launch jump and
  * swipe back, wired as the app wires them, with only the data faked (and a
  * channel's own menu, which reaches the chapter's writes). `shell.spec.tsx` stands the list and the
  * pills in, so it never drew the pair that hung on 2026-12-15: the list named
@@ -40,8 +40,13 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useNotifications: () => ({ data: [] }),
     useMemberDisplayNames: () => ({ nameFor: () => null, byId: new Map() }),
     useChannelLatestMessages: () => ({ data: [] }),
-    useEvents: () => ({ data: [] }),
-    useTasks: () => ({ data: [] }),
+    useNowOrNext: () => null,
+    useNeedsYou: () => chatList.needsYou,
+    useNeedsYouWrites: () => ({
+      hide: vi.fn(),
+      clear: vi.fn(),
+      remind: vi.fn(),
+    }),
     useNowDate: () => now,
   };
 });
@@ -93,6 +98,24 @@ describe("Chat home, drawn with its real channel list", () => {
   it("goes quiet once drawn with a muted unread channel", async () => {
     chatList.unread = [{ channel_id: "a", unread_count: 3, mention_count: 0 }];
     chatList.levels = [{ channel_id: "a", level: "off" }];
+    await expectSettles(home);
+  });
+
+  it("goes quiet once drawn with something in Needs you", async () => {
+    chatList.needsYou = {
+      rows: [
+        {
+          kind: "task",
+          key: "task:t",
+          taskId: "t",
+          title: "Book the bus",
+          detail: "Due today",
+          day: "Today",
+          late: false,
+        },
+      ],
+      reminders: [],
+    };
     await expectSettles(home);
   });
 });

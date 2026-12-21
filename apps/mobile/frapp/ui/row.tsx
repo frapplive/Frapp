@@ -129,9 +129,15 @@ type RowProps = {
   meta?: string;
   /**
    * `bad` when the meta line says what went wrong (a number a settings row
-   * couldn't save, #7573): it takes the destructive tone.
+   * couldn't save, #7573): it takes the destructive tone. `warn` when it
+   * says something is late ("Due yesterday", #8301).
    */
-  metaTone?: "muted" | "bad";
+  metaTone?: "muted" | "bad" | "warn";
+  /**
+   * What the meta line opens with, in the ok green, a dot apart from the
+   * rest: "Until 8:30 PM" on an event that is on (#8304).
+   */
+  metaLive?: string;
   /**
    * A role's own colour the meta line wears: a member's title in a
    * channel's members (Paul, 2026-12-17), as web's members pane paints it.
@@ -242,6 +248,7 @@ function RowView({
   lit,
   meta,
   metaTone = "muted",
+  metaLive,
   metaTint = null,
   detail,
   wrap = false,
@@ -263,7 +270,8 @@ function RowView({
 }: RowProps & { radio?: boolean }) {
   const [pressed, setPressed] = useState(false);
   const bare = useContext(GroupLook) === "bare";
-  const named = label ?? [title, meta, detail].filter(Boolean).join(", ");
+  const named =
+    label ?? [title, metaLive, meta, detail].filter(Boolean).join(", ");
   const recorded = track ?? setting;
   const words = (
     <>
@@ -287,15 +295,18 @@ function RowView({
             emojiText(title, "bodyLarge")
           )}
         </Text>
-        {meta ? (
+        {meta || metaLive ? (
           <Text
             numberOfLines={wrap ? 2 : 1}
             style={[
               styles.meta,
               metaTone === "bad" && styles.metaBad,
+              metaTone === "warn" && styles.metaWarn,
               metaTint !== null && { color: metaTint },
             ]}
           >
+            {metaLive ? <Text style={styles.metaLive}>{metaLive}</Text> : null}
+            {metaLive && meta ? " · " : null}
             {meta}
           </Text>
         ) : null}
@@ -589,6 +600,8 @@ const styles = StyleSheet.create({
   titleDanger: { color: color.bad },
   meta: { ...text("meta"), color: color.textMuted },
   metaBad: { color: color.bad },
+  metaWarn: { color: color.warn },
+  metaLive: { color: color.ok },
   // A control in a row is centred on the row, with the same gap on its
   // right as the row's words have on the left (#6706). The column centres
   // whatever it holds: a pill, a chip or a switch hugs with `alignSelf`,

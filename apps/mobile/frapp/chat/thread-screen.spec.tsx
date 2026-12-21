@@ -82,7 +82,7 @@ vi.mock("@repo/hooks/use-message-reminders", async () => ({
   ...(await vi.importActual<typeof import("@repo/hooks/use-message-reminders")>(
     "@repo/hooks/use-message-reminders",
   )),
-  useSetMessageReminder: () => ({ mutate: vi.fn() }),
+  useRemindMe: () => vi.fn(),
 }));
 vi.mock("./forward-picker", () => ({
   ForwardPicker: (props: NonNullable<typeof state.forwardPicker>) => {

@@ -256,9 +256,10 @@ type IconButtonProps = {
    * bar's plus. `plain` sits on a pane or inside a bar. `inGlass` sits
    * inside a piece of glass that is already there (a floating header's
    * round glass, #7834): no glass of its own, so glass never sits on glass, and
-   * the full text colour a glass button has.
+   * the full text colour a glass button has. `edged` has a round edge: the
+   * one thing a row does in place (a due reminder's tick, #8301).
    */
-  surface?: "glass" | "plain" | "inGlass";
+  surface?: "glass" | "plain" | "inGlass" | "edged";
   /** `on`: its thing is on, so it wears the chapter's colour. */
   tone?: "plain" | "on";
   /** Its menu or panel is open. */
@@ -320,6 +321,7 @@ export function IconButton({
       style={({ pressed }) => [
         shape,
         styles.iconCentre,
+        surface === "edged" && styles.iconEdged,
         (pressed || held || busy) && styles.iconHeld,
       ]}
     >
@@ -367,6 +369,11 @@ const styles = StyleSheet.create({
   iconBar: {
     width: size.floatingBar,
     height: size.floatingBar,
+    borderRadius: radius.full,
+  },
+  iconEdged: {
+    borderWidth: 1,
+    borderColor: color.controlEdge,
     borderRadius: radius.full,
   },
   iconCentre: { alignItems: "center", justifyContent: "center" },

@@ -38,6 +38,7 @@ import CirclePlay from "lucide-react-native/icons/circle-play";
 import CircleQuestionMark from "lucide-react-native/icons/circle-question-mark";
 import CircleX from "lucide-react-native/icons/circle-x";
 import ClipboardCopy from "lucide-react-native/icons/clipboard-copy";
+import ClipboardList from "lucide-react-native/icons/clipboard-list";
 import Clock from "lucide-react-native/icons/clock";
 import CloudExclamationPoint from "lucide-react-native/icons/cloud-exclamation-point";
 import CloudOff from "lucide-react-native/icons/cloud-off";
@@ -289,6 +290,7 @@ const ICON: Record<IconName, LucideIcon> = {
   star: Star,
   unstar: StarOff,
   poll: ChartNoAxesColumn,
+  signup: ClipboardList,
   thumbsUp: ThumbsUp,
   thumbsDown: ThumbsDown,
   thinkHarder: Lightbulb,
