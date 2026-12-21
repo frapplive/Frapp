@@ -43,9 +43,8 @@ import { useAskPhotoPick } from "./ask-photos";
  *
  * Dictation (#5276) is the chat composer's, from the same parts: the mic
  * before Send; while it listens, the words heard over cancel, the voice
- * line, Stop and Send; Frapp then tidies them, and the Original chip over
- * the box puts back exactly what was said. Send while it listens stops it
- * and sends what was heard.
+ * line, Stop and Send; Frapp then tidies them and puts them in where the
+ * cursor was. Send while it listens stops it and sends what was heard.
  *
  * Its plus attaches chats, events and tasks (Paul, 2026-12-19), each from
  * its searchable sheet; they sit as chips at the top of the box with the
@@ -112,8 +111,7 @@ export function AskField({
   };
   const heardSend = useSendWhenHeard({ voice, target: null, send });
   // While it listens, Send is ready: it stops and sends what was heard.
-  const blocked =
-    waiting !== null || (!dictating && value.trim().length === 0);
+  const blocked = waiting !== null || (!dictating && value.trim().length === 0);
 
   const sendButton = (
     <View key="send" ref={anchor} collapsable={false}>
@@ -131,18 +129,15 @@ export function AskField({
       {reason}
     </View>
   );
-  // Why a try ended short, or the Original chip, over the box once it is over.
+  // Why a try ended short, over the box once it is over.
   const notice = dictating ? null : voice.dictation.notice;
-  const original = !dictating && voice.original !== null;
   return (
     <>
-      {notice !== null || original ? (
+      {notice !== null ? (
         <DictationOver
           notice={notice}
           fullText={DICTATION_COPY.notice.full}
           onDismiss={voice.dictation.dismiss}
-          original={original}
-          onOriginal={voice.restoreOriginal}
         />
       ) : null}
       <WriteBox
@@ -150,6 +145,7 @@ export function AskField({
         layout={tall ? "tall" : "row"}
         value={value}
         onChange={onChange}
+        onSelectionChange={voice.noteSelection}
         placeholder={ASK_COPY.placeholder}
         label={ASK_COPY.placeholder}
         maxLength={ASK_QUESTION_MAX_LENGTH}

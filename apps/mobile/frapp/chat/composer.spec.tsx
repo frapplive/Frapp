@@ -26,7 +26,7 @@ const state = vi.hoisted(() => ({
     words: "",
     options: null as null | {
       clean: (text: string, o: { signal: AbortSignal }) => Promise<unknown>;
-      onText: (text: string, heard: string) => void;
+      onText: (text: string) => void;
       room: number;
     },
     start: vi.fn(),
@@ -1979,22 +1979,30 @@ describe("the phone composer's mic, camera and two rows", () => {
     expect(state.dictation.cancel).toHaveBeenCalledTimes(2);
   });
 
-  it("starts listening from the mic, and lands the words with an Original chip", async () => {
+  it("starts listening from the mic, and puts the words in where the cursor was", async () => {
     const onDraft = vi.fn();
-    await draw({ onDraft });
+    await draw({ onDraft, draft: "Who drives? Bring cones." });
+    await act(async () =>
+      byId("composer-field")[0]!.props.onSelectionChange({
+        nativeEvent: { selection: { start: 12, end: 12 } },
+      }),
+    );
     await act(async () => byId("composer-mic")[0]!.props.onPress());
     expect(state.dictation.start).toHaveBeenCalledOnce();
-    await act(async () =>
-      state.dictation.options!.onText("Rides at six.", "um rides at six"),
+    await act(async () => state.dictation.options!.onText("Rides at six."));
+    expect(onDraft).toHaveBeenLastCalledWith(
+      "Who drives? Rides at six. Bring cones.",
     );
-    expect(onDraft).toHaveBeenLastCalledWith("Rides at six.");
-    await act(async () => {
-      tree!.update(ui({ onDraft, draft: "Rides at six." }));
-    });
-    const chip = byId("composer-original");
-    expect(chip).toHaveLength(1);
-    await act(async () => chip[0]!.props.onPress());
-    expect(onDraft).toHaveBeenLastCalledWith("um rides at six");
+    // Nothing over the box to put the words back as heard (Paul, 2026-12-21).
+    expect(byId("composer-dictated")).toHaveLength(0);
+  });
+
+  it("puts the words after what is written while the field has had no cursor", async () => {
+    const onDraft = vi.fn();
+    await draw({ onDraft, draft: "Who drives?" });
+    await act(async () => byId("composer-mic")[0]!.props.onPress());
+    await act(async () => state.dictation.options!.onText("Rides at six."));
+    expect(onDraft).toHaveBeenLastCalledWith("Who drives? Rides at six.");
   });
 
   it("says why a try ended short over the box, with Open Settings for a refused microphone", async () => {
