@@ -60,7 +60,7 @@ concurrency:
 # jobs used to write. A commit that reached main without the queue, and any
 # re-run, gets the full suite.
 #
-# A PR or merge queue entry that changes only docs/ and spec/ skips the suite
+# A PR or merge queue entry that changes only docs/, spec/ and help/ skips the suite
 # too (#5141): `changes` sets `skip_suite`, which every job above reads in place
 # of `queue_tested`, except ci-scripts-tests, secret-scan and migration-safety,
 # which read docs (pinned doc text, secrets, the migration ledgers) and so still
@@ -94,7 +94,7 @@ jobs:
       # 'false', which runs the full suite.
       queue_tested: ${{ steps.queue.outputs.tested == 'true' }}
       # 'true' when that, or when a PR or merge queue entry changes only docs:
-      # every file it touches is under docs/ or spec/ (`apps`, `outside_docs`)
+      # every file it touches is under docs/, spec/ or help/ (`apps`, `outside_docs`)
       # and none is a doc a skipped job reads (`filter`, `docs_reads`). Most
       # jobs skip on it; the three that read docs gate on `queue_tested` alone.
       # A failed or skipped filter step leaves its output empty, never 'false',
@@ -266,7 +266,7 @@ jobs:
       # job steps in ci.yml, root scripts, a spec they read).
       #
       # `outside_docs` is the docs-only test: 'false' when every file is under
-      # docs/ or spec/. Same queue fallback as `filter`.
+      # docs/, spec/ or help/ (the help site, which Mintlify builds). Same queue fallback as `filter`.
       - name: Detect changes the app jobs read
         id: apps
         if: github.event_name != 'push'
@@ -282,6 +282,7 @@ jobs:
               - '!apps/api/**'
               - '!apps/desktop/**'
               - '!docs/**'
+              - '!help/**'
               - '!spec/**'
               - '!supabase/**'
             # web-tests and web-responsive-floor. Not `!supabase/**`: a web
@@ -293,6 +294,7 @@ jobs:
               - '!apps/api/**'
               - '!apps/desktop/**'
               - '!docs/**'
+              - '!help/**'
               - '!spec/**'
             landing:
               - '**'
@@ -301,6 +303,7 @@ jobs:
               - '!apps/api/**'
               - '!apps/desktop/**'
               - '!docs/**'
+              - '!help/**'
               - '!spec/**'
               - '!supabase/**'
             api:
@@ -310,10 +313,12 @@ jobs:
               - '!apps/mobile/**'
               - '!apps/desktop/**'
               - '!docs/**'
+              - '!help/**'
               - '!spec/**'
             outside_docs:
               - '**'
               - '!docs/**'
+              - '!help/**'
               - '!spec/**'
 
   # ── Shared packages build (dependency for downstream jobs) ──────────────

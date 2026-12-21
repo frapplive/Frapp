@@ -52,9 +52,23 @@ export type WebPostHogInitOptions = Pick<
   | "person_profiles"
   | "session_recording"
   | "property_denylist"
+  | "cross_subdomain_cookie"
   | "before_send"
 > &
   Partial<Pick<PostHogConfig, "persistence_name">>;
+
+/**
+ * Deletes the cookie earlier builds set on `.frapp.live`, which would otherwise
+ * go on reaching every subdomain for up to a year. Off frapp.live the browser
+ * ignores it. Call it before `posthog.init`.
+ */
+export function dropSharedPostHogCookie(
+  key: string,
+  persistenceName?: string,
+): void {
+  const name = persistenceName ? `ph_${persistenceName}` : `ph_${key}_posthog`;
+  document.cookie = `${name}=; domain=.frapp.live; path=/; max-age=0; secure`;
+}
 
 /**
  * Web extras on the anonymous Next PostHog options. Identity is *not* in
@@ -70,11 +84,14 @@ export type WebPostHogInitOptions = Pick<
  * Click capture is on (`APP_CLICK_CAPTURE_OPTIONS`, #8313): every click is
  * recorded, named only by its kit control's `track` or fixed words.
  *
- * `persistence_name` keeps staging's identity apart from production's.
- * Both send to one project with one token (Paul, 2026-12-02), and posthog-js
- * names its cookie after the token on `.frapp.live`, so without it
- * `app.staging.frapp.live` and `app.frapp.live` would share one browser
- * identity. Production keeps the default name, so its cookies are untouched.
+ * `cross_subdomain_cookie: false` keeps the cookie on the app's own host.
+ * posthog-js stores the first address and referrer it sees in it, whole, and
+ * `before_send` never looks there, so it can hold a `/join?token=`. On
+ * `.frapp.live` it would also go to `www.frapp.live/help`, which Mintlify
+ * answers (#8559).
+ *
+ * `persistence_name` keeps staging's identity apart from production's, since
+ * both send to one project with one token (Paul, 2026-12-02).
  */
 export function buildWebPostHogInitOptions(opts?: {
   environment?: string;
@@ -89,6 +106,7 @@ export function buildWebPostHogInitOptions(opts?: {
     ...APP_CLICK_CAPTURE_OPTIONS,
     person_profiles: "identified_only",
     property_denylist: [...POSTHOG_PROPERTY_DENYLIST],
+    cross_subdomain_cookie: false,
     before_send: sanitizeIdentifiedPostHogCapture,
     ...(environment === "production"
       ? {}
