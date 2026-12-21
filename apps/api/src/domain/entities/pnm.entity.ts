@@ -67,6 +67,14 @@ export interface PnmInterest {
   source_label: string | null;
   created_at: string;
   withdrawn_at: string | null;
+  /**
+   * Set while the "your details went to the council" email is owed (#5985):
+   * when it is next tried. Cleared once it goes; left set after the last
+   * try as the record that it never did.
+   */
+  push_up_email_due_at: string | null;
+  /** Tries at that email so far, the push-up's own send included. */
+  push_up_email_attempts: number;
 }
 
 /** A row of `pnm_merges`: who merged two records and what each held. */

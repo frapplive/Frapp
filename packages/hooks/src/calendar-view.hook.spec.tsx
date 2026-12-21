@@ -9,7 +9,11 @@
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { localIsoDate } from "@repo/formatting";
-import { useCalendarData, useCalendarSchedule } from "./calendar-view";
+import {
+  calendarDay,
+  useCalendarData,
+  useCalendarDay,
+} from "./calendar-view";
 
 const ME = "user-me";
 // Built from local parts, so the days hold in any time zone.
@@ -98,19 +102,18 @@ function task(meetingId: string | null, overrides: Record<string, unknown>) {
   };
 }
 
-/** The meeting's row on Schedule, listed from its day. */
+/** The meeting's row on its day, read through `useCalendarDay`. */
 function render() {
   const { result } = renderHook(() => {
     const data = useCalendarData(NOW);
-    return { data, schedule: useCalendarSchedule(data, NOW, MEETING_DAY) };
+    return { data, day: useCalendarDay(data, NOW, MEETING_DAY) };
   });
-  const day = result.current.schedule.days.find(
-    (entry) => entry.day === MEETING_DAY,
-  );
-  const row = day?.rows.find(
+  const row = result.current.day.rows.find(
     (entry) => entry.kind === "event" && entry.event.id === "ev-1",
   );
   return {
+    data: result.current.data,
+    day: result.current.day,
     lines: result.current.data.minutesLines,
     meta: row?.kind === "event" ? row.meta : undefined,
   };
@@ -154,5 +157,26 @@ describe("posted minutes on Schedule, through the hooks (3B12, #7290)", () => {
     expect(lines.size).toBe(0);
     expect(meta).toBeDefined();
     expect(meta).not.toContain("Minutes");
+  });
+
+  it("useCalendarDay matches calendarDay", () => {
+    const { data, day } = render();
+    expect(day).toEqual(
+      calendarDay(
+        {
+          events: data.events,
+          tasks: data.tasks,
+          birthdays: data.birthdays,
+          types: data.types,
+          picks: data.picks,
+          invited: data.attendance.invited,
+          required: data.attendance.required,
+          minutesLines: data.minutesLines,
+          words: data.words,
+          now: NOW,
+        },
+        MEETING_DAY,
+      ),
+    );
   });
 });

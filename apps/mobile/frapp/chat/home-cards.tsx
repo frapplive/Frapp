@@ -16,7 +16,7 @@ import {
   useEvents,
   useMemberDisplayNames,
   useNowDate,
-  useTasks,
+  useOwnOpenTasks,
   useViewerUserId,
 } from "@repo/hooks";
 import {
@@ -189,7 +189,7 @@ export function UpNext({ onOpenPath }: { onOpenPath: (path: string) => void }) {
   // A council has no events or tasks, and their routes refuse it (#5933).
   const chapterFeatures = useServesChapterFeatures();
   const events = useEvents({ enabled: chapterFeatures }).data;
-  const tasks = useTasks({ enabled: chapterFeatures }).data;
+  const tasks = useOwnOpenTasks({ enabled: chapterFeatures }).data;
   const event = useMemo(() => selectNextEvent(events, now), [events, now]);
   const task = useMemo(
     () => selectNextTask(tasks, viewerId),

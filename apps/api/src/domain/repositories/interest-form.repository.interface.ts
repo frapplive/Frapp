@@ -1,6 +1,7 @@
 import type {
   ChapterInterestForm,
   ChapterInterestFormLabel,
+  ClaimedPushUpEmail,
   ConfirmInterestFormCodeResult,
   InterestFormSubmission,
   InterestFormVerification,
@@ -151,6 +152,16 @@ export interface IInterestFormRepository {
   ): Promise<InterestFormWithdrawalResult>;
 
   pushUpChapter(chapterId: string): Promise<PushUpChapterFormResult>;
+
+  /**
+   * The owed push-up emails that are due, up to `limit`, each claimed for
+   * one try (its count raised, its next try pushed back) so one replica
+   * sends it (#5985).
+   */
+  claimPushUpEmails(limit: number): Promise<ClaimedPushUpEmail[]>;
+
+  /** Clears what the chapter owes these PNMs: the push-up email went. */
+  markPushUpEmailed(chapterId: string, pnmIds: string[]): Promise<void>;
 
   /** A candidate's newest submission at the chapter, or null. */
   findLatestSubmission(

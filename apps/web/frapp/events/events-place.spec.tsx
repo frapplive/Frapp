@@ -57,8 +57,23 @@ vi.mock("../tasks/task-page", () => ({
     <p>{side ? "Task beside" : "Task page"}</p>
   ),
 }));
+vi.mock("../calendar/day-pane", () => ({
+  DayPane: ({ day, narrow = false }: { day: string; narrow?: boolean }) => (
+    <p>{narrow ? `Day narrow ${day}` : `Day beside ${day}`}</p>
+  ),
+}));
 vi.mock("./event-form", () => ({
-  NewEventPane: () => <p>New event form</p>,
+  NewEventPane: ({
+    prefill,
+    onClose,
+  }: {
+    prefill?: { date?: string };
+    onClose: () => void;
+  }) => (
+    <button type="button" onClick={onClose}>
+      {prefill?.date ? `New event form ${prefill.date}` : "New event form"}
+    </button>
+  ),
   EditEventPane: ({ onClose }: { onClose: () => void }) => (
     <button type="button" onClick={onClose}>
       Edit event form
@@ -66,7 +81,17 @@ vi.mock("./event-form", () => ({
   ),
 }));
 vi.mock("../tasks/task-form", () => ({
-  NewTaskPane: () => <p>New task form</p>,
+  NewTaskPane: ({
+    prefill,
+    onClose,
+  }: {
+    prefill?: { due?: string };
+    onClose: () => void;
+  }) => (
+    <button type="button" onClick={onClose}>
+      {prefill?.due ? `New task form ${prefill.due}` : "New task form"}
+    </button>
+  ),
   EditTaskPane: () => <p>Edit task form</p>,
   EditPostingPane: () => <p>Edit posting form</p>,
 }));
@@ -298,5 +323,39 @@ describe("an event beside Calendar's list", () => {
     render(<EventsPlace />);
     fireEvent.click(screen.getByText("Edit event form"));
     expect(state.push).toHaveBeenLastCalledWith("/events?event=e1&full=1");
+  });
+});
+
+// Paul, 2026-12-20: clicking a day opens just that day in the side pane (#8480).
+describe("a day beside Calendar's Month", () => {
+  it("docks the day beside Calendar and closes with Escape", () => {
+    state.params = new URLSearchParams("day=2026-12-08");
+    state.form = "wide";
+    state.push.mockClear();
+    render(<EventsPlace />);
+    expect(screen.getByText("Calendar")).toBeTruthy();
+    expect(screen.getByText("Day beside 2026-12-08")).toBeTruthy();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(state.push).toHaveBeenLastCalledWith("/events");
+  });
+
+  it("opens New task with Due set to day and returns to /events?day=D on Cancel", () => {
+    state.permissions = OFFICER;
+    state.params = new URLSearchParams("new=task&day=2026-12-08");
+    state.replace.mockClear();
+    render(<EventsPlace />);
+    const form = screen.getByText("New task form 2026-12-08");
+    fireEvent.click(form);
+    expect(state.replace).toHaveBeenLastCalledWith("/events?day=2026-12-08");
+  });
+
+  it("opens New event with date set to day and returns to /events?day=D on Cancel", () => {
+    state.permissions = OFFICER;
+    state.params = new URLSearchParams("new=1&day=2026-12-08");
+    state.replace.mockClear();
+    render(<EventsPlace />);
+    const form = screen.getByText("New event form 2026-12-08");
+    fireEvent.click(form);
+    expect(state.replace).toHaveBeenLastCalledWith("/events?day=2026-12-08");
   });
 });

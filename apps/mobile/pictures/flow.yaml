@@ -59,6 +59,13 @@ appId: live.frapp.mobile
     visible:
       id: "composer-field"
     timeout: 30000
+# The channel's newest message, so the picture is never of the list's loading
+# rows: the composer is drawn before the history, and on a slow runner the
+# picture was taken in between (run 50719077104, second attempt). A wait
+# asks the server for nothing, so record-walk.mjs has no step for it.
+- extendedWaitUntil:
+    visible: ".*i have it in my trunk already.*"
+    timeout: 30000
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: channel

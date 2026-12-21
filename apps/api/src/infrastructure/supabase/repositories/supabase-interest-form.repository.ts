@@ -6,6 +6,7 @@ import { isUniqueViolation } from '#domain/constants/postgres-error-codes';
 import type {
   ChapterInterestForm,
   ChapterInterestFormLabel,
+  ClaimedPushUpEmail,
   ConfirmInterestFormCodeResult,
   InterestFormSubmission,
   InterestFormVerification,
@@ -401,10 +402,29 @@ export class SupabaseInterestFormRepository implements IInterestFormRepository {
   async pushUpChapter(chapterId: string): Promise<PushUpChapterFormResult> {
     const { data, error } = await this.supabase.rpc(
       'push_up_chapter_form_interests',
-      { p_chapter_id: chapterId },
+      // Each newly listed PNM's email is owed until `markPushUpEmailed`.
+      { p_chapter_id: chapterId, p_owe_email: true },
     );
     if (error) throw new SupabaseQueryError(error);
     return data as unknown as PushUpChapterFormResult;
+  }
+
+  async claimPushUpEmails(limit: number): Promise<ClaimedPushUpEmail[]> {
+    const { data, error } = await this.supabase.rpc('claim_push_up_emails', {
+      p_limit: limit,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return (data as unknown as ClaimedPushUpEmail[] | null) ?? [];
+  }
+
+  async markPushUpEmailed(chapterId: string, pnmIds: string[]): Promise<void> {
+    if (pnmIds.length === 0) return;
+    const { error } = await this.supabase
+      .from('pnm_interests')
+      .update({ push_up_email_due_at: null })
+      .eq('chapter_id', chapterId)
+      .in('pnm_id', pnmIds);
+    if (error) throw new SupabaseQueryError(error);
   }
 
   async findLatestSubmission(

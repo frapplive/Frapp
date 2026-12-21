@@ -27,7 +27,7 @@ Chat messages are the most latency-sensitive and loss-sensitive data in the app.
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | SENDING     | Subtle spinner or clock icon next to message                                                                                                                                              | None needed                                                               |
 | SENT        | Single checkmark (✓)                                                                                                                                                                      | None needed                                                               |
-| DELIVERED   | No mark of its own, and never ✓✓: on the Messages list a double check means **read** ([`chat/README.md` § Shown to the sender](../../behavior/chat/README.md#shown-to-the-sender), #5519) | None needed                                                               |
+| DELIVERED   | No mark of its own, and never ✓✓: on the Messages list a double check means **read** ([`chat/README.md` § Shown to the sender](../../behavior/chat/README.md#read-receipts), #5519) | None needed                                                               |
 | FAILED      | Red warning icon (⚠) + "Failed to send"                                                                                                                                                   | [Retry] [Delete] buttons; [Delete] only when the refusal is final (below) |
 | UNCONFIRMED | Neutral note + "outcome unknown" — **never red**                                                                                                                                          | [Retry] only — **never Delete**                                           |
 | RECORDED    | Neutral note — write committed, chat card missing — **never red**                                                                                                                         | None — **never Retry, never Delete**                                      |
@@ -284,7 +284,7 @@ into the rows the thread already holds (`mergeHeldPage` in `packages/chat-core/s
 - Only a row that is now deleted, or edited since, changes. Any other held row stays as it is, so a
   read that comes back behind a live echo undoes nothing the echo brought.
 - It adds no row and moves no cursor, for the reason an update to a message outside the loaded
-  window isn't merged ([chat § Messages](../../behavior/chat/README.md#messages), "Edit and delete").
+  window isn't merged ([chat § Messages](../../behavior/chat/README.md), "Edit and delete").
 - A thread that holds nothing isn't read, and neither is one opened cold, whose first read is this
   page. A poll tick doesn't make the read. On `resume()` with the socket known to be down, the
   rejoin makes it, not `resume()` as well.
@@ -320,6 +320,6 @@ Ordering compares the instant `created_at` names, never its text: the same `time
 Typing indicators use Supabase Realtime Broadcast (ephemeral, not persisted). They are best-effort and non-critical.
 
 - If the Broadcast channel is disconnected, typing indicators simply don't show — no fallback needed
-- What the indicator shows, who counts toward it and when a typist drops off: [`spec/behavior/chat/README.md` § Messages](../../behavior/chat/README.md#messages) ("Typing indicators")
+- What the indicator shows, who counts toward it and when a typist drops off: [`spec/behavior/chat/README.md` § Messages](../../behavior/chat/README.md) ("Typing indicators")
 
 ---
