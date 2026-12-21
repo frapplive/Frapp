@@ -187,7 +187,7 @@ function setup(options: {
   /** Action items told as messages at posting, by the minutes (#6693). */
   told?: Record<string, string[]>;
 }) {
-  process.env.AI_ENABLED = 'true';
+  process.env.AI_PROVIDER = 'scripted';
   const repo = new FakeRepo();
   const byId = new Map(options.events.map((e) => [e.id, e]));
   const events = {
@@ -258,8 +258,10 @@ function setup(options: {
   return { service, repo, events, gateway, byId };
 }
 
+const savedAiProvider = process.env.AI_PROVIDER;
 afterEach(() => {
-  delete process.env.AI_ENABLED;
+  if (savedAiProvider === undefined) delete process.env.AI_PROVIDER;
+  else process.env.AI_PROVIDER = savedAiProvider;
 });
 
 describe('AgendaSuggestionService', () => {

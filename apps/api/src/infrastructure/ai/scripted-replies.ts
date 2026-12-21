@@ -1,11 +1,7 @@
 import { scriptedActMatch, scriptedActPlan } from './scripted-act';
 import { scriptedAgendaSuggest } from './scripted-agenda-suggest';
 import { scriptedAskDictation } from './scripted-ask-dictation';
-import {
-  scriptedAskAgent,
-  scriptedAskAnswer,
-  scriptedAskPlan,
-} from './scripted-ask';
+import { scriptedAskAgent } from './scripted-ask';
 import { scriptedChatCatchUp } from './scripted-chat-catch-up';
 import { scriptedChatHint } from './scripted-chat-hint';
 import type { ScriptedReplies } from './scripted-language-model';
@@ -19,7 +15,7 @@ import {
  * The canned replies the scripted adapter gives in the running app, by task.
  *
  * A feature that adds a catalog task adds its script here, so the feature
- * can be walked locally with `AI_ENABLED=true AI_PROVIDER=scripted` and no
+ * can be walked locally with `AI_PROVIDER=scripted` and no
  * key. A script should read like a real model's answer to the request it is
  * handed: derive it from the request (the notes, the sources) where that
  * makes the screen believable, and keep it deterministic.
@@ -32,8 +28,6 @@ export const SCRIPTED_REPLIES: ScriptedReplies = {
   'act.match': scriptedActMatch,
   'agenda.suggest': scriptedAgendaSuggest,
   'ask.agent': scriptedAskAgent,
-  'ask.plan': scriptedAskPlan,
-  'ask.answer': scriptedAskAnswer,
   'ask.dictation': scriptedAskDictation,
   'chat.catch-up': scriptedChatCatchUp,
   'chat.hint': scriptedChatHint,

@@ -14,7 +14,7 @@
  *
  * `ask.real` asks every real question of each model at each effort and
  * reports quality, model calls, time and cost per question. `--agent` picks
- * what is asked (`one-shot` today), `--only id,id` a few questions, and
+ * what is asked (`loop`, the only agent), `--only id,id` a few questions, and
  * `--json <file>` writes the whole run for a result page.
  * `judge.agreement` scores a judge against the hand-graded sample.
  * `ask.invites` asks the event requests whose card must invite the right
@@ -29,6 +29,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import { isAiEnabled } from '../../../src/config/ai-config';
 import { REAL_QUESTIONS, findQuestion } from '../real-questions';
 import {
   JUDGE_TASK,
@@ -55,6 +56,10 @@ import { formatBakeOff, runBakeOff } from './run';
 import { BAKE_OFF_TASKS } from './tasks';
 
 async function main(): Promise<void> {
+  // The gateway calls a model only on a server with AI (`isAiEnabled`). A
+  // paid run has its provider's key set; a scripted one runs as the
+  // scripted provider, which the candidate's own registry ignores.
+  if (!isAiEnabled()) process.env.AI_PROVIDER = 'scripted';
   const { values } = parseArgs({
     options: {
       task: { type: 'string' },
@@ -78,7 +83,6 @@ async function main(): Promise<void> {
 
   if (values.task === 'judge.agreement') {
     if (!values.judge) throw new Error('judge.agreement needs --judge <model>');
-    process.env.AI_ENABLED = 'true';
     const candidate = findCandidate(values.judge);
     const adapter = candidateRegistry(candidate, {
       [JUDGE_TASK]: scriptedJudge,
@@ -102,7 +106,6 @@ async function main(): Promise<void> {
   if (values.task === 'ask.invites' && values.models) {
     // The event cards' invite lists (#5853), always on the loop: only the
     // loop can read a chapter's roles before it proposes.
-    process.env.AI_ENABLED = 'true';
     const run = await runRealQuestions({
       models: list(values.models) ?? [],
       runs: Number(values.runs ?? '1'),
@@ -118,7 +121,6 @@ async function main(): Promise<void> {
   }
 
   if (values.task === 'ask.real' && values.models) {
-    process.env.AI_ENABLED = 'true';
     const runs = Number(values.runs ?? '1');
     if (!Number.isInteger(runs) || runs < 1) {
       throw new Error('--runs takes a whole number, 1 or more');
@@ -159,9 +161,6 @@ async function main(): Promise<void> {
     return;
   }
 
-  // The gateway makes no call with the server switch off. This process is
-  // the bake-off, nothing else.
-  process.env.AI_ENABLED = 'true';
   const run = await runBakeOff({
     task: values.task,
     models: values.models.split(',').map((model) => model.trim()),

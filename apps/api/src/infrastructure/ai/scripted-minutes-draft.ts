@@ -6,7 +6,7 @@ import type { ScriptedHandler } from './scripted-language-model';
 /**
  * The scripted adapter's reply for `minutes.draft`: a draft made from the
  * notes by fixed rules, so the flow can be walked locally with no key
- * (`AI_ENABLED=true AI_PROVIDER=scripted`). It is not a model and proves
+ * (`AI_PROVIDER=scripted`). It is not a model and proves
  * nothing about one: it sorts the notes' own lines into sections by the
  * words they hold, quotes each line it uses, and names an owner only when a
  * roster name opens the line.

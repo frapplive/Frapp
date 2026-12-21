@@ -44,7 +44,7 @@ import {
 /**
  * A meeting's uploaded recording, written out as text
  * (`spec/behavior/meetings.md` § Uploading a recording, #712). Off, with 404
- * `ai.not_available`, unless the server's `AI_ENABLED` is on.
+ * `ai.not_available`, unless the server has AI (`isAiEnabled`).
  *
  * The file itself never passes through this API: the browser sends it to
  * storage with the signature `POST` returns, then says it is there. Only
@@ -129,7 +129,7 @@ export class MeetingRecordingController {
  * What recording would do for the caller before any minutes exist (#5287).
  * The phone's + asks it once, so New minutes can say what will happen to
  * the audio before the notice is read. Same guards as a meeting's recording:
- * off with 404 `ai.not_available` unless `AI_ENABLED`, and only for
+ * off with 404 `ai.not_available` unless the server has AI, and only for
  * `meetings:record` with the module on. Its own path, not under
  * `meetings/`, so it never meets `meetings/:id`'s UUID pipe.
  */

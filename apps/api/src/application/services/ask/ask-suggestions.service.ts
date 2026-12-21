@@ -19,7 +19,8 @@ import { MeetingService } from '../meeting.service';
 import { PointsService } from '../points.service';
 import { RbacService } from '../rbac.service';
 import { TaskService } from '../task.service';
-import { ASK_TOOLS, toolsMemberMayUse, type AskTool } from './ask-tool';
+import { AGENT_READ_TOOLS, type AgentReadTool } from './agent/agent-tool';
+import { toolsMemberMayUse } from './ask-tool';
 
 /**
  * What Ask opens with (#4700): up to three questions and one request, each
@@ -143,7 +144,7 @@ export class AskSuggestionsService {
     private readonly meetings: MeetingService,
     private readonly corpus: CorpusRetrievalService,
     private readonly act: ActService,
-    @Inject(ASK_TOOLS) private readonly tools: readonly AskTool[],
+    @Inject(AGENT_READ_TOOLS) private readonly tools: readonly AgentReadTool[],
   ) {}
 
   async suggest(

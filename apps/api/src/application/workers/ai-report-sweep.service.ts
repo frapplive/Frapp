@@ -7,7 +7,7 @@ import { ReportedCron } from './reported-cron.decorator';
  * Deletes reports past their 30 days (#4315, `ai.md` § Stored AI text).
  * Hourly, so "deleted after 30 days" is true within the hour.
  *
- * Runs whether or not `AI_ENABLED` is still on: turning AI off must not
+ * Runs whether or not the server still has AI: turning AI off must not
  * leave stored text behind past its date.
  */
 @Injectable()

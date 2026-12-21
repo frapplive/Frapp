@@ -123,14 +123,27 @@ function build() {
   return { listFor, ended, meetings, reads, userRepo };
 }
 
+/** The settings `isAiEnabled` reads: any one configured turns AI on. */
+const AI_PROVIDER_KEYS = [
+  'AI_PROVIDER',
+  'ANTHROPIC_API_KEY',
+  'GOOGLE_VERTEX_PROJECT',
+  'GOOGLE_VERTEX_CREDENTIALS_JSON',
+] as const;
+
 describe('ActivityMinutesService (#5949)', () => {
-  const ai = process.env.AI_ENABLED;
+  const saved = Object.fromEntries(
+    AI_PROVIDER_KEYS.map((key) => [key, process.env[key]]),
+  );
   beforeEach(() => {
-    process.env.AI_ENABLED = 'true';
+    for (const key of AI_PROVIDER_KEYS) delete process.env[key];
+    process.env.AI_PROVIDER = 'scripted';
   });
   afterAll(() => {
-    if (ai === undefined) delete process.env.AI_ENABLED;
-    else process.env.AI_ENABLED = ai;
+    for (const key of AI_PROVIDER_KEYS) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
   });
 
   describe('to write', () => {
@@ -368,7 +381,7 @@ describe('ActivityMinutesService (#5949)', () => {
     });
 
     it('reads no note-taking on a server with AI off, where its routes don’t exist', async () => {
-      process.env.AI_ENABLED = 'false';
+      delete process.env.AI_PROVIDER;
       const { listFor, meetings, reads } = build();
       reads.notes = [notesRow('added', true)];
 

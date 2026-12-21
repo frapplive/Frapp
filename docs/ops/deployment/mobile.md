@@ -211,7 +211,7 @@ Supabase):
 1. Have `apps/mobile/.env.local` per
    [`docs/guides/demo-data.md` § Mobile setup](../../guides/demo-data.md#mobile-setup) (a cloud
    sandbox's bring-up writes it; on a machine, write it), and leave
-   the API's `AI_ENABLED` off (the default). With AI on, a shot can carry an AI surface, and the run stops
+   the API with no AI provider configured (the default). With AI on, a shot can carry an AI surface, and the run stops
    rather than write a set containing it. (From #4702 until #5983 the Frapp Intelligence bar was also on every tab, so with AI on the run stopped at the first tab shot; since #5983 the entry lives in the + panel, which no shot opens.)
 2. After 13:00 UTC, re-seed, so every unread badge and the demo data are fresh (opening a channel
    marks it read): `bash scripts/demo/setup-demo.sh`, then shoot the same UTC day. Then, in the

@@ -48,9 +48,7 @@ import { ScriptedLanguageModel } from '../../infrastructure/ai/scripted-language
 import { SupabaseAiUsageRepository } from '../../infrastructure/supabase/repositories/supabase-ai-usage.repository';
 import { SupabaseAskDiagnosticsRepository } from '../../infrastructure/supabase/repositories/supabase-ask-diagnostics.repository';
 import { AskController } from './ask.controller';
-import type { CorpusPassage } from '../../application/services/corpus/corpus-retrieval.service';
 import { AskDiagnosticsService } from '../../application/services/ask/ask-diagnostics.service';
-import type { AskTool } from '../../application/services/ask/ask-tool';
 import { AskConversationService } from '../../application/services/ask/ask-conversation.service';
 import { AgentLoopService } from '../../application/services/ask/agent/agent-loop.service';
 import type { AgentReadTool } from '../../application/services/ask/agent/agent-tool';
@@ -126,28 +124,6 @@ const CANARIES = Object.values(CANARY);
 
 const QUESTION = `When is the ${CANARY.question} formal?`;
 const DOCUMENT_TEXT = `The ${CANARY.document} formal is on March 3.`;
-
-function passage(over: Partial<CorpusPassage>): CorpusPassage {
-  return {
-    id: 'p-doc',
-    sourceType: 'chapter_document',
-    sourceId: 'doc-1',
-    title: 'Social calendar',
-    heading: null,
-    text: DOCUMENT_TEXT,
-    pageStart: 1,
-    pageEnd: 1,
-    sourceAt: '2026-10-01T00:00:00.000Z',
-    score: 1,
-    matchedBy: ['semantic'],
-    channelId: null,
-    messageId: null,
-    authorIds: [],
-    messageCount: null,
-    facts: null,
-    ...over,
-  };
-}
 
 /** Everything any layer under test handed to the outside. */
 interface Captured {
@@ -226,20 +202,6 @@ function captureOutput(output: string[]): () => void {
 /** The scripted model: it reads the sources and repeats them in its answer. */
 function scriptedModel(): ScriptedLanguageModel {
   return new ScriptedLanguageModel({
-    'ask.plan': () => ({
-      text: JSON.stringify({ tools: ['roster'] }),
-      object: { tools: ['roster'] },
-    }),
-    'ask.answer': (request: LanguageModelRequest) => {
-      const sources = request.kind === 'cited' ? request.sources : [];
-      const doc = sources.find((source) => source.text === DOCUMENT_TEXT);
-      return {
-        text: `The ${CANARY.answer} formal is on March 3. ${sources
-          .map((source) => source.text)
-          .join(' ')}`,
-        citations: doc ? [{ sourceId: doc.id, quote: DOCUMENT_TEXT }] : [],
-      };
-    },
     // The tool loop: it asks for both reads, with the question in a tool's
     // arguments, then repeats everything it was handed.
     'ask.agent': (request: LanguageModelRequest) => {
@@ -400,46 +362,7 @@ function build(model: ILanguageModel, captured: Captured) {
     consent as never,
     { record: () => Promise.resolve() } as never,
   );
-  const roster: AskTool = {
-    name: 'roster',
-    description: 'Who is in the chapter.',
-    kind: 'roster',
-    title: 'Roster',
-    page: 'members',
-    reach: 'chapter',
-    permission: SystemPermissions.MEMBERS_VIEW,
-    module: null,
-    effect: 'read',
-    run: () =>
-      Promise.resolve({
-        chapterId: CHAPTER,
-        text: `Social chair: ${CANARY.tool}`,
-      }),
-  };
-  const retrieval = {
-    retrieve: () =>
-      Promise.resolve({
-        status: 'ok',
-        leftOutMessages: 0,
-        passages: [
-          passage({}),
-          passage({
-            id: 'p-chat',
-            sourceType: 'chat_message',
-            sourceId: 'window-1',
-            title: 'general',
-            text: `Dana: the ${CANARY.chat} bus leaves at 6.`,
-            channelId: 'channel-1',
-            messageId: 'message-1',
-            authorIds: ['dana'],
-            messageCount: 1,
-          }),
-        ],
-      }),
-  };
   const ask = new AskService(
-    retrieval as never,
-    gateway,
     consent as never,
     {
       getEffectivePermissions: () =>
@@ -461,9 +384,7 @@ function build(model: ILanguageModel, captured: Captured) {
         Promise.resolve([{ id: USER, display_name: `Sam ${CANARY.asker}` }]),
     } as never,
     diagnostics,
-    [roster],
-    // The tool loop reads the same sources through its tools, and is on
-    // only for the case that sets `ASK_AGENT`.
+    // The tool loop reads the chapter's sources through its tools.
     new AgentLoopService(gateway),
     agentTools(),
     // The real recorder, so what a turn's trace writes is read for leaks
@@ -490,7 +411,7 @@ function build(model: ILanguageModel, captured: Captured) {
     ask,
     // The request lane is never reached: these asks do not send `actions`.
     // Nor is History: these asks do not send `save_history`.
-    new AskConversationService(ask, {} as never, {} as never),
+    new AskConversationService(ask, {} as never),
     diagnostics,
     // The opening suggestions call no model and store nothing.
     {} as never,
@@ -591,7 +512,9 @@ describe('Stored AI text: an AI call with no report made keeps no text (#4315)',
     // text is that nobody reported it and no diagnostics window is open.
     process.env.AI_STORED_TEXT_KEY = `k1:${Buffer.alloc(32, 3).toString('base64')}`;
     delete process.env.AI_DIAGNOSTICS_CHAPTER_ID;
-    process.env.AI_ENABLED = 'true';
+    // AI is on through the scripted switch; the model is the one `build`
+    // hands the gateway.
+    process.env.AI_PROVIDER = 'scripted';
   });
   afterEach(() => {
     process.env = { ...savedEnv };
@@ -600,39 +523,25 @@ describe('Stored AI text: an AI call with no report made keeps no text (#4315)',
   it('an answer leaves no text in the database, the logs, Sentry or PostHog', async () => {
     const { captured, body } = await askThrough(scriptedModel());
 
-    // The call really ran and the text really flowed: the member got an
-    // answer quoting the sources, and the gateway wrote its ledger rows and
-    // its telemetry.
-    expect(body).toContain(CANARY.answer);
-    expect(body).toContain(CANARY.document);
-    expect(
-      captured.database.some((call) => call[1] === 'reserve_ai_spend'),
-    ).toBe(true);
-    expect(
-      captured.database.some((call) => call[1] === 'settle_ai_spend'),
-    ).toBe(true);
-    expect(captured.analytics.length).toBeGreaterThan(0);
-    expect(captured.sentry.some((call) => call[0] === 'startSpan')).toBe(true);
-
-    expect(leaks(captured)).toEqual([]);
-  });
-
-  it('an answer through the tool loop leaves none either', async () => {
-    process.env.ASK_AGENT = 'on';
-    const { captured, body } = await askThrough(scriptedModel());
-
-    // Both reads ran and what they returned reached the model and the
-    // member: the document, the chat message, the roster and the asker.
+    // The call really ran and the text really flowed. Both reads ran and
+    // what they returned reached the model and the member: the document,
+    // the chat message, the roster and the asker.
     expect(body).toContain(CANARY.answer);
     expect(body).toContain(CANARY.document);
     expect(body).toContain(CANARY.chat);
     expect(body).toContain(CANARY.tool);
     expect(body).toContain(CANARY.asker);
     expect(body).toContain('"status":"answered"');
-    // One ledger row for each of the two rounds.
+    // A hold and one ledger row for each of the two rounds, and their
+    // telemetry. A streamed round opens no span of its own
+    // (`AiTelemetryService`), so Sentry is reached by the failure cases below.
+    expect(
+      captured.database.filter((call) => call[1] === 'reserve_ai_spend'),
+    ).toHaveLength(2);
     expect(
       captured.database.filter((call) => call[1] === 'settle_ai_spend'),
     ).toHaveLength(2);
+    expect(captured.analytics.length).toBeGreaterThan(0);
     // The turn's trace was written, steps and all, and the answer names it.
     expect(captured.database).toContainEqual(['from', 'ai_ask_trace_steps']);
     const frames = body

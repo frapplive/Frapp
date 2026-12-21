@@ -105,10 +105,8 @@ the smoke account set up first), so row 18 still walks the You rows by hand.
 
 ## 9. Dictate to Frapp Intelligence (3 minutes)
 
-Run this section on the **Frapp Staging** app, signed in to staging: Frapp Intelligence is on there and off on
-production ([`ENV_REFERENCE.md`](../internal/environment/ENV_REFERENCE.md), `AI_ENABLED`), and with it
-off there is no Frapp Intelligence to dictate into. Move these rows to the production pass once Paul turns
-Frapp Intelligence on there.
+Run this section on either app: both servers have an AI provider configured (production since
+2026-12-20), and without one there is no Frapp Intelligence to dictate into.
 
 | # | Phone | Do | Expect | From |
 |---|---|---|---|---|
@@ -134,8 +132,8 @@ These were owed device checks too. Each is settled elsewhere, so it's not on the
   link's lifetime, so it waits for a tester session; the unit tests cover the broken-image state.
 - **The chapter accent and mark** (#808 row 13). Every screen of the pass shows them; note it if
   they look wrong. FIJI chapters never show Greek letters.
-- **The meeting recorder** (#4430 device check 1). It sits behind `AI_ENABLED`, which is off. It
-  joins the pass when AI is turned on.
+- **The meeting recorder** (#4430 device check 1). It needs AI on the server, which production
+  has had since 2026-12-20.
 - **VoiceOver and TalkBack** (#3388, #3447, #3449, #2641). They need their own accessibility
   sitting; fifteen minutes of screen reader work alongside everything else would do neither well.
 - **Two-device races** (#4234 deleting a message while its menu is open, #3755 unread order across

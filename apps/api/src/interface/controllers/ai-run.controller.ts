@@ -33,7 +33,7 @@ import {
  *
  * `MEMBERS_VIEW` is the baseline every member holds; who may read a given run
  * is decided per run by `AiRunService` (the member who started it, the member
- * it acts for, or a permission the kind names). With `AI_ENABLED` off both
+ * it acts for, or a permission the kind names). With no AI on the server both
  * routes answer 404 `ai.not_available`.
  */
 @ApiTags('AI')

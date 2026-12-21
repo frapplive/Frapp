@@ -41,8 +41,7 @@ export type AskStepKind = (typeof ASK_STEP_KINDS)[number];
 export const ASK_STEP_NAMES_MAX = 3;
 
 /**
- * The kind of each read, by the read's name: the tool loop's tools and the
- * one-shot path's live reads. The server sends the kind with each read from
+ * The kind of each read, by the tool's name. The server sends the kind with each read from
  * this map, so a tool added after a build shipped still gets its icon.
  */
 const STEP_KINDS: Readonly<Record<string, AskStepKind>> = {
@@ -67,7 +66,6 @@ const STEP_KINDS: Readonly<Record<string, AskStepKind>> = {
   chapter_tasks: "tasks",
   my_points: "points",
   points_standings: "points",
-  points_leaderboard: "points",
   my_standing: "points",
   my_hours: "hours",
   service_hours: "hours",
@@ -94,8 +92,8 @@ export type AskWorkStepState = "working" | "done" | "nothing" | "failed";
 /** One step of a working turn. */
 export interface AskWorkStep {
   /**
-   * `call:<n>` for a tool-loop read; otherwise `search`, `read:<name>` or
-   * `propose` (a card being worked out).
+   * `call:<n>` for a read; otherwise `search` (the placeholder a turn opens
+   * with, until its first read) or `propose` (a card being worked out).
    */
   key: string;
   kind: AskStepKind;
@@ -104,8 +102,8 @@ export interface AskWorkStep {
   state: AskWorkStepState;
   /**
    * How many things it found, once the server said. Null for a step it
-   * never counts (the one-shot path's live reads, a card being worked out),
-   * which then shows no count rather than "Nothing found".
+   * never counts (a card being worked out), which then shows no count
+   * rather than "Nothing found".
    */
   found: number | null;
   /** Up to `ASK_STEP_NAMES_MAX` things it found, by name. */
@@ -134,8 +132,6 @@ function settle(step: AskWorkStep): AskWorkStep {
  *   first time, since the loop's first round is the search, and then adds one
  *   working step per read, in the order they started.
  * - Its `step` event says how it ended and what it found.
- * - The one-shot path's `reading` (no `call`) ends the search with how many
- *   sources it found, then adds the live reads it picked, working.
  * - `proposing` adds one step for the card being worked out.
  * - Writing, a card or the answer: every step still working is over, with
  *   no count unless the server gave one. A search that never ended, because
@@ -161,16 +157,9 @@ export function askStepsOn(
           ]
         : [...steps];
     }
-    // A tool-loop read. A server from before #5427 names the tool with no
-    // number and never says how it ended: its row settles with no count.
-    if (
-      event.step === "reading" &&
-      (event.call !== undefined || event.tool !== undefined)
-    ) {
-      const key =
-        event.call !== undefined
-          ? `call:${event.call}`
-          : `tool:${steps.filter((step) => step.key.startsWith("tool:")).length + 1}`;
+    // A read of the loop, ended by the `step` event with the same `call`.
+    if (event.step === "reading" && event.call !== undefined) {
+      const key = `call:${event.call}`;
       if (steps.some((step) => step.key === key)) return [...steps];
       const kept = steps.filter(
         (step) => !(step.key === SEARCH_KEY && step.state === "working"),
@@ -189,36 +178,6 @@ export function askStepsOn(
           ...(event.tool ? { tool: event.tool } : {}),
         },
       ];
-    }
-    if (event.step === "reading") {
-      const found = event.found ?? 0;
-      const ended = steps.map((step) =>
-        step.key === SEARCH_KEY
-          ? {
-              ...step,
-              state: (found > 0 ? "done" : "nothing") as AskWorkStepState,
-              found,
-            }
-          : step,
-      );
-      const reads = (event.reads ?? []).flatMap((name) => {
-        const words = Object.prototype.hasOwnProperty.call(ASK_COPY.reads, name)
-          ? ASK_COPY.reads[name]
-          : undefined;
-        const key = `read:${name}`;
-        if (!words || ended.some((step) => step.key === key)) return [];
-        return [
-          {
-            key,
-            kind: askStepKind(name),
-            label: `Reading ${words}`,
-            state: "working" as const,
-            found: null,
-            names: [],
-          },
-        ];
-      });
-      return [...ended, ...reads];
     }
     if (event.step === "proposing") {
       // A card is being worked out: one step for it, however many reads
@@ -323,8 +282,7 @@ export interface AskReadRow {
   title: string;
   /**
    * "4 meetings", "#exec-board", or "Couldn't read this" when no read of the
-   * kind found anything and at least one failed. Null while it is still reading, or when the server never
-   * counted (the one-shot path's live reads).
+   * kind found anything and at least one failed. Null while it is still reading.
    */
   detail: string | null;
   /** Nothing of this kind was read and a read failed: the row is drawn quieter. */
