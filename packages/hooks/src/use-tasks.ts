@@ -169,7 +169,10 @@ function asCachedTask(value: unknown): CachedTask | null {
 }
 
 function taskListKeys(chapterId: string | null) {
-  return [taskKeys.lists(chapterId), taskKeys.ownOpen(chapterId)] as const;
+  return [
+    { key: taskKeys.lists(chapterId), ownOpen: false },
+    { key: taskKeys.ownOpen(chapterId), ownOpen: true },
+  ] as const;
 }
 
 /** The cached task with this id, from the detail entry or either list, if any holds it. */
@@ -182,7 +185,7 @@ function readCachedTask(
     queryClient.getQueryData(taskKeys.detail(chapterId, id)),
   );
   if (fromDetail) return fromDetail;
-  for (const key of taskListKeys(chapterId)) {
+  for (const { key } of taskListKeys(chapterId)) {
     const list = queryClient.getQueryData(key);
     if (!Array.isArray(list)) continue;
     for (const row of list) {
@@ -272,13 +275,12 @@ function applyTaskPatch(
     queryClient.setQueryData(detailKey, mergePatch(detailRow, patch));
   }
 
-  const ownOpenKey = taskKeys.ownOpen(chapterId);
-  for (const listKey of [taskKeys.lists(chapterId), ownOpenKey] as const) {
+  for (const { key: listKey, ownOpen } of taskListKeys(chapterId)) {
     const list = queryClient.getQueryData(listKey);
     if (!Array.isArray(list)) continue;
     const target = list.map(asCachedTask).find((row) => row?.id === id);
     if (!target) {
-      if (insertIntoOwnOpen && listKey === ownOpenKey) {
+      if (insertIntoOwnOpen && ownOpen) {
         insertedOwnOpen = true;
         queryClient.setQueryData(listKey, [
           mergePatch(insertIntoOwnOpen, patch),
