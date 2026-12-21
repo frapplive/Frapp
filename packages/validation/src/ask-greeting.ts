@@ -86,4 +86,7 @@ export const ASK_STARTER = {
   /** Added for a member Frapp can act for. */
   answer_act:
     "Tell me what needs doing too, like “make a task for me due Friday”. You'll see exactly what would change, and nothing does until you confirm.",
+  /** Added for every member who has Ask: how to ask from any conversation. */
+  channel:
+    "You can also ask me from any channel or conversation: type @Frapp, and only you see my answer.",
 } as const;
