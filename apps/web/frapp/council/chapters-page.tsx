@@ -6,9 +6,8 @@ import { useMemo, useState } from "react";
 import {
   chapterListingLine,
   chapterSettingsPages,
-  councilChapterRowMeta,
   councilChaptersEmpty,
-  councilChaptersMeta,
+  councilChapterStanding,
   councilChaptersView,
   councilMemberSteps,
   COUNCIL_MEMBER_STEP_WORDS,
@@ -127,7 +126,7 @@ export function ChaptersPage() {
   );
 
   const name = council?.name ?? chapter?.name ?? "";
-  const meta = councilChaptersMeta(name, councilIdentity(council, chapter));
+  const { school } = councilIdentity(council, chapter);
 
   const more: MenuEntry[] = [];
   if (canInviteDelegates) {
@@ -169,9 +168,9 @@ export function ChaptersPage() {
     body = (
       <Skeleton label={COPY.candidatesLoading}>
         <div className="fr:flex fr:flex-col fr:gap-1">
-          <SkeletonRow />
-          <SkeletonRow />
-          <SkeletonRow />
+          <SkeletonRow lead="thing" size="compact" />
+          <SkeletonRow lead="thing" size="compact" />
+          <SkeletonRow lead="thing" size="compact" />
         </div>
       </Skeleton>
     );
@@ -291,7 +290,7 @@ export function ChaptersPage() {
       <Pane>
         <PaneHeader
           title={page.title}
-          meta={meta || undefined}
+          meta={school ?? undefined}
           action={
             view.invite ? (
               <InviteChapterPicker
@@ -343,8 +342,9 @@ const MEMBER_STEP_ICONS: Record<CouncilMemberStep, React.ReactNode> = {
 };
 
 /**
- * One chapter: its mark, its name, its public listing ("Suspended" after it
- * for a suspended member), and what can be done.
+ * One chapter: its mark, its name, "Suspended" beside it for a suspended
+ * member, and what can be done. One line each, so a council of 50 reads as
+ * a list of names.
  */
 function ChapterRow({
   row,
@@ -360,19 +360,38 @@ function ChapterRow({
   entries: readonly MenuEntry[];
   emphasis?: "read";
 }) {
-  const meta = councilChapterRowMeta(row);
+  const standing = councilChapterStanding(row);
   return (
     <Row
+      size="compact"
       lead={
         <ChapterMark
           name={row.chapter.name}
+          size="wide"
           tone="neutral"
           text={row.chapter.mark_text}
         />
       }
-      title={row.chapter.name}
-      meta={meta || undefined}
+      title={
+        standing ? (
+          <span className="fr:flex fr:items-center fr:gap-3">
+            <span className="fr:truncate">{row.chapter.name}</span>
+            <span className="fr:flex fr:shrink-0 fr:items-center fr:gap-1.5 fr:text-meta fr:font-semibold fr:text-warn">
+              <S.block
+                aria-hidden="true"
+                className="fr:size-icon-small fr:shrink-0"
+              />
+              {standing}
+            </span>
+          </span>
+        ) : (
+          row.chapter.name
+        )
+      }
       emphasis={emphasis}
+      // The "..."'s entries on a right click too, as the phone's long press.
+      menu={busy ? undefined : entries}
+      menuLabel={moreLabel(row.chapter.name)}
       trailing={
         action || entries.length > 0 ? (
           <span
@@ -468,6 +487,7 @@ function InviteChapterPicker({
                   >
                     <ChapterMark
                       name={item.chapter.name}
+                      size="wide"
                       tone="neutral"
                       text={item.chapter.mark_text}
                     />

@@ -13,8 +13,10 @@ const MARK_TONE_CLASSES = {
   neutral: "fr:bg-fill-active fr:text-text",
 } as const;
 
+/** `wide`: another chapter's in a list, its letters whole (`markWide`). */
 const MARK_SIZE_CLASSES = {
   base: "fr:size-mark fr:text-label",
+  wide: "fr:h-mark fr:w-mark-wide fr:text-meta",
   large: "fr:size-face-large fr:text-body",
 } as const;
 

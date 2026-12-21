@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -137,20 +137,25 @@ function section(title: RegExp) {
 }
 
 describe("a council's Chapters", () => {
-  it("names the council and lists requests, members and invites", () => {
+  it("says the school once and lists requests, members and invites", () => {
     render(<ChaptersPage />);
     expect(
       screen.getByRole("heading", { level: 1, name: "Chapters" }),
     ).toBeInTheDocument();
+    // The council's school is every chapter's: once, in the header (#8570).
     expect(
-      screen.getByText(/RPI IFC · Interfraternity Council/),
-    ).toBeInTheDocument();
+      screen.getAllByText(/Rensselaer Polytechnic Institute/),
+    ).toHaveLength(1);
+    expect(screen.queryByText(/IFC Fraternity/)).toBeNull();
     expect(
       within(section(/Waiting on you/)).getByText("Sigma Tau"),
     ).toBeTruthy();
     const members = section(/Member chapters/);
     expect(within(members).getByText("Northfield")).toBeTruthy();
-    expect(within(members).getByText(/Suspended/)).toBeTruthy();
+    // The one suspended member says so, in the warning colour.
+    const standing = within(members).getByText("Suspended");
+    expect(standing.className).toContain("fr:text-warn");
+    expect(standing.closest("[role=listitem]")).toHaveTextContent("Theta Xi");
     expect(within(section(/^Invited$/)).getByText("Omega Pi")).toBeTruthy();
     expect(screen.getByText(/isn't verified yet/)).toBeInTheDocument();
   });
@@ -174,6 +179,20 @@ describe("a council's Chapters", () => {
     // Another chapter's mark, never in the council's colour.
     expect(letters.className).toContain("fr:bg-fill-active");
     expect(letters.className).not.toContain("fr:bg-accent-primary");
+  });
+
+  it('opens a member\'s steps on a right click too, as its "..." does (#8570)', async () => {
+    render(<ChaptersPage />);
+    const members = section(/Member chapters/);
+    fireEvent.contextMenu(
+      within(members).getByText("Northfield").closest("[role=listitem]")!,
+    );
+    expect(
+      await screen.findByRole("menuitem", { name: /Suspend/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: /Remove/ }),
+    ).toBeInTheDocument();
   });
 
   it("accepts a request with its one button", async () => {

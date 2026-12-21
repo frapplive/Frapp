@@ -593,6 +593,13 @@ export const size = {
   cardBand: 56,
   /** The chapter's mark in the sidebar. */
   mark: 30,
+  /**
+   * How wide another chapter's mark is in a list (a council's Chapters,
+   * #8570), at `mark`'s height: a short name of six letters or three Greek
+   * ones read in full, which the square cuts, and every name starts on one
+   * edge.
+   */
+  markWide: 44,
 
   /** A menu, a popover, and a hover word at its widest. */
   menu: 236,
