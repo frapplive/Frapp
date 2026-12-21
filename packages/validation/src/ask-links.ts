@@ -2,7 +2,8 @@ import { z } from "zod";
 import { COMPOSER_CARD_WORDS, MESSAGE_MENU_WORDS } from "./chat-view-words";
 import { parseDriveFileLink } from "./drive-file-link";
 import { PRODUCTION_APP_ORIGIN } from "./invite-token";
-import { bareUrls } from "./message-urls";
+import { bareUrls, linkHost } from "./message-urls";
+import { googleDocsType, type GoogleDocsType } from "./sign-up-links";
 
 /**
  * Web addresses in a Frapp Intelligence answer (#8555, Paul 2026-12-21;
@@ -47,13 +48,19 @@ export const AskLinkTaskSchema = z.object({
 });
 export type AskLinkTask = z.infer<typeof AskLinkTaskSchema>;
 
-/** An address in a source, unless the source was cut in the middle of it. */
+/**
+ * An address in a source, unless the source was cut in the middle of it.
+ * Text over a read's limit is cut and ends "..." or "…", so one that runs
+ * into either, with whatever it gave back in between, is missing its end.
+ */
 function wholeAddresses(text: string): Set<string> {
   return new Set(
     bareUrls(text)
-      // Text over a read's limit is cut and ends "..." ("…" in a title), so
-      // an address running into that is missing its end.
-      .filter(({ end }) => !/^(?:\.{3}|…)/.test(text.slice(end)))
+      .filter(({ end }) => {
+        const rest = /[^\s<]*/y;
+        rest.lastIndex = end;
+        return !/\.{3}|…/.test(rest.exec(text)?.[0] ?? "");
+      })
       .map(({ href }) => href),
   );
 }
@@ -80,22 +87,13 @@ export function askLinkAddresses(
   return [...found].map(([url, at]) => ({ url, sources: at }));
 }
 
-/** The address's host without a leading `www.`, or the address itself. */
-function hostOf(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./i, "").toLowerCase();
-  } catch {
-    return url;
-  }
-}
-
-/** Google's own products on `docs.google.com`, by the start of the path. */
-const GOOGLE_PATHS: readonly (readonly [RegExp, string])[] = [
-  [/^\/forms\//, "Google Forms"],
-  [/^\/spreadsheets\//, "Google Sheets"],
-  [/^\/document\//, "Google Docs"],
-  [/^\/presentation\//, "Google Slides"],
-];
+/** Google's own products on `docs.google.com`. */
+const GOOGLE_SITES: Record<GoogleDocsType, string> = {
+  forms: "Google Forms",
+  spreadsheets: "Google Sheets",
+  document: "Google Docs",
+  presentation: "Google Slides",
+};
 
 /**
  * A site this build knows by its address, as people call it: Google's file
@@ -103,15 +101,13 @@ const GOOGLE_PATHS: readonly (readonly [RegExp, string])[] = [
  * page can name itself "Google Drive".
  */
 function knownSite(url: string): string | null {
-  const host = hostOf(url);
-  if (host === hostOf(PRODUCTION_APP_ORIGIN)) return "Frapp";
+  const host = linkHost(url);
+  if (host === linkHost(PRODUCTION_APP_ORIGIN)) return "Frapp";
   if (host === "drive.google.com") return "Google Drive";
   if (host === "forms.gle") return "Google Forms";
   if (host !== "docs.google.com") return null;
-  const { pathname } = new URL(url);
-  return (
-    GOOGLE_PATHS.find(([path]) => path.test(pathname))?.[1] ?? "Google Drive"
-  );
+  const type = googleDocsType(new URL(url).pathname);
+  return type ? GOOGLE_SITES[type] : "Google Drive";
 }
 
 /**
@@ -121,7 +117,7 @@ function knownSite(url: string): string | null {
  */
 export function isDriveFileLink(url: string): boolean {
   if (parseDriveFileLink(url)?.kind !== "file") return false;
-  return !/\/(?:forms|drawings)\//.test(new URL(url).pathname);
+  return !/\/(?:forms|drawings)\//i.test(new URL(url).pathname);
 }
 
 /** A Drive file whose page gave no name, usually because it is private. */
@@ -132,7 +128,7 @@ export function askLinkName(link: Pick<AskLink, "url" | "title">): string {
   const title = link.title?.trim();
   if (title) return title;
   if (isDriveFileLink(link.url)) return ASK_LINK_DRIVE_FILE;
-  return knownSite(link.url) ?? hostOf(link.url);
+  return knownSite(link.url) ?? linkHost(link.url);
 }
 
 /**
@@ -144,7 +140,7 @@ export function askLinkName(link: Pick<AskLink, "url" | "title">): string {
 export function askLinkSite(
   link: Pick<AskLink, "url" | "title">,
 ): string | null {
-  const host = hostOf(link.url);
+  const host = linkHost(link.url);
   const site = link.title?.trim() ? knownSite(link.url) : null;
   if (site) return site;
   return askLinkName(link) === host ? null : host;
@@ -200,6 +196,11 @@ export const LINK_FILING_WORDS = {
     `${who} will see it. The link was only in #${channel}.`,
   widerUnnamed: (channel: string) =>
     `People outside #${channel} will see it. The link was only in #${channel}.`,
+  /** The same for a link written in a document. */
+  widerThanDocument: (who: string) =>
+    `${who} will see it. Fewer people can see the document it came from.`,
+  widerThanDocumentUnnamed:
+    "More people will see it than can see the document it came from.",
   narrower: (channel: string) =>
     `Not everyone in #${channel} will see it here.`,
   channelOnly: (channel: string) =>

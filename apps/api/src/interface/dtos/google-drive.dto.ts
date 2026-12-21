@@ -240,7 +240,7 @@ export class GoogleDriveLinkPlaceDto {
     enumName: 'DriveLinkReach',
     nullable: true,
     description:
-      'Who a file there shows to, against who reads the channel the link was posted in: someone more, the same people, or only some of them. Null with no channel.',
+      'Who a file there shows to, against who reads the channel the link was posted in, or the document it was written in: someone more, the same people, or only some of them. Null with neither.',
   })
   reach: DriveLinkReach | null;
 }

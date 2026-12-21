@@ -11,9 +11,9 @@ import {
 } from "@repo/formatting";
 import {
   can,
+  linkHost,
   memberLabel,
   nudgedRecently,
-  proofLinkDomain,
   proofLinkOpens,
   remindedTimesLabel,
   TASK_EXTENSION_COPY,
@@ -263,7 +263,7 @@ export function proofLinkShown(link: string | null): TaskPageHandedIn["link"] {
   const trimmed = link?.trim();
   if (!trimmed) return null;
   return proofLinkOpens(trimmed)
-    ? { text: proofLinkDomain(trimmed), opens: trimmed }
+    ? { text: linkHost(trimmed), opens: trimmed }
     : { text: trimmed, opens: null };
 }
 

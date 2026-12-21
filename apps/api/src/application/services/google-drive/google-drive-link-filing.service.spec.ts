@@ -73,6 +73,7 @@ describe('GoogleDriveLinkFilingService (#8555)', () => {
     visibleTo: jest.fn(),
     placesToAdd: jest.fn(),
     listAsKept: jest.fn(),
+    viewersOf: jest.fn(),
   };
   const channelAccess = { readable: jest.fn() };
   const rbac = { getChapterMemberAccess: jest.fn() };
@@ -102,6 +103,10 @@ describe('GoogleDriveLinkFilingService (#8555)', () => {
     documents.listAsKept.mockImplementation(
       (_chapter: string, _user: string, list: string[]) =>
         Promise.resolve([...new Set([...list, EXEC])]),
+    );
+    // Everyone reads a document until a test says otherwise.
+    documents.viewersOf.mockResolvedValue(
+      new Set(PEOPLE.map(({ user_id }) => user_id)),
     );
     channelAccess.readable.mockResolvedValue(execChannel());
     rbac.getChapterMemberAccess.mockResolvedValue(PEOPLE);
@@ -259,6 +264,49 @@ describe('GoogleDriveLinkFilingService (#8555)', () => {
       await expect(suggestedOf(origin)).resolves.toBeNull();
     });
 
+    it('is never one more people see than the document the link was in', async () => {
+      documents.placesToAdd.mockResolvedValue({
+        folders: [folder('rush', 'Rush'), folder('exec', 'Exec', [EXEC])],
+        top: true,
+      });
+      // An Exec-only file in a folder everyone sees.
+      documentRepo.findById.mockResolvedValue(
+        doc({ folder: 'Rush', who_can_see: [EXEC] }),
+      );
+      documentRepo.findLastFolderOf.mockResolvedValue('Exec');
+      documents.viewersOf.mockResolvedValue(
+        new Set(['president', 'treasurer', 'secretary']),
+      );
+      await expect(
+        filing({ channel_id: null, document_id: 'doc-3' }),
+      ).resolves.toMatchObject({
+        places: [
+          { folder_id: null, reach: 'wider' },
+          { folder_id: 'rush', reach: 'wider' },
+          { folder_id: 'exec', reach: 'same' },
+        ],
+        suggested_folder_id: 'exec',
+        channel: null,
+      });
+    });
+
+    it('is none for a link from anywhere there is no one to compare with', async () => {
+      documents.placesToAdd.mockResolvedValue({
+        folders: [folder('last', 'Last')],
+        top: true,
+      });
+      documentRepo.findLastFolderOf.mockResolvedValue('Last');
+      await expect(suggestedOf({ channel_id: null })).resolves.toBeNull();
+      // Minutes are read by the meeting's rule, not the file's.
+      documentRepo.findById.mockResolvedValue(
+        doc({ folder: 'Last', meeting_id: 'meeting-1' }),
+      );
+      await expect(
+        suggestedOf({ channel_id: null, document_id: 'doc-3' }),
+      ).resolves.toBeNull();
+      expect(documents.viewersOf).not.toHaveBeenCalled();
+    });
+
     it('is where most files like it sit, before the last one used', async () => {
       documents.placesToAdd.mockResolvedValue({
         folders: [
@@ -294,6 +342,7 @@ describe('GoogleDriveLinkFilingService (#8555)', () => {
       'rush',
       'budget',
     ]);
+    expect(titleWords('Rush Rosters')).toEqual(['rush', 'roster']);
     expect(titleWords('')).toEqual([]);
   });
 });

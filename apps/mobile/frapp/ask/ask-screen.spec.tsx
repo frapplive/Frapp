@@ -36,6 +36,7 @@ const state = vi.hoisted(() => ({
   signal: vi.fn<(askId: string, signal: string) => void>(),
   toasts: [] as string[],
   copied: [] as string[],
+  opened: [] as string[],
 }));
 
 // The chapter's word for points (#7551): "points" unless a test sets its own.
@@ -60,6 +61,9 @@ vi.mock("@/frapp/ask/ask-links-card", async () => {
     ),
   };
 });
+vi.mock("@/frapp/chat/open-link", () => ({
+  openBodyLink: (url: string) => state.opened.push(url),
+}));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -276,6 +280,7 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     state.reason = null;
     state.toasts = [];
     state.copied = [];
+    state.opened = [];
     state.ask.mockResolvedValue(undefined);
     state.retry.mockResolvedValue(undefined);
     state.turnOn.mockResolvedValue(true);
@@ -807,6 +812,8 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     expect(at).not.toContain(-1);
     expect(at).toEqual([...at].sort((a, b) => a - b));
     expect(shown.split(url)).toHaveLength(2);
+    await press("Retreat sign-up");
+    expect(state.opened).toEqual([url]);
   });
 
   it("asks Meet Frapp Intelligence at the first question, and Continue turns it on", async () => {

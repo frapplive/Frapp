@@ -19856,7 +19856,7 @@ export interface components {
             title: string;
         };
         /**
-         * @description Who a file there shows to, against who reads the channel the link was posted in: someone more, the same people, or only some of them. Null with no channel.
+         * @description Who a file there shows to, against who reads the channel the link was posted in, or the document it was written in: someone more, the same people, or only some of them. Null with neither.
          * @enum {string}
          */
         DriveLinkReach: "wider" | "same" | "narrower";
@@ -19866,7 +19866,7 @@ export interface components {
              * @description The folder, or null for the top of Documents
              */
             folder_id: string | null;
-            /** @description Who a file there shows to, against who reads the channel the link was posted in: someone more, the same people, or only some of them. Null with no channel. */
+            /** @description Who a file there shows to, against who reads the channel the link was posted in, or the document it was written in: someone more, the same people, or only some of them. Null with neither. */
             reach: components["schemas"]["DriveLinkReach"] | null;
         };
         GoogleDriveLinkChannelDto: {

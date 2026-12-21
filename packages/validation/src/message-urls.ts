@@ -71,6 +71,12 @@ const TRAILING_PUNCTUATION = new Set([
   "_",
   "~",
   ">",
+  // As a phone's keyboard types them, and a language model.
+  "…",
+  "“",
+  "”",
+  "‘",
+  "’",
 ]);
 
 function isWordChar(char: string | undefined): boolean {
@@ -85,8 +91,18 @@ function urlPrefixAt(content: string, index: number): boolean {
 }
 
 /**
- * The end (exclusive) of a bare URL starting at `start`: up to whitespace,
- * `<` or `limit`, then trailing punctuation dropped, and a closing bracket
+ * Whether a bare URL stops before the character at `index`: whitespace, `<`,
+ * a dash between two parts of a sentence, or the `](` between a markdown
+ * link's words and its address, when its words are an address too.
+ */
+function endsUrl(content: string, index: number): boolean {
+  const char = content[index]!;
+  return /[\s<—]/.test(char) || (char === "]" && content[index + 1] === "(");
+}
+
+/**
+ * The end (exclusive) of a bare URL starting at `start`: up to what stops one
+ * (`endsUrl`) or `limit`, then trailing punctuation dropped, and a closing bracket
  * dropped when the URL does not open one (`(see https://x.test/a)` keeps its
  * paren out, `https://en.wikipedia.org/wiki/Frapp_(drink)` keeps it in). The
  * bracket counts are taken once and adjusted as characters drop, so a URL
@@ -100,7 +116,7 @@ export function bareUrlEnd(
   limit = content.length,
 ): number {
   let end = start;
-  while (end < limit && !/[\s<]/.test(content[end]!)) end += 1;
+  while (end < limit && !endsUrl(content, end)) end += 1;
   let openParens = 0;
   let closeParens = 0;
   let openBrackets = 0;
@@ -142,7 +158,7 @@ export interface BareUrl {
  * which GFM's autolink extension would cover and neither client loads.
  *
  * A URL starts at a word boundary (`xhttps://` is not one) and needs a host
- * after its scheme. It runs to whitespace or `<`, then gives back trailing
+ * after its scheme. It runs to what stops one (`endsUrl`), then gives back trailing
  * punctuation and a closing bracket it didn't open (`bareUrlEnd`). It is
  * linked only when `isOpenableHref` accepts it.
  *
@@ -180,6 +196,15 @@ export function bareUrls(text: string): BareUrl[] {
   return found;
 }
 
+/** A web address's host without a leading `www.` ("docs.google.com"). */
+export function linkHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
 /**
  * What a link preview card (#4806) names its site by: the site's own name
  * when the page gives one, else the link's host without a leading `www.`.
@@ -188,10 +213,5 @@ export function linkPreviewSiteLabel(preview: {
   url: string;
   site_name: string | null;
 }): string {
-  if (preview.site_name) return preview.site_name;
-  try {
-    return new URL(preview.url).hostname.replace(/^www\./i, "");
-  } catch {
-    return preview.url;
-  }
+  return preview.site_name || linkHost(preview.url);
 }

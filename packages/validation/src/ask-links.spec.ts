@@ -23,7 +23,14 @@ describe("askLinkAddresses", () => {
 
   it("reads one written as a markdown link or in angle brackets", () => {
     const source = [`see ${DRIVE} please`];
-    for (const text of [`[the form](${DRIVE})`, `<${DRIVE}>`, `**${DRIVE}**`]) {
+    for (const text of [
+      `[the form](${DRIVE})`,
+      `[${DRIVE}](${DRIVE})`,
+      `<${DRIVE}>`,
+      `**${DRIVE}**`,
+      `“${DRIVE}”`,
+      `It is ${DRIVE}—due Friday`,
+    ]) {
       expect(askLinkAddresses(text, source)).toEqual([
         { url: DRIVE, sources: [0] },
       ]);
@@ -51,6 +58,11 @@ describe("askLinkAddresses", () => {
     expect(askLinkAddresses(`Here: ${cut}`, [`post ${cut}...`])).toEqual([]);
     expect(askLinkAddresses(`Here: ${cut}`, [`post ${cut}…`])).toEqual([]);
     expect(askLinkAddresses(`Here: ${cut}`, [`post ${cut}.`])).toHaveLength(1);
+    // Cut just after a character an address gives back at its end.
+    expect(askLinkAddresses(`Here: ${cut}`, [`post ${cut}_...`])).toEqual([]);
+    expect(askLinkAddresses(`Here: ${cut}`, [`post ${cut}?…`])).toEqual([]);
+    // Copied with its mark.
+    expect(askLinkAddresses(`Here: ${cut}…`, [`post ${cut}…`])).toEqual([]);
   });
 
   it("lists each once, in the answer's order, up to the limit", () => {
@@ -92,6 +104,10 @@ describe("what a link reads as", () => {
     [
       "https://docs.google.com/presentation/d/1AbCdEfGhIjK/edit",
       "Google Slides",
+    ],
+    [
+      "https://docs.google.com/a/example.edu/forms/d/1AbCdEfGhIjK/viewform",
+      "Google Forms",
     ],
     ["https://app.frapp.live/events?event=1", "Frapp"],
   ])("names a site it knows by its address: %s", (url, site) => {

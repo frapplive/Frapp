@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { useLinkPreviewImage } from "@repo/hooks";
 import {
+  askLinkLines,
   askLinkRows,
   useAskLinkActions,
   useAskLinkTask,
@@ -147,6 +148,9 @@ function LinkItem({
         (action) => action === "add" || action === "in-documents",
       )
     : undefined;
+  // Its row stands from the start for someone who will most likely have it,
+  // so the dots and what is under them never move as it comes.
+  const barred = !!button || (alone && item.awaited.documents);
   const more = (
     <MoreMenu
       label={moreLabel(row.name)}
@@ -166,23 +170,20 @@ function LinkItem({
         }
         title={row.name}
         wrap={alone}
-        meta={
-          (alone
-            ? (row.site ?? row.from)
-            : [row.site, row.from].filter(Boolean).join(" · ")) ?? undefined
-        }
-        detail={(alone && row.site ? row.from : null) ?? undefined}
+        {...askLinkLines(row, alone)}
         trailing={
-          button ? (
+          barred ? (
             <Symbol name="opens" size="small" tint={color.textMuted} />
           ) : (
             more
           )
         }
       />
-      {button ? (
+      {barred ? (
         <View style={styles.actions}>
-          {button === "add" ? (
+          {!button ? (
+            <View />
+          ) : button === "add" ? (
             <Button
               size="base"
               symbol="newFolder"
@@ -206,11 +207,12 @@ function LinkItem({
           {item.failure}
         </Text>
       ) : null}
-      {item.filing ? (
+      {item.actions.includes("add") ? (
         <LinkFilingSheet
           open={filing}
           link={row.link.url}
           filing={item.filing}
+          askAgain={item.askAgain}
           onClose={() => setFiling(false)}
           onAdded={(document, line) => {
             setFiling(false);

@@ -77,6 +77,11 @@ export function useLinkFiling(ask: LinkFilingAsk | null) {
   });
   return {
     filing: query.data,
+    /** Still being asked, for the first time. */
+    asking: query.isLoading,
+    /** It couldn't be read: whether the file may be added isn't known. */
+    failed: !query.data && query.isError,
+    askAgain: () => query.refetch({ throwOnError: true }),
     /** The file was just added: say so now, ahead of the read that follows. */
     setDocument: (document: { id: string; title: string }) =>
       queryClient.setQueryData<GoogleDriveLinkFiling>(
@@ -117,7 +122,11 @@ export function useAddGoogleDriveLink() {
       throwUnlessOk(result);
       return result.data!;
     },
-    onSuccess: () => {
+    // The file is copied before the answer, so one that never came back may
+    // have landed: sent again it would only read "already in Documents". The
+    // documents are read again instead, however it went, and say.
+    retry: false,
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["documents"] });
     },
   });

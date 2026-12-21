@@ -53,6 +53,7 @@ function picker(filing: Partial<GoogleDriveLinkFiling> = {}, post = vi.fn()) {
       useLinkFilingPicker({
         link: LINK,
         filing: { ...FILING, ...filing },
+        askAgain: vi.fn(),
         onAdded,
         onFailed,
       }),
@@ -105,6 +106,38 @@ describe("useLinkFilingPicker", () => {
       text: "The same people who saw the link in #cabinet.",
     });
     expect(unmet).toBeNull();
+  });
+
+  it("asks again where it could go when that couldn't be read, then opens on the suggestion", async () => {
+    const askAgain = vi.fn();
+    const GET = vi.fn((path: string) =>
+      Promise.resolve(ok(path.endsWith("folders") ? FOLDERS : OPTIONS)),
+    );
+    const { result, rerender } = renderHook(
+      ({ filing }: { filing: GoogleDriveLinkFiling | null }) =>
+        useLinkFilingPicker({
+          link: LINK,
+          filing,
+          askAgain,
+          onAdded: vi.fn(),
+          onFailed: vi.fn(),
+        }),
+      {
+        initialProps: { filing: null as GoogleDriveLinkFiling | null },
+        wrapper: createHookWrapper({ client: { GET }, chapterId: "chap-1" }),
+      },
+    );
+    expect(result.current.state).toBe("failed");
+    act(() => result.current.retry());
+    expect(askAgain).toHaveBeenCalledTimes(1);
+    rerender({ filing: FILING });
+    await waitFor(() => expect(result.current.state).toBe("ready"));
+    expect(result.current.note?.text).toBe(
+      "The same people who saw the link in #cabinet.",
+    );
+    // A later read of the same thing never moves the pick.
+    rerender({ filing: { ...FILING, suggested_folder_id: "f-bylaws" } });
+    expect(result.current.note?.warns).toBe(false);
   });
 
   it("starts with nothing chosen when nothing fits, and waits for a folder", async () => {
@@ -239,6 +272,17 @@ describe("linkFilingNote", () => {
       true,
       "People outside #cabinet will see it. The link was only in #cabinet.",
     ],
+    [
+      { reach: "wider", channel: null },
+      true,
+      "Actives will see it. Fewer people can see the document it came from.",
+    ],
+    [
+      { reach: "wider", channel: null, audience: "Limited" },
+      true,
+      "More people will see it than can see the document it came from.",
+    ],
+    [{ reach: "same", channel: null }, false, "Actives will see it."],
     [{ reach: null, channel: null }, false, "Actives will see it."],
     [
       { reach: null, channel: null, audience: "Limited" },

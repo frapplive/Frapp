@@ -44,10 +44,6 @@ import {
 } from "@repo/chat-core/staged-forward";
 import { takeStagedCard } from "@repo/chat-core/staged-card";
 import {
-  draftWithWords,
-  receiveStagedWords,
-} from "@repo/chat-core/staged-words";
-import {
   chatMessagesKey,
   reactionActionType,
   type ChatMessage,
@@ -96,6 +92,7 @@ import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import { useReplyQuotes } from "@repo/hooks/reply-quotes";
 import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
+import { useStagedWords } from "@repo/hooks/use-staged-words";
 import {
   CONTROL_WORDS,
   backLabel,
@@ -901,25 +898,12 @@ export function Conversation({
     const card = takeStagedCard(channelId);
     if (card) takeCard.current(card);
   }, [channelId]);
-  // A link sent here from a Frapp Intelligence answer (#8555, Send in chat):
-  // it goes after whatever is written in this box, once the saved draft is
-  // in it, and at once in a conversation already open beside the answer
-  // (`staged-words`).
-  const waitWithWords = (words: string) => {
-    if (!canPost) {
-      toast({ line: COMPOSER_CARD_WORDS.unavailable });
-      return;
-    }
-    setDraft(draftWithWords(draftNow.current.draft, words));
-  };
-  const takeWords = useRef(waitWithWords);
-  useEffect(() => {
-    takeWords.current = waitWithWords;
+  useStagedWords(channelId, draftReady, {
+    canPost,
+    draft: () => draftNow.current.draft,
+    setDraft,
+    refuse: () => toast({ line: COMPOSER_CARD_WORDS.unavailable }),
   });
-  useEffect(() => {
-    if (!draftReady) return;
-    return receiveStagedWords(channelId, (words) => takeWords.current(words));
-  }, [channelId, draftReady]);
   // What a sent item's Open goes to: its own page, which already exists.
   const openSentItem = (card: ComposerCard) => {
     if (!card.recordId) return;

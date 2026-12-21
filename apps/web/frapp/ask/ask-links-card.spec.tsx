@@ -99,7 +99,7 @@ const client = {
     }
     if (path.endsWith("folders")) return answered(FOLDERS);
     if (path.endsWith("link-preview-images")) {
-      return answered({ images: api.image ? [{ url: api.image }] : [] });
+      return answered({ m1: api.image });
     }
     if (path.endsWith("permissions")) {
       return answered({ permissions: api.permissions });
@@ -122,13 +122,17 @@ const client = {
   PATCH: vi.fn(async () => answered(undefined)),
   POST: vi.fn(async (path: string) => {
     if (path.endsWith("filing")) return answered(api.filing);
-    return api.added.ok
-      ? answered({ id: "d1", title: "Waiver.pdf" })
-      : {
-          data: undefined,
-          error: { statusCode: 400, message: api.added.message },
-          response: { ok: false, status: 400 },
-        };
+    if (!api.added.ok) {
+      return {
+        data: undefined,
+        error: { statusCode: 400, message: api.added.message },
+        response: { ok: false, status: 400 },
+      };
+    }
+    // What the server says of the link from here on.
+    const document = { id: "d1", title: "Waiver.pdf" };
+    api.filing = { ...api.filing, document, places: [] };
+    return answered(document);
   }),
 };
 
@@ -171,6 +175,7 @@ const rows = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  api.image = null;
   picker.words = null;
   card.width = null;
   api.permissions = ["tasks:manage"];
@@ -199,6 +204,53 @@ describe("AskLinksCard", () => {
     expect(
       await screen.findByRole("button", { name: "Add to Documents" }),
     ).toBeInTheDocument();
+  });
+
+  it("shows the preview picture of the message it was posted in", async () => {
+    api.image = "https://pictures.test/waiver.png";
+    draw([link(DRIVE, { title: "Waiver.pdf", has_image: true })]);
+    await waitFor(() =>
+      expect(document.querySelector("img")).toHaveAttribute("src", api.image),
+    );
+    const asked = client.GET.mock.calls.concat(client.POST.mock.calls);
+    expect(JSON.stringify(asked)).toContain("m1");
+  });
+
+  it("says it couldn't ask where the file could go, and asks again there", async () => {
+    const user = userEvent.setup();
+    api.permissions = ["chapter_docs:upload"];
+    client.POST.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    draw([link(DRIVE, { title: "Waiver.pdf" })]);
+    await user.click(
+      await screen.findByRole("button", { name: "Add to Documents" }),
+    );
+    const panel = await screen.findByRole("dialog", {
+      name: "Add to Documents",
+    });
+    await user.click(within(panel).getByRole("button", { name: "Try again" }));
+    expect(
+      await within(panel).findByRole("option", { name: /Cabinet.*chosen/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps the dots where they are when the buttons come", async () => {
+    api.permissions = ["chapter_docs:upload"];
+    let answer = () => {};
+    client.POST.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = () => resolve(answered(api.filing) as never);
+        }),
+    );
+    draw([link(DRIVE, { title: "Waiver.pdf" })]);
+    // The row is held once it is known they add files.
+    await waitFor(() =>
+      expect(screen.getAllByRole("listitem")).toHaveLength(2),
+    );
+    const dots = more("Waiver.pdf");
+    answer();
+    await screen.findByRole("button", { name: "Add to Documents" });
+    expect(more("Waiver.pdf")).toBe(dots);
   });
 
   it("adds it to the suggested folder in two presses, then opens it there", async () => {

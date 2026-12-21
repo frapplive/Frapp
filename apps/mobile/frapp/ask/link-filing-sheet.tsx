@@ -6,7 +6,6 @@ import {
   useLinkFilingPicker,
   type LinkFilingPlace,
 } from "@repo/hooks/link-filing";
-import type { GoogleDriveLinkFiling } from "@repo/hooks/use-google-drive-links";
 import { ASK_LINK_WORDS, LINK_FILING_WORDS } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
 import { color, scrollbar, size, space, text } from "../theme";
@@ -19,12 +18,7 @@ import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 
-type Filing = {
-  link: string;
-  filing: GoogleDriveLinkFiling;
-  onAdded: (document: { id: string; title: string }, line: string) => void;
-  onFailed: (reason: string) => void;
-};
+type Filing = Parameters<typeof useLinkFilingPicker>[0];
 
 /**
  * Add to Documents' folder picker on the phone (#8555, Paul 2026-12-21:

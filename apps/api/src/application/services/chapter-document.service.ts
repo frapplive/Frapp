@@ -416,6 +416,36 @@ export class ChapterDocumentService {
   }
 
   /**
+   * Which of `viewers` see one file, by user id: who a link written in it has
+   * been shown to (`GoogleDriveLinkFilingService`). Not for a row that files
+   * minutes, whose readers are the meeting's.
+   */
+  async viewersOf(
+    chapterId: string,
+    document: ChapterDocument,
+    viewers: readonly {
+      user_id: string;
+      channel_access: ChannelAccessHolder;
+    }[],
+  ): Promise<Set<string>> {
+    const lists = folderListsByName(
+      await this.folderRepo.findByChapter(chapterId),
+    );
+    return new Set(
+      viewers
+        .filter((viewer) =>
+          canSeeDocument(
+            document,
+            lists,
+            { userId: viewer.user_id, holder: viewer.channel_access },
+            NO_READABLE_MINUTES,
+          ),
+        )
+        .map((viewer) => viewer.user_id),
+    );
+  }
+
+  /**
    * The file a member asked to send to a channel (#8187,
    * `POST /documents/{id}/send`, and its reach read): one they see, a 404
    * otherwise as a read answers. A row that files a meeting's minutes is a

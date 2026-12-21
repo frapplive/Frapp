@@ -91,13 +91,17 @@ function actions(
   const say = vi.fn();
   const answer = { links: [link(url, "Waiver.pdf")], link_task: linkTask };
   const row = askLinkRows(answer.links, SOURCES)[0]!;
+  let task: ReturnType<typeof useAskLinkTask>;
   const { result } = renderHook(
-    () => useAskLinkActions(row, useAskLinkTask(answer), say),
+    () => {
+      task = useAskLinkTask(answer);
+      return useAskLinkActions(row, task, say);
+    },
     {
       wrapper: createHookWrapper({ client: api.client, chapterId: "chap-1" }),
     },
   );
-  return { result, say };
+  return { result, say, task: () => task };
 }
 
 describe("askLinkRows", () => {
@@ -230,6 +234,72 @@ describe("useAskLinkActions", () => {
     act(() => said.action.onAction());
     await settled(made, "attach");
     expect(api.held.attachments).toEqual([other]);
+  });
+
+  it("makes one change at a time, so no link sent meanwhile is lost", async () => {
+    const api = server();
+    const made = actions(api);
+    await settled(made, "attach");
+    const release: (() => void)[] = [];
+    const write = api.client.PATCH.getMockImplementation()!;
+    api.client.PATCH.mockImplementation(async (path, sent) => {
+      await new Promise<void>((done) => release.push(done));
+      return write(path, sent);
+    });
+    // Two links of one card, attached before the first has landed.
+    act(() => {
+      void made.task().attach({ url: DRIVE, title: "Waiver.pdf" });
+      void made.task().attach({ url: FORM, title: "Sign-up" });
+    });
+    expect(made.result.current.attaching).toBe(true);
+    await waitFor(() => expect(release).toHaveLength(1));
+    act(() => release[0]!());
+    await waitFor(() => expect(release).toHaveLength(2));
+    act(() => release[1]!());
+    await waitFor(() => expect(made.result.current.attaching).toBe(false));
+    expect(api.held.attachments).toEqual([
+      expect.objectContaining({ url: DRIVE }),
+      expect.objectContaining({ url: FORM }),
+    ]);
+  });
+
+  it("holds the buttons' place for someone who will most likely have them", async () => {
+    const upload = ["tasks:manage", "chapter_docs:upload"];
+    const api = server([], { permissions: upload });
+    let answer = () => {};
+    api.client.POST.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = () => resolve(ok(FILING));
+        }),
+    );
+    const made = actions(api);
+    await waitFor(() =>
+      expect(made.result.current.awaited.documents).toBe(true),
+    );
+    expect(made.result.current.actions).not.toContain("add");
+    act(() => answer());
+    await settled(made, "add");
+    expect(made.result.current.awaited.documents).toBe(false);
+
+    const reader = actions(server([], { permissions: [] }));
+    expect(reader.result.current.awaited).toEqual({
+      documents: false,
+      task: false,
+    });
+  });
+
+  it("still offers Documents to an uploader when the folders couldn't be asked for", async () => {
+    const failing = (permissions: string[]) => {
+      const api = server([], { permissions });
+      api.client.POST.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      return actions(api);
+    };
+    const made = failing(["chapter_docs:upload"]);
+    await settled(made, "add");
+    expect(made.result.current.filing).toBeNull();
+    act(() => made.result.current.askAgain());
+    await waitFor(() => expect(made.result.current.filing).toEqual(FILING));
   });
 
   it("shows a refusal under the link, and nothing as done", async () => {

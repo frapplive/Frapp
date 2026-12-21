@@ -8,7 +8,6 @@ import {
   useLinkFilingPicker,
   type LinkFilingPlace,
 } from "@repo/hooks/link-filing";
-import type { GoogleDriveLinkFiling } from "@repo/hooks/use-google-drive-links";
 import {
   ASK_LINK_WORDS,
   CONTROL_WORDS,
@@ -41,18 +40,10 @@ import { S } from "../ui/symbol";
  * opens over the list and narrows this file alone. What it holds and says is
  * `useLinkFilingPicker`'s, which the phone's sheet draws too.
  */
-export function LinkFilingPanel({
-  link,
-  filing,
-  onAdded,
-  onFailed,
-}: {
-  link: string;
-  filing: GoogleDriveLinkFiling;
-  onAdded: (document: { id: string; title: string }, line: string) => void;
-  onFailed: (reason: string) => void;
-}) {
-  const picker = useLinkFilingPicker({ link, filing, onAdded, onFailed });
+export function LinkFilingPanel(
+  ask: Parameters<typeof useLinkFilingPicker>[0],
+) {
+  const picker = useLinkFilingPicker(ask);
   const [choosingWho, setChoosingWho] = useState(false);
   const noteId = useId();
 
@@ -126,7 +117,7 @@ export function LinkFilingPanel({
         shouldFilter={false}
         loop
         label={RESOURCES_WORDS.searchFolders}
-        defaultValue={filing.suggested_folder_id ?? undefined}
+        defaultValue={ask.filing?.suggested_folder_id ?? undefined}
         className="fr:contents"
       >
         <Command.Input

@@ -11,8 +11,10 @@ import {
   CHAPTER_DOCUMENT_REPOSITORY,
   type IChapterDocumentRepository,
 } from '#domain/repositories/chapter-document.repository.interface';
+import type { ChapterDocument } from '#domain/entities/chapter-document.entity';
 import type { ChannelAccessHolder } from '#domain/utils/channel-access';
 import { documentListAdmits } from '#domain/utils/document-access';
+import { wordStems } from '#domain/utils/word-stems';
 import {
   ChannelAccessService,
   canReadAs,
@@ -37,8 +39,8 @@ export interface DriveLinkOrigin {
 
 /**
  * Who a file filed at a place would show to, against who reads the channel
- * its link was posted in: someone more (`wider`), the same people, or only
- * some of them (`narrower`).
+ * its link was posted in, or the document it was written in: someone more
+ * (`wider`), the same people, or only some of them (`narrower`).
  */
 export const DRIVE_LINK_REACHES = ['wider', 'same', 'narrower'] as const;
 export type DriveLinkReach = (typeof DRIVE_LINK_REACHES)[number];
@@ -46,7 +48,7 @@ export type DriveLinkReach = (typeof DRIVE_LINK_REACHES)[number];
 /** One place the caller may file it: a folder, or the top of Documents (null). */
 interface DriveLinkPlace {
   folder_id: string | null;
-  /** Null when no channel is named to compare with. */
+  /** Null when there is no channel or document to compare with. */
   reach: DriveLinkReach | null;
 }
 
@@ -83,7 +85,7 @@ const NOWHERE: DriveLinkFiling = {
 /** Files read to find one like it, newest first. */
 const SIMILAR_FILES_MAX = 200;
 
-/** Words that say what kind of thing a file is, not what it is about. */
+/** Words (`wordStems`) that say what a file is, not what it is about. */
 const PLAIN_WORDS = new Set([
   'about',
   'copy',
@@ -93,12 +95,10 @@ const PLAIN_WORDS = new Set([
   'file',
   'final',
   'form',
-  'forms',
   'from',
   'google',
   'sheet',
-  'sheets',
-  'slides',
+  'slide',
   'template',
   'that',
   'this',
@@ -112,6 +112,9 @@ interface ChapterReader {
   user_id: string;
   channel_access: ChannelAccessHolder;
 }
+
+/** Whether someone reads where the link was found. */
+type ReadsLink = (person: ChapterReader) => boolean;
 
 /**
  * Where a Google Drive link in a Frapp Intelligence answer could be filed
@@ -162,11 +165,18 @@ export class GoogleDriveLinkFilingService {
     const channel = origin.channel_id
       ? await this.channelAccess.readable(origin.channel_id, chapterId, userId)
       : null;
-    const people: ChapterReader[] = channel
-      ? await this.rbac.getChapterMemberAccess(chapterId, true)
-      : [];
+    const document = channel
+      ? null
+      : await this.documentOf(chapterId, userId, origin.document_id);
+    const people: ChapterReader[] =
+      channel || document
+        ? await this.rbac.getChapterMemberAccess(chapterId, true)
+        : [];
+    const readsLink = channel
+      ? readsChannel(channel)
+      : document && (await this.readsDocument(chapterId, document, people));
     const reachOf = (list: readonly string[] | null): DriveLinkReach | null =>
-      channel ? reachAgainst(list, channel, people) : null;
+      readsLink && reachAgainst(list, readsLink, people);
     const reaches = new Map(
       folders.map((folder) => [folder.id, reachOf(folder.who_can_see)]),
     );
@@ -184,10 +194,14 @@ export class GoogleDriveLinkFilingService {
           await this.suggested(
             chapterId,
             userId,
-            // Never one that shows it to more people than the channel did.
-            folders.filter((folder) => reaches.get(folder.id) !== 'wider'),
+            // Never one that shows it to more people than had the link, so
+            // none when there is nothing to compare with.
+            folders.filter((folder) =>
+              ['same', 'narrower'].includes(reaches.get(folder.id) ?? ''),
+            ),
             origin,
-            channel,
+            channel?.name ?? null,
+            document,
           )
         )?.id ?? null,
       channel: channel && {
@@ -196,6 +210,34 @@ export class GoogleDriveLinkFilingService {
         who_can_see: await this.listFor(chapterId, userId, channel, people),
       },
     };
+  }
+
+  /**
+   * The file a link was written in, when the caller sees it. Not one that
+   * files minutes: who reads those is the meeting's to say.
+   */
+  private async documentOf(
+    chapterId: string,
+    userId: string,
+    id: string | null | undefined,
+  ): Promise<ChapterDocument | null> {
+    const document = id
+      ? await this.documentRepo.findById(id, chapterId)
+      : null;
+    if (!document || document.meeting_id) return null;
+    const [seen] = await this.documents.visibleTo(chapterId, userId, [
+      document,
+    ]);
+    return seen ?? null;
+  }
+
+  private async readsDocument(
+    chapterId: string,
+    document: ChapterDocument,
+    people: readonly ChapterReader[],
+  ): Promise<ReadsLink> {
+    const readers = await this.documents.viewersOf(chapterId, document, people);
+    return (person) => readers.has(person.user_id);
   }
 
   /**
@@ -214,12 +256,14 @@ export class GoogleDriveLinkFilingService {
     if (!own?.length || channel.type === 'PRIVATE') return null;
     if (own.some((entry) => entry.startsWith('user:'))) return null;
     const list = await this.documents.listAsKept(chapterId, userId, own);
-    return list && reachAgainst(list, channel, people) === 'same' ? own : null;
+    return list && reachAgainst(list, readsChannel(channel), people) === 'same'
+      ? own
+      : null;
   }
 
   /**
-   * The folder to start on: the one named after where the link was posted,
-   * or the one its document is in; else the one that holds files like it;
+   * The folder to start on, of those no wider than where the link was: the
+   * one named after its channel, or the one its document is in; else the one that holds files like it;
    * else the last one the caller added a file to.
    */
   private async suggested(
@@ -227,30 +271,20 @@ export class GoogleDriveLinkFilingService {
     userId: string,
     folders: readonly LeveledFolder[],
     origin: DriveLinkOrigin,
-    channel: { name: string } | null,
+    channel: string | null,
+    document: ChapterDocument | null,
   ): Promise<LeveledFolder | null> {
     if (folders.length === 0) return null;
     const byName = new Map(folders.map((folder) => [folder.name, folder]));
     if (channel) {
-      const wanted = plain(channel.name);
+      const wanted = plain(channel);
       const named = folders
         .filter((folder) => plain(leafOf(folder.name)) === wanted)
         .sort((a, b) => a.name.length - b.name.length)[0];
       if (wanted && named) return named;
     }
-    if (origin.document_id) {
-      const document = await this.documentRepo.findById(
-        origin.document_id,
-        chapterId,
-      );
-      const beside =
-        document &&
-        (await this.documents.visibleTo(chapterId, userId, [document])).length >
-          0
-          ? byName.get(document.folder ?? '')
-          : undefined;
-      if (beside) return beside;
-    }
+    const beside = byName.get(document?.folder ?? '');
+    if (beside) return beside;
     const words = titleWords(origin.title ?? '');
     if (words.length > 0) {
       const like = await this.documents.visibleTo(
@@ -270,18 +304,22 @@ export class GoogleDriveLinkFilingService {
   }
 }
 
-/** Who a file with `list` shows to, against who reads `channel`. */
-function reachAgainst(
-  list: readonly string[] | null,
-  channel: Channel,
-  people: readonly ChapterReader[],
-): DriveLinkReach {
+function readsChannel(channel: Channel): ReadsLink {
   const lists = {
     type: channel.type,
     member_ids: channel.member_ids,
     who_can_see: channel.who_can_see ?? null,
     who_can_post: channel.who_can_post ?? null,
   };
+  return (person) => canReadAs(lists, person);
+}
+
+/** Who a file with `list` shows to, against who had the link. */
+function reachAgainst(
+  list: readonly string[] | null,
+  readsLink: ReadsLink,
+  people: readonly ChapterReader[],
+): DriveLinkReach {
   let more = false;
   let fewer = false;
   for (const person of people) {
@@ -290,7 +328,7 @@ function reachAgainst(
     // opens neither, so neither says anything about a folder.
     if (holder.wildcard || !holder.holdsMembersView) continue;
     const sees = documentListAdmits(list, holder);
-    const reads = canReadAs(lists, person);
+    const reads = readsLink(person);
     if (sees && !reads) more = true;
     if (!sees && reads) fewer = true;
   }
@@ -314,16 +352,12 @@ function plain(name: string): string {
 
 /** What a title is about: its longer words, without its file type or a year. */
 export function titleWords(title: string): string[] {
-  return [
-    ...new Set(
-      plain(title.replace(/\.[a-z0-9]{2,5}$/i, ''))
-        .split(' ')
-        .filter(
-          (word) =>
-            word.length >= 4 && !/^\d+$/.test(word) && !PLAIN_WORDS.has(word),
-        ),
-    ),
-  ].slice(0, 6);
+  return wordStems(title.replace(/\.[a-z0-9]{2,5}$/i, ''))
+    .filter(
+      (word) =>
+        word.length >= 4 && !/^\d+$/.test(word) && !PLAIN_WORDS.has(word),
+    )
+    .slice(0, 6);
 }
 
 /**

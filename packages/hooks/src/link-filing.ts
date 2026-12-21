@@ -81,7 +81,7 @@ export function linkFilingNote({
   reach: Reach;
   /** The folder's readers by name (`resourceAudienceLabel`). */
   audience: string;
-  /** The channel the link was posted in. */
+  /** The channel the link was posted in; null when a document held it. */
   channel: string | null;
 }): LinkFilingNote {
   const words = LINK_FILING_WORDS;
@@ -91,12 +91,16 @@ export function linkFilingNote({
   const limited = audience === RESOURCE_AUDIENCE_LIMITED;
   if (channel && reach === "same") return said(words.samePeople(channel));
   if (channel && reach === "narrower") return said(words.narrower(channel));
-  if (channel && reach === "wider") {
+  if (reach === "wider") {
     return {
       warns: true,
-      text: limited
-        ? words.widerUnnamed(channel)
-        : words.wider(audience, channel),
+      text: channel
+        ? limited
+          ? words.widerUnnamed(channel)
+          : words.wider(audience, channel)
+        : limited
+          ? words.widerThanDocumentUnnamed
+          : words.widerThanDocument(audience),
     };
   }
   return said(
@@ -119,20 +123,28 @@ const NO_FOLDERS: never[] = [];
 export function useLinkFilingPicker({
   link,
   filing,
+  askAgain,
   onAdded,
   onFailed,
 }: {
   link: string;
-  filing: GoogleDriveLinkFiling;
+  /** Null when it couldn't be read, which `retry` asks for again. */
+  filing: GoogleDriveLinkFiling | null;
+  askAgain: () => void;
   /** It is in Documents: the new document, and what to say. */
   onAdded: (document: { id: string; title: string }, line: string) => void;
   /** It couldn't be added, in words to show on the link's card. */
   onFailed: (reason: string) => void;
 }) {
   const [query, setQuery] = useState("");
-  const [picked, setPicked] = useState<string | null>(
-    filing.suggested_folder_id,
-  );
+  const [picked, setPicked] = useState(filing?.suggested_folder_id ?? null);
+  // The suggestion is what it opens on, once: a later read of the same thing
+  // never moves the pick.
+  const [opened, setOpened] = useState(filing !== null);
+  if (!opened && filing) {
+    setOpened(true);
+    setPicked(filing.suggested_folder_id);
+  }
   const [who, setWho] = useState<LinkFilingWho>("folder");
   const foldersRead = useDocumentFolders();
   const accessRead = useDocumentAccessOptions();
@@ -143,12 +155,12 @@ export function useLinkFilingPicker({
   const roles = useAccessPicks(null, access.locked);
   const folders = foldersRead.data ?? NO_FOLDERS;
   const audienceOptions = accessRead.data?.options;
-  const channel = filing.channel?.name ?? null;
+  const channel = filing?.channel?.name ?? null;
 
   const places = useMemo((): LinkFilingPlace[] => {
     const byId = new Map(folders.map((folder) => [folder.id, folder]));
     const named = placeNamer(buildResourceIndex(folders, []));
-    return filing.places
+    return (filing?.places ?? [])
       .flatMap(({ folder_id, reach }): LinkFilingPlace[] => {
         const folder = folder_id === null ? null : byId.get(folder_id);
         if (folder === undefined) return [];
@@ -185,10 +197,10 @@ export function useLinkFilingPicker({
             ? 1
             : a.name.localeCompare(b.name, "en", { sensitivity: "base" }),
       );
-  }, [folders, filing.places, audienceOptions, channel]);
+  }, [folders, filing?.places, audienceOptions, channel]);
 
   const suggested = places.filter(
-    ({ key }) => key === filing.suggested_folder_id,
+    ({ key }) => key === filing?.suggested_folder_id,
   );
   const searching = query.trim() !== "";
   const matching = new Set<FolderChoice>(matchingFolderChoices(places, query));
@@ -209,7 +221,7 @@ export function useLinkFilingPicker({
     places.find(
       (place) => place.key === picked && (!searching || matching.has(place)),
     ) ?? null;
-  const channelList = filing.channel?.who_can_see ?? null;
+  const channelList = filing?.channel?.who_can_see ?? null;
   const whoOptions = [
     {
       value: "folder" as const,
@@ -243,12 +255,16 @@ export function useLinkFilingPicker({
 
   return {
     /** The folders are still being read, or couldn't be. */
-    state: foldersRead.data
-      ? ("ready" as const)
-      : foldersRead.isError
+    state:
+      !filing || (!foldersRead.data && foldersRead.isError)
         ? ("failed" as const)
-        : ("loading" as const),
-    retry: () => void foldersRead.refetch(),
+        : foldersRead.data
+          ? ("ready" as const)
+          : ("loading" as const),
+    retry: () => {
+      if (!filing) askAgain();
+      if (!foldersRead.data) void foldersRead.refetch();
+    },
     query,
     setQuery,
     sections,

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { randomClientId } from "@repo/api-sdk";
 import {
   ASK_LINK_WORDS,
@@ -117,6 +117,20 @@ export function askLinkRows(
   });
 }
 
+/**
+ * The lines under a link's name. On a card of its own, where it goes and then
+ * who posted it; among others, both on one line.
+ */
+export function askLinkLines(
+  { site, from }: Pick<AskLinkRow, "site" | "from">,
+  alone: boolean,
+): { meta?: string; detail?: string } {
+  const [first, ...rest] = [site, from].filter((line) => line !== null);
+  return alone
+    ? { meta: first, detail: rest[0] }
+    : { meta: [first, ...rest].join(" · ") || undefined };
+}
+
 /** Both apps' `toast`, as far as this needs it. */
 type Say = (message: {
   line: string;
@@ -144,19 +158,34 @@ export function useAskLinkTask(answer: Pick<AskAnswer, "links" | "link_task">) {
 
   /**
    * The task's list is sent whole, so it is read again before each change,
-   * and as stored: a kind this build can't draw is sent back as it came.
+   * and as stored: a kind this build can't draw is sent back as it came. One
+   * change at a time, or two would each send the list without the other's.
    */
-  const change = async (edit: (links: FrappLink[]) => FrappLink[]) => {
-    const { data } = await read.refetch({ throwOnError: true });
-    const now = (data as { attachments?: FrappLink[] } | undefined)
-      ?.attachments;
-    await update.mutateAsync({ id, body: { attachments: edit(now ?? []) } });
+  const last = useRef<Promise<void>>(Promise.resolve());
+  const [changes, setChanges] = useState(0);
+  const change = (edit: (links: FrappLink[]) => FrappLink[]) => {
+    setChanges((count) => count + 1);
+    last.current = last.current
+      .catch(() => undefined)
+      .then(async () => {
+        const { data } = await read.refetch({ throwOnError: true });
+        const now = (data as { attachments?: FrappLink[] } | undefined)
+          ?.attachments;
+        await update.mutateAsync({
+          id,
+          body: { attachments: edit(now ?? []) },
+        });
+      })
+      .finally(() => setChanges((count) => count - 1));
+    return last.current;
   };
 
   return {
     /** The task, once it is known to be one a link could go on. */
     task: row ? { id, title: row.title } : null,
-    pending: update.isPending,
+    /** It is still being read, so what it offers isn't known yet. */
+    asking: read.isLoading,
+    pending: changes > 0,
     /** What the task offers for one link. */
     stateOf: (address: string): "attached" | "open" | null => {
       const url = normalizeFrappLinkUrl(address);
@@ -206,8 +235,13 @@ export function useAskLinkActions(
   task: ReturnType<typeof useAskLinkTask>,
   say: Say,
 ) {
-  const { filing, setDocument } = useLinkFiling(
-    linkFilingAsk(row.link, row.source),
+  const ask = linkFilingAsk(row.link, row.source);
+  const { filing, asking, failed, askAgain, setDocument } = useLinkFiling(ask);
+  // Who most likely can: a folder can let others add too, which the read says.
+  const uploads = can(
+    "chapter_docs:upload",
+    useMyPermissions({ enabled: !!ask }).data?.permissions as
+      readonly string[] | undefined,
   );
   const [failure, setFailure] = useState<string | null>(null);
   const refused = (error: unknown) =>
@@ -216,7 +250,7 @@ export function useAskLinkActions(
   const document = filing?.document ?? null;
   const documents = document
     ? ("in-documents" as const)
-    : filing && filing.places.length > 0
+    : (filing && filing.places.length > 0) || (failed && uploads)
       ? ("add" as const)
       : null;
 
@@ -229,7 +263,17 @@ export function useAskLinkActions(
       row.message && "message",
       "copy",
     ].filter((action) => action !== null) as AskLinkAction[],
+    /**
+     * What a read still out will most likely add to them, so a card can hold
+     * its place and nothing moves under a finger when it comes.
+     */
+    awaited: {
+      documents: asking && uploads,
+      task: task.asking,
+    },
+    /** Null until it is read; `askAgain` when that failed. */
     filing: filing ?? null,
+    askAgain: () => void askAgain().catch(() => undefined),
     document,
     task: task.task,
     /** The task is being changed, by this link or another. */

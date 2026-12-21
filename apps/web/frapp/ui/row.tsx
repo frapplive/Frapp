@@ -166,7 +166,8 @@ function RowFrame({
         ) : null}
       </div>
       {trailing ? (
-        <div className="fr:relative fr:flex fr:shrink-0 fr:items-center fr:gap-2">
+        // A mark alone is part of the row: a press on it opens the row.
+        <div className="fr:relative fr:flex fr:shrink-0 fr:items-center fr:gap-2 fr:has-[>svg:only-child]:pointer-events-none">
           {trailing}
         </div>
       ) : null}

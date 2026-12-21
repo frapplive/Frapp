@@ -86,6 +86,8 @@ const FOLDERS = [
 const api = {
   filing: {} as Record<string, unknown>,
   added: { ok: true } as { ok: boolean; message?: string },
+  permissions: ["tasks:manage"],
+  image: null as string | null,
 };
 
 const answered = (data: unknown) => ({
@@ -108,8 +110,11 @@ const client = {
       });
     }
     if (path.endsWith("folders")) return answered(FOLDERS);
+    if (path.endsWith("link-preview-images")) {
+      return answered({ m1: api.image });
+    }
     if (path.endsWith("permissions")) {
-      return answered({ permissions: ["tasks:manage"] });
+      return answered({ permissions: api.permissions });
     }
     return answered({
       options: [
@@ -129,13 +134,17 @@ const client = {
   PATCH: vi.fn(async () => answered(undefined)),
   POST: vi.fn(async (path: string) => {
     if (path.endsWith("filing")) return answered(api.filing);
-    return api.added.ok
-      ? answered({ id: "d1", title: "Waiver.pdf" })
-      : {
-          data: undefined,
-          error: { statusCode: 400, message: api.added.message },
-          response: { ok: false, status: 400 },
-        };
+    if (!api.added.ok) {
+      return {
+        data: undefined,
+        error: { statusCode: 400, message: api.added.message },
+        response: { ok: false, status: 400 },
+      };
+    }
+    // What the server says of the link from here on.
+    const document = { id: "d1", title: "Waiver.pdf" };
+    api.filing = { ...api.filing, document, places: [] };
+    return answered(document);
   }),
 };
 
@@ -183,6 +192,8 @@ describe("AskLinksCard", () => {
     vi.clearAllMocks();
     spies.words = null;
     api.added = { ok: true };
+    api.permissions = ["tasks:manage"];
+    api.image = null;
     api.filing = {
       document: null,
       places: [
@@ -205,6 +216,30 @@ describe("AskLinksCard", () => {
     expect(said()).toContain("Jordan Lee in #cabinet");
     await press(/^Waiver\.pdf/);
     expect(spies.openBodyLink).toHaveBeenCalledWith(DRIVE);
+  });
+
+  it("shows the preview picture of the message it was posted in", async () => {
+    api.image = "https://pictures.test/waiver.png";
+    await draw([link(DRIVE, { title: "Waiver.pdf", has_image: true })]);
+    await settle();
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          (node.props.source as { uri?: string } | undefined)?.uri ===
+          api.image,
+      ).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("asks again where the file could go when that couldn't be read", async () => {
+    api.permissions = ["chapter_docs:upload"];
+    client.POST.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await draw([link(DRIVE, { title: "Waiver.pdf" })]);
+    await settle();
+    await press("Add to Documents");
+    await press("Try again");
+    await settle();
+    expect(said()).toContain("The same people who saw the link in #cabinet.");
   });
 
   it("adds it to the suggested folder in two presses, then opens it there", async () => {

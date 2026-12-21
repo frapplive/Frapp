@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useContext, useRef, useState, type ReactNode } from "react";
 import { useLinkPreviewImage } from "@repo/hooks";
 import {
+  askLinkLines,
   askLinkRows,
   useAskLinkActions,
   useAskLinkTask,
@@ -121,7 +122,7 @@ function LinkItem({
         return {
           label: ASK_LINK_WORDS.attachTo(item.task!.title),
           track: ASK_LINK_WORDS.attachToTask,
-          icon: <S.task />,
+          icon: <S.done />,
           disabled: item.attaching,
           onSelect: item.attach,
         };
@@ -162,6 +163,11 @@ function LinkItem({
         narrow ? 1 : undefined,
       )
     : [];
+  // The buttons' row stands from the start for someone who will most likely
+  // have one, so the dots and what is under them never move as it comes.
+  const barred =
+    buttons.length > 0 ||
+    (alone && (item.awaited.documents || item.awaited.task));
   const menu = item.actions.filter(
     (action) => !buttons.some((button) => button === action),
   );
@@ -178,10 +184,11 @@ function LinkItem({
       }}
     />
   );
-  const panel = item.filing ? (
+  const panel = (
     <LinkFilingPanel
       link={row.link.url}
       filing={item.filing}
+      askAgain={item.askAgain}
       onAdded={(document, line) => {
         setFiling(false);
         item.added(document, line);
@@ -191,7 +198,7 @@ function LinkItem({
         item.failed(reason);
       }}
     />
-  ) : null;
+  );
   const filingPopover = {
     open: filing,
     onOpenChange: (open: boolean) => {
@@ -226,17 +233,12 @@ function LinkItem({
           alone ? <LinkPicture row={row} /> : <AskLinkSymbol mark={row.mark} />
         }
         title={row.name}
-        meta={
-          alone
-            ? (row.site ?? row.from)
-            : [row.site, row.from].filter(Boolean).join(" · ")
-        }
-        detail={alone && row.site ? row.from : undefined}
+        {...askLinkLines(row, alone)}
         trailing={
-          buttons.length > 0 ? (
+          barred ? (
             <S.opens
               aria-hidden="true"
-              className="fr:pointer-events-none fr:size-icon-small fr:text-text-muted"
+              className="fr:size-icon-small fr:text-text-muted"
             />
           ) : alone ? (
             more
@@ -259,12 +261,12 @@ function LinkItem({
           )
         }
       />
-      {buttons.length > 0 ? (
+      {barred ? (
         <div
           role="listitem"
           className="fr:flex fr:flex-col fr:gap-2 fr:border-t fr:border-line fr:px-control-inset fr:py-2.5"
         >
-          <div className="fr:flex fr:items-center fr:gap-2">
+          <div className="fr:flex fr:min-h-control-small fr:items-center fr:gap-2">
             <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-wrap fr:items-center fr:gap-2">
               {buttons.map((action) => {
                 switch (action) {

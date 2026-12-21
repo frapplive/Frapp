@@ -58960,7 +58960,7 @@
           "same",
           "narrower"
         ],
-        "description": "Who a file there shows to, against who reads the channel the link was posted in: someone more, the same people, or only some of them. Null with no channel."
+        "description": "Who a file there shows to, against who reads the channel the link was posted in, or the document it was written in: someone more, the same people, or only some of them. Null with neither."
       },
       "GoogleDriveLinkPlaceDto": {
         "type": "object",
@@ -58973,7 +58973,7 @@
           },
           "reach": {
             "nullable": true,
-            "description": "Who a file there shows to, against who reads the channel the link was posted in: someone more, the same people, or only some of them. Null with no channel.",
+            "description": "Who a file there shows to, against who reads the channel the link was posted in, or the document it was written in: someone more, the same people, or only some of them. Null with neither.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/DriveLinkReach"
