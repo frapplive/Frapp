@@ -346,9 +346,12 @@ function dueOf(row: TaskRowModel): string | null {
 }
 
 /** Overdue first, then by day, then by time within it (`compareTasksByDue`). */
-function byDue(now: Date) {
-  return (a: TaskRowModel, b: TaskRowModel): number =>
-    compareTasksByDue(dueFields(a, now), dueFields(b, now));
+function byDue(
+  a: TaskRowModel,
+  b: TaskRowModel,
+  now: Date = new Date(),
+): number {
+  return compareTasksByDue(dueFields(a, now), dueFields(b, now));
 }
 
 function dueFields(row: TaskRowModel, now: Date) {
@@ -505,7 +508,7 @@ function foldGroups(
       out.push({ item: taskRow(copies[0]!, input), lead: copies[0]! });
       continue;
     }
-    const sorted = [...copies].sort(byDue(input.now));
+    const sorted = [...copies].sort((a, b) => byDue(a, b, input.now));
     const lead = sorted[0]!;
     const total = lead.group?.total ?? copies.length;
     const done = lead.group?.done ?? copies.filter((c) => c.isDone).length;
@@ -542,7 +545,10 @@ function dueSections(
   keyPrefix: string,
   { nudgeOverdue = false }: { nudgeOverdue?: boolean } = {},
 ): TaskViewSection[] {
-  const folded = foldGroups([...rows].sort(byDue(input.now)), input);
+  const folded = foldGroups(
+    [...rows].sort((a, b) => byDue(a, b, input.now)),
+    input,
+  );
   return BUCKET_ORDER.flatMap((bucket) => {
     const inBucket = folded.filter(
       ({ lead }) => bucketOf(lead, input.now) === bucket,
@@ -760,7 +766,9 @@ export function calendarTaskView(input: {
         key: "handed-in",
         title: TASK_VIEW_WORDS.handedIn,
         count: String(handedIn.length),
-        rows: handedIn.sort(byDue(input.now)).map((row) => taskRow(row, lines)),
+        rows: handedIn
+          .sort((a, b) => byDue(a, b, input.now))
+          .map((row) => taskRow(row, lines)),
       });
     }
     const since = now.getTime() - DONE_LIST_DAYS * 24 * 60 * 60 * 1000;
@@ -789,7 +797,10 @@ export function calendarTaskView(input: {
     const given = tasks.filter(
       (row) => row.createdBy === viewerId && !row.isDone,
     );
-    const folded = foldGroups([...given].sort(byDue(input.now)), lines);
+    const folded = foldGroups(
+      [...given].sort((a, b) => byDue(a, b, input.now)),
+      lines,
+    );
     if (folded.length > 0) {
       const overdue = folded.filter(
         ({ item }) =>
