@@ -80,7 +80,7 @@ every read it depends on has answered. What the gate does with each answer:
 | Roles grant nothing in an only chapter         | Its own page, in place of the app: "No access yet", Check again, Sign out | The same                                                                |
 | Joined, but the welcome was never finished     | Hands the account to `/welcome`, except on Settings                       | Hands the account to `/welcome`                                         |
 | A council's space, on a page it does not serve | The app's first page                                                      | The first tab, Chat                                                     |
-| A chapter's space, on a council's own page     | The app's first page (`/chapters`, #7695)                                 | The app's first page (`/council-chapters`, `COUNCIL_ONLY_PATHS`, #8307). _(Changed in #PR2 by gampheadband, 2026-12-21: Paul said yes to the phone's council Chapters on 2026-12-18, #8307.)_ |
+| A chapter's space, on a council's own page     | The app's first page (`/chapters`, #7695)                                 | The app's first page (`/council-chapters`, `COUNCIL_ONLY_PATHS`, #8307). _(Changed in #8500 by gampheadband, 2026-12-21: Paul said yes to the phone's council Chapters on 2026-12-18, #8307.)_ |
 
 Check again reads the permissions again, and the gate opens the page that was asked for once they
 grant something. `/no-access` redirects to the app's first page, where the gate draws it
