@@ -290,14 +290,14 @@ describe("shipped options", () => {
     const { version } = JSON.parse(
       readFileSync(join(sdk, "package.json"), "utf8"),
     ) as { version: string };
-    expect(version).toBe("8.39.0");
+    expect(version).toBe("8.40.1");
     const podspec = readFileSync(join(sdk, "RNSentry.podspec"), "utf8");
     const gradle = readFileSync(join(sdk, "android", "build.gradle"), "utf8");
     expect(podspec.match(/sentry_cocoa_version = '([^']+)'/)?.[1]).toBe(
       "9.37.0",
     );
     expect(gradle.match(/def sentryAndroidVersion = '([^']+)'/)?.[1]).toBe(
-      "8.67.0",
+      "8.69.0",
     );
   });
 
