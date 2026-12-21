@@ -608,6 +608,36 @@ describe("ProspectPane's bid and closing (R15Recruit, 3G5)", () => {
     );
   });
 
+  it("closes Rescind on Escape when untouched and asks before discarding a typed reason", async () => {
+    const user = userEvent.setup();
+    renderPane(CHAIR, prospect(OPEN_BID));
+    await user.click(screen.getByRole("button", { name: "Record an answer" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Rescind the bid" }),
+    );
+    await screen.findByRole("dialog", { name: "Rescind Owen Bradley's bid?" });
+    await user.keyboard("{Escape}");
+    expect(
+      screen.queryByRole("dialog", { name: "Rescind Owen Bradley's bid?" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Record an answer" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Rescind the bid" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Rescind Owen Bradley's bid?",
+    });
+    await user.type(
+      within(dialog).getByRole("textbox", { name: "Why" }),
+      "Grades came back",
+    );
+    await user.keyboard("{Escape}");
+    expect(
+      screen.getByRole("dialog", { name: "Discard your changes?" }),
+    ).toBeInTheDocument();
+  });
+
   it("offers Extend again on an expired bid, and a first bid behind More", async () => {
     const user = userEvent.setup();
     renderPane(

@@ -90,4 +90,27 @@ describe("NewChannelDialog", () => {
       category_id: "k1",
     });
   });
+
+  it("closes on Escape when untouched and asks before discarding typed fields", async () => {
+    const onOpenChange = vi.fn();
+    render(
+      <NewChannelDialog
+        open
+        onOpenChange={onOpenChange}
+        categories={CATEGORIES}
+        startCategoryId="k1"
+      />,
+    );
+    const user = userEvent.setup();
+    await user.keyboard("{Escape}");
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+
+    onOpenChange.mockReset();
+    await user.type(screen.getByLabelText(WORDS.channelName), "study");
+    await user.keyboard("{Escape}");
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("dialog", { name: "Discard your changes?" }),
+    ).toBeInTheDocument();
+  });
 });

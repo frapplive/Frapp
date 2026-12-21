@@ -355,6 +355,28 @@ describe("Points ledger", () => {
     );
   });
 
+  it("closes Adjust points on Escape when untouched and asks before discarding a typed reason", async () => {
+    render(<PointsLedgerView />);
+    await userEvent.click(
+      screen.getByRole("button", { name: /Adjust points/ }),
+    );
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /Adjust points/ }),
+    );
+    await userEvent.type(
+      within(screen.getByRole("dialog")).getByLabelText("Reason"),
+      "Hosted the rush event",
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(
+      screen.getByRole("dialog", { name: "Discard your changes?" }),
+    ).toBeInTheDocument();
+  });
+
   it("holds an adjustment with no reason, and says a refusal", async () => {
     state.adjust.mockRejectedValue(new TypeError("Failed to fetch"));
     render(<PointsLedgerView />);

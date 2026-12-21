@@ -68,6 +68,7 @@ import { Choice, type SegmentOption } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
+import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { toast } from "../ui/toast";
 import { IconButton } from "../ui/icon-button";
 import { toastLine } from "../root/toast-bridge";
@@ -658,6 +659,10 @@ function DraftTellRow({
 }) {
   const copy = MINUTES_DRAFT_COPY;
   const [editing, setEditing] = useState<string | null>(null);
+  const guard = useUnsavedGuard({
+    changed: editing !== null && editing !== row.message,
+  });
+  const cancel = () => guard.attempt(() => setEditing(null));
   const save = () => {
     if (editing === null || !editing.trim()) return;
     onChange((item) => withTellMessage(item, editing));
@@ -665,47 +670,50 @@ function DraftTellRow({
   };
   if (editing !== null) {
     return (
-      <div
-        role="listitem"
-        className="fr:flex fr:flex-col fr:gap-2 fr:border-t fr:border-line fr:px-control-inset fr:py-2.5 fr:first:border-t-0"
-      >
-        <TextField
-          size="base"
-          aria-label={copy.message}
-          maxLength={MEETING_TELL_MESSAGE_MAX_LENGTH}
-          value={editing}
-          autoFocus
-          onChange={(event) => setEditing(event.target.value)}
-          onKeyDown={(event) => {
-            // Enter that ends an IME composition picks the word, not Save.
-            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              save();
-            } else if (event.key === "Escape") {
-              event.preventDefault();
-              setEditing(null);
-            }
-          }}
-        />
-        <span className="fr:flex fr:justify-end fr:gap-2">
-          <Button
-            track="minutes-tabs: cancel edit"
-            size="small"
-            onClick={() => setEditing(null)}
-          >
-            {copy.cancelEdit}
-          </Button>
-          <Button
-            track="minutes-tabs: save message"
-            size="small"
-            variant="main"
-            unmet={editing.trim() ? null : copy.messageNeeded}
-            onClick={save}
-          >
-            {copy.saveMessage}
-          </Button>
-        </span>
-      </div>
+      <>
+        <div
+          role="listitem"
+          className="fr:flex fr:flex-col fr:gap-2 fr:border-t fr:border-line fr:px-control-inset fr:py-2.5 fr:first:border-t-0"
+        >
+          <TextField
+            size="base"
+            aria-label={copy.message}
+            maxLength={MEETING_TELL_MESSAGE_MAX_LENGTH}
+            value={editing}
+            autoFocus
+            onChange={(event) => setEditing(event.target.value)}
+            onKeyDown={(event) => {
+              // Enter that ends an IME composition picks the word, not Save.
+              if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                save();
+              } else if (event.key === "Escape") {
+                event.preventDefault();
+                cancel();
+              }
+            }}
+          />
+          <span className="fr:flex fr:justify-end fr:gap-2">
+            <Button
+              track="minutes-tabs: cancel edit"
+              size="small"
+              onClick={cancel}
+            >
+              {copy.cancelEdit}
+            </Button>
+            <Button
+              track="minutes-tabs: save message"
+              size="small"
+              variant="main"
+              unmet={editing.trim() ? null : copy.messageNeeded}
+              onClick={save}
+            >
+              {copy.saveMessage}
+            </Button>
+          </span>
+        </div>
+        {guard.dialog}
+      </>
     );
   }
   const entries: MenuEntry[] = [
