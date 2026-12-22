@@ -163,7 +163,7 @@ vi.mock("@repo/hooks", async () => {
     useMuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
     useUnmuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
     useBlockMember: () => ({ isPending: false, mutate: vi.fn() }),
-    useRequestChatUploadUrl: () => ({
+    useRequestChatUploadUrls: () => ({
       mutateAsync: state.requestUploadUrl,
     }),
     // The reply's plus opens the photo + GIF menu.
@@ -276,7 +276,23 @@ vi.mock("@/lib/chat/use-thread-row-writes", () => ({
 vi.mock("@/lib/chat/attachment-upload", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/chat/attachment-upload")>()),
   pickChatPhotos: (...args: unknown[]) => state.pickChatPhotos(...args),
-  uploadChatPhoto: (...args: unknown[]) => state.uploadChatPhoto(...args),
+  // A pick's uploads: each photo runs this spec's own upload when its turn comes.
+  uploadChatPick: (
+    channelId: string,
+    picked: readonly unknown[],
+    requestUrl: unknown,
+    options?: { forThread?: boolean },
+  ) =>
+    picked.map(
+      (photo) => (onProgress: unknown) =>
+        state.uploadChatPhoto(
+          channelId,
+          photo,
+          requestUrl,
+          onProgress,
+          options,
+        ),
+    ),
   takeChatPhotoFor: vi.fn(async () => ({ ok: false, reason: "cancelled" })),
   recoverChatPhotos: vi.fn(async () => []),
 }));

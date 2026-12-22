@@ -90,6 +90,7 @@ export * from "./open-chat-transport";
 // Your own custom-field values (#581).
 export * from "./own-custom-fields";
 export * from "./permission-preview";
+export * from "./pick-upload-links";
 export * from "./pledge-class-roster";
 // Claiming a vacant presidency from either app's shell (#7517).
 export * from "./presidency-claim";
@@ -226,6 +227,7 @@ export * from "./use-google-drive-links";
 export * from "./use-groups";
 export * from "./use-hidden-permissions";
 export * from "./use-house";
+export * from "./use-house-drawing";
 export * from "./use-important-messages";
 export * from "./use-interest-form";
 export * from "./use-invite-funnel";
@@ -280,7 +282,7 @@ export * from "./use-who-can";
 export * from "./welcome-back";
 export * from "./whats-new-seen";
 export * from "./your-room-name";
-// The house of rooms and the bid's house moved to @repo/validation so the
-// API's bid email draws the same house (#6566); still exported from here.
+// The chapter house and the bid's counts live in @repo/validation, so the
+// API's bid email draws the same house (#6566); exported from here too.
 export * from "@repo/validation/bid-house";
-export * from "@repo/validation/house-layout";
+export * from "@repo/validation/house";

@@ -2,8 +2,8 @@
 
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
-import { fraternalOrderComparator } from "./fraternal-order";
-import type { HouseInput, HouseViewer } from "@repo/validation/house-layout";
+import type { HouseCounts } from "@repo/validation/house";
+import { newFacesSince } from "./welcome-back";
 import {
   useActiveChapterId,
   useFrappClient,
@@ -49,35 +49,18 @@ export function useHouse(options?: { enabled?: boolean }) {
 }
 
 /**
- * The read, as the house's layout takes it (`layoutHouse`). The viewer's room
- * is their own membership; `seenAt` is when they last looked at the house on
- * this device, so the members who joined since are ringed.
+ * The read, as the house is lit from it (`drawHouse`): the members home, the
+ * invites still out, and your own window. `seenAt` is when you last looked at
+ * the house, so the members who joined since are ringed.
  */
-export function houseInputFrom(
+export function houseCountsFrom(
   house: House,
-  options: { seenAt?: string | null; viewer?: HouseViewer } = {},
-): HouseInput {
+  { seenAt = null }: { seenAt?: string | null } = {},
+): HouseCounts {
   return {
-    classes: house.classes,
-    // Each floor in the Directory's order: the classes oldest first, then
-    // each member's place, then A to Z by last name.
-    residents: [...house.members]
-      .sort(fraternalOrderComparator(house.classes))
-      .map((member) => ({
-        id: member.id,
-        userId: member.user_id,
-        name: member.display_name,
-        photo: member.avatar_url,
-        classId: member.pledge_class_id,
-        joinedAt: member.joined_at,
-      })),
-    invitedPending: house.invited_pending,
-    viewer:
-      options.viewer !== undefined
-        ? options.viewer
-        : house.viewer_member_id
-          ? { memberId: house.viewer_member_id }
-          : null,
-    seenAt: options.seenAt ?? null,
+    home: house.members.length,
+    total: house.members.length + house.invited_pending,
+    yours: house.viewer_member_id ? "home" : null,
+    arrived: newFacesSince(house.members, seenAt, house.viewer_member_id),
   };
 }

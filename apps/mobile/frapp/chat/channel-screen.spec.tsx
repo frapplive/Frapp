@@ -122,6 +122,14 @@ vi.mock("react-native", async () => {
     SectionList: RenderingSectionList,
   };
 });
+const keyboardDrag = vi.hoisted(() => ({
+  onScrollBeginDrag: vi.fn(),
+  onScrollEndDrag: vi.fn(),
+}));
+vi.mock("@/lib/keyboard", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/keyboard")>()),
+  useKeyboardDrag: () => keyboardDrag,
+}));
 const lastChannel = vi.hoisted(() => ({ keep: vi.fn() }));
 vi.mock("@/lib/chat/last-channel", () => ({
   useKeepLastChannel: lastChannel.keep,
@@ -388,7 +396,7 @@ vi.mock("@repo/hooks", async () => {
     useHouse: () => ({ data: undefined }),
     movedInArrivals: () => [],
     // The composer's plus (#6995): its own spec covers it.
-    useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
+    useRequestChatUploadUrls: () => ({ mutateAsync: vi.fn() }),
     useGifAvailability: () => ({ available: false, provider: "" }),
     // Today's rows the sheet gained (#7590): the GIF star's reads and the
     // moderation forms' hooks, which a closed form still calls.
@@ -3778,6 +3786,17 @@ describe("a channel on the phone", () => {
       };
       await act(async () => state.rerender());
       expect(state.scrolledTo).not.toContain("m-old");
+    });
+
+    it("marks the drag that can pull the keyboard down, from its start to its end (#8028, #8533)", async () => {
+      await draw();
+      keyboardDrag.onScrollBeginDrag.mockClear();
+      keyboardDrag.onScrollEndDrag.mockClear();
+      act(() => timelineList().props.onScrollBeginDrag());
+      expect(keyboardDrag.onScrollBeginDrag).toHaveBeenCalledOnce();
+      expect(keyboardDrag.onScrollEndDrag).not.toHaveBeenCalled();
+      act(() => timelineList().props.onScrollEndDrag());
+      expect(keyboardDrag.onScrollEndDrag).toHaveBeenCalledOnce();
     });
 
     it("opens as any open does from a tap on the list", async () => {

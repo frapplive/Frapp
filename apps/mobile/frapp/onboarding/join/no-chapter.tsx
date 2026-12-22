@@ -110,7 +110,7 @@ export function NoChapter() {
         label={JOIN_WORDS.noChapterEyebrow}
         heading={null}
         house={(width, height) => (
-          <House state="outline" width={width} height={height} />
+          <House state="empty" width={width} height={height} />
         )}
         panel={
           <ErrorCard
@@ -175,7 +175,7 @@ export function NoChapter() {
           />
         }
         house={(width, height) => (
-          <House state="outline" width={width} height={height} />
+          <House state="empty" width={width} height={height} />
         )}
         panel={
           <>
@@ -232,7 +232,7 @@ export function NoChapter() {
         />
       }
       house={(width, height) => (
-        <House state="outline" width={width} height={height} />
+        <House state="empty" width={width} height={height} />
       )}
       panel={
         <>

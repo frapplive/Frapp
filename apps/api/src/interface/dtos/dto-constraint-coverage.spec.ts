@@ -108,6 +108,8 @@ describe('DTO constraint coverage (#849)', () => {
       'not stored; the service refuses one past MAX_BACKWORK_UPLOAD_BYTES with its own message',
     'RequestDocumentUploadUrlDto.size_bytes':
       'not stored; the service refuses one past MAX_UPLOAD_BYTES with its own message',
+    'ChatUploadFileDto.size_bytes':
+      'not stored; the service refuses one past MAX_UPLOAD_BYTES with its own message',
     'RequestChatUploadUrlDto.size_bytes':
       'not stored; the service refuses one past MAX_UPLOAD_BYTES with its own message',
     'RequestProofUploadUrlDto.size_bytes':

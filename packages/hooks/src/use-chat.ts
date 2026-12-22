@@ -1294,8 +1294,21 @@ export function useMarkMessageUnread() {
   });
 }
 
+/** One file a chat upload link is asked for. */
+export type ChatUploadFileBody = {
+  filename: string;
+  content_type: string;
+  size_bytes?: number;
+  with_preview?: boolean;
+  /** A video's length in whole seconds; required for one (#3478). */
+  duration_seconds?: number;
+};
+
 /**
- * Mint a signed upload URL for a chat attachment.
+ * Signed upload URLs for every file of one pick, in one request (Paul,
+ * 2026-12-21, #8530): the link routes allow ten requests a minute, and a
+ * message holds ten photos. `pickUploadLinks` gathers a pick's asks into one
+ * call; a single file (a retry, a video) is a list of one.
  *
  * `size_bytes` is optional on the wire and optional here, but supply it when
  * you know it: the API's 25 MB check only runs when it is present, so omitting
@@ -1306,34 +1319,27 @@ export function useMarkMessageUnread() {
  * ceilings are the same number; the hosted per-object limit is deliberately
  * not claimed there.
  */
-export function useRequestChatUploadUrl() {
+export function useRequestChatUploadUrls() {
   const client = useFrappClient();
   return useMutation({
-    mutationKey: ["channels", "request-chat-upload-url"],
+    mutationKey: ["channels", "request-chat-upload-urls"],
     mutationFn: async ({
       id,
       body,
       signal,
     }: {
       id: string;
-      body: {
-        filename: string;
-        content_type: string;
-        size_bytes?: number;
-        with_preview?: boolean;
-        /** A video's length in whole seconds; required for one (#3478). */
-        duration_seconds?: number;
-      };
-      /** Aborted when the file is removed: it stops waiting and asks no more. */
+      body: { files: ChatUploadFileBody[]; for_thread?: boolean };
+      /** Aborted once every file asked for is removed: it stops waiting and asks no more. */
       signal?: AbortSignal;
     }) => {
-      // A link refused for the chat upload limit waits and asks again, so
-      // photos picked twice in a minute go up late instead of failing
+      // Refused for the limit anyway (a member adding picks fast), it waits
+      // and asks again, so the photos go up late instead of failing
       // (Paul, 2026-12-21: four of five photos failed on 429s, #8530).
       return waitOutRateLimit(
         async () => {
           const { data, error } = await client.POST(
-            "/v1/channels/{id}/upload-url",
+            "/v1/channels/{id}/upload-urls",
             { params: { path: { id } }, body, signal },
           );
           if (error) throw error;
@@ -1783,7 +1789,7 @@ export function useAuthorAvatars(
 
 /**
  * Performs the PUT to a Supabase Storage signed URL returned by
- * `useRequestChatUploadUrl`, through `putSignedUpload`, so the chat composer
+ * `useRequestChatUploadUrls`, through `putSignedUpload`, so the chat composer
  * gets TanStack Query's pending state and error handling on it.
  *
  * `contentType` is the type the upload URL was requested with, not

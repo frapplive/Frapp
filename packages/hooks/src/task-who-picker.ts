@@ -151,8 +151,6 @@ export const ROLES_HEADING = "Roles";
 export const CLASSES_HEADING = "Classes and majors";
 /** The row at the top of the tree. */
 export const EVERYONE_IN_CHAPTER = TASK_AUDIENCE_COPY.everyoneIn("the chapter");
-/** A role nobody active holds, greyed. */
-export const NOBODY_YET = "Nobody yet";
 
 /** The words on the picker's controls, beside `TASK_AUDIENCE_COPY`'s. */
 export const WHO_PICKER_COPY = {
@@ -171,9 +169,6 @@ export const WHO_PICKER_COPY = {
   noSets: "Your chapter has no roles or classes to pick yet.",
   noPeople: "No one else is in your chapter yet.",
 } as const;
-
-/** A chapter with more roles than this starts its tiers folded. */
-export const TIERS_FOLD_FROM = 12;
 
 /**
  * The directory from the chapter's reads. `members` (`GET /v1/members`)
@@ -328,11 +323,6 @@ export function allRoles(directory: WhoDirectory): WhoSet[] {
   return directory.tiers.flatMap((tier) => tier.roles);
 }
 
-/** A tier's key for folding, the roles in no tier's included. */
-export function tierKey(tier: WhoTier): string {
-  return tier.id ?? "other";
-}
-
 /** The active members a target reaches, as the picker knows them now. */
 export function targetMemberIds(
   target: TaskWhoTarget,
@@ -358,20 +348,6 @@ export function tickedIds(
   if (!who) return [];
   if (who.kind === "person") return [who.userId];
   return targetMemberIds(who.target, directory);
-}
-
-/**
- * Who Add people would give a copy to (#5905): everyone ticked, minus
- * those who already have one. Web's panel and the phone's sheet both send
- * this, and their Add button counts it, so a pick who got a copy meanwhile
- * neither counts nor goes.
- */
-export function peopleToAdd(
-  who: TaskWho | null,
-  directory: WhoDirectory,
-  holders: ReadonlySet<string>,
-): string[] {
-  return tickedIds(who, directory).filter((userId) => !holders.has(userId));
 }
 
 /** How many people a value reaches. */
@@ -443,11 +419,6 @@ export function whoFromIds(
 
 /** A tick's three states: on, partly on (some of a set), off. */
 export type Tick = "all" | "some" | "none";
-
-/** A tick as `aria-checked` and React Native's `checked` read it. */
-export function tickChecked(tick: Tick): boolean | "mixed" {
-  return tick === "all" ? true : tick === "some" ? "mixed" : false;
-}
 
 function tickOf(members: readonly string[], ticked: ReadonlySet<string>): Tick {
   if (members.length === 0) return "none";
@@ -615,42 +586,6 @@ export function whoLabel(
   }
 }
 
-/**
- * The line over the mode, once more than one person is in: "Everyone in the
- * chapter · 24", "Recruitment Committee · 6 members", "Shawn, Sam and
- * Jimmy", or "5 of Recruitment Committee" for a list narrowed from a role or
- * group the member opened (`narrowedFrom`).
- */
-export function whoSummary(
-  who: TaskWho | null,
-  directory: WhoDirectory,
-  narrowedFrom?: WhoSet | null,
-): string | null {
-  if (!who || who.kind === "person") return null;
-  const { target } = who;
-  const count = whoCount(who, directory);
-  switch (target.kind) {
-    case "chapter":
-      return `${EVERYONE_IN_CHAPTER} · ${count}`;
-    case "role":
-    case "group":
-    case "tier":
-      return `${setName(target.kind, target.id, directory)} · ${count} ${
-        count === 1 ? "member" : "members"
-      }`;
-    case "people":
-      if (
-        narrowedFrom &&
-        target.userIds.every((id) => narrowedFrom.memberIds.includes(id))
-      ) {
-        return `${count} of ${narrowedFrom.name}`;
-      }
-      return TASK_AUDIENCE_COPY.peopleNames(
-        firstNames(target.userIds, directory),
-      );
-  }
-}
-
 /** The line under the mode: who gets a copy, or that it goes on Up for grabs. */
 export function whoHint(
   who: TaskWho | null,
@@ -670,46 +605,4 @@ export function whoHint(
  */
 export function whoMatches(name: string, query: string): boolean {
   return matchesWordStarts(name, query);
-}
-
-/**
- * The tiers that start open, by {@link tierKey}: all of them in a chapter
- * with {@link TIERS_FOLD_FROM} roles or fewer; past that, only the ones
- * holding a role the pick takes whole (the design's "tiers start collapsed
- * except the one you last used"), so a hundred roles don't bury the pick.
- */
-export function initialOpenTiers(
-  who: TaskWho | null,
-  directory: WhoDirectory,
-): Set<string> {
-  if (allRoles(directory).length <= TIERS_FOLD_FROM) {
-    return new Set(directory.tiers.map(tierKey));
-  }
-  const open = new Set<string>();
-  if (!who || who.kind === "person" || who.target.kind === "chapter") {
-    return open;
-  }
-  const { target } = who;
-  for (const tier of directory.tiers) {
-    const holds =
-      (target.kind === "tier" && tier.id === target.id) ||
-      tier.roles.some((role) =>
-        target.kind === "role"
-          ? role.id === target.id
-          : target.kind === "people" && setTick(who, role, directory) === "all",
-      );
-    if (holds) open.add(tierKey(tier));
-  }
-  return open;
-}
-
-/** The tab a picker opens on: Roles and groups when the pick is one. */
-export function initialWhoTab(who: TaskWho | null): "people" | "sets" {
-  return who &&
-    who.kind !== "person" &&
-    (who.target.kind === "role" ||
-      who.target.kind === "group" ||
-      who.target.kind === "tier")
-    ? "sets"
-    : "people";
 }
