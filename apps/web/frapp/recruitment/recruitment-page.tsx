@@ -39,11 +39,13 @@ import {
 import { useListLayout } from "@repo/hooks/list-layout";
 import { failureLine } from "@repo/hooks/error-copy";
 import { matchesWordStarts } from "@repo/hooks/fuzzy-match";
+import { useKeptView } from "@repo/hooks/kept-view";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import type { RushSignupCode } from "@repo/hooks/rush-signups";
 import { WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { useChapterModules, usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
+import { useCameBack } from "../shell/place-address";
 import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
@@ -132,19 +134,32 @@ export function RecruitmentPage() {
   const pipeline = useRushPipeline({ enabled: access.view && moduleOn });
   const hold = usePaidWriteHold();
   const [layout, setLayout] = useListLayout("rush");
-  const [look, setLook] = useState<"summary" | "signups" | null>(null);
+  // A link's ask wins over how the page was left.
+  const cameBack = useCameBack();
+  const followUp =
+    !cameBack && params.get(VIEW_PARAM) === RUSH_FOLLOW_UP_VIEW
+      ? { ...RUSH_NO_FILTERS, followUp: true }
+      : undefined;
+  const [look, setLook] = useKeptView<"summary" | "signups" | null>(
+    "recruitment:look",
+    null,
+    followUp && null,
+  );
   const view: View = look ?? (layout === "grid" ? "board" : "list");
   const [openCode, setOpenCode] = useState<RushSignupCode | null>(null);
-  const [query, setQuery] = useState("");
-  // `?view=follow-up` (today's Follow up view) turns Follow-up on, once.
-  const [picks, setPicks] = useState<RushFilterPicks>(() =>
-    params.get(VIEW_PARAM) === RUSH_FOLLOW_UP_VIEW
-      ? { ...RUSH_NO_FILTERS, followUp: true }
-      : RUSH_NO_FILTERS,
+  const [query, setQuery] = useKeptView(
+    "recruitment:search",
+    "",
+    followUp && "",
   );
-  // Held here, not in the list, so it outlives the list while a narrow
-  // window shows a prospect in its place.
-  const [listSort, setListSort] = useState<RushListSort>(
+  // `?view=follow-up` (today's Follow up view) turns Follow-up on, once.
+  const [picks, setPicks] = useKeptView<RushFilterPicks>(
+    "recruitment:filters",
+    RUSH_NO_FILTERS,
+    followUp,
+  );
+  const [listSort, setListSort] = useKeptView<RushListSort>(
+    "recruitment:sort",
     RUSH_LIST_DEFAULT_SORT,
   );
   const [adding, setAdding] = useState(false);
@@ -434,7 +449,7 @@ export function RecruitmentPage() {
           }
           onClose={page.closes ? onClose : undefined}
         />
-        <PaneBody>
+        <PaneBody keep={`recruitment:${view}`}>
           {narrows ? <ActiveFilterChips filters={filters} /> : null}
           {body ??
             (data && view === "summary" ? (

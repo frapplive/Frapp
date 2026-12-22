@@ -40,6 +40,7 @@ import {
 } from "@repo/hooks";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { useWaitingBackground } from "@repo/hooks/kept-chat-backgrounds";
+import { useKeptView } from "@repo/hooks/kept-view";
 import {
   CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
@@ -168,7 +169,7 @@ export function MessagesPage() {
   const latest = useChannelLatestMessages();
   const unread = useChannelUnreadCounts();
   const { pinnedIds } = useSidebarPreferences();
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useKeptView("messages:search", "");
   const hidden = useMemo(
     () =>
       channels.filter(
@@ -177,7 +178,7 @@ export function MessagesPage() {
       ),
     [channels, named],
   );
-  const [hiddenFolded, setHiddenFolded] = useState(true);
+  const [hiddenFolded, setHiddenFolded] = useKeptView("messages:hidden", true);
   const chapterId = useActiveChapterId();
 
   // A new message, in the conversation's place while it is written.
@@ -416,7 +417,7 @@ export function MessagesPage() {
             placeholder={MESSAGES_PAGE_WORDS.search}
           />
         </div>
-        <PaneBody className="fr:gap-0 fr:px-3.5">
+        <PaneBody keep="messages" className="fr:gap-0 fr:px-3.5">
           {query.isError && channels.length === 0 ? (
             <ErrorCard
               title={MESSAGES_PAGE_WORDS.failed}

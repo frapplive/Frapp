@@ -16,6 +16,7 @@ import {
   type LibraryRow,
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
+import { useKeptView } from "@repo/hooks/kept-view";
 import { color, size, space, text } from "../theme";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
@@ -61,7 +62,7 @@ export function BackworkView({
 }) {
   const library = useBackworkLibrary(true);
   const drafts = useBackworkDraftCount(viewer.uploads);
-  const [typed, setTyped] = useState("");
+  const [typed, setTyped] = useKeptView("backwork:search", "");
   const query = useDeferredValue(typed);
   const search = useBackworkSearch(library.rows, query);
 
@@ -166,15 +167,6 @@ function BackworkList({
   onClear: () => void;
 }) {
   const menu = useBackworkMenu(viewer, coursesReady, hold);
-  const [all, setAll] = useState(false);
-  // A new search or filter starts at the top of its list again; a refetch
-  // (after a delete, a rename, a merge) keeps the list as long as it was.
-  const searchKey = `${query}\u0000${search.filterRows.map((row) => row.value).join("\u0000")}`;
-  const [allFor, setAllFor] = useState(searchKey);
-  if (allFor !== searchKey) {
-    setAllFor(searchKey);
-    setAll(false);
-  }
   const results = search.results;
   const lines = useMemo(() => results.map(backworkRowLines), [results]);
   if (results.length === 0) {
@@ -187,7 +179,9 @@ function BackworkList({
       />
     );
   }
-  const shown = all ? results.length : Math.min(results.length, BACKWORK_SHOWN);
+  const shown = search.all
+    ? results.length
+    : Math.min(results.length, BACKWORK_SHOWN);
   return (
     <View style={styles.section}>
       <SectionHeader
@@ -202,7 +196,7 @@ function BackworkList({
             <LinkButton
               track="backwork-view: show more"
               label={BACKWORK_WORDS.showMore(results.length)}
-              onPress={() => setAll(true)}
+              onPress={search.showAll}
             />
           ) : undefined
         }

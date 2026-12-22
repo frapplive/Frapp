@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { localIsoDate, parseBareDateLocalNoon } from "@repo/formatting";
 import {
   CALENDAR_WORDS,
@@ -18,6 +18,7 @@ import {
   WEB_ADDRESS_PARAMS,
   canAll,
 } from "@repo/validation";
+import { useKeptView } from "@repo/hooks/kept-view";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import {
   CHAT_PATH,
@@ -25,6 +26,7 @@ import {
   PLACE_PATHS,
   shellPage,
 } from "../shell/pages";
+import { useCameBack } from "../shell/place-address";
 import { NewButton, PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { ViewSwitch } from "../ui/segments";
@@ -104,20 +106,37 @@ export function CalendarPage({
     posting !== undefined ||
     params.get(WEB_ADDRESS_PARAMS.events.view) === CALENDAR_TASKS_VIEW ||
     (params.get(WEB_ADDRESS_PARAMS.events.task) !== null && day === undefined);
-  const [view, setView] = useState<CalendarViewKey>(
-    tasksAsked ? "tasks" : day ? "month" : "schedule",
+  // The view, the month and whose tasks are there again when the Calendar is
+  // (#8644): after a form took its place, or a visit to another page. An
+  // address it wasn't left at is a link, and what that asks for wins.
+  const cameBack = useCameBack();
+  const [view, setView] = useKeptView<CalendarViewKey>(
+    "calendar:view",
+    "schedule",
+    cameBack ? undefined : tasksAsked ? "tasks" : day ? "month" : undefined,
   );
   // `?whose=chapter` (Everyone's tasks or a group's, from an old link)
   // opens Tasks on Whole chapter.
-  const [taskScope, setTaskScope] = useState<TaskViewScope>(() =>
-    posting
-      ? "chapter"
-      : taskViewScopeOf(params.get(WEB_ADDRESS_PARAMS.events.whose)),
+  const whose = params.get(WEB_ADDRESS_PARAMS.events.whose);
+  const [taskScope, setTaskScope] = useKeptView<TaskViewScope>(
+    "calendar:tasks",
+    "mine",
+    cameBack
+      ? undefined
+      : posting
+        ? "chapter"
+        : whose !== null
+          ? taskViewScopeOf(whose)
+          : undefined,
   );
   const taskView = useCalendarTaskView(taskScope, {
     enabled: view === "tasks",
   });
-  const [month, setMonth] = useState(() => day ?? localIsoDate(now));
+  const [month, setMonth] = useKeptView(
+    "calendar:month",
+    localIsoDate(now),
+    cameBack ? undefined : day,
+  );
   const data = useCalendarData(now, parseBareDateLocalNoon(month) ?? now);
   const dayEntry = useCalendarDay(data, now, day ?? month);
   const dayItems = useMemo<readonly PanelItem[] | null>(() => {
@@ -145,15 +164,16 @@ export function CalendarPage({
   );
   const hold = usePaidWriteHold();
 
-  // An address with `?day=` opens on Month and moves the month to that day.
-  const [seenDay, setSeenDay] = useState(day);
-  if (day !== seenDay) {
-    setSeenDay(day);
-    if (day) {
-      setView("month");
-      setMonth(day);
-    }
-  }
+  // A day the address moves to while the page is open shows Month at that
+  // day too, before it paints.
+  const seenDay = useRef(day);
+  useLayoutEffect(() => {
+    if (day === seenDay.current) return;
+    seenDay.current = day;
+    if (!day) return;
+    setView("month");
+    setMonth(day);
+  }, [day, setView, setMonth]);
 
   const switchView = (nextView: CalendarViewKey) => {
     setView(nextView);
@@ -238,7 +258,7 @@ export function CalendarPage({
         }
         onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}
       />
-      <PaneBody>
+      <PaneBody keep={`calendar:${view}`}>
         {view === "tasks" ? null : (
           <CalendarFilters
             data={data}

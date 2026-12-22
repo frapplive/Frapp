@@ -164,6 +164,8 @@ export const SHELL_PATHS = {
    * your chapters (`(auth)/chapters`).
    */
   councilChapters: "/council-chapters",
+  /** The officer setup checklist (#6563), pushed from its row atop Chat. */
+  setup: "/setup",
   whatsNew: "/whats-new",
   /** New minutes: pick the meeting, then Write minutes (#8191): `SHELL_PATHS.minutesNew`. */
   minutesNew: "/minutes-new",
@@ -766,6 +768,7 @@ export const CHAPTER_ONLY_PATHS: readonly string[] = [
   PLACE_PATHS.recruitment,
   PLACE_PATHS.photos,
   SHELL_PATHS.photoAlbum,
+  SHELL_PATHS.setup,
 ];
 
 /**

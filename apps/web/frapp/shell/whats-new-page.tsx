@@ -25,6 +25,7 @@ import { Group } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
 import { CHAT_PATH } from "./pages";
+import { useReturnTo } from "./place-address";
 
 /**
  * What's new as a page (3H, #7693; board P3HWhatsNew, Paul's yes of
@@ -43,6 +44,7 @@ import { CHAT_PATH } from "./pages";
  */
 export function WhatsNewPage() {
   const router = useRouter();
+  const returnTo = useReturnTo();
   const [typed, setTyped] = useState("");
   const query = useDeferredValue(typed);
   const fresh = useFreshReleaseLines();
@@ -67,7 +69,7 @@ export function WhatsNewPage() {
           onChange: setTyped,
           placeholder: WHATS_NEW_PAGE_WORDS.search(all.length),
         }}
-        onClose={() => router.push(CHAT_PATH)}
+        onClose={() => router.push(returnTo(CHAT_PATH))}
       />
       <PaneBody>
         {marked.size > 0 ? (

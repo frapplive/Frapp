@@ -17,6 +17,7 @@ import {
   useResourcesData,
   type MinutesListFilter,
 } from "@repo/hooks";
+import { useKeptMemory, useKeptView } from "@repo/hooks/kept-view";
 import {
   RESOURCES_HEADER_LABELS,
   mayUploadDocuments,
@@ -164,27 +165,37 @@ export function ResourcesPage() {
   const fileParam = params.get(WEB_ADDRESS_PARAMS.documents.document);
   const menu = useResourceMenu(data, place?.key ?? null, fileParam);
   const library = useResourceSearchLibrary(data.index);
-  const setView = (next: ResourcesView) =>
-    router.push(
-      next === "backwork" ? BACKWORK_VIEW_PATH : PLACE_PATHS.resources,
-    );
+  // Documents again after Backwork is the folder that was open (#8644).
+  const { read: readKept, write: keep } = useKeptMemory();
+  const setView = (next: ResourcesView) => {
+    if (next === view) return;
+    if (next === "backwork") {
+      const query = params.toString();
+      keep(
+        "resources:documents",
+        query ? `${PLACE_PATHS.resources}?${query}` : PLACE_PATHS.resources,
+      );
+      router.push(BACKWORK_VIEW_PATH);
+    } else {
+      router.push(
+        readKept<string>("resources:documents") ?? PLACE_PATHS.resources,
+      );
+    }
+  };
   const panelParam = params.get(WEB_ADDRESS_PARAMS.documents.panel);
   const accessParam = params.get(WEB_ADDRESS_PARAMS.documents.access);
   // Select mode, for a Move of several files: the place it was turned on in.
   const [selectingAt, setSelectingAt] = useState<string | null>(null);
 
-  // What is typed is the place's own: stepping somewhere else starts clean.
-  // The place is the folder, or with none `?type=minutes`'s Minutes folder,
-  // so both name it.
+  // What is typed is the place's own: stepping somewhere else starts clean,
+  // and stepping back finds it as it was. The place is the folder, or with
+  // none `?type=minutes`'s Minutes folder, so both name it.
   const placeAddress = `${folderParam ?? ""}\u0000${typeParam ?? ""}`;
-  const [typed, setTyped] = useState("");
-  const [minutesFilter, setMinutesFilter] = useState<MinutesListFilter>("all");
-  const [typedAt, setTypedAt] = useState(placeAddress);
-  if (typedAt !== placeAddress) {
-    setTypedAt(placeAddress);
-    setTyped("");
-    setMinutesFilter("all");
-  }
+  const [typed, setTyped] = useKeptView(`resources:${placeAddress}:search`, "");
+  const [minutesFilter, setMinutesFilter] = useKeptView<MinutesListFilter>(
+    `resources:${placeAddress}:minutes`,
+    "all",
+  );
   // 3C1 timed a search at 40 to 75 ms over 4,172 documents: the field keeps
   // up with the keys, and the list follows a moment behind.
   const query = useDeferredValue(typed);
@@ -515,7 +526,11 @@ export function ResourcesPage() {
         }
         onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}
       />
-      <PaneBody>{body}</PaneBody>
+      <PaneBody
+        keep={view === "backwork" ? "backwork" : `resources:${placeAddress}`}
+      >
+        {body}
+      </PaneBody>
       {menu.dialogs}
     </Pane>
   );

@@ -1,0 +1,194 @@
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  isOfficeRole,
+  heldRoles,
+  setupLinesFor,
+  tierPositionsOf,
+  type SetupLineKey,
+} from '@repo/validation';
+import { INVITE_REPOSITORY } from '#domain/repositories/invite.repository.interface';
+import type { IInviteRepository } from '#domain/repositories/invite.repository.interface';
+import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
+import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
+import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface';
+import type { IRoleRepository } from '#domain/repositories/role.repository.interface';
+import { ROLE_TIER_REPOSITORY } from '#domain/repositories/role-tier.repository.interface';
+import type { IRoleTierRepository } from '#domain/repositories/role-tier.repository.interface';
+import type { EnabledModules } from './module-gate';
+import { ChapterDocumentService } from './chapter-document.service';
+import { EventService } from './event.service';
+import { inviteStatus } from './invite.service';
+import { RbacService } from './rbac.service';
+import { StudyService } from './study.service';
+
+/** One line of the setup checklist, with what the chapter has so far. */
+export interface ChapterSetupLine {
+  key: SetupLineKey;
+  done: boolean;
+  /** `members`: who is in the chapter. `roles`: who holds an office. */
+  count: number | null;
+  /** `members`: personal invites nobody has used yet. */
+  waiting: number | null;
+  /** `roles`: the caller is the only one who holds an office. */
+  only_you: boolean;
+  /** The event's, document's or zone's name, once there is one. */
+  name: string | null;
+  /** When the named event starts: an instant, or the plain day of a dated one. */
+  starts_at: string | null;
+}
+
+export interface ChapterSetup {
+  lines: ChapterSetupLine[];
+}
+
+const EMPTY = {
+  count: null,
+  waiting: null,
+  only_you: false,
+  name: null,
+  starts_at: null,
+} as const;
+
+/** How far ahead the named event is looked for before the past is. */
+const AHEAD_MS = 366 * 24 * 60 * 60 * 1000;
+
+/**
+ * The officer setup checklist's one read (#6563, `spec/product/modules.md`
+ * § Setup checklist): the lines the caller can do (`setupLinesFor`, the rule
+ * both apps ask before reading this), each worked out from what the chapter
+ * has. A name on a line is one the caller may already see: events and
+ * documents go through their own access rules.
+ *
+ * A failed read fails whole, so no line reads as undone that isn't.
+ */
+@Injectable()
+export class ChapterSetupService {
+  constructor(
+    private readonly rbac: RbacService,
+    @Inject(MEMBER_REPOSITORY)
+    private readonly memberRepo: IMemberRepository,
+    @Inject(INVITE_REPOSITORY)
+    private readonly inviteRepo: IInviteRepository,
+    @Inject(ROLE_REPOSITORY)
+    private readonly roleRepo: IRoleRepository,
+    @Inject(ROLE_TIER_REPOSITORY)
+    private readonly tierRepo: IRoleTierRepository,
+    private readonly events: EventService,
+    private readonly documents: ChapterDocumentService,
+    private readonly study: StudyService,
+  ) {}
+
+  async read(
+    chapterId: string,
+    userId: string,
+    enabledModules: EnabledModules,
+    now: Date,
+  ): Promise<ChapterSetup> {
+    const permissions = await this.rbac.getEffectivePermissions(
+      chapterId,
+      userId,
+    );
+    const readers: Record<SetupLineKey, () => Promise<ChapterSetupLine>> = {
+      members: () => this.members(chapterId, now),
+      roles: () => this.roles(chapterId, userId),
+      event: () => this.event(chapterId, userId, now),
+      document: () => this.document(chapterId, userId),
+      'study-zone': () => this.studyZone(chapterId),
+    };
+    return {
+      lines: await Promise.all(
+        setupLinesFor(permissions, enabledModules).map((key) => readers[key]()),
+      ),
+    };
+  }
+
+  /**
+   * Someone else is in, or was asked by name. The chapter's shared link
+   * doesn't count: it can be on with nobody sent it.
+   */
+  private async members(
+    chapterId: string,
+    now: Date,
+  ): Promise<ChapterSetupLine> {
+    const [count, invites] = await Promise.all([
+      this.memberRepo.countByChapter(chapterId),
+      this.inviteRepo.findByChapter(chapterId),
+    ]);
+    const waiting = invites.filter(
+      (invite) => !invite.reusable && inviteStatus(invite, now) === 'pending',
+    ).length;
+    return {
+      ...EMPTY,
+      key: 'members',
+      done: count > 1 || waiting > 0,
+      count,
+      waiting,
+    };
+  }
+
+  /** Someone besides the founder holds an office, so two people do. */
+  private async roles(
+    chapterId: string,
+    userId: string,
+  ): Promise<ChapterSetupLine> {
+    const [members, roles, tiers] = await Promise.all([
+      this.memberRepo.findByChapter(chapterId),
+      this.roleRepo.findByChapter(chapterId),
+      this.tierRepo.findByChapter(chapterId),
+    ]);
+    const positions = tierPositionsOf(tiers);
+    const offices = roles.filter((role) => isOfficeRole(role, positions));
+    const holders = members.filter(
+      (member) => heldRoles(offices, member.role_ids ?? []).length > 0,
+    );
+    return {
+      ...EMPTY,
+      key: 'roles',
+      done: holders.length > 1,
+      count: holders.length,
+      only_you: holders.length === 1 && holders[0].user_id === userId,
+    };
+  }
+
+  /** The next event the caller sees, or the latest one once all are past. */
+  private async event(
+    chapterId: string,
+    userId: string,
+    now: Date,
+  ): Promise<ChapterSetupLine> {
+    const [next] = await this.events.findByChapter(chapterId, userId, {
+      endsAfter: now.toISOString(),
+      startsBefore: new Date(now.getTime() + AHEAD_MS).toISOString(),
+    });
+    const event =
+      next ?? (await this.events.findByChapter(chapterId, userId)).at(-1);
+    return {
+      ...EMPTY,
+      key: 'event',
+      done: event !== undefined,
+      name: event?.name ?? null,
+      starts_at: event?.start_date ?? event?.start_time ?? null,
+    };
+  }
+
+  private async document(
+    chapterId: string,
+    userId: string,
+  ): Promise<ChapterSetupLine> {
+    const name = await this.documents.firstVisibleTitle(chapterId, userId);
+    return { ...EMPTY, key: 'document', done: name !== null, name };
+  }
+
+  /** Active zones only: members can study in no other. */
+  private async studyZone(chapterId: string): Promise<ChapterSetupLine> {
+    const zone = (await this.study.listGeofences(chapterId)).find(
+      (candidate) => candidate.is_active,
+    );
+    return {
+      ...EMPTY,
+      key: 'study-zone',
+      done: zone !== undefined,
+      name: zone?.name ?? null,
+    };
+  }
+}

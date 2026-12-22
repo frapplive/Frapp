@@ -14,6 +14,7 @@ import { firstParam } from "@/lib/route-params";
  * when nothing is under it); `?day=YYYY-MM-DD` opens Month on that day (an
  * old day's link, 3A10 #7009); `?posting=<id>` opens Tasks on Whole chapter
  * with that posting up for grabs held (today's Activity posting link, #7713).
+ * With none of them it is as it was left (#8644).
  */
 export default function NewFrappCalendar() {
   const params = useLocalSearchParams<{
@@ -25,17 +26,15 @@ export default function NewFrappCalendar() {
   const day = raw && parseBareDateLocalNoon(raw) ? raw : undefined;
   const posting =
     firstParam(params[CALENDAR_POSTING_PARAM])?.trim() || undefined;
+  const tasks =
+    posting !== undefined ||
+    firstParam(params[CALENDAR_VIEW_PARAM]) === "tasks";
   return (
     <CalendarScreen
-      // A new day or posting in the address opens the screen afresh.
-      key={posting ? `posting:${posting}` : (day ?? "today")}
-      initialView={
-        posting || firstParam(params[CALENDAR_VIEW_PARAM]) === "tasks"
-          ? "tasks"
-          : day
-            ? "month"
-            : "schedule"
-      }
+      // A tab stays mounted, so what a new address asks for opens the screen
+      // afresh.
+      key={posting ? `posting:${posting}` : tasks ? "tasks" : (day ?? "today")}
+      initialView={tasks ? "tasks" : day ? "month" : undefined}
       initialDay={day}
       initialPosting={posting}
     />

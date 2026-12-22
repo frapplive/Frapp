@@ -47,6 +47,8 @@ vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
+// A new chapter's setup over the list has its own spec.
+vi.mock("./setup-row", () => ({ SetupRow: () => null }));
 vi.mock("./open-channel", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./open-channel")>()),
   useOpenChannel: () => ({

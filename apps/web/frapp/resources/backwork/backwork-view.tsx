@@ -27,6 +27,7 @@ import {
   type LibraryRow,
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
+import { useKeptView } from "@repo/hooks/kept-view";
 import {
   ZipTooLargeError,
   buildBackworkZip,
@@ -95,7 +96,7 @@ export function BackworkView({
 }) {
   const library = useBackworkLibrary(true);
   const drafts = useBackworkDraftCount(viewer.uploads);
-  const [typed, setTyped] = useState("");
+  const [typed, setTyped] = useKeptView("backwork:search", "");
   // The field keeps up with the keys; the list follows a moment behind.
   const query = useDeferredValue(typed);
   const search = useBackworkSearch(library.rows, query);
@@ -209,15 +210,6 @@ function BackworkList({
   onClear: () => void;
 }) {
   const menu = useBackworkMenu(library, viewer, hold);
-  const [all, setAll] = useState(false);
-  // A new search or filter starts at the top of its list again; a refetch
-  // (after a delete, a rename, a merge) keeps the list as long as it was.
-  const searchKey = `${query}\u0000${search.filterRows.map((row) => row.value).join("\u0000")}`;
-  const [allFor, setAllFor] = useState(searchKey);
-  if (allFor !== searchKey) {
-    setAllFor(searchKey);
-    setAll(false);
-  }
   const zip = useBackworkZip();
   const results = search.results;
   const lines = useMemo(() => results.map(backworkRowLines), [results]);
@@ -233,7 +225,7 @@ function BackworkList({
       </EmptyLine>
     );
   }
-  const shownCount = all
+  const shownCount = search.all
     ? results.length
     : Math.min(results.length, BACKWORK_SHOWN);
   const count = results.length;
@@ -290,7 +282,7 @@ function BackworkList({
             action={
               <LinkButton
                 track="backwork-view: show more"
-                onClick={() => setAll(true)}
+                onClick={search.showAll}
               >
                 {BACKWORK_WORDS.showMore(count)}
               </LinkButton>

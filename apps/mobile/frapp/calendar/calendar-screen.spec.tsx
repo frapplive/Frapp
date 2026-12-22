@@ -753,6 +753,28 @@ describe("the phone's Calendar", () => {
     expect(screenText(tree!)).toContain("January");
   });
 
+  it("comes back to the view, month and day it was left on, and Today goes home (#8644)", async () => {
+    const reopen = async (screen = <CalendarScreen />) => {
+      await act(async () => tree!.unmount());
+      await act(async () => {
+        tree = create(<FrappUi>{screen}</FrappUi>);
+      });
+    };
+    await draw();
+    await press("Month");
+    // Nowhere to go back to on this month.
+    expect(named("Today")).toBeUndefined();
+    await press("Next month");
+    await reopen();
+    expect(screenText(tree!)).toContain("January");
+    await press("Today");
+    expect(screenText(tree!)).toContain("December");
+    expect(named("Today")).toBeUndefined();
+    // A link's day wins over the month it was left on.
+    await reopen(<CalendarScreen initialView="month" initialDay="2027-03-09" />);
+    expect(screenText(tree!)).toContain("March");
+  });
+
   it("lists under Month's dots only what Required shows", async () => {
     state.data = calendar({ required: true });
     await draw();

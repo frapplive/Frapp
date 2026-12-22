@@ -41,7 +41,9 @@ vi.mock("@/frapp/ask/ask-in-channel", () => ({
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-// Chat home's sections have their own specs (`chat/home-cards`, `needs-you`).
+// Chat home's sections have their own specs (`chat/home-cards`, `needs-you`,
+// `setup/setup`).
+vi.mock("../setup/setup-row", () => ({ SetupRow: () => null }));
 vi.mock("../chat/home-cards", () => ({
   AwayCard: () => null,
   NowOrNext: () => null,
@@ -246,6 +248,8 @@ describe("the phone shell's table of where things open", () => {
         // A council has no albums (#7694).
         PLACE_PATHS.photos,
         SHELL_PATHS.photoAlbum,
+        // The setup checklist is a chapter's (#6563).
+        SHELL_PATHS.setup,
       ].sort(),
     );
   });

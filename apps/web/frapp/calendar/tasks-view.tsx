@@ -18,6 +18,7 @@ import {
   type TaskViewSection,
 } from "@repo/hooks/calendar-task-view";
 import { failureLine } from "@repo/hooks/error-copy";
+import { useKeptView } from "@repo/hooks/kept-view";
 import { claimedTaskId } from "@repo/hooks/open-task-lines";
 import { rowIsOverdue, type TaskRowModel } from "@repo/hooks/task-page";
 import { lingerInView, useTaskTicks } from "@repo/hooks/task-ticks";
@@ -114,6 +115,7 @@ export function TasksView({
       <TasksSection
         key={section.key}
         section={section}
+        scope={scope}
         sectionAt={sectionAt}
         posting={posting}
         openPosting={openPosting}
@@ -146,18 +148,23 @@ type Ticks = ReturnType<typeof useTaskTicks>;
 
 function TasksSection({
   section,
+  scope,
   sectionAt,
   posting,
   openPosting,
   ticks,
 }: {
   section: TaskViewSection;
+  scope: TaskViewScope;
   sectionAt: number;
   posting?: string;
   openPosting?: string;
   ticks: Ticks;
 }) {
-  const [showAll, setShowAll] = useState(false);
+  const [showAll, setShowAll] = useKeptView(
+    `calendar:tasks:${scope}:${section.key}`,
+    false,
+  );
   const shown = shownTaskViewRows(section.rows, { showAll, posting });
   const all = shown.whole;
   const box = useRef<HTMLElement>(null);

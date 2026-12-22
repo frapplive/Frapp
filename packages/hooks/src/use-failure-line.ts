@@ -61,6 +61,8 @@ export type Tell = (
 export type Notice = {
   line: string;
   failed?: boolean;
+  /** On a failure trying again can fix (`canTryAgain`): does it again. */
+  again?: () => void;
   action?: { label: string; onAction: () => void };
 };
 
@@ -90,8 +92,8 @@ export function tellWith({
     /** The same for a whole notice, which may carry an Undo. */
     tellNoticeAs:
       (track: string) =>
-      ({ failed, line, action }: Notice): void => {
-        if (failed) errorToast({ line, track });
+      ({ failed, line, again, action }: Notice): void => {
+        if (failed) errorToast({ line, track, retry: again });
         else toast({ line, track, action });
       },
   };

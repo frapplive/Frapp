@@ -1,7 +1,14 @@
 "use client";
 
-import { createContext, useContext, type ComponentPropsWithRef } from "react";
+import {
+  createContext,
+  useContext,
+  useRef,
+  type ComponentPropsWithoutRef,
+  type ComponentPropsWithRef,
+} from "react";
 import { cn } from "./cn";
+import { useKeptScroll } from "./use-kept-scroll";
 
 const PANE_WIDTH_CLASSES = {
   fill: "fr:flex-1",
@@ -110,14 +117,22 @@ export function Pane({
 /**
  * A pane's scrolling body: the column under its header, at the pane's edge,
  * with the gap the boards leave between a section and the next.
+ *
+ * `keep` names the list it holds (`calendar:month`, a folder), so going back
+ * to it finds it scrolled where it was (`useKeptScroll`). A place's list
+ * always has one; a form or a record leaves it out.
  */
 export function PaneBody({
   className,
+  keep,
   ...props
-}: ComponentPropsWithRef<"div">) {
+}: ComponentPropsWithoutRef<"div"> & { keep?: string }) {
   const edgeClass = usePaneEdge();
+  const box = useRef<HTMLDivElement>(null);
+  useKeptScroll(box, keep);
   return (
     <div
+      ref={box}
       data-scroll-gutter
       className={cn(
         "fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:gap-5 fr:overflow-y-auto fr:pt-0.5 fr:pb-6",
