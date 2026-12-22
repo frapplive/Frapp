@@ -1,0 +1,129 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { AttachmentPickResult } from "./attachment-upload";
+import {
+  dropAllStagedPhotos,
+  putBackPhotos,
+  removeStagedPhotos,
+  retryStagedPhoto,
+  stagedPhotosEra,
+  stagedPhotosIn,
+  stagedPhotosScope,
+  stagePhotos,
+  takeReadyPhotos,
+  type NewStagedPhoto,
+} from "./staged-photos";
+
+const GENERAL = stagedPhotosScope("member-a", "general");
+const EVENTS = stagedPhotosScope("member-a", "events");
+
+const attached = (name: string): AttachmentPickResult => ({
+  status: "attached",
+  attachment: {
+    storagePath: name,
+    filename: name,
+    contentType: "image/jpeg",
+    byteSize: 1,
+  },
+});
+
+/** A photo whose upload the test settles by hand. */
+function photo(name: string) {
+  let settle!: (result: AttachmentPickResult) => void;
+  let signal: AbortSignal | undefined;
+  const cancel = vi.fn();
+  const upload = vi.fn<NewStagedPhoto["upload"]>((_onProgress, given) => {
+    signal = given;
+    return new Promise<AttachmentPickResult>((resolve) => (settle = resolve));
+  });
+  return {
+    picked: { previewUri: name, width: 1, height: 1, upload, cancel },
+    upload,
+    cancel,
+    aborted: () => signal?.aborted,
+    settle: async (result: AttachmentPickResult) => {
+      settle(result);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    },
+  };
+}
+
+const stage = (scope: string, ...photos: ReturnType<typeof photo>[]) =>
+  stagePhotos(
+    scope,
+    photos.map(({ picked }) => picked),
+    stagedPhotosEra(),
+  );
+
+beforeEach(() => dropAllStagedPhotos());
+
+describe("photos waiting to send, outside the screen (#8182)", () => {
+  it("runs three uploads at once in each conversation, so a stalled one holds up no other", async () => {
+    const stalled = ["1", "2", "3", "4"].map(photo);
+    const open = photo("5");
+    stage(GENERAL, ...stalled);
+    stage(EVENTS, open);
+    expect(stalled[2]!.upload).toHaveBeenCalled();
+    expect(stalled[3]!.upload).not.toHaveBeenCalled();
+    expect(open.upload).toHaveBeenCalled();
+  });
+
+  it("gives a removed photo's slot to the next one, though its upload never answers", () => {
+    const four = ["1", "2", "3", "4"].map(photo);
+    stage(GENERAL, ...four);
+    removeStagedPhotos(GENERAL, [stagedPhotosIn(GENERAL)[0]!.key]);
+    expect(four[0]!.aborted()).toBe(true);
+    expect(four[3]!.upload).toHaveBeenCalled();
+  });
+
+  it("never shows one member's photos to another in the same conversation", async () => {
+    const one = photo("a");
+    stage(GENERAL, one);
+    expect(stagedPhotosIn(stagedPhotosScope("member-b", "general"))).toEqual(
+      [],
+    );
+    await one.settle(attached("a"));
+  });
+
+  it("drops everything at once: uploads stopped, and one that still lands goes nowhere", async () => {
+    const [one, two, three, queued] = ["1", "2", "3", "4"].map(photo);
+    stage(GENERAL, one!, two!, three!, queued!);
+    dropAllStagedPhotos();
+
+    expect(one!.aborted()).toBe(true);
+    expect(queued!.cancel).toHaveBeenCalledTimes(1);
+    for (const each of [one!, two!, three!]) await each.settle(attached("x"));
+    expect(queued!.upload).not.toHaveBeenCalled();
+    expect(stagedPhotosIn(GENERAL)).toEqual([]);
+  });
+
+  it("lets go of a pick or a put-back that lands after everything was dropped", async () => {
+    const before = stagedPhotosEra();
+    const sent = photo("sent");
+    stage(GENERAL, sent);
+    await sent.settle(attached("sent"));
+    const taken = takeReadyPhotos(GENERAL);
+    expect(taken).toHaveLength(1);
+    dropAllStagedPhotos();
+
+    const late = photo("late");
+    stagePhotos(GENERAL, [late.picked], before);
+    putBackPhotos(GENERAL, taken, before);
+    expect(late.upload).not.toHaveBeenCalled();
+    expect(late.cancel).toHaveBeenCalledTimes(1);
+    expect(stagedPhotosIn(GENERAL)).toEqual([]);
+  });
+
+  it("tries a failed photo again once, however often it is asked", async () => {
+    const one = photo("1");
+    stage(GENERAL, one);
+    await one.settle({ status: "refused", reason: "No.", retryable: true });
+    const { key } = stagedPhotosIn(GENERAL)[0]!;
+    retryStagedPhoto(GENERAL, key);
+    retryStagedPhoto(GENERAL, key);
+    expect(one.upload).toHaveBeenCalledTimes(2);
+    await one.settle(attached("1"));
+    expect(stagedPhotosIn(GENERAL)).toMatchObject([
+      { status: "ready", progress: 1, reason: null },
+    ]);
+  });
+});

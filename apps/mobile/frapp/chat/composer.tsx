@@ -67,10 +67,6 @@ import {
   failedSendNotice,
   type FailedSendNotice,
 } from "@repo/chat-core/failed-send-notice";
-import {
-  failedUploadsNotice,
-  type FailedUploadsNotice,
-} from "@repo/chat-core/failed-uploads-notice";
 import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
 import {
   composerCardKey,
@@ -527,56 +523,8 @@ export function Composer({
   // Photos wait in the box, kept while editing or forwarding and drawn
   // again after; the model leaves them out of an edit or a forward.
   const staged = attach?.photos ?? [];
-  // Photos that didn't upload are said once, in an error toast (#8544). One
-  // that can be tried again keeps its retry mark in the box; one that was
-  // refused leaves it, with why, since it would be refused the same way.
+  // Said in an error toast by `usePhotoNotices`, whichever screen is open.
   const failedPhotos = staged.filter((photo) => photo.status === "failed");
-  const photosNow = useRef(attach);
-  useEffect(() => {
-    photosNow.current = attach;
-  });
-  const failedNotice = useRef<FailedUploadsNotice | null>(null);
-  useEffect(() => {
-    const notice = failedUploadsNotice(
-      {
-        show: (line, retryAll) =>
-          errorToast({
-            line,
-            track: "composer: photos failed",
-            retry: retryAll,
-          }),
-        dismiss: dismissToast,
-      },
-      (key) => photosNow.current?.retryPhoto(key),
-    );
-    failedNotice.current = notice;
-    return () => {
-      notice.close();
-      failedNotice.current = null;
-    };
-  }, []);
-  const failedSignature = JSON.stringify(
-    failedPhotos.map(({ key, retryable, reason }) => ({
-      key,
-      why: retryable ? null : (reason ?? ""),
-    })),
-  );
-  useEffect(() => {
-    const failed = JSON.parse(failedSignature) as {
-      key: string;
-      why: string | null;
-    }[];
-    failedNotice.current?.update(
-      failed
-        .filter(({ why }) => why === null)
-        .map(({ key }) => ({ key, photo: true })),
-    );
-    for (const { key, why } of failed) {
-      if (why === null) continue;
-      failedNotice.current?.refused({ photo: true, why });
-      photosNow.current?.removePhoto(key);
-    }
-  }, [failedSignature]);
   // The library or camera is open, or its photos are still coming: one
   // tile holds their place, and Send waits for them as for one going up.
   const picking = attach?.picking === true;

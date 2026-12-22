@@ -209,6 +209,9 @@ async function uploadOne(
     return { status: "cancelled" };
   }
 }
+vi.mock("@/lib/auth-session", () => ({
+  useAuthSession: () => ({ userId: "member-a" }),
+}));
 vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(
@@ -2646,8 +2649,7 @@ describe("Send later from the phone's composer (R15Messages)", () => {
     return { schedule, settle };
   };
 
-  it("says a photo that didn't upload once in an error toast, never over the box, and offers no Send later until it is fixed (#8179, #8544)", async () => {
-    state.toasts = [];
+  it("leaves a photo that didn't upload to its toast, never a line over the box, and offers no Send later until it is fixed (#8179, #8544)", async () => {
     const schedule = vi.fn(async () => undefined);
     await draw(
       "On my way",
@@ -2658,27 +2660,8 @@ describe("Send later from the phone's composer (R15Messages)", () => {
     expect(sendButton().props.accessibilityState.disabled).toBe(true);
     expect(sendButton().props.onLongPress).toBeUndefined();
     expect(schedule).not.toHaveBeenCalled();
-    expect(state.toasts).toEqual([COMPOSER_WORDS.photosFailed(1)]);
+    // `usePhotoNotices` says it (`photo-notices.spec.tsx`).
     expect(screenText(tree!)).not.toContain(COMPOSER_WORDS.photosFailed(1));
-    state.toasts = [];
-  });
-
-  it("takes refused photos out of the box and says why once, with no Try again (#8544)", async () => {
-    state.toasts = [];
-    state.errors = [];
-    const refused = (key: string): StagedPhoto => ({
-      ...photo(key, "failed"),
-      reason: "Chat takes photos.",
-      retryable: false,
-    });
-    const attach = attachOf({ photos: [refused("p1"), refused("p2")] });
-    await draw("On my way", { offline: false, schedule: vi.fn() }, { attach });
-    expect(vi.mocked(attach.removePhoto).mock.calls).toEqual([["p1"], ["p2"]]);
-    expect(state.errors.at(-1)).toMatchObject({
-      line: `${COMPOSER_WORDS.photosFailed(2)}. Chat takes photos.`,
-      retry: undefined,
-    });
-    state.toasts = [];
   });
 
   it("holds Send while it is out, keeps the photos in the tray until it is scheduled, then lets them go", async () => {

@@ -13,6 +13,7 @@ The old text is in Git history at `d12b766`.
 - Two kinds of store, with opposite rules:
   - Kept reads (chat's first screen, the shell rows, unread counts, channel backgrounds) are deleted on sign-out and when the account changes.
   - Unsent work (drafts, the outbox, slash commands with no answer yet) is keyed but never wiped, pruned or swept, because deleting it loses a message. It waits for its writer's next sign-in, and nobody else can reach it. An abandoned browser therefore keeps one member's unsent text, which is accepted.
+- Photos and files waiting in the message box are unsent work kept in memory, so they last as long as the app stays open, or the browser tab. They are kept per conversation: a look at another one and back finds them, their uploads still going. On the phone they are filed under the member too, and signing out, changing account or switching chapter drops them all and stops their uploads, because the rest would be asked for under the wrong sign-in or chapter (#8182).
 - The two kinds live in separate databases on web, so that dropping every kept read can never touch unsent work.
 - Unsent work remembers the last member signed in on the page. Kept reads ask who is signed in right now. Offline, an expired session reads as nobody, and that must not stop a message from being saved.
 - With no member or no chapter known, saving to web's outbox fails loudly. Never report a message as queued when it wasn't written.
