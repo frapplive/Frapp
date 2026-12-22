@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 // Choose the commit a production deploy ships when its `sha` input is empty
-// (#3114): the newest commit on `main` whose required checks passed, newer
+// (#3114), and which one `deploy-on-merge.mjs` ships: the newest commit on `main` whose required checks passed, newer
 // than what production runs now.
 //
 // Until #8663 a commit also had to have been deployed to staging and verified
@@ -119,8 +119,9 @@ export function commitsAbove({ mainRef, floorSha, limit, git = defaultGit }) {
 
 /**
  * The whole resolution. Returns `{ok, sha, subject, floor, skipped,
- * truncated, limit}` on success, or `{ok: false, reason, floor,
- * skipped}` (plus `truncated` and `limit` once the walk ran).
+ * truncated, limit}` on success, or `{ok: false, code, reason, floor,
+ * skipped}` (plus `truncated` and `limit` once the walk ran). `code` is for
+ * `deploy-on-merge.mjs`, which waits on some refusals and alerts on others.
  * `validate` is `validateDeploySha`; tests swap it.
  */
 export async function resolveDeploySha({
@@ -138,6 +139,7 @@ export async function resolveDeploySha({
   if (floor.error) {
     return {
       ok: false,
+      code: "no-floor",
       reason:
         `Production's release tag is unknown (${floor.error}), so an empty \`sha\` could resolve to a ` +
         "rollback. Paste the SHA to deploy.",
@@ -150,6 +152,7 @@ export async function resolveDeploySha({
   } catch {
     return {
       ok: false,
+      code: "no-floor",
       reason:
         `Production's newest tag ${floor.tag} (${short(floor.sha)}) is not an ancestor of ${mainRef}, so ` +
         `"newer than production" has no meaning on main. Paste the SHA to deploy.`,
@@ -162,6 +165,7 @@ export async function resolveDeploySha({
   if (ahead.length > 0) {
     return {
       ok: false,
+      code: "rolled-back",
       reason:
         `Production's ${floor.tag} (${short(floor.sha)}) is behind ${ahead.join(", ")} on ${mainRef}: production ` +
         "was rolled back. Main still holds what was rolled back unless a revert merged since, so an empty " +
@@ -178,6 +182,7 @@ export async function resolveDeploySha({
   if (candidates.length === 0) {
     return {
       ok: false,
+      code: "nothing-newer",
       reason: `${mainRef} has nothing newer than production's ${floor.tag} (${short(floor.sha)}). Nothing to deploy.`,
       floor,
       skipped: [],
@@ -204,6 +209,7 @@ export async function resolveDeploySha({
     : `the ${candidates.length} commit${candidates.length === 1 ? "" : "s"} above production's ${floor.tag}`;
   return {
     ok: false,
+    code: "none-green",
     reason:
       `None of ${scope} has green required checks. ` +
       `The summary lists why each was skipped. To deploy one anyway, paste its SHA.`,

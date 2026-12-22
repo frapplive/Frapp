@@ -1,6 +1,6 @@
 // What Deploy production does for the app after a live, tagged ship: an OTA update, a store
 // build, both (one per platform), or nothing. `deploy-production.yml`'s `mobile-plan` job runs
-// it, and its two outputs drive the `mobile` (store build) and `ota` (update) jobs.
+// it, and its `build` and `update` outputs drive the `mobile` (store build) and `ota` (update) jobs.
 //
 // MODES (the `mobile_build` input).
 //   * `ios`, `android`, `all`: a store build of that platform, and no update. What the input
@@ -20,6 +20,9 @@
 //       - A platform that would get an update, from a commit older than the guard (a rollback to
 //         a pre-#3475 SHA): the plan refuses, because that commit's `npm run eas -- update` is a
 //         bare `eas update`.
+//   * `update`: what `auto` publishes, and never a store build (`deploy-on-merge.mjs`). A
+//     platform `auto` would have built is `held` instead: phones on it get no updates until a
+//     person dispatches a store build, which `mobile-release-alert.mjs` emails the owner about.
 //   * anything else: nothing.
 //
 // A named platform now waits for this job too, so a malformed registry on the dispatched ref
@@ -31,7 +34,7 @@
 // job fails, and nothing builds or publishes, when the commit isn't the latest `v*` tag or
 // can't be judged.
 //
-// Env: MOBILE_BUILD, DEPLOY_SHA, DEPLOYED_DIR (auto only), GITHUB_OUTPUT, GITHUB_STEP_SUMMARY.
+// Env: MOBILE_BUILD, DEPLOY_SHA, DEPLOYED_DIR (auto and update only), GITHUB_OUTPUT, GITHUB_STEP_SUMMARY.
 
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -54,9 +57,15 @@ export function platformValue(list) {
 
 /**
  * The plan for one run. `compare(builds)` is `compareNativeInputs` bound to the shipped commit.
- * Returns `{ ok: true, build, update, runtime, lines, warnings }` or `{ ok: false, error }`.
+ * Returns `{ ok: true, build, update, held?, runtime, lines, warnings }` or `{ ok: false, error }`.
  */
 export function planMobileRelease({ mode, runtime, registry, compare, hasGuard = false }) {
+  if (mode === "update") {
+    const auto = planMobileRelease({ mode: "auto", runtime, registry, compare, hasGuard });
+    if (!auto.ok || auto.build === "none") return auto;
+    const held = `Phones (\`${auto.build}\`) got no update: they need a store build, which \`update\` never makes. Dispatch Deploy production with \`mobile_build: auto\` to build it.`;
+    return { ...auto, build: "none", held: auto.build, warnings: [...auto.warnings, held] };
+  }
   if (NAMED.has(mode)) {
     return { ok: true, build: mode, update: "none", runtime, lines: [`\`mobile_build\` is \`${mode}\`: a store build, no update.`], warnings: [] };
   }
@@ -79,7 +88,7 @@ export function planMobileRelease({ mode, runtime, registry, compare, hasGuard =
     }
     warnings.push(
       `Native inputs changed since a store build of ${runtime} without an expo.version bump, so no update can reach ${runtime} safely. ` +
-        `Building both platforms instead. Bump expo.version in ${APP_JSON} so the next ship can update over the air again ` +
+        `Bump expo.version in ${APP_JSON} so the next ship can update over the air again ` +
         "(spec/environments/README.md § Mobile (EAS), Native changes). A store that has already approved this version refuses the upload.",
     );
     return { ok: true, build: "all", update: "none", runtime, lines, warnings };
@@ -121,7 +130,7 @@ export function planFromCheckout({ mode, sha, deployedDir, registryText, git = g
   } catch (error) {
     return { ok: false, error: `${REGISTRY_PATH} is malformed: ${error.message}` };
   }
-  if (mode !== "auto") return planMobileRelease({ mode, registry });
+  if (mode !== "auto" && mode !== "update") return planMobileRelease({ mode, registry });
   if (!deployedDir) return { ok: false, error: "DEPLOYED_DIR is empty, so there is no shipped checkout to read." };
   const head = git(["rev-parse", "HEAD"]);
   if (head.status !== 0 || head.stdout.trim() !== sha) {
@@ -179,7 +188,7 @@ export function main(env = process.env, { registryText = readFileSync(path.join(
     console.log(`::error::${plan.error}`);
     return 1;
   }
-  if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `build=${plan.build}\nupdate=${plan.update}\n`);
+  if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `build=${plan.build}\nupdate=${plan.update}\nheld=${plan.held ?? "none"}\n`);
   summary.push("| | |", "| --- | --- |", `| Store build | \`${plan.build}\` |`, `| OTA update | \`${plan.update}\` |`);
   if (plan.runtime) summary.push(`| Runtime (\`expo.version\`) | \`${plan.runtime}\` |`);
   summary.push("", ...plan.lines.map((l) => `- ${l}`));
