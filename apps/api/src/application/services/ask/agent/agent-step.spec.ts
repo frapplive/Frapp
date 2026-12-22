@@ -112,8 +112,8 @@ describe('askStepEnded (#5427)', () => {
 
 describe('every read tool, as a step (#5427)', () => {
   // Read from the tool files themselves, so a tool added later is held to it.
-  const dirs = ['tools-conversations', 'tools-chapter'].map((dir) =>
-    join(__dirname, dir),
+  const dirs = ['tools-conversations', 'tools-chapter', 'tools-help'].map(
+    (dir) => join(__dirname, dir),
   );
   const tools = dirs.flatMap((dir) =>
     readdirSync(dir)
