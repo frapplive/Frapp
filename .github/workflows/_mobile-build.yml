@@ -390,6 +390,7 @@ jobs:
             echo "::error::The latest tag, $LATEST, is on $OBJECT, not $DEPLOY_SHA: production has shipped another commit since this run. Store builds are made only from the latest v* tag; dispatch Deploy production for it instead."
             exit 1
           fi
+          echo "version=${LATEST#v}" >> "$GITHUB_OUTPUT"
           echo "$DEPLOY_SHA is the latest tag ($LATEST)."
 
       # A Release build uploads its debug symbols and source maps to Sentry,
@@ -445,6 +446,8 @@ jobs:
           EAS_PLATFORM: IOS
           ARCHIVE: ${{ runner.temp }}/frapp.ipa
           DEPLOY_SHA: ${{ inputs.sha }}
+          # The foot of Settings shows it (`app.config.js`).
+          FRAPP_RELEASE_VERSION: ${{ steps.tag-before-build.outputs.version }}
         run: |
           set -uo pipefail
           mv .trusted-ci "$RUNNER_TEMP/trusted-ci" || exit 1
@@ -577,6 +580,7 @@ jobs:
             echo "::error::The latest tag, $LATEST, is on $OBJECT, not $DEPLOY_SHA: production has shipped another commit since this run. Store builds are made only from the latest v* tag; dispatch Deploy production for it instead."
             exit 1
           fi
+          echo "version=${LATEST#v}" >> "$GITHUB_OUTPUT"
           echo "$DEPLOY_SHA is the latest tag ($LATEST)."
 
       # `--no-wait`: the step ends once EAS accepts the submission, and the
@@ -848,6 +852,7 @@ jobs:
             echo "::error::The latest tag, $LATEST, is on $OBJECT, not $DEPLOY_SHA: production has shipped another commit since this run. Store builds are made only from the latest v* tag; dispatch Deploy production for it instead."
             exit 1
           fi
+          echo "version=${LATEST#v}" >> "$GITHUB_OUTPUT"
           echo "$DEPLOY_SHA is the latest tag ($LATEST)."
 
       # A Release build uploads its debug symbols and source maps to Sentry,
@@ -903,6 +908,7 @@ jobs:
           EAS_PLATFORM: ANDROID
           ARCHIVE: ${{ runner.temp }}/frapp.aab
           DEPLOY_SHA: ${{ inputs.sha }}
+          FRAPP_RELEASE_VERSION: ${{ steps.tag-before-build.outputs.version }}
         run: |
           set -uo pipefail
           mv .trusted-ci "$RUNNER_TEMP/trusted-ci" || exit 1
@@ -1006,6 +1012,7 @@ jobs:
             echo "::error::The latest tag, $LATEST, is on $OBJECT, not $DEPLOY_SHA: production has shipped another commit since this run. Store builds are made only from the latest v* tag; dispatch Deploy production for it instead."
             exit 1
           fi
+          echo "version=${LATEST#v}" >> "$GITHUB_OUTPUT"
           echo "$DEPLOY_SHA is the latest tag ($LATEST)."
 
       # The same as the iOS job's upload.

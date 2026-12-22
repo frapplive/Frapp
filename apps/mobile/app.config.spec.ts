@@ -283,6 +283,20 @@ describe("applyMobileConfig", () => {
     expect(JSON.stringify(result)).not.toContain(`"release":"${sha}"`);
   });
 
+  it("parks the release in extra.releaseVersion, and nothing on a build that isn't one", () => {
+    const { applyMobileConfig } = loadConfig();
+    const releaseVersion = (env: Record<string, string>) =>
+      (
+        applyMobileConfig(androidConfig, { env, existsSync: missing }).extra as
+          | { releaseVersion?: string }
+          | undefined
+      )?.releaseVersion;
+    expect(releaseVersion({ FRAPP_RELEASE_VERSION: "0.52.0" })).toBe(
+      "0.52.0",
+    );
+    expect(releaseVersion({})).toBeUndefined();
+  });
+
   it("omits extra.gitSha when EAS_BUILD_GIT_COMMIT_HASH is unset", () => {
     const { applyMobileConfig } = loadConfig();
     const result = applyMobileConfig(androidConfig, {

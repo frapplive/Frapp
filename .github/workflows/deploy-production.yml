@@ -214,17 +214,22 @@ jobs:
     #
     # Read-only, and named rather than inherited from the repository being
     # public: `checks` for the required checks.
-    # `actions` for the run that started this one.
+    # `actions` for the run that started this one. `pull-requests` and `issues`
+    # for the release labels, as `release` below reads them.
     permissions:
       contents: read
       checks: read
       actions: read
+      pull-requests: read
+      issues: read
     outputs:
       # `true` only when Deploy on merge started this run: nobody is asked.
       automatic: ${{ steps.origin.outputs.automatic }}
       sha: ${{ steps.sha.outputs.sha }}
       # `true` when `sha` was empty and this job picked the commit.
       resolved: ${{ steps.resolve.outcome == 'success' }}
+      # What this ship will be tagged, or empty: the web build says it in Settings.
+      version: ${{ steps.version.outputs.version }}
     steps:
       # First step on purpose: a mistyped confirmation must cost nothing. No
       # checkout, no secrets injected, no CLI installed before this passes.
@@ -350,6 +355,19 @@ jobs:
           git fetch --no-tags origin '+refs/tags/v*:refs/tags/v*'
           node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-notes-freshness.mjs
 
+      # Never a gate: without it the build goes out with no version shown.
+      - name: Work out the version this ship will be
+        id: version
+        continue-on-error: true
+        env:
+          DEPLOY_SHA: ${{ steps.sha.outputs.sha }}
+          BUMP: ${{ inputs.bump }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin '+refs/tags/v*:refs/tags/v*'
+          node scripts/ci/next-release-version.mjs
+
   # The owner's click, for a run a person starts (#7341): the `promote` environment's
   # Required reviewers. Here, after `validate` and before anything ships, so one review
   # covers the whole run. A run Deploy on merge started names `production` instead, which
@@ -411,6 +429,7 @@ jobs:
       sha: ${{ needs.validate.outputs.sha }}
       dry_run: ${{ inputs.dry_run_only }}
       scope: ${{ inputs.scope }}
+      version: ${{ needs.validate.outputs.version }}
 
   # Tagging is a separate job only because `workflow_call` cannot be a step. It
   # carries no `environment:`, so it costs no second approval click.

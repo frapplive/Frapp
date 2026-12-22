@@ -53,6 +53,7 @@ import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
+import { VersionLine } from "./version-line";
 
 /** Each list's title: Profile › Settings, the chapter's page › Chapter settings. */
 export const SETTINGS_LIST_TITLES: Readonly<Record<SettingsArea, string>> = {
@@ -311,18 +312,21 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
           ))
         )}
         {!found && area === "personal" ? (
-          <Group>
-            {SETTINGS_PHONE_LINKS.map((link) => (
-              <Row
-                key={link.id}
-                size="compact"
-                lead={<PageMark name={link.symbol} />}
-                title={link.title}
-                trailing={opens}
-                onOpen={() => openLink(link)}
-              />
-            ))}
-          </Group>
+          <>
+            <Group>
+              {SETTINGS_PHONE_LINKS.map((link) => (
+                <Row
+                  key={link.id}
+                  size="compact"
+                  lead={<PageMark name={link.symbol} />}
+                  title={link.title}
+                  trailing={opens}
+                  onOpen={() => openLink(link)}
+                />
+              ))}
+            </Group>
+            <VersionLine />
+          </>
         ) : null}
       </View>
       <MenuSheet

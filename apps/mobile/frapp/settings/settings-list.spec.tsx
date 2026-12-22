@@ -11,6 +11,8 @@ const state = vi.hoisted(() => ({
   retrying: false,
   retry: vi.fn(),
   warm: vi.fn(),
+  ring: undefined as string | undefined,
+  extra: undefined as { releaseVersion?: string } | undefined,
 }));
 
 // Recruitment's interest form draws a QR code (a JSX package vitest won't parse).
@@ -37,6 +39,7 @@ vi.mock("@repo/hooks", async () => {
     ...report,
     useChapterAccent: () => null,
     useWarmSettingsPages: () => state.warm,
+    useMyReleaseRing: () => ({ data: state.ring }),
     useWarmSettingsOnOpen: warming.useWarmSettingsOnOpen,
     useSettingsPages: () => {
       const context = {
@@ -57,6 +60,15 @@ vi.mock("@repo/hooks", async () => {
     },
   };
 });
+vi.mock("expo-constants", () => ({
+  default: {
+    executionEnvironment: "storeClient",
+    get expoConfig() {
+      return { extra: state.extra };
+    },
+  },
+  ExecutionEnvironment: { StoreClient: "storeClient" },
+}));
 vi.mock("@/lib/tenant-kind", () => ({ useIsCouncil: () => state.council }));
 // Each search's report, as the analytics provider would send it.
 const tracked = vi.hoisted(() => vi.fn());
@@ -127,6 +139,8 @@ describe("the phone's Settings lists", () => {
     state.aiKnown = true;
     state.failed = undefined;
     state.retrying = false;
+    state.ring = undefined;
+    state.extra = undefined;
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -488,5 +502,34 @@ describe("the phone's Settings lists", () => {
     expect(router.push).toHaveBeenCalledWith(
       "/settings-page?page=chat&view=blocked",
     );
+  });
+
+  it("ends on its version, and Beta only for a member on it (#7339)", async () => {
+    state.extra = { releaseVersion: "0.52.0" };
+    state.ring = "stable";
+    await draw(<SettingsListScreen area="personal" />);
+    expect(screenText(tree!)).toContain("Frapp 0.52.0");
+    expect(screenText(tree!)).not.toContain("Beta");
+    act(() => tree!.unmount());
+    state.ring = "beta";
+    await draw(<SettingsListScreen area="personal" />);
+    expect(screenText(tree!)).toContain("Beta");
+    await type("quiet");
+    expect(screenText(tree!)).not.toContain("Frapp 0.52.0");
+  });
+
+  it("has no version line without a version, or on Chapter settings (#7339)", async () => {
+    state.ring = "stable";
+    await draw(<SettingsListScreen area="personal" />);
+    expect(screenText(tree!)).not.toMatch(/^Frapp( \d|$)/m);
+    act(() => tree!.unmount());
+    // A member on beta still sees that they are.
+    state.ring = "beta";
+    await draw(<SettingsListScreen area="personal" />);
+    expect(screenText(tree!)).toContain("Beta");
+    act(() => tree!.unmount());
+    state.extra = { releaseVersion: "0.52.0" };
+    await draw(<SettingsListScreen area="chapter" />);
+    expect(screenText(tree!)).not.toContain("Frapp 0.52.0");
   });
 });

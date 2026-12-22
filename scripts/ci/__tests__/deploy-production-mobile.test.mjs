@@ -436,6 +436,7 @@ describe("the build jobs, one per platform", () => {
         EAS_PLATFORM: eas,
         ARCHIVE: ARCHIVES[id],
         DEPLOY_SHA: "${{ inputs.sha }}",
+        FRAPP_RELEASE_VERSION: "${{ steps.tag-before-build.outputs.version }}",
       });
     }
   });
@@ -608,7 +609,7 @@ describe("the latest-tag check, before the build and again before the upload", (
       const result = run({ tags: { "v0.9.0": OLD, [newest]: SHA } });
       assert.equal(result.status, 0, `${newest}: ${result.stdout}${result.stderr}`);
       assert.match(result.stdout, new RegExp(`is the latest tag \\(${newest.replace(/\./g, "\\.")}\\)`));
-      assert.deepEqual(result.outputs, {});
+      assert.deepEqual(result.outputs, { version: newest.slice(1) });
     }
   });
 

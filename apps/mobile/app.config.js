@@ -723,6 +723,11 @@ function applyMobileConfig(
       ...(typeof gitSha === "string" && gitSha.trim()
         ? { gitSha: gitSha.trim() }
         : {}),
+      // The release this is, for the foot of Settings: `_mobile-build.yml`
+      // sets it for a store build and `eas-update.mjs` for an update.
+      ...(env.FRAPP_RELEASE_VERSION
+        ? { releaseVersion: env.FRAPP_RELEASE_VERSION }
+        : {}),
     },
     android: {
       ...config.android,
