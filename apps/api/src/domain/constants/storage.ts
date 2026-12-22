@@ -95,7 +95,7 @@ export function reportsFolderPrefix(chapterId: string): string {
  * avatars of messages a chapter brought over from Discord, private with no
  * storage RLS policies like every other bucket here. Read only: the import
  * that filled it, at `chapters/{chapter}/chat-archive/imports/{import}/media/`,
- * was removed on 2026-12-22 (#8711), and its messages stay.
+ * was removed on 2026-12-22 (#8715), and its messages stay.
  */
 export const CHAT_ARCHIVE_BUCKET = 'chat-archive';
 

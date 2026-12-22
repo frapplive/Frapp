@@ -140,7 +140,7 @@ describe("resolveNotificationTarget", () => {
     expect(CHAT_REPORTS_SCREEN).toBe(CHAT_REPORTS_NOTIFICATION_SCREEN);
   });
 
-  it("sends an old Discord import notice to the list (#8711)", () => {
+  it("sends an old Discord import notice to the list (#8715)", () => {
     expect(
       resolveNotificationTarget(payload({ screen: "discord_import" })),
     ).toEqual({ pathname: "/notifications" });

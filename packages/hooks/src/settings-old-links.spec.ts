@@ -120,7 +120,7 @@ describe("old Chapter settings links on web (/settings?tab=)", () => {
     expect(web(search)).toBe(path);
   });
 
-  // The Discord import is gone (#8711): every address it had opens Chat.
+  // The Discord import is gone (#8715): every address it had opens Chat.
   it.each([
     "tab=chat&tool=discord-import",
     "tab=chat&tool=discord-import&page=issues",

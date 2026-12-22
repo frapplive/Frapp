@@ -248,7 +248,7 @@ const SCREEN_TILES: Record<string, NotificationTileKind> = {
   // Suggested tasks to review (#4313) are task business.
   ai_suggestions: "tasks",
   chat_reports: "reports",
-  // Sent until the import went (#8711); the rows stay in the list.
+  // Sent until the import went (#8715); the rows stay in the list.
   discord_import: "import",
   // The weekly recap push (#4985).
   activity: "recap",

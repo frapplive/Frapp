@@ -245,3 +245,28 @@ GET /v1/invoices/{id}/transactions api path removed without deprecation
 POST /v1/ai/ask/diagnostics api path removed without deprecation
 DELETE /v1/ai/ask/diagnostics api path removed without deprecation
 GET /v1/ai/ask removed the required property 'diagnostics' from the response with the '200' status
+
+# #8715 (2026-12-22): the Discord import was removed (Paul's pick). It only ever ran in the web dashboard:
+# at all 26 listed SHAs, `git grep -E 'discord-imports|discord/(availability|connection|connect)|useDiscordImport|useDiscordConnection' <sha> -- apps/mobile`
+# finds nothing. A member's own link (/v1/discord/author-link and the callback) stays.
+DELETE /v1/discord-imports/{id} api path removed without deprecation
+DELETE /v1/discord/connection api path removed without deprecation
+GET /v1/discord-imports api path removed without deprecation
+GET /v1/discord-imports/{id} api path removed without deprecation
+GET /v1/discord-imports/{id}/channels api path removed without deprecation
+GET /v1/discord-imports/{id}/files api path removed without deprecation
+GET /v1/discord-imports/{id}/progress api path removed without deprecation
+GET /v1/discord/availability api path removed without deprecation
+GET /v1/discord/connection api path removed without deprecation
+POST /v1/discord-imports api path removed without deprecation
+POST /v1/discord-imports/{id}/cancel api path removed without deprecation
+POST /v1/discord-imports/{id}/clear api path removed without deprecation
+POST /v1/discord-imports/{id}/discover api path removed without deprecation
+POST /v1/discord-imports/{id}/start api path removed without deprecation
+POST /v1/discord-imports/{id}/upload-urls api path removed without deprecation
+POST /v1/discord-imports/{id}/uploads/confirm api path removed without deprecation
+POST /v1/discord/connect api path removed without deprecation
+POST /v1/discord/connect/confirm api path removed without deprecation
+PUT /v1/discord-imports/{id}/channels api path removed without deprecation
+PUT /v1/discord-imports/{id}/discovered-channels api path removed without deprecation
+PUT /v1/discord-imports/{id}/roles api path removed without deprecation

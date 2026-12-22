@@ -32,7 +32,7 @@ import {
  * settings is no page of Settings: web's flip map sends it to the channel
  * with its details (`apps/web/frapp/flip-map.js`) before the window reads
  * it, and the phone's to the channel's details (#6450). The old Discord
- * import (`tool=discord-import`, gone in #8711) opens Chat. A study zone's
+ * import (`tool=discord-import`, gone in #8715) opens Chat. A study zone's
  * map editor (`page=study-zones&zone=<id|new>`, and `/geofences?zone=`,
  * which redirects there) opens the new one (#7713).
  */

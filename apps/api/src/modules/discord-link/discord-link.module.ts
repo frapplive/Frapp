@@ -13,7 +13,7 @@ import { DISCORD_OAUTH_STATE_REPOSITORY } from '#domain/repositories/discord-oau
 
 /**
  * Members linking their own Discord account to the history their chapter
- * imported (#2878). The import itself was removed on 2026-12-22 (#8711); the
+ * imported (#2878). The import itself was removed on 2026-12-22 (#8715); the
  * messages it brought over stay in the chat tables as `kind = 'imported'`.
  */
 @Module({

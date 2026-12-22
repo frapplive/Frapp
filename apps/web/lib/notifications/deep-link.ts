@@ -142,7 +142,7 @@ export function deepLinkFor(notification: NotificationRow): string {
     // settings' Chat page (#3837, #6031).
     case CHAT_REPORTS_NOTIFICATION_SCREEN:
       return CHAT_REPORTS_SETTINGS_PATH;
-    // A notice from the Discord import, gone since #8711: the row stays in
+    // A notice from the Discord import, gone since #8715: the row stays in
     // the list of the admin who ran it.
     case "discord_import":
       return CHAT_SETTINGS_PATH;

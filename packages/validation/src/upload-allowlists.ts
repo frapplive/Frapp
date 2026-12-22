@@ -181,7 +181,7 @@ export const MAX_BACKWORK_DRAFT_BATCH = 50;
  *
  * It lists what the private `chat-archive` bucket holds: the files that came
  * over with a chapter's Discord history. Nothing uploads there since the
- * import went (#8711); `document-file-kind.ts` reads the table, the widest
+ * import went (#8715); `document-file-kind.ts` reads the table, the widest
  * here, to name a stored file's type. The bucket's own limits
  * (`supabase/migrations/20260823124000_chat_archive_bucket.sql`) are wider than
  * every other bucket here — 100 MB and 33 types including video and audio,

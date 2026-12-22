@@ -1,7 +1,7 @@
 /**
  * Discord reaction totals stored on an imported message's `payload`.
  *
- * The Discord import (gone since #8711) wrote `{ emoji, name, count }` and
+ * The Discord import (gone since #8715) wrote `{ emoji, name, count }` and
  * dropped per-reactor
  * attribution — there is nobody in `users` to attach a click to. This module
  * only *reads* that summary; it must not invent identities or mint live

@@ -142,7 +142,7 @@ export const WEB_FLIP_MAP = Object.freeze({
   // Member check-in is cut (Paul, 2026-11-30): the QR opens the event's
   // page (#7412).
   "/check-in": redirect("/events", { by: { event: "/events?event=:event" } }),
-  // The import is gone (#8711); a bookmark or an old notice opens Chat's page.
+  // The import is gone (#8715); a bookmark or an old notice opens Chat's page.
   "/discord-import": redirect("/settings/chapter/chat?tab=chat"),
   "/documents": HOME,
   // The old hour grid opens Month with its day beside it, and Google Calendar's

@@ -208,7 +208,7 @@ export const ALUMNI_ROLE_NAME = 'Alumni';
 /**
  * What the top two starting tiers give their roles in a new chapter (#4068
  * decision 9). `announcements:post` decides nothing since #3722 and the
- * Discord import's removal (#8711); it stays only because saved roles hold it.
+ * Discord import's removal (#8715); it stays only because saved roles hold it.
  */
 const OFFICER_DEFAULT_PERMISSIONS = [
   SystemPermissions.SERVICE_APPROVE,
