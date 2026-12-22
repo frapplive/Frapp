@@ -257,13 +257,6 @@ export const AskRequestSchema = z.object({
    */
   card_edits: z.boolean().optional(),
   /**
-   * The client showed the "answers are being saved" line before this
-   * question was sent. An exchange is kept by the beta diagnostics window
-   * only when this is true, so a client that does not know about the window
-   * never has an answer saved (`ai.md` § Stored AI text).
-   */
-  saved_notice_shown: z.boolean().optional(),
-  /**
    * Where the member asked from ({@link ASK_DOORS}). Counted, never read:
    * the answer is the same from every door. Left out by builds before #4713,
    * which only have the Ask screen.
@@ -511,7 +504,7 @@ export const AskAnswerSchema = z.object({
   unverified_citations: z.number().int().min(0),
   /** The answer hit the length limit and stops early. */
   truncated: z.boolean(),
-  /** This exchange was kept by the beta diagnostics window. */
+  /** Always false. Phones already in the stores refuse an answer without it. */
   saved: z.boolean(),
   /**
    * Channel messages were among what the model was given for this answer,
@@ -555,7 +548,7 @@ export const AskAnswerSchema = z.object({
   /**
    * Contact cards under the answer ({@link AskContactSchema}). Absent from
    * servers before them, and on every answer that asked for none. Never kept
-   * by diagnostics or a report, and never posted to a channel.
+   * by a report, and never posted to a channel.
    */
   contacts: z.array(AskContactSchema).max(ASK_CONTACTS_MAX).nullish(),
   /**
@@ -1114,39 +1107,6 @@ export function askSourceKindLabel(
   return (ASK_COPY.kinds as Record<string, string>)[kind] ?? null;
 }
 
-/**
- * The beta diagnostics window's words in Chapter settings (`ai.md` § Stored
- * AI text). Shown only to the one chapter the server offers it to.
- */
-export const ASK_DIAGNOSTICS_COPY = {
-  label: "Save questions for the Frapp team",
-  /** The group's heading on Chapter settings → AI (#6028). */
-  heading: "Diagnostics",
-  /** Under the group: what every saved question shares. */
-  footnote:
-    "For 14 days, encrypted, then deleted. Answers that used channel messages are never saved.",
-  start: "Start saving",
-  stop: "Stop and delete",
-  on: (endsOn: string) => `Saving until ${endsOn}.`,
-  off: "Not saving.",
-  presidentOnly: "Only the chapter president can turn this on or off.",
-  confirmStartTitle: "Save questions for 14 days?",
-  confirmStartBody: (endsOn: string) =>
-    `Until ${endsOn}, each member sees a line in Frapp Intelligence saying their questions and answers are saved for the Frapp team. You can stop it sooner, which deletes everything saved. Your yes is recorded in the chapter's audit log.`,
-  confirmStart: "Start saving",
-  confirmStopTitle: "Stop saving and delete?",
-  confirmStopBody:
-    "Every saved question and answer is deleted now. This can't be undone.",
-  confirmStop: "Stop and delete",
-  cancel: "Cancel",
-  started: "Questions are being saved",
-  stopped: "Saving stopped and everything saved was deleted",
-  failed: "That didn't save. Try again.",
-} as const;
-
-/** How long the window runs, for the confirm's end date before the server sets it. */
-export const ASK_DIAGNOSTICS_DAYS = 14;
-
 /** A run of an answer's text, or the marker of one citation inside it. */
 export type AskAnswerSegment =
   | { type: "text"; text: string }
@@ -1215,11 +1175,6 @@ export function askLeftOutLines(count: number, unlinked = 0): string[] {
     );
   }
   return lines;
-}
-
-/** The line Ask shows while the beta diagnostics window is on. */
-export function askSavedLine(endsOn: string): string {
-  return `Questions and answers here are saved for the Frapp team until ${endsOn}, to fix problems during the beta.`;
 }
 
 /**

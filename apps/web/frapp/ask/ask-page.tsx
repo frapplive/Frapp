@@ -16,7 +16,6 @@ import {
   useAskAttachKinds,
   useAskAttachments,
   useAskStarter,
-  useAskStatus,
   useAskSuggestions,
   useMyPermissions,
   useViewerDisplayName,
@@ -27,9 +26,7 @@ import {
 import {
   ASK_COPY,
   ASK_HISTORY_COPY,
-  askSavedLine,
   can,
-  formatAiAnswerDate,
   type AskAttachedShown,
   type AskSuggestion,
 } from "@repo/validation";
@@ -149,8 +146,6 @@ export function AskConversationPane({
   // History is its own view on this page (R11History), not a route: the
   // conversation and the draft stay as they were behind it.
   const [view, setView] = useState<"chat" | "history">("chat");
-  const status = useAskStatus();
-  const refetchStatus = status.refetch;
   const { ensureConsent, consentDialog } = useMeetGate();
   // A request comes back as a card (`./ask-card`, 3E6). No request for a
   // member without `ai:act`: the server would answer 403. Which actions the
@@ -192,7 +187,6 @@ export function AskConversationPane({
     seenChatTick.current = chatTick;
     setView("chat");
   }, [chatTick]);
-  const savedUntil = status.data?.saved_until ?? null;
   const starting = exchanges.length === 0;
   // The page beside the panel rides along with each question until its X
   // takes it off; the plus adds more (`useAskAttachments`).
@@ -201,11 +195,6 @@ export function AskConversationPane({
   // Beside the page it is a side pane; over it, in a window too narrow for
   // both, it takes the page's room as any pane with a back arrow does.
   const paneWidth = panel && !panel.back ? "side" : "fill";
-
-  // Whether answers are being saved can change while the app sits open.
-  useEffect(() => {
-    void refetchStatus({ cancelRefetch: false });
-  }, [refetchStatus]);
 
   // The field takes the focus when the page opens, follows the field when
   // it moves between the start view and the foot of the thread, and comes
@@ -220,8 +209,6 @@ export function AskConversationPane({
   }, [draft, starting]);
 
   const options = (): AskOptions => ({
-    // The server keeps nothing from a client that didn't show the line.
-    savedNoticeShown: savedUntil !== null,
     // The list of actions only words the opening: a request typed before it
     // arrives, or after it failed to load, must still come back as a card.
     actions: mayAct,
@@ -284,11 +271,6 @@ export function AskConversationPane({
 
   const fieldBlock = (
     <div className={cn(COLUMN_CLASS, "fr:flex fr:flex-col fr:gap-2")}>
-      {savedUntil ? (
-        <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-          {askSavedLine(formatAiAnswerDate(savedUntil))}
-        </p>
-      ) : null}
       <AskField
         field={field}
         value={draft}

@@ -9,7 +9,6 @@ import {
 import {
   ScrollView,
   StyleSheet,
-  Text,
   View,
   type LayoutChangeEvent,
   type TextInput,
@@ -26,7 +25,6 @@ import {
   useAskAttachments,
   useAskOpenedRecord,
   useAskStarter,
-  useAskStatus,
   useAskSuggestions,
   useMyPermissions,
   useMinutesMeetings,
@@ -40,10 +38,8 @@ import {
   ASK_HISTORY_COPY,
   ASK_SOURCE_OPEN_FAILED,
   SHELL_WORDS,
-  askSavedLine,
   can,
   askSourceOpenTarget,
-  formatAiAnswerDate,
   type AskSource,
   type AskSuggestion,
 } from "@repo/validation";
@@ -52,7 +48,7 @@ import { KeyboardAvoidingArea, ScreenBottomEdge } from "@/lib/keyboard";
 import { useClearedOnSend } from "@/lib/use-cleared-on-send";
 import { SHELL_PATHS, channelPath, type AskFromKind } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, scrollbar, size, space, text } from "../theme";
+import { color, scrollbar, size, space } from "../theme";
 import { IconButton } from "../ui/button";
 import { BlurTarget, EdgeBlur, GlassBackdrop, useBlurTarget } from "../ui/glass";
 import { Header } from "../ui/header";
@@ -61,7 +57,7 @@ import { Skeleton, SkeletonLine } from "../ui/states";
 import { toast } from "../ui/toast";
 import { Wash } from "../ui/wash";
 import { Wordmark } from "../ui/wordmark";
-import { useAskAccess, useKeptAskDraft } from "./ask-access";
+import { useMayAsk, useKeptAskDraft } from "./ask-access";
 import { AskTurn } from "./ask-answer";
 import { AskOpenersProvider, type AskOpeners } from "./ask-sources";
 import { AskCardFormsProvider } from "./ask-card";
@@ -106,7 +102,7 @@ export function AskScreen({
   /** The record a screen's ⋯ opened Ask with (#7997): its chip. */
   opened?: { kind: AskFromKind; id: string } | null;
 } = {}) {
-  const access = useAskAccess();
+  const access = useMayAsk();
   if (access === "yes") return <AskConversation opened={opened} />;
   return (
     <Screen
@@ -165,8 +161,6 @@ function AskConversation({
     resolveProposal,
     resolveCard,
   } = useAsk();
-  const status = useAskStatus();
-  const refetchStatus = status.refetch;
   const { ensureConsent, consentSheet } = useMeetGate();
   // A request comes back as a card (`./ask-card`, 3E7), as on web's page.
   // No request for a member without `ai:act`: the server would answer 403.
@@ -202,13 +196,7 @@ function AskConversation({
   // The box on screen empties with the draft on a send, as the chat
   // composer's does: iOS can put the question back after the clear.
   const { markSent, isStaleEcho } = useClearedOnSend(field, draft, "ask");
-  const savedUntil = status.data?.saved_until ?? null;
   const starting = exchanges.length === 0;
-
-  // Whether answers are being saved can change while the app sits open.
-  useEffect(() => {
-    void refetchStatus({ cancelRefetch: false });
-  }, [refetchStatus]);
 
   // The field takes the focus when the page opens, and follows the field
   // when it moves between the start view and the foot of the thread.
@@ -261,8 +249,6 @@ function AskConversation({
   const attachKinds = useAskAttachKinds();
 
   const options = (): AskOptions => ({
-    // The server keeps nothing from a client that didn't show the line.
-    savedNoticeShown: savedUntil !== null,
     // The list of actions only words the opening: a request typed before it
     // arrives, or after it failed to load, must still come back as a card.
     actions: mayAct,
@@ -311,11 +297,6 @@ function AskConversation({
 
   const fieldBlock = (
     <View style={styles.fieldBlock}>
-      {savedUntil ? (
-        <Text style={styles.saved}>
-          {askSavedLine(formatAiAnswerDate(savedUntil))}
-        </Text>
-      ) : null}
       <AskField
         field={field}
         value={draft}
@@ -590,6 +571,5 @@ const styles = StyleSheet.create({
   turns: { gap: space[8] },
   fieldBlock: { gap: space[2] },
   // The chip sits at the field's start, never stretched across it.
-  saved: { ...text("meta"), color: color.textMuted },
   foot: { paddingHorizontal: size.screenInset, paddingTop: space[2] },
 });

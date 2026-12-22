@@ -25,7 +25,6 @@ const state = vi.hoisted(() => ({
   starterShown: vi.fn<() => void>(),
   starterInput: null as { canAct: boolean; store: unknown } | null,
   suggestions: [] as AskSuggestion[],
-  savedUntil: null as string | null,
   consent: { answer: "yes" } as { answer: string | null } | null,
   ask: vi.fn<(question: string, options?: object) => Promise<void>>(),
   retry: vi.fn<(id: string, options?: object) => Promise<void>>(),
@@ -130,10 +129,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     open: state.open,
     conversationId: state.conversationId,
   }),
-  useAskStatus: () => ({
-    data: { saved_until: state.savedUntil },
-    refetch: async () => undefined,
-  }),
   useAskSuggestions: () => ({ suggestions: state.suggestions }),
   useActStatus: (options?: { enabled?: boolean }) => ({
     data: options?.enabled === false ? undefined : ["task"],
@@ -234,7 +229,6 @@ describe("New and Frapp Intelligence (3E4)", () => {
     state.starterShown.mockReset();
     state.starterInput = null;
     state.suggestions = [];
-    state.savedUntil = null;
     state.consent = { answer: "yes" };
     state.rating = null;
     state.reason = null;
@@ -390,18 +384,13 @@ describe("New and Frapp Intelligence (3E4)", () => {
     expect(screen.queryByText(ASK_STARTER.channel)).toBeNull();
   });
 
-  it("sends what is typed on Enter, through the consent gate, and says when answers are saved", async () => {
-    state.savedUntil = "2026-12-20T00:00:00Z";
+  it("sends what is typed on Enter, through the consent gate", async () => {
     render(<AskPage />);
-    expect(
-      screen.getByText(/saved for the Frapp team until/),
-    ).toBeInTheDocument();
     expect(send()).toHaveAttribute("aria-disabled", "true");
     await userEvent.type(field(), "who owes hours{Enter}");
     expect(state.ask).toHaveBeenCalledWith(
       "who owes hours",
       expect.objectContaining({
-        savedNoticeShown: true,
         gate: expect.any(Function),
         // Ask's own page keeps its conversation in History (#7369).
         save: true,

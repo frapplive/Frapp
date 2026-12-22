@@ -22,7 +22,6 @@ const state = vi.hoisted(() => ({
     store: { keyPrefix?: string };
   } | null,
   suggestions: [] as AskSuggestion[],
-  savedUntil: null as string | null,
   consent: { answer: "yes" } as { answer: string | null } | null,
   ask: vi.fn<(question: string, options?: object) => Promise<void>>(),
   retry: vi.fn<(id: string, options?: object) => Promise<void>>(),
@@ -119,10 +118,6 @@ vi.mock("@repo/hooks", async () => ({
     ask: state.ask,
     retry: state.retry,
     reset: state.reset,
-  }),
-  useAskStatus: () => ({
-    data: { saved_until: state.savedUntil },
-    refetch: async () => undefined,
   }),
   useAskSuggestions: () => ({ suggestions: state.suggestions }),
   useAskStarter: (input: {
@@ -257,7 +252,6 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     state.starterMode = "greeting";
     state.starterInput = null;
     state.suggestions = [];
-    state.savedUntil = null;
     state.consent = { answer: "yes" };
     state.rating = null;
     state.reason = null;
@@ -423,16 +417,13 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     expect(words()).not.toContain(ASK_STARTER.channel);
   });
 
-  it("sends what is typed, through the consent gate, and says when answers are saved", async () => {
-    state.savedUntil = "2026-12-20T00:00:00Z";
+  it("sends what is typed, through the consent gate", async () => {
     await draw();
-    expect(words()).toMatch(/saved/i);
     await act(async () => field().props.onChangeText("who runs formal"));
     await press(ASK_COPY.send);
     expect(state.ask).toHaveBeenCalledWith(
       "who runs formal",
       expect.objectContaining({
-        savedNoticeShown: true,
         actions: false,
         gate: expect.any(Function),
         // Ask's own page keeps its turns in History (#7369).

@@ -10,8 +10,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { codeOf, throwUnlessOk, type components } from "@repo/api-sdk";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { codeOf, throwUnlessOk } from "@repo/api-sdk";
 import type { AskConversationRead } from "./use-ask-history";
 import { askHistoryKeys } from "./use-ask-history";
 import {
@@ -57,36 +57,6 @@ import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
  * or opening another thread leaves them drawn in their channel.
  */
 
-/** `GET /v1/ai/ask`: whether exchanges are being kept, and who may change that. */
-export type AskStatus = components["schemas"]["AskStatusDto"];
-
-const askStatusKey = (chapterId: string | null | undefined) =>
-  ["ai", "ask", "status", chapterId] as const;
-
-/**
- * What Ask needs before the first question, or `null` when the server has no
- * AI. Read again each time the panel opens (`staleTime` is short): the
- * "answers are being saved" line has to be true at the moment of asking.
- */
-export function useAskStatus(options?: { enabled?: boolean }) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  return useQuery({
-    queryKey: askStatusKey(chapterId),
-    queryFn: async ({ signal }): Promise<AskStatus | null> => {
-      const result = await client.GET("/v1/ai/ask", { signal });
-      if (isAiNotAvailable(result.error)) return null;
-      throwUnlessOk(result);
-      if (result.data === undefined) {
-        throw new Error("The Ask route returned no body.");
-      }
-      return result.data;
-    },
-    staleTime: 30_000,
-    enabled: (options?.enabled ?? true) && !!chapterId,
-  });
-}
-
 const askSuggestionsKey = (chapterId: string | null | undefined) =>
   ["ai", "ask", "suggestions", chapterId] as const;
 
@@ -122,41 +92,6 @@ export function useAskSuggestions(options?: { enabled?: boolean }): {
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
   return { suggestions: query.isFetching ? [] : (query.data ?? []) };
-}
-
-/**
- * The president turning the beta diagnostics window on (`on: true`) or off.
- * The server's answer is written into the cached status, so the settings row
- * and Ask's "being saved" line change together.
- */
-export function useSetAskDiagnostics() {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationKey: ["ai-ask", "diagnostics"],
-    retry: false,
-    mutationFn: async (on: boolean) => {
-      const result = on
-        ? await client.POST("/v1/ai/ask/diagnostics")
-        : await client.DELETE("/v1/ai/ask/diagnostics");
-      throwUnlessOk(result);
-      if (result.data === undefined) {
-        throw new Error("The Ask route returned no body.");
-      }
-      return result.data;
-    },
-    onSuccess: (diagnostics) => {
-      queryClient.setQueryData(askStatusKey(chapterId), (): AskStatus => ({
-        saved_until: diagnostics.ends_at,
-        diagnostics,
-      }));
-    },
-    onError: () => {
-      // Already on in another tab, or the presidency moved: read it again.
-      void queryClient.invalidateQueries({ queryKey: askStatusKey(chapterId) });
-    },
-  });
 }
 
 /** How a proposal card ended, so its turn can say so in the card's place. */
@@ -461,8 +396,6 @@ function askHistoryOf(exchanges: readonly AskExchange[]) {
 }
 
 export interface AskOptions {
-  /** The "answers are being saved" line was on screen (`ask.ts`). */
-  savedNoticeShown?: boolean;
   /** This screen shows proposal cards, and the member may have Frapp act. */
   actions?: boolean;
   /**
@@ -1004,7 +937,6 @@ function useAskConversationState(): {
                   ...(options.cardEdits ? { card_edits: true } : {}),
                 }
               : {}),
-            ...(options?.savedNoticeShown ? { saved_notice_shown: true } : {}),
             // Only the new door is named: a server from before #4713
             // refuses a field it does not know, and "ask" is its default.
             ...(origin ? { door: "chat_private" as const } : {}),

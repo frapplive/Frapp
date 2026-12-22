@@ -453,7 +453,7 @@ export interface ChannelAskCore {
  * is whether this member has Ask: without it the store holds no turns and
  * `core` is null. `gate` is the tree's consent prompt (Meet Frapp
  * Intelligence). Each `@Frapp` question in a channel is saved as its own
- * thread with that channel attached, while diagnostics still never keeps it.
+ * thread with that channel attached.
  */
 export function useChannelAskCore({
   enabled,

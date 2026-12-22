@@ -72,7 +72,6 @@ import {
   ASK_FROM_SOURCE_TITLE,
   askAgentSystem,
 } from './agent/ask-agent-prompt';
-import { AskDiagnosticsService } from './ask-diagnostics.service';
 import { AiSuggestionChangeLogService } from '../ai-suggestion-change-log.service';
 import {
   ASK_EDITS_ROWS_MAX,
@@ -194,8 +193,6 @@ export interface AskInput {
   enabledModules: Record<string, boolean> | null;
   /** The asker's IANA time zone. */
   timeZone: string;
-  /** The client showed the "answers are being saved" line before sending. */
-  savedNoticeShown: boolean;
   signal?: AbortSignal;
   /**
    * The client draws proposal cards, and how: `one` in place of an answer
@@ -495,9 +492,7 @@ function marksText(
  * **What the stream says it is doing is what happened** (#4701): a step
  * carries tool names and a count, never a title or a passage.
  *
- * Nothing is stored, except by the beta diagnostics window when it is on
- * for the chapter and the client showed its notice (`AskDiagnosticsService`).
- * No question, answer or source text is logged here.
+ * Nothing is stored here, and no question, answer or source text is logged.
  */
 @Injectable()
 export class AskService {
@@ -508,7 +503,6 @@ export class AskService {
     private readonly rbac: RbacService,
     private readonly members: MemberService,
     @Inject(USER_REPOSITORY) private readonly users: IUserRepository,
-    private readonly diagnostics: AskDiagnosticsService,
     private readonly loop: AgentLoopService,
     @Inject(AGENT_READ_TOOLS)
     private readonly agentTools: readonly AgentReadTool[],
@@ -934,7 +928,7 @@ export class AskService {
       answer.entities = namedIn(answer.text, outcome.entities);
     }
     const written = outcome.result.status === 'ok' ? outcome.result.text : '';
-    answer.saved = await this.keep(input, answer, written, entries, run, now);
+    this.tellSourcesRead(input, entries, run);
     answer.report_receipt = this.receipt(
       askId,
       input,
@@ -1123,20 +1117,14 @@ export class AskService {
   }
 
   /**
-   * The beta diagnostics window: keeps this exchange when the window is on,
-   * the client showed its notice, and no chat was in front of the model
-   * (`ai.md` § Stored AI text). Returns whether it was kept.
+   * Tells Ask History what a settled answer read
+   * (`AskInput.onSourcesRead`). Every answer that is shown passes here.
    */
-  private async keep(
+  private tellSourcesRead(
     input: AskInput,
-    answer: AskAnswer,
-    written: string,
     entries: readonly AskSourceEntry[],
     run: AskRun,
-    now: Date,
-  ): Promise<boolean> {
-    // Every answer that is shown passes here, so Ask History hears from here
-    // what it read (`AskInput.onSourcesRead`).
+  ): void {
     input.onSourcesRead?.({
       authorIds: [...new Set(entries.flatMap((entry) => entry.authorIds))],
       ...(run.attached?.length ? { attached: run.attached } : {}),
@@ -1148,29 +1136,6 @@ export class AskService {
           .map((name): AskHistoryRead => ({ type: 'tool', name })),
       ]),
     });
-    if (!input.savedNoticeShown) return false;
-    if (answer.status === 'unavailable') return false;
-    if (entries.some((entry) => entry.chat)) return false;
-    const entry = aiCatalogEntry(run.task);
-    return this.diagnostics.keep(
-      input.chapterId,
-      input.userId,
-      {
-        question: input.question,
-        status: answer.status,
-        answer: written,
-        sources: entries.map(({ view }) => ({
-          kind: view.kind,
-          title: view.title,
-          detail: view.detail,
-        })),
-        tools: [...run.tools],
-        model: entry.model,
-        prompt_version: run.promptVersion,
-        unverified_citations: answer.unverified_citations,
-      },
-      now,
-    );
   }
 
   /**

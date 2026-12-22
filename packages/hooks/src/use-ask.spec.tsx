@@ -18,9 +18,7 @@ import {
   askTurnsInChannel,
   placeAskTurns,
   useAsk,
-  useAskStatus,
   useAskSuggestions,
-  useSetAskDiagnostics,
   type AskExchange,
 } from "./use-ask";
 import { FrappClientProvider } from "./use-frapp-client";
@@ -661,24 +659,6 @@ describe("the Ask hooks", () => {
       ]);
       act(() => result.current.reset());
       expect(result.current.exchanges).toEqual([]);
-    });
-  });
-
-  it("says the saved notice was shown only when the caller says it was", async () => {
-    const POST = vi
-      .fn()
-      .mockImplementation(() =>
-        Promise.resolve(streamed([{ v, type: "done", answer: ANSWER }])),
-      );
-    const { result } = renderHook(() => useAsk(), {
-      wrapper: wrapper({ POST }),
-    });
-    await act(() => result.current.ask("One?"));
-    await act(() => result.current.ask("Two?", { savedNoticeShown: true }));
-    expect(POST.mock.calls[0]![1].body).toEqual({ question: "One?" });
-    expect(POST.mock.calls[1]![1].body).toMatchObject({
-      question: "Two?",
-      saved_notice_shown: true,
     });
   });
 
@@ -1579,53 +1559,5 @@ describe("the Ask hooks", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(result.current.suggestions).toEqual([]);
     });
-  });
-
-  it("reads a server with AI off as no status, not as a failure", async () => {
-    const GET = vi
-      .fn()
-      .mockResolvedValue(
-        refusedWith({ statusCode: 404, code: "ai.not_available" }),
-      );
-    const { result } = renderHook(() => useAskStatus(), {
-      wrapper: wrapper({ GET }),
-    });
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toBeNull();
-  });
-
-  it("writes a started window into the status Ask reads", async () => {
-    const off = { offered: true, can_change: true, ends_at: null };
-    const on = { ...off, ends_at: "2026-11-26T12:00:00.000Z" };
-    const ok = (data: unknown) => ({
-      data,
-      error: undefined,
-      response: { status: 200, ok: true },
-    });
-    const client = {
-      GET: vi
-        .fn()
-        .mockResolvedValue(ok({ saved_until: null, diagnostics: off })),
-      POST: vi.fn().mockResolvedValue(ok(on)),
-      DELETE: vi.fn().mockResolvedValue(ok(off)),
-    };
-    const { result } = renderHook(
-      () => ({ status: useAskStatus(), change: useSetAskDiagnostics() }),
-      { wrapper: wrapper(client) },
-    );
-    await waitFor(() => expect(result.current.status.isSuccess).toBe(true));
-    await act(() => result.current.change.mutateAsync(true));
-    expect(client.POST).toHaveBeenCalledWith("/v1/ai/ask/diagnostics");
-    await waitFor(() =>
-      expect(result.current.status.data).toEqual({
-        saved_until: on.ends_at,
-        diagnostics: on,
-      }),
-    );
-    await act(() => result.current.change.mutateAsync(false));
-    expect(client.DELETE).toHaveBeenCalledWith("/v1/ai/ask/diagnostics");
-    await waitFor(() =>
-      expect(result.current.status.data?.saved_until).toBeNull(),
-    );
   });
 });

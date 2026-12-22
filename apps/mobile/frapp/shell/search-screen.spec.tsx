@@ -117,7 +117,7 @@ vi.mock("@repo/hooks", async () => {
 // Who has Frapp Intelligence, as the Ask page reads it (#7427): the member
 // holds `ai:use` and the space is a chapter's.
 vi.mock("@/frapp/ask/ask-access", () => ({
-  useAskAccess: () =>
+  useMayAsk: () =>
     !state.askOff &&
     state.permissions.includes("ai:use") &&
     state.chapter.kind !== "council"
