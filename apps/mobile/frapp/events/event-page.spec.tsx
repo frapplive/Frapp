@@ -550,6 +550,8 @@ function draftMinutes(editor: Partial<MinutesEditor> = {}): Draft {
       clearFailure: vi.fn(),
       saveType: vi.fn(async () => true),
       saveReaders: vi.fn(async () => true),
+      linkEvent: vi.fn(),
+      unlinkEvent: vi.fn(),
       ...editor,
     },
   };

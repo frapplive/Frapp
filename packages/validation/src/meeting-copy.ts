@@ -614,19 +614,6 @@ const MEETING_NOTE_TAKERS_COPY = {
       : from === "Recording"
         ? "From the recording"
         : `From ${from}'s notes`,
-  /**
-   * Linking a meeting (#4935; Paul, 2026-11-20: minutes can start with no
-   * meeting and be linked later). A state, not an explanation: the minutes
-   * say they have no meeting and offer the link; Post is dimmed until then.
-   */
-  noEvent: "No meeting",
-  linkEvent: "Link a meeting",
-  linkPick: "Which meeting?",
-  linkNone: "No recent meetings without minutes.",
-  linkMake: "Add it to the calendar",
-  linkFailed: "Couldn't link the meeting. Try again.",
-  /** Why Post is dimmed on minutes with no meeting. */
-  postNeedsMeeting: "Link a meeting first",
 } as const;
 
 /** Where a note-taker's save-as-you-type stands. */

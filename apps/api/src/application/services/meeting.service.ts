@@ -47,6 +47,7 @@ import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interf
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import {
   LIVE_RECORDING_STALE_MS,
+  MINUTES_LINK_UNDO_MS,
   type Meeting,
   type MeetingNote,
   type MeetingSummary,
@@ -167,8 +168,8 @@ export type PostedMinutesListener = (
 ) => Promise<void>;
 
 /**
- * What a feature does when minutes are linked to a meeting: the recording
- * notice waits for an audience (`meetings.md` § Recording notice).
+ * What a feature does once a link to a meeting stands: the recording notice
+ * waits for an audience (`meetings.md` § Recording notice).
  */
 export type MinutesLinkedListener = (meeting: Meeting) => Promise<void>;
 
@@ -267,6 +268,9 @@ type MeetingReadFacts = Pick<
 type ListsPass = (meetingId: string) => boolean;
 
 /** Every reader passes: a `meetings:edit` holder, or nothing posted in play. */
+/** How far back `settleLinks` looks for a link nobody was told about yet. */
+const LINK_SETTLE_LOOKBACK_MS = 24 * 60 * 60_000;
+
 const EVERY_LIST_PASSES: ListsPass = () => true;
 
 /**
@@ -339,8 +343,11 @@ export class MeetingService {
   }
 
   /**
-   * Runs `listener` once minutes are linked to a meeting (Link a meeting).
-   * Like a posted listener, a failure is reported and never fails the link.
+   * Runs `listener` once minutes linked to a meeting can no longer be
+   * unlinked: as they post, or from the sweep once Undo has passed
+   * (`settleLinks`). More than one call can name the same minutes, so a
+   * listener must be safe to run again. A failure is reported and never
+   * fails the post.
    */
   onMinutesLinked(listener: MinutesLinkedListener): void {
     this.linkedListeners.push(listener);
@@ -1116,24 +1123,34 @@ export class MeetingService {
         message: 'Link these minutes to a meeting before posting them.',
       });
     }
-    const saved = await this.meetingRepo.update(
-      chapterId,
-      id,
-      expectedUpdatedAt,
-      {
-        status: 'posted',
-        posted_at: new Date().toISOString(),
-        posted_by: userId,
-        updated_by: userId,
-        // Posted with what the agenda marked Tabled since the last save
-        // (#6478), so every reader of the stored minutes finds it. After
-        // this the agenda's marks no longer change them.
-        content: withEventTabled(readMeetingContent(meeting.content), event),
-        ...(event
-          ? { event_name: event.name, event_start_time: event.start_time }
-          : {}),
-      },
-    );
+    // Before the post: posting deletes the recording's row, and with it who
+    // it still owes a notice. The link is closed to Undo on the poster's own
+    // version first, so a post refused as stale tells nobody, and nobody is
+    // told of a link that can still be undone.
+    let expected = expectedUpdatedAt;
+    if (meeting.event_linked_at) {
+      const settled = await this.meetingRepo.update(chapterId, id, expected, {
+        event_link_undo: null,
+      });
+      if (!settled) throw this.stale();
+      await this.tellLinkedListeners(settled);
+      expected = settled.updated_at;
+    }
+    const saved = await this.meetingRepo.update(chapterId, id, expected, {
+      status: 'posted',
+      event_linked_at: null,
+      event_link_undo: null,
+      posted_at: new Date().toISOString(),
+      posted_by: userId,
+      updated_by: userId,
+      // Posted with what the agenda marked Tabled since the last save
+      // (#6478), so every reader of the stored minutes finds it. After
+      // this the agenda's marks no longer change them.
+      content: withEventTabled(readMeetingContent(meeting.content), event),
+      ...(event
+        ? { event_name: event.name, event_start_time: event.start_time }
+        : {}),
+    });
     if (!saved) throw this.stale();
     // Before the audience is told: a listener never fails the post, and a
     // post that failed after this point is not run again on the retry.
@@ -1691,7 +1708,9 @@ export class MeetingService {
    * meeting later): minutes started with no meeting, or whose event was
    * deleted. Whoever may edit them links them: the author of a draft, or a
    * `meetings:edit` holder. The event must not have minutes of its own;
-   * `new_event` makes the same quiet event starting minutes does.
+   * `new_event` makes the same quiet event starting minutes does. What it
+   * wrote over is kept for `unlinkEvent`, and nobody is told until that has
+   * passed (`settleLinks`).
    */
   async linkEvent(
     chapterId: string,
@@ -1718,18 +1737,36 @@ export class MeetingService {
       if (existing) throw this.alreadyStarted();
     } else {
       event = await this.createEventFor(chapterId, userId, input.new_event!);
+      if (
+        !access.canEditAny &&
+        (await this.visibleEvents(chapterId, userId, [event.id])).length === 0
+      ) {
+        await this.events.delete(event.id, chapterId);
+        throw new ConflictException({
+          code: 'meeting.link_leaves_you_out',
+          message:
+            'That meeting wouldn’t invite you, so you’d lose these minutes. Invite one of your own roles.',
+        });
+      }
     }
+    // Minutes started with no meeting are filed as Other, unnamed: the
+    // meeting they join says what they are, as starting on it would.
+    const typed = meeting.meeting_type !== 'other' || !!meeting.other_label;
     let saved: Meeting | null;
     try {
       saved = await this.meetingRepo.update(chapterId, id, meeting.updated_at, {
         event_id: event.id,
         event_name: event.name,
         event_start_time: event.start_time,
-        // Minutes started with no meeting are filed as Other, unnamed: the
-        // meeting they join says what they are, as starting on it would.
-        ...(meeting.meeting_type === 'other' && !meeting.other_label
-          ? { meeting_type: guessMeetingType(event.name) }
-          : {}),
+        ...(typed ? {} : { meeting_type: guessMeetingType(event.name) }),
+        event_linked_at: new Date().toISOString(),
+        event_link_undo: {
+          event_name: meeting.event_name,
+          event_start_time: meeting.event_start_time,
+          meeting_type: typed ? null : meeting.meeting_type,
+          made_event: !!input.new_event,
+          linked_by: userId,
+        },
         updated_by: userId,
       });
     } catch (error) {
@@ -1750,19 +1787,105 @@ export class MeetingService {
       if (input.new_event) await this.events.delete(event.id, chapterId);
       throw this.stale();
     }
+    return this.view(chapterId, saved, event, userId, access);
+  }
+
+  /**
+   * Undo for `linkEvent`: the minutes go back to no meeting, with the name,
+   * start and type they had, and an event the link made is taken off the
+   * calendar. Only just after linking, and never once posted. What was
+   * written in the minutes since stays.
+   */
+  async unlinkEvent(
+    chapterId: string,
+    id: string,
+    userId: string,
+  ): Promise<MeetingView> {
+    const meeting = await this.meetingRepo.findById(chapterId, id);
+    if (!meeting) throw new NotFoundException('Minutes not found');
+    const access = await this.access(chapterId, userId);
+    const undo = meeting.event_link_undo;
+    const eventId = meeting.event_id;
+    // Their author takes back only a link they made: an editor's may be to a
+    // meeting the author isn't invited to, and undoing it would show them
+    // what was written since. Not `editable`, so an author whose own link
+    // hid the minutes from them can still get them back.
+    const theirs =
+      meeting.created_by === userId && (!undo || undo.linked_by === userId);
+    if (!access.canEditAny && !theirs) {
+      throw new NotFoundException('Minutes not found');
+    }
+    if (!undo || !eventId || linkSettled(meeting)) {
+      throw new ConflictException({
+        code: 'meeting.link_settled',
+        message: 'It’s too late to undo this link.',
+      });
+    }
+    const saved = await this.meetingRepo.update(
+      chapterId,
+      id,
+      meeting.updated_at,
+      {
+        event_id: null,
+        event_name: undo.event_name,
+        event_start_time: undo.event_start_time,
+        // A type picked before the link, or since, is the writer's own.
+        ...(undo.meeting_type &&
+        meeting.meeting_type === guessMeetingType(meeting.event_name)
+          ? { meeting_type: undo.meeting_type }
+          : {}),
+        event_linked_at: null,
+        event_link_undo: null,
+        updated_by: userId,
+      },
+    );
+    if (!saved) throw this.stale();
+    if (undo.made_event) {
+      try {
+        await this.events.delete(eventId, chapterId);
+      } catch (error) {
+        // The event is still on the calendar, so the link goes back with it:
+        // Undo says it failed, and pressing it again can still work.
+        await this.meetingRepo.update(chapterId, id, saved.updated_at, {
+          event_id: eventId,
+          event_name: meeting.event_name,
+          event_start_time: meeting.event_start_time,
+          meeting_type: meeting.meeting_type,
+          event_linked_at: meeting.event_linked_at,
+          event_link_undo: undo,
+        });
+        throw error;
+      }
+    }
+    return this.view(chapterId, saved, null, userId, access);
+  }
+
+  /**
+   * Tells the linked listeners about links whose Undo has passed. Looks back
+   * a day, so a link is still found after an outage; the listeners are safe
+   * to run again for one already told.
+   */
+  async settleLinks(now: Date = new Date()): Promise<void> {
+    const linked = await this.meetingRepo.findLinkedBetween(
+      new Date(now.getTime() - LINK_SETTLE_LOOKBACK_MS).toISOString(),
+      new Date(now.getTime() - MINUTES_LINK_UNDO_MS).toISOString(),
+    );
+    for (const meeting of linked) await this.tellLinkedListeners(meeting);
+  }
+
+  private async tellLinkedListeners(meeting: Meeting): Promise<void> {
     for (const listener of this.linkedListeners) {
       try {
-        await listener(saved);
+        await listener(meeting);
       } catch (error) {
         reportCaughtFailure(this.logger, {
           level: 'warning',
           site: 'meeting-linked-listener',
-          message: `a linked-minutes listener failed for meeting ${saved.id}`,
+          message: `a linked-minutes listener failed for meeting ${meeting.id}`,
           error,
         });
       }
     }
-    return this.view(chapterId, saved, event, userId, access);
   }
 
   /**
@@ -2097,6 +2220,17 @@ export class MeetingService {
         'Someone else saved these minutes while you were editing. Reload to see their changes.',
     });
   }
+}
+
+/** Whether a link to a meeting can no longer be undone. */
+export function linkSettled(
+  meeting: Pick<Meeting, 'event_linked_at'>,
+  now: number = Date.now(),
+): boolean {
+  return (
+    !meeting.event_linked_at ||
+    now - Date.parse(meeting.event_linked_at) >= MINUTES_LINK_UNDO_MS
+  );
 }
 
 function otherLabelFor(
