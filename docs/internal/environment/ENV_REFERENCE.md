@@ -159,19 +159,19 @@ To make either token: https://supabase.com/dashboard/account/tokens → **Genera
 
 Supabase tokens expire, so note the date when you make one. Staging's current `SUPABASE_ACCESS_TOKEN` expires on 2027-09-01. Renew it before then, because staging deploys stop without it.
 
-### Offsite Backup Secrets (`db-backup.yml` only)
+### Offsite Backup Secrets
 
-The nightly backup and the backup a deploy takes before a destructive migration (`_deploy.yml`) read these. Set them in `staging`. Production's jobs read staging's values first and `prod`'s on top, so leave `prod` empty until production has a bucket of its own; never copy staging's token there.
+The nightly backup and the backup a deploy takes before a migration (`_deploy.yml`) read these. Each environment's jobs read its own column. Both hold the same values, one bucket and one token (#8663), so whoever holds staging's copy can delete production's dumps. When staging is deleted, roll the token and set the new one in `prod` only.
 
-| Variable | `staging` | What it is |
+| Variable | `staging`, `prod` | What it is |
 | --- | --- | --- |
-| `BACKUP_S3_ENDPOINT` | set | Cloudflare dashboard → R2 → Account Details → the S3 API address, with no trailing slash and no bucket name |
-| `BACKUP_S3_BUCKET` | set | The private backup bucket's name alone, with no `s3://` |
-| `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | set | An R2 API token with Object Read & Write on that one bucket. The secret is shown once |
+| `BACKUP_S3_ENDPOINT` | set, the same | Cloudflare dashboard → R2 → Account Details → the S3 API address, with no trailing slash and no bucket name |
+| `BACKUP_S3_BUCKET` | set, the same | The private backup bucket's name alone, with no `s3://` |
+| `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | set, the same | An R2 API token with Object Read & Write on that one bucket. The secret is shown once |
 | `BACKUP_S3_REGION` | optional | Default `auto` |
 | `BACKUP_RETENTION_DAYS` | optional | Default 30 |
 
-After you change the bucket in `staging`, run **Nightly Backup** once with `storage_new_destination` set to `both`, because production's mirror uses that bucket too. Without it the next Storage run refuses. Once `prod` has its own bucket, name only the environment you changed. Restoring: [`db-rollback-playbook.md`](../../ops/db-rollback-playbook.md#backups-what-exists).
+After you change an environment's bucket, run **Nightly Backup** once with `storage_new_destination` set to that environment. Without it the next Storage run refuses. Restoring: [`db-rollback-playbook.md`](../../ops/db-rollback-playbook.md#backups-what-exists).
 
 ---
 

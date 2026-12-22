@@ -31,31 +31,12 @@ name: Nightly Backup
 # environment, and its only secrets, the Infisical pair, live there rather than
 # at repository scope (#2518). The deploy gate on `production` is untouched.
 #
-# ── Why the production jobs inject TWO Infisical environments ────────────────
-# The source credentials (SUPABASE_PROJECT_REF, SUPABASE_DB_PASSWORD, SUPABASE_URL,
-# SUPABASE_SERVICE_ROLE_KEY) come from Infisical `prod`. The offsite destination
-# (`BACKUP_S3_*`, provisioned 2026-08-27 in #1287) lives ONLY in Infisical
-# `staging` — one bucket, one token, both environments as prefixes under it. Until
-# production has its own, the production jobs inject `staging` FIRST (for the
-# bucket) and `prod` SECOND, so every shared name resolves to the production
-# value. That ordering is load-bearing, and it is not the only guard: each backup
-# action asserts the injected project ref / URL against `.github/environments.json`
-# before it links, so a missing `prod` value can only fail the job — never dump
-# the staging database under a `production/` label. ENV_REFERENCE documents the
-# four `BACKUP_S3_*` names in `prod` as leave-empty until the separate bucket
-# exists. The Infisical inject exports those empty keys as empty GITHUB_ENV
-# values, which would wipe the staging destination; the `prod` inject therefore
-# passes `preserve-nonempty` for those four names. Non-empty prod values still
-# win. Absent keys (not present in `prod` at all) are left alone by the inject.
-#
-# The shared bucket is a known, accepted, TEMPORARY weakness: the staging token
-# can read, overwrite and delete production dumps, so a staging or preview
-# compromise reaches the production backups. The target state is a SEPARATE R2
-# bucket and bucket-scoped token for production, stored as `BACKUP_S3_*` in
-# Infisical `prod` only (never synced to Vercel/Render staging or previews) — at
-# which point the `staging` injection on the two production jobs is deleted and
-# nothing else changes. Provisioning that is a dashboard step for the owner
-# (ENV_REFERENCE.md § Offsite Backup Secrets).
+# ── Where the dumps go ──────────────────────────────────────────────────────
+# Each job injects one Infisical environment, its own, for both the source and
+# the offsite destination (`BACKUP_S3_*`, ENV_REFERENCE.md § Offsite Backup
+# Secrets). Each backup action also asserts the injected project ref / URL
+# against `.github/environments.json` before it links, so a wrong value can
+# only fail the job, never dump one database under the other's label.
 #
 # Restoring what this produces: docs/ops/db-rollback-playbook.md.
 
@@ -99,8 +80,7 @@ on:
           mean BACKUP_S3_BUCKET or the prefix changed and the job would start a
           fresh mirror nobody restores from (#2335). Names the environment so a
           fix for staging never disarms production's check in the same run;
-          `both` is for a change to the shared bucket, which today moves both
-          mirrors because production reads its destination from staging.
+          `both` is for a change to the shared bucket, made in both environments.
         type: choice
         options: [none, staging, production, both]
         default: none
@@ -113,6 +93,13 @@ on:
         type: choice
         options: [none, staging, production, both]
         default: none
+      restore_production:
+        description: >-
+          After production's dump, load it into a throwaway database on the
+          runner and compare every table's row count with the dump. It reads
+          the bucket and writes nothing outside the runner.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -191,8 +178,7 @@ jobs:
         run: echo "::warning::The staging Storage mirror is behind and catching up; the next run carries on. db-rollback-playbook.md, 'Behind, and catching up'."
 
   # ── Production ────────────────────────────────────────────────────────────
-  # See the header for why this is `production-backup`, not `production`, and
-  # why two Infisical environments are injected in this order.
+  # See the header for why this is `production-backup`, not `production`.
   backup-production:
     runs-on: ubuntu-latest
     environment: production-backup
@@ -202,23 +188,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # FIRST: the offsite destination. `BACKUP_S3_*` live only here for now.
-      - name: Inject the offsite destination from Infisical staging
-        uses: ./.github/actions/infisical-secrets
-        with:
-          env-slug: "staging"
-          client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
-          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
-
-      # SECOND: the source. Every name both environments define now resolves
-      # to the production value; the action below asserts the ref before it links.
       - name: Inject production secrets from Infisical
         uses: ./.github/actions/infisical-secrets
         with:
           env-slug: "prod"
           client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
           client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
-          preserve-nonempty: "BACKUP_S3_ENDPOINT,BACKUP_S3_BUCKET,BACKUP_S3_ACCESS_KEY_ID,BACKUP_S3_SECRET_ACCESS_KEY"
 
       # Sentry cron monitor `production-db-backup` (#2505), beside the daily
       # freshness watch (backup-freshness.yml), which it does not
@@ -257,20 +232,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Inject the offsite destination from Infisical staging
-        uses: ./.github/actions/infisical-secrets
-        with:
-          env-slug: "staging"
-          client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
-          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
-
       - name: Inject production secrets from Infisical
         uses: ./.github/actions/infisical-secrets
         with:
           env-slug: "prod"
           client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
           client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
-          preserve-nonempty: "BACKUP_S3_ENDPOINT,BACKUP_S3_BUCKET,BACKUP_S3_ACCESS_KEY_ID,BACKUP_S3_SECRET_ACCESS_KEY"
 
       # Never the rehearsal here. The rehearsal WRITES a canary object into the
       # project's Storage and deletes it again, and this job runs with no
@@ -302,3 +269,69 @@ jobs:
       - name: Storage mirror catching up
         if: steps.storage.outputs.behind == 'true'
         run: echo "::warning::The production Storage mirror is behind and catching up; the next run carries on. db-rollback-playbook.md, 'Behind, and catching up'."
+
+  # The proof that the dump above can be restored (#8663), when a dispatch asks
+  # for it. It loads real members' data on the runner and nowhere else, and
+  # scripts/ci/restore-newest-backup.mjs prints totals only: these logs are public.
+  restore-production:
+    needs: backup-production
+    if: inputs.restore_production == true
+    runs-on: ubuntu-latest
+    environment: production-backup
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: ./.github/actions/node-setup
+        with:
+          install: none
+
+      - name: Setup Supabase CLI
+        uses: ./.github/actions/supabase-cli
+
+      - name: Inject production secrets from Infisical
+        uses: ./.github/actions/infisical-secrets
+        with:
+          env-slug: "prod"
+          client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
+          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+
+      - name: Check the offsite destination and the project ref
+        run: bash scripts/ci/db-offsite-backup.sh preflight production
+
+      - name: Download the newest dump
+        id: dump
+        run: node scripts/ci/restore-newest-backup.mjs fetch production "$RUNNER_TEMP/dump"
+
+      # The auth service creates its own tables, so the stack has to run
+      # production's version of it: `supabase start` reads the version `link`
+      # wrote. `unlink` removes that with the project ref, so nothing after
+      # this step is linked to production.
+      - name: Use production's auth service version
+        run: |
+          set -euo pipefail
+          supabase link --project-ref "$SUPABASE_PROJECT_REF"
+          version="$(cat supabase/.temp/gotrue-version)"
+          supabase unlink
+          mkdir -p supabase/.temp
+          printf '%s' "$version" > supabase/.temp/gotrue-version
+
+      - name: Match the stack's migrations to the dump
+        run: node scripts/ci/restore-newest-backup.mjs match "$RUNNER_TEMP/dump"
+
+      - name: Start disposable Supabase stack
+        run: bash scripts/ci/supabase-start-disposable.sh
+
+      - name: Restore the dump and compare every count
+        env:
+          LABEL: ${{ steps.dump.outputs.label }}
+        run: node scripts/ci/restore-newest-backup.mjs restore "$RUNNER_TEMP/dump"
+
+      - name: Remove the dump
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/dump"

@@ -242,11 +242,12 @@ describe("check-deploy-config: what counts as injected, and redaction", () => {
 });
 
 describe("check-deploy-config: the secrets later steps read", () => {
-  const flags = (apiBoot, functions, verify) => ({
+  const flags = (apiBoot, functions, verify, backsUp = false) => ({
     TARGET_ENVIRONMENT: "staging",
     CHECK_API_BOOT: String(apiBoot),
     DEPLOYS_FUNCTIONS: String(functions),
     VERIFIES_API: String(verify),
+    BACKS_UP: String(backsUp),
   });
   const check = (env, { functions = ["attachment-copy"] } = {}) =>
     checkDeployConfig({
@@ -315,7 +316,7 @@ describe("check-deploy-config: the secrets later steps read", () => {
   });
 
   it("fails closed on a flag that is neither true nor false, so a typo can't switch a check off", () => {
-    const { problems } = check({ ...STORE, CHECK_API_BOOT: "ture", DEPLOYS_FUNCTIONS: "", VERIFIES_API: "true" });
+    const { problems } = check({ ...STORE, CHECK_API_BOOT: "ture", DEPLOYS_FUNCTIONS: "", VERIFIES_API: "true", BACKS_UP: "false" });
     assert.equal(problems.length, 2);
     assert.match(problems[0], /^CHECK_API_BOOT must be true or false \(got "ture"\)/);
     assert.match(problems[1], /^DEPLOYS_FUNCTIONS must be true or false \(got ""\)/);
@@ -338,6 +339,28 @@ describe("check-deploy-config: the secrets later steps read", () => {
     const summary = formatSummary({ passed: ["A is set."], warnings: ["Not checked: no boot check here."], problems: ["B is not set."] });
     assert.equal(summary, "### Config check, before anything is written\n\n- ✅ A is set.\n- ⚠️ Not checked: no boot check here.\n- ❌ B is not set.\n\n");
     assert.match(formatSummary({ passed: [], warnings: [], problems: [] }), /Nothing to check/);
+  });
+});
+
+describe("check-deploy-config: the destination of the backup before a migration (#8663)", () => {
+  const DESTINATION = { BACKUP_S3_ENDPOINT: "e", BACKUP_S3_BUCKET: "b", BACKUP_S3_ACCESS_KEY_ID: "k", BACKUP_S3_SECRET_ACCESS_KEY: "s" };
+  const check = (destination, backsUp) =>
+    checkDeployConfig({
+      env: { CHECK_API_BOOT: "false", DEPLOYS_FUNCTIONS: "false", VERIFIES_API: "false", BACKS_UP: String(backsUp), ...destination },
+      root: tree({ source: false }),
+      baselineNames: new Set(["PATH"]),
+      functions: [],
+    });
+
+  it("refuses a run that carries a migration when a name is missing or blank, naming it", () => {
+    const { problems } = check({ ...DESTINATION, BACKUP_S3_BUCKET: " ", BACKUP_S3_ENDPOINT: undefined }, true);
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /^BACKUP_S3_ENDPOINT, BACKUP_S3_BUCKET are not set in this Infisical environment/);
+  });
+
+  it("passes with all four, and asks nothing of a run with no migration", () => {
+    assert.deepEqual(check(DESTINATION, true).problems, []);
+    assert.deepEqual(check({}, false), { problems: [], warnings: [], passed: [] });
   });
 });
 
@@ -411,7 +434,7 @@ describe("check-deploy-config: the minimum app version, before the API deploys (
   });
 
   it("runs only when this run deploys the API, and reads the probes from TRUSTED_SHA", () => {
-    const env = { ...STORE, TARGET_ENVIRONMENT: "production", [MIN.ios]: "9.9.9", CHECK_API_BOOT: "false", DEPLOYS_FUNCTIONS: "false", VERIFIES_API: "false" };
+    const env = { ...STORE, TARGET_ENVIRONMENT: "production", [MIN.ios]: "9.9.9", CHECK_API_BOOT: "false", DEPLOYS_FUNCTIONS: "false", VERIFIES_API: "false", BACKS_UP: "false" };
     const base = { root: tree({ source: false }), baselineNames: new Set(["PATH"]), functions: [] };
     const skipped = checkDeployConfig({ ...base, env, readTrustedFile: () => assert.fail("read the probes without deploying the API") });
     assert.deepEqual(skipped.problems, []);
@@ -461,7 +484,7 @@ describe("check-deploy-config: as the job runs it", () => {
       API_HEALTHCHECK_URL: "",
       CHECK_API_BOOT: "true",
       DEPLOYS_FUNCTIONS: "true",
-      VERIFIES_API: "true",
+      VERIFIES_API: "true", BACKS_UP: "false",
     });
     assert.equal(status, 1, output);
     assert.equal(output.match(/^::error::/gm)?.length, 3, output);
@@ -479,7 +502,7 @@ describe("check-deploy-config: as the job runs it", () => {
       TARGET_ENVIRONMENT: "production",
       CHECK_API_BOOT: "false",
       DEPLOYS_FUNCTIONS: "true",
-      VERIFIES_API: "false",
+      VERIFIES_API: "false", BACKS_UP: "false",
     });
     assert.equal(status, 1, output);
     assert.match(output, /SUPABASE_PROJECT_REF does not match the 'production' environment\..*Injected \(SUPABASE_PROJECT_REF\): \*\*\*/);
@@ -488,7 +511,7 @@ describe("check-deploy-config: as the job runs it", () => {
 
   it("exits 0 and says what it checked when everything holds", () => {
     const root = tree({ boot: BOOT.dumpsEverything, functions: ["attachment-copy"] });
-    const { status, output } = run(root, { ...STORE, CHECK_API_BOOT: "true", DEPLOYS_FUNCTIONS: "true", VERIFIES_API: "true" });
+    const { status, output } = run(root, { ...STORE, CHECK_API_BOOT: "true", DEPLOYS_FUNCTIONS: "true", VERIFIES_API: "true", BACKS_UP: "false" });
     assert.equal(status, 0, output);
     assert.match(output, /✓ The API's boot check .* accepts the 8 names Infisical injected/);
     assert.match(output, /✓ SUPABASE_FUNCTIONS_DEPLOY_TOKEN is set, for attachment-copy\./);
@@ -498,7 +521,7 @@ describe("check-deploy-config: as the job runs it", () => {
   });
 
   it("warns and passes on a rollback to a commit with no boot check, and says so in the summary", () => {
-    const { status, output, summary } = run(tree({ source: false }), { ...STORE, CHECK_API_BOOT: "true", DEPLOYS_FUNCTIONS: "false", VERIFIES_API: "true" });
+    const { status, output, summary } = run(tree({ source: false }), { ...STORE, CHECK_API_BOOT: "true", DEPLOYS_FUNCTIONS: "false", VERIFIES_API: "true", BACKS_UP: "false" });
     assert.equal(status, 0, output);
     assert.match(output, /^::warning::Not checked: This commit has no apps\/api\/src\/config\/env\.validation\.ts/m);
     assert.match(summary, /^- ⚠️ Not checked: This commit has no apps\/api\/src\/config\/env\.validation\.ts/m);
@@ -514,7 +537,7 @@ describe("check-deploy-config: as the job runs it", () => {
       MOBILE_MIN_VERSION_ANDROID: "0.0",
       CHECK_API_BOOT: "true",
       DEPLOYS_FUNCTIONS: "false",
-      VERIFIES_API: "false",
+      VERIFIES_API: "false", BACKS_UP: "false",
     });
     assert.equal(status, 0, output);
     assert.match(output, /^::warning::MOBILE_MIN_VERSION_IOS is above ios\/\d+\.\d+\.\d+(\+\d+)?, .*A warning on staging only: a staging minimum/m);
@@ -527,7 +550,7 @@ describe("check-deploy-config: as the job runs it", () => {
   it("refuses to check anything without the env baseline", () => {
     const result = spawnSync(process.execPath, [SCRIPT], {
       cwd: tree(),
-      env: { PATH: process.env.PATH, ENV_BASELINE: join(scratch, "nope.json"), CHECK_API_BOOT: "false", DEPLOYS_FUNCTIONS: "false", VERIFIES_API: "false" },
+      env: { PATH: process.env.PATH, ENV_BASELINE: join(scratch, "nope.json"), CHECK_API_BOOT: "false", DEPLOYS_FUNCTIONS: "false", VERIFIES_API: "false", BACKS_UP: "false" },
       encoding: "utf8",
     });
     assert.equal(result.status, 1);
@@ -625,6 +648,11 @@ describe("_deploy.yml: the config check's place and wiring (#3112)", () => {
     assert.match(step("Deploy the Edge Functions (staging)").if, /steps\.plan\.outputs\.plan != 'stale'/);
     assert.equal(staging.env.get("VERIFIES_API"), "${{ steps.plan.outputs.verify_sha != '' }}");
     assert.equal(step("Verify staging serves the commit").if, "steps.plan.outputs.verify_sha != ''");
+  });
+
+  it("asks for the backup destination in both environments exactly when the backup runs", () => {
+    for (const name of CHECKS) assert.equal(step(name).env.get("BACKS_UP"), "${{ steps.pending.outputs.count != '0' }}", name);
+    assert.equal(step("Back up before the migration").if, "${{ !inputs.dry_run && steps.pending.outputs.count != '0' }}");
   });
 
   it("loads the boot check from where the API's build puts it today", () => {
