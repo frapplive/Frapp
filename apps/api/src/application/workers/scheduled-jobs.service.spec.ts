@@ -1474,7 +1474,7 @@ describe('ScheduledJobsService', () => {
       );
     });
 
-    // expires_at is validated only as a string (CreatePollDto), so a
+    // A poll stored before #3498 had only a string check, so a
     // malformed value can reach the sweep. `new Date(bad).toISOString()`
     // throws a generic RangeError; this must be caught with a specific,
     // named log line rather than silently retrying every tick until the

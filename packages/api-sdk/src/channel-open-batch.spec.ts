@@ -257,9 +257,9 @@ describe("channel open batching (#7465)", () => {
     await vi.waitFor(() =>
       expect(urlsOf(fetchMock)).toContain("/v1/channels/c-1/open"),
     );
-    await api.POST("/v1/channels/messages/{messageId}/reactions", {
+    await api.POST("/v1/channels/messages/{messageId}/actions", {
       params: { path: { messageId: "m-1" } },
-      body: { emoji: "👍" } as never,
+      body: { action_type: "reaction:👍" } as never,
     });
     land(json(OPEN));
     await opening;
@@ -341,9 +341,9 @@ describe("channel open batching (#7465)", () => {
     await api.GET("/v1/channels/{id}/messages/attachments", {
       params: { path: { id: "c-1" }, query: { message_ids: "m-2" } },
     });
-    await api.POST("/v1/channels/messages/{messageId}/reactions", {
+    await api.POST("/v1/channels/messages/{messageId}/actions", {
       params: { path: { messageId: "m-1" } },
-      body: { emoji: "👍" } as never,
+      body: { action_type: "reaction:👍" } as never,
     });
     await api.GET("/v1/channels/{id}/messages/attachments", {
       params: { path: { id: "c-1" }, query: { message_ids: "m-2" } },
@@ -351,7 +351,7 @@ describe("channel open batching (#7465)", () => {
     expect(urlsOf(fetchMock)).toEqual([
       "/v1/channels/c-1/open",
       "/v1/channels/c-1/read",
-      "/v1/channels/messages/m-1/reactions",
+      "/v1/channels/messages/m-1/actions",
       "/v1/channels/c-1/messages/attachments?message_ids=m-2",
     ]);
   });

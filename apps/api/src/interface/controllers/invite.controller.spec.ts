@@ -23,7 +23,6 @@ describe('InviteController', () => {
   beforeEach(async () => {
     const mockInviteService = {
       create: jest.fn(),
-      createBatch: jest.fn(),
       createWithEmails: jest.fn(),
       redeem: jest.fn(),
       findByChapter: jest.fn(),

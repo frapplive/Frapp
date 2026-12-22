@@ -645,7 +645,7 @@ export class InviteService {
 
   /**
    * Create one invite token per email address and send each an emailed join
-   * link. Same gating as `create`/`createBatch` — no billing check here; the
+   * link. Same gating as `create` — no billing check here; the
    * subscription rules live in the controller's decorators, which are
    * `@FreeTier()` *and* `@GraceBlocked()`. The latter is what blocks minting
    * on a `past_due` chapter, so these decorators gate this route rather than

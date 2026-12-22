@@ -232,8 +232,6 @@ export async function createChatServiceFixture() {
     findPreferencesForUser: jest.fn().mockResolvedValue([]),
     upsertChannelLevel: jest.fn(),
     findKindPreferencesForUser: jest.fn().mockResolvedValue([]),
-    upsertKindLevel: jest.fn(),
-    deleteKindLevel: jest.fn(),
     findChapterPreferencesForUser: jest.fn().mockResolvedValue([]),
     upsertChapterLevel: jest.fn(),
     deleteChannelLevel: jest.fn(),

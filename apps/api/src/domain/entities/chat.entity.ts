@@ -729,7 +729,7 @@ export interface ActivityCardReads {
   form_answers: Pick<ChatFormResponse, 'message_id' | 'created_at'>[];
 }
 
-/** A row of `message_reactions`, which nothing writes: reactions are `chat_message_actions` rows. */
+/** A row of `message_reactions`, which the API neither reads nor writes: reactions are `chat_message_actions` rows. */
 export interface MessageReaction {
   id: string;
   message_id: string;
