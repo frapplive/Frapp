@@ -541,6 +541,7 @@ describe("a thread on the phone", () => {
 
   const settled = vi.fn();
   const scrolls: { y?: number }[] = [];
+  const toEnd = vi.fn();
   const screen = (rootId: string, messageId: string | null) => (
     <FrappUi>
       <ThreadScreen
@@ -559,7 +560,7 @@ describe("a thread on the phone", () => {
           element.type === "ScrollView"
             ? {
                 scrollTo: (to: { y?: number }) => scrolls.push(to),
-                scrollToEnd: () => undefined,
+                scrollToEnd: toEnd,
               }
             : null,
       });
@@ -1048,6 +1049,34 @@ describe("a thread on the phone", () => {
       expect(scrolls).toHaveLength(1);
     });
 
+    it("still follows the newest reply when the landing had nowhere to scroll", async () => {
+      const list = () =>
+        tree!.root.find((node) => (node.type as unknown) === "ScrollView");
+      const keyboardOpens = () =>
+        act(async () =>
+          list().props.onLayout({
+            nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 300 } },
+          }),
+        );
+      // All of it is 980 tall, so its end shows with the reply in view, and
+      // the list, already there, sends no scroll.
+      await draw("m1", "m2");
+      await act(async () => list().props.onContentSizeChange(390, 980));
+      await measure("m2");
+      toEnd.mockClear();
+      await keyboardOpens();
+      expect(toEnd).toHaveBeenCalledWith({ animated: false });
+      act(() => tree!.unmount());
+
+      // With plenty below the reply, the member stays where the link led.
+      await draw("m1", "m2");
+      await act(async () => list().props.onContentSizeChange(390, 3000));
+      await measure("m2");
+      toEnd.mockClear();
+      await keyboardOpens();
+      expect(toEnd).not.toHaveBeenCalled();
+    });
+
     it("pages back for an older one, then goes to it", async () => {
       const older = reply("u1", "From last week");
       state.thread.hasOlder = true;
@@ -1299,6 +1328,50 @@ describe("a thread on the phone", () => {
     await draw();
     expect(screenText(tree!)).toContain("Jordan Ellis");
     expect(screenText(tree!)).toMatch(/typing/);
+  });
+
+  it("keeps the newest reply in sight as the typing row or the keyboard opens, and leaves a member reading back (Paul, 2026-12-22)", async () => {
+    await draw();
+    const list = () =>
+      tree!.root.find(
+        (node) =>
+          (node.type as unknown) === "ScrollView" &&
+          node.props.accessibilityLabel === SIDE_PANE_WORDS.thread,
+      );
+    const at = (y: number) =>
+      act(async () =>
+        list().props.onScroll({
+          nativeEvent: {
+            contentOffset: { y },
+            contentSize: { height: 1000 },
+            layoutMeasurement: { height: 400 },
+          },
+        }),
+      );
+    await at(600);
+    toEnd.mockClear();
+    await act(async () => list().props.onContentSizeChange(390, 1036));
+    expect(toEnd).toHaveBeenCalledWith({ animated: false });
+    // The keyboard opening makes the list itself shorter, and closing under
+    // a drag gives the height back without taking the list from the finger.
+    const tall = (height: number) =>
+      act(async () =>
+        list().props.onLayout({
+          nativeEvent: { layout: { x: 0, y: 0, width: 390, height } },
+        }),
+      );
+    await tall(700);
+    toEnd.mockClear();
+    await tall(400);
+    expect(toEnd).toHaveBeenCalledWith({ animated: false });
+    toEnd.mockClear();
+    await tall(700);
+    expect(toEnd).not.toHaveBeenCalled();
+    await at(200);
+    toEnd.mockClear();
+    await act(async () => list().props.onContentSizeChange(390, 1072));
+    await tall(400);
+    expect(toEnd).not.toHaveBeenCalled();
   });
 
   it("opens the GIF sheet from the reply's plus menu, and sends the pick in the thread", async () => {

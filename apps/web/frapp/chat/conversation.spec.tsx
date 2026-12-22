@@ -3327,6 +3327,17 @@ describe("emoji in people's names (#6796)", () => {
     expect(row).toHaveTextContent("");
     expect(row.querySelectorAll('[data-slot="typing-dot"]')).toHaveLength(0);
   });
+
+  it("takes a line only while someone types (Paul, 2026-12-22)", () => {
+    const row = (container: HTMLElement) =>
+      container.querySelector('[data-slot="typing-row"]')!;
+    const quiet = render(<Conversation channel={CHANNEL} />);
+    expect(row(quiet.container).className).not.toMatch(/fr:(min-)?h-/);
+    quiet.unmount();
+    page.typingUsers = ["u2"];
+    const typing = render(<Conversation channel={CHANNEL} />);
+    expect(row(typing.container).className).toMatch(/fr:h-face-large/);
+  });
 });
 
 describe("the channel's next meeting in its header (#7689)", () => {

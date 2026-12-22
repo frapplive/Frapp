@@ -556,7 +556,16 @@ function FloatingHeader({
       ) : null}
       <View
         pointerEvents="box-none"
-        style={[styles.side, styles.sideEnd, marks ? styles.sideMarked : null]}
+        style={[
+          styles.side,
+          styles.sideEnd,
+          marks ? styles.sideMarked : null,
+          floatingActions
+            ? marks
+              ? styles.sidePairMarked
+              : styles.sidePair
+            : null,
+        ]}
       >
         {marks}
         {floatingActions ? (
@@ -613,13 +622,24 @@ const styles = StyleSheet.create({
     gap: space[2],
     paddingHorizontal: size.screenInset,
   },
-  // Each side takes half of what the pill leaves, at least its button.
-  side: { flex: 1, flexDirection: "row", alignItems: "center" },
+  // Each side takes half of what the pill leaves, at least its button: a
+  // phone's layout gives a side no least width of its own, so a long title
+  // would cover the way back.
+  side: {
+    flex: 1,
+    minWidth: size.touch,
+    flexDirection: "row",
+    alignItems: "center",
+  },
   // The mark before the menu stands off it as the header's pieces do.
   sideEnd: { justifyContent: "flex-end", gap: space[2] },
   // With the mark up, both sides keep room for two rounds, so the title
   // pill gives way and stays centred rather than the mark covering it.
   sideMarked: { minWidth: size.touch + space[2] + size.touch },
+  // The pair of buttons in one pill: on a narrow phone the title moves over
+  // for it, rather than the pill covering the title's end.
+  sidePair: { minWidth: size.touch * 2 },
+  sidePairMarked: { minWidth: size.touch * 2 + space[2] + size.touch },
   circle: {
     width: size.touch,
     height: size.touch,

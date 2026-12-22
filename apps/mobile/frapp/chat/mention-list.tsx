@@ -14,7 +14,7 @@ import {
   reservedMentionName,
   roleColorOrNull,
 } from "@repo/validation";
-import { color, size, space, text } from "../theme";
+import { color, size, text } from "../theme";
 import { Face } from "../ui/face";
 import { menuParts } from "../ui/menu";
 import { Symbol, type SymbolName } from "../ui/symbol";
@@ -249,7 +249,7 @@ function Trailing({ words }: { words: string | null }) {
 }
 
 const styles = StyleSheet.create({
-  list: { maxHeight: size.pickerList, marginBottom: space[2] },
+  list: { maxHeight: size.pickerList },
   glyph: {
     width: size.faceSmall,
     height: size.faceSmall,

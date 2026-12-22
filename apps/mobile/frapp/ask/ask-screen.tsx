@@ -78,7 +78,7 @@ const ASK_STARTER_STORE = askStarterStore({
 /** Between the safe area and the floating header, and under it (`screen-channel.tsx`). */
 const HEADER_ABOVE = space[1.5];
 const HEADER_BELOW = space[2];
-const EDGE_FADE = space[4];
+const BLUR_BELOW = space[4];
 
 /**
  * Frapp Intelligence's page on the phone, at `/ask` (3E5, #7366; boards
@@ -317,7 +317,7 @@ function AskConversation({
         {form ? <View style={styles.screen}>{form}</View> : null}
         <GlassBackdrop value={target.backdrop}>
           <View style={[styles.screen, form ? styles.hidden : null]}>
-            <EdgeBlur height={headerTop - HEADER_BELOW} fade={EDGE_FADE} />
+            <EdgeBlur height={headerTop - HEADER_BELOW + BLUR_BELOW} />
             <View
               pointerEvents="box-none"
               style={[styles.head, { paddingTop: insets.top + HEADER_ABOVE }]}

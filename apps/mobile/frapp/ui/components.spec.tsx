@@ -2079,6 +2079,55 @@ describe("the header", () => {
     expect(onTitle).toHaveBeenCalledTimes(1);
   });
 
+  it("floating, keeps room for the way back and More beside a long title", async () => {
+    await draw(
+      <Header
+        floating
+        title="who is bringing the canopy tent on saturday morning"
+        lead="back"
+        backTo="# general"
+        onLead={vi.fn()}
+        more={[{ label: "Search", icon: "search", onSelect: vi.fn() }]}
+      />,
+    );
+    const [back, , more] = tree!.root.findAll(
+      (node) => typeof node.type === "string" && node.props.testID === "glass",
+    );
+    for (const button of [back!, more!]) {
+      const { width } = flat(button.props.style);
+      let side = button.parent!;
+      while (typeof side.type !== "string") side = side.parent!;
+      expect(flat(side.props.style).minWidth).toBe(width);
+    }
+  });
+
+  it("floating, keeps room for a pair of buttons in one pill (#8548)", async () => {
+    await draw(
+      <Header
+        floating
+        title="Frapp Intelligence"
+        lead="back"
+        onLead={vi.fn()}
+        floatingActions={
+          <IconButton
+            symbol="compose"
+            label="New thread"
+            surface="inGlass"
+            onPress={vi.fn()}
+          />
+        }
+      />,
+    );
+    const [back, , pair] = tree!.root.findAll(
+      (node) => typeof node.type === "string" && node.props.testID === "glass",
+    );
+    let side = pair!.parent!;
+    while (typeof side.type !== "string") side = side.parent!;
+    expect(flat(side.props.style).minWidth).toBe(
+      2 * (flat(back!.props.style).width as number),
+    );
+  });
+
   it("floating, opens a panel under the title in place of a screen (#7974)", async () => {
     await draw(
       <Header
