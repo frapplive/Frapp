@@ -603,6 +603,8 @@ describe("readPersistedSession", () => {
       JSON.stringify({
         access_token: TOKEN_1,
         refresh_token: "refresh-1",
+        token_type: "bearer",
+        expires_at: Math.floor(Date.now() / 1000) + 3600,
         user: { id: "user-1" },
       }),
     );
@@ -1814,6 +1816,17 @@ describe("useIsApiAuthenticated", () => {
 });
 
 describe("sessionStorageAdapter", () => {
+  /**
+   * What the next launch reads: a new copy of the module, which has only what
+   * is in storage. The running app answers from the session it last wrote.
+   */
+  async function readOnNextLaunch(key: string): Promise<string | null> {
+    vi.resetModules();
+    const nextLaunch =
+      await vi.importActual<typeof import("./supabase")>("./supabase");
+    return nextLaunch.sessionStorageAdapter.getItem(key);
+  }
+
   it("round-trips a session larger than the SecureStore 2048-byte limit", async () => {
     const value = JSON.stringify({ access_token: "a".repeat(4000) });
 
@@ -1824,16 +1837,14 @@ describe("sessionStorageAdapter", () => {
     for (const stored of mockState.secureStore.values()) {
       expect(stored.length).toBeLessThanOrEqual(600);
     }
-    await expect(sessionStorageAdapter.getItem("sb-auth")).resolves.toBe(value);
+    await expect(readOnNextLaunch("sb-auth")).resolves.toBe(value);
   });
 
   it("drops leftover chunks when a shorter value replaces a longer one", async () => {
     await sessionStorageAdapter.setItem("sb-auth", "x".repeat(2400));
     await sessionStorageAdapter.setItem("sb-auth", "short");
 
-    await expect(sessionStorageAdapter.getItem("sb-auth")).resolves.toBe(
-      "short",
-    );
+    await expect(readOnNextLaunch("sb-auth")).resolves.toBe("short");
     expect(mockState.secureStore.has("sb-auth.1")).toBe(false);
   });
 
@@ -1841,7 +1852,7 @@ describe("sessionStorageAdapter", () => {
     await sessionStorageAdapter.setItem("sb-auth", "y".repeat(2400));
     mockState.secureStore.delete("sb-auth.2");
 
-    await expect(sessionStorageAdapter.getItem("sb-auth")).resolves.toBeNull();
+    await expect(readOnNextLaunch("sb-auth")).resolves.toBeNull();
   });
 
   it("removes every chunk", async () => {
