@@ -57,6 +57,12 @@ describe("Frapp Intelligence's search of the help pages", () => {
     }
   });
 
+  it("ships the pages in the API's image, where the tool reads them", () => {
+    // Without them the server still starts, and every how-to question fails.
+    const image = readFileSync(join(REPO, "apps/api/Dockerfile"), "utf8").split(/^FROM /m).at(-1);
+    assert.match(image, /^COPY .*\bhelp\/ \.\/help\/$/m);
+  });
+
   it("finds the right page for what members ask", () => {
     const search = new HelpSearch(helpPages);
     const missed = Object.entries({
@@ -74,6 +80,13 @@ describe("Frapp Intelligence's search of the help pages", () => {
       "sign in code never arrived": "start/sign-in",
       "who can see a private channel": "officers/channel-access",
       "add my events to google calendar": "officers/linked-apps",
+      "how do I log in": "start/sign-in",
+      "where are the bylaws": "members/documents",
+      "promote someone to treasurer": "officers/roles",
+      "who can see my DMs": "trust/privacy",
+      "set up my chapter": "officers/start-a-chapter",
+      "remove a member who dropped": "officers/invite",
+      "something is broken": "trust/contact",
     }).filter(([question, path]) => !search.find(question, 4).some((page) => page.path === path));
     assert.deepEqual(missed, []);
   });

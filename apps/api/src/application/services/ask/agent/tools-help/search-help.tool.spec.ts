@@ -1,5 +1,5 @@
 import type { AgentToolContext } from '../agent-tool';
-import { HelpSearch } from './help-pages';
+import { HelpSearch, type HelpPage } from './help-pages';
 import { SearchHelpTool } from './search-help.tool';
 
 const context: AgentToolContext = {
@@ -11,15 +11,29 @@ const context: AgentToolContext = {
   enabledModules: null,
 };
 
-const tool = new SearchHelpTool();
+// Pages of its own: a change to `help/` alone doesn't run this suite, so
+// `scripts/ci/__tests__/help-site.test.mjs` holds the real pages instead.
+const PAGES: HelpPage[] = ['chat', 'photos', 'polls', 'search', 'tasks'].map(
+  (name) => ({
+    path: `members/${name}`,
+    title: `About ${name}`,
+    description: `Where ${name} is in the app.`,
+    text: `Open ${name} from chat.`,
+  }),
+);
+
+class SearchHelpOverPages extends SearchHelpTool {
+  protected override readonly loadPages = () => PAGES;
+}
+
+const tool = new SearchHelpOverPages();
 const search = (query: string) => tool.run({ query }, context);
 
 describe('search_help', () => {
   it('hands over a few whole pages, named as help and open to anyone in the chapter', async () => {
     const result = await search('chat');
     expect(result.chapterId).toBe('chapter-1');
-    expect(result.sources.length).toBeGreaterThan(0);
-    expect(result.sources.length).toBeLessThanOrEqual(4);
+    expect(result.sources).toHaveLength(4);
     for (const source of result.sources) {
       expect(source).toMatchObject({
         kind: 'help',
@@ -38,7 +52,7 @@ describe('search_help', () => {
     const miss = await search('zebra crossing');
     expect(miss.sources).toEqual([]);
     expect(miss.note).toMatch(/^No help page holds those words\./);
-    expect(miss.note?.split('; ').length).toBeGreaterThan(30);
+    for (const page of PAGES) expect(miss.note).toContain(page.title);
     expect((await search('')).note).toMatch(/^The help pages are: /);
   });
 

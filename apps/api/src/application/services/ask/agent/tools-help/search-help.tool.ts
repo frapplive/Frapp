@@ -40,7 +40,7 @@ function helpSource(page: HelpPage): AgentSource {
       .join('\n\n'),
     chat: false,
     authorIds: [],
-    // Public pages: anyone the answer is posted to can open them.
+    // The same pages for everyone.
     audience: { type: 'chapter' },
   };
 }
@@ -60,10 +60,12 @@ export class SearchHelpTool implements AgentReadTool<Args> {
   readonly effect = 'read' as const;
   readonly input = input;
 
+  /** The pages shipped with the server; a spec hands over its own. */
+  protected readonly loadPages: () => HelpPage[] = loadHelpPages;
   #search: HelpSearch | null = null;
 
   run(args: Args, context: AgentToolContext): Promise<AgentToolResult> {
-    this.#search ??= new HelpSearch(loadHelpPages());
+    this.#search ??= new HelpSearch(this.loadPages());
     const pages = this.#search.find(args.query, PAGES);
     // The search matches words, not meaning, so the model is told what else
     // there is and can ask again in a page's own words.

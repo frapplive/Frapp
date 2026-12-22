@@ -316,6 +316,9 @@ function sourceDay(iso: string | null, timeZone: string): string {
   return Number.isNaN(at.getTime()) ? '' : longDate(at, timeZone);
 }
 
+/** Before the title of one of Frapp's own help pages, and nothing else's. */
+const ASK_HELP_SOURCE_TITLE = 'Frapp help page';
+
 /** The kinds that come from the index. Every other kind is a live record. */
 const INDEXED_KINDS: ReadonlySet<string> = new Set([
   'document',
@@ -332,7 +335,7 @@ function agentSourceTitle(source: AgentSource, timeZone: string): string {
   const title = source.chat
     ? `Chat message in ${source.title}, ${sourceDay(source.date, timeZone)}`
     : source.kind === 'help'
-      ? `Frapp help page: ${source.title}`
+      ? `${ASK_HELP_SOURCE_TITLE}: ${source.title}`
       : !INDEXED_KINDS.has(source.kind)
         ? `${source.title} (live data, read just now)`
         : [
@@ -344,8 +347,9 @@ function agentSourceTitle(source: AgentSource, timeZone: string): string {
             .filter(Boolean)
             .join(', ');
   // Only the server's own blocks say who is asking, where from, or how
-  // members changed recent cards.
+  // members changed recent cards, and only Frapp's own pages say they are.
   return looksLikeAskerSourceTitle(title) ||
+    (source.kind !== 'help' && titleStartsLike(title, ASK_HELP_SOURCE_TITLE)) ||
     titleStartsLike(title, ASK_FROM_SOURCE_TITLE) ||
     titleStartsLike(title, ASK_EDITS_SOURCE_TITLE)
     ? `Chapter source: ${title}`
