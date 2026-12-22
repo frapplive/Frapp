@@ -40,6 +40,8 @@ import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
+import { ReadsEarly } from '../decorators/reads-early.decorator';
+import { readChannelOpenEarly } from '../../infrastructure/supabase/channel-open-early-read';
 import {
   FreeTier,
   SubscriptionExempt,
@@ -695,6 +697,7 @@ export class ChatController {
    * read. No `@VerifySessionLocally`: it returns signed URLs to files.
    */
   @Get(':id/open')
+  @ReadsEarly(readChannelOpenEarly)
   @ApiOperation({
     summary:
       'What a channel screen reads when it opens: the channel, its newest messages with their reactions, files and link images, members, mention roles and background',

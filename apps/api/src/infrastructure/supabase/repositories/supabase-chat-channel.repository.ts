@@ -14,10 +14,7 @@ import type {
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { hasSharedRead, readOnceShared } from '../request-reads';
-
-/** `findByChapter`'s shared-read key (#5755). */
-const channelsByChapterKey = (chapterId: string) =>
-  `chat_channels:chapter:${chapterId}`;
+import { sharedReadKeys } from '../shared-read-keys';
 
 /**
  * A DM's member ids as Postgres returns a `uuid[]`: lowercase, sorted. The
@@ -43,7 +40,7 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
    * each would read its row again. Outside a scope it reads every time.
    */
   findById(id: string, chapterId: string): Promise<ChatChannel | null> {
-    return readOnceShared(`chat_channels:id:${chapterId}:${id}`, () =>
+    return readOnceShared(sharedReadKeys.channel(chapterId, id), () =>
       this.findByIdQuery(id, chapterId),
     );
   }
@@ -64,7 +61,7 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
 
   /** Shared inside a bootstrap's sections (`readOnceShared`, #5755). */
   findByChapter(chapterId: string): Promise<ChatChannel[]> {
-    return readOnceShared(channelsByChapterKey(chapterId), () =>
+    return readOnceShared(sharedReadKeys.chapterChannels(chapterId), () =>
       this.findByChapterQuery(chapterId),
     );
   }
@@ -133,7 +130,7 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
     // list can fail, and a channel created after it was read is missing from
     // it: any id it didn't answer is read here as before, so this answer
     // never depends on either.
-    if (hasSharedRead(channelsByChapterKey(chapterId))) {
+    if (hasSharedRead(sharedReadKeys.chapterChannels(chapterId))) {
       const listed = await this.findByChapter(chapterId).catch(() => null);
       if (listed) {
         const wanted = new Set(ids);
