@@ -261,7 +261,11 @@ export function createQueryErrorReporter(
     try {
       const failure = classify(error, options);
       if (!failure) return;
-      if (retriesRateLimit && failure.kind === "http" && failure.status === 429) {
+      if (
+        retriesRateLimit &&
+        failure.kind === "http" &&
+        failure.status === 429
+      ) {
         return;
       }
       const root = keyRoot(key);
@@ -448,7 +452,9 @@ function statusOf(error: unknown): number | undefined {
 
 function codeOf(error: unknown): string | undefined {
   const code = fieldOf(error, "code");
-  return typeof code === "string" && ERROR_CODE_RE.test(code) ? code : undefined;
+  return typeof code === "string" && ERROR_CODE_RE.test(code)
+    ? code
+    : undefined;
 }
 
 /** The API error body's `requestId`, the id the API logged the request under. */
@@ -457,7 +463,8 @@ function requestIdOf(error: unknown): string | undefined {
   return typeof id === "string" && REQUEST_ID_RE.test(id) ? id : undefined;
 }
 
-function deadFetchMessage(error: unknown): string | undefined {
+/** The message of a `fetch` that got no answer, or `undefined` for any other error. */
+export function deadFetchMessage(error: unknown): string | undefined {
   const name = nameOf(error);
   const message = fieldOf(error, "message");
   if (typeof message !== "string") return undefined;

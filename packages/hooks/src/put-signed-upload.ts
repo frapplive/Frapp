@@ -1,3 +1,5 @@
+import { recordPutFailure } from "./upload-record";
+
 /**
  * The one PUT to a Supabase Storage signed upload URL, shared by every web
  * upload surface (chat attachments, documents, backwork, service proof, the
@@ -126,7 +128,18 @@ export interface PutSignedUploadInput {
  * with no answer (the fetch is aborted). A network failure rejects with
  * `fetch`'s own error, and the caller's own abort with the signal's reason.
  */
-export async function putSignedUpload({
+export async function putSignedUpload(
+  input: PutSignedUploadInput,
+): Promise<void> {
+  try {
+    await putToSignedUrl(input);
+  } catch (error) {
+    recordPutFailure(error);
+    throw error;
+  }
+}
+
+async function putToSignedUrl({
   signedUrl,
   body,
   contentType,
