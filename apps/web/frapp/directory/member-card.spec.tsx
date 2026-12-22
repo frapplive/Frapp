@@ -699,6 +699,29 @@ describe("MemberCard", () => {
     );
   });
 
+  it("says a ring that could not change as a failure (#8544)", async () => {
+    state.member = { ...COLE, viewer_can_edit_profile: true };
+    state.myRing = "beta";
+    state.memberRing = "beta";
+    state.setRing.mockImplementation(
+      (_ask: unknown, { onError }: { onError: (error: unknown) => void }) =>
+        onError(new Error("offline")),
+    );
+    open();
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Cole Hartman" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Take off beta" }),
+    );
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.stringMatching(/^Couldn't take Cole Hartman off beta/),
+        tone: "error",
+      }),
+    );
+  });
+
   it("never mentions beta to an officer on the released app, or about a member out of reach", async () => {
     for (const [myRing, editable] of [
       ["stable", true],
