@@ -1123,30 +1123,34 @@ export class MeetingService {
         message: 'Link these minutes to a meeting before posting them.',
       });
     }
-    // Before the save: posting deletes the recording's row, and with it who
-    // it still owes a notice. A post refused as stale tells them a little
-    // early, which nobody can undo and nobody is told twice.
-    if (meeting.event_linked_at) await this.tellLinkedListeners(meeting);
-    const saved = await this.meetingRepo.update(
-      chapterId,
-      id,
-      expectedUpdatedAt,
-      {
-        status: 'posted',
-        event_linked_at: null,
+    // Before the post: posting deletes the recording's row, and with it who
+    // it still owes a notice. The link is closed to Undo on the poster's own
+    // version first, so a post refused as stale tells nobody, and nobody is
+    // told of a link that can still be undone.
+    let expected = expectedUpdatedAt;
+    if (meeting.event_linked_at) {
+      const settled = await this.meetingRepo.update(chapterId, id, expected, {
         event_link_undo: null,
-        posted_at: new Date().toISOString(),
-        posted_by: userId,
-        updated_by: userId,
-        // Posted with what the agenda marked Tabled since the last save
-        // (#6478), so every reader of the stored minutes finds it. After
-        // this the agenda's marks no longer change them.
-        content: withEventTabled(readMeetingContent(meeting.content), event),
-        ...(event
-          ? { event_name: event.name, event_start_time: event.start_time }
-          : {}),
-      },
-    );
+      });
+      if (!settled) throw this.stale();
+      await this.tellLinkedListeners(settled);
+      expected = settled.updated_at;
+    }
+    const saved = await this.meetingRepo.update(chapterId, id, expected, {
+      status: 'posted',
+      event_linked_at: null,
+      event_link_undo: null,
+      posted_at: new Date().toISOString(),
+      posted_by: userId,
+      updated_by: userId,
+      // Posted with what the agenda marked Tabled since the last save
+      // (#6478), so every reader of the stored minutes finds it. After
+      // this the agenda's marks no longer change them.
+      content: withEventTabled(readMeetingContent(meeting.content), event),
+      ...(event
+        ? { event_name: event.name, event_start_time: event.start_time }
+        : {}),
+    });
     if (!saved) throw this.stale();
     // Before the audience is told: a listener never fails the post, and a
     // post that failed after this point is not run again on the retry.
@@ -1733,24 +1737,35 @@ export class MeetingService {
       if (existing) throw this.alreadyStarted();
     } else {
       event = await this.createEventFor(chapterId, userId, input.new_event!);
+      if (
+        !access.canEditAny &&
+        (await this.visibleEvents(chapterId, userId, [event.id])).length === 0
+      ) {
+        await this.events.delete(event.id, chapterId);
+        throw new ConflictException({
+          code: 'meeting.link_leaves_you_out',
+          message:
+            'That meeting wouldn’t invite you, so you’d lose these minutes. Invite one of your own roles.',
+        });
+      }
     }
+    // Minutes started with no meeting are filed as Other, unnamed: the
+    // meeting they join says what they are, as starting on it would.
+    const typed = meeting.meeting_type !== 'other' || !!meeting.other_label;
     let saved: Meeting | null;
     try {
       saved = await this.meetingRepo.update(chapterId, id, meeting.updated_at, {
         event_id: event.id,
         event_name: event.name,
         event_start_time: event.start_time,
-        // Minutes started with no meeting are filed as Other, unnamed: the
-        // meeting they join says what they are, as starting on it would.
-        ...(meeting.meeting_type === 'other' && !meeting.other_label
-          ? { meeting_type: guessMeetingType(event.name) }
-          : {}),
+        ...(typed ? {} : { meeting_type: guessMeetingType(event.name) }),
         event_linked_at: new Date().toISOString(),
         event_link_undo: {
           event_name: meeting.event_name,
           event_start_time: meeting.event_start_time,
-          meeting_type: meeting.meeting_type,
+          meeting_type: typed ? null : meeting.meeting_type,
           made_event: !!input.new_event,
+          linked_by: userId,
         },
         updated_by: userId,
       });
@@ -1789,13 +1804,17 @@ export class MeetingService {
     const meeting = await this.meetingRepo.findById(chapterId, id);
     if (!meeting) throw new NotFoundException('Minutes not found');
     const access = await this.access(chapterId, userId);
-    // Not `editable`: a link to a meeting that leaves its own author out
-    // hides the minutes from them, and undoing is how they get them back.
-    if (!access.canEditAny && meeting.created_by !== userId) {
-      throw new NotFoundException('Minutes not found');
-    }
     const undo = meeting.event_link_undo;
     const eventId = meeting.event_id;
+    // Their author takes back only a link they made: an editor's may be to a
+    // meeting the author isn't invited to, and undoing it would show them
+    // what was written since. Not `editable`, so an author whose own link
+    // hid the minutes from them can still get them back.
+    const theirs =
+      meeting.created_by === userId && (!undo || undo.linked_by === userId);
+    if (!access.canEditAny && !theirs) {
+      throw new NotFoundException('Minutes not found');
+    }
     if (!undo || !eventId || linkSettled(meeting)) {
       throw new ConflictException({
         code: 'meeting.link_settled',
@@ -1810,8 +1829,9 @@ export class MeetingService {
         event_id: null,
         event_name: undo.event_name,
         event_start_time: undo.event_start_time,
-        // A type picked since the link is the writer's own.
-        ...(meeting.meeting_type === guessMeetingType(meeting.event_name)
+        // A type picked before the link, or since, is the writer's own.
+        ...(undo.meeting_type &&
+        meeting.meeting_type === guessMeetingType(meeting.event_name)
           ? { meeting_type: undo.meeting_type }
           : {}),
         event_linked_at: null,
@@ -1820,7 +1840,23 @@ export class MeetingService {
       },
     );
     if (!saved) throw this.stale();
-    if (undo.made_event) await this.events.delete(eventId, chapterId);
+    if (undo.made_event) {
+      try {
+        await this.events.delete(eventId, chapterId);
+      } catch (error) {
+        // The event is still on the calendar, so the link goes back with it:
+        // Undo says it failed, and pressing it again can still work.
+        await this.meetingRepo.update(chapterId, id, saved.updated_at, {
+          event_id: eventId,
+          event_name: meeting.event_name,
+          event_start_time: meeting.event_start_time,
+          meeting_type: meeting.meeting_type,
+          event_linked_at: meeting.event_linked_at,
+          event_link_undo: undo,
+        });
+        throw error;
+      }
+    }
     return this.view(chapterId, saved, null, userId, access);
   }
 

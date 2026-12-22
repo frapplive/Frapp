@@ -205,6 +205,11 @@ export function useLinkMinutes({
           line: MINUTES_LINK_COPY.taken(name),
           track: "link-minutes: taken",
         });
+      } else if (codeOf(error) === "meeting.link_leaves_you_out") {
+        say({
+          line: MINUTES_LINK_COPY.leavesYouOut,
+          track: "link-minutes: leaves you out",
+        });
       } else {
         say({ line: MINUTES_LINK_COPY.failed, track: "link-minutes: failed" });
       }

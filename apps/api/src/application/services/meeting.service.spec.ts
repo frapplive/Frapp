@@ -2495,6 +2495,33 @@ describe('MeetingService', () => {
       });
     });
 
+    it('a post refused as stale tells nobody, and the link can still be undone', async () => {
+      const heard: string[] = [];
+      service.onMinutesLinked(async (row) => {
+        heard.push(row.id);
+      });
+      const started = await service.start(CHAPTER, SECRETARY, {
+        meeting_type: 'other',
+      });
+      const id = started.meeting.id;
+      const before = rows.get(id)!.updated_at;
+      await service.linkEvent(CHAPTER, id, SECRETARY, {
+        event_id: CHAPTER_EVENT.id,
+      });
+      rows.set(id, {
+        ...rows.get(id)!,
+        updated_at: new Date(Date.parse(before) + 60_000).toISOString(),
+      });
+      await expect(
+        service.post(CHAPTER, id, SECRETARY, before),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'meeting.stale' }),
+      });
+      expect(heard).toEqual([]);
+      const undone = await service.unlinkEvent(CHAPTER, id, SECRETARY);
+      expect(undone.meeting.event_id).toBeNull();
+    });
+
     it('still refuses an event_id and new_event together', async () => {
       await expect(
         service.start(CHAPTER, SECRETARY, {
@@ -2871,6 +2898,48 @@ describe('MeetingService', () => {
         await expect(
           service.unlinkEvent(CHAPTER, 'mtg-1', SECRETARY),
         ).rejects.toMatchObject(refused);
+      });
+
+      it('keeps the type the writer had picked before linking', async () => {
+        rows.set('mtg-1', { ...loose(), meeting_type: 'exec' });
+        await link(SECRETARY, { event_id: CHAPTER_EVENT.id });
+        rows.set('mtg-1', { ...rows.get('mtg-1')!, meeting_type: 'chapter' });
+        const view = await service.unlinkEvent(CHAPTER, 'mtg-1', SECRETARY);
+        expect(view.meeting.meeting_type).toBe('chapter');
+      });
+
+      it('puts the link back when its event cannot be removed', async () => {
+        rows.set('mtg-1', loose());
+        await link(PRESIDENT, { new_event: NEW_EVENT });
+        eventService.delete.mockRejectedValueOnce(new Error('database'));
+        await expect(
+          service.unlinkEvent(CHAPTER, 'mtg-1', PRESIDENT),
+        ).rejects.toThrow('database');
+        expect(rows.get('mtg-1')).toMatchObject({ event_id: 'evt-new' });
+        const view = await service.unlinkEvent(CHAPTER, 'mtg-1', PRESIDENT);
+        expect(view.meeting.event_id).toBeNull();
+      });
+
+      it('is a 404 for the author when an editor made the link', async () => {
+        rows.set('mtg-1', loose());
+        await link(PRESIDENT, { event_id: CHAPTER_EVENT.id });
+        await expect(
+          service.unlinkEvent(CHAPTER, 'mtg-1', SECRETARY),
+        ).rejects.toBeInstanceOf(NotFoundException);
+      });
+
+      it('refuses a new meeting that would hide the minutes from their author', async () => {
+        rows.set('mtg-1', loose());
+        eventService.findVisibleByIds.mockResolvedValueOnce([]);
+        await expect(
+          link(SECRETARY, { new_event: NEW_EVENT }),
+        ).rejects.toMatchObject({
+          response: expect.objectContaining({
+            code: 'meeting.link_leaves_you_out',
+          }),
+        });
+        expect(eventService.delete).toHaveBeenCalledWith('evt-new', CHAPTER);
+        expect(rows.get('mtg-1')?.event_id).toBeNull();
       });
 
       it('is a 404 for anyone who could not have linked them', async () => {

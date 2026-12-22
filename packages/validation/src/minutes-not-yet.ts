@@ -153,6 +153,8 @@ export const MINUTES_LINK_COPY = {
   /** Someone started minutes on it since the list was read. */
   taken: (meeting: string) => `${meeting} already has minutes`,
   failed: "Couldn't link the meeting",
+  /** The roles picked leave out whoever is writing the minutes. */
+  leavesYouOut: "Invite one of your own roles too",
   undoFailed: "Couldn't undo the link",
 } as const;
 

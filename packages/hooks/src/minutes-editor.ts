@@ -180,6 +180,20 @@ export function minutesEditorHead(
   };
 }
 
+/**
+ * The minutes without the Tabled rows their meeting's agenda keeps there
+ * (`withAgendaTabled`): those change with the meeting, not by anyone's save.
+ */
+function ownWords(draft: MinutesEditDraft): MinutesEditDraft {
+  return {
+    ...draft,
+    content: {
+      ...draft.content,
+      tabled: draft.content.tabled.filter((row) => !row.agenda_item_id),
+    },
+  };
+}
+
 /** The minutes by id, and the editor over them once they are read. */
 export function useMinutesEditor(meetingId: string): MinutesEditorRead {
   const read = useMeeting(meetingId);
@@ -485,9 +499,9 @@ export function useMinutesEditorOver(
   /**
    * A change of the minutes' meeting. The server makes it on whatever is
    * stored, not on the version this page holds, so the answer is taken as
-   * this page's version only when its words are the ones this page read:
-   * otherwise someone saved in between, and theirs shows, or with typing on
-   * screen the next save is refused as stale and says so.
+   * this page's version under typing only when its words are the ones this
+   * page read: otherwise someone saved in between, and the next save is
+   * refused as stale and says so.
    */
   async function relink(
     send: () => Promise<MeetingMinutes>,
@@ -505,16 +519,31 @@ export function useMinutesEditorOver(
         other_label: stored.other_label,
       };
       const read = baseRef.current;
-      if (read && sameMinutesDraft({ ...read, ...type }, stored)) {
+      if (!dirtyNow()) {
+        adopt(saved);
+      } else if (
+        read &&
+        sameMinutesDraft(ownWords({ ...read, ...type }), ownWords(stored))
+      ) {
+        // The typing stays, with the rows the new meeting's agenda marked
+        // Tabled in place of the old one's.
+        const onto = (typed: MinutesEditDraft): MinutesEditDraft => ({
+          ...typed,
+          ...type,
+          content: {
+            ...typed.content,
+            tabled: [
+              ...ownWords(typed).content.tabled,
+              ...stored.content.tabled.filter((row) => row.agenda_item_id),
+            ],
+          },
+        });
         baseRef.current = stored;
         loadedAtRef.current = saved.updated_at;
-        if (draftRef.current)
-          draftRef.current = { ...draftRef.current, ...type };
+        if (draftRef.current) draftRef.current = onto(draftRef.current);
         setBase(stored);
-        setDraft((typed) => (typed ? { ...typed, ...type } : typed));
+        setDraft((typed) => (typed ? onto(typed) : typed));
         setLoadedAt(saved.updated_at);
-      } else if (!dirtyNow()) {
-        adopt(saved);
       }
       return saved;
     } finally {

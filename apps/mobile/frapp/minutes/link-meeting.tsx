@@ -10,7 +10,7 @@ import { NEW_MINUTES_WORDS } from "@repo/hooks/new-minutes";
 import type { MeetingMinutes } from "@repo/hooks/use-meetings";
 import { MINUTES_LINK_COPY, TOAST_UNDO_WORD } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
-import { color, size, space, text } from "../theme";
+import { color, opacity, size, space, text } from "../theme";
 import { Beside, type Box, openBeside } from "../ui/beside";
 import { Button } from "../ui/button";
 import { DateField, TimeField } from "../ui/date-field";
@@ -90,7 +90,10 @@ export function LinkMeeting({
 
 function PickStep({ link }: { link: LinkMinutes }) {
   return (
-    <>
+    <View
+      style={link.linking && styles.held}
+      pointerEvents={link.linking ? "none" : "auto"}
+    >
       {link.failed ? (
         <View style={styles.inset}>
           <ErrorCard
@@ -139,7 +142,7 @@ function PickStep({ link }: { link: LinkMinutes }) {
           />
         </>
       ) : null}
-    </>
+    </View>
   );
 }
 
@@ -264,6 +267,7 @@ const styles = StyleSheet.create({
     gap: space[2],
   },
   fill: { flex: 1 },
+  held: { opacity: opacity.disabled },
   anchor: { alignSelf: "flex-start", maxWidth: "100%" },
   commit: { alignSelf: "flex-end", paddingTop: space[2] },
 });

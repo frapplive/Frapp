@@ -358,6 +358,41 @@ describe("useMinutesEditor", () => {
       });
     });
 
+    it("keeps typing through Undo when the meeting's agenda had a Tabled item", async () => {
+      const tabled = [
+        {
+          text: "Parking lot",
+          first_meeting_id: null,
+          first_start_time: null,
+          times: 1,
+          agenda_item_id: "a1",
+        },
+      ];
+      state.link = vi.fn(async () =>
+        linked({ ...EMPTY_MEETING_CONTENT, tabled }),
+      );
+      const { result } = renderHook(() => useMinutesEditor("m1"));
+      await act(async () => {
+        await ready(result).linkEvent({ event_id: "e9" });
+      });
+      expect(ready(result).draft.content.tabled).toHaveLength(1);
+      act(() => ready(result).edit({ tldr: "Formal moves" }));
+      await act(async () => {
+        await ready(result).unlinkEvent();
+      });
+      expect(ready(result).draft.content).toMatchObject({
+        tldr: "Formal moves",
+        tabled: [],
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(MINUTES_AUTOSAVE_MS);
+      });
+      expect(state.update.mock.calls[0]?.[0].body).toMatchObject({
+        expected_updated_at: "2026-11-29T22:11:00.000Z",
+        content: { tldr: "Formal moves" },
+      });
+    });
+
     it("leaves the next save to be refused when someone saved in between", async () => {
       state.link = vi.fn(async () =>
         linked({ ...EMPTY_MEETING_CONTENT, tldr: "Theirs" }),

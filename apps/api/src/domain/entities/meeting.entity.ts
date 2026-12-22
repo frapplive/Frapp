@@ -53,9 +53,11 @@ export interface Meeting {
 export type MinutesLinkUndo = {
   event_name: string;
   event_start_time: string;
-  meeting_type: MeetingType;
+  /** Null when linking left the type alone. */
+  meeting_type: MeetingType | null;
   /** Linking added the event to the calendar, so undoing takes it off. */
   made_event: boolean;
+  linked_by: string;
 };
 
 /**
