@@ -41,13 +41,11 @@ vi.mock("@/frapp/ask/ask-in-channel", () => ({
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-// Chat home's sections have their own specs (`chat/home-cards`, `needs-you`,
-// `setup/setup`).
+// Chat home's sections have their own specs (`chat/home-cards`,
+// `away-card`, `needs-you`, `setup/setup`).
 vi.mock("../setup/setup-row", () => ({ SetupRow: () => null }));
-vi.mock("../chat/home-cards", () => ({
-  AwayCard: () => null,
-  NowOrNext: () => null,
-}));
+vi.mock("../chat/home-cards", () => ({ NowOrNext: () => null }));
+vi.mock("../chat/away-card", () => ({ AwayCard: () => null }));
 vi.mock("../chat/needs-you", () => ({ NeedsYou: () => null }));
 // The unread pills' measuring has its own spec (`lib/chat/use-unread-jump`).
 vi.mock("@/lib/chat/use-unread-jump", () => ({

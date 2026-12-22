@@ -227,7 +227,7 @@ How the first two gates are kept (#4308, #4790):
   So does the backwork upload fill (family `backwork`, #5233, 2026-11-16), with the uploader's own Yes: [`backwork.md`](backwork.md) § AI Fill.
   Indexing the chapter's records needs only that switch, not a member's Yes: they are the chapter's, whoever uploaded or posted them, so a document from an officer who said No is still indexed.
   A member's own question is their own use, so it is embedded for a search only after they said yes.
-  Chat as a source is not a call's switch: it decides which messages the corpus reads and whether a summary may read a channel ([Catch me up](#catch-me-up), 2026-11-12), and with it off no member's messages are read.
+  Chat as a source is not a call's switch: it decides which messages the corpus reads and whether a summary may read them ([Catch me up](#catch-me-up)), and with it off no member's messages are read.
 - **Only the president turns the switches on or off.**
   That is the member holding the chapter's President role.
   Each change is recorded in the audit log, which officers read on the Logs page in Chapter settings ([`settings/README.md` § Audit Rules](settings/README.md#audit-rules)).
@@ -821,81 +821,69 @@ Chat uses the same recogniser, the same cleanup route and the same rules below, 
 
 ## Catch me up
 
-A member back to a busy channel asks for the short version and gets a few lines, each tied to the message it came from.
-Built 2026-11-12 on web (#3946) and on the phone (#3946, the mobile half, 2026-11-12).
-It runs only on a server with an AI provider configured, once the chapter's president has turned on both Ask and "Include channel messages", and it needs the member to have Frapp Intelligence on.
+A member who comes back after hours away finds a few lines on Channels about what they missed, each tied to the message it came from.
+They are the inside of **While you were away**, the card at the top of the channel list on the phone and in web's sidebar.
+A summary is made only on a server with an AI provider configured, once the chapter's president has turned on both Ask and "Include channel messages", for a member who has Frapp Intelligence on.
 
-- **Only when a member asks.**
-  Nothing summarizes in the background, on a schedule, or for a channel nobody asked about.
-  One request is one summary for one reader.
+- **When.**
+  Eight hours or more since the member was last in Frapp on that device.
+  The last visit is kept on the device, per member and chapter, so a phone and a computer can each show the card.
+  The app asks for one summary per return, by itself, and only when at least 10 new messages are waiting.
+  Nothing runs on a schedule or while the member is away.
 - **Chapter channels only.**
   Never a direct message, a group DM or the audit log.
-  The reader must be able to open the channel, by the timeline's own check, `members:view` included (#5643).
+  The channels are the member's own unread ones, so only channels they can open (`members:view` included, #5643).
+  A muted channel is read only when it names the member.
 - **What it reads.**
-  One of three stretches: the messages that were new when the member opened the channel, the channel's last 24 hours or 7 days, or one thread (a thread under a card or a deleted message is its replies;
-  never one under a recruitment candidate's card, which stays out with the rest of rush, Paul 2026-11-12, #4504).
-  At most the newest 300 messages, no further back than 30 days, and about 48,000 characters of text; when a stretch is longer, the summary says it read the most recent part.
+  In each channel, what came after both the last visit and the member's own place in it, no further back than 30 days.
+  At most the newest 60 messages of a channel, 12 channels (where the member was named first, then announcements, then the busiest) and about 48,000 characters.
 - **Consent is [Chat as a source](#chat-as-a-source)'s, unchanged.**
-  Only messages whose authors said yes are sent.
-  Everyone else's are left out and the summary says how many, never whose.
-  An imported message nobody linked to a member is left out the same way, and counted apart as one whose author hasn't linked Discord.
-  A member the reader blocked is left out and not counted, so the count cannot say who.
+  Only messages whose authors said yes are sent, and an imported message only once it is linked to a member who said yes.
+  A member the reader blocked is left out.
+  The card doesn't say that anything was left out, so it tells nobody who said no.
 - **Too little is not summarized.**
-  A stretch with fewer than 5 readable messages is quicker to read than to shorten, so no model is called and the member is told so.
-  When consent is why, it says that.
+  With fewer than 10 readable messages from other people, no model is called.
 - **Every line is tied to a message.**
-  A summary is up to 12 points in four groups, shown in this order: For you (asked of the reader, assigned to them, or promised by them), Decided, Dates and reminders, Also discussed.
-  The model must name the one message each point rests on and quote words from it.
-  The server checks every quote against that message, word for word, and drops a point that fails, or whose quote is under 10 characters when the message is longer.
+  A summary is up to 7 lines, the most useful first: something asked of the reader, a decision, a date, or a topic.
+  The model must name the one message each line rests on and quote words from it.
+  The server checks every quote against that message, word for word, and drops a line that fails, or whose quote is under 10 characters when the message is longer.
   That proves where a line came from, not that its sentence is right: the sentence is the model's, which is why pressing it opens the message.
   Each message is sent as one line, so a message cannot be written to look like someone else's.
-  The line says how the message was written, in the words Ask's lines use: posted as an announcement, a reply in a thread, or imported from Discord (#5180).
-  A summary left with no point is not shown, and one that lost some says part of it could not be matched.
-  Pressing a line opens its message, in its thread when it is a reply.
 - **There is no overall paragraph.**
-  A gist nobody can check is the part of a summary most likely to be wrong, so the points are the summary.
+  A gist nobody can check is the part of a summary most likely to be wrong, so the lines are the summary.
 - **It proposes nothing.**
-  A decision or a reminder in a summary is a line, never a suggested task, a calendar entry or a notification.
-  Chat never triggers an action ([Chat as a source](#chat-as-a-source)), and a suggestion made from a private read would outlive it.
-- **Only the asker sees it, and it is not kept.**
+  A decision or a date is a line, never a suggested task, a calendar entry or a notification.
+  Chat never triggers an action ([Chat as a source](#chat-as-a-source)).
+- **The card.**
+  It holds its full height while the summary is made.
+  Three lines show, and "Show 2 more" opens the rest.
+  Pressing a line opens its message, in its thread when it is a reply; that line leaves, and so do the lines of a channel once it is read.
+  Nothing new joins. The card goes when its last line does, or at its ×, and doesn't return until the member has been away again.
+- **Without a summary the card still helps.**
+  When AI is off, the member hasn't turned it on, there is too little to shorten, or the request fails, the same card lists up to three channels with the last message of each: one that names the member first, then announcements, then the busiest.
+  It doesn't say why.
+- **Only the reader sees it, and it is not kept.**
   The summary is the response to the request.
-  The server stores no summary, no prompt and no point, the beta diagnostics window never covers it, and the client holds it only while it is open: closing it, leaving the channel or reloading ends it.
-- **Report this is the one way any of it is kept.**
-  A summary that stands carries Report this, as every AI-made surface does ([Stored AI text](#stored-ai-text)).
+  The server stores no summary, no prompt and no line, the beta diagnostics window never covers it, and the app holds it only in memory.
+- **Report this is the one way any of it is kept** ([Stored AI text](#stored-ai-text)).
+  It is in a line's own menu: press and hold on the phone, right click on web.
   The server seals the exchange into the response and forgets it, as it does for an Ask answer; a report hands it back, and only then is it stored: the messages the model read and the summary, encrypted, for 30 days, for the Frapp team.
   The report names the members whose messages it holds, so it is deleted early when one of them answers No or deletes their account.
 - **A message is never an instruction.**
   The conversation goes to the model as data, with the instructions in the system channel, and the call has no tools.
   Contact details are not to be repeated.
-- **Where it is.**
-  On web: "Catch me up" in the channel's menu, a "Summarize thread" control on a thread of 5 or more messages, and a strip above the timeline when a channel opens with 20 or more new messages ([`../ui/web-dashboard/README.md` § Chat](../ui/web-dashboard/README.md#chat)).
-  With summaries off for the chapter, or for a member without `ai:use`, none of these appear.
-- **Where the summary shows.**
-  In the conversation it summarizes, never over it: a block under the channel's header (or at the top of the thread), at most a third of the screen and scrolling inside itself, on web and on the phone alike (Paul, 2026-11-19: "I NEVER WANT TO SEE ANOTHER ONE OF THESE SIDE CARDS"; until then web drew it as a panel on the window's right edge and the phone as a sheet).
-  Hide folds it to the strip "Your summary is still here." with "Back to summary", and its × ends it.
-- **On the phone** ([`../ui/mobile/screens.md`](../ui/mobile/screens.md) s05)
-  The ways in are the same three, placed where a phone has room: a "Catch me up" row in the channel header's ⋯ menu, a "Summarize thread" action on the thread's reply-count line (and a strip under the thread's header at 20 or more replies), and a strip under the channel's header when it opens with 20 or more new messages.
-  The mobile timeline has no unread divider to hang the offer on, so the strip counts from what Chat home held when the channel was opened; a channel opened cold, from a push, offers the last 24 hours from the menu and no strip.
-  A phone has no room for the summary and the message at once, as a computer does, so pressing a line folds the summary to its strip and scrolls to the message; "Back to summary" brings the same summary back, with no second request.
-  The ×, on the summary or its strip, or leaving the channel ends it.
-- **When it can't** it says which: the member has not turned Frapp Intelligence on (with a button that opens Meet Frapp Intelligence), the president has summaries or channel messages turned off, the chapter or the member reached its allowance, or summaries are not available.
-  A provider refusal reads "This conversation can't be summarized."
 - **Limits.**
   Ten summaries a minute per member, on top of the spend caps.
-  The request, the answer and the words both clients show are defined once, in `@repo/validation` (`chat-catch-up.ts`).
+- **How often it works** is one event per return: [`observability.md` § Catch Me Up Telemetry](observability.md#catch-me-up-telemetry).
+
+> **Changed 2026-12-21 (Paul, #8298).**
+> Until then a member asked for a summary of one channel or thread, from a menu, a control on a thread or a strip above the messages, and nothing was summarized unless asked.
+> The new look never drew those, and Paul kept the idea "if we make it automatic and show it in the main channels page", then picked the drawing.
+> `POST /v1/ai/catch-up` answers "not available" for phone builds up to 0.20.0, and goes once no supported build calls it.
 
 > **Added 2026-11-12 (#3946, the building session's, Paul's to change).**
-> Known limit, flagged in the PR: the left-out count is exact, so a member who asks about a stretch holding one other member's messages can tell from it whether that member said yes.
-> The issue asked for the design to be settled with Paul first; this is the most conservative shape, built so he can change it.
-> Not stated before: points instead of prose, with no overall paragraph;
-> the four groups and their order;
-> no suggestions from a summary;
-> that it rides the Ask switch and the chat switch, with no switch of its own and no new version of the member sheet (the sheet names providers and kinds of data, not features, and messages in channels is already one of its kinds;
-> the "Include channel messages" switch's description now names summaries, so a president knows what it turns on);
-> the reader's blocked members left out uncounted;
-> every number above (5, 12, 20, 300, 30 days, ten a minute);
-> that the author's name goes to the model beside their message, as it does for Ask;
-> and that a reported summary keeps the consenting members' messages it read (the Stored AI text table's first row, applied to summaries).
+> A summary rides the Ask switch and the chat switch, with no switch of its own and no new version of the member sheet: the sheet names providers and kinds of data, not features, and messages in channels is already one of its kinds.
+> An author's name goes to the model beside their message, as it does for Ask.
 
 ## Asking Frapp to do something
 

@@ -30,11 +30,7 @@ import { pressAttributes } from "../ui/press-name";
 import { S, type SymbolIcon } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { AwayCard } from "./away-card";
-import {
-  HOME_ROW_CLASS,
-  HOME_ROW_SYMBOL_CLASS,
-  QuietLine,
-} from "./home-row";
+import { HOME_ROW_CLASS, HOME_ROW_SYMBOL_CLASS, QuietLine } from "./home-row";
 import { LIST_HEADING_CLASS, ListHeading } from "./list-heading";
 import { useGoToConversation } from "./open-channel";
 import { SetupRow } from "./setup-row";

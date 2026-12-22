@@ -49,6 +49,7 @@ vi.mock("./find-dialog", () => ({
   },
 }));
 vi.mock("./whats-new-host", () => ({ WhatsNewHost: () => null }));
+vi.mock("./away-host", () => ({ AwayHostProvider: pass }));
 vi.mock("./shell-live", () => ({ ShellLive: pass }));
 vi.mock("./sidebar", () => ({
   Sidebar: ({

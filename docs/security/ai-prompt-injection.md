@@ -316,9 +316,9 @@ posted answer reaches. So the renderer's allowlist drops the link and keeps its 
 is not shown, and the prompts ask for no links. Images were never in the allowlist, so nothing is
 fetched on render. `ask-answer.spec.tsx` (web) and `ask-turn.spec.tsx` (phone) hold the case.
 
-(Added 2026-11-12, #3946.) Catch me up reads chat directly, not through the index, and keeps the
-same rules: `ChatCatchUpService` checks the reader's channel access and each author's yes before the
-call, the conversation is the user turn and the instructions the system channel (C1), the call has
+(Added 2026-11-12, #3946; one summary across a member's channels since #8298.) Catch me up reads chat directly, not through the index, and keeps the
+same rules: `AwaySummaryService` reads only the reader's own unread channels and
+`ChatCatchUpService` only messages whose authors said yes, the conversation is the user turn and the instructions the system channel (C1), the call has
 no tools (C3), and every point must quote the message it names or it is dropped (C6). Each message
 is sent as one line, so a message cannot draw a line that reads as another member's. What the quote
 check proves is narrow: the point opens a real message that holds the quoted words. The point's own

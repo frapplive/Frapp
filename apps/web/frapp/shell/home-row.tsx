@@ -36,7 +36,7 @@ export function QuietLine({
       onClick={onClick}
       className={cn(
         HOME_ROW_CLASS,
-        "fr:h-nav-row-dense fr:shrink-0 fr:text-small fr:text-text-muted fr:hover:bg-fill-hover fr:hover:text-text",
+        "fr:h-nav-row-dense fr:shrink-0 fr:text-small fr:whitespace-nowrap fr:text-text-muted fr:hover:bg-fill-hover fr:hover:text-text",
         FOCUS_CLASS,
         className,
       )}
