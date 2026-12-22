@@ -31,7 +31,7 @@ import { rememberDemoAccount } from "./demo-sign-in";
  *
  * It counts nothing: what each move asks of the network is
  * `request-budget.spec.ts`'s, which stays advisory because its counts still
- * differ by one between runs (#7901, #7971). Everything here is either there
+ * differ by one between runs (#7901). Everything here is either there
  * or not, so it can block a merge.
  *
  * **Signed in only.** CI's `web-app-walk` job runs it

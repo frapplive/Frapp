@@ -67,13 +67,13 @@ import { SignInWays, TermsLine } from "./sign-in-ways";
  *   screen may mount again while the session settles, so the mark rides on
  *   the phone rather than in this screen's state. A crafted link never
  *   joins anyone.
- * - Joined, your room lights with your face and a ring (`arriving`), the
+ * - Joined, your window lights with a ring (`arriving`), the
  *   count turns over, and after a beat (`timing.arrivedBeat`) the flow goes
  *   on to Your room.
  * - Already in the chapter: your room lit, "Open <chapter>", never a second
  *   sign-in. Someone who looks like a member under another account is asked
  *   first (#5775).
- * - A dead link: the house greyed, no counts and no faces; "Text <sharer>"
+ * - A dead link: the house greyed, no counts; "Text <sharer>"
  *   opens Messages with the ask typed (`askForLinkHref`).
  *
  * Nothing says what the visitor has until every read it depends on is in
@@ -103,6 +103,9 @@ export function InviteFlow({ token }: { token: string }) {
   const [joinError, setJoinError] = useState<string | null>(null);
   const [existingLine, setExistingLine] = useState<string | null>(null);
   const [arrived, setArrived] = useState(false);
+  // Set while this screen's own join runs. The new membership can be read
+  // before the join is done, and the card would turn into "already a member".
+  const [moving, setMoving] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
   const acted = useRef(false);
   const joining = useRef(false);
@@ -113,6 +116,7 @@ export function InviteFlow({ token }: { token: string }) {
     ? (memberships.find((each) => each.chapter_id === invite.chapter_id) ??
       null)
     : null;
+  const viewerMemberId = moving ? null : membership?.member_id;
   // Already a member: your own house, lit, even on a dead link. The house
   // read is the active chapter's, so it stands in only when that is the
   // invite's chapter.
@@ -125,11 +129,11 @@ export function InviteFlow({ token }: { token: string }) {
     () =>
       invite
         ? joinInviteFrom(invite, {
-            viewerMemberId: membership?.member_id,
+            viewerMemberId,
             ownHouse: ownHouseData,
           })
         : null,
-    [invite, membership?.member_id, ownHouseData],
+    [invite, viewerMemberId, ownHouseData],
   );
 
   // The link that opened the app, once it has landed here: marked handled,
@@ -186,6 +190,7 @@ export function InviteFlow({ token }: { token: string }) {
       setBusy(true);
       setJoinError(null);
       try {
+        setMoving(true);
         const result = await redeem.mutateAsync(
           joinRedeemBody(token, { checkExistingMember: !asNew }),
         );
@@ -197,6 +202,7 @@ export function InviteFlow({ token }: { token: string }) {
         setArrived(true);
       } catch (error) {
         joining.current = false;
+        setMoving(false);
         const existing = possibleExistingMemberLine(error);
         if (existing) {
           setExistingLine(existing);
@@ -317,7 +323,7 @@ export function InviteFlow({ token }: { token: string }) {
             />
           }
           house={(width, height) => (
-            <House state="outline" width={width} height={height} />
+            <House state="empty" width={width} height={height} />
           )}
           panel={<OtherLinkForm />}
         />
@@ -328,7 +334,7 @@ export function InviteFlow({ token }: { token: string }) {
         label={JOIN_WORDS.noChapterEyebrow}
         heading={null}
         house={(width, height) => (
-          <House state="outline" width={width} height={height} />
+          <House state="empty" width={width} height={height} />
         )}
         panel={
           <ErrorCard
@@ -348,19 +354,21 @@ export function InviteFlow({ token }: { token: string }) {
   );
   const memberCase = joinInvite.case === "already-member";
   const live = invite.state === "live";
-  const house = arrivedHouse(joinInvite, arrived ? me.data : null);
-  const counts = joinInvite.home;
+  const house = arrivedHouse(joinInvite, arrived);
+  const { counts } = house;
 
   let panel: React.ReactNode;
   if (arrived) {
     panel = counts ? (
-      <PanelLine>{JOIN_WORDS.homeCount(counts.home + 1, counts.of)}</PanelLine>
+      <PanelLine>{JOIN_WORDS.homeCount(counts.home, counts.total)}</PanelLine>
     ) : null;
   } else if (memberCase) {
     panel = (
       <>
         {counts ? (
-          <PanelLine>{JOIN_WORDS.homeCount(counts.home, counts.of)}</PanelLine>
+          <PanelLine>
+            {JOIN_WORDS.homeCount(counts.home, counts.total)}
+          </PanelLine>
         ) : null}
         <Button
           track="invite-flow: open"
@@ -468,9 +476,12 @@ export function InviteFlow({ token }: { token: string }) {
       }
       house={(width, height) => (
         <House
-          input={house.input}
+          counts={house.counts}
           state={house.state}
-          chapter={{ name: invite.mark_text ?? invite.chapter_name }}
+          chapter={{
+            name: invite.mark_text ?? invite.chapter_name,
+            accent: invite.accent_color,
+          }}
           width={width}
           height={height}
         />
@@ -502,24 +513,14 @@ function InviteHeading({
   );
   switch (joinInvite.case) {
     case "already-member": {
-      // Your own room in the card's house: when you moved in, and your floor.
-      const viewer = joinInvite.house.viewer;
-      const mine =
-        viewer && "memberId" in viewer
-          ? joinInvite.house.residents.find(
-              (room) => room.id === viewer.memberId,
-            )
-          : undefined;
-      const floor = joinInvite.house.classes.find(
-        (klass) => klass.id === mine?.classId,
-      );
+      const { mine } = joinInvite;
       return (
         <JoinHeading
           eyebrow={eyebrow}
           title={JOIN_WORDS.memberTitle(firstName)}
           line={
             mine
-              ? JOIN_WORDS.memberLine(mine.joinedAt, floor?.name ?? null)
+              ? JOIN_WORDS.memberLine(mine.joinedAt, mine.className)
               : invite.chapter_name
           }
         />

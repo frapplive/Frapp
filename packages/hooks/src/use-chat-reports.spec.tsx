@@ -12,7 +12,6 @@ import {
   useResolveChatReport,
   type ReportedMessageTimeline,
 } from "./use-chat-reports";
-import { bookmarkKeys } from "./use-chat";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 const CHAPTER = "chap-1";
@@ -312,7 +311,6 @@ describe("useRemoveReportedMessage", () => {
   const MESSAGE_READS = [
     ["channels", "chan-1", "pins"],
     ["channels", "chan-1", "messages", "m-1", "attachments"],
-    bookmarkKeys.list(CHAPTER),
     ["search", CHAPTER, "harassment", null],
     ["search", CHAPTER, "harassment", "chan-1"],
   ] as const;
@@ -329,7 +327,6 @@ describe("useRemoveReportedMessage", () => {
     ["channels", "unread"],
     ["channels", "chan-1"],
     // Another chapter's rows are not this removal's to refresh.
-    bookmarkKeys.list("chap-2"),
     ["search", "chap-2", "harassment", null],
     ["members", CHAPTER, "search", "harper"],
   ] as const;
@@ -475,7 +472,6 @@ describe("useRemoveReportedMessage", () => {
       expect(
         invalidated(["channels", "chan-1", "messages", "m-1", "attachments"]),
       ).toBe(true);
-      expect(invalidated(bookmarkKeys.list(CHAPTER))).toBe(true);
       expect(invalidated(["chat", "chan-1", "messages"])).toBe(false);
     },
   );
@@ -562,9 +558,6 @@ describe("readsRemovedMessage", () => {
   });
 
   it("matches nothing chapter-scoped from another chapter", () => {
-    expect(readsRemovedMessage(bookmarkKeys.list("chap-2"), target)).toBe(
-      false,
-    );
     expect(readsRemovedMessage(["search", "chap-2", "q", null], target)).toBe(
       false,
     );

@@ -51,7 +51,7 @@ export function escapeLikePattern(value: string): string {
 /**
  * Copies a row without the named columns: the one way a repository drops a
  * column from a row before it leaves the data layer (a disclosure boundary,
- * see `stripBookmarkRow`). The row is copied, never mutated in place, and a
+ * see `stripBlockRow`). The row is copied, never mutated in place, and a
  * listed key the row does not carry is a no-op. `T` is the caller's claim about
  * what remains, so name it at the call site when the input is untyped.
  */

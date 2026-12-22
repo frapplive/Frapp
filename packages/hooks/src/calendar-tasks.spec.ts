@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ALL_CALENDAR_LAYERS,
   calendarKindOf,
@@ -17,6 +17,14 @@ import {
 
 const ME = "user-me";
 
+// The fixtures' own day, so none of them is overdue by the calendar on the wall.
+beforeEach(() => {
+  vi.useFakeTimers({ now: new Date(2026, 10, 12, 12) });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 function task(overrides: Record<string, unknown> = {}) {
   return {
     id: `t-${Math.random().toString(36).slice(2)}`,
@@ -32,21 +40,27 @@ function task(overrides: Record<string, unknown> = {}) {
   };
 }
 
+/** Due at 9 this morning, so overdue on its own day. */
+const LATE_TODAY = {
+  status: "OVERDUE",
+  due_at: new Date(2026, 10, 12, 9).toISOString(),
+};
+
 describe("selectCalendarTasks", () => {
-  // Paul, 2026-12-15: the server calls a task with only a date overdue once
-  // that date ends in UTC, the evening west of Greenwich.
+  // The server ends a day's task where its assignee is (#8008); this device's
+  // day can end sooner or later.
   it("reads a task with only a date as overdue by this device's day", () => {
     const evening = new Date(2026, 10, 12, 21, 30);
     const [today, late] = selectCalendarTasks(
       [
         task({ id: "today", status: "OVERDUE" }),
-        task({ id: "late", status: "OVERDUE", due_date: "2026-11-11" }),
+        task({ id: "late", status: "TODO", due_date: "2026-11-11" }),
       ],
       ME,
       evening,
     );
     expect(today).toMatchObject({ state: "open", label: "To do" });
-    expect(late).toMatchObject({ state: "overdue" });
+    expect(late).toMatchObject({ state: "overdue", label: "Overdue" });
   });
 
   it("keeps the viewer's own tasks on their due day with the shared words", () => {
@@ -75,6 +89,8 @@ describe("selectCalendarTasks", () => {
   });
 
   it("folds one task handed to many members into one item with progress", () => {
+    // Yesterday, for every copy: one still open there is what makes the item overdue.
+    vi.setSystemTime(new Date(2026, 10, 13, 12));
     const rows = [
       ...Array.from({ length: 9 }, (_, index) =>
         task({ id: `open-${index}`, assignee_id: `m${index}`, created_by: ME }),
@@ -149,7 +165,7 @@ describe("calendarTasksByDay", () => {
     [
       task({ id: "1", title: "Zeta", status: "COMPLETED" }),
       task({ id: "2", title: "Alpha" }),
-      task({ id: "3", title: "Beta", status: "OVERDUE" }),
+      task({ id: "3", title: "Beta", ...LATE_TODAY }),
       task({ id: "4", title: "Aaa", assignee_id: "m1", created_by: ME }),
     ],
     ME,
@@ -212,7 +228,7 @@ describe("calendarTaskAccessibleLabel", () => {
   it("says whose task it is and where it stands", () => {
     const [mine, assigned] = selectCalendarTasks(
       [
-        task({ status: "OVERDUE" }),
+        task({ status: "OVERDUE", due_date: "2026-11-11" }),
         task({ assignee_id: "m1", created_by: ME }),
         task({ assignee_id: "m2", created_by: ME, status: "COMPLETED" }),
       ],

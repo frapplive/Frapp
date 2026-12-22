@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as Clipboard from "expo-clipboard";
 import { useRouter } from "expo-router";
 import {
   MEMBERS_OFFICER_PERMISSIONS,
@@ -17,6 +18,7 @@ const state = vi.hoisted(() => ({
   refetchConfig: vi.fn(),
   patch: vi.fn(),
   joinOn: true as boolean | null,
+  joinLinks: [] as Record<string, unknown>[],
   turn: vi.fn(),
   fields: undefined as Record<string, unknown>[] | undefined,
   fieldsFailed: false,
@@ -136,6 +138,7 @@ describe("the phone's Members and invites", () => {
     };
     state.configFailed = false;
     state.joinOn = true;
+    state.joinLinks = [];
     state.invited = { waiting: [{ id: "a" }, { id: "b" }, { id: "c" }] };
     ({ fields: state.fields, classes: state.classes } = membersSeedFixture());
     state.fieldsFailed = false;
@@ -290,6 +293,27 @@ describe("the phone's Members and invites", () => {
     expect(screenText(tree!)).toContain("Couldn't load these settings");
     await press("Try again");
     expect(state.refetchConfig).toHaveBeenCalled();
+  });
+
+  it("copies a link, and its own button says how it went (#8554)", async () => {
+    state.joinLinks = [
+      {
+        id: "l1",
+        role: "Alumni",
+        token: "tok-alumni",
+        status: "pending",
+        expires_at: "2026-12-28T17:00:00Z",
+      },
+    ];
+    await draw(<MembersPageScreen />);
+    await press("Join link");
+    vi.mocked(Clipboard.setStringAsync).mockResolvedValueOnce(false);
+    await press("Copy link");
+    await press("Couldn't copy");
+    expect(Clipboard.setStringAsync).toHaveBeenLastCalledWith(
+      expect.stringMatching(/\/join\?token=tok-alumni$/),
+    );
+    expect(screenText(tree!)).toContain("Copied");
   });
 
   it("turns the join link off from its sheet", async () => {

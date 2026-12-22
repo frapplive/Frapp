@@ -148,7 +148,7 @@ export const DOCUMENTS_NO_FOLDER_PARAM_VALUE = " ";
 /**
  * Marks a page acts on once and then takes off the address with a replace,
  * so a reload or Back doesn't act again (§ Addresses, "One-shot marks").
- * `message` is chat's search or bookmark jump, dropped once it lands.
+ * `message` is chat's search jump, dropped once it lands.
  */
 export const ONE_SHOT_ADDRESS_PARAMS = {
   new: "new",

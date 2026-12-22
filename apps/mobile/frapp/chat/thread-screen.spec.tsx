@@ -98,18 +98,31 @@ vi.mock("@/lib/ai/availability", () => ({
   useAiSurfaces: () => ({ askAccess: "no" }),
 }));
 // Who is typing reads the roster's names and faces (`useTypingRow`).
-vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
-  useMemberDisplayNames: () => ({
-    typistLabelFor: (id: string) =>
-      ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-    nicknameFor: () => null,
-    avatarFor: () => null,
-    avatarTintFor: () => null,
-  }),
-  useRosterCatchUp: () => undefined,
-}));
+/** On, the names and the roster catch-up are the real hooks (#8288). */
+const liveRoster = vi.hoisted(() => ({ on: false }));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@repo/hooks/use-members")>();
+  return {
+    ...real,
+    useMemberDisplayNames: () =>
+      liveRoster.on
+        ? real.useMemberDisplayNames()
+        : {
+            typistLabelFor: (id: string) =>
+              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+            nicknameFor: () => null,
+            avatarFor: () => null,
+            avatarTintFor: () => null,
+          },
+    useRosterCatchUp: (...args: Parameters<typeof real.useRosterCatchUp>) => {
+      if (liveRoster.on) real.useRosterCatchUp(...args);
+    },
+  };
+});
 vi.mock("@repo/hooks", async () => {
+  const members = await import("@repo/hooks/use-members");
+  const { FrappClientProvider } =
+    await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
   const names = await vi.importActual<
     typeof import("@repo/hooks/display-names")
   >("@repo/hooks/display-names");
@@ -196,18 +209,23 @@ vi.mock("@repo/hooks", async () => {
       refetch: vi.fn(),
     }),
     useViewerUserId: () => state.viewerId,
-    useMemberDisplayNames: () => ({
-      byId: { u1: "Jordan Ellis", u2: "Sam Rivera" },
-      isPending: false,
-      isError: false,
-      nameFor: (id: string) =>
-        ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-      chatNameFor: (id: string) =>
-        ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-      avatarFor: () => null,
-      avatarTintFor: () => null,
-      roleColorFor: () => null,
-    }),
+    FrappClientProvider,
+    useRosterCatchUp: members.useRosterCatchUp,
+    useMemberDisplayNames: () =>
+      liveRoster.on
+        ? members.useMemberDisplayNames()
+        : {
+            byId: { u1: "Jordan Ellis", u2: "Sam Rivera" },
+            isPending: false,
+            isError: false,
+            nameFor: (id: string) =>
+              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+            chatNameFor: (id: string) =>
+              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+            avatarFor: () => null,
+            avatarTintFor: () => null,
+            roleColorFor: () => null,
+          },
     useHolidayFlair: () => false,
     useHanukkahCandles: () => null,
     useChapterRoster: () => ({ data: [] }),
@@ -293,6 +311,9 @@ import {
 import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
 import * as expoRouter from "expo-router";
 import { takeStagedForward } from "@repo/chat-core/staged-forward";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { FrappClientProvider } from "@repo/hooks";
 import { ThreadScreen } from "@/frapp/chat/thread-screen";
 import { channelPath } from "@/frapp/shell/places";
 import { Header } from "@/frapp/ui/header";
@@ -336,6 +357,34 @@ function reply(
   extra: Partial<ChatMessage> = {},
 ): ChatMessage {
   return message(sender, content, { thread_root_id: "m1", ...extra });
+}
+
+const ROSTER = [
+  { user_id: "u1", display_name: "Jordan Ellis", avatar_url: null },
+  { user_id: "u2", display_name: "Sam Rivera", avatar_url: null },
+];
+const JOINED = {
+  user_id: "new-joiner",
+  display_name: "Alex Kim",
+  avatar_url: null,
+};
+/** The chapter's real roster read, answered by `get`. */
+function withRoster(get: ReturnType<typeof vi.fn>, chapterId: string) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const client = { GET: get } as unknown as Parameters<
+    typeof FrappClientProvider
+  >[0]["client"];
+  return function Roster({ children }: { children: ReactNode }) {
+    return (
+      <FrappClientProvider client={client} chapterId={chapterId} userId="u1">
+        <QueryClientProvider client={queryClient}>
+          {children}
+        </QueryClientProvider>
+      </FrappClientProvider>
+    );
+  };
 }
 
 /**
@@ -496,6 +545,60 @@ describe("a thread on the phone", () => {
       .findAll((node) => (node.type as unknown) === "Pressable")
       .find((node) => node.props.accessibilityLabel === COMPOSER_WORDS.send)!;
   const more = () => tree!.root.findByType(Header).props.more;
+
+  describe("someone who joined after the roster loaded (#8288)", () => {
+    beforeEach(() => {
+      liveRoster.on = true;
+    });
+    afterEach(() => {
+      liveRoster.on = false;
+    });
+    const joined = () =>
+      vi
+        .fn()
+        .mockResolvedValueOnce({ data: ROSTER, error: null })
+        .mockResolvedValue({ data: [...ROSTER, JOINED], error: null });
+    const screen = () => (
+      <FrappUi>
+        <ThreadScreen channelId="ch1" rootId="m1" />
+      </FrappUi>
+    );
+
+    it("is named above their reply a moment after they post", async () => {
+      const get = joined();
+      const Roster = withRoster(get, "phone-reply");
+      await act(async () => {
+        tree = create(<Roster>{screen()}</Roster>);
+      });
+      await vi.waitFor(() => expect(get).toHaveBeenCalled());
+      expect(get).toHaveBeenCalledTimes(1);
+      state.thread = {
+        ...state.thread,
+        messages: [
+          ...(state.thread.messages as ChatMessage[]),
+          reply("new-joiner", "hi all"),
+        ],
+      };
+      await act(async () => tree!.update(<Roster>{screen()}</Roster>));
+      await vi.waitFor(() => expect(screenText(tree!)).toContain("Alex Kim"));
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it("is named above a first message the channel doesn't hold", async () => {
+      state.thread = {
+        ...state.thread,
+        root: {
+          ...(state.thread.root as ChatMessage),
+          sender_id: "new-joiner",
+        },
+      };
+      const Roster = withRoster(joined(), "phone-root");
+      await act(async () => {
+        tree = create(<Roster>{screen()}</Roster>);
+      });
+      await vi.waitFor(() => expect(screenText(tree!)).toContain("Alex Kim"));
+    });
+  });
 
   it("draws its title, the way back to the conversation, the first message, how many replied, and the replies", async () => {
     await draw();

@@ -44,54 +44,10 @@ export const EMAIL_LIGHT = {
 } as const;
 
 /**
- * The house of rooms drawn as a picture (the bid email's, `N-BidStates`):
- * its geometry (the `house` tokens) and its colours (the `house…` entries
- * of `color`, plus the default chapter colour for a chapter with none).
+ * Frapp's own gold, for the house in the bid email of a chapter with no
+ * colour of its own: copies of `accent.primary` and `accent.onPrimary`.
  */
-export const HOUSE_PICTURE = {
-  geometry: {
-    room: 32,
-    roomGap: 5,
-    roomRadius: 9,
-    bodyPad: 12,
-    bodyRadius: 16,
-    floorWidthMin: 5,
-    roofHeight: 84,
-    roofOverhang: 14,
-    chimneyWidth: 20,
-    chimneyHeight: 34,
-    gable: 40,
-    doorRadius: 12,
-    labelGap: 10,
-    labelWidth: 80,
-    dash: 4,
-  },
-  /** The face in a room (`size.faceSmall`) and the mark's corner (`radius.tile`). */
-  face: 24,
-  tileRadius: 10,
-  /** `type.caption` (floor names, initials) and `type.body` (the mark), in px. */
-  captionSize: 11,
-  bodySize: 15,
-  colors: {
-    ground: "#0b0a0d",
-    pane: "#141317",
-    fillActive: "rgba(255, 255, 255, 0.1)",
-    textMuted: "rgba(255, 255, 255, 0.66)",
-    textOff: "rgba(255, 255, 255, 0.34)",
-    houseLitCore: "#5a4a36",
-    houseLit: "#2a241d",
-    houseLitEdge: "rgba(255, 226, 180, 0.28)",
-    houseGlow: "rgba(255, 196, 120, 0.16)",
-    houseDark: "#0c0b10",
-    houseDarkEdge: "rgba(255, 255, 255, 0.05)",
-    houseEdge: "rgba(255, 255, 255, 0.12)",
-    houseRoofEdge: "rgba(255, 255, 255, 0.14)",
-    houseDoorTop: "#4a3d2c",
-    houseDoorBottom: "#2c241b",
-    houseDoorEdge: "rgba(255, 226, 180, 0.22)",
-    houseBlueprint: "rgba(255, 255, 255, 0.3)",
-    /** `accent.primary` and `accent.onPrimary`: a chapter with no colour of its own. */
-    accentPrimary: "#ddb844",
-    accentOnPrimary: "#292109",
-  },
+export const EMAIL_ACCENT = {
+  primary: "#ddb844",
+  onPrimary: "#292109",
 } as const;

@@ -63,6 +63,7 @@ import {
   useChapterRoster,
   useMemberDisplayNames,
   useMyPermissions,
+  useRosterCatchUp,
   useSetMessageReminder,
   useViewerUserId,
   useImportantMessages,
@@ -510,6 +511,8 @@ export function Conversation({
     viewerId,
   );
   const rows = useMemo(() => decorateThread(thread.rows), [thread.rows]);
+  // Someone who joined after the roster loaded is named above their message.
+  useRosterCatchUp([], chat.messages);
   // Who wrote each row and what its people open (#7602), and a reply's
   // quote of what it answers (#8205), each row reading its own parent.
   const people = useRowPeople({

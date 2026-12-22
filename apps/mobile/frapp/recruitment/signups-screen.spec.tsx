@@ -52,6 +52,7 @@ import { Platform, Share } from "react-native";
 import { useRouter } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import { RUSH_SIGNUPS_WORDS as WORDS } from "@repo/hooks/rush-signups";
+import { STATUS_WORDS } from "@repo/validation";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { SignupsScreen } from "@/frapp/recruitment/signups-screen";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -84,6 +85,7 @@ const prospect = (
   display_name: name,
   created_at: createdAt,
   origin,
+  possible_duplicate_id: null as string | null,
 });
 
 const CANDIDATES = [
@@ -227,6 +229,23 @@ describe("Recruitment's code at the table on the phone", () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     await press(WORDS.showAll(4));
     expect(text()).toContain("Fay Ito");
+  });
+
+  it("marks a sign-up who may already be on the list", async () => {
+    await draw();
+    expect(labels()).not.toContain(STATUS_WORDS.duplicate);
+    state.pipeline = {
+      ...state.pipeline,
+      data: {
+        candidates: CANDIDATES.map((each) =>
+          each.id === "c2" ? { ...each, possible_duplicate_id: "c9" } : each,
+        ),
+      },
+    };
+    await draw();
+    expect(
+      labels().filter((label) => label === STATUS_WORDS.duplicate),
+    ).not.toHaveLength(0);
   });
 
   it("opens the prospect from a sign-up", async () => {

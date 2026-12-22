@@ -34,6 +34,8 @@ const state = vi.hoisted(() => ({
   approve: vi.fn(),
   decline: vi.fn(() => Promise.resolve()),
   remove: vi.fn(),
+  addPeople: vi.fn(),
+  members: [] as string[],
   del: vi.fn(),
   release: vi.fn(),
   tick: vi.fn(),
@@ -78,6 +80,15 @@ vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
   }),
   useTasks: () => ({ data: state.tasks }),
   useUpdateTaskStatus: () => ({ mutateAsync: state.update, isPending: false }),
+  useAddToTaskGroup: () => ({ mutateAsync: state.addPeople, isPending: false }),
+}));
+vi.mock("@repo/hooks/task-who-finder", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/task-who-finder")>()),
+  useTaskWhoChoices: () => ({
+    loading: false,
+    directory: { activeIds: state.members },
+    choices: state.members.map((id) => ({ kind: "person", id, name: id })),
+  }),
 }));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
@@ -164,6 +175,8 @@ beforeEach(() => {
   state.viewer = "me";
   state.permissions = [];
   state.photoLinks = false;
+  state.members = ["jordan", "sam", "officer"];
+  state.addPeople.mockReset();
   for (const mock of [
     state.nudge,
     state.push,
@@ -528,6 +541,50 @@ describe("an officer's task given to many", () => {
     state.permissions = ["tasks:manage"];
     state.task = copies[0];
     state.tasks = copies;
+  });
+
+  it("adds people from beside the heading, together on Add (#8303)", async () => {
+    const user = userEvent.setup();
+    state.members = ["jordan", "sam", "officer", "drew", "kai"];
+    state.addPeople.mockRejectedValueOnce(new Error("offline"));
+    draw();
+    await user.click(screen.getByRole("button", { name: "Add people" }));
+    const add = () => screen.getByRole("button", { name: /^Add( \d+)?$/ });
+    expect(add().getAttribute("aria-disabled")).toBe("true");
+    // Who has it is under On this task, ticked and fixed.
+    expect(screen.getByText("On this task")).toBeTruthy();
+    const jordan = screen.getByRole("checkbox", { name: "jordan" });
+    expect(jordan.getAttribute("aria-checked")).toBe("true");
+    expect((jordan as HTMLButtonElement).disabled).toBe(true);
+    await user.type(screen.getByRole("searchbox"), "jord{Enter}");
+    expect(add().textContent).toBe("Add");
+    await user.clear(screen.getByRole("searchbox"));
+    await user.click(screen.getByRole("checkbox", { name: "drew" }));
+    await user.type(screen.getByRole("searchbox"), "kai{Enter}");
+    expect(add().textContent).toBe("Add 2");
+    // It didn't save: the picks stay, so Add can be pressed again.
+    await user.click(add());
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Couldn't add them. Try again.",
+    );
+    expect(add().textContent).toBe("Add 2");
+    state.addPeople.mockResolvedValueOnce({ added: ["drew", "kai"] });
+    await user.click(add());
+    expect(state.addPeople).toHaveBeenLastCalledWith({
+      id: "t-1",
+      assigneeIds: ["drew", "kai"],
+    });
+    expect(screen.queryByRole("searchbox")).toBeNull();
+  });
+
+  it("offers no Add people once everyone is on it, or to a member", () => {
+    const { unmount } = draw();
+    expect(screen.queryByRole("button", { name: "Add people" })).toBeNull();
+    unmount();
+    state.members = ["jordan", "sam", "officer", "drew"];
+    state.permissions = [];
+    draw();
+    expect(screen.queryByRole("button", { name: "Add people" })).toBeNull();
   });
 
   it("lists the people with what waits on you, both answers side by side", () => {

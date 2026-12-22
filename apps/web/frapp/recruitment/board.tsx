@@ -326,7 +326,7 @@ function Card({
         ) : null}
         {mark ? (
           <StatusSymbol
-            status="waiting"
+            status={mark.status}
             word={mark.word}
             // Its 28 press box overhangs the line, so every card is one height.
             className="fr:relative fr:-my-1.5 fr:-mr-1"

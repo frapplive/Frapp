@@ -22,7 +22,8 @@ import { WelcomeBackScreen } from "./welcome-back-screen";
  */
 export function asksForSomewhere(pathname: string, search: string): boolean {
   if (pathname === "/") return false;
-  if (pathname === HOME_PATH || pathname === CHAT_PATH) return search.length > 1;
+  if (pathname === HOME_PATH || pathname === CHAT_PATH)
+    return search.length > 1;
   return true;
 }
 
@@ -62,7 +63,7 @@ export function WelcomeBackPage() {
 
   if (!data.ready) {
     // The phone's still shape (`welcome-back-flow.tsx`): the heading's
-    // lines and the house's blueprint, until the account and chapter read.
+    // lines and an empty house, until the account and chapter read.
     const title = WELCOME_BACK_WORDS.title(null);
     return (
       <JoinFrame
@@ -74,7 +75,7 @@ export function WelcomeBackPage() {
             <SkeletonLine width="long" className="fr:mt-3" />
           </Skeleton>
         }
-        house={(width) => <House state="blueprint" width={width * 0.8} />}
+        house={(width) => <House state="empty" width={width} />}
         panel={null}
       />
     );
@@ -84,7 +85,7 @@ export function WelcomeBackPage() {
     <WelcomeBackScreen
       chapter={data.chapter}
       name={data.name}
-      houseInput={data.houseInput}
+      houseCounts={data.houseCounts}
       cameWithYou={data.cameWithYou}
       away={data.away}
       rows={data.rows}
