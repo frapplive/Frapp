@@ -9,13 +9,13 @@ import { foundingShareText } from "@repo/hooks/founding";
 import { FOUND_WORDS } from "@repo/validation";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { color, radius, size, space, text } from "../../theme";
-import { Button } from "../../ui/button";
 import { Field, TextField } from "../../ui/field";
 import { Sheet } from "../../ui/sheet";
 import { toast } from "../../ui/toast";
 import { House } from "../house";
 import { PanelLine } from "../join/join-frame";
-import { writeClipboard } from "../../ui/copy";
+import { useCopying } from "../../ui/copy";
+import { CopyWordsButton } from "../../ui/copy-button";
 
 /** The preview card's house is drawn at this share of the sheet's width. */
 const PREVIEW_HOUSE_SHARE = 0.6;
@@ -84,6 +84,7 @@ export function ShareSheet({
   const [sharing, setSharing] = useState(false);
   const [cardWidth, setCardWidth] = useState(0);
   const link = useFounderLinkUrl(open);
+  const copying = useCopying(open);
 
   const share = async () => {
     if (!link.url || sharing) return;
@@ -103,14 +104,13 @@ export function ShareSheet({
   };
 
   const copy = () => {
-    if (!link.url) return;
-    writeClipboard(link.url, "Copy chapter link").then(
-      () => {
-        toast({ line: FOUND_WORDS.copied });
-        onCopied();
-      },
-      () => toast({ line: FOUND_WORDS.shareFailed }),
-    );
+    const { url } = link;
+    if (!url) return;
+    void copying
+      .copy(url, () => url, "Copy chapter link")
+      .then((took) => {
+        if (took) onCopied();
+      });
   };
 
   const unready = link.url ? null : FOUND_WORDS.noLinkWord;
@@ -132,11 +132,11 @@ export function ShareSheet({
         onPress: () => void share(),
       }}
       options={
-        <Button
-          size="base"
+        <CopyWordsButton
           label={FOUND_WORDS.copy}
+          shown={link.url ? copying.shownFor(link.url) : null}
           unmet={unready}
-          onPress={copy}
+          onCopy={copy}
         />
       }
     >

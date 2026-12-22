@@ -23,6 +23,7 @@ const PHONE_PRESS_NAME_RULES: PressNameRules = {
     Switch: ["label"],
     Checkbox: ["children"],
     CopyButton: ["label"],
+    CopyWordsButton: ["label"],
     Sheet: ["title", "label"],
     MenuSheet: ["title", "label"],
     Dialog: ["title"],
