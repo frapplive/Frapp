@@ -31,6 +31,7 @@ import { S, type SymbolIcon } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { LIST_HEADING_CLASS, ListHeading } from "./list-heading";
 import { useGoToConversation } from "./open-channel";
+import { SetupRow } from "./setup-row";
 import { useShellAccess } from "./use-shell-access";
 
 /** Each kind of row's symbol, and the name its press is recorded under. */
@@ -58,10 +59,10 @@ const TICK_CLASS =
 const ROW_SYMBOL_CLASS = "fr:size-icon-small fr:shrink-0 fr:text-text-faint";
 
 /**
- * What the sidebar shows over the channels (#8304, #8301): Now, or Up next,
- * then Needs you, the same two sections and rules as the phone's Channels
- * tab. They scroll with the list, and each is not there at all while it has
- * nothing.
+ * What the sidebar shows over the channels (#8304, #8301): a new chapter's
+ * setup (#6563), then Now, or Up next, then Needs you, the same rows and
+ * rules as the phone's Channels tab. They scroll with the list, and each is
+ * not there at all while it has nothing.
  */
 export function HomeSections() {
   return (
@@ -71,6 +72,7 @@ export function HomeSections() {
       className="fr:flex fr:shrink-0 fr:flex-col fr:pb-1 fr:empty:hidden"
       onContextMenu={(event) => event.stopPropagation()}
     >
+      <SetupRow />
       <NowOrNext />
       <NeedsYou />
     </div>

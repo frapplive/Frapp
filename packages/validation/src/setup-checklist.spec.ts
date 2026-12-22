@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import {
+  isNewChapter,
+  SETUP_CHECKLIST_DAYS,
+  setupLinesFor,
+} from "./setup-checklist";
+
+describe("setupLinesFor (#6563)", () => {
+  it("gives the founder every line", () => {
+    expect(setupLinesFor(["*"], {})).toEqual([
+      "members",
+      "roles",
+      "event",
+      "document",
+      "study-zone",
+    ]);
+  });
+
+  it("gives a plain member none, though everyone can create events", () => {
+    expect(setupLinesFor(["members:view", "events:create"], {})).toEqual([]);
+  });
+
+  it("leaves out a line whose module is off", () => {
+    expect(
+      setupLinesFor(["*"], { geofences: false, documents: false }),
+    ).toEqual(["members", "roles", "event"]);
+  });
+});
+
+describe("isNewChapter", () => {
+  const now = new Date("2026-12-22T12:00:00Z");
+  const daysAgo = (days: number) =>
+    new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
+
+  it("holds for the first 60 days", () => {
+    expect(isNewChapter(daysAgo(SETUP_CHECKLIST_DAYS - 1), now)).toBe(true);
+    expect(isNewChapter(daysAgo(SETUP_CHECKLIST_DAYS), now)).toBe(false);
+  });
+
+  it("is false for a date it can't read", () => {
+    expect(isNewChapter("", now)).toBe(false);
+  });
+});

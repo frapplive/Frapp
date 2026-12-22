@@ -21,8 +21,9 @@ import {
   directorySearchWords,
   directoryViews,
 } from "@repo/hooks/directory-views";
+import { useOpenWhenAsked } from "@repo/hooks/use-open-when-asked";
 import { profileAddressProps } from "@repo/hooks/use-profile-opening";
-import { WEB_ADDRESS_PARAMS } from "@repo/validation";
+import { ONE_SHOT_ADDRESS_PARAMS, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import {
   closeAddress,
   pushAddress,
@@ -35,6 +36,7 @@ import {
   memberAddress,
   shellPage,
 } from "../shell/pages";
+import { useCameBack, useGoToPlace } from "../shell/place-address";
 import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
@@ -103,15 +105,27 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
     tab === "alumni" || tab === "invited" || tab === "new" || tab === "all"
       ? tab
       : "actives";
+  // A link to a list or an order shows it whole: no search or filter left
+  // from before stands over it.
+  const cameBack = useCameBack();
   const dir = useDirectory({
     // Invited only for someone who can invite: the hook opens anyone else's
     // link to it on Actives, with Actives' sorts and filters.
     list: asked,
     sort: params.get(P.sort),
     ...directoryModulesOn(modules),
+    keep: "directory",
+    whole: !cameBack && (tab !== null || params.get(P.sort) !== null),
   });
   const { list } = dir;
   const [inviting, setInviting] = useState(false);
+  // The setup checklist's first line lands here with Invite open (`?new=1`).
+  // On your own Profile the same mark is Log hours', so it is left alone.
+  useOpenWhenAsked(
+    !own && dir.can.invite && params.get(ONE_SHOT_ADDRESS_PARAMS.new) !== null,
+    () => setInviting(true),
+    () => replaceAddress({ [ONE_SHOT_ADDRESS_PARAMS.new]: null }),
+  );
   const mode = useGiveRoleMode(dir);
 
   // Your Profile (#7437) is this page at `/profile`, with your own pane
@@ -136,8 +150,11 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
     if (openId) replaceAddress(changes);
     else pushAddress(changes);
   };
+  const goToPlace = useGoToPlace();
   const closeMember = () =>
-    own ? router.push(PLACE_PATHS.directory) : closeAddress([P.member]);
+    own
+      ? router.push(goToPlace(PLACE_PATHS.directory))
+      : closeAddress([P.member]);
   const setList = (next: DirectoryList) => {
     mode.leave();
     replaceAddress({
@@ -334,7 +351,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
             onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}
           />
         )}
-        <PaneBody>
+        <PaneBody keep={`directory:${list}`}>
           {list === "invited" ? (
             <InvitedList dir={dir} />
           ) : (

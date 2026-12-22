@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useNowOrNext } from "@repo/hooks/now-or-next";
 import { useChatTabCounts, useDueTaskCount } from "@repo/hooks/tab-counts";
 import {
@@ -34,6 +34,7 @@ import { OnDot } from "./home-sections";
 import { RestartToUpdate } from "./restart-to-update";
 import { useShellAccess } from "./use-shell-access";
 import { PAGE_PATHS, PLACE_PATHS, type ShellRowId } from "./pages";
+import { useGoToPlace, usePlaceLink } from "./place-address";
 
 /** A place's symbol and address. Its name is `SHELL_PLACE_NAMES`. */
 const PLACES: Record<
@@ -101,6 +102,28 @@ const RAIL_ROW_BASE_CLASS =
   "fr:relative fr:grid fr:size-control fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:rounded-control fr:border-0";
 
 /**
+ * A row's link to its place, as the member left it (`usePlaceLink`). A
+ * component of its own because each row reads its own place's address.
+ */
+function PlaceLink({
+  href,
+  current,
+  ...props
+}: Omit<ComponentProps<typeof Link>, "href" | "onClick"> & {
+  href: string;
+  /** The place is the one open: the row is lit, and leads to its top. */
+  current: boolean;
+}) {
+  return (
+    <Link
+      {...props}
+      {...usePlaceLink(href, current)}
+      aria-current={current ? "page" : undefined}
+    />
+  );
+}
+
+/**
  * The new Frapp's sidebar (R10ChapterWeb, R10MenuB, R6Side, R15Shell):
  * glass, floating at the window's inset. From the top: the chapter's name
  * with the chapter's menu behind it, and the bell; New and Search; the
@@ -109,7 +132,8 @@ const RAIL_ROW_BASE_CLASS =
  *
  * A place the member doesn't have is not drawn (`shellPlaces` in
  * `@repo/validation`, the rule the phone's chapter page reads too), and
- * More is not drawn when it would hold nothing.
+ * More is not drawn when it would hold nothing. A row opens its place as it
+ * was left, its folder, record or tab with it (#8644).
  *
  * In a window too narrow for it the sidebar folds to a rail of symbols
  * (`form="rail"`): the same controls in the same order, each named on
@@ -166,12 +190,13 @@ export function Sidebar({
       ?.kind === "now";
   const moreState = currentRow === "more" ? "current" : "rest";
 
+  const goToPlace = useGoToPlace();
   const moreEntries = more.map((place) => {
     const Icon = PLACES[place].icon;
     return {
       label: SHELL_PLACE_NAMES[place],
       icon: <Icon aria-hidden="true" />,
-      onSelect: () => onNavigate(PLACES[place].href),
+      onSelect: () => onNavigate(goToPlace(PLACES[place].href)),
     };
   });
 
@@ -255,10 +280,10 @@ export function Sidebar({
             : TAB_COUNT_WORDS.due(count);
         return rail ? (
           <HoverWord key={key} word={name} side="right" verbatim>
-            <Link
+            <PlaceLink
               href={href}
+              current={current}
               aria-label={count > 0 ? `${name}, ${spoken}` : name}
-              aria-current={current ? "page" : undefined}
               {...pressAttributes(`${key} row`)}
               className={cn(
                 RAIL_ROW_BASE_CLASS,
@@ -274,13 +299,13 @@ export function Sidebar({
                   className="fr:absolute fr:-top-1 fr:-right-1"
                 />
               ) : null}
-            </Link>
+            </PlaceLink>
           </HoverWord>
         ) : (
-          <Link
+          <PlaceLink
             key={key}
             href={href}
-            aria-current={current ? "page" : undefined}
+            current={current}
             {...pressAttributes(`${key} row`)}
             className={cn(
               NAV_ROW_BASE_CLASS,
@@ -296,7 +321,7 @@ export function Sidebar({
                 <span className="fr:sr-only">{`, ${spoken}`}</span>
               </>
             ) : null}
-          </Link>
+          </PlaceLink>
         );
       })}
 

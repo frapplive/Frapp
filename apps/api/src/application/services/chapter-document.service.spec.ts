@@ -1020,6 +1020,28 @@ describe('ChapterDocumentService', () => {
         facts(`${prefix}-${String(i).padStart(3, '0')}`, over),
       );
 
+    it('names the first file the member sees, never a hidden one before it (#6563)', async () => {
+      mockDocumentRepo.findFilePage.mockResolvedValueOnce([
+        ...page('a', 3, { who_can_see: EXEC_ONLY }),
+        facts('b'),
+      ]);
+      mockDocumentRepo.findById.mockImplementation((id: string) =>
+        Promise.resolve({ id, title: `Title ${id}` } as ChapterDocument),
+      );
+
+      await expect(service.firstVisibleTitle('ch-1', 'user-1')).resolves.toBe(
+        'Title b',
+      );
+      expect(mockDocumentRepo.findById).toHaveBeenCalledWith('b', 'ch-1');
+    });
+
+    it('names nothing for a chapter with no files', async () => {
+      await expect(
+        service.firstVisibleTitle('ch-1', 'user-1'),
+      ).resolves.toBeNull();
+      expect(mockDocumentRepo.findById).not.toHaveBeenCalled();
+    });
+
     it('is false for a chapter with no files, after one read', async () => {
       await expect(service.hasVisible('ch-1', 'user-1')).resolves.toBe(false);
       expect(mockDocumentRepo.findFilePage).toHaveBeenCalledTimes(1);

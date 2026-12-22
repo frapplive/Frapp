@@ -42,6 +42,8 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useMemberDisplayNames: () => ({ nameFor: () => null, byId: new Map() }),
     useChannelLatestMessages: () => ({ data: [] }),
     useNowOrNext: () => null,
+    useSetupRow: () => null,
+    useHideSetup: () => vi.fn(),
     useNeedsYou: () => chatList.needsYou,
     useNeedsYouWrites: () => ({
       hide: vi.fn(),

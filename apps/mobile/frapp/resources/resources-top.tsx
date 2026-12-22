@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   CHANGED_LATELY_SHOWN,
@@ -15,6 +15,7 @@ import {
   type ResourcesIndex,
 } from "@repo/hooks";
 import { fileKind } from "@repo/hooks/document-library";
+import { useKeptView } from "@repo/hooks/kept-view";
 import { space } from "../theme";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -50,7 +51,7 @@ export function ResourcesTopView({
     () => resourcesTop(index, now, stars),
     [index, now, stars],
   );
-  const [allChanged, setAllChanged] = useState(false);
+  const [allChanged, setAllChanged] = useKeptView("resources:changed", false);
   const changed = allChanged
     ? top.changed
     : top.changed.slice(0, CHANGED_LATELY_SHOWN);

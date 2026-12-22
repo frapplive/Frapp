@@ -70,6 +70,7 @@ export * from "./invite-role-choices";
 export * from "./join-errors";
 export * from "./join-invite";
 export * from "./join-steps";
+export * from "./kept-view";
 export * from "./landing-channel";
 export * from "./legal-acceptance";
 // Add to Documents on a link in an Ask answer (#8555).
@@ -275,6 +276,7 @@ export * from "./use-semesters";
 export * from "./use-service-entries";
 export * from "./use-settings-pages";
 export * from "./use-settings-search-report";
+export * from "./use-setup-checklist";
 export * from "./use-smooth-text";
 export * from "./use-study";
 // Asking for more time on a task (#6096).

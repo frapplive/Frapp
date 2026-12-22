@@ -33,6 +33,8 @@ import { DirectoryPage } from "./directory-page";
 
 const state = vi.hoisted(() => ({
   myLink: null as { token: string } | null,
+  /** Whether the list was asked for whole, with no search left over. */
+  whole: false,
   copy: vi.fn(),
   params: new URLSearchParams(),
   pushAddress: vi.fn(),
@@ -58,6 +60,7 @@ vi.mock("@/lib/address/address", () => ({
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push, replace: vi.fn() }),
+  usePathname: () => "/members",
   useSearchParams: () => state.params,
 }));
 vi.mock("../ui/element-width", () => ({
@@ -100,10 +103,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   // The list shown is the one asked for, as the hook answers someone who
   // may see it.
-  useDirectory: (input: { list: string }) => ({
-    list: input.list,
-    ...state.dir,
-  }),
+  useDirectory: (input: { list: string; whole: boolean }) => {
+    state.whole = input.whole;
+    return { list: input.list, ...state.dir };
+  },
   useMemberDisplayNames: () => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
@@ -175,6 +178,20 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("DirectoryPage", () => {
+  it.each([
+    ["", false],
+    ["member=u1", false],
+    ["tab=alumni", true],
+    ["sort=order%3Aasc", true],
+  ])(
+    "a link's list or order (%s) is shown whole: %s (#8644)",
+    (params, whole) => {
+      state.params = new URLSearchParams(params);
+      render(<DirectoryPage />);
+      expect(state.whole).toBe(whole);
+    },
+  );
+
   it("draws the lists with their counts, and no Invite or Invited for a member", () => {
     render(<DirectoryPage />);
     expect(
@@ -325,6 +342,47 @@ describe("DirectoryPage", () => {
     expect(
       screen.getByRole("heading", { name: "0 selected" }),
     ).toBeInTheDocument();
+  });
+
+  it("opens Invite from an address that asks for it, once (#6563)", () => {
+    state.dir = directory({
+      can: { invite: true, giveRole: false, seesPhoneReach: false },
+    });
+    state.params = new URLSearchParams("new=1");
+    render(<DirectoryPage />);
+    expect(
+      screen.getByRole("dialog", { name: "Invite stand-in" }),
+    ).toBeInTheDocument();
+    expect(state.replaceAddress).toHaveBeenCalledWith({ new: null });
+  });
+
+  it("opens Invite once the member's permissions have loaded", () => {
+    state.dir = directory({
+      can: { invite: false, giveRole: false, seesPhoneReach: false },
+    });
+    state.params = new URLSearchParams("new=1");
+    const { rerender } = render(<DirectoryPage />);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(state.replaceAddress).not.toHaveBeenCalled();
+    state.dir = directory({
+      can: { invite: true, giveRole: false, seesPhoneReach: false },
+    });
+    rerender(<DirectoryPage />);
+    expect(
+      screen.getByRole("dialog", { name: "Invite stand-in" }),
+    ).toBeInTheDocument();
+  });
+
+  it("leaves the mark to Log hours on your own Profile", () => {
+    state.dir = directory({
+      can: { invite: true, giveRole: false, seesPhoneReach: false },
+    });
+    state.params = new URLSearchParams("open=service&new=1");
+    render(<DirectoryPage own />);
+    expect(
+      screen.queryByRole("dialog", { name: "Invite stand-in" }),
+    ).not.toBeInTheDocument();
+    expect(state.replaceAddress).not.toHaveBeenCalled();
   });
 
   it("gives someone who can invite the Invited list and Invite", async () => {

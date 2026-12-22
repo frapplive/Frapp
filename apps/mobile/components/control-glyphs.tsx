@@ -12,9 +12,8 @@ import { Frame, paint } from "@/components/glyph-recipe";
  * recipe reaches them too. Back keeps the recipe but draws a heavier stroke.
  *
  * One file, so every dismiss on mobile is the same ×: the network banner, the
- * thread's error banner, the composer's chips, the image viewer, the
- * service-hours proof row and Chat home's setup-checklist hide all draw
- * {@link CloseGlyph}.
+ * thread's error banner, the composer's chips, the image viewer and
+ * the service-hours proof row all draw {@link CloseGlyph}.
  *
  * 20px by default, an icon button's size. The image viewer passes 24.
  * Decorative: the control that holds the glyph carries the label.

@@ -114,7 +114,11 @@ export function menuPosition(
   );
   if (at.thing) {
     const floor = frame.height - inset.bottom;
-    return { left, top: besideTop(at.thing, menu.height, inset.top, floor) };
+    const over = side === "above";
+    return {
+      left,
+      top: besideTop(at.thing, menu.height, inset.top, floor, over),
+    };
   }
   const y = side === "above" ? at.y - menu.height : at.y;
   const top = Math.min(
@@ -454,8 +458,7 @@ export function MenuSheet({
 
 /**
  * A menu's state for one thing: `openAt` from a long press (with the thing
- * held, which the menu then stays clear of) or a More button's press, and
- * the props to hand `Menu`.
+ * held, or the button, which the menu then stays clear of), and the props to hand `Menu`.
  */
 export function useMenu(): {
   at: MenuPoint | null;
@@ -503,8 +506,8 @@ type MoreMenuProps = {
 
 /**
  * The "..." of a header or a row, with its menu: the visible way in to the
- * list a long press also opens. The only place a "..." is drawn. An empty
- * list draws nothing: a control that does nothing is never shown.
+ * list a long press also opens, under its button. The only place a "..." is
+ * drawn. An empty list draws nothing: a control that does nothing is never shown.
  */
 export function MoreMenu({
   label,
@@ -516,18 +519,21 @@ export function MoreMenu({
   side,
 }: MoreMenuProps) {
   const menu = useMenu();
+  const button = useRef<View>(null);
   if (entries.length === 0) return null;
   return (
     <>
-      <IconButton
-        symbol={symbol}
-        label={label}
-        track={track}
-        surface={surface}
-        size={step}
-        held={menu.at !== null}
-        onPress={menu.openAt}
-      />
+      <View ref={button} collapsable={false}>
+        <IconButton
+          symbol={symbol}
+          label={label}
+          track={track}
+          surface={surface}
+          size={step}
+          held={menu.at !== null}
+          onPress={(event) => menu.openAt(event, button.current)}
+        />
+      </View>
       <Menu at={menu.at} entries={entries} onClose={menu.close} side={side} />
     </>
   );
