@@ -62,7 +62,7 @@ export function InviteDialog({
       errorToast({ line: failureLine(error, WORDS.makeLinkFailed) }),
   });
   const [pickingRoles, setPickingRoles] = useState(false);
-  const { joinsAs, link } = draft;
+  const { joinsAs } = draft;
   const toId = useId();
   const title = WORDS.inviteTo(chapterName ?? WORDS.title);
 
