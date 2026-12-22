@@ -201,8 +201,8 @@ with the unauthenticated probe `GET /auth/v1/verify?token=<invalid>&type=magicli
 (with a valid `apikey`): GoTrue answers with a redirect to `redirect_to` when it is allowed and to
 the Site URL when it is not, so `redirect_to=https://api-staging.frapp.live/anything` (a path under
 a bare entry) went to the Site URL while `…/app.staging.frapp.live/join?token=abc` now goes through.
-`scripts/ci/staging-conformance.mjs` asserts both wildcards daily (`auth-redirects`), so this cannot
-silently revert or be forgotten on a new project. *2026-12-17 (#6136): no email send passes
+`scripts/ci/production-auth-conformance.mjs` asserts both wildcards on production daily
+(`auth-redirects`), so this cannot silently revert. *2026-12-17 (#6136): no email send passes
 `emailRedirectTo` any more; the web wildcard now admits the Google and Apple returns to
 `/auth/callback?next=…` and the desktop hand-off's `/auth/desktop` (table in
 [§ Auth OAuth providers](#auth-oauth-providers-google-and-apple)).*
@@ -232,7 +232,7 @@ names only; never paste values into Slack or git):
   templates were **intentionally not copied**.
 - Both projects are at **300/hour**. `_dmarc.frapp.live` is `v=DMARC1; p=none;`.
 
-`staging-conformance.mjs` asserts the host, that live From, `smtp_sender_name=Frapp`,
+`production-auth-conformance.mjs` asserts the host, that live From, `smtp_sender_name=Frapp`,
 and the send cap daily (`auth-smtp`) so a revert to the hosted 2/hour mailer, a leftover
 Signet sender, or the burned apex From cannot sit green. It also asserts the two Auth
 emails daily (`auth-email-code`, `checkAuthEmailCode`): the Magic Link template (Supabase's
@@ -245,7 +245,7 @@ must have 6 digits (`mailer_otp_length`, since [#8275](https://github.com/frappl
 production sent 8 while the apps' boxes took 6).
 
 Production SMTP is on, so the 07:45 `production-auth-conformance.yml` watchdog
-fails an empty host, as staging does. It requires `Frapp <no-reply@mail.frapp.live>`
+fails an empty host. It requires `Frapp <no-reply@mail.frapp.live>`
 at ≥300/hour and fails a burned apex From. It runs the same `auth-email-code` judgment on
 `frapp-prod`, whatever the SMTP state, so the 07:45 job fails a body that makes a link or
 lacks the code. Both used to be skipped while the host was empty (#2349).
@@ -315,8 +315,8 @@ Neither file is edited by hand. Both are written by
 `supabase-auth.email.spec.ts` fails when a file and the layout disagree. On Windows that
 npm script fails under `cmd.exe` until [#8117](https://github.com/frapplive/Frapp/issues/8117)
 lands; from `apps/api` in Git Bash, run `npx jest supabase-auth -u` instead. They print
-`{{ .Token }}` and make no link: `scripts/ci/__tests__/staging-conformance.test.mjs` runs
-`checkAuthEmailCode`'s judgment on both files, so a body the daily runs would fail fails CI
+`{{ .Token }}` and make no link: `scripts/ci/__tests__/conformance-checks.test.mjs` runs
+`checkAuthEmailCode`'s judgment on both files, so a body the daily run would fail fails CI
 first. A bare code-only body pasted before #6566 also passes conformance; the files replace it.
 
 The local stack sends the same two, from `supabase/templates/` (`supabase/config.toml`, where
@@ -325,8 +325,8 @@ locally, so only the sign-in code goes out unless a run turns them on). Restart 
 stack to pick them up.
 
 **Both projects must be code only.** `frapp-staging` and `frapp-prod` are to carry the two files
-above, and Staging conformance and Production Auth conformance fail either project's body if it
-makes a link or lacks the code (`auth-email-code`). Neither app handles an emailed link any
+above, and Production Auth conformance fails production's body if it makes a link or lacks the
+code (`auth-email-code`). Neither app handles an emailed link any
 more ([#6136](https://github.com/pdcarlson/Frapp/issues/6136), Paul: "delete everything related
 to magic links"), so a link pasted back would sign nobody in: the member still gets in with the
 code beside it. *2026-12-17: staging's pasted Magic Link body still made a link (incident
@@ -337,7 +337,7 @@ Paul confirms both.*
 **Who pastes them.** No session can: the Management API (`api.supabase.com`) is unreachable
 from agent sandboxes, and no stored token can write Auth config. Paul pastes them in the
 dashboard (frapp-staging or frapp-prod → Authentication → Emails → Templates: **Magic Link**,
-then **Confirm signup**) and dispatches that project's conformance workflow to confirm.
+then **Confirm signup**) and, for production, dispatches Production Auth conformance to confirm.
 
 *Paul, 2026-11-26: switch without forcing an update.* The minimum version was not raised for
 the switch. A phone build older than 0.15.0 (the first with #6134) keeps signing in with a
@@ -536,7 +536,7 @@ machine that downloaded it.
    [§ Auth settings](#auth-settings-hosted-dashboard-or-management-api); read them
    there rather than from a second copy here. Neither project carries the other's
    origin, and that is deliberate: `checkAuthRedirects` in
-   `scripts/ci/staging-conformance.mjs` asserts exactly `${siteUrl}/**` plus
+   `scripts/ci/lib/conformance-checks.mjs` asserts exactly `${siteUrl}/**` plus
    `frapp://**`. Pasting the staging wildcard into production would let production
    GoTrue redirect a member onto a staging host. This list governs where GoTrue
    may send the member *afterward*; the `supabase.co/auth/v1/callback` URLs belong

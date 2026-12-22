@@ -19,7 +19,7 @@ import { makeFetchMock } from "./helpers.mjs";
 
 // Direct coverage for the shared alert mechanism. Before this file existed, the
 // lib was exercised only through deploy-alert.mjs's wrappers — so the second
-// consumer (staging-conformance.mjs), which is the whole reason for the
+// consumer (the conformance watchdog), which is the whole reason for the
 // extraction, relied on behaviour nothing tested at this level.
 
 const TITLE = "Test alert";
