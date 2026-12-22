@@ -89,6 +89,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 - A yes to a bid goes straight to the seat, with no second invite email (2026-11-30).
 - The front door opens by itself, and Go inside skips the wait. It shows once per member, never on a new phone or in a second chapter (2026-12-01).
 - The sign-in screen was redrawn, and welcome back is one sentence with no chips. M-Phone 1, M-Phone 3 and N-PhoneStates 1 are replaced where they differ (2026-12-18).
+  - Changed in #8736 by pdcarlson, 2026-12-22: sign-in's first screen is Frapp's name over a chapter using Frapp, with no house and no headline, and the address and the code are steps of their own ([`onboarding.md` § Sign-in](../../behavior/onboarding.md#sign-in)). The boards' "Email me a code" reads "Continue with email" everywhere.
 - Your room shows your photo filling the room, with no line saying where the room is and no Class box. M-Join 2 and N-WebDesktop's Web first run are replaced there (2026-12-18).
 - Founding has no chat display step (2026-11-30).
 - Planned: on a new phone, sign-in comes first and the old phone's code sits below it (2026-11-30).

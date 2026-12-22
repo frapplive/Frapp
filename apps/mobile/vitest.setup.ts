@@ -556,6 +556,7 @@ vi.mock("react-native-reanimated", () => {
   const entering = (config: object): object => ({
     ...config,
     duration: (ms: number) => entering({ ...config, durationMs: ms }),
+    delay: (ms: number) => entering({ ...config, delayMs: ms }),
     reduceMotion: (mode: string) =>
       entering({ ...config, reduceMotionMode: mode }),
     // Which curve it moves on is the kit's; a spec reads only that it has one.
@@ -640,6 +641,8 @@ vi.mock("react-native-reanimated", () => {
     SlideInDown: entering({ animation: "SlideInDown" }),
     SlideOutDown: entering({ animation: "SlideOutDown" }),
     FadeInUp: entering({ animation: "FadeInUp" }),
+    // The first screen's picture: each part fades up into its place.
+    FadeInDown: entering({ animation: "FadeInDown" }),
     FadeOutUp: entering({ animation: "FadeOutUp" }),
     // The composer's box moving between one row and two (#7627).
     LinearTransition: entering({ animation: "LinearTransition" }),

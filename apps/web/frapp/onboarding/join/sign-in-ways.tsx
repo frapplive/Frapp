@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { RecordInviteStep } from "@repo/hooks";
 import {
   cooldownCopy,
@@ -17,6 +17,8 @@ import {
 import {
   maskEmail,
   SIGN_IN_WORDS,
+  type SignInStage,
+  type SignInStepStage,
   useSendAgainCountdown,
 } from "@repo/hooks/sign-in";
 import { JOIN_WORDS, toastLine } from "@repo/validation";
@@ -32,10 +34,10 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { PRIVACY_URL, TERMS_URL } from "../../legal-links";
 import { BrandMark } from "../../ui/brand-marks";
 import { Button } from "../../ui/button";
+import { cn } from "../../ui/cn";
 import { CodeBoxes } from "../../ui/code-boxes";
 import { type ActionFailure, useFailureToast } from "../../ui/failure-toast";
 import { Field, TextField } from "../../ui/field";
-import { S } from "../../ui/symbol";
 import { errorToast, toast, clearFailure } from "../../ui/toast";
 import { canTryAgain } from "@repo/hooks/error-copy";
 import { useFieldFailure } from "@repo/hooks/use-failure-line";
@@ -44,22 +46,25 @@ import { useFieldFailure } from "@repo/hooks/use-failure-line";
 const PROVIDER_FAILED = "sign-in-ways: provider failed";
 
 /**
- * Where the ways in stand: the buttons, an address being typed (for a code
- * or with a password), or the code that went to it. A screen that draws its
- * own heading for the code (sign-in, `N-PhoneStates` 1) follows it here.
+ * A step that asks something (the address, the password, the code), handed
+ * to a page that gives each step the whole page (`step`): sign-in.
  */
-export type SignInStage =
-  | { kind: "ways" }
-  | { kind: "email" }
-  | { kind: "password" }
-  | { kind: "code"; email: string; confirm: boolean };
+export type SignInStep = {
+  stage: SignInStepStage;
+  /** The fields with their button, and what is said under them. */
+  body: ReactNode;
+  /** To the address from its code, to the ways in from the address. */
+  onBack: () => void;
+  /** A send or a check is in flight: the way back waits for it. */
+  busy: boolean;
+};
 
 const QUIET_WIDE_CLASS =
   "fr:w-full fr:border-transparent fr:bg-transparent" as const;
 
 /**
  * The ways in (`M-Join` 1, `M-Phone` 1, `N-WebDesktop`): Continue with
- * Apple, Continue with Google, Email me a code, and the Terms line. Under an
+ * Apple, Continue with Google, Continue with email, and the Terms line. Under an
  * invite one tap is the sign-in and the join together: each comes back to
  * `returnTo`, the same `/join` marked to finish what the visitor started,
  * and the email code signs this tab in without leaving it (`onSignedIn`).
@@ -75,8 +80,10 @@ export function SignInWays({
   record,
   disabled = false,
   returning = false,
+  startWith,
   screen = "/join",
   onStage,
+  step,
 }: {
   /** Where Apple and Google land once signed in (open-redirect guarded by the callback). */
   returnTo: string;
@@ -88,19 +95,26 @@ export function SignInWays({
   disabled?: boolean;
   /**
    * A member signing back in (sign-in, not an invite): today's password
-   * accounts get a quiet "Have a password?" under the ways in.
+   * accounts get a quiet "Have a password?" under the address.
    */
   returning?: boolean;
+  /** Opens on the address: a page coming back to a step it had left. */
+  startWith?: "email";
   /** The page, for a failure report. */
   screen?: string;
-  /**
-   * Told each time the stage changes. A page that passes it draws the code's
-   * title and line itself, so the step leaves its own line out.
-   */
+  /** Told each time the stage changes. */
   onStage?: (stage: SignInStage) => void;
+  /**
+   * Draws a step that asks something as the page's own, from its parts. The
+   * page then says the step's title and line and holds its way back, so the
+   * step leaves its own line and its Back button out.
+   */
+  step?: (step: SignInStep) => ReactNode;
 }) {
   const [pending, setPending] = useState<OAuthProvider | null>(null);
-  const [stage, setStageState] = useState<SignInStage>({ kind: "ways" });
+  const [stage, setStageState] = useState<SignInStage>(
+    startWith === "email" ? { kind: "email" } : { kind: "ways" },
+  );
   const setStage = (next: SignInStage) => {
     // Another way in: what the last one failed at is over.
     clearFailure(PROVIDER_FAILED);
@@ -145,7 +159,8 @@ export function SignInWays({
         record={record}
         onBack={() => setStage({ kind: "ways" })}
         onStage={setStage}
-        headed={onStage !== undefined}
+        step={step}
+        returning={returning}
         screen={screen}
         disabled={disabled}
       />
@@ -183,20 +198,8 @@ export function SignInWays({
           setStage({ kind: "email" });
         }}
       >
-        <S.email aria-hidden="true" className="fr:size-icon" />
         {JOIN_WORDS.email}
       </Button>
-      {returning ? (
-        <Button
-          variant="quiet"
-          size="small"
-          className="fr:self-center fr:border-transparent fr:bg-transparent fr:text-text-muted"
-          disabled={held}
-          onClick={() => setStage({ kind: "password" })}
-        >
-          {SIGN_IN_WORDS.havePassword}
-        </Button>
-      ) : null}
       <TermsLine />
     </>
   );
@@ -242,11 +245,13 @@ type CodeSent = {
 };
 
 /**
- * Email me a code, or Have a password?, in place of the buttons: the
+ * Continue with email, in place of the buttons or as a step of its own: the
  * address, then the six digits from the email typed right here, so nobody
  * leaves the page (as Slack's and Notion's sign-ins work). A new address
  * gets an account on its first code. A password account never confirmed
- * gets the same boxes for the code its sign-up email carried (#6134).
+ * gets the same boxes for the code its sign-up email carried (#6134). A
+ * member signing back in (`returning`) finds "Have a password?" under the
+ * address, which adds the password to the same step.
  */
 function EmailWays({
   initial,
@@ -255,21 +260,23 @@ function EmailWays({
   record,
   onBack,
   onStage,
-  headed,
+  step,
+  returning,
   screen,
   disabled,
 }: {
-  initial: Exclude<SignInStage, { kind: "ways" }>;
+  initial: SignInStepStage;
   onSending: () => void;
   onSignedIn: () => void;
   record?: RecordInviteStep;
   onBack: () => void;
   onStage: (stage: SignInStage) => void;
-  headed: boolean;
+  step?: (step: SignInStep) => ReactNode;
+  returning: boolean;
   screen: string;
   disabled: boolean;
 }) {
-  const [withPassword] = useState(initial.kind === "password");
+  const [withPassword, setWithPassword] = useState(initial.kind === "password");
   const [email, setEmail] = useState("");
   const [secret, setSecret] = useState("");
   const [sent, setSentState] = useState<CodeSent | null>(null);
@@ -371,7 +378,7 @@ function EmailWays({
       <CodeStep
         key={`${sent.confirm ? "confirm" : "code"}:${sent.email}`}
         sent={sent}
-        headed={headed}
+        step={step}
         screen={screen}
         record={record}
         onSignedIn={onSignedIn}
@@ -381,7 +388,7 @@ function EmailWays({
     );
   }
 
-  return (
+  const form = (
     <form
       noValidate
       className="fr:flex fr:flex-col fr:gap-3"
@@ -392,6 +399,7 @@ function EmailWays({
     >
       <Field
         label={JOIN_WORDS.emailLabel}
+        labelHidden={step !== undefined}
         error={withPassword ? null : refused.error}
       >
         <TextField
@@ -419,6 +427,20 @@ function EmailWays({
             }}
           />
         </Field>
+      ) : returning ? (
+        <Button
+          variant="quiet"
+          size="small"
+          className="fr:self-start fr:border-transparent fr:bg-transparent fr:text-text-muted"
+          disabled={busy}
+          onClick={() => {
+            refused.clear();
+            setWithPassword(true);
+            onStage({ kind: "password" });
+          }}
+        >
+          {SIGN_IN_WORDS.havePassword}
+        </Button>
       ) : null}
       <Button
         type="submit"
@@ -429,16 +451,26 @@ function EmailWays({
       >
         {withPassword ? SIGN_IN_WORDS.signIn : EMAIL_CODE_COPY.sendLabel}
       </Button>
-      <Button
-        variant="quiet"
-        className={QUIET_WIDE_CLASS}
-        onClick={onBack}
-        disabled={busy}
-      >
-        {JOIN_WORDS.back}
-      </Button>
+      {step ? null : (
+        <Button
+          variant="quiet"
+          className={QUIET_WIDE_CLASS}
+          onClick={onBack}
+          disabled={busy}
+        >
+          {JOIN_WORDS.back}
+        </Button>
+      )}
     </form>
   );
+  return step
+    ? step({
+        stage: { kind: withPassword ? "password" : "email" },
+        body: form,
+        onBack,
+        busy,
+      })
+    : form;
 }
 
 /**
@@ -449,7 +481,7 @@ function EmailWays({
  */
 function CodeStep({
   sent,
-  headed,
+  step,
   screen,
   record,
   onSignedIn,
@@ -457,7 +489,7 @@ function CodeStep({
   disabled,
 }: {
   sent: CodeSent;
-  headed: boolean;
+  step?: (step: SignInStep) => ReactNode;
   screen: string;
   record?: RecordInviteStep;
   onSignedIn: () => void;
@@ -556,20 +588,30 @@ function CodeStep({
   const line = sent.confirm
     ? SIGN_IN_WORDS.confirmLine(masked)
     : SIGN_IN_WORDS.codeLine(masked);
-  return (
+  // On a page of its own everything starts at the title's edge; in a panel
+  // it is centred.
+  const own = step !== undefined;
+  const textClass = own ? "fr:text-left" : "fr:text-center";
+  const selfClass = own ? "fr:self-start" : "fr:self-center";
+  const body = (
     <div className="fr:flex fr:flex-col fr:gap-3">
-      {headed ? null : (
+      {own ? null : (
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">{line}</p>
       )}
       {notice ? (
         <p
           role="status"
-          className="fr:m-0 fr:text-center fr:text-meta fr:text-text-muted"
+          className={cn("fr:m-0 fr:text-meta fr:text-text-muted", textClass)}
         >
           {notice}
         </p>
       ) : null}
-      <div className="fr:flex fr:justify-center">
+      <div
+        className={cn(
+          "fr:flex",
+          own ? "fr:justify-start" : "fr:justify-center",
+        )}
+      >
         <CodeBoxes
           value={code}
           length={EMAIL_CODE_LENGTH}
@@ -590,7 +632,7 @@ function CodeStep({
       {error ? (
         <p
           role="alert"
-          className="fr:m-0 fr:text-center fr:text-meta fr:text-bad"
+          className={cn("fr:m-0 fr:text-meta fr:text-bad", textClass)}
         >
           {error}
         </p>
@@ -601,35 +643,45 @@ function CodeStep({
         <Button
           variant="quiet"
           size="small"
-          className="fr:self-center"
+          className={selfClass}
           onClick={() => void verify(code)}
         >
           {SIGN_IN_WORDS.tryAgain}
         </Button>
       ) : null}
       {wait.seconds > 0 ? (
-        <p className="fr:m-0 fr:text-center fr:text-meta fr:text-text-faint">
+        <p className={cn("fr:m-0 fr:text-meta fr:text-text-faint", textClass)}>
           {SIGN_IN_WORDS.sendAgainIn(wait.seconds)}
         </p>
       ) : (
         <Button
           variant="quiet"
           size="small"
-          className="fr:self-center fr:border-transparent fr:bg-transparent"
+          className={cn(selfClass, "fr:border-transparent fr:bg-transparent")}
           pending={busy}
           onClick={() => void sendAgain()}
         >
           {SIGN_IN_WORDS.sendAgain}
         </Button>
       )}
-      <Button
-        variant="quiet"
-        className={QUIET_WIDE_CLASS}
-        onClick={onBack}
-        disabled={busy}
-      >
-        {sent.confirm ? JOIN_WORDS.back : EMAIL_CODE_COPY.differentEmail}
-      </Button>
+      {own ? null : (
+        <Button
+          variant="quiet"
+          className={QUIET_WIDE_CLASS}
+          onClick={onBack}
+          disabled={busy}
+        >
+          {sent.confirm ? JOIN_WORDS.back : EMAIL_CODE_COPY.differentEmail}
+        </Button>
+      )}
     </div>
   );
+  return step
+    ? step({
+        stage: { kind: "code", email: sent.email, confirm: sent.confirm },
+        body,
+        onBack,
+        busy,
+      })
+    : body;
 }

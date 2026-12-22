@@ -58,7 +58,7 @@ import { errorToast } from "../../ui/toast";
 import { FOUND_FLOW_PATH, joinFlowPath } from "../join/join-paths";
 import { OtherLinkForm } from "../join/other-link-form";
 import { AddChapter } from "./add-chapter";
-import { FindFrame } from "./find-frame";
+import { OnboardingFrame } from "../onboarding-frame";
 
 /**
  * Start a council on the web (#5933): the phone has no screen for it since
@@ -211,7 +211,7 @@ export function FindChapter() {
   if (signedIn && chapters.isError) {
     return (
       <>
-        <FindFrame
+        <OnboardingFrame
           label={FIND_CHAPTER_WORDS.title}
           title={FIND_CHAPTER_WORDS.title}
           // The way out stays: an account stuck here can still sign out.
@@ -222,7 +222,7 @@ export function FindChapter() {
             retrying={chapters.isFetching}
             onRetry={() => void chapters.refetch()}
           />
-        </FindFrame>
+        </OnboardingFrame>
         {deleting.dialog}
       </>
     );
@@ -230,7 +230,7 @@ export function FindChapter() {
 
   return (
     <>
-      <FindFrame
+      <OnboardingFrame
         label={title}
         title={title}
         more={more}
@@ -396,7 +396,7 @@ export function FindChapter() {
             </Group>
           </>
         )}
-      </FindFrame>
+      </OnboardingFrame>
       <LinkSheet over={over} onClose={() => setOver(null)} />
       {deleting.dialog}
     </>

@@ -25,8 +25,9 @@ const SENT_ON = /ERR_ABORTED|interrupted by another navigation/;
 export async function signInAsDemoPresident(page: Page) {
   await rememberDemoAccount(page.context());
   await page.goto("/sign-in", { waitUntil: "networkidle" });
-  // The demo accounts have passwords: the new sign-in tucks that way in
-  // behind "Have a password?" (`SignInWays`, #6460).
+  // The demo accounts have passwords: sign-in keeps that way in under the
+  // address, behind "Have a password?" (`SignInWays`, #6460, #8311).
+  await page.getByRole("button", { name: "Continue with email" }).click();
   await page.getByRole("button", { name: "Have a password?" }).click();
   await page.fill('input[type="email"]', DEMO_EMAIL);
   await page.fill('input[type="password"]', DEMO_PASSWORD);

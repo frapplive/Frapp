@@ -42,6 +42,7 @@ export function CodeBoxes({
   disabled = false,
   autoFocus = false,
   glow,
+  start = false,
   onComplete,
 }: {
   value: string;
@@ -53,6 +54,11 @@ export function CodeBoxes({
   disabled?: boolean;
   autoFocus?: boolean;
   glow?: "gold";
+  /**
+   * The boxes start at the leading edge, under a title that does (sign-in's
+   * code step); otherwise they are centred, as in a panel or a dialog.
+   */
+  start?: boolean;
   /** Called with the code once the last box is filled. */
   onComplete?: (code: string) => void;
 }) {
@@ -75,7 +81,7 @@ export function CodeBoxes({
       accessible={false}
       disabled={disabled}
       onPress={() => field.current?.focus()}
-      style={[styles.row, disabled && styles.disabled]}
+      style={[styles.row, start && styles.start, disabled && styles.disabled]}
     >
       {Array.from({ length }, (_, at) => (
         <View
@@ -117,6 +123,7 @@ export function CodeBoxes({
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", justifyContent: "center", gap: space[2] },
+  start: { justifyContent: "flex-start" },
   disabled: { opacity: opacity.disabled },
   box: {
     width: size.controlLarge,

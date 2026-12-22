@@ -325,11 +325,15 @@ async function signIn(page) {
     waitUntil: "domcontentloaded",
     timeout: 120_000,
   });
-  // The new look keeps the password form behind "Have a password?"
-  // (`SIGN_IN_WORDS`, `frapp/onboarding/join/sign-in-ways.tsx`).
+  // Sign-in keeps the password form under the address, behind "Have a
+  // password?" (`SIGN_IN_WORDS`, `frapp/onboarding/join/sign-in-ways.tsx`).
   await waitFor(page, "sign-in screen", () =>
-    document.body.innerText.includes("Have a password?"),
+    document.body.innerText.includes("Continue with email"),
   60_000);
+  await page.getByText("Continue with email", { exact: true }).first().click();
+  await waitFor(page, "the address step", () =>
+    document.body.innerText.includes("Have a password?"),
+  );
   await page.getByText("Have a password?", { exact: true }).first().click();
   await waitFor(page, "sign-in form", () =>
     Boolean(document.querySelector('input[type="password"]')),

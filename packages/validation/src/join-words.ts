@@ -83,7 +83,7 @@ export const JOIN_WORDS = {
   /** The ways in, Apple first (App Store Guideline 4.8). */
   apple: "Continue with Apple",
   google: "Continue with Google",
-  email: "Email me a code",
+  email: "Continue with email",
   /**
    * The Terms line under the buttons, in pieces so each app links "Terms" and
    * "Privacy Policy" (Paul, 2026-12-12, card 330: "By continuing, you agree

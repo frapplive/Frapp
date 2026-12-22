@@ -2,6 +2,14 @@
 
 What someone changing founding, invites, joining or signed-in devices has to know and can't get from the code or the tests: who an invite admits and on whose authority, choices that look wrong but were made on purpose, and accepted gaps. The code and its tests are the record of the rest. The old text is in Git history at `c731e38`.
 
+## Sign-in
+- The first screen has no title and no slogan: Frapp's name and mark, a chapter using Frapp, and the ways in. It replaced the house and "Your chapter, on this phone." (Paul, 2026-12-19: "No branding. Nothing special", then "We could show frapp in use", #8311). The house stays on invites, bids, founding and Welcome back.
+- The chapter in the picture is made up, from the TV show Greek, never a real chapter or member. It is a picture: nothing in it can be pressed, and a screen reader hears one line for all of it.
+- The picture gives way whole. On a short screen the newest post isn't drawn, and nothing is ever cut through or shrunk to fit.
+- The address and the code are each a step that asks one thing, with its way back in the bar. On web the step has its own address (`/sign-in?step=email`), and the browser's Back from it is the first screen.
+- Continue with email is the same words on sign-in and on an invite.
+- Today's password accounts sign in from "Have a password?" under the address, not from the first screen. The App Review notes walk a reviewer through that route by its words ([`apps/mobile/store/README.md` § Review notes](../../apps/mobile/store/README.md#review-notes-app-store-connect--app-review-information)), and so do the emulator flows in `apps/mobile/.maestro/`: moving or renaming it changes all of them in the same change, and the paste in App Store Connect is Paul's to update before the next build is submitted.
+
 ## Find your chapter
 - A signed-in account with no chapter lands on one search (`/join` with no invite), with what is already waiting above the other ways in: its invites, then the chapters at its school. It replaced a page of four buttons and the founder's own search step (Paul, 2026-12-19, #8311).
 - A chapter already on Frapp never leads to founding, only to pasting an invite.

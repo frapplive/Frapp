@@ -86,8 +86,8 @@ export const EMAIL_CODE_LENGTH = 6;
 /**
  * The email code, web and phone alike: every Auth email carries a 6-digit
  * code and no link (#6134, Paul 2026-11-26), typed where it was asked for.
- * The invite card's Continue with email (#5625), sign-in's Email me a code,
- * and sign-up's and an unconfirmed sign-in's Confirm your email all ask for
+ * Continue with email on the invite and on sign-in (#5625, #8311), and
+ * sign-up's and an unconfirmed sign-in's Confirm your email all ask for
  * it in the same words.
  */
 export const EMAIL_CODE_COPY = {

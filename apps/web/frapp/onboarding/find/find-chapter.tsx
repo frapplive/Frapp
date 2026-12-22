@@ -64,7 +64,7 @@ import { S } from "../../ui/symbol";
 import { useJoinSession } from "../join/join-session";
 import { OtherLinkForm } from "../join/other-link-form";
 import { AddChapter } from "./add-chapter";
-import { FindFrame } from "./find-frame";
+import { OnboardingFrame } from "../onboarding-frame";
 
 /**
  * Where the address keeps what is typed in the search, so coming back from
@@ -330,7 +330,7 @@ export function FindChapter() {
 
   if (session.state === "failed" || (signedIn && chapters.isError)) {
     return (
-      <FindFrame
+      <OnboardingFrame
         label={FIND_CHAPTER_WORDS.title}
         title={FIND_CHAPTER_WORDS.title}
         // The way out stays: an account stuck here can still sign out.
@@ -346,12 +346,12 @@ export function FindChapter() {
             onRetry={() => void chapters.refetch()}
           />
         )}
-      </FindFrame>
+      </OnboardingFrame>
     );
   }
 
   return (
-    <FindFrame
+    <OnboardingFrame
       label={title}
       title={title}
       more={more}
@@ -503,7 +503,7 @@ export function FindChapter() {
           </Group>
         </>
       )}
-    </FindFrame>
+    </OnboardingFrame>
   );
 }
 

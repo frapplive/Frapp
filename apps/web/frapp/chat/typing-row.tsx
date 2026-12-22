@@ -88,7 +88,7 @@ export function TypingRow({
  * The three dots, pulsing in turn (`typingDots`); held still at a steady
  * grey while the device asks for less motion.
  */
-function TypingDots() {
+export function TypingDots() {
   const reduce = usePrefersReducedMotion();
   const dots = useRef<(HTMLSpanElement | null)[]>([]);
   useEffect(() => {

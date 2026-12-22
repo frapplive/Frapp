@@ -14,7 +14,7 @@ import {
 import { Button } from "../../ui/button";
 import { Field, TextField } from "../../ui/field";
 import { Picker } from "../../ui/picker";
-import { FindFrame } from "./find-frame";
+import { OnboardingFrame } from "../onboarding-frame";
 
 /**
  * Add your chapter, on web (#8311): a chapter the directory doesn't know,
@@ -49,7 +49,7 @@ export function AddChapter({
   // The cursor starts on the next thing to type.
   const named = draft.org.length > 0;
   return (
-    <FindFrame
+    <OnboardingFrame
       label={FIND_CHAPTER_WORDS.addTitle}
       title={FIND_CHAPTER_WORDS.addTitle}
       onBack={onBack}
@@ -117,6 +117,6 @@ export function AddChapter({
           {FIND_CHAPTER_WORDS.next}
         </Button>
       </form>
-    </FindFrame>
+    </OnboardingFrame>
   );
 }

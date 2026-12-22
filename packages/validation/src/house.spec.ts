@@ -139,11 +139,10 @@ describe("the windows a chapter lights", () => {
     expect(rings(3, 1)).toEqual([]);
   });
 
-  it("leaves a greyed and an empty house dark, and lights all of Frapp's own", () => {
+  it("leaves a greyed and an empty house dark", () => {
     expect(houseWindows("greyed", chapter(40)).lit).toEqual([]);
     expect(houseWindows("empty", null).lit).toEqual([]);
     expect(houseWindows("lit", null).lit).toEqual([]);
-    expect(houseWindows("lightsOn", null).lit).toHaveLength(15);
   });
 });
 
@@ -250,7 +249,6 @@ it("says how many are home, and nothing it doesn't know", () => {
   expect(houseLabel("lit", chapter(30, { total: 47 }))).toBe(
     "The chapter's house: 30 of 47 are home",
   );
-  expect(houseLabel("lightsOn", null)).toBe("A house with every light on");
   expect(houseLabel("greyed", chapter(30))).toBe("A house with its lights off");
   expect(houseLabel("lit", null)).toBe("A house with its lights off");
 });

@@ -44,6 +44,7 @@ vi.mock("@/lib/auth/oauth", () => ({
 vi.mock("@/lib/sentry/auth-failures", () => ({ reportAuthFailure: vi.fn() }));
 
 const { SignInWays } = await import("./sign-in-ways");
+type SignInStep = import("./sign-in-ways").SignInStep;
 
 /** The first of the six boxes, which a paste or a suggestion fills. */
 const firstBox = () =>
@@ -302,6 +303,13 @@ describe("SignInWays", () => {
   it("signs a password account in, tucked under Have a password?", async () => {
     const given = props();
     render(<SignInWays {...given} returning />);
+    // Under the address, not among the ways in (#8311).
+    expect(
+      screen.queryByRole("button", { name: SIGN_IN_WORDS.havePassword }),
+    ).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: JOIN_WORDS.email }),
+    );
     await userEvent.click(
       screen.getByRole("button", { name: SIGN_IN_WORDS.havePassword }),
     );
@@ -330,6 +338,9 @@ describe("SignInWays", () => {
     const onStage = vi.fn();
     render(<SignInWays {...props()} returning onStage={onStage} />);
     await userEvent.click(
+      screen.getByRole("button", { name: JOIN_WORDS.email }),
+    );
+    await userEvent.click(
       screen.getByRole("button", { name: SIGN_IN_WORDS.havePassword }),
     );
     await userEvent.type(
@@ -356,5 +367,54 @@ describe("SignInWays", () => {
     );
     // Exactly this: no emailRedirectTo, since the email carries no link (#6136).
     expect(state.resend).toHaveBeenCalledWith({ type: "signup", email: "jordan@state.edu" });
+  });
+
+  it("hands a page each step's parts, and leaves its own line and Back out", async () => {
+    const steps: SignInStep[] = [];
+    const step = (given: SignInStep) => {
+      steps.push(given);
+      return <div data-testid="step">{given.body}</div>;
+    };
+    render(<SignInWays {...props()} returning step={step} />);
+    // The ways in are not a step.
+    expect(screen.queryByTestId("step")).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: JOIN_WORDS.email }),
+    );
+    expect(steps.at(-1)?.stage).toEqual({ kind: "email" });
+    // The page's title asks for the address, so the field's label is read,
+    // not drawn; the page's bar holds the way back.
+    const address = screen.getByRole("textbox", { name: JOIN_WORDS.emailLabel });
+    expect(screen.getByText(JOIN_WORDS.emailLabel)).toHaveClass("fr:sr-only");
+    expect(screen.queryByRole("button", { name: JOIN_WORDS.back })).toBeNull();
+    await userEvent.type(address, "jordan@state.edu");
+    await userEvent.click(
+      screen.getByRole("button", { name: EMAIL_CODE_COPY.sendLabel }),
+    );
+    expect(await firstBox()).toBeInTheDocument();
+    expect(steps.at(-1)?.stage).toEqual({
+      kind: "code",
+      email: "jordan@state.edu",
+      confirm: false,
+    });
+    // The page says who the code went to.
+    expect(
+      screen.queryByText(SIGN_IN_WORDS.codeLine("j•••@state.edu")),
+    ).toBeNull();
+    // The step's way back returns to the address, with what was typed.
+    act(() => steps.at(-1)!.onBack());
+    expect(
+      screen.getByRole("textbox", { name: JOIN_WORDS.emailLabel }),
+    ).toHaveValue("jordan@state.edu");
+  });
+
+  it("opens on the address for a page that comes back to its step", () => {
+    render(
+      <SignInWays {...props()} returning startWith="email" step={(s) => s.body} />,
+    );
+    expect(
+      screen.getByRole("textbox", { name: JOIN_WORDS.emailLabel }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: JOIN_WORDS.apple })).toBeNull();
   });
 });

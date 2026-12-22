@@ -74,10 +74,16 @@ export function useFieldControl(): FieldControl | null {
  */
 export function Field({
   label,
+  labelHidden = false,
   error,
   children,
 }: {
   label: string;
+  /**
+   * The screen's title already asks for this one field ("What's your
+   * email?"): the label isn't drawn, and a screen reader still hears it.
+   */
+  labelHidden?: boolean;
   error?: string | null;
   children: ReactNode;
 }) {
@@ -101,9 +107,11 @@ export function Field({
       value={{ labelId, label, error: standing, invalid: standing !== null }}
     >
       <View style={styles.field}>
-        <Text nativeID={labelId} style={styles.fieldLabel}>
-          {label}
-        </Text>
+        {labelHidden ? null : (
+          <Text nativeID={labelId} style={styles.fieldLabel}>
+            {label}
+          </Text>
+        )}
         {children}
         {standing ? <Text style={styles.fieldError}>{standing}</Text> : null}
       </View>

@@ -3,11 +3,10 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  maskEmail,
   SIGN_IN_WORDS,
-  type SignInPlace,
+  signInStepWords,
+  type SignInStage,
 } from "@repo/hooks/sign-in";
-import { desktopBridge } from "@/lib/desktop/bridge";
 import {
   AUTH_ERROR_TITLE,
   describeAuthError,
@@ -18,31 +17,54 @@ import {
   SESSION_ENDED_VALUE,
 } from "@/lib/auth/rejected-session";
 import { clearShellCache } from "@/lib/shell-cache/shell-cache-clear";
+import { useWindowForm } from "../../shell/use-window-form";
+import { cn } from "../../ui/cn";
 import { errorToast, toast } from "../../ui/toast";
-import { House } from "../house";
-import { FrappMark, JoinFrame, JoinHeading } from "../join/join-frame";
-import { SignInWays, type SignInStage } from "../join/sign-in-ways";
+import { Window } from "../../ui/window";
+import { SignInWays, type SignInStep } from "../join/sign-in-ways";
+import {
+  FrappLockup,
+  ONBOARDING_MAIN_CLASS,
+  OnboardingStep,
+} from "../onboarding-frame";
+import { ChapterInUse } from "./chapter-in-use";
 
-/** Where the screen says the chapter will be: the desktop app, or a browser. */
-function signInPlace(): SignInPlace {
-  return desktopBridge() ? "computer" : "browser";
+/** The address of a step: `/sign-in?step=email`. */
+const STEP_KEY = "step";
+const STEP_EMAIL = "email";
+/** Marks the history entry a step pushed, so its way back is the browser's. */
+const STEP_PUSHED = "frappSignInStep";
+
+/** Whether the address says a step is open. */
+function addressInStep(): boolean {
+  return (
+    new URL(window.location.href).searchParams.get(STEP_KEY) === STEP_EMAIL
+  );
+}
+
+/** This address with the step on or off, the rest of it (`redirectTo`) kept. */
+function addressWithStep(on: boolean): string {
+  const url = new URL(window.location.href);
+  if (on) url.searchParams.set(STEP_KEY, STEP_EMAIL);
+  else url.searchParams.delete(STEP_KEY);
+  return `${url.pathname}${url.search}`;
 }
 
 /**
- * Sign-in in the new Frapp (Cutover 4.6, #6564; `M-Phone` 1 at web size,
- * the sign-in half of `N-WebDesktop`'s desktop first launch), served at
- * `/sign-in` to a browser previewing the new app. Frapp doesn't know the
- * chapter yet, so it is Frapp's own: its mark over the title, and the house
- * with gold edges, its lights coming on one by one (`lightsOn`; Paul,
- * 2026-12-18: "Make this feel way more special"). The ways in are the invite's
- * (`SignInWays`), so Apple, Google and the email code sign in or create the
- * account alike; today's password accounts are a quiet "Have a password?".
- * Nothing makes a password account any more (Paul, 2026-12-17, #6460):
- * today's `/sign-up` comes here at the flip.
- * Nothing else stands on it (Paul, 2026-12-18): an invite link opens its own
- * house, and an account with no chapter is offered the paste after sign-in
- * (`find-chapter.tsx`). The old phone's code (`M-Phone`, `N-PhoneStates` 2 and
- * 3) waits on #6565 and is not drawn.
+ * Sign-in in the new Frapp, served at `/sign-in` (#8311; Paul, 2026-12-19:
+ * "No branding. Nothing special", then "We can lean more into characters and
+ * provide less narration. We could show frapp in use"). The first screen is
+ * Frapp's name and mark, a chapter using it (`ChapterInUse`), and the ways
+ * in: no title and no slogan. The ways in are the invite's (`SignInWays`), so
+ * Apple, Google and the email code sign in or create the account alike.
+ *
+ * Continue with email is a step of its own at `/sign-in?step=email`: the
+ * address, then the code, each the whole page with one thing asked and the
+ * way back in the bar (`OnboardingStep`). The browser's Back from either
+ * returns to the first screen; the bar's Back from the code returns to the
+ * address. Today's password accounts are a quiet "Have a password?" under
+ * the address. Nothing makes a password account any more (Paul, 2026-12-17,
+ * #6460): today's `/sign-up` comes here at the flip.
  *
  * Today's sign-in's jobs, kept: `redirectTo` (open-redirect guarded, the
  * proxy's and a check-in link's return), the callback's `authError` and the
@@ -52,7 +74,7 @@ function signInPlace(): SignInPlace {
  */
 export function SignInPage() {
   return (
-    <Suspense fallback={<SignInFrame place="browser" redirectTo={null} />}>
+    <Suspense fallback={<SignInFrame redirectTo={null} />}>
       <SignInFromAddress />
     </Suspense>
   );
@@ -64,9 +86,6 @@ function SignInFromAddress() {
   const authError = searchParams.get("authError");
   const sessionEnded =
     searchParams.get(SESSION_ENDED_PARAM) === SESSION_ENDED_VALUE;
-  // Read in the browser only: the standalone gate draws nothing on the
-  // server (`StandaloneGate`), so this never differs from a server render.
-  const [place] = useState<SignInPlace>(signInPlace);
 
   // Whoever signs in next starts with no kept shell (#5049).
   useEffect(() => clearShellCache(), []);
@@ -87,53 +106,151 @@ function SignInFromAddress() {
     if (sessionEnded) toast({ line: SIGN_IN_WORDS.sessionEnded });
   }, [sessionEnded]);
 
-  return <SignInFrame place={place} redirectTo={redirectTo} />;
+  return (
+    <SignInFrame
+      redirectTo={redirectTo}
+      startInStep={searchParams.get(STEP_KEY) === STEP_EMAIL}
+    />
+  );
 }
 
 /**
- * The house, the words and the ways in. `redirectTo` is null until the
- * address is read: the ways in wait for it, so a tap can't drop a return
- * the visit carries.
+ * The first screen, or a step. `redirectTo` is null until the address is
+ * read: the ways in wait for it, so a tap can't drop a return the visit
+ * carries.
+ *
+ * `SignInWays` holds the stage and keeps one place in the tree, so what is
+ * typed survives the move between the address and the code. The page gives
+ * the step its history entry, and when the browser's Back or Forward moves
+ * between the first screen and a step, the ways in start again at the stage
+ * the address names (`turn`).
  */
 export function SignInFrame({
-  place,
   redirectTo,
+  startInStep = false,
 }: {
-  place: SignInPlace;
   redirectTo: string | null;
+  /** The address opened on a step (a reload inside one). */
+  startInStep?: boolean;
 }) {
-  const [stage, setStage] = useState<SignInStage>({ kind: "ways" });
-  const code = stage.kind === "code" ? stage : null;
-  const title = code
-    ? code.confirm
-      ? SIGN_IN_WORDS.confirmTitle
-      : SIGN_IN_WORDS.codeTitle
-    : SIGN_IN_WORDS.title[place];
-  const line = code
-    ? code.confirm
-      ? SIGN_IN_WORDS.confirmLine(maskEmail(code.email))
-      : SIGN_IN_WORDS.codeLine(maskEmail(code.email))
-    : null;
+  const form = useWindowForm();
+  const [stage, setStage] = useState<SignInStage>(
+    startInStep ? { kind: "email" } : { kind: "ways" },
+  );
+  // Counts the browser's own moves between the first screen and a step.
+  const [turn, setTurn] = useState({ count: 0, inStep: startInStep });
+  const first = stage.kind === "ways";
 
-  return (
-    <JoinFrame
-      label={title}
-      heading={<JoinHeading mark={<FrappMark />} title={title} line={line} />}
-      house={(width) => <House state="lightsOn" width={width} />}
-      panel={
-        <SignInWays
-          returnTo={redirectTo ?? "/"}
-          disabled={redirectTo === null}
-          returning
-          screen="/sign-in"
-          onStart={() => undefined}
-          onSignedIn={() => {
-            // A whole page load, so the app starts with the session.
-            window.location.assign(redirectTo ?? "/");
-          }}
-          onStage={setStage}
-        />
+  useEffect(() => {
+    const moved = () => {
+      const inStep = addressInStep();
+      setTurn((was) =>
+        was.inStep === inStep ? was : { count: was.count + 1, inStep },
+      );
+      setStage(inStep ? { kind: "email" } : { kind: "ways" });
+    };
+    window.addEventListener("popstate", moved);
+    return () => window.removeEventListener("popstate", moved);
+  }, []);
+
+  /** The ways in changed stage themselves: the address follows. */
+  const follow = (next: SignInStage) => {
+    const inStep = next.kind !== "ways";
+    setStage(next);
+    if (inStep === turn.inStep) return;
+    setTurn((was) => ({ ...was, inStep }));
+    if (inStep) {
+      window.history.pushState(
+        { [STEP_PUSHED]: true },
+        "",
+        addressWithStep(true),
+      );
+    } else if (window.history.state?.[STEP_PUSHED]) {
+      // Opened from the first screen on this visit: it is the entry under.
+      window.history.back();
+    } else {
+      window.history.replaceState(null, "", addressWithStep(false));
+    }
+  };
+
+  const beside = first && form === "wide";
+  const scene = first ? (
+    <ChapterInUse
+      className={
+        beside
+          ? "fr:max-h-full fr:w-dialog fr:shrink-0"
+          : "fr:w-full fr:max-w-dialog fr:flex-1"
       }
+    />
+  ) : null;
+  return (
+    <Window>
+      <main
+        aria-label={first ? SIGN_IN_WORDS.label : signInStepWords(stage).title}
+        className={
+          beside
+            ? "fr:relative fr:flex fr:min-h-0 fr:min-w-0 fr:flex-1 fr:items-center fr:justify-center fr:gap-12"
+            : ONBOARDING_MAIN_CLASS
+        }
+      >
+        <div
+          className={cn(
+            "fr:flex fr:min-h-0 fr:flex-col",
+            beside
+              ? "fr:w-dialog fr:max-w-full fr:shrink-0 fr:gap-8"
+              : "fr:flex-1",
+            first && !beside && "fr:items-center fr:gap-6 fr:py-4",
+          )}
+        >
+          {first ? (
+            <div className="fr:flex fr:shrink-0 fr:justify-center">
+              <h1 className="fr:sr-only">{SIGN_IN_WORDS.label}</h1>
+              <FrappLockup large />
+            </div>
+          ) : null}
+          {beside ? null : scene}
+          <div
+            className={
+              first
+                ? "fr:flex fr:w-full fr:max-w-dialog fr:shrink-0 fr:flex-col fr:gap-3"
+                : "fr:flex fr:min-h-0 fr:flex-1 fr:flex-col"
+            }
+          >
+            <SignInWays
+              key={turn.count}
+              startWith={turn.inStep ? "email" : undefined}
+              returnTo={redirectTo ?? "/"}
+              disabled={redirectTo === null}
+              returning
+              screen="/sign-in"
+              onStart={() => undefined}
+              onSignedIn={() => {
+                // A whole page load, so the app starts with the session.
+                window.location.assign(redirectTo ?? "/");
+              }}
+              onStage={follow}
+              step={drawStep}
+            />
+          </div>
+        </div>
+        {beside ? scene : null}
+      </main>
+    </Window>
+  );
+}
+
+/** A step that asks something, as the page's own. */
+function drawStep({ stage, body, onBack, busy }: SignInStep) {
+  const { title, line } = signInStepWords(stage);
+  return (
+    <OnboardingStep
+      title={title}
+      line={line}
+      // A send or a check in flight finishes first.
+      onBack={() => {
+        if (!busy) onBack();
+      }}
+      pinned={<div className="fr:flex fr:flex-col fr:gap-3">{body}</div>}
     />
   );
 }

@@ -1212,9 +1212,11 @@ describe("the phone's Find your chapter", () => {
     it("is pinned in the head, outside what scrolls", () => {
       draw();
       expect(scrolls(search())).toBe(false);
-      // Under the title, in the same head.
+      // Under the title, in the same head: the title sits with its line,
+      // and the two with the search.
       const [title] = textHeadings(tree!);
-      const head = title!.parent!;
+      const head = title!.parent!.parent!;
+      expect(isHost(head, "ScrollView")).toBe(false);
       expect(head.findAll((node) => node === search())).toHaveLength(1);
       expect(content().findAll((node) => isHost(node, "TextInput"))).toEqual(
         [],
