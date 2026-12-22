@@ -5,9 +5,15 @@ import {
   answerPushAsk,
   declinePrimer,
   parsePrimerDecision,
-  PUSH_PRIMER_DECLINED_AT_KEY,
+  closedReminder,
+  recordReminderClosed,
+  onStoredAnswerChange,
+  PUSH_LAST_NO_AT_KEY,
+  PUSH_LAST_REMINDER_DELAY_MS,
   PUSH_PRIMER_STORAGE_KEY,
   PUSH_REMINDER_DELAY_MS,
+  PUSH_REMINDER_STORAGE_KEY,
+  readReminderClosed,
   shouldOfferPrimer,
   shouldOfferReminder,
 } from "./primer";
@@ -79,8 +85,7 @@ describe("shouldOfferPrimer", () => {
   });
 
   it("stays quiet once the member has answered either way", () => {
-    // "Not now" comes back once, as the chat home's reminder, never as this
-    // step again.
+    // A no comes back as Chat's card, never as this step again.
     for (const decision of ["declined", "accepted"] as const) {
       expect(
         shouldOfferPrimer({ isAvailable: true, push: pushState(), decision }),
@@ -143,57 +148,107 @@ describe("shouldOfferReminder", () => {
   const base = {
     isAvailable: true,
     push: pushState(),
-    declinedAt: null,
-    reminderDone: false,
+    decision: "declined" as const,
+    lastNoAt: NOW - PUSH_REMINDER_DELAY_MS,
+    closed: null,
     now: NOW,
   };
 
-  it("waits three days after a Not now, then asks", () => {
-    const decision = "declined" as const;
+  it.each(["declined", "accepted"] as const)(
+    "waits three days after a no (%s), then asks",
+    (decision) => {
+      expect(shouldOfferReminder({ ...base, decision })).toBe(true);
+      expect(
+        shouldOfferReminder({ ...base, decision, lastNoAt: base.lastNoAt + 1 }),
+      ).toBe(false);
+    },
+  );
+
+  it("waits for a time to count from when an answer has none", () => {
     expect(
-      shouldOfferReminder({
-        ...base,
-        decision,
-        declinedAt: NOW - PUSH_REMINDER_DELAY_MS + 60_000,
-      }),
+      shouldOfferReminder({ ...base, decision: "accepted", lastNoAt: null }),
     ).toBe(false);
+  });
+
+  it("asks a member who was never asked at once", () => {
     expect(
-      shouldOfferReminder({
-        ...base,
-        decision,
-        declinedAt: NOW - PUSH_REMINDER_DELAY_MS,
-      }),
+      shouldOfferReminder({ ...base, decision: "unasked", lastNoAt: null }),
     ).toBe(true);
   });
 
-  it("treats a decline with no stored time as old", () => {
-    expect(shouldOfferReminder({ ...base, decision: "declined" })).toBe(true);
-  });
-
-  it("asks a member who was never asked (joined before the step)", () => {
-    expect(shouldOfferReminder({ ...base, decision: "unasked" })).toBe(true);
-  });
-
-  it("never follows a Turn on, whatever the OS answered", () => {
-    expect(shouldOfferReminder({ ...base, decision: "accepted" })).toBe(false);
-  });
-
-  it("asks only once", () => {
+  it("asks one last time 30 days after it is closed, then never", () => {
+    const closed = NOW - PUSH_LAST_REMINDER_DELAY_MS;
+    expect(shouldOfferReminder({ ...base, lastNoAt: 0, closed })).toBe(true);
     expect(
-      shouldOfferReminder({ ...base, decision: "unasked", reminderDone: true }),
+      shouldOfferReminder({ ...base, lastNoAt: 0, closed: closed + 1 }),
+    ).toBe(false);
+    expect(shouldOfferReminder({ ...base, lastNoAt: 0, closed: "done" })).toBe(
+      false,
+    );
+  });
+
+  it("still waits three days after a newer no", () => {
+    expect(
+      shouldOfferReminder({
+        ...base,
+        lastNoAt: NOW - 1,
+        closed: NOW - PUSH_LAST_REMINDER_DELAY_MS,
+      }),
     ).toBe(false);
   });
 
   it("stays quiet with push on, unread, or unavailable", () => {
-    expect(
-      shouldOfferReminder({ ...base, decision: "unasked", push: ON }),
-    ).toBe(false);
-    expect(
-      shouldOfferReminder({ ...base, decision: "unasked", push: null }),
-    ).toBe(false);
-    expect(
-      shouldOfferReminder({ ...base, decision: "unasked", isAvailable: false }),
-    ).toBe(false);
+    expect(shouldOfferReminder({ ...base, push: ON })).toBe(false);
+    expect(shouldOfferReminder({ ...base, push: null })).toBe(false);
+    expect(shouldOfferReminder({ ...base, isAvailable: false })).toBe(false);
+  });
+});
+
+describe("the card's stored close", () => {
+  it("keeps when it was first closed, then closes for good", () => {
+    expect(closedReminder(null, 1234)).toBe(1234);
+    expect(closedReminder(1234, 5678)).toBe("done");
+  });
+
+  it.each([
+    [null, null],
+    ["1234", 1234],
+    // The card before #8306 asked once and stored this.
+    ["done", "done"],
+  ])("reads %s as %s", async (raw, closed) => {
+    const getItem = vi.fn(async () => raw);
+    await expect(
+      readReminderClosed({ ...AsyncStorage, getItem }),
+    ).resolves.toBe(closed);
+    expect(getItem).toHaveBeenCalledWith(PUSH_REMINDER_STORAGE_KEY);
+  });
+
+  it("never asks when the store can't be read", async () => {
+    const getItem = vi.fn(async () => {
+      throw new Error("storage");
+    });
+    await expect(
+      readReminderClosed({ ...AsyncStorage, getItem }),
+    ).resolves.toBe("done");
+  });
+});
+
+describe("a close that can't be stored", () => {
+  // Told, a surface re-reads the store, finds the card open and draws it back.
+  it("tells no surface, so the card stays down", async () => {
+    const heard = vi.fn();
+    const off = onStoredAnswerChange(heard);
+    const kept = { getItem: vi.fn(), removeItem: vi.fn() };
+    await recordReminderClosed(1234, {
+      ...kept,
+      setItem: vi.fn(async () => {
+        throw new Error("storage full");
+      }),
+    });
+    expect(heard).not.toHaveBeenCalled();
+    await recordReminderClosed(1234, { ...kept, setItem: vi.fn() });
+    expect(heard).toHaveBeenCalledTimes(1);
+    off();
   });
 });
 
@@ -206,7 +261,7 @@ describe("declinePrimer", () => {
       "declined",
     );
     expect(AsyncStorage.setItem).toHaveBeenCalledWith(
-      PUSH_PRIMER_DECLINED_AT_KEY,
+      PUSH_LAST_NO_AT_KEY,
       "1234",
     );
   });
@@ -252,7 +307,7 @@ describe("answerPushAsk", () => {
   // iOS after an earlier Don't Allow, Android after a second one: the OS
   // answers a request at once with no dialog, so a tap that only asked would
   // do nothing visible. Whether they turn it on there is unknown, so it
-  // counts as a Not now: the chat home's reminder can still ask later.
+  // counts as a Not now: Chat's card can still ask later.
   it("opens the phone's settings when no prompt can appear", async () => {
     readPushState.mockResolvedValue(
       pushState({ canAskAgain: false, status: "denied" }),
@@ -267,7 +322,7 @@ describe("answerPushAsk", () => {
       "declined",
     );
     expect(AsyncStorage.setItem).toHaveBeenCalledWith(
-      PUSH_PRIMER_DECLINED_AT_KEY,
+      PUSH_LAST_NO_AT_KEY,
       expect.any(String),
     );
   });
@@ -322,6 +377,21 @@ describe("acceptPrimer", () => {
       "recorded",
       "asked",
     ]);
+  });
+
+  it("keeps the time of a Don't Allow, and forgets it on a grant (#8306)", async () => {
+    vi.mocked(AsyncStorage.removeItem).mockClear();
+    requestPushPermission.mockResolvedValue(false);
+    await acceptPrimer();
+    expect(AsyncStorage.setItem).toHaveBeenCalledWith(
+      PUSH_LAST_NO_AT_KEY,
+      expect.stringMatching(/^\d+$/),
+    );
+    expect(AsyncStorage.removeItem).not.toHaveBeenCalled();
+
+    requestPushPermission.mockResolvedValue(true);
+    await acceptPrimer();
+    expect(AsyncStorage.removeItem).toHaveBeenCalledWith(PUSH_LAST_NO_AT_KEY);
   });
 
   it("resolves false, without rejecting, when the OS prompt fails", async () => {

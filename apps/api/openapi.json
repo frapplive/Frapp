@@ -24234,6 +24234,44 @@
         ]
       }
     },
+    "/v1/activity/needs-you": {
+      "get": {
+        "description": "The chat half of Needs you on Channels (`spec/behavior/activity.md` § Needs you on Channels). `asks`: open polls, sign-up sheets, headcounts and forms from others, in channels the caller can read, that they haven’t answered; soonest to close first, those with no closing time last, at most 25. A card with no closing time is left out once it is 14 days old, and one the caller hid (`PUT /v1/activity/snoozes`) while that lasts. Polls are left out while the chapter has Polls off. `reminders`: the caller’s own message reminders, due ones newest first, then waiting ones soonest first. The caller’s tasks are not here; `GET /v1/tasks` serves them.",
+        "operationId": "ActivityController_getNeedsYou_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NeedsYouDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get what waits on the caller in chat",
+        "tags": [
+          "Activity"
+        ]
+      }
+    },
     "/v1/activity/archive": {
       "get": {
         "deprecated": true,
@@ -54208,6 +54246,98 @@
         },
         "required": [
           "events"
+        ]
+      },
+      "NeedsYouAskDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "poll",
+              "signup",
+              "headcount",
+              "form"
+            ],
+            "description": "`signup` for a sign-up sheet of slots, `headcount` for a Going / Can’t make it sign-up. Hidden as `poll`, `signup` (the two sign-ups) or `form` on `PUT /v1/activity/snoozes`."
+          },
+          "message_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The chat message that is the card, where it is answered."
+          },
+          "thread_root_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Set when the card is a thread reply, which the channel’s timeline doesn’t show: opening the row opens this thread."
+          },
+          "channel_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channel_name": {
+            "type": "string",
+            "description": "The channel’s name. A direct message’s is server-generated, so label those from `channel_type`."
+          },
+          "channel_type": {
+            "type": "string",
+            "enum": [
+              "PUBLIC",
+              "PRIVATE",
+              "ROLE_GATED",
+              "DM",
+              "GROUP_DM"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "description": "The poll’s question, or the card’s title."
+          },
+          "closes_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When it stops taking answers. Null for a card with no end time."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "kind",
+          "message_id",
+          "thread_root_id",
+          "channel_id",
+          "channel_name",
+          "channel_type",
+          "title",
+          "closes_at",
+          "created_at"
+        ]
+      },
+      "NeedsYouDto": {
+        "type": "object",
+        "properties": {
+          "asks": {
+            "description": "The chat cards waiting on the caller’s answer, soonest to close first and those with no closing time last, at most 25.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NeedsYouAskDto"
+            }
+          },
+          "reminders": {
+            "description": "The caller’s message reminders: due ones newest first, then waiting ones soonest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityReminderDto"
+            }
+          }
+        },
+        "required": [
+          "asks",
+          "reminders"
         ]
       },
       "ActivityArchiveDto": {

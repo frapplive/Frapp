@@ -8,6 +8,7 @@ import {
   categoryIdFromSectionKey,
   DEFAULT_SIDEBAR_SORT,
   isSidebarSectionKey,
+  SIDEBAR_FIXED_SECTION_KEYS,
   isSidebarSort,
   type SidebarSort,
 } from '@repo/validation';
@@ -145,7 +146,7 @@ export class ChatSidebarService {
   ): Promise<ChatSidebarView> {
     if (!isSidebarSectionKey(sectionKey)) {
       throw new BadRequestException(
-        'Unknown sidebar section. Use pinned, channels, direct, system, or category:<id>.',
+        `Unknown sidebar section. Use ${SIDEBAR_FIXED_SECTION_KEYS.join(', ')}, or category:<id>.`,
       );
     }
     const categoryId = categoryIdFromSectionKey(sectionKey);
