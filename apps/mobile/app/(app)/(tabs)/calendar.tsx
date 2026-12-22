@@ -26,17 +26,15 @@ export default function NewFrappCalendar() {
   const day = raw && parseBareDateLocalNoon(raw) ? raw : undefined;
   const posting =
     firstParam(params[CALENDAR_POSTING_PARAM])?.trim() || undefined;
+  const tasks =
+    posting !== undefined ||
+    firstParam(params[CALENDAR_VIEW_PARAM]) === "tasks";
   return (
     <CalendarScreen
-      // A new day or posting in the address opens the screen afresh.
-      key={posting ? `posting:${posting}` : (day ?? "today")}
-      initialView={
-        posting || firstParam(params[CALENDAR_VIEW_PARAM]) === "tasks"
-          ? "tasks"
-          : day
-            ? "month"
-            : undefined
-      }
+      // A tab stays mounted, so what a new address asks for opens the screen
+      // afresh.
+      key={posting ? `posting:${posting}` : tasks ? "tasks" : (day ?? "today")}
+      initialView={tasks ? "tasks" : day ? "month" : undefined}
       initialDay={day}
       initialPosting={posting}
     />

@@ -33,6 +33,8 @@ import { DirectoryPage } from "./directory-page";
 
 const state = vi.hoisted(() => ({
   myLink: null as { token: string } | null,
+  /** Whether the list was asked for whole, with no search left over. */
+  whole: false,
   copy: vi.fn(),
   params: new URLSearchParams(),
   pushAddress: vi.fn(),
@@ -58,6 +60,7 @@ vi.mock("@/lib/address/address", () => ({
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push, replace: vi.fn() }),
+  usePathname: () => "/members",
   useSearchParams: () => state.params,
 }));
 vi.mock("../ui/element-width", () => ({
@@ -100,10 +103,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   // The list shown is the one asked for, as the hook answers someone who
   // may see it.
-  useDirectory: (input: { list: string }) => ({
-    list: input.list,
-    ...state.dir,
-  }),
+  useDirectory: (input: { list: string; whole: boolean }) => {
+    state.whole = input.whole;
+    return { list: input.list, ...state.dir };
+  },
   useMemberDisplayNames: () => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
@@ -174,6 +177,20 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("DirectoryPage", () => {
+  it.each([
+    ["", false],
+    ["member=u1", false],
+    ["tab=alumni", true],
+    ["sort=order%3Aasc", true],
+  ])(
+    "a link's list or order (%s) is shown whole: %s (#8644)",
+    (params, whole) => {
+      state.params = new URLSearchParams(params);
+      render(<DirectoryPage />);
+      expect(state.whole).toBe(whole);
+    },
+  );
+
   it("draws the lists with their counts, and no Invite or Invited for a member", () => {
     render(<DirectoryPage />);
     expect(

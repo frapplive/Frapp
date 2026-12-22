@@ -211,12 +211,6 @@ function BackworkList({
   onClear: () => void;
 }) {
   const menu = useBackworkMenu(library, viewer, hold);
-  // Show all holds for the search and filters it was pressed on: a new one
-  // starts at the top of its list again, and a refetch (after a delete, a
-  // rename, a merge) keeps the list as long as it was.
-  const searchKey = `${query}\u0000${search.filterRows.map((row) => row.value).join("\u0000")}`;
-  const [allFor, setAllFor] = useKeptView<string | null>("backwork:all", null);
-  const all = allFor === searchKey;
   const zip = useBackworkZip();
   const results = search.results;
   const lines = useMemo(() => results.map(backworkRowLines), [results]);
@@ -232,7 +226,7 @@ function BackworkList({
       </EmptyLine>
     );
   }
-  const shownCount = all
+  const shownCount = search.all
     ? results.length
     : Math.min(results.length, BACKWORK_SHOWN);
   const count = results.length;
@@ -289,7 +283,7 @@ function BackworkList({
             action={
               <LinkButton
                 track="backwork-view: show more"
-                onClick={() => setAllFor(searchKey)}
+                onClick={search.showAll}
               >
                 {BACKWORK_WORDS.showMore(count)}
               </LinkButton>

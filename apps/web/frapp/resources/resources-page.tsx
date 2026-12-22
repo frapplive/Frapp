@@ -168,6 +168,7 @@ export function ResourcesPage() {
   // Documents again after Backwork is the folder that was open (#8644).
   const { read: readKept, write: keep } = useKeptMemory();
   const setView = (next: ResourcesView) => {
+    if (next === view) return;
     if (next === "backwork") {
       const query = params.toString();
       keep(

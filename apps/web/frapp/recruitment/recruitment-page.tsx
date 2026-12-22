@@ -45,7 +45,7 @@ import type { RushSignupCode } from "@repo/hooks/rush-signups";
 import { WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { useChapterModules, usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
-import { useLeftHere } from "../shell/place-address";
+import { useCameBack } from "../shell/place-address";
 import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
@@ -134,10 +134,10 @@ export function RecruitmentPage() {
   const pipeline = useRushPipeline({ enabled: access.view && moduleOn });
   const hold = usePaidWriteHold();
   const [layout, setLayout] = useListLayout("rush");
-  // An address it wasn't left at is a link, and what that asks for wins.
-  const left = useLeftHere(PLACE_PATHS.recruitment);
+  // A link's ask wins over how the page was left.
+  const cameBack = useCameBack();
   const followUp =
-    !left && params.get(VIEW_PARAM) === RUSH_FOLLOW_UP_VIEW
+    !cameBack && params.get(VIEW_PARAM) === RUSH_FOLLOW_UP_VIEW
       ? { ...RUSH_NO_FILTERS, followUp: true }
       : undefined;
   const [look, setLook] = useKeptView<"summary" | "signups" | null>(
@@ -147,7 +147,11 @@ export function RecruitmentPage() {
   );
   const view: View = look ?? (layout === "grid" ? "board" : "list");
   const [openCode, setOpenCode] = useState<RushSignupCode | null>(null);
-  const [query, setQuery] = useKeptView("recruitment:search", "");
+  const [query, setQuery] = useKeptView(
+    "recruitment:search",
+    "",
+    followUp && "",
+  );
   // `?view=follow-up` (today's Follow up view) turns Follow-up on, once.
   const [picks, setPicks] = useKeptView<RushFilterPicks>(
     "recruitment:filters",

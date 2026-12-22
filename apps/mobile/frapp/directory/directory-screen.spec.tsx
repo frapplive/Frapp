@@ -21,7 +21,11 @@ import {
 const state = vi.hoisted(() => ({
   dir: {} as Record<string, unknown>,
   /** What the screen last asked the list for. */
-  asked: null as { list: string; sort: string | null } | null,
+  asked: null as {
+    list: string;
+    sort: string | null;
+    whole?: boolean;
+  } | null,
   myLink: null as { token: string } | null,
   give: vi.fn(),
   showRole: vi.fn(),
@@ -271,11 +275,21 @@ describe("the Directory on the phone", () => {
         .props.onPick("office"),
     );
     await reopen();
-    expect(state.asked).toMatchObject({ list: "alumni", sort: "office" });
+    expect(state.asked).toMatchObject({
+      list: "alumni",
+      sort: "office",
+      whole: false,
+    });
     // Settings' "Order and classes" is the Actives' order, whatever was open.
-    vi.mocked(useLocalSearchParams).mockReturnValueOnce({ sort: "order:asc" });
+    vi.mocked(useLocalSearchParams).mockReturnValue({ sort: "order:asc" });
     await reopen();
-    expect(state.asked).toMatchObject({ list: "actives", sort: "order:asc" });
+    vi.mocked(useLocalSearchParams).mockReturnValue({});
+    // Whole: no search or filter left from before stands over it.
+    expect(state.asked).toMatchObject({
+      list: "actives",
+      sort: "order:asc",
+      whole: true,
+    });
     await reopen(<DirectoryScreen opensOn="invited" />);
     expect(state.asked).toMatchObject({ list: "invited", sort: null });
   });

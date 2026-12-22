@@ -28,7 +28,7 @@ import {
   type LibraryRow,
 } from "./backwork-library";
 import { anyFilterRow, filtersOn, type FilterRow } from "./filter-rows";
-import { useKeptView } from "./kept-view";
+import { useKeptShowAll, useKeptView } from "./kept-view";
 import {
   useBackworkCourses,
   useBackworkDrafts,
@@ -631,6 +631,9 @@ export type BackworkSearch = {
   narrowed: boolean;
   setFilter: (key: keyof LibraryFilters, value: string | null) => void;
   clearFilters: () => void;
+  /** The whole list shows, not only its start; for this search alone. */
+  all: boolean;
+  showAll: () => void;
 };
 
 /**
@@ -676,8 +679,14 @@ export function useBackworkSearch(
       onChange: (value) => setFilter(filter.key, value),
     }),
   );
+  const [all, showAll] = useKeptShowAll(
+    "backwork:all",
+    [query, ...filterRows.map((row) => row.value)].join("\u0000"),
+  );
   return {
     results,
+    all,
+    showAll,
     filterRows,
     filterCount: filtersOn(filterRows).length,
     narrowed: query.trim() !== "" || hasActiveFilters(applied),

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createFrappClient } from "@repo/api-sdk";
 import { createHookWrapper } from "./test-utils";
 import { dropAllKeptDrafts } from "./kept-drafts";
-import { useKeptMemory, useKeptView } from "./kept-view";
+import { useKeptMemory, useKeptShowAll, useKeptView } from "./kept-view";
 
 const client = createFrappClient({ baseUrl: "http://localhost" });
 
@@ -121,5 +121,19 @@ describe("a kept view (#8644)", () => {
     act(() => memory.result.current.write("place:/events", "/events?day=1"));
     expect(view.result.current[0]).toBe("/events?day=1");
     expect(memory.result.current.read("place:/events")).toBe("/events?day=1");
+  });
+
+  it("shows all of a list for the search it was pressed on alone", () => {
+    const list = (shown: string) =>
+      renderHook(() => useKeptShowAll("backwork:all", shown), {
+        wrapper: inChapter(),
+      });
+    const first = list("calc");
+    expect(first.result.current[0]).toBe(false);
+    act(() => first.result.current[1]());
+    expect(first.result.current[0]).toBe(true);
+    first.unmount();
+    expect(list("physics").result.current[0]).toBe(false);
+    expect(list("calc").result.current[0]).toBe(true);
   });
 });

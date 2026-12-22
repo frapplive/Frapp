@@ -183,6 +183,11 @@ export function useDirectory(input: {
    * profile, which read the same list for one member.
    */
   keep?: "directory";
+  /**
+   * A link asked for a list or an order: it shows whole, with no search or
+   * filter left from before. Read as the page opens.
+   */
+  whole?: boolean;
 }) {
   const viewerId = useViewerUserId();
   const chapter = useCurrentChapter();
@@ -241,11 +246,19 @@ export function useDirectory(input: {
   const seesPhoneReach = reach?.scope === "chapter";
 
   const keep = (part: string) => (input.keep ? `${input.keep}:${part}` : null);
-  const [query, setQuery] = useKeptView(keep("search"), "");
+  const [query, setQuery] = useKeptView(
+    keep("search"),
+    "",
+    input.whole ? "" : undefined,
+  );
   const typed = query.trim();
   const deferred = useDeferredValue(typed);
   const searchRead = useMemberSearch(deferred);
-  const [picks, setPicks] = useKeptView(keep("filters"), NO_FILTER);
+  const [picks, setPicks] = useKeptView(
+    keep("filters"),
+    NO_FILTER,
+    input.whole ? NO_FILTER : undefined,
+  );
   const [window, setWindow] = useKeptView<string>(
     keep("window"),
     DEFAULT_STANDINGS_WINDOW,

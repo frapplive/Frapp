@@ -116,29 +116,82 @@ vi.mock("../tasks/task-form", () => ({
 
 import { EventsPlace } from "../events/events-place";
 import { usePathname } from "next/navigation";
-import { PLACE_PATHS } from "./pages";
+import { PAGE_PATHS, PLACE_PATHS, shellPageFor } from "./pages";
 import {
   RememberAddress,
-  isFormAddress,
-  isReturnAddress,
-  usePlaceAddress,
-  usePlaceHref,
+  coverAt,
+  isPassing,
+  useGoToPlace,
+  useOpenedFrom,
+  usePlaceLink,
+  useReturnTo,
 } from "./place-address";
 
+/** A place's row, as the sidebar draws it (`PlaceLink`). */
+function PlaceRow({ path, name }: { path: string; name: string }) {
+  const here = shellPageFor(usePathname())?.path === path;
+  const link = usePlaceLink(path, here);
+  return (
+    <a
+      href={link.href}
+      onClick={(event) => {
+        event.preventDefault();
+        link.onClick();
+        nav.go(link.href);
+      }}
+    >
+      {name}
+    </a>
+  );
+}
+
+/** Settings over a page, and its X. */
+function SettingsOver() {
+  const returnTo = useReturnTo();
+  return (
+    <button type="button" onClick={() => nav.go(returnTo("/chat"))}>
+      Close Settings
+    </button>
+  );
+}
+
+/** A file's or minutes' own page: only its back arrow. */
+function Record() {
+  const from = useOpenedFrom();
+  return from ? (
+    <button type="button" onClick={() => nav.go(from.goBack())}>
+      Back to {from.title}
+      {from.through === null ? "" : ` through ${from.through}`}
+    </button>
+  ) : (
+    <p>Opened by a link</p>
+  );
+}
+
 function App() {
-  const here = usePathname() === PLACE_PATHS.calendar;
-  const placeAddress = usePlaceAddress();
+  const path = usePathname();
+  const goToPlace = useGoToPlace();
   return (
     <>
       <RememberAddress />
-      <a href={usePlaceHref(PLACE_PATHS.calendar, here)}>Calendar row</a>
+      <PlaceRow path={PLACE_PATHS.calendar} name="Calendar row" />
+      <PlaceRow path={PLACE_PATHS.resources} name="Resources row" />
+      <PlaceRow path={PLACE_PATHS.directory} name="Directory row" />
       <button
         type="button"
-        onClick={() => nav.go(placeAddress(PLACE_PATHS.calendar))}
+        onClick={() => nav.go(goToPlace(PLACE_PATHS.calendar))}
       >
         Calendar from a menu
       </button>
-      {here ? <EventsPlace /> : <p>A channel</p>}
+      {path === PLACE_PATHS.calendar ? (
+        <EventsPlace />
+      ) : path === PAGE_PATHS.settings ? (
+        <SettingsOver />
+      ) : path === PLACE_PATHS.resources ? (
+        <Record />
+      ) : (
+        <p>A channel</p>
+      )}
     </>
   );
 }
@@ -155,8 +208,16 @@ const draw = () =>
 const go = (to: string) => act(() => nav.go(to));
 const press = (name: string | RegExp) =>
   userEvent.click(screen.getByRole("button", { name }));
-const row = () =>
-  screen.getByText("Calendar row", { selector: "a" }).getAttribute("href")!;
+/** The browser's Back, to an address the test names. */
+const goBack = (to: string) =>
+  act(() => {
+    window.history.replaceState(null, "", to);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    nav.go(to);
+  });
+const rowOf = (name: string) => screen.getByText(name, { selector: "a" });
+const row = (name = "Calendar row") => rowOf(name).getAttribute("href")!;
+const pressRow = (name = "Calendar row") => userEvent.click(rowOf(name));
 const month = () => screen.getByRole("heading", { level: 2 }).textContent;
 const view = () =>
   screen.getByRole("tab", { selected: true, name: /Schedule|Month|Tasks/ })
@@ -188,7 +249,7 @@ describe("Calendar is as it was left (#8644)", () => {
     await openMarch();
     go("/chat?channel=c1");
     expect(screen.getByText("A channel")).toBeTruthy();
-    go(row());
+    await pressRow();
     expect(month()).toBe("March 2027");
   });
 
@@ -206,7 +267,7 @@ describe("Calendar is as it was left (#8644)", () => {
     await openMarch();
     go("/events?task=t1");
     go("/chat?channel=c1");
-    go(row());
+    await pressRow();
     expect(view()).toBe("Month");
     expect(month()).toBe("March 2027");
   });
@@ -215,6 +276,20 @@ describe("Calendar is as it was left (#8644)", () => {
     await openMarch();
     go("/chat?channel=c1");
     go("/events?task=t9");
+    expect(view()).toBe("Tasks");
+  });
+
+  it("the same link again asks again, and Back to it doesn't", async () => {
+    draw();
+    go("/chat?channel=c1");
+    go("/events?view=tasks");
+    expect(view()).toBe("Tasks");
+    await userEvent.click(screen.getByRole("tab", { name: "Month" }));
+    go("/chat?channel=c1");
+    goBack("/events?view=tasks");
+    expect(view()).toBe("Month");
+    go("/chat?channel=c1");
+    go("/events?view=tasks");
     expect(view()).toBe("Tasks");
   });
 
@@ -262,7 +337,7 @@ describe("Calendar is as it was left (#8644)", () => {
     await openMarch();
     go("/events?event=e1");
     expect(row()).toBe("/events");
-    go(row());
+    await pressRow();
     expect(month()).toBe("March 2027");
   });
 
@@ -274,28 +349,96 @@ describe("Calendar is as it was left (#8644)", () => {
   });
 });
 
+describe("what is open over a page closes to it (#8644)", () => {
+  it("Settings closes to the file it was opened over", async () => {
+    draw();
+    go("/documents?folder=f1");
+    go("/documents?folder=f1&document=d1");
+    go("/settings");
+    await press("Close Settings");
+    expect(nav.address).toBe("/documents?folder=f1&document=d1");
+  });
+
+  it("a record's back arrow is where it was opened from, whatever came between", async () => {
+    draw();
+    go("/chat?channel=c1");
+    go("/documents?document=d1");
+    expect(screen.getByRole("button", { name: /^Back to/ }).textContent).toBe(
+      "Back to Chat",
+    );
+    go("/events");
+    goBack("/documents?document=d1");
+    await press("Back to Chat");
+    expect(nav.address).toBe("/chat?channel=c1");
+  });
+
+  it("through another record, the way back is still the first one's", async () => {
+    draw();
+    go("/chat?channel=c1");
+    go("/documents?document=d1");
+    go("/documents?document=d2");
+    await press("Back to Chat through document");
+    expect(nav.address).toBe("/chat?channel=c1");
+  });
+
+  it("a record opened again from elsewhere goes back there", () => {
+    draw();
+    go("/chat?channel=c1");
+    go("/documents?document=d1");
+    go("/events");
+    go("/documents?document=d1");
+    expect(screen.getByRole("button", { name: /^Back to/ }).textContent).toBe(
+      "Back to Calendar",
+    );
+  });
+
+  it("a record a link opened names nowhere", () => {
+    nav.address = "/documents?document=d1";
+    draw();
+    expect(screen.getByText("Opened by a link")).toBeTruthy();
+  });
+
+  it("a place's row opens the list a record was read from", async () => {
+    draw();
+    go("/documents?folder=f1");
+    go("/documents?document=d1");
+    go("/chat");
+    expect(row("Resources row")).toBe("/documents?folder=f1");
+  });
+
+  it("the Directory is left on its tab, without the card over it", () => {
+    draw();
+    go("/members?tab=alumni&member=m1");
+    go("/chat");
+    expect(row("Directory row")).toBe("/members?tab=alumni");
+  });
+});
+
 describe("which addresses are gone back to", () => {
   it.each([
-    ["new=1", true],
-    ["event=e1&edit=1", true],
-    ["event=e1", false],
-    ["folder=f1", false],
-    ["folder=f1&panel=upload", true],
-  ])("%s is a form: %s", (query, form) => {
-    expect(isFormAddress(new URLSearchParams(query))).toBe(form);
+    ["/events", "new=1", true],
+    ["/events", "event=e1&edit=1", true],
+    ["/events", "event=e1", false],
+    ["/events", "event=e1&full=1", false],
+    ["/documents", "folder=f1", false],
+    ["/documents", "folder=f1&panel=upload", true],
+    ["/documents", "document=d1", false],
+    ["/settings", "", true],
+    ["/settings/chapter", "", true],
+    ["/whats-new", "", true],
+    ["/chat", "channel=c1", false],
+  ])("%s?%s is only passed through: %s", (path, query, passing) => {
+    expect(isPassing(path, new URLSearchParams(query))).toBe(passing);
   });
 
   it.each([
-    ["/events", "event=e1", true],
-    ["/events", "event=e1&full=1", false],
-    ["/events", "meeting=m1", false],
-    ["/documents", "document=d1", false],
-    ["/documents", "folder=f1", true],
-    ["/settings", "", false],
-    ["/settings/chapter", "", false],
-    ["/whats-new", "", false],
-    ["/chat", "channel=c1", true],
-  ])("%s?%s is gone back to: %s", (path, query, back) => {
-    expect(isReturnAddress(path, new URLSearchParams(query))).toBe(back);
+    ["event=e1", null],
+    ["event=e1&full=1", "full"],
+    ["meeting=m1", "meeting"],
+    ["minutes=m1", "minutes"],
+    ["folder=f1&document=d1", "document"],
+    ["folder=f1", null],
+  ])("%s draws a record in the page's place: %s", (query, cover) => {
+    expect(coverAt(new URLSearchParams(query))).toBe(cover);
   });
 });

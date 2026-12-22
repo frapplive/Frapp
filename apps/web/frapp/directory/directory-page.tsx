@@ -35,7 +35,7 @@ import {
   memberAddress,
   shellPage,
 } from "../shell/pages";
-import { usePlaceAddress } from "../shell/place-address";
+import { useCameBack, useGoToPlace } from "../shell/place-address";
 import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
@@ -103,6 +103,9 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
     tab === "alumni" || tab === "invited" || tab === "new" || tab === "all"
       ? tab
       : "actives";
+  // A link to a list or an order shows it whole: no search or filter left
+  // from before stands over it.
+  const cameBack = useCameBack();
   const dir = useDirectory({
     // Invited only for someone who can invite: the hook opens anyone else's
     // link to it on Actives, with Actives' sorts and filters.
@@ -110,6 +113,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
     sort: params.get(P.sort),
     ...directoryModulesOn(modules),
     keep: "directory",
+    whole: !cameBack && (tab !== null || params.get(P.sort) !== null),
   });
   const { list } = dir;
   const [inviting, setInviting] = useState(false);
@@ -137,10 +141,10 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
     if (openId) replaceAddress(changes);
     else pushAddress(changes);
   };
-  const placeAddress = usePlaceAddress();
+  const goToPlace = useGoToPlace();
   const closeMember = () =>
     own
-      ? router.push(placeAddress(PLACE_PATHS.directory))
+      ? router.push(goToPlace(PLACE_PATHS.directory))
       : closeAddress([P.member]);
   const setList = (next: DirectoryList) => {
     mode.leave();

@@ -107,7 +107,7 @@ export function ResourceFile({
   const place = index && doc ? resourcePlaceOf(index, doc) : null;
   const back =
     from && openedOver
-      ? { to: openedOver, onBack: () => router.push(from.address) }
+      ? { to: openedOver, onBack: () => router.push(from.goBack()) }
       : {
           to: place?.label ?? RESOURCES_WORDS.documents,
           onBack: () =>

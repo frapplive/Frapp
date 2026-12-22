@@ -26,7 +26,7 @@ import {
   PLACE_PATHS,
   shellPage,
 } from "../shell/pages";
-import { useLeftHere } from "../shell/place-address";
+import { useCameBack } from "../shell/place-address";
 import { NewButton, PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { ViewSwitch } from "../ui/segments";
@@ -109,11 +109,11 @@ export function CalendarPage({
   // The view, the month and whose tasks are there again when the Calendar is
   // (#8644): after a form took its place, or a visit to another page. An
   // address it wasn't left at is a link, and what that asks for wins.
-  const left = useLeftHere(PLACE_PATHS.calendar);
+  const cameBack = useCameBack();
   const [view, setView] = useKeptView<CalendarViewKey>(
     "calendar:view",
     "schedule",
-    left ? undefined : tasksAsked ? "tasks" : day ? "month" : undefined,
+    cameBack ? undefined : tasksAsked ? "tasks" : day ? "month" : undefined,
   );
   // `?whose=chapter` (Everyone's tasks or a group's, from an old link)
   // opens Tasks on Whole chapter.
@@ -121,7 +121,7 @@ export function CalendarPage({
   const [taskScope, setTaskScope] = useKeptView<TaskViewScope>(
     "calendar:tasks",
     "mine",
-    left
+    cameBack
       ? undefined
       : posting
         ? "chapter"
@@ -135,7 +135,7 @@ export function CalendarPage({
   const [month, setMonth] = useKeptView(
     "calendar:month",
     localIsoDate(now),
-    left ? undefined : day,
+    cameBack ? undefined : day,
   );
   const data = useCalendarData(now, parseBareDateLocalNoon(month) ?? now);
   const dayEntry = useCalendarDay(data, now, day ?? month);

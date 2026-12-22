@@ -167,12 +167,6 @@ function BackworkList({
   onClear: () => void;
 }) {
   const menu = useBackworkMenu(viewer, coursesReady, hold);
-  // Show all holds for the search and filters it was pressed on: a new one
-  // starts at the top of its list again, and a refetch (after a delete, a
-  // rename, a merge) keeps the list as long as it was.
-  const searchKey = `${query}\u0000${search.filterRows.map((row) => row.value).join("\u0000")}`;
-  const [allFor, setAllFor] = useKeptView<string | null>("backwork:all", null);
-  const all = allFor === searchKey;
   const results = search.results;
   const lines = useMemo(() => results.map(backworkRowLines), [results]);
   if (results.length === 0) {
@@ -185,7 +179,9 @@ function BackworkList({
       />
     );
   }
-  const shown = all ? results.length : Math.min(results.length, BACKWORK_SHOWN);
+  const shown = search.all
+    ? results.length
+    : Math.min(results.length, BACKWORK_SHOWN);
   return (
     <View style={styles.section}>
       <SectionHeader
@@ -200,7 +196,7 @@ function BackworkList({
             <LinkButton
               track="backwork-view: show more"
               label={BACKWORK_WORDS.showMore(results.length)}
-              onPress={() => setAllFor(searchKey)}
+              onPress={search.showAll}
             />
           ) : undefined
         }

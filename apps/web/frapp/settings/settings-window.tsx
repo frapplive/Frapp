@@ -46,7 +46,7 @@ import { goWithinPage } from "@/lib/address/address";
 import { AnalyticsContext } from "@/lib/providers/analytics-provider";
 import { lit, matchWords } from "../chat/search-pane";
 import { CHAT_PATH, shellPageFor } from "../shell/pages";
-import { useReturnTo } from "../shell/place-address";
+import { useOpenedOver, useReturnTo } from "../shell/place-address";
 import { usePrefetchPages } from "../shell/use-prefetch-pages";
 import { cn } from "../ui/cn";
 import { SCRIM_CLASS } from "../ui/dialog";
@@ -281,12 +281,13 @@ export function SettingsWindow(props: {
     column.current?.scrollTo?.({ top: 0 });
   }, [area, slug, opening]);
   // The page the window was opened over (#8644).
+  const over = useOpenedOver();
   const returnTo = useReturnTo();
   const close = () => router.push(returnTo(CHAT_PATH));
   // Closing is a move to another page, which the History API can't make:
   // fetched ahead, so the press doesn't wait on the web server (#7605).
   const prefetch = usePrefetchPages();
-  useEffect(() => prefetch([returnTo(CHAT_PATH)]), [prefetch, returnTo]);
+  useEffect(() => prefetch([over ?? CHAT_PATH]), [prefetch, over]);
   /** Opens an address: in place within the window, else through the router. */
   const open = (href: string) => {
     if (!goWithinPage(href, "push", isSettingsPath)) router.push(href);

@@ -30,7 +30,7 @@ import { Count } from "./count";
 import { RestartToUpdate } from "./restart-to-update";
 import { useShellAccess } from "./use-shell-access";
 import { PAGE_PATHS, PLACE_PATHS, type ShellRowId } from "./pages";
-import { usePlaceAddress, usePlaceHref } from "./place-address";
+import { useGoToPlace, usePlaceLink } from "./place-address";
 
 /** A place's symbol and address. Its name is `SHELL_PLACE_NAMES`. */
 const PLACES: Record<
@@ -98,14 +98,14 @@ const RAIL_ROW_BASE_CLASS =
   "fr:relative fr:grid fr:size-control fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:rounded-control fr:border-0";
 
 /**
- * A row's link to its place, as the member left it (`usePlaceHref`). A
+ * A row's link to its place, as the member left it (`usePlaceLink`). A
  * component of its own because each row reads its own place's address.
  */
 function PlaceLink({
   href,
   current,
   ...props
-}: Omit<ComponentProps<typeof Link>, "href"> & {
+}: Omit<ComponentProps<typeof Link>, "href" | "onClick"> & {
   href: string;
   /** The place is the one open: the row is lit, and leads to its top. */
   current: boolean;
@@ -113,7 +113,7 @@ function PlaceLink({
   return (
     <Link
       {...props}
-      href={usePlaceHref(href, current)}
+      {...usePlaceLink(href, current)}
       aria-current={current ? "page" : undefined}
     />
   );
@@ -182,13 +182,13 @@ export function Sidebar({
   const rail = form === "rail";
   const moreState = currentRow === "more" ? "current" : "rest";
 
-  const placeAddress = usePlaceAddress();
+  const goToPlace = useGoToPlace();
   const moreEntries = more.map((place) => {
     const Icon = PLACES[place].icon;
     return {
       label: SHELL_PLACE_NAMES[place],
       icon: <Icon aria-hidden="true" />,
-      onSelect: () => onNavigate(placeAddress(PLACES[place].href)),
+      onSelect: () => onNavigate(goToPlace(PLACES[place].href)),
     };
   });
 

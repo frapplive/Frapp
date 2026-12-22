@@ -21,8 +21,10 @@ import {
   MINUTES_EDITOR_COPY,
   MINUTES_PAGE_COPY,
   MINUTES_PAGE_EDITOR_COPY,
+  WEB_ADDRESS_PARAMS,
   clampMeetingVote,
   eventWebHref,
+  meetingMinutesWebHref,
   meetingTypeLabel,
   minutesVoteOutcome,
   type MeetingActionItem,
@@ -88,13 +90,23 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
   const ready = editor.status === "ready" ? editor : null;
   const eventId = ready?.meeting.event_id ?? null;
   // Opened from another page (Resources' Minutes, a chat), it goes back
-  // there (#8644).
+  // there (#8644), and so does a draft's file or minutes link, which only
+  // led here. From an event's or posted minutes' own page, it goes back to
+  // that.
   const from = useOpenedFrom();
-  const elsewhere = from && from.path !== PLACE_PATHS.calendar ? from : null;
+  const ledHere =
+    from?.through === null ||
+    from?.through === WEB_ADDRESS_PARAMS.documents.document ||
+    (from?.through === WEB_ADDRESS_PARAMS.events.meeting && ready?.isDraft);
+  const elsewhere =
+    from && ledHere && from.path !== PLACE_PATHS.calendar ? from : null;
+  const parent = eventId
+    ? eventWebHref(eventId)
+    : ready && !ready.isDraft
+      ? meetingMinutesWebHref(meetingId)
+      : PLACE_PATHS.calendar;
   const back = () =>
-    elsewhere
-      ? router.push(elsewhere.address)
-      : closeToAddress(eventId ? eventWebHref(eventId) : PLACE_PATHS.calendar);
+    elsewhere ? router.push(elsewhere.goBack()) : closeToAddress(parent);
 
   // Posted minutes lose an edit on leaving; a draft saves itself as it goes
   // (`useMinutesEditor` sends what waits as the page closes), unless someone

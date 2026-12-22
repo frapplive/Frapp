@@ -128,9 +128,10 @@ The parameter names live in [`@repo/validation` `web-addresses.ts`](../../../pac
 
 Going back to a page finds it as it was left: its view, month, filters, search, what is unfolded, and where it was scrolled (Paul, 2026-12-22, [#8644](https://github.com/frapplive/Frapp/issues/8644)).
 
-- **A form or a page opened over another closes to where it was opened from.** New event closes to the month and view under it, and Settings to the page it was opened on. Opened from a link, it closes to its parent, as above.
-- **A sidebar row opens its place at the address it was left at,** so an open folder is still open. Pressing the row of the place you are on goes to the place itself, as a phone's tab does; its view and filters stay.
-- **A link says what it wants.** A day or a view in an address wins over what was kept, unless the page was last left at that same address.
+- **A form or a page opened over another closes to where it was opened from.** New event closes to the month and view under it, and Settings to the page it was opened on, an open file or minutes included. Opened from a link, it closes to its parent, as above.
+- **A file's or minutes' back arrow goes to where they were opened from,** through the next file or minutes too, whatever was visited in between.
+- **A sidebar row opens its place at the address it was left at,** so an open folder is still open. It opens the list, never the file or minutes read from it. Pressing the row of the place you are on goes to the place itself, as a phone's tab does; its view and filters stay.
+- **A link says what it wants.** A day, a view, a list or an order in an address wins over what was kept, each time the link is followed, and a list it names shows whole. Coming back to that same address (Back, a row, closing what was over it) finds the page as it was left instead.
 - **Kept in memory, for this tab.** A reload keeps only the address. Signing out, another account or another chapter drops all of it.
 
 A new page keeps its state with `useKeptView` ([`kept-view.ts`](../../../packages/hooks/src/kept-view.ts), the phone's too) and its scroll with `PaneBody`'s `keep`; the addresses are [`place-address.ts`](../../../apps/web/frapp/shell/place-address.ts).

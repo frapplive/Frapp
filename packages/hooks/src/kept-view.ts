@@ -98,6 +98,19 @@ export function useKeptView<T>(
 }
 
 /**
+ * Whether a long list shows all of itself. Show all holds for the search and
+ * filters it was pressed on (`shown`): a new one starts at the top of its
+ * list again, and a refetch keeps the list as long as it was.
+ */
+export function useKeptShowAll(
+  name: string,
+  shown: string,
+): [boolean, () => void] {
+  const [allFor, setAllFor] = useKeptView<string | null>(name, null);
+  return [allFor === shown, () => setAllFor(shown)];
+}
+
+/**
  * The same store read and written with no render: a scroll position, or an
  * address read at the moment of a press. `useKeptView` of the same name
  * follows a `write`.

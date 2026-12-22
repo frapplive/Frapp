@@ -134,6 +134,7 @@ export function DirectoryScreen({
     sort,
     ...directoryModulesOn(modules),
     keep: "directory",
+    whole: listAsked !== undefined,
   });
   // Invited only for someone who can invite: the hook answers Actives
   // otherwise, with Actives' sorts and filters.

@@ -8,7 +8,10 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createFrappClient } from "@repo/api-sdk";
 import { localIsoDate } from "@repo/formatting";
+import { FrappClientProvider } from "@repo/hooks";
+import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import type { RushPipelineCandidate, RushStage } from "@repo/hooks";
 import {
   RUSH_NO_RESULTS,
@@ -59,6 +62,7 @@ vi.mock("@/lib/address/address", () => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push, replace: state.replace }),
+  usePathname: () => "/rush",
   useSearchParams: () => state.params,
 }));
 vi.mock("../shell/use-window-form", () => ({
@@ -674,6 +678,38 @@ describe("Recruitment's address (#7713)", () => {
     ).toBeInTheDocument();
     expect(within(column("New")).getAllByRole("listitem")).toHaveLength(1);
     expect(screen.getByText("Owen Tran")).toBeInTheDocument();
+  });
+
+  it("shows a link's follow-ups whole, with no search left from before (#8644)", async () => {
+    const client = createFrappClient({ baseUrl: "http://localhost" });
+    const open = () =>
+      render(
+        <FrappClientProvider client={client} userId="me" chapterId="chapter-a">
+          <RecruitmentPage />
+        </FrappClientProvider>,
+      );
+    state.pipeline = {
+      ...bigPipeline(),
+      candidates: [
+        prospect("due", {
+          display_name: "Owen Tran",
+          follow_up_on: TODAY,
+          follow_up_user_id: "me",
+        }),
+        prospect("later", { display_name: "Marcus Lin" }),
+      ],
+    };
+    open();
+    await userEvent.type(screen.getByRole("searchbox"), "mar");
+    cleanup();
+    open();
+    expect(screen.getByRole("searchbox")).toHaveValue("mar");
+    cleanup();
+    state.params = new URLSearchParams("view=follow-up");
+    open();
+    expect(screen.getByRole("searchbox")).toHaveValue("");
+    expect(screen.getByText("Owen Tran")).toBeInTheDocument();
+    dropAllKeptDrafts();
   });
 
   it("leaves the filters off for `?view=all`", () => {
