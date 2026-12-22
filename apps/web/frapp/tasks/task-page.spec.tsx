@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { openedFrom } from "@/tests/opened-from";
 import { localIsoDate } from "@repo/formatting";
 import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
 import { TaskPage } from "./task-page";
@@ -28,6 +29,7 @@ const state = vi.hoisted(() => ({
   permissions: [] as string[],
   photoLinks: false,
   push: vi.fn(),
+  replace: vi.fn(),
   update: vi.fn(() => Promise.resolve()),
   confirm: vi.fn(),
   reject: vi.fn(() => Promise.resolve()),
@@ -67,7 +69,8 @@ vi.mock("@repo/hooks/use-point-words", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: state.push }),
+  usePathname: () => "/events",
+  useRouter: () => ({ push: state.push, replace: state.replace }),
   useSearchParams: () => new URLSearchParams("view=tasks&task=t1"),
 }));
 vi.mock("../chat/chapter-modules", () => ({
@@ -207,6 +210,20 @@ afterEach(cleanup);
 function draw() {
   return render(<TaskPage taskId="t-1" />);
 }
+
+describe("closing it (#8669)", () => {
+  it("goes back to the page that opened it: its X, and a back arrow that names it", async () => {
+    openedFrom("task=t1", "/chat?channel=c1");
+    const { unmount } = render(<TaskPage taskId="t-1" side />);
+    await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
+    expect(state.replace).toHaveBeenCalledWith("/chat?channel=c1");
+    unmount();
+    state.replace.mockClear();
+    draw();
+    await userEvent.click(screen.getByRole("button", { name: "Back to Chat" }));
+    expect(state.replace).toHaveBeenCalledWith("/chat?channel=c1");
+  });
+});
 
 describe("Nudge (#8003)", () => {
   it("gives whoever gave someone's open task Nudge, and holds it a day after", async () => {

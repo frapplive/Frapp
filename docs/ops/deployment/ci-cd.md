@@ -37,7 +37,8 @@
 > migration or the API they call, and a failed migration shipped them anyway. `deploy-staging.yml`
 > replaced both.
 
-**Production** is gated behind a person, and runs only when asked. Dispatch **Deploy
+**Production** deploys when a person dispatches it, and after each merge while Deploy on merge is
+switched on ([`promotion.md` § Production: one path, two scopes](../database/promotion.md#production-one-path-two-scopes)). By hand, dispatch **Deploy
 production** with a commit SHA, or with `sha` empty for the workflow to pick one (step 2). After
 `validate`, it calls the same `_deploy.yml` job staging
 does, with `environment: production` ([#2805](https://github.com/pdcarlson/Frapp/issues/2805)); its
@@ -47,7 +48,7 @@ layers are that job's steps named `inputs.environment == 'production'`:
 2. **Commit validation** — trim, then the SHA must be an ancestor of `main` _and_ have green CI, asserted against the required-check list branch protection uses, intersected with the jobs that commit's own workflows define (`scripts/ci/validate-deploy-sha.mjs`). Still unscoped. A bad paste fails here with no reviewer request (run 34234768094 sat on Approve, then died at Validate).
    With `sha` empty, `scripts/ci/resolve-deploy-sha.mjs` picks the commit first (#3114), then the pick takes the same validation as a paste and leaves `validate` through the same `sha` output, so `deploy`, `release`, the opt-in store build (`mobile`) and `deploy-outcome` treat both alike. Which commit it picks, and the job summary that names it before the approval: [`promotion.md` § Production: one path, two scopes](../database/promotion.md#production-one-path-two-scopes).
    Last in `validate`, a **What's new check** warns, and never fails, when something members could notice changed since production's release tag but `packages/validation/src/release-notes.ts` gained neither a newer entry nor new lines in the newest one, or when that day's entry got shorter. A commit behind the tag (a rollback) is skipped. What counts as "could notice" is the header of `scripts/ci/release-notes-freshness.mjs` ([#3804](https://github.com/pdcarlson/Frapp/issues/3804)); why it matters to members: [`screens.md` s16](../../../spec/ui/mobile/screens.md).
-3. **Environment approval** — the shipping job (`deploy`, `_deploy.yml`'s) pauses on the `production` environment's Required reviewers. This is the only human gate, and it fires after `validate` succeeds, on a run that names the commit. Do not put `environment: production` on `validate`. The desktop app's `desktop` job (#6409) also names `production` and needs only `validate`, so it waits at the same gate at the same time and one review approves both (derived from GitHub's docs, not yet seen on a run; if a second prompt appears, approve it and correct this line). After the deploy succeeds it publishes Frapp's desktop app when the shipped wrapper changed, and a failure opens its own P1 alert, *Deploy production's desktop release failed* ([`desktop-releases.md` § Automatic releases](desktop-releases.md#automatic-releases)).
+3. **The owner's click** — the `approve` job, in the `promote` environment, whose Required reviewer is the owner. It asks once, after `validate` and before anything ships, for every run except one Deploy on merge started ([`owner-click.mjs`](../../../scripts/ci/owner-click.mjs) tells them apart, and fails the run when no environment has a reviewer). `production` itself has none ([#7341](https://github.com/frapplive/Frapp/issues/7341)). A deploy can't be re-run, because re-running one job skips the click: dispatch again.
 4. **Installs, then the trusted window** — `npm ci`, the Vercel CLI install and the API build (for the config check) on the deployed commit before any secret is injected (#2801). Then the job moves to the trusted ref (the dispatched `main`) for the local actions, the provider ids (from `.github/environments.json`, so a rollback ships to the services today's config names), the preflight below and the Infisical `prod` injection, and checks the deployed commit back out.
 5. **Provider preflight** — neither Vercel project is linked to Git (`scripts/ci/production-guardrails.mjs`; until #5228 it also checked Render's auto-deploy and health check path). The Vercel half asserted "does not promote from `main`" until #1579 inverted it on 2026-09-02; post-ADR-21 the safe condition is the _absence_ of a Git link, so a **present** link is the violation.
 6. **Pending list** (from the trusted window, before the deployed commit is checked out; #7639) → **Config check** (the staging list's step 4, [#3112](https://github.com/pdcarlson/Frapp/issues/3112); the boot check, the minimum app versions and `SUPABASE_FUNCTIONS_DEPLOY_TOKEN` on a `full` run, the verify and client checks' inputs on every run, dry runs included) → **migration rehearsal** → fence → **API image build** (for Cloud Run; a dry run builds it too, uploading no source maps) → **both builds booted on the rehearsed database** when something is pending ([§ Deploy verification](#deploy-verification), #7639) → dry-run → **Vercel production builds**
@@ -68,7 +69,7 @@ layers are that job's steps named `inputs.environment == 'production'`:
    `android`, `all` or `auto`, and only after a `full` ship and its tag succeed, `mobile-plan`
    decides per platform ([`mobile.md` § 6.6](mobile.md#66-store-submission)). A store build:
    `_mobile-build.yml` builds the same commit on GitHub's runners with `eas build --local` (#5162), uploads it without releasing it, and opens
-   the `shipped-builds.json` PR. An OTA update (`auto` only, where the native inputs still match
+   the `shipped-builds.json` PR. An OTA update (`auto` or `update` only, where the native inputs still match
    the recorded store build): `_mobile-update.yml` publishes the same commit through the guard
    ([`mobile.md` § 6.7](mobile.md#67-ota-updates)). A failure there leaves production and the tag
    as they are and opens no alert issue: the *Deploy production failed* alert above covers the
@@ -93,9 +94,7 @@ layers are that job's steps named `inputs.environment == 'production'`:
 > which is how run 33275321347 left a migrated database and a new API under six-month-old frontends
 > with no tag. Now a build failure costs nothing; only the upload, a far smaller surface, can still
 > fail after the apply. That residual is a property of the shipping path's one-job design
-> (ADR-20: migrate / Render / Vercel / verify stay one `environment: production` job so one
-> approval; SHA confirmation, trim, and validation are a prior unscoped job). Splitting the
-> shipping job would still turn one approval into four. **Amended 2026-09-08.** `release` is
+> (ADR-20). **Amended 2026-09-08.** `release` is
 > separate because `workflow_call` cannot be a step, and `report` errors loudly when the
 > deploy succeeded and the tag did not.
 >
@@ -199,17 +198,10 @@ layers are that job's steps named `inputs.environment == 'production'`:
 > `docs/ops/db-rollback-playbook.md` § 1) Fast forward-fix (preferred), under the
 > **Deploying an OLDER commit** callout.
 
-There used to be two human gates: the `main` → `production` promotion PR's required
-review, and then this environment approval after merge, on a click nobody was paged for.
-That second click was measured holding a one-migration apply for 29m52s (evidence:
-`docs/ci-cd/agent-infra.md` § GitHub environments and bootstrap secrets). #1340
-kept the approval and dropped the promotion PR, so the surviving gate is the one where a
-human is actually looking at what is about to ship.
-
 ### The deploy job's trust split
 
 `_deploy.yml` is one job because the built Vercel output lives in `$RUNNER_TEMP` between the build and
-upload phases, and because of ADR-20's one-approval rule (the build-before-apply note above). Inside that one job
+upload phases. Inside that one job
 it uses two trees in turn ([#2805](https://github.com/pdcarlson/Frapp/issues/2805)):
 
 - **The deployed commit** (`inputs.sha`) is what gets installed, built, migrated and shipped.
@@ -290,10 +282,10 @@ Three consequences worth carrying:
 
 Every deploy is verified by the workflow that created it, by the id it was handed. There is no push-triggered observer.
 
-- **Before anything is applied** (both environments, [#7639](https://github.com/frapplive/Frapp/issues/7639)). Migrations apply with no click from the owner once these pass ([#7333](https://github.com/frapplive/Frapp/issues/7333)); production's Required reviewers still gate the run as a whole.
+- **Before anything is applied** (both environments, [#7639](https://github.com/frapplive/Frapp/issues/7639)). Migrations apply with no click from the owner once these pass ([#7333](https://github.com/frapplive/Frapp/issues/7333)).
   - **The rehearsal.** When anything is pending (`list-pending-migrations.mjs` reads the environment's applied list), a disposable Supabase stack is rebuilt to that state and the pending set applied to it (`check-migration-replay.mjs`). Production rehearses on every run, as before. Staging rehearses only when something is pending, so most staging deploys pay nothing.
   - **Both builds boot on it** ([`boot-api-on-rehearsal.mjs`](../../../scripts/ci/boot-api-on-rehearsal.mjs)). The image this run ships, then each image serving today ([`live-api-image.mjs`](../../../scripts/ci/live-api-image.mjs) reads the Cloud Run revisions that take traffic; the job pulls each by digest from the environment's registry). Each must answer `/health/ready` for the commit the image bakes in (an image from before #5203, which bakes none, is told its revision's commit), and pass the client checks below, except the copy-function probe, which is reported not run because the stack starts no edge runtime; the boot's summary heading says so beside its PASS. The container gets only the stack's URL and key, Stripe placeholders and the environment's `NODE_ENV`, never the job's Infisical values. A failure prints the container's log and names the build, its commit and the pending migrations, and nothing is applied. The serving build failing means the migration is not rollback-safe: that build keeps serving while the new revision starts, and a rollback moves traffic back to it. With nothing pending the boots are skipped; the Cloud Run candidate check still proves the new build on the real database. This is a floor: `/health/ready` reads `chapters` and lists Storage, so a migration that breaks only some other endpoint's query passes. The deploy walk below is what catches that. On the local stack the new image was ready in about 5 s; the run summary records each boot's duration.
-  - **A backup before every migration**, whatever its SQL does. When anything is pending, the deploy job dumps the database right before the apply, after the approval and the lock, so the dump is as fresh as the apply, a re-run included ([`db-offsite-backup.sh`](../../../scripts/ci/db-offsite-backup.sh), the sequence the nightly job runs). It lands in the same bucket and prefix, named by the time, so the restore playbook finds it as the newest dump, and the run's summary names it. A failed dump stops the run before anything is applied. Production's destination (`BACKUP_S3_*`) lives only in Infisical `staging`, so production's job reads staging into a file in the trusted window (the `infisical-secrets` action's `export-file`), keeps those four names, masked, and deletes the rest unread: injected into the job, staging's whole store would reach production's builds. A dry run takes no backup, but reads the destination, which proves production's identity can.
+  - **A backup before every migration**, whatever its SQL does. When anything is pending, the deploy job dumps the database right before the apply, after the approval and the lock, so the dump is as fresh as the apply ([`db-offsite-backup.sh`](../../../scripts/ci/db-offsite-backup.sh), the sequence the nightly job runs). It lands in the same bucket and prefix, named by the time, so the restore playbook finds it as the newest dump, and the run's summary names it. A failed dump stops the run before anything is applied. Production's destination (`BACKUP_S3_*`) lives only in Infisical `staging`, so production's job reads staging into a file in the trusted window (the `infisical-secrets` action's `export-file`), keeps those four names, masked, and deletes the rest unread: injected into the job, staging's whole store would reach production's builds. A dry run takes no backup, but reads the destination, which proves production's identity can.
 
 - **The deploy walk** (both environments, [#7640](https://github.com/frapplive/Frapp/issues/7640)). After the new revision serves the commit at `candidate.<API host>` and before it takes traffic, [`deploy-walk.mjs`](../../../scripts/ci/deploy-walk.mjs), run by `deploy-cloud-run.mjs` inside the "Deploy the API to Cloud Run" step, uses it as two signed-in people: it loads `/v1/bootstrap` (every section must answer), the channel list and a channel's messages, posts a message, reads it back and deletes it, and checks an officer-only route lets the officer in and refuses the member, who also can't see or read the officers' channel. Any failure, or 2 minutes passing, drops the `candidate` tag and fails the deploy with the previous revision still serving. It runs on every API deploy that has a serving revision to protect; a first deploy of a service has none. Locally it takes about 2 seconds; budget 20 to 40 on a deploy.
   - **Its chapter** is made by migration [`20261212010159_deploy_walk_chapter.sql`](../database/migrations/20261212010159_deploy_walk_chapter.md) with fixed ids: "Deploy walk (not a real chapter)", marked `chapters.synthetic`, with two roles and two channels. The database keeps a synthetic chapter opted out of analytics and refuses it a Stripe customer; every AI switch is off, so nothing it writes is indexed. The API leaves it out of every sweep across chapters and refuses it checkout, and [`synthetic-chapter-fence.spec.ts`](../../../apps/api/src/infrastructure/supabase/repositories/synthetic-chapter-fence.spec.ts) fails on a new unfiltered `chapters` read.

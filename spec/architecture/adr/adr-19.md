@@ -4,6 +4,10 @@
 `.github/workflows/deploy-production.yml` with an explicit commit SHA, gated by the
 `production` GitHub Environment's Required reviewers.
 
+**Correction (2026-12-22, #7341).** Paul decided that every merge to `main` deploys production by itself
+(2026-12-10, #7333; 2026-12-21). The commit is still named and validated the same way. The approval now covers
+only a deploy a person starts, and sits on the `promote` environment.
+
 **Context.** The two-branch model made a *branch tip* the deployable artifact, and nothing
 in the flow ever named a commit. Three consequences, all measured rather than argued:
 

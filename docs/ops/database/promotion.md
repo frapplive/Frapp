@@ -95,6 +95,12 @@ the approval, so read it before you approve. What that means for you:
   backup, and nothing after it ships. Nothing has served the commit's web and
   landing before production does.
 
+**Deploy on merge** ([`deploy-on-merge.yml`](../../../.github/workflows/deploy-on-merge.yml),
+[#7341](https://github.com/frapplive/Frapp/issues/7341)) makes the same pick and dispatches this
+workflow with that SHA, while the repository variable `PRODUCTION_AUTO_DEPLOY` is `on`. Any other
+value pauses it. How it picks, waits and retries is the header of
+[`deploy-on-merge.mjs`](../../../scripts/ci/deploy-on-merge.mjs).
+
 `main` can move between a dry run and the real one, and an empty `sha` picks
 again. To ship exactly what you rehearsed, paste the SHA the dry run's summary
 names.
@@ -147,29 +153,11 @@ apply when the parked directory exists or `supabase/` is dirty. It also refuses 
 `SUPABASE_DB_PASSWORD` is missing, checked while the rehearsal stack is still up for a
 re-run.
 
-> **The `production` environment's Required reviewers is now the ONLY human
-> gate, and it pauses the run.** Production migrations used to be gated by a
-> human twice — at the promotion PR, and again after merge on an approval click
-> nobody was paged for. On 2026-08-28 that second click held `migrate-production`
-> for **29m52s** waiting to apply a single migration the dry run had already
-> shown to be clean. #1340 kept the approval and dropped the promotion PR, so
-> the surviving gate is the one where a person is looking at the run that names
-> the commit.
->
-> The evidence that environment protection really does pause jobs (and the one
-> thing that was _not_ verified directly) is in
-> `docs/ci-cd/agent-infra.md` § GitHub environments and bootstrap
-> secrets — read that rather than trusting a restatement here.
->
-> _Changed 2026-12-11 (#7639): migrations no longer wait on a person reading
-> them. Paul, 2026-12-10 (#7333): they apply with no click from him once the
-> automated checks pass. Before anything is applied, every deploy that carries
-> a migration now boots the new API build (when it ships one) and the build
-> serving today on the rehearsed database, and takes a backup just before the
-> apply
-> ([`ci-cd.md` § Deploy verification](../deployment/ci-cd.md#deploy-verification)).
-> The Required reviewers click above still gates a production run as a whole;
-> removing it is #7341's._
+**No migration waits on a person reading it** (Paul, 2026-12-10,
+[#7333](https://github.com/frapplive/Frapp/issues/7333)). Before anything is applied, a deploy
+that carries one boots the new API build and the build serving today on the rehearsed database,
+and takes a backup ([`ci-cd.md` § Deploy verification](../deployment/ci-cd.md#deploy-verification)).
+Who has to approve a run at all: [`ci-cd.md` § How Deployments Are Gated](../deployment/ci-cd.md#how-deployments-are-gated).
 
 **Production's applied migrations are a provider read, not a fact this page
 keeps.** The dry run below lists what is pending before anything applies, and

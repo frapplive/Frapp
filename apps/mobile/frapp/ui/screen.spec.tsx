@@ -1,0 +1,210 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * A list opened again is scrolled where it was left (#8669), as web's is
+ * (`apps/web/frapp/ui/use-kept-scroll.spec.tsx`). The scroll view here is a
+ * stand-in: a test says what its size and place are, and reads where the
+ * screen puts it.
+ */
+vi.mock("react-native", async () => {
+  const { reactNativeStub } = await import("@/test/react-native-stub");
+  return reactNativeStub;
+});
+
+import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
+import type { ScreenScroll } from "@/lib/screen-scroll";
+import { Screen } from "./screen";
+
+const VIEWPORT = 600;
+
+let tree: ReactTestRenderer | undefined;
+const scrollTo = vi.fn();
+let onScroll: ((scroll: ScreenScroll) => void) | undefined;
+
+function page(keep?: string) {
+  return (
+    <Screen keep={keep} onScroll={onScroll}>
+      {null}
+    </Screen>
+  );
+}
+
+function open(keep?: string) {
+  act(() => {
+    tree = create(page(keep), {
+      createNodeMock: (element) =>
+        (element.type as unknown) === "ScrollView" ? { scrollTo } : null,
+    });
+  });
+}
+
+function leave() {
+  act(() => tree?.unmount());
+  tree = undefined;
+  scrollTo.mockClear();
+}
+
+const list = () => tree!.root.findByType("ScrollView" as never).props;
+
+/** The rows are laid out, `content` tall in all. */
+function rows(content: number) {
+  act(() => {
+    list().onLayout({ nativeEvent: { layout: { height: VIEWPORT } } });
+    list().onContentSizeChange(390, content);
+  });
+}
+
+/** The scroll view says where it is. */
+function at(y: number, content: number) {
+  act(() =>
+    list().onScroll({
+      nativeEvent: {
+        contentOffset: { y },
+        layoutMeasurement: { height: VIEWPORT },
+        contentSize: { height: content },
+      },
+    }),
+  );
+}
+
+function drag(y: number, content: number) {
+  act(() => list().onScrollBeginDrag());
+  at(y, content);
+}
+
+const putAt = () =>
+  (
+    scrollTo.mock.lastCall as [{ y: number; animated: boolean }] | undefined
+  )?.[0];
+
+beforeEach(() => {
+  dropAllKeptDrafts();
+  scrollTo.mockClear();
+  onScroll = undefined;
+});
+afterEach(() => {
+  if (tree) leave();
+});
+
+describe("Screen keep", () => {
+  it("opens a list where it was left, with no animation", () => {
+    open("directory:actives");
+    rows(3000);
+    drag(900, 3000);
+    leave();
+
+    open("directory:actives");
+    rows(3000);
+    expect(putAt()).toEqual({ y: 900, animated: false });
+  });
+
+  it("leaves a list opened for the first time at its top", () => {
+    open("directory:actives");
+    rows(3000);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it("holds the place while the rows load, then stops holding it", () => {
+    open("directory:actives");
+    rows(3000);
+    drag(900, 3000);
+    leave();
+
+    open("directory:actives");
+    // The skeleton is no taller than the screen.
+    rows(400);
+    expect(putAt()?.y).toBe(0);
+    at(0, 400);
+    rows(1200);
+    expect(putAt()?.y).toBe(600);
+    at(600, 1200);
+    rows(3000);
+    expect(putAt()?.y).toBe(900);
+    at(900, 3000);
+
+    // There now: rows that arrive later move nothing.
+    scrollTo.mockClear();
+    rows(4000);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it("lets go when the member drags before the rows are in", () => {
+    open("directory:actives");
+    rows(3000);
+    drag(900, 3000);
+    leave();
+
+    open("directory:actives");
+    rows(1200);
+    drag(200, 1200);
+    scrollTo.mockClear();
+    rows(3000);
+    expect(scrollTo).not.toHaveBeenCalled();
+    leave();
+
+    open("directory:actives");
+    rows(3000);
+    expect(putAt()?.y).toBe(200);
+  });
+
+  it("lets go when something else scrolls the list, a tap on the status bar", () => {
+    open("directory:actives");
+    rows(3000);
+    drag(900, 3000);
+    leave();
+
+    open("directory:actives");
+    rows(1200);
+    at(600, 1200);
+    at(0, 1200);
+    scrollTo.mockClear();
+    rows(3000);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it("opens another list on the same screen at its own place", () => {
+    open("directory:actives");
+    rows(3000);
+    drag(900, 3000);
+
+    act(() => tree!.update(page("directory:alumni")));
+    expect(putAt()?.y).toBe(0);
+    rows(2000);
+    at(0, 2000);
+    drag(300, 2000);
+
+    act(() => tree!.update(page("directory:actives")));
+    // The rows are swapped for a moment's skeleton before they are back.
+    rows(400);
+    rows(3000);
+    expect(putAt()?.y).toBe(900);
+  });
+
+  it("keeps a list pulled past its top at its top", () => {
+    open("directory:actives");
+    rows(3000);
+    drag(-80, 3000);
+    leave();
+
+    open("directory:actives");
+    rows(3000);
+    expect(putAt()?.y).toBe(0);
+  });
+
+  it("keeps nothing without a name", () => {
+    onScroll = vi.fn();
+    open();
+    rows(3000);
+    at(900, 3000);
+    leave();
+    open();
+    rows(3000);
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(onScroll).toHaveBeenLastCalledWith({
+      y: 0,
+      viewport: VIEWPORT,
+      content: 3000,
+    });
+  });
+});

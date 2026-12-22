@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { openedFrom } from "@/tests/opened-from";
 import { buildResourceIndex, type ResourcesData } from "@repo/hooks";
 import {
   houseFileRow,
@@ -73,6 +74,7 @@ vi.mock("@repo/hooks/file-facts", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/documents",
   useRouter: () => ({ push: state.push, replace: state.replace }),
   useSearchParams: () => state.params,
 }));
@@ -242,6 +244,14 @@ describe("opening a file by its address", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Back to House" }));
     expect(state.push).toHaveBeenCalledWith("/documents?folder=House");
+  });
+
+  it("goes back to the page that opened it, and names it (#8669)", async () => {
+    openedFrom("document=d-letters", "/chat?channel=c1");
+    open("d-letters");
+    draw();
+    await userEvent.click(screen.getByRole("button", { name: "Back to Chat" }));
+    expect(state.replace).toHaveBeenCalledWith("/chat?channel=c1");
   });
 
   const menuOf = async (name: string) => {

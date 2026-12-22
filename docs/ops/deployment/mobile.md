@@ -302,7 +302,8 @@ Dispatch **Deploy production** as usual. **`mobile_build`** defaults to `auto` (
 it was `none` from 2026-10-01), so every ship reaches phones: an OTA update where it can, a store
 build where it can't. `ios`, `android` and `all` force a store build. `none` does nothing for the
 app, and the run is exactly what it was without the input; pick it for a ship that must not
-publish, such as the next one after a rollback. Anything for the app runs only on a `full`, non-dry-run ship, after the deploy **and**
+publish, such as the next one after a rollback. `update` publishes the updates `auto` would and never builds;
+a platform that needs a store build is named in the alert instead. Deploy on merge uses it. Anything for the app runs only on a `full`, non-dry-run ship, after the deploy **and**
 the version tag succeed. A dry run or a `migrations-only` run never builds or publishes, whatever
 the input says.
 
@@ -413,7 +414,7 @@ calls [`_mobile-build.yml`](../../../.github/workflows/_mobile-build.yml) (#3111
    production run completes, so the required PR migration gates would judge production against
    the pre-ship state until then (`download-migration-snapshot`'s header).
 
-Every job here names the `automation` environment, which has no reviewers, so a ship stays one Approve
+Every job here names the `automation` environment, which has no reviewers, so it adds no Approve
 click ([`agent-infra.md` § GitHub environments and bootstrap secrets](../../ci-cd/agent-infra.md#github-environments-and-bootstrap-secrets)).
 The build reads the same EAS `production` environment variables (§ 6.3) and credentials as a
 laptop build, so anything a hand build needs, this one needs too, plus what a local build can't
@@ -645,7 +646,7 @@ can reach the older builds until the new version's store builds ship (§ 6.6): a
 
 #### Published by Deploy production
 
-Set **`mobile_build`** to **`auto`**. When `mobile-plan` (§ 6.6) finds a platform's store build
+Set **`mobile_build`** to **`auto`** or **`update`**. When `mobile-plan` (§ 6.6) finds a platform's store build
 can take the shipped commit, the `ota` job calls
 [`_mobile-update.yml`](../../../.github/workflows/_mobile-update.yml). Its one job, `publish`,
 checks out the shipped commit, runs `npm ci`, installs the pinned eas-cli (`node scripts/eas.mjs
@@ -809,7 +810,8 @@ It publishes no new bundle, so it skips the guard, and it needs no laptop. It ru
 the release production serves (the newest `vX.Y.Z` tag), and refuses a tag whose commit isn't on
 `main`. Phones pick it up the way they pick up an update (above). The next Deploy production publish replaces it, so fix forward
 before shipping again, or ship with `mobile_build: none`. `auto` is the default, so pick `none`
-on purpose.
+on purpose. While `PRODUCTION_AUTO_DEPLOY` is `on` the next merge would replace it too, so the
+rollback refuses to run until you set that variable to `off`; set it back once the fix has merged.
 
 From a laptop, the same two commands are `npm run eas -- update:roll-back-to-embedded --channel
 production --runtime-version <version>` and `npm run eas -- update:republish --group <id>` (eas-cli

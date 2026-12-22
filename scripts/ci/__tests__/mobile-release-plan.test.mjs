@@ -136,6 +136,26 @@ describe("planMobileRelease", () => {
     assert.match(plan.lines[0], /ios has other native inputs: apps\/mobile\/app\.json/);
   });
 
+  it("update publishes what auto would, and holds what auto would build", () => {
+    const plan = (over) => planMobileRelease({ mode: "update", runtime: "0.9.2", compare: same, hasGuard: true, ...over });
+    const android = entry("android", "0.9.2", "4", ANDROID_SHA);
+    const ios = entry("ios", "0.9.2", "9", IOS_SHA);
+    const all = plan({ registry: { builds: [android, ios] } });
+    assert.deepEqual([all.build, all.update, all.held], ["none", "all", undefined]);
+
+    const half = plan({ registry: { builds: [android] } });
+    assert.deepEqual([half.build, half.update, half.held], ["none", "android", "ios"]);
+    assert.match(half.warnings[0], /`ios`.*mobile_build: auto/);
+
+    const native = plan({
+      registry: { builds: [android, ios] },
+      compare: (builds) => builds.map((build) => ({ build, label: build.platform, changed: [APP_JSON] })),
+    });
+    assert.deepEqual([native.build, native.update, native.held], ["none", "none", "all"]);
+    assert.match(native.warnings[0], /Bump expo\.version/);
+    assert.equal(plan({ runtime: undefined, registry: { builds: [] } }).ok, false);
+  });
+
   it("auto refuses, rather than guess, when a build can't be compared or there is no version", () => {
     const reg = { builds: [entry("android", "0.9.2", "4", ANDROID_SHA)] };
     const plan = planMobileRelease({
@@ -247,7 +267,7 @@ describe("planFromCheckout", () => {
       writeFileSync(summary, "");
       const status = planMain({ MOBILE_BUILD: "android", DEPLOY_SHA: SHA, GITHUB_OUTPUT: out, GITHUB_STEP_SUMMARY: summary }, { registryText: registry() });
       assert.equal(status, 0);
-      assert.equal(readFileSync(out, "utf8"), "build=android\nupdate=none\n");
+      assert.equal(readFileSync(out, "utf8"), "build=android\nupdate=none\nheld=none\n");
       const failed = planMain({ MOBILE_BUILD: "android", DEPLOY_SHA: SHA, GITHUB_OUTPUT: out, GITHUB_STEP_SUMMARY: summary }, { registryText: "{" });
       assert.equal(failed, 1);
       assert.match(readFileSync(summary, "utf8"), /No store build and no update/);

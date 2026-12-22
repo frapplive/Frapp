@@ -16,8 +16,8 @@ branch. This ensures:
 > - the `branch-policy` required check (PR into `production` must come from `main`) is now
 >   `git merge-base --is-ancestor` inside `scripts/ci/validate-deploy-sha.mjs`, which also
 >   asserts CI was green on the exact commit being deployed;
-> - the 1 required approving review is now the `production` **GitHub Environment**'s
->   Required reviewers, which pauses the deploy itself.
+> - the 1 required approving review is now the `promote` **GitHub Environment**'s
+>   Required reviewers, which pause a deploy a person starts.
 >
 > `configure-branch-protection.mjs` no longer writes a `production` payload, but it does
 > **not delete** one that already exists. Removing the orphaned rule is a manual step in
@@ -405,15 +405,17 @@ longer the only way to know. In the GitHub UI (Settings → Branches):
 - [ ] No leftover rule for `production` (the script stopped writing one in #1340 but cannot delete an existing rule — remove it by hand; the branch itself was already gone when read on 2026-09-02, which the API reports as 404 either way)
 - [ ] Test: create a PR with a deliberate lint failure → verify merge is blocked
 
-Separately, in Settings → **Environments** → `production`:
+Separately, in Settings → **Environments** ([#7341](https://github.com/frapplive/Frapp/issues/7341)):
 
-- [ ] **Required reviewers** is enabled. This is the only human gate on a production
-      deploy since #1340. To confirm it is actually active, dispatch **Deploy production**
-      with the dry-run box (`dry_run_only`) checked and watch the job: an environment-gated job
-      parks on "Waiting for approval", while an ungated one starts in about two seconds.
-      Read 2026-09-02: `GET /repos/pdcarlson/Frapp/environments/production` reported
-      `protection_rules: ["required_reviewers"]`, which answers it directly rather than by
-      timing — a dated observation, re-read it rather than citing it.
+- [ ] `promote` has **Required reviewers** set to the owner, and deployment branches `main` only.
+      It is the owner's click on what a person starts against production: Deploy production, a
+      production Desktop release, App Review seed. Those runs fail when no reviewer is set.
+- [ ] `production` has deployment branches `main` only and **no** required reviewer. With one, every
+      merge's own deploy waits for a click. Remove it only once `promote` has its reviewer.
+
+A re-run uses the workflow as it was at the run's own commit, so a run from before #7341 asks
+nobody once `production` has no reviewer. GitHub allows a re-run for 30 days: delete those runs of
+the workflows above, or leave the reviewer until they have aged out.
 
 ## Emergency Override
 

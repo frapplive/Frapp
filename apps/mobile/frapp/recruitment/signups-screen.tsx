@@ -70,6 +70,7 @@ export function SignupsScreen() {
   return (
     <Screen
       refreshable
+      keep="recruitment:signups"
       header={
         <Header
           lead="back"

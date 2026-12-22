@@ -1,6 +1,7 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { openedFrom } from "@/tests/opened-from";
 import { takeStagedCard } from "@repo/chat-core/staged-card";
 import type { EventPage as EventPageData } from "@repo/hooks/event-page";
 import { EventPage } from "./event-page";
@@ -20,6 +21,7 @@ const state = vi.hoisted(() => ({
   edit: vi.fn(),
   withdraw: vi.fn(),
   replace: vi.fn(),
+  routerReplace: vi.fn(),
   push: vi.fn(),
   pushAddress: vi.fn(),
   minutes: { status: "none" } as unknown,
@@ -52,7 +54,8 @@ vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: state.push }),
+  usePathname: () => "/events",
+  useRouter: () => ({ push: state.push, replace: state.routerReplace }),
   useSearchParams: () => state.params,
 }));
 vi.mock("@/lib/address/address", () => ({
@@ -1159,6 +1162,21 @@ describe("beside Calendar's list (#8138)", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
     // Closing keeps the list's day.
     expect(state.push).toHaveBeenLastCalledWith("/events?day=2026-12-06");
+  });
+
+  it("goes back to the page that opened it: its X, and a back arrow that names it (#8669)", async () => {
+    openedFrom("event=e1", "/chat?channel=c1");
+    state.page = ready();
+    state.params = new URLSearchParams("event=e1");
+    const { unmount } = render(<EventPage eventId="e1" side />);
+    await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
+    expect(state.routerReplace).toHaveBeenCalledWith("/chat?channel=c1");
+    unmount();
+    state.routerReplace.mockClear();
+    state.params = new URLSearchParams("event=e1&full=1");
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(screen.getByRole("button", { name: "Back to Chat" }));
+    expect(state.routerReplace).toHaveBeenCalledWith("/chat?channel=c1");
   });
 
   it("takes the list's place in a narrow window, with a back arrow to it", async () => {

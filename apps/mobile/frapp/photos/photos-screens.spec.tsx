@@ -106,6 +106,7 @@ import {
 import { AlbumScreen } from "@/frapp/photos/album-screen";
 import { PhotosScreen } from "@/frapp/photos/photos-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { keptList } from "@/test/kept-list";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 
@@ -192,6 +193,13 @@ afterEach(() => {
 });
 
 describe("Photos on the phone", () => {
+  it("keeps where the albums, and each album, were scrolled (#8669)", async () => {
+    await draw(<PhotosScreen />);
+    expect(keptList(tree!)).toBe("photos");
+    await draw(<AlbumScreen albumId="a-formal" addOnArrival={false} />);
+    expect(keptList(tree!)).toBe("photos:a-formal");
+  });
+
   it("lists the albums two to a line, each with its title and count", async () => {
     await draw(<PhotosScreen />);
     expect(text()).toContain("Spring formal");

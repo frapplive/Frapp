@@ -1063,6 +1063,83 @@ test("#6076 flow: a failed queue run posts a wake on the PR it names", async () 
   assert.match(JSON.parse(post.body).body, /web-tests/);
 });
 
+// Jobs of a group the queue threw out fail themselves (queue-group-live.sh).
+const thrownOutJob = {
+  id: 501,
+  name: "api-tests",
+  conclusion: "failure",
+  steps: [
+    { name: "Set up job", conclusion: "success" },
+    { name: "Setup Node and install dependencies", conclusion: "failure" },
+  ],
+};
+const thrownOutAnnotations = {
+  method: "GET",
+  path: "/check-runs/501/annotations",
+  body: [
+    { message: "The merge queue threw this group out, so nobody is waiting for this job." },
+  ],
+};
+
+test("a queue run that failed only by stopping itself posts nothing, even once the PR is out", async () => {
+  const { fetchImpl, calls } = makeFetchMock([
+    {
+      method: "GET",
+      path: "/actions/runs/45657689426/jobs",
+      body: { jobs: [thrownOutJob] },
+    },
+    thrownOutAnnotations,
+    { method: "POST", path: "/graphql", body: queueState("OPEN", false) },
+  ]);
+  const result = await processCompletedRun({
+    token: "t",
+    repo: "frapplive/Frapp",
+    run: makeQueueRun(),
+    fetchImpl,
+    logger: quiet,
+  });
+  assert.equal(result.verdict, "thrown-out");
+  assert.equal(result.commented, false);
+  assert.ok(!calls.some((c) => c.url.includes("/issues/")));
+});
+
+test("a job that hung and dropped the PR is woken beside ones that stopped themselves after it", () => {
+  const result = classifyQueueRun({
+    run: makeQueueRun(),
+    jobs: [startedThenCancelledJob],
+    timedOut: [{ name: "web-tests", limit: "20m0s" }],
+    thrownOut: true,
+  });
+  assert.equal(result.verdict, "queue-timed-out");
+  assert.equal(result.shouldComment, true);
+});
+
+test("a real queue failure is woken without the jobs that stopped themselves after it", async () => {
+  const { fetchImpl, calls } = makeFetchMock([
+    {
+      method: "GET",
+      path: "/actions/runs/45657689426/jobs",
+      body: { jobs: [thrownOutJob, queueWebTestsJob] },
+    },
+    thrownOutAnnotations,
+    { method: "GET", path: `/check-runs/${queueWebTestsJob.id}/annotations`, body: [] },
+    { method: "POST", path: "/graphql", body: queueState("OPEN", false) },
+    { method: "GET", path: "/issues/6076/comments", body: [] },
+    { method: "POST", path: "/issues/6076/comments", status: 201, body: {} },
+  ]);
+  const result = await processCompletedRun({
+    token: "t",
+    repo: "frapplive/Frapp",
+    run: makeQueueRun(),
+    fetchImpl,
+    logger: quiet,
+  });
+  assert.equal(result.verdict, "queue-code-failure");
+  const { body } = JSON.parse(calls.find((c) => c.method === "POST" && c.url.includes("/issues/")).body);
+  assert.match(body, /web-tests/);
+  assert.doesNotMatch(body, /api-tests/);
+});
+
 test("a failed queue run on a PR that merged anyway posts nothing", async () => {
   const { fetchImpl, calls } = makeFetchMock([
     {

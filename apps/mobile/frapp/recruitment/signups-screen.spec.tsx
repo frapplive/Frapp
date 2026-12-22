@@ -56,6 +56,7 @@ import { STATUS_WORDS } from "@repo/validation";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { SignupsScreen } from "@/frapp/recruitment/signups-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { keptList } from "@/test/kept-list";
 import { screenText } from "@/test/screen-text";
 
 /** A fixed today, at noon local time, so the day is the same in every zone. */
@@ -169,6 +170,11 @@ afterEach(() => {
 });
 
 describe("Recruitment's code at the table on the phone", () => {
+  it("keeps where it was scrolled (#8669)", async () => {
+    await draw();
+    expect(keptList(tree!)).toBe("recruitment:signups");
+  });
+
   it("opens on the first code, with its QR code and link", async () => {
     await draw();
     const url = `${webAppOrigin()}/f/k3mz8qpt2a?src=quad-table`;

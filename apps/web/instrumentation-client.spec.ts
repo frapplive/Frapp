@@ -49,6 +49,18 @@ describe("web browser Sentry init", () => {
     ]);
   });
 
+  it("tells Sentry and the page being left that another page is opening (#8669)", async () => {
+    const { onRouterTransitionStart } =
+      await import("./instrumentation-client");
+    const { isOpeningPage } = await import("./frapp/shell/opening");
+    onRouterTransitionStart("/events", "push");
+    expect(sentry.captureRouterTransitionStart).toHaveBeenCalledWith(
+      "/events",
+      "push",
+    );
+    expect(isOpeningPage()).toBe(true);
+  });
+
   it("does not initialize without a DSN", async () => {
     vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "");
     await import("./instrumentation-client");

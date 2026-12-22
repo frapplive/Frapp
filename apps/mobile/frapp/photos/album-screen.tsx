@@ -324,6 +324,7 @@ function AlbumPage({
   return (
     <Screen
       refreshable
+      keep={`photos:${album.id}`}
       header={
         <Header
           lead="back"

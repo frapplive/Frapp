@@ -19,7 +19,8 @@ name: Roll back the app update
 # downloads it, and the next launch, or the next return after ten minutes
 # away, runs it (`apps/mobile/lib/updates`). The next Deploy production
 # publish replaces the rollback, so fix forward before shipping again, or ship
-# with `mobile_build: none` (the input defaults to `auto`, so pick it).
+# with `mobile_build: none` (the input defaults to `auto`, so pick it). Deploy on
+# merge would publish at the next merge, so this refuses while its switch is on.
 #
 # ── Why it skips the publish guard ─────────────────────────────────────────
 # `scripts/eas-update.mjs` guards `eas update`, which bundles JavaScript.
@@ -87,8 +88,14 @@ jobs:
           GROUP: ${{ inputs.group }}
           PLATFORM: ${{ inputs.platform }}
           HAS_EXPO_TOKEN: ${{ secrets.EXPO_TOKEN != '' }}
+          AUTO_DEPLOY: ${{ vars.PRODUCTION_AUTO_DEPLOY }}
+          VARIABLES_URL: ${{ github.server_url }}/${{ github.repository }}/settings/variables/actions
         run: |
           set -euo pipefail
+          if [ "$AUTO_DEPLOY" = "on" ]; then
+            echo "::error::Merges deploy by themselves right now, and the next one would put the bad update back. Set PRODUCTION_AUTO_DEPLOY to off at $VARIABLES_URL, run this again, and set it back to on once the fix has merged."
+            exit 1
+          fi
           if [ "$REF" != "refs/heads/main" ]; then
             echo "::error::Dispatch this from main; got $REF."
             exit 1

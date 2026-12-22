@@ -8,7 +8,7 @@
 // statements about every combination of inputs ("a dry run or a
 // migrations-only run never builds, even with the box ticked"; "unticked, a
 // run behaves exactly as before"), and a regex over the expression can't tell
-// `!inputs.dry_run_only &&` from `!inputs.dry_run_only ||`. `evaluate` below
+// `!inputs.dry_run_only &&` from `!inputs.dry_run_only ||`. `evaluate`
 // reads the small subset of GitHub's expression language these conditions
 // use, and throws on anything else, so a condition it can't read fails here
 // instead of passing unread.
@@ -24,6 +24,7 @@ import { fileURLToPath } from "node:url";
 import {
   USES_ANY_LOCAL_ACTION,
   WORKSPACE_REWRITE_RE,
+  evaluate,
   runsInstall,
   workflowJobs,
   workflowSteps,
@@ -66,81 +67,6 @@ function scriptOf(step) {
   return block.map((l) => l.slice(depth)).join("\n");
 }
 
-// ── A reader for the expressions these `if:`s use ─────────────────────────
-// Literals ('x', true, false), context paths (`inputs.scope`,
-// `needs.deploy.result`, hyphens allowed), `!`, `==`, `!=`, `&&`, `||` and
-// parentheses. `==` on two strings ignores case, as GitHub's does. Anything
-// else throws.
-function evaluate(expression, context) {
-  const source = expression.trim().replace(/^\$\{\{([\s\S]*)\}\}$/, "$1");
-  const tokens = source.match(/'(?:[^']|'')*'|&&|\|\||==|!=|!|\(|\)|[A-Za-z_][\w.-]*|\S/g) ?? [];
-  let i = 0;
-  const peek = () => tokens[i];
-  const take = (want) => {
-    const token = tokens[i++];
-    if (want !== undefined && token !== want) throw new Error(`expected ${want}, got ${token} in ${expression}`);
-    return token;
-  };
-  const truthy = (v) => v !== false && v !== "" && v !== null && v !== undefined;
-  const equal = (a, b) => {
-    if (typeof a === "string" && typeof b === "string") return a.toLowerCase() === b.toLowerCase();
-    if (typeof a !== typeof b) throw new Error(`comparing ${typeof a} with ${typeof b} in ${expression}`);
-    return a === b;
-  };
-  function primary() {
-    const token = take();
-    if (token === "(") {
-      const value = or();
-      take(")");
-      return value;
-    }
-    if (token === "!") return !truthy(primary());
-    if (/^'/.test(token)) return token.slice(1, -1).replace(/''/g, "'");
-    if (token === "true") return true;
-    if (token === "false") return false;
-    if (/^[A-Za-z_]/.test(token)) {
-      if (peek() === "(") throw new Error(`function ${token}() is not supported in ${expression}`);
-      return token.split(".").reduce((value, key) => {
-        if (value === null || typeof value !== "object" || !(key in value)) {
-          throw new Error(`unknown context path ${token} in ${expression}`);
-        }
-        return value[key];
-      }, context);
-    }
-    throw new Error(`unexpected ${token} in ${expression}`);
-  }
-  function comparison() {
-    let left = primary();
-    while (peek() === "==" || peek() === "!=") {
-      const op = take();
-      const right = primary();
-      left = op === "==" ? equal(left, right) : !equal(left, right);
-    }
-    return left;
-  }
-  function and() {
-    let left = comparison();
-    while (peek() === "&&") {
-      take();
-      const right = comparison();
-      left = truthy(left) ? right : left;
-    }
-    return left;
-  }
-  function or() {
-    let left = and();
-    while (peek() === "||") {
-      take();
-      const right = and();
-      left = truthy(left) ? left : right;
-    }
-    return left;
-  }
-  const value = or();
-  if (i !== tokens.length) throw new Error(`trailing ${tokens.slice(i).join(" ")} in ${expression}`);
-  return truthy(value);
-}
-
 describe("the expression reader", () => {
   it("reads what it claims to, and refuses the rest", () => {
     const ctx = { inputs: { a: "ios", b: false }, needs: { "x-y": { result: "success" } } };
@@ -167,14 +93,14 @@ describe("the mobile_build input", () => {
     assert.equal(value("type"), "choice");
     assert.equal(value("default"), "auto");
     assert.equal(value("required"), "false");
-    assert.equal(value("options"), "[none, ios, android, all, auto]");
+    assert.equal(value("options"), "[none, ios, android, all, auto, update]");
   });
 });
 
 // Three jobs read the input: `mobile-plan` decides once, from the trusted
 // ref, and `mobile` (store build) and `ota` (update) act on its two outputs.
 describe("the app jobs run only after a live, tagged full ship, for a value named in full", () => {
-  const MODES = ["none", "ios", "android", "all", "auto", "", "bogus"];
+  const MODES = ["none", "ios", "android", "all", "auto", "update", "", "bogus"];
   const RESULTS = ["success", "failure", "skipped", "cancelled"];
   const PLAN_VALUES = ["none", "ios", "android", "all", "", "bogus"];
   const live = (dry_run_only, scope, deploy, release) =>
@@ -193,13 +119,13 @@ describe("the app jobs run only after a live, tagged full ship, for a value name
                 inputs: { mobile_build, dry_run_only, scope },
                 needs: { deploy: { result: deploy }, release: { result: release } },
               });
-              const expected = ["ios", "android", "all", "auto"].includes(mobile_build) && live(dry_run_only, scope, deploy, release);
+              const expected = ["ios", "android", "all", "auto", "update"].includes(mobile_build) && live(dry_run_only, scope, deploy, release);
               assert.equal(runs, expected, JSON.stringify({ mobile_build, dry_run_only, scope, deploy, release }));
               if (runs) planned += 1;
             }
-    // Four modes, two scopes that ship (`full`, and an empty scope that ships
+    // Five modes, two scopes that ship (`full`, and an empty scope that ships
     // like `full`): the table above was not vacuous.
-    assert.equal(planned, 8);
+    assert.equal(planned, 10);
   });
 
   it("builds and publishes only what a successful plan names, after a live ship", () => {
@@ -224,12 +150,22 @@ describe("the app jobs run only after a live, tagged full ship, for a value name
                 const ok = live(dry_run_only, scope, deploy, "success") && plan === "success" && ["ios", "android", "all"].includes(out);
                 const key = JSON.stringify({ mobile_build, dry_run_only, scope, deploy, plan, out });
                 assert.equal(evaluate(build, ctx), ok, `mobile ${key}`);
-                // An update only ever comes from `auto`, whatever the plan says.
-                assert.equal(evaluate(ota, ctx), ok && mobile_build === "auto", `ota ${key}`);
+                // An update only ever comes from `auto` or `update`, whatever the plan says.
+                const updates = ["auto", "update"].includes(mobile_build);
+                assert.equal(evaluate(ota, ctx), ok && updates, `ota ${key}`);
                 if (ok) builds += 1;
-                if (ok && mobile_build === "auto") publishes += 1;
+                if (ok && updates) publishes += 1;
               }
     assert.ok(builds > 0 && publishes > 0, "the tables above were vacuous");
+  });
+
+  it("tells the alert which phones `update` left waiting, and seeds App Review only for a run that can build for iOS", () => {
+    const text = readFileSync(CALLER, "utf8");
+    assert.match(text, /^ {6}held: \$\{\{ steps\.plan\.outputs\.held \}\}$/m);
+    assert.match(text, /^ {10}HELD: \$\{\{ needs\.mobile-plan\.outputs\.held \}\}$/m);
+    const seeds = (build) =>
+      evaluate(jobOf(CALLER, "app-review-seed").if, { needs: { "mobile-plan": { result: "success", outputs: { build } } } });
+    assert.deepEqual(["none", "android", "", "ios", "all"].map(seeds), [false, false, false, true, true]);
   });
 
   it("waits for the deploy, the tag and the plan, and acts on the validated SHA", () => {
@@ -317,18 +253,7 @@ describe("unticked, a run is what it was", () => {
     });
   });
 
-  // The approval count. Every job that names `production` costs an Approve
-  // click (deploy-production.yml's header). The dispatch names none itself,
-  // `_deploy.yml`'s one job is the click, and the mobile jobs name
-  // `automation`, which has no reviewers (agent-infra.md § GitHub
-  // environments and bootstrap secrets).
-  it("adds no Approve click: the mobile jobs name automation, never production", () => {
-    // `desktop` (#6409) and `app-review-seed` (#8243) are the jobs here that
-    // name production; the fence test holds each to needing only `validate`,
-    // so they share deploy's click.
-    for (const j of workflowJobs(CALLER).filter((job) => !["desktop", "app-review-seed"].includes(job.jobId))) {
-      assert.equal(j.keys.has("environment"), false, `deploy-production.yml job "${j.jobId}" names an environment`);
-    }
+  it("adds no Approve click: the mobile jobs name automation, never promote", () => {
     const jobs = workflowJobs(CALLED);
     for (const j of jobs) {
       const env = j.keys.get("environment");

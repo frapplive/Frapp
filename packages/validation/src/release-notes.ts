@@ -145,12 +145,18 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Editing a task you gave to several people now changes it for all of them.",
       "Rush posts one channel card a day with everyone who signed up, and you can claim them right there.",
       "Your channel list now opens with the event that's on and what needs you: due tasks, polls, sign-ups and reminders.",
+      "Calendar and other pages are how you left them when you come back.",
+      "New chapters get a setup list over their channels, with a line for roles and a count of what's done.",
+      "Your channel list sums up what you missed, and each line opens its message.",
+      "Events now take files, photos and links, added right on the event's page.",
+      "Minutes you start without a meeting can be linked to one later, then posted.",
     ],
     phone: [
       "Photos waiting to send stay inside the chat message box as you scroll them.",
       "Signing in from a bid or invite link on the phone keeps you on that bid or invite.",
       "The chat message box stays above the keyboard and goes back to one line after you send.",
       "If notifications are off, Chat shows a card to turn them on.",
+      "Tap an open file's name to see where it is and who can see it.",
     ],
   },
   {
