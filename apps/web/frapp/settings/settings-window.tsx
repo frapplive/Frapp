@@ -79,6 +79,7 @@ import { MembersPage } from "./members-page";
 import { NotificationsPage } from "./notifications-page";
 import { RolesPage } from "./roles-page";
 import { SemesterPage } from "./semester-page";
+import { VersionLine } from "./version-line";
 
 /**
  * Settings in the new Frapp (cutover 3F, #6456; R12You, R12Member,
@@ -351,6 +352,7 @@ export function SettingsWindow(props: {
                   }}
                 />
               </div>
+              <VersionLine />
             </nav>
             <section
               ref={column}

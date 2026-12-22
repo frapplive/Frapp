@@ -435,7 +435,13 @@ describe("an empty sha resolves inside validate (#3114)", () => {
   // be restated, and nothing here may write.
   it("reads the checks with a named read scope, and writes nothing", () => {
     const permissions = callerJob("validate").keys.get("permissions");
-    assert.deepEqual(Object.fromEntries(permissions), { contents: "read", checks: "read", actions: "read" });
+    assert.deepEqual(Object.fromEntries(permissions), {
+      contents: "read",
+      checks: "read",
+      actions: "read",
+      "pull-requests": "read",
+      issues: "read",
+    });
   });
 
   // The summary a dry run leaves is what the real run pastes from. Run, not
@@ -697,6 +703,20 @@ describe("the dry run rehearses the build and ships nothing", () => {
   // that tag to mean "this is what is live"; a dry run that tagged would restore
   // the exact meaning it was redefined to remove, and `deploy-outcome` would
   // exit 0 because RELEASE_RESULT came back `success`.
+  // The version crosses four files to reach the web build, and a dropped link
+  // ships a build that shows none, with nothing red (#7339).
+  it("carries the version from validate to the web build", () => {
+    const step = workflowSteps(CALLER).find((s) => s.name === "Work out the version this ship will be");
+    assert.match(step.body, /node scripts\/ci\/next-release-version\.mjs/);
+    assert.equal(callerJob("validate").keys.get("outputs").get("version"), "${{ steps.version.outputs.version }}");
+    assert.equal(callerJob("deploy").keys.get("with").get("version"), "${{ needs.validate.outputs.version }}");
+    const build = sharedSteps().find((s) => s.name === "Build the Vercel production bundles (web + landing)");
+    assert.equal(build.env.get("RELEASE_VERSION"), "${{ inputs.version }}");
+    const read = (path) => readFileSync(join(REPO_ROOT, path), "utf8");
+    assert.match(read("scripts/ci/deploy-vercel.mjs"), /version: process\.env\.RELEASE_VERSION/);
+    assert.match(read("apps/web/next.config.js"), /NEXT_PUBLIC_FRAPP_VERSION: process\.env\.FRAPP_VERSION/);
+  });
+
   it("the release job, which pushes the version tag, never runs on a dry run", () => {
     const release = callerJob("release");
     assert.match(

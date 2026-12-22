@@ -390,6 +390,10 @@ export const SETTINGS_WINDOW_WORDS = {
   close: "Close settings",
   /** The phone's row for the Terms, the Privacy Policy and the FERPA notice. */
   legal: "Terms and privacy",
+  /** The foot of Settings: the version this app runs, where its build has one. */
+  version: (number?: string) => (number ? `Frapp ${number}` : "Frapp"),
+  /** Beside it, for a member on the beta ring. */
+  beta: "Beta",
 } as const;
 
 const BY_ID: ReadonlyMap<SettingsPageId, SettingsPage> = new Map(
