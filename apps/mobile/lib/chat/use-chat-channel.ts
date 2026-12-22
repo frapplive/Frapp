@@ -42,8 +42,9 @@
  *    in its channel query all hang off slash dispatch.
  * 5. **The draft and the staged attachments live here.** Web's draft has its
  *    own hook (`useChannelDraft`, #2176) and its composer owns the attachments
- *    it passes to `send`. Here `send` claims whatever is staged, and both reset
- *    on a channel switch.
+ *    it passes to `send`. Here `send` claims whatever is staged. Both are kept
+ *    per member and channel: the draft on disk, the photos in memory
+ *    (`staged-photos.ts`, #8182).
  * 6. **The realtime attach waits on `bootChatAdapters()`** and on the viewer;
  *    the comment on that effect has the ordering it protects.
  * 7. **Surface-only members.** Mobile has `reload`, `canSend` and `viewerId`
@@ -173,6 +174,7 @@ setCacheOrderReporter(sentryCacheOrderReporter(Sentry));
 /** Matches web's debounce so a draft write never rides every keystroke. */
 const DRAFT_SAVE_DEBOUNCE_MS = 400;
 
+import { removeStagedPhotos } from "./staged-photos";
 import {
   useStagedPhotos,
   type NewStagedPhoto,
@@ -841,11 +843,10 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   const clearSendError = useCallback(() => setSendError(null), []);
   const {
     photos,
-    setPhotos,
     addPhotos,
     removePhoto,
     retryPhoto,
-    forgetJobs: forgetPhotoJobs,
+    putBack: putBackPhotos,
   } = useStagedPhotos(channelId, {
     onMutate: composerChanged,
     onRetry: clearSendError,
@@ -1182,8 +1183,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       latestDraftPicksRef.current = NO_DRAFT_PICKS;
       setDraftPicksState(NO_DRAFT_PICKS);
       if (staged.length > 0) {
-        const keys = new Set(staged.map((photo) => photo.key));
-        setPhotos((current) => current.filter((photo) => !keys.has(photo.key)));
+        removeStagedPhotos(staged.map((photo) => photo.key));
       }
       setSendError(null);
       try {
@@ -1201,7 +1201,6 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         });
         // A send confirmed live may have a hint for its sender (#6299).
         if (result.sent) void askChatHint(apiClient, result.sent);
-        forgetPhotoJobs(staged.map((photo) => photo.key));
         queued = true;
         // Only when the composer is still empty. A member who started the
         // next message while this POST was out has text on screen and a
@@ -1244,9 +1243,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
             setDraftPicksState(sentPicks);
             // Put the photos back too, or the member loses a photo that is
             // still sitting in the bucket with no way to reach it again.
-            if (staged.length > 0) {
-              setPhotos((current) => [...staged, ...current]);
-            }
+            putBackPhotos(staged);
             setSendError(errorCopy(error, "Couldn't queue that message"));
           }
         }
@@ -1258,13 +1255,12 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     [
       alreadySent,
       apiClient,
-      forgetPhotoJobs,
+      putBackPhotos,
       photos,
       cancelDraftTimer,
       channelId,
       ctx,
       drafts,
-      setPhotos,
     ],
   );
   const sendInFlight = useCallback(

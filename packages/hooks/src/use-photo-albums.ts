@@ -2,6 +2,7 @@
 
 import {
   keepPreviousData,
+  queryOptions,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -9,7 +10,11 @@ import {
 } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import { createChapterQueryKeys } from "./chapter-query-keys";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 
 /** An album on the Photos page (`GET /v1/albums`). */
 export type PhotoAlbumSummary = components["schemas"]["PhotoAlbumSummaryDto"];
@@ -48,11 +53,12 @@ const channelAlbumsKey = (chapterId: string) =>
 const channelAlbumKey = (chapterId: string, channelId: string, access = "") =>
   [...channelAlbumsKey(chapterId), channelId, access] as const;
 
-/** The chapter's albums, newest first. Any member reads them. */
-export function usePhotoAlbums(options?: { enabled?: boolean }) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  return useQuery({
+/** The read usePhotoAlbums makes, for a screen that loads it ahead (#7607). */
+export function photoAlbumsQuery(
+  client: FrappClient,
+  chapterId: string | null,
+) {
+  return queryOptions({
     queryKey: photoAlbumKeys.list(chapterId ?? ""),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/albums", { signal });
@@ -61,6 +67,35 @@ export function usePhotoAlbums(options?: { enabled?: boolean }) {
     },
     // Signed URLs live an hour; re-read well before that.
     staleTime: 60_000,
+  });
+}
+
+/** The read usePhotoAlbum makes, for a tile that loads it ahead (#7607). */
+export function photoAlbumQuery(
+  client: FrappClient,
+  chapterId: string | null,
+  albumId: string,
+) {
+  return queryOptions({
+    queryKey: photoAlbumKeys.detail(chapterId ?? "", albumId),
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/albums/{id}", {
+        params: { path: { id: albumId } },
+        signal,
+      });
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 60_000,
+  });
+}
+
+/** The chapter's albums, newest first. Any member reads them. */
+export function usePhotoAlbums(options?: { enabled?: boolean }) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    ...photoAlbumsQuery(client, chapterId),
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
 }
@@ -73,16 +108,7 @@ export function usePhotoAlbum(
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
-    queryKey: photoAlbumKeys.detail(chapterId ?? "", albumId ?? ""),
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/albums/{id}", {
-        params: { path: { id: albumId! } },
-        signal,
-      });
-      if (error) throw error;
-      return data;
-    },
-    staleTime: 60_000,
+    ...photoAlbumQuery(client, chapterId, albumId ?? ""),
     enabled: (options?.enabled ?? true) && !!chapterId && !!albumId,
   });
 }

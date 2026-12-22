@@ -123,6 +123,11 @@ export function useMinutesBar(page: Ready | null): {
    * started, and carries no `can_edit`.
    */
   draftId: string | null;
+  /**
+   * Whose minutes these are is still being read: Start minutes over a draft
+   * of theirs would be refused, so the place waits (#7607).
+   */
+  reading: boolean;
 } | null {
   const meetingsOn = useMeetingsOn();
   const permissions = useMyPermissions().data?.permissions as
@@ -156,6 +161,7 @@ export function useMinutesBar(page: Ready | null): {
   return {
     line,
     draftId: draft && viewerId && draft.created_by === viewerId ? draft.id : null,
+    reading: meetings.isLoading,
   };
 }
 

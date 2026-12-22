@@ -12,6 +12,7 @@ import { waitOutRateLimit } from "@repo/hooks/rate-limit-waits";
 import { createTickBatcher } from "@repo/hooks/tick-batch";
 import { pickChatPhotos, uploadChatPick } from "./attachment-upload";
 import { describeChatPhoto } from "./photo-preview";
+import { dropAllStagedPhotos } from "./staged-photos";
 import { useStagedPhotos } from "./use-staged-photos";
 
 // One pick, from the picker to the photo ready to send, through every real
@@ -29,6 +30,10 @@ const NOT_DESCRIBED = {
 };
 vi.mock("./photo-preview", () => ({
   describeChatPhoto: vi.fn(async () => NOT_DESCRIBED),
+}));
+
+vi.mock("@/lib/auth-session", () => ({
+  useAuthSession: () => ({ userId: "member-a" }),
 }));
 
 const picker = vi.mocked(ImagePicker);
@@ -49,6 +54,7 @@ const POST = vi.fn(async (_path: string, { body }: LinksCall) => ({
 }));
 
 beforeEach(() => {
+  dropAllStagedPhotos();
   POST.mockClear();
   fs.uploadAsync.mockClear();
   fs.getInfoAsync.mockResolvedValue({ exists: true, size: 2048 } as never);

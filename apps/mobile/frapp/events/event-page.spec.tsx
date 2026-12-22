@@ -353,6 +353,8 @@ const EVENT = { id: "e1", name: "Chapter" } as Ready["event"];
 function ready(overrides: Partial<Ready>): Ready {
   return {
     status: "ready",
+    answered: true,
+    unread: null,
     event: EVENT,
     phase: "upcoming",
     type: { name: "Chapter meeting", color: null },
@@ -377,6 +379,7 @@ function ready(overrides: Partial<Ready>): Ready {
     studySession: false,
     startNow: null,
     live: null,
+    liveReading: false,
     excuses: null,
     myExcuse: { kind: "none" },
     people: { kind: "invitees", rows: [], count: "0 people" },
@@ -1288,6 +1291,44 @@ describe("an event's screen on the phone", () => {
         (node) => node.props.main?.label === EVENT_PAGE_WORDS.takeAttendance,
       ),
     ).not.toHaveLength(0);
+  });
+
+  it("brings the foot's bar once, when who is here and whose minutes are both read", async () => {
+    const live = {
+      phase: "live",
+      canTakeAttendance: true,
+      attendanceAction: EVENT_PAGE_WORDS.takeAttendance,
+    } as const;
+    const bars = () =>
+      tree!.root.findAll((node) => node.props.main !== undefined).length;
+    state.page = ready({ ...live, liveReading: true });
+    await draw();
+    expect(bars()).toBe(0);
+    state.page = ready(live);
+    state.minutesBar = { line: null, draftId: null, reading: true };
+    await draw();
+    expect(bars()).toBe(0);
+    state.minutesBar = { line: null, draftId: null, reading: false };
+    await draw();
+    expect(bars()).toBeGreaterThan(0);
+    state.minutesBar = null;
+  });
+
+  it("stays up when its own read fails, and says so with Try again", async () => {
+    const retry = vi.fn();
+    state.page = ready({
+      answered: false,
+      unread: { error: { statusCode: 500 }, retrying: false, retry },
+    });
+    await draw();
+    expect(screenText(tree!)).toContain("Sunday, December 6");
+    const said = state.toast.mock.calls.at(-1)![0] as {
+      line: string;
+      retry?: () => void;
+    };
+    expect(said.line).toBe(EVENT_PAGE_WORDS.cantLoad);
+    said.retry!();
+    expect(retry).toHaveBeenCalled();
   });
 
   it("keeps Take attendance beside Post while a draft holds the foot and the meeting is on", async () => {

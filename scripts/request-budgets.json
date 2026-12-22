@@ -30,9 +30,8 @@
       "issue": 7606
     },
     "web messages -> chat/channel (again)": {
-      "pageRequests": 1,
-      "apiReads": 0,
-      "issue": 7607
+      "pageRequests": 0,
+      "apiReads": 0
     },
     "web messages -> chat/channel (first)": {
       "pageRequests": 1,
@@ -41,8 +40,7 @@
     },
     "web messages -> events (first)": {
       "pageRequests": 0,
-      "apiReads": 4,
-      "issue": 7606
+      "apiReads": 3
     },
     "web settings/account -> settings/chapter/members (again)": {
       "pageRequests": 0,

@@ -52,6 +52,7 @@ import {
   SkeletonLine,
   SkeletonRow,
 } from "../ui/states";
+import { actionFailure, useFailureToast } from "../ui/failure-toast";
 import { useEventAgendaHere } from "./event-agenda";
 import { EventAttachments } from "./event-attachments";
 import { AskExcuseSheet, EventExcuses, MyExcuse } from "./event-excuses";
@@ -140,8 +141,15 @@ export function EventScreen({
   openOnPeople?: boolean;
 }) {
   const router = useRouter();
-  const page = useEventPage(eventId);
-  const minutes = useEventMinutes(eventId);
+  const page = useEventPage(eventId, { fromList: true });
+  // Drawn from Calendar's row and its own read failed: the page stays, and
+  // the toast says it isn't up to date.
+  const unread = page.status === "ready" ? page.unread : null;
+  useFailureToast(
+    unread ? actionFailure(unread.error, EVENT_PAGE_WORDS.cantLoad) : null,
+    { track: "event-page: read failed", retry: unread?.retry },
+  );
+  const minutes = useEventMinutes(eventId, { fromList: true });
   const minutesPeople = useMinutesPeople(
     page,
     minutes.status === "posted" || minutes.status === "draft"
@@ -245,6 +253,13 @@ export function EventScreen({
     page.phase === "live" &&
     (recorder.underWay || (!!minutesStart?.draftId && draft !== null));
 
+  // What the bar offers rests on who takes attendance, who is marked and
+  // whose minutes these are: it comes once, whole, when all three are read.
+  const barReading =
+    page.status === "ready" &&
+    page.phase === "live" &&
+    (page.liveReading || !!minutesStart?.reading);
+
   // Before it starts, in the two hours ahead: Start now, for whoever may
   // edit it.
   const startNow = useStartNowButton(page.status === "ready" ? page : null);
@@ -310,7 +325,7 @@ export function EventScreen({
         // needed by then, is a row in its ⋯ (Paul, 2026-12-14, #7976). In
         // the two hours before, whoever may edit it gets Start now.
         recorder.bar ??
-        (recorder.holding || minutesUnderWay ? (
+        (barReading ? undefined : recorder.holding || minutesUnderWay ? (
           attendLabel ? (
             <ActionBar
               main={{
@@ -722,12 +737,18 @@ function EventHead({
           {page.when}
         </Text>
       ) : null}
-      {live || came || recording ? (
+      {live || page.liveReading || came || recording ? (
         <View style={styles.hereLine}>
           {live ? (
             <Text style={[styles.when, styles.shrink]}>
               {[live.title, live.detail].filter(Boolean).join(" · ")}
             </Text>
+          ) : page.liveReading ? (
+            // Who is here is on its way: its line is held.
+            <View style={styles.hereReading}>
+              <SkeletonLine width="medium" />
+              <Text style={styles.when}> </Text>
+            </View>
           ) : came ? (
             <Text style={[styles.when, styles.shrink]}>{came}</Text>
           ) : null}
@@ -810,6 +831,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     columnGap: space[3],
   },
+  hereReading: { width: "60%", flexDirection: "row", alignItems: "center" },
   shrink: { flexShrink: 1 },
   recording: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
   recordingDot: {

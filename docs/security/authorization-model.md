@@ -71,11 +71,14 @@ phase (and go straight to the database again once that scope ends); a handler th
 membership or a role and reads it back reads the database. The exception is a route marked
 `@KeepsGuardReads()`, whose handler changes neither and keeps the store as a `GET` does; its spec
 lists them (sending, reacting, and marking a channel or thread read, #8695). A route marked `@ReadsEarly()`
-(opening a channel, #8716) starts its handler's rows beside the session check too, in one call that reads
-nothing for a caller who is no member of the chapter. They wait apart from every other read until the handler
-opens `runWithEarlyReads`, which is after the guards, and its own access rules then judge them as rows it
-read itself; a refused request drops them. If that call fails, the handler makes each read and Sentry gets
-the warning. The store and any shared-read scope are
+starts its handler's rows beside the session check too, and its spec lists them: opening a channel (#8716), in
+one call that reads nothing for a caller who is no member of the chapter, and sending and marking read, which
+fetch the channel's row. The rows wait apart from every other read until the handler opens
+`runWithEarlyReads`, which is after the guards, and its own access rules then judge them as rows it read
+itself; a refused request drops them. The two writes open that scope around their access check alone, so the
+write still waits for the session check and for the verdict, and the channel it was judged on was read up to
+one session check earlier. If the call fails, the handler makes each read and Sentry gets the warning.
+The store and any shared-read scope are
 created per request and never outlive it; only the in-flight reads in the table above cross between
 requests.
 
