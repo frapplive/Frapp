@@ -194,13 +194,15 @@ export function runWithSharedReads<T>(fn: () => T): T {
  * themselves. `load` must not reject; one that finds nothing answers an empty
  * map, and the handler makes each read itself.
  *
- * Only for a request that can't write. Does nothing outside a request.
+ * A route that writes may use it for its access check alone: it opens the scope
+ * around that check and closes it before its first write, so nothing it reads
+ * back can predate the write. Does nothing outside a request.
  */
 export function readEarly(
   load: () => Promise<ReadonlyMap<string, unknown>>,
 ): void {
   const store = storage.getStore();
-  if (!store || store.writes || store.early) return;
+  if (!store || store.early) return;
   store.early = load();
 }
 

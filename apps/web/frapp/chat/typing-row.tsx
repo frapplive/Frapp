@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import type { BlockState } from "@repo/chat-core/blocks";
 import { useTypingRow, type TypingFace } from "@repo/hooks";
 import { curve, typingDots } from "@repo/theme/tokens";
+import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { usePrefersReducedMotion } from "../ui/reduced-motion";
@@ -16,8 +17,10 @@ import { usePrefersReducedMotion } from "../ui/reduced-motion";
  * where a message's words start, then their names (`useTypingRow`). In a one-to-one conversation the header already
  * names them, so `named={false}` leaves the words to a screen reader.
  *
- * Its room is kept while nobody types, so the messages never move as
- * someone starts and stops.
+ * It takes room only while someone types, so the last message otherwise
+ * rests just over the composer (Paul, 2026-12-22); the messages move up one
+ * line for it as they do for a message, whose place it is holding. The row
+ * itself stays, empty, so a screen reader hears the words change in it.
  */
 export function TypingRow({
   typingUsers,
@@ -39,7 +42,10 @@ export function TypingRow({
     <div
       aria-live="polite"
       data-slot="typing-row"
-      className="fr:flex fr:h-face-large fr:min-w-0 fr:items-center fr:gap-3.5"
+      className={cn(
+        "fr:flex fr:min-w-0 fr:items-center fr:gap-3.5",
+        line && "fr:h-face-large",
+      )}
     >
       {line && first ? (
         <>
