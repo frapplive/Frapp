@@ -1,11 +1,11 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import { ChatFormService } from './chat-form.service';
 import { FormResponseRefusedError } from '#domain/repositories/chat-form-response.repository.interface';
 import type { ChatMessage } from '#domain/entities/chat.entity';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 describe('ChatFormService (#3926 step 3)', () => {
   const form = {
@@ -109,17 +109,17 @@ describe('ChatFormService (#3926 step 3)', () => {
     access.assertMessageAccess.mockResolvedValue({ ...form, kind: 'signup' });
     await expect(
       service.getOwnResponse('msg-1', 'ch-1', 'user-1'),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toBeInstanceOf(InvalidInputError);
     expect(repo.findOwn).not.toHaveBeenCalled();
   });
 
   it('refuses a caller who cannot read the channel, reading nothing', async () => {
     access.assertMessageAccess.mockRejectedValue(
-      new NotFoundException('Message not found'),
+      new NotFoundError('Message not found'),
     );
     await expect(
       service.saveResponse('msg-1', 'ch-1', 'user-1', { name: 'Sam' }),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(NotFoundError);
     expect(repo.save).not.toHaveBeenCalled();
   });
 
@@ -188,7 +188,7 @@ describe('ChatFormService (#3926 step 3)', () => {
       const result = service.saveResponse('msg-1', 'ch-1', 'user-1', {
         name: 'Sam',
       });
-      await expect(result).rejects.toBeInstanceOf(BadRequestException);
+      await expect(result).rejects.toBeInstanceOf(InvalidInputError);
       await expect(result).rejects.toThrow(message);
     },
   );
@@ -241,17 +241,15 @@ describe('ChatFormService (#3926 step 3)', () => {
       access.assertMessageAccess.mockResolvedValue(mine);
       await expect(
         service.getResponses('msg-1', 'ch-1', 'officer'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(repo.findAllForCreator).not.toHaveBeenCalled();
     });
 
     it('refuses a creator who can no longer read the channel', async () => {
-      access.assertMessageAccess.mockRejectedValue(
-        new ForbiddenException('no'),
-      );
+      access.assertMessageAccess.mockRejectedValue(new NotAllowedError('no'));
       await expect(
         service.getResponses('msg-1', 'ch-1', 'creator'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(repo.findAllForCreator).not.toHaveBeenCalled();
     });
 
@@ -262,14 +260,14 @@ describe('ChatFormService (#3926 step 3)', () => {
       });
       await expect(
         service.getResponses('msg-1', 'ch-1', 'creator'),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       access.assertMessageAccess.mockResolvedValue({
         ...mine,
         is_deleted: true,
       });
       await expect(
         service.getResponses('msg-1', 'ch-1', 'creator'),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       expect(repo.findAllForCreator).not.toHaveBeenCalled();
     });
   });

@@ -1,5 +1,5 @@
-import { BadRequestException } from '@nestjs/common';
 import { resolveCreateTiming, resolveUpdateTiming } from './event-timing-input';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 const NY = 'America/New_York';
 
@@ -23,7 +23,7 @@ describe('resolveCreateTiming', () => {
   });
 
   it('refuses a timed create with no times or an end before its start', () => {
-    expect(() => resolveCreateTiming({}, NY)).toThrow(BadRequestException);
+    expect(() => resolveCreateTiming({}, NY)).toThrow(InvalidInputError);
     expect(() =>
       resolveCreateTiming(
         {
@@ -72,7 +72,7 @@ describe('resolveCreateTiming', () => {
         },
         NY,
       ),
-    ).toThrow(BadRequestException);
+    ).toThrow(InvalidInputError);
   });
 
   it('falls back to UTC for a missing or unknown zone', () => {
@@ -98,7 +98,7 @@ describe('resolveCreateTiming', () => {
         },
         NY,
       ),
-    ).toThrow(BadRequestException);
+    ).toThrow(InvalidInputError);
   });
 });
 
@@ -144,7 +144,7 @@ describe('resolveUpdateTiming', () => {
 
   it('needs times to make a dated event timed, rather than using its bounds', () => {
     expect(() => resolveUpdateTiming({ timing: 'timed' }, allDay, NY)).toThrow(
-      BadRequestException,
+      InvalidInputError,
     );
   });
 
@@ -157,7 +157,7 @@ describe('resolveUpdateTiming', () => {
   it('refuses days on a timed event', () => {
     expect(() =>
       resolveUpdateTiming({ start_date: '2027-01-11' }, timed, NY),
-    ).toThrow(BadRequestException);
+    ).toThrow(InvalidInputError);
   });
 
   it('fills the other time from a timed event', () => {

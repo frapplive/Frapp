@@ -1,10 +1,4 @@
-import {
-  ConflictException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CHAT_REPORT_QUEUE_PERMISSIONS } from '@repo/validation';
 import { CHAT_MESSAGE_REPORT_REPOSITORY } from '#domain/repositories/chat-moderation.repository.interface';
 import type {
@@ -34,7 +28,11 @@ import type {
 import { NotificationService } from './notification.service';
 import type { NotifyPayload } from './notification.service';
 import { RbacService } from './rbac.service';
-import { isRefusal } from '#domain/errors/domain-error';
+import {
+  ConflictError,
+  NotFoundError,
+  isRefusal,
+} from '#domain/errors/domain-error';
 
 /**
  * What the controller hands this service to file a report. Declared here rather
@@ -849,7 +847,7 @@ export class ChatReportService {
       chapterId,
       reviewerUserId,
     );
-    if (!evidence) throw new NotFoundException('Report not found');
+    if (!evidence) throw new NotFoundError('Report not found');
     if (evidence.status !== 'open') throw reportNoLongerOpen();
     if (evidence.reported_attachments.length === 0) return [];
     return this.attachments.signReportEvidence(
@@ -998,7 +996,7 @@ export class ChatReportService {
       chapterId,
       reviewerUserId,
     );
-    if (!report) throw new NotFoundException('Report not found');
+    if (!report) throw new NotFoundError('Report not found');
     return report;
   }
 }
@@ -1236,12 +1234,12 @@ function decidedBeforeWrite(error: unknown): boolean {
   return isRefusal(error) && error.getStatus() < 500;
 }
 
-function reportNoLongerOpen(): ConflictException {
-  return new ConflictException('This report is no longer open');
+function reportNoLongerOpen(): ConflictError {
+  return new ConflictError('This report is no longer open');
 }
 
-function messageDeletedConflict(): ConflictException {
-  return new ConflictException(
+function messageDeletedConflict(): ConflictError {
+  return new ConflictError(
     'This message has been deleted and can no longer be reported',
   );
 }

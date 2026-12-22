@@ -1,12 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import * as Sentry from '@sentry/nestjs';
-import {
-  Logger,
-  NotFoundException,
-  BadRequestException,
-  GoneException,
-  ForbiddenException,
-} from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { NAME_LOCK_COPY, REAL_NAME_COPY } from '@repo/validation';
 import { UserService } from './user.service';
 import { DisplayNameLockService } from './display-name-lock.service';
@@ -20,6 +14,12 @@ import {
   CLEAN_PHOTO,
   downloadsGeotaggedPhoto,
 } from '#test/helpers/geotagged-photo.fixture';
+import {
+  GoneError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 jest.mock('@sentry/nestjs', () => ({
   ...jest.requireActual<typeof import('@sentry/nestjs')>('@sentry/nestjs'),
@@ -95,11 +95,11 @@ describe('UserService', () => {
     expect(result).toEqual(user);
   });
 
-  it('should throw NotFoundException when user not found', async () => {
+  it('should throw NotFoundError when user not found', async () => {
     mockRepo.findById.mockResolvedValue(null);
 
     await expect(service.findById('nonexistent')).rejects.toThrow(
-      NotFoundException,
+      NotFoundError,
     );
     await expect(service.findById('nonexistent')).rejects.toThrow(
       'User not found',
@@ -156,7 +156,7 @@ describe('UserService', () => {
       nameLock.isLocked.mockResolvedValue(true);
       await expect(
         service.update('user-1', { display_name: 'Paul' }),
-      ).rejects.toThrow(new ForbiddenException(NAME_LOCK_COPY.refusal));
+      ).rejects.toThrow(new NotAllowedError(NAME_LOCK_COPY.refusal));
       expect(mockRepo.update).not.toHaveBeenCalled();
       expect(nameLock.recordRename).not.toHaveBeenCalled();
     });
@@ -286,7 +286,7 @@ describe('UserService', () => {
       nameLock.isLocked.mockResolvedValue(true);
       await expect(
         service.update('user-1', { first_name: 'Paul' }),
-      ).rejects.toThrow(new ForbiddenException(NAME_LOCK_COPY.refusal));
+      ).rejects.toThrow(new NotAllowedError(NAME_LOCK_COPY.refusal));
       expect(mockRepo.update).not.toHaveBeenCalled();
     });
 
@@ -296,7 +296,7 @@ describe('UserService', () => {
           first_name: 'a'.repeat(60),
           last_name: 'b'.repeat(60),
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockRepo.update).not.toHaveBeenCalled();
     });
   });
@@ -359,7 +359,7 @@ describe('UserService', () => {
       nameLock.isLocked.mockResolvedValue(true);
       await expect(
         service.update('user-1', { display_name: 'Someone Else' }),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockRepo.update).not.toHaveBeenCalled();
     });
 
@@ -373,9 +373,7 @@ describe('UserService', () => {
     it('needs a last name to confirm', async () => {
       await expect(
         service.update('user-1', { first_name: 'Jordan', last_name: null }),
-      ).rejects.toThrow(
-        new BadRequestException(REAL_NAME_COPY.lastNameRequired),
-      );
+      ).rejects.toThrow(new InvalidInputError(REAL_NAME_COPY.lastNameRequired));
       expect(mockRepo.update).not.toHaveBeenCalled();
     });
 
@@ -422,7 +420,7 @@ describe('UserService', () => {
 
       await expect(
         service.update('user-1', { birthday_month: 4, birthday_day: 31 }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockRepo.update).not.toHaveBeenCalled();
     });
 
@@ -431,7 +429,7 @@ describe('UserService', () => {
 
       await expect(
         service.update('user-1', { birthday_month: 4 }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
 
     it('refuses a month alone over a stored birthday, rather than moving it', async () => {
@@ -441,10 +439,10 @@ describe('UserService', () => {
 
       await expect(
         service.update('user-1', { birthday_month: 4 }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await expect(
         service.update('user-1', { birthday_day: 5 }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockRepo.update).not.toHaveBeenCalled();
     });
 
@@ -455,7 +453,7 @@ describe('UserService', () => {
 
       await expect(
         service.update('user-1', { birthday_year: 2003 }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await service.update('user-1', { birthday_year: 2004 });
       expect(mockRepo.update).toHaveBeenCalledWith('user-1', {
         birthday_year: 2004,
@@ -467,7 +465,7 @@ describe('UserService', () => {
 
       await expect(
         service.update('user-1', { birthday_year: 2004 }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
 
     it('clears the year with the month and day', async () => {
@@ -514,7 +512,7 @@ describe('UserService', () => {
 
     await expect(
       service.update('user-1', { display_name: 'Sneaky Comeback' }),
-    ).rejects.toThrow(GoneException);
+    ).rejects.toThrow(GoneError);
     expect(mockRepo.update).not.toHaveBeenCalled();
   });
 
@@ -606,7 +604,7 @@ describe('UserService', () => {
       );
       await expect(
         service.recordWhatsNewSeen('user-1', '2026-11-10#1'),
-      ).rejects.toThrow(GoneException);
+      ).rejects.toThrow(GoneError);
       expect(mockRepo.compareAndSetWhatsNewSeen).not.toHaveBeenCalled();
     });
   });
@@ -667,7 +665,7 @@ describe('UserService', () => {
       },
     );
 
-    it('should throw BadRequestException for invalid file extension', async () => {
+    it('should throw InvalidInputError for invalid file extension', async () => {
       await expect(
         service.requestAvatarUploadUrl(
           'ch-1',
@@ -683,7 +681,7 @@ describe('UserService', () => {
           'avatar.svg',
           'image/svg+xml',
         ),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       // A profile photo is checked as an image: a file every document upload
       // accepts is still refused here.
       await expect(
@@ -698,7 +696,7 @@ describe('UserService', () => {
       expect(mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
     });
 
-    it('should throw BadRequestException for invalid content type', async () => {
+    it('should throw InvalidInputError for invalid content type', async () => {
       await expect(
         service.requestAvatarUploadUrl(
           'ch-1',
@@ -967,10 +965,8 @@ describe('UserService', () => {
 
       await expect(
         service.confirmAvatarUpload('ch-1', 'user-1', NEW_PATH),
-      ).rejects.toThrow(GoneException);
-      await expect(service.removeAvatar('user-1')).rejects.toThrow(
-        GoneException,
-      );
+      ).rejects.toThrow(GoneError);
+      await expect(service.removeAvatar('user-1')).rejects.toThrow(GoneError);
       expect(mockRepo.update).not.toHaveBeenCalled();
     });
 

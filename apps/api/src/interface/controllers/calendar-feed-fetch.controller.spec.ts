@@ -1,8 +1,4 @@
-import {
-  INestApplication,
-  NotFoundException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
@@ -19,6 +15,7 @@ import {
   THROTTLED_MESSAGE,
   UNVERIFIED_BEARER_THROTTLER,
 } from '../guards/custom-throttler.guard';
+import { NotFoundError, UnavailableError } from '#domain/errors/domain-error';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
   enqueueSanitizedLog: jest.fn(),
@@ -102,7 +99,7 @@ describe('GET /v1/calendar-feed/feed.ics', () => {
   });
 
   it('404s a token no link has', async () => {
-    fetch.mockRejectedValue(new NotFoundException());
+    fetch.mockRejectedValue(new NotFoundError());
     await request(app.getHttpServer())
       .get(`/v1/calendar-feed/feed.ics?token=${TOKEN}`)
       .expect(404);
@@ -112,7 +109,7 @@ describe('GET /v1/calendar-feed/feed.ics', () => {
   // its allowance is stopped before the database.
   describe('failed lookups', () => {
     const missUntilLimit = async () => {
-      fetch.mockRejectedValue(new NotFoundException());
+      fetch.mockRejectedValue(new NotFoundError());
       for (let i = 0; i < CALENDAR_FEED_MISS_LIMIT; i += 1) {
         await request(app.getHttpServer())
           .get(`/v1/calendar-feed/feed.ics?token=${TOKEN}`)
@@ -200,9 +197,9 @@ describe('CalendarFeedFetchController failed-lookup limit', () => {
   });
 
   const missAll = async (ip: string) => {
-    fetch.mockRejectedValue(new NotFoundException());
+    fetch.mockRejectedValue(new NotFoundError());
     for (let i = 0; i < CALENDAR_FEED_MISS_LIMIT; i += 1) {
-      await expect(call(i, ip)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(call(i, ip)).rejects.toBeInstanceOf(NotFoundError);
     }
   };
 
@@ -224,7 +221,7 @@ describe('CalendarFeedFetchController failed-lookup limit', () => {
   it('counts lookups still running, so a burst of misses cannot all get through', async () => {
     let missNow!: () => void;
     const held = new Promise<never>((_resolve, reject) => {
-      missNow = () => reject(new NotFoundException());
+      missNow = () => reject(new NotFoundError());
     });
     fetch.mockReturnValue(held);
 
@@ -237,7 +234,7 @@ describe('CalendarFeedFetchController failed-lookup limit', () => {
     missNow();
     const outcomes = await Promise.all(burst);
     expect(
-      outcomes.filter((error) => error instanceof NotFoundException),
+      outcomes.filter((error) => error instanceof NotFoundError),
     ).toHaveLength(CALENDAR_FEED_MISS_LIMIT);
     expect(
       outcomes.filter((error) => (error as { status?: number }).status === 429),
@@ -284,10 +281,10 @@ describe('CalendarFeedFetchController failed-lookup limit', () => {
   });
 
   it('does not count a lookup the database could not answer', async () => {
-    fetch.mockRejectedValue(new ServiceUnavailableException());
+    fetch.mockRejectedValue(new UnavailableError());
     for (let i = 0; i < CALENDAR_FEED_MISS_LIMIT + 5; i += 1) {
       await expect(call(i, '198.51.100.10')).rejects.toBeInstanceOf(
-        ServiceUnavailableException,
+        UnavailableError,
       );
     }
     fetch.mockResolvedValue(ICS);

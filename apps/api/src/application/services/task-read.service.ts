@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { TASK_REPOSITORY } from '#domain/repositories/task.repository.interface';
 import type {
   ITaskRepository,
@@ -26,6 +26,7 @@ import {
   type ITaskExtensionRequestRepository,
 } from '#domain/repositories/task-extension-request.repository.interface';
 import { toDisplayStatus, TaskViewService } from './task-view.service';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 /**
  * Narrows and pages {@link TaskReadService.list} (#4037). With no `limit` and no
@@ -224,7 +225,7 @@ export class TaskReadService {
   async findById(id: string, chapterId: string): Promise<TaskView> {
     const task = await this.taskRepo.findById(id, chapterId);
     if (!task) {
-      throw new NotFoundException('Task not found');
+      throw new NotFoundError('Task not found');
     }
     const [view] = await this.views.withSubtasks(chapterId, [task]);
     return view;

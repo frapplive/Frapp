@@ -4,9 +4,7 @@ import {
   Inject,
   Injectable,
   Logger,
-  NotFoundException,
   type OnApplicationBootstrap,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -42,6 +40,7 @@ import {
   type AiTextKeyRing,
 } from '#domain/utils/ai-text-cipher';
 import { rememberBounded } from '#domain/utils/bounded-memo';
+import { NotFoundError, UnavailableError } from '#domain/errors/domain-error';
 
 /**
  * Binds a sealed token to its link's chapter and member, so a sealed value
@@ -231,7 +230,7 @@ export class CalendarFeedService implements OnApplicationBootstrap {
     if (cached && cached.until > now.getTime()) return cached.ics;
 
     const feed = await this.feeds.findByTokenHash(hash);
-    if (!feed) throw new NotFoundException('Calendar link not found');
+    if (!feed) throw new NotFoundError('Calendar link not found');
     // A link made before tokens were sealed: the request carries its token,
     // so seal it now. A calendar app fetches its links every few hours, so
     // every link in use converts within a day.
@@ -466,7 +465,7 @@ export class CalendarFeedService implements OnApplicationBootstrap {
    */
   private requireApiBase(): string {
     if (!this.apiBase) {
-      throw new ServiceUnavailableException(
+      throw new UnavailableError(
         'Calendar links are not set up on this server.',
       );
     }
@@ -480,7 +479,7 @@ export class CalendarFeedService implements OnApplicationBootstrap {
    */
   private requireKeyRing(): AiTextKeyRing {
     if (!this.keyRing) {
-      throw new ServiceUnavailableException(
+      throw new UnavailableError(
         'Calendar links are not set up on this server.',
       );
     }

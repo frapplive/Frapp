@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  Logger,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   TASK_AUDIENCE_COPY,
   TASK_FOLLOWER_COPY,
@@ -33,6 +28,7 @@ import type { Task } from '#domain/entities/task.entity';
 import { mayReadTask } from '#domain/utils/task-read';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { RbacService } from './rbac.service';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 /**
  * Who a task goes to, or who may claim one up for grabs (Paul, 2026-11-18):
@@ -197,10 +193,10 @@ export class TaskAudienceReader {
       case 'role': {
         const role = await this.role(target.id);
         if (!role) {
-          throw new BadRequestException("That role isn't in this chapter");
+          throw new InvalidInputError("That role isn't in this chapter");
         }
         if (role.system_key === SystemRoleKeys.ALUMNI) {
-          throw new BadRequestException(
+          throw new InvalidInputError(
             "Alumni don't get chapter tasks, so a task can't go to that role",
           );
         }
@@ -216,7 +212,7 @@ export class TaskAudienceReader {
       case 'group': {
         const group = await this.group(target.id);
         if (!group) {
-          throw new BadRequestException(
+          throw new InvalidInputError(
             "That class, class year or major isn't in this chapter",
           );
         }
@@ -229,7 +225,7 @@ export class TaskAudienceReader {
       case 'tier': {
         const tier = await this.tier(target.id);
         if (!tier) {
-          throw new BadRequestException("That tier isn't in this chapter");
+          throw new InvalidInputError("That tier isn't in this chapter");
         }
         return this.reaching(
           { kind: 'tier', targetId: tier.id, targetName: tier.name },
@@ -240,7 +236,7 @@ export class TaskAudienceReader {
       case 'people': {
         const userIds = [...new Set(target.userIds)];
         if (userIds.length > TASK_PEOPLE_MAX) {
-          throw new BadRequestException(`Pick up to ${TASK_PEOPLE_MAX} people`);
+          throw new InvalidInputError(`Pick up to ${TASK_PEOPLE_MAX} people`);
         }
         this.assertActive(userIds);
         return this.reaching(
@@ -259,7 +255,7 @@ export class TaskAudienceReader {
    */
   assertActive(userIds: readonly string[]): void {
     if (userIds.some((id) => !this.activeIds.has(id))) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Everyone you pick must be an active member of the chapter',
       );
     }
@@ -270,7 +266,7 @@ export class TaskAudienceReader {
     userIds: string[],
     nobody: string,
   ): ResolvedTaskAudience {
-    if (userIds.length === 0) throw new BadRequestException(nobody);
+    if (userIds.length === 0) throw new InvalidInputError(nobody);
     return { ...found, userIds };
   }
 }
@@ -436,7 +432,7 @@ export class TaskAudienceService {
   ): Promise<string> {
     const parsed = parseTaskFollower(entry.toLowerCase());
     if (!parsed) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'followed_by is a tier, role or group: "tier:<id>", "role:<id>" or "group:<id>"',
       );
     }
@@ -445,12 +441,12 @@ export class TaskAudienceService {
     if (!exists) {
       // Gone, another chapter's, or one that means the whole chapter (the
       // Everyone role, its tier) or opens nothing (a class year, a major).
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `That ${parsed.kind === 'group' ? 'class, class year or major' : parsed.kind} can't be what a task is from. Pick one of this chapter's tiers, roles or classes.`,
       );
     }
     if (!(await this.followEntriesOf(chapterId, userId)).includes(stored)) {
-      throw new BadRequestException(TASK_FOLLOWER_COPY.notIn);
+      throw new InvalidInputError(TASK_FOLLOWER_COPY.notIn);
     }
     return stored;
   }
@@ -607,7 +603,7 @@ export class TaskAudienceService {
     if (!followedBy) return null;
     if (followedBy.toLowerCase() === task.followed_by) return task.followed_by;
     if (task.series_id) {
-      throw new BadRequestException(TASK_FOLLOWER_COPY.noRepeat);
+      throw new InvalidInputError(TASK_FOLLOWER_COPY.noRepeat);
     }
     return this.checkedFollower(chapterId, actorId, followedBy);
   }

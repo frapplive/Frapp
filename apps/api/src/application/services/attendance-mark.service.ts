@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   STUDY_MARK_MINUTES_MAX,
   checkInWindowBounds,
@@ -43,6 +37,11 @@ import {
 } from './event-role-targeting';
 import { RbacService } from './rbac.service';
 import { requiredEventMark } from './required-events';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+} from '#domain/errors/domain-error';
 
 /** A member's excuse as the organizer's list shows it. */
 interface AttendanceRosterExcuse {
@@ -189,7 +188,7 @@ export class AttendanceMarkService {
       this.rbac,
     );
     if (!takes) {
-      throw new ForbiddenException({
+      throw new NotAllowedError({
         code: 'attendance.organizer_only',
         message:
           event.point_value > 0 && (role || countsStudyHours)
@@ -414,20 +413,20 @@ export class AttendanceMarkService {
     const now = new Date();
     const { opensAt, closesAt } = this.windowOf(event);
     if (status !== null && now < opensAt) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'attendance.mark.not_open',
         message: 'Attendance opens when check-in does.',
       });
     }
     if (status === 'EXCUSED' && !decidesExcuses) {
-      throw new ForbiddenException({
+      throw new NotAllowedError({
         code: 'attendance.mark.excused_not_yours',
         message:
           'Whoever made this event, or an officer who can edit events, decides who is excused.',
       });
     }
     if (status === 'EXCUSED' && userId === callerId && !officer) {
-      throw new ForbiddenException({
+      throw new NotAllowedError({
         code: 'attendance.mark.own_excused',
         message:
           'An officer who can edit events decides whether you are excused.',
@@ -439,7 +438,7 @@ export class AttendanceMarkService {
       this.rbac.getAlumniRoleId(chapterId),
     ]);
     if (status !== null && !this.admits(event, member, alumniRoleId, userId)) {
-      throw new ForbiddenException({
+      throw new NotAllowedError({
         code: 'attendance.mark.not_invited',
         message: "This member isn't on this event's list.",
       });
@@ -475,7 +474,7 @@ export class AttendanceMarkService {
       write.attendance?.status === 'ABSENT'
     ) {
       // Only `keepOthersAbsent` leaves an ABSENT standing under a set.
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'attendance.mark.absent_by_officer',
         message:
           'An officer marked this member absent, so an officer who can edit events changes it.',
@@ -535,7 +534,7 @@ export class AttendanceMarkService {
     const now = new Date();
     const { opensAt, closesAt } = this.windowOf(event);
     if (now < opensAt) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'attendance.mark.not_open',
         message: 'Attendance opens when check-in does.',
       });

@@ -1,9 +1,3 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import { PLEDGE_CLASSES_MAX } from '@repo/validation';
 import { PledgeClassService } from './pledge-class.service';
 import type { RbacService } from './rbac.service';
@@ -28,6 +22,12 @@ import {
 } from '#test/helpers/tiered-chapter.fixture';
 import { OUTSIDE_TIERS_RANK } from '#domain/utils/role-rank';
 import type { RankContext } from './rbac.service';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const OUTSIDE_TIERS_REFUSAL =
   "Your role isn't in any tier, so you can't change another member's class.";
@@ -156,7 +156,7 @@ describe('PledgeClassService', () => {
       repo.create.mockResolvedValue(null);
 
       await expect(service.create(CHAPTER, 'Alpha')).rejects.toBeInstanceOf(
-        ConflictException,
+        ConflictError,
       );
     });
 
@@ -168,7 +168,7 @@ describe('PledgeClassService', () => {
       );
 
       await expect(service.create(CHAPTER, 'One more')).rejects.toBeInstanceOf(
-        BadRequestException,
+        InvalidInputError,
       );
       expect(repo.create).not.toHaveBeenCalled();
     });
@@ -189,7 +189,7 @@ describe('PledgeClassService', () => {
       repo.rename.mockResolvedValue(undefined);
 
       await expect(service.rename('x', CHAPTER, 'Beta')).rejects.toBeInstanceOf(
-        NotFoundException,
+        NotFoundError,
       );
     });
 
@@ -197,7 +197,7 @@ describe('PledgeClassService', () => {
       repo.rename.mockResolvedValue(null);
 
       await expect(service.rename('a', CHAPTER, 'Beta')).rejects.toBeInstanceOf(
-        ConflictException,
+        ConflictError,
       );
     });
   });
@@ -218,7 +218,7 @@ describe('PledgeClassService', () => {
 
     it('answers 400 for a list that names a class twice, and writes nothing', async () => {
       await expect(service.reorder(CHAPTER, ['a', 'a'])).rejects.toBeInstanceOf(
-        BadRequestException,
+        InvalidInputError,
       );
       expect(repo.reorder).not.toHaveBeenCalled();
     });
@@ -235,7 +235,7 @@ describe('PledgeClassService', () => {
       ['it swaps one for a stranger', ['a', 'z']],
     ])('answers 409 and writes nothing when %s', async (_why, ids) => {
       await expect(service.reorder(CHAPTER, ids)).rejects.toBeInstanceOf(
-        ConflictException,
+        ConflictError,
       );
       expect(repo.reorder).not.toHaveBeenCalled();
     });
@@ -247,7 +247,7 @@ describe('PledgeClassService', () => {
 
       await expect(
         service.remove('x', CHAPTER, USER.president),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       expect(repo.delete).not.toHaveBeenCalled();
     });
 
@@ -384,7 +384,7 @@ describe('PledgeClassService', () => {
         service.assign(CHAPTER, USER.president, [
           { member_id: 'stranger', pledge_class_id: null, order_number: 2 },
         ]),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('answers 400 when the write refuses a class the chapter does not have', async () => {
@@ -394,7 +394,7 @@ describe('PledgeClassService', () => {
         service.assign(CHAPTER, USER.president, [
           { member_id: 'm1', pledge_class_id: 'elsewhere', order_number: 1 },
         ]),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
     });
 
     it.each([
@@ -408,7 +408,7 @@ describe('PledgeClassService', () => {
             { member_id: 'm1', pledge_class_id: 'a', order_number: 1 },
             { member_id: second, pledge_class_id: null, order_number: null },
           ]),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
         expect(repo.assignMembers).not.toHaveBeenCalled();
       },
     );
@@ -570,7 +570,7 @@ describe('PledgeClassService', () => {
               order_number: 3,
             },
           ]),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
         expect(rbac.memberHasAnyPermission).toHaveBeenCalledWith(
           CHAPTER,
           USER.riskChair,
@@ -704,7 +704,7 @@ describe('PledgeClassService', () => {
         service.setOrder(CHAPTER, USER.president, [
           { class_id: 'a', member_ids: ['m1'] },
         ]),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
     });
 
     it('answers 400 for a class the chapter does not have', async () => {
@@ -714,7 +714,7 @@ describe('PledgeClassService', () => {
         service.setOrder(CHAPTER, USER.president, [
           { class_id: 'elsewhere', member_ids: ['m1'] },
         ]),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
     });
 
     it('answers 400 when a member or a class is listed twice, and writes nothing', async () => {
@@ -723,13 +723,13 @@ describe('PledgeClassService', () => {
           { class_id: 'a', member_ids: ['m1'] },
           { class_id: 'b', member_ids: ['M1'] },
         ]),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       await expect(
         service.setOrder(CHAPTER, USER.president, [
           { class_id: 'a', member_ids: ['m1'] },
           { class_id: 'A', member_ids: ['m2'] },
         ]),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(repo.setFraternalOrder).not.toHaveBeenCalled();
     });
 

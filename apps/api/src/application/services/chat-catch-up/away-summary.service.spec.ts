@@ -1,6 +1,5 @@
 import { openChatSummaryReportReceipt } from '#domain/utils/ai-report-receipt';
 import { parseAiTextKeyRing } from '#domain/utils/ai-text-cipher';
-import { ForbiddenException } from '@nestjs/common';
 import type {
   CatchUpChannel,
   CatchUpMessage,
@@ -11,6 +10,7 @@ import {
   AwaySummaryService,
   type AwaySummaryInput,
 } from './away-summary.service';
+import { NotAllowedError } from '#domain/errors/domain-error';
 
 const CHAPTER = 'chapter-a';
 const READER = 'lee';
@@ -349,7 +349,7 @@ describe('AwaySummaryService', () => {
           consent: { allowed: false, reason },
         });
         const error = await service.summarize(input(), NOW).catch((e) => e);
-        expect(error).toBeInstanceOf(ForbiddenException);
+        expect(error).toBeInstanceOf(NotAllowedError);
         expect(error.getResponse()).toMatchObject({ code });
         expect(chat.getUnreadCounts).not.toHaveBeenCalled();
         expect(reader.readNew).not.toHaveBeenCalled();

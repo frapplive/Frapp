@@ -684,7 +684,7 @@ describe('AskService', () => {
       const { service, consent } = build({});
       consent.check.mockResolvedValue({ allowed: false, reason } as never);
       await expect(service.assertMayAsk(CHAPTER, USER)).rejects.toMatchObject({
-        response: expect.objectContaining({ code }),
+        body: expect.objectContaining({ code }),
       });
     });
   });

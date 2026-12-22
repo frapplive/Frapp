@@ -1,9 +1,3 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import type { IMeetingNotesRepository } from '#domain/repositories/meeting-notes.repository.interface';
 import type { IMeetingDraftRepository } from '#domain/repositories/meeting-draft.repository.interface';
 import type { IMeetingRecordingRepository } from '#domain/repositories/meeting-recording.repository.interface';
@@ -16,6 +10,12 @@ import type { RbacService } from './rbac.service';
 import type { NotificationService } from './notification.service';
 import type { AiConsentService } from './ai/ai-consent.service';
 import type { AiRunService } from './ai-run.service';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const CHAPTER = 'ch-1';
 const MEETING = 'mtg-1';
@@ -226,14 +226,14 @@ describe('MeetingNotesService', () => {
       const { service } = setup();
       await expect(
         service.save(CHAPTER, MEETING, PLEDGE_ED, 'hi'),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('turns away an officer the event leaves out, as if there were no minutes', async () => {
       const { service } = setup();
       await expect(
         service.state(CHAPTER, MEETING, OUTSIDER),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('takes no notes on posted or Standards minutes', async () => {
@@ -243,7 +243,7 @@ describe('MeetingNotesService', () => {
           MEETING,
           AUTHOR,
         ),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
       await expect(
         setup(meeting({ meeting_type: 'standards' as never })).service.save(
           CHAPTER,
@@ -251,7 +251,7 @@ describe('MeetingNotesService', () => {
           AUTHOR,
           'hearing notes',
         ),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
     });
   });
 
@@ -287,7 +287,7 @@ describe('MeetingNotesService', () => {
       await expect(
         service.add(CHAPTER, MEETING, AUTHOR, PLEDGE_ED),
       ).rejects.toMatchObject({
-        response: { code: 'meeting.not_in_audience' },
+        body: { code: 'meeting.not_in_audience' },
       });
     });
 
@@ -295,7 +295,7 @@ describe('MeetingNotesService', () => {
       const { service } = setup();
       await expect(
         service.add(CHAPTER, MEETING, OFFICER, PLEDGE_ED),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
   });
 
@@ -360,7 +360,7 @@ describe('MeetingNotesService', () => {
       await service.add(CHAPTER, MEETING, AUTHOR, PLEDGE_ED);
       await expect(
         service.remove(CHAPTER, MEETING, PLEDGE_ED, AUTHOR),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
   });
 
@@ -473,7 +473,7 @@ describe('MeetingNotesService', () => {
       const { service } = setup();
       await expect(
         service.sourcesFor(CHAPTER, meeting()),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
     });
   });
 

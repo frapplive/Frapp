@@ -1,5 +1,4 @@
 import { actionItemKey } from '#domain/utils/minutes-action-item-key';
-import { NotFoundException } from '@nestjs/common';
 import type { EventAgendaItem } from '@repo/validation';
 import type { Event } from '#domain/entities/event.entity';
 import type {
@@ -20,6 +19,7 @@ import type { AiGatewayService } from './ai/ai-gateway.service';
 import type { EventService } from './event.service';
 import type { MeetingService } from './meeting.service';
 import type { RbacService } from './rbac.service';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 const CHAPTER = 'ch-1';
 const OFFICER = 'u-officer';
@@ -193,7 +193,7 @@ function setup(options: {
   const events = {
     findById: jest.fn(async (id: string) => {
       const found = byId.get(id);
-      if (!found) throw new NotFoundException('Event not found');
+      if (!found) throw new NotFoundError('Event not found');
       return found;
     }),
     findVisibleByIds: jest.fn(async (ids: readonly string[]) =>
@@ -465,7 +465,7 @@ describe('AgendaSuggestionService', () => {
     // Decided: a second Add finds nothing open.
     await expect(
       service.add(CHAPTER, 'evt-next', suggestion.id, OFFICER, { now: NOW }),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(NotFoundError);
     expect(events.appendAgendaItem).toHaveBeenCalledTimes(1);
     // Taken up: the next meeting with the same audience isn't offered it.
     byId.set(
@@ -767,7 +767,7 @@ describe('AgendaSuggestionService', () => {
     expect(list.generated_at).toBeNull();
     await expect(
       service.add(CHAPTER, 'evt-next', repo.rows[0].id, OFFICER, { now: NOW }),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('hides a suggestion drawn from minutes this member can’t read, and refuses to add it', async () => {
@@ -800,7 +800,7 @@ describe('AgendaSuggestionService', () => {
     ).toEqual([]);
     await expect(
       service.add(CHAPTER, 'evt-next', 'from-hidden', OFFICER, { now: NOW }),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('teaches the prompt only with choices made for the same audience', async () => {

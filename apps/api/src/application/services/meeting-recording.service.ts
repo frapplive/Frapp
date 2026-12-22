@@ -1,14 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-  type OnModuleInit,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import {
   MAX_MEETING_RECORDING_BYTES,
   MAX_MEETING_RECORDING_LABEL,
@@ -60,6 +51,12 @@ import { reportCaughtFailure } from '../../infrastructure/observability/report-c
 import { AiTranscriptionService } from './ai/ai-transcription.service';
 import { AiConsentService } from './ai/ai-consent.service';
 import { aiConsentRefusal } from './ai/ai-consent-refusal';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /** The catalog task, and the AI run kind, for a recording's transcript. */
 const MEETING_TRANSCRIPTION_TASK = 'meetings.transcribe';
@@ -303,7 +300,7 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
     assertMeetingDraftable(meeting);
 
     if (input.notice_confirmed !== true) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'meeting.recording_notice_required',
         message: MEETING_RECORDING_NOTICE.unconfirmed,
       });
@@ -315,29 +312,29 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
     const fileName = input.file_name.trim().slice(0, 200) || 'recording';
     const mimeType = meetingRecordingMimeType(fileName, input.mime_type);
     if (!mimeType) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'meeting.recording_format',
         message: `That file isn't a recording Frapp can read. Upload ${MEETING_RECORDING_FORMATS_LABEL}.`,
       });
     }
     if (!Number.isInteger(input.size_bytes) || input.size_bytes < 1) {
-      throw new BadRequestException('That file is empty.');
+      throw new InvalidInputError('That file is empty.');
     }
     if (input.size_bytes > limits.max_bytes) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'meeting.recording_too_large',
         message: `That file is larger than ${limits.max_bytes === MAX_MEETING_RECORDING_BYTES ? MAX_MEETING_RECORDING_LABEL : `${Math.floor(limits.max_bytes / (1024 * 1024))} MB`}. Export it at a lower quality, or split it in two and upload each part.`,
       });
     }
     const seconds = Math.round(input.duration_seconds);
     if (!Number.isFinite(seconds) || seconds < MIN_MEETING_RECORDING_SECONDS) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'meeting.recording_too_short',
         message: `That recording is shorter than ${MIN_MEETING_RECORDING_SECONDS} seconds. Check that it is the right file.`,
       });
     }
     if (seconds > limits.max_seconds) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'meeting.recording_too_long',
         message: `That recording is longer than ${meetingRecordingLengthLabel(limits.max_seconds).toLowerCase()}. Split it and upload each part.`,
       });
@@ -416,7 +413,7 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
 
     const recording = await this.recordings.find(chapterId, meetingId);
     if (!recording || recording.upload_id !== uploadId) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'meeting.recording_replaced',
         message:
           'That upload was replaced or removed. Upload the recording again.',
@@ -433,7 +430,7 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
         )
       : [];
     if (!path || !stored.includes(path)) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'meeting.recording_incomplete',
         message: MEETING_RECORDING_FAILURE_COPY.upload_incomplete,
       });
@@ -650,10 +647,10 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
       assertMeetingDraftable(meeting);
     } catch (error) {
       if (
-        error instanceof NotFoundException ||
-        error instanceof ForbiddenException ||
-        error instanceof BadRequestException ||
-        error instanceof ConflictException
+        error instanceof NotFoundError ||
+        error instanceof NotAllowedError ||
+        error instanceof InvalidInputError ||
+        error instanceof ConflictError
       ) {
         return fail('not_permitted', 'not_permitted');
       }
@@ -837,8 +834,8 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
     };
   }
 
-  private unavailable(): ConflictException {
-    return new ConflictException({
+  private unavailable(): ConflictError {
+    return new ConflictError({
       code: 'meeting.recording_unavailable',
       message:
         "Transcribing isn't available right now. Type your notes instead.",
@@ -981,7 +978,7 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
             'failed';
         }
       } catch (error) {
-        if (!(error instanceof NotFoundException)) throw error;
+        if (!(error instanceof NotFoundError)) throw error;
         // The run is gone, or AI was switched off since.
         failure = 'unavailable';
       }

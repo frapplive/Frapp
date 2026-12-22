@@ -1,12 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import {
-  BadRequestException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { formatMinutesExact } from '@repo/formatting';
 import {
   SERVICE_RECEIPT_REQUIRED_CODE,
@@ -51,6 +44,11 @@ import { reportCaughtFailure } from '../../infrastructure/observability/report-c
 import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
 import { CreateKeyTakenError } from '#domain/repositories/create-key-taken.error';
 import { replayFor } from './create-replay';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const SERVICE_BUCKET = 'service';
 
@@ -214,7 +212,7 @@ export class ServiceEntryService {
     input: CreateServiceEntryInput,
   ): void {
     if (holder.user_id !== input.user_id) {
-      throw new BadRequestException(PROOF_PATH_TAKEN_MESSAGE);
+      throw new InvalidInputError(PROOF_PATH_TAKEN_MESSAGE);
     }
   }
 
@@ -227,20 +225,20 @@ export class ServiceEntryService {
     const entry = await this.findById(id, chapterId);
 
     if (!isAdmin && entry.user_id !== userId) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'You can only access proof for your own service entries',
       );
     }
 
     if (!entry.proof_path) {
-      throw new NotFoundException('Service entry has no proof file');
+      throw new NotFoundError('Service entry has no proof file');
     }
 
     // Rows created before proof validation existed can hold arbitrary text
     // (external URLs, guessed keys, other chapters' paths). Never sign
     // anything outside this chapter's service-proof prefix.
     if (!entry.proof_path.startsWith(serviceProofPrefix(chapterId))) {
-      throw new NotFoundException('Proof file is not available for download');
+      throw new NotFoundError('Proof file is not available for download');
     }
 
     try {
@@ -255,7 +253,7 @@ export class ServiceEntryService {
       // is a 404 for the caller, not a server fault. Anything else (outage,
       // bad credentials) must stay a 5xx so monitoring sees it.
       if (/not.?found/i.test(String((error as Error)?.message))) {
-        throw new NotFoundException('Proof file is not available for download');
+        throw new NotFoundError('Proof file is not available for download');
       }
       throw error;
     }
@@ -264,7 +262,7 @@ export class ServiceEntryService {
   async findById(id: string, chapterId: string): Promise<ServiceEntry> {
     const entry = await this.serviceEntryRepo.findById(id, chapterId);
     if (!entry) {
-      throw new NotFoundException('Service entry not found');
+      throw new NotFoundError('Service entry not found');
     }
     return entry;
   }
@@ -343,9 +341,7 @@ export class ServiceEntryService {
         Number.isNaN(time) ||
         new Date(time).toISOString().slice(0, 10) !== value
       ) {
-        throw new BadRequestException(
-          `${label} must be a valid YYYY-MM-DD date`,
-        );
+        throw new InvalidInputError(`${label} must be a valid YYYY-MM-DD date`);
       }
       parsed[label] = time;
     }
@@ -355,7 +351,7 @@ export class ServiceEntryService {
       parsed.end_date !== null &&
       parsed.start_date > parsed.end_date
     ) {
-      throw new BadRequestException('start_date must not be after end_date');
+      throw new InvalidInputError('start_date must not be after end_date');
     }
   }
 
@@ -366,7 +362,7 @@ export class ServiceEntryService {
 
     const parsedDate = new Date(date);
     if (Number.isNaN(parsedDate.getTime())) {
-      throw new BadRequestException('date must be a valid ISO date');
+      throw new InvalidInputError('date must be a valid ISO date');
     }
 
     if (
@@ -374,7 +370,7 @@ export class ServiceEntryService {
       duration_minutes < 1 ||
       !Number.isInteger(duration_minutes)
     ) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'duration_minutes must be a positive integer',
       );
     }
@@ -384,7 +380,7 @@ export class ServiceEntryService {
       typeof description !== 'string' ||
       !description.trim()
     ) {
-      throw new BadRequestException('description is required');
+      throw new InvalidInputError('description is required');
     }
 
     // A create sent again with its idempotency key, because its answer never
@@ -414,7 +410,7 @@ export class ServiceEntryService {
         // The code is what mobile s20 matches on to ask for a photo; installed
         // builds read it for as long as they stay installed, so it can't be
         // renamed. Web shows the message.
-        throw new BadRequestException({
+        throw new InvalidInputError({
           code: SERVICE_RECEIPT_REQUIRED_CODE,
           message: SERVICE_RECEIPT_REQUIRED_MESSAGE,
         });
@@ -693,17 +689,17 @@ export class ServiceEntryService {
     // the two. It stays above `approveAtomic`, so the RPC's compare-and-set
     // concurrency guarantee is untouched.
     if (entry.user_id === reviewerId) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Admins cannot approve their own service entries',
       );
     }
 
     if (entry.status !== 'PENDING') {
-      throw new BadRequestException('Only PENDING entries can be approved');
+      throw new InvalidInputError('Only PENDING entries can be approved');
     }
 
     if (entry.points_awarded) {
-      throw new BadRequestException('Points already awarded for this entry');
+      throw new InvalidInputError('Points already awarded for this entry');
     }
 
     // Chapter policy (Settings → Service): how many minutes of approved
@@ -740,7 +736,7 @@ export class ServiceEntryService {
       pointsToAward,
     );
     if (!updated) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Service entry approval failed — entry is no longer eligible or points were already awarded',
       );
     }
@@ -776,7 +772,7 @@ export class ServiceEntryService {
     const entry = await this.findById(id, chapterId);
 
     if (entry.status !== 'PENDING') {
-      throw new BadRequestException('Only PENDING entries can be rejected');
+      throw new InvalidInputError('Only PENDING entries can be rejected');
     }
 
     // Conditional on PENDING in the write itself, like approval: an approval
@@ -788,7 +784,7 @@ export class ServiceEntryService {
       reviewComment ?? null,
     );
     if (!updated) {
-      throw new BadRequestException('Only PENDING entries can be rejected');
+      throw new InvalidInputError('Only PENDING entries can be rejected');
     }
 
     try {
@@ -824,20 +820,18 @@ export class ServiceEntryService {
     const entry = await this.findById(id, chapterId);
 
     if (entry.status !== 'PENDING') {
-      throw new BadRequestException('Only PENDING entries can be deleted');
+      throw new InvalidInputError('Only PENDING entries can be deleted');
     }
 
     if (!isAdmin && entry.user_id !== userId) {
-      throw new ForbiddenException(
-        'You can only delete your own service entries',
-      );
+      throw new NotAllowedError('You can only delete your own service entries');
     }
 
     // The row first, and only while it is still PENDING: an approval that
     // landed after the read above keeps its entry and its receipt.
     const deleted = await this.serviceEntryRepo.deleteIfPending(id, chapterId);
     if (!deleted) {
-      throw new BadRequestException('Only PENDING entries can be deleted');
+      throw new InvalidInputError('Only PENDING entries can be deleted');
     }
 
     // Then the proof object, so deleted entries don't orphan personal photos

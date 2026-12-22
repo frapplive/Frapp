@@ -1,11 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   MEETING_DRAFT_PROMPT_VERSION,
   MEETING_DRAFT_SOURCES_MAX_LENGTH,
@@ -42,6 +35,12 @@ import { RbacService } from './rbac.service';
 import { NotificationService } from './notification.service';
 import { AiConsentService } from './ai/ai-consent.service';
 import { AiRunService } from './ai-run.service';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /** The catalog task whose consent a note-taker's notes go out under. */
 const MINUTES_DRAFT_TASK = 'minutes.draft';
@@ -226,23 +225,23 @@ export class MeetingNotesService {
   ): Promise<MeetingNotesState> {
     const access = await this.access(chapterId, meetingId, actorId);
     if (!access.canEdit) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Only the officer who started these minutes can add note-takers.',
       );
     }
     const { meeting } = access;
     if (targetId === meeting.created_by || targetId === actorId) {
-      throw new BadRequestException('They already take notes here.');
+      throw new InvalidInputError('They already take notes here.');
     }
     const member = await this.memberRepo.findByUserAndChapter(
       targetId,
       chapterId,
     );
     if (!member || member.chapter_id !== chapterId) {
-      throw new NotFoundException('That member isn’t in this chapter.');
+      throw new NotFoundError('That member isn’t in this chapter.');
     }
     if (!(await this.meetings.eventShowsTo(chapterId, meeting, targetId))) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'meeting.not_in_audience',
         message:
           'They aren’t invited to this meeting, so they can’t take notes on it.',
@@ -281,7 +280,7 @@ export class MeetingNotesService {
   ): Promise<void> {
     const access = await this.access(chapterId, meetingId, actorId);
     if (actorId !== targetId && !access.canEdit) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Only the officer who started these minutes can remove note-takers.',
       );
     }
@@ -392,12 +391,12 @@ export class MeetingNotesService {
       });
     }
     if (sources.length === 0) {
-      throw new BadRequestException('Paste or type your notes first.');
+      throw new InvalidInputError('Paste or type your notes first.');
     }
     // What the draft stores is the labelled text, so that is what is measured
     // against the table's limit (`meeting_drafts_notes_len`).
     if (readableSources(sources).length > MEETING_DRAFT_SOURCES_MAX_LENGTH) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'meeting.notes_too_long',
         message: `Together the notes and the transcript run past ${MEETING_DRAFT_SOURCES_MAX_LENGTH.toLocaleString('en-US')} characters. Shorten someone’s notes, or draft the meeting in two parts.`,
       });
@@ -461,7 +460,7 @@ export class MeetingNotesService {
     const allowed =
       view.canEdit ||
       (view.eventVisible && (!!own?.added_by || view.canRecord));
-    if (!allowed) throw new NotFoundException('Minutes not found');
+    if (!allowed) throw new NotFoundError('Minutes not found');
     assertNotesOpen(meeting);
     return { meeting, canEdit: view.canEdit, own };
   }
@@ -492,7 +491,7 @@ export class MeetingNotesService {
   ): Promise<void> {
     const notes = text.replace(/\s+$/u, '');
     if (notes.length > MEETING_NOTES_MAX_LENGTH) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `Notes can be up to ${MEETING_NOTES_MAX_LENGTH.toLocaleString('en-US')} characters.`,
       );
     }
@@ -644,13 +643,13 @@ export class MeetingNotesService {
  */
 function assertNotesOpen(meeting: Meeting): void {
   if ((meeting.meeting_type as string) === STANDARDS_MEETING_TYPE) {
-    throw new BadRequestException({
+    throw new InvalidInputError({
       code: 'meeting.standards_refused',
       message: STANDARDS_MEETING_REFUSAL,
     });
   }
   if (meeting.status !== 'draft') {
-    throw new ConflictException({
+    throw new ConflictError({
       code: 'meeting.draft_posted',
       message: 'These minutes are already posted.',
     });

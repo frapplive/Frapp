@@ -1,8 +1,3 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-} from '@nestjs/common';
 import type { RbacService } from './rbac.service';
 import type { Role } from '#domain/entities/role.entity';
 import {
@@ -17,6 +12,11 @@ import {
   USER,
   tieredChapterRoles,
 } from '#test/helpers/tiered-chapter.fixture';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+} from '#domain/errors/domain-error';
 
 /**
  * `PUT /v1/roles/order` (#4596): one list's roles in a new order, written in
@@ -126,7 +126,7 @@ describe('RbacService role order (#4596)', () => {
         [ROLE.socialChair, ROLE.riskChair],
         [ROLE.riskChair, ROLE.socialChair],
       ),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    ).rejects.toBeInstanceOf(NotAllowedError);
     expect(roleRepo.reorder).not.toHaveBeenCalled();
     expect(audit.record).not.toHaveBeenCalled();
   });
@@ -151,7 +151,7 @@ describe('RbacService role order (#4596)', () => {
         [ROLE.brother, ROLE.pledge],
         [ROLE.brother, ROLE.pledge],
       ),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toBeInstanceOf(InvalidInputError);
     await expect(
       service.reorderAsMember(
         CHAPTER_ID,
@@ -159,7 +159,7 @@ describe('RbacService role order (#4596)', () => {
         [EVERYONE.id, ROLE.alumni],
         [EVERYONE.id, ROLE.alumni],
       ),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toBeInstanceOf(InvalidInputError);
   });
 
   it('answers 409 for a list that is missing a role, or names one the chapter no longer has', async () => {
@@ -170,7 +170,7 @@ describe('RbacService role order (#4596)', () => {
         [ROLE.brother],
         [ROLE.brother],
       ),
-    ).rejects.toBeInstanceOf(ConflictException);
+    ).rejects.toBeInstanceOf(ConflictError);
     await expect(
       service.reorderAsMember(
         CHAPTER_ID,
@@ -178,7 +178,7 @@ describe('RbacService role order (#4596)', () => {
         [ROLE.brother, ROLE.treasuryAssistant, 'role-gone'],
         [ROLE.brother, ROLE.treasuryAssistant, 'role-gone'],
       ),
-    ).rejects.toBeInstanceOf(ConflictException);
+    ).rejects.toBeInstanceOf(ConflictError);
     expect(roleRepo.reorder).not.toHaveBeenCalled();
   });
 
@@ -191,7 +191,7 @@ describe('RbacService role order (#4596)', () => {
         [ROLE.treasuryAssistant, ROLE.brother],
         [ROLE.brother, ROLE.treasuryAssistant],
       ),
-    ).rejects.toBeInstanceOf(ConflictException);
+    ).rejects.toBeInstanceOf(ConflictError);
     expect(audit.record).not.toHaveBeenCalled();
   });
 
@@ -205,7 +205,7 @@ describe('RbacService role order (#4596)', () => {
         [ROLE.brother, ROLE.treasuryAssistant],
         [ROLE.treasuryAssistant, ROLE.brother],
       ),
-    ).rejects.toBeInstanceOf(ConflictException);
+    ).rejects.toBeInstanceOf(ConflictError);
     expect(roleRepo.reorder).not.toHaveBeenCalled();
   });
 

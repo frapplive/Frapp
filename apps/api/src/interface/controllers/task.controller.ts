@@ -1,14 +1,10 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
-  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
-  InternalServerErrorException,
-  NotFoundException,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -99,6 +95,12 @@ import { VerifySessionLocally } from '../decorators/session-check.decorator';
 import { TaskMentionService } from '../../application/services/task-mention.service';
 import { TaskNudgeService } from '../../application/services/task-nudge.service';
 import { TaskMentionDto, TaskMentionsQueryDto } from '../dtos/task-mention.dto';
+import {
+  InternalFaultError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 @ApiTags('Tasks')
 @ApiBearerAuth()
@@ -241,7 +243,7 @@ export class TaskController {
       [SystemPermissions.TASKS_MANAGE],
     );
     if (!(await this.taskAudiences.mayRead(task, chapterId, userId, isAdmin))) {
-      throw new ForbiddenException('Access denied to this task');
+      throw new NotAllowedError('Access denied to this task');
     }
     const [view] = await this.taskReads.withViewerStanding(chapterId, userId, [
       task,
@@ -271,7 +273,7 @@ export class TaskController {
       sizeBytes: dto.size_bytes,
     });
     if (!ticket.signedUrl || !ticket.storagePath) {
-      throw new InternalServerErrorException(
+      throw new InternalFaultError(
         'Storage did not return a signed upload URL or storage path.',
       );
     }
@@ -294,7 +296,7 @@ export class TaskController {
     // A follower's read carries only the reference photos (#5473): a proof
     // photo's id is one it can't link to.
     if (!task.photos?.some((photo) => photo.id === photoId)) {
-      throw new NotFoundException('This task has no such photo');
+      throw new NotFoundError('This task has no such photo');
     }
     return this.taskPhotos.getPhotoDownloadUrl(task.id, chapterId, photoId);
   }
@@ -401,7 +403,7 @@ export class TaskController {
     const { scope, recurrence_rule, ...edit } = dto;
     if (scope === 'group') {
       if (recurrence_rule !== undefined) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           'A repeat rule changes only with scope "series"',
         );
       }
@@ -409,7 +411,7 @@ export class TaskController {
     }
     if (scope === 'series') {
       if (edit.followed_by !== undefined) {
-        throw new BadRequestException(TASK_FOLLOWER_COPY.noRepeat);
+        throw new InvalidInputError(TASK_FOLLOWER_COPY.noRepeat);
       }
       return this.taskSeriesService.update(id, chapterId, userId, {
         ...edit,
@@ -417,7 +419,7 @@ export class TaskController {
       });
     }
     if (recurrence_rule !== undefined) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'A repeat rule changes only with scope "series"',
       );
     }

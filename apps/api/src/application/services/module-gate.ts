@@ -1,5 +1,5 @@
-import { ForbiddenException } from '@nestjs/common';
 import { isModuleEnabled, moduleDisabledMessage } from '@repo/validation';
+import { NotAllowedError } from '#domain/errors/domain-error';
 
 /** The chapter's `enabled_modules` as `ChapterGuard` read it for this request. */
 export type EnabledModules = Record<string, boolean> | null;
@@ -23,7 +23,7 @@ export function assertModuleEnabled(
   moduleKey: string,
 ): void {
   if (isModuleEnabled(enabledModules, moduleKey)) return;
-  throw new ForbiddenException({
+  throw new NotAllowedError({
     code: 'chapter.module.disabled',
     // Built by `@repo/validation` because the clients recognise this refusal
     // by its message (#2995 moves them to the code first), and only the

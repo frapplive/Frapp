@@ -1,4 +1,3 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { MeetingMinutesFile } from '#domain/entities/meeting.entity';
 import type { IMeetingMinutesFileRepository } from '#domain/repositories/meeting-minutes-file.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
@@ -15,6 +14,7 @@ import {
   ABANDONED_MINUTES_UPLOAD_MS,
   MeetingMinutesFileService,
 } from './meeting-minutes-file.service';
+import { NotAllowedError, NotFoundError } from '#domain/errors/domain-error';
 
 const CHAPTER = 'chapter-1';
 const MEETING = '11111111-1111-4111-8111-111111111111';
@@ -76,9 +76,9 @@ function setup(opts: {
     editableBy: jest.fn((_c: string, _m: string, userId: string) => {
       if (editors.has(userId)) return Promise.resolve({ id: MEETING });
       if (readers.has(userId)) {
-        return Promise.reject(new ForbiddenException('not yours'));
+        return Promise.reject(new NotAllowedError('not yours'));
       }
-      return Promise.reject(new NotFoundException('Minutes not found'));
+      return Promise.reject(new NotFoundError('Minutes not found'));
     }),
     onMinutesDeleted: jest.fn((listener) => {
       deletedListener = listener;
@@ -183,7 +183,7 @@ describe('MeetingMinutesFileService', () => {
       });
       await expect(
         service.state(CHAPTER, MEETING, 'outsider'),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       expect(files.find).not.toHaveBeenCalled();
       expect(storage.getSignedInlineAndAttachmentUrls).not.toHaveBeenCalled();
     });
@@ -217,7 +217,7 @@ describe('MeetingMinutesFileService', () => {
       const { service, storage } = setup({ readers: ['member'] });
       await expect(
         service.requestUpload(CHAPTER, MEETING, 'member', INPUT),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(storage.getSignedUploadUrl).not.toHaveBeenCalled();
     });
 
@@ -253,7 +253,7 @@ describe('MeetingMinutesFileService', () => {
       const { service, files } = setup({ readers: ['member'] });
       await expect(
         service.uploaded(CHAPTER, MEETING, 'member', PATH, INPUT),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(files.replace).not.toHaveBeenCalled();
     });
 
@@ -402,7 +402,7 @@ describe('MeetingMinutesFileService', () => {
       const { service, files } = setup({ readers: ['member'], stored: row() });
       await expect(
         service.remove(CHAPTER, MEETING, 'member'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(files.remove).not.toHaveBeenCalled();
     });
 
@@ -410,7 +410,7 @@ describe('MeetingMinutesFileService', () => {
       const { service, files } = setup({ readers: [], stored: row() });
       await expect(
         service.remove(CHAPTER, MEETING, 'secretary'),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       expect(files.remove).not.toHaveBeenCalled();
     });
   });

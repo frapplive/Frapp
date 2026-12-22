@@ -1,4 +1,3 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { type TaskPhoto, type TaskView } from '#domain/entities/task.entity';
 import {
   noDetails,
@@ -9,6 +8,7 @@ import {
   taskServices,
   type TaskServices,
 } from '#test/helpers/task-services.fixture';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 describe('TaskPhotoService', () => {
   let mockTaskRepo: TaskServices['mockTaskRepo'];
@@ -44,7 +44,7 @@ describe('TaskPhotoService', () => {
           filename: 'slip.pdf',
           contentType: 'application/pdf',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
 
     describe('withPhotoLinks (#4646)', () => {
@@ -144,7 +144,7 @@ describe('TaskPhotoService', () => {
       it('404s a photo the task does not have', async () => {
         await expect(
           taskPhotos.getPhotoDownloadUrl('task-1', 'ch-1', 'ph-9'),
-        ).rejects.toThrow(NotFoundException);
+        ).rejects.toThrow(NotFoundError);
         expect(mockStorage.getSignedDownloadUrl).not.toHaveBeenCalled();
       });
 
@@ -175,7 +175,7 @@ describe('TaskPhotoService', () => {
         ]);
         await expect(
           taskPhotos.getPhotoDownloadUrl('task-1', 'ch-1', 'ph-1'),
-        ).rejects.toThrow(NotFoundException);
+        ).rejects.toThrow(NotFoundError);
         expect(mockStorage.getSignedDownloadUrl).not.toHaveBeenCalled();
       });
     });

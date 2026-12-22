@@ -1,11 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  BadRequestException,
-  ForbiddenException,
-  InternalServerErrorException,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { deriveChapterPalette } from '@repo/chapter-theme';
 import * as chapterTheme from '@repo/chapter-theme';
 import { CHAPTER_SEED, ChapterService } from './chapter.service';
@@ -68,6 +62,12 @@ import {
   TENANT_SLUG_REPOSITORY,
   type ITenantSlugRepository,
 } from '#domain/repositories/tenant-slug.repository.interface';
+import {
+  InternalFaultError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 function mockRoleIdForName(name: string): string {
   return `role-${name.toLowerCase().replace(/\s+/g, '-')}`;
@@ -416,10 +416,10 @@ describe('ChapterService', () => {
     expect(result[0]?.chapter).not.toHaveProperty('stripe_customer_id');
   });
 
-  it('should throw NotFoundException when chapter not found', async () => {
+  it('should throw NotFoundError when chapter not found', async () => {
     mockChapterRepo.findById.mockResolvedValue(null);
 
-    await expect(service.findById('ch-1')).rejects.toThrow(NotFoundException);
+    await expect(service.findById('ch-1')).rejects.toThrow(NotFoundError);
     await expect(service.findById('ch-1')).rejects.toThrow('Chapter not found');
   });
 
@@ -472,11 +472,11 @@ describe('ChapterService', () => {
       expect(result.name).toBe('Alpha');
     });
 
-    it('propagates a missing chapter as NotFoundException', async () => {
+    it('propagates a missing chapter as NotFoundError', async () => {
       mockChapterRepo.findById.mockResolvedValue(null);
 
       await expect(service.findByIdWithLogoUrl('ch-1')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
     });
 
@@ -1064,7 +1064,7 @@ describe('ChapterService', () => {
         university: 'State U',
         config: {},
       }),
-    ).rejects.toThrow(InternalServerErrorException);
+    ).rejects.toThrow(InternalFaultError);
 
     expect(loggerErrorSpy).toHaveBeenCalledWith(
       'Failed to insert default chat channels for chapter ch-1: insert failed',
@@ -1559,13 +1559,13 @@ describe('ChapterService', () => {
   it('should reject logo upload with invalid content type', async () => {
     await expect(
       service.requestLogoUploadUrl('ch-1', 'logo.png', 'application/pdf'),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(InvalidInputError);
   });
 
   it('should reject logo upload with invalid extension', async () => {
     await expect(
       service.requestLogoUploadUrl('ch-1', 'logo.pdf', 'image/png'),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(InvalidInputError);
   });
 
   it('should confirm logo upload and update logo_path', async () => {
@@ -1629,7 +1629,7 @@ describe('ChapterService', () => {
         'chapters/ch-1/branding/nested/logo.png',
         'user-9',
       ),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(InvalidInputError);
     expect(mockChapterRepo.update).not.toHaveBeenCalled();
   });
 
@@ -1827,7 +1827,7 @@ describe('ChapterService', () => {
         'chapters/other-chapter/branding/logo.png',
         'user-9',
       ),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(InvalidInputError);
     expect(mockChapterRepo.update).not.toHaveBeenCalled();
     expect(mockAuditLog.record).not.toHaveBeenCalled();
   });
@@ -2018,7 +2018,7 @@ describe('ChapterService', () => {
           'chapters/ch-1/branding/logo.png',
           'user-9',
         ),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockChapterRepo.update).not.toHaveBeenCalled();
     });
   });
@@ -2060,11 +2060,11 @@ describe('ChapterService', () => {
     expect(result.logo_path).toBeNull();
   });
 
-  it('should throw NotFoundException when chapter to delete logo from is not found', async () => {
+  it('should throw NotFoundError when chapter to delete logo from is not found', async () => {
     mockChapterRepo.findById.mockResolvedValue(null);
 
     await expect(service.deleteLogo('ch-1', 'user-9')).rejects.toThrow(
-      NotFoundException,
+      NotFoundError,
     );
   });
 
@@ -2089,7 +2089,7 @@ describe('ChapterService', () => {
 
       await expect(
         service.setActiveChapter('user-1', 'ch-foreign'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockUserRepo.update).not.toHaveBeenCalled();
     });
   });

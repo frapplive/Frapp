@@ -1,6 +1,6 @@
-import { BadRequestException } from '@nestjs/common';
 import { ISO_INSTANT_MESSAGE } from '#domain/constants/iso-instant';
 import { instantOrThrow } from './instant-bound';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 describe('instantOrThrow', () => {
   it('returns undefined for an omitted bound', () => {
@@ -34,7 +34,7 @@ describe('instantOrThrow', () => {
     ['a non-instant string', 'yesterday'],
     ['an empty string', ''],
   ])('rejects %s with a 400', (_label, value) => {
-    expect(() => instantOrThrow('before', value)).toThrow(BadRequestException);
+    expect(() => instantOrThrow('before', value)).toThrow(InvalidInputError);
   });
 
   it('names the offending parameter in the message, verbatim', () => {

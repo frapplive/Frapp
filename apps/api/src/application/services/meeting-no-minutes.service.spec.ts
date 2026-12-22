@@ -1,8 +1,8 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
 import { MeetingNoMinutesService } from './meeting-no-minutes.service';
 import type { EventService } from './event.service';
 import type { MeetingService } from './meeting.service';
 import type { IMeetingNoMinutesRepository } from '#domain/repositories/meeting-no-minutes.repository.interface';
+import { ConflictError, NotFoundError } from '#domain/errors/domain-error';
 
 const NOW = Date.parse('2026-11-20T06:00:00Z');
 
@@ -27,7 +27,7 @@ function setup(
     findById: jest.fn(() =>
       event
         ? Promise.resolve(event)
-        : Promise.reject(new NotFoundException('Event not found')),
+        : Promise.reject(new NotFoundError('Event not found')),
     ),
     findVisibleByIds: jest.fn((ids: string[]) =>
       Promise.resolve(
@@ -69,7 +69,7 @@ describe('MeetingNoMinutesService', () => {
   it('drops its own mark when minutes started while it was being made', async () => {
     const { service, marks } = setup(ended, [false, true]);
     await expect(service.mark('c', 'u', 'e1', NOW)).rejects.toMatchObject({
-      response: { code: 'meeting.already_started' },
+      body: { code: 'meeting.already_started' },
     });
     expect(marks.mark).toHaveBeenCalledWith('c', 'e1', 'u');
     expect(marks.unmark).toHaveBeenCalledWith('c', 'e1');
@@ -88,7 +88,7 @@ describe('MeetingNoMinutesService', () => {
       end_time: '2026-11-20T07:00:00Z',
     });
     await expect(service.mark('c', 'u', 'e1', NOW)).rejects.toBeInstanceOf(
-      ConflictException,
+      ConflictError,
     );
     expect(marks.mark).not.toHaveBeenCalled();
   });
@@ -96,7 +96,7 @@ describe('MeetingNoMinutesService', () => {
   it('refuses a meeting that already has minutes', async () => {
     const { service, marks } = setup(ended, true);
     await expect(service.mark('c', 'u', 'e1', NOW)).rejects.toMatchObject({
-      response: { code: 'meeting.already_started' },
+      body: { code: 'meeting.already_started' },
     });
     expect(marks.mark).not.toHaveBeenCalled();
   });
@@ -104,10 +104,10 @@ describe('MeetingNoMinutesService', () => {
   it('answers an event the caller cannot see with not found', async () => {
     const { service, marks } = setup(null);
     await expect(service.mark('c', 'u', 'e1', NOW)).rejects.toBeInstanceOf(
-      NotFoundException,
+      NotFoundError,
     );
     await expect(service.unmark('c', 'u', 'e1')).rejects.toBeInstanceOf(
-      NotFoundException,
+      NotFoundError,
     );
     expect(marks.unmark).not.toHaveBeenCalled();
   });

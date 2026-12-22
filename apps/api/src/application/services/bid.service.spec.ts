@@ -1,11 +1,8 @@
-import {
-  ConflictException,
-  ForbiddenException,
-  GoneException,
-} from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { sha256Hex } from '#domain/utils/token-hash';
 import {
+  ConflictError,
+  GoneError,
   InvalidInputError,
   NotAllowedError,
   NotFoundError,
@@ -92,19 +89,19 @@ class FakeHouse {
     this.redeems += 1;
     const invite = [...this.invites.values()].find((i) => i.token === token);
     if (!invite || invite.revoked_at) {
-      throw new GoneException('Invite not found');
+      throw new GoneError('Invite not found');
     }
     await tick();
     const key = `${userId}:${invite.chapter_id}`;
     if (this.members.has(key)) {
-      throw new ConflictException('Already a member of this chapter');
+      throw new ConflictError('Already a member of this chapter');
     }
     if (!this.termsAccepted && !acceptTerms) {
-      throw new ForbiddenException({ code: 'legal.acceptance_required' });
+      throw new NotAllowedError({ code: 'legal.acceptance_required' });
     }
     this.termsAccepted = true;
     await tick();
-    if (invite.used_at) throw new GoneException('Invite already used');
+    if (invite.used_at) throw new GoneError('Invite already used');
     invite.used_at = NOW.toISOString();
     await tick();
     if (this.members.has(key)) throw new Error('duplicate key (user, chapter)');
@@ -415,7 +412,7 @@ describe('BidService (#6561)', () => {
 
     it('lets legal.acceptance_required through, and the retry with Terms joins', async () => {
       house.termsAccepted = false;
-      await expect(accept()).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(accept()).rejects.toBeInstanceOf(NotAllowedError);
       expect(bids.candidate.bid_state).toBe('accepted');
       // The yes won but walked nobody in: its card waits for the walk-in.
       expect(welcome.postAcceptedCard).not.toHaveBeenCalled();

@@ -1,10 +1,4 @@
 import {
-  ForbiddenException,
-  BadRequestException,
-  ConflictException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
-import {
   GoogleDriveApiError,
   type GoogleDriveItem,
   type IGoogleDriveApi,
@@ -20,6 +14,12 @@ import {
   CLEAN_PHOTO,
   GEOTAGGED_PHOTO,
 } from '#test/helpers/geotagged-photo.fixture';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  UnavailableError,
+} from '#domain/errors/domain-error';
 
 const NOW = new Date('2026-11-17T20:00:00.000Z');
 const EMAIL = 'frapp-docs@cs-project-6vw9f5xp.iam.gserviceaccount.com';
@@ -167,7 +167,7 @@ describe('GoogleDriveLinkService', () => {
   // decides (upload, or Can edit in the folder), and its refusal stops the
   // call before Drive is read or anything is stored.
   describe('who may add (#6449)', () => {
-    const refused = new ForbiddenException("You can't file into that folder");
+    const refused = new NotAllowedError("You can't file into that folder");
 
     it('asks what adding to the folder takes before reading Drive, and files nothing when refused', async () => {
       documents.assertMayAdd.mockRejectedValue(refused);
@@ -340,7 +340,7 @@ describe('GoogleDriveLinkService', () => {
 
       drive.getItem.mockResolvedValue(googleDoc());
       const refusal = service.add('ch-1', 'user-1', { link: DOC_LINK });
-      await expect(refusal).rejects.toThrow(ConflictException);
+      await expect(refusal).rejects.toThrow(ConflictError);
       await expect(refusal).rejects.not.toThrow('Exec minutes');
     });
 
@@ -359,7 +359,7 @@ describe('GoogleDriveLinkService', () => {
         service.add('ch-1', 'user-1', {
           link: `https://drive.google.com/drive/folders/${FILE_ID}`,
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
 
       drive.getItem.mockResolvedValue(
         googleDoc({ mimeType: 'application/vnd.google-apps.form' }),
@@ -374,7 +374,7 @@ describe('GoogleDriveLinkService', () => {
       );
       await expect(
         service.add('ch-1', 'user-1', { link: DOC_LINK }),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
       expect(storage.uploadFile).not.toHaveBeenCalled();
     });
 
@@ -382,7 +382,7 @@ describe('GoogleDriveLinkService', () => {
       drive.isConfigured.mockReturnValue(false);
       await expect(
         service.add('ch-1', 'user-1', { link: DOC_LINK }),
-      ).rejects.toThrow(ServiceUnavailableException);
+      ).rejects.toThrow(UnavailableError);
     });
 
     it('leaves no document or stored file behind when the link can’t be saved', async () => {

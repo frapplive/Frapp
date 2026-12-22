@@ -12,13 +12,13 @@
 // skips cleanly without one). CI runs it in the advisory `api-integration-tests` job (docs/guides/testing.md §6a).
 
 import { randomUUID } from 'node:crypto';
-import { ConflictException } from '@nestjs/common';
 import { ChapterDocumentService } from '../../src/application/services/chapter-document.service';
 import { ChapterDocumentTypeService } from '../../src/application/services/chapter-document-type.service';
 import { SystemPermissions } from '../../src/domain/constants/permissions';
 import { SupabaseChapterDocumentRepository } from '../../src/infrastructure/supabase/repositories/supabase-chapter-document.repository';
 import type { FrappSupabaseClient } from '../../src/infrastructure/supabase/database.types';
 import { createServiceRoleClient, describeIntegration } from './stack';
+import { ConflictError } from '#domain/errors/domain-error';
 
 describeIntegration(
   'One document row per stored object against live PostgREST',
@@ -139,7 +139,7 @@ describeIntegration(
 
       await expect(
         confirm(path, otherMemberId, 'Not mine'),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
       expect(await rowsForPath(path)).toHaveLength(1);
     });
 

@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  Logger,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { TaskProofKind } from '@repo/validation';
 import {
   CHECK_IN_GRACE_MINUTES,
@@ -107,6 +102,7 @@ import { RbacService } from './rbac.service';
 import { ServiceEntryService } from './service-entry.service';
 import { TaskReadService } from './task-read.service';
 import type { AssignedTaskItem, TaskGroupCopyView } from './task-read.service';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 /** The sections of the read, as `unavailable` names them. */
 export const ACTIVITY_SECTIONS = [
@@ -1198,7 +1194,7 @@ export class ActivityService {
   ): Promise<void> {
     const ahead = until.getTime() - now.getTime();
     if (!(ahead > 0) || ahead > SNOOZE_MAX_AHEAD_MS) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'until must be in the future and no more than 90 days away',
       );
     }

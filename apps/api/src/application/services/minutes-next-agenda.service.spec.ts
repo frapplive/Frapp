@@ -1,4 +1,3 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { EventAgendaItem } from '@repo/validation';
 import type { AiSuggestion } from '#domain/entities/ai-suggestion.entity';
 import type { Event } from '#domain/entities/event.entity';
@@ -11,6 +10,7 @@ import {
   MinutesNextAgendaService,
   nextAgendaItemIdOf,
 } from './minutes-next-agenda.service';
+import { ConflictError, NotFoundError } from '#domain/errors/domain-error';
 
 const CHAPTER = 'chapter-1';
 const OFFICER = 'officer-1';
@@ -92,14 +92,14 @@ function setup(options: {
     findById: jest.fn(async (id: string, _c: string, viewer?: string) => {
       const found = byId.get(id);
       if (!found || (viewer && options.hidden?.includes(id))) {
-        throw new NotFoundException('Event not found');
+        throw new NotFoundError('Event not found');
       }
       return found;
     }),
     findByChapter: jest.fn(async () => [...byId.values()]),
     appendAgendaItem: jest.fn(
       async (id: string, _c: string, item: EventAgendaItem) => {
-        if (options.full) throw new ConflictException('full');
+        if (options.full) throw new ConflictError('full');
         const target = byId.get(id)!;
         target.agenda = [...(target.agenda ?? []), item];
         return target.agenda;

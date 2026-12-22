@@ -244,7 +244,7 @@ describe('InterestFormService — settings', () => {
     await expect(
       service.updateSettings(CHAPTER, ACTOR, { is_open: true }),
     ).rejects.toMatchObject({
-      response: { code: 'interest_form.not_offered' },
+      body: { code: 'interest_form.not_offered' },
     });
     expect(forms.createForm).not.toHaveBeenCalled();
     expect(forms.updateForm).not.toHaveBeenCalled();
@@ -259,7 +259,7 @@ describe('InterestFormService — settings', () => {
         ],
       }),
     ).rejects.toMatchObject({
-      response: {
+      body: {
         code: 'interest_form.question.sensitive',
         message: expect.stringContaining('religion'),
       },
@@ -277,7 +277,7 @@ describe('InterestFormService — settings', () => {
     await expect(
       service.updateSettings(CHAPTER, ACTOR, { questions }),
     ).rejects.toMatchObject({
-      response: { code: 'interest_form.questions.invalid' },
+      body: { code: 'interest_form.questions.invalid' },
     });
   });
 
@@ -324,7 +324,7 @@ describe('InterestFormService — settings', () => {
     await expect(
       service.addLabel(CHAPTER, ACTOR, 'tabling-quad'),
     ).rejects.toMatchObject({
-      response: { code: 'interest_form.label.exists' },
+      body: { code: 'interest_form.label.exists' },
     });
   });
 });
@@ -336,14 +336,14 @@ describe('InterestFormService — the public page', () => {
       form({ replaced_at: '2026-11-24T01:00:00.000Z' }),
     );
     await expect(service.getPublic(SLUG)).rejects.toMatchObject({
-      response: { code: 'interest_form.not_found' },
+      body: { code: 'interest_form.not_found' },
     });
     forms.findBySlug.mockResolvedValueOnce(null);
     await expect(service.getPublic(SLUG)).rejects.toMatchObject({
-      response: { code: 'interest_form.not_found' },
+      body: { code: 'interest_form.not_found' },
     });
     await expect(service.getPublic('../etc')).rejects.toMatchObject({
-      response: { code: 'interest_form.not_found' },
+      body: { code: 'interest_form.not_found' },
     });
   });
 
@@ -393,7 +393,7 @@ describe('InterestFormService — the public page', () => {
     expect(view.questions).toEqual([]);
     await expect(
       service.startCode(SLUG, 'a@rpi.edu', '1.2.3.4'),
-    ).rejects.toMatchObject({ response: { code: 'interest_form.closed' } });
+    ).rejects.toMatchObject({ body: { code: 'interest_form.closed' } });
   });
 
   it("sends a code under the form's ceilings, hashed, and never the code itself", async () => {
@@ -416,7 +416,7 @@ describe('InterestFormService — the public page', () => {
     await expect(
       service.startCode(SLUG, 'a@gmail.com', '1.2.3.4'),
     ).rejects.toMatchObject({
-      response: {
+      body: {
         code: 'interest_form.email.wrong_domain',
         message: 'Use your RPI email, ending in @rpi.edu.',
       },
@@ -435,7 +435,7 @@ describe('InterestFormService — the public page', () => {
       service.startCode(SLUG, 'a@rpi.edu', '1.2.3.4'),
     ).rejects.toMatchObject({
       status: 429,
-      response: { code: 'interest_form.code.rate_limited' },
+      body: { code: 'interest_form.code.rate_limited' },
     });
   });
 
@@ -457,7 +457,7 @@ describe('InterestFormService — the public page', () => {
     });
     await expect(
       service.confirmCode(SLUG, 'a@rpi.edu', '000000'),
-    ).rejects.toMatchObject({ response: { code: 'interest_form.code.wrong' } });
+    ).rejects.toMatchObject({ body: { code: 'interest_form.code.wrong' } });
     expect(forms.findPrefill).not.toHaveBeenCalled();
 
     forms.findPrefill.mockResolvedValue({
@@ -488,7 +488,7 @@ describe('InterestFormService — a submission', () => {
     await expect(
       service.submit(SLUG, { ...SUBMISSION, agree: false }),
     ).rejects.toMatchObject({
-      response: { code: 'interest_form.consent.required' },
+      body: { code: 'interest_form.consent.required' },
     });
     expect(forms.submit).not.toHaveBeenCalled();
   });
@@ -498,12 +498,12 @@ describe('InterestFormService — a submission', () => {
     await expect(
       service.submit(SLUG, { ...SUBMISSION, proof: 'nope' }),
     ).rejects.toMatchObject({
-      response: { code: 'interest_form.proof.invalid' },
+      body: { code: 'interest_form.proof.invalid' },
     });
     await expect(
       service.submit(SLUG, { ...SUBMISSION, answers: {} }),
     ).rejects.toMatchObject({
-      response: { code: 'interest_form.answers.invalid' },
+      body: { code: 'interest_form.answers.invalid' },
     });
     expect(forms.submit).not.toHaveBeenCalled();
   });
@@ -656,7 +656,7 @@ describe('InterestFormService — a submission', () => {
     const { service, forms } = setup();
     forms.submit.mockResolvedValue({ ok: false, reason: 'bad_proof' });
     await expect(service.submit(SLUG, SUBMISSION)).rejects.toMatchObject({
-      response: { code: 'interest_form.proof.invalid' },
+      body: { code: 'interest_form.proof.invalid' },
     });
   });
 });
@@ -883,13 +883,13 @@ describe("InterestFormService — a prospect's page: namesake and referrer (#598
     await expect(
       service.linkNamesake(CHAPTER, CANDIDATE, 'me'),
     ).rejects.toMatchObject({
-      response: { code: 'interest_form.namesake.gone' },
+      body: { code: 'interest_form.namesake.gone' },
     });
     forms.linkNamesake.mockResolvedValueOnce({ ok: false, reason: 'has_bid' });
     await expect(
       service.linkNamesake(CHAPTER, CANDIDATE, 'me'),
     ).rejects.toMatchObject({
-      response: { code: 'interest_form.namesake.has_bid' },
+      body: { code: 'interest_form.namesake.has_bid' },
     });
     forms.linkNamesake.mockResolvedValueOnce({
       ok: false,
@@ -905,7 +905,7 @@ describe("InterestFormService — a prospect's page: namesake and referrer (#598
     await expect(
       service.dismissNamesake(CHAPTER, CANDIDATE, 'me'),
     ).rejects.toMatchObject({
-      response: { code: 'interest_form.namesake.gone' },
+      body: { code: 'interest_form.namesake.gone' },
     });
     expect(forms.dismissNamesake).not.toHaveBeenCalled();
     forms.findNamesakeOffer.mockResolvedValue({
@@ -984,7 +984,7 @@ describe("InterestFormService — a prospect's page: namesake and referrer (#598
     await expect(
       service.decideReferrer(CHAPTER, CANDIDATE, 'me', 'confirm'),
     ).rejects.toMatchObject({
-      response: { code: 'interest_form.referrer.gone' },
+      body: { code: 'interest_form.referrer.gone' },
     });
   });
 });
@@ -1006,12 +1006,12 @@ describe('InterestFormService — the withdraw link', () => {
   it('answers one refusal for a malformed, unknown or spent token', async () => {
     const { service, forms } = setup();
     await expect(service.previewWithdrawal('short')).rejects.toMatchObject({
-      response: { code: 'interest_form.withdraw.invalid' },
+      body: { code: 'interest_form.withdraw.invalid' },
     });
     expect(forms.previewWithdrawal).not.toHaveBeenCalled();
     forms.withdraw.mockResolvedValueOnce({ ok: false, reason: 'bad_token' });
     await expect(service.withdraw(TOKEN, 'chapter')).rejects.toMatchObject({
-      response: { code: 'interest_form.withdraw.invalid' },
+      body: { code: 'interest_form.withdraw.invalid' },
     });
   });
 

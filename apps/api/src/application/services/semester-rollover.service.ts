@@ -1,9 +1,4 @@
-import {
-  Inject,
-  Injectable,
-  ConflictException,
-  ForbiddenException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { can } from '@repo/validation';
 import { SEMESTER_ARCHIVE_REPOSITORY } from '#domain/repositories/semester-archive.repository.interface';
 import type { ISemesterArchiveRepository } from '#domain/repositories/semester-archive.repository.interface';
@@ -15,6 +10,7 @@ import {
 } from '#domain/constants/permissions';
 import { RbacService } from './rbac.service';
 import type { SemesterArchive } from '#domain/entities/semester-archive.entity';
+import { ConflictError, NotAllowedError } from '#domain/errors/domain-error';
 
 export interface RolloverInput {
   chapterId: string;
@@ -56,7 +52,7 @@ export class SemesterRolloverService {
         latestCreated.getUTCFullYear() * 12 + latestCreated.getUTCMonth();
 
       if (latestMonth === currentMonth) {
-        throw new ConflictException(
+        throw new ConflictError(
           'A rollover has already been performed this calendar month',
         );
       }
@@ -84,7 +80,7 @@ export class SemesterRolloverService {
       input.userId,
     );
     if (!can(SystemPermissions.ROLES_MANAGE, permissions)) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Promoting New Members requires the roles:manage permission. ' +
           'Roll over without promotion, or ask an admin to run it.',
       );
@@ -111,7 +107,7 @@ export class SemesterRolloverService {
     // reachable on real chapters. Nothing has been written yet at this point, and
     // the rollover is retryable with the box unticked.
     if (!newMemberRole || !memberRole) {
-      throw new ConflictException(
+      throw new ConflictError(
         "This chapter has no system 'New Member' or 'Actives' role to promote between. " +
           'Roll over without promotion, or restore the roles first.',
       );

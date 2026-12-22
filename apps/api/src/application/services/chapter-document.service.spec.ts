@@ -1,12 +1,6 @@
 import * as Sentry from '@sentry/nestjs';
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-  BadRequestException,
-  Logger,
-} from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { MAX_UPLOAD_BYTES } from '@repo/validation';
 import { ChapterDocumentService } from './chapter-document.service';
 import { safeObjectFilename } from '#domain/constants/storage';
@@ -40,6 +34,12 @@ import {
   CLEAN_PHOTO,
   downloadsGeotaggedPhoto,
 } from '#test/helpers/geotagged-photo.fixture';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 jest.mock('@sentry/nestjs', () => ({
   captureException: jest.fn(() => 'event-exception'),
@@ -51,7 +51,7 @@ const captureException = jest.mocked(Sentry.captureException);
 /** A folder's 404, missing or hidden alike, coded so the apps leave it out of Sentry (#7200). */
 const FOLDER_NOT_FOUND = {
   status: 404,
-  response: { code: 'document.folder_not_found', message: 'Folder not found' },
+  body: { code: 'document.folder_not_found', message: 'Folder not found' },
 };
 
 describe('ChapterDocumentService', () => {
@@ -170,8 +170,8 @@ describe('ChapterDocumentService', () => {
     mockMeetings = { readablePosted: jest.fn().mockResolvedValue(new Map()) };
     // Sees no event and may change none, unless a test says otherwise.
     mockEvents = {
-      findById: jest.fn().mockRejectedValue(new NotFoundException()),
-      assertMayUpdate: jest.fn().mockRejectedValue(new ForbiddenException()),
+      findById: jest.fn().mockRejectedValue(new NotFoundError()),
+      assertMayUpdate: jest.fn().mockRejectedValue(new NotAllowedError()),
       findVisibleByIds: jest.fn().mockResolvedValue([]),
       visibleToAll: jest.fn().mockResolvedValue(new Set()),
       visibleToEach: jest.fn().mockResolvedValue(new Map()),
@@ -359,7 +359,7 @@ describe('ChapterDocumentService', () => {
       expect(result.documentId).toBeDefined();
     });
 
-    it('should throw BadRequestException if file extension is blocked', async () => {
+    it('should throw InvalidInputError if file extension is blocked', async () => {
       await expect(
         service.requestUploadUrl(
           {
@@ -369,12 +369,10 @@ describe('ChapterDocumentService', () => {
           },
           'user-1',
         ),
-      ).rejects.toThrow(
-        new BadRequestException('File extension is not allowed'),
-      );
+      ).rejects.toThrow(new InvalidInputError('File extension is not allowed'));
     });
 
-    it('should throw BadRequestException if content type is not allowed', async () => {
+    it('should throw InvalidInputError if content type is not allowed', async () => {
       await expect(
         service.requestUploadUrl(
           {
@@ -384,9 +382,7 @@ describe('ChapterDocumentService', () => {
           },
           'user-1',
         ),
-      ).rejects.toThrow(
-        new BadRequestException('File extension is not allowed'),
-      );
+      ).rejects.toThrow(new InvalidInputError('File extension is not allowed'));
     });
 
     it('accepts a declared size at exactly the upload ceiling', async () => {
@@ -407,7 +403,7 @@ describe('ChapterDocumentService', () => {
       expect(result.signedUrl).toBeDefined();
     });
 
-    it('throws BadRequestException for a declared size one byte over the upload ceiling', async () => {
+    it('throws InvalidInputError for a declared size one byte over the upload ceiling', async () => {
       await expect(
         service.requestUploadUrl(
           {
@@ -418,7 +414,7 @@ describe('ChapterDocumentService', () => {
           },
           'user-1',
         ),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
   });
 
@@ -676,7 +672,7 @@ describe('ChapterDocumentService', () => {
           storage_path: baseDocument.storage_path,
           uploaded_by: 'user-2',
         }),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
       expect(mockDocumentRepo.create).not.toHaveBeenCalled();
       expect(mockFolderRepo.create).not.toHaveBeenCalled();
     });
@@ -692,7 +688,7 @@ describe('ChapterDocumentService', () => {
           storage_path: baseDocument.storage_path,
           uploaded_by: 'user-2',
         }),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
     });
 
     it('should create document with minimal metadata (no folder)', async () => {
@@ -771,7 +767,7 @@ describe('ChapterDocumentService', () => {
           uploaded_by: 'user-1',
           content_type: 'application/x-msdownload',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
 
       expect(mockDocumentRepo.create).not.toHaveBeenCalled();
     });
@@ -887,7 +883,7 @@ describe('ChapterDocumentService', () => {
             storage_path: storagePath,
             uploaded_by: 'user-1',
           }),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
         expect(mockDocumentRepo.create).not.toHaveBeenCalled();
       },
     );
@@ -915,7 +911,7 @@ describe('ChapterDocumentService', () => {
             storage_path: storagePath,
             uploaded_by: 'user-1',
           }),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
         expect(mockDocumentRepo.findByStoragePath).not.toHaveBeenCalled();
         expect(mockDocumentRepo.create).not.toHaveBeenCalled();
       },
@@ -948,7 +944,7 @@ describe('ChapterDocumentService', () => {
           storage_path: 'chapters/other-ch/documents/doc-1/leak.pdf',
           uploaded_by: 'user-1',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockDocumentRepo.create).not.toHaveBeenCalled();
     });
 
@@ -960,7 +956,7 @@ describe('ChapterDocumentService', () => {
           storage_path: 'chapters/ch-1/backwork/res-1/leak.pdf',
           uploaded_by: 'user-1',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockDocumentRepo.create).not.toHaveBeenCalled();
     });
   });
@@ -1251,11 +1247,11 @@ describe('ChapterDocumentService', () => {
       );
     });
 
-    it('should throw NotFoundException when document not found', async () => {
+    it('should throw NotFoundError when document not found', async () => {
       mockDocumentRepo.findById.mockResolvedValue(null);
 
       await expect(service.findById('doc-x', 'ch-1', 'user-1')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
     });
   });
@@ -1321,7 +1317,7 @@ describe('ChapterDocumentService', () => {
       warn.mockRestore();
     });
 
-    it('should throw NotFoundException when document not found', async () => {
+    it('should throw NotFoundError when document not found', async () => {
       mockDocumentRepo.findById.mockResolvedValue(null);
 
       // The path every change to a file takes (delete, pin, star, rename,
@@ -1330,7 +1326,7 @@ describe('ChapterDocumentService', () => {
         service.delete('doc-x', 'ch-1', 'user-1'),
       ).rejects.toMatchObject({
         status: 404,
-        response: { code: 'document.not_found' },
+        body: { code: 'document.not_found' },
       });
       expect(mockDocumentRepo.delete).not.toHaveBeenCalled();
       expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
@@ -1464,12 +1460,12 @@ describe('ChapterDocumentService', () => {
       );
     });
 
-    it('should throw ConflictException on a duplicate name', async () => {
+    it('should throw ConflictError on a duplicate name', async () => {
       mockFolderRepo.findByName.mockResolvedValue(baseFolder);
 
       await expect(
         service.createFolder('ch-1', 'Governance', undefined, 'user-1'),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
       expect(mockFolderRepo.create).not.toHaveBeenCalled();
     });
 
@@ -1478,7 +1474,7 @@ describe('ChapterDocumentService', () => {
       async (name) => {
         await expect(
           service.createFolder('ch-1', name, undefined, 'user-1'),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
         expect(mockFolderRepo.create).not.toHaveBeenCalled();
       },
     );
@@ -1491,7 +1487,7 @@ describe('ChapterDocumentService', () => {
 
       await expect(
         service.createFolder('ch-1', 'Governance', undefined, 'user-1'),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
     });
 
     it('should not swallow unrelated repository errors', async () => {
@@ -1585,7 +1581,7 @@ describe('ChapterDocumentService', () => {
       expect(mockFolderRepo.update).not.toHaveBeenCalled();
     });
 
-    it('should throw ConflictException when renaming onto an existing folder', async () => {
+    it('should throw ConflictError when renaming onto an existing folder', async () => {
       mockFolderRepo.findById.mockResolvedValue(baseFolder);
       mockFolderRepo.findByName.mockResolvedValue({
         ...baseFolder,
@@ -1595,7 +1591,7 @@ describe('ChapterDocumentService', () => {
 
       await expect(
         service.updateFolder('folder-1', 'ch-1', 'user-1', { name: 'Minutes' }),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
       expect(mockFolderRepo.rename).not.toHaveBeenCalled();
     });
 
@@ -1608,7 +1604,7 @@ describe('ChapterDocumentService', () => {
 
       await expect(
         service.updateFolder('folder-1', 'ch-1', 'user-1', { name: 'Minutes' }),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
     });
 
     it('answers 404 when the folder goes between the read and the rename', async () => {
@@ -1620,7 +1616,7 @@ describe('ChapterDocumentService', () => {
       ).rejects.toMatchObject(FOLDER_NOT_FOUND);
     });
 
-    it('should throw NotFoundException for a folder in another chapter', async () => {
+    it('should throw NotFoundError for a folder in another chapter', async () => {
       mockFolderRepo.findById.mockResolvedValue(null);
 
       await expect(
@@ -1634,7 +1630,7 @@ describe('ChapterDocumentService', () => {
 
       await expect(
         service.updateFolder('folder-1', 'ch-1', 'user-1', { name: '   ' }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockFolderRepo.rename).not.toHaveBeenCalled();
     });
 
@@ -1687,7 +1683,7 @@ describe('ChapterDocumentService', () => {
       ).rejects.toMatchObject(FOLDER_NOT_FOUND);
     });
 
-    it('should throw NotFoundException for a folder in another chapter', async () => {
+    it('should throw NotFoundError for a folder in another chapter', async () => {
       mockFolderRepo.findById.mockResolvedValue(null);
 
       await expect(
@@ -1751,7 +1747,7 @@ describe('ChapterDocumentService', () => {
       mockFolderRepo.findById.mockResolvedValue(null);
       await expect(
         service.setFolderPinned('folder-x', 'ch-1', 'user-1', true),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockFolderRepo.setPinnedAt).not.toHaveBeenCalled();
     });
 
@@ -1768,7 +1764,7 @@ describe('ChapterDocumentService', () => {
       mockDocumentRepo.setPinnedAt.mockResolvedValue(null);
       await expect(
         service.setDocumentPinned('doc-1', 'ch-1', 'user-1', true),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     });
 
     it('pins and unpins a document', async () => {
@@ -1809,7 +1805,7 @@ describe('ChapterDocumentService', () => {
       mockDocumentRepo.findById.mockResolvedValue(null);
       await expect(
         service.setDocumentPinned('doc-x', 'ch-1', 'user-1', true),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     });
   });
 
@@ -1855,7 +1851,7 @@ describe('ChapterDocumentService', () => {
       mockFolderRepo.findById.mockResolvedValue(null);
       await expect(
         service.setFolderStarred('user-1', 'ch-1', 'folder-x', true),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockStarRepo.add).not.toHaveBeenCalled();
     });
 
@@ -1868,7 +1864,7 @@ describe('ChapterDocumentService', () => {
         service.setFolderStarred('user-1', 'ch-1', 'folder-1', true),
       ).rejects.toMatchObject({
         status: 404,
-        response: {
+        body: {
           code: 'document.folder_not_found',
           message: 'Folder not found',
         },
@@ -1880,7 +1876,7 @@ describe('ChapterDocumentService', () => {
         service.setDocumentStarred('user-1', 'ch-1', 'doc-1', true),
       ).rejects.toMatchObject({
         status: 404,
-        response: { code: 'document.not_found' },
+        body: { code: 'document.not_found' },
       });
     });
 
@@ -1917,7 +1913,7 @@ describe('ChapterDocumentService', () => {
       mockDocumentRepo.findById.mockResolvedValue(null);
       await expect(
         service.setDocumentStarred('user-1', 'ch-1', 'doc-x', true),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockStarRepo.add).not.toHaveBeenCalled();
     });
   });
@@ -1990,7 +1986,7 @@ describe('ChapterDocumentService', () => {
       mockDocumentRepo.findById.mockResolvedValue(inExec);
       await expect(
         service.findById('doc-exec', 'ch-1', 'user-1'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(
         mockStorageProvider.getSignedInlineAndAttachmentUrls,
       ).not.toHaveBeenCalled();
@@ -2020,7 +2016,7 @@ describe('ChapterDocumentService', () => {
       mockFolderRepo.findById.mockResolvedValue(execFolder);
       await expect(
         service.deleteFolder('folder-exec', 'ch-1', 'user-1'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockFolderRepo.deleteMovingDocuments).not.toHaveBeenCalled();
     });
 
@@ -2029,7 +2025,7 @@ describe('ChapterDocumentService', () => {
       // it exists and the apps' error reporter leaves the refusal out.
       const coded = {
         status: 404,
-        response: {
+        body: {
           code: 'document.folder_not_found',
           message: 'Folder not found',
         },
@@ -2050,7 +2046,7 @@ describe('ChapterDocumentService', () => {
       // the clients' error reporter can leave the refusal out of Sentry.
       const coded = {
         status: 404,
-        response: { code: 'document.not_found', message: 'Document not found' },
+        body: { code: 'document.not_found', message: 'Document not found' },
       };
       mockDocumentRepo.findById.mockResolvedValue(null);
       await expect(
@@ -2069,13 +2065,13 @@ describe('ChapterDocumentService', () => {
       mockDocumentRepo.findById.mockResolvedValue(inExec);
       await expect(
         service.delete('doc-exec', 'ch-1', 'user-1'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       await expect(
         service.setDocumentPinned('doc-exec', 'ch-1', 'user-1', true),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       await expect(
         service.setDocumentStarred('user-1', 'ch-1', 'doc-exec', true),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockDocumentRepo.delete).not.toHaveBeenCalled();
       expect(mockDocumentRepo.setPinnedAt).not.toHaveBeenCalled();
       expect(mockStarRepo.add).not.toHaveBeenCalled();
@@ -2085,10 +2081,10 @@ describe('ChapterDocumentService', () => {
       mockFolderRepo.findById.mockResolvedValue(execFolder);
       await expect(
         service.setFolderPinned('folder-exec', 'ch-1', 'user-1', true),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       await expect(
         service.setFolderStarred('user-1', 'ch-1', 'folder-exec', true),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockFolderRepo.setPinnedAt).not.toHaveBeenCalled();
       expect(mockStarRepo.add).not.toHaveBeenCalled();
     });
@@ -2255,7 +2251,7 @@ describe('ChapterDocumentService', () => {
         });
         await expect(
           service.openUpDriveCopy('doc-1', 'ch-1', 'user-1'),
-        ).rejects.toThrow(ConflictException);
+        ).rejects.toThrow(ConflictError);
         expect(mockDocumentRepo.updateDriveCopy).not.toHaveBeenCalled();
       });
 
@@ -2299,7 +2295,7 @@ describe('ChapterDocumentService', () => {
         });
         await expect(
           service.openUpDriveCopy('doc-1', 'ch-1', 'user-1'),
-        ).rejects.toThrow(NotFoundException);
+        ).rejects.toThrow(NotFoundError);
         expect(mockDocumentRepo.updateDriveCopy).not.toHaveBeenCalled();
       });
     });
@@ -2322,7 +2318,7 @@ describe('ChapterDocumentService', () => {
         service.updateFolder('folder-exec', 'ch-1', 'user-1', {
           who_can_see: null,
         }),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockFolderRepo.update).not.toHaveBeenCalled();
     });
 
@@ -2420,7 +2416,7 @@ describe('ChapterDocumentService', () => {
       it('validates the list as a channel list is', async () => {
         rankedAt(1);
         mockAccessLists.normalize.mockRejectedValue(
-          new BadRequestException('Unknown role'),
+          new InvalidInputError('Unknown role'),
         );
         await expect(
           service.setDocumentAccess('doc-1', 'ch-1', 'user-1', ['role:x']),
@@ -2621,7 +2617,7 @@ describe('ChapterDocumentService', () => {
       invited(false);
       await expect(
         service.findById('doc-minutes', 'ch-1', 'user-1'),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
 
       invited(true);
       const opened = await service.findById('doc-minutes', 'ch-1', 'user-1');
@@ -2638,24 +2634,24 @@ describe('ChapterDocumentService', () => {
       mockRbac.getEffectivePermissions.mockResolvedValue(MANAGES);
       await expect(
         service.setDocumentStarred('user-1', 'ch-1', 'doc-minutes', true),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       await expect(
         service.setDocumentPinned('doc-minutes', 'ch-1', 'user-1', true),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       await expect(
         service.updateDocument('doc-minutes', 'ch-1', 'user-1', {
           folder: 'Governance',
         }),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       await expect(
         service.moveDocuments(['doc-minutes'], 'ch-1', 'user-1', null),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       await expect(
         service.setDocumentAccess('doc-minutes', 'ch-1', 'user-1', null),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       await expect(
         service.delete('doc-minutes', 'ch-1', 'user-1'),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       expect(mockStarRepo.add).not.toHaveBeenCalled();
       expect(mockDocumentRepo.setPinnedAt).not.toHaveBeenCalled();
     });
@@ -2731,19 +2727,19 @@ describe('ChapterDocumentService', () => {
       mockRbac.getEffectivePermissions.mockResolvedValue(MANAGES);
       await expect(
         service.delete('doc-minutes', 'ch-1', 'user-1'),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
       expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
       expect(mockDocumentRepo.delete).not.toHaveBeenCalled();
       await expect(
         service.updateDocument('doc-minutes', 'ch-1', 'user-1', {
           title: 'Something else',
         }),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
       await expect(
         service.setDocumentAccess('doc-minutes', 'ch-1', 'user-1', [
           'tier:exec',
         ]),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
       expect(mockDocumentRepo.setWhoCanSee).not.toHaveBeenCalled();
     });
 
@@ -2790,10 +2786,10 @@ describe('ChapterDocumentService', () => {
         mockFolderRepo.findByName.mockResolvedValue(seriesFolder);
         await expect(
           service.setFolderStarred('user-1', 'ch-1', 'folder-series', true),
-        ).rejects.toBeInstanceOf(NotFoundException);
+        ).rejects.toBeInstanceOf(NotFoundError);
         await expect(
           service.setFolderPinned('folder-series', 'ch-1', 'user-1', true),
-        ).rejects.toBeInstanceOf(NotFoundException);
+        ).rejects.toBeInstanceOf(NotFoundError);
         await expect(
           service.checkedFiling(
             'ch-1',
@@ -2801,7 +2797,7 @@ describe('ChapterDocumentService', () => {
             'Minutes / Exec Board',
             undefined,
           ),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
       });
 
       it("keeps the chapter's Minutes folder in view for everyone: its name says nothing", async () => {
@@ -2850,7 +2846,7 @@ describe('ChapterDocumentService', () => {
       ).toEqual(['Governance']);
       await expect(
         service.findById('doc-budget', 'ch-1', 'user-1'),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
 
       sees(true);
       const shown = await service.findByChapter('ch-1', 'user-1');
@@ -2926,7 +2922,7 @@ describe('ChapterDocumentService', () => {
         service.setDocumentAccess('doc-budget', 'ch-1', 'user-1', [
           'tier:exec',
         ]),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
       expect(mockDocumentRepo.setWhoCanSee).not.toHaveBeenCalled();
     });
 
@@ -2998,11 +2994,11 @@ describe('ChapterDocumentService', () => {
 
       it("is a 404 for an event the uploader can't see and a 403 for one they can't change, filing nothing", async () => {
         await expect(service.confirmUpload(upload)).rejects.toBeInstanceOf(
-          NotFoundException,
+          NotFoundError,
         );
         mockEvents.findById.mockResolvedValue({ id: 'event-1' });
         await expect(service.confirmUpload(upload)).rejects.toBeInstanceOf(
-          ForbiddenException,
+          NotAllowedError,
         );
         await expect(
           service.requestUploadUrl(
@@ -3014,7 +3010,7 @@ describe('ChapterDocumentService', () => {
             'user-1',
             'event-1',
           ),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
         expect(mockDocumentRepo.create).not.toHaveBeenCalled();
         expect(mockFolderRepo.create).not.toHaveBeenCalled();
         expect(mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
@@ -3028,7 +3024,7 @@ describe('ChapterDocumentService', () => {
         ]) {
           await expect(
             service.confirmUpload({ ...upload, ...extra }),
-          ).rejects.toBeInstanceOf(BadRequestException);
+          ).rejects.toBeInstanceOf(InvalidInputError);
         }
         expect(mockDocumentRepo.create).not.toHaveBeenCalled();
       });
@@ -3118,7 +3114,7 @@ describe('ChapterDocumentService', () => {
         service.updateDocument('doc-packet', 'ch-1', 'user-1', {
           also_seen_by: ['role:actives'],
         }),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(mockDocumentRepo.setAlsoSeenBy).not.toHaveBeenCalled();
     });
 
@@ -3132,7 +3128,7 @@ describe('ChapterDocumentService', () => {
           also_seen_by: ['role:new'],
           title: '   ',
         }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(mockDocumentRepo.setAlsoSeenBy).not.toHaveBeenCalled();
     });
 
@@ -3145,7 +3141,7 @@ describe('ChapterDocumentService', () => {
         service.updateDocument('doc-1', 'ch-1', 'user-1', {
           also_seen_by: ['role:new'],
         }),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(mockDocumentRepo.setAlsoSeenBy).not.toHaveBeenCalled();
     });
   });
@@ -3268,7 +3264,7 @@ describe('ChapterDocumentService', () => {
     it('refuses an empty change and an empty name', async () => {
       await expect(
         service.updateDocument('doc-1', 'ch-1', 'user-1', {}),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await expect(
         service.updateDocument('doc-1', 'ch-1', 'user-1', { title: '   ' }),
       ).rejects.toThrow('A file needs a name');
@@ -3296,7 +3292,7 @@ describe('ChapterDocumentService', () => {
         service.updateDocument('doc-drive', 'ch-1', 'user-1', {
           folder: 'Rush',
         }),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
       expect(mockDocumentRepo.updateFiling).not.toHaveBeenCalled();
     });
 
@@ -3344,7 +3340,7 @@ describe('ChapterDocumentService', () => {
       });
       await expect(
         service.updateDocument('doc-1', 'ch-1', 'user-1', { title: 'X' }),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     });
 
     it("refuses a move into a folder the member can't see", async () => {
@@ -3384,7 +3380,7 @@ describe('ChapterDocumentService', () => {
         mockDocumentRepo.findByIds.mockResolvedValue([baseDocument]);
         await expect(
           service.moveDocuments(['doc-1', 'doc-2'], 'ch-1', 'user-1', 'Rush'),
-        ).rejects.toThrow(NotFoundException);
+        ).rejects.toThrow(NotFoundError);
         expect(mockDocumentRepo.moveMany).not.toHaveBeenCalled();
       });
 
@@ -3400,7 +3396,7 @@ describe('ChapterDocumentService', () => {
         ]);
         await expect(
           service.moveDocuments(['doc-1', 'doc-2'], 'ch-1', 'user-1', 'Rush'),
-        ).rejects.toThrow(NotFoundException);
+        ).rejects.toThrow(NotFoundError);
         expect(mockDocumentRepo.moveMany).not.toHaveBeenCalled();
       });
 
@@ -3421,7 +3417,7 @@ describe('ChapterDocumentService', () => {
             'user-1',
             'Rush',
           ),
-        ).rejects.toThrow(ConflictException);
+        ).rejects.toThrow(ConflictError);
         expect(mockDocumentRepo.moveMany).not.toHaveBeenCalled();
       });
 
@@ -3503,10 +3499,10 @@ describe('ChapterDocumentService', () => {
     it('refuses anyone else, before a link is minted or a file is touched', async () => {
       await expect(
         service.replaceFile('doc-1', 'ch-1', 'user-2', version),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       await expect(
         service.requestVersionUploadUrl('doc-1', 'ch-1', 'user-2', ticket),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
       expect(mockDocumentRepo.replaceFile).not.toHaveBeenCalled();
       expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
@@ -3526,7 +3522,7 @@ describe('ChapterDocumentService', () => {
       ).rejects.toThrow('Change it in Google Drive');
       await expect(
         service.requestVersionUploadUrl('doc-1', 'ch-1', 'user-1', ticket),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
       expect(mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
       expect(mockDocumentRepo.replaceFile).not.toHaveBeenCalled();
     });
@@ -3544,7 +3540,7 @@ describe('ChapterDocumentService', () => {
       });
       await expect(
         service.replaceFile('doc-1', 'ch-1', 'user-1', version),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
       expect(mockDocumentRepo.replaceFile).not.toHaveBeenCalled();
     });
 
@@ -3554,7 +3550,7 @@ describe('ChapterDocumentService', () => {
           filename: 'logo.svg',
           contentType: 'image/svg+xml',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await expect(
         service.replaceFile('doc-1', 'ch-1', 'user-1', {
           ...version,
@@ -3609,7 +3605,7 @@ describe('ChapterDocumentService', () => {
       });
       await expect(
         service.replaceFile('doc-1', 'ch-1', 'user-1', version),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
       expect(mockDocumentRepo.replaceFile).not.toHaveBeenCalled();
     });
 
@@ -3651,7 +3647,7 @@ describe('ChapterDocumentService', () => {
           storage_path: photo,
           content_type: 'image/jpeg',
         }),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
       expect(mockStorageProvider.uploadFile).not.toHaveBeenCalled();
     });
 
@@ -3667,7 +3663,7 @@ describe('ChapterDocumentService', () => {
       mockStorageProvider.listFiles.mockResolvedValue([]);
       await expect(
         service.replaceFile('doc-1', 'ch-1', 'user-1', version),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockStorageProvider.listFiles).toHaveBeenCalledWith(
         'documents',
         NEW_PATH.slice(0, NEW_PATH.lastIndexOf('/')),
@@ -3683,7 +3679,7 @@ describe('ChapterDocumentService', () => {
         .mockResolvedValueOnce(null);
       await expect(
         service.replaceFile('doc-1', 'ch-1', 'user-1', version),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
     });
 
@@ -3965,7 +3961,7 @@ describe('ChapterDocumentService', () => {
 
       it.each(writes)('is refused when it %s', async (_what, write) => {
         plainMember();
-        await expect(write()).rejects.toBeInstanceOf(ForbiddenException);
+        await expect(write()).rejects.toBeInstanceOf(NotAllowedError);
         for (const write of [
           mockDocumentRepo.create,
           mockDocumentRepo.delete,
@@ -3998,10 +3994,10 @@ describe('ChapterDocumentService', () => {
         });
         await expect(
           service.delete('doc-1', 'ch-1', 'user-1'),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
         await expect(
           service.setDocumentPinned('doc-1', 'ch-1', 'user-1', true),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
       });
     });
 
@@ -4022,7 +4018,7 @@ describe('ChapterDocumentService', () => {
         for (const folder of [null, 'Formal', 'Open']) {
           await expect(
             service.confirmUpload(upload(folder)),
-          ).rejects.toBeInstanceOf(ForbiddenException);
+          ).rejects.toBeInstanceOf(NotAllowedError);
         }
         expect(mockDocumentRepo.create).not.toHaveBeenCalled();
         expect(mockFolderRepo.create).not.toHaveBeenCalled();
@@ -4052,10 +4048,10 @@ describe('ChapterDocumentService', () => {
         ).rejects.toThrow("You can't file into that folder");
         await expect(
           service.moveDocuments(['doc-1'], 'ch-1', 'user-1', null),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
         await expect(
           service.moveDocuments(['doc-1'], 'ch-1', 'user-1', 'Formal'),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
         expect(mockDocumentRepo.moveMany).not.toHaveBeenCalled();
 
         folders = [rush, { ...open, can_edit: ['role:rush-chair'] }];
@@ -4093,7 +4089,7 @@ describe('ChapterDocumentService', () => {
             }),
         ];
         for (const write of refused) {
-          await expect(write()).rejects.toBeInstanceOf(ForbiddenException);
+          await expect(write()).rejects.toBeInstanceOf(NotAllowedError);
         }
         expect(mockFolderRepo.setAccess).not.toHaveBeenCalled();
       });
@@ -4130,18 +4126,16 @@ describe('ChapterDocumentService', () => {
 
         it('is refused in a folder they only view, a Drive folder, with a list of its own, or past the name limit', async () => {
           await expect(inside('Flyers', 'folder-open')).rejects.toBeInstanceOf(
-            ForbiddenException,
+            NotAllowedError,
           );
           await expect(
             inside('Flyers', 'folder-rush', ['role:vp']),
-          ).rejects.toBeInstanceOf(BadRequestException);
+          ).rejects.toBeInstanceOf(InvalidInputError);
           await expect(inside('x'.repeat(94))).rejects.toThrow(
             'That name is too long',
           );
           folders = [{ ...rush, drive_folder_id: 'drive-1' }];
-          await expect(inside('Flyers')).rejects.toBeInstanceOf(
-            ConflictException,
-          );
+          await expect(inside('Flyers')).rejects.toBeInstanceOf(ConflictError);
           expect(mockFolderRepo.createInside).not.toHaveBeenCalled();
         });
 
@@ -4149,9 +4143,7 @@ describe('ChapterDocumentService', () => {
           mockFolderRepo.createInside.mockResolvedValueOnce({
             status: 'missing',
           });
-          await expect(inside('Flyers')).rejects.toBeInstanceOf(
-            NotFoundException,
-          );
+          await expect(inside('Flyers')).rejects.toBeInstanceOf(NotFoundError);
           mockFolderRepo.createInside.mockResolvedValueOnce({
             status: 'too_long',
             parent_name: 'Recruitment and rush',
@@ -4162,16 +4154,12 @@ describe('ChapterDocumentService', () => {
           mockFolderRepo.createInside.mockRejectedValueOnce(
             Object.assign(new Error('dup'), { code: '23505' }),
           );
-          await expect(inside('Flyers')).rejects.toBeInstanceOf(
-            ConflictException,
-          );
+          await expect(inside('Flyers')).rejects.toBeInstanceOf(ConflictError);
         });
 
         it("answers 404 for a folder they can't see", async () => {
           folders = [{ ...rush, who_can_see: ['tier:exec'] }];
-          await expect(inside('Flyers')).rejects.toBeInstanceOf(
-            NotFoundException,
-          );
+          await expect(inside('Flyers')).rejects.toBeInstanceOf(NotFoundError);
         });
       });
     });
@@ -4222,7 +4210,7 @@ describe('ChapterDocumentService', () => {
       it('manages nothing in a folder that only lets them view', async () => {
         await expect(
           service.setFolderPinned('folder-open', 'ch-1', 'user-1', true),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
       });
     });
 
@@ -4233,11 +4221,11 @@ describe('ChapterDocumentService', () => {
       await service.confirmUpload(upload('Open'));
       expect(mockDocumentRepo.create).toHaveBeenCalledTimes(1);
       await expect(service.confirmUpload(upload(null))).rejects.toBeInstanceOf(
-        ForbiddenException,
+        NotAllowedError,
       );
       await expect(
         service.confirmUpload(upload('Formal')),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
 
     // The picker was open to either permission before #6449, and a manager
@@ -4263,7 +4251,7 @@ describe('ChapterDocumentService', () => {
       plainMember();
       await expect(
         service.accessOptions('ch-1', 'user-1'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
 
     // Storing a new file is an upload. The routes' permission held this
@@ -4276,10 +4264,10 @@ describe('ChapterDocumentService', () => {
       });
       await expect(
         service.requestVersionUploadUrl('doc-1', 'ch-1', 'user-1', ticket),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       await expect(
         service.replaceFile('doc-1', 'ch-1', 'user-1', version),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(mockDocumentRepo.replaceFile).not.toHaveBeenCalled();
 
       callerHolds(UPLOADS);
@@ -4305,7 +4293,7 @@ describe('ChapterDocumentService', () => {
       for (const who of [editor, manager]) {
         who();
         for (const write of writes) {
-          await expect(write()).rejects.toBeInstanceOf(ForbiddenException);
+          await expect(write()).rejects.toBeInstanceOf(NotAllowedError);
         }
       }
       for (const write of [
@@ -4338,7 +4326,7 @@ describe('ChapterDocumentService', () => {
       ).resolves.toMatchObject({ name: 'Rush / Flyers', my_level: 'view' });
       await expect(
         service.updateFolder('folder-rush', 'ch-1', 'user-1', { name: 'X' }),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
 
     // The batch answers 201 with a refusal for each file, so it is checked
@@ -4611,7 +4599,7 @@ describe('ChapterDocumentService', () => {
 
       it('refuses an entry the chapter does not have, or a list of who sees it that names nobody', async () => {
         mockAccessLists.normalize.mockRejectedValue(
-          new BadRequestException('Pick at least one'),
+          new InvalidInputError('Pick at least one'),
         );
         rankedAt(0, true);
         await expect(
@@ -4721,9 +4709,9 @@ describe('ChapterDocumentService', () => {
           can_manage: ['role:vp'],
         };
         mockFolderRepo.setAccess.mockResolvedValue({ status: 'stale' });
-        await expect(save(asked)).rejects.toBeInstanceOf(ConflictException);
+        await expect(save(asked)).rejects.toBeInstanceOf(ConflictError);
         mockFolderRepo.setAccess.mockResolvedValue({ status: 'missing' });
-        await expect(save(asked)).rejects.toBeInstanceOf(NotFoundException);
+        await expect(save(asked)).rejects.toBeInstanceOf(NotFoundError);
       });
 
       it("answers 404 for a folder the caller can't see, before anything else", async () => {
@@ -4731,7 +4719,7 @@ describe('ChapterDocumentService', () => {
         callerHolds(MANAGES, ['tier:chairs']);
         await expect(
           save({ who_can_see: null, can_edit: [], can_manage: [] }),
-        ).rejects.toBeInstanceOf(NotFoundException);
+        ).rejects.toBeInstanceOf(NotFoundError);
       });
 
       // The legacy screens save who_can_see alone. It is written where the
@@ -4764,7 +4752,7 @@ describe('ChapterDocumentService', () => {
           service.updateFolder('folder-rush', 'ch-1', 'user-1', {
             who_can_see: null,
           }),
-        ).rejects.toBeInstanceOf(ConflictException);
+        ).rejects.toBeInstanceOf(ConflictError);
       });
 
       // The lists are saved before the rename, so the write that can find
@@ -4776,7 +4764,7 @@ describe('ChapterDocumentService', () => {
             name: 'Recruitment',
             who_can_see: null,
           }),
-        ).rejects.toBeInstanceOf(ConflictException);
+        ).rejects.toBeInstanceOf(ConflictError);
         expect(mockFolderRepo.rename).not.toHaveBeenCalled();
       });
 

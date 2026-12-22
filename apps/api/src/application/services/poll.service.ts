@@ -1,11 +1,4 @@
-import {
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-  BadRequestException,
-  ForbiddenException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { ChannelOperation } from '#domain/utils/channel-access';
 import {
   isPollClosed,
@@ -29,6 +22,11 @@ import { stampCardClosed } from './card-close';
 import { ChannelAccessService } from './channel-access.service';
 import { ChatBlockService } from './chat-block.service';
 import { maskBlockedPoll } from './chat-block-mask';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 @Injectable()
 export class PollService {
@@ -82,13 +80,13 @@ export class PollService {
     if (rejection) {
       switch (rejection.reason) {
         case 'closed':
-          throw new BadRequestException('Poll has expired');
+          throw new InvalidInputError('Poll has expired');
         case 'unknown_option':
-          throw new BadRequestException(
+          throw new InvalidInputError(
             `Invalid option index: ${rejection.option}`,
           );
         case 'cardinality':
-          throw new BadRequestException(
+          throw new InvalidInputError(
             'Single-choice poll requires exactly one option',
           );
       }
@@ -236,7 +234,7 @@ export class PollService {
   ): Promise<ChatMessage> {
     const message = await this.messageRepo.findById(messageId);
     if (!message) {
-      throw new NotFoundException('Poll not found');
+      throw new NotFoundError('Poll not found');
     }
 
     await this.channelAccess.assertChannelAccess(
@@ -248,7 +246,7 @@ export class PollService {
 
     if (allowCard && message.kind === 'poll') return message;
     if (message.type !== 'POLL') {
-      throw new BadRequestException('Message is not a poll');
+      throw new InvalidInputError('Message is not a poll');
     }
 
     return message;
@@ -295,11 +293,11 @@ export class PollService {
     // `metadata` to `{}`; this method would otherwise spread the pre-delete
     // copy it just read back in below).
     if (message.is_deleted) {
-      throw new BadRequestException('Cannot close a deleted poll');
+      throw new InvalidInputError('Cannot close a deleted poll');
     }
 
     if (message.sender_id !== userId && !(await canModerate())) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Only the poll creator or a member who manages channels can close it',
       );
     }
@@ -308,10 +306,10 @@ export class PollService {
 
     const metadata = message.metadata as PollMetadata;
     if (metadata.closed_at) {
-      throw new BadRequestException('Poll is already closed');
+      throw new InvalidInputError('Poll is already closed');
     }
     if (this.isPollExpired(metadata)) {
-      throw new BadRequestException('Poll has expired');
+      throw new InvalidInputError('Poll has expired');
     }
 
     return this.messageRepo.update(messageId, {
@@ -342,14 +340,14 @@ export class PollService {
   ): Promise<ChatMessage> {
     const payload = message.payload;
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-      throw new BadRequestException('Malformed poll card');
+      throw new InvalidInputError('Malformed poll card');
     }
     const card = payload as CardPollPayload;
     if (card.closed_at) {
-      throw new BadRequestException('Poll is already closed');
+      throw new InvalidInputError('Poll is already closed');
     }
     if (isPollClosed(card.closes_at)) {
-      throw new BadRequestException('Poll has expired');
+      throw new InvalidInputError('Poll has expired');
     }
 
     return stampCardClosed(

@@ -1,13 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-  Optional,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import {
   isModuleEnabled,
@@ -52,7 +43,14 @@ import { assertModuleEnabled, type EnabledModules } from './module-gate';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportSwallowed } from '../../infrastructure/observability/report-swallowed';
-import { isRefusal, type Refusal } from '#domain/errors/domain-error';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+  isRefusal,
+  type Refusal,
+} from '#domain/errors/domain-error';
 
 /** Proposals one batch may carry (`ai_suggestions.ordinal` is 0 to 199). */
 const AI_SUGGESTION_BATCH_MAX = 200;
@@ -859,7 +857,7 @@ export class AiSuggestionService {
       assertModuleEnabled(options.enabledModules, handler.module);
     }
     if (options.edits && options.edits.kind !== row.kind) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'ai.suggestion.edits_kind',
         message: 'These changes are for a different kind of suggestion.',
       });
@@ -1086,7 +1084,7 @@ export class AiSuggestionService {
     if (already) return already;
     if (!this.isWaiting(row)) throw this.refusal(row);
     if (!handling.accepts(row)) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'ai.suggestion.not_handled_here',
         message: 'This suggestion can’t be handled that way.',
       });
@@ -1168,7 +1166,7 @@ export class AiSuggestionService {
     if (!reopened) {
       const after = await this.reread(chapterId, id);
       if (after.status === 'dismissed' && after.expires_at <= now) {
-        throw new ConflictException({
+        throw new ConflictError({
           code: 'ai.suggestion.expired',
           message: 'This suggestion has expired.',
         });
@@ -1204,7 +1202,7 @@ export class AiSuggestionService {
     enabledModules: EnabledModules,
   ): Promise<AiSuggestionDecideOutcome[]> {
     if (items.length > AI_SUGGESTION_DECIDE_MAX) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `At most ${AI_SUGGESTION_DECIDE_MAX} suggestions at a time.`,
       );
     }
@@ -1244,7 +1242,7 @@ export class AiSuggestionService {
         sourceKey(row.source_type, row.source_id),
       )
     ) {
-      throw new NotFoundException({
+      throw new NotFoundError({
         code: 'ai.suggestion.not_found',
         message: 'Suggestion not found',
       });
@@ -1255,7 +1253,7 @@ export class AiSuggestionService {
         row.required_permission,
       ]))
     ) {
-      throw new ForbiddenException({
+      throw new NotAllowedError({
         code: 'ai.suggestion.forbidden',
         message: 'You do not have permission to act on this suggestion.',
       });
@@ -1296,23 +1294,23 @@ export class AiSuggestionService {
   }
 
   /** The 409 for a suggestion that is no longer waiting, saying why. */
-  private refusal(row: AiSuggestion): ConflictException {
+  private refusal(row: AiSuggestion): ConflictError {
     // Mid-accept, or (re-read after a lost claim) put back by an accept that
     // failed: either way it may be waiting again in a moment.
     if (row.status === 'accepting' || this.isWaiting(row)) {
-      return new ConflictException({
+      return new ConflictError({
         code: 'ai.suggestion.accepting',
         message:
           'Someone is already accepting this suggestion. Try again in a moment.',
       });
     }
     if (row.status === 'pending' || row.status === 'expired') {
-      return new ConflictException({
+      return new ConflictError({
         code: 'ai.suggestion.expired',
         message: 'This suggestion has expired.',
       });
     }
-    return new ConflictException({
+    return new ConflictError({
       code: 'ai.suggestion.decided',
       message:
         row.status === 'accepted'
@@ -1325,7 +1323,7 @@ export class AiSuggestionService {
     const row = await this.repo.findById(chapterId, id);
     if (!row) {
       // Its source was deleted between the read and the claim.
-      throw new NotFoundException({
+      throw new NotFoundError({
         code: 'ai.suggestion.not_found',
         message: 'Suggestion not found',
       });

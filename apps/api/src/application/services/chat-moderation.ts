@@ -1,4 +1,4 @@
-import { Logger, NotFoundException } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import type { Member } from '#domain/entities/member.entity';
@@ -6,6 +6,7 @@ import type { NotificationService } from './notification.service';
 import type { RbacService } from './rbac.service';
 import { chatTimeoutBlock, memberHoldsWildcard } from './member-rank';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 /**
  * What chat timeouts (#6006) and mutes (#6334) share, so the two moderation
@@ -69,7 +70,7 @@ export async function moderatedMember(
 ): Promise<Member> {
   const member = await memberRepo.findById(memberId);
   if (!member || member.chapter_id !== chapterId) {
-    throw new NotFoundException('Member not found');
+    throw new NotFoundError('Member not found');
   }
   return member;
 }

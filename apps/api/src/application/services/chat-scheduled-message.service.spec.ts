@@ -1,10 +1,4 @@
 import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
-import {
   ChatScheduledMessageService,
   SCHEDULE_MAX_ATTEMPTS,
   SCHEDULE_MAX_PENDING,
@@ -20,6 +14,12 @@ import type { ChannelAccessService } from './channel-access.service';
 import type { ChatAttachmentService } from './chat-attachment.service';
 import type { ChatService } from './chat.service';
 import type { NotificationService } from './notification.service';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const NOW = Date.parse('2026-11-14T13:00:00.000Z');
 const HOUR = 60 * 60 * 1000;
@@ -171,7 +171,7 @@ describe('ChatScheduledMessageService', () => {
     it('refuses a time in the past, beyond a minute’s grace', async () => {
       await expect(
         service.schedule('ch-1', 'u-1', 'm-1', input(NOW - 2 * 60 * 1000), NOW),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       await expect(
         service.schedule('ch-1', 'u-1', 'm-1', input(NOW - 30 * 1000), NOW),
       ).resolves.toBeDefined();
@@ -180,20 +180,20 @@ describe('ChatScheduledMessageService', () => {
     it('refuses more than 120 days ahead', async () => {
       await expect(
         service.schedule('ch-1', 'u-1', 'm-1', input(NOW + 121 * DAY), NOW),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
     });
 
     it('refuses empty text', async () => {
       await expect(
         service.schedule('ch-1', 'u-1', 'm-1', input(NOW + DAY, ' ￼ '), NOW),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
     });
 
     it('refuses when the author cannot post there', async () => {
-      access.assertChannelAccess.mockRejectedValue(new ForbiddenException());
+      access.assertChannelAccess.mockRejectedValue(new NotAllowedError());
       await expect(
         service.schedule('ch-1', 'u-1', 'm-1', input(NOW + DAY), NOW),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(repo.create).not.toHaveBeenCalled();
     });
 
@@ -201,7 +201,7 @@ describe('ChatScheduledMessageService', () => {
       repo.countPending.mockResolvedValue(SCHEDULE_MAX_PENDING);
       await expect(
         service.schedule('ch-1', 'u-1', 'm-1', input(NOW + DAY), NOW),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
     });
   });
 
@@ -239,7 +239,7 @@ describe('ChatScheduledMessageService', () => {
       repo.findForAuthor.mockResolvedValue(null);
       await expect(
         service.update('ch-1', 'u-1', 'sched-1', { content: 'x' }, NOW),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('is a 409 while a send holds it', async () => {
@@ -247,21 +247,21 @@ describe('ChatScheduledMessageService', () => {
       repo.updateForAuthor.mockResolvedValue(null);
       await expect(
         service.update('ch-1', 'u-1', 'sched-1', { content: 'x' }, NOW),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
     });
   });
 
   it('remove is a 404 when there was nothing to delete', async () => {
     repo.deleteForAuthor.mockResolvedValue({ outcome: 'missing' });
     await expect(service.remove('ch-1', 'u-1', 'x')).rejects.toBeInstanceOf(
-      NotFoundException,
+      NotFoundError,
     );
   });
 
   it('remove is a 409 while a send holds it, since it may already be posting', async () => {
     repo.deleteForAuthor.mockResolvedValue({ outcome: 'held' });
     await expect(service.remove('ch-1', 'u-1', 'x')).rejects.toBeInstanceOf(
-      ConflictException,
+      ConflictError,
     );
   });
 
@@ -275,7 +275,7 @@ describe('ChatScheduledMessageService', () => {
           { channel_id: 'chan-1', content: 'x', send_at: sendAt },
           NOW,
         ),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
     }
   });
 
@@ -283,7 +283,7 @@ describe('ChatScheduledMessageService', () => {
     repo.findForAuthor.mockResolvedValue(row());
     await expect(
       service.update('ch-1', 'u-1', 'sched-1', { content: null }, NOW),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toBeInstanceOf(InvalidInputError);
   });
 
   it('update refuses a row whose message already posted', async () => {
@@ -291,7 +291,7 @@ describe('ChatScheduledMessageService', () => {
     messageRepo.findByClientMessageId.mockResolvedValue({ id: 'msg-1' });
     await expect(
       service.update('ch-1', 'u-1', 'sched-1', { content: 'x' }, NOW),
-    ).rejects.toBeInstanceOf(ConflictException);
+    ).rejects.toBeInstanceOf(ConflictError);
     expect(repo.updateForAuthor).not.toHaveBeenCalled();
   });
 
@@ -319,7 +319,7 @@ describe('ChatScheduledMessageService', () => {
 
     it('answers an earlier send that posted, without sending or judging again', async () => {
       messageRepo.findByClientMessageId.mockResolvedValue({ id: 'msg-0' });
-      chat.sendMessage.mockRejectedValue(new ForbiddenException());
+      chat.sendMessage.mockRejectedValue(new NotAllowedError());
       await expect(service.deliver(row({ attempts: 2 }))).resolves.toEqual({
         outcome: 'sent',
         message: { id: 'msg-0' },
@@ -352,7 +352,7 @@ describe('ChatScheduledMessageService', () => {
     );
 
     it('marks it failed and tells the author when they lost access to post', async () => {
-      chat.sendMessage.mockRejectedValue(new ForbiddenException());
+      chat.sendMessage.mockRejectedValue(new NotAllowedError());
       const result = await service.deliver(row());
       expect(result).toMatchObject({ outcome: 'failed', reason: 'no_access' });
       expect(repo.markFailed).toHaveBeenCalledWith(
@@ -372,7 +372,7 @@ describe('ChatScheduledMessageService', () => {
     });
 
     it('names the channel only where the author can still see it', async () => {
-      chat.sendMessage.mockRejectedValue(new BadRequestException());
+      chat.sendMessage.mockRejectedValue(new InvalidInputError());
       await service.deliver(row());
       expect(notifications.notifyUser.mock.calls[0][2].body).toContain(
         '#general',
@@ -388,7 +388,7 @@ describe('ChatScheduledMessageService', () => {
     // again once it ends, so the row stays to send again.
     it('marks a chat timeout not_sendable, not no_access', async () => {
       chat.sendMessage.mockRejectedValue(
-        new ForbiddenException({
+        new NotAllowedError({
           code: 'chat.timed_out',
           message: "You're timed out.",
         }),
@@ -402,7 +402,7 @@ describe('ChatScheduledMessageService', () => {
     // So is a mute (#6334): the member can post there once unmuted.
     it('marks a chat mute not_sendable, not no_access', async () => {
       chat.sendMessage.mockRejectedValue(
-        new ForbiddenException({
+        new NotAllowedError({
           code: 'chat.muted',
           message: "You're muted in this channel.",
         }),
@@ -414,7 +414,7 @@ describe('ChatScheduledMessageService', () => {
     });
 
     it('marks any other refusal not_sendable', async () => {
-      chat.sendMessage.mockRejectedValue(new BadRequestException());
+      chat.sendMessage.mockRejectedValue(new InvalidInputError());
       await expect(service.deliver(row())).resolves.toMatchObject({
         outcome: 'failed',
         reason: 'not_sendable',
@@ -422,7 +422,7 @@ describe('ChatScheduledMessageService', () => {
     });
 
     it('still marks it failed when the notice cannot be sent', async () => {
-      chat.sendMessage.mockRejectedValue(new ForbiddenException());
+      chat.sendMessage.mockRejectedValue(new NotAllowedError());
       notifications.notifyUser.mockRejectedValue(new Error('down'));
       await expect(service.deliver(row())).resolves.toMatchObject({
         outcome: 'failed',
@@ -471,16 +471,16 @@ describe('ChatScheduledMessageService', () => {
       repo.claim.mockResolvedValue(null);
       await expect(
         service.sendNow('ch-1', 'u-1', 'sched-1', NOW),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
       expect(chat.sendMessage).not.toHaveBeenCalled();
     });
 
     it('answers with the refusal when the author can no longer post', async () => {
       repo.findForAuthor.mockResolvedValue(row());
-      chat.sendMessage.mockRejectedValue(new ForbiddenException());
+      chat.sendMessage.mockRejectedValue(new NotAllowedError());
       await expect(
         service.sendNow('ch-1', 'u-1', 'sched-1', NOW),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(repo.markFailed).toHaveBeenCalled();
     });
 
@@ -490,7 +490,7 @@ describe('ChatScheduledMessageService', () => {
       );
       await expect(
         service.sendNow('ch-1', 'u-1', 'sched-1', NOW),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
     });
   });
 
@@ -527,7 +527,7 @@ describe('ChatScheduledMessageService', () => {
 
     it('refuses a file stored larger than its kind allows, as a send does (#3478)', async () => {
       attachmentService.checkStoredFiles.mockRejectedValue(
-        new BadRequestException('File exceeds the 25 MB upload limit'),
+        new InvalidInputError('File exceeds the 25 MB upload limit'),
       );
       await expect(
         service.schedule(
@@ -559,7 +559,7 @@ describe('ChatScheduledMessageService', () => {
 
     it('refuses a file outside the channel, as a send does', async () => {
       attachmentService.validateAttachmentInputs.mockImplementation(() => {
-        throw new BadRequestException('Attachment does not belong');
+        throw new InvalidInputError('Attachment does not belong');
       });
       await expect(
         service.schedule(
@@ -569,7 +569,7 @@ describe('ChatScheduledMessageService', () => {
           input({ attachments: [photo] }),
           NOW,
         ),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(repo.create).not.toHaveBeenCalled();
     });
 
@@ -593,7 +593,7 @@ describe('ChatScheduledMessageService', () => {
 
     it('refuses what the live send’s rules refuse, storing nothing', async () => {
       chat.assertSendTargets.mockRejectedValue(
-        new BadRequestException(
+        new InvalidInputError(
           'reply_to_id cannot reference a reply inside a thread',
         ),
       );
@@ -605,7 +605,7 @@ describe('ChatScheduledMessageService', () => {
           input({ reply_to_id: 'reply-1' }),
           NOW,
         ),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(repo.create).not.toHaveBeenCalled();
     });
 

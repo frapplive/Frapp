@@ -1,11 +1,11 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-} from '@nestjs/common';
 import { TaskStatus, type Task } from '#domain/entities/task.entity';
 import type { TaskExtensionRequest } from '#domain/entities/task-extension-request.entity';
 import { TaskExtensionService } from './task-extension.service';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+} from '#domain/errors/domain-error';
 
 const CHAPTER = 'ch-1';
 const MEMBER = 'member-1';
@@ -282,12 +282,12 @@ describe('TaskExtensionService (#6096)', () => {
         'a task with a fixed deadline',
         () =>
           taskRepo.findById.mockResolvedValue(task({ fixed_deadline: true })),
-        BadRequestException,
+        InvalidInputError,
       ],
       [
         "someone else's task",
         () => taskRepo.findById.mockResolvedValue(task({ assignee_id: 'x' })),
-        ForbiddenException,
+        NotAllowedError,
       ],
       [
         'a member past 3 extensions in 30 days',
@@ -296,7 +296,7 @@ describe('TaskExtensionService (#6096)', () => {
             blocked_at: '2026-11-20T00:00:00Z',
             restored_at: null,
           }),
-        ForbiddenException,
+        NotAllowedError,
       ],
       [
         'a task that already has one waiting',
@@ -304,7 +304,7 @@ describe('TaskExtensionService (#6096)', () => {
           requests.listForTask.mockResolvedValue([
             stored({ status: 'pending' }),
           ]),
-        ConflictException,
+        ConflictError,
       ],
       [
         'a finished task',
@@ -312,12 +312,12 @@ describe('TaskExtensionService (#6096)', () => {
           taskRepo.findById.mockResolvedValue(
             task({ status: TaskStatus.COMPLETED }),
           ),
-        BadRequestException,
+        InvalidInputError,
       ],
       [
         'a task with no due date',
         () => taskRepo.findById.mockResolvedValue(task({ due_date: null })),
-        BadRequestException,
+        InvalidInputError,
       ],
     ])('refuses %s', async (_, arrange, error) => {
       arrange();
@@ -333,7 +333,7 @@ describe('TaskExtensionService (#6096)', () => {
 
     it('answers 409 when a second ask races the first to the waiting slot', async () => {
       requests.create.mockResolvedValue(null);
-      await expect(ask()).rejects.toBeInstanceOf(ConflictException);
+      await expect(ask()).rejects.toBeInstanceOf(ConflictError);
     });
 
     it('blocks the member at their 3rd extension in 30 days', async () => {
@@ -419,7 +419,7 @@ describe('TaskExtensionService (#6096)', () => {
         .mockResolvedValueOnce(task())
         .mockResolvedValueOnce(task({ due_date: day(5) }));
 
-      await expect(ask()).rejects.toBeInstanceOf(ConflictException);
+      await expect(ask()).rejects.toBeInstanceOf(ConflictError);
       expect(requests.decide).toHaveBeenCalledWith(
         CHAPTER,
         'req-1',
@@ -442,7 +442,7 @@ describe('TaskExtensionService (#6096)', () => {
     });
 
     it('keeps the first error when putting the request back fails too', async () => {
-      taskService.update.mockRejectedValue(new BadRequestException('first'));
+      taskService.update.mockRejectedValue(new InvalidInputError('first'));
       requests.reopen.mockRejectedValue(new Error('second'));
 
       await expect(
@@ -516,11 +516,11 @@ describe('TaskExtensionService (#6096)', () => {
     });
 
     it('puts the request back when the due cannot move', async () => {
-      taskService.update.mockRejectedValue(new BadRequestException('nope'));
+      taskService.update.mockRejectedValue(new InvalidInputError('nope'));
 
       await expect(
         service.approve(CHAPTER, 'task-1', 'req-1', OTHER_OFFICER),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(requests.reopen).toHaveBeenCalledWith(CHAPTER, 'req-1');
     });
 
@@ -550,7 +550,7 @@ describe('TaskExtensionService (#6096)', () => {
     it("refuses an officer's own request", async () => {
       await expect(
         service.approve(CHAPTER, 'task-1', 'req-1', MEMBER),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
 
     it('closes a request the task has moved past, as a 409', async () => {
@@ -558,7 +558,7 @@ describe('TaskExtensionService (#6096)', () => {
 
       await expect(
         service.approve(CHAPTER, 'task-1', 'req-1', OTHER_OFFICER),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
       expect(requests.decide).toHaveBeenCalledWith(
         CHAPTER,
         'req-1',
@@ -572,7 +572,7 @@ describe('TaskExtensionService (#6096)', () => {
 
       await expect(
         service.decline(CHAPTER, 'task-1', 'req-1', OTHER_OFFICER, 'No'),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
     });
   });
 

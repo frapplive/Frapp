@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import {
   addEventDays,
   eventDatesProblem,
@@ -13,6 +12,7 @@ import {
   validTimeZone,
   zonedTimeToUtc,
 } from '#domain/utils/zoned-time';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 /**
  * When an event happens, as a create or update sends it
@@ -50,7 +50,7 @@ function datedColumns(
   zone: string | null | undefined,
 ): EventTimingColumns {
   const problem = eventDatesProblem(timing, startDate, endDate);
-  if (problem) throw new BadRequestException(problem);
+  if (problem) throw new InvalidInputError(problem);
   const start = startDate as string;
   const end = timing === 'time_tbd' ? start : (endDate ?? start);
   const tz = validTimeZone(zone);
@@ -58,7 +58,7 @@ function datedColumns(
   const startAt = zonedTimeToUtc(start, '00:00', tz);
   const endAt = zonedTimeToUtc(dayAfter, '00:00', tz);
   if (!startAt || !endAt) {
-    throw new BadRequestException('start_date must be a real date.');
+    throw new InvalidInputError('start_date must be a real date.');
   }
   return {
     timing,
@@ -74,19 +74,17 @@ function timedColumns(
   endTime: string | undefined,
 ): EventTimingColumns {
   if (!startTime || !endTime) {
-    throw new BadRequestException(
-      'A timed event needs start_time and end_time.',
-    );
+    throw new InvalidInputError('A timed event needs start_time and end_time.');
   }
   const start = new Date(startTime);
   const end = new Date(endTime);
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-    throw new BadRequestException(
+    throw new InvalidInputError(
       'start_time and end_time must be valid ISO dates',
     );
   }
   if (end <= start) {
-    throw new BadRequestException('end_time must be after start_time');
+    throw new InvalidInputError('end_time must be after start_time');
   }
   return {
     timing: 'timed',
@@ -104,11 +102,11 @@ export function resolveCreateTiming(
 ): EventTimingColumns {
   const timing = input.timing ?? 'timed';
   if (!isEventTiming(timing)) {
-    throw new BadRequestException('timing must be timed, all_day or time_tbd');
+    throw new InvalidInputError('timing must be timed, all_day or time_tbd');
   }
   if (timing === 'timed') {
     if (input.start_date || input.end_date) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         eventDatesProblem('timed', input.start_date, input.end_date) ??
           'A timed event has no start_date or end_date.',
       );
@@ -149,11 +147,11 @@ export function resolveUpdateTiming(
   const timing: EventTiming =
     input.timing ?? (sentTimes && !sentDays ? 'timed' : current);
   if (!isEventTiming(timing)) {
-    throw new BadRequestException('timing must be timed, all_day or time_tbd');
+    throw new InvalidInputError('timing must be timed, all_day or time_tbd');
   }
   if (timing === 'timed') {
     if (sentDays && (input.start_date || input.end_date)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'A timed event has no start_date or end_date; send start_time and end_time.',
       );
     }

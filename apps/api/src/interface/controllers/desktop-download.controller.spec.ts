@@ -1,8 +1,8 @@
-import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import type { Response } from 'express';
 import { DesktopReleaseStoreError } from '#domain/adapters/desktop-release-store.interface';
 import type { DesktopUpdateService } from '../../application/services/desktop-update/desktop-update.service';
 import { DesktopDownloadController } from './desktop-download.controller';
+import { NotFoundError, UnavailableError } from '#domain/errors/domain-error';
 
 const OUT = {
   windows: { version: '0.2.0', file: 'Frapp-Setup-0.2.0.exe' },
@@ -65,10 +65,10 @@ describe('DesktopDownloadController', () => {
     const { controller, response, send } = setup(downloads);
 
     await expect(controller.download('mac', send)).rejects.toBeInstanceOf(
-      NotFoundException,
+      NotFoundError,
     );
     await expect(controller.download('android', send)).rejects.toBeInstanceOf(
-      NotFoundException,
+      NotFoundError,
     );
     expect(downloads).toHaveBeenCalledTimes(1);
     expect(response.redirect).not.toHaveBeenCalled();
@@ -81,7 +81,7 @@ describe('DesktopDownloadController', () => {
     const failure = await controller
       .download('windows', send)
       .catch((error: unknown) => error);
-    expect(failure).toBeInstanceOf(ServiceUnavailableException);
+    expect(failure).toBeInstanceOf(UnavailableError);
     expect((failure as Error).message).not.toContain('sign_403');
   });
 

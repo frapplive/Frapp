@@ -1,7 +1,3 @@
-import {
-  BadRequestException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
 import { createHmac } from 'node:crypto';
 import type {
   GifPage,
@@ -15,6 +11,10 @@ import type { IGifFavoriteRepository } from '#domain/repositories/gif-favorite.r
 import { GIF_FAVORITES_MAX, GifService } from './gif.service';
 import type { ChannelAccessService } from './channel-access.service';
 import type { ChatBlockService } from './chat-block.service';
+import {
+  InvalidInputError,
+  UnavailableError,
+} from '#domain/errors/domain-error';
 
 const dance: GifResult = {
   id: 'dance',
@@ -95,9 +95,7 @@ describe('GifService', () => {
       noAccess,
       noBlocks,
     );
-    await expect(service.trending(1)).rejects.toBeInstanceOf(
-      ServiceUnavailableException,
-    );
+    await expect(service.trending(1)).rejects.toBeInstanceOf(UnavailableError);
   });
 
   it('answers 503 when the provider is down', async () => {
@@ -108,7 +106,7 @@ describe('GifService', () => {
         'party',
         1,
       ),
-    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    ).rejects.toBeInstanceOf(UnavailableError);
   });
 
   it('caches trending and repeated searches', async () => {
@@ -229,16 +227,16 @@ describe('GifService', () => {
     it('refuses a GIF its search never returned (the PG-13 lock)', () => {
       const other = 'https://static.klipy.com/unrated.webp';
       expect(() => service.messageGif({ ...sent, url: other })).toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
       expect(() => service.messageGif({ ...sent, id: 'other' })).toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
       expect(() => service.messageGif({ ...sent, width: 497 })).toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
       expect(() => service.messageGif({ ...sent, token: 'forged' })).toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
     });
 
@@ -249,20 +247,20 @@ describe('GifService', () => {
       'javascript:alert(1)',
     ])('refuses %s', (url) => {
       expect(() => service.messageGif({ ...sent, url })).toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
     });
 
     it('refuses a size out of range or too thin to draw', () => {
       expect(() => service.messageGif({ ...sent, width: 0 })).toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
       expect(() => service.messageGif({ ...sent, height: 5000 })).toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
       expect(() =>
         service.messageGif({ ...sent, width: 4096, height: 1 }),
-      ).toThrow(BadRequestException);
+      ).toThrow(InvalidInputError);
     });
 
     it('answers 503 when GIFs are not set up', () => {
@@ -273,7 +271,7 @@ describe('GifService', () => {
           noAccess,
           noBlocks,
         ).messageGif(sent),
-      ).toThrow(ServiceUnavailableException);
+      ).toThrow(UnavailableError);
     });
   });
 
@@ -349,13 +347,13 @@ describe('GifService', () => {
       );
       await expect(
         service.addFavorite('u1', { ...signed, token: 'forged' }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await expect(
         service.addFavorite('u1', {
           ...signed,
           preview: { ...signed.preview, url: 'https://evil.test/s.webp' },
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
 
     it('refuses a star past the limit, with the reason', async () => {
@@ -449,7 +447,7 @@ describe('GifService', () => {
             accessTo({ forwarded_from: { ...forward, deleted: true } }).access,
             noBlocks,
           ).addFavoriteFromMessage('u1', 'ch1', 'm1'),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
       });
 
       it('refuses a message with no GIF, a deleted one, or another provider', async () => {
@@ -467,12 +465,12 @@ describe('GifService', () => {
         ).rejects.toThrow('Message not found');
         await expect(
           run({ metadata: { gif: { ...stored, provider: 'tenor' } } }),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
         await expect(
           run({
             metadata: { gif: { ...stored, url: 'https://evil.test/a.gif' } },
           }),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
         expect(favorites.add).not.toHaveBeenCalled();
       });
 
@@ -512,7 +510,7 @@ describe('GifService', () => {
             }).access,
             noBlocks,
           ).addFavoriteFromMessage('u1', 'ch1', 'm1'),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
         expect(favorites.add).not.toHaveBeenCalled();
       });
 

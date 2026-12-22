@@ -1,15 +1,5 @@
 import { memberLabel } from '@repo/validation';
-import {
-  Inject,
-  Injectable,
-  Logger,
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  HttpException,
-  HttpStatus,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   POINT_TRANSACTION_REPOSITORY,
   PointTransactionDuplicateError,
@@ -41,6 +31,13 @@ import {
 import { resolveSemesterArchiveRangeOrThrow } from './resolve-semester-archive-range';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+  RateLimitedError,
+} from '#domain/errors/domain-error';
 
 // Re-exported so existing importers (points.controller, etc.) keep their path;
 // the canonical definition now lives in domain/utils/points-window.
@@ -299,7 +296,7 @@ export class PointsService {
       since = (await this.getSemesterRange(chapterId))?.after ?? null;
     } else {
       const exhaustive: never = window;
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `Unsupported points window: ${String(exhaustive)}`,
       );
     }
@@ -404,11 +401,11 @@ export class PointsService {
 
   async adjustPoints(input: AdjustPointsInput): Promise<AdjustPointsResult> {
     if (!input.reason || input.reason.trim().length === 0) {
-      throw new BadRequestException('Reason is required for point adjustments');
+      throw new InvalidInputError('Reason is required for point adjustments');
     }
 
     if (input.adminUserId === input.targetUserId) {
-      throw new ForbiddenException('Admins cannot adjust their own points');
+      throw new NotAllowedError('Admins cannot adjust their own points');
     }
 
     // The target must be a member of THIS chapter (#3092). Every guard on the
@@ -429,7 +426,7 @@ export class PointsService {
       input.chapterId,
     );
     if (!target) {
-      throw new NotFoundException('Member not found');
+      throw new NotFoundError('Member not found');
     }
 
     // Idempotency (#1719). A `/points` dispatch whose response was lost — a
@@ -472,9 +469,8 @@ export class PointsService {
       const raced = await this.resolveReplay(input);
       if (raced) return this.completeReplay(raced, input);
 
-      throw new HttpException(
+      throw new RateLimitedError(
         `You've made ${rateLimit} point adjustments in this chapter in the last hour, the most allowed. Try again later.`,
-        HttpStatus.TOO_MANY_REQUESTS,
       );
     }
 
@@ -603,7 +599,7 @@ export class PointsService {
       metadata.adjusted_by === input.adminUserId;
 
     if (!sameAdjustment) {
-      throw new ConflictException(
+      throw new ConflictError(
         'This idempotency key was already used for a different point adjustment. Retry with the original request, or a new client_message_id for a new adjustment.',
       );
     }
@@ -618,7 +614,7 @@ export class PointsService {
       input.channelId &&
       existing.channel_id !== input.channelId
     ) {
-      throw new ConflictException(
+      throw new ConflictError(
         'This idempotency key was already used in a different channel. Retry with the original request, or a new client_message_id for a new adjustment.',
       );
     }

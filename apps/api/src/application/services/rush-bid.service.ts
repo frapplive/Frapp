@@ -1,12 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { sha256Hex } from '#domain/utils/token-hash';
 import { ConfigService } from '@nestjs/config';
 import { randomBytes } from 'node:crypto';
@@ -60,6 +52,12 @@ import { InviteService } from './invite.service';
 import { RushSettingsService } from './rush-settings.service';
 import { BidWelcomeService } from './bid-welcome.service';
 import { InviteCardService, type InviteHouse } from './invite-card.service';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /** A bid as a member reads it, with names in place of ids (#5973). */
 export interface RushBidView {
@@ -217,10 +215,10 @@ export class RushBidService {
   ): Promise<RushCandidateRow> {
     const candidate = await this.requireRow(candidateId, chapterId);
     if (candidate.user_id === actorId) {
-      throw new ForbiddenException("You can't extend a bid to yourself");
+      throw new NotAllowedError("You can't extend a bid to yourself");
     }
     if (!canExtendRushBid(candidate.bid_state)) {
-      throw new ConflictException(alreadyAnswered(candidate.bid_state));
+      throw new ConflictError(alreadyAnswered(candidate.bid_state));
     }
     this.checkEligibility(candidate);
     const [days, klass] = await Promise.all([
@@ -308,7 +306,7 @@ export class RushBidService {
   ): Promise<RushCandidateRow> {
     const clean = (note ?? '').trim();
     if (clean.length > RUSH_BID_DECLINE_NOTE_MAX) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `A note can be up to ${RUSH_BID_DECLINE_NOTE_MAX} characters`,
       );
     }
@@ -444,7 +442,7 @@ export class RushBidService {
       new Date(after.bid_acceptance_recorded_at).getTime() !== now.getTime()
     ) {
       await this.bidRepo.deleteConfirmation(candidateId, chapterId);
-      throw new ConflictException(alreadyAnswered(after.bid_state));
+      throw new ConflictError(alreadyAnswered(after.bid_state));
     }
     const emailed = await this.sendConfirmEmail(
       row,
@@ -583,12 +581,12 @@ export class RushBidService {
     const confirmation = await this.bidRepo.findConfirmationByTokenHash(
       sha256Hex(token),
     );
-    if (!confirmation) throw new NotFoundException(LINK_GONE);
+    if (!confirmation) throw new NotFoundError(LINK_GONE);
     const candidate = await this.pipelineRepo.findCandidate(
       confirmation.candidate_id,
       confirmation.chapter_id,
     );
-    if (!candidate) throw new NotFoundException(LINK_GONE);
+    if (!candidate) throw new NotFoundError(LINK_GONE);
     const [chapter, names] = await Promise.all([
       this.chapterRepo.findById(confirmation.chapter_id),
       this.names([candidate.bid_acceptance_recorded_by]),
@@ -624,10 +622,10 @@ export class RushBidService {
   ): Promise<RushBidResult> {
     const clean = (reason ?? '').trim();
     if (clean.length === 0) {
-      throw new BadRequestException('Say why the bid is rescinded');
+      throw new InvalidInputError('Say why the bid is rescinded');
     }
     if (clean.length > RUSH_BID_RESCIND_REASON_MAX) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `A reason can be up to ${RUSH_BID_RESCIND_REASON_MAX} characters`,
       );
     }
@@ -910,17 +908,17 @@ export class RushBidService {
       now.bid_state === 'extended' &&
       expired(now, new Date(transition.now))
     ) {
-      throw new ConflictException('This bid has expired');
+      throw new ConflictError('This bid has expired');
     }
     if (transition.recorded === false && now.bid_acceptance_recorded_at) {
-      throw new ConflictException(
+      throw new ConflictError(
         'An acceptance is already recorded and waiting to be confirmed',
       );
     }
     if (transition.recorded === true && now.bid_state === 'extended') {
-      throw new ConflictException('No acceptance is recorded on this bid');
+      throw new ConflictError('No acceptance is recorded on this bid');
     }
-    throw new ConflictException(alreadyAnswered(now.bid_state));
+    throw new ConflictError(alreadyAnswered(now.bid_state));
   }
 
   /**
@@ -936,11 +934,11 @@ export class RushBidService {
     const clean = typed?.trim().toLowerCase();
     if (clean) {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean) || clean.length > 320) {
-        throw new BadRequestException("That email doesn't look right");
+        throw new InvalidInputError("That email doesn't look right");
       }
       const recorder = await this.userRepo.findById(recorderId);
       if (recorder?.email?.trim().toLowerCase() === clean) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           "That's your own email. Type the prospect's, or leave it empty.",
         );
       }
@@ -1029,7 +1027,7 @@ export class RushBidService {
 
   private refuseSelf(candidate: RushCandidateRow, actorId: string): void {
     if (candidate.user_id === actorId) {
-      throw new ForbiddenException("You can't answer a bid to yourself");
+      throw new NotAllowedError("You can't answer a bid to yourself");
     }
   }
 
@@ -1038,7 +1036,7 @@ export class RushBidService {
     chapterId: string,
   ): Promise<RushCandidateTableRow> {
     const row = await this.pipelineRepo.findCandidate(candidateId, chapterId);
-    if (!row) throw new NotFoundException(NOT_FOUND);
+    if (!row) throw new NotFoundError(NOT_FOUND);
     return row;
   }
 

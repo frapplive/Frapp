@@ -1,13 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { enqueueSanitizedLog } from '../../infrastructure/analytics/posthog-runtime';
 import { pseudonymizeUserId } from '../../infrastructure/observability/pseudonyms';
@@ -58,6 +49,13 @@ import {
   verifyManualCode,
   type MintedCheckInToken,
 } from '#domain/utils/check-in-token';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+  UnavailableError,
+} from '#domain/errors/domain-error';
 
 /**
  * Optional, like `ANALYTICS_HMAC_SALT`: absent, the rotating-token feature is
@@ -229,7 +227,7 @@ export class AttendanceService {
   ): Promise<MintedCheckInToken> {
     const event = await this.eventRepo.findById(eventId, chapterId);
     if (!event) {
-      throw new NotFoundException('Event not found');
+      throw new NotFoundError('Event not found');
     }
     assertTakesAttendance(event);
 
@@ -249,7 +247,7 @@ export class AttendanceService {
   private requireTokenSecret(): string {
     const secret = process.env[CHECK_IN_TOKEN_SECRET_VAR];
     if (!secret) {
-      throw new ServiceUnavailableException(
+      throw new UnavailableError(
         'Rotating check-in codes are not configured for this environment',
       );
     }
@@ -278,7 +276,7 @@ export class AttendanceService {
   ): Promise<{ check: CheckInScreenCheck }> {
     const event = await this.eventRepo.findById(eventId, chapterId);
     if (!event) {
-      throw new NotFoundException('Event not found');
+      throw new NotFoundError('Event not found');
     }
     assertTakesAttendance(event);
 
@@ -289,7 +287,7 @@ export class AttendanceService {
       event.check_in_opens_minutes,
     );
     if (Number.isNaN(opensAt.getTime()) || Number.isNaN(closesAt.getTime())) {
-      throw new BadRequestException('Event times are invalid');
+      throw new InvalidInputError('Event times are invalid');
     }
     if (now < opensAt) return { check: 'not_open' };
     if (now > closesAt) return { check: 'closed' };
@@ -342,7 +340,7 @@ export class AttendanceService {
       // Also a link scanned from another of the member's chapters, which the
       // request carries the active chapter for.
       logCheckInRefusal('no_event', userId, options);
-      throw new NotFoundException('Event not found');
+      throw new NotFoundError('Event not found');
     }
     if (!eventTakesAttendance(event)) {
       logCheckInRefusal('no_attendance', userId, options);
@@ -355,7 +353,7 @@ export class AttendanceService {
 
     if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
       logCheckInRefusal('bad_times', userId, options);
-      throw new BadRequestException('Event times are invalid');
+      throw new InvalidInputError('Event times are invalid');
     }
 
     // Opens the event's lead before the start (members arrive early, #3703)
@@ -369,7 +367,7 @@ export class AttendanceService {
       logCheckInRefusal('window', userId, options);
       // Scanning before the doors open or after they close is normal use;
       // the code keeps it out of the clients' Sentry reports.
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'attendance.check_in.window_closed',
         message: 'Check-in is only allowed during the event time window',
       });
@@ -396,13 +394,13 @@ export class AttendanceService {
       );
       if (!member) {
         logCheckInRefusal('not_member', userId, options);
-        throw new ForbiddenException('You are not a member of this chapter');
+        throw new NotAllowedError('You are not a member of this chapter');
       }
 
       const attendance = attendanceFor(event, member.role_ids, userId);
       if (attendance.status === 'not_invited') {
         logCheckInRefusal('not_invited', userId, options);
-        throw new ForbiddenException(
+        throw new NotAllowedError(
           'You are not eligible to check in for this event',
         );
       }
@@ -417,7 +415,7 @@ export class AttendanceService {
     // so the lifecycle rule does not override it.
     if (!invitedByRole && (await this.rbac.isAlumni(chapterId, userId))) {
       logCheckInRefusal('alumni', userId, options);
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Alumni members cannot check in to chapter events',
       );
     }
@@ -427,7 +425,7 @@ export class AttendanceService {
       userId,
     );
     if (existing) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'attendance.already_checked_in',
         message: 'Already checked in for this event',
       });
@@ -474,7 +472,7 @@ export class AttendanceService {
       options.token !== undefined || options.manualCode !== undefined;
     if (screensRequireCode(screens) && !hasCode) {
       logCheckInRefusal('needs_code', userId, options);
-      throw new ForbiddenException(CHECK_IN_NEEDS_CODE);
+      throw new NotAllowedError(CHECK_IN_NEEDS_CODE);
     }
 
     // Whether the checks below will test where the member is: a drawn zone, or
@@ -500,7 +498,7 @@ export class AttendanceService {
 
       if (!accepted) {
         logCheckInRefusal('bad_code', userId, options);
-        throw new ForbiddenException(
+        throw new NotAllowedError(
           'That check-in code is not valid for this event, or it has expired',
         );
       }
@@ -518,7 +516,7 @@ export class AttendanceService {
       // failure mode a geofence must not have.
       if (!isValidZone(event.check_in_zone)) {
         logCheckInRefusal('zone_invalid', userId, options);
-        throw new BadRequestException(
+        throw new InvalidInputError(
           'This event has an invalid check-in area; an officer needs to redraw it',
         );
       }
@@ -542,14 +540,14 @@ export class AttendanceService {
         // guidance here is what makes that path honest — and it costs no
         // per-card fetch of the event just to learn it has a zone.
         logCheckInRefusal('zone_needs_location', userId, options);
-        throw new BadRequestException(
+        throw new InvalidInputError(
           'This event checks you in by location — use the Frapp mobile app to check in.',
         );
       }
 
       if (!pointInPolygon(lat, lng, event.check_in_zone)) {
         logCheckInRefusal('outside_zone', userId, options);
-        throw new ForbiddenException('You need to be at the event to check in');
+        throw new NotAllowedError('You need to be at the event to check in');
       }
     }
     // ── Near the screen ─────────────────────────────────────────────────
@@ -568,7 +566,7 @@ export class AttendanceService {
         !Number.isFinite(lng)
       ) {
         logCheckInRefusal('needs_location', userId, options);
-        throw new BadRequestException(CHECK_IN_NEEDS_LOCATION);
+        throw new InvalidInputError(CHECK_IN_NEEDS_LOCATION);
       }
 
       const member = { lat, lng, accuracy_m: options.accuracyMeters ?? null };
@@ -577,7 +575,7 @@ export class AttendanceService {
       );
       if (!near) {
         logCheckInRefusal('too_far', userId, options);
-        throw new ForbiddenException(CHECK_IN_TOO_FAR);
+        throw new NotAllowedError(CHECK_IN_TOO_FAR);
       }
     }
 
@@ -627,7 +625,7 @@ export class AttendanceService {
           event.name,
         );
     if (!attendance) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'attendance.already_checked_in',
         message: 'Already checked in for this event',
       });
@@ -711,7 +709,7 @@ export class AttendanceService {
   ): Promise<EventAttendance[]> {
     const event = await this.eventRepo.findById(eventId, chapterId);
     if (!event) {
-      throw new NotFoundException('Event not found');
+      throw new NotFoundError('Event not found');
     }
 
     return this.attendanceRepo.findByEvent(eventId);
@@ -769,7 +767,7 @@ export class AttendanceService {
   }> {
     const event = await this.eventRepo.findById(eventId, chapterId);
     if (!event) {
-      throw new NotFoundException('Event not found');
+      throw new NotFoundError('Event not found');
     }
     assertTakesAttendance(event);
     const wanted = [...new Set(userIds)];
@@ -898,11 +896,11 @@ export class AttendanceService {
   ): Promise<EventAttendance> {
     const event = await this.eventRepo.findById(eventId, chapterId);
     if (!event) {
-      throw new NotFoundException('Event not found');
+      throw new NotFoundError('Event not found');
     }
     assertTakesAttendance(event);
     if (userId === officerId) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'attendance.roll_call.self',
         message: 'Check yourself in from the check-in card.',
       });
@@ -914,7 +912,7 @@ export class AttendanceService {
       event.check_in_opens_minutes,
     );
     if (now < opensAt) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'attendance.roll_call.not_open',
         message: 'Roll call opens when check-in does.',
       });
@@ -927,7 +925,7 @@ export class AttendanceService {
       !member ||
       !(await this.invitesForMarking(event, chapterId, member, {}))
     ) {
-      throw new ForbiddenException({
+      throw new NotAllowedError({
         code: 'attendance.roll_call.not_invited',
         message: "This member isn't on this event's list.",
       });
@@ -945,13 +943,13 @@ export class AttendanceService {
       existing.status !== 'PRESENT' &&
       existing.status !== 'LATE'
     ) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'attendance.roll_call.has_row',
         message: 'This member already has a status for this event.',
       });
     }
     if (existing) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'attendance.already_checked_in',
         message: 'Already checked in for this event',
       });
@@ -978,7 +976,7 @@ export class AttendanceService {
   ): Promise<void> {
     const event = await this.eventRepo.findById(eventId, chapterId);
     if (!event) {
-      throw new NotFoundException('Event not found');
+      throw new NotFoundError('Event not found');
     }
     assertTakesAttendance(event);
     const { closesAt } = checkInWindowBounds(
@@ -987,7 +985,7 @@ export class AttendanceService {
       event.check_in_opens_minutes,
     );
     if (new Date() > closesAt) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'attendance.roll_call.closed',
         message:
           'Check-in has closed, so this tick stays. Change their status instead.',
@@ -1005,7 +1003,7 @@ export class AttendanceService {
         event.name,
       ));
     if (!undone) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'attendance.roll_call.not_undoable',
         message:
           'Only a roll-call tick can be undone. Change their status instead.',
@@ -1023,7 +1021,7 @@ export class AttendanceService {
   ): Promise<EventAttendance> {
     const event = await this.eventRepo.findById(eventId, chapterId);
     if (!event) {
-      throw new NotFoundException('Event not found');
+      throw new NotFoundError('Event not found');
     }
     assertTakesAttendance(event);
 
@@ -1032,7 +1030,7 @@ export class AttendanceService {
       userId,
     );
     if (!attendance) {
-      throw new NotFoundException('Attendance record not found');
+      throw new NotFoundError('Attendance record not found');
     }
 
     return this.attendanceRepo.update(attendance.id, {
@@ -1135,7 +1133,7 @@ export class AttendanceService {
   ): Promise<{ marked: number }> {
     const event = await this.eventRepo.findById(eventId, chapterId);
     if (!event) {
-      throw new NotFoundException('Event not found');
+      throw new NotFoundError('Event not found');
     }
     // Nobody is held to an event that takes no attendance (#6098).
     if (!eventTakesAttendance(event)) return { marked: 0 };
@@ -1147,7 +1145,7 @@ export class AttendanceService {
       event.check_in_opens_minutes,
     );
     if (new Date() < graceEnd) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Cannot mark auto-absent before the grace period ends',
       );
     }
@@ -1223,12 +1221,12 @@ export function assertTakesAttendance(event: EventTimingFields): void {
   // Each code written out in its own exception, so the error-code scan
   // (`api-error-codes.spec.ts`) finds it thrown.
   if (reason === 'calendar_only') {
-    throw new ConflictException({
+    throw new ConflictError({
       code: 'attendance.calendar_only',
       message: EVENT_NO_ATTENDANCE_COPY.calendar_only,
     });
   }
-  throw new ConflictException({
+  throw new ConflictError({
     code: 'attendance.time_tbd',
     message: EVENT_NO_ATTENDANCE_COPY.time_tbd,
   });

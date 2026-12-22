@@ -1,11 +1,4 @@
-import {
-  BadRequestException,
-  GoneException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   RUSH_BID_EXPIRY_DAYS_DEFAULT,
   RUSH_BID_EXPIRY_DAYS_MAX,
@@ -41,6 +34,12 @@ import type { Role } from '#domain/entities/role.entity';
 import { ChannelAccessService } from './channel-access.service';
 import { RbacService } from './rbac.service';
 import { InviteService } from './invite.service';
+import {
+  GoneError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /** Whether a member's resolved permissions reach `rush:view`. */
 function canViewRush(permissions: ReadonlySet<string>): boolean {
@@ -95,7 +94,7 @@ export class RushSettingsService {
     actorId: string,
   ): Promise<RushSettings> {
     if (patch.contacts_group_id != null) {
-      throw new GoneException(CONTACTS_GROUP_GONE);
+      throw new GoneError(CONTACTS_GROUP_GONE);
     }
     const write: RushSettingsPatch & { card_channel_warned_at?: null } = {};
     if (patch.stale_days !== undefined) {
@@ -105,7 +104,7 @@ export class RushSettingsService {
         days < RUSH_STALE_DAYS_MIN ||
         days > RUSH_STALE_DAYS_MAX
       ) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           `Pick from ${RUSH_STALE_DAYS_MIN} to ${RUSH_STALE_DAYS_MAX} days`,
         );
       }
@@ -118,7 +117,7 @@ export class RushSettingsService {
         days < RUSH_BID_EXPIRY_DAYS_MIN ||
         days > RUSH_BID_EXPIRY_DAYS_MAX
       ) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           `Bids last from ${RUSH_BID_EXPIRY_DAYS_MIN} to ${RUSH_BID_EXPIRY_DAYS_MAX} days`,
         );
       }
@@ -140,10 +139,10 @@ export class RushSettingsService {
           [patch.contacts_role_id],
           chapterId,
         );
-        if (!role) throw new NotFoundException('Role not found');
+        if (!role) throw new NotFoundError('Role not found');
         // Everyone holding `*` is told anyway, as a `rush:manage` holder.
         if (holdsEverything(role)) {
-          throw new BadRequestException(
+          throw new InvalidInputError(
             'Pick a role other than the President’s: they’re told already.',
           );
         }
@@ -168,7 +167,7 @@ export class RushSettingsService {
           patch.new_member_class_id,
           chapterId,
         );
-        if (!found) throw new NotFoundException('Class not found');
+        if (!found) throw new NotFoundError('Class not found');
       }
       write.new_member_class_id = patch.new_member_class_id;
     }
@@ -379,9 +378,9 @@ export class RushSettingsService {
     actorId: string,
   ): Promise<void> {
     const [role] = await this.roleRepo.findByIds([roleId], chapterId);
-    if (!role) throw new NotFoundException('Role not found');
+    if (!role) throw new NotFoundError('Role not found');
     if (holdsEverything(role)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         "A new member can't join with a role that can do everything",
       );
     }
@@ -390,7 +389,7 @@ export class RushSettingsService {
       actorId,
     );
     if (!invitable.includes(role.id)) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         `Your role can't invite someone in as ${role.name}`,
       );
     }
@@ -410,11 +409,11 @@ export class RushSettingsService {
     // A channel the picker can't read answers as one that isn't there, so a
     // save can't learn another channel's name or who reads it.
     if (!read || !read.readers.some((reader) => reader.user_id === actorId)) {
-      throw new NotFoundException('Channel not found');
+      throw new NotFoundError('Channel not found');
     }
     const { channel, outside } = read;
     if (outside > 0) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `${outside} ${outside === 1 ? 'person' : 'people'} who can read #${channel.name} can't open recruitment. Pick a channel only recruitment can see.`,
       );
     }

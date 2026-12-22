@@ -156,12 +156,10 @@ export abstract class DomainError extends Error {
 
   /**
    * As `HttpException.initMessage()`. Sentry's Nest integration looks for
-   * it, with the two above, to tell a refusal from a failure; the message is
-   * already set by the constructor.
+   * it, with the two above, to tell a refusal from a failure, and never calls
+   * it. There is nothing to do here: the constructor has set the message.
    */
-  initMessage(): void {
-    this.initMessage();
-  }
+  initMessage(): void {}
 
   /** The words a reader sees when the throw gave none of its own. */
   get description(): string {

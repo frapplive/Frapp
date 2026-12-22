@@ -1,9 +1,12 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { ContentFreePropertyError } from '@repo/validation';
 import { AnalyticsController } from './analytics.controller';
 import { AnalyticsService } from '../../application/services/analytics.service';
 import { TrackEventDto } from '../dtos/analytics.dto';
 import type { RequestContext } from '../types/request-context.types';
+import {
+  InvalidInputError,
+  NotAllowedError,
+} from '#domain/errors/domain-error';
 
 const USER_ID = 'user-1';
 const CHAPTER_ID = '11111111-1111-4111-8111-111111111111';
@@ -152,9 +155,9 @@ describe('AnalyticsController', () => {
       expect(result).toEqual({ success: true });
     });
 
-    it('propagates a ForbiddenException from the service (non-member → 403)', async () => {
+    it('propagates a NotAllowedError from the service (non-member → 403)', async () => {
       analytics.trackFromClient.mockRejectedValueOnce(
-        new ForbiddenException('Not a member of this chapter'),
+        new NotAllowedError('Not a member of this chapter'),
       );
 
       await expect(
@@ -166,17 +169,17 @@ describe('AnalyticsController', () => {
           },
           NO_HEADERS,
         ),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
 
-    it('maps a content/PII payload error to BadRequestException (400)', async () => {
+    it('maps a content/PII payload error to InvalidInputError (400)', async () => {
       analytics.trackFromClient.mockRejectedValueOnce(
         new ContentFreePropertyError('properties look like content'),
       );
 
       await expect(
         controller.track(USER_ID, { name: 'sent-message' }, NO_HEADERS),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
 
     it('rethrows an unexpected server fault unchanged (→ 500)', async () => {

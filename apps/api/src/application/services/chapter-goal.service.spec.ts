@@ -1,7 +1,7 @@
-import { BadRequestException } from '@nestjs/common';
 import { ChapterGoalService } from './chapter-goal.service';
 import type { ChapterGoalRow } from '#domain/entities/chapter-goal.entity';
 import type { Role } from '#domain/entities/role.entity';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 const CHAPTER = 'chapter-1';
 const PRESIDENT = 'role-president';
@@ -306,7 +306,7 @@ describe('ChapterGoalService', () => {
           { everyone: goals.everyone, roles: [...goals.roles] },
           'officer-1',
         ),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(goalRepo.upsert).not.toHaveBeenCalled();
     });
 

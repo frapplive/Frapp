@@ -1,11 +1,11 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import type { ChatMessage } from '#domain/entities/chat.entity';
 import type { IChatMessageRepository } from '#domain/repositories/chat.repository.interface';
 import type { ChannelAccessService } from './channel-access.service';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /** A card's refusals, in its own words. */
 export interface OrganizerCardCopy {
@@ -44,7 +44,7 @@ export async function loadOrganizedCard(
   copy: OrganizerCardCopy;
 }> {
   const message = await deps.messageRepo.findById(input.messageId);
-  if (!message) throw new NotFoundException('Message not found');
+  if (!message) throw new NotFoundError('Message not found');
   await deps.channelAccess.assertChannelAccess(
     message.channel_id,
     input.chapterId,
@@ -52,14 +52,14 @@ export async function loadOrganizedCard(
     'close',
   );
   const copy = input.copyFor(message.kind);
-  if (!copy) throw new BadRequestException(input.notThisKind);
-  if (message.is_deleted) throw new BadRequestException(copy.deleted);
+  if (!copy) throw new InvalidInputError(input.notThisKind);
+  if (message.is_deleted) throw new InvalidInputError(copy.deleted);
   if (message.sender_id !== input.userId && !(await input.canModerate())) {
-    throw new ForbiddenException(copy.forbidden);
+    throw new NotAllowedError(copy.forbidden);
   }
   const payload = message.payload;
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-    throw new BadRequestException(copy.malformed);
+    throw new InvalidInputError(copy.malformed);
   }
   return { message, payload: payload as Record<string, unknown>, copy };
 }
@@ -97,6 +97,6 @@ export async function stampCardClosed(
       closed_by: userId,
     },
   });
-  if (!closed) throw new BadRequestException(deletedMessage);
+  if (!closed) throw new InvalidInputError(deletedMessage);
   return closed;
 }

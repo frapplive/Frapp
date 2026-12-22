@@ -1,13 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   GOOGLE_DRIVE_API,
   GOOGLE_DRIVE_FOLDER_MIME,
@@ -29,6 +20,13 @@ import {
   googleDrivePicker,
   type GoogleDrivePicker,
 } from '../../../config/google-drive-config';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+  UnavailableError,
+} from '#domain/errors/domain-error';
 
 /**
  * Folders read up the tree from the one being connected: Drive's own nesting
@@ -138,7 +136,7 @@ export class GoogleDriveService {
     const email = this.requireAvailable();
     const folderId = parseDriveFolderId(folderLink);
     if (!folderId) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'That isn’t a Google Drive folder link. Open the folder in Drive and copy the link from the address bar.',
       );
     }
@@ -148,7 +146,7 @@ export class GoogleDriveService {
       unseen: `Frapp can’t see that folder yet. In Google Drive, share it with ${email} as a Viewer, then connect again.`,
     });
     if (folder.mimeType !== GOOGLE_DRIVE_FOLDER_MIME) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'That link is to a file, not a folder. Connect the folder that holds it.',
       );
     }
@@ -184,7 +182,7 @@ export class GoogleDriveService {
     const email = this.requireAvailable();
     const picker = this.picker();
     if (!picker) {
-      throw new ServiceUnavailableException(
+      throw new UnavailableError(
         'Picking a Google Drive folder isn’t available on this server yet.',
       );
     }
@@ -201,17 +199,17 @@ export class GoogleDriveService {
       { unseen: RESHARE_MESSAGE, asMember: true },
     );
     if (folder.mimeType !== GOOGLE_DRIVE_FOLDER_MIME) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'That’s a file, not a folder. Pick the folder that holds it.',
       );
     }
     if (folder.trashed) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'That folder is in the trash in Google Drive. Restore it, then pick it again.',
       );
     }
     if (folder.canEdit !== true) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         `Only someone who can edit the folder in Google Drive can connect it. Ask its owner to connect it, or to share it with ${email} as a Viewer.`,
       );
     }
@@ -259,7 +257,7 @@ export class GoogleDriveService {
     try {
       info = await this.drive.userTokenInfo(accessToken);
     } catch (error) {
-      throw new ServiceUnavailableException(
+      throw new UnavailableError(
         'Couldn’t reach Google. Try again in a moment.',
         { cause: toReportableError(error) },
       );
@@ -269,7 +267,7 @@ export class GoogleDriveService {
       info.clientId !== picker.clientId ||
       !info.scopes.includes(DRIVE_FILE_SCOPE)
     ) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Your Google sign-in didn’t go through. Pick the folder again.',
       );
     }
@@ -297,7 +295,7 @@ export class GoogleDriveService {
       // Recorded too: whether `canShare` read through a `drive.file` sign-in
       // matches what Google then allows isn't proved on live Drive yet.
       this.reportRefusedShare('canShare_false', null, folder);
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         folder.driveId
           ? `In that shared drive, your role can’t share folders. Ask one of the drive’s Managers to connect it, or to share it with ${email} as a Viewer.`
           : `Only the folder’s owner can share it: they’ve turned off sharing for editors. Ask the owner to connect it, or to share it with ${email} as a Viewer.`,
@@ -311,12 +309,12 @@ export class GoogleDriveService {
         error.kind === 'forbidden' &&
         SHARE_OUT_BLOCKED.has(error.reason)
       ) {
-        throw new ForbiddenException(
+        throw new NotAllowedError(
           'Your Google account’s organization (a school or a company) doesn’t let its folders be shared outside it. Use a folder in a personal Google account, or ask its admin to allow sharing.',
         );
       }
       if (error instanceof GoogleDriveApiError && error.status === 401) {
-        throw new BadRequestException(RESHARE_MESSAGE);
+        throw new InvalidInputError(RESHARE_MESSAGE);
       }
       // A picker sign-in (`drive.file`) reaches the folder but not the files
       // in it, and sharing a folder shares them too, so Google refused a
@@ -326,7 +324,7 @@ export class GoogleDriveService {
         error instanceof GoogleDriveApiError &&
         error.reason === SHARE_NEEDS_THE_FILES_INSIDE
       ) {
-        throw new ConflictException({
+        throw new ConflictError({
           code: 'google_drive.share_by_hand',
           message: `Share “${folder.name || 'the folder'}” with ${email} as a Viewer in Google Drive. Frapp connects it once it’s shared.`,
         });
@@ -344,12 +342,12 @@ export class GoogleDriveService {
         // the next refusal names it (2026-11-24, a staging connect refused
         // with no record of why).
         this.reportRefusedShare(error.reason, error.status, folder);
-        throw new ForbiddenException(
+        throw new NotAllowedError(
           `Google didn’t let you share that folder. Ask its owner to connect it, or to share it with ${email} as a Viewer.`,
           { cause: toReportableError(error) },
         );
       }
-      throw new ServiceUnavailableException(
+      throw new UnavailableError(
         'Couldn’t reach Google Drive. Try again in a moment.',
         { cause: toReportableError(error) },
       );
@@ -417,7 +415,7 @@ export class GoogleDriveService {
     } catch (error) {
       if (isUniqueViolation(error)) {
         await this.refuseIfConnected(chapterId);
-        throw new ConflictException(
+        throw new ConflictError(
           'That folder is already connected to another chapter in Frapp.',
         );
       }
@@ -439,7 +437,7 @@ export class GoogleDriveService {
   ): Promise<void> {
     const code = this.drive.proofCode(`${chapterId}:${folder.id}`);
     if (!code) {
-      throw new ServiceUnavailableException(
+      throw new UnavailableError(
         'Google Drive isn’t available on this server yet.',
       );
     }
@@ -450,7 +448,7 @@ export class GoogleDriveService {
       { unseen: null },
     );
     if (children?.some((child) => holds(child.name))) return;
-    throw new BadRequestException(
+    throw new InvalidInputError(
       `To show this folder is your chapter’s, add ${code} to its name in Google Drive, then connect again. Once it’s connected you can rename it back.`,
     );
   }
@@ -475,7 +473,7 @@ export class GoogleDriveService {
       parent = above?.parents?.[0];
     }
     if (await this.connections.folderTakenElsewhere(chapterId, ids)) {
-      throw new ConflictException(
+      throw new ConflictError(
         'That folder, or a folder it sits in, is already connected to another chapter in Frapp.',
       );
     }
@@ -511,12 +509,12 @@ export class GoogleDriveService {
           (options.asMember === true && error.status === 401))
       ) {
         if (options.unseen === null) return null;
-        throw new BadRequestException(options.unseen);
+        throw new InvalidInputError(options.unseen);
       }
       // A key Google refuses, the Drive API switched off (mapped to `failed`
       // by the client), or an outage: the officer can only retry, so the
       // reason goes to the logs.
-      throw new ServiceUnavailableException(
+      throw new UnavailableError(
         'Couldn’t reach Google Drive. Try again in a moment.',
         { cause: toReportableError(error) },
       );
@@ -532,7 +530,7 @@ export class GoogleDriveService {
   async syncNow(chapterId: string): Promise<GoogleDriveStatus> {
     this.requireAvailable();
     if (!(await this.connections.markDue(chapterId, new Date()))) {
-      throw new NotFoundException('No Drive folder is connected.');
+      throw new NotFoundError('No Drive folder is connected.');
     }
     return this.status(chapterId);
   }
@@ -545,14 +543,14 @@ export class GoogleDriveService {
    */
   async disconnect(chapterId: string): Promise<void> {
     if (!(await this.connections.disconnect(chapterId, new Date()))) {
-      throw new NotFoundException('No Drive folder is connected.');
+      throw new NotFoundError('No Drive folder is connected.');
     }
   }
 
   private requireAvailable(): string {
     const email = this.drive.serviceAccountEmail();
     if (!this.drive.isConfigured() || !email) {
-      throw new ServiceUnavailableException(
+      throw new UnavailableError(
         'Google Drive isn’t available on this server yet.',
       );
     }
@@ -563,7 +561,7 @@ export class GoogleDriveService {
 /** Refuses while `existing` (the chapter's connection, if any) stands. */
 function refuseIfConnected(existing: ChapterDriveConnection | null): void {
   if (!existing) return;
-  throw new ConflictException(
+  throw new ConflictError(
     existing.status === 'disconnecting'
       ? 'The last folder is still leaving Documents. Try again in a minute.'
       : 'A Drive folder is already connected. Disconnect it first.',
@@ -575,7 +573,7 @@ function refuseIfConnected(existing: ChapterDriveConnection | null): void {
  * or the 409 `save` answers it with.
  */
 function isUniqueViolationOrConflict(error: unknown): boolean {
-  return isUniqueViolation(error) || error instanceof ConflictException;
+  return isUniqueViolation(error) || error instanceof ConflictError;
 }
 
 function toStatus(

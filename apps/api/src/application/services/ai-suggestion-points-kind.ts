@@ -1,13 +1,5 @@
 import { createHash } from 'node:crypto';
-import {
-  Logger,
-  BadRequestException,
-  ForbiddenException,
-  HttpException,
-  HttpStatus,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Logger, Injectable } from '@nestjs/common';
 import {
   POINTS_ADJUSTMENT_MAX,
   POINTS_REASON_MAX_LENGTH,
@@ -21,7 +13,14 @@ import type {
   AiSuggestionKindHandler,
 } from './ai-suggestion-kinds';
 import { PointsService } from './points.service';
-import { isRefusal } from '#domain/errors/domain-error';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+  RateLimitedError,
+  UnavailableError,
+  isRefusal,
+} from '#domain/errors/domain-error';
 
 /**
  * The most members one points proposal may name. A chapter's hourly
@@ -141,8 +140,8 @@ export function pointsSuggestionKey(
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
-function incomplete(message: string): BadRequestException {
-  return new BadRequestException({ code: 'ai.suggestion.incomplete', message });
+function incomplete(message: string): InvalidInputError {
+  return new InvalidInputError({ code: 'ai.suggestion.incomplete', message });
 }
 
 /**
@@ -224,7 +223,7 @@ export class PointsSuggestionKind implements AiSuggestionKindHandler {
     if (has('amount')) {
       const amount = amountOrNull(edits.amount);
       if (amount === null) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           `Points must be a whole number, not zero, up to ${POINTS_ADJUSTMENT_MAX}.`,
         );
       }
@@ -233,14 +232,14 @@ export class PointsSuggestionKind implements AiSuggestionKindHandler {
     if (has('reason')) {
       const reason = reasonOrNull(edits.reason);
       if (reason === null) {
-        throw new BadRequestException('A points change needs a reason.');
+        throw new InvalidInputError('A points change needs a reason.');
       }
       next.reason = reason;
     }
     if (has('target_user_ids')) {
       const targets = memberIds(edits.target_user_ids);
       if (targets.length > POINTS_SUGGESTION_MAX_MEMBERS) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           `At most ${POINTS_SUGGESTION_MAX_MEMBERS} members at a time.`,
         );
       }
@@ -284,16 +283,13 @@ export class PointsSuggestionKind implements AiSuggestionKindHandler {
       );
       const waiting = targets.length - landed.size;
       if (waiting > budget.remaining) {
-        throw new HttpException(
-          {
-            code: 'ai.suggestion.points.over_limit',
-            message:
-              budget.used === 0
-                ? `This changes points for ${targets.length} members, and your chapter allows ${budget.limit} point adjustments an hour. Take some members off, or raise the limit in Points settings.`
-                : `This changes points for ${waiting} members, and you have ${budget.remaining} of your chapter's ${budget.limit} point adjustments left this hour. Take some members off, or try again later.`,
-          },
-          HttpStatus.TOO_MANY_REQUESTS,
-        );
+        throw new RateLimitedError({
+          code: 'ai.suggestion.points.over_limit',
+          message:
+            budget.used === 0
+              ? `This changes points for ${targets.length} members, and your chapter allows ${budget.limit} point adjustments an hour. Take some members off, or raise the limit in Points settings.`
+              : `This changes points for ${waiting} members, and you have ${budget.remaining} of your chapter's ${budget.limit} point adjustments left this hour. Take some members off, or try again later.`,
+        });
       }
     }
 
@@ -327,8 +323,8 @@ export class PointsSuggestionKind implements AiSuggestionKindHandler {
           // officer themself: left out and counted. Anything else is a
           // failure, thrown below once every member has been tried.
           if (
-            !(error instanceof NotFoundException) &&
-            !(error instanceof ForbiddenException)
+            !(error instanceof NotFoundError) &&
+            !(error instanceof NotAllowedError)
           ) {
             firstFailure ??= error;
             failed += 1;
@@ -359,16 +355,13 @@ export class PointsSuggestionKind implements AiSuggestionKindHandler {
           ? firstFailure
           : new Error('The points change failed.');
       }
-      throw new HttpException(
-        {
-          code: 'ai.suggestion.points.partial',
-          message: `${adjusted} of ${targets.length} members got their points and the rest did not go through. Confirm again to finish: nobody is changed twice.`,
-        },
-        HttpStatus.SERVICE_UNAVAILABLE,
-      );
+      throw new UnavailableError({
+        code: 'ai.suggestion.points.partial',
+        message: `${adjusted} of ${targets.length} members got their points and the rest did not go through. Confirm again to finish: nobody is changed twice.`,
+      });
     }
     if (firstId === null) {
-      throw new NotFoundException({
+      throw new NotFoundError({
         code: 'ai.suggestion.points.no_members',
         message: 'None of these members are in the chapter any more.',
       });

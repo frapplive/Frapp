@@ -1,9 +1,4 @@
-import {
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type {
   AiCallDescriptor,
   AiFeatureFamily,
@@ -31,6 +26,7 @@ import {
   type IRoleRepository,
 } from '#domain/repositories/role.repository.interface';
 import { ChapterAuditLogService } from '../chapter-audit-log.service';
+import { ConflictError, NotAllowedError } from '#domain/errors/domain-error';
 
 /** The column each switch is stored in. */
 const SWITCH_COLUMN: Readonly<
@@ -252,7 +248,7 @@ export class AiConsentService implements IAiConsentCheck {
     changes: Partial<Record<AiChapterSwitch, boolean>>,
   ): Promise<AiChapterSettingsView> {
     if (!(await this.isPresident(chapterId, actor.roleIds))) {
-      throw new ForbiddenException({
+      throw new NotAllowedError({
         code: 'ai.settings.president_only',
         message: "Only the chapter's president can turn AI features on or off.",
       });
@@ -324,7 +320,7 @@ export class AiConsentService implements IAiConsentCheck {
     accepted: boolean,
   ): Promise<AiConsentState> {
     if (sheetVersion !== AI_CONSENT_SHEET.version) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'ai.consent.stale_sheet',
         message:
           'Frapp Intelligence changed since this was shown. Show it again and ask again.',

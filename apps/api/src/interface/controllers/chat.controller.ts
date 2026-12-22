@@ -3,10 +3,8 @@ import {
   Body,
   Controller,
   Delete,
-  ForbiddenException,
   Get,
   HttpCode,
-  InternalServerErrorException,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -125,6 +123,10 @@ import {
 import { KeepsGuardReads } from '../decorators/keeps-guard-reads.decorator';
 import { VerifySessionLocally } from '../decorators/session-check.decorator';
 import { parseBooleanQueryParam } from '../utils/query-boolean';
+import {
+  InternalFaultError,
+  NotAllowedError,
+} from '#domain/errors/domain-error';
 
 /** What `POST :id/messages` answers with. */
 type SentMessage = Awaited<ReturnType<ChatService['sendMessage']>>;
@@ -335,7 +337,7 @@ export class ChatController {
         SystemPermissions.CHANNELS_MANAGE,
       ]))
     ) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         "Setting a channel's who can see or who can post needs channels:manage",
       );
     }
@@ -1479,7 +1481,7 @@ function chatUploadTicketDto(
   ticket: Awaited<ReturnType<ChatAttachmentService['requestChatUploadUrl']>>,
 ): ChatUploadUrlResponseDto {
   if (!ticket.signedUrl || !ticket.storagePath) {
-    throw new InternalServerErrorException(
+    throw new InternalFaultError(
       'Storage did not return a signed upload URL or storage path.',
     );
   }

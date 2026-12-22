@@ -1,12 +1,12 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import type { EventAgendaItem } from '@repo/validation';
 import type { Event } from '#domain/entities/event.entity';
 import { EventChannelService } from './event-channel.service';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const CHAPTER = 'chapter-1';
 const ME = 'user-me';
@@ -167,7 +167,7 @@ describe('EventChannelService (#7689)', () => {
     it('is a 404 for a channel the caller can’t read', async () => {
       const { service, channelAccess } = build();
       channelAccess.assertChannelAccess.mockRejectedValue(
-        new ForbiddenException(),
+        new NotAllowedError(),
       );
       await expect(
         service.reach(CHAPTER, ME, EVENT, CHANNEL),
@@ -187,7 +187,7 @@ describe('EventChannelService (#7689)', () => {
       const { service, chat } = build();
       await expect(
         service.assertShowsIn(CHAPTER, ME, CHANNEL),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(chat.getChannel).not.toHaveBeenCalled();
     });
 
@@ -196,15 +196,15 @@ describe('EventChannelService (#7689)', () => {
       chat.getChannel.mockResolvedValue({ id: CHANNEL, type: 'DM' });
       await expect(
         service.assertShowsIn(CHAPTER, ME, CHANNEL),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
     });
 
     it("refuses a channel the member can't read, as the channel read does", async () => {
       const { service, chat } = build(meeting(), true);
-      chat.getChannel.mockRejectedValue(new NotFoundException());
+      chat.getChannel.mockRejectedValue(new NotFoundError());
       await expect(
         service.assertShowsIn(CHAPTER, ME, CHANNEL),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 
@@ -229,10 +229,10 @@ describe('EventChannelService (#7689)', () => {
 
     it("refuses an event the member can't read", async () => {
       const { service, events } = build();
-      events.findById.mockRejectedValue(new NotFoundException());
+      events.findById.mockRejectedValue(new NotFoundError());
       await expect(
         service.addAgendaItem(EVENT, CHAPTER, ME, { id: 'i', text: 'x' }, NOW),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       expect(events.appendAgendaItem).not.toHaveBeenCalled();
     });
 
@@ -279,13 +279,13 @@ describe('EventChannelService (#7689)', () => {
           },
           NOW,
         ),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(events.appendAgendaItem).not.toHaveBeenCalled();
     });
 
     it("adds nothing when the member can't read the message's conversation", async () => {
       const { service, chat, events } = build();
-      chat.getChannel.mockRejectedValue(new ForbiddenException());
+      chat.getChannel.mockRejectedValue(new NotAllowedError());
       await expect(
         service.addAgendaItem(
           EVENT,
@@ -298,7 +298,7 @@ describe('EventChannelService (#7689)', () => {
           },
           NOW,
         ),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(events.appendAgendaItem).not.toHaveBeenCalled();
     });
 
@@ -312,7 +312,7 @@ describe('EventChannelService (#7689)', () => {
       await expect(
         service.addAgendaItem(EVENT, CHAPTER, ME, { id: 'i', text: 'x' }, NOW),
       ).rejects.toMatchObject({
-        response: { code: 'event.agenda_locked' },
+        body: { code: 'event.agenda_locked' },
       });
       expect(events.appendAgendaItem).not.toHaveBeenCalled();
     });
@@ -339,7 +339,7 @@ describe('EventChannelService (#7689)', () => {
       );
       await expect(
         service.addAgendaItem(EVENT, CHAPTER, ME, { id: 'i', text: 'x' }, NOW),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
     });
 
     it('refuses an item with no words', async () => {
@@ -352,7 +352,7 @@ describe('EventChannelService (#7689)', () => {
           { id: 'i', text: '   ' },
           NOW,
         ),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
     });
   });
 
@@ -386,7 +386,7 @@ describe('EventChannelService (#7689)', () => {
       const { service, events } = build(meeting({ agenda: [mine, theirs] }));
       await expect(
         service.removeAgendaItem(EVENT, CHAPTER, ME, 'theirs', NOW),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(events.removeAgendaItem).not.toHaveBeenCalled();
     });
 
@@ -419,7 +419,7 @@ describe('EventChannelService (#7689)', () => {
       );
       await expect(
         service.removeAgendaItem(EVENT, CHAPTER, ME, 'mine', NOW),
-      ).rejects.toMatchObject({ response: { code: 'event.agenda_locked' } });
+      ).rejects.toMatchObject({ body: { code: 'event.agenda_locked' } });
     });
   });
 });

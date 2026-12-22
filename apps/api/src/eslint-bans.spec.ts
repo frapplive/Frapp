@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 /**
@@ -211,8 +211,7 @@ function fixture(statements: string[]): { text: string; lineOf: number[] } {
 
 /**
  * The errors bans' fixtures: whole files, since one is an import, each linted
- * as a real file in a scope the ban must cover (or must leave alone), none of
- * them on the baseline.
+ * as a real file in a scope the ban must cover (or must leave alone).
  */
 const AS_CONTROLLER = 'src/interface/controllers/act.controller.ts';
 const AS_DOMAIN = 'src/domain/utils/csv.ts';
@@ -336,40 +335,5 @@ describe('frapp/* lint bans still fire (#3269)', () => {
       });
       expect(flagged).toEqual([]);
     });
-  });
-});
-
-/**
- * The Nest-exception baseline only shrinks (#7760, plan 353). A converted
- * file must leave it, or the ban would never start covering that file again.
- */
-describe('nest-exception-baseline.json', () => {
-  const { files } = JSON.parse(
-    readFileSync(join(API_ROOT, 'nest-exception-baseline.json'), 'utf8'),
-  ) as { files: string[] };
-  const NEST_EXCEPTION_IMPORT =
-    /import\s*(?:type\s*)?\{[^}]*\b\w*Exception\b[^}]*\}\s*from\s*'@nestjs\/[\w-]+'/;
-
-  it('never grows', () => {
-    // Lower this with each file you convert; never raise it. A new file
-    // that throws a Nest exception is converted, not listed.
-    const CEILING = 159;
-    expect(files.length).toBeLessThanOrEqual(CEILING);
-  });
-
-  it('lists each file once, sorted', () => {
-    expect(files).toEqual([...new Set(files)].sort());
-  });
-
-  it('lists only files that still import a Nest exception', () => {
-    const stale = files.filter((file) => {
-      const path = join(API_ROOT, file);
-      return (
-        !existsSync(path) ||
-        !NEST_EXCEPTION_IMPORT.test(readFileSync(path, 'utf8'))
-      );
-    });
-    // A file here was converted or deleted: remove it from the baseline.
-    expect(stale).toEqual([]);
   });
 });

@@ -1,4 +1,3 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { ITaskRepository } from '#domain/repositories/task.repository.interface';
 import { Task, TaskStatus } from '#domain/entities/task.entity';
 import type { TaskExtensionRequest } from '#domain/entities/task-extension-request.entity';
@@ -9,6 +8,7 @@ import {
   taskServices,
   type TaskServices,
 } from '#test/helpers/task-services.fixture';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 describe('TaskReadService', () => {
   let mockTaskRepo: TaskServices['mockTaskRepo'];
@@ -492,7 +492,7 @@ describe('TaskReadService', () => {
           after: { created_at: '2026-02-30T00:00:00Z', id: 'task-9' },
           limit: 50,
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockTaskRepo.findByChapter).not.toHaveBeenCalled();
     });
 
@@ -808,11 +808,11 @@ describe('TaskReadService', () => {
       });
     });
 
-    it('should throw NotFoundException when task not found', async () => {
+    it('should throw NotFoundError when task not found', async () => {
       mockTaskRepo.findById.mockResolvedValue(null);
 
       await expect(taskReads.findById('task-1', 'ch-1')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
       await expect(taskReads.findById('task-1', 'ch-1')).rejects.toThrow(
         'Task not found',

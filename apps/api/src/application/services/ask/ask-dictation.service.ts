@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { LanguageModelError } from '#domain/adapters/language-model.interface';
 import { aiConsentRefusal } from '../ai/ai-consent-refusal';
 import { AiGatewayService } from '../ai/ai-gateway.service';
@@ -8,6 +8,7 @@ import {
   AskDictationOutputSchema,
   askDictationMessages,
 } from './ask-dictation-prompt';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 /**
  * The longest a cleanup may be, against what was said: tidying adds
@@ -84,7 +85,7 @@ export class AskDictationService {
       if (result.reason === 'disabled' || result.reason === 'not_configured') {
         // The code `AiEnabledGuard` answers with: no AI here, hide the mic's
         // cleanup and keep the recogniser's words.
-        throw new NotFoundException({
+        throw new NotFoundError({
           code: 'ai.not_available',
           message: 'AI features are not available.',
         });

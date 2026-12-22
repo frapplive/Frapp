@@ -1,8 +1,3 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import { TASK_PROOF_LINK_INVALID_MESSAGE } from '@repo/validation';
 import { Task, TaskStatus } from '#domain/entities/task.entity';
 import {
@@ -23,6 +18,11 @@ import {
   taskServices,
   type TaskServices,
 } from '#test/helpers/task-services.fixture';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 describe('TaskCompletionService', () => {
   let mockTaskRepo: TaskServices['mockTaskRepo'];
@@ -170,7 +170,7 @@ describe('TaskCompletionService', () => {
             false,
             TaskStatus.IN_PROGRESS,
           ),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
       });
 
       it("still sends an officer moving someone else's completion to the reject endpoint", async () => {
@@ -200,7 +200,7 @@ describe('TaskCompletionService', () => {
           false,
           TaskStatus.COMPLETED,
         ),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await expect(
         taskCompletions.updateStatus(
           'task-1',
@@ -225,7 +225,7 @@ describe('TaskCompletionService', () => {
           false,
           TaskStatus.OVERDUE,
         ),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
 
       expect(mockTaskRepo.update).not.toHaveBeenCalled();
     });
@@ -241,7 +241,7 @@ describe('TaskCompletionService', () => {
           false,
           TaskStatus.IN_PROGRESS,
         ),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       await expect(
         taskCompletions.updateStatus(
           'task-1',
@@ -255,7 +255,7 @@ describe('TaskCompletionService', () => {
       expect(mockTaskRepo.update).not.toHaveBeenCalled();
     });
 
-    it('should throw NotFoundException when task not found', async () => {
+    it('should throw NotFoundError when task not found', async () => {
       mockTaskRepo.findById.mockResolvedValue(null);
 
       await expect(
@@ -266,7 +266,7 @@ describe('TaskCompletionService', () => {
           false,
           TaskStatus.IN_PROGRESS,
         ),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       await expect(
         taskCompletions.updateStatus(
           'task-1',
@@ -351,7 +351,7 @@ describe('TaskCompletionService', () => {
 
       await expect(
         taskCompletions.confirmCompletion('task-1', 'ch-1', 'admin-1'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await expect(
         taskCompletions.confirmCompletion('task-1', 'ch-1', 'admin-1'),
       ).rejects.toThrow('Points have already been awarded for this task');
@@ -372,7 +372,7 @@ describe('TaskCompletionService', () => {
 
       await expect(
         taskCompletions.confirmCompletion('task-1', 'ch-1', 'admin-1'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await expect(
         taskCompletions.confirmCompletion('task-1', 'ch-1', 'admin-1'),
       ).rejects.toThrow('no longer eligible or points were already awarded');
@@ -393,7 +393,7 @@ describe('TaskCompletionService', () => {
 
       await expect(
         taskCompletions.confirmCompletion('task-1', 'ch-1', 'user-1'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       await expect(
         taskCompletions.confirmCompletion('task-1', 'ch-1', 'user-1'),
       ).rejects.toThrow('Admins cannot confirm their own task completions');
@@ -411,7 +411,7 @@ describe('TaskCompletionService', () => {
 
       await expect(
         taskCompletions.confirmCompletion('task-1', 'ch-1', 'user-1'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockTaskRepo.confirmCompletionAtomic).not.toHaveBeenCalled();
     });
 
@@ -449,7 +449,7 @@ describe('TaskCompletionService', () => {
 
       await expect(
         taskCompletions.confirmCompletion('task-1', 'ch-1', 'admin-1'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await expect(
         taskCompletions.confirmCompletion('task-1', 'ch-1', 'admin-1'),
       ).rejects.toThrow(
@@ -562,7 +562,7 @@ describe('TaskCompletionService', () => {
 
       await expect(
         taskCompletions.rejectCompletion('task-1', 'ch-1', 'Redo it', ADMIN),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       await expect(
         taskCompletions.rejectCompletion('task-1', 'ch-1', 'Redo it', ADMIN),
       ).rejects.toThrow('Admins cannot send back their own task completions');
@@ -578,7 +578,7 @@ describe('TaskCompletionService', () => {
           'x'.repeat(201),
           ADMIN,
         ),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockTaskRepo.reopenCompletion).not.toHaveBeenCalled();
     });
 
@@ -649,7 +649,7 @@ describe('TaskCompletionService', () => {
 
       await expect(
         taskCompletions.rejectCompletion('task-1', 'ch-1', 'Redo it', ADMIN),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockNotificationService.notifyUser).not.toHaveBeenCalled();
     });
 
@@ -665,7 +665,7 @@ describe('TaskCompletionService', () => {
 
       await expect(
         taskCompletions.rejectCompletion('task-1', 'ch-1', 'Redo it', ADMIN),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await expect(
         taskCompletions.rejectCompletion('task-1', 'ch-1', 'Redo it', ADMIN),
       ).rejects.toThrow(
@@ -680,7 +680,7 @@ describe('TaskCompletionService', () => {
 
       await expect(
         taskCompletions.rejectCompletion('task-1', 'ch-1', 'Redo it', ADMIN),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await expect(
         taskCompletions.rejectCompletion('task-1', 'ch-1', 'Redo it', ADMIN),
       ).rejects.toThrow('Only completed tasks can be rejected');
@@ -844,7 +844,7 @@ describe('TaskCompletionService', () => {
         );
         uploaded(...(uploadedIt ? [path] : []));
         await expect(markDone({ proof_photo_paths: [path] })).rejects.toThrow(
-          BadRequestException,
+          InvalidInputError,
         );
         expect(mockTaskRepo.updateIfMatches).not.toHaveBeenCalled();
       });
@@ -1220,7 +1220,7 @@ describe('TaskCompletionService', () => {
 
         await expect(
           taskCompletions.rejectCompletion('task-1', 'ch-1', 'Redo it', ADMIN),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
         expect(mockTaskRepo.deletePhotos).not.toHaveBeenCalled();
         expect(mockStorage.deleteFiles).not.toHaveBeenCalled();
       });

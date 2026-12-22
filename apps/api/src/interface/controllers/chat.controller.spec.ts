@@ -1,9 +1,8 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { GifService } from '../../application/services/gif.service';
 import { ChatLinkPreviewService } from '../../application/services/chat-link-preview.service';
 import { TestingModule } from '@nestjs/testing';
 import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory';
-import { ExecutionContext, InternalServerErrorException } from '@nestjs/common';
+import { ExecutionContext } from '@nestjs/common';
 import { ROUTE_ARGS_METADATA } from '@nestjs/common/constants';
 import { ChatController } from './chat.controller';
 import { ChatService } from '../../application/services/chat.service';
@@ -19,6 +18,11 @@ import { ChatMentionService } from '../../application/services/chat-mention.serv
 import { ChannelAccessListService } from '../../application/services/channel-access-list.service';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
+import {
+  InternalFaultError,
+  InvalidInputError,
+  NotAllowedError,
+} from '#domain/errors/domain-error';
 
 describe('ChatController', () => {
   let controller: ChatController;
@@ -551,7 +555,7 @@ describe('ChatController', () => {
               type: 'PUBLIC',
               ...lists,
             }),
-          ).rejects.toBeInstanceOf(ForbiddenException);
+          ).rejects.toBeInstanceOf(NotAllowedError);
           expect(rbacService.memberHasAnyPermission).toHaveBeenCalledWith(
             'ch-1',
             'user-1',
@@ -785,9 +789,9 @@ describe('ChatController', () => {
 
       it('writes nothing when the check refuses the GIF', async () => {
         gifs.messageGif.mockImplementation(() => {
-          throw new BadRequestException('nope');
+          throw new InvalidInputError('nope');
         });
-        await expect(send()).rejects.toThrow(BadRequestException);
+        await expect(send()).rejects.toThrow(InvalidInputError);
         expect(service.sendMessage).not.toHaveBeenCalled();
       });
 
@@ -973,7 +977,7 @@ describe('ChatController', () => {
 
       await expect(
         controller.requestUploadUrl('chan-1', 'ch-1', 'user-1', dto),
-      ).rejects.toBeInstanceOf(InternalServerErrorException);
+      ).rejects.toBeInstanceOf(InternalFaultError);
     });
 
     it('fails closed when the service omits the storage path', async () => {
@@ -985,7 +989,7 @@ describe('ChatController', () => {
 
       await expect(
         controller.requestUploadUrl('chan-1', 'ch-1', 'user-1', dto),
-      ).rejects.toBeInstanceOf(InternalServerErrorException);
+      ).rejects.toBeInstanceOf(InternalFaultError);
     });
   });
   describe('requestUploadUrls (one request per pick, #8530)', () => {
@@ -1082,7 +1086,7 @@ describe('ChatController', () => {
             { filename: 'two.jpg', content_type: 'image/jpeg' },
           ],
         }),
-      ).rejects.toBeInstanceOf(InternalServerErrorException);
+      ).rejects.toBeInstanceOf(InternalFaultError);
     });
   });
 });
