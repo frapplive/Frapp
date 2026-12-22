@@ -2,13 +2,15 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { LOADING_WORDS, NOT_FOUND_WORDS } from "@repo/validation";
+import { ConversationFrame } from "../chat/conversation-frame";
+import { MessagesFrame } from "../chat/messages-frame";
 import { HOME_PATH } from "../routes";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
-import { shellPageFor } from "./pages";
+import { CHAT_PATH, PLACE_PATHS, shellPageFor } from "./pages";
 
 /**
  * The new Frapp's system pages inside the shell (3H, #7693; boards
@@ -51,7 +53,11 @@ export function FrappNotFound() {
  * loading shape takes over once its code is in.
  */
 export function FrappLoading() {
-  const title = shellPageFor(usePathname())?.title;
+  const page = shellPageFor(usePathname());
+  const title = page?.title;
+  // A conversation is messages from the bottom up, never a list of rows.
+  if (page?.path === CHAT_PATH) return <ConversationFrame />;
+  if (page?.path === PLACE_PATHS.messages) return <MessagesFrame />;
   return (
     <Pane>
       {title ? <PaneHeader title={title} /> : null}

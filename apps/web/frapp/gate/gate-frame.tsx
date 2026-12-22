@@ -7,8 +7,8 @@ import { Window } from "../ui/window";
 /**
  * What a gate draws on: the window with one small pane in its middle, and
  * none of the app around it. A gate stands in front of every page, so it
- * shows no sidebar and no chapter's colour: nothing of the app is on screen
- * until the gate opens.
+ * shows no sidebar and no chapter's colour. (While the gate is still waiting
+ * on its reads, `AppFrame` stands there instead.)
  */
 export function GateFrame({
   label,

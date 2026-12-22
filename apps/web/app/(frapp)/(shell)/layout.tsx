@@ -21,8 +21,8 @@ import { DesktopRuntime } from "@/lib/desktop/desktop-runtime";
  *
  * `NewFrappPrefetch` mounts beside the gate so the account-gate reads and
  * (when a chapter is active) the shell reads all enter the first 12 ms
- * bootstrap batch window together, without rendering any DOM before the
- * gate opens.
+ * bootstrap batch window together. Until the gate opens, the server and the
+ * browser both draw the app's empty frame (`AppFrame`).
  *
  * The desktop app's runtime (#6723: the icon's count and dot, system
  * notifications, update reports, the install record) sits beside the

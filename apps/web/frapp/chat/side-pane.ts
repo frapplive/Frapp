@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
 import type { FindTimeSchedule } from "@repo/chat-core/find-time-schedule";
 import type { FormPageView } from "@repo/chat-core/forms";
@@ -119,8 +119,7 @@ export function withMessage(address: string, messageId: string | null): string {
  * R6Chat draws it and today's chat does. Closing it is kept in today's own
  * cookie (`frapp_chat_members_hidden`, `lib/chat/members-panel.ts`, written
  * with `writePreferenceCookie`'s policy), so the choice is one setting while
- * a tester moves between the two apps. The new tree draws only in the
- * browser, so there is no server render to agree with.
+ * a tester moves between the two apps.
  */
 const MEMBERS_HIDDEN_COOKIE = "frapp_chat_members_hidden";
 /** A year, as today's preference cookies last. */
@@ -141,8 +140,21 @@ function writeMembersHidden(hidden: boolean): void {
     `; Path=/; Max-Age=${MEMBERS_HIDDEN_MAX_AGE}; SameSite=Lax${secure}`;
 }
 
+const never = () => () => {};
+
+/**
+ * The server draws the loading frame (`ConversationFrame`) without the
+ * cookie, so the first render says shown, as most members have it, and the
+ * browser's own answer follows it before anything else is drawn.
+ */
 export function useMembersShown(): [boolean, (shown: boolean) => void] {
-  const [shown, setShown] = useState(() => !readMembersHidden());
+  const kept = useSyncExternalStore(
+    never,
+    () => !readMembersHidden(),
+    () => true,
+  );
+  const [here, setShown] = useState<boolean | null>(null);
+  const shown = here ?? kept;
   const set = useCallback((next: boolean) => {
     setShown(next);
     writeMembersHidden(!next);
