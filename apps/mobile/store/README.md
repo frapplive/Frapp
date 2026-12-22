@@ -770,8 +770,7 @@ Where each answer comes from:
   recorder (`recorder-*`) and, since 2026-12-19, Settings search
   (`settings-searched`: the search's length and counts and the fixed id of what was
   opened, never the typed words), all content-free ([`observability.md` § Outbox
-  Telemetry](../../../spec/behavior/observability.md#outbox-telemetry), [§ Push
-  Prompt Telemetry](../../../spec/behavior/observability.md#push-prompt-telemetry), [§
+  Telemetry](../../../spec/behavior/observability.md#outbox-telemetry), [§
   Recorder Telemetry](../../../spec/behavior/observability.md#recorder-telemetry), [§
   Settings Search
   Telemetry](../../../spec/behavior/observability.md#settings-search-telemetry)).

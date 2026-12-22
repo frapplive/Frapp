@@ -49,7 +49,7 @@
 - A member's balance is the sum of their transactions.
 - Admins can manually adjust points with a required reason. Audit trail tracks which admin made the adjustment.
 - Anti-fraud: rate limiting on adjustments, anomaly flagging for large transactions, no self-award (enforced on `points:adjust`, task confirmation and service-hour approval — see [`points.md`](../behavior/points.md) § Anti-Fraud).
-- Leaderboard with configurable time windows (all-time, semester, month), read as a sort of the Directory, and each member's own points on their profile ([`points.md` § Where points are read](../behavior/points.md#where-points-are-read)).
+- Leaderboard with configurable time windows (all-time, semester, month), read as a sort of the Directory, and each member's own points on their profile ([`points.md` § Standings](../behavior/points.md#standings)).
 
 ### Member Invoices (Dues)
 
