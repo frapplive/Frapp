@@ -188,7 +188,12 @@ describe("ProspectSide", () => {
     const { unmount } = renderSide();
     await user.click(screen.getByRole("button", { name: "Claim" }));
     expect(state.setOwner).toHaveBeenCalledWith(
-      { candidateId: "p1", ownerId: "me", ownerName: "Finn Gallagher" },
+      {
+        candidateId: "p1",
+        ownerId: "me",
+        ownerName: "Finn Gallagher",
+        onlyIfUnowned: true,
+      },
       expect.anything(),
     );
     unmount();
@@ -201,7 +206,12 @@ describe("ProspectSide", () => {
       (await screen.findAllByRole("option", { name: /Cole Hartman/ }))[0]!,
     );
     expect(state.setOwner).toHaveBeenLastCalledWith(
-      { candidateId: "p1", ownerId: "u2", ownerName: "Cole Hartman" },
+      {
+        candidateId: "p1",
+        ownerId: "u2",
+        ownerName: "Cole Hartman",
+        onlyIfUnowned: true,
+      },
       expect.anything(),
     );
   });

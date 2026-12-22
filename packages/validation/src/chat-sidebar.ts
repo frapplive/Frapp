@@ -6,14 +6,19 @@
  * its own sections up by them: a key one side spells differently from the
  * other is a fold that never applies, with nothing to say why.
  *
- * Four fixed groups have no row of their own, so they are named by word. A
+ * The fixed groups have no row of their own, so they are named by word. A
  * chapter category is `category:<its uuid>`, lower-case, the way Postgres
  * prints a uuid. The rule is `spec/behavior/chat/README.md` § Sidebar
  * arrangement.
  */
 
-/** The fixed groups, in the order the sidebar draws them around categories. */
+/**
+ * The fixed groups, in the order the sidebar draws them around categories.
+ * `needs-you` holds no channels: it is the section over the list (#8301),
+ * whose fold is kept with the others so it follows the member.
+ */
 export const SIDEBAR_FIXED_SECTION_KEYS = [
+  "needs-you",
   "pinned",
   "channels",
   "direct",

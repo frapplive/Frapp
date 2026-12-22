@@ -3,7 +3,7 @@
  * The primer's answers reach analytics as `push-prompt-answered`
  * (`spec/behavior/observability.md` § Push Prompt Telemetry): "Turn on" with
  * what the OS returned, "Not now" as `not_now`, both from `surface: primer`,
- * and the chat home's reminder from `surface: reminder`.
+ * and Chat's card from `surface: reminder`.
  * The primer's own storage and the OS prompt are stand-ins; `primer.spec.ts`
  * and `push.spec.ts` cover them.
  */
@@ -25,15 +25,24 @@ type Outcome = "allowed" | "denied" | "settings";
 const primer = vi.hoisted(() => ({
   answerPushAsk: vi.fn<(onRecorded?: () => void) => Promise<Outcome>>(),
   declinePrimer: vi.fn(async () => {}),
-  readDeclinedAt: vi.fn(async () => null),
-  readPrimerDecision: vi.fn(async () => "unasked" as const),
-  readReminderDone: vi.fn(async () => false),
-  recordReminderDone: vi.fn(async () => {}),
+  clearLastNo: vi.fn(async () => {}),
+  closedReminder: vi.fn((closed: unknown, now: number) =>
+    closed === null ? now : "done",
+  ),
+  readLastNoAt: vi.fn<() => Promise<number | null>>(async () => null),
+  readPrimerDecision: vi.fn<() => Promise<string>>(async () => "unasked"),
+  readReminderClosed: vi.fn<() => Promise<number | "done" | null>>(
+    async () => null,
+  ),
+  recordLastNo: vi.fn(async () => {}),
+  recordPrimerDecision: vi.fn(async () => {}),
+  recordReminderClosed: vi.fn(async () => {}),
   onStoredAnswerChange: vi.fn(() => () => {}),
   shouldOfferPrimer: vi.fn(() => true),
   shouldOfferReminder: vi.fn(() => true),
 }));
 vi.mock("@/lib/notifications/primer", () => primer);
+const phone = vi.hoisted(() => ({ on: false, asks: true }));
 vi.mock("@/lib/notifications/push", () => ({
   isPushAvailable: () => true,
 }));
@@ -44,8 +53,8 @@ vi.mock("@/lib/notifications/push-state", () => ({
     status: "undetermined",
     channelBlocked: false,
   })),
-  pushIsOn: () => false,
-  pushTapAsks: () => true,
+  pushIsOn: () => phone.on,
+  pushTapAsks: () => phone.asks,
 }));
 
 const { usePushPrimer, usePushReminder } = await import("./use-push-primer");
@@ -210,10 +219,56 @@ describe("usePushReminder", () => {
 
   beforeEach(() => {
     primer.answerPushAsk.mockReset();
-    primer.recordReminderDone.mockClear();
+    primer.recordReminderClosed.mockClear();
+    primer.recordLastNo.mockClear();
+    primer.clearLastNo.mockClear();
+    primer.readPrimerDecision.mockResolvedValue("unasked");
+    primer.readLastNoAt.mockResolvedValue(null);
+    primer.readReminderClosed.mockResolvedValue(null);
+    primer.recordPrimerDecision.mockClear();
+    phone.on = false;
+    phone.asks = true;
   });
 
-  it("records Turn on from the reminder surface, and answers it for good", async () => {
+  it("says its button opens Settings once the phone can't ask again", async () => {
+    const asking = await renderReminder(vi.fn());
+    expect(asking.result.current.action).toBe("ask");
+    phone.asks = false;
+    const refused = await renderReminder(vi.fn());
+    expect(refused.result.current.action).toBe("settings");
+  });
+
+  it("ignores the X while Turn on is still being answered", async () => {
+    let answer!: (outcome: Outcome) => void;
+    primer.answerPushAsk.mockImplementation(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    const track = vi.fn();
+    const { result } = await renderReminder(track);
+    let turning!: Promise<void>;
+    act(() => {
+      turning = result.current.turnOn();
+      result.current.dismiss();
+    });
+    expect(primer.recordReminderClosed).not.toHaveBeenCalled();
+    await act(async () => {
+      answer("denied");
+      await turning;
+    });
+    expect(track).toHaveBeenCalledTimes(1);
+  });
+
+  // Android 12 and older turn push on with no ask: switched off later, that
+  // is a no, and must not bring the card the same day.
+  it("takes push seen on as a yes from a member never asked", async () => {
+    phone.on = true;
+    await renderReminder(vi.fn());
+    expect(primer.recordPrimerDecision).toHaveBeenCalledExactlyOnceWith(
+      "accepted",
+    );
+  });
+
+  it("records Turn on from the reminder surface, and closes the card", async () => {
     primer.answerPushAsk.mockImplementation(async (onRecorded) => {
       onRecorded?.();
       return "allowed";
@@ -226,14 +281,16 @@ describe("usePushReminder", () => {
       await result.current.turnOn();
     });
 
-    expect(primer.recordReminderDone).toHaveBeenCalledTimes(1);
+    expect(primer.recordReminderClosed).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Number),
+    );
     expect(track).toHaveBeenCalledWith(PUSH_PROMPT_ANSWERED_EVENT, {
       answer: "allowed",
       surface: "reminder",
     });
   });
 
-  it("records a dismiss as not_now and never asks again", async () => {
+  it("records a dismiss as not_now and closes the card", async () => {
     const track = vi.fn();
     const { result } = await renderReminder(track);
 
@@ -242,10 +299,45 @@ describe("usePushReminder", () => {
     });
 
     expect(primer.answerPushAsk).not.toHaveBeenCalled();
-    expect(primer.recordReminderDone).toHaveBeenCalledTimes(1);
+    expect(primer.recordReminderClosed).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Number),
+    );
     expect(track).toHaveBeenCalledWith(PUSH_PROMPT_ANSWERED_EVENT, {
       answer: "not_now",
       surface: "reminder",
     });
+  });
+
+  it("closes for good the second time", async () => {
+    primer.readReminderClosed.mockResolvedValue(1234);
+    const { result } = await renderReminder(vi.fn());
+    act(() => {
+      result.current.dismiss();
+    });
+    expect(primer.recordReminderClosed).toHaveBeenCalledExactlyOnceWith("done");
+  });
+
+  // Don't Allow on a build that kept no time, or push switched off in the
+  // phone's settings: the card must come days later, not the moment it's off.
+  it("starts the wait once when push is off after an answer with no time", async () => {
+    primer.readPrimerDecision.mockResolvedValue("accepted");
+    const { rerender } = await renderReminder(vi.fn());
+    rerender();
+    expect(primer.recordLastNo).toHaveBeenCalledTimes(1);
+    expect(primer.clearLastNo).not.toHaveBeenCalled();
+  });
+
+  it("starts no wait for a member who was never asked", async () => {
+    await renderReminder(vi.fn());
+    expect(primer.recordLastNo).not.toHaveBeenCalled();
+  });
+
+  it("ends an old wait once push is on", async () => {
+    phone.on = true;
+    primer.readPrimerDecision.mockResolvedValue("declined");
+    primer.readLastNoAt.mockResolvedValue(1234);
+    await renderReminder(vi.fn());
+    expect(primer.clearLastNo).toHaveBeenCalledTimes(1);
+    expect(primer.recordLastNo).not.toHaveBeenCalled();
   });
 });

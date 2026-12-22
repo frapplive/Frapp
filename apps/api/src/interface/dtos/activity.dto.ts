@@ -73,12 +73,18 @@ import type {
   StandingStudy,
 } from '../../application/services/activity-standing.service';
 import type {
-  ActivityNow,
   ActivityCard,
-  ActivityEvent,
-  ActivityHoursEntry,
   ActivityPoll,
   ActivityProgress,
+} from '../../application/services/activity-chat-cards';
+import type {
+  NeedsYou,
+  NeedsYouAsk,
+} from '../../application/services/activity-needs-you.service';
+import type {
+  ActivityNow,
+  ActivityEvent,
+  ActivityHoursEntry,
   ActivitySection,
   ActivityTask,
   ActivityTaskExtension,
@@ -1606,6 +1612,73 @@ export class ActivityNowDto implements ActivityNow {
       'Events on right now (from when check-in opens until the end, whether or not the caller checked in) that are the caller’s to see as on: invited and required of them, checked in to, or made by them, and every event on for a holder of `events:update`; never one the caller is excused from. `checked_in` and `checked_in_at` come from their attendance row: present or late counts as checked in. The one they checked in to first, then the latest start, at most 5. Empty while the chapter has Events off.',
   })
   events: ActivityEventDto[];
+}
+
+export class NeedsYouAskDto implements NeedsYouAsk {
+  @ApiProperty({
+    enum: ['poll', 'signup', 'headcount', 'form'],
+    description:
+      '`signup` for a sign-up sheet of slots, `headcount` for a Going / Can’t make it sign-up. Hidden as `poll`, `signup` (the two sign-ups) or `form` on `PUT /v1/activity/snoozes`.',
+  })
+  kind: NeedsYouAsk['kind'];
+
+  @ApiProperty({
+    format: 'uuid',
+    description: 'The chat message that is the card, where it is answered.',
+  })
+  message_id: string;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'Set when the card is a thread reply, which the channel’s timeline doesn’t show: opening the row opens this thread.',
+  })
+  thread_root_id: string | null;
+
+  @ApiProperty({ format: 'uuid' })
+  channel_id: string;
+
+  @ApiProperty({
+    description:
+      'The channel’s name. A direct message’s is server-generated, so label those from `channel_type`.',
+  })
+  channel_name: string;
+
+  @ApiProperty({ enum: ACTIVITY_CHANNEL_TYPES })
+  channel_type: ChannelType;
+
+  @ApiProperty({ description: 'The poll’s question, or the card’s title.' })
+  title: string;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'When it stops taking answers. Null for a card with no end time.',
+  })
+  closes_at: string | null;
+
+  @ApiProperty({ format: 'date-time' })
+  created_at: string;
+}
+
+export class NeedsYouDto implements NeedsYou {
+  @ApiProperty({
+    type: [NeedsYouAskDto],
+    description:
+      'The chat cards waiting on the caller’s answer, soonest to close first and those with no closing time last, at most 25.',
+  })
+  asks: NeedsYouAskDto[];
+
+  @ApiProperty({
+    type: [ActivityReminderDto],
+    description:
+      'The caller’s message reminders: due ones newest first, then waiting ones soonest first.',
+  })
+  reminders: ActivityReminderDto[];
 }
 
 /**

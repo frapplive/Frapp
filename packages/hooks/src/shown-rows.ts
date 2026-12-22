@@ -16,6 +16,8 @@ export function useShownRows<T>(
 ): {
   visible: readonly T[];
   cuts: boolean;
+  /** Every row shows, after Show all. */
+  open: boolean;
   /** Show all N or Show fewer, whether or not the list folds. */
   label: string;
   toggle: () => void;
@@ -26,6 +28,7 @@ export function useShownRows<T>(
   return {
     visible: open || !cuts ? rows : rows.slice(0, shown),
     cuts,
+    open,
     label: open ? words.showFewer : words.showAll(rows.length),
     toggle: () => setOpen(!open),
     fold: () => setOpen(false),

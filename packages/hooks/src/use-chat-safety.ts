@@ -21,6 +21,7 @@ import {
   useFrappClient,
   type FrappClient,
 } from "./use-frapp-client";
+import { needsYouKeys } from "./needs-you";
 import { notificationKeys } from "./use-notifications";
 
 // ── Report and block (#2257) ────────────────────────────────────────────────
@@ -339,6 +340,11 @@ async function applyConfirmedBlockChange(
   // their message previews after a block until something else refetches.
   void queryClient.invalidateQueries({
     queryKey: notificationKeys.lists(chapterId),
+  });
+  // And Needs you over the channel list, which leaves out a blocked member's
+  // cards and masks a reminder on their message.
+  void queryClient.invalidateQueries({
+    queryKey: needsYouKeys.chapter(chapterId),
   });
 }
 

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ScheduledWorkModule } from '../scheduled-work/scheduled-work.module';
 import { GoogleDriveService } from '../../application/services/google-drive/google-drive.service';
 import { GoogleDriveSyncService } from '../../application/services/google-drive/google-drive-sync.service';
+import { GoogleDriveLinkFilingService } from '../../application/services/google-drive/google-drive-link-filing.service';
 import { GoogleDriveLinkService } from '../../application/services/google-drive/google-drive-link.service';
 import { GoogleDriveSyncSweepService } from '../../application/workers/google-drive-sync-sweep.service';
 import { GoogleDriveController } from '../../interface/controllers/google-drive.controller';
@@ -19,6 +20,7 @@ import { CHAPTER_DOCUMENT_FOLDER_REPOSITORY } from '#domain/repositories/chapter
 import { GOOGLE_DRIVE_API } from '#domain/adapters/google-drive.interface';
 import { STORAGE_PROVIDER } from '#domain/adapters/storage.interface';
 import { AuthModule } from '../auth/auth.module';
+import { ChannelAccessModule } from '../channel-access/channel-access.module';
 import { ChapterDocumentModule } from '../chapter-document/chapter-document.module';
 import { ChapterModule } from '../chapter/chapter.module';
 import { RbacModule } from '../rbac/rbac.module';
@@ -29,10 +31,11 @@ import { RbacModule } from '../rbac/rbac.module';
  */
 @Module({
   // ChapterDocumentModule → ChapterDocumentService (who-can-see lists, a
-  // held copy's open-up); ChapterModule
-  // and RbacModule → the guards.
+  // held copy's open-up); ChannelAccessModule → who reads the channel a link
+  // was posted in; ChapterModule and RbacModule → the guards.
   imports: [
     AuthModule,
+    ChannelAccessModule,
     ChapterDocumentModule,
     ChapterModule,
     RbacModule,
@@ -44,6 +47,7 @@ import { RbacModule } from '../rbac/rbac.module';
     GoogleDriveService,
     GoogleDriveSyncService,
     GoogleDriveLinkService,
+    GoogleDriveLinkFilingService,
     GoogleDriveSyncSweepService,
     {
       provide: CHAPTER_DRIVE_LINK_REPOSITORY,

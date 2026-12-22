@@ -215,7 +215,7 @@ describe("every field in the new tree", () => {
     const files = new Set(fields.map((field) => field.file));
     expect([...files].sort()).toEqual([
       "calendar/form-rows.tsx",
-      "chat/composer.tsx",
+      "chat/composer-field.tsx",
       "chat/new-message-screen.tsx",
       "minutes/minutes-editor.tsx",
       "tasks/task-form-screen.tsx",

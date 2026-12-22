@@ -75,6 +75,7 @@ import {
   sharedTaskCard,
 } from "@repo/hooks/composer-form-cards";
 import { stageCard, takeStagedCard } from "@repo/chat-core/staged-card";
+import { stageWords } from "@repo/chat-core/staged-words";
 import {
   minutesComposerCard,
   type ComposerCard,
@@ -223,6 +224,8 @@ const page = vi.hoisted(() => ({
         onClose?: () => void;
       },
   edit: vi.fn(async () => undefined),
+  /** The channel's saved draft has been read (`useChannelDraft`). */
+  draftReady: true,
   /** The channel draft's picks, as `useChatChannel` keeps them (#6844). */
   draftPicks: { people: [], links: [] } as unknown,
   setDraftPicks: (() => undefined) as (picks: unknown) => void,
@@ -455,7 +458,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
       askWire.setTarget = input.setTarget;
       return { askPost: askWire.askPost, cancel: askWire.cancel };
     },
-    useSetMessageReminder: () => ({ mutate: vi.fn() }),
+    useRemindMe: () => vi.fn(),
     useChannelMembers: () => ({ data: [{ user_id: "u1" }, { user_id: "u2" }] }),
     useMemberDisplayNames: () =>
       liveRoster.on
@@ -584,6 +587,7 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     loadNewer: vi.fn(async () => 0),
     connection: "connected",
     draft: page.draft,
+    draftReady: page.draftReady,
     setDraft: page.setDraft,
     draftPicks: page.draftPicks,
     setDraftPicks: page.setDraftPicks,
@@ -2840,6 +2844,43 @@ describe("Forward is pick, then go (#6524)", () => {
       CHAT_MESSAGE_PARAM,
     ]);
     expect(target()).toMatchObject({ kind: "forward", messageId: "m2" });
+  });
+});
+
+describe("a link sent here from a Frapp Intelligence answer (#8555)", () => {
+  const LINK = "https://forms.gle/abc";
+  afterEach(() => {
+    page.draft = "";
+    page.draftReady = true;
+  });
+
+  it("goes after the saved draft, once that is in the box", () => {
+    page.draftReady = false;
+    stageWords("c1", LINK);
+    const { rerender } = render(<Conversation channel={CHANNEL} />);
+    expect(page.setDraft).not.toHaveBeenCalled();
+    page.draft = "Please fill this out:";
+    page.draftReady = true;
+    rerender(<Conversation channel={{ ...CHANNEL }} />);
+    expect(page.setDraft).toHaveBeenCalledExactlyOnceWith(
+      `Please fill this out: ${LINK}`,
+    );
+  });
+
+  it("goes straight into a conversation already open beside the answer", () => {
+    page.draft = "";
+    render(<Conversation channel={CHANNEL} />);
+    act(() => stageWords("c1", LINK));
+    expect(page.setDraft).toHaveBeenCalledExactlyOnceWith(LINK);
+  });
+
+  it("says so where the member can't post", () => {
+    stageWords("c1", LINK);
+    render(<Conversation channel={{ ...CHANNEL, is_read_only: true }} />);
+    expect(page.setDraft).not.toHaveBeenCalled();
+    expect(page.toast).toHaveBeenCalledWith({
+      line: COMPOSER_CARD_WORDS.unavailable,
+    });
   });
 });
 

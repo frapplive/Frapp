@@ -14,6 +14,7 @@ import {
   CHANNEL_LATEST_MESSAGES_KEY,
   CHANNEL_UNREAD_COUNTS_KEY,
 } from "./use-chat";
+import { needsYouKeys } from "./needs-you";
 import { notificationKeys } from "./use-notifications";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
@@ -255,6 +256,9 @@ describe("useBlockMember / useUnblockMember", () => {
     // The in-app list withholds a blocked member's chat rows (#2715).
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: notificationKeys.lists(CHAPTER),
+    });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: needsYouKeys.chapter(CHAPTER),
     });
     await waitFor(() => expect(GET).toHaveBeenCalledTimes(2));
     await waitFor(() =>

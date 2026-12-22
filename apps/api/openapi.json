@@ -24234,6 +24234,44 @@
         ]
       }
     },
+    "/v1/activity/needs-you": {
+      "get": {
+        "description": "The chat half of Needs you on Channels (`spec/behavior/activity.md` § Needs you on Channels). `asks`: open polls, sign-up sheets, headcounts and forms from others, in channels the caller can read, that they haven’t answered; soonest to close first, those with no closing time last, at most 25. A card with no closing time is left out once it is 14 days old, and one the caller hid (`PUT /v1/activity/snoozes`) while that lasts. Polls are left out while the chapter has Polls off. `reminders`: the caller’s own message reminders, due ones newest first, then waiting ones soonest first. The caller’s tasks are not here; `GET /v1/tasks` serves them.",
+        "operationId": "ActivityController_getNeedsYou_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NeedsYouDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get what waits on the caller in chat",
+        "tags": [
+          "Activity"
+        ]
+      }
+    },
     "/v1/activity/archive": {
       "get": {
         "deprecated": true,
@@ -29399,6 +29437,53 @@
         ]
       }
     },
+    "/v1/google-drive-links/filing": {
+      "post": {
+        "operationId": "GoogleDriveLinkController_filingOf_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleDriveLinkFilingRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleDriveLinkFilingDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Where the caller could file a Google Drive link found in an answer, and which folder to start on. Changes nothing.",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
     "/v1/google-drive-links/{documentId}/sync": {
       "post": {
         "operationId": "GoogleDriveLinkController_syncNow_v1",
@@ -33761,7 +33846,8 @@
               "role_picker",
               "find_time",
               "minutes",
-              "bid_accepted"
+              "bid_accepted",
+              "rush_signups"
             ],
             "description": "The kind whose override was cleared. Wider than the settable set on purpose — see the DELETE route."
           },
@@ -33807,7 +33893,7 @@
               "all",
               "mentions"
             ],
-            "description": "every = \"Every message\", where every member starts: every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported and ask_answer kinds stay off. all = \"Each channel's default\": each channel at its own default. mentions = \"Mentions and DMs only\": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins."
+            "description": "every = \"Every message\", where every member starts: every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported, ask_answer and rush_signups kinds stay off. all = \"Each channel's default\": each channel at its own default. mentions = \"Mentions and DMs only\": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins."
           }
         },
         "required": [
@@ -34374,7 +34460,8 @@
               "role_picker",
               "find_time",
               "minutes",
-              "bid_accepted"
+              "bid_accepted",
+              "rush_signups"
             ],
             "nullable": true,
             "description": "Null on rows written before the column existed; read as 'text'."
@@ -34846,7 +34933,8 @@
               "role_picker",
               "find_time",
               "minutes",
-              "bid_accepted"
+              "bid_accepted",
+              "rush_signups"
             ]
           },
           "gif": {
@@ -35056,7 +35144,8 @@
               "role_picker",
               "find_time",
               "minutes",
-              "bid_accepted"
+              "bid_accepted",
+              "rush_signups"
             ],
             "nullable": true,
             "description": "Null on rows written before the column existed; read as 'text'."
@@ -41671,7 +41760,8 @@
               "role_picker",
               "find_time",
               "minutes",
-              "bid_accepted"
+              "bid_accepted",
+              "rush_signups"
             ],
             "nullable": true,
             "description": "Null on rows written before the column existed; read as 'text'."
@@ -48411,6 +48501,31 @@
           "created_at"
         ]
       },
+      "RushSignUpDto": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When they first signed up; sending the form again doesn’t move it."
+          },
+          "class_year": {
+            "type": "number",
+            "nullable": true,
+            "description": "From their newest submission, as with the referrer."
+          },
+          "referrer_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who referred them: the member the form matched, else the name as they typed it."
+          }
+        },
+        "required": [
+          "at",
+          "class_year",
+          "referrer_name"
+        ]
+      },
       "RushPipelineCandidateDto": {
         "type": "object",
         "properties": {
@@ -48553,6 +48668,16 @@
             "nullable": true,
             "description": "The other prospect of the same name, one added by hand and one from the sign-up form, until a member merges them or says they are different people (`/v1/rush/candidates/{id}/form/namesake`). Null for everyone else."
           },
+          "sign_up": {
+            "nullable": true,
+            "description": "Their sign-up on the interest form, one merged into a prospect added by hand too. Null for one who never signed up, or deleted their information.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RushSignUpDto"
+              }
+            ]
+          },
           "bid_state": {
             "type": "string",
             "enum": [
@@ -48656,6 +48781,7 @@
           "follow_up_user_id",
           "follow_up_user_name",
           "possible_duplicate_id",
+          "sign_up",
           "bid_state",
           "bid_extended_at",
           "bid_extended_by_name",
@@ -48990,7 +49116,7 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "Where an interest-form submission’s candidate card is posted, and a bid’s yes (#6561). Null posts none."
+            "description": "Where the day’s sign-ups card is posted (#5985), and a bid’s yes (#6561). Null posts neither."
           },
           "new_member_class_id": {
             "type": "string",
@@ -49157,6 +49283,10 @@
             "format": "uuid",
             "nullable": true,
             "description": "The new owner, or null to leave the prospect unowned. Claiming an unowned prospect or letting go of your own needs `rush:add`; anything else needs `rush:manage`."
+          },
+          "only_if_unowned": {
+            "type": "boolean",
+            "description": "Take the prospect only while nobody owns them, for a caller who saw nobody there: 409 when someone claimed them since, with `rush:manage` too."
           }
         },
         "required": [
@@ -51715,7 +51845,8 @@
               "role_picker",
               "find_time",
               "minutes",
-              "bid_accepted"
+              "bid_accepted",
+              "rush_signups"
             ],
             "nullable": true,
             "description": "Null on rows written before the column existed; read as 'text'."
@@ -54161,6 +54292,98 @@
         },
         "required": [
           "events"
+        ]
+      },
+      "NeedsYouAskDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "poll",
+              "signup",
+              "headcount",
+              "form"
+            ],
+            "description": "`signup` for a sign-up sheet of slots, `headcount` for a Going / Can’t make it sign-up. Hidden as `poll`, `signup` (the two sign-ups) or `form` on `PUT /v1/activity/snoozes`."
+          },
+          "message_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The chat message that is the card, where it is answered."
+          },
+          "thread_root_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Set when the card is a thread reply, which the channel’s timeline doesn’t show: opening the row opens this thread."
+          },
+          "channel_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channel_name": {
+            "type": "string",
+            "description": "The channel’s name. A direct message’s is server-generated, so label those from `channel_type`."
+          },
+          "channel_type": {
+            "type": "string",
+            "enum": [
+              "PUBLIC",
+              "PRIVATE",
+              "ROLE_GATED",
+              "DM",
+              "GROUP_DM"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "description": "The poll’s question, or the card’s title."
+          },
+          "closes_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When it stops taking answers. Null for a card with no end time."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "kind",
+          "message_id",
+          "thread_root_id",
+          "channel_id",
+          "channel_name",
+          "channel_type",
+          "title",
+          "closes_at",
+          "created_at"
+        ]
+      },
+      "NeedsYouDto": {
+        "type": "object",
+        "properties": {
+          "asks": {
+            "description": "The chat cards waiting on the caller’s answer, soonest to close first and those with no closing time last, at most 25.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NeedsYouAskDto"
+            }
+          },
+          "reminders": {
+            "description": "The caller’s message reminders: due ones newest first, then waiting ones soonest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityReminderDto"
+            }
+          }
+        },
+        "required": [
+          "asks",
+          "reminders"
         ]
       },
       "ActivityArchiveDto": {
@@ -58871,6 +59094,154 @@
         },
         "required": [
           "link"
+        ]
+      },
+      "GoogleDriveLinkFilingRequestDto": {
+        "type": "object",
+        "properties": {
+          "link": {
+            "type": "string",
+            "description": "The Google Docs, Sheets, Slides or Drive file link",
+            "example": "https://docs.google.com/document/d/1AbC.../edit"
+          },
+          "channel_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The channel it was posted in"
+          },
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The document it was written in"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "description": "What its page is called, for finding files like it"
+          }
+        },
+        "required": [
+          "link"
+        ]
+      },
+      "GoogleDriveLinkDocumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ]
+      },
+      "DriveLinkReach": {
+        "type": "string",
+        "enum": [
+          "wider",
+          "same",
+          "narrower"
+        ],
+        "description": "Who a file there shows to, against who reads the channel the link was posted in, or the document it was written in: someone more, the same people, or only some of them. Null with neither."
+      },
+      "GoogleDriveLinkPlaceDto": {
+        "type": "object",
+        "properties": {
+          "folder_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The folder, or null for the top of Documents"
+          },
+          "reach": {
+            "nullable": true,
+            "description": "Who a file there shows to, against who reads the channel the link was posted in, or the document it was written in: someone more, the same people, or only some of them. Null with neither.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DriveLinkReach"
+              }
+            ]
+          }
+        },
+        "required": [
+          "folder_id",
+          "reach"
+        ]
+      },
+      "GoogleDriveLinkChannelDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "who_can_see": {
+            "nullable": true,
+            "description": "The `who_can_see` that shows a file to the people who read this channel and nobody else. Null when no list does.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "who_can_see"
+        ]
+      },
+      "GoogleDriveLinkFilingDto": {
+        "type": "object",
+        "properties": {
+          "document": {
+            "nullable": true,
+            "description": "The document it already is, when the caller sees that one",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GoogleDriveLinkDocumentDto"
+              }
+            ]
+          },
+          "places": {
+            "description": "Everywhere the caller may add it. Empty when they can’t.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoogleDriveLinkPlaceDto"
+            }
+          },
+          "suggested_folder_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The folder to start on, never one more people can see than read the channel. Null when nothing fits."
+          },
+          "channel": {
+            "nullable": true,
+            "description": "The channel it was posted in, when the caller reads it",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GoogleDriveLinkChannelDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "document",
+          "places",
+          "suggested_folder_id",
+          "channel"
         ]
       },
       "MeetingRecordingUploadDto": {

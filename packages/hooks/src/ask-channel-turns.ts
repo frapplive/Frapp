@@ -299,7 +299,7 @@ export function askTurnPostState(
 
 /** The answer's first line of words, for the strip it waits in. */
 export function askStagedLine(answer: AskAnswer | null | undefined): string {
-  const words = askPlainWords(answer?.text ?? "");
+  const words = answer ? askPlainWords(answer) : "";
   return (
     words
       .split("\n")

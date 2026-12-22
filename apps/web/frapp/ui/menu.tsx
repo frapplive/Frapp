@@ -370,6 +370,7 @@ export function MoreMenu({
   size = "base",
   symbol = "more",
   onOpenChange,
+  onCloseAutoFocus,
 }: {
   /** Named for its thing: `moreLabel("Calendar")` is "More for Calendar". */
   label: string;
@@ -383,6 +384,8 @@ export function MoreMenu({
   size?: Extract<ControlSize, "base" | "small">;
   /** Told as it opens and closes: a row keeps itself lit while it's open. */
   onOpenChange?: (open: boolean) => void;
+  /** As it closes (`Menu`'s): a row that opens a layer of its own takes it. */
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   if (Array.isArray(entries) && entries.length === 0) return null;
   return (
@@ -390,6 +393,7 @@ export function MoreMenu({
       label={label}
       entries={entries}
       onOpenChange={onOpenChange}
+      onCloseAutoFocus={onCloseAutoFocus}
       trigger={
         <IconButton
           label={label}

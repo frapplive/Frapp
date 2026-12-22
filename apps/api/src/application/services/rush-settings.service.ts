@@ -97,7 +97,7 @@ export class RushSettingsService {
     if (patch.contacts_group_id != null) {
       throw new GoneException(CONTACTS_GROUP_GONE);
     }
-    const write: RushSettingsPatch = {};
+    const write: RushSettingsPatch & { card_channel_warned_at?: null } = {};
     if (patch.stale_days !== undefined) {
       const days = patch.stale_days;
       if (
@@ -159,6 +159,8 @@ export class RushSettingsService {
         );
       }
       write.card_channel_id = patch.card_channel_id;
+      // A new pick passed the check just now: a later failure is told again.
+      write.card_channel_warned_at = null;
     }
     if (patch.new_member_class_id !== undefined) {
       if (patch.new_member_class_id !== null) {
@@ -227,13 +229,54 @@ export class RushSettingsService {
   async postableCardChannel(
     chapterId: string,
   ): Promise<{ channel: ChatChannel; readerIds: string[] } | null> {
+    const check = await this.cardChannelCheck(chapterId);
+    return check.status === 'postable' ? check : null;
+  }
+
+  /**
+   * {@link postableCardChannel}, telling apart why nothing is posted (#5985):
+   * `none` when no channel is picked or it is gone (archived, deleted), and
+   * `not_private` when it is there but someone who reads it can't open
+   * recruitment, which `rush:manage` holders are told about once.
+   */
+  async cardChannelCheck(
+    chapterId: string,
+  ): Promise<
+    | { status: 'none' }
+    | { status: 'not_private'; channel: ChatChannel }
+    | { status: 'postable'; channel: ChatChannel; readerIds: string[] }
+  > {
     const row = await this.pipelineRepo.findSettings(chapterId);
     const channelId = row?.card_channel_id ?? null;
-    if (!channelId) return null;
+    if (!channelId) return { status: 'none' };
     const read = await this.cardChannelReaders(chapterId, channelId);
-    return read && read.outside === 0
-      ? { channel: read.channel, readerIds: read.readers.map((r) => r.user_id) }
-      : null;
+    if (!read) return { status: 'none' };
+    if (read.outside > 0)
+      return { status: 'not_private', channel: read.channel };
+    return {
+      status: 'postable',
+      channel: read.channel,
+      readerIds: read.readers.map((r) => r.user_id),
+    };
+  }
+
+  /**
+   * True the first time it is asked for this channel since it was picked:
+   * the "no longer private enough" notice goes once (#5985).
+   */
+  claimCardChannelWarning(
+    chapterId: string,
+    channelId: string,
+  ): Promise<boolean> {
+    return this.pipelineRepo.claimCardChannelWarning(chapterId, channelId);
+  }
+
+  /** Undoes {@link claimCardChannelWarning} when the notice didn't go out. */
+  releaseCardChannelWarning(
+    chapterId: string,
+    channelId: string,
+  ): Promise<void> {
+    return this.pipelineRepo.releaseCardChannelWarning(chapterId, channelId);
   }
 
   /**

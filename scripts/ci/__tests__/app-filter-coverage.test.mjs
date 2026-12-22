@@ -4,6 +4,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { CI, REPO, changesStep, filterList, relativeReads, sourceFiles } from "./helpers/source-reads.mjs";
+import { workflowSteps } from "./helpers/workflow-yaml.mjs";
 
 // `mobile-validate`, `mobile-tests-tokyo`, `api-tests`, `web-tests`,
 // `web-responsive-floor` and `landing-fold` are required checks that a PR or
@@ -111,6 +112,47 @@ describe("the app path filters list every file their specs read from a skipped a
         );
     });
   }
+
+  // The console's unit tests are a step of the required `lint-and-typecheck`
+  // that runs only on the `console` filter (#8636). That filter is an allowlist,
+  // so a file they read and it doesn't list would let a break merge green.
+  it("console: lists every path its sources name outside the app, and gates only its own step", () => {
+    const patterns = filterList(changesStep("filter"), "console");
+    const covers = (path) =>
+      patterns.some((p) => p === path || (p.endsWith("/**") && `${path}/`.startsWith(p.slice(0, -2))));
+    assert.ok(covers("apps/console/src/main.ts"), "the app itself");
+    // Its tsconfigs extend this package, which decides how vitest compiles it.
+    assert.ok(covers("packages/typescript-config/base.json"));
+    const missing = [];
+    for (const file of sourceFiles("apps/console")) {
+      const text = readFileSync(join(REPO, file), "utf8");
+      const joined = [...text.matchAll(/((?:"\.\.", *){2,})((?:"[^"]+"(?:, *)?)+)/g)].map((m) => {
+        const up = m[1].match(/\.\./g).length;
+        const dir = file.split("/").slice(0, -1);
+        return [...dir.slice(0, dir.length - up), ...[...m[2].matchAll(/"([^"]+)"/g)].map((s) => s[1])].join("/");
+      });
+      // `join(root, "../../…")` counts from the app, not from the file.
+      const fromApp = relativeReads("apps/console/package.json", text);
+      for (const path of [...relativeReads(file, text), ...fromApp, ...joined]) {
+        // A specifier or URL path in a string can climb out of the repo or name nothing.
+        if (path.startsWith("..") || path.startsWith("apps/console") || !existsSync(join(REPO, path))) continue;
+        if (!covers(path)) missing.push(`${file} reads ${path}`);
+      }
+    }
+    assert.deepEqual(missing, [], "add these to the console filter in ci.yml's changes job");
+
+    const tests = workflowSteps(CI).filter((s) => /npm run test -w frapp-console/.test(s.body));
+    assert.deepEqual(
+      tests.map((s) => [s.jobId, s.if]),
+      [["lint-and-typecheck", "github.event_name == 'push' || needs.changes.outputs.console == 'true'"]],
+    );
+    assert.ok(
+      readFileSync(CI, "utf8").includes(
+        "\n      console: ${{ steps.filter.outputs.console == 'true' || github.event.pull_request.changed_files > 3000 || steps.filter.outcome == 'failure' }}\n",
+      ),
+      "a filter that failed, or saw only part of a huge PR, runs them",
+    );
+  });
 
   it("gates each job on its filter, and still runs it on push", () => {
     const text = readFileSync(CI, "utf8");

@@ -14,7 +14,6 @@ import {
 } from "react-native";
 import Markdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
-import { isOpenableHref } from "@repo/chat-core/links";
 import {
   MESSAGE_EMOJI_ELEMENT,
   MESSAGE_RENDER_ELEMENTS,
@@ -32,7 +31,11 @@ import {
   type HastNode,
 } from "@repo/chat-core/markdown";
 import type { TypeRoleName } from "@repo/theme/tokens";
-import { MESSAGE_WORDS, recordMentionToken } from "@repo/validation";
+import {
+  isOpenableHref,
+  MESSAGE_WORDS,
+  recordMentionToken,
+} from "@repo/validation";
 import { color, font, italicFont, monoFont, text } from "../theme";
 import { Emoji } from "../ui/emoji";
 import { useAccent } from "../ui/provider";

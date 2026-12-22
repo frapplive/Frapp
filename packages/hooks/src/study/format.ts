@@ -11,7 +11,7 @@ import { localWeekStart } from "@repo/validation";
  * Local, not UTC: a member studying at 9pm Sunday in New York is in a different
  * UTC week than the one their calendar shows, and the bucket has to match the
  * calendar they are looking at. This is the same class of defect C3 fixed in
- * `isDueUrgent`, approached from the other direction.
+ * `isDueOverdue`, approached from the other direction.
  */
 export function startOfWeek(now: Date): Date {
   // The one definition, which Activity's "Study hours, This week" also sends

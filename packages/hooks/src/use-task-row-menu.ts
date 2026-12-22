@@ -1,10 +1,13 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
-import { can, taskSeriesBody, TOAST_UNDO_WORD } from "@repo/validation";
+import type { TaskFormEdit } from "@repo/chat-core/task-form";
+import { can, TOAST_UNDO_WORD } from "@repo/validation";
 import { TASK_VIEW_WORDS } from "./calendar-task-view";
 import { errorCopy } from "./error-copy";
+import { taskEditWrites } from "./task-form-submit";
 import {
+  groupCopies,
   readTaskRows,
   taskScreenControls,
   type TaskRowModel,
@@ -108,13 +111,16 @@ export function useMarkDoneWithUndo(
  * the task form's own save (`taskQuickDueSave`), sent at once and said with
  * one Undo that puts the old due back, so a stray Today is one press to
  * take back. Returns `"ask"` when a repeating copy needs This task or All
- * upcoming first; call again with the picked `scope`. Undo is offered on a
- * one-task move only: putting a whole series back is Edit's. `update` is
- * the app's `useUpdateTask()`.
+ * upcoming first; call again with the picked `scope`. A task given to
+ * several people moves on everyone's copy, as Edit does. Undo is offered
+ * where one due puts everything back: not on a series, nor on a group whose
+ * copies were due at different times (someone was given more time).
+ * `update` is the app's `useUpdateTask()`, `tasksQuery` its `useTasks()`.
  */
 export function useQuickDueMove(
   notify: (notice: TaskTickNotice) => void,
   update: ReturnType<typeof useUpdateTask>,
+  tasksQuery: Pick<ReturnType<typeof useTasks>, "data">,
 ): (
   task: TaskRowModel,
   day: string,
@@ -122,6 +128,7 @@ export function useQuickDueMove(
   scope?: "instance" | "series",
 ) => "ask" | undefined {
   const { mutate } = update;
+  const { data: tasks } = tasksQuery;
   return useCallback(
     (task, day, now, scope) => {
       const saved = taskQuickDueSave(task, day, now);
@@ -132,31 +139,30 @@ export function useQuickDueMove(
       }
       const chosen = scope ?? saved.scope;
       if (chosen === "ask") return "ask";
-      type Body = Parameters<typeof update.mutateAsync>[0]["body"];
       const failed = (error: unknown) =>
         notify({ line: `${TASK_VIEW_WORDS.failed} ${errorCopy(error)}` });
-      const send = (body: Body, after: () => void) =>
-        mutate(
-          {
-            id: task.id,
-            body: (chosen === "series" ? taskSeriesBody(body) : body) as Body,
-          },
-          { onSuccess: after, onError: failed },
-        );
+      // A due move never hands the task over, so it is always one write.
+      const send = (due: TaskFormEdit, after: () => void) => {
+        for (const body of taskEditWrites(task, due, chosen)) {
+          mutate({ id: task.id, body }, { onSuccess: after, onError: failed });
+        }
+      };
+      const oneDue = groupCopies(tasks, task.groupId).every(
+        (copy) => copy.dueDay === task.dueDay && copy.dueAt === task.dueAt,
+      );
       let undone = false;
-      send(saved.body as Body, () =>
+      send(saved.body, () =>
         notify({
           line: TASK_MENU_WORDS.dueMoved,
           action:
-            chosen === "instance"
+            chosen === "instance" && oneDue
               ? {
                   label: TOAST_UNDO_WORD,
                   onAction: () => {
                     if (undone) return;
                     undone = true;
-                    send(
-                      { due_date: task.dueDay, due_at: task.dueAt } as Body,
-                      () => notify({ line: TASK_MENU_WORDS.dueMoved }),
+                    send({ due_date: task.dueDay, due_at: task.dueAt }, () =>
+                      notify({ line: TASK_MENU_WORDS.dueMoved }),
                     );
                   },
                 }
@@ -165,8 +171,6 @@ export function useQuickDueMove(
       );
       return undefined;
     },
-    // `update` itself changes every render; its `mutate` is stable.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mutate, notify],
+    [mutate, notify, tasks],
   );
 }

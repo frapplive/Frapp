@@ -17,6 +17,7 @@ import type { IInterestFormRepository } from '#domain/repositories/interest-form
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import type { NotificationService } from '../../application/services/notification.service';
 import type { RbacService } from '../../application/services/rbac.service';
+import type { RushSignupsCardService } from '../../application/services/rush-signups-card.service';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
   enqueueSanitizedLog: jest.fn(),
@@ -100,6 +101,7 @@ describe('PublicInterestFormController POST /v1/interest-forms/:slug/code', () =
       {} as RbacService,
       {} as NotificationService,
       { get: jest.fn().mockReturnValue(undefined) } as unknown as ConfigService,
+      {} as RushSignupsCardService,
     );
 
     const moduleRef = await Test.createTestingModule({

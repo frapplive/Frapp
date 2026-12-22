@@ -11,6 +11,7 @@ const data = vi.hoisted(() => ({
   transport: null as null | "polling" | "reconnecting" | "offline",
   conversations: 0,
   due: 0,
+  eventOn: false,
 }));
 
 vi.mock("next/link", () => ({
@@ -35,6 +36,10 @@ vi.mock("@repo/hooks/tab-counts", () => ({
   useChatTabCounts: () => ({ pings: 0, conversations: data.conversations }),
   useDueTaskCount: () => data.due,
 }));
+vi.mock("@repo/hooks/now-or-next", () => ({
+  useNowOrNext: ({ enabled }: { enabled: boolean }) =>
+    enabled && data.eventOn ? { kind: "now", rows: [] } : null,
+}));
 vi.mock("@repo/hooks/open-chat-transport", () => ({
   useOpenChatTransport: () => data.transport,
 }));
@@ -51,7 +56,9 @@ vi.mock("./account-menu", () => ({
 vi.mock("./channel-list", () => ({
   ChannelList: () => <span>The channel list</span>,
 }));
+vi.mock("./home-sections", () => ({ OnDot: () => <i data-on-dot /> }));
 
+import { CHANNEL_LIST_WORDS, CHANNELS_HOME_WORDS } from "@repo/validation";
 import { Sidebar } from "./sidebar";
 
 function draw(
@@ -278,5 +285,17 @@ describe("the connection mark", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Slow connection. Some features may be delayed.",
     );
+  });
+
+  it("says on the rail that an event is on, behind the channels' button (#8304)", () => {
+    const on = `${CHANNEL_LIST_WORDS.list}, ${CHANNELS_HOME_WORDS.eventOn}`;
+    const view = draw("rail");
+    expect(screen.queryByRole("button", { name: on })).toBeNull();
+    view.unmount();
+    data.eventOn = true;
+    draw("rail");
+    const button = screen.getByRole("button", { name: on });
+    expect(button.querySelector("[data-on-dot]")).not.toBeNull();
+    data.eventOn = false;
   });
 });

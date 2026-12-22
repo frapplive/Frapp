@@ -72,6 +72,8 @@ export * from "./join-invite";
 export * from "./join-steps";
 export * from "./landing-channel";
 export * from "./legal-acceptance";
+// Add to Documents on a link in an Ask answer (#8555).
+export * from "./link-filing";
 export * from "./linked-apps";
 export * from "./meeting-capture";
 export * from "./meeting-sections-settings";
@@ -83,8 +85,11 @@ export * from "./member-threads";
 export * from "./members-settings";
 export * from "./name-conversation";
 // The new Frapp preview switch (cutover Stage 0, #6443).
+export * from "./needs-you";
+export * from "./needs-you-writes";
 export * from "./new-messages";
 export * from "./new-minutes";
+export * from "./now-or-next";
 export * from "./open-chat-transport";
 // Your own custom-field values (#581).
 export * from "./own-custom-fields";
@@ -165,6 +170,8 @@ export * from "./use-ask-dictation";
 export * from "./use-ask-feedback";
 // Ask History (#7363): the member's kept chats.
 export * from "./use-ask-history";
+// The links in an answer (#8555).
+export * from "./use-ask-links";
 export * from "./use-ask-post";
 export * from "./use-ask-proposal-card";
 export * from "./use-attendance";

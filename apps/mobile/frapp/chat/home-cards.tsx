@@ -2,7 +2,6 @@ import { useEffect, useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useIsFocused } from "expo-router";
 import { channelPreviewLine } from "@repo/chat-core/channel-preview";
-import { formatEventRelativeWhen, formatEventWhenOr } from "@repo/formatting";
 import {
   resolveAuthorLabel,
   resolveAuthorName,
@@ -13,20 +12,12 @@ import {
   useChannelNotificationPreferences,
   useChannelUnreadCounts,
   useChannels,
-  useEvents,
   useMemberDisplayNames,
   useNowDate,
-  useOwnOpenTasks,
+  useNowOrNext,
   useViewerUserId,
 } from "@repo/hooks";
-import {
-  formatDueDate,
-  formatEventTime,
-  isDueUrgent,
-  selectNextEvent,
-  selectNextTask,
-} from "@repo/hooks/up-next";
-import { isDirectChannel } from "@repo/validation";
+import { CHANNELS_HOME_WORDS, isDirectChannel } from "@repo/validation";
 import {
   announcementChannelIds,
   awayRows,
@@ -34,18 +25,17 @@ import {
   type AwayRow,
 } from "@/lib/chat/away-updates";
 import { useChatAway } from "@/lib/chat/use-chat-away";
-import { useServesChapterFeatures } from "@/lib/tenant-kind";
 import { color, radius, size, space, text } from "../theme";
 import { IconButton } from "../ui/button";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { Symbol, type SymbolName } from "../ui/symbol";
-import { eventPath, taskPath } from "../shell/places";
+import { eventPath } from "../shell/places";
 import { UnreadCount } from "../ui/unread-marks";
+import { useHomeReads } from "./use-home-reads";
 
-/** The words chat home's two cards draw (#7872), as today's say them. */
+/** The words "While you were away" draws (#7872), as today's says them. */
 export const HOME_CARD_WORDS = {
-  upNext: "Up next",
   away: "While you were away",
   closeAway: "Close While you were away",
 } as const;
@@ -178,56 +168,57 @@ export function AwayCard({ onOpen }: { onOpen: (channelId: string) => void }) {
 }
 
 /**
- * Up next at the top of chat home (s04; #7872): the viewer's next event and
- * nearest owed task (`selectNextEvent`, `selectNextTask`, today's rules),
- * each a row that opens it. With neither it draws nothing: it is a glance
- * above the channels, never an empty card.
+ * Now, or Up next while nothing is on, at the top of chat home (#8304;
+ * `useNowOrNext`, one rule with web): a row for each event under way, till
+ * when in green and then the member's own mark or the place; else the one
+ * event ahead. A row opens its event. With neither it draws nothing: it is
+ * a glance above the channels, never an empty card.
  */
-export function UpNext({ onOpenPath }: { onOpenPath: (path: string) => void }) {
-  const viewerId = useViewerUserId();
-  const now = useNowDate();
-  // A council has no events or tasks, and their routes refuse it (#5933).
-  const chapterFeatures = useServesChapterFeatures();
-  const events = useEvents({ enabled: chapterFeatures }).data;
-  const tasks = useOwnOpenTasks({ enabled: chapterFeatures }).data;
-  const event = useMemo(() => selectNextEvent(events, now), [events, now]);
-  const task = useMemo(
-    () => selectNextTask(tasks, viewerId),
-    [tasks, viewerId],
-  );
-  if (!event && !task) return null;
-  // A dated event by its day ("Tomorrow · All day"), never a midnight.
-  const when = event
-    ? formatEventWhenOr(
-        event,
-        (start) => formatEventTime(start, now),
-        (shape) => formatEventRelativeWhen(shape, now),
-      )
-    : "";
-  const due = task ? formatDueDate(task.due_date, now) : "";
+export function NowOrNext({
+  onOpenPath,
+}: {
+  onOpenPath: (path: string) => void;
+}) {
+  const shown = useNowOrNext({ enabled: useHomeReads().events });
+  if (!shown) return null;
+  if (shown.kind === "next") {
+    return (
+      <View>
+        <SectionHeader title={CHANNELS_HOME_WORDS.upNext} />
+        <Group>
+          <Row
+            size="compact"
+            track="Up next event"
+            lead={<Symbol name="event" size="small" tint={color.textMuted} />}
+            title={shown.title}
+            meta={shown.meta}
+            onOpen={() => onOpenPath(eventPath(shown.eventId))}
+          />
+        </Group>
+      </View>
+    );
+  }
   return (
     <View>
-      <SectionHeader title={HOME_CARD_WORDS.upNext} />
+      <SectionHeader title={CHANNELS_HOME_WORDS.now} />
       <Group>
-        {event ? (
+        {shown.rows.map((row) => (
           <Row
+            key={row.eventId}
             size="compact"
-            lead={<Symbol name="event" size="small" tint={color.textMuted} />}
-            title={event.name}
-            meta={[when, event.location].filter(Boolean).join(" · ")}
-            onOpen={() => onOpenPath(eventPath(event.id))}
+            track="Now event"
+            lead={
+              <View>
+                <Symbol name="event" size="small" tint={color.textMuted} />
+                <View style={styles.live} />
+              </View>
+            }
+            title={row.title}
+            metaLive={row.until}
+            meta={row.rest ?? undefined}
+            onOpen={() => onOpenPath(eventPath(row.eventId))}
           />
-        ) : null}
-        {task ? (
-          <Row
-            size="compact"
-            lead={<Symbol name="task" size="small" tint={color.textMuted} />}
-            title={task.title}
-            meta={due}
-            metaTone={isDueUrgent(task.due_date, now) ? "bad" : "muted"}
-            onOpen={() => onOpenPath(taskPath(task.id))}
-          />
-        ) : null}
+        ))}
       </Group>
     </View>
   );
@@ -251,6 +242,19 @@ const styles = StyleSheet.create({
   title: { ...text("meta", "bold"), color: color.text },
   since: { ...text("meta"), color: color.textMuted, flexShrink: 1 },
   close: { marginLeft: "auto" },
+  // On, as the green of its line says: a dot at the symbol's corner, cut
+  // out of the pane it sits on.
+  live: {
+    position: "absolute",
+    top: -space[1],
+    right: -space[1],
+    width: size.liveDot,
+    height: size.liveDot,
+    borderRadius: radius.full,
+    borderWidth: space[0.5],
+    borderColor: color.pane,
+    backgroundColor: color.ok,
+  },
   tile: {
     width: size.face,
     height: size.face,

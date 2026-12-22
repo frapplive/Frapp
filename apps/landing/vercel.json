@@ -8,6 +8,28 @@
     }
   },
   "ignoreCommand": "exit 1",
+  "rewrites": [
+    {
+      "source": "/help",
+      "destination": "https://frapp-live.mintlify.site/help"
+    },
+    {
+      "source": "/help/:match*",
+      "destination": "https://frapp-live.mintlify.site/help/:match*"
+    },
+    {
+      "source": "/_mintlify/:path*",
+      "destination": "https://frapp-live.mintlify.site/_mintlify/:path*"
+    },
+    {
+      "source": "/api/request",
+      "destination": "https://frapp-live.mintlify.site/_mintlify/api/request"
+    },
+    {
+      "source": "/mintlify-assets/:path+",
+      "destination": "https://frapp-live.mintlify.site/mintlify-assets/:path+"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

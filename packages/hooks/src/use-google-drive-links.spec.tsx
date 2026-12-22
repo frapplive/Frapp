@@ -101,6 +101,21 @@ describe("useAddGoogleDriveLink", () => {
     });
   });
 
+  it("sends the add once, and re-reads the documents when no answer came back", async () => {
+    // The file may have landed all the same: a second send would only read
+    // "already in Documents".
+    const POST = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const { queryClient, wrapper } = setup({ POST });
+    queryClient.setDefaultOptions({ mutations: { retry: 2, retryDelay: 0 } });
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const { result } = renderHook(() => useAddGoogleDriveLink(), { wrapper });
+    await expect(
+      result.current.mutateAsync({ link: "https://drive.google.com/x" }),
+    ).rejects.toThrow("Failed to fetch");
+    expect(POST).toHaveBeenCalledTimes(1);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["documents"] });
+  });
+
   it("rejects with the API's reason when Frapp can't open the file", async () => {
     const POST = vi
       .fn()

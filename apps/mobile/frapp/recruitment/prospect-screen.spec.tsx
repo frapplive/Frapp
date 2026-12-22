@@ -562,7 +562,12 @@ describe("the Details sheet", () => {
     ).toBe(true);
     await press(WORDS.claim);
     expect(state.calls.setOwner).toHaveBeenCalledWith(
-      { candidateId: "p1", ownerId: "me", ownerName: "Cole Hartman" },
+      {
+        candidateId: "p1",
+        ownerId: "me",
+        ownerName: "Cole Hartman",
+        onlyIfUnowned: true,
+      },
       expect.anything(),
     );
   });

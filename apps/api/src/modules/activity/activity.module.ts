@@ -8,6 +8,7 @@ import { ActivityMinutesService } from '../../application/services/activity-minu
 import { ActivityService } from '../../application/services/activity.service';
 import { ActivityGivenService } from '../../application/services/activity-given.service';
 import { ActivityLinkService } from '../../application/services/activity-link.service';
+import { ActivityNeedsYouService } from '../../application/services/activity-needs-you.service';
 import { ActivityStandingService } from '../../application/services/activity-standing.service';
 import { ActivityRecapService } from '../../application/services/activity-recap.service';
 import { SupabaseChatMessageLinkRepository } from '../../infrastructure/supabase/repositories/supabase-chat-message-link.repository';
@@ -100,6 +101,8 @@ import { TaskModule } from '../task/task.module';
     ActivityService,
     // The Calendar's "Given by you" (#6449).
     ActivityGivenService,
+    // What waits on the caller in chat, for Channels (#8301).
+    ActivityNeedsYouService,
     // To do's minutes rows (#5949), read through `MeetingService` in one
     // round trip (#6061 step 2).
     ActivityMinutesService,

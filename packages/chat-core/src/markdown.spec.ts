@@ -4,7 +4,7 @@ import {
   remarkBareUrls,
   remarkMessageTitles,
 } from "./markdown";
-import { countingReads } from "./test/counting-reads";
+import { countingReads } from "@repo/validation/test/counting-reads";
 
 interface Node {
   type: string;

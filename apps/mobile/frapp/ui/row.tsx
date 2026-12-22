@@ -6,6 +6,7 @@ import {
   isValidElement,
   type ReactNode,
   useContext,
+  useRef,
   useState,
 } from "react";
 import {
@@ -135,10 +136,15 @@ type RowProps = {
   /**
    * `bad` when the meta line says what went wrong (a number a settings row
    * couldn't save, #7573): it takes the destructive tone. `warn` when it is
-   * the row's standing, one to notice in a long list (a suspended chapter,
-   * #8570).
+   * one to notice in a long list: late ("Due yesterday", #8301), or the row's
+   * standing (a suspended chapter, #8570).
    */
   metaTone?: "muted" | "warn" | "bad";
+  /**
+   * What the meta line opens with, in the ok green, a dot apart from the
+   * rest: "Until 8:30 PM" on an event that is on (#8304).
+   */
+  metaLive?: string;
   /** The standing's symbol before the meta line, in its tone. */
   metaSymbol?: SymbolName;
   /**
@@ -156,7 +162,9 @@ type RowProps = {
    * The title and the meta line may each take two lines: a settings row
    * whose title is a sentence ("Flag adjustments of this many points or
    * more") beside a number box at its end (#7573), on a phone too narrow
-   * for both on one line. Every other row keeps one line (P5.1).
+   * for both on one line; or a row of the sign-ups card in chat, whose
+   * referrer has to read whole (#5985). Every other row keeps one line
+   * (P5.1).
    */
   wrap?: boolean;
   /**
@@ -180,6 +188,11 @@ type RowProps = {
    * start loading (Settings' lists, #7605).
    */
   onPressIn?: () => void;
+  /**
+   * Press and hold, for a row inside something that has its own: a card in
+   * chat, whose message's sheet a hold opens. A row with a `menu` opens that.
+   */
+  onHold?: () => void;
   /** This row's thing is the one that is open or picked. */
   current?: boolean;
   /** The thing's menu: a long press opens it, the same rows as its More button (P7.4). */
@@ -258,6 +271,7 @@ function RowView({
   lit,
   meta,
   metaTone = "muted",
+  metaLive,
   metaSymbol,
   metaTint = null,
   detail,
@@ -267,6 +281,7 @@ function RowView({
   emphasis = "normal",
   onOpen,
   onPressIn,
+  onHold,
   current = false,
   menu,
   menuAs = "menu",
@@ -280,20 +295,29 @@ function RowView({
 }: RowProps & { radio?: boolean }) {
   const [pressed, setPressed] = useState(false);
   const bare = useContext(GroupLook) === "bare";
-  const named = label ?? [title, meta, detail].filter(Boolean).join(", ");
+  const named =
+    label ?? [title, metaLive, meta, detail].filter(Boolean).join(", ");
   const recorded = track ?? setting;
-  const metaLine = meta ? (
-    <Text
-      numberOfLines={wrap ? 2 : 1}
-      style={[
-        styles.meta,
-        { color: metaTint ?? META_TINT[metaTone] },
-        metaSymbol && styles.standingWord,
-      ]}
-    >
-      {meta}
-    </Text>
-  ) : null;
+  const metaLine =
+    meta || metaLive ? (
+      <Text
+        numberOfLines={wrap ? 2 : 1}
+        style={[
+          styles.meta,
+          { color: metaTint ?? META_TINT[metaTone] },
+          metaSymbol && styles.standingWord,
+        ]}
+      >
+        {metaLive ? (
+          <>
+            <Text style={styles.metaLive}>{metaLive}</Text>
+            {meta ? ` · ${meta}` : null}
+          </>
+        ) : (
+          meta
+        )}
+      </Text>
+    ) : null;
   const words = (
     <>
       {lead ? <View style={styles.lead}>{lead}</View> : null}
@@ -334,8 +358,10 @@ function RowView({
       </View>
     </>
   );
+  const box = useRef<View>(null);
   const thing = useThingMenu(menu, {
     label: named,
+    box,
     head:
       menuAs === "sheet" ? <View style={styles.head}>{words}</View> : undefined,
   });
@@ -368,10 +394,12 @@ function RowView({
       onPressIn?.();
     },
     onPressOut: () => setPressed(false),
-    onLongPress: thing.onLongPress,
+    onLongPress: thing.onLongPress ?? onHold,
   };
   return (
     <View
+      ref={box}
+      collapsable={false}
       testID={setting ? settingTestId(setting) : undefined}
       style={[
         styles.row,
@@ -379,7 +407,7 @@ function RowView({
         step === "base" && styles.rowBase,
         step === "compact" && styles.rowCompact,
         current && styles.current,
-        pressed && pressable && !current && styles.pressed,
+        (pressed || thing.isOpen) && pressable && !current && styles.pressed,
       ]}
     >
       {pressable ? (
@@ -615,6 +643,7 @@ const styles = StyleSheet.create({
   titleRead: { ...text("bodyLarge", "regular"), color: color.textMuted },
   titleDanger: { color: color.bad },
   meta: { ...text("meta"), color: color.textMuted },
+  metaLive: { color: color.ok },
   standing: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
   standingWord: { ...text("meta", "semibold"), flexShrink: 1 },
   // A control in a row is centred on the row, with the same gap on its

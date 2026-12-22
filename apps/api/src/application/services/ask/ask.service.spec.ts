@@ -16,6 +16,7 @@ import type {
 } from './agent/agent-tool';
 import type { AskFromPart } from './agent/ask-from.service';
 import { ASK_AGENT_PROMPT_VERSION } from './agent/ask-agent-prompt';
+import { AskLinksService } from './ask-links.service';
 import { AskService, type AskInput, type AskTurnEvent } from './ask.service';
 import type { AskSourcesRead } from './ask-history-reads';
 import { ASK_ANSWER_NOT_CARRIED } from './ask-prompt';
@@ -205,6 +206,9 @@ function build(options: {
     trace as never,
     from as never,
     options.proposeTools ?? [],
+    new AskLinksService({
+      findCards: jest.fn(async () => new Map()),
+    } as never),
     options.edits as never,
   );
   return {
@@ -1263,6 +1267,87 @@ describe('AskService', () => {
       { type: 'member', id: 'u-dana', name: 'Dana Reyes' },
       { type: 'channel', id: 'c-gen', name: 'general' },
     ]);
+  });
+
+  describe('links in an answer (#8555)', () => {
+    const FORM = 'https://drive.google.com/file/d/1AbC_dEf-GhIjKlMnOp/view';
+    const line = '"Fill out the form": due Friday, November 13, 2026.';
+    const turn = (text: string): AgentLoopEvent[] =>
+      ends({
+        sources: [
+          source({
+            id: 'message:m1',
+            kind: 'chat',
+            title: '#cabinet',
+            detail: 'Dana Reyes',
+            target: { type: 'message', channel_id: 'c1', message_id: 'm1' },
+            text: `Dana Reyes, member: fill this out ${FORM}`,
+            chat: true,
+            authorIds: ['u-dana'],
+          }),
+          source({
+            id: 'tool:my_tasks',
+            kind: 'tasks',
+            title: 'Your tasks',
+            text: line,
+            tasks: [
+              {
+                id: 't1',
+                title: 'Fill out the form',
+                named: '"Fill out the form"',
+                line,
+              },
+            ],
+          }),
+        ],
+        result: written({
+          text,
+          citations: [
+            { sourceId: 'message:m1', quote: 'fill this out' },
+            { sourceId: 'tool:my_tasks', quote: '"Fill out the form"' },
+          ],
+        }),
+      });
+    const text = `The form is at ${FORM}. It is one of your tasks.`;
+
+    it('lists the address a cited source holds, and the task for someone who can edit tasks', async () => {
+      const { service } = build({
+        loop: turn(text),
+        permissions: [
+          SystemPermissions.MEMBERS_VIEW,
+          SystemPermissions.TASKS_MANAGE,
+        ],
+      });
+      const { answer } = await run(service);
+      expect(answer.links).toEqual([
+        {
+          url: FORM,
+          title: null,
+          source: answer.sources.findIndex(({ id }) => id === 'message:m1'),
+          has_image: false,
+        },
+      ]);
+      expect(answer.link_task).toEqual({
+        id: 't1',
+        title: 'Fill out the form',
+      });
+      expect(AskAnswerSchema.parse(answer)).toEqual(answer);
+    });
+
+    it('names no task to a member who can not edit tasks', async () => {
+      const { service } = build({ loop: turn(text) });
+      const { answer } = await run(service);
+      expect(answer.links).toHaveLength(1);
+      expect(answer.link_task).toBeNull();
+    });
+
+    it('lists nothing for an address no source holds', async () => {
+      const { service } = build({
+        loop: turn('The form is at https://evil.test/form.'),
+      });
+      const { answer } = await run(service);
+      expect(answer.links).toBeUndefined();
+    });
   });
 
   it('puts the contact cards a read made under an answer that stands (2026-12-03)', async () => {
