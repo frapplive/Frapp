@@ -85,7 +85,7 @@ import { SupabaseTaskExtensionRequestRepository } from '../../infrastructure/sup
     { provide: STORAGE_PROVIDER, useClass: SupabaseStorageService },
   ],
   // ActivityModule reads tasks through TaskReadService (#3897); the scheduled
-  // jobs push each new repeating-task copy through it (#5119).
+  // jobs push each new repeating-task copy through TaskNoticeService (#5119).
   // An accepted suggestion for "someone" posts a task up for grabs
   // (AiSuggestionModule). Ask's task card checks who a task may be from
   // (ActModule, 2026-11-22).

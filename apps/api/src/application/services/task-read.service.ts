@@ -495,28 +495,6 @@ export class TaskReadService {
   }
 
   /**
-   * {@link list}'s tasks as bare rows (#5746), where `list` also reads each
-   * task's subtasks, photos, series, group and the open task it was claimed
-   * from. For a reader that draws only the task's own columns, such as
-   * Given by you. The same rule as `list`: without
-   * `tasks:manage`, only the caller's own tasks.
-   */
-  async listRows(
-    chapterId: string,
-    userId: string,
-    isAdmin: boolean,
-    query: TaskListOptions = {},
-  ): Promise<TaskView[]> {
-    instantOrThrow('before', query.after?.created_at);
-    const tasks = await this.taskRepo.findByChapter(chapterId, {
-      ...query,
-      // Last, so no option widens a member's read past their own tasks.
-      ...(isAdmin ? {} : { assigneeId: userId }),
-    });
-    return this.views.viewsOf(tasks);
-  }
-
-  /**
    * The caller's own open tasks as bare rows (`GET /v1/tasks?scope=mine_open`,
    * #8448): every task assigned to `userId` whose stored status is not
    * `COMPLETED`, for every caller whatever their permissions.

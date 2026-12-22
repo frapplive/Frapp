@@ -18,8 +18,7 @@ export function isTaskPastDue(
 
 /**
  * Who may read a task, and the status a reader is shown: the one rule each,
- * for `TaskAudienceService` and the chat chip's `TaskMentionService` (#6485), which
- * can't reach it (TaskModule imports ChatModule).
+ * for `TaskAudienceService` and the chat chip's `TaskMentionService` (#6485).
  */
 
 /**

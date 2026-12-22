@@ -101,8 +101,8 @@ const isDone = (task: Pick<Task, 'status' | 'confirmed_at'>): boolean =>
  * (`ChatPushWorkerService`), before the chat push, so a member it reminds gets
  * the reminder in place of that message's chat push (Winston, 2026-12-01: one
  * push, not two). `ChatModule` provides it too, for the chip's read. The read
- * rule is `mayReadTask`, shared with `TaskAudienceService`, which this can't reach:
- * `TaskModule` imports `ChatModule`.
+ * rule is `mayReadTask`, shared with `TaskAudienceService.mayRead`; a message
+ * can name many tasks, so {@link reader} reads the caller's side of it once.
  */
 @Injectable()
 export class TaskMentionService {

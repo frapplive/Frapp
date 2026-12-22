@@ -453,39 +453,6 @@ describe('TaskReadService', () => {
       });
     });
 
-    it('listRows: bare rows, a member only their own (#5746)', async () => {
-      mockTaskRepo.findByChapter.mockResolvedValue([baseTask]);
-
-      const result = await taskReads.listRows('ch-1', 'user-1', false, {
-        // A member's option can't widen the read past their own tasks.
-        createdBy: 'user-2',
-        status: TaskStatus.COMPLETED,
-      });
-
-      expect(mockTaskRepo.findByChapter).toHaveBeenCalledWith('ch-1', {
-        createdBy: 'user-2',
-        status: TaskStatus.COMPLETED,
-        assigneeId: 'user-1',
-      });
-      // None of what `list` adds to a task: no subtask, photo, series or
-      // open-task read.
-      expect(result).toEqual([asView(baseTask)]);
-      expect(mockTaskRepo.findSubtasks).not.toHaveBeenCalled();
-      expect(mockTaskRepo.findPhotos).not.toHaveBeenCalled();
-      expect(mockTaskRepo.findSeries).not.toHaveBeenCalled();
-      expect(mockTaskRepo.readTaskDetails).not.toHaveBeenCalled();
-    });
-
-    it('listRows: a tasks:manage holder reads the chapter as asked', async () => {
-      mockTaskRepo.findByChapter.mockResolvedValue([]);
-
-      await taskReads.listRows('ch-1', 'user-1', true, { createdBy: 'user-1' });
-
-      expect(mockTaskRepo.findByChapter).toHaveBeenCalledWith('ch-1', {
-        createdBy: 'user-1',
-      });
-    });
-
     it('listOwnOpen: pins assigneeId and open last and returns display status beside stored_status (#8448)', async () => {
       const pastDueTask = {
         ...baseTask,
@@ -595,10 +562,6 @@ describe('TaskReadService', () => {
         expect(shown(await taskReads.list('ch-1', 'admin-1', true))).toEqual(
           expected,
         );
-        // What Given by you counts its overdue from.
-        expect(
-          shown(await taskReads.listRows('ch-1', 'admin-1', true)),
-        ).toEqual(expected);
 
         jest.setSystemTime(new Date('2026-11-17T05:00:00.000Z'));
         const [mine] = await taskReads.list('ch-1', 'admin-1', true);

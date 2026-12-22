@@ -3,11 +3,7 @@ import * as caughtFailure from '../../infrastructure/observability/report-caught
 import { ActivityService } from './activity.service';
 import { minutesToWriteWindow } from './activity-minutes.service';
 import type { ActivityLink } from './activity-link.service';
-import type {
-  ActivityTaskLists,
-  AssignedTaskItem,
-  TaskListOptions,
-} from './task-read.service';
+import type { ActivityTaskLists, AssignedTaskItem } from './task-read.service';
 import { TaskStatus } from '#domain/entities/task.entity';
 import type { TaskView } from '#domain/entities/task.entity';
 import type { ChatMessage } from '#domain/entities/chat.entity';
@@ -105,7 +101,6 @@ const event = (overrides: Partial<Event>): Event =>
 
 function build(permissions: string[] = [SystemPermissions.MEMBERS_VIEW]) {
   const taskService = {
-    listRows: jest.fn().mockResolvedValue([]),
     // As `activity_task_reads` answers, from the fixtures `serveTasks` and
     // `serveItems` hold: none until a spec serves some.
     activityLists: jest.fn(activityListsFrom({ own: [], all: [], items: [] })),
@@ -562,39 +557,15 @@ function serveFixtures(
 
 /**
  * The caller's own tasks and the chapter's, for Activity
- * (`TaskReadService.activityLists`) and for the Archive (`TaskReadService.listRows`),
- * each narrowed as the repository narrows it in SQL (#4037).
+ * (`TaskReadService.activityLists`), narrowed as the repository narrows them in
+ * SQL (#4037).
  */
 function serveTasks(
-  taskService: { listRows: jest.Mock; activityLists: jest.Mock },
+  taskService: { activityLists: jest.Mock },
   own: TaskView[],
   all: TaskView[] = [],
 ) {
   serveFixtures(taskService, { own, all });
-  const matching = (isAdmin: boolean, options: TaskListOptions) =>
-    (isAdmin ? all : own).filter(
-      (row) =>
-        (options.status === undefined ||
-          row.stored_status === options.status) &&
-        (options.confirmed === undefined ||
-          (row.confirmed_at !== null) === options.confirmed) &&
-        (options.createdBy === undefined ||
-          row.created_by === options.createdBy) &&
-        (options.completedSince === undefined ||
-          (row.completed_at !== null &&
-            row.completed_at >= options.completedSince)),
-    );
-  taskService.listRows.mockImplementation(
-    (
-      _chapterId: string,
-      _userId: string,
-      isAdmin: boolean,
-      options: TaskListOptions = {},
-    ) => {
-      const rows = matching(isAdmin, options);
-      return Promise.resolve(rows.slice(0, options.limit ?? rows.length));
-    },
-  );
 }
 
 describe('ActivityService', () => {
@@ -1291,7 +1262,6 @@ describe('ActivityService', () => {
           now: expect.any(Date),
         },
       );
-      expect(taskService.listRows).not.toHaveBeenCalled();
       expect(view.needs_you.tasks.map((row) => row.id)).toEqual([
         'sooner',
         'later',
