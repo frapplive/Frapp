@@ -16,14 +16,6 @@
       "reason": "Uncontrolled recursion in plist's binary property-list parser. The advisory covers <5.0.1, but the binary parser first ships in 5.0.0: the published 3.1.0, 3.1.1 and 4.0.0 packages have no such file, so neither copy here contains the code. The root's 3.1.1 comes from expo-sharing > @expo/config-plugins > xcode > simple-plist and runs when the iOS project is generated; tools/desktop-release's 3.1.0 comes from electron-builder and runs when the desktop app is packaged and signed. Both read files from this repo at build time, never network input. No in-range fix exists: simple-plist 1.3.1 (the newest) requires ^3.0.5 and app-builder-lib pins 3.1.0, and plist 5 and later is ESM-only, a jump that cannot be tested on the iOS and Mac signing builds from here. CAUTION: this entry also hides a real plist 5.0.0 if one ever enters the tree; check `npm ls plist` before renewing. Checked 2026-12-21.",
       "trackedBy": "#8586",
       "expires": "2027-01-15"
-    },
-    {
-      "ghsa": "GHSA-42h4-gpjh-8xhf",
-      "package": "domutils",
-      "severity": "high",
-      "reason": "Excessive CPU in domutils' removeSubsets() on huge documents. Patched only in 4.1.0, which is ESM-only, while the one consumer, css-select@5.2.2, require()s it with ^3.0.1. css-select comes from react-native-svg@15.15.4 (^5.1.0, also in 15.16.2, the newest), so the copy is in the mobile app's bundle, but the app never runs it: css-select is imported only by react-native-svg/css, which react-native-qrcode-svg loads for a QR code's logo, and we pass none. react-native-svg also hands css-select its own adapter with its own removeSubsets. Before renewing, check that nothing in apps/mobile imports react-native-svg/css or passes a QR code a logo. Checked 2026-12-22.",
-      "trackedBy": "#8759",
-      "expires": "2027-01-15"
     }
   ]
 }
