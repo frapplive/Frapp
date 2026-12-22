@@ -195,7 +195,7 @@ All live in `interface/decorators/`.
   `AuthSyncInterceptor` only, because no chapter exists yet.
 - `POST /v1/webhooks/stripe` has no guard. `WebhookController.handleStripeWebhook` verifies the
   signature itself through `IBillingProvider.constructWebhookEvent` on the raw body and answers
-  `401` when that throws. It carries `@SkipThrottle({ read: true, write: true })` because Stripe
+  `401` when that throws. It skips every throttle bucket because Stripe
   delivers from a shared IP pool that the throttler would otherwise 429.
 
 ## Database changes
@@ -264,7 +264,8 @@ requests whose token did not verify.
   and match the profile to the HTTP method, because a `read` profile on a POST is silently inert.
   When you add one, add a row to `spec/behavior/README.md` § Per-route rate limits and a case to
   `custom-throttler.guard.spec.ts`.
-- To opt out, use `@SkipThrottle({ read: true, write: true })`. A bare `@SkipThrottle()` skips
+- To opt out, name every bucket:
+  `@SkipThrottle({ read: true, write: true, [UNVERIFIED_BEARER_THROTTLER]: true })`. A bare `@SkipThrottle()` skips
   nothing.
 
 Full treatment: [`api-architecture.md` § Rate limiting](../../../docs/guides/api-architecture.md#rate-limiting).

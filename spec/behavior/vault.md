@@ -70,4 +70,4 @@ When a chapter's subscription status moves to `canceled` (see [`data-retention.m
 
 ## Architecture cross-references
 
-Vault key management (HSM provisioning, audit log shape, recovery operator workflow) is specified in [`spec/architecture/README.md`](../architecture/README.md) under "Vault key management."
+Vault key management (HSM provisioning, audit log shape, recovery operator workflow) was designed before the vault was parked. The rules that still hold are in [`spec/architecture/README.md`](../architecture/README.md) § 14, and the full design is that page in Git history at `89bcc2a`.

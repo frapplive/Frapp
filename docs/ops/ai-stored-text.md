@@ -105,6 +105,6 @@ A member's own chats with Frapp (#7363, #7364; the rules are [`ai.md` § Stored 
 
 What an operator may need:
 
-- **Without the key nothing is saved**: the stream sends no `conversation` event and History stays empty. Production's key is listed as not yet set in [`ENV_REFERENCE.md`](../internal/environment/ENV_REFERENCE.md); until it is, History saves nothing there.
+- **Without the key nothing is saved**: the stream sends no `conversation` event and History stays empty. Whether production has one is in Infisical (`AI_STORED_TEXT_KEY`, environment `prod`).
 - **How many chats there are, and how old**: `select count(*), min(last_opened_at) from ai_ask_conversations;`. Nothing older than 90 days should be there for more than an hour: the `AskHistorySweepService` cron (hourly, whether or not the server has AI) deletes it, and reads stop serving a chat at the 90-day mark whether or not it ran.
 - **Answers taken out for chat consent**: the same sweep checks every turn's `chat_author_ids` against who shares chat with AI in that chapter and takes out each answer that read anyone who no longer does. A No on the AI sheet does it at once.
