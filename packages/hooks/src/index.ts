@@ -89,10 +89,10 @@ export * from "./open-chat-transport";
 // Your own custom-field values (#581).
 export * from "./own-custom-fields";
 export * from "./permission-preview";
+export * from "./pick-upload-links";
 export * from "./pledge-class-roster";
 // Claiming a vacant presidency from either app's shell (#7517).
 export * from "./presidency-claim";
-export * from "./pick-upload-links";
 export * from "./put-signed-upload";
 export * from "./rate-limit-waits";
 export * from "./read-cursor";
