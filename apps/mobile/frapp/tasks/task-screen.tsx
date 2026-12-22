@@ -22,7 +22,6 @@ import { loneMenuRow } from "@repo/hooks/event-menu";
 import {
   TASK_PAGE_WORDS,
   useTaskPage,
-  useTaskStatusMoves,
   type TaskPage as TaskPageData,
   type TaskPageHandedIn,
   type TaskPagePerson,
@@ -654,7 +653,6 @@ function TaskBar({
   onOpen: (open: TaskPageOpen) => void;
 }) {
   const { task, controls } = page;
-  const moves = useTaskStatusMoves();
   // A chapter on hold greys the bar with the reason, as web's does, rather
   // than sending and failing.
   const hold = usePaidWriteHold();
@@ -669,7 +667,7 @@ function TaskBar({
         taskProofRefusal(error) ?? failureLine(error, TASK_PAGE_WORDS.failed),
       track: "task-screen: task proof refusal",
     });
-  const { markDone, missing, sending } = useMarkDoneWithProof(page, draft, {
+  const proof = useMarkDoneWithProof(page, draft, {
     upload: async (photos) => {
       const up = await uploadTaskPhotos(
         photos,
@@ -703,9 +701,9 @@ function TaskBar({
         }
         main={{
           label: TASK_PAGE_WORDS.markDone,
-          unmet: hold.hold ?? missing,
-          pending: sending,
-          onPress: () => void markDone(),
+          unmet: hold.hold ?? proof.missing,
+          pending: proof.sending,
+          onPress: () => void proof.markDone(),
         }}
       />
     );
@@ -715,8 +713,8 @@ function TaskBar({
       <ActionBar
         main={{
           label: TASK_PAGE_WORDS.reopen,
-          pending: moves.pending,
-          onPress: () => void moves.reopen(task).catch(failed),
+          pending: proof.moving,
+          onPress: () => void proof.reopen().catch(failed),
         }}
       />
     );

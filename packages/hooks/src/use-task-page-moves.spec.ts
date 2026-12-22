@@ -1,4 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
+import { useCallback, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toTaskRow } from "./task-page";
 import type { TaskPage, TaskPagePerson, TaskPageSteps } from "./use-task-page";
@@ -26,7 +27,19 @@ vi.mock("./use-tasks", async (importOriginal) => ({
   useAddSubtask: () => ({ mutate: api.addStep }),
   useSetSubtaskDone: () => ({ mutate: vi.fn() }),
   useRemoveStepWithUndo: () => ({ remove: vi.fn(), pending: false }),
-  useUpdateTaskStatus: () => ({ mutateAsync: api.status, isPending: false }),
+  // Pending is each caller's own, as a real mutation's is.
+  useUpdateTaskStatus: () => {
+    const [isPending, setPending] = useState(false);
+    const mutateAsync = useCallback(async (sent: unknown) => {
+      setPending(true);
+      try {
+        return await api.status(sent);
+      } finally {
+        setPending(false);
+      }
+    }, []);
+    return { mutateAsync, isPending };
+  },
 }));
 vi.mock("./use-task-extensions", () => ({
   useApproveTaskExtension: () => ({ mutate: vi.fn() }),
@@ -240,5 +253,31 @@ describe("Mark done with its proof", () => {
     expect(failed).toHaveBeenCalledOnce();
     expect(onDone).not.toHaveBeenCalled();
     expect(hook.result.current.sending).toBe(false);
+  });
+
+  // The row reads as done the moment Mark done is pressed, so Mark not done
+  // is on screen while the first write is still out.
+  it("holds Mark not done until Mark done has landed", async () => {
+    let land = () => {};
+    api.status.mockReturnValue(
+      new Promise<void>((resolve) => {
+        land = resolve;
+      }),
+    );
+    const { hook } = open(
+      { ...EMPTY_TASK_PROOF, photos: ["a.jpg"] },
+      async () => ["path/a.jpg"],
+    );
+    expect(hook.result.current.moving).toBe(false);
+    let marking = Promise.resolve();
+    await act(async () => {
+      marking = hook.result.current.markDone();
+    });
+    expect(hook.result.current.moving).toBe(true);
+    await act(async () => {
+      land();
+      await marking;
+    });
+    expect(hook.result.current.moving).toBe(false);
   });
 });

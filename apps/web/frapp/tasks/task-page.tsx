@@ -13,7 +13,6 @@ import { useUploadTaskPhotos } from "@repo/hooks/task-photo-upload";
 import {
   TASK_PAGE_WORDS,
   useTaskPage,
-  useTaskStatusMoves,
   type TaskPage as TaskPageData,
   type TaskPageFact,
   type TaskPagePerson,
@@ -559,11 +558,10 @@ const FACT_ICONS: Record<TaskPageFact["kind"], ReactNode> = {
  */
 function MyMoves({ page, onAskMore }: { page: Ready; onAskMore: () => void }) {
   const { task, controls } = page;
-  const moves = useTaskStatusMoves();
   const upload = useUploadTaskPhotos();
   const hold = usePaidWriteHold();
   const [draft, setDraft] = useState<TaskProofDraft<File>>(EMPTY_TASK_PROOF);
-  const { markDone, missing, sending } = useMarkDoneWithProof(page, draft, {
+  const proof = useMarkDoneWithProof(page, draft, {
     upload,
     onDone: () => setDraft(EMPTY_TASK_PROOF),
     failed: (error) =>
@@ -598,18 +596,18 @@ function MyMoves({ page, onAskMore }: { page: Ready; onAskMore: () => void }) {
         {controls.markDoneHere ? (
           <Button
             variant="main"
-            pending={sending}
-            unmet={hold.hold ?? missing}
-            onClick={() => void markDone()}
+            pending={proof.sending}
+            unmet={hold.hold ?? proof.missing}
+            onClick={() => void proof.markDone()}
           >
             {TASK_PAGE_WORDS.markDone}
           </Button>
         ) : null}
         {controls.reopen ? (
           <Button
-            pending={moves.pending}
+            pending={proof.moving}
             unmet={hold.hold}
-            onClick={() => void moves.reopen(task).catch(failed)}
+            onClick={() => void proof.reopen().catch(failed)}
           >
             <S.retry aria-hidden="true" />
             {TASK_PAGE_WORDS.reopen}

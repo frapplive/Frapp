@@ -155,6 +155,10 @@ export const EMPTY_TASK_PROOF: TaskProofDraft<never> = {
  * asks for is there, then its photos go up and the task is marked. `upload`
  * is the app's own; it answers `null` when it has already said why the
  * photos didn't go.
+ *
+ * Mark not done comes from here too, because it must share `moving` with
+ * Mark done: the task reads as done the moment Mark done is pressed, so a
+ * second tap would otherwise undo it and drop the proof just handed in.
  */
 export function useMarkDoneWithProof<Photo>(
   page: Extract<TaskPage, { status: "ready" }>,
@@ -181,6 +185,9 @@ export function useMarkDoneWithProof<Photo>(
   return {
     sending,
     missing: markDoneProblem(asks, proof),
+    /** Mark done or Mark not done is on its way. */
+    moving: moves.pending,
+    reopen: () => moves.reopen(task),
     markDone: async () => {
       const check = taskMarkDoneCheck(asks, proof);
       if (!check.ok || sending) return;
