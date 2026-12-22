@@ -1,4 +1,5 @@
 import * as Clipboard from "expo-clipboard";
+import { takeClipboard } from "@repo/chat-core/copy-image";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { MESSAGE_MENU_WORDS } from "@repo/validation";
 import { toast } from "./toast";
@@ -11,6 +12,8 @@ import { toast } from "./toast";
  * caller says it couldn't, rather than saying it copied.
  */
 export function writeClipboard(value: string, target: string): Promise<void> {
+  // A picture still on its way must not land over this (`copy-image.ts`).
+  takeClipboard();
   return Clipboard.setStringAsync(value).then(
     (took) => {
       const ok = took !== false;

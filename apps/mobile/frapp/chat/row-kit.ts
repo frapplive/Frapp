@@ -77,10 +77,10 @@ export type RowKit = {
   /**
    * Opens the message's press-and-hold sheet (`MessageSheet`, #6978), on a
    * row that offers one (`canOpenMessageActions`). Left out where the screen
-   * hosts no sheet. `photoId` is the photo it was held on, for Copy Image
+   * hosts no sheet. `fileId` is the file it was held on, for Copy Image
    * (#8634).
    */
-  openActions?: (message: ChatMessage, photoId?: string) => void;
+  openActions?: (message: ChatMessage, fileId?: string) => void;
   /** The message whose sheet is open: it stays lit above the sheet. */
   heldId?: string | null;
   /**

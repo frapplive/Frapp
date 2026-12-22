@@ -77,7 +77,7 @@ import { BidAcceptedCard } from "./bid-accepted-card";
 import { MessageCard } from "./message-card";
 import { MessageFiles } from "./message-files";
 import { OnAccentContext } from "./on-accent";
-import { photoTileAt } from "./photo-viewer";
+import { fileAt } from "./photo-viewer";
 import { ReadLine } from "./read-check";
 import { ReplyBubble, ReplyLine } from "./reply-quote";
 import type { RowKit } from "./row-kit";
@@ -357,15 +357,15 @@ function SentMessageBody({
     () => kit.menuOf(message, photos),
     [kit, message, photos],
   );
-  // The photo a right click (or a finger's press and hold) landed on, which
-  // the row's own menu copies (#8634). Its "..." is about the whole message.
-  const [pressedPhotoId, setPressedPhotoId] = useState<string | null>(null);
+  // The file a right click (or a finger's press and hold) landed on: a photo
+  // is the one the row's own menu copies (#8634). Its "..." is about the whole message.
+  const [pressedFileId, setPressedFileId] = useState<string | null>(null);
   const pressedEntries = useCallback(
-    () => kit.menuOf(message, photos, pressedPhotoId),
-    [kit, message, photos, pressedPhotoId],
+    () => kit.menuOf(message, photos, pressedFileId),
+    [kit, message, photos, pressedFileId],
   );
   const notePressed = photos
-    ? (event: SyntheticEvent) => setPressedPhotoId(photoTileAt(event.target))
+    ? (event: SyntheticEvent) => setPressedFileId(fileAt(event.target))
     : undefined;
   // The quote of what it answers (#8205): not over a deleted reply, which
   // no longer says anything to answer with.

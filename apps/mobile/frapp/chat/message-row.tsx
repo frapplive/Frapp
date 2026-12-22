@@ -358,12 +358,12 @@ const SentRow = memo(function SentRow({
         : undefined,
     [opens, openActions, message],
   );
-  const holdPhoto = useMemo(
+  const holdFile = useMemo(
     () =>
       opens
-        ? (photoId: string) => {
+        ? (fileId: string) => {
             pressHaptic();
-            openActions?.(message, photoId);
+            openActions?.(message, fileId);
           }
         : undefined,
     [opens, openActions, message],
@@ -609,8 +609,7 @@ const SentRow = memo(function SentRow({
       own={own}
       onRead={setRead}
       onOpenPhoto={setViewing}
-      onHoldPhoto={holdPhoto}
-      onLongPress={hold}
+      onHoldFile={holdFile}
     />
   ) : null;
   const gifNode = gif ? (

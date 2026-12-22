@@ -39,10 +39,11 @@ export type MessageMenuInput = {
    */
   photos?: readonly ViewerImage[];
   /**
-   * The photo the menu was opened on, by a right click or a press and hold,
-   * for Copy Image (#8634); `null` or absent where it was opened elsewhere.
+   * The file the menu was opened on, by a right click or a press and hold,
+   * for Copy Image (#8634): a photo, a video or a document. `null` or absent
+   * where it was opened elsewhere.
    */
-  pressedPhotoId?: string | null;
+  pressedFileId?: string | null;
   /**
    * When the message was sent (ISO): the date the desktop app gives a
    * downloaded photo that records none of its own (#7567).
@@ -156,7 +157,7 @@ export type MessageMenuInput = {
 export function messageMenu(input: MessageMenuInput): MenuEntry[] {
   const { on } = input;
   const photos = input.photos ?? [];
-  const photo = photoToCopy(photos, input.pressedPhotoId ?? null);
+  const photo = photoToCopy(photos, input.pressedFileId ?? null);
   const rows = messageMenuRows({
     ...input,
     canCopyText: !!input.copyText,

@@ -45,7 +45,11 @@ const files = vi.hoisted(() => ({
 vi.mock("./message-files", () => ({
   MessageFiles: () =>
     files.tiles.map((id) => (
-      <button key={id} type="button" data-photo-tile={id}>
+      <button
+        key={id}
+        type="button"
+        {...{ [id.endsWith(".pdf") ? "data-file-row" : "data-photo-tile"]: id }}
+      >
         <span>{id}</span>
       </button>
     )),
@@ -500,12 +504,12 @@ describe("Copy Image's photo (#8634)", () => {
     download_url: `https://storage.example.test/${id}`,
   });
 
-  it("hands the menu the photo that was right-clicked, and none from the words or the dots", async () => {
+  it("hands the menu the photo or file that was right-clicked, and none from the words or the dots", async () => {
     const menuOf = vi.fn((): MenuEntry[] => [
       { label: "Reply", icon: null, onSelect: vi.fn() },
     ]);
     files.read.mockReturnValue({ data: [file("a1"), file("a2")] });
-    files.tiles = ["a1", "a2"];
+    files.tiles = ["a1", "a2", "notes.pdf"];
     draw(message({ content: "From Saturday", attachment_count: 2 }), {
       menuOf,
     });
@@ -514,6 +518,13 @@ describe("Copy Image's photo (#8634)", () => {
       expect.anything(),
       expect.anything(),
       "a2",
+    );
+    await userEvent.keyboard("{Escape}");
+    fireEvent.contextMenu(screen.getByText("notes.pdf"));
+    expect(menuOf).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.anything(),
+      "notes.pdf",
     );
     await userEvent.keyboard("{Escape}");
     fireEvent.contextMenu(screen.getByText("From Saturday"));

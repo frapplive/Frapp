@@ -2,6 +2,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PHOTO_MAX_EDGE, PHOTOS_COPY } from "@repo/validation";
+import { writeClipboard } from "./copy";
 import { canCopyImages, copyImage } from "./copy-image";
 import { CopyImageButton } from "./copy-image-button";
 
@@ -137,6 +138,26 @@ describe("copyImage", () => {
       ["copied", { target: "Copy Image", ok: false, why }],
     ]);
     expect(JSON.stringify(events)).not.toContain("token");
+  });
+});
+
+describe("a copy with something newer after it", () => {
+  it("never lands over words copied since, and leaves the word to them", async () => {
+    photo("image/png");
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { write, writeText },
+    });
+    const copying = copyImage(LINK);
+    await writeClipboard("Friday at 7", "Copy text");
+    await copying;
+    await expect(write.mock.results[0]!.value).rejects.toBeInstanceOf(Error);
+    expect(toasts).toEqual([]);
+    expect(events).toContainEqual([
+      "copied",
+      { target: "Copy Image", ok: false, why: "replaced" },
+    ]);
   });
 });
 

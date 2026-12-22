@@ -4,6 +4,7 @@ import { ImageManipulator } from "expo-image-manipulator";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PHOTO_MAX_EDGE, PHOTOS_COPY } from "@repo/validation";
+import { writeClipboard } from "./copy";
 import { copyImage, useCopyImageAction } from "./copy-image";
 import type { PhotoAction } from "./photo-pages";
 
@@ -84,7 +85,9 @@ describe("copyImage", () => {
     await copyImage(PHOTO);
     expect(fs.downloadAsync).toHaveBeenCalledWith(
       PHOTO.url,
-      expect.stringContaining("photo-copy/a1/"),
+      expect.stringContaining("photo-copy/a1-"),
+      // A background session, iOS's default, waits for a signal and never fails.
+      { sessionType: FileSystem.FileSystemSessionType.FOREGROUND },
     );
     expect(saved).toEqual([
       expect.objectContaining({ base64: true, format: "jpeg" }),
@@ -99,7 +102,7 @@ describe("copyImage", () => {
     await copyImage(PHOTO);
     expect(fs.deleteAsync.mock.calls.map(([uri]) => uri)).toEqual([
       "file:///cache/drawn",
-      expect.stringContaining("photo-copy/a1/"),
+      expect.stringContaining("photo-copy/a1-"),
     ]);
   });
 
@@ -149,6 +152,51 @@ describe("copyImage", () => {
     expect(h.toasts).toHaveLength(1);
     await copyImage(PHOTO);
     expect(setImage).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("a copy with something newer after it", () => {
+  /** Holds the download until `land` is called. */
+  function slowDownload() {
+    let land = () => undefined as void;
+    fs.downloadAsync.mockImplementationOnce(async (_url, uri) => {
+      await new Promise<void>((done) => (land = done));
+      return { uri, status: 200, headers: {}, mimeType: null };
+    });
+    return () => land();
+  }
+
+  it("never lands over words copied since, and leaves the word to them", async () => {
+    const land = slowDownload();
+    const copying = copyImage(PHOTO);
+    await vi.waitFor(() => expect(fs.downloadAsync).toHaveBeenCalled());
+    await writeClipboard("Friday at 7", "Copy text");
+    land();
+    await copying;
+    expect(setImage).not.toHaveBeenCalled();
+    expect(h.toasts).toEqual([]);
+    expect(h.events.at(-1)).toEqual([
+      "copied",
+      { target: "Copy Image", ok: false, why: "replaced" },
+    ]);
+  });
+
+  it("never lands over a photo pressed since, and copies that photo's own file", async () => {
+    const land = slowDownload();
+    const first = copyImage(PHOTO);
+    await vi.waitFor(() => expect(fs.downloadAsync).toHaveBeenCalled());
+    await copyImage({ ...PHOTO, id: "a2" });
+    // Pressed again, the first photo is a new copy, not the one given up.
+    await copyImage(PHOTO);
+    land();
+    await first;
+    expect(setImage).toHaveBeenCalledTimes(2);
+    expect(h.toasts).toEqual([
+      PHOTOS_COPY.imageCopied,
+      PHOTOS_COPY.imageCopied,
+    ]);
+    const files = fs.downloadAsync.mock.calls.map(([, uri]) => uri);
+    expect(new Set(files).size).toBe(3);
   });
 });
 

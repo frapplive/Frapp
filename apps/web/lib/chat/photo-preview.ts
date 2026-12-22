@@ -129,20 +129,41 @@ export async function previewOf(
   height: number,
 ): Promise<Blob | null> {
   try {
-    const size = fitted(width, height, PREVIEW_MAX_EDGE);
-    const canvas = document.createElement("canvas");
-    canvas.width = size.width;
-    canvas.height = size.height;
-    const context = canvas.getContext("2d");
-    if (!context) return null;
-    context.imageSmoothingQuality = "high";
-    context.drawImage(source, 0, 0, size.width, size.height);
-    return await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/jpeg", PREVIEW_JPEG_QUALITY),
+    return await drawnAs(
+      "image/jpeg",
+      source,
+      width,
+      height,
+      PREVIEW_MAX_EDGE,
+      PREVIEW_JPEG_QUALITY,
     );
   } catch {
     return null;
   }
+}
+
+/**
+ * `source` drawn again as a `type` picture, at most `edge` on its longest
+ * edge, or null when the canvas can't make one: a photo's preview copy, and
+ * the picture Copy Image puts on the clipboard (`frapp/ui/copy-image.ts`).
+ */
+export async function drawnAs(
+  type: "image/jpeg" | "image/png",
+  source: CanvasImageSource,
+  width: number,
+  height: number,
+  edge: number,
+  quality?: number,
+): Promise<Blob | null> {
+  const size = fitted(width, height, edge);
+  const canvas = document.createElement("canvas");
+  canvas.width = size.width;
+  canvas.height = size.height;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(source, 0, 0, size.width, size.height);
+  return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
 }
 
 /**

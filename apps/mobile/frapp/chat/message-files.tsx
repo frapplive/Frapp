@@ -49,8 +49,7 @@ export function MessageFiles({
   own,
   onRead,
   onOpenPhoto,
-  onHoldPhoto,
-  onLongPress,
+  onHoldFile,
 }: {
   message: ChatMessage;
   /** The viewer's own message in Bubbles: drawn on the right. */
@@ -58,10 +57,8 @@ export function MessageFiles({
   /** Hands the row what was read, for its label, its actions and the viewer. */
   onRead: (files: readonly MessageAttachment[]) => void;
   onOpenPhoto: (id: string) => void;
-  /** A press and hold on a photo: the message's sheet, for that photo. */
-  onHoldPhoto?: (id: string) => void;
-  /** A press and hold on a file. */
-  onLongPress?: () => void;
+  /** A press and hold on a photo or a file: the message's sheet, naming it. */
+  onHoldFile?: (id: string) => void;
 }) {
   const count = message.attachment_count;
   const confirmed = message._status === "confirmed";
@@ -145,7 +142,7 @@ export function MessageFiles({
                 alone={photos.length === 1}
                 label={MESSAGE_WORDS.openPhoto(photo.filename)}
                 onPress={() => onOpenPhoto(photo.id)}
-                onLongPress={onHoldPhoto && (() => onHoldPhoto(photo.id))}
+                onLongPress={onHoldFile && (() => onHoldFile(photo.id))}
               />
             );
           })}
@@ -158,7 +155,7 @@ export function MessageFiles({
           accessibilityRole="button"
           accessibilityLabel={MESSAGE_WORDS.openLink(file.filename)}
           onPress={() => openChatFile(file.download_url)}
-          onLongPress={onLongPress}
+          onLongPress={onHoldFile && (() => onHoldFile(file.id))}
           style={({ pressed }) => [
             styles.file,
             own && styles.end,

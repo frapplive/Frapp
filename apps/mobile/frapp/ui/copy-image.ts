@@ -2,6 +2,12 @@ import { useState } from "react";
 import * as Clipboard from "expo-clipboard";
 import * as FileSystem from "expo-file-system/legacy";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
+import { maybeSeeThrough } from "@repo/chat-core/attachments";
+import {
+  CopyImageError,
+  type CopyImageStep,
+  runImageCopy,
+} from "@repo/chat-core/copy-image";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { PHOTO_MAX_EDGE, PHOTOS_COPY } from "@repo/validation";
 import { downloadRemoteFile, headerValue } from "@/lib/share-remote-file";
@@ -19,9 +25,6 @@ export type CopyablePhoto = {
 };
 
 const CACHE_FOLDER = "photo-copy";
-
-/** The types that may be see-through, which a JPEG would fill in black. */
-const SEE_THROUGH = /^image\/(png|webp|gif)\b/i;
 
 /** JPEG quality of a photograph's copy: no loss a person sees. */
 const COPY_JPEG_QUALITY = 0.9;
@@ -45,7 +48,7 @@ async function toPicture(uri: string, type: string): Promise<string> {
   }
   const drawn = await image.saveAsync({
     base64: true,
-    ...(SEE_THROUGH.test(type)
+    ...(maybeSeeThrough(type)
       ? { format: SaveFormat.PNG }
       : { format: SaveFormat.JPEG, compress: COPY_JPEG_QUALITY }),
   });
@@ -59,17 +62,18 @@ function drop(uri: string) {
   void FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined);
 }
 
-/**
- * Puts one photo on the clipboard as a picture. Recorded as `copied` under
- * "Copy Image", with the step that failed when one does (`UI_EVENTS`), and
- * never the link.
- */
-async function writeImage(photo: CopyablePhoto): Promise<void> {
-  let step: "download" | "convert" | "refused" = "download";
-  const target = PHOTOS_COPY.copyImage;
+/** Copies this far, so two never share a cached file. */
+let copies = 0;
+
+/** Puts one photo on the clipboard as a picture, or throws the step it broke at. */
+async function writeImage(
+  photo: CopyablePhoto,
+  isLatest: () => boolean,
+): Promise<void> {
+  let step: CopyImageStep = "download";
   try {
     const file = await downloadRemoteFile(
-      { key: photo.id, url: photo.url, name: "photo" },
+      { key: `${photo.id}-${(copies += 1)}`, url: photo.url, name: "photo" },
       CACHE_FOLDER,
     );
     if (!file) throw new Error("the photo couldn't be downloaded");
@@ -79,37 +83,31 @@ async function writeImage(photo: CopyablePhoto): Promise<void> {
     const picture = await toPicture(file.uri, type).finally(() =>
       drop(file.uri),
     );
-    step = "refused";
+    step = isLatest() ? "refused" : "replaced";
+    if (step === "replaced") throw new Error("something newer was copied");
     await Clipboard.setImageAsync(picture);
-  } catch (error) {
-    captureUiEvent("copied", { target, ok: false, why: step });
-    throw error;
+  } catch {
+    throw new CopyImageError(step);
   }
-  captureUiEvent("copied", { target, ok: true });
 }
-
-/** The photos on their way to the clipboard now. */
-const copying = new Map<string, Promise<void>>();
 
 /**
  * Copy Image (#8634): puts one photo on the clipboard, ready to paste into
  * another app, and says so in a toast, or says it couldn't. A message's
  * press-and-hold sheet, an album photo's and the photo viewers all copy
- * through here; web's twin is `apps/web/frapp/ui/copy-image.ts`. A second
- * press while a photo is on its way joins the first. Settles once the toast
- * is up, for a button that shows it is busy.
+ * through here; web's twin is `apps/web/frapp/ui/copy-image.ts`, and what
+ * both share is `@repo/chat-core/copy-image`. Recorded as `copied` under
+ * "Copy Image", never with the link. Settles once the toast is up, for a
+ * button that shows it is busy.
  */
 export function copyImage(photo: CopyablePhoto): Promise<void> {
-  const already = copying.get(photo.id);
-  if (already) return already;
-  const copy = writeImage(photo)
-    .then(
-      () => void toast({ line: PHOTOS_COPY.imageCopied }),
-      () => void toast({ line: PHOTOS_COPY.copyImageFailed }),
-    )
-    .finally(() => copying.delete(photo.id));
-  copying.set(photo.id, copy);
-  return copy;
+  return runImageCopy(photo.id, (isLatest) => writeImage(photo, isLatest), {
+    copying: () => void toast({ line: PHOTOS_COPY.copyingImage }),
+    copied: () => void toast({ line: PHOTOS_COPY.imageCopied }),
+    failed: () => void toast({ line: PHOTOS_COPY.copyImageFailed }),
+    record: (result) =>
+      captureUiEvent("copied", { target: PHOTOS_COPY.copyImage, ...result }),
+  });
 }
 
 /**

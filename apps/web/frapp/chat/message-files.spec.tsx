@@ -18,6 +18,7 @@ import {
   PHOTOS_COPY,
 } from "@repo/validation";
 import { MessageFiles } from "./message-files";
+import { fileAt } from "./photo-viewer";
 
 /**
  * A message's photos open in the photo viewer (R15Messages, "A photo opened
@@ -389,5 +390,18 @@ describe("MessageFiles' photo viewer", () => {
     ];
     renderFiles();
     expect(screen.getByRole("link", { name: /old\.avi/ })).toBeTruthy();
+  });
+
+  it("names the photo, video or file a press landed on, for Copy Image (#8634)", () => {
+    attachments.data = [
+      photo("p1", "one.jpg"),
+      { ...photo("v1", "clip.mp4"), content_type: "video/mp4" },
+      { ...photo("f1", "dues.pdf"), content_type: "application/pdf" },
+    ];
+    renderFiles();
+    const tiles = screen.getAllByRole("button");
+    expect(tiles.map((tile) => fileAt(tile))).toEqual(["p1", "v1"]);
+    expect(fileAt(screen.getByText("dues.pdf"))).toBe("f1");
+    expect(fileAt(document.body)).toBeNull();
   });
 });

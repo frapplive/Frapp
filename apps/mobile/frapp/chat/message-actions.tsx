@@ -213,8 +213,8 @@ export type MessageActionsInput = {
  * else's message open `moderation-sheets.tsx`.
  */
 export function useMessageActions(input: MessageActionsInput): {
-  /** Opens the sheet; `photoId` is the photo it was held on (#8634). */
-  openActions: (message: ChatMessage, photoId?: string) => void;
+  /** Opens the sheet; `fileId` is the file it was held on (#8634). */
+  openActions: (message: ChatMessage, fileId?: string) => void;
   /** The message whose sheet is open, lit above it. */
   heldId: string | null;
   /** Opens the tall emoji picker on a message: the chips' + (#6967). */
@@ -281,8 +281,9 @@ export function useMessageActions(input: MessageActionsInput): {
     }),
   ).mutate;
   const [actingId, setActingId] = useState<string | null>(null);
-  // The photo the sheet was opened from, which Copy Image copies (#8634).
-  const [actingPhotoId, setActingPhotoId] = useState<string | null>(null);
+  // The file the sheet was held open from: a photo is what Copy Image copies
+  // (#8634).
+  const [actingFileId, setActingFileId] = useState<string | null>(null);
   const [reportingId, setReportingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   // The card whose Close row was picked, while its question is open.
@@ -370,7 +371,7 @@ export function useMessageActions(input: MessageActionsInput): {
       : null;
     const photo = acting.is_deleted
       ? null
-      : photoToCopy(actingPhotos, actingPhotoId);
+      : photoToCopy(actingPhotos, actingFileId);
     const rows = messageMenuRows({
       ...base.rows,
       canCopyImage: photo !== null,
@@ -477,7 +478,7 @@ export function useMessageActions(input: MessageActionsInput): {
   }, [
     acting,
     actingPhotos,
-    actingPhotoId,
+    actingFileId,
     viewerId,
     canReply,
     canPost,
@@ -673,9 +674,9 @@ export function useMessageActions(input: MessageActionsInput): {
   );
 
   return {
-    openActions: useCallback((message: ChatMessage, photoId?: string) => {
+    openActions: useCallback((message: ChatMessage, fileId?: string) => {
       setActingId(message.id);
-      setActingPhotoId(photoId ?? null);
+      setActingFileId(fileId ?? null);
     }, []),
     heldId: acting ? actingId : null,
     pickReaction: picker.open,

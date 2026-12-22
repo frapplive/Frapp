@@ -1909,6 +1909,15 @@ describe("a channel on the phone", () => {
       expect(listed.indexOf("Save to Photos")).toBe(
         listed.indexOf(MESSAGE_MENU_WORDS.copyText) + 2,
       );
+      // Held on the PDF, there is no picture to copy (#8634).
+      const pdf = tree!.root.findAll(
+        (node) =>
+          node.props.testID === "message-file" &&
+          typeof node.props.onLongPress === "function",
+      )[0]!;
+      await act(async () => pdf.props.onLongPress());
+      expect(rows()).toContain("Save to Photos");
+      expect(rows()).not.toContain(PHOTOS_COPY.copyImage);
       await press("Save to Photos");
       expect(state.savedPhotos).toEqual([
         {

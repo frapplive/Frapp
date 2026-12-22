@@ -11,7 +11,7 @@ import {
   type DatedAsset,
 } from "@/lib/photo-capture-date";
 import { trackUpload } from "@/lib/uploads-in-flight";
-import { CHAT_FILE_LIMIT } from "@repo/chat-core/attachments";
+import { CHAT_FILE_LIMIT, maybeSeeThrough } from "@repo/chat-core/attachments";
 import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
 import {
   AVATAR_MAX_EDGE,
@@ -285,9 +285,6 @@ const AVATAR_JPEG_QUALITY = 0.85;
  */
 const AVATAR_KEEP_AS_IS_BYTES = 256 * 1024;
 
-/** The types that may carry transparency, which a logo re-encode keeps as PNG. */
-const ALPHA_TYPES = new Set(["image/png", "image/webp", "image/gif"]);
-
 /**
  * The picked file as it is, when its type is on the `image` allowlist by both
  * MIME and extension (the test `resolveUploadable` applies before deciding not
@@ -374,7 +371,8 @@ async function encodeAvatar(
         : { height: AVATAR_MAX_EDGE },
     );
   }
-  const png = avatar === "logo" && ALPHA_TYPES.has(original?.contentType ?? "");
+  const png =
+    avatar === "logo" && maybeSeeThrough(original?.contentType ?? null);
   const rendered = await context.renderAsync();
   const saved = await rendered.saveAsync(
     png
@@ -580,7 +578,9 @@ export type CameraRefusal =
  * its own Retake and Use Photo, on iOS and on Android's camera apps, so what
  * comes back is a shot the member already chose to use.
  */
-async function launchCamera(cropSquare = false): Promise<
+async function launchCamera(
+  cropSquare = false,
+): Promise<
   | { status: "cancelled" }
   | CameraRefusal
   | { status: "picked"; asset: LibraryAsset }

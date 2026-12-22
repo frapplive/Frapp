@@ -1,3 +1,4 @@
+import { takeClipboard } from "@repo/chat-core/copy-image";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { MESSAGE_MENU_WORDS } from "@repo/validation";
 import { toast } from "./toast";
@@ -12,6 +13,8 @@ export async function writeClipboard(
   value: string,
   target: string,
 ): Promise<void> {
+  // A picture still on its way must not land over this (`copy-image.ts`).
+  takeClipboard();
   try {
     // Inside the try: without a secure context `navigator.clipboard` is
     // undefined, and the call throws before any promise exists.

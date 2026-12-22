@@ -51,6 +51,7 @@ export const PHOTOS_COPY = {
    * an album photo's, and every photo viewer. Paul's words for it.
    */
   copyImage: "Copy Image",
+  copyingImage: "Copying the image…",
   imageCopied: "Image copied",
   copyImageFailed: "Couldn't copy the image. Try again.",
   emptyChapter: "No albums yet",

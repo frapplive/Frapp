@@ -939,7 +939,7 @@ export function Conversation({
     (
       message: ChatMessage,
       photos?: readonly ViewerImage[],
-      pressedPhotoId?: string | null,
+      pressedFileId?: string | null,
     ) => {
       // The rules both apps share (#6997), Copy text's masking among them.
       const { actions, copyText, rows } = messageMenuInputFor(
@@ -974,7 +974,7 @@ export function Conversation({
         copyText,
         // Download (#7567): the photos of a message that is still there.
         photos: message.is_deleted ? [] : photos,
-        pressedPhotoId,
+        pressedFileId,
         sentAt: message.created_at,
         canClosePoll:
           !isAuditLog &&

@@ -249,12 +249,18 @@ describe("Copy Image (#8634)", () => {
   it("needs one of several photos to have been pressed", () => {
     const photos = [photo(1), photo(2)];
     expect(photoRows({ photos })).not.toContain(PHOTOS_COPY.copyImage);
-    expect(photoRows({ photos, pressedPhotoId: null })).not.toContain(
+    expect(photoRows({ photos, pressedFileId: null })).not.toContain(
       PHOTOS_COPY.copyImage,
     );
-    expect(photoRows({ photos, pressedPhotoId: "p2" })).toContain(
+    expect(photoRows({ photos, pressedFileId: "p2" })).toContain(
       PHOTOS_COPY.copyImage,
     );
+  });
+
+  it("isn't offered on a video or a document beside a lone photo", () => {
+    expect(
+      photoRows({ photos: [photo(1)], pressedFileId: "clip" }),
+    ).not.toContain(PHOTOS_COPY.copyImage);
   });
 
   it("isn't offered without photos, or where the browser can't copy one", () => {

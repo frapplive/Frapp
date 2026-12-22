@@ -5,6 +5,7 @@ import {
   isViewableImage,
   viewableImageExtension,
   nextUploadProgress,
+  maybeSeeThrough,
   photoToCopy,
 } from "./attachments";
 
@@ -125,6 +126,20 @@ describe("photoToCopy (#8634)", () => {
     expect(photoToCopy(photos, null)).toBeNull();
     expect(photoToCopy(photos, "a file")).toBeNull();
     expect(photoToCopy([], null)).toBeNull();
+  });
+
+  it("is none on a video or a document, even beside a message's only photo", () => {
+    expect(photoToCopy([photo("a")], "a video")).toBeNull();
+  });
+});
+
+describe("maybeSeeThrough", () => {
+  it("is a PNG, WebP or GIF, however its type is written, and not a photograph", () => {
+    expect(maybeSeeThrough("image/png")).toBe(true);
+    expect(maybeSeeThrough("IMAGE/WEBP; charset=binary")).toBe(true);
+    expect(maybeSeeThrough("image/gif")).toBe(true);
+    expect(maybeSeeThrough("image/jpeg")).toBe(false);
+    expect(maybeSeeThrough(null)).toBe(false);
   });
 });
 

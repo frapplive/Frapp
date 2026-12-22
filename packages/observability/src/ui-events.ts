@@ -148,7 +148,8 @@ export const UI_EVENTS = {
    * A copy to the clipboard, and whether the clipboard took it. A picture
    * that didn't get there says `why` (#8634): `download` (its file couldn't
    * be read), `convert` (it couldn't be made into a picture the clipboard
-   * takes) or `refused` (the clipboard said no).
+   * takes), `refused` (the clipboard said no) or `replaced` (something
+   * copied after it came first, so it was dropped).
    */
   copied: ["target", "ok", "why"],
   /**

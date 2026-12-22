@@ -20,13 +20,20 @@ import type { RowKit } from "./row-kit";
 /** Marks a message's photo tile with its id, so closing can find it. */
 export const PHOTO_TILE_ATTRIBUTE = "data-photo-tile";
 
-/** The photo whose tile holds what was pressed, or `null` outside one. */
-export function photoTileAt(target: EventTarget | null): string | null {
-  return target instanceof Element
-    ? (target
-        .closest(`[${PHOTO_TILE_ATTRIBUTE}]`)
-        ?.getAttribute(PHOTO_TILE_ATTRIBUTE) ?? null)
-    : null;
+/** Marks a file's row with its id, beside the photo and video tiles. */
+export const FILE_ROW_ATTRIBUTE = "data-file-row";
+
+/** The file whose tile or row holds what was pressed, or `null` outside one. */
+export function fileAt(target: EventTarget | null): string | null {
+  if (!(target instanceof Element)) return null;
+  const file = target.closest(
+    `[${PHOTO_TILE_ATTRIBUTE}], [${FILE_ROW_ATTRIBUTE}]`,
+  );
+  return (
+    file?.getAttribute(PHOTO_TILE_ATTRIBUTE) ??
+    file?.getAttribute(FILE_ROW_ATTRIBUTE) ??
+    null
+  );
 }
 
 /** Who sent the photos, as the message row draws them. */
