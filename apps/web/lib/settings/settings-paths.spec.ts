@@ -4,72 +4,7 @@ import {
   channelDescriptionPath,
   channelSettingsPath,
   chatSettingsPagePath,
-  settingsSubpageFor,
 } from "./settings-paths";
-
-/**
- * Which page Chapter settings draws in place of the Chat page (#6031): a
- * channel's settings or one of its pages, or one of the Chat page's own pages, each only for a viewer holding the tool behind it.
- */
-const holdsAll = () => true;
-const holdsNone = () => false;
-const params = (over: Partial<Record<"channel" | "page", string>>) => ({
-  channel: over.channel ?? null,
-  page: over.page ?? null,
-});
-
-describe("settingsSubpageFor", () => {
-  it("opens a channel's settings, or one of its pages", () => {
-    expect(
-      settingsSubpageFor("chat", params({ channel: "c1" }), holdsAll),
-    ).toEqual({
-      kind: "channel",
-      channelId: "c1",
-      page: null,
-    });
-    expect(
-      settingsSubpageFor(
-        "chat",
-        params({ channel: "c1", page: "pins" }),
-        holdsAll,
-      ),
-    ).toEqual({ kind: "channel", channelId: "c1", page: "pins" });
-  });
-
-  it("reads a page a channel doesn't have as the channel's settings", () => {
-    expect(
-      settingsSubpageFor(
-        "chat",
-        params({ channel: "c1", page: "background" }),
-        holdsAll,
-      ),
-    ).toEqual({ kind: "channel", channelId: "c1", page: null });
-  });
-
-  it("opens the Chat page's own pages", () => {
-    for (const page of ["background", "reports"] as const) {
-      expect(settingsSubpageFor("chat", params({ page }), holdsAll)).toEqual({
-        kind: "chat-page",
-        page,
-      });
-    }
-    expect(
-      settingsSubpageFor("chat", params({ page: "pins" }), holdsAll),
-    ).toBeNull();
-  });
-
-  it("opens nothing for a viewer without the tool, or on another module's page", () => {
-    expect(
-      settingsSubpageFor("chat", params({ channel: "c1" }), holdsNone),
-    ).toBeNull();
-    expect(
-      settingsSubpageFor("chat", params({ page: "reports" }), holdsNone),
-    ).toBeNull();
-    expect(
-      settingsSubpageFor("events", params({ channel: "c1" }), holdsAll),
-    ).toBeNull();
-  });
-});
 
 describe("the addresses", () => {
   it("builds a channel's, its pages', its description's and the Chat page's", () => {

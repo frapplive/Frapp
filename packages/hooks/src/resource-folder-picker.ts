@@ -149,19 +149,6 @@ export function moveFolderChoices(
 }
 
 /**
- * Whether a folder may be made at `inside` (`POST /v1/documents/folders`):
- * at the top for Manage documents; inside a folder for whoever may add a
- * file there, never inside one from Google Drive, which Drive names.
- */
-export function mayMakeFolderIn(
-  inside: PickerFolder | null,
-  viewer: Pick<ResourceViewer, "manages">,
-): boolean {
-  if (inside === null) return viewer.manages;
-  return inside.my_can_add && !inside.drive_folder_id;
-}
-
-/**
  * What moving `files` to `to` does to who sees them, said on its row before
  * the move (`moveAccessNote`, `chapter-docs.md` § Rename and move). For
  * several files from different folders or lists, the first that changes

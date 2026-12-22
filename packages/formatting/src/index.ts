@@ -36,7 +36,6 @@ export {
   formatDayTimeRange,
   formatTimeRange,
   formatClockShort,
-  formatConversationTime,
   formatLastReplyWhen,
   formatMessageTime,
   formatDueLabel,
@@ -50,14 +49,10 @@ export {
   formatActedLabel,
   formatTimestampFull,
   formatWeekdayDay,
-  formatWeekSpan,
   isDueOverdue,
 } from "./display";
 export {
-  ALL_DAY_CHECK_IN_OPEN,
-  allDayCheckInWords,
   type EventWhenFields,
-  eventChipWords,
   eventDatedWord,
   eventRunsIntoToday,
   formatContinuingRowTime,
@@ -81,8 +76,7 @@ export {
   TIME_OF_DAY,
   timeSpanMinutes,
 } from "./date-entry";
-export { datedEventDays, eventDayKeys, eventsByDay } from "./event-days";
-export { nextUpLine } from "./next-up";
+export { eventDayKeys, eventsByDay } from "./event-days";
 export {
   datedDaysThisYear,
   lastYearBareDay,
@@ -103,7 +97,6 @@ export {
   dueTimePassed,
   formatDueTimeLabel,
   splitDueEntry,
-  suggestedDueTime,
   suggestTaskDue,
 } from "./due-time";
 export { formatPhone, formatPhoneInput, normalizePhone } from "./phone";

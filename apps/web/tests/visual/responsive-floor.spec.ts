@@ -36,7 +36,7 @@ import { SIGNED_IN, openScreen, useDemoSession } from "./signed-in";
  * DevTools session this test was supposed to replace.
  *
  * **Signed in, since the flip (#6460).** Every page past sign-in is now the
- * new Frapp, whose gate draws nothing until the account's reads answer, so
+ * new Frapp, whose gate draws no page until the account's reads answer, so
  * the sessionless harness this ran on until then measured a blank window.
  * The floor runs instead on the signed-in stack of `web-app-walk`, a
  * required job (`scripts/ci/web-walk.sh app-walk`, `APP_WALK=1`),
@@ -202,6 +202,10 @@ test.describe("a page header keeps its title at a phone's width", () => {
         await page.setViewportSize({ width, height: 844 });
         await page.reload();
         await page.waitForLoadState("networkidle");
+        // The empty frame has a header too: wait for the page's own.
+        await expect(page.locator("[data-app-frame]")).toHaveCount(0, {
+          timeout: 20_000,
+        });
         await dismissNewAppDialogs(page);
         const header = page.locator("header:has(h1)").first();
         await expect(header).toBeVisible({ timeout: 15_000 });

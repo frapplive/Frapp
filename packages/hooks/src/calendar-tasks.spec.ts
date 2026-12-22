@@ -4,14 +4,10 @@ import {
   calendarKindOf,
   calendarTaskAccessibleLabel,
   calendarTasksByDay,
-  DEFAULT_HIDDEN_CALENDAR_KINDS,
   openTasksByMeeting,
-  parseHiddenCalendarKinds,
   selectCalendarTasks,
-  serializeHiddenCalendarKinds,
   type CalendarAssignedTask,
   type CalendarTask,
-  type CalendarKind,
   calendarTaskMenuTarget,
 } from "./calendar-tasks";
 
@@ -209,19 +205,6 @@ describe("colour key kinds (#5560)", () => {
       }),
     ).toBe("birthdays");
   });
-
-  it("stores what's hidden and reads it back, dropping junk", () => {
-    const hidden = new Set<CalendarKind>(["birthdays", "tasks"]);
-    const raw = serializeHiddenCalendarKinds(hidden);
-    expect(JSON.parse(raw)).toEqual({ hidden: ["tasks", "birthdays"] });
-    expect(parseHiddenCalendarKinds(raw)).toEqual(hidden);
-    expect(parseHiddenCalendarKinds('{"hidden":["mine","events"]}')).toEqual(
-      new Set(["events"]),
-    );
-    expect(parseHiddenCalendarKinds('["events"]')).toBeNull();
-    expect(parseHiddenCalendarKinds("{")).toBeNull();
-    expect(parseHiddenCalendarKinds(null)).toBeNull();
-  });
 });
 
 describe("calendarTaskAccessibleLabel", () => {
@@ -355,12 +338,6 @@ describe("tasks due at a time (#5116)", () => {
     expect(calendarTaskAccessibleLabel(item as CalendarTask)).toBe(
       "Dues form, due 5 PM, your task, to do",
     );
-  });
-});
-
-describe("the Calendar's default and layers (#5948)", () => {
-  it("hides Tasks for a member who never touched the key", () => {
-    expect([...DEFAULT_HIDDEN_CALENDAR_KINDS]).toEqual(["tasks"]);
   });
 });
 

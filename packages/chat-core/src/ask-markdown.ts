@@ -38,8 +38,7 @@ import { flattenMessageMarkdown } from "./reply-preview";
  *   new app's answer is laid out in blocks (`remarkAskBlocks`,
  *   `rehypeAskBlocks`): each paragraph and list its own block and each item
  *   its own row, led by its bullet or number, which the clients space apart
- *   (Paul, 2026-12-15). Today's app still turns each list into lines led by
- *   a bullet (`remarkAskLists`), one line an item.
+ *   (Paul, 2026-12-15).
  * - **Markers at the end.** In the new app a paragraph's or a list item's
  *   markers all go at its end, one per source (`remarkAskMarkersAtEnd`;
  *   Paul picked it 2026-12-15, as ChatGPT and Perplexity cite): a number
@@ -525,29 +524,6 @@ function itemLines(item: MdastNode, depth: number): MdastNode[] {
   return out;
 }
 
-/**
- * Turns every list into one paragraph of lines (see the header). Run after
- * `remarkAskAnswer`, whose markers it carries along, and after
- * `remarkDepthCap`, so the recursion is shallow.
- */
-export function remarkAskLists() {
-  const visit = (node: MdastNode): void => {
-    if (!Array.isArray(node.children)) return;
-    node.children = node.children.map((child) => {
-      if (child.type === "list") {
-        return {
-          type: "paragraph",
-          position: child.position,
-          children: listLines(child, 0),
-        };
-      }
-      visit(child);
-      return child;
-    });
-  };
-  return visit;
-}
-
 /** The property a list item's lead ("•" or its number) rides on. */
 export const ASK_LIST_LEAD = "data-ask-lead";
 
@@ -555,7 +531,7 @@ export const ASK_LIST_LEAD = "data-ask-lead";
  * Keeps every list a list, for the new app's block layout (see the header):
  * each item one paragraph of inline content, its lead ("•" or its number)
  * on `ASK_LIST_LEAD`, and the list tight, so an item's paragraph draws as
- * the item's own words. Run where `remarkAskLists` ran.
+ * the item's own words.
  */
 export function remarkAskBlocks() {
   const visit = (node: MdastNode): void => {

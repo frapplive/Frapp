@@ -142,9 +142,6 @@ export const PHOTO_FILE_FAILED =
 /** A Files pick that threw: the picker or the copy it makes failed. */
 const FILE_PICK_FAILED = "Couldn't open that file. Try again in a moment.";
 
-/** Where a picked document came from, for the sheet's "· from Files" line. */
-export type DocumentSource = "files" | "photos";
-
 /**
  * Whether this binary has the file picker. A build from before #3401 doesn't,
  * and the native-version check keeps an update from reaching one that lacks

@@ -1,20 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { badgeLabel, unreadAnnouncement } from "./channel-badge";
-
-describe("badgeLabel", () => {
-  it("shows the plain unread count with no @ when there is no mention", () => {
-    expect(badgeLabel(3, 0)).toBe("3");
-  });
-
-  it("leads with @ and shows the mention count, not the total, when both are present", () => {
-    expect(badgeLabel(12, 2)).toBe("@ 2");
-  });
-
-  it("caps at 99+", () => {
-    expect(badgeLabel(140, 0)).toBe("99+");
-    expect(badgeLabel(1, 100)).toBe("@ 99+");
-  });
-});
+import { unreadAnnouncement } from "./channel-badge";
 
 describe("unreadAnnouncement", () => {
   it("names both the mention count and the unread total when there is a mention", () => {

@@ -9,7 +9,6 @@ import {
   plusCreateRows,
   plusMenuForms,
   plusMenuModel,
-  plusMenuShortcut,
   type PlusMenuContext,
 } from "./plus-menu";
 
@@ -198,11 +197,6 @@ describe("the trimmed menu (#5772)", () => {
   it("lets a member without tasks:manage open Task to link one they can see", () => {
     const [task] = plusMenuForms(["task"], ["members:view"], false);
     expect(task).toEqual({ command: "task", roleAllows: true });
-  });
-
-  it("shows each row's typed shortcut", () => {
-    expect(plusMenuShortcut("poll")).toBe("/poll");
-    expect(plusMenuShortcut("task")).toBe("/task");
   });
 });
 

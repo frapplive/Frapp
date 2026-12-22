@@ -29,10 +29,7 @@ vi.mock("@/lib/auth-session", () => ({
 // The crest is a bundled PNG, which only Metro can load.
 vi.mock("../../chat/system-avatar", () => ({ systemAvatar: () => 1 }));
 
-import {
-  EMAIL_CODE_COPY,
-  OAUTH_MEMBERSHIP_HINT,
-} from "@repo/hooks/auth-error-copy";
+import { EMAIL_CODE_COPY } from "@repo/hooks/auth-error-copy";
 import { SIGN_IN_WORDS } from "@repo/hooks/sign-in";
 import { JOIN_WORDS } from "@repo/validation";
 import {
@@ -94,33 +91,6 @@ describe("the phone's sign-in in the house", () => {
     type(JOIN_WORDS.emailLabel, "Jordan@State.edu");
     await press.press(EMAIL_CODE_COPY.sendLabel);
   }
-
-  it("opens on Frapp's mark, the house lighting up and the ways in, with nothing else (Paul, 2026-12-18)", () => {
-    const words = draw();
-    expect(words).toContain(SIGN_IN_WORDS.title.phone);
-    const mark = tree!.root.find(
-      (node) =>
-        (node.type as unknown) === "Image" &&
-        node.props.accessibilityLabel === SIGN_IN_WORDS.eyebrow,
-    );
-    expect(mark).toBeTruthy();
-    expect(
-      tree!.root.findAll((node) => node.props.testID === "house-lightsOn"),
-    ).not.toHaveLength(0);
-    for (const way of [
-      JOIN_WORDS.apple,
-      JOIN_WORDS.google,
-      JOIN_WORDS.email,
-      SIGN_IN_WORDS.havePassword,
-    ]) {
-      expect(press.find(way), way).toHaveLength(1);
-    }
-    expect(words).toContain(JOIN_WORDS.terms.terms);
-    // The paste row and the university note are gone.
-    expect(words).not.toMatch(/joining a chapter|paste/i);
-    expect(words).not.toContain(OAUTH_MEMBERSHIP_HINT);
-    expect(words).not.toMatch(/old phone/i);
-  });
 
   it("puts Apple's and Google's marks on their buttons", () => {
     draw();

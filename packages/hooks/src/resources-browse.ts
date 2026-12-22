@@ -110,7 +110,7 @@ export type ResourceIndex<
   /**
    * The files at the top: those in no folder, those in the skipped wrapper
    * itself, and a file whose folder this member can't see (their own
-   * upload, `limitedDocumentCheck`), which would otherwise be out of reach.
+   * upload), which would otherwise be out of reach.
    */
   files: D[];
   /** The Drive's wrapper folder that was skipped, or null. */
@@ -508,8 +508,8 @@ export type ResourceSearchRow<D extends ResourceDocumentSource> = {
 
 /**
  * The library's words, normalised once (`toLibraryDocuments`), so a
- * keystroke only matches. `uploaderName` names an uploader from the roster,
- * as `useDocumentLibrary` does; left out, a search doesn't match uploaders.
+ * keystroke only matches. `uploaderName` names an uploader from the roster;
+ * left out, a search doesn't match uploaders.
  */
 export function prepareResourceSearch<
   F extends ResourceFolderSource,

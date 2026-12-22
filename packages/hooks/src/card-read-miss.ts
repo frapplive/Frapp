@@ -15,8 +15,7 @@ const CHAPTER_CONTEXT_MISMATCH = "chapter.context.mismatch";
  * module that is off, or `ChapterGuard`'s `chapter.context.invalid` for a
  * viewer no longer in the chapter). The card then drops its live line instead
  * of keeping the last read, and an expected miss is neither retried nor
- * reported. `useRushCandidate`, `useServiceEntry` and `useEventCardEvent`
- * read through it.
+ * reported. `useRushCandidate` and `useServiceEntry` read through it.
  *
  * The one 403 that is not an answer is `chapter.context.mismatch`: the
  * request's chapter and the session's disagree, which clears once the client

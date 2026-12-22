@@ -75,9 +75,6 @@ export const SCHOOL_REFUSAL = {
   contextInvalid: "school.context.invalid",
 } as const;
 
-export type SchoolRefusalCode =
-  (typeof SCHOOL_REFUSAL)[keyof typeof SCHOOL_REFUSAL];
-
 /** The onboarding step's words, the same on web and the phone. */
 export const SCHOOL_STEP_COPY = {
   title: "Where do you go to school?",

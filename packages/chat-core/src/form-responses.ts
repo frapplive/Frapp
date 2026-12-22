@@ -35,9 +35,6 @@ export type FormResponses = components["schemas"]["FormResponsesDto"];
 /** Turns a user id into the label a surface shows for that member. */
 export type MemberLabel = (userId: string) => string;
 
-/** The card's button for its creator, and the view's title. */
-export const VIEW_RESPONSES_LABEL = "Responses";
-
 /** The two ways the responses read, drawn as view labels on both apps (#5947). */
 export type FormResponsesView = "summary" | "individual";
 

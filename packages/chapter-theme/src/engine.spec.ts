@@ -20,7 +20,7 @@ import {
   withLegacyPaletteKeys,
   type ChapterPalette,
 } from "./engine.js";
-import { hasLegacyPaletteRoles, LEGACY_PALETTE_ROLES } from "./accent-vars.js";
+import { LEGACY_PALETTE_ROLES } from "./accent-vars.js";
 import { CHAPTER_SEED_CORPUS } from "./seed-corpus.js";
 import { generateRadixColors } from "./vendor/generate-radix-colors.js";
 
@@ -938,39 +938,6 @@ describe("legacyAccentSemanticVars", () => {
     });
     legacyAccentSemanticVars(tracking);
     expect([...read].sort()).toEqual([...LEGACY_PALETTE_ROLES].sort());
-  });
-});
-
-describe("hasLegacyPaletteRoles", () => {
-  const palette = withLegacyPaletteKeys(
-    deriveChapterPalette("#8B0000").palette,
-  );
-
-  it("accepts the palette the API stores", () => {
-    expect(hasLegacyPaletteRoles(palette)).toBe(true);
-  });
-
-  it("accepts a palette with only the bridged roles", () => {
-    const roles = Object.fromEntries(
-      LEGACY_PALETTE_ROLES.map((key) => [key, palette[key]]),
-    );
-    expect(hasLegacyPaletteRoles(roles)).toBe(true);
-  });
-
-  it("rejects an empty palette", () => {
-    expect(hasLegacyPaletteRoles({})).toBe(false);
-  });
-
-  it.each(LEGACY_PALETTE_ROLES)("rejects a palette missing %s", (role) => {
-    const partial: Record<string, unknown> = { ...palette };
-    delete partial[role];
-    expect(hasLegacyPaletteRoles(partial)).toBe(false);
-  });
-
-  it("rejects a role that is not a string", () => {
-    expect(
-      hasLegacyPaletteRoles({ ...palette, "--signet-accent-ring": 7 }),
-    ).toBe(false);
   });
 });
 

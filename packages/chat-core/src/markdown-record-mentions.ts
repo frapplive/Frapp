@@ -37,9 +37,7 @@ import {
  * event" rather than a long link. Each client's renderer replaces it with the
  * pill, which asks the API for the name as that reader may see it.
  *
- * `remarkRecordMentions` lifts every kind, for the new chat. The legacy
- * renderers draw only a task as a chip, so they run `remarkTaskMentions`,
- * which leaves an event's or a document's address as the link it is.
+ * `remarkRecordMentions` lifts every kind, on web and the phone.
  */
 
 interface MdastNode {
@@ -189,12 +187,4 @@ export function remarkRecordMentions(options: RecordMentionsOptions = {}) {
   const origins = options.origins ?? [];
   return (tree: MdastNode): void =>
     liftMentions(tree, RECORD_MENTION_KINDS, origins);
-}
-
-const TASKS_ONLY: Kinds = ["task"];
-
-/** Task mentions alone, for the legacy renderers, which chip nothing else. */
-export function remarkTaskMentions(options: RecordMentionsOptions = {}) {
-  const origins = options.origins ?? [];
-  return (tree: MdastNode): void => liftMentions(tree, TASKS_ONLY, origins);
 }

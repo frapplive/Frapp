@@ -1,13 +1,11 @@
 import { statusOf } from "@repo/api-sdk";
 import { localIsoDate } from "@repo/formatting";
 import { rushBidWaiting, rushDayInSentence } from "./rush-bids";
-import { rushAddedByLine, rushProspectCount } from "./rush-pipeline";
-import type { RushContact, RushPipelineCandidate } from "./use-rush-pipeline";
+import { rushAddedByLine } from "./rush-pipeline";
+import type { RushPipelineCandidate } from "./use-rush-pipeline";
 import {
   RUSH_BID_WAITING_TO_CONFIRM,
-  RUSH_CONTACT_KIND_PAST,
   STATUS_WORDS,
-  formatRushDay,
   isRushCandidateStale,
   isRushFollowUpDue,
   isRushWorkOpen,
@@ -39,15 +37,6 @@ type WorkCandidate = Pick<
   | "owner_id"
   | "owner_name"
 >;
-
-/** "48 prospects · 3 follow-ups due today"; the second part only above 0. */
-export function rushListSubtitle(openCount: number, dueCount: number): string {
-  const prospects = rushProspectCount(openCount);
-  if (dueCount <= 0) return prospects;
-  return `${prospects} · ${dueCount} ${
-    dueCount === 1 ? "follow-up" : "follow-ups"
-  } due today`;
-}
 
 /**
  * Who is under the Follow up chip, in the order to work them: the viewer's
@@ -180,15 +169,6 @@ export function rushRowMark(
 
 export const RUSH_NEEDS_FOLLOW_UP = "Needs follow-up";
 
-/** A row's owner, first on its muted line: "Owned by Chris" or "No owner". */
-export function rushOwnerWords(
-  candidate: Pick<WorkCandidate, "owner_id" | "owner_name">,
-): string {
-  return candidate.owner_id
-    ? `Owned by ${candidate.owner_name ?? "a former member"}`
-    : "No owner";
-}
-
 /** "Last contacted November 18 · by Chris", or "No contact logged yet". */
 export function rushLastContactLine(
   candidate: Pick<WorkCandidate, "last_contact_on" | "last_contact_by_name">,
@@ -202,18 +182,6 @@ export function rushLastContactLine(
 }
 
 export const RUSH_NO_CONTACT_YET = "No contact logged yet";
-
-/** "Follow-up Thursday, invite to house dinner"; `null` with none set. */
-export function rushFollowUpLine(
-  candidate: Pick<WorkCandidate, "follow_up_on" | "follow_up_note">,
-  today: string,
-): string | null {
-  if (!candidate.follow_up_on) return null;
-  const head = `Follow-up ${rushDayInSentence(candidate.follow_up_on, today)}`;
-  return candidate.follow_up_note
-    ? `${head}, ${candidate.follow_up_note}`
-    : head;
-}
 
 /**
  * Who a follow-up is for, said only when it isn't the viewer: "For Chris".
@@ -232,26 +200,6 @@ export function rushFollowUpFor(
 }
 
 /**
- * Who a follow-up set now is for, as the API decides it: the one already
- * set, else the owner, else whoever sets it.
- */
-export function rushFollowUpTarget(
-  candidate: Pick<
-    WorkCandidate,
-    "follow_up_user_id" | "follow_up_user_name" | "owner_id" | "owner_name"
-  >,
-  viewerId: string | null,
-): { id: string | null; words: string } {
-  const id = candidate.follow_up_user_id ?? candidate.owner_id ?? viewerId;
-  if (id === null || id === viewerId) return { id, words: "For you" };
-  const name =
-    id === candidate.follow_up_user_id
-      ? candidate.follow_up_user_name
-      : candidate.owner_name;
-  return { id, words: `For ${name ?? "a former member"}` };
-}
-
-/**
  * Members for an owner or follow-up picker: named ones only, by name, the
  * viewer first, so assigning yourself is the first row. A blank name would
  * draw an empty row.
@@ -265,15 +213,6 @@ export function rushMemberOptions<
   );
   const me = sorted.find((m) => m.user_id === viewerId);
   return me ? [me, ...sorted.filter((m) => m !== me)] : sorted;
-}
-
-/** One line of the contact history: "Texted · November 18 · by Chris". */
-export function rushContactLine(contact: RushContact, today: string): string {
-  return [
-    RUSH_CONTACT_KIND_PAST[contact.kind],
-    formatRushDay(contact.contacted_on, today),
-    `by ${contact.logged_by_name}`,
-  ].join(" · ");
 }
 
 /** `CreateRushCandidateDto.display_name`'s cap, as web's form holds it. */

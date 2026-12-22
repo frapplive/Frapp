@@ -52,7 +52,7 @@ const WEB_PLUMBING_MODULES = [
   // Where this browser keeps each channel's last background (#8037), set up
   // and dropped by the same provider; it imports only `@repo/hooks`.
   "chat/kept-chat-backgrounds",
-  "theme/accent-cache",
+  "shell-cache/frame-copy",
   "shell-cache/shell-cache",
   "shell-cache/shell-cache-clear",
   "shell-cache/shell-cache-sync",

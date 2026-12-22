@@ -209,18 +209,3 @@ export function useRemoveActivityLink() {
     null,
   );
 }
-
-/** Undo an officer remove. */
-export function useRestoreActivityLink() {
-  const client = useFrappClient();
-  return useLinkWrite(
-    "link-restore",
-    async (id) => {
-      const { error } = await client.DELETE("/v1/activity/links/{id}/removed", {
-        params: { path: { id } },
-      });
-      if (error) throw error;
-    },
-    false,
-  );
-}

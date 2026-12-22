@@ -63,14 +63,6 @@ export type OpenTaskScope = (typeof OPEN_TASK_SCOPES)[number];
 /** Most people a task can be given to one by one, or offered among. */
 export const TASK_PEOPLE_MAX = 500;
 
-/** Whether a value is one of {@link TASK_AUDIENCES}. */
-export function isTaskAudience(value: unknown): value is TaskAudience {
-  return (
-    typeof value === "string" &&
-    (TASK_AUDIENCES as readonly string[]).includes(value)
-  );
-}
-
 /** The words every surface uses for a group task or a task up for grabs. */
 export const TASK_AUDIENCE_COPY = {
   /** The option in a Who or Assignee picker, and a group tile's who. */
@@ -180,20 +172,6 @@ export interface TaskGroupProgress {
 }
 
 /**
- * How many copies a task for everyone would make from a member list: the
- * members with an account, alumni left out, as the API counts them.
- */
-export function everyoneCount(
-  members: readonly { user_id?: string | null; is_alumni?: boolean | null }[],
-): number {
-  return new Set(
-    members
-      .filter((member) => member.user_id && !member.is_alumni)
-      .map((member) => member.user_id),
-  ).size;
-}
-
-/**
  * Whom a task is for, as a picker holds it (Paul, 2026-11-18): one person; a
  * copy each for everyone in a target; or one task up for grabs that someone
  * in a target claims. A target is the chapter, a role's holders, a chapter
@@ -268,22 +246,6 @@ export function normalizeTaskWho(who: TaskWho): TaskWho | null {
   if (only === undefined) return null;
   if (userIds.length === 1) return { kind: "person", userId: only };
   return { kind: who.kind, target: { kind: "people", userIds } };
-}
-
-/**
- * The members a {@link TaskWho} names one by one, for a route that takes
- * members only (an action item's task, #6178): one person, or several each
- * getting a copy. Null for anything else (a role, a group, a tier, everyone,
- * or up for grabs), which such a route can't make.
- */
-export function taskWhoPeopleIds(who: TaskWho | null): string[] | null {
-  const picked = who ? normalizeTaskWho(who) : null;
-  if (!picked) return null;
-  if (picked.kind === "person") return [picked.userId];
-  if (picked.kind === "each" && picked.target.kind === "people") {
-    return picked.target.userIds;
-  }
-  return null;
 }
 
 /**

@@ -13,11 +13,7 @@ vi.mock("./use-chapters", () => ({
 }));
 vi.mock("./use-user", () => ({ usePermissionList: () => [] }));
 
-import {
-  useDiscardMeetingDraft,
-  useRequestMeetingDraft,
-  type MeetingNotesState,
-} from "./use-meetings";
+import { useRequestMeetingDraft, type MeetingNotesState } from "./use-meetings";
 
 const NOTES_KEY = ["meetings", "chapter-1", "notes", "m1"];
 const held = (notes: string): MeetingNotesState => ({
@@ -72,16 +68,4 @@ describe("the notes read after a draft is asked for or cleared", () => {
     expect(queryClient.getQueryState(NOTES_KEY)?.isInvalidated).toBe(true);
   });
 
-  it("is emptied when the notes are cleared, and left when they are kept", async () => {
-    const { result } = renderHook(() => useDiscardMeetingDraft(), { wrapper });
-    await act(async () => {
-      await result.current.mutateAsync({ id: "m1", keepNotes: true });
-    });
-    expect(notes()).toBe("7:02 PM Kitchen crews vote");
-    await act(async () => {
-      await result.current.mutateAsync({ id: "m1" });
-    });
-    expect(notes()).toBe("");
-    expect(queryClient.getQueryState(NOTES_KEY)?.isInvalidated).toBe(true);
-  });
 });

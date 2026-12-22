@@ -9,11 +9,7 @@ import {
   type PickedImage,
   type RequestSignedUpload,
 } from "@/lib/chat/attachment-upload";
-import {
-  gateRefusalOf,
-  uploadPickedImageGated,
-  type GateCopy,
-} from "@/lib/chat/gated-upload";
+import { uploadPickedImageGated, type GateCopy } from "@/lib/chat/gated-upload";
 import { MODULE_REFUSAL_COPY } from "@/lib/module-refusal";
 import { SUBSCRIPTION_REFUSAL_COPY } from "@/lib/subscription-refusal";
 
@@ -41,14 +37,6 @@ import { SUBSCRIPTION_REFUSAL_COPY } from "@/lib/subscription-refusal";
 const PROOF_TYPE_REFUSAL =
   "Proof from your phone can be a JPEG, PNG, GIF or WebP photo.";
 export const PROOF_SIZE_REFUSAL = `Proof can be up to ${MAX_UPLOAD_LABEL}.`;
-
-/**
- * What the sheet says once the API has refused an entry for want of proof:
- * the chapter's `wf_hours_receipt` workflow is on, and a member has no other
- * way to know (see {@link receiptRequiredOf}).
- */
-export const RECEIPT_REQUIRED_COPY =
-  "Your chapter needs a photo of your proof with each entry. Add one, then submit.";
 
 /** Pick one photo for the proof row. Sends nothing. Never rejects. */
 export function pickProofPhoto(): Promise<ImagePickResult> {
@@ -82,7 +70,7 @@ export type ProofUploadResult =
 /**
  * The member's sentences for a gate refusal: the mint route sits under the
  * same `@RequireModule('hours')` and subscription gate as the create, so both
- * halves of one Submit say the same thing ({@link createRefusalOf}).
+ * halves of one Submit say the same thing.
  */
 const PROOF_GATE_COPY: GateCopy = {
   subscription: SUBSCRIPTION_REFUSAL_COPY.serviceHours,
@@ -102,19 +90,6 @@ export async function uploadProofPhoto(
   return put.status === "uploaded"
     ? { status: "uploaded", storagePath: put.image.storagePath }
     : put;
-}
-
-/**
- * The member's sentence when a gate refuses the create, or `null` for any
- * other failure. Through `gateRefusalOf` with the mint's copy, as documents'
- * confirm is, so a change to how a gate is recognised reaches the photo's
- * mint and the entry's create on this sheet alike. Never a bare 403: the
- * create also 403s for a permission denial, which an officer's role grant
- * clears on the next try, and for the `chapter.context.*` family, which
- * clears itself.
- */
-export function createRefusalOf(error: unknown): string | null {
-  return gateRefusalOf(error, PROOF_GATE_COPY);
 }
 
 /**

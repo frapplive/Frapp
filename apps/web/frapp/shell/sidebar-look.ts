@@ -1,0 +1,105 @@
+import {
+  COUNCIL_CHAPTERS_COPY,
+  SHELL_PLACE_NAMES,
+  type ShellPlace,
+} from "@repo/validation";
+import { S, type SymbolIcon } from "../ui/symbol";
+import { PAGE_PATHS, PLACE_PATHS, type ShellRowId } from "./pages";
+
+/**
+ * How the sidebar's rows look, for the two things that draw them: the
+ * sidebar, and the frame that stands in its place until the gate opens
+ * (`app-frame.tsx`). One recipe, so nothing moves when one takes over from
+ * the other.
+ */
+
+/** A place's symbol and address. Its name is `SHELL_PLACE_NAMES`. */
+export const PLACES: Record<
+  Exclude<ShellPlace, "chapterSettings">,
+  { href: string; icon: SymbolIcon; row: ShellRowId }
+> = {
+  messages: { href: PLACE_PATHS.messages, icon: S.messages, row: "messages" },
+  calendar: { href: PLACE_PATHS.calendar, icon: S.calendar, row: "calendar" },
+  resources: { href: PLACE_PATHS.resources, icon: S.folder, row: "resources" },
+  directory: { href: PLACE_PATHS.directory, icon: S.people, row: "more" },
+  recruitment: {
+    href: PLACE_PATHS.recruitment,
+    icon: S.recruitment,
+    row: "more",
+  },
+  photos: { href: PLACE_PATHS.photos, icon: S.photos, row: "more" },
+};
+
+/**
+ * The sidebar's own rows; More holds the rest (Paul, 2026-11-30, 1:54 PM),
+ * with Photos last (Paul, 2026-12-11, the 3H sheet; #7694).
+ */
+const ROW_PLACES = ["messages", "calendar", "resources"] as const;
+export const MORE_PLACES = ["directory", "recruitment", "photos"] as const;
+
+/** A row the sidebar draws: one of the places, or a council's Chapters. */
+export type NavRow = {
+  key: string;
+  href: string;
+  icon: SymbolIcon;
+  row: ShellRowId;
+  name: string;
+};
+
+/** Each of the sidebar's own places, as a row. */
+export const PLACE_ROWS = ROW_PLACES.map((place) => ({
+  key: place,
+  ...PLACES[place],
+  name: SHELL_PLACE_NAMES[place],
+}));
+
+/**
+ * A council's Chapters, its home (3H step 3, #7695): first after Messages,
+ * as today's council sidebar has it (`hasCouncilChapters`; the phone's
+ * council page leads with it, #8307).
+ */
+export const CHAPTERS_ROW: NavRow = {
+  key: "chapters",
+  href: PAGE_PATHS.chapters,
+  icon: S.council,
+  row: "chapters",
+  name: COUNCIL_CHAPTERS_COPY.title,
+};
+
+/** The key of every row a member may not have, for the frame's copy. */
+export const FRAME_ROWS = [
+  "chapters",
+  "calendar",
+  "resources",
+  "more",
+] as const;
+
+export const NAV_ROW_BASE_CLASS =
+  "fr:flex fr:h-nav-row fr:w-full fr:shrink-0 fr:cursor-pointer fr:items-center fr:gap-3 fr:rounded-control fr:border-0 fr:px-3 fr:text-left fr:text-body fr:font-semibold";
+
+/**
+ * A whole list per state: `cn` joins and never merges. The current place is
+ * on a neutral lens with its symbol and word in the chapter's colour, as the
+ * phone's tab bar marks its tab (Paul's pick, 2026-12-03, #6707). The lens is
+ * the solid held grey, so the chapter's colour on it keeps AA over any wash
+ * (the engine measures accent text on `--popover`, the held grey's twin),
+ * and it never matches an open menu's `fill-active`.
+ */
+export const NAV_ROW_CLASSES = {
+  current: "fr:bg-held fr:text-accent-text",
+  rest: "fr:bg-transparent fr:text-text-muted fr:hover:bg-fill-hover fr:hover:text-text fr:data-[state=open]:bg-fill-active",
+} as const;
+
+export const RAIL_ROW_BASE_CLASS =
+  "fr:relative fr:grid fr:size-control fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:rounded-control fr:border-0";
+
+/** The chapter's name and the bell, across the sidebar's top. */
+export const SIDEBAR_HEAD_CLASS =
+  "fr:flex fr:h-12 fr:shrink-0 fr:items-center fr:gap-2.5 fr:px-2";
+
+/** New and Search, under it. */
+export const SIDEBAR_ACTIONS_CLASS =
+  "fr:flex fr:shrink-0 fr:items-center fr:gap-2 fr:px-1 fr:pt-2 fr:pb-2.5";
+
+/** The rail's line between its controls and its places. */
+export const RAIL_LINE_CLASS = "fr:my-1.5 fr:h-px fr:w-6 fr:bg-line";

@@ -11,16 +11,6 @@ import { thumbhashPlaceholderUrl } from "@/lib/chat/photo-preview";
  * copy first, falling back to the original when the copy fails.
  */
 
-/** A photo's stored size, when it gives the shape; a lone edge doesn't. */
-export function storedSize(
-  width: number | null | undefined,
-  height: number | null | undefined,
-): { width: number; height: number } | null {
-  return width != null && height != null && width > 0 && height > 0
-    ? { width, height }
-    : null;
-}
-
 /** The ThumbHash blur behind a photo until it paints. */
 export function blurStyle(placeholder: string | null): CSSProperties {
   return placeholder

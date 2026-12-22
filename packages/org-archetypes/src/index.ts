@@ -699,17 +699,6 @@ export function getArchetype(key: string): Archetype {
     : ARCHETYPES.ifc;
 }
 
-/**
- * Returns the MODULE_CATALOG entry for `key`, falling back to the "chat"
- * (always-on) entry so callers always get a valid object.
- * Never returns undefined.
- */
-export function getModuleCatalogEntry(key: string): ModuleCatalogEntry {
-  const entry = MODULE_CATALOG.find((m) => m.key === key);
-  // Safe fallback: chat is always-on and always present
-  return entry ?? MODULE_CATALOG[0]!;
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 // buildChapterConfigFromArchetype
 // Deep-clones seeds so per-chapter edits never mutate the shared reference.

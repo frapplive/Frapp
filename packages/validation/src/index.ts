@@ -188,9 +188,6 @@ export * from "./interest-form";
 export * from "./invite-emails";
 // The invite card funnel (#5663): steps, closed property sets, shapes.
 export * from "./invite-funnel";
-// The invite carried through an install by the clipboard (#5626). See
-// ./invite-paste.
-export * from "./invite-paste";
 // Invite paste/URL extraction and https minting, shared so web `/join`,
 // mobile s02, the API email helper, and the landing `/join` redirect cannot
 // drift on what a copied join link is or whether a public http: origin is
@@ -240,7 +237,6 @@ export * from "./minutes-edit";
 // What Edit details on minutes sends to the meeting's event (#5562).
 export * from "./minutes-event-patch";
 // Minutes drafted first: start, drafting and review, in both apps' words.
-export * from "./minutes-flow";
 // A meeting with no posted minutes, and the one-page editor, in the new app (#7281, #7288).
 export * from "./minutes-not-yet";
 // A posted meeting's tabs and parts on its event page, and the transcript's find (#7280).
@@ -289,8 +285,6 @@ export * from "./onboarding-you";
 // `text[]`, and `DismissOpsNudgeDto` validates against `MEMBER_DISMISSAL_KEYS`
 // (these keys plus the setup checklist's) — so a
 // per-surface copy would drift into dismissal entries that suppress nothing.
-// `selectOpsNudge` carries the spec's priority order, which is behavior rather
-// than presentation, so it is shared too rather than re-derived per surface.
 export * from "./ops-nudges";
 // The officer setup checklist, web, the phone and the API (#6563).
 // s02's "Already in a chapter?" line, shared by web `/join` and the phone.
@@ -386,7 +380,6 @@ export * from "./rush-pipeline";
 export * from "./rush-signups-card";
 // School-email verification (#5929): limits, refusal codes and the step's words.
 export * from "./school-verification";
-export * from "./screen-copy";
 // The names of the app's places and of what New starts, one list for web and
 // the phone (#5943).
 export * from "./sections";

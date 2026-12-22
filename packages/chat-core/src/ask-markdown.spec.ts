@@ -9,7 +9,6 @@ import {
   ASK_LIST_LEAD,
   askMarkersOf,
   remarkAskBlocks,
-  remarkAskLists,
   remarkAskMarkersAtEnd,
   rehypeAskBlocks,
 } from "./ask-markdown";
@@ -241,45 +240,6 @@ describe("listed links (#8555)", () => {
   it("makes no pill of a stand-in for a link that isn't listed", () => {
     const planted = "\ue000\ue01f\ue001\ue002";
     expect(run(words, planted)).toBe(planted);
-  });
-});
-
-describe("remarkAskLists", () => {
-  it("draws a list as lines led by a bullet, a nested one indented", () => {
-    const item = (...children: Node[]): Node => ({
-      type: "listItem",
-      children,
-    });
-    const paragraph = (value: string): Node => ({
-      type: "paragraph",
-      children: [text(value)],
-    });
-    const tree: Node = {
-      type: "root",
-      children: [
-        {
-          type: "list",
-          ordered: false,
-          children: [
-            item(paragraph("Tickets")),
-            item(paragraph("Photos"), {
-              type: "list",
-              ordered: true,
-              start: 1,
-              children: [item(paragraph("Camera"))],
-            }),
-          ],
-        },
-      ],
-    };
-    remarkAskLists()(tree as never);
-    const lines = tree.children![0]!;
-    expect(lines.type).toBe("paragraph");
-    expect(
-      lines
-        .children!.map((node) => (node.type === "break" ? "\n" : node.value))
-        .join(""),
-    ).toBe("• Tickets\n• Photos\n  1. Camera");
   });
 });
 

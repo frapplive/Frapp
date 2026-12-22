@@ -161,9 +161,6 @@ export function isMemberNotFound(error: unknown): boolean {
 /** A failed block or unblock: the server confirmed nothing, so nothing changed. */
 export const BLOCK_FAILURE_BODY = "Nothing changed.";
 
-/** A stale tombstone's Reload, when the re-read it re-runs fails again. */
-export const MASKED_RELOAD_FAILED_TITLE = "Couldn't reload these messages";
-
 /**
  * The blocked-members list — the one place a block can always be undone
  * (`spec/behavior/chat/README.md` § Block). It says which chapter it lists, the
@@ -176,8 +173,6 @@ export const BLOCKED_MEMBERS_SCOPE = "Blocks apply in this chapter only.";
 export const BLOCKED_MEMBERS_EMPTY_TITLE =
   "You haven't blocked anyone in this chapter";
 export const BLOCKED_MEMBERS_ERROR_TITLE = "Couldn't load your blocked members";
-export const BLOCKED_MEMBERS_ERROR_BODY =
-  "Check your connection and try again. Your blocks haven't changed.";
 /** The first read is parked until the device is online; a tap cannot help. */
 export const BLOCKED_MEMBERS_OFFLINE_BODY =
   "You're offline. This list loads when you're back online. Your blocks haven't changed.";

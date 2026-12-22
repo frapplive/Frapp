@@ -580,8 +580,8 @@ export interface ThreadSummary {
    * The newest reply that isn't deleted, for the thread card's preview line
    * (#4297). `null` (or absent, on a row from an older server) when there is
    * none to show, including on a read that masked a replier the viewer
-   * blocked. The Realtime echo carries it unmasked, so a client shows it only
-   * through `threadPreviewVisible`.
+   * blocked. The Realtime echo carries it unmasked, and no client draws it: one
+   * that does must check it with `classifyMessage` first.
    */
   last_reply?: ThreadLastReply | null;
 }

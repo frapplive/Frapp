@@ -78,21 +78,6 @@ export const GOOGLE_CALENDAR_RETURN_COPY: Record<
   failed: GOOGLE_CALENDAR_SIGN_IN_COPY.failed,
 };
 
-/**
- * The line under the Subscribe menu or sheet: how fresh each calendar stays.
- * `connection` is the status when Google is offered, null when it isn't.
- */
-export function googleCalendarFootnote(
-  connection: Pick<GoogleCalendarStatus, "connected" | "google_email"> | null,
-): string {
-  if (connection?.connected && connection.google_email) {
-    return `Google Calendar is connected as ${connection.google_email} and updates within minutes. Other calendar apps check on their own schedule.`;
-  }
-  return connection
-    ? "Google Calendar updates within minutes once connected. Other calendar apps check on their own schedule."
-    : "Your calendar app checks for changes on its own schedule. Google Calendar can take several hours.";
-}
-
 /** The Disconnect confirm, naming the account when it's known. */
 export function googleCalendarDisconnectCopy(
   account: string | null | undefined,

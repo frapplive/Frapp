@@ -9,15 +9,10 @@ import {
   minutesActionRows,
   minutesActionSuggestions,
   minutesActionStatePrefix,
-  minutesAttendanceDetail,
-  minutesAttendeeGroups,
   minutesPreviewCuts,
-  minutesDateTile,
   minutesJumps,
   minutesReadSections,
   minutesTopics,
-  notesLookLikeTranscript,
-  notesWordCount,
 } from "./minutes-read";
 
 const content = (patch: Partial<MeetingContent>): MeetingContent => ({
@@ -92,32 +87,6 @@ describe("minutesJumps", () => {
         content({ decisions: [{ text: "Approve budget", vote: null }] }),
       ),
     ).toEqual([]);
-  });
-});
-
-describe("minutesDateTile", () => {
-  it("reads the day as a calendar day", () => {
-    expect(minutesDateTile("2026-11-28", new Date(2026, 10, 19))).toEqual({
-      month: "NOV",
-      day: "28",
-      weekday: "Saturday",
-      line: "Saturday",
-    });
-  });
-
-  it("never says the month and day again beside the tile, only another year", () => {
-    const now = new Date(2026, 10, 19);
-    expect(minutesDateTile("2026-12-15", now).line).toBe("Tuesday");
-    expect(minutesDateTile("2027-01-15", now).line).toBe("Friday, 2027");
-  });
-
-  it("is blank for a value that isn't a day", () => {
-    expect(minutesDateTile("soon")).toEqual({
-      month: "",
-      day: "",
-      weekday: "",
-      line: "",
-    });
   });
 });
 
@@ -224,20 +193,6 @@ describe("the read helpers both apps share (#5562)", () => {
     expect(minutesPreviewCuts(6, 4)).toBe(true);
   });
 
-  it("counts who attended, late included, or says it wasn't taken", () => {
-    expect(minutesAttendanceDetail(null)).toBe("Not taken");
-    expect(
-      minutesAttendanceDetail({ present: [], late: [], excused: [] }),
-    ).toBe("Not taken");
-    expect(
-      minutesAttendanceDetail({
-        present: ["a", "b"],
-        late: ["c"],
-        excused: ["d"],
-      }),
-    ).toBe("3 attended");
-  });
-
   it("writes an action item's line and what a screen reader hears first", () => {
     expect(
       minutesActionMeta({
@@ -279,24 +234,6 @@ describe("the read helpers both apps share (#5562)", () => {
     expect(minutesActionStatePrefix(true, true, true)).toBe("Done: ");
     expect(minutesActionStatePrefix(false, true)).toBe("Open: ");
     expect(minutesActionStatePrefix(false, false)).toBe("");
-  });
-});
-
-describe("notesLookLikeTranscript", () => {
-  it("folds long notes and timestamped ones, not short typed notes", () => {
-    expect(notesLookLikeTranscript("Budget approved.\nFormal Dec 5")).toBe(
-      false,
-    );
-    expect(notesLookLikeTranscript("word ".repeat(700))).toBe(true);
-    expect(
-      notesLookLikeTranscript(
-        "00:01 Paul: Call to order\n00:15 Shawn: Treasurer\n01:02 Paul: Next",
-      ),
-    ).toBe(true);
-  });
-
-  it("counts words", () => {
-    expect(notesWordCount("  one two\nthree ")).toBe(3);
   });
 });
 
@@ -397,18 +334,6 @@ describe("an action item's own Create task (#6051)", () => {
         nameOf,
       }),
     ).toBe("Everyone");
-  });
-});
-
-describe("minutesAttendeeGroups", () => {
-  it("lists present, late and excused, each only when it holds someone", () => {
-    expect(
-      minutesAttendeeGroups({ present: [ME], late: [], excused: [YOU] }),
-    ).toEqual([
-      { label: "Present", ids: [ME] },
-      { label: "Excused", ids: [YOU] },
-    ]);
-    expect(minutesAttendeeGroups(null)).toEqual([]);
   });
 });
 

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   inviteTokenOf,
   onboardedChapterId,
-  webAppHost,
   webAppOrigin,
   webJoinUrl,
 } from "./invite-link";
@@ -30,13 +29,6 @@ describe("webAppOrigin", () => {
       "utf8",
     );
     expect(source).toContain("= process.env.EXPO_PUBLIC_APP_URL");
-  });
-});
-
-describe("webAppHost", () => {
-  it("drops the scheme", () => {
-    expect(webAppHost("https://app.frapp.live")).toBe("app.frapp.live");
-    expect(webAppHost("http://localhost:3000")).toBe("localhost:3000");
   });
 });
 

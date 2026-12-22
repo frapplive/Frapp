@@ -11,7 +11,6 @@ import {
   ASK_HISTORY_MAX_TURNS,
   ASK_QUESTION_MAX_LENGTH,
   ASK_SUGGESTION_NAME_MAX,
-  AskRequestSchema,
   AskSuggestionSchema,
   askAnswerSegments,
   askHistory,
@@ -25,7 +24,6 @@ import {
   encodeAskStreamEvent,
   parseAskStreamEvent,
   readChannelAsk,
-  replyAskRefusal,
   type AskAnswer,
   type AskStreamEvent,
 } from "./ask";
@@ -292,18 +290,6 @@ describe("askSourceTarget", () => {
   });
 });
 
-describe("the Ask request", () => {
-  it("trims the question and refuses an empty or oversized one", () => {
-    expect(AskRequestSchema.parse({ question: "  When?  " }).question).toBe(
-      "When?",
-    );
-    expect(AskRequestSchema.safeParse({ question: "   " }).success).toBe(false);
-    expect(
-      AskRequestSchema.safeParse({ question: "x".repeat(1001) }).success,
-    ).toBe(false);
-  });
-});
-
 describe("Ask copy", () => {
   it("counts left-out messages without saying whose", () => {
     expect(askLeftOutLines(0)).toEqual([]);
@@ -539,27 +525,6 @@ describe("what Send does with a channel message that names @Frapp (#4713)", () =
       kind: "ask",
       question: "what do I owe",
     });
-  });
-});
-
-describe("a thread reply that names @Frapp (#4713)", () => {
-  it("is refused for a member with Ask, held while that is unknown, and sent without it", () => {
-    expect(replyAskRefusal("@Frapp who is driving", [], "yes")).toBe(
-      ASK_COPY.not_in_reply,
-    );
-    expect(replyAskRefusal("@Frapp who is driving", [], "unknown")).toBe(
-      ASK_COPY.ask_unknown,
-    );
-    expect(replyAskRefusal("@Frapp who is driving", [], "no")).toBeNull();
-  });
-
-  it("sends a reply that does not name it", () => {
-    for (const access of ["yes", "no", "unknown"] as const) {
-      expect(replyAskRefusal("see you there", [], access)).toBeNull();
-    }
-    expect(
-      replyAskRefusal("@Jordan Frapp you in?", ["Jordan Frapp"], "yes"),
-    ).toBeNull();
   });
 });
 

@@ -1,7 +1,4 @@
-import type {
-  RushCandidate,
-  RushCandidateVote,
-} from '../entities/rush-candidate.entity';
+import type { RushCandidate } from '../entities/rush-candidate.entity';
 
 export const RUSH_CANDIDATE_REPOSITORY = 'RUSH_CANDIDATE_REPOSITORY';
 
@@ -31,5 +28,3 @@ export interface IRushCandidateRepository {
     voterId: string,
   ): Promise<boolean>;
 }
-
-export type { RushCandidateVote };

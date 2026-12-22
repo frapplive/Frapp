@@ -2,8 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import {
   actorLabel,
   authorAwaitsRoster,
-  authorNameAwaitsRoster,
-  authorInitialsFallback,
   directChannelDisplayName,
   displayNameOrNull,
   isServerGeneratedDmName,
@@ -316,18 +314,6 @@ describe("authorAwaitsRoster (#6127)", () => {
       ),
     ).toBe(true);
   });
-
-  it("keeps the viewer's own name slot (You) out of the placeholder", () => {
-    expect(
-      authorNameAwaitsRoster({ sender_id: VIEWER }, none, VIEWER, true),
-    ).toBe(false);
-    expect(
-      authorNameAwaitsRoster({ sender_id: "user-z" }, none, VIEWER, true),
-    ).toBe(true);
-    expect(
-      authorNameAwaitsRoster({ sender_id: "user-z" }, none, null, true),
-    ).toBe(true);
-  });
 });
 
 describe("resolveAuthorName", () => {
@@ -444,22 +430,6 @@ describe("resolveAuthorAvatar", () => {
         undefined,
       ),
     ).toBe(null);
-  });
-});
-
-describe("authorInitialsFallback", () => {
-  it("uses the first two characters of the sender id", () => {
-    expect(
-      authorInitialsFallback({
-        sender_id: "2f4a1c00-0000-0000-0000-000000000000",
-      }),
-    ).toBe("2F");
-  });
-
-  it("does not throw on a message with no sender", () => {
-    // This is the crash. `message.sender_id.slice(0, 2)` was called
-    // unconditionally in both the web avatar and the mobile one.
-    expect(authorInitialsFallback({ sender_id: null })).toBe("?");
   });
 });
 

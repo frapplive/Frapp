@@ -15,10 +15,8 @@
  * Pure functions over plain rows: no React, no query.
  */
 
-import { parseBareDateLocalMidnight, parseInstant } from "@repo/formatting";
 import {
   describeRepeatPattern,
-  eventIsDated,
   eventSeriesKey,
   ordinal,
   parseRepeatRule,
@@ -36,43 +34,8 @@ export type SeriesEventLike = {
   start_date?: unknown;
 };
 
-/** One list row: the occurrence it shows, and its series when it has one. */
-export type EventListEntry<T> = {
-  event: T;
-  /**
-   * The series' occurrences that haven't started, soonest first, `event`
-   * included. `null` for a one-time event, or for a meeting that already
-   * happened, which stays its own row.
-   */
-  series: T[] | null;
-};
-
 function nonEmptyString(value: unknown): string | null {
   return typeof value === "string" && value.trim() !== "" ? value : null;
-}
-
-/**
- * When the meeting starts, for ordering a series and telling an upcoming
- * meeting from one that already happened. An all-day or time-TBD meeting
- * starts at the viewer's own midnight of its first day (#6098): its stored
- * time is the saver's midnight, which can be another day in another zone.
- * `null` when the start can't be read.
- */
-export function eventStartMs(event: SeriesEventLike): number | null {
-  const timing = typeof event.timing === "string" ? event.timing : null;
-  if (eventIsDated({ timing })) {
-    return typeof event.start_date === "string"
-      ? (parseBareDateLocalMidnight(event.start_date)?.getTime() ?? null)
-      : null;
-  }
-  return parseInstant(event.start_time)?.getTime() ?? null;
-}
-
-/** `members` soonest first (`eventStartMs`), in place. */
-function bySoonest<T extends SeriesEventLike>(members: T[]): T[] {
-  return members.sort(
-    (a, b) => (eventStartMs(a) ?? 0) - (eventStartMs(b) ?? 0),
-  );
 }
 
 /** Which series a row belongs to (`eventSeriesKey` in `@repo/validation`). */
@@ -92,65 +55,6 @@ export function seriesHeadOf<T extends SeriesEventLike>(
   events: readonly T[],
 ): T | null {
   return events.find((event) => nonEmptyString(event.id) === key) ?? null;
-}
-
-/** Whether the meeting's start reads and is at or after `now`. */
-function hasNotStarted(event: SeriesEventLike, now: number): boolean {
-  const start = eventStartMs(event);
-  return start !== null && start >= now;
-}
-
-/**
- * The meetings of series `key` among `events` that haven't started, soonest
- * first: what an open series lists under the meeting it opened, and what
- * `collapseSeries` folds into one row. Empty for a `null` key.
- */
-export function seriesMembersOf<T extends SeriesEventLike>(
-  key: string | null,
-  events: readonly T[],
-  now: number,
-): T[] {
-  if (key === null) return [];
-  return bySoonest(
-    events.filter(
-      (event) => eventSeriesKey(event) === key && hasNotStarted(event, now),
-    ),
-  );
-}
-
-/**
- * One row per series: its soonest occurrence that hasn't started, carrying the
- * rest of its upcoming occurrences. A meeting that already happened, and a
- * row whose start can't be read, stays its own row: each past meeting has its
- * own attendance, which is what an officer opens it for.
- *
- * Order is kept: the entry sits where its shown occurrence sat in `events`.
- */
-export function collapseSeries<T extends SeriesEventLike>(
-  events: readonly T[],
-  now: number,
-): EventListEntry<T>[] {
-  const upcomingBySeries = new Map<string, T[]>();
-  for (const event of events) {
-    const key = eventSeriesKey(event);
-    if (key === null || !hasNotStarted(event, now)) continue;
-    const members = upcomingBySeries.get(key);
-    if (members) members.push(event);
-    else upcomingBySeries.set(key, [event]);
-  }
-  for (const members of upcomingBySeries.values()) bySoonest(members);
-
-  const entries: EventListEntry<T>[] = [];
-  for (const event of events) {
-    const key = eventSeriesKey(event);
-    const members = key === null ? undefined : upcomingBySeries.get(key);
-    if (!members || !members.includes(event)) {
-      entries.push({ event, series: null });
-      continue;
-    }
-    if (members[0] === event) entries.push({ event, series: members });
-  }
-  return entries;
 }
 
 /**

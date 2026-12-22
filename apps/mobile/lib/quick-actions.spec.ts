@@ -11,21 +11,13 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
 }));
 
 import {
-  addableQuickActions,
-  addQuickAction,
   availableQuickActions,
-  mergeSavedQuickActions,
-  moveQuickAction,
-  QUICK_ACTION_COLUMNS,
   QUICK_ACTION_LIMIT,
   QUICK_ACTION_START,
-  quickActionCellWidth,
   quickActionsStorageKey,
   readSavedQuickActions,
-  removeQuickAction,
   resolveQuickActions,
   writeSavedQuickActions,
-  type QuickActionKey,
 } from "./quick-actions";
 
 const OFFICER = ["*"];
@@ -269,96 +261,6 @@ describe("what the panel shows", () => {
     });
     expect(all).toHaveLength(10);
     expect(resolveQuickActions([...all], all)).toHaveLength(QUICK_ACTION_LIMIT);
-  });
-});
-
-describe("editing", () => {
-  it("removes, adds at the end, and refuses a tenth", () => {
-    const six = [
-      "newTask",
-      "message",
-      "invite",
-      "hostCheckIn",
-      "logHours",
-      "study",
-    ] as const;
-    expect(removeQuickAction(six, "invite")).not.toContain("invite");
-    expect(addQuickAction(["message"], "study")).toEqual(["message", "study"]);
-    // Six is no longer full: a seventh goes on the third row.
-    expect(addQuickAction(six, "upload")).toEqual([...six, "upload"]);
-    const nine = [...six, "upload", "invite", "newEvent"] as const;
-    expect(addQuickAction(nine.slice(0, 8), "newEvent")).toEqual([...nine]);
-    expect(addQuickAction(nine.slice(0, 8), "newEvent")).toHaveLength(
-      QUICK_ACTION_LIMIT,
-    );
-    // A tenth, were there one, is refused.
-    expect(
-      addQuickAction([...nine], "polls" as unknown as QuickActionKey),
-    ).toEqual([...nine]);
-    expect(addQuickAction(["message"], "message")).toEqual(["message"]);
-  });
-
-  it("moves one action and closes the others up around it", () => {
-    expect(moveQuickAction(["message", "invite", "study"], 0, 2)).toEqual([
-      "invite",
-      "study",
-      "message",
-    ]);
-    expect(moveQuickAction(["message", "invite", "study"], 2, 0)).toEqual([
-      "study",
-      "message",
-      "invite",
-    ]);
-    expect(moveQuickAction(["message", "invite"], 1, 9)).toEqual([
-      "message",
-      "invite",
-    ]);
-  });
-
-  it("keeps what is hidden for now through an unrelated edit", () => {
-    // Upload's module is off for a moment (or the role is still loading);
-    // reordering what is shown doesn't lose it.
-    expect(
-      mergeSavedQuickActions(
-        ["invite", "message"],
-        ["message", "upload", "invite", "polls"],
-        ["message", "invite"],
-      ),
-    ).toEqual(["invite", "message", "upload"]);
-    // Removing a shown one does remove it.
-    expect(
-      mergeSavedQuickActions(
-        ["message"],
-        ["message", "invite"],
-        ["message", "invite"],
-      ),
-    ).toEqual(["message"]);
-    expect(mergeSavedQuickActions(["study"], null, ["study"])).toEqual([
-      "study",
-    ]);
-  });
-
-  it("offers in the Add row only what is not placed", () => {
-    expect(
-      addableQuickActions(["message"], ["message", "invite", "study"]),
-    ).toEqual(["invite", "study"]);
-  });
-
-  it("fits three cells on a row inside the glass border, on every phone", () => {
-    // Panel widths: a 320pt, 375pt, 402pt and 430pt screen less the bar's
-    // 14pt sides. Hairlines: Android's and the 2x and 3x iPhones'.
-    for (const panel of [292, 347, 374, 402]) {
-      for (const hairline of [1, 0.5, 1 / 3]) {
-        const cell = quickActionCellWidth(panel, 10, hairline);
-        const inner = panel - 2 * hairline - 20;
-        expect(cell * QUICK_ACTION_COLUMNS).toBeLessThanOrEqual(inner);
-        // Whole points: an exact third can overrun the row by a rounding
-        // error, which is the wrap all over again.
-        expect(Number.isInteger(cell)).toBe(true);
-        // And it uses the row: under a point per cell is left over.
-        expect(inner - cell * QUICK_ACTION_COLUMNS).toBeLessThan(3);
-      }
-    }
   });
 });
 

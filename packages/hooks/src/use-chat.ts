@@ -1065,25 +1065,6 @@ export function useNameGroupConversation() {
   });
 }
 
-export function useUnpinMessage() {
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationKey: ["channels", "unpin-message"],
-    mutationFn: async (messageId: string) => {
-      const { data, error } = await client.DELETE(
-        "/v1/channels/messages/{messageId}/pin",
-        { params: { path: { messageId } } },
-      );
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["channels"] });
-    },
-  });
-}
-
 /**
  * Identifies `useMarkChannelRead` (#3393), so a client can give it its own
  * defaults. Mobile retries it once through a resume-time socket drop (#3747,

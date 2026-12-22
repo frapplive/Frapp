@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { MEETING_RECORDER_COPY } from "@repo/validation";
 import { IDLE, type RecorderState, type RecordingSubject } from "./machine";
 import {
-  recorderBusy,
   recordingBarView,
   recorderLine,
   recordingRowView,
@@ -269,31 +268,6 @@ describe("recordingRowView", () => {
   });
 });
 
-describe("recorderBusy", () => {
-  it("holds the rest of the screen back while this meeting's recording is in hand", () => {
-    expect(recorderBusy("meeting-1", IDLE, none)).toBe(false);
-    expect(
-      recorderBusy(
-        "meeting-1",
-        { phase: "recording", subject, seconds: 5, paused: "user" },
-        none,
-      ),
-    ).toBe(true);
-    expect(recorderBusy("meeting-1", IDLE, { status: "transcribing" })).toBe(
-      true,
-    );
-    expect(recorderBusy("meeting-1", IDLE, { status: "ready" })).toBe(false);
-    // Another meeting's recording doesn't hold this one's minutes.
-    expect(
-      recorderBusy(
-        "meeting-2",
-        { phase: "recording", subject, seconds: 5, paused: null },
-        none,
-      ),
-    ).toBe(false);
-  });
-});
-
 describe("recordingBarView", () => {
   it("is absent when the phone holds nothing", () => {
     expect(recordingBarView(IDLE)).toBeNull();
@@ -417,23 +391,6 @@ describe("kept on the phone where it can't be written out (#5289)", () => {
     );
     expect(row.tone).toBe("problem");
     expect(row.actions[0]?.label).toBe(MEETING_RECORDER_COPY.tryAgain);
-  });
-
-  it("never holds the minutes back while it waits on the phone", () => {
-    expect(recorderBusy("meeting-1", local(), null)).toBe(false);
-    expect(
-      recorderBusy(
-        "meeting-1",
-        {
-          phase: "uploading",
-          subject: onPhone,
-          seconds: 60,
-          sent: 1,
-          total: 2,
-        },
-        null,
-      ),
-    ).toBe(true);
   });
 
   it("keeps a pill that says it is on this phone, not that it wasn't uploaded, since it holds Record elsewhere", () => {
@@ -576,4 +533,3 @@ describe("recordingStatus (#8045)", () => {
     ).toBeNull();
   });
 });
-

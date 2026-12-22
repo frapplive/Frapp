@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   buildFolderTree,
-  folderCardText,
   folderAncestors,
   folderPlace,
-  folderStartsOpen,
   liftMarkedFolders,
   type FolderTreeNode,
 } from "./document-folder-tree";
@@ -204,13 +202,6 @@ describe("liftMarkedFolders", () => {
   });
 });
 
-describe("folderStartsOpen", () => {
-  it("opens only a folder alone at its level", () => {
-    expect(folderStartsOpen(1)).toBe(true);
-    expect(folderStartsOpen(2)).toBe(false);
-  });
-});
-
 describe("folderPlace", () => {
   const names = new Set(FIJI.map((folder) => folder.name));
   it("names a folder by its own name and the folder it sits under, as the tree does", () => {
@@ -225,22 +216,6 @@ describe("folderPlace", () => {
     expect(folderPlace("Rush / Recruitment", names)).toEqual({
       label: "Rush / Recruitment",
       parentName: null,
-    });
-  });
-});
-
-describe("folderCardText", () => {
-  const names = new Set(FIJI.map((folder) => folder.name));
-  it("titles a card by the folder's own name and says where it sits", () => {
-    expect(folderCardText("Town in Fiji / Rush", 1, names)).toEqual({
-      title: "Rush",
-      meta: "In Town in Fiji · 1 file",
-      where: "Town in Fiji",
-    });
-    expect(folderCardText("Bylaws", 3, names)).toEqual({
-      title: "Bylaws",
-      meta: "Folder · 3 files",
-      where: null,
     });
   });
 });

@@ -84,8 +84,6 @@ function chapterIdOf(token: string): string | null {
   return typeof claim === "string" && claim.length > 0 ? claim : null;
 }
 
-export type AuthMethod = "password" | "email_code";
-
 type AuthStatus = "hydrating" | "authenticated" | "unauthenticated";
 
 type AuthSessionContextValue = {

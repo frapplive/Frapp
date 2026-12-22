@@ -254,8 +254,6 @@ export function reportedMessageSubject(
  * (`formatTimestampFull`), not the relative age: "5 minutes ago" is shared by
  * every report filed that minute, and would rename the controls on every tick.
  * An unparseable timestamp leaves it out rather than reading "reported —".
- * Two reports can still match on all of it; {@link reportDistinctions} numbers
- * those.
  */
 export function reportDistinction(report: {
   reason: ChatReportReason;
@@ -268,31 +266,6 @@ export function reportDistinction(report: {
   }
   if (report.hasNote) parts.push("with a reporter's note");
   return parts.join(", ");
-}
-
-/**
- * Each row's {@link reportDistinction}, made unique across the list.
- *
- * Rows whose subject and distinction still match — the same message, reason
- * and second, both with or both without a note — get "report 2 of 3" appended,
- * numbered in list order, so no two controls in the queue share a name. A row
- * that is already unique is left as it is.
- */
-export function reportDistinctions(
-  rows: readonly { subject: string; distinction: string }[],
-): string[] {
-  const key = (row: { subject: string; distinction: string }) =>
-    `${row.subject}\u0000${row.distinction}`;
-  const totals = new Map<string, number>();
-  for (const row of rows) totals.set(key(row), (totals.get(key(row)) ?? 0) + 1);
-  const seen = new Map<string, number>();
-  return rows.map((row) => {
-    const total = totals.get(key(row)) ?? 1;
-    if (total === 1) return row.distinction;
-    const position = (seen.get(key(row)) ?? 0) + 1;
-    seen.set(key(row), position);
-    return `${row.distinction}, report ${position} of ${total}`;
-  });
 }
 
 /**

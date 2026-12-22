@@ -401,8 +401,9 @@ export const size = {
   /**
    * The window widths the web shell folds at (R15Shell). Under the first a
    * third column goes, and what opened beside takes the middle; under the
-   * second the sidebar folds to its rail. Read by the shell's code, never
-   * as a class.
+   * second the sidebar folds to its rail. The running shell reads them in
+   * code; the frame drawn before it runs reads them as breakpoints
+   * (`fr:max-narrow:`, `fr:max-rail:`).
    */
   windowNarrow: 1040,
   windowRail: 720,

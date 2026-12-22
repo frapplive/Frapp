@@ -1,9 +1,5 @@
 import { checkInWindowBounds } from "./check-in-window";
-import {
-  eventIsDated,
-  eventTimingFieldsOf,
-  type EventTimingFields,
-} from "./event-timing";
+import { eventIsDated, type EventTimingFields } from "./event-timing";
 
 /**
  * Which meeting a set of minutes starts on (`spec/behavior/meetings.md`
@@ -20,15 +16,6 @@ export type MeetingEventLike = {
   end_time?: string | null;
   check_in_opens_minutes?: number | null;
 } & EventTimingFields;
-
-/** The name a meeting gets when the officer types none (#5219). */
-export const DEFAULT_MEETING_NAME = "Chapter meeting";
-
-/**
- * How long a meeting made by the phone's + runs before anyone changes it,
- * the same hour web's New minutes gives a meeting with no end typed.
- */
-export const NEW_MEETING_MINUTES = 60;
 
 /**
  * A Standards hearing has no minutes in Frapp: it is never recorded and never
@@ -111,41 +98,4 @@ export function meetingInTheRoom<T extends MeetingEventLike>(
       )
       .sort((a, b) => distance(a) - distance(b))[0] ?? null
   );
-}
-
-/** The fields {@link liveMeetingFor} reads off an event row. */
-export type LiveMeetingEvent = {
-  id: string;
-  name: string;
-  start_time: string;
-  end_time: string;
-  check_in_opens_minutes?: number | null;
-  created_by?: string | null;
-} & Record<string, unknown>;
-
-/**
- * The event the viewer runs that is on now and has no minutes they can see
- * (#5219): they created it, its check-in window is open, and it isn't one
- * they waved off. The newest start wins when two overlap.
- */
-export function liveMeetingFor<T extends LiveMeetingEvent>(
-  events: readonly T[],
-  viewerId: string,
-  withMinutes: ReadonlySet<string>,
-  dismissed: ReadonlySet<string>,
-  now: number,
-): T | null {
-  let best: T | null = null;
-  for (const event of events) {
-    if (event?.created_by !== viewerId) continue;
-    if (withMinutes.has(event.id) || dismissed.has(event.id)) continue;
-    // "On" is the one rule `meetingIsOn` holds: never an all-day, time-TBD
-    // or calendar-only event (#6098), whose stored times are midnights.
-    if (!meetingIsOn({ ...event, ...eventTimingFieldsOf(event) }, now)) {
-      continue;
-    }
-    if (!best || Date.parse(best.start_time) < Date.parse(event.start_time))
-      best = event;
-  }
-  return best;
 }

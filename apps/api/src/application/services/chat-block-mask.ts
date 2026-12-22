@@ -383,8 +383,7 @@ function maskForwardedCopy(
  * where this client's list predates it; and it is how Unblock finds the
  * parents to re-read (`hasMaskedCopyFrom`). Nothing replaces it with the next
  * reply: the trigger keeps one, and the open thread is where the rest are read.
- * The Realtime echo carries the preview raw, and each client applies its own
- * list (`threadPreviewVisible`).
+ * The Realtime echo carries the preview raw; no client draws it.
  */
 function withThreadPreviewMasked(
   message: MaskedChatMessage,

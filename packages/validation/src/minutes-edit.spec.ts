@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { meetingDraftQuote } from "./meeting-draft";
 import {
   EMPTY_MEETING_CONTENT,
   MEETING_TABLED_MAX_TIMES,
@@ -8,8 +7,6 @@ import {
 } from "./meetings";
 import {
   BLANK_MINUTES_ROW,
-  minutesDatesMissingDay,
-  minutesTablingOffers,
   tabledRowFromAgenda,
   clampMeetingVote,
   cleanMeetingContent,
@@ -148,24 +145,6 @@ describe("clampMeetingVote", () => {
   });
 });
 
-describe("minutesDatesMissingDay", () => {
-  it("finds a Coming up row with words and no day, ignoring blank ones", () => {
-    const content = (dates: { date: string; text: string }[]) => ({
-      ...EMPTY_MEETING_CONTENT,
-      dates,
-    });
-    expect(minutesDatesMissingDay(content([{ date: "", text: "  " }]))).toBe(
-      false,
-    );
-    expect(
-      minutesDatesMissingDay(content([{ date: "2026-12-01", text: "Formal" }])),
-    ).toBe(false);
-    expect(
-      minutesDatesMissingDay(content([{ date: "", text: "Formal" }])),
-    ).toBe(true);
-  });
-});
-
 describe("Tabling from the agenda", () => {
   const agenda = [
     { id: "a1", text: "Budget", done: false },
@@ -181,13 +160,6 @@ describe("Tabling from the agenda", () => {
       },
     },
   ];
-
-  it("offers each agenda item with words that isn't tabled yet", () => {
-    const tabled = [{ ...BLANK_MINUTES_ROW.tabled(), text: "budget" }];
-    expect(minutesTablingOffers(agenda, tabled).map((item) => item.id)).toEqual(
-      ["a3"],
-    );
-  });
 
   it("starts a new item at once, and carries one tabled before", () => {
     expect(tabledRowFromAgenda(agenda[0]!)).toEqual({
@@ -211,30 +183,6 @@ describe("Tabling from the agenda", () => {
         },
       }).times,
     ).toBe(MEETING_TABLED_MAX_TIMES);
-  });
-});
-
-describe("meetingDraftQuote", () => {
-  const review = {
-    sources: [
-      {
-        kind: "decision" as const,
-        text: "Dues rise",
-        quote: "dues up",
-        from: "Sam",
-      },
-    ],
-  };
-  it("names the line and whose it was, while the text is the drafted text", () => {
-    expect(
-      meetingDraftQuote(review as never, "decision", "Dues rise", "Sam"),
-    ).toEqual({ quote: "dues up", from: "Sam", mine: true });
-    expect(
-      meetingDraftQuote(review as never, "decision", "Dues rise", "Alex")?.mine,
-    ).toBe(false);
-    expect(
-      meetingDraftQuote(review as never, "decision", "Rewritten", "Sam"),
-    ).toBeNull();
   });
 });
 

@@ -71,18 +71,6 @@ export function selfAssignableRefusal(
   return null;
 }
 
-/** What each refusal tells the officer, on the API's 400 and in the clients. */
-/**
- * The member-facing picker's words (#4958), one copy for web and the phone:
- * the pickers' hint, and the caption under a role an alum holds, which they may leave but not join
- * again. A role an officer stopped offering isn't listed: only an officer
- * takes it off (#5650).
- */
-export const PICK_ROLES_COPY = {
-  lede: "Pick what you're into. Each role adds its channels to Chat, and you can leave it here while it's offered.",
-  leaveOnly: "Alumni don't join roles. You can leave this one.",
-} as const;
-
 export const SELF_ASSIGNABLE_REFUSAL_COPY: Record<
   SelfAssignableRefusal,
   string

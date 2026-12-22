@@ -11,7 +11,6 @@ import {
   extensionDraftOf,
   extensionLines,
   rowDueUrgentForViewer,
-  declineProblem,
 } from "./task-more-time";
 
 const NOW = new Date(2026, 10, 18, 12, 0);
@@ -205,12 +204,5 @@ describe("extensionAskedLine", () => {
         NOW,
       ),
     ).toBe(`${TASK_EXTENSION_COPY.waiting}. ${TASK_EXTENSION_COPY.blocked}`);
-  });
-});
-
-describe("declineProblem", () => {
-  it("needs a reason", () => {
-    expect(declineProblem(" ")).not.toBeNull();
-    expect(declineProblem("The event is Friday")).toBeNull();
   });
 });

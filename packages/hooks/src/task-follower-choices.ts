@@ -134,20 +134,6 @@ export function listedFollowers(
   ];
 }
 
-/** What a From control says: "Just you", or the follower's name. */
-export function followerLabel(
-  choices: readonly FollowerChoice[],
-  value: string | null,
-  currentName: string | null = null,
-): string {
-  if (!value) return TASK_FOLLOWER_COPY.justYou;
-  return (
-    listedFollowers(choices, value, currentName).find(
-      (choice) => choice.entry === value,
-    )?.name ?? TASK_FOLLOWER_COPY.deleted
-  );
-}
-
 /** The From picker's value for "Just you": a picker value can't be "". */
 export const FROM_JUST_YOU = "none";
 

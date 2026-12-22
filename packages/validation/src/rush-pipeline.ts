@@ -385,23 +385,6 @@ export function formatRushDay(day: string, today: string): string {
 }
 
 /**
- * How many follow-ups are due for `viewerId` today or earlier, on open
- * prospects: the "N follow-ups due today" both headers say.
- */
-export function rushFollowUpsDueCount(
-  candidates: readonly Pick<
-    RushWorkLike & { follow_up_user_id: string | null },
-    "closed_reason" | "bid_state" | "follow_up_on" | "follow_up_user_id"
-  >[],
-  viewerId: string,
-  today: string,
-): number {
-  return candidates.filter(
-    (c) => c.follow_up_user_id === viewerId && isRushFollowUpDue(c, today),
-  ).length;
-}
-
-/**
  * The starting tier an accepted PNM joins under (#4068 decision 10): the one
  * named "New members", whatever its case or spacing. A chapter that renamed it
  * away has none, and its Recruitment settings ask it to pick a role instead

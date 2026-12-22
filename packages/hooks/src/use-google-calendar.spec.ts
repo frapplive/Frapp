@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   GOOGLE_CALENDAR_RETURN_COPY,
   googleCalendarDisconnectCopy,
-  googleCalendarFootnote,
   readGoogleCalendarReturn,
 } from "./use-google-calendar";
 
@@ -43,22 +42,6 @@ describe("Google Calendar copy", () => {
       failed:
         "Google didn't finish the sign-in. Connect Google Calendar again.",
     });
-  });
-
-  it("words the footnote by connection state", () => {
-    expect(
-      googleCalendarFootnote({ connected: true, google_email: "m@gmail.com" }),
-    ).toBe(
-      "Google Calendar is connected as m@gmail.com and updates within minutes. Other calendar apps check on their own schedule.",
-    );
-    expect(
-      googleCalendarFootnote({ connected: false, google_email: null }),
-    ).toBe(
-      "Google Calendar updates within minutes once connected. Other calendar apps check on their own schedule.",
-    );
-    expect(googleCalendarFootnote(null)).toBe(
-      "Your calendar app checks for changes on its own schedule. Google Calendar can take several hours.",
-    );
   });
 
   it("names the account in the Disconnect confirm when it's known", () => {

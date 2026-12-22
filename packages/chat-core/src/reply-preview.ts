@@ -223,14 +223,3 @@ export function replyPreviewText(message: MessagePreviewSource): string {
 
   return KIND_LABELS[message.kind ?? "text"] ?? "Message";
 }
-
-/**
- * What a quote says when its message is outside the loaded window.
- *
- * Deliberately **context-free**, with no "Replying to" of its own: the web
- * composer strip already prints that label beside the quote, so a
- * self-contained sentence rendered there read "Replying to Replying to a
- * message that isn't loaded". The timeline needs no prefix — a left rule
- * above a message already says "this is what it answers".
- */
-export const UNAVAILABLE_QUOTE = "Original message not loaded";

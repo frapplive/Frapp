@@ -17,14 +17,10 @@ import { AI_SUGGESTIONS_NOTIFICATION_SCREEN } from "./use-ai-suggestions";
 import type { ProfileDoor } from "./profile-records";
 import { dayDelta, parseInstantOrBareLocalNoon } from "@repo/formatting";
 import {
-  findMentionSpans,
-  matchMentionCandidate,
   raised,
   roleColor,
-  spacedMentionNames,
   SYSTEM_SENDER_ID,
   withoutObjectReplacement,
-  type MentionCandidate,
   type PointWords,
   type RoleColorHex,
 } from "@repo/validation";
@@ -51,16 +47,6 @@ export type NotificationKind =
   | "import"
   | "recap"
   | "other";
-
-/**
- * The history with nothing in it yet (#5574), on both clients: what will
- * show up there. A filter that empties a list with rows says "You're all
- * caught up." instead, one line.
- */
-export const NOTIFICATIONS_EMPTY_COPY = {
-  title: "No notifications yet",
-  body: "Mentions, tasks, events and points show up here.",
-} as const;
 
 /** A kind drawn as a tile: no person is behind the notice. */
 export type NotificationTileKind = Exclude<
@@ -256,17 +242,6 @@ const SCREEN_TILES: Record<string, NotificationTileKind> = {
 
 const CHAT_KINDS = new Set(["dm", "group", "announcement", "channel"]);
 
-/** The roster's spaced names, worked out once per roster rather than per row. */
-const NAMES_BY_ROSTER = new WeakMap<readonly MentionCandidate[], string[]>();
-function namesOf(members: readonly MentionCandidate[]): string[] {
-  let names = NAMES_BY_ROSTER.get(members);
-  if (!names) {
-    names = spacedMentionNames(members, []);
-    NAMES_BY_ROSTER.set(members, names);
-  }
-  return names;
-}
-
 export function notificationLook(row: NotificationRowInput): NotificationLook {
   const data = isRecord(row.data) ? row.data : {};
   const target = isRecord(data.target) ? data.target : {};
@@ -371,41 +346,6 @@ export function titleAroundName(
     };
   }
   return null;
-}
-
-export interface PreviewSegment {
-  text: string;
-  /** Drawn as chat's mention chip: an @-name that resolves to a member. */
-  mention: boolean;
-}
-
-/**
- * A row's body, cleaned of U+FFFC (the "OBJ" box, #4346) and cut into runs,
- * with each @-name that resolves to a member of `members` as its own run, so
- * it draws as chat's mention chip. A token that names nobody stays text, as in
- * chat (`mentionChipFilter`). Without a roster yet, nothing is chipped.
- */
-export function notificationPreview(
-  body: string | null,
-  members: readonly MentionCandidate[] | null,
-): PreviewSegment[] {
-  const text = withoutObjectReplacement(body ?? "").trim();
-  if (!text) return [];
-  if (!members || members.length === 0) return [{ text, mention: false }];
-  const segments: PreviewSegment[] = [];
-  let at = 0;
-  for (const span of findMentionSpans(text, {
-    names: namesOf(members),
-    accept: (token) => matchMentionCandidate(members, token) !== null,
-  })) {
-    if (span.start > at) {
-      segments.push({ text: text.slice(at, span.start), mention: false });
-    }
-    segments.push({ text: text.slice(span.start, span.end), mention: true });
-    at = span.end;
-  }
-  if (at < text.length) segments.push({ text: text.slice(at), mention: false });
-  return segments;
 }
 
 /**
@@ -589,21 +529,6 @@ export function notificationItemTarget(row: {
     if (postingId) return { kind: "posting", postingId };
   }
   return null;
-}
-
-/**
- * The conversation a row's entry stands for, as a clear names it to the
- * server (#3948), or `null` for a row that stands on its own: the same rows
- * `notificationSourceKey` groups.
- */
-export function notificationConversation(
-  data: unknown,
-): { channelId: string; threadRootId?: string } | null {
-  if (!notificationSourceKey(data) || !isRecord(data)) return null;
-  const target = data.target as Record<string, unknown>;
-  const channelId = stringAt(target, "channelId") as string;
-  const threadRootId = stringAt(target, "threadRootId");
-  return threadRootId ? { channelId, threadRootId } : { channelId };
 }
 
 /** A bundled burst's `data.count`, or `null` for a row that isn't one. */
