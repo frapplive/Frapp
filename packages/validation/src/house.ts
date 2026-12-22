@@ -329,7 +329,7 @@ const GREY = {
 } as const;
 const WARM = ["#ffdf9b", "#e2a04a"] as const;
 /** A greyed house's door and mark. */
-export const HOUSE_GREY_MARK = { fill: "#3a393e", text: "#8a898e" } as const;
+const GREY_MARK: HousePaint = "#3a393e";
 
 const NOTHING_LIT: HouseWindows = { lit: [], ringed: [] };
 
@@ -480,7 +480,7 @@ export function drawHouse(
     { d: "M169 178a11 11 0 0 1 22 0Z", fill: look.glass },
     {
       d: rect(box(169, 180, 22, 42)),
-      fill: grey ? HOUSE_GREY_MARK.fill : "accent",
+      fill: grey ? GREY_MARK : "accent",
     },
     {
       d: "M173 185h6v13h-6ZM181 185h6v13h-6ZM173 202h6v15h-6ZM181 202h6v15h-6Z",
@@ -506,7 +506,7 @@ export function drawHouse(
       : [
           {
             d: ellipse(180, 84, mark.width / 2),
-            fill: grey ? HOUSE_GREY_MARK.fill : ("accent" as const),
+            fill: grey ? GREY_MARK : ("accent" as const),
           },
         ]),
     { d: rect(box(118, 222, 124, 6), 1), fill: cap },

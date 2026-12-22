@@ -34,7 +34,7 @@ import {
   type HouseState,
 } from "@repo/validation/house";
 import { ChapterMark } from "../shell/chapter-mark";
-import { opacity, radius, size } from "../theme";
+import { accent as houseGold, opacity, radius, size } from "../theme";
 import { AccentPreview, useAccent, useUi } from "../ui/provider";
 import { previewAccent } from "./picked-accent";
 
@@ -61,7 +61,10 @@ export function House({
     name: string | null;
     branding?: Record<string, unknown> | null;
     logoUrl?: string | null;
-    /** Its colour, on a screen that isn't dressed in it (an invite, a bid, a colour being picked). */
+    /**
+     * Its colour, on a screen that isn't dressed in it (an invite, a bid, a
+     * colour being picked); null when it has none, for Frapp's gold.
+     */
     accent?: string | null;
   } | null;
   width?: number;
@@ -79,7 +82,7 @@ export function House({
   const base = useAccent();
   const seed = chapter?.accent;
   const accent = useMemo(
-    () => (seed ? previewAccent(seed, base) : base),
+    () => (seed === undefined ? base : previewAccent(seed ?? "", houseGold)),
     [seed, base],
   );
   // A screen beneath this one may draw a house too, and a phone looks a

@@ -55,18 +55,15 @@ export function bidArrivedCounts(
 
 /**
  * Bid night's house (the projector): the members and the yeses home, the
- * bids still out not yet. The yeses are ringed, and for the moment one comes
- * in (`newest`) it is ringed alone, so the room sees each yes land.
+ * bids still out not yet. The yeses are ringed, so each one that comes in
+ * lights one window and the rest hold still.
  */
-export function bidNightCounts(
-  night: {
-    house: AnonymousHouse | null;
-    class: { id: string; name: string } | null;
-    yes: number;
-    out: number;
-  },
-  newest: boolean,
-): HouseCounts {
+export function bidNightCounts(night: {
+  house: AnonymousHouse | null;
+  class: { id: string; name: string } | null;
+  yes: number;
+  out: number;
+}): HouseCounts {
   const members = (night.house?.members ?? []).filter(
     (member) =>
       night.class === null || member.pledge_class_id !== night.class.id,
@@ -76,7 +73,7 @@ export function bidNightCounts(
     home,
     total: home + whole(night.out),
     yours: null,
-    arrived: newest ? 1 : whole(night.yes),
+    arrived: whole(night.yes),
   };
 }
 

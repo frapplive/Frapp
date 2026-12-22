@@ -7,10 +7,12 @@ import {
   withTiming,
 } from "react-native-reanimated";
 
-vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
+const visitor = vi.hoisted(() => ({ accent: null as unknown }));
+vi.mock("@repo/hooks", () => ({ useChapterAccent: () => visitor.accent }));
 
 import { HOUSE_STATES, type HouseCounts } from "@repo/validation/house";
 import { House } from "@/frapp/onboarding/house";
+import { accent as gold } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
 
 const COUNTS: HouseCounts = { home: 30, total: 47, yours: "home" };
@@ -69,6 +71,28 @@ describe("House on the phone", () => {
     expect(
       tree!.root.findAll(({ props }) => props.fill === "#7C5CFF").length,
     ).toBeGreaterThan(0);
+  });
+
+  it("is Frapp's gold for a chapter with no colour, never the visitor's own chapter's", async () => {
+    const violet = { ...gold, primary: "#7C5CFF" };
+    const fills = () =>
+      tree!.root.findAll(({ props }) => props.fill === violet.primary).length;
+    visitor.accent = violet;
+    try {
+      await draw(<House counts={COUNTS} state="lit" chapter={CHAPTER} />);
+      expect(fills()).toBeGreaterThan(0);
+      act(() => tree!.unmount());
+      await draw(
+        <House
+          counts={COUNTS}
+          state="lit"
+          chapter={{ ...CHAPTER, accent: null }}
+        />,
+      );
+      expect(fills()).toBe(0);
+    } finally {
+      visitor.accent = null;
+    }
   });
 
   it("lets the window kept for you breathe", async () => {

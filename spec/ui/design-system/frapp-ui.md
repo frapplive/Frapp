@@ -500,7 +500,7 @@ Without a screen reader the phone shows no Dismiss; on Android a toast with an a
 ### House
 
 The chapter house (#8609; [the drawing Paul picked, 2026-12-22](https://claude.ai/artifact/H1zMtPPGetfSiXHMkeLoq4)): the front of a house at dusk, on sign-in and every onboarding screen, in the bid email and in a shared link's picture. It replaced the house of rooms (#6559), which grew a room per member and overlapped.
-It never changes shape: fifteen windows, two attic windows among them, a door in the chapter's colour and the chapter's mark over it. The share of windows lit is the share of the chapter that is home, and yours is always the one beside the door.
+It never changes shape: fifteen windows, two attic windows among them, a door in the chapter's colour and the chapter's mark over it. Up to fifteen people, each one home lights a window. Past that, the share of windows lit is the share of the chapter that is home. Yours is always the one beside the door.
 One drawing, `drawHouse` in `@repo/validation/house`, is painted by web (`apps/web/frapp/onboarding/house.tsx`), the phone (`apps/mobile/frapp/onboarding/house.tsx`), the bid email (`apps/api/src/infrastructure/email/house/house-picture.ts`, #6566) and the link picture (`apps/web/app/join-card/`). It needs only counts (`houseCountsFrom`, `seatCounts`, `bidHouseCounts`), so no member's face or name is in it.
 
 Its states are `HOUSE_STATES`: what each lights is documented there.

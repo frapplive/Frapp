@@ -271,7 +271,7 @@ export function BidConfirm({ token }: { token: string }) {
               ),
             })}
             state={houseState}
-            chapter={{ name: chapter }}
+            chapter={{ name: chapter, accent: null }}
             width={width}
             height={height}
           />

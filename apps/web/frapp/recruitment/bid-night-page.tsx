@@ -16,7 +16,6 @@ import { recruitmentAccess } from "@repo/hooks/recruitment-settings";
 import { chapterAccentVars } from "@repo/chapter-theme/accent-vars";
 import { BID_WORDS } from "@repo/validation";
 import { HOUSE_SIZE } from "@repo/validation/house";
-import { timing } from "@repo/theme/tokens";
 import { House } from "../onboarding/house";
 import { ChapterMark } from "../shell/chapter-mark";
 import { ErrorCard } from "../ui/states";
@@ -139,24 +138,6 @@ function useSizeOf<T extends HTMLElement>() {
 /** How wide the house stands where the words beside it are at their own size. */
 const BOARD_HOUSE_WIDTH = 500;
 
-/**
- * Whether a yes just came in: the count went up since the last read. True
- * for a beat (`timing.arrivedBeat`), while the newest light comes on.
- */
-function useNewYes(yes: number): boolean {
-  const last = useRef<number | null>(null);
-  const [fresh, setFresh] = useState(false);
-  useEffect(() => {
-    const before = last.current;
-    last.current = yes;
-    if (before === null || yes <= before) return;
-    setFresh(true);
-    const timer = window.setTimeout(() => setFresh(false), timing.arrivedBeat);
-    return () => window.clearTimeout(timer);
-  }, [yes]);
-  return fresh;
-}
-
 function Screen({
   night,
   chapterName,
@@ -171,7 +152,6 @@ function Screen({
   const [box, room] = useSizeOf<HTMLDivElement>();
   const [lotBox, lot] = useSizeOf<HTMLDivElement>();
   const [wordsBox, words] = useSizeOf<HTMLDivElement>();
-  const fresh = useNewYes(night.yes);
   const size = night.yes + night.out;
   const className = night.class?.name ?? null;
   // The house as big as its half of the screen holds it, and the words
@@ -202,7 +182,7 @@ function Screen({
       <div ref={lotBox} className="fr:flex fr:min-w-0 fr:justify-center">
         {houseWidth > 0 ? (
           <House
-            counts={bidNightCounts(night, fresh)}
+            counts={bidNightCounts(night)}
             state="newFaces"
             chapter={{ name: chapterName, branding, logoUrl }}
             width={houseWidth}

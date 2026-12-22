@@ -5,6 +5,7 @@ import {
   bidNightCounts,
   classChannelId,
 } from "./bid-house";
+import { drawHouse, houseWindows } from "./house";
 
 /** Two members: one from an earlier class, one from the bid's own. */
 const HOUSE = {
@@ -70,13 +71,35 @@ describe("the bid's house", () => {
 
   it("rings bid night's yeses, and the newest alone as it comes in", () => {
     const night = { house: HOUSE, class: SPRING, yes: 3, out: 2 };
-    expect(bidNightCounts(night, true)).toEqual({
+    expect(bidNightCounts(night)).toEqual({
       home: 4,
       total: 6,
       yours: null,
-      arrived: 1,
+      arrived: 3,
     });
-    expect(bidNightCounts(night, false).arrived).toBe(3);
+  });
+
+  it("moves one window for each yes that comes in, and no other", () => {
+    for (const members of [4, 30, 60]) {
+      const night = (yes: number) => {
+        const { home, total, ...rest } = bidNightCounts({
+          house: null,
+          class: null,
+          yes,
+          out: 12 - yes,
+        });
+        return { ...rest, home: home + members, total: total + members };
+      };
+      for (let yes = 1; yes <= 12; yes++) {
+        const before = houseWindows("newFaces", night(yes - 1));
+        const now = houseWindows("newFaces", night(yes));
+        expect(now.lit).toEqual(expect.arrayContaining([...before.lit]));
+        const moved = drawHouse("newFaces", night(yes), before).layers.filter(
+          ({ key, motion }) => key.startsWith("window-") && motion !== null,
+        );
+        expect(moved.map(({ key }) => key)).toHaveLength(1);
+      }
+    }
   });
 });
 

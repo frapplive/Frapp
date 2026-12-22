@@ -114,6 +114,9 @@ export function InviteFlow({ token }: { token: string }) {
   const [joinError, setJoinError] = useState<string | null>(null);
   const [existingLine, setExistingLine] = useState<string | null>(null);
   const [arrived, setArrived] = useState(false);
+  // Set while this screen's own join runs. The new membership can be read
+  // before the join is done, and the card would turn into "already a member".
+  const [moving, setMoving] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
   const [asked, setAsked] = useState(false);
   const [askError, setAskError] = useState<string | null>(null);
@@ -136,6 +139,7 @@ export function InviteFlow({ token }: { token: string }) {
     ? (memberships.find((each) => each.chapter_id === invite.chapter_id) ??
       null)
     : null;
+  const viewerMemberId = moving ? null : membership?.member_id;
   // Already a member: your own house, lit, even on a dead link. The house
   // read is the active chapter's, so it stands in only when that is the
   // invite's chapter.
@@ -148,11 +152,11 @@ export function InviteFlow({ token }: { token: string }) {
     () =>
       invite
         ? joinInviteFrom(invite, {
-            viewerMemberId: membership?.member_id,
+            viewerMemberId,
             ownHouse: ownHouseData,
           })
         : null,
-    [invite, membership?.member_id, ownHouseData],
+    [invite, viewerMemberId, ownHouseData],
   );
 
   useInviteCardViewed(
@@ -193,6 +197,7 @@ export function InviteFlow({ token }: { token: string }) {
           setBusy(false);
           return;
         }
+        setMoving(true);
         const result = await redeem.mutateAsync(
           joinRedeemBody(token, { checkExistingMember: !asNew }),
         );
@@ -201,6 +206,7 @@ export function InviteFlow({ token }: { token: string }) {
         // Your room lights; the flow goes on after a beat.
         setArrived(true);
       } catch (error) {
+        setMoving(false);
         const existing = possibleExistingMemberLine(error);
         if (existing) {
           setExistingLine(existing);
