@@ -16,9 +16,14 @@ export interface NewStagedPhoto {
   height: number | null;
   /**
    * Never rejects (`uploadChatPhoto`); `cancelled` reads as failed. Tells
-   * `onProgress` how much has gone up as it goes.
+   * `onProgress` how much has gone up as it goes. `signal` aborts when the
+   * photo is removed or the composer moves on, so a link still waiting out
+   * the upload limit stops asking (#8530).
    */
-  upload: (onProgress: UploadProgress) => Promise<AttachmentPickResult>;
+  upload: (
+    onProgress: UploadProgress,
+    signal: AbortSignal,
+  ) => Promise<AttachmentPickResult>;
 }
 
 /**
@@ -43,6 +48,8 @@ interface PhotoJob {
   upload: NewStagedPhoto["upload"];
   /** Which attempt this is: a queued attempt whose job was replaced or removed is skipped. */
   token: object;
+  /** Stops the running attempt: set once it starts. */
+  controller?: AbortController;
 }
 
 /** Couldn't upload, with no reason given back. */
@@ -80,11 +87,20 @@ export function useStagedPhotos(
     onRetryRef.current = options?.onRetry;
   }, [options?.onMutate, options?.onRetry]);
 
+  // Drops jobs so queued ones never start, and stops in-flight ones, so
+  // nothing removed keeps a place in the queue or asks for a link (#8530).
+  const dropJobs = useCallback((keys: Iterable<string>) => {
+    for (const key of [...keys]) {
+      photoJobsRef.current.get(key)?.controller?.abort();
+      photoJobsRef.current.delete(key);
+    }
+  }, []);
+
   // Photos left in a composer are abandoned when switching channel/thread:
   // drop their jobs, so queued ones never start and in-flight ones land nowhere.
   useEffect(() => {
-    photoJobsRef.current.clear();
-  }, [resetKey]);
+    dropJobs(photoJobsRef.current.keys());
+  }, [resetKey, dropJobs]);
 
   const updatePhoto = useCallback(
     (key: string, patch: Partial<StagedPhoto>) => {
@@ -117,6 +133,8 @@ export function useStagedPhotos(
           pumpPhotoQueue();
           return;
         }
+        const controller = new AbortController();
+        photoJobsRef.current.get(key)!.controller = controller;
         let shown = 0;
         const onProgress: UploadProgress = (sent) => {
           if (photoJobsRef.current.get(key)?.token !== token) return;
@@ -125,7 +143,7 @@ export function useStagedPhotos(
           shown = now;
           updatePhoto(key, { progress: now });
         };
-        void upload(onProgress)
+        void upload(onProgress, controller.signal)
           .then((result) => {
             if (photoJobsRef.current.get(key)?.token !== token) return;
             if (result.status === "attached") {
@@ -175,11 +193,14 @@ export function useStagedPhotos(
     [startPhotoJob],
   );
 
-  const removePhoto = useCallback((key: string) => {
-    onMutateRef.current?.();
-    photoJobsRef.current.delete(key);
-    setPhotos((current) => current.filter((photo) => photo.key !== key));
-  }, []);
+  const removePhoto = useCallback(
+    (key: string) => {
+      onMutateRef.current?.();
+      dropJobs([key]);
+      setPhotos((current) => current.filter((photo) => photo.key !== key));
+    },
+    [dropJobs],
+  );
 
   const retryPhoto = useCallback(
     (key: string) => {
@@ -192,9 +213,10 @@ export function useStagedPhotos(
     [startPhotoJob, updatePhoto],
   );
 
-  const forgetJobs = useCallback((keys: readonly string[]) => {
-    for (const key of keys) photoJobsRef.current.delete(key);
-  }, []);
+  const forgetJobs = useCallback(
+    (keys: readonly string[]) => dropJobs(keys),
+    [dropJobs],
+  );
 
   const takeReady = useCallback((): OutboxAttachment[] => {
     const ready = photos.filter(

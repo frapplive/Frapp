@@ -888,7 +888,7 @@ describe("what the plus adds (useComposerAttach)", () => {
     const staged = vi.mocked(chat.addPhotos).mock.calls[0]![0];
     expect(staged).toHaveLength(1);
     expect(staged[0]).toMatchObject({ previewUri: "file:///a.jpg" });
-    await staged[0]!.upload(() => undefined);
+    await staged[0]!.upload(() => undefined, new AbortController().signal);
     expect(state.uploads).toEqual([{ channelId: "ch1", uri: "file:///a.jpg" }]);
   });
 
