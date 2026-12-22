@@ -127,13 +127,29 @@ describe("deriveDisplayStatus", () => {
     // Only TODO and IN_PROGRESS derive; the others pass through untouched.
     ["COMPLETED", "2026-08-16", "2026-08-17", "COMPLETED"],
     ["OVERDUE", "2026-08-16", "2026-08-17", "OVERDUE"],
-  ] as const)("%s due %s on %s → %s", (stored, dueDate, today, expected) => {
-    expect(deriveDisplayStatus(stored, dueDate, today)).toBe(expected);
+  ] as const)("%s due %s on %s → %s", (stored, due_date, today, expected) => {
+    // 9:30 PM on the device: already tomorrow in UTC west of Greenwich (#8008).
+    expect(
+      deriveDisplayStatus(stored, { due_date }, new Date(`${today}T21:30:00`)),
+    ).toBe(expected);
+  });
+
+  it("reads a task due at a time by that moment, whatever the day (#4003)", () => {
+    const due = {
+      due_date: "2026-08-17",
+      due_at: new Date("2026-08-17T17:00:00").toISOString(),
+    };
+    expect(
+      deriveDisplayStatus("TODO", due, new Date("2026-08-17T16:59:00")),
+    ).toBe("TODO");
+    expect(
+      deriveDisplayStatus("TODO", due, new Date("2026-08-17T17:01:00")),
+    ).toBe("OVERDUE");
   });
 
   it("passes through when the due date is missing or blank", () => {
-    expect(deriveDisplayStatus("TODO", undefined, "2026-08-17")).toBe("TODO");
-    expect(deriveDisplayStatus("TODO", "", "2026-08-17")).toBe("TODO");
+    expect(deriveDisplayStatus("TODO", undefined)).toBe("TODO");
+    expect(deriveDisplayStatus("TODO", { due_date: "" })).toBe("TODO");
   });
 });
 

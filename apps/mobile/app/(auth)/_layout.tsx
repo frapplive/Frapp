@@ -42,6 +42,10 @@ export const unstable_settings = {
  * welcome would strand them (the #957 finding). Joining handles a member's
  * invite itself ("Open <chapter>"), and a bid's yes plays its welcome on the
  * bid's own route.
+ *
+ * While the gate is still reading (`hold`), whatever is open stays mounted
+ * under a cover. Unmounting it would drop the route and its params: signing
+ * in on a bid's link came back without the bid (#8621).
  */
 export default function AuthLayout() {
   const pathname = usePathname();
@@ -49,7 +53,7 @@ export default function AuthLayout() {
   const deliberate = DELIBERATE_NEW_FRAPP_PATHS.includes(pathname);
 
   if (destination === "hold") {
-    return null;
+    return <JoinLayout covered />;
   }
 
   if (destination === "sign-in") {

@@ -10,7 +10,7 @@ import { db, miss } from "../harness.mjs";
 //   can't crowd a new one off the list;
 // - reminders, snoozes and the unread start are the caller's alone, inside
 //   the chapter;
-// - a reminder's message comes in a bookmark's columns plus `metadata`, with
+// - a reminder's message comes in its narrow columns plus `metadata`, with
 //   the GIF under `gif`, and a deleted message still lists (the member can
 //   clear it);
 // - a snooze that ended before `p_snoozes_ended_after` is left out;
@@ -135,7 +135,7 @@ try {
       want: "dueNew,dueMid,waitSoon,waitMid",
     },
     {
-      name: "a reminder's message has a bookmark's columns plus metadata, the GIF under gif",
+      name: "a reminder's message has its narrow columns plus metadata, the GIF under gif",
       got: `${Object.keys(first.message).sort().join(",")} | ${JSON.stringify(first.message.gif)} | ${first.message.content}`,
       want: 'author_avatar_path,author_external_id,author_name,channel_id,content,created_at,forwarded_from,gif,id,is_deleted,metadata,sender_id,thread_root_id | {"id":"g1"} | text of dueNew',
     },

@@ -312,11 +312,14 @@ function load(permissions: string[]) {
   const audiences = { liveNames: stub(new Map()) };
   // An officer's waiting requests for more time (#6096): none here.
   const extensionRepo = { listPending: stub([]) };
+  // The assignees' zones, read only for a task whose day may be over in one
+  // zone and not another (#8008).
+  const timeZonesFor = stub(new Map());
   const taskService = new TaskService(
     taskRepo,
     {} as never,
     userRepo as never,
-    {} as never,
+    { timeZonesFor } as never,
     {} as never,
     {} as never,
     audiences as never,
@@ -413,12 +416,18 @@ function load(permissions: string[]) {
   };
   return {
     harness,
-    run: () => service.getActivity(CHAPTER_A, ME, enabled, { now: NOW }),
+    run: (now: Date = NOW) =>
+      service.getActivity(CHAPTER_A, ME, enabled, { now }),
+    timeZonesFor,
     get taskRequests() {
       return harness.ops.length + harness.rpcCalls.length;
     },
     get otherReads() {
-      return [...Object.values(reads), userRepo.findDisplayIdentitiesByIds]
+      return [
+        ...Object.values(reads),
+        userRepo.findDisplayIdentitiesByIds,
+        timeZonesFor,
+      ]
         .flatMap((read) => read.mock.calls as unknown[][])
         .filter(([first]) => !(Array.isArray(first) && first.length === 0))
         .length;
@@ -447,6 +456,16 @@ describe('ActivityService reads per load (#5746)', () => {
   // names on the task rows with them, and the pending hours' members with
   // the entries: a member's 9 became 8, and an officer who approves hours
   // pays one request for them where they paid two (#6061 step 2).
+  it('reads the zones of who has a task due that day, once for the page (#8008)', async () => {
+    const page = load([SystemPermissions.TASKS_MANAGE]);
+    await page.run();
+    expect(page.timeZonesFor).not.toHaveBeenCalled();
+
+    // The day the seed's tasks are due.
+    await page.run(new Date('2026-11-12T18:00:00.000Z'));
+    expect(page.timeZonesFor).toHaveBeenCalledTimes(1);
+  });
+
   it('an officer with tasks:manage: the task section in 1 request', async () => {
     const page = load([
       SystemPermissions.MEMBERS_VIEW,

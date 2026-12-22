@@ -16,7 +16,7 @@ import {
   type IUserRepository,
 } from '#domain/repositories/user.repository.interface';
 import { SystemPermissions } from '#domain/constants/permissions';
-import { mayReadTask, taskDisplayStatus } from '#domain/utils/task-read';
+import { mayReadTask } from '#domain/utils/task-read';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { ownMentionOrigins } from './chat-push-preview';
 import { ChannelAccessService } from './channel-access.service';
@@ -24,6 +24,7 @@ import { ChatBlockService } from './chat-block.service';
 import { NotificationService } from './notification.service';
 import { RbacService } from './rbac.service';
 import { TaskAudienceService } from './task-audience.service';
+import { readTaskClock } from './task-clock';
 
 /** How a task mention reads for one member (`GET /v1/tasks/mentions`). */
 export type TaskMentionState = 'ok' | 'hidden' | 'removed';
@@ -164,10 +165,12 @@ export class TaskMentionService {
     for (const task of found) {
       if (await mayRead(task)) readable.set(task.id.toLowerCase(), task);
     }
-    const names = await this.namesOf([
-      ...new Set([...readable.values()].map((task) => task.assignee_id)),
+    const [names, clock] = await Promise.all([
+      this.namesOf([
+        ...new Set([...readable.values()].map((task) => task.assignee_id)),
+      ]),
+      readTaskClock(this.notifications, this.logger, [...readable.values()]),
     ]);
-    const now = new Date();
     return wanted.map((id): ResolvedTaskMention => {
       const task = readable.get(id);
       if (!task) {
@@ -192,7 +195,7 @@ export class TaskMentionService {
         assignee_name: names.get(task.assignee_id) ?? null,
         due_date: task.due_date,
         due_at: task.due_at,
-        status: taskDisplayStatus(task, now),
+        status: clock.statusOf(task),
         done: isDone(task),
         reminder_count: task.reminder_count ?? 0,
       };
