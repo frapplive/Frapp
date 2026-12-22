@@ -80,6 +80,7 @@ import {
 import { assertSafeStoragePath } from '#domain/utils/storage-path';
 import { toReportableError } from '../../infrastructure/observability/reportable-error';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import { FIRST_FILES_PAGE } from '../../infrastructure/supabase/first-screen-early-read';
 import { SystemPermissions, WILDCARD } from '#domain/constants/permissions';
 import {
   DOCUMENTS_BUCKET,
@@ -118,7 +119,7 @@ import { chunkIds } from '#domain/utils/chunk-ids';
  * files are open answers on it, then big ones, so a viewer a large drive
  * hides almost everything from isn't walked through it a hundred at a time.
  */
-const HAS_VISIBLE_FIRST_PAGE = 100;
+const HAS_VISIBLE_FIRST_PAGE = FIRST_FILES_PAGE;
 const HAS_VISIBLE_PAGE = 1000;
 
 export interface RequestUploadUrlInput {

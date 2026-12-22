@@ -99,7 +99,7 @@ export class SupabaseMemberRepository implements IMemberRepository {
 
   /** Shared inside a bootstrap's sections (`readOnceShared`, #5755). */
   findByUser(userId: string): Promise<Member[]> {
-    return readOnceShared(`members:user:${userId}`, () =>
+    return readOnceShared(sharedReadKeys.memberships(userId), () =>
       this.findByUserQuery(userId),
     );
   }
