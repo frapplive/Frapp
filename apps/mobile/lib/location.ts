@@ -4,11 +4,10 @@ import * as Location from "expo-location";
 /**
  * Foreground-only location, in one place.
  *
- * Two surfaces need a position fix — s18 check-in and s10 study sessions — and
- * both are bound by the same hard rule: `spec/ui/design-system/README.md` §2
- * bans background location outright ("Never. Location is foreground-only") on
- * *every* surface, and `spec/ui/mobile/patterns.md` § Study sessions repeats it
- * as "a binding ban, not an optimization". So this module only ever reaches for
+ * Whatever needs a position fix is bound by one hard rule: location is
+ * foreground only, never "Always" and never in the background
+ * (`spec/ui/mobile/patterns.md` § Study sessions: "This is a ban, not an
+ * optimization"). So this module only ever reaches for
  * `requestForegroundPermissionsAsync`; the "Always" variant appears nowhere in
  * the app, and centralising the call is what keeps it that way.
  *

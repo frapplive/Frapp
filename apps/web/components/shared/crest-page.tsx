@@ -8,12 +8,11 @@ import { cn } from "@/lib/utils";
  * The full-page terminal state — board `1k`, and **the only place crest art is
  * allowed.**
  *
- * `spec/ui/web-dashboard/reference/web-framework.dc.html` `1k` draws the 404 as
- * a 720×450 field at `#1A1A1A` holding a 260px crest beside a 300px column, and
- * its note extends the same layout to the error page with the code swapped. The
- * note also fixes the constraint this component exists to hold: *"Crest is the
- * locked raster at native colors, never recolored. In-app empty states stay
- * crest-free."*
+ * The old web board (deleted, #6441) `1k` draws the 404 as a 720×450 field at
+ * `#1A1A1A` holding a 260px crest beside a 300px column, and its note extends
+ * the same layout to the error page with the code swapped. The note also fixes
+ * the constraint this component exists to hold: *"Crest is the locked raster at
+ * native colors, never recolored. In-app empty states stay crest-free."*
  *
  * So crest art gets exactly one component and two call sites — `app/not-found.tsx`
  * and `app/error.tsx`. A `grep -rn CrestPage apps/web` is the proof that no empty
@@ -51,7 +50,7 @@ import { cn } from "@/lib/utils";
  *    raster has no tile, so there is no corner to round (it rounded onto 20,
  *    `foundations.md` §8's ceiling, while the page drew the tile).
  * 3. **The 40px buttons become the 44px `sm` size.** §9's touch floor is 44 on
- *    every platform, and `components.md` §3's ladder has no 40 step. This is
+ *    every platform, and the button's sizes have no 40 step. This is
  *    `button.tsx`'s own argument ("foundations.md §7 locks the type scale and
  *    calls an off-scale size a defect") applied to height.
  *
@@ -76,7 +75,8 @@ import { cn } from "@/lib/utils";
  * the chapter accent and the house gold — the board cannot tell them apart, and
  * the deleted web token record's L-01 names reading a distinction off it as the
  * house-tenant trap.
- * `components.md` §10 can: **"Error surfaces MUST NOT use the chapter accent."**
+ * The rule can: an error surface never takes the chapter accent, because a
+ * chapter branded red would make every screen look like it failed.
  *
  * So the 404 takes `--primary` and the 500 takes `--gold-house`. A 404 is not a
  * failure of ours — the link is wrong — so it is ordinary product chrome and
@@ -102,8 +102,8 @@ export function CrestPage({
   code: string;
   /**
    * Which gold the eyebrow takes. `"accent"` retints per chapter; `"error"`
-   * holds at house gold, because `components.md` §10 bars the chapter accent
-   * from an error surface.
+   * holds at house gold, because an error surface never takes the chapter
+   * accent.
    */
   tone: "accent" | "error";
   title: string;

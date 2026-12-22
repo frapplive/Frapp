@@ -1,8 +1,8 @@
 /**
  * The UI cutover's fence (epic #6440), as patterns: which files are the new
- * tree, what is fenced from them and what is open. `spec/ui/cutover.md`
- * § The fence is the one statement of its scope; this is that statement for
- * the two checks that hold it, so they cannot drift apart:
+ * tree, what is fenced from them and what is open. This
+ * is the one list (what no check catches is in `spec/ui/cutover.md` § The
+ * fence), read by the two checks that hold it, so they cannot drift apart:
  *
  * - `new-ui-no-legacy` in `dependency-cruiser.cjs`, the direct import;
  * - `new-ui-no-legacy-reachable` in `check-dep-cruiser.mjs`, the chain.

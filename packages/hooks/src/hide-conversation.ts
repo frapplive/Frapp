@@ -1,8 +1,7 @@
 /**
  * Copy and eligibility for hiding a 1:1 DM from your own list (#2303), shared
  * so mobile and web say the same thing. The behavior each string describes is
- * owned by `spec/behavior/chat/README.md` § Direct Messages; the strings are
- * rostered in `spec/ui/design-system/writing.md` § Hide a conversation.
+ * owned by `spec/behavior/chat/README.md` § Direct Messages.
  */
 
 /**

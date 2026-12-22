@@ -108,10 +108,10 @@ export type FailedRequest = {
 };
 
 /**
- * How long an API request may wait for its response (#3433), as
- * `spec/ui/resilience/api-retry.md` § Per-Endpoint Timeout Configuration
- * sets it: 15s for a read, 20s for a write, 10s for what the member is
- * watching (search, a chat send), and 90s for the calls that answer only once
+ * How long an API request may wait for its response (#3433;
+ * `spec/ui/resilience/api-retry.md` § Per-Endpoint Timeout Configuration has
+ * why every one has a limit): 15s for a read, 20s for a write, 10s for what
+ * the member is watching (search, a chat send), and 90s for the calls that answer only once
  * slow work is done (a model call, a Google Drive copy, a Discord scan).
  *
  * Nothing else bounds it on Android. React Native's OkHttp client is built

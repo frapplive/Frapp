@@ -31,7 +31,7 @@ This folder is the canonical operator runbook for those providers and the CI/CD 
   the shared `_deploy.yml` job that `deploy-staging.yml` calls; automatic since #1265). Production migrations run inside `deploy-production.yml`,
   after a replay against production's live applied state; the procedure is
   [`database/promotion.md`](../database/promotion.md).
-- 🚧 Mobile store distribution is planned; local and EAS workflows are documented.
+- ✅ The iPhone app was approved for the App Store on 2026-12-20. Android is in Google Play's closed test, which has to finish before the store release.
 
 Treat this guide as the target-state runbook plus current operational notes.
 For live rollout tracking, see **GitHub Issues** — work status is not a doc
@@ -88,6 +88,6 @@ For live rollout tracking, see **GitHub Issues** — work status is not a doc
 | [CI/CD pipeline](ci-cd.md) | How deployments are gated, required checks, deploy verification. |
 | [Troubleshooting](troubleshooting.md) | Common deploy failures and where to look. |
 
-Secrets are **not** restated here. Infisical is the store; the sync map and free-tier inventory live in [`SECRETS_MANAGEMENT.md`](../../internal/environment/SECRETS_MANAGEMENT.md). The complete variable list is [`ENV_REFERENCE.md`](../../internal/environment/ENV_REFERENCE.md). The retired `frapp-docs` project is recorded under [Vercel](vercel.md#retired-frapp-docs-and-docsfrapplive).
+Secrets are **not** restated here. Infisical is the store; the sync map lives in [`SECRETS_MANAGEMENT.md`](../../internal/environment/SECRETS_MANAGEMENT.md). The complete variable list is [`ENV_REFERENCE.md`](../../internal/environment/ENV_REFERENCE.md). The retired `frapp-docs` project is recorded under [Vercel](vercel.md#retired-frapp-docs-and-docsfrapplive).
 
 Promotion and rollback of schema are their own runbooks: [`database/`](../database/README.md) and [`db-rollback-playbook.md`](../db-rollback-playbook.md).

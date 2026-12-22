@@ -797,7 +797,7 @@ export function buildRenumberComment({ baseRef, baseSha, pr, renames, reason }) 
     instructions: [
       "If you are the agent session watching this PR, renumber them:",
       "",
-      `1. \`git fetch origin ${baseRef} && git merge origin/${baseRef}\``,
+      "1. `npm run merge:main`",
       "2. `npm run migration:renumber`, then check any file it lists as still naming an old version on its own (it may be the base's migration of the same version, which stays).",
       "3. Commit, run the checks you can locally, and push.",
       "",

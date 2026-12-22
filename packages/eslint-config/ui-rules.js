@@ -227,10 +227,10 @@ export const TEST_FILES = ["**/*.spec.{ts,tsx}", "**/*.test.{ts,tsx}"];
 
 // The new tree (the UI cutover, epic #6440) draws from its own tokens only. A
 // value written where a token belongs is a token nobody named, and the old
-// app's look came apart exactly that way. `spec/ui/cutover.md` § The fence is
-// the one statement of what these catch and what they leave alone; this is
-// that statement as selectors, and `scripts/ui-rules.test.mjs` pins each line
-// of it. They apply only to the new tree's paths (`NEW_TREE_FILES`); legacy
+// app's look came apart exactly that way. These selectors are the record of
+// what is caught; what they can't see, and so is left to review, is in
+// `spec/ui/cutover.md` § The fence. `scripts/ui-rules.test.mjs` pins each of
+// them. They apply only to the new tree's paths (`NEW_TREE_FILES`); legacy
 // keeps its own rules until the flip deletes it.
 
 /**

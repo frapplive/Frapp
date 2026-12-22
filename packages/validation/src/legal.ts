@@ -68,16 +68,14 @@ export const LEGAL_ACCEPTANCE_REQUIRED_MESSAGE =
 
 /**
  * The join screens' copy when the box isn't ticked, or when the server refused
- * a join for want of it (#2302). Web `/join` and mobile s02 both render it;
- * `spec/ui/design-system/writing.md` § 7, Join chapter, is its spec.
+ * a join for want of it (#2302). Web `/join` and mobile s02 both render it.
  */
 export const JOIN_TERMS_REQUIRED_COPY =
   "Agree to the Terms of Service and Privacy Policy to join.";
 
 /**
  * The Terms prompt's copy (#2302), rendered by mobile `(auth)/terms.tsx` and
- * web's `TermsPrompt`. `spec/ui/design-system/writing.md` § 7, Terms prompt,
- * is its spec.
+ * web's `TermsPrompt`.
  */
 export const TERMS_PROMPT_COPY = {
   title: "Agree to the Terms to continue",

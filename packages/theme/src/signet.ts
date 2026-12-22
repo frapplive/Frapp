@@ -69,25 +69,24 @@ export type SignetTokens = {
       warning: string;
       destructive: string;
       /**
-       * The AA-lifted tone for danger TEXT on a danger tint or on `popover`
-       * (components.md §5). The solid `destructive` stays the fill and border.
+       * The AA-lifted tone for danger TEXT on a danger tint or on `popover`.
+       * The solid `destructive` stays the fill and border.
        */
       destructiveText: string;
       info: string;
       /**
-       * The AA-lifted tone for info TEXT, on an info tint or on `popover`
-       * (components.md §5), the same lift as `destructiveText`. In
-       * `signetDarkTokens` since 2026-11-12 (#3826), when mobile's StatusChip
-       * started drawing info text in it.
+       * The AA-lifted tone for info TEXT, on an info tint or on `popover`, the
+       * same lift as `destructiveText`. In `signetDarkTokens` since 2026-11-12
+       * (#3826), when mobile's StatusChip started drawing info text in it.
        */
       infoText: string;
       /** "You were addressed" — @-mention or DM. Never replaced by the chapter accent. */
       mention: string;
       mentionForeground: string;
       /**
-       * The in-body `@Name` chip: its fill, and the handle drawn on it
-       * (components.md § In-body mention chip). A second fixed family, not a
-       * lift of `mention`, which is a badge fill and has no text tone.
+       * The in-body `@Name` chip: its fill, and the handle drawn on it. A
+       * second fixed family, not a lift of `mention`, which is a badge fill and
+       * has no text tone.
        */
       mentionChip: string;
       mentionChipText: string;
@@ -106,8 +105,7 @@ export type SignetTokens = {
      * Signet's voice, not the tenant's, so these never retint. Since #4702 what
      * that covers on Ask is what is Frapp's inside the conversation (the source
      * markers and the number on a source chip); Ask's entry and the member's
-     * own controls take the chapter accent
-     * (`spec/ui/design-system/components.md` §11).
+     * own controls take the chapter accent.
      */
     gold: {
       /** The brand gold itself. Also the Signet mark, which never takes a chapter accent. */

@@ -405,6 +405,28 @@ describe("the base APK (#8636)", () => {
     await assert.rejects(run("old"), /still holds the base's JS/);
   });
 
+  it("keeps the tool quiet, and on a failure prints the end of what its command said", async (t) => {
+    const dir = mkdtempSync(join(tmpdir(), "repack-fails-"));
+    const base = apk(dir, "base", "old");
+    const printed = [];
+    t.mock.method(console, "error", (text) => printed.push(text));
+    const failure = Object.assign(new Error("node exited with non-zero code: 1"), {
+      stdout: `${"x".repeat(50_000)}Bundling failed`,
+      stderr: "SyntaxError: app/index.tsx",
+    });
+    let asked;
+    const run = repack({ base, out: join(dir, "out.apk"), projectRoot: dir, repackAndroid: async (options) => {
+      asked = options;
+      throw failure;
+    } });
+    await assert.rejects(run, failure);
+    assert.ok(!asked.verbose, "verbose prints a dexdump of the whole app");
+    assert.equal(printed.length, 2);
+    assert.match(printed[0], /^x+Bundling failed$/);
+    assert.ok(printed[0].length <= 20_000);
+    assert.equal(printed[1], "SyntaxError: app/index.tsx");
+  });
+
   it("refuses an APK with no JS in it", () => {
     const dir = mkdtempSync(join(tmpdir(), "repack-empty-"));
     writeFileSync(join(dir, "x"), "x");

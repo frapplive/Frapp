@@ -19,9 +19,9 @@ export function successHaptic(): void {
 }
 
 /**
- * One light tick, for a choice made: adding or taking back a reaction
- * (`spec/ui/mobile/README.md` § Native-feel rules). Fired once per tap, by the
- * handler that sends the request, never from a render or a rollback.
+ * One light tick, for a choice made: adding or taking back a reaction. Fired
+ * once per tap, by the handler that sends the request, never from a render or a
+ * rollback.
  *
  * Best effort and silent, as `successHaptic` is.
  */

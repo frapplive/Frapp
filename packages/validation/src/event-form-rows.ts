@@ -12,8 +12,7 @@ import {
  * The words of the event form's rows (#5561), one copy for web's
  * `EventEditorDialog` and the phone's `NewEventSheet`, so the two read as
  * one form. The rows' marks are `@repo/theme/event-form-glyphs`; the order
- * is {@link EVENT_FORM_ROWS}. `spec/ui/design-system/components.md`
- * § Property rows owns the pattern.
+ * is {@link EVENT_FORM_ROWS}.
  */
 
 /** Every row the form can show, top to bottom, on both apps. */

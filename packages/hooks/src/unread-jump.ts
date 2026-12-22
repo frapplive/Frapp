@@ -174,7 +174,7 @@ export function sameUnreadJumpState(
 }
 
 // ── Copy ─────────────────────────────────────────────────────────────────────
-// One wording for both clients (`spec/ui/design-system/writing.md`).
+// One wording for both clients.
 
 /** What the pill reads, beside its arrow. */
 export const NEW_UNREADS_LABEL = "New unreads";

@@ -26,7 +26,6 @@ The committed assets ship **locked emblem B** — gold `#DDB844` on charcoal `#1
 | **Chapter logo**                          | Tenant  | In-app surfaces, PDFs, onboarding — from Storage (`logo_path`); **does not** replace product marks on marketing or docs |
 
 The product mark NEVER takes the chapter accent, and chapter accent applies inside chapter context only — see [brand-identity.md](brand-identity.md). (There is one exception since #4702, Paul's: the crest drawn as a one-colour glyph on Frapp Intelligence's front doors, §2 there.)
-Changed in #8548 by pdcarlson, 2026-12-21: the new app had drawn a star on Frapp Intelligence's ways in and now draws the Frapp Intelligence wordmark; the crest rule itself does not change.
 
 ---
 

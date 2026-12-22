@@ -146,8 +146,7 @@ export function Timeline({
   // The day of the messages at the top, floating over them once that day's
   // own line has scrolled away (#6325, #7870), as today's chat does.
   const floatingDay = useFloatingDay(rows);
-  // The day floats at the top; a New pill pointing up stacks under it
-  // (components.md § Floating day).
+  // The day floats at the top; a New pill pointing up stacks under it.
   const dayShown = Boolean(floatingDay.label) && !dayHidden;
   const { scrollerRef: dayScrollerRef, measure: measureDay } = floatingDay;
   const scrollerRef = useCallback(
@@ -257,7 +256,7 @@ export function Timeline({
   // A row with the "New" line, a moved-in tile or one of this member's Ask
   // turns drawn above it starts a run, so the row above ends one: Bubbles
   // rounds that bubble and draws its face, and the row under names its
-  // sender again (§11 § Bubbles).
+  // sender again.
   const breaksAbove = (index: number) => {
     const row = rows[index];
     if (!row || index === 0) return false;

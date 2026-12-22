@@ -1,3 +1,4 @@
+import { MoreTimeCard } from "../feature/frapp-cards";
 import { Crest } from "../site/crest";
 import { FlipButton, FrappCard } from "../site/frapp-card";
 
@@ -6,7 +7,7 @@ const FRAPP = [
   "Counted who checked in.",
   "Drafted the minutes.",
   "Suggested four tasks from the notes.",
-  "Nudged Jordan about the alumni house.",
+  "Gave Miles one more day on the invitations.",
   "Noticed the alumni dinner was missing.",
   "Caught you up on the tailgate.",
 ];
@@ -14,13 +15,7 @@ const FRAPP = [
 export function WeekCards() {
   return (
     <>
-      <FrappCard title="Frapp nudged Jordan" when="Wednesday, 4:30 PM">
-        <div className="ft">Ask if the alumni house is free</div>
-        <div className="fs">Due Friday and not started yet. Start by texting the house manager.</div>
-        <div className="fa">
-          <FlipButton label="See the task" done="Opened" />
-        </div>
-      </FrappCard>
+      <MoreTimeCard when="Wednesday, 4:30 PM" />
       <FrappCard title="Frapp noticed" when="Friday, 9:00 AM">
         <div className="ft">Alumni holiday dinner</div>
         <div className="fs">Held on December 12, 2025. Not on this year&apos;s calendar yet.</div>

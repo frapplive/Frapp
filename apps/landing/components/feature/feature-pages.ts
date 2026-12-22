@@ -42,7 +42,7 @@ export const FEATURE_PAGES: Record<FeatureKey, FeaturePageCopy> = {
     sub: "Give a task to a committee or to one person, or leave it up for grabs.",
     aiLine: "Nobody has to chase anybody.",
     you: "Say who has it and when it is due.",
-    frapp: "Nudges the person with a place to start, approves one more day when the reason holds up, and thanks them when it is done.",
+    frapp: "Sets a task up when you ask for one, suggests the ones your minutes named, and approves one more day when the reason holds up.",
   },
   minutes: {
     name: "Minutes",

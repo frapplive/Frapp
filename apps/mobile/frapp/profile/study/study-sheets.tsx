@@ -72,10 +72,10 @@ export function ZoneSheet({
 }
 
 /**
- * The location primer, on the first Start (`spec/ui/mobile/patterns.md` §
- * Study sessions: "shown on the first Start-session tap, explaining the zone
- * check, never at app launch"). iOS asks once, so the zone check is
- * explained before the system asks, and declining is a quiet Not now.
+ * The location primer, on the first Start (`spec/ui/mobile/patterns.md` § Study
+ * sessions: on the first press of Start, never at launch). iOS asks once, so
+ * the zone check is explained before the system asks, and declining is a quiet
+ * Not now.
  *
  * Once the system won't ask again, the only way on is Settings, so that
  * branch opens it and spells out the path (`locationSettingsPath`, which
