@@ -2,7 +2,6 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
-  IsBoolean,
   IsEmail,
   IsIn,
   IsInt,
@@ -774,7 +773,7 @@ export class SetRushOwnerDto {
       'Take the prospect only while nobody owns them, for a caller who saw nobody there: 409 when someone claimed them since, with `rush:manage` too.',
   })
   @IsOptional()
-  @IsBoolean()
+  @IsStrictBoolean()
   only_if_unowned?: boolean;
 }
 
