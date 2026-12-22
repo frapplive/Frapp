@@ -126,6 +126,7 @@ vi.mock("@repo/hooks", async () => {
     useReleaseTask: () => write(vi.fn()),
     useRemoveFromTaskGroup: () => write(vi.fn()),
     useDeleteTask: () => write(vi.fn()),
+    useTasks: () => ({ data: [] }),
     useUpdateTask: () => write(vi.fn()),
     useSetSubtaskDone: () => write(state.tick),
     useAddSubtask: () => write(state.addStep),
@@ -258,7 +259,9 @@ describe("a task's screen on the phone", () => {
       },
     );
     await draw();
-    expect(screenText(tree!)).toContain("Given by Tess Vaughn · Reminded 3 times");
+    expect(screenText(tree!)).toContain(
+      "Given by Tess Vaughn · Reminded 3 times",
+    );
   });
 
   it("keeps Mark done greyed until the link is in (R3Phones)", async () => {
