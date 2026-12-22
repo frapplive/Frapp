@@ -299,7 +299,7 @@ Section 6 (Contact) renumbers. One existing gap this narrows, already recorded i
    },
 ```
 
-**The 18 is stated in more places than the Terms.** Option B also needs, in the same change: a participant version of `LEGAL_ACCEPTANCE_LABEL` (`packages/validation/src/index.ts`, "I'm 18 or older and agree…", shown on every acceptance surface), so a 17-year-old never ticks a false box; `legal.md` § Terms of Service's eligibility bullet ("18 is the one authoritative age"); the checkbox rows in `spec/ui/design-system/writing.md`; the API contract's descriptions that quote the label; and the audience notes in `apps/mobile/store/README.md`.
+**The 18 is stated in more places than the Terms.** Option B also needs, in the same change: a participant version of `LEGAL_ACCEPTANCE_LABEL` (`packages/validation/src/index.ts`, "I'm 18 or older and agree…", shown on every acceptance surface), so a 17-year-old never ticks a false box; `legal.md` § Terms of Service's eligibility bullet ("18 is the one authoritative age"); the API contract's descriptions that quote the label; and the audience notes in `apps/mobile/store/README.md`.
 
 ## 3. PNMs under 18
 

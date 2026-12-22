@@ -35,7 +35,7 @@ export const BLANK_NAME_REFUSAL = "Enter a name.";
 /**
  * A 429 sent from in front of the API because every copy of it was full
  * (`isServerBusy` in `@repo/api-sdk`): nothing the member did, and it passes
- * when the load does. writing.md § Rate limited (global).
+ * when the load does.
  */
 export const SERVER_BUSY_COPY =
   "Frapp is busy right now. Try again in a moment.";
@@ -55,7 +55,7 @@ export const STATUS_ERROR_COPY: Readonly<Record<number, string>> = {
   410: "This is no longer available.",
   413: "That file is too large.",
   415: "That type of file can't be uploaded.",
-  // writing.md § Rate limited (global); chat-core's RATE_LIMITED_COPY.
+  // The same sentence as chat-core's RATE_LIMITED_COPY.
   429: "Too many requests in a short time. Wait a minute, then try again.",
 };
 

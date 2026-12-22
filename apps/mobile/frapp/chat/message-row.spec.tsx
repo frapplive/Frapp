@@ -934,7 +934,7 @@ describe("a message on the phone, in the new look", () => {
         words.indexOf("Count me in"),
       );
       // The role mark holds in Compact, on a name one step above the words
-      // at 700 (§11 § Density).
+      // at 700.
       const nameStyle = styleOf(drawn, "Jordan Ellis");
       expect(nameStyle.color).toBe(ROLE_COLOR);
       expect(nameStyle.fontSize).toBe(text("title").fontSize);

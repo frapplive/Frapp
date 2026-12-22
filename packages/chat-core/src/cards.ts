@@ -300,8 +300,7 @@ export function readSystemAuditPayload(
 /**
  * An audit line's words: what the actor did, and which fields it touched
  * (`null` when the row recorded none). The line draws them after the actor's
- * name, the detail muted: "Paul updated the chapter profile · accent color"
- * (`spec/ui/design-system/components.md` §11 § Audit lines).
+ * name, the detail muted: "Paul updated the chapter profile · accent color".
  */
 export function auditLineText(payload: SystemAuditPayload): {
   phrase: string;

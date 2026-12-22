@@ -74,7 +74,7 @@ export default function GlobalError({
         <main className="flex min-h-screen items-center justify-center bg-background px-6 py-12">
           <div className="flex w-full max-w-[400px] flex-col items-center gap-3 rounded-xl border border-destructive/[.28] bg-card p-6 text-center">
             {/*
-              §10's error tile — 44px, radius 14, the danger hue at 13% with
+              The error tile — 44px, radius 14, the danger hue at 13% with
               the AA-lifted tone on it. Composed inline rather than imported
               from `shared/async-states.tsx` for the reason in the docstring
               above, but drawn with the same glyph at the same 24px box: this
@@ -104,8 +104,8 @@ export default function GlobalError({
               to exactly the classes that button renders, less its icon
               (`[&_svg]:*`) and disabled (`disabled:*`) classes, since this one
               has neither, plus `mt-1`, its placement here. The hover is the
-              neutral `--card-hover`, never the accent tint: §10 bars the
-              chapter accent from an error surface.
+              neutral `--card-hover`, never the accent tint: an error
+              surface never takes the chapter accent.
             */}
             <button
               type="button"

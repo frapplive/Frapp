@@ -131,8 +131,8 @@ describe("a state cannot elevate above the step it renders in", () => {
 
 describe("hairlines are load-bearing, so their alpha is not a free parameter", () => {
   it("would have caught divide-border/70", () => {
-    // Five row lists diluted the token to 0.056. §2 makes the hairline the
-    // edge once elevation is ~1.12:1, and §3 rule 3 bans one-off values.
+    // Five row lists diluted the token to 0.056. The hairline is the edge once
+    // elevation is ~1.12:1, so its alpha is not a call site's to change.
     const atToken = ratio(
       applyAlpha("#ffffff", HAIRLINE_ALPHA, SURFACE.card),
       SURFACE.card,
@@ -157,7 +157,8 @@ describe("the amber notices were a light-mode island", () => {
 
   it("puts the warning tint's text over the gate on both surfaces it lands on", () => {
     // The replacement, matching `shared/subscription-gate.tsx`'s definite
-    // branch. Unlifted, per components.md §5 — only danger needs §1's lift.
+    // branch. Unlifted: warning clears the gate on its own tint, where danger
+    // needs `--destructive-text`.
     for (const name of ["card", "popover"] as const) {
       expect(
         ratio(SEMANTIC.warning, statusTint("warning", SURFACE[name])),
@@ -242,7 +243,7 @@ const ROW_HOVER_FLOOR = 1.03;
 
 describe("the notification list's rows hover off the popover (#1208)", () => {
   // The list is a `PopoverContent`, so every row's container is `--popover`.
-  // Rows are flat and transparent there (components.md § Chrome weight).
+  // Rows are flat and transparent there.
 
   it("lifts a row off the sheet with --card-hover", () => {
     expect(ratio(CARD_HOVER, SURFACE.popover)).toBeGreaterThan(
@@ -251,10 +252,10 @@ describe("the notification list's rows hover off the popover (#1208)", () => {
   });
 
   it("would have left a row on the sheet's own luminance with the accent tint", () => {
-    // The accent tint separates by hue alone (§2 retired it for menu and table
-    // rows on 2026-11-05 for that reason). On the sheet it lands within
-    // 1.03:1 of `--popover` for several seeds (`#1F4E79` measured 1.000:1),
-    // which is why the drawer's rows take the neutral lift instead.
+    // The accent tint separates by hue alone (retired for menu and table rows
+    // on 2026-11-05 for that reason). On the sheet it lands within 1.03:1 of
+    // `--popover` for several seeds (`#1F4E79` measured 1.000:1), which is why
+    // the drawer's rows take the neutral lift instead.
     const worst = Math.min(
       ...SEEDS.map((seed) =>
         ratio(accentRolesFor(seed)["--accent-subtle"]!, SURFACE.popover),

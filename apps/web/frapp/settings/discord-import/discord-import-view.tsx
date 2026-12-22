@@ -394,7 +394,7 @@ function ImportState({
   );
 }
 
-/** Today's words for a viewer the import isn't open to (`writing.md` §7). */
+/** Today's words for a viewer the import isn't open to. */
 export const DISCORD_IMPORT_GATE_WORDS = {
   denied:
     "Your role can't import Discord history. Ask your chapter president for access.",

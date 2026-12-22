@@ -1,7 +1,7 @@
 ---
 name: hygiene-scan
 description: >
-  Run the hygiene phase of the Weekly Upkeep routine (weekly, except the first Wednesday of the month): ground in the repo's engineering standards and gates, read
+  Run the hygiene phase of the Weekly Upkeep routine (every week): ground in the repo's engineering standards and gates, read
   a calendar-derived slice of the codebase whole (legacy patterns, grandfathered violations,
   orphaned code, not just the recent diff), fix one bounded, verified hygiene theme in a
   product-code PR a human merges, and file or ledger the rest. Use when the Weekly Upkeep
@@ -102,11 +102,9 @@ licenses skipping the check it describes.
 ### 0.2 Name today's slice — deterministically, carrying no state
 
 Sessions carry no state, so the calendar alone picks the slice: read the group that
-[`weekly-upkeep`](../weekly-upkeep/SKILL.md#this-weeks-job-and-slice) prints, from the week of the
-scheduled fire. Run outside the routine, use the same snippet's `hygiene group`. It steps by one
-per hygiene run, so every group is read every fifth run, and a manual re-run in the same week
-takes the same one. Until 2026-11-11 the day of the year picked it, which skipped groups once docs
-weeks took a Wednesday a month.
+[`weekly-upkeep`](../weekly-upkeep/SKILL.md#this-weeks-slice) prints, from the week of the
+scheduled fire. Run outside the routine, use the same command. It steps by one a week, so every
+group is read every fifth run, and a manual re-run in the same week takes the same one.
 
 | Group | Slice (read it whole) | Grounding skill |
 | --- | --- | --- |

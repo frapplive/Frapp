@@ -214,8 +214,8 @@ describe("a screen's boundary", () => {
   });
 
   it("puts one button on the card, and the way back on a back row above it", () => {
-    // components.md §10: the Error card carries one button. A second action
-    // beside it is the defect.
+    // The Error card carries one button. A second action beside it is the
+    // defect.
     const { Bomb } = makeBomb();
     const tree = renderInTheme(
       <RouteErrorBoundary route="chat-thread" resetKey="null" showBack>

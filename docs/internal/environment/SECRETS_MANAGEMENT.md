@@ -1,518 +1,220 @@
 # Secrets Management with Infisical
 
-## Overview
+Where the app's secrets live, how a value reaches each platform, and what to do when one changes, leaks or is rejected.
+The old text is in Git history at `89bcc2a`.
 
-All secrets for the Frapp project are centrally managed in [Infisical](https://infisical.com) (free tier) with automatic syncs to deployment providers. This eliminates managing secrets across multiple dashboards.
+Every variable, per app and environment: [`ENV_REFERENCE.md`](./ENV_REFERENCE.md). Keeping secrets out of Git: [`secret-scanning.md`](../../ci-cd/secret-scanning.md).
 
-> **For the complete variable list per app per environment, see [`ENV_REFERENCE.md`](./ENV_REFERENCE.md).**
-> This document covers the Infisical setup, sync configuration, and operational procedures.
->
-> **Keeping secrets out of git:** a `gitleaks` pre-commit + CI gate scans for accidentally committed secrets — see [`../../ci-cd/secret-scanning.md`](../../ci-cd/secret-scanning.md).
+**Change an app secret in Infisical, never in Google Secret Manager or Vercel.** Infisical overwrites Secret Manager, and no build reads its config from Vercel. The one exception is the API while [Infisical is down](#infisical-down).
+
+These are not in Infisical: GitHub environment secrets ([roster](../../ci-cd/agent-infra.md#github-environments-and-bootstrap-secrets)), the phone app's EAS values ([`ENV_REFERENCE.md` § apps/mobile](./ENV_REFERENCE.md#appsmobile-expo--eas)), the Google and Apple sign-in secrets (each Supabase project, Authentication → Providers), and the nightly backup's GitHub token (Cloud Scheduler).
 
 ## Key Design Principles
 
-1. **Canonical values stored once.** Each secret (e.g., `SUPABASE_URL`) is stored once per Infisical environment. The value changes per environment (`dev`/`staging`/`prod`), but the name stays the same.
+1. Each value is stored once per Infisical environment, under the same name in all of them. No `_STAGING` or `_PRODUCTION` suffix.
+2. Framework names such as `NEXT_PUBLIC_SUPABASE_URL` are references (`${SUPABASE_URL}`). Change the original and they follow.
+3. The environment slugs are `dev`, `staging` and `prod`. Infisical's screens say "Development" and "Production", but every tool takes the slug.
+4. Local runs read Infisical `dev`: `npm run dev:stack`. No `.env.local` is needed ([`LOCAL_DEV.md`](./LOCAL_DEV.md)).
 
-2. **References eliminate duplication.** Framework-specific names (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_API_URL`) are Infisical **secret references** that resolve to the canonical value. Change `SUPABASE_URL` → all references update.
+## A wrong or rejected value
 
-3. **No environment suffixes.** There's no `API_HEALTHCHECK_URL_STAGING` — just `API_HEALTHCHECK_URL` with different values per environment. Infisical's environment scoping does the routing: each `infisical-secrets` call picks its environment with a literal `env-slug` ([§ GitHub Actions is not a sync](#github-actions-is-not-a-sync)). A job's GitHub `environment:` plays no part in it.
+Find which case it is, fix it there, then redeploy:
 
-4. **No `.env.local` files (primary path).** Default local run is **`npm run dev:stack`** from the repo root (API + web + landing; secrets from Infisical `dev` via the CLI). Requires `npm run infisical -- login` on the machine. Per-app `dev:*` and fallbacks: [`LOCAL_DEV.md`](./LOCAL_DEV.md).
+1. **Infisical holds the wrong value.** Correct it in Infisical.
+2. **The provider revoked or replaced the credential.** Make a new one at the provider, then put it in Infisical.
+3. **The sync failed.** Infisical is right and Secret Manager is old. Open Infisical → Integrations → Secret Syncs, and fix the sync. Don't edit Secret Manager.
 
-## Architecture
+Then check the sync (API values only) and redeploy. A running service keeps the old value until then: [what picks up a change, and when](#secret-rotation-policy).
 
-```text
-┌──────────────────────────────────────────────────────────────────┐
-│                          INFISICAL                                │
-│                                                                   │
-│  Canonical values (stored once, value changes per environment):   │
-│    SUPABASE_URL, SUPABASE_ANON_KEY, STRIPE_SECRET_KEY, ...       │
-│                                                                   │
-│  References (resolve to canonical):                               │
-│    NEXT_PUBLIC_SUPABASE_URL = ${SUPABASE_URL}                     │
-│    NEXT_PUBLIC_API_URL = ${API_URL}                               │
-│    ...  (web and landing only; no EXPO_PUBLIC_* lives here)       │
-│                                                                   │
-│  3 environments: dev, staging, prod                               │
-│  Syncs: GCP Secret Manager ×2, one per API project — §5           │
-│  Vercel none (builds inject Infisical) — §5                       │
-│  Web/landing (both envs): built from an Infisical injection — §5  │
-└──────────────────────────────────────────────────────────────────┘
-```
-
-## Free Tier Limits
-
-| Resource     | Limit | Our Usage                      |
-| ------------ | ----- | ------------------------------ |
-| Identities   | 5     | 1 (admin)                      |
-| Projects     | 3     | 1 (Frapp)                      |
-| Environments | 3     | 3 — [`ENV_REFERENCE.md`](./ENV_REFERENCE.md#infisical-environments) |
-| Integrations | 10    | the secret syncs in §5         |
-
-The integration count is derived from the sync inventory in §5, not tracked independently — this row
-and `ENV_REFERENCE.md` previously disagreed (7 vs 6) because both counted by hand. Infisical's own
-billing/usage view is authoritative if you need the number for a plan decision.
+If GitHub Actions can't sign in to Infisical at all, go to [the `401` section](#troubleshooting-an-infisical-injection-fails-with-401-invalid-credentials).
 
 ## Initial Setup
 
+Already done. These are the steps to build it again.
+
 ### 1. Create Infisical Account
 
-1. Go to https://app.infisical.com/signup
-2. Create account with your GitHub email
-3. Create a new project named "Frapp"
+Sign up at https://app.infisical.com/signup and create a project named "Frapp".
 
 ### 2. Create Environments
 
-Create one environment per row of
-[`ENV_REFERENCE.md` § Infisical Environments](./ENV_REFERENCE.md#infisical-environments), giving each
-the **slug** that table lists, not just its UI name: the slug is what every tool takes —
-`infisical run --env=`, the workflows' `env-slug:`, and `.infisical.json` — and the two differ. Verify against
-**Project Settings → Environments**, which lists Name and Slug side by side.
+Create one per row of [`ENV_REFERENCE.md` § Infisical Environments](./ENV_REFERENCE.md#infisical-environments), with the **slug** listed there. Check them under **Project Settings → Environments**, which shows name and slug side by side.
 
 ### 3. Add Canonical Values
 
-For each environment, add the canonical values from
-[`ENV_REFERENCE.md` § "Canonical Variables — The Complete Grid"](./ENV_REFERENCE.md#canonical-variables--the-complete-grid),
-together with its § "API-Only Settings" and § "CD Secrets (Deploy Workflows Only)" subsections. That grid
-has a column per slug and is the only complete list — work it whole rather than a subset. The partial table
-this section used to carry omitted `STRIPE_PUBLISHABLE_KEY`, which §4 below then references as a `${…}`
-value. Start with `staging`, then repeat for `prod` and `dev`.
+Add every value in [`ENV_REFERENCE.md` § Canonical Variables](./ENV_REFERENCE.md#canonical-variables--the-complete-grid), including "API-Only Settings" and "CD Secrets (Deploy Workflows Only)". Do `staging` first, then `prod` and `dev`.
 
 ### 4. Add References
 
-Add the reference rows from
-[`ENV_REFERENCE.md` § "References — Framework-Specific Names"](./ENV_REFERENCE.md#references--framework-specific-names):
-the required ones in every environment, and the optional ones as that section describes (some
-turn a feature off when unset, one falls back to a default). The value string you type is identical in every environment; only the canonical value
-it resolves to changes. Two rows there are **literals**, not `${…}` references: the web and landing
-Sentry DSNs.
+Add the rows in [`ENV_REFERENCE.md` § References](./ENV_REFERENCE.md#references--framework-specific-names). Type the reference itself, for example `${SUPABASE_URL}`. It is the same text in every environment. Some rows there are plain values, not references, and say so.
 
-No `EXPO_PUBLIC_*` name is an Infisical entry; that same section says why, including why a `dev`
-copy would do harm. There is **no Infisical → EAS sync**; every `EXPO_PUBLIC_*` a device build needs
-is set in the EAS dashboard (`development` / `preview` / `production`) or a non-secret `eas.json` `build.<profile>.env`
-entry. **This is not limited to `EXPO_PUBLIC_*`:** `SENTRY_AUTH_TOKEN` is build-time only and never
-bundled, yet a Release build *fails* without it in EAS — see
-[`ENV_REFERENCE.md`](./ENV_REFERENCE.md#appsmobile-expo--eas) § apps/mobile. An Infisical entry for
-that name serves `apps/api` (Secret Manager sync) and `apps/web` (injected into the staging and production builds); it never reaches EAS. The live syncs are the API's two Secret Manager syncs only (next section).
+Put no `EXPO_PUBLIC_*` name in Infisical. Nothing syncs Infisical to EAS, so the phone app's build values are set in the EAS dashboard or `eas.json`. That includes `SENTRY_AUTH_TOKEN`: a release build fails without EAS's own copy.
 
 ### 5. Configure Secret Syncs
 
 #### How a sync decides what it pushes
 
-A sync's payload is defined by exactly two things: the source **environment** and the source
-**secret path**. Infisical's sync editor exposes no per-key include/exclude filter — the Source
-step offers Environment and Secret Path and nothing else, and its own help text states that "the
-environment + path together define the set of secrets this sync will push out."
-
-The **Customize key names** option under Sync Options is not a filter despite sounding like one.
-It applies a prefix/suffix so Infisical can recognise which keys at the *destination* it manages,
-leaving unmatched destination keys untouched. It does not narrow what gets sent.
-
-Every sync below is configured at path `/`, so **each one pushes every secret in its source
-environment to its destination.** Narrowing a sync means splitting the secret store into paths and
-repointing the sync — there is no filter to switch on. See the "Blast radius" note below.
+A sync copies every secret in one environment and path. There is no per-key filter. **Customize key names** looks like one, but it only adds a prefix or suffix. Both syncs use path `/`, so each copies its whole environment.
 
 #### Live syncs (2 total)
 
-The two live syncs are the API's, into Google Secret Manager: [§ Cloud Run API](#cloud-run-api-synced-to-secret-manager)
-has the table. No sync targets Vercel.
+As set up on 2026-11-16. If the dashboard differs, the dashboard is right: fix this table and its date.
 
-**The two Render syncs are retired (2026-11-17, [#5228](https://github.com/frapplive/Frapp/issues/5228)).**
-`render-api-production` and `render-api-staging` copied path `/` of `prod` and `staging` into
-`frapp-api-prod` and `frapp-api-staging` until the API moved to Cloud Run. Both services are
-suspended (2026-11-17), and nothing in the repo reads Render. The owner deletes the two syncs first,
-then the services, then Infisical's Render App Connection, which holds a Render API key that can
-deploy any service. Until the services are deleted, their env still holds a copy of every `prod` and
-`staging` value, so a rotation in that window also counts them.
+| Name | Infisical environment | Path | Destination |
+| ---- | --------------------- | ---- | ----------- |
+| `gcp-api-staging` | Staging (`staging`) | `/` | Secret Manager in `cs-project-6vw9f5xp` (nonprod) |
+| `gcp-api-production` | Production (`prod`) | `/` | Secret Manager in `cs-project-nyit2x59` (prod) |
 
-**The two production Vercel syncs are deleted too (2026-09-28, #834).** Since #2673 no build reads a
-Vercel env row, so `vercel-web-production` and `vercel-landing-production` only copied the whole
-`prod` store into two frontend projects. The owner deleted both with **Remove Synced Secrets** on,
-which removed the rows they had written, and both projects' Production env lists read empty
-afterwards. The production dry run that followed,
-[36458267082 attempt 4](https://github.com/pdcarlson/Frapp/actions/runs/36458267082), built both
-frontends green from Infisical `prod` alone. Its earlier attempt had failed on a `[SENSITIVE]`
-placeholder that a synced row leaked into the landing build (#2810). Since that fix, a build keeps
-only Vercel's system variables from the pulled env, so a row added to either project again doesn't
-reach a build unless it's named like one, and the build log names every row it kept and removed.
+To see or edit them: Infisical → Integrations → **Secret Syncs**. To make one again, first add its connection under **App Connections**, then **Add Sync** with the values above.
 
-**The two staging Vercel syncs are deleted (2026-09-28, [#834](https://github.com/pdcarlson/Frapp/issues/834)).**
-`vercel-web-staging` and `vercel-landing-staging` wrote Preview rows scoped to git branch `main`.
-They failed from the day ADR-21 unlinked the projects from Git
-(`Project "…" does not have a connected Git repository`), which is what held
-[#2106](https://github.com/pdcarlson/Frapp/issues/2106)'s `infisical-syncs` assertion red, and
-nothing read what they wrote: staging's web and landing builds take their app config from Infisical
-`staging` at build time ([§ Staging web and landing](#staging-web-and-landing-injected-at-build-not-synced)).
-The owner deleted both syncs with **Remove Synced Secrets** off, then deleted every
-**Preview · `main`** row in `frapp-web` and `frapp-landing` by hand; both projects' env lists,
-filtered to `main`, read empty afterwards, and Production rows were left alone. With that option on,
-Infisical's `deleteSecretSync` (open-source backend, read 2026-09-28) queues a job that removes the
-synced secrets first and deletes the sync only when it completes; that the job would fail here on the
-same Git error is inferred, not observed. `frapp-landing`'s sync branch was never read in the
-dashboard (only `frapp-web`'s, `main`, on 2026-08-12), so its unfiltered Preview list was read
-afterwards too: it held one row, an unscoped `NEXT_PUBLIC_APP_URL` added 2026-02-28. The owner then
-deleted the unscoped Preview rows in both projects as well (`frapp-web`'s three `NEXT_PUBLIC_*`,
-`frapp-landing`'s one), which no build read, and turned **Branch Tracking** off on both projects'
-Preview environment. Neither project holds a Preview env variable now.
+The developer console has its own Infisical project and its own sync into `frapp-console`: [`developer-console.md` § Secrets](../../guides/developer-console.md#secrets).
 
-**Never re-create a Vercel Preview sync with a git branch filter.** The *Vercel env* column is
-Vercel's environment name (`Production` or `Preview`); a Preview sync additionally names a
-repository branch, and Infisical resolves that branch through the project's Git connection, which
-these projects deliberately don't have. Before the Git unlink the same field caused a different
-failure: both staging syncs targeted a branch literally named `preview`, which has never existed in
-this repository, and wrote rows no deployment read.
+**No sync goes to Vercel, and none should be made again** (Paul, 2026-09-24 and 2026-09-28, [#834](https://github.com/pdcarlson/Frapp/issues/834)). One would copy the whole environment, database passwords included, into a frontend project. A Preview sync also fails, because it needs a Git branch and the Vercel projects are not connected to Git on purpose ([ADR-21](../../../spec/architecture/adr/adr-21.md)).
 
-To inspect or edit one: Infisical → Integrations → **Secret Syncs**. To create one from scratch on a
-fresh org, first authenticate the provider under **App Connections**, then **Add Sync** and pick the
-source environment, path, and destination scope shown below.
+The API left Render on 2026-11-17. Removing the two old Render syncs (`render-api-production`, `render-api-staging`), the Render services, and Infisical's Render connection is Paul's open task, [#5887](https://github.com/frapplive/Frapp/issues/5887). Until it is closed, count a Render copy of every `staging` and `prod` value when a secret leaks.
 
 #### Cloud Run API: synced to Secret Manager
 
-**Decision (owner, 2026-11-16, [#5228](https://github.com/frapplive/Frapp/issues/5228)):** the API
-moved from Render to Cloud Run ([`cloud-run.md`](../../ops/deployment/cloud-run.md)), and each
-environment's values reach it through a sync: Infisical's GCP Secret Manager sync copies path `/` of
-`staging` into the nonprod Google project and `prod` into the prod project, and the deploy names each
-secret as an environment variable. Infisical stays the one place a value changes. The image holds no
-value, and neither does GitHub.
-
-Both run since 2026-11-16, through the App Connections `gcp-nonprod` and `gcp-prod` (Service
-Account Impersonation of the account [`scripts/gcp/bootstrap.sh`](../../../scripts/gcp/bootstrap.sh)
-`--infisical-org-id` creates). Each overwrote its destination on the first sync, syncs automatically,
-and has secret deletion protection on, so a value removed in Infisical stays in Secret Manager: a
-deployed revision pins a secret's version, and deleting the secret would stop a new copy of that
-revision from starting.
-
-| Name | Infisical env | Path | Destination |
-| ---- | ------------- | ---- | ----------- |
-| `gcp-api-staging` | Staging | `/` | Secret Manager in `cs-project-6vw9f5xp` (nonprod) |
-| `gcp-api-production` | Production | `/` | Secret Manager in `cs-project-nyit2x59` (prod) |
-
-The developer console is a third sync of the same kind, from a different Infisical project: the console's own project ("Frapp Console", environment Production, path `/`) into Secret Manager in `frapp-console`, set up on 2026-12-04 ([the developer console guide § Secrets](../../guides/developer-console.md#secrets)). It carries the console's own values (two, and three more for its GitHub App, which the owner created that day) and none of the app's. Its connection and sync were asked to be named `gcp-console`; the names were not read back.
-
-A change in Infisical still reaches the API at its next deploy; how the deploy pins versions, and
-which names it skips, is [`cloud-run.md` § Secrets](../../ops/deployment/cloud-run.md#secrets). Each
-project's Secret Manager holds a copy of every value in its environment, as a Render service's
-environment did.
-
-**What was tried first, and why it was dropped.** The owner first asked to detach Render from
-Infisical so fewer places hold the values: the service would hold one read-only Infisical machine
-identity, and the API would read its environment when it started (built in #5203, never run by a
-service). Infisical's free plan has no custom roles, and its built-in project roles grant every
-environment of a project at once (Viewer reads `dev`, `staging` and `prod`), so a staging service's
-identity would have read production too. The organization's other identity, `github-actions`, is an
-organization Admin, so it was never a candidate. Offered a separate Infisical project for production
-or a paid plan instead, the owner kept a sync (2026-11-16), and the startup read was removed in
-#5228. Its gain was small anyway: whoever could read the service's environment could use that
-identity to read the same values, so it bought one credential to revoke instead of a copy of each
-value, plus Infisical's audit log, at the cost of an API that couldn't start while Infisical was
-down. Revisit it if production's values move to their own Infisical project or the plan gains custom
-roles; the removed code is in #5203.
+- The connections are `gcp-nonprod` and `gcp-prod`. Each uses Service Account Impersonation of the account that [`scripts/gcp/bootstrap.sh`](../../../scripts/gcp/bootstrap.sh) makes with `--infisical-org-id` ([`cloud-run.md` § Setup](../../ops/deployment/cloud-run.md#setup-once-per-project)).
+- Both syncs run automatically and have **secret deletion protection on**. Keep it on: a running revision is pinned to a secret's version, and deleting the secret would stop new copies of that revision from starting. So a value removed from Infisical stays in Secret Manager, and the next deploy leaves it out.
+- A change reaches the API only at its next deploy, which pins the current versions ([`cloud-run.md` § Secrets](../../ops/deployment/cloud-run.md#secrets)).
+- The API doesn't read Infisical when it starts, on purpose (Paul, 2026-11-16). Infisical's free plan can't limit an identity to one environment, so staging's would also read production's values. Look at it again if production gets its own Infisical project or the plan gains custom roles.
 
 #### GitHub Actions is not a sync
 
-There is no GitHub Actions sync — the Secret Syncs list holds exactly the two above. The workflows
-that need secrets **pull** at job time instead, via `Infisical/secrets-action@v1.0.18` (pinned to that tag's commit SHA, #2647) with
-`method: "universal"`, authenticating with the `INFISICAL_MACHINE_IDENTITY_ID` and
-`INFISICAL_CLIENT_SECRET` secrets, read through the GitHub environment each job names (§6). This is universal
-auth, not OIDC. Every workflow that calls the composite action below does this — today
-`_deploy.yml` (the job `deploy-staging.yml` and `deploy-production.yml` call), `db-backup.yml`,
-`check-migration-drift.yml`, `migration-snapshot.yml`, `staging-conformance.yml`,
-`production-auth-conformance.yml`, `staging-app.yml` (its `record` job) and `supabase-quota.yml` (re-derive with
-`git grep -l 'actions/infisical-secrets' .github/workflows`) — not the deploy workflows alone. No pull-request job is among them: `migration-drift-gate.yml` reads the snapshot
-`migration-snapshot.yml` publishes instead (#2518).
+A workflow reads Infisical while it runs, through the [`infisical-secrets`](../../../.github/actions/infisical-secrets/action.yml) action (`Infisical/secrets-action@v1.0.18`, universal auth, not OIDC). To list the workflows that do:
 
-That call is written once, in the [`infisical-secrets`](../../../.github/actions/infisical-secrets/action.yml)
-composite action, which every workflow needing secrets calls; no workflow spells out
-`Infisical/secrets-action` itself. The credentials reach it as `with:` inputs because a composite
-action cannot read the `secrets` context.
+```bash
+git grep -l 'actions/infisical-secrets' .github/workflows
+```
 
-Each call site selects its source with `env-slug`. Note the production slug is **`prod`**, not
-`production` — the Infisical environment slug and the GitHub environment name differ. **Pass that
-slug as a quoted literal, never an expression:** `scripts/check-env-slugs.mjs` validates slugs by
-matching `env-slug: "<slug>"` in `.github/workflows` and `.github/actions`, so an expression is
-invisible to it and the gate would go green having checked nothing.
-
-Because the action exports every secret in the resolved environment as a job env var, **adding a
-secret to the right Infisical environment is sufficient to make it available to CI** — no workflow
-change is needed. The one exception is the web and landing build, staging and production alike, which
-hands each app only the keys it is listed as reading (next section).
+- A new secret in the right Infisical environment reaches those jobs with no workflow change. The exception is the web and landing builds, which get only the keys listed for them (next section).
+- Write `env-slug` as a quoted literal: `env-slug: "prod"`, not `production`, and never an expression. `scripts/check-env-slugs.mjs` can't see an expression, so it would pass without checking anything.
+- Never call `Infisical/secrets-action` directly from a workflow.
+- Nothing a pull request triggers may use it.
 
 #### Staging web and landing: injected at build, not synced
 
-**Decision (owner, 2026-09-24, [#834](https://github.com/pdcarlson/Frapp/issues/834#issuecomment-5821405063)):**
-`deploy-vercel-staging.yml` (since #2803, `deploy-staging.yml`) injects Infisical `staging` itself and
-builds each app against exactly the keys that app reads. No staging build reads a Vercel sync; the two staging syncs were deleted on
-2026-09-28 (above). Why, and what was turned down:
+Staging and production work the same way. The deploy job reads Infisical, and [`deploy-vercel.mjs`](../../../scripts/ci/deploy-vercel.mjs) gives each app only its keys in `APP_CONFIG_KEYS` ([`vercel-build-env.mjs`](../../../scripts/ci/lib/vercel-build-env.mjs)).
 
-- **The syncs cannot address a Git-less project.** Infisical scopes a Vercel Preview write by git
-  branch and resolves the branch through the project's connected repository. ADR-21 removed that link
-  on purpose (landing 2026-09-01, web 2026-09-02), and every sync since has failed with
-  `Project "…" does not have a connected Git repository`.
-- **They had already stopped feeding the build.** `vercel pull --environment=preview` without
-  `--git-branch` asks for Preview rows with no branch (Vercel CLI 59.11.7 source), and run
-  [36053129347](https://github.com/pdcarlson/Frapp/actions/runs/36053129347)'s log shows it returned
-  only a few unscoped `NEXT_PUBLIC_*` rows, none of the syncs' `Preview · main` rows.
-- **They carried the whole backend store** into two projects that read a handful of public values
-  ([§ Blast radius](#blast-radius)).
-- **Rejected:** an unfiltered Preview target for the syncs (it would silence #2106 but keep fanning
-  every backend secret into the frontends), and reconnecting Git (it restores push-triggered deploys
-  that bypass the CI gate; ADR-21).
-
-**How it works.** The job records its env var names, then calls the `infisical-secrets` action for
-`staging` after `npm ci` and the Vercel CLI install, so no install script sees the store.
-`scripts/ci/deploy-vercel.mjs` then runs every Vercel CLI step on the recorded names alone, gives
-`vercel build` the app's own keys, and keeps only Vercel's system variables from the Preview env
-`vercel pull` writes, so an ordinary project row doesn't reach the build
-([#2810](https://github.com/pdcarlson/Frapp/issues/2810)). The per-app key list is `APP_CONFIG_KEYS` in
-[`scripts/ci/lib/vercel-build-env.mjs`](../../../scripts/ci/lib/vercel-build-env.mjs), and
-`vercel-build-env.test.mjs` fails when it drifts from the `process.env` reads in `apps/web`,
-`apps/landing` and every workspace package their bundles can contain. A required key missing from
-Infisical fails the deploy before anything is built, naming the key, and so does a `[SENSITIVE]`
-placeholder value in the injection or the recorded baseline. A pull that leaves no env file where the
-filter looks fails that project's build before it runs, and so does a placeholder that would still
-reach it. Both projects build before either uploads, on staging and production alike, so a failed
-build ships neither. Which names the filter keeps, and every placeholder check: that file's header.
-
-**Runtime needs nothing from Infisical.** Next inlines `NEXT_PUBLIC_*` into client, server and proxy
-code at build, and the only non-public key either app receives, `SENTRY_AUTH_TOKEN`, is read by
-`next.config.js` alone. So deleting the syncs' Vercel Preview rows (2026-09-28) removed nothing a
-deployment reads at request time.
-
-**Production takes the same path (owner, 2026-09-28, [#2673](https://github.com/pdcarlson/Frapp/issues/2673)).**
-Production's deploy job (`_deploy.yml`, called by `deploy-production.yml`) records its env names
-immediately before its Infisical `prod` injection, and both production Vercel steps (build and
-upload) run on those names plus each app's `APP_CONFIG_KEYS`. Before
-this, every production Vercel CLI process ran on the whole `prod` store, and a Production row filled
-any app key the injection lacked. A dry run withholds `SENTRY_AUTH_TOKEN` from the build, and the
-pulled file keeps no app key, so it mints no Sentry release
-([#2275](https://github.com/pdcarlson/Frapp/issues/2275)). An app key Vercel's Production env holds that
-Infisical `prod` doesn't supply prints a `::warning::` naming it, which is how a value that only
-ever lived in Vercel shows up. With that, **no build reads app config from a Vercel env row**, so the two production
-Vercel syncs, which only copied the whole `prod` store into two frontend projects, were deleted with
-their Production rows on 2026-09-28 (§5, #834). Nothing
-here depends on Vercel's Git link or branch tracking, both of which are off.
+- A variable added in Vercel never reaches a build. Add it to Infisical and to `APP_CONFIG_KEYS`.
+- A missing required key, or a `[SENSITIVE]` placeholder for a value, fails the deploy before it ships and names the key.
+- `NEXT_PUBLIC_*` values are fixed when the app is built, so a change needs a new build.
 
 #### Blast radius
 
-Every sync reads path `/`, so while the Vercel syncs lived, each pushed backend-only secrets toward
-frontend projects that never consumed them; the two syncs that remain feed the API, which
-does. What each frontend app actually reads is `APP_CONFIG_KEYS` in
-[`scripts/ci/lib/vercel-build-env.mjs`](../../../scripts/ci/lib/vercel-build-env.mjs), a list a test
-keeps equal to the source (this section used to carry its own copy, which had fallen five keys per app
-behind). Everything else in the environment — database passwords, service-role keys, Stripe secrets,
-deploy hook URLs — was pushed toward those projects without being used by them, until the syncs were
-deleted (staging and production both on 2026-09-28).
+If an environment's secrets may have leaked, count every copy of every value at path `/`:
 
-**The Vercel syncs delivered, all four of them, until they were deleted on 2026-09-28.** On 2026-08-12 the `frapp-web`
-environment-variable list was read directly, and both its `Preview` and `Production` scopes held the
-full backend store: `SUPABASE_DB_PASSWORD`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ACCESS_TOKEN`,
-`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RENDER_DEPLOY_HOOK_URL`.
+- Infisical
+- that environment's Secret Manager project, including the staging copy of the backup-bucket keys
+- Render, until [#5887](https://github.com/frapplive/Frapp/issues/5887) is closed
 
-`frapp-landing` was **not** inspected variable-by-variable that day, so treat its contents as
-expected-but-unconfirmed. The expectation was well founded (its syncs had the same `/` path from the
-same environments), but it was never read. Moot since 2026-09-28: every row is deleted.
-
-Staging was not spared while its syncs worked: they wrote to `Preview` scope filtered to branch
-`main`, and under the Git integration `main` is what staging deployed from, so the `frapp-web` staging
-deployment received every backend credential as a server-side env var. None of them reach browsers,
-because Next.js only inlines `NEXT_PUBLIC_*` into the client bundle, but any SSRF or RCE in the staging
-web app would read through to the staging database and the Supabase account. Whether a CLI-created
-deployment still received those `main`-scoped rows at runtime was never established. The rows were
-deleted on 2026-09-28 (#834), which settles it either way, and nothing an app reads depended on them
-([§ Staging web and landing](#staging-web-and-landing-injected-at-build-not-synced)).
-
-`SUPABASE_ACCESS_TOKEN` deserves separate mention: it is a Supabase **Management API** token. The
-one these syncs delivered was scoped to the whole account, and therefore strictly more powerful than
-`SUPABASE_SERVICE_ROLE_KEY`. **Corrected 2026-09-24 ([#2583](https://github.com/pdcarlson/Frapp/issues/2583)):**
-that token is revoked, and each Infisical environment now holds its own read-only token scoped to
-its own project (`ENV_REFERENCE.md` § CD Secrets). The staging Vercel copies, which held the revoked
-value because those syncs failed from the Git unlink onward, were deleted on 2026-09-28 (#834). Still the
-first thing to rotate if any of this is ever believed compromised.
-
-An earlier misreading is worth recording so it is not repeated. Because the staging syncs once failed
-with `Branch "preview" not found in the connected Git repository`, this document previously claimed
-the breakage was "accidentally protective" and that staging received nothing. That was wrong. The
-failure predated the repoint to `main`; afterwards the full store landed. A sync that reports Failed
-today tells you nothing about what it delivered before it broke — **check the destination, not the
-sync status.**
-
-A third generation of rows also existed: a Mar-7 batch scoped to the dead `preview` branch, left
-behind by the original misconfiguration. Those were inert (no deployment reads a nonexistent branch)
-but, unlike the current rows, were **not** marked Sensitive, so their values were readable in the
-Vercel dashboard. They were deleted from both `frapp-web` and `frapp-landing` on 2026-08-12.
-
-The **production** syncs delivered the whole `prod` store into both frontend projects until
-2026-09-28. Since #2673 no build read what they wrote, so they were deleted rather than narrowed, like
-the staging ones (owner decision, #834; a secret-path split was the rejected alternative), and their
-Production rows went with them. No Vercel project holds an Infisical secret now.
+Rotate `SUPABASE_ACCESS_TOKEN` first. It works on Supabase's Management API.
 
 #### Verifying this section against reality
 
-Prose in this repo has been wrong about this twice. Before relying on any claim above, spend two
-minutes confirming it:
+This page is a copy of dashboards, so check them before relying on it:
 
-1. **Infisical → Integrations → Secret Syncs.** For each sync read the source environment, the
-   secret path, and the destination scope. A Vercel Preview sync would also carry a git branch, the
-   field behind every incident so far; none exists today, and one should not be re-created (above).
-2. **Vercel → project → Settings → Environment Variables.** Read what actually arrived. Group the
-   rows by scope and by "Added" date — distinct dates mean distinct write generations, and old
-   generations linger long after the config that created them is gone. A row scoped to a branch that
-   no longer exists is inert but still readable.
-3. Anything not marked **Sensitive** has a dashboard-readable value. Vercel flags these "Needs
-   Attention"; the warning is about dashboard visibility, not about a detected leak.
+1. **Infisical → Integrations → Secret Syncs.** Read each sync's environment, path and destination.
+2. **The destination itself.** A sync that reports Failed today tells you nothing about what it delivered before it broke: check the destination, not the sync status.
+3. **Vercel → project → Settings → Environment Variables.** No Infisical value should be there.
 
-Vercel's per-variable **Rotate Variable** button replaces only Vercel's copy. It does not rotate
-anything at Supabase or Stripe, the old credential stays valid, and no build reads Vercel's copy
-anyway. Real rotation is provider first, then Infisical — never Vercel.
+Vercel's **Rotate Variable** button changes only Vercel's copy. The old credential stays valid and no build reads the new one. Rotate at the provider, then in Infisical.
 
 ### 6. Configure GitHub
 
-Add these as **environment** secrets (Settings → Environments → the environment → Environment
-secrets), never as repository secrets. Which environment holds which secret, and the `main`-only
-branch rule each environment needs first, is the roster in
-[`agent-infra.md` § GitHub environments and bootstrap secrets](../../ci-cd/agent-infra.md#github-environments-and-bootstrap-secrets).
+Add these as **environment** secrets (Settings → Environments → the environment → Environment secrets), never as repository secrets, which any branch can read. Each environment must admit only `main` before it gets a secret. Which environment holds what: [the roster](../../ci-cd/agent-infra.md#github-environments-and-bootstrap-secrets).
 
-**Infisical bootstrap (permanent), one copy per environment that injects:**
+| Secret | Value |
+| ------ | ----- |
+| `INFISICAL_MACHINE_IDENTITY_ID` | The machine identity's **Universal Auth → Client ID** |
+| `INFISICAL_CLIENT_SECRET` | Same panel → **Add Client Secret**. Shown once |
 
-> **Corrected 2026-09-23 (#2518).** This section used to say these were **repository secrets**:
-> one machine identity serves every environment, the workflow selects the environment with
-> `env-slug` rather than with credentials, so one repository-scoped pair seemed correct and
-> environment copies seemed like "two places to get it wrong" (owner-confirmed 2026-08-10). The
-> premise that missed: a repository secret is readable by **any branch**. A same-repository pull
-> request, or a push to any branch, runs that branch's own workflow definitions, so anyone who
-> can push a branch could read `prod` through this identity. The copies are the price of an
-> environment's `main`-only branch rule, which is the only thing a branch cannot edit. One
-> identity still serves every environment until the per-environment split
-> ([ADR-24](../../../spec/architecture/adr/adr-24.md), rule I6).
+- **The first one wants the Client ID, not the ID on the identity's Details page,** whatever its name says. The wrong one gives `401 Invalid credentials`, which looks like a revoked credential.
+- The same pair goes in all four environments: `automation`, `staging`, `production` and `production-backup`. A new client secret has to be updated in each.
 
-| Secret                          | Value                                                                       |
-| ------------------------------- | --------------------------------------------------------------------------- |
-| `INFISICAL_MACHINE_IDENTITY_ID` | The identity's **Universal Auth → Client ID** — see the warning below        |
-| `INFISICAL_CLIENT_SECRET`       | From the same Universal Auth panel → **Add Client Secret** (shown once)      |
+**Optional, `staging` only:** `STAGING_SMOKE_USER_EMAIL` and `STAGING_SMOKE_USER_PASSWORD`, for `staging-conformance.yml`'s sign-in check, which reports SKIPPED without them. Use a dedicated staging-only account that belongs to **exactly one chapter**. With none, the check fails and blames a healthy sign-in hook.
 
-`INFISICAL_PROJECT_ID` is no longer needed: no workflow reads it (the action pins `project-slug`),
-and its repository copy was deleted on 2026-09-23 (#1587).
-
-**Optional — staging conformance smoke user (`staging` environment):**
-
-Consumed only by `.github/workflows/staging-conformance.yml`. When absent, the workflow's
-end-to-end sign-in assertion reports **SKIPPED** rather than passing — it never fakes a pass.
-
-Worth knowing before treating that as optional: this is the **only behavioural** assertion the
-workflow makes — everything else in the 07:30 roster in
-[`agent-infra.md`](../../ci-cd/agent-infra.md#scheduled-conformance-scriptscistaging-conformancemjs)
-reads provider state. Migration
-parity is not among them: `check-migration-drift.yml` owns it, and the conformance table lists it
-only as a pointer. So an unprovisioned smoke user leaves the workflow asserting configuration and
-nothing about whether the stack actually works. Provisioning it is what makes a green run mean
-much.
-
-| Secret                        | Value                                                         |
-| ----------------------------- | ------------------------------------------------------------- |
-| `STAGING_SMOKE_USER_EMAIL`    | Email of a dedicated staging-only user, no production access   |
-| `STAGING_SMOKE_USER_PASSWORD` | That user's password                                           |
-
-> ⚠️ **The smoke user must belong to exactly one chapter.** `custom_access_token_hook` omits the
-> `active_chapter_id` claim entirely for a user who resolves to no chapter, so a zero-membership
-> smoke user yields a claimless token from a *correctly working* hook, which is indistinguishable
-> from a disabled one. The check resolves that ambiguity toward safety: a claimless token is a
-> **FAIL** naming both causes. So a zero-membership user does not quietly under-test — it reds the
-> daily run and opens a P1 blaming the auth hook on a healthy environment. Give it one membership
-> and no more.
-
-> ⚠️ **`INFISICAL_MACHINE_IDENTITY_ID` wants the Client ID, not the identity ID.** An Infisical machine identity has an **ID** on its Details page and a separate **Client ID** inside its Universal Auth panel. Only the Client ID authenticates. The secret's name points at the wrong one, and pasting the Details-page ID yields `401 Invalid credentials` — indistinguishable at a glance from a revoked credential. This cost 71 days of dead deploys (#696).
-
-**Not GitHub secrets — injected from Infisical at job time:**
-
-The deploy workflows inject these from Infisical at runtime through [`infisical-secrets`](../../../.github/actions/infisical-secrets/action.yml), so they do **not** need to exist as GitHub secrets at all. Keep them in Infisical, scoped per environment there. (Earlier revisions of this document called for GitHub environment-scoped copies of these values. That is still wrong, because Infisical serves them (#772). The only GitHub secrets are the credentials in the roster [`agent-infra.md` § GitHub environments and bootstrap secrets](../../ci-cd/agent-infra.md#github-environments-and-bootstrap-secrets) lists.)
-
-| Secret                   | Staging value                           | Production value                |
-| ------------------------ | --------------------------------------- | ------------------------------- |
-| `SUPABASE_ACCESS_TOKEN`  | Read-only token, `frapp-staging` only   | Read-only token, `frapp-prod` only |
-| `SUPABASE_FUNCTIONS_DEPLOY_TOKEN` | Edge Functions read-write token, `frapp-staging` only | Edge Functions read-write token, `frapp-prod` only |
-| `SUPABASE_PROJECT_REF`   | Staging project ref                     | Production project ref          |
-| `API_HEALTHCHECK_URL`    | `https://api-staging.frapp.live/health` | `https://api.frapp.live/health` |
+Everything else a workflow needs, such as `SUPABASE_ACCESS_TOKEN`, comes from Infisical. Don't make GitHub copies.
 
 #### Troubleshooting: an Infisical injection fails with `401 Invalid credentials`
 
-`Infisical/secrets-action` reports the same `401 Invalid credentials` whether the bootstrap secrets are **absent** or **rejected**. To tell those apart, every injection runs a `Verify Infisical credentials are configured` preflight first. That preflight is no longer written in the workflow: it is the first step of the [`infisical-secrets`](../../../.github/actions/infisical-secrets/action.yml) composite action, so it now runs at **every** injection site rather than the nine that happened to carry a copy. The sites are the `EXPECTED` roster in [`infisical-secrets-action.test.mjs`](../../../scripts/ci/__tests__/infisical-secrets-action.test.mjs), which fails when a call site is added or removed without it.
+Look at the step before it, `Verify Infisical credentials are configured`:
 
-The table below describes the sites that **fail** on a missing credential: every site on the action's default `error` mode. **The two conformance watchdogs are the exception**, `staging-conformance.yml` and `production-auth-conformance.yml`, and read differently: they pass `on-missing-credentials: warn`, because those workflows exist to *report* credential drift rather than die of it. There the preflight step stays green and emits a `::warning::` naming the missing secret, so a missing credential shows up as a **warning above an otherwise-normal 401**, not as a failed step. Read the warning before concluding from row 3 that the credentials were rejected.
+| That step | Means | Fix |
+| --------- | ----- | --- |
+| Fails and names a secret | It is missing or empty in the job's GitHub environment | Add it there, never as a repository secret |
+| Passes with a whitespace warning | The pasted value has a stray space or line break | Paste both secrets into GitHub again, before you rotate anything |
+| Passes cleanly | Infisical rejected the pair | Check whether it ever worked (next table) before you rotate |
 
-| Preflight result                       | Meaning                                                                                          | Fix                                                                                       |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| **Fails**, naming the secret           | `INFISICAL_MACHINE_IDENTITY_ID` and/or `INFISICAL_CLIENT_SECRET` is unset or empty in this scope | Add it as an environment secret on the environment the job names (`agent-infra.md` roster), never as a repository secret |
-| **Passes with a whitespace warning**, then 401 | A value carries a stray leading or trailing character — usually a newline picked up when pasting | Re-paste both secrets in GitHub *before* rotating anything in Infisical                    |
-| **Passes** cleanly, then injection 401s | The credentials exist and are well-formed, but Infisical rejected them | **Check whether they ever worked before rotating** — see below |
+`staging-conformance.yml` and `production-auth-conformance.yml` differ on purpose. A missing secret there is a warning and the job carries on, so read the warning before you decide the pair was rejected.
 
-**When the preflight passes and injection still 401s, read the Infisical dashboard before touching anything.** Open the machine identity and look at two fields:
+If the step passed cleanly, open the machine identity in Infisical:
 
-| What you see                                                              | What it means                                                     | Fix                                                                                              |
-| ------------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| **Last Logged In** has a date, client secret shows **uses > 0**           | It genuinely worked once and has since been revoked or expired    | Issue a new client secret and update `INFISICAL_CLIENT_SECRET`                                    |
-| **Last Logged In: —** and client secret **Number of Uses: 0**             | This pair has **never** authenticated — nothing was ever rotated  | The stored Client ID is wrong (most likely the identity's Details-page ID). Set both secrets from the Universal Auth panel |
+| It shows | Means | Fix |
+| -------- | ----- | --- |
+| **Last Logged In** has a date, and the client secret has uses above 0 | It worked, then was revoked or expired | Add a new client secret and update `INFISICAL_CLIENT_SECRET` |
+| **Last Logged In: —** and **Number of Uses: 0** | It never worked. The stored Client ID is probably the Details-page ID | Set **both** secrets again from the Universal Auth panel |
 
-#696 was the second case: the identity had recorded no successful login since it was created, so nothing had been revoked and rotating the secret alone would not have helped. Which value was wrong could not be confirmed after the fact — GitHub secrets are write-only — but the remedy is the same either way: set **both** secrets from the Universal Auth panel in one pass, rather than replacing only the one you suspect. Also confirm the identity is attached to the project (`Projects` section on its Details page) and that its trusted-IP ranges permit GitHub runners.
-
-Note that while `Deploy API` had a `check-changes` path gate, a run was reported green whenever it skipped all four deploy jobs, so a mostly-green history did **not** mean the injection step worked: only runs that touched `apps/api/` or `supabase/migrations/` exercised it. See [issue #696](https://github.com/pdcarlson/Frapp/issues/696), where that distinction hid a 100% injection failure rate for 71 days. No path gate is left: the `deploy` job of `deploy-staging.yml` injects on every eligible push, and a run where it did not run is escalated as a failure.
+Also check that the identity is attached to the project (**Projects**, on its Details page) and that its trusted IP ranges allow GitHub's runners.
 
 ### 7. Update `.infisical.json`
 
-`.infisical.json` is committed with the project's `workspaceId` already filled in; nothing to edit. Check that it matches the project from step 1 (Project Settings → Project ID).
+It is committed and needs no edit. If the project was made again, set `workspaceId` to the new Project ID (Project Settings).
 
 ### 8. Test Local Development
 
 ```bash
 npm run infisical -- login
-npm run dev:stack   # Default: API + web + landing from repo root
+npm run dev:stack
 ```
-
-Per-app commands and fallbacks: [`LOCAL_DEV.md`](./LOCAL_DEV.md).
 
 ## Secret Rotation Policy
 
-| Secret Type               | Rotation Frequency      | Procedure                                                    |
-| ------------------------- | ----------------------- | ------------------------------------------------------------ |
-| Supabase service role key | On suspected compromise | Regenerate in Supabase → update canonical value in Infisical |
-| Stripe secret key         | On suspected compromise | Regenerate in Stripe → update canonical value in Infisical   |
-| Supabase access token     | Every 90 days           | Regenerate in Supabase account → update in Infisical         |
-| R2 backup-bucket token    | On suspected compromise | Roll the scoped API token in Cloudflare R2 → update `BACKUP_S3_ACCESS_KEY_ID` + `BACKUP_S3_SECRET_ACCESS_KEY` in Infisical (`staging`). `db-backup.yml` pulls at job time, but the path-`/` `gcp-api-staging` sync (§5) also pushes a copy to the nonprod project's Secret Manager, where the staging API can read it. The staging Vercel syncs and their `Preview · main` rows were deleted on 2026-09-28 (#834); neither project's Preview env holds a copy (§5). Count every copy that applies in a blast-radius assessment ([`ENV_REFERENCE.md`](./ENV_REFERENCE.md) § Offsite Backup Secrets) |
+Always the provider first, then Infisical, then a deploy.
 
-**All rotations happen in one place (Infisical).** The sync copies a change to Secret Manager automatically, and the API takes it at its next deploy, which pins it ([§ Cloud Run API](#cloud-run-api-synced-to-secret-manager)). On staging a re-run doesn't redeploy the API ([`cloud-run.md` § Deploys](../../ops/deployment/cloud-run.md#deploys)). The web and landing builds read Infisical directly, staging and production alike (#2673), so they pick up a change only when they are next uploaded. For staging that is a re-run of the **Deploy staging** run for `main`'s tip, or the next merge that changes something web or landing is built from; a merge that changes neither uploads nothing (#2865). For production it is a **Deploy production** dispatch. A value a bundle inlines (`NEXT_PUBLIC_*`) stays the old one until then.
+| Secret | When | How |
+| ------ | ---- | --- |
+| Supabase service role key | Suspected leak | Regenerate in Supabase, update Infisical |
+| Stripe secret key | Suspected leak | Regenerate in Stripe, update Infisical |
+| Supabase access tokens | Every 90 days | Make a new one with the scope in [`ENV_REFERENCE.md` § CD Secrets](./ENV_REFERENCE.md#cd-secrets-deploy-workflows-only), a separate one per environment, and update Infisical |
+| R2 backup-bucket token | Suspected leak | Roll the scoped token in Cloudflare R2, then update `BACKUP_S3_ACCESS_KEY_ID` and `BACKUP_S3_SECRET_ACCESS_KEY` in Infisical `staging`. Production's backups use the same pair. The sync also copies it to the nonprod project's Secret Manager |
+
+What picks up a change, and when:
+
+| Where | Staging | Production |
+| ----- | ------- | ---------- |
+| API | The next merge that changes its image. **Re-running a deploy doesn't do it** ([#5406](https://github.com/frapplive/Frapp/issues/5406)) | Dispatch **Deploy production** |
+| Web and landing | Re-run the **Deploy staging** run for `main`'s tip, or the next merge that changes either app | Dispatch **Deploy production** |
+| A GitHub workflow | Its next run | Its next run |
+
+An automatic rollback goes back to the `known-good` API revision, which still holds the secret versions from its own deploy, revoked ones included ([`cloud-run.md`](../../ops/deployment/cloud-run.md#watching-a-new-revision-and-rolling-back)).
 
 ## Emergency Procedures
 
 ### Secret Exposed
 
-1. **Immediately** rotate the secret in the source provider (Supabase/Stripe/etc.)
-2. Update the canonical value in Infisical (one place)
-3. The Secret Manager syncs copy it automatically, and the API takes it at its next deploy (staging's API only on a merge that changes its image: a re-run doesn't redeploy it, [`cloud-run.md` § Deploys](../../ops/deployment/cloud-run.md#deploys)); web and landing need one too (staging: re-run the **Deploy staging** run for `main`'s tip. A re-run uploads web and landing even when nothing they are built from changed; a first run doesn't (#2865). If the tip's CI failed, it has no deploy run to re-run: re-run that CI if it failed on a flake, then re-run the **Deploy staging** run it starts. Otherwise the next green merge that changes web or landing uploads, and until then the staging frontends keep the old value. Production: dispatch **Deploy production**). Verify all services are healthy
-4. If committed to git: notify team, consider force-push to remove
+1. **Immediately** rotate it at the provider (Supabase, Stripe and so on).
+2. Put the new value in Infisical. If it is a GitHub environment secret or an EAS value, update it there instead, in every environment that holds it.
+3. Get it to everything that runs, then check that every service is healthy:
+   - The sync copies it to Secret Manager by itself.
+   - **Production:** dispatch **Deploy production**. It carries the API, web and landing.
+   - **Staging API:** it needs a merge that changes the API's image. A re-run doesn't redeploy it.
+   - **Staging web and landing:** re-run the **Deploy staging** run for `main`'s tip. If the tip's CI failed, there is no deploy run to re-run: if the failure was a flake, re-run that CI, then re-run the **Deploy staging** run it starts. Otherwise wait for the next green merge that changes web or landing. Until then those two keep the old value.
+4. If it was committed to Git, tell the team. A force-push can take it off the branch but doesn't make it safe, because the repository is public and may already be copied. Only the rotation does that.
 
 ### Infisical Down
 
-- Existing secrets in Secret Manager are unaffected (synced copies persist), and so are the running deployments
-- Deploys that inject at job time fail until it recovers: `deploy-staging.yml` and `deploy-production.yml`
-- New changes must go directly to providers temporarily
-- When Infisical recovers, reconcile and re-sync
+- Running services are unaffected, and Secret Manager keeps its copies.
+- **Deploy staging** and **Deploy production** fail until it is back. So does the nightly backup.
+- A change that can't wait is possible for the API only, and this is the only time it is allowed: add the new version in Secret Manager, then make a new Cloud Run revision by hand (`gcloud run services update --update-secrets`) and move traffic to it, because a running revision keeps its pinned versions. Nobody has tried these steps yet. Web and landing can't change until Infisical is back, because no build reads Vercel's values.
+- When Infisical is back, put the same change in Infisical, then sync again.
 
 ## Audit
 
-- Infisical dashboard → Audit Log for all secret access
-- Verify sync health periodically for every sync in §5 (GitHub Actions is not one of them). Both report Synced; a Failed one is a real incident
-- Review no unexpected access patterns
+- Infisical → Audit Log shows every secret access. Look for a pattern you don't expect.
+- Both syncs should report Synced. A Failed one is a real incident. `staging-conformance.yml` checks this daily. It skips a sync stuck in Pending, so look yourself after a rotation.
 
 ## Provider API token sanity checks (operations)
 
-When running infrastructure automation from a laptop or a script, validate provider API credentials before making write calls. A cloud session can't reach these hosts; it uses the MCP connectors instead (below):
-
-- **Vercel token check**
-  - `GET https://api.vercel.com/v2/user` should return an authenticated user.
-- **Supabase management token check**
-  - `GET https://api.supabase.com/v1/projects` should return accessible projects.
-
-Important:
-
-- Keep provider API keys distinct (`VERCEL_API_KEY`, `SUPABASE_ACCESS_TOKEN`, `INFISICAL_SERVICE_TOKEN`).
-- Hosted agent sessions read Vercel and Supabase through the MCP connectors, not a key. The names a session carries, the retired ones, and their legacy aliases: [`AGENT_CREDENTIALS.md`](./AGENT_CREDENTIALS.md).
-- Do not reuse one provider's token in another provider variable.
+Before a laptop script writes to a provider, check that its token works: `GET https://api.vercel.com/v2/user` (`VERCEL_API_KEY`) or `GET https://api.supabase.com/v1/projects` (`SUPABASE_ACCESS_TOKEN`). Never put one provider's token in another's variable. A cloud session can't reach either and uses the MCP connectors ([`AGENT_CREDENTIALS.md`](./AGENT_CREDENTIALS.md)).

@@ -125,10 +125,10 @@ re-applied, it means what this section says.
 reverts the code using the change (the API, and web or mobile where they use it)
 and **keeps every migration file**, then ship that commit's own SHA with Deploy
 production (`scope: full`). A plain `git revert` of the PR that added the
-migration deletes the file and its entries here and in
-[`database/promotion-log.md`](database/promotion-log.md), so restore all three in
-the revert commit: `check:migration-safety` fails without the entries, and this
-file's entry holds the SQL for the second run. Never deploy an older commit for
+migration deletes that file, and with it the opening comment that holds the SQL
+to undo it, so restore the file in the revert commit. For a migration older than
+2026-12-18, also restore its page or entry under [`database/`](database/README.md).
+Never deploy an older commit for
 this. Production has applied a migration that an older commit's tree lacks. The
 rehearsal (`scripts/ci/check-migration-replay.mjs`, run by `_deploy.yml` before
 anything is applied) puts that version in `foreign` and fails the run as

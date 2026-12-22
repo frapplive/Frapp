@@ -10,9 +10,9 @@
  * imports. `first-chunk-cache.ts` imports Dexie, and Dexie is currently in the
  * chat chunk only (`offline-queue.ts` is its one other importer). A static
  * import of the cache module from the provider would move Dexie onto the shell
- * floor `spec/ui/resilience/performance-budgets.md` measures — a regression on
- * `/settings`, `/points`, and every other route, to pay for a function that
- * runs at most twice in a session.
+ * floor (`spec/ui/resilience/performance-budgets.md` § Bundle size), a
+ * regression on `/settings`, `/points`, and every other route, to pay for a
+ * function that runs at most twice in a session.
  *
  * So the wipe is spelled against the raw `indexedDB` API instead, with no
  * imports at all, and `first-chunk-cache.ts` takes the database name from

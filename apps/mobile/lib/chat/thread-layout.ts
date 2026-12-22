@@ -2,9 +2,9 @@ import type { ThreadRow } from "@repo/chat-core/blocks";
 import { decorateThread } from "@repo/chat-core/grouping";
 
 export interface RowPlacement {
-  /** Draw the avatar and author line (`components.md` §11 § Grouping). */
+  /** Draw the avatar and author line. */
   startsRun: boolean;
-  /** The run's last row: Bubbles' avatar goes under it (§11 § Bubbles). */
+  /** The run's last row: Bubbles' avatar goes under it. */
   endsRun: boolean;
   /** Draw a day divider above the row. */
   startsDay: boolean;

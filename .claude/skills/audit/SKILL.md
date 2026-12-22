@@ -11,9 +11,8 @@ description: >
 
 The checks, commands and repo-specific traps for auditing Frapp, interactively or as a read-only
 lens inside a scheduled routine, as in the [Issue Curator](../issue-curator/SKILL.md) phase. A read-only
-run files findings as GitHub issues instead of fixing them. Two routine phases fix instead:
-[`docs-upkeep`](../docs-upkeep/SKILL.md) fixes docs in a docs-only PR and never files `area:docs`
-issues, and [`hygiene-scan`](../hygiene-scan/SKILL.md) fixes code hygiene in a product-code PR.
+run files findings as GitHub issues instead of fixing them. One routine phase fixes instead:
+[`hygiene-scan`](../hygiene-scan/SKILL.md) fixes code hygiene in a product-code PR.
 
 A broad audit splits well across subagents by audit type, since each is independent,
 context-heavy reading; group the types so each agent carries enough to be worth its start-up

@@ -2654,7 +2654,7 @@ test("the renumber wake names each migration and the reason", () => {
   });
   assert.ok(body.startsWith(BASE_SYNC_MARKER));
   assert.match(body, /no longer sort after/);
-  assert.match(body, /git merge origin\/main/);
+  assert.match(body, /npm run merge:main/);
   assert.match(body, /`20261112150000_a\.sql`/);
   assert.match(body, /lives in a fork/);
 });

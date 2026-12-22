@@ -42,11 +42,10 @@ import {
  */
 
 /**
- * The compact message row (`components.md` §11, #2873): text straight on the
- * thread's `--background`, a hovered row lifted to `--surface-1`, and a card
- * posted into the thread on `--card`. It replaced the §11 bubble, whose pairs
- * this block used to pin (the incoming `--card` fill, the per-chapter
- * `--primary` self fill).
+ * The compact message row (#2873): text straight on the thread's
+ * `--background`, a hovered row lifted to `--surface-1`, and a card posted into
+ * the thread on `--card`. It replaced the bubble, whose pairs this block used
+ * to pin (the incoming `--card` fill, the per-chapter `--primary` self fill).
  */
 describe("chat message rows", () => {
   const ROW_SURFACES = {
@@ -61,9 +60,9 @@ describe("chat message rows", () => {
   });
 
   it("lifts the hovered row by a step too small to carry information", () => {
-    // components.md §11: the hover fill is pointer feedback, so its ~1.1:1 is
-    // acceptable precisely because nothing is lost without it. Pinned so the
-    // doc's reasoning cannot quietly start leaning on the fill for meaning.
+    // The hover fill is pointer feedback, so its ~1.1:1 is acceptable
+    // precisely because nothing is lost without it. Pinned so nothing quietly
+    // starts leaning on the fill for meaning.
     const step = ratio(ROW_SURFACES.hovered, ROW_SURFACES.rest);
     expect(step).toBeGreaterThan(1);
     expect(step).toBeLessThan(AA_NON_TEXT);
@@ -71,8 +70,8 @@ describe("chat message rows", () => {
 
   it("does not paint a card in the thread's own fill", () => {
     // The regression this exists for: the pane used to be a `<Card>`, so the
-    // §11 bubble fill was `#1E1B17` on `#1E1B17` — 1.00:1, no bubble at all.
-    // The pane is `--background` now, and the cards posted into it are `--card`.
+    // bubble fill was `#1E1B17` on `#1E1B17` — 1.00:1, no bubble at all. The
+    // pane is `--background` now, and the cards posted into it are `--card`.
     const step = ratio(SURFACE.card, SURFACE.background);
     expect(step).toBeGreaterThan(1.1);
   });
@@ -80,9 +79,9 @@ describe("chat message rows", () => {
   it("relies on the hairline for a card's edge, not on the ladder step", () => {
     // One step of the neutral ladder is ~1.12:1 and the composited hairline
     // over it reaches ~1.4:1 — both under the 3:1 non-text floor. That is why
-    // components.md §2 keeps the hairline on a card in the thread: a card that
-    // drops `border-border` is delineated by 1.12:1, and on a hovered row by
-    // less, so the border is load-bearing.
+    // a card in the thread keeps its hairline: a card that drops
+    // `border-border` is delineated by 1.12:1, and on a hovered row by less, so
+    // the border is load-bearing.
     const hairline = applyAlpha("#FFFFFF", HAIRLINE_ALPHA, SURFACE.card);
     for (const [state, bg] of Object.entries(ROW_SURFACES)) {
       const step = ratio(SURFACE.card, bg);
@@ -134,10 +133,10 @@ describe("chat message rows", () => {
     // The reference draws the author line's time in `--muted` (#78716A), which
     // measured 4.04:1 on the thread background, so chat's captions (the time,
     // the trailing markers, the delivery state, the rail's section headings)
-    // took `--muted-foreground` under components.md §1's lift. Since the
-    // 2026-11-09 text ladder (foundations.md §4, #3826) `--muted` itself clears
-    // 4.5:1 on every step, so both tones are held to the gate here: a ladder
-    // change that drops either under it fails.
+    // took `--muted-foreground` instead. Since the 2026-11-09 text ladder
+    // (foundations.md §4, #3826) `--muted` itself clears 4.5:1 on every step,
+    // so both tones are held to the gate here: a ladder change that drops
+    // either under it fails.
     for (const [name, bg] of Object.entries(SURFACE)) {
       expect(
         ratio(TEXT.muted, bg),
@@ -152,11 +151,11 @@ describe("chat message rows", () => {
 });
 
 /**
- * A row that @-mentions the viewer (`components.md` §11): the chapter's
- * `--accent-subtle` behind the whole row, `--accent-subtle-hover` once
- * hovered or revealed, with a 2px `--primary` bar on its leading edge. Every
- * text the row draws must still read on that tint for every seed, the
- * captions included, and the bar has to separate from the thread background.
+ * A row that @-mentions the viewer: the chapter's `--accent-subtle` behind the
+ * whole row, `--accent-subtle-hover` once hovered or revealed, with a 2px
+ * `--primary` bar on its leading edge. Every text the row draws must still read
+ * on that tint for every seed, the captions included, and the bar has to
+ * separate from the thread background.
  */
 describe("a row that mentions the viewer", () => {
   it("keeps body text and captions AA on the tint for every chapter seed", () => {
@@ -209,12 +208,11 @@ describe("a row that mentions the viewer", () => {
 });
 
 /**
- * An Important row (#3921, `components.md` §11 § A flagged row): the danger
- * tint across the whole row, `--destructive-tint-hover` once hovered, with a
- * 2px `--destructive` bar. The same check as the mention row's: every text
- * the row draws still reads on the tint, and the bar separates from the
- * thread. The tint is one alpha over the thread's own background, so one
- * figure per state, not one per chapter seed.
+ * An Important row (#3921): the danger tint across the whole row,
+ * `--destructive-tint-hover` once hovered, with a 2px `--destructive` bar. The
+ * same check as the mention row's: every text the row draws still reads on the
+ * tint, and the bar separates from the thread. The tint is one alpha over the
+ * thread's own background, so one figure per state, not one per chapter seed.
  */
 describe("an Important row", () => {
   const rest = statusTint("destructive", SURFACE.background);
@@ -285,8 +283,7 @@ describe("reaction chips", () => {
 
   it("separates the accent chip from the neutral one by more than luminance", () => {
     // Both chips sit in the same row. If they only differed by ladder step they
-    // would be ~1.1:1 apart — components.md §2's reason for separating menu
-    // highlights by hue. The accent chip's *border* is what carries it.
+    // would be ~1.1:1 apart. The accent chip's *border* is what carries it.
     for (const seed of SEEDS) {
       const roles = accentRolesFor(seed);
       expect(
@@ -310,7 +307,7 @@ describe("the mention badge", () => {
    * `apps/mobile/components/chat/channel-row.tsx`. Changing the hue on web
    * alone would break the one thing the token exists to guarantee — that "you
    * were addressed" reads identically everywhere — to fix 0.6 of a contrast
-   * point. §1's usual remedy (lift the text one step) is unavailable: the text
+   * point. The usual remedy (lift the text one step) is unavailable: the text
    * is already white.
    *
    * Tracked as #1190, which owns the decision (darken the fill for both
@@ -348,17 +345,16 @@ describe("the mention badge", () => {
 
 describe("the in-body mention chip", () => {
   /**
-   * §11's TODO-DESIGN for the in-body mention highlight, settled as an
-   * **opaque** chip. It was argued from the self bubble, where a 13% tint over
-   * the per-chapter `--primary` fill measured 1.94:1 at best and 1.03:1 at
-   * worst across the seed corpus. The compact layout (#2873) removed that
-   * surface; the chip now sits on the row, which is `--background` at rest and
-   * `--surface-1` hovered, and it stays opaque so one pair covers both.
+   * The in-body mention highlight is an **opaque** chip. It was argued from the
+   * self bubble, where a 13% tint over the per-chapter `--primary` fill
+   * measured 1.94:1 at best and 1.03:1 at worst across the seed corpus. The
+   * compact layout (#2873) removed that surface; the chip now sits on the row,
+   * which is `--background` at rest and `--surface-1` hovered, and it stays
+   * opaque so one pair covers both.
    */
   it("keeps chip text AA on the chip's own fill", () => {
-    // Pinned to the measured value, not just to the floor: `components.md` §11
-    // quotes this number, and a ratio asserted only as ">= 4.5" lets the doc's
-    // figure go quietly wrong the next time either half of the pair moves.
+    // Pinned to the measured value, not just to the floor, so a change to
+    // either half of the pair is noticed while it still clears 4.5.
     const measured = ratio(MENTION_CHIP.text, MENTION_CHIP.fill);
     expect(measured).toBeCloseTo(10.65, 2);
     expect(measured).toBeGreaterThanOrEqual(AA_TEXT);

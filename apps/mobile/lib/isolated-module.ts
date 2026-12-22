@@ -22,7 +22,7 @@
  *
  * What does **not** live here is the platform split (`*-module.ts` /
  * `*-module.native.ts`) that all but one use — `lib/keyboard.tsx` is the
- * documented exception, because its package touches no native module at import.
+ * documented exception, because its package has a web version with no native part.
  * That split is a Metro *resolution* mechanism: the file name is the mechanism,
  * so it cannot be factored into a function. This factory does not disturb it,
  * or the ESLint rules that keep a raw specifier out of screen code, because
