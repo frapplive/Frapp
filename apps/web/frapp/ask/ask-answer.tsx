@@ -16,6 +16,7 @@ import {
   type AskConversation,
   type AskExchange,
 } from "@repo/hooks";
+import { useAskLinks } from "@repo/hooks/use-ask-links";
 import { askPlainWords, type AskMarker } from "@repo/chat-core/ask-markdown";
 import {
   AI_REPORT_COPY,
@@ -34,8 +35,10 @@ import {
   moreLabel,
   type AiReportReason,
   type AskAnswer,
+  type AskLink,
   type AskSource,
 } from "@repo/validation";
+import { ownOrigins } from "../chat/own-link";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
@@ -45,6 +48,7 @@ import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { S, type SymbolIcon } from "../ui/symbol";
 import { AskAnswerCards, AskCardFold, AskProposalCard } from "./ask-card";
+import { AskLinksCard } from "./ask-links-card";
 import { AskMarkdown, AskPreviewMarkdown } from "./ask-markdown";
 import { AskSteps } from "./ask-steps";
 import { ReportAnswerDialog } from "./report-answer-dialog";
@@ -354,6 +358,7 @@ function AnswerBody({
   /** Set where this answer offers Think harder. */
   onThinkHarder?: () => void;
 }) {
+  const links = useAskLinks(answer, ownOrigins());
   if (answer.status === "unavailable") {
     return (
       <UnavailableNotice
@@ -408,12 +413,13 @@ function AnswerBody({
   }
   const body = (
     <>
-      {answer.text ? <AnswerText answer={answer} /> : null}
+      {answer.text ? <AnswerText answer={answer} links={links} /> : null}
       {answer.own_words ? (
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">
           {ASK_COPY.own_words}
         </p>
       ) : null}
+      {links.length > 0 ? <AskLinksCard answer={answer} links={links} /> : null}
       <Notes answer={answer} />
       <AskContacts answer={answer} />
       {cards}
@@ -464,7 +470,13 @@ function CountSourceOpens({
 }
 
 /** The answer's words, with a marker at each cited sentence. */
-function AnswerText({ answer }: { answer: AskAnswer }) {
+function AnswerText({
+  answer,
+  links,
+}: {
+  answer: AskAnswer;
+  links: readonly AskLink[];
+}) {
   const entities = askAnswerEntities(answer);
   const names = entities.some((entity) => entity.type === "channel");
   const channels: unknown = useChannels({ enabled: names }).data;
@@ -494,6 +506,7 @@ function AnswerText({ answer }: { answer: AskAnswer }) {
         text={answer.text}
         citations={answer.citations}
         entities={entities}
+        links={links}
         marker={marker}
         canOpenChannel={canOpenChannel}
       />
@@ -644,7 +657,7 @@ function AnswerActions({
             label={ASK_COPY.copy_answer}
             onClick={() =>
               copyText(
-                askPlainWords(answer.text),
+                askPlainWords(answer),
                 ASK_COPY.copied_answer,
                 "Copy answer",
               )

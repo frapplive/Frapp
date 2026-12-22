@@ -11,6 +11,7 @@ import { AskHistoryAccessService } from '../../application/services/ask/ask-hist
 import { AskConversationService } from '../../application/services/ask/ask-conversation.service';
 import { AskSuggestionsService } from '../../application/services/ask/ask-suggestions.service';
 import { AskFromService } from '../../application/services/ask/agent/ask-from.service';
+import { AskLinksService } from '../../application/services/ask/ask-links.service';
 import { AskService } from '../../application/services/ask/ask.service';
 import { AskDictationService } from '../../application/services/ask/ask-dictation.service';
 import { AskHistorySweepService } from '../../application/workers/ask-history-sweep.service';
@@ -23,6 +24,7 @@ import { AiEnabledGuard } from '../../interface/guards/ai-enabled.guard';
 import { SupabaseAskHistoryRepository } from '../../infrastructure/supabase/repositories/supabase-ask-history.repository';
 import { SupabaseBackworkResourceRepository } from '../../infrastructure/supabase/repositories/supabase-backwork-resource.repository';
 import { SupabaseChatMemberBlockRepository } from '../../infrastructure/supabase/repositories/supabase-chat-member-block.repository';
+import { SupabaseChatLinkPreviewRepository } from '../../infrastructure/supabase/repositories/supabase-chat-link-preview.repository';
 import { SupabaseChatCatchUpRepository } from '../../infrastructure/supabase/repositories/supabase-chat-catch-up.repository';
 import { SupabaseMemberRepository } from '../../infrastructure/supabase/repositories/supabase-member.repository';
 import { SupabaseUserRepository } from '../../infrastructure/supabase/repositories/supabase-user.repository';
@@ -32,6 +34,7 @@ import { SupabaseStorageService } from '../../infrastructure/storage/supabase-st
 import { AskPhotosService } from '../../application/services/ask/ask-photos.service';
 import { BACKWORK_RESOURCE_REPOSITORY } from '#domain/repositories/backwork.repository.interface';
 import { CHAT_MEMBER_BLOCK_REPOSITORY } from '#domain/repositories/chat-moderation.repository.interface';
+import { CHAT_LINK_PREVIEW_REPOSITORY } from '#domain/repositories/chat-link-preview.repository.interface';
 import { CHAT_CATCH_UP_REPOSITORY } from '#domain/repositories/chat-catch-up.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
@@ -98,6 +101,12 @@ import { TaskModule } from '../task/task.module';
   providers: [
     AskService,
     AskFromService,
+    // Which addresses in an answer are links, and their previews (#8555).
+    AskLinksService,
+    {
+      provide: CHAT_LINK_PREVIEW_REPOSITORY,
+      useClass: SupabaseChatLinkPreviewRepository,
+    },
     AskConversationService,
     AskSuggestionsService,
     AskHistoryService,

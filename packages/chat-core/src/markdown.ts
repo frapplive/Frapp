@@ -11,8 +11,12 @@
  * `markdown-depth-cap.ts` gives.
  */
 
-import { readHeadingLine } from "@repo/validation";
-import { bareUrlEnd, bareUrls, isOpenableHref } from "./links";
+import {
+  bareUrlEnd,
+  bareUrls,
+  isOpenableHref,
+  readHeadingLine,
+} from "@repo/validation";
 import { opensTooManyContainers } from "./markdown-depth-cap";
 export {
   isElement,

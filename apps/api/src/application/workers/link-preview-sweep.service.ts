@@ -18,6 +18,7 @@ import {
   type IStorageProvider,
 } from '#domain/adapters/storage.interface';
 import {
+  driveFileThumbnailUrl,
   videoEmbedFromUrl,
   videoEmbedProviderName,
   videoEmbedThumbnailUrl,
@@ -200,6 +201,7 @@ export class LinkPreviewSweepService {
       const imagePath = await this.copyFirstImage(claimed, [
         preview.image_url,
         video && videoEmbedThumbnailUrl(video),
+        driveFileThumbnailUrl(row.url),
       ]);
       const card: ChatLinkPreview = {
         url: row.url,

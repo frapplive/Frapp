@@ -217,12 +217,14 @@ export function fitSources(
     // A few words of a long section are not worth a source of their own.
     if (!options.whole && room >= 400) {
       shortened = true;
+      // The mark is how a reader knows a word or an address was cut short
+      // (`askLinkAddresses`).
       kept.push({
         ...source,
-        text: source.text
-          .slice(0, room)
+        text: `${source.text
+          .slice(0, room - 1)
           .replace(/[\uD800-\uDBFF]$/, '')
-          .trimEnd(),
+          .trimEnd()}…`,
       });
     }
     break;

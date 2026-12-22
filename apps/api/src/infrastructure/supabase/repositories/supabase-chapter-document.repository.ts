@@ -335,6 +335,47 @@ export class SupabaseChapterDocumentRepository implements IChapterDocumentReposi
     return data;
   }
 
+  async findByTitleWords(
+    chapterId: string,
+    words: readonly string[],
+    limit: number,
+  ): Promise<ChapterDocument[]> {
+    // Anything but a letter or a digit could end the filter it is put in.
+    const safe = words.filter((word) => /^[\p{L}\p{N}]+$/u.test(word));
+    if (safe.length === 0) return [];
+    const { data, error } = await this.supabase
+      .from('chapter_documents')
+      .select('*')
+      .eq('chapter_id', chapterId)
+      .is('meeting_id', null)
+      .not('folder', 'is', null)
+      .or(safe.map((word) => `title.ilike.%${word}%`).join(','))
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: true })
+      .limit(limit);
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
+  async findLastFolderOf(
+    chapterId: string,
+    userId: string,
+  ): Promise<string | null> {
+    const { data, error } = await this.supabase
+      .from('chapter_documents')
+      .select('folder')
+      .eq('chapter_id', chapterId)
+      .eq('uploaded_by', userId)
+      .is('meeting_id', null)
+      .not('folder', 'is', null)
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data?.folder ?? null;
+  }
+
   async findLinkedDriveFileIds(chapterId: string): Promise<Set<string>> {
     const rows = await fetchAllById((after) => {
       let query = this.supabase
