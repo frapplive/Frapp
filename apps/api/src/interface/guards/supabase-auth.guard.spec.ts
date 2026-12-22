@@ -483,15 +483,20 @@ describe('SupabaseAuthGuard', () => {
         expect(read).not.toHaveBeenCalled();
       });
 
-      it('starts none for a write', async () => {
+      // The scope the handler opens around its access check, and nothing after.
+      it('gives a write its rows inside its scope only', async () => {
         mockGetUser.mockResolvedValue({
           data: { user: { id: claims.sub } },
           error: null,
         });
-        await runWithRequestReads('POST', () =>
-          guard.canActivate(marked(claims)),
-        );
-        expect(read).not.toHaveBeenCalled();
+        await runWithRequestReads('POST', async () => {
+          await guard.canActivate(marked(claims));
+          sealRequestReadsForWrites();
+          await expect(handlerRead()).resolves.toBe('early');
+          await expect(
+            readOnceShared('k', () => Promise.resolve('fresh')),
+          ).resolves.toBe('fresh');
+        });
       });
     });
 
