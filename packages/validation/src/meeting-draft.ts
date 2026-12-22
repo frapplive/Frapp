@@ -286,7 +286,6 @@ export const MEETING_DRAFT_SETTLED_BY = [
   /** The author picked a version. */
   "author",
 ] as const;
-export type MeetingDraftSettledBy = (typeof MEETING_DRAFT_SETTLED_BY)[number];
 
 /** One source's account of a contested item, checked like any drafted item. */
 export const MeetingDraftVersionSchema = z.object({
@@ -392,65 +391,3 @@ export const EMPTY_MEETING_DRAFT_REVIEW: MeetingDraftReview = Object.freeze({
 /** The most gaps a draft lists, and how long each may run. */
 export const MEETING_DRAFT_GAPS_MAX = 12;
 export const MEETING_DRAFT_GAP_MAX_LENGTH = 240;
-
-/**
- * The line of the notes a drafted item came from, while its text is still the
- * drafted text. Once the officer rewrites the item it is their own words, and
- * the line no longer vouches for it.
- */
-export function meetingDraftQuoteFor(
-  review: Pick<MeetingDraftReview, "sources"> | null | undefined,
-  kind: MeetingDraftSource["kind"],
-  text: string,
-): string | null {
-  const wanted = text.trim();
-  if (!review || !wanted) return null;
-  return (
-    review.sources.find(
-      (source) => source.kind === kind && source.text === wanted,
-    )?.quote ?? null
-  );
-}
-
-/** The line a drafted item came from, whose it is, and whether it's the viewer's (#4935). */
-export type MeetingDraftQuote = {
-  quote: string;
-  from: string | null;
-  mine: boolean;
-};
-
-/**
- * What the section editor shows under a drafted decision or action item, on
- * the web and the phone alike: the notes' line, and whose it was ("From your
- * notes" when the viewer's own). Null once the officer rewrote the item.
- */
-export function meetingDraftQuote(
-  review: Pick<MeetingDraftReview, "sources"> | null | undefined,
-  kind: MeetingDraftSource["kind"],
-  text: string,
-  myName: string | null,
-): MeetingDraftQuote | null {
-  const quote = meetingDraftQuoteFor(review, kind, text);
-  if (!quote) return null;
-  const from = meetingDraftSourceFor(review, kind, text);
-  return { quote, from, mine: !!from && from === myName };
-}
-
-/**
- * Whose line a drafted item came from ("Sam Abernathy", "Recording"), while
- * its text is still the drafted text; null on a draft from before several
- * note-takers, or once the officer rewrites the item.
- */
-export function meetingDraftSourceFor(
-  review: Pick<MeetingDraftReview, "sources"> | null | undefined,
-  kind: MeetingDraftSource["kind"],
-  text: string,
-): string | null {
-  const wanted = text.trim();
-  if (!review || !wanted) return null;
-  return (
-    review.sources.find(
-      (source) => source.kind === kind && source.text === wanted,
-    )?.from ?? null
-  );
-}

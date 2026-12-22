@@ -8,7 +8,6 @@ import {
   joinThenFor,
   rememberJoinMark,
   isJoinSkipCandidate,
-  JOIN_FROM_SIGN_IN_PATH,
   shouldSkipJoinForMember,
 } from "./join-visit";
 
@@ -43,10 +42,6 @@ describe("shouldSkipJoinForMember (#3850)", () => {
   it("keeps the page for Join another chapter and /no-access, which arrive unmarked", () => {
     expect(shouldSkipJoinForMember({ ...member, from: null })).toBe(false);
     expect(isJoinSkipCandidate({ from: null })).toBe(false);
-  });
-
-  it("marks the footer's destination so the page can tell it apart", () => {
-    expect(JOIN_FROM_SIGN_IN_PATH).toBe("/join?from=sign-in");
   });
 });
 

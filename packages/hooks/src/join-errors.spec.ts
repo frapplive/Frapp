@@ -4,13 +4,7 @@ import {
   JOIN_TERMS_REQUIRED_COPY,
   LEGAL_ACCEPTANCE_REQUIRED_MESSAGE,
 } from "@repo/validation";
-import * as joinErrors from "./join-errors";
-import {
-  joinErrorCopy,
-  pendingInviteDetail,
-  pendingInviteTitle,
-  redeemChapterId,
-} from "./join-errors";
+import { joinErrorCopy, redeemChapterId } from "./join-errors";
 
 /**
  * Web `/join` and mobile s02 both render these, and `writing.md` § 7's "Join
@@ -111,55 +105,5 @@ describe("redeemChapterId", () => {
     expect(redeemChapterId({})).toBeNull();
     expect(redeemChapterId(null)).toBeNull();
     expect(redeemChapterId("c-1")).toBeNull();
-  });
-});
-
-describe("this module is error copy, not a status vocabulary", () => {
-  it("exports no badge-kind mapper", () => {
-    // Written down so the absence reads as a decision: 410 and 409 are never
-    // persisted, badged or coloured, so there is no kind to be wrong about.
-    // `isDeadInviteError` is a yes/no for whether to offer Join (#3352), not
-    // a kind, and the two `pendingInvite*` exports are an offer's copy
-    // (#3782).
-    expect(Object.keys(joinErrors).sort()).toEqual([
-      "isDeadInviteError",
-      "joinErrorCopy",
-      "pendingInviteDetail",
-      "pendingInviteTitle",
-      "redeemChapterId",
-    ]);
-  });
-});
-
-describe("isDeadInviteError (#3352)", () => {
-  it("is true for a 410 and nothing else", () => {
-    expect(
-      joinErrors.isDeadInviteError({ statusCode: 410, message: "x" }),
-    ).toBe(true);
-    expect(
-      joinErrors.isDeadInviteError({ statusCode: 409, message: "x" }),
-    ).toBe(false);
-    expect(joinErrors.isDeadInviteError(new Error("offline"))).toBe(false);
-  });
-});
-
-describe("pending invite offer copy (#3782)", () => {
-  it("names the chapter in the title", () => {
-    expect(pendingInviteTitle("FIJI Tau Nu")).toBe(
-      "You've been invited to FIJI Tau Nu",
-    );
-  });
-
-  it("joins the school, sender and role, leaving out what isn't known", () => {
-    expect(
-      pendingInviteDetail({
-        university: "RPI",
-        invited_by: "Paul Carlson",
-        role: "Member",
-      }),
-    ).toBe("RPI · from Paul Carlson · Member");
-    expect(
-      pendingInviteDetail({ university: "RPI", invited_by: null, role: null }),
-    ).toBe("RPI");
   });
 });

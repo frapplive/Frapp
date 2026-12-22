@@ -176,9 +176,6 @@ export function sameUnreadJumpState(
 // ── Copy ─────────────────────────────────────────────────────────────────────
 // One wording for both clients (`spec/ui/design-system/writing.md`).
 
-/** What the pill reads, beside its arrow. */
-export const NEW_UNREADS_LABEL = "New unreads";
-
 /** Its accessible name. */
 export function unreadJumpLabel(direction: "above" | "below"): string {
   return `Jump to unread channels ${direction}`;

@@ -51,22 +51,11 @@ export const CHANNEL_SETTINGS_COPY = {
     `Add a ${kinds} to each chosen list, or open it to everyone.`,
 } as const;
 
-/** The access group's footnote: whether the channel still follows its category. */
-export function channelAccessFootnote(
-  categoryName: string | null,
-  matches: boolean,
-): string | null {
-  if (!categoryName) return null;
-  return matches
-    ? `Matches ${categoryName}. Changes to it reach this channel too.`
-    : `Set differently from ${categoryName}.`;
-}
-
 /**
  * Whether a channel still follows its category's who can see and post, as
  * a status symbol in its Details (#7899 row 9): a green check, "Matches
  * Social", or a grey dash, "Set differently from Social", each word shown
- * on hover or a tap. `channelAccessFootnote` is today's sentence for it.
+ * on hover or a tap.
  */
 export function categoryAccessStatus(
   categoryName: string,
@@ -100,16 +89,6 @@ export function channelAlbumLine(state: {
   if (!state.following || !state.albumTitle) return null;
   const goesTo = `Photos posted here go to “${state.albumTitle}”.`;
   return state.open ? goesTo : `${goesTo} Only people in this channel see it.`;
-}
-
-/** A channel's pinned messages as a row's value. */
-export function pinnedMessagesValue(count: number): string {
-  return count === 0 ? "None" : String(count);
-}
-
-/** A count of open reports as a row's value. */
-export function openReportsValue(open: number): string {
-  return open === 0 ? "None open" : `${open} open`;
 }
 
 /**

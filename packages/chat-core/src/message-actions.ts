@@ -207,20 +207,6 @@ export function canChangeMessagePin(
 }
 
 /**
- * The id a reply to `message` carried before #8205: its thread's root.
- *
- * Legacy UI only (`apps/web/components`, `apps/mobile/lib`), which nothing
- * routes to; the sweep (#6461) deletes it with them. The new tree quotes the
- * reply a member answers, `message.id` as it is (spec/behavior/chat § Reply
- * threads).
- */
-export function replyTargetId(
-  message: Pick<ChatMessage, "id" | "reply_to_id">,
-): string {
-  return message.reply_to_id ?? message.id;
-}
-
-/**
  * Whether a channel takes in-thread (quote) replies from this viewer: exactly
  * when they may post there. A quote reply is a post (#3722), so `can_post`,
  * which the server derives from the same gate, decides; with no composer to
@@ -238,11 +224,8 @@ export function channelAllowsReplies(channel: {
   return channel.can_post !== false;
 }
 
-/** The marker trailing a message edited since it was sent (§11 § What rides the row). */
-export const EDITED_MARKER = "(edited)";
-
 /**
- * Whether a row shows `EDITED_MARKER`: edited, and not since deleted.
+ * Whether a row is marked edited: edited, and not since deleted.
  *
  * A soft delete leaves `edited_at` set (`ChatService.softDeleteMessage` clears
  * only the content), and "edited" on a tombstone describes words that are gone.

@@ -97,69 +97,6 @@ export function assertProductionAppOrigin(raw: string, label: string): URL {
 }
 
 /**
- * Production web/mobile API calls must land on `api.frapp.live`. `https:`
- * alone still allows `https://api-staging.frapp.live`. Call only after the
- * caller knows this process is production (`VERCEL_ENV` or
- * `EAS_BUILD_PROFILE=production`). Unlike `APP_URL`, there is no safe
- * unset fallback — `FrappProvider` would otherwise use localhost.
- *
- * Error interpolates `protocol` + `host`, never userinfo or a query.
- */
-export function assertProductionApiOrigin(raw: string, label: string): URL {
-  if (typeof raw !== "string" || raw.trim() === "") {
-    throw new Error(
-      `${label} must be ${PRODUCTION_API_ORIGIN} in production (got empty).`,
-    );
-  }
-  let url: URL;
-  try {
-    url = new URL(raw.trim());
-  } catch {
-    throw new Error(
-      `${label} must be ${PRODUCTION_API_ORIGIN} in production (got unparseable).`,
-    );
-  }
-  url.username = "";
-  url.password = "";
-  if (url.origin !== PRODUCTION_API_ORIGIN) {
-    throw new Error(
-      `${label} must be ${PRODUCTION_API_ORIGIN} in production (got ${url.protocol}//${url.host}).`,
-    );
-  }
-  return url;
-}
-
-/**
- * Production web/mobile must talk to the `frapp-prod` project. Call only
- * after the caller knows this process is production. Empty fails closed —
- * there is no localhost-shaped production Supabase.
- *
- * Error interpolates `protocol` + `host`, never userinfo or a query.
- */
-export function assertProductionSupabaseUrl(raw: string, label: string): URL {
-  const expected = `https://${PRODUCTION_SUPABASE_PROJECT_REF}.supabase.co`;
-  if (typeof raw !== "string" || raw.trim() === "") {
-    throw new Error(`${label} must be ${expected} in production (got empty).`);
-  }
-  let url: URL;
-  try {
-    url = new URL(raw.trim());
-  } catch {
-    throw new Error(
-      `${label} must be ${expected} in production (got unparseable).`,
-    );
-  }
-  url.username = "";
-  url.password = "";
-  if (!isProductionSupabaseUrl(raw)) {
-    throw new Error(
-      `${label} must be ${expected} in production (got ${url.protocol}//${url.host}).`,
-    );
-  }
-  return url;
-}
-
-/**
  * Officers mint `${origin}/join?token=…`. Resolve the origin first, drop
  * userinfo / search / hash, then attach the token with `encodeURIComponent`
  * so a space stays `%20`. `URLSearchParams.set` would encode space as `+`,

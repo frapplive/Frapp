@@ -194,17 +194,10 @@ export function resetLockedChannelsForTests(): void {
   lockedChannels = NO_LOCKED_CHANNELS;
 }
 
-/** What the Display view says in an Always-formal channel. */
-export const CHANNEL_DISPLAY_LOCKED_NOTE =
-  "Always formal: everyone sees this channel in the formal display.";
-
 /** The switch's label and its detail, for the creator or an officer. */
 export const ALWAYS_FORMAL_LABEL = "Always formal";
 export const ALWAYS_FORMAL_DESCRIPTION =
   "Show this channel to everyone in the formal display. Members can't change it here.";
-/** The create form's one-line switch label, matching its Read-only line. */
-export const ALWAYS_FORMAL_LABEL_WITH_HINT =
-  "Always formal (everyone sees it in the formal display)";
 
 /**
  * The per-channel picker's choices, shared by both clients' channel menus:
@@ -220,13 +213,4 @@ export function channelDensityChoices(
       label: `${option.label} here`,
     })),
   ];
-}
-
-/** The channel menu row's state word: "Formal" when locked, else the override, or "Default". */
-export function channelDensityDetail(
-  override: ChatDensity | null,
-  locked = false,
-): string {
-  if (locked) return "Formal";
-  return override ? chatDensityLabel(override) : "Default";
 }

@@ -2,8 +2,6 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   availableNewActions,
   type NewActionAccess,
-  NEW_ACTION_LABELS,
-  NEW_ACTION_ORDER,
   type NewActionKey,
 } from "@repo/validation";
 
@@ -37,47 +35,6 @@ export const QUICK_ACTION_LIMIT = 9;
  */
 export const QUICK_ACTION_START = 6;
 
-/**
- * Columns, always: rows of three, at rest and while editing, so entering edit
- * mode moves nothing (owner ask 2026-11-13, after six drew as two columns).
- */
-export const QUICK_ACTION_COLUMNS = 3;
-
-/**
- * Every action, in the order a member who never edits the panel sees them.
- * The starting set is the first six of these the member may use
- * (`QUICK_ACTION_START`), so a President
- * starts with New minutes, Search, New event, New task, Invite and Message,
- * and a member whose role logs hours with Search, Message, Log hours and
- * Study. New minutes and Search lead (Paul, 2026-11-17, #5287: "there's no
- * way for me to record ... minutes on my phone", "one of those options could
- * be search"); recording starts from New minutes' sheet
- * (`components/quick-actions/meeting-actions.tsx`). There is no Check in: a member checks in by pointing the phone's
- * camera at the host's code, which opens the app already checking in
- * (2026-11-13), and a saved panel that held it just drops it. Invite stays
- * in the first six for the officer who can invite (owner ask 2026-11-06, "I
- * couldn't find a way to invite new members"); Host check-in, Log hours,
- * Study and Upload wait in the Add row for that officer.
- */
-const QUICK_ACTION_ORDER: readonly QuickActionKey[] = NEW_ACTION_ORDER;
-
-export const QUICK_ACTION_LABELS: Record<QuickActionKey, string> =
-  NEW_ACTION_LABELS;
-
-/** What a screen reader says the action does, beyond its label. */
-export const QUICK_ACTION_HINTS: Record<QuickActionKey, string> = {
-  newMinutes: "Starts minutes for the meeting on now, or a new one.",
-  search: "Opens search for channels, settings, members, messages and events.",
-  newEvent: "Opens the new event sheet.",
-  newTask: "Opens the new task sheet.",
-  invite: "Opens invites to email or share with new members.",
-  message: "Opens the directory to pick who to message.",
-  hostCheckIn: "Opens the host check-in display for the next event.",
-  logHours: "Opens the log service hours sheet.",
-  study: "Opens study hours.",
-  upload: "Opens the upload document sheet.",
-};
-
 /** Who is asking: `availableNewActions`'s access, council included (#5933). */
 export type QuickActionAccess = NewActionAccess;
 
@@ -108,83 +65,6 @@ export function resolveQuickActions<K extends QuickActionKey>(
     if (action && !seen.has(action)) seen.add(action);
   }
   return [...seen].slice(0, QUICK_ACTION_LIMIT);
-}
-
-/**
- * What an edit keeps on the phone: the new arrangement, then whatever the
- * saved one held that the member can't use right now (a module turned off, a
- * role still loading), in its saved order. An edit only changes what the
- * member could see, so an action hidden for a while comes back when its
- * module or role does, rather than being lost to an unrelated reorder.
- */
-export function mergeSavedQuickActions(
-  next: readonly QuickActionKey[],
-  saved: readonly string[] | null,
-  available: readonly QuickActionKey[],
-): QuickActionKey[] {
-  const hidden = (saved ?? []).filter(
-    (key): key is QuickActionKey =>
-      (QUICK_ACTION_ORDER as readonly string[]).includes(key) &&
-      !available.includes(key as QuickActionKey) &&
-      !next.includes(key as QuickActionKey),
-  );
-  return [...new Set([...next, ...hidden])];
-}
-
-/** The edit mode's Add row: what the member can use and hasn't placed. */
-export function addableQuickActions(
-  shown: readonly QuickActionKey[],
-  available: readonly QuickActionKey[],
-): QuickActionKey[] {
-  return available.filter((key) => !shown.includes(key));
-}
-
-export function removeQuickAction(
-  shown: readonly QuickActionKey[],
-  key: QuickActionKey,
-): QuickActionKey[] {
-  return shown.filter((candidate) => candidate !== key);
-}
-
-/** Adds at the end. A full panel is returned unchanged. */
-export function addQuickAction(
-  shown: readonly QuickActionKey[],
-  key: QuickActionKey,
-): QuickActionKey[] {
-  if (shown.includes(key) || shown.length >= QUICK_ACTION_LIMIT) {
-    return [...shown];
-  }
-  return [...shown, key];
-}
-
-/** A drag from one slot to another; the others close up around it. */
-export function moveQuickAction(
-  shown: readonly QuickActionKey[],
-  from: number,
-  to: number,
-): QuickActionKey[] {
-  const next = [...shown];
-  if (from < 0 || from >= next.length) return next;
-  const target = Math.max(0, Math.min(next.length - 1, to));
-  const [moved] = next.splice(from, 1);
-  next.splice(target, 0, moved);
-  return next;
-}
-
-/**
- * One cell's width in a panel drawn `panelWidth` wide with `padX` inside each
- * edge and a `frameEdge` border (the glass surface's hairline). Floored, so
- * three cells never add up to more than the row holds: three thirds of the
- * outer width overran the border by a hairline, and the third cell wrapped,
- * which drew six actions as three rows of two (2026-11-13).
- */
-export function quickActionCellWidth(
-  panelWidth: number,
-  padX: number,
-  frameEdge: number,
-): number {
-  const inner = panelWidth - 2 * frameEdge - 2 * padX;
-  return Math.max(Math.floor(inner / QUICK_ACTION_COLUMNS), 1);
 }
 
 /*

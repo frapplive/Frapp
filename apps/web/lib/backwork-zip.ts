@@ -1,10 +1,6 @@
 import { MemberFacingError } from "@repo/hooks/error-copy";
 import { Zip, ZipPassThrough } from "fflate";
-import {
-  MAX_BACKWORK_ZIP_BYTES,
-  MAX_BACKWORK_ZIP_FILES,
-  fileExtension,
-} from "@repo/validation";
+import { MAX_BACKWORK_ZIP_BYTES, fileExtension } from "@repo/validation";
 
 /**
  * The backwork zip: the files a search or filter narrowed `/backwork` to,
@@ -22,8 +18,6 @@ import {
  * Entries are stored, not deflated: the files are PDFs and Office documents,
  * which are compressed already, and storing keeps a 250 MB zip quick.
  */
-
-export { MAX_BACKWORK_ZIP_FILES };
 
 export class ZipTooLargeError extends Error {
   constructor() {

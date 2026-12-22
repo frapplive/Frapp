@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  suggestDateOwner,
-  suggestionContext,
-  suggestTaskOwner,
-} from "./task-suggestion-guess";
+import { suggestionContext, suggestTaskOwner } from "./task-suggestion-guess";
 
 const members = [
   { user_id: "u-jake", display_name: "Jake Ross" },
@@ -146,30 +142,6 @@ describe("suggestTaskOwner", () => {
         ),
       ).toBeNull();
     });
-  });
-});
-
-describe("suggestDateOwner", () => {
-  const roster = [
-    { user_id: "u-jake", display_name: "Jake Smith" },
-    { user_id: "u-sam", display_name: "Sam Lee" },
-    { user_id: "u-mark", display_name: "Mark Reyes" },
-  ];
-
-  it("names the one member a date's words name, wherever the name stands", () => {
-    expect(suggestDateOwner("Presentation by Jake", roster)).toBe("u-jake");
-    expect(suggestDateOwner("Dues to Sam", roster)).toBe("u-sam");
-    expect(suggestDateOwner("Rush event with Jake Smith", roster)).toBe(
-      "u-jake",
-    );
-  });
-
-  it("names nobody for two members, another surname, or an opening verb", () => {
-    expect(suggestDateOwner("Rush event with Jake and Sam", roster)).toBeNull();
-    expect(suggestDateOwner("Invoice from Mark Holloway", roster)).toBeNull();
-    expect(
-      suggestDateOwner("Mark the formal on the calendar", roster),
-    ).toBeNull();
   });
 });
 

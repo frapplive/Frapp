@@ -8,7 +8,7 @@ import {
   type MinutesNoteLine,
 } from "./meetings";
 import { aiSuggestionRefusalLine } from "./ai-suggestion-copy";
-import { MEETING_LIST_COPY, meetingSectionLabel } from "./meeting-copy";
+import { meetingSectionLabel } from "./meeting-copy";
 import {
   TASK_AUDIENCE_COPY,
   taskGroupLabel,
@@ -141,54 +141,12 @@ export const MINUTES_READ_COPY = {
   },
 } as const;
 
-/** How many of a list show before "Show all". */
-export const MINUTES_PREVIEW = {
-  decisions: 4,
-  action_items: 4,
-  announcements: 4,
-  topics: 5,
-} as const;
-
 /**
  * Whether a list of `count` cuts at `preview`: a list one longer than the
  * preview shows whole, since "Show all" would only hide one line.
  */
 export function minutesPreviewCuts(count: number, preview: number): boolean {
   return count > preview + 1;
-}
-
-interface MinutesAttendees {
-  present: readonly string[];
-  late: readonly string[];
-  excused: readonly string[];
-}
-
-/** Whether anyone was marked present, late or excused. */
-export function minutesHaveAttendees(
-  attendees: MinutesAttendees | null | undefined,
-): boolean {
-  return (
-    !!attendees &&
-    attendees.present.length +
-      attendees.late.length +
-      attendees.excused.length >
-      0
-  );
-}
-
-/**
- * Who was there, as the groups the minutes list them in: present, late,
- * excused, each only when it holds someone.
- */
-export function minutesAttendeeGroups(
-  attendees: MinutesAttendees | null | undefined,
-): { label: string; ids: readonly string[] }[] {
-  if (!attendees) return [];
-  return [
-    { label: MEETING_LIST_COPY.present, ids: attendees.present },
-    { label: MEETING_LIST_COPY.late, ids: attendees.late },
-    { label: MEETING_LIST_COPY.excused, ids: attendees.excused },
-  ].filter((group) => group.ids.length > 0);
 }
 
 /**
@@ -202,18 +160,6 @@ export function meetingHasEnded(
 ): boolean {
   const end = Date.parse(meeting.event_end_time ?? meeting.event_start_time);
   return Number.isFinite(end) && end <= now;
-}
-
-/** The Attendance row's detail: "12 attended", or "Not taken". */
-export function minutesAttendanceDetail(
-  attendees: MinutesAttendees | null | undefined,
-): string {
-  if (!attendees || !minutesHaveAttendees(attendees)) {
-    return MINUTES_READ_COPY.attendanceNone;
-  }
-  return MINUTES_READ_COPY.attended(
-    attendees.present.length + attendees.late.length,
-  );
 }
 
 /**
@@ -323,39 +269,6 @@ export function minutesSectionCount(
 /** How many lines a text section holds. */
 export function minutesLines(text: string): number {
   return text.split("\n").filter((line) => line.trim().length > 0).length;
-}
-
-/** A dated item's tile: "NOV" over "28", and the weekday under the words. */
-export interface MinutesDateTile {
-  month: string;
-  day: string;
-  weekday: string;
-  /**
-   * The line beside the tile: the weekday, and the year when it isn't this
-   * one ("Tuesday", "Friday, 2027"). The tile already shows the month and
-   * day, so the line never says them again (Paul, 2026-11-19: "double
-   * listings", on a line that read "Tuesday, Tuesday, December 15").
-   */
-  line: string;
-}
-
-/** `2026-11-28` as its tile, read as a calendar day wherever the reader is. */
-export function minutesDateTile(
-  date: string,
-  now: Date = new Date(),
-): MinutesDateTile {
-  const [year, month, day] = date.split("-").map(Number);
-  if (!year || !month || !day) {
-    return { month: "", day: "", weekday: "", line: "" };
-  }
-  const at = new Date(year, month - 1, day, 12);
-  const weekday = at.toLocaleDateString("en-US", { weekday: "long" });
-  return {
-    month: at.toLocaleDateString("en-US", { month: "short" }).toUpperCase(),
-    day: String(day),
-    weekday,
-    line: year === now.getFullYear() ? weekday : `${weekday}, ${year}`,
-  };
 }
 
 /** One topic of the notes, with the lines under it. */
@@ -567,26 +480,4 @@ export function actionItemTaskSeed(item: MeetingActionItem): {
     peopleOnly: true,
     dayOnly: true,
   };
-}
-
-/** Past this many characters, notes read as a pasted transcript. */
-export const MINUTES_PASTED_TRANSCRIPT_CHARS = 3000;
-/** "12:04" or "1:02:33" at the start of a line, the way transcripts mark time. */
-const TIMESTAMPED_LINE = /^\s*\[?\(?\d{1,2}:\d{2}(?::\d{2})?\b/;
-
-/**
- * Whether the notes are a pasted transcript rather than notes typed by hand
- * (#5562): long, or stamped with times line after line. Both apps fold such
- * notes into a card instead of a box that scrolls forever.
- */
-export function notesLookLikeTranscript(text: string): boolean {
-  if (text.length > MINUTES_PASTED_TRANSCRIPT_CHARS) return true;
-  const lines = text.split("\n").filter((line) => line.trim().length > 0);
-  const stamped = lines.filter((line) => TIMESTAMPED_LINE.test(line)).length;
-  return stamped >= 3 && stamped >= lines.length / 2;
-}
-
-/** How many words the notes hold, for the transcript card. */
-export function notesWordCount(text: string): number {
-  return text.split(/\s+/).filter((word) => word.length > 0).length;
 }

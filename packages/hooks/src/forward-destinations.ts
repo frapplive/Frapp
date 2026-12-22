@@ -22,8 +22,6 @@ import { normalizeDmSearchText } from "./dm-search";
 /** The picker's title. */
 export const FORWARD_SHEET_TITLE = "Forward to";
 export const FORWARD_SEARCH_PLACEHOLDER = "Search channels and people";
-export const FORWARD_COMMENT_PLACEHOLDER = "Add a message (optional)";
-export const FORWARD_SEND_LABEL = "Send";
 /** Said to a screen reader once the forward lands. */
 export const FORWARD_DONE_ANNOUNCEMENT = "Forwarded";
 /** A refusal (403 / 404): the destination or the message is out of reach. */

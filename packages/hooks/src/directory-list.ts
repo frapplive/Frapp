@@ -27,10 +27,6 @@ import {
   type RankableRole,
   type TierPositions,
 } from "@repo/validation";
-import {
-  fraternalOrderComparator,
-  type FraternalOrderMember,
-} from "./fraternal-order";
 import { matchesRoleFilter } from "./member-assignments";
 
 /** A member's Status: onboarded, or still to finish signing up. */
@@ -128,111 +124,12 @@ export function filterDirectoryMembers<M extends DirectoryListMember>(
   );
 }
 
-export type DirectorySortKey = "name" | "role" | "points" | "service" | "order";
-export type DirectorySortDir = "asc" | "desc";
-
-/**
- * The sorts, as one control (web's sort chip). Each
- * (key, direction) pair is its own option, so "Role Z to A" reads without a
- * direction glyph. Points and service hours are standings (#5950), offered
- * only while their module is on; the fraternal-order sort is offered only to
- * a chapter that keeps classes (#6529), under the chapter's own word, so
- * its label is the caller's (`vocab("order", …)`).
- */
-export const DIRECTORY_BASE_SORT_OPTIONS = [
-  { value: "name:asc", label: "Name A to Z" },
-  { value: "name:desc", label: "Name Z to A" },
-  { value: "role:asc", label: "Role A to Z" },
-  { value: "role:desc", label: "Role Z to A" },
-] as const;
-export const DIRECTORY_POINTS_SORT_OPTIONS = [
-  { value: "points:desc", label: "Most points" },
-  { value: "points:asc", label: "Fewest points" },
-] as const;
-export const DIRECTORY_SERVICE_SORT_OPTIONS = [
-  { value: "service:desc", label: "Most service hours" },
-] as const;
-
 /**
  * Fraternal order: oldest class first, then each class's stored order, then
  * last name (`fraternalOrderComparator`, #6529). One direction
  * only, because the order is a ranking the chapter keeps, not a column.
  */
 export const DIRECTORY_ORDER_SORT = "order:asc";
-
-export type DirectorySortValue =
-  | (typeof DIRECTORY_BASE_SORT_OPTIONS)[number]["value"]
-  | (typeof DIRECTORY_POINTS_SORT_OPTIONS)[number]["value"]
-  | (typeof DIRECTORY_SERVICE_SORT_OPTIONS)[number]["value"]
-  | typeof DIRECTORY_ORDER_SORT;
-
-export const DIRECTORY_DEFAULT_SORT: DirectorySortValue = "name:asc";
-
-export function parseDirectorySort(value: DirectorySortValue): {
-  key: DirectorySortKey;
-  dir: DirectorySortDir;
-} {
-  const [key, dir] = value.split(":");
-  return { key: key as DirectorySortKey, dir: dir as DirectorySortDir };
-}
-
-export interface DirectorySortContext<M> {
-  /** The name the row shows (`memberLabel`), which every sort ties on. */
-  nameOf: (member: M) => string;
-  /** The member's title, or `null` for none; read by the Role sorts. */
-  roleNameOf?: (member: M) => string | null;
-  /** The member's total in the standing's period; read by the standings. */
-  totalOf?: (member: M) => number;
-  /** The chapter's classes, oldest first; read by the fraternal order. */
-  classes?: readonly { id: string }[];
-}
-
-/**
- * A comparator for `Array.prototype.sort` under `sort`.
- *
- * - Role: members with no title sort last in both directions, ahead of the
- *   direction's flip rather than as a sentinel inside it, so "Role Z to A"
- *   doesn't stack everyone without an office on top.
- * - Points and service hours: a member at 0 or less has no place and lists
- *   after the placed ones in both directions; ties fall back to the name.
- */
-export function directorySortComparator<M extends FraternalOrderMember>(
-  sort: DirectorySortValue,
-  {
-    nameOf,
-    roleNameOf = () => null,
-    totalOf = () => 0,
-    classes = [],
-  }: DirectorySortContext<M>,
-): (a: M, b: M) => number {
-  const { key, dir } = parseDirectorySort(sort);
-  const factor = dir === "asc" ? 1 : -1;
-  switch (key) {
-    case "points":
-    case "service":
-      return (a, b) => {
-        const totalA = totalOf(a);
-        const totalB = totalOf(b);
-        const placedA = totalA > 0;
-        if (placedA !== totalB > 0) return placedA ? -1 : 1;
-        return (totalA - totalB) * factor || nameOf(a).localeCompare(nameOf(b));
-      };
-    case "order":
-      return fraternalOrderComparator(classes);
-    case "role":
-      return (a, b) => {
-        const roleA = roleNameOf(a);
-        const roleB = roleNameOf(b);
-        if (!roleA && !roleB) return 0;
-        if (!roleA) return 1;
-        if (!roleB) return -1;
-        return roleA.localeCompare(roleB) * factor;
-      };
-    case "name":
-    default:
-      return (a, b) => nameOf(a).localeCompare(nameOf(b)) * factor;
-  }
-}
 
 /**
  * A Directory row's one line (R8Dir): the member's highest-ranked office,

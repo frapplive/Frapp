@@ -6,7 +6,6 @@ import {
   needsBaseRole,
   permissionLabel,
   tierPositionsOf,
-  classYearLabel,
 } from "@repo/validation";
 import { matchesWordStarts, normalizeWords } from "./fuzzy-match";
 import {
@@ -57,14 +56,6 @@ export function permissionNotHeldCaption(missing: readonly string[]): string {
   }
   return `Gives ${missing.length} permissions your role doesn't have`;
 }
-
-/**
- * The words both apps use when a role change from a member goes wrong, so
- * the web card and the phone sheet say the same.
- */
-export const ASSIGN_COPY = {
-  rolesFailed: "Couldn't save roles",
-} as const;
 
 export type AssignmentRow = {
   kind: "role";
@@ -293,7 +284,7 @@ export function matchesRoleFilter(
 
 /**
  * A chip on the profile: a role the member has, or one of the facts the
- * About row shows (`memberAboutChips`).
+ * About row shows.
  */
 export type AssignmentChip = {
   kind: "role" | "about";
@@ -306,35 +297,6 @@ export type AssignmentChip = {
    */
   removable: boolean;
 };
-
-/**
- * The member's About row, under Roles on both apps' profile (Shawn,
- * 2026-11-30, #6290): their pledge class, class year (with its standing,
- * "Sophomores · Class of 2029") and major, read from their own details.
- * These were the automatic groups' chips until Groups went; they show the
- * same facts, apart from roles, under a name that isn't "Groups". A fact the
- * member doesn't have is left out, so a member with none shows no row.
- */
-export function memberAboutChips(
-  details: {
-    pledgeClassName: string | null;
-    graduationYear: number | null;
-    major: string | null;
-  },
-  now: Date = new Date(),
-): AssignmentChip[] {
-  const chips: AssignmentChip[] = [];
-  const about = (id: string, name: string) =>
-    chips.push({ kind: "about", id, name, color: null, removable: false });
-  const pledgeClass = details.pledgeClassName?.trim();
-  if (pledgeClass) about("pledge-class", pledgeClass);
-  if (details.graduationYear != null) {
-    about("class-year", classYearLabel(details.graduationYear, now));
-  }
-  const major = details.major?.replace(/\s+/g, " ").trim();
-  if (major) about("major", major);
-  return chips;
-}
 
 /**
  * The member's roles as chips, highest-ranked first, by the same rank every
@@ -422,16 +384,4 @@ export function cutChips<T>(
     hidden,
     toggle: { label: `+${hidden} more`, expands: true },
   };
-}
-
-/**
- * The toggle's accessible name on both apps: its visible words first, so a
- * voice-control "Tap Show less" still finds it, then which row it opens
- * ("+5 more roles").
- */
-export function chipToggleName(
-  toggle: { label: string },
-  noun: "roles",
-): string {
-  return `${toggle.label} ${noun}`;
 }

@@ -1,4 +1,3 @@
-import { TOMBSTONE_TEXT } from "./block-copy";
 import { describe, expect, test, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import {
@@ -7,22 +6,17 @@ import {
   chatThreadRepliesKey,
   discardThreadReply,
   fetchThread,
-  fetchThreadUnread,
   loadThreadReplies,
   outgoingGifOf,
   sendThreadReply,
-  threadCardLabel,
   sidebarThreadRowLabel,
-  threadChipLabel,
   threadPreviewParts,
-  memberThreadPreview,
   SIDEBAR_THREAD_QUIET_MS,
   SIDEBAR_THREADS_PER_CHANNEL,
   sidebarThreadsByChannel,
-  threadVersion,
 } from "./threads";
 import { emptyCache } from "./cache";
-import type { ChannelCache, ChatMessage, RawChatMessage } from "./types";
+import type { ChannelCache, RawChatMessage } from "./types";
 import { normalizeRow } from "./types";
 import type { FrappApiClient } from "./chat-client";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -49,124 +43,6 @@ function reply(
 function cacheOf(queryClient: QueryClient): ChannelCache | undefined {
   return queryClient.getQueryData<ChannelCache>(chatThreadRepliesKey(CH, ROOT));
 }
-
-const versionRow = (id: string, last_reply_at: string | null | undefined) =>
-  ({
-    id,
-    thread:
-      last_reply_at === undefined
-        ? null
-        : { reply_count: 1, last_reply_at, recent_sender_ids: [] },
-  }) as ChatMessage;
-
-describe("threadVersion (#4297)", () => {
-  test("is empty when no loaded message has a thread, so nothing is read", () => {
-    expect(threadVersion([versionRow("a", undefined)])).toBe("");
-  });
-
-  test("changes when a parent's last reply moves, and only then", () => {
-    const before = [
-      versionRow("a", "2026-11-11T20:00:00Z"),
-      versionRow("b", undefined),
-    ];
-    const after = [
-      versionRow("a", "2026-11-11T20:05:00Z"),
-      versionRow("b", undefined),
-    ];
-    expect(threadVersion([...before])).toBe(threadVersion(before));
-    expect(threadVersion(after)).not.toBe(threadVersion(before));
-  });
-
-  test("holds when an older page brings a thread with an older reply", () => {
-    // The server's answer already covers every followed thread in the
-    // channel, loaded or not, so an older page needs no read of its own.
-    const one = [versionRow("a", "2026-11-11T20:00:00Z")];
-    const two = [versionRow("z", "2026-11-10T09:00:00Z"), ...one];
-    expect(threadVersion(two)).toBe(threadVersion(one));
-  });
-
-  test("leaves the open thread out, which re-reads on its own when read", () => {
-    const before = [
-      versionRow("a", "2026-11-11T20:00:00Z"),
-      versionRow("open", "2026-11-11T20:01:00Z"),
-    ];
-    const after = [
-      versionRow("a", "2026-11-11T20:00:00Z"),
-      versionRow("open", "2026-11-11T20:09:00Z"),
-    ];
-    expect(threadVersion(after, "open")).toBe(threadVersion(before, "open"));
-  });
-
-  test("still reads when the open thread is the only one", () => {
-    expect(
-      threadVersion([versionRow("open", "2026-11-11T20:01:00Z")], "open"),
-    ).toBe("-");
-  });
-});
-
-describe("fetchThreadUnread (#4297)", () => {
-  test("keys what's new by root, leaving out muted and caught-up threads", async () => {
-    const GET = vi.fn(async () => ({
-      data: [
-        {
-          thread_root_id: "a",
-          state: "following",
-          last_read_at: null,
-          unread_count: 2,
-        },
-        {
-          thread_root_id: "b",
-          state: "following",
-          last_read_at: "x",
-          unread_count: 0,
-        },
-        {
-          thread_root_id: "c",
-          state: "muted",
-          last_read_at: null,
-          unread_count: 0,
-        },
-      ],
-      error: undefined,
-    }));
-    const unread = await fetchThreadUnread(
-      { GET } as unknown as FrappApiClient,
-      "chan-1",
-    );
-    expect(unread).toEqual({ a: 2 });
-    expect(GET).toHaveBeenCalledWith("/v1/channels/{id}/threads/followed", {
-      params: { path: { id: "chan-1" } },
-    });
-  });
-
-  test("throws when the read fails, so the query keeps its last answer", async () => {
-    const GET = vi.fn(async () => ({
-      data: undefined,
-      error: { message: "no" },
-    }));
-    await expect(
-      fetchThreadUnread({ GET } as unknown as FrappApiClient, "chan-1"),
-    ).rejects.toThrow();
-  });
-});
-
-describe("threadChipLabel (#3785)", () => {
-  const now = Date.parse("2026-11-10T12:00:00.000Z");
-  test("counts replies and says how long ago the last one was", () => {
-    expect(threadChipLabel(1, "2026-11-10T11:55:00.000Z", now)).toEqual({
-      replies: "1 reply",
-      lastReply: "last reply 5m ago",
-    });
-    expect(threadChipLabel(3, "2026-11-10T09:00:00.000Z", now)).toEqual({
-      replies: "3 replies",
-      lastReply: "last reply 3h ago",
-    });
-    expect(threadChipLabel(2, null, now).lastReply).toBeNull();
-    expect(threadChipLabel(2, "2026-11-10T11:59:40.000Z", now).lastReply).toBe(
-      "last reply just now",
-    );
-  });
-});
 
 describe("applyThreadRealtimeRow (#3785)", () => {
   test("keeps an INSERT that lands before the first read, once", () => {
@@ -810,115 +686,6 @@ describe("threadPreviewParts and threadCardLabel (#4297)", () => {
       threadPreviewParts({ ...reply("u1", ""), has_gif: true }, null, names)
         .text,
     ).toBe("GIF");
-  });
-
-  test("says only what the card draws", () => {
-    expect(
-      threadCardLabel({
-        replies: "3 replies",
-        fresh: "2 new",
-        lastReply: "last reply 5m ago",
-        preview: { name: "Devin", text: "on my way" },
-      }),
-    ).toBe("3 replies, 2 new, last reply 5m ago, latest from Devin: on my way");
-    expect(
-      threadCardLabel({
-        replies: "1 reply",
-        fresh: null,
-        lastReply: null,
-        preview: { name: null, text: "hi" },
-      }),
-    ).toBe("1 reply, latest: hi");
-  });
-});
-
-describe("memberThreadPreview (#4960)", () => {
-  const names = {
-    nameOf: (id: string) => (id === "u1" ? "Devin Okafor" : null),
-    fallbackLabel: (id: string) => `Member ${id.slice(0, 6)}`,
-  };
-  const raw = (over: Record<string, unknown> = {}) =>
-    ({
-      id: "root-1",
-      channel_id: "c1",
-      sender_id: "u2",
-      content: "who has the tent",
-      kind: "text",
-      is_deleted: false,
-      created_at: "2026-11-11T19:00:00.000Z",
-      thread_reply_count: 2,
-      thread_last_reply_at: "2026-11-11T20:00:00.000Z",
-      thread_last_reply: {
-        id: "r1",
-        sender_id: "u1",
-        content: "my truck",
-        kind: "text",
-        attachment_count: 0,
-        created_at: "2026-11-11T20:00:00.000Z",
-      },
-      ...over,
-    }) as never;
-
-  test("reads the parent and its latest reply as the channel does", () => {
-    expect(memberThreadPreview(raw(), "me", names)).toMatchObject({
-      root: { id: "root-1" },
-      rootText: "who has the tent",
-      reply: { name: "Devin", text: "my truck" },
-    });
-  });
-
-  test("reads a GIF or file-only message by what it holds, not as Message", () => {
-    const gif = memberThreadPreview(
-      raw({
-        content: "",
-        metadata: {
-          gif: {
-            url: "https://static.klipy.com/gif/x.gif",
-            width: 100,
-            height: 100,
-          },
-        },
-        thread_last_reply: {
-          id: "r1",
-          sender_id: "u1",
-          content: "",
-          kind: "text",
-          attachment_count: 2,
-          created_at: "2026-11-11T20:00:00.000Z",
-        },
-      }),
-      null,
-      names,
-    );
-    expect(gif.rootText).toBe("GIF");
-    expect(gif.reply?.text).toBe("2 attachments");
-  });
-
-  test("reads a blocked member's parent or reply as the tombstone, unnamed", () => {
-    const preview = memberThreadPreview(
-      raw({
-        sender_blocked: true,
-        thread_last_reply: {
-          id: "r1",
-          sender_id: "u1",
-          content: "",
-          kind: "text",
-          attachment_count: 0,
-          created_at: "2026-11-11T20:00:00.000Z",
-          sender_blocked: true,
-        },
-      }),
-      null,
-      names,
-    );
-    expect(preview.rootText).toBe(TOMBSTONE_TEXT);
-    expect(preview.reply).toEqual({ name: null, text: TOMBSTONE_TEXT });
-  });
-
-  test("has no reply line before any reply", () => {
-    expect(
-      memberThreadPreview(raw({ thread_last_reply: null }), null, names).reply,
-    ).toBeNull();
   });
 });
 

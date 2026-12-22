@@ -111,8 +111,8 @@ export { IPV6_BUCKET_PREFIX };
  * The `message` every 429 from the throttler carries (#3142).
  *
  * The base guard's default is "ThrottlerException: Too Many Requests", a
- * framework class name, and clients show a refusal's `message`: web's
- * `getErrorMessage` puts it in a toast. Every bucket resets within a minute
+ * framework class name, and clients show a refusal's `message`: `errorCopy`
+ * (`@repo/hooks`) puts it in a toast. Every bucket resets within a minute
  * (`app.module.ts`), so "a minute" is the longest a member waits; the exact
  * seconds are in `Retry-After`. Copy: `writing.md` § Rate limited (global).
  */

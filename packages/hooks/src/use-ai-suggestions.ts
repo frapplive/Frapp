@@ -42,10 +42,6 @@ export type AiSuggestionDismissReason = NonNullable<
 >;
 export type AiSuggestionDecision =
   components["schemas"]["AiSuggestionDecisionDto"];
-export type AiSuggestionDecideItem =
-  components["schemas"]["AiSuggestionDecideItemDto"];
-export type AiSuggestionDecideOutcome =
-  components["schemas"]["AiSuggestionDecideOutcomeDto"];
 
 /** A suggested task still waiting, with its task to show. */
 export type WaitingTaskSuggestion = AiSuggestion & {
@@ -368,39 +364,6 @@ export function useUndoAiSuggestionNextAgenda() {
       });
       void queryClient.invalidateQueries({
         queryKey: ["agenda-suggestions", chapterId],
-      });
-    },
-  });
-}
-
-/**
- * Several decisions in one request (Accept all). Each has its own outcome:
- * the ones that went through leave the lists, the rest stay to be seen.
- */
-export function useDecideAiSuggestions() {
-  const client = useFrappClient();
-  const drop = useDropFromLists();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationKey: ["ai-suggestions", "decide"],
-    retry: false,
-    mutationFn: async (
-      items: AiSuggestionDecideItem[],
-    ): Promise<AiSuggestionDecideOutcome[]> => {
-      const result = await client.POST("/v1/ai/suggestions/decide", {
-        body: { items },
-      });
-      throwUnlessOk(result);
-      return bodyOf(result.data).outcomes;
-    },
-    onSuccess: (outcomes) => {
-      drop(
-        outcomes.filter((outcome) => outcome.ok).map((outcome) => outcome.id),
-        true,
-      );
-      // Tasks made from action items give their minutes checkboxes.
-      void queryClient.invalidateQueries({
-        predicate: (query) => query.queryKey.at(-1) === "action-item-tasks",
       });
     },
   });

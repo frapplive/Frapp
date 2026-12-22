@@ -21,13 +21,6 @@ export function standingHref(door: StandingDoor): string {
   return `/profile?${STANDING_PARAM}=${door}`;
 }
 
-/** The door a `?open=` value names, or `null` for none or an unknown one. */
-export function standingDoorFrom(value: string | null): StandingDoor | null {
-  return (STANDING_DOORS as readonly string[]).includes(value ?? "")
-    ? (value as StandingDoor)
-    : null;
-}
-
 /**
  * Directory's standings, where "ranked 2 of 23" leads: the same list of
  * members, sorted by the number (`members-directory.tsx`).

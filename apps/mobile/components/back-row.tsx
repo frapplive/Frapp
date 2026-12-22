@@ -5,12 +5,10 @@ import { SignetTokens } from "@repo/theme/signet";
 import { BackGlyph } from "@/components/control-glyphs";
 import { GlassSurface } from "@/components/glass-surface";
 import { useScreenBelow } from "@/lib/back-target";
-import { MINUTES_DOCUMENTS_HREF } from "@/lib/more/document-links";
 import { goBackTo } from "@/lib/href";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { pageSurfaces } from "@/lib/surfaces";
 import { typeRole, useFrappTheme } from "@/lib/theme";
-import { SECTION_NAMES } from "@repo/validation";
 
 /** The capsule as drawn: 36pt tall and fully round. */
 export const BACK_CAPSULE_HEIGHT = 36;
@@ -21,15 +19,6 @@ export const BACK_CAPSULE_HEIGHT = 36;
  * clips to its capsule and a slop outside a clipping parent takes no touches.
  */
 export const BACK_ROW_HEIGHT = 44;
-
-/**
- * Top padding a screen's scrolling content takes under a pinned row: the row's
- * offset, its height and the gap to the title. The capsule lands where an
- * in-flow row's would, 8pt down with 12pt under it.
- */
-export function pinnedBackClearance(tokens: SignetTokens): number {
-  return tokens.spacing.xs + BACK_ROW_HEIGHT + tokens.spacing.sm;
-}
 
 /**
  * Where a back row leads when nothing is under its screen (a cold link with
@@ -45,59 +34,10 @@ export type BackTarget = {
 };
 
 /**
- * s10–s13, s16 and Service hours, each opened from a row on the You tab
- * (`‹ More` until #3839).
- */
-export const BACK_TO_YOU: BackTarget = { label: "You", href: "/you" };
-/** What's new, opened from a Settings row. */
-export const BACK_TO_SETTINGS: BackTarget = {
-  label: "Settings",
-  href: "/preferences",
-};
-/** Chapter settings' Roles, and their pages, opened from Chapter settings (#4074). */
-export const BACK_TO_CHAPTER_SETTINGS: BackTarget = {
-  label: "Chapter settings",
-  href: "/chapter-settings",
-};
-/** A tier's or a role's page, opened from Roles (#4074). */
-export const BACK_TO_ROLES: BackTarget = {
-  label: "Roles",
-  href: "/chapter-roles",
-};
-/** s07, opened from a Calendar row (and from Chat home's Up next). */
-export const BACK_TO_EVENTS: BackTarget = {
-  label: SECTION_NAMES.calendar,
-  href: "/events",
-};
-
-/**
- * The Activity tab (#4610): the way back from a task's screen, Suggested and
- * a posting, since the Tasks screen folded into Activity (#5948).
- */
-export const BACK_TO_ACTIVITY: BackTarget = {
-  label: SECTION_NAMES.activity,
-  href: "/activity",
-};
-/**
  * s14. The board draws `‹ More`, but the inbox's entry is the bell on Chat
  * home since #3362, so its way back is Chat.
  */
 export const BACK_TO_CHAT: BackTarget = { label: "Chat", href: "/" };
-/**
- * A meeting's minutes, and a series' minutes, with nothing under them:
- * Documents on the Minutes file type, where a meeting's posted minutes are
- * filed since #5949 (the Minutes list's place until then). Labelled as the
- * screen is titled, Resources.
- */
-export const BACK_TO_MINUTES: BackTarget = {
-  label: SECTION_NAMES.resources,
-  href: MINUTES_DOCUMENTS_HREF,
-};
-/** Invite members, opened from the Directory's + rather than a You row. */
-export const BACK_TO_DIRECTORY: BackTarget = {
-  label: SECTION_NAMES.directory,
-  href: "/directory",
-};
 
 type BackRowProps = {
   label: string;
@@ -276,44 +216,4 @@ function createStyles(tokens: SignetTokens) {
       color: tokens.color.text.foreground,
     },
   });
-}
-
-/**
- * A back capsule pinned over a screen's top left, so the way back never
- * scrolls away (`spec/ui/mobile/navigation.md` § Back rows). Render it inside
- * a plain View that fills the safe area's content box, before the scroll
- * view: first in the tree, so a screen reader meets it before the title, and
- * `zIndex` draws it over the content that scrolls under it. The scroll view's
- * content takes `pinnedBackClearance` at its top.
- *
- * It reads no insets. An absolute child ignores its parent's padding, so a
- * `SafeAreaView` parent would put it under the notch, and adding
- * `useSafeAreaInsets().top` by hand double-counts whenever something above
- * the screen has already taken the inset and the native safe area pads 0.
- * Inside an unpadded View within the safe area, it sits where the content
- * starts whatever pushed it there. (The connection pill no longer pushes
- * anything: it floats over the screen, `components/network-banner.tsx`.)
- */
-export function PinnedBackRow({
-  back,
-  trailing,
-}: {
-  back: BackTarget;
-  trailing?: ReactNode;
-}) {
-  const { tokens } = useFrappTheme();
-  return (
-    <View
-      style={{
-        position: "absolute",
-        zIndex: 1,
-        top: tokens.spacing.xs,
-        left: tokens.spacing.lg,
-        right: tokens.spacing.lg,
-      }}
-      pointerEvents="box-none"
-    >
-      <BackRow label={back.label} href={back.href} trailing={trailing} />
-    </View>
-  );
 }

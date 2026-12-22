@@ -1,4 +1,3 @@
-import { useSyncExternalStore } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   RECENT_EMOJI_STORAGE_KEY,
@@ -45,21 +44,6 @@ function hydrate(): Promise<void> {
       });
   }
   return hydration;
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  void hydrate();
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-const getSnapshot = () => recent;
-
-/** Most recent first. Empty until the first use on this phone. */
-export function useRecentEmoji(): readonly string[] {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
 /** Records a reaction the member just added, after the stored list is read. */

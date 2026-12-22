@@ -11,8 +11,7 @@ export type EventNow = components["schemas"]["ActivityEventDto"];
 
 /**
  * The key for `GET /v1/activity/now`, under Activity's chapter key so a
- * chapter switch or sign-out clears it with the rest. A check-in re-reads it
- * (`useCheckIn`); otherwise it is polled.
+ * chapter switch or sign-out clears it with the rest. It is polled.
  */
 export const eventsNowKey = (chapterId: string) =>
   [...activityKeys.chapter(chapterId), "now"] as const;

@@ -888,5 +888,4 @@ export function useDirectory(input: {
 }
 
 export type Directory = ReturnType<typeof useDirectory>;
-export type DirectoryRowSection = Directory["classSections"][number];
 export type DirectoryOfficeSection = Directory["offices"][number];

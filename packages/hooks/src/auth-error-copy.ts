@@ -210,20 +210,6 @@ export function describeSignUpError(
   return describeEmailSendError(error);
 }
 
-/**
- * Whether a sign-up response is GoTrue's stand-in for an address that already
- * has an account. With confirmations on, GoTrue answers a sign-up for a taken
- * address with a user that has no identities and sends no email, so the
- * member would wait on "Check your email" for a message that never comes.
- */
-export function isExistingAccountSignUp(
-  user: { identities?: unknown[] | null } | null | undefined,
-): boolean {
-  return Boolean(
-    user && Array.isArray(user.identities) && user.identities.length === 0,
-  );
-}
-
 const IDENTITY_COLLISION_CODES = new Set([
   "identity_already_exists",
   "user_already_exists",
@@ -320,18 +306,6 @@ export function authFallbackCopy(
   if (status === undefined) return errorCopy(error, fallback);
   return fallback;
 }
-
-/**
- * Today's legacy sign-in buttons' note (`apps/web/components/auth/oauth-buttons.tsx`)
- * that an invited member who signs in with Apple's Hide My Email can still
- * redeem an invite sent to a university address, because redeem binds the
- * signed-in user, not the invite's email (`spec/behavior/onboarding.md`). The
- * new sign-in on both apps dropped it (Paul, 2026-12-18: "Get rid of the
- * university yap at the bottom"), and the App Review notes no longer cite it.
- * Its one consumer goes with the legacy sweep (#8248); delete it then.
- */
-export const OAUTH_MEMBERSHIP_HINT =
-  "Invited at a university address? Open that link after you sign in. Membership follows this account, including Apple Hide My Email.";
 
 /**
  * auth-js's `isAuthApiError`, by shape: this package doesn't depend on

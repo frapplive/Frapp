@@ -64,73 +64,9 @@ export const ALL_CALENDAR_LAYERS: ReadonlySet<CalendarLayer> = new Set([
  */
 export type CalendarKind = "events" | "tasks" | "birthdays";
 
-/** The colour key's order and words. */
-export const CALENDAR_KINDS: ReadonlyArray<{
-  value: CalendarKind;
-  label: string;
-}> = [
-  { value: "events", label: "Events" },
-  { value: "tasks", label: "Tasks" },
-  { value: "birthdays", label: "Birthdays" },
-];
-
-const KNOWN_KINDS = new Set<CalendarKind>(
-  CALENDAR_KINDS.map((kind) => kind.value),
-);
-
 /** The kind a non-event item is drawn as. */
 export function calendarKindOf(item: CalendarItem): CalendarKind {
   return item.kind === "birthdays" ? "birthdays" : "tasks";
-}
-
-/**
- * The kinds the Calendar hides for a member who has never touched its key:
- * Tasks (Paul, 2026-11-24, decision 1 on #5943: "Calendar is the chapter's
- * events and birthdays, tasks off unless their key is turned on"; #5948).
- * Activity is where a member's own tasks live. Before #5948 every kind showed.
- */
-export const DEFAULT_HIDDEN_CALENDAR_KINDS: ReadonlySet<CalendarKind> =
-  new Set<CalendarKind>(["tasks"]);
-
-/**
- * The kinds a member switched off, read back from storage as
- * `{ "hidden": [...] }`, so a kind added later starts on. Unknown names are
- * dropped; `null` when nothing readable is stored, which means
- * {@link DEFAULT_HIDDEN_CALENDAR_KINDS}.
- */
-export function parseHiddenCalendarKinds(
-  raw: string | null | undefined,
-): Set<CalendarKind> | null {
-  if (!raw) return null;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (
-      !parsed ||
-      typeof parsed !== "object" ||
-      !Array.isArray((parsed as { hidden?: unknown }).hidden)
-    ) {
-      return null;
-    }
-    return new Set(
-      (parsed as { hidden: unknown[] }).hidden.filter(
-        (value): value is CalendarKind =>
-          KNOWN_KINDS.has(value as CalendarKind),
-      ),
-    );
-  } catch {
-    return null;
-  }
-}
-
-/** The stored form of the kinds switched off. */
-export function serializeHiddenCalendarKinds(
-  hidden: ReadonlySet<CalendarKind>,
-): string {
-  return JSON.stringify({
-    hidden: CALENDAR_KINDS.map((kind) => kind.value).filter((kind) =>
-      hidden.has(kind),
-    ),
-  });
 }
 
 export interface CalendarTaskAssignee {
@@ -431,11 +367,6 @@ function timedOrder(item: CalendarItem): number {
 }
 
 const MINUTES_IN_DAY = 24 * 60;
-
-/** A task's minute of its day when it is due at a time, else `null`. */
-export function calendarItemDueMinute(item: CalendarItem): number | null {
-  return item.kind === "birthdays" ? null : item.dueMinute;
-}
 
 /**
  * The items shown, by day, in the order a day lists them: birthdays, then

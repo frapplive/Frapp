@@ -12,7 +12,6 @@
  * generated SDK, so nothing upstream is type-checked against the real payload.
  */
 
-import { directChannelDisplayName, type DisplayNameMap } from "@repo/hooks";
 import { channelDescription } from "@repo/hooks/channel-start";
 import {
   channelTakesCardAnswers,
@@ -209,11 +208,6 @@ export function listedChannels(channels: ChannelSummary[]): ChannelSummary[] {
   return channels.filter((channel) => !channel.hidden);
 }
 
-/** The DMs the member hid, for the list's Hidden conversations group. */
-export function hiddenChannels(channels: ChannelSummary[]): ChannelSummary[] {
-  return channels.filter((channel) => channel.hidden);
-}
-
 /**
  * The rule is `@repo/validation`'s, the one `groupChannelsByCategory` files
  * rows by, so the section a row lands in and how the row draws can't disagree.
@@ -305,78 +299,10 @@ export function postRefusalHint(
 }
 
 /**
- * DM channels are named by the server, not by a human: `dm-<uuidA>-<uuidB>` for
- * a pair and `group-dm-<epoch>` for a group (`chat.service.ts`). Those are
- * storage keys — rendered raw, every DM row reads as a wall of uuid.
- *
- * The rule itself lives in `@repo/hooks` so web resolves DM titles identically
- * rather than growing a second copy; this is the mobile-shaped entry point. Two
- * behaviours it preserves deliberately: a group DM a chapter actually titled
- * keeps its title, and a non-direct channel is never rewritten even if someone
- * named it like a DM.
- */
-export function displayChannelName(
-  channel: ChannelSummary,
-  viewerId: string | null,
-  names: DisplayNameMap,
-): string {
-  return directChannelDisplayName(channel, viewerId, names);
-}
-
-/** What the s05 header says when it has no row to name the channel from. */
-export const THREAD_HEADER_FALLBACK = "Thread";
-
-/**
- * The s05 thread header (#2775): `#name` for a channel, the other member for a
- * DM, through the same `displayChannelName` the list uses, so a thread and its
- * row say the same thing.
- *
- * The name comes from the channel's own row (`GET /v1/channels/{id}`), or,
- * while that read hasn't landed, from the cached list row s04 drew the member
- * in from, parsed as defensively as the list. Neither is persisted, so an
- * offline cold start or a failed read may have no row at all: the header then
- * says `Thread`, as it did before it named anything. While a read is in flight
- * it stays empty, rather than flashing `Thread` for a moment.
- *
- * Takes the row {@link threadChannel} resolved, so a screen that needs the
- * row too resolves it once.
- */
-export function threadTitleFor(
-  found: { channel: ChannelSummary; name: string } | null,
-  isFetching: boolean,
-): string {
-  if (!found) return isFetching ? "" : THREAD_HEADER_FALLBACK;
-  return conversationLabel(found.name, isDirectChannel(found.channel));
-}
-
-/**
  * How a conversation is named in words: a channel with its `#`, a direct
  * message by the person (or people). The thread header, a row's spoken label
  * and the Chats list's "Return to" action all say it this way.
  */
 export function conversationLabel(name: string, isDirect: boolean): string {
   return isDirect ? name : `#${name}`;
-}
-
-/**
- * The open thread's channel row and its display name (no `#`), resolved for
- * {@link threadTitleFor}: the channel's own read first,
- * then the cached list. `null` when neither has the row.
- */
-export function threadChannel(input: {
-  row: unknown;
-  list: unknown;
-  channelId: string | null;
-  viewerId: string | null;
-  names: DisplayNameMap;
-}): { channel: ChannelSummary; name: string } | null {
-  const { channelId } = input;
-  const channel =
-    selectChannels([input.row]).find((row) => row.id === channelId) ??
-    selectChannels(input.list).find((row) => row.id === channelId);
-  if (!channel) return null;
-  return {
-    channel,
-    name: displayChannelName(channel, input.viewerId, input.names),
-  };
 }

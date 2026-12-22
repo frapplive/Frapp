@@ -5,11 +5,7 @@ import type {
   CustomFieldVisibility,
 } from "./chapter-config";
 import { keyFromLabel } from "./custom-field-key";
-import {
-  MEMBER_FIELDS_COPY,
-  memberFieldSortPatches,
-  moveId,
-} from "./people-settings-copy";
+import { MEMBER_FIELDS_COPY, moveId } from "./people-settings-copy";
 
 /**
  * The rules behind both apps' Member fields pages (#6029): web's
@@ -116,23 +112,6 @@ export function createFieldBody(
     visibility: draft.visibility,
     ...(options ? { options } : {}),
   };
-}
-
-/**
- * The writes that move one field a place up or down, in the list's order:
- * `memberFieldSortPatches` for the new order, or `[]` at an end.
- */
-export function moveFieldPatches(
-  fields: readonly Pick<ChapterCustomField, "id" | "sort">[],
-  id: string,
-  by: -1 | 1,
-): { id: string; sort: number }[] {
-  const order = moveId(
-    fields.map((field) => field.id),
-    id,
-    by,
-  );
-  return order ? memberFieldSortPatches(order, fields) : [];
 }
 
 /**

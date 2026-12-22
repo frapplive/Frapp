@@ -30,7 +30,6 @@ import {
   normalizeRow,
   optimisticMessage,
   type ChannelCache,
-  type ChatMessage,
   type MessageGif,
   type OutgoingGif,
   type ThreadLastReply,
@@ -506,53 +505,6 @@ export function chatFollowedThreadsKey(channelId: string) {
 }
 
 /**
- * How many replies are new to the viewer in each thread they follow in a
- * channel (`GET /v1/channels/{id}/threads/followed`), by root id. A muted
- * thread, and one with nothing new, is left out: the server counts a muted
- * thread as 0.
- */
-export async function fetchThreadUnread(
-  api: FrappApiClient,
-  channelId: string,
-): Promise<Record<string, number>> {
-  const { data, error } = await api.GET("/v1/channels/{id}/threads/followed", {
-    params: { path: { id: channelId } },
-  });
-  if (error || !data) throw apiError(error, "Couldn't read your threads");
-  const unread: Record<string, number> = {};
-  for (const row of data as Array<{
-    thread_root_id: string;
-    unread_count: number;
-  }>) {
-    if (row.unread_count > 0) unread[row.thread_root_id] = row.unread_count;
-  }
-  return unread;
-}
-
-/**
- * One string that changes when a loaded parent's thread gains a reply: the
- * latest reply among them, left out the open thread's. "-" when the only
- * loaded thread is the open one, empty when no loaded message has a thread,
- * so nothing is read.
- */
-export function threadVersion(
-  messages: readonly ChatMessage[],
-  openThreadId: string | null = null,
-): string {
-  let any = false;
-  let latest = "";
-  for (const message of messages) {
-    if (!message.thread) continue;
-    any = true;
-    if (message.id === openThreadId) continue;
-    const at = message.thread.last_reply_at;
-    if (at && at > latest) latest = at;
-  }
-  if (!any) return "";
-  return latest || "-";
-}
-
-/**
  * How the thread card names a preview's replier (#4297). Callers bind
  * `@repo/hooks`' helpers to their roster, as for the Chat home preview
  * (`PreviewNames`): `nameOf` is the replier's resolved name or `null`
@@ -587,37 +539,6 @@ export function threadPreviewParts(
           ? firstName(fullName)
           : names.fallbackLabel(sender);
   return { name, fullName, text: replyPreviewText(preview) };
-}
-
-/**
- * One All threads row's two lines (#4960) on web, and the phone's thread row
- * under its channel (#5277), which reads the parent's line alone:
- * the parent and its latest reply, read the way the channel draws them. The
- * API serves the raw parent, so it is normalized first (a GIF or a file-only
- * message reads "GIF" or "Attachment", not "Message"), and the latest reply
- * is the parent's own `thread_last_reply`, as the thread card's preview is.
- * A message from a member the viewer blocked reads as the tombstone with no
- * name, as it does in the channel.
- */
-export function memberThreadPreview(
-  rawRoot: RawChatMessage,
-  viewerId: string | null,
-  names: ThreadPreviewNames,
-): {
-  root: ChatMessage;
-  rootText: string;
-  reply: { name: string | null; text: string } | null;
-} {
-  const root = normalizeRow(rawRoot);
-  const last = root.thread?.last_reply ?? null;
-  const reply = !last
-    ? null
-    : last.sender_blocked
-      ? { name: null, text: TOMBSTONE_TEXT }
-      : (({ name, text }) => ({ name, text }))(
-          threadPreviewParts(last, viewerId, names),
-        );
-  return { root, rootText: sidebarThreadTitle(rawRoot), reply };
 }
 
 /**
@@ -705,57 +626,4 @@ export function sidebarThreadRowLabel(parts: {
   ]
     .filter(Boolean)
     .join(", ");
-}
-
-/**
- * What a screen reader hears for the thread card (#4297), on web and the
- * phone alike: "3 replies, 2 new, last reply 5m ago, latest from Devin: grill
- * is in my garage", without the parts the card doesn't draw.
- */
-export function threadCardLabel(parts: {
-  replies: string;
-  fresh: string | null;
-  lastReply: string | null;
-  preview: { name: string | null; text: string } | null;
-}): string {
-  const { replies, fresh, lastReply, preview } = parts;
-  return [
-    replies,
-    fresh,
-    lastReply,
-    preview
-      ? `latest${preview.name ? ` from ${preview.name}` : ""}: ${preview.text}`
-      : null,
-  ]
-    .filter(Boolean)
-    .join(", ");
-}
-
-/**
- * The thread chip's text: "3 replies · last reply 5m ago".
- * `now` is injectable for tests.
- */
-export function threadChipLabel(
-  replyCount: number,
-  lastReplyAt: string | null,
-  now: number = Date.now(),
-): { replies: string; lastReply: string | null } {
-  const replies = replyCount === 1 ? "1 reply" : `${replyCount} replies`;
-  if (!lastReplyAt) return { replies, lastReply: null };
-  const at = Date.parse(lastReplyAt);
-  if (!Number.isFinite(at)) return { replies, lastReply: null };
-  return { replies, lastReply: `last reply ${relativeAgo(now - at)}` };
-}
-
-function relativeAgo(ms: number): string {
-  const minutes = Math.floor(Math.max(0, ms) / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d ago`;
-  const weeks = Math.floor(days / 7);
-  if (weeks < 5) return `${weeks}w ago`;
-  return `${Math.max(1, Math.floor(days / 30))}mo ago`;
 }

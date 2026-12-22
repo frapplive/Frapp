@@ -78,22 +78,6 @@ export function isMeetingLikeName(name: string): boolean {
   );
 }
 
-/**
- * The events that already have minutes the reader can see (posted or a
- * draft) or notes they were added to, from the rows of each read.
- */
-export function startedEventIds(
-  ...lists: ReadonlyArray<readonly { event_id?: string | null }[] | undefined>
-): Set<string> {
-  const started = new Set<string>();
-  for (const rows of lists) {
-    for (const row of rows ?? []) {
-      if (row.event_id) started.add(row.event_id);
-    }
-  }
-  return started;
-}
-
 function endOf(event: CalendarMeeting): number {
   const start = Date.parse(event.start_time);
   const end = event.end_time ? Date.parse(event.end_time) : Number.NaN;

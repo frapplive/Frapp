@@ -241,22 +241,6 @@ export type LegacyPaletteRoles = Pick<
 /**
  * Legacy UI only. Deleted at the cutover sweep (#6461).
  *
- * Whether a stored palette carries every legacy key the bridge reads.
- * All-or-nothing, for the reason on {@link readChapterAccent}: a row inserted
- * without a palette (until the stale-palette sweep reaches it) fails, and half
- * a map is worse than none.
- */
-export function hasLegacyPaletteRoles(
-  palette: object,
-): palette is LegacyPaletteRoles {
-  return LEGACY_PALETTE_ROLES.every(
-    (key) => typeof Reflect.get(palette, key) === "string",
-  );
-}
-
-/**
- * Legacy UI only. Deleted at the cutover sweep (#6461).
- *
  * The legacy `--signet-accent-*` keys under the semantic names the legacy web
  * stylesheet (`packages/theme/src/signet.css`) gives the accent slot. A pure
  * function of an already-generated palette: it never re-runs the generator, so

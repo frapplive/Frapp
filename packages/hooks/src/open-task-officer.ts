@@ -42,9 +42,6 @@ export interface OpenTaskOfficerSinks {
   onProblem: (text: string) => void;
 }
 
-/** The line a scope change says, on the card and to a screen reader. */
-export const WHO_CHANGED_LINE = `${TASK_AUDIENCE_COPY.whoCanClaim} changed.`;
-
 /**
  * An officer's moves on a task up for grabs (#6302), shared by every
  * surface that manages one: the new look's posting page on web and the

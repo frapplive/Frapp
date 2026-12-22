@@ -355,12 +355,6 @@ export async function grantGaps(db: Db, ids: readonly number[], by: { login: str
   return rows.length;
 }
 
-/** One who may grant it says it is granted. Answers false when it was not open (already granted, or seen). */
-export async function grantGap(db: Db, id: number, by: { login: string }, now: Date): Promise<boolean> {
-  const { rows } = await db.query("update console.access_gaps set cleared_at = $2, cleared_by = 'person', cleared_by_login = $3 where id = $1 and cleared_at is null returning id", [id, now, by.login]);
-  return rows.length > 0;
-}
-
 /**
  * Whether this session reported a gap in the last few minutes, so a blocked
  * check-in needs no hint. Read from the call log, which keeps every session's

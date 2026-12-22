@@ -1,6 +1,4 @@
 import {
-  HEADCOUNT_GOING_SLOT_ID,
-  HEADCOUNT_NOT_GOING_SLOT_ID,
   HEADCOUNT_SLOTS,
   SIGNUP_ANSWER_NOTE_MAX_LENGTH,
   SIGNUP_HEADCOUNT_FORMAT,
@@ -43,11 +41,7 @@ export const SIGNUP_ACTION_TYPE = 'signup';
 const SLOT_ID_MAX_LENGTH = 32;
 
 /** A headcount's format and two slots, shared with the clients. */
-export {
-  HEADCOUNT_GOING_SLOT_ID,
-  HEADCOUNT_NOT_GOING_SLOT_ID,
-  SIGNUP_HEADCOUNT_FORMAT,
-};
+export { SIGNUP_HEADCOUNT_FORMAT };
 
 export interface SignupSlot {
   id: string;

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  displayChannelName,
   isDirectChannel,
   listedChannels,
   selectCategories,
@@ -8,9 +7,6 @@ import {
   postRefusalHint,
   selectPostCapability,
   type ChannelPostCapability,
-  THREAD_HEADER_FALLBACK,
-  threadChannel,
-  threadTitleFor,
 } from "./channel-list";
 
 /**
@@ -33,9 +29,6 @@ const UUID_B = "22222222-2222-4222-8222-222222222222";
 const VIEWER = UUID_A;
 const OTHER = UUID_B;
 const DM_NAME = `dm-${UUID_A}-${UUID_B}`;
-
-/** Roster map as `useMemberDisplayNames().byId` hands it over. */
-const NAMES = { [VIEWER]: "Viewer Self", [OTHER]: "Alice Chen" };
 
 describe("selectChannels", () => {
   it("keeps id, name, type and participant ids", () => {
@@ -280,95 +273,6 @@ describe("isDirectChannel", () => {
   });
 });
 
-describe("displayChannelName", () => {
-  it("resolves a 1:1 DM to the other participant's name", () => {
-    expect(
-      displayChannelName(
-        {
-          id: "c1",
-          name: DM_NAME,
-          type: "DM",
-          member_ids: [VIEWER, OTHER],
-          hidden: false,
-          category_id: null,
-        },
-        VIEWER,
-        NAMES,
-      ),
-    ).toBe("Alice Chen");
-  });
-
-  it("falls back to a placeholder when the other participant is unresolvable — never a uuid", () => {
-    expect(
-      displayChannelName(
-        {
-          id: "c1",
-          name: DM_NAME,
-          type: "DM",
-          member_ids: [VIEWER, "unknown-user"],
-          hidden: false,
-          category_id: null,
-        },
-        VIEWER,
-        NAMES,
-      ),
-    ).toBe("Direct message");
-  });
-
-  it("replaces a server-generated group DM name", () => {
-    expect(
-      displayChannelName(
-        {
-          id: "c1",
-          name: "group-dm-1755300000000",
-          type: "GROUP_DM",
-          member_ids: [VIEWER],
-          hidden: false,
-          category_id: null,
-        },
-        VIEWER,
-        NAMES,
-      ),
-    ).toBe("Group message");
-  });
-
-  it("keeps a group DM the chapter actually titled", () => {
-    expect(
-      displayChannelName(
-        {
-          id: "c1",
-          name: "Exec board",
-          type: "GROUP_DM",
-          member_ids: [VIEWER, OTHER],
-          hidden: false,
-          category_id: null,
-        },
-        VIEWER,
-        NAMES,
-      ),
-    ).toBe("Exec board");
-  });
-
-  it("never rewrites a chapter channel, even one oddly named", () => {
-    // The generated-name patterns must only ever apply to direct channels; a
-    // public channel someone called `dm-something` keeps its name.
-    expect(
-      displayChannelName(
-        {
-          id: "c1",
-          name: DM_NAME,
-          type: "PUBLIC",
-          member_ids: [],
-          hidden: false,
-          category_id: null,
-        },
-        VIEWER,
-        NAMES,
-      ),
-    ).toBe(DM_NAME);
-  });
-});
-
 describe("selectPostCapability", () => {
   it("reads can_post and is_read_only off the row", () => {
     expect(
@@ -540,68 +444,6 @@ describe("listedChannels", () => {
   });
 });
 
-describe("thread header title (#2775)", () => {
-  const VIEWER = "11111111-1111-4111-8111-111111111111";
-  const CASEY = "33333333-3333-4333-8333-333333333333";
-  const names = { [CASEY]: "Casey" };
-  // The screen's own composition: resolve the row, then title it.
-  const title = ({
-    isFetching = false,
-    ...overrides
-  }: Partial<Parameters<typeof threadChannel>[0]> & { isFetching?: boolean }) =>
-    threadTitleFor(
-      threadChannel({
-        row: undefined,
-        list: undefined,
-        channelId: "c1",
-        viewerId: VIEWER,
-        names,
-        ...overrides,
-      }),
-      isFetching,
-    );
-
-  it("prefixes a channel with #", () => {
-    expect(title({ row: { id: "c1", name: "general", type: "PUBLIC" } })).toBe(
-      "#general",
-    );
-  });
-
-  it("names the other member for a DM, with no #", () => {
-    expect(
-      title({
-        channelId: "c2",
-        row: {
-          id: "c2",
-          name: `dm-${VIEWER}-${CASEY}`,
-          type: "DM",
-          member_ids: [VIEWER, CASEY],
-        },
-      }),
-    ).toBe("Casey");
-  });
-
-  it("falls back to the cached list row while the channel's own read hasn't landed", () => {
-    expect(
-      title({
-        list: [
-          { id: "c9", name: "dues", type: "PUBLIC" },
-          { id: "c1", name: "general", type: "PUBLIC" },
-        ],
-      }),
-    ).toBe("#general");
-  });
-
-  it("stays empty while the read is in flight, then says Thread if nothing named it", () => {
-    expect(title({ isFetching: true })).toBe("");
-    expect(title({})).toBe(THREAD_HEADER_FALLBACK);
-    // A row for another channel names nothing.
-    expect(title({ row: { id: "c9", name: "dues", type: "PUBLIC" } })).toBe(
-      THREAD_HEADER_FALLBACK,
-    );
-  });
-});
-
 describe("channel descriptions", () => {
   it("keeps a trimmed description and drops a blank or missing one", () => {
     const rows = selectChannels([
@@ -616,26 +458,5 @@ describe("channel descriptions", () => {
       undefined,
       undefined,
     ]);
-  });
-
-  it("resolves the open thread's row and its name without the sigil", () => {
-    const found = threadChannel({
-      row: { id: "a", name: "general", type: "PUBLIC", description: "Hi." },
-      list: undefined,
-      channelId: "a",
-      viewerId: "me",
-      names: {},
-    });
-    expect(found?.name).toBe("general");
-    expect(found?.channel.description).toBe("Hi.");
-    expect(
-      threadChannel({
-        row: undefined,
-        list: undefined,
-        channelId: "a",
-        viewerId: "me",
-        names: {},
-      }),
-    ).toBeNull();
   });
 });

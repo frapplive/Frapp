@@ -7,6 +7,3 @@
 /** In place of the composer, on web and mobile. */
 export const AUDIT_LOG_COMPOSER_NOTE =
   "Only Frapp posts here: it's the chapter's audit log.";
-
-/** In web Chat settings, in place of the read-only switch. */
-export const AUDIT_LOG_SETTINGS_NOTE = `${AUDIT_LOG_COMPOSER_NOTE} It stays read-only and keeps its name.`;

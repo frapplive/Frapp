@@ -2,10 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   CHANNEL_ACCESS_MODE_LABELS,
   channelAccessReach,
-  channelAccessRowLine,
   channelAccessSummaryLine,
   compareChannelAccessKinds,
-  describeChannelAccess,
   isEmptyChannelAccessChoice,
   matchesCategoryAccess,
   selectChannelAccessOptions,
@@ -58,21 +56,6 @@ describe("reading a list", () => {
       3,
     );
     expect(channelAccessReach(["user:u8", "user:u9"], options)).toBe(2);
-  });
-
-  it("says everyone, the President alone, or the names", () => {
-    expect(describeChannelAccess(null, "see", options)).toBe(
-      "Open to everyone",
-    );
-    expect(describeChannelAccess(null, "post", options)).toBe(
-      "Everyone who can see it",
-    );
-    expect(describeChannelAccess([], "see", options)).toBe(
-      "Only the President",
-    );
-    expect(
-      describeChannelAccess(["role:r1", "role:gone"], "see", options),
-    ).toBe("Brothers, A removed role");
   });
 
   it("orders tiers before roles before a newer kind", () => {
@@ -184,24 +167,5 @@ describe("the words for open and protected (Paul, 2026-11-30)", () => {
     expect(
       channelAccessSummaryLine("see", ["role:r2"], chapter, true, lines),
     ).toBe(`1 person · nobody else sees it. ${lines.always}`);
-  });
-
-  it("names the roles on a channel's row instead of counting them", () => {
-    expect(channelAccessRowLine(null, null, chapter)).toBe(
-      "Open: everyone sees and posts",
-    );
-    expect(channelAccessRowLine(["tier:t1", "role:r1"], null, chapter)).toBe(
-      "Only Exec, Actives",
-    );
-    expect(channelAccessRowLine(["role:r1"], ["role:r2"], chapter)).toBe(
-      "Only Actives · Officers post",
-    );
-    expect(channelAccessRowLine(null, ["role:r2"], chapter)).toBe(
-      "Open · Officers post",
-    );
-    expect(channelAccessRowLine(null, [], chapter)).toBe(
-      "Open · only the President posts",
-    );
-    expect(channelAccessRowLine([], null, chapter)).toBe("Only the President");
   });
 });

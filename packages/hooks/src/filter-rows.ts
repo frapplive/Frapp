@@ -1,5 +1,3 @@
-import { matchesWordStarts, normalizeWords } from "./fuzzy-match";
-
 /**
  * One filter of a list, as both apps draw it (rulebook § 9,
  * `spec/ui/design-system/components.md` § 13 Filter bar): web's `FilterMenu`
@@ -36,13 +34,6 @@ export type FilterRowOption = {
    */
   short?: string;
 };
-
-/**
- * Past this many options (the "any" option not counted), a filter's list
- * gets a type-to-filter field. 8 is Frapp's number (`components.md` § 13
- * Picker); NN/g finds lists past about 15 hard to scan.
- */
-export const FILTER_SEARCH_THRESHOLD = 8;
 
 /** The "no filter" value `anyFilterRow` gives a row; no id or value can be it. */
 export const ANY_FILTER = "\u0000any";
@@ -90,36 +81,4 @@ export function clearFilters(filters: readonly FilterRow[]): void {
 export function filterValueLabel(filter: FilterRow): string {
   const current = filter.options.find((o) => o.value === filter.value);
   return current?.short ?? current?.label ?? "";
-}
-
-/** Whether a row's options get a search field (sorts never do). */
-export function isFilterSearchable(filter: FilterRow): boolean {
-  if (filter.isSort) return false;
-  const choices = filter.options.filter((o) => o.value !== filter.anyValue);
-  return choices.length > FILTER_SEARCH_THRESHOLD;
-}
-
-/**
- * Whether a typed query narrows anything. Punctuation alone doesn't (the
- * matcher drops it), so "(" on the way to "(Exec)" still lists "Any role".
- */
-export function hasFilterQuery(query: string): boolean {
-  return normalizeWords(query).length > 0;
-}
-
-/**
- * A row's options for a typed query. Every word typed starts a word of the
- * label, case, accents and punctuation ignored (`matchesWordStarts`: "exec"
- * finds "(Exec) Treasurer"), and the "any" option steps aside while a query
- * is typed, so a query never clears the filter by matching "Any role". A
- * query with no words in it lists every option, "any" first.
- */
-export function searchFilterOptions(
-  filter: FilterRow,
-  query: string,
-): readonly FilterRowOption[] {
-  if (!hasFilterQuery(query)) return filter.options;
-  return filter.options.filter(
-    (o) => o.value !== filter.anyValue && matchesWordStarts(o.label, query),
-  );
 }

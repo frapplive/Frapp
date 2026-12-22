@@ -18,8 +18,6 @@ import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
  */
 
 export type ActResponse = components["schemas"]["ActResponseDto"];
-export type ActNote = components["schemas"]["ActNoteDto"];
-export type ActEventChoice = components["schemas"]["ActEventChoiceDto"];
 
 const actStatusKey = (chapterId: string | null | undefined) =>
   ["ai", "act", "status", chapterId] as const;

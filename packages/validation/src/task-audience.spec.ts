@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   sameTaskWho,
   TASK_AUDIENCE_COPY,
-  everyoneCount,
-  isTaskAudience,
   normalizeTaskWho,
   openTaskScopeLabel,
   taskGroupLabel,
@@ -15,12 +13,6 @@ import {
 } from "./task-audience";
 
 describe("task audience (#4295 step 3)", () => {
-  it("knows everyone and nothing else", () => {
-    expect(isTaskAudience("everyone")).toBe(true);
-    expect(isTaskAudience("actives")).toBe(false);
-    expect(isTaskAudience(null)).toBe(false);
-  });
-
   it("reads the same people in any order as the same answer", () => {
     expect(
       sameTaskWho(
@@ -45,18 +37,6 @@ describe("task audience (#4295 step 3)", () => {
     expect(TASK_AUDIENCE_COPY.everyoneHint(null)).toBe(
       "Each active member gets their own copy.",
     );
-  });
-
-  it("counts everyone as the API does: alumni and empty rows left out", () => {
-    expect(
-      everyoneCount([
-        { user_id: "a" },
-        { user_id: "b", is_alumni: true },
-        { user_id: null },
-        { user_id: "a" },
-        { user_id: "c", is_alumni: false },
-      ]),
-    ).toBe(2);
   });
 });
 

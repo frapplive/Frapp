@@ -8,4 +8,3 @@ const LEGAL_BASE_URL =
 
 export const TERMS_URL = `${LEGAL_BASE_URL}/terms`;
 export const PRIVACY_URL = `${LEGAL_BASE_URL}/privacy`;
-export const FERPA_URL = `${LEGAL_BASE_URL}/ferpa`;

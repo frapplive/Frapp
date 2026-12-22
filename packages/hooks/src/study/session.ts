@@ -218,21 +218,6 @@ export function endedNotice(
 }
 
 /**
- * What a finished session's row says when it credited nothing, or null.
- *
- * A real history holds `EXPIRED` and `LOCATION_INVALID` sessions, which award
- * **zero** points (`spec/behavior/study-sessions.md` § Points Award). A row
- * that showed their duration as silently as a clean finish would tell the
- * member they banked time they did not. `COMPLETED` and `PAUSED_EXPIRED` both
- * award, so they say nothing. Both phones' rows read it (moved out of today's
- * `components/study/session-row.tsx` for the new Profile, #7438).
- */
-export function zeroAwardNote(status: StudySessionStatus): string | null {
-  const award = zeroAward(status);
-  return award ? `${award.word} · no points` : null;
-}
-
-/**
  * A session that credited nothing, in parts: the word its row's symbol
  * wears, and why, in `endedNotice`'s terms (an `EXPIRED` session left the
  * zone OR stopped reporting; it isn't only "you left"). Null for a session

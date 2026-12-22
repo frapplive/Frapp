@@ -141,7 +141,7 @@ export function termsPromptErrorCopy(error: unknown): string {
 /**
  * The redeem body for a join from a screen showing the Terms line (#5625).
  * The line ("By joining you agree to the Terms and Privacy Policy...",
- * `termsLine` in `@repo/validation`) replaced the checkbox the join screens
+ * `terms` in `join-words.ts`) replaced the checkbox the join screens
  * had (#2302) on Paul's 2026-11-19 pick, so the tap under it is the
  * acceptance and every such join carries it. The server records it only when
  * the user hasn't accepted the current version already.

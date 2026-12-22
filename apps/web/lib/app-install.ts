@@ -45,26 +45,6 @@ function validInstallUrl(raw: string | undefined): string | null {
   }
 }
 
-/** Where an install link leads, so the button can say what happens next. */
-export type InstallSource = "testflight" | "play-testing" | "store";
-
-export function installSource(url: string): InstallSource {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return "store";
-  }
-  if (parsed.host === "testflight.apple.com") return "testflight";
-  if (
-    parsed.host === "play.google.com" &&
-    /^\/apps\/(internaltest|testing)\b/.test(parsed.pathname)
-  ) {
-    return "play-testing";
-  }
-  return "store";
-}
-
 /**
  * The configured links. Each `process.env.NEXT_PUBLIC_*` is written out in
  * full so Next inlines it into the client bundle.

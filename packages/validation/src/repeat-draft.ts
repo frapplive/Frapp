@@ -56,16 +56,6 @@ export const REPEAT_PRESET_LABELS: Record<RepeatPreset, string> = {
   MONTHLY: "Monthly",
 };
 
-/** The weekday chips' letters and their spoken names, Sunday first. */
-export const REPEAT_DAY_LETTERS: Record<WeekdayCode, string> = {
-  SU: "S",
-  MO: "M",
-  TU: "T",
-  WE: "W",
-  TH: "T",
-  FR: "F",
-  SA: "S",
-};
 export const REPEAT_DAY_NAMES: Record<WeekdayCode, string> = {
   SU: "Sunday",
   MO: "Monday",
@@ -179,27 +169,6 @@ export function repeatDraftFromRule(
         ? String(parsed.end.count)
         : String(REPEAT_DEFAULT_COUNT[parsed.freq]),
     until: parsed.end.kind === "until" ? parsed.end.until : "",
-  };
-}
-
-/**
- * A proposed series read into a new event's Repeat control (Ask's card Edit,
- * #5117): its pattern and length, but following the first meeting as the
- * officer moves it, since the form is a create and nothing is stored yet. A
- * missing or unreadable rule reads as one-time.
- */
-export function proposedRepeatDraft(
-  rule: string | null | undefined,
-  timeZone: string = localTimeZone(),
-): RepeatDraft {
-  const draft = repeatDraftFromRule(rule, timeZone);
-  if (draft.preset === "NONE") return draft;
-  return {
-    ...draft,
-    byDay: null,
-    monthDay: null,
-    source: null,
-    pristine: false,
   };
 }
 
@@ -961,27 +930,6 @@ export function taskFirstDue(entry: string, timeZone?: string): Date | null {
   return Number.isNaN(at.getTime()) ? null : at;
 }
 
-/**
- * How often a copy of a repeating task comes, in a word for a phone row's
- * status line (#5119): "Daily", "Weekly", "Monthly", or "Every 2 weeks" past
- * an interval of one. `null` for a task with no live series.
- */
-export function taskRepeatCadence(
-  series: TaskSeriesLine | null | undefined,
-): string | null {
-  if (!series || !taskSeriesLive(series)) return null;
-  const parsed = parseTaskRepeatRule(series.recurrence_rule);
-  if (!parsed) return null;
-  if (parsed.interval === 1) return REPEAT_PRESET_LABELS[parsed.freq];
-  const unit =
-    parsed.freq === "DAILY"
-      ? "days"
-      : parsed.freq === "WEEKLY"
-        ? "weeks"
-        : "months";
-  return `Every ${parsed.interval} ${unit}`;
-}
-
 /** What a task read says about its series (`TaskSeriesSummaryDto`). */
 export interface TaskSeriesLine {
   recurrence_rule: string;
@@ -1098,38 +1046,4 @@ export function taskSaveScope(
   }
   if (!live || !upcoming || edit.movesDay) return { kind: "instance" };
   return { kind: "ask" };
-}
-
-/**
- * What saving one field's change of a task does (#5119), for the editors
- * that save a field at a time (web's task panel, the phone's task screen):
- * `taskSaveScope` over the field's body. Reference photos never ask, since a
- * series doesn't copy them and they go on the copy they were added to
- * (`spec/behavior/tasks.md` § Repeating tasks); a body with only photos is
- * `instance`. `movesDay` is the caller's, as for `taskSaveScope`.
- */
-export function taskFieldSaveScope(
-  task: Parameters<typeof taskSaveScope>[0],
-  body: {
-    recurrence_rule?: string | null;
-    reference_photo_paths?: unknown;
-    [field: string]: unknown;
-  },
-  movesDay: boolean,
-): ReturnType<typeof taskSaveScope> {
-  const { recurrence_rule, reference_photo_paths, ...rest } = body;
-  if (!taskSeriesLive(task.series)) return { kind: "instance" };
-  if (
-    recurrence_rule === undefined &&
-    reference_photo_paths !== undefined &&
-    Object.keys(rest).length === 0
-  ) {
-    return { kind: "instance" };
-  }
-  return taskSaveScope(task, {
-    ...(recurrence_rule !== undefined ? { recurrence_rule } : {}),
-    movesDay,
-    changesOther:
-      Object.keys(rest).length > 0 || reference_photo_paths !== undefined,
-  });
 }

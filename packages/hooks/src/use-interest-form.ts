@@ -24,8 +24,6 @@ export type InterestFormVerified =
   components["schemas"]["InterestFormVerifiedDto"];
 export type InterestFormSubmission =
   components["schemas"]["SubmitInterestFormDto"];
-export type CandidateFormSubmission =
-  components["schemas"]["CandidateFormSubmissionDto"];
 
 export const interestFormKeys = {
   settings: (chapterId: string | null) =>

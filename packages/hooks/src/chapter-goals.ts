@@ -40,7 +40,7 @@ export function chapterGoalsQuery(
 /**
  * The chapter's goals for points, service hours and study hours (#1062),
  * for the officer setting them (`GET /v1/goals`, `chapter-config:view`).
- * A member reads only their own: on the standing, or `useMyGoals`.
+ * A member reads only their own: on the standing.
  */
 export function useChapterGoals(options: { enabled?: boolean } = {}) {
   const client = useFrappClient();
@@ -53,27 +53,6 @@ export function useChapterGoals(options: { enabled?: boolean } = {}) {
 
 /** Keys for the caller's own goals; the read is `myGoalKeys.chapter(chapterId)`. */
 const myGoalKeys = createChapterQueryKeys("my-goals");
-
-/**
- * The caller's own goal on each measure (`GET /v1/goals/mine`), for a screen
- * that draws only the goal, such as the phone's Study screen and You row,
- * without reading the whole standing. Goals change rarely, so it stays fresh
- * for five minutes; saving goals reads it again.
- */
-export function useMyGoals(options: { enabled?: boolean } = {}) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  return useQuery({
-    queryKey: myGoalKeys.chapter(chapterId!),
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/goals/mine", { signal });
-      if (error) throw error;
-      return data;
-    },
-    staleTime: 5 * 60_000,
-    enabled: !!chapterId && (options.enabled ?? true),
-  });
-}
 
 /**
  * Replace one measure's goals (`PUT /v1/goals/{metric}`). On success the

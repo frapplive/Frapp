@@ -103,30 +103,3 @@ export function attendanceTargets(
     nameOf: (key) => named(key) ?? (isTier(key) ? missingTier : missingRole),
   };
 }
-
-/**
- * The name for a Who's coming key (a role id, or `tier:<id>`) as every
- * summary line reads it, on web and the phone: "Cabinet required, nobody
- * else invited" (`describeAttendance`). A role key nothing names reads
- * "Removed role" once the roles have loaded, and a tier key "Removed tier"
- * once the tiers have; before (or when a list failed to load), it reads as
- * unknown, so a summary never calls a live role or tier removed.
- */
-export function attendanceNamesFrom(
-  rolesData: unknown,
-  tiersData: unknown,
-  { rolesLoaded, tiersLoaded }: { rolesLoaded: boolean; tiersLoaded: boolean },
-): (key: string) => string | undefined {
-  const named = attendanceEntryName(
-    toRoleOptions(rolesData, "keep"),
-    normalizeTiers(tiersData),
-  );
-  return (key) => {
-    const name = named(key);
-    if (name !== undefined) return name;
-    if (attendanceTierIdOf(key) === null) {
-      return rolesLoaded ? "Removed role" : undefined;
-    }
-    return tiersLoaded ? "Removed tier" : undefined;
-  };
-}

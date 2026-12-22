@@ -10,10 +10,8 @@ import {
   NOTIFICATION_KIND_LABEL,
   NOTIFICATION_PLACE,
   notificationTarget,
-  notificationConversation,
   notificationEntryCount,
   notificationLook,
-  notificationPreview,
   notificationTitle,
   notificationWhen,
   splitNotificationsByDay,
@@ -21,12 +19,6 @@ import {
   titleAroundName,
   unreadNonChatNotificationCount,
 } from "./notification-rows";
-
-const MEMBERS = [
-  { user_id: "me", display_name: "Marcus Ellison" },
-  { user_id: "ryan", display_name: "Ryan Castellano" },
-  { user_id: "devin", display_name: "Devin Okafor" },
-];
 
 const chat = (data: Record<string, unknown>, body = "hello") => ({
   title: "Ryan Castellano in #general",
@@ -173,30 +165,6 @@ describe("titleAroundName", () => {
   });
 });
 
-describe("notificationPreview", () => {
-  it("chips @-names that resolve to a member, spaces included, and leaves the rest as text", () => {
-    expect(
-      notificationPreview("@Marcus Ellison @bigsigma can you cover?", MEMBERS),
-    ).toEqual([
-      { text: "@Marcus Ellison", mention: true },
-      { text: " @bigsigma can you cover?", mention: false },
-    ]);
-  });
-
-  it("drops U+FFFC, the OBJ box", () => {
-    expect(notificationPreview("take a look ￼", MEMBERS)).toEqual([
-      { text: "take a look", mention: false },
-    ]);
-    expect(notificationPreview("￼", MEMBERS)).toEqual([]);
-  });
-
-  it("chips nothing before the roster has loaded", () => {
-    expect(notificationPreview("@Marcus Ellison hi", null)).toEqual([
-      { text: "@Marcus Ellison hi", mention: false },
-    ]);
-  });
-});
-
 describe("notificationTitle", () => {
   it("drops U+FFFC from a title, which carries typed text too (a task's, an event's)", () => {
     expect(notificationTitle("Book the venue \uFFFC")).toBe("Book the venue");
@@ -340,25 +308,6 @@ describe("groupNotificationsBySource (#3948)", () => {
     );
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({ lead: { id: "b" }, messageCount: 1 });
-  });
-});
-
-describe("notificationConversation (#3948)", () => {
-  it("names a channel's or a thread's conversation, and nothing for a row on its own", () => {
-    const chat = (target: Record<string, unknown>, extra = {}) => ({
-      target: { screen: "chat", channelId: "c1", ...target },
-      ...extra,
-    });
-    expect(notificationConversation(chat({}))).toEqual({ channelId: "c1" });
-    expect(notificationConversation(chat({ threadRootId: "m1" }))).toEqual({
-      channelId: "c1",
-      threadRootId: "m1",
-    });
-    expect(notificationConversation(chat({}, { mentioned: true }))).toBeNull();
-    expect(
-      notificationConversation({ target: { screen: "events" } }),
-    ).toBeNull();
-    expect(notificationConversation(null)).toBeNull();
   });
 });
 

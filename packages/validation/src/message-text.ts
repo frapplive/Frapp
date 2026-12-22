@@ -71,23 +71,6 @@ export function readHeadingLine(line: string): HeadingLine | null {
 }
 
 /**
- * What the Title control does to a line (#6415), as the characters to take
- * off its start and the ones to put there. `level` is the size asked for, 1
- * (`#`, the default) to 3: a line already that title goes plain, and any other
- * line, another title size or a deeper heading (`####`, drawn as plain text)
- * included, becomes that title. Web's editor and the phone's composer both
- * apply it, so the two agree on every line.
- */
-export function titleToggleEdit(
-  line: string,
-  level: 1 | 2 | 3 = 1,
-): { remove: number; insert: string } {
-  const heading = readHeadingLine(line);
-  if (heading?.level === level) return { remove: heading.opening, insert: "" };
-  return { remove: heading?.opening ?? 0, insert: `${"#".repeat(level)} ` };
-}
-
-/**
  * `text` with each heading line's `#` markers taken off, so a title (#6415)
  * reads as its words wherever a message shows as one plain line: a push, a
  * reply quote, a search hit, a list row. `# Rush week` reads `Rush week`.

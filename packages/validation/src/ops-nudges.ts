@@ -1,5 +1,3 @@
-import { isBetaOffModule } from "./beta-off-modules";
-
 /**
  * The ops-module setup nudges, shared so the surface that renders them and the
  * endpoint that records their dismissal agree on one closed set of keys
@@ -61,8 +59,7 @@ export interface OpsNudgeModule {
  * preference: reordering this array changes documented behavior.
  */
 export const OPS_NUDGE_MODULES = [
-  // Never drawn while dues is beta-off (`selectOpsNudge`), and dues has no
-  // front end (Paul, 2026-12-14, #7928). The row stays because its key is
+  // Never drawn: dues has no front end (Paul, 2026-12-14, #7928). The row stays because its key is
   // in `MEMBER_DISMISSAL_KEYS`, which the API's dismissal DTO validates.
   {
     key: "dues",
@@ -92,61 +89,10 @@ export const OPS_NUDGE_MODULES = [
 /** The `key` of a module that has a nudge. */
 export type OpsNudgeModuleKey = (typeof OPS_NUDGE_MODULES)[number]["key"];
 
-const OPS_NUDGE_KEYS: ReadonlySet<string> = new Set(
-  OPS_NUDGE_MODULES.map((module) => module.key),
-);
-
-/**
- * Whether `value` is a module this catalog nudges for.
- *
- * Nudge keys only. The API validates a dismissal against the wider
- * `MEMBER_DISMISSAL_KEYS`, so don't use this to vet what the column holds: it
- * rejects `setup-checklist`.
- */
-export function isOpsNudgeModuleKey(
-  value: unknown,
-): value is OpsNudgeModuleKey {
-  return typeof value === "string" && OPS_NUDGE_KEYS.has(value);
-}
-
-/**
- * The one nudge to show, or `null` for none.
- *
- * Eligibility is **`enabledModules[key] === false`**, not `!enabledModules[key]`.
- * That is the repo-wide "enabled unless explicitly `false`" contract that
- * `useOrgConfig().isModuleEnabled`, the sidebar gate, and Settings → Modules all
- * read — so a chapter whose `enabled_modules` map has no entry for a module has
- * it *on*, and correctly gets no nudge. Archetype presets do write explicit
- * `false` (e.g. `dues: false` on the newest-chapter preset), which is what makes
- * the nudge reachable at all.
- *
- * `undefined` for `enabledModules` means the chapter config has not resolved
- * yet. It returns `null` rather than guessing, so a nudge never flashes in and
- * out while the config query is in flight.
- */
-export function selectOpsNudge(
-  enabledModules: Record<string, boolean> | undefined,
-  dismissed: readonly string[] = [],
-): OpsNudgeModule | null {
-  if (!enabledModules) return null;
-  const dismissedKeys = new Set(dismissed);
-  return (
-    OPS_NUDGE_MODULES.find(
-      (module) =>
-        enabledModules[module.key] === false &&
-        // A beta-off module can't be turned on, so a nudge to enable it
-        // would lead nowhere.
-        !isBetaOffModule(module.key) &&
-        !dismissedKeys.has(module.key),
-    ) ?? null
-  );
-}
-
 /**
  * The officer "Set up your chapter" checklist's dismissal, stored in the same
  * `members.dismissed_ops_nudges` array as the nudges (per user, per chapter),
- * so it needs no column of its own. `selectOpsNudge` ignores it: it only reads
- * keys it has a nudge for.
+ * so it needs no column of its own.
  */
 export const SETUP_CHECKLIST_DISMISS_KEY = "setup-checklist";
 

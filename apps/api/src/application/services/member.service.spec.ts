@@ -3645,7 +3645,7 @@ describe('MemberService', () => {
 
     // Idempotent, and specifically by *not writing*. A retried request or a
     // double-click must not grow the column with a duplicate entry — the array
-    // is read back by `selectOpsNudge` and would still behave, but it would
+    // would still read right with one, but it would
     // grow without bound over a member's lifetime.
     it('does not write when the nudge is already dismissed', async () => {
       mockRepo.findById.mockResolvedValue({

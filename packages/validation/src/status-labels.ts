@@ -56,23 +56,3 @@ export const STATUS_LABELS = {
     OVERDUE: "Overdue",
   },
 } as const satisfies Record<string, Record<string, string>>;
-
-export type StatusVocabulary = keyof typeof STATUS_LABELS;
-
-/**
- * The word for `token` in `vocabulary`. A token this map doesn't know yet (a
- * status the API added after this build shipped) reads as plain words,
- * `NEW_STATE` as "New state", never as the token.
- */
-export function statusLabel(
-  vocabulary: StatusVocabulary,
-  token: string,
-): string {
-  const labels: Readonly<Record<string, string>> = STATUS_LABELS[vocabulary];
-  return labels[token] ?? wordsFromToken(token);
-}
-
-function wordsFromToken(token: string): string {
-  const words = token.toLowerCase().replace(/_/g, " ").trim();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}

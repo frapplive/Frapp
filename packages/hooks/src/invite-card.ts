@@ -20,25 +20,6 @@ export function inviterFirstName(
 }
 
 /**
- * The line under the chapter's name on a live card: who sent it and how many
- * are already in, `Paul Carlson invited you · 41 members`.
- */
-export function inviteCardLine(
-  details: Pick<InviteDetails, "invited_by" | "member_count">,
-): string {
-  const members =
-    details.member_count > 0
-      ? `${details.member_count} ${details.member_count === 1 ? "member" : "members"}`
-      : null;
-  return [
-    details.invited_by ? `${details.invited_by} invited you` : null,
-    members,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
-
-/**
  * A written-out date with its weekday: "Friday, November 14". The dead
  * card's "sent it on" and the chapter link's "Works until"
  * (`chapterLinkExpiryLabel`) read it. The join flow's lines use the shorter
@@ -127,12 +108,6 @@ export function askForNewLinkCopy(
       : "Sign in first, so they know who's asking.",
   };
 }
-
-/** A link that never was an invite, or whose chapter is gone (404). */
-export const UNKNOWN_INVITE_COPY = {
-  title: "This invite link doesn't work",
-  body: "Check that you copied the whole link, or ask the officer who sent it for a new one.",
-} as const;
 
 /**
  * "Already a member?" (#5775): what both join screens show when the redeem

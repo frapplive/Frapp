@@ -10,7 +10,6 @@ import {
   NOTIFICATION_CATEGORIES,
   shownNotificationCategories,
 } from "./index";
-import { selectOpsNudge } from "./ops-nudges";
 
 describe("BETA_OFF_MODULES", () => {
   // The decision itself (Paul, 2026-11-06). Removing `dues` here is how it
@@ -45,17 +44,6 @@ describe.each(BETA_OFF_MODULES)("beta-off module %s", (key) => {
     expect(isModuleEnabled({ [key]: true }, "events")).toBe(true);
     expect(isModuleEnabled({ events: false }, "events")).toBe(false);
     expect(isModuleEnabled(undefined, "events")).toBe(true);
-  });
-
-  // A nudge to enable a module that can't turn on would lead nowhere.
-  it("is never offered as a setup nudge", () => {
-    expect(selectOpsNudge({ [key]: false })?.key).not.toBe(key);
-  });
-});
-
-describe("selectOpsNudge while dues is beta-off", () => {
-  it("moves on to the next module in priority order", () => {
-    expect(selectOpsNudge({ dues: false, events: false })?.key).toBe("events");
   });
 });
 

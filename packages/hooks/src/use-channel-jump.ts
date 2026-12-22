@@ -144,17 +144,3 @@ export function useChannelJump(
     };
   }, [channels, unreadByChannelId, levels, recentIds, categoryNames]);
 }
-
-/**
- * Nothing to list before a word is typed: no channel unread and none opened
- * lately, said only once the counts are known, since unknown is not "nothing
- * unread". The jump list's "nothing yet" and the phone Search's empty state
- * (#5574) both read it, so the two hand over at the same moment.
- */
-export function jumpListsEmpty(
-  jump: Pick<ChannelJump, "countsKnown" | "unread" | "recent">,
-): boolean {
-  return (
-    jump.countsKnown && jump.unread.length === 0 && jump.recent.length === 0
-  );
-}
