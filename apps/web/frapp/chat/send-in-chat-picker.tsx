@@ -8,12 +8,11 @@ import { chatAddress, useGoToConversation } from "../shell/open-channel";
 import { ForwardPicker } from "./forward-picker";
 
 /**
- * Send in chat on a task, event or document (#8187,
- * `spec/behavior/chat/README.md` § A card waits in the box until Send):
- * Forward's picker under "Send to" asks only where, and the conversation
- * picked opens with the item's card waiting in its box (`staged-card`),
- * where the note is written and Send posts it. Nothing is sent from here,
- * and sending a document changes nobody's access to it.
+ * Send in chat on a task, event or document (#8187): Forward's picker under
+ * "Send to" asks only where, and the conversation picked opens with the
+ * item's card waiting in its box (`staged-card`), where the note is written
+ * and Send posts it. Nothing is sent from here, and sending a document
+ * changes nobody's access to it.
  *
  * Mounted only while it asks, so a page reads nobody's chat until then.
  */
