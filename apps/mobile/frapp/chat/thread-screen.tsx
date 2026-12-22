@@ -58,12 +58,8 @@ import {
   type ScreenChannel,
   WithConversationRoom,
 } from "./screen-channel";
-import {
-  Composer,
-  ComposerHeld,
-  ComposerRefusal,
-  type ComposerSend,
-} from "./composer";
+import { Composer, type ComposerSend } from "./composer";
+import { ComposerHeld, ComposerRefusal } from "./composer-box";
 import { ScheduledLine } from "./scheduled";
 import { useThreadAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
