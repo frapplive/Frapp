@@ -12,7 +12,8 @@ import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
+import { MEMBER_ROW_CLASS, MembersSkeleton } from "./members-skeleton";
 
 /**
  * Who can read the conversation (R6Chat): a group per tier, the chapter's
@@ -75,14 +76,7 @@ export function MembersPane({
           />
         </div>
       ) : !members.data ? (
-        <Skeleton
-          label={SIDE_PANE_WORDS.membersLoading}
-          className={cn("fr:flex-1 fr:pt-2", edgeClass)}
-        >
-          <SkeletonRow lead="person" />
-          <SkeletonRow lead="person" />
-          <SkeletonRow lead="person" width="short" />
-        </Skeleton>
+        <MembersSkeleton className={edgeClass} />
       ) : (
         // A block that scrolls around a column that doesn't: a flex column
         // that scrolled would squeeze its search field and groups to fit.
@@ -173,7 +167,3 @@ export function MembersPane({
     </Pane>
   );
 }
-
-/** A member's row: their face, then their name over their title. */
-const MEMBER_ROW_CLASS =
-  "fr:flex fr:min-h-row-compact fr:items-center fr:gap-3 fr:px-2 fr:py-1";

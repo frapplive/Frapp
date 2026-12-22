@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   push: vi.fn(),
   prefetch: vi.fn(),
   warm: vi.fn(),
+  ring: undefined as string | undefined,
 }));
 
 // The window reads where it is from the address (#7605): here, jsdom's own,
@@ -34,6 +35,7 @@ vi.mock("@repo/hooks", async () => {
     useCurrentUser: () => ({ data: { display_name: "Elias Brandt" } }),
     useCurrentChapter: () => ({ data: { name: "Northfield" } }),
     useWarmSettingsPages: () => state.warm,
+    useMyReleaseRing: () => ({ data: state.ring }),
     useSettingsPages: () => {
       const context = {
         permissions: state.permissions,
@@ -136,6 +138,8 @@ describe("the Settings window", () => {
     state.council = false;
     state.aiKnown = true;
     state.failed = undefined;
+    state.ring = undefined;
+    vi.unstubAllEnvs();
     state.retry.mockReset();
     state.push.mockReset();
     state.prefetch.mockReset();
@@ -588,5 +592,28 @@ describe("the Settings window", () => {
       screen.getByRole("button", { name: "Close settings" }),
     );
     expect(state.push).toHaveBeenCalledWith("/chat");
+  });
+
+  it("says its version at the foot of the list, and Beta only to a member on it (#7339)", () => {
+    vi.stubEnv("NEXT_PUBLIC_FRAPP_VERSION", "0.52.0");
+    state.ring = "stable";
+    const { rerender } = render(<SettingsWindow area="personal" />);
+    expect(list().getByText("Frapp 0.52.0")).toBeInTheDocument();
+    expect(list().queryByText("Beta")).toBeNull();
+    state.ring = "beta";
+    rerender(<SettingsWindow area="personal" />);
+    expect(list().getByText("Beta")).toBeInTheDocument();
+  });
+
+  it("leaves the line out of a build with no version (#7339)", () => {
+    vi.stubEnv("NEXT_PUBLIC_FRAPP_VERSION", "");
+    state.ring = "stable";
+    const { rerender } = render(<SettingsWindow area="personal" />);
+    expect(list().queryByText(/^Frapp( \d|$)/)).toBeNull();
+    // A member on beta still sees that they are.
+    state.ring = "beta";
+    rerender(<SettingsWindow area="personal" />);
+    expect(list().getByText("Frapp")).toBeInTheDocument();
+    expect(list().getByText("Beta")).toBeInTheDocument();
   });
 });

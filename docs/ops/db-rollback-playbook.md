@@ -1356,12 +1356,12 @@ After any rollback event:
   DROP INDEX IF EXISTS public.idx_chat_notif_prefs_kind_unique;
   ```
 * **Order**: **take the API off it first, then the database**: a forward revert, then the SQL as a new migration in a later run ([§ 3) Undo one migration](#3-undo-one-migration)). Same shape as the
-  channel entry below. The index exists so
-  `PUT /v1/channels/notification-preferences/kinds/:kind` can name it as an
-  `ON CONFLICT` target; dropping it under a running post-change API makes every
+  channel entry below. The index existed so
+  `PUT /v1/channels/notification-preferences/kinds/:kind` could name it as an
+  `ON CONFLICT` target. That route was deleted on 2026-12-22, so an API from
+  after that never needs the index. Under an older one, dropping it makes every
   per-kind write fail with `42P10 there is no unique or exclusion constraint
-  matching the ON CONFLICT specification`. The reverted code has no
-  per-kind write path at all and does not reference it.
+  matching the ON CONFLICT specification`.
 * **Note**: **nothing is lost, and no constraint is loosened.** Additive, and it
   duplicates for the `kind` arm only an invariant `idx_chat_notif_prefs_unique`
   (20260527120000) already enforces on both arms. Dropping it leaves the

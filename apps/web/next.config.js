@@ -166,6 +166,11 @@ const nextConfig = {
      * `NEXT_PUBLIC_SENTRY_ENVIRONMENT`.
      */
     NEXT_PUBLIC_SENTRY_RELEASE: sentryGitSha || "",
+    /**
+     * The version Settings shows. Only a production deploy knows it
+     * (`scripts/ci/next-release-version.mjs`); empty anywhere else.
+     */
+    NEXT_PUBLIC_FRAPP_VERSION: process.env.FRAPP_VERSION || "",
   },
 };
 

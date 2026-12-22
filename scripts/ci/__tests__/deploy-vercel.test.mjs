@@ -1211,6 +1211,15 @@ describe("buildEnvsFor", () => {
     assert.equal(web.buildEnv.baseEnv.STRIPE_SECRET_KEY, undefined);
   });
 
+  it("tells web alone the version this ship will be", () => {
+    const appEnvs = (version) =>
+      buildEnvsFor({ projects, env, readBaseline: baseline, version }).map((p) => p.buildEnv.appEnv);
+    const [web, landing] = appEnvs("0.52.0");
+    assert.equal(web.FRAPP_VERSION, "0.52.0");
+    assert.equal("FRAPP_VERSION" in landing, false);
+    assert.equal("FRAPP_VERSION" in appEnvs("")[0], false);
+  });
+
   // #2275: a dry run must mint no Sentry release. The token is withheld from
   // the build's app config; the pulled file never carries it either, since it
   // keeps only Vercel's system variables (#2810; `vercel-build-env.test.mjs`

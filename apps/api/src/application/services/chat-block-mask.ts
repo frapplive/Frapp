@@ -460,8 +460,8 @@ function withPinnerMasked(
 }
 
 /**
- * The same rule over the **poll routes' projection** (#2495): `GET /v1/polls`
- * and `GET /v1/polls/{messageId}` serve a poll's message reshaped with its
+ * The same rule over the **poll route's projection** (#2495):
+ * `GET /v1/polls/{messageId}` serves a poll's message reshaped with its
  * tallies, which {@link maskBlockedMessages} does not fit, for the reason
  * {@link maskBlockedReminderMessage} gives. What is shared is the same: the
  * sentinel, `isFromBlockedSender` (so an unlinked imported row is never masked), the
@@ -469,8 +469,7 @@ function withPinnerMasked(
  *
  * **Masked in place, not left out.** The tallies are chapter state, which a
  * block counts rather than hides (`spec/behavior/chat/README.md` § What a block
- * does and does not hide), and dropping the row would change the list's counts
- * and paging. So a masked poll keeps its ids, timing, expiry, every
+ * does and does not hide). So a masked poll keeps its ids, timing, expiry, every
  * `voteCount` and the caller's own `userVotes`, and loses the question, the
  * option text and `content`.
  */

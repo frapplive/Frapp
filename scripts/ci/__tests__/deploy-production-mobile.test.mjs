@@ -145,6 +145,7 @@ describe("the app jobs run only after a live, tagged full ship, for a value name
                     deploy: { result: deploy },
                     release: { result: "success" },
                     "mobile-plan": { result: plan, outputs: { build: out, update: out } },
+                    walk: { result: "success" },
                   },
                 };
                 const ok = live(dry_run_only, scope, deploy, "success") && plan === "success" && ["ios", "android", "all"].includes(out);
@@ -159,6 +160,48 @@ describe("the app jobs run only after a live, tagged full ship, for a value name
     assert.ok(builds > 0 && publishes > 0, "the tables above were vacuous");
   });
 
+  // #8687: the walk runs beside the deploy, so it can't read the plan. It starts
+  // for every run that could publish, and no other: a walk skipped by a condition
+  // of its own would stop the update without a word.
+  it("walks the app exactly when an update could follow, and publishes only what the walk passed", () => {
+    const walk = jobOf(CALLER, "walk").if;
+    const ota = jobOf(CALLER, "ota").if;
+    let walks = 0;
+    for (const mobile_build of MODES)
+      for (const dry_run_only of [true, false])
+        for (const scope of ["full", "migrations-only"]) {
+          const inputs = { mobile_build, dry_run_only, scope };
+          const publishes = (result) =>
+            evaluate(ota, {
+              inputs,
+              needs: {
+                deploy: { result: "success" },
+                release: { result: "success" },
+                "mobile-plan": { result: "success", outputs: { update: "all" } },
+                walk: { result },
+              },
+            });
+          const walked = evaluate(walk, { inputs });
+          assert.equal(walked, publishes("success"), JSON.stringify(inputs));
+          for (const result of ["failure", "cancelled", "skipped"]) assert.equal(publishes(result), false, result);
+          if (walked) walks += 1;
+        }
+    assert.equal(walks, 2, "`auto` and `update`, on a full live run");
+  });
+
+  it("walks the validated commit with no secret, after the owner's click, and nothing but the update waits for it", () => {
+    const job = jobOf(CALLER, "walk");
+    assert.equal(job.keys.get("needs"), "[validate, approve]");
+    assert.equal(job.keys.get("uses"), "./.github/workflows/mobile-emulator-proof.yml");
+    assert.equal(job.keys.get("with").get("sha"), VALIDATED_SHA);
+    assert.equal(job.keys.has("secrets"), false);
+    assert.deepEqual([...job.keys.get("permissions")], [["contents", "read"]]);
+    const waits = workflowJobs(CALLER).filter((j) => /\bwalk\b/.test(String(j.keys.get("needs") ?? ""))).map((j) => j.jobId);
+    assert.deepEqual(waits, ["ota", "mobile-outcome"]);
+    const rollback = readFileSync(join(REPO_ROOT, ".github", "workflows", "mobile-rollback.yml"), "utf8");
+    assert.doesNotMatch(rollback, /mobile-emulator-proof/, "a rollback never waits for a walk");
+  });
+
   it("tells the alert which phones `update` left waiting, and seeds App Review only for a run that can build for iOS", () => {
     const text = readFileSync(CALLER, "utf8");
     assert.match(text, /^ {6}held: \$\{\{ steps\.plan\.outputs\.held \}\}$/m);
@@ -170,12 +213,12 @@ describe("the app jobs run only after a live, tagged full ship, for a value name
 
   it("waits for the deploy, the tag and the plan, and acts on the validated SHA", () => {
     assert.equal(jobOf(CALLER, "mobile-plan").keys.get("needs"), "[validate, deploy, release]");
-    for (const [id, uses, output] of [
+    for (const [id, uses, output, walked = ""] of [
       ["mobile", "./.github/workflows/_mobile-build.yml", "build"],
-      ["ota", "./.github/workflows/_mobile-update.yml", "update"],
+      ["ota", "./.github/workflows/_mobile-update.yml", "update", ", walk"],
     ]) {
       const job = jobOf(CALLER, id);
-      assert.equal(job.keys.get("needs"), "[validate, deploy, release, mobile-plan]", id);
+      assert.equal(job.keys.get("needs"), `[validate, deploy, release, mobile-plan${walked}]`, id);
       assert.equal(job.keys.get("uses"), uses, id);
       const call = job.keys.get("with");
       assert.equal(call.get("sha"), VALIDATED_SHA, id);
@@ -201,9 +244,10 @@ describe("the app jobs run only after a live, tagged full ship, for a value name
 describe("unticked, a run is what it was", () => {
   it("nothing else in the dispatch reads the input", () => {
     // `mobile-outcome` is the app release's alert: it runs only when `mobile-plan` did.
+    // `walk` opens the app before `ota` (#8687): unticked, its `if` skips it.
     // `app-review-seed` re-seeds the App Review chapter only after an iPhone
     // store build (#8243): unticked, its `if` skips it, so the run is what it was.
-    for (const j of workflowJobs(CALLER).filter((x) => !["mobile-plan", "mobile", "ota", "mobile-outcome", "app-review-seed"].includes(x.jobId))) {
+    for (const j of workflowJobs(CALLER).filter((x) => !["mobile-plan", "mobile", "walk", "ota", "mobile-outcome", "app-review-seed"].includes(x.jobId))) {
       assert.doesNotMatch(String(j.if ?? ""), /mobile/, `${j.jobId}'s if: reads the mobile input`);
     }
   });
@@ -436,6 +480,7 @@ describe("the build jobs, one per platform", () => {
         EAS_PLATFORM: eas,
         ARCHIVE: ARCHIVES[id],
         DEPLOY_SHA: "${{ inputs.sha }}",
+        EXPO_PUBLIC_RELEASE_VERSION: "${{ steps.tag-before-build.outputs.version }}",
       });
     }
   });
@@ -608,7 +653,7 @@ describe("the latest-tag check, before the build and again before the upload", (
       const result = run({ tags: { "v0.9.0": OLD, [newest]: SHA } });
       assert.equal(result.status, 0, `${newest}: ${result.stdout}${result.stderr}`);
       assert.match(result.stdout, new RegExp(`is the latest tag \\(${newest.replace(/\./g, "\\.")}\\)`));
-      assert.deepEqual(result.outputs, {});
+      assert.deepEqual(result.outputs, { version: newest.slice(1) });
     }
   });
 

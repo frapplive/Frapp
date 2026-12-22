@@ -59,7 +59,6 @@ import { SupabaseChatCategoryRepository } from '../../infrastructure/supabase/re
 import { SupabaseChatMessageRepository } from '../../infrastructure/supabase/repositories/supabase-chat-message.repository';
 import { SupabaseChatMessageActionRepository } from '../../infrastructure/supabase/repositories/supabase-chat-message-action.repository';
 import { SupabaseChatMessageAttachmentRepository } from '../../infrastructure/supabase/repositories/supabase-chat-message-attachment.repository';
-import { SupabaseMessageReactionRepository } from '../../infrastructure/supabase/repositories/supabase-message-reaction.repository';
 import { SupabaseReadReceiptRepository } from '../../infrastructure/supabase/repositories/supabase-read-receipt.repository';
 import { SupabaseChatMessageReportRepository } from '../../infrastructure/supabase/repositories/supabase-chat-message-report.repository';
 import { SupabaseChatSidebarRepository } from '../../infrastructure/supabase/repositories/supabase-chat-sidebar.repository';
@@ -69,7 +68,6 @@ import {
   CHAT_MESSAGE_REPOSITORY,
   CHAT_MESSAGE_ACTION_REPOSITORY,
   CHAT_MESSAGE_ATTACHMENT_REPOSITORY,
-  MESSAGE_REACTION_REPOSITORY,
   CHANNEL_READ_RECEIPT_REPOSITORY,
 } from '#domain/repositories/chat.repository.interface';
 import { CHAT_MESSAGE_REPORT_REPOSITORY } from '#domain/repositories/chat-moderation.repository.interface';
@@ -271,10 +269,6 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
     {
       provide: CHAT_MESSAGE_ATTACHMENT_REPOSITORY,
       useClass: SupabaseChatMessageAttachmentRepository,
-    },
-    {
-      provide: MESSAGE_REACTION_REPOSITORY,
-      useClass: SupabaseMessageReactionRepository,
     },
     {
       provide: CHANNEL_READ_RECEIPT_REPOSITORY,

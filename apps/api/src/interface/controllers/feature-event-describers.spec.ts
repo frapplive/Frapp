@@ -572,15 +572,6 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
   'InviteController.create': {
     'invite-created': [['a link', {}, { invite_method: 'link', count: 1 }]],
   },
-  'InviteController.createBatch': {
-    'invite-created': [
-      [
-        'a batch',
-        { result: [{}, {}, {}] },
-        { invite_method: 'batch', count: 3 },
-      ],
-    ],
-  },
   'InviteController.createChapterLink': {
     'invite-created': [
       ['a chapter link', {}, { invite_method: 'chapter-link', count: 1 }],

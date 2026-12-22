@@ -31,6 +31,11 @@ on:
         required: false
         default: full
         type: string
+      version:
+        description: "Production only: the version the web app shows in Settings, or empty"
+        required: false
+        default: ""
+        type: string
     outputs:
       plan:
         description: "Staging: plan-staging-deploy.mjs's API verdict: deploy, current, forward or stale"
@@ -705,6 +710,7 @@ jobs:
           DEPLOY_SHA: ${{ inputs.sha }}
           VERCEL_BUILD_STASH_DIR: ${{ runner.temp }}/vercel-builds
           VERCEL_BUILD_ENV_BASELINE: ${{ runner.temp }}/env-names-before-infisical.json
+          RELEASE_VERSION: ${{ inputs.version }}
           # A dry run mints no Sentry release (#2275).
           DRY_RUN: ${{ inputs.dry_run }}
         run: |

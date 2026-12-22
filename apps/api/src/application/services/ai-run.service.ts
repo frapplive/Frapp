@@ -146,23 +146,6 @@ export class AiRunService {
     return this.toView(run);
   }
 
-  /**
-   * Runs the member started or that act for them, newest first. A run of the
-   * chapter's upkeep that only acts for them is left out (#4504).
-   */
-  async listForMember(
-    chapterId: string,
-    userId: string,
-    options: { kind?: string; limit: number },
-  ): Promise<AiRunView[]> {
-    if (!isAiEnabled()) throw aiNotAvailable();
-    const runs = await this.runs.listForMember(chapterId, userId, {
-      ...options,
-      upkeepKinds: this.registry.upkeepKinds(),
-    });
-    return runs.map((run) => this.toView(run));
-  }
-
   private async canRead(run: AiRun, userId: string): Promise<boolean> {
     const handler = this.registry.get(run.kind);
     if (run.requested_by === userId) return true;

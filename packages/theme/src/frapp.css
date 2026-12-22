@@ -260,6 +260,10 @@
   --spacing-reply-bubble-x: 10px;
   --spacing-reply-bubble-y: 2px;
 
+  /* The window widths the shell folds at */
+  --breakpoint-rail: 720px;
+  --breakpoint-narrow: 1040px;
+
   /* Radius */
   --radius-pane: 20px;
   --radius-group: 14px;

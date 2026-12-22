@@ -1,9 +1,6 @@
 import {
   IsString,
-  IsInt,
   IsOptional,
-  Min,
-  Max,
   ArrayMinSize,
   ArrayMaxSize,
   Equals,
@@ -65,19 +62,6 @@ export class CreateInviteDto {
   @IsOptional()
   @IsString()
   role?: string;
-}
-
-export class BatchCreateInvitesDto {
-  @ApiPropertyOptional({ description: ROLE_DESCRIPTION })
-  @IsOptional()
-  @IsString()
-  role?: string;
-
-  @ApiProperty({ description: 'Number of invites to generate' })
-  @IsInt()
-  @Min(1)
-  @Max(50)
-  count: number;
 }
 
 /**

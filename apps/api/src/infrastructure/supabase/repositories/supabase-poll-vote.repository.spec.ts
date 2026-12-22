@@ -95,23 +95,4 @@ describe('SupabasePollVoteRepository — tenant scope', () => {
 
     expect(harness.rows('poll_votes').map((v) => v.id)).toEqual([VOTE_A]);
   });
-
-  it('the batch RPCs are scoped only by the message ids they are handed', async () => {
-    // Characterisation of the contract `PollService` has to honour: the RPCs
-    // take no chapter argument, so passing an unfiltered id list would read
-    // across chapters. `filterAccessibleChannelIds` is what prevents that.
-    await repo.aggregateOptionTotalsByMessages([MESSAGE_B]);
-    await repo.findUserVotesByMessagesForUser([MESSAGE_B], USER_SHARED);
-
-    expect(harness.rpcCalls.map((c) => ({ fn: c.fn, args: c.args }))).toEqual([
-      {
-        fn: 'get_poll_vote_option_totals',
-        args: { p_message_ids: [MESSAGE_B] },
-      },
-      {
-        fn: 'get_poll_user_votes_for_messages',
-        args: { p_message_ids: [MESSAGE_B], p_user_id: USER_SHARED },
-      },
-    ]);
-  });
 });

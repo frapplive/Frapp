@@ -29,6 +29,7 @@ import {
 } from "../routes";
 import { WelcomeBackPage } from "../onboarding/welcome-back/welcome-back-page";
 import { useWelcomeBackGate } from "../onboarding/welcome-back/use-welcome-back-gate";
+import { AppFrame } from "../shell/app-frame";
 import { ErrorCard } from "../ui/states";
 import { ChooseChapterPage } from "./choose-chapter-page";
 import { GateFrame } from "./gate-frame";
@@ -58,6 +59,8 @@ const LEAVES_TO: Partial<Record<AppGateVerdict, string>> = {
  * on screen for a moment before the Terms prompt covers it. Here the one
  * rule (`resolveAppGate` in `@repo/hooks`, the same on the phone) holds
  * until every read has answered, and the children mount only on `open`.
+ * Until then the app's frame stands in their place (`AppFrame`): the
+ * sidebar's fixed rows and grey bars, never member data.
  * The API applies its own permissions either way; this is what a browser
  * shows.
  */
@@ -181,7 +184,10 @@ export function AppGate({ children }: { children: ReactNode }) {
       </GateFrame>
     );
   }
-  // Holding, leaving, or being sent to the app's first page: nothing of the
-  // app is drawn.
-  return null;
+  // Leaving for a page outside the shell: nothing of the app is drawn.
+  if (leavesTo) return null;
+  // Holding, or on the way to the app's first page: the app's empty frame,
+  // which holds nothing about the account. The server renders it, so it is
+  // on screen before any code has run.
+  return <AppFrame />;
 }

@@ -60,10 +60,14 @@ import { IconButton } from "../ui/icon-button";
 import { ContextMenu, Menu, type MenuEntry } from "../ui/menu";
 import { scrollWithin } from "../ui/scroll-within";
 import { LinkButton } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
 import { S } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 import { useChannelRowMenus } from "./channel-menu";
+import {
+  CHANNEL_ROW_BASE_CLASS,
+  ChannelListSkeleton,
+} from "./channel-list-skeleton";
 import { HomeSections } from "./home-sections";
 import { ListHeading } from "./list-heading";
 import { useOpenChannel } from "./open-channel";
@@ -105,9 +109,6 @@ export type ListedChannel = {
   is_default?: boolean;
   can_post?: boolean;
 };
-
-const CHANNEL_ROW_BASE_CLASS =
-  "fr:flex fr:h-nav-row-dense fr:w-full fr:shrink-0 fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-control fr:border-0 fr:px-3 fr:text-left fr:text-body";
 
 /** A whole list per state: `cn` joins and never merges. */
 const CHANNEL_ROW_CLASSES = {
@@ -324,12 +325,7 @@ export function ChannelList({
         className="fr:mx-1 fr:mt-2"
       />
     ) : (
-      <Skeleton label={CHANNEL_LIST_WORDS.loading} className="fr:px-3 fr:pt-3">
-        <SkeletonLine width="short" size="meta" />
-        <SkeletonLine width="long" />
-        <SkeletonLine width="medium" />
-        <SkeletonLine width="long" />
-      </Skeleton>
+      <ChannelListSkeleton />
     );
     return (
       <>
@@ -425,6 +421,7 @@ export function ChannelList({
               onClick={() => onOpen(channel.id)}
               className={cn(
                 CHANNEL_ROW_BASE_CLASS,
+                "fr:cursor-pointer",
                 CHANNEL_ROW_CLASSES[state],
                 FOCUS_CLASS,
               )}
