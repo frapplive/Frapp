@@ -109,7 +109,7 @@ export const PRODUCTION_MOBILE_CONFIG = {
   gateJob: "mobile-plan",
   jobs: {
     "mobile-plan": "decide the app release (OTA update or store build)",
-    walk: "open the shipped app on an Android emulator, sign in and send a message, so no phone got the update",
+    walk: "open the shipped app on an Android emulator, sign in and send a message, so this run gives no phone an update",
     mobile: "build the shipped commit for the stores and upload it",
     ota: "publish the shipped commit as an OTA update to the `production` channel",
   },
@@ -121,13 +121,14 @@ export const PRODUCTION_MOBILE_CONFIG = {
     labels: ["area:ci", "P1"],
   }),
   impact:
-    "The web and the API shipped, but the store build or the OTA update did not, so installed apps " +
-    "are behind what production serves until a later Deploy production releases the app.",
+    "The web and the API shipped, but the app's release did not finish, so installed apps can be " +
+    "behind what production serves until a later Deploy production releases the app.",
   howToFix:
     `Open the failed step's log from the run link. For a failed \`walk\`, the run's \`emulator-proof\` ` +
-    `artifact has the screen it stopped on: if the app is broken, fix it and the next deploy walks the fix; ` +
-    `if the machine failed, choose "Re-run failed jobs" on that run, which walks and publishes again and ` +
-    `deploys nothing. A store upload that failed can be retried with ` +
+    `artifact has the screen it stopped on. If the app is broken, fix it and the next deploy walks the fix. ` +
+    `If the machine failed, choose "Re-run failed jobs" on that run: it walks again, publishes the update ` +
+    `if one was due, and deploys nothing. If the walk's own scripts are what broke, dispatch Deploy ` +
+    `production once their fix has merged: that fix starts no deploy by itself. A store upload that failed can be retried with ` +
     `Retry a store upload; an iOS build that fails on a provisioning profile capability needs the ` +
     `owner's interactive \`npm run eas -- credentials --platform ios\` on the \`production\` profile ` +
     `(${MOBILE_DOC} § 6.6).`,

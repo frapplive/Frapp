@@ -652,8 +652,9 @@ channels and sends a message in the shipped commit's app on an Android emulator,
 only if it passed. A failed walk was tried twice; it leaves production live and phones on the update
 they have, and emails the owner. The run's `emulator-proof` artifact has the screen it stopped on.
 If the app is broken, fix it: the next deploy walks the fix. If the machine failed, choose **Re-run
-failed jobs** on that run: it walks and publishes again, and deploys nothing. It walks Android only,
-for an update to either platform. A rollback never waits for it, and neither does a publish by hand.
+failed jobs** on that run: it walks and publishes again, and deploys nothing. If the walk's own scripts
+(`scripts/ci/`, `scripts/demo/`) broke, dispatch Deploy production once their fix has merged, because
+that fix starts no deploy by itself. It walks Android only, for an update to either platform. A rollback never waits for it, and neither does a publish by hand.
 
 Set **`mobile_build`** to **`auto`** or **`update`**. When `mobile-plan` (§ 6.6) finds a platform's store build
 can take the shipped commit, the `ota` job calls

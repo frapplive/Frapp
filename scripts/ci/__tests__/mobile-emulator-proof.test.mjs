@@ -264,6 +264,19 @@ describe("when the walk runs, and what stops it (#8687)", () => {
     assert.match(workflow, /^ {6}EXPECT: \$\{\{ inputs\.expect \|\| 'pass' \}\}$/m);
   });
 
+  // Workflow-level concurrency in a called workflow is evaluated in its caller's run.
+  it("never cancels a deploy, a base build or another deploy's walk", () => {
+    const [, group, cancel] = workflow.match(/^ {2}group: mobile-emulator-proof-(.*)\n {2}cancel-in-progress: (.*)$/m);
+    assert.equal(group, "${{ inputs.sha && github.run_id || github.event_name == 'push' && 'seed' || github.event.pull_request.number || github.run_id }}");
+    assert.equal(cancel, "${{ github.event_name == 'pull_request' }}");
+  });
+
+  it("drives the emulator its own step booted, by name", () => {
+    const script = readFileSync(join(here, "../mobile-emulator-proof.sh"), "utf8");
+    assert.match(script, /maestro\+=\(--device "\$ANDROID_SERIAL"\)/);
+    assert.doesNotMatch(script, /^[^#]*\btimeout \d+ maestro\b/m);
+  });
+
   it("holds no secret, and asks its caller for no more than reading the code", () => {
     assert.doesNotMatch(workflow, /secrets\s*[.[]|toJSON\(secrets\)|environment:|: write\b/);
     assert.match(workflow, /\npermissions:\n {2}contents: read\n\n/);
