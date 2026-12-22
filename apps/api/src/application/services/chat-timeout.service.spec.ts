@@ -57,7 +57,6 @@ describe('ChatTimeoutService', () => {
       clearChatTimeout: jest.fn(async (id: string) => ({
         ...byId(id)!,
         chat_timeout_until: null,
-        chat_timeout_reason: null,
         chat_timeout_by: null,
       })),
     };
@@ -135,8 +134,6 @@ describe('ChatTimeoutService', () => {
 
       expect(memberRepo.update).toHaveBeenCalledWith(MEMBER.brother, {
         chat_timeout_until: '2026-11-25T16:00:00.000Z',
-        // No reason since #8299; this clears one an older timeout left.
-        chat_timeout_reason: null,
         chat_timeout_by: USER.vicePresident,
       });
       expect(auditLog.record).toHaveBeenCalledWith(
@@ -319,7 +316,6 @@ describe('ChatTimeoutService', () => {
       withoutChatTimeout({
         id: 'm',
         chat_timeout_until: 'x',
-        chat_timeout_reason: 'y',
         chat_timeout_by: 'z',
         // Nor whether they may ask for more time (#6096).
         extension_requests_blocked_at: 'b',
