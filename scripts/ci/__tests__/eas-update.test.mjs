@@ -16,6 +16,7 @@ import {
   SHIPPED_BUILDS,
   STAGING_RUNTIME_ENV,
   UPDATE_GIT_SHA_ENV,
+  RELEASE_VERSION_ENV,
   UPDATE_PROFILE_ENV,
   isNativePackage,
   nativePackageChanges,
@@ -153,6 +154,19 @@ test("drops inherited EXPO_PUBLIC_* and EAS_BUILD_*, then adds the profile's env
 });
 
 // ── prepareUpdate ───────────────────────────────────────────────────────────
+
+test("hands the bundle the release its commit is, and never one left in the shell", () => {
+  const run = (stdout) =>
+    prepareUpdate(["--channel", "preview"], {
+      readFile: files(),
+      git: fakeGit({ "rev-parse HEAD": { stdout: `${SHA}\n` }, "tag --points-at HEAD": { stdout } }).git,
+      production: noProduction,
+      env: { [RELEASE_VERSION_ENV]: "0.0.1" },
+      pullEnv,
+    }).env[RELEASE_VERSION_ENV];
+  assert.equal(run("v0.53.0-rc1\nv0.52.0\nv0.51.3\n"), "0.52.0");
+  assert.equal(run(""), undefined);
+});
 
 const noProduction = () => assert.fail("production checks must not run");
 
