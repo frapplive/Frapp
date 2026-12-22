@@ -16,7 +16,7 @@ import {
 import { errorCopy } from "@repo/hooks/error-copy";
 import { useKeptView } from "@repo/hooks/kept-view";
 import { claimedTaskId } from "@repo/hooks/open-task-lines";
-import type { TaskRowModel } from "@repo/hooks/task-page";
+import { rowIsOverdue, type TaskRowModel } from "@repo/hooks/task-page";
 import { lingerInView, useTaskTicks } from "@repo/hooks/task-ticks";
 import { useNudgeTasks } from "@repo/hooks/use-task-nudges";
 import { nudgePeopleLine, TASK_NUDGE_WORDS } from "@repo/validation";
@@ -378,7 +378,7 @@ function Tick({
       hitSlop={space[2]}
       onPress={() => onPress(task)}
     >
-      <TaskCircle overdue={!done && task.isOverdue} done={done} />
+      <TaskCircle overdue={!done && rowIsOverdue(task)} done={done} />
     </Pressable>
   );
 }

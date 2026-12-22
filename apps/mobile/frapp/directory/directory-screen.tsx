@@ -37,6 +37,7 @@ import { useOpenMember } from "./member-sheet";
 import { firstParam } from "@/lib/route-params";
 import { color, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
+import { CopyButton } from "../ui/copy-button";
 import { Chip } from "../ui/chip";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
@@ -276,7 +277,17 @@ export function DirectoryScreen({
                     onPress={() => setInviting(true)}
                   />
                 ) : null}
-                {lone ? (
+                {header.lone === "myLink" && myLink ? (
+                  <CopyButton
+                    value={myLink.url}
+                    label={WORDS.copyLink}
+                    track="Copy my link"
+                    failed={WORDS.copyLinkFailed}
+                    symbol={myLink.icon}
+                    size="large"
+                    surface="glass"
+                  />
+                ) : lone ? (
                   <IconButton
                     track="directory-screen: lone label"
                     surface="glass"

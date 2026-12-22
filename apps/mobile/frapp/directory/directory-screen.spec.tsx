@@ -236,6 +236,8 @@ describe("the Directory on the phone", () => {
     expect(setStringAsync).toHaveBeenCalledWith(
       expect.stringMatching(/\/join\?token=tok-mine$/),
     );
+    // It stays on screen, so it answers itself (#8554).
+    expect(labels()).toContain("Copied");
   });
 
   it("shows Actives and Alumni with their counts, and Invited only to someone who can invite", async () => {

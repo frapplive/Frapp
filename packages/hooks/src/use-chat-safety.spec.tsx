@@ -10,7 +10,6 @@ import {
   useUnblockMember,
 } from "./use-chat-safety";
 import {
-  bookmarkKeys,
   CHANNEL_LIST_KEY,
   CHANNEL_LATEST_MESSAGES_KEY,
   CHANNEL_UNREAD_COUNTS_KEY,
@@ -220,7 +219,7 @@ describe("useBlockMember / useUnblockMember", () => {
     );
   }
 
-  it("posts the target id, applies it at once, and re-reads the list, bookmarks and unread counts", async () => {
+  it("posts the target id, applies it at once, and re-reads the list and unread counts", async () => {
     const GET = vi
       .fn()
       .mockResolvedValueOnce(blockList([BOB]))
@@ -239,9 +238,6 @@ describe("useBlockMember / useUnblockMember", () => {
     await waitFor(() => expect(result.current.list.ids.has(ALICE)).toBe(true));
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: chatBlockKeys.lists(CHAPTER),
-    });
-    expect(invalidate).toHaveBeenCalledWith({
-      queryKey: bookmarkKeys.lists(CHAPTER),
     });
     // The counts skip a blocked sender server-side (#2521), so the badges
     // re-read now rather than at the next unrelated refetch.

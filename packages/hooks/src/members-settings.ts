@@ -63,8 +63,8 @@ export const MEMBERS_PAGE_WORDS = {
   /** The join link's one line in its control, under the switch. */
   joinLinkLine:
     "Anyone with the link joins for 7 days. Turning it off stops every join link you can see.",
-  /** One live link, by its role: "As New Member · Works until Friday, December 18". */
-  joinLinkRow: (role: string, until: string) => `As ${role} · ${until}`,
+  /** One live link, by its role: "As New Member", over when it stops working. */
+  joinLinkRow: (role: string) => `As ${role}`,
   /** The caller can invite into no role, so no link can be made. */
   joinLinkNoRole: "Your role can't make a join link.",
   joinLinkOnFailed: "Couldn't turn the join link on",
@@ -72,8 +72,6 @@ export const MEMBERS_PAGE_WORDS = {
   joinLinkLoadFailed: "Couldn't load the join link",
   done: "Done",
   copyLink: "Copy link",
-  linkCopied: "Link copied",
-  copyLinkFailed: "Couldn't copy the link",
   defaultRole: "Role for new invites",
   noDefaultRole: PEOPLE_SETTINGS_COPY.noDefaultInviteRole,
   /** The configured role is no longer one of the chapter's. */

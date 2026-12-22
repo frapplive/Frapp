@@ -14,8 +14,7 @@ import { SupabaseQueryError } from '../supabase-query-error';
  * Every query filters on `user_id` and `chapter_id`. The `user_id` filter is
  * the privacy boundary: the table enables RLS with no policies, and the API
  * reaches it through the service-role client, which bypasses RLS, so nothing
- * but this filter keeps one member's stars from another
- * (`SupabaseChatMessageBookmarkRepository` is built the same way).
+ * but this filter keeps one member's stars from another.
  */
 @Injectable()
 export class SupabaseChapterDocumentStarRepository implements IChapterDocumentStarRepository {

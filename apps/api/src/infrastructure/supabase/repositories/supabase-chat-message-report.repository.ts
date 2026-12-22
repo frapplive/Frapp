@@ -539,8 +539,7 @@ function resolutionPatch(
 }
 
 /**
- * Drops `reporter_user_id` on every exit from this repository, mirroring
- * `stripBookmarkRow`.
+ * Drops `reporter_user_id` on every exit from this repository.
  *
  * **A disclosure boundary, not tidiness.** There is no
  * `ClassSerializerInterceptor` registered anywhere in this app, so a DTO is

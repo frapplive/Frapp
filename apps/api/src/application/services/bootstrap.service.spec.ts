@@ -10,7 +10,6 @@ import type { ChapterDocumentService } from './chapter-document.service';
 import type { ChapterService } from './chapter.service';
 import type { ChatBackgroundService } from './chat-background.service';
 import type { ChatBlockService } from './chat-block.service';
-import type { ChatBookmarkService } from './chat-bookmark.service';
 import type { ChatCategoryService } from './chat-category.service';
 import type { ChatMentionService } from './chat-mention.service';
 import type { ChatNotificationPreferenceService } from './chat-notification-preference.service';
@@ -110,9 +109,6 @@ function build() {
   const blocks = {
     listBlockedUserIds: jest.fn().mockResolvedValue(['u-9']),
   };
-  const bookmarks = {
-    listBookmarks: jest.fn().mockResolvedValue([{ message_id: 'm-1' }]),
-  };
   const events = {
     findByChapter: jest.fn().mockResolvedValue([{ id: 'e-1' }]),
   };
@@ -140,7 +136,6 @@ function build() {
     gifs as unknown as GifService,
     backgrounds as unknown as ChatBackgroundService,
     blocks as unknown as ChatBlockService,
-    bookmarks as unknown as ChatBookmarkService,
     events as unknown as EventService,
     geofences as unknown as StudyService,
     documents as unknown as ChapterDocumentService,
@@ -163,7 +158,6 @@ function build() {
     gifs,
     backgrounds,
     blocks,
-    bookmarks,
     events,
     geofences,
     documents,
@@ -214,7 +208,8 @@ describe('BootstrapService', () => {
       chat_blocks: { blocked_user_ids: ['u-9'] },
       chat_background_default: { background: 'plain', photo_url: null },
       gif_availability: { available: false, provider: 'none' },
-      bookmarks: [{ message_id: 'm-1' }],
+      // Retired (#8308): empty, for builds that still ask.
+      bookmarks: [],
       roles: [{ id: 'role-1' }],
       events: [{ id: 'e-1' }],
       geofences: [{ id: 'g-1' }],
@@ -259,7 +254,6 @@ describe('BootstrapService', () => {
     expect(m.blocks.listBlockedUserIds).toHaveBeenCalledWith(CHAPTER, USER);
     expect(m.backgrounds.getChapterDefault).toHaveBeenCalledWith(CHAPTER);
     expect(m.members.findRosterByChapter).toHaveBeenCalledWith(CHAPTER);
-    expect(m.bookmarks.listBookmarks).toHaveBeenCalledWith(CHAPTER, USER);
     expect(m.rbac.findByChapter).toHaveBeenCalledWith(CHAPTER);
     expect(m.events.findByChapter).toHaveBeenCalledWith(CHAPTER, USER);
     expect(m.geofences.listGeofences).toHaveBeenCalledWith(CHAPTER);
