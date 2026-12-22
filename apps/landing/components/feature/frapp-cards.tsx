@@ -78,25 +78,18 @@ const Points = (
   </FrappCard>
 );
 
-const Nudge = (
-  <FrappCard key="nudge" title="Frapp nudged Jordan" when="Wednesday, 4:30 PM">
-    <div className="ft">Ask if the alumni house is free</div>
-    <div className="fs">Due Friday and not started yet. Start by texting the house manager.</div>
-    <div className="fa">
-      <FlipButton label="See the task" done="Opened" />
-    </div>
-  </FrappCard>
-);
-
-const MoreTime = (
-  <FrappCard key="moretime" title="Frapp approved one more day">
-    <div className="ft">Send grad dinner invitations</div>
-    <div className="fs">
-      Miles asked for more time because of an exam on the due date. It is now due March 2, and no officer
-      had to step in.
-    </div>
-  </FrappCard>
-);
+/** An extra day on a task, on Tasks and in the home page's week. */
+export function MoreTimeCard({ when }: { when?: string }) {
+  return (
+    <FrappCard title="Frapp approved one more day" when={when}>
+      <div className="ft">Send grad dinner invitations</div>
+      <div className="fs">
+        Miles asked for more time because of an exam on the due date. It is now due a day later, and no
+        officer had to step in.
+      </div>
+    </FrappCard>
+  );
+}
 
 const MakeTask = (
   <FrappCard key="maketask" title="Frapp set it up">
@@ -216,7 +209,7 @@ const NoGuess = (
 export const FRAPP_CARDS = {
   chat: [Catch, InChannel],
   events: [Agenda, Year, Points],
-  tasks: [Nudge, MoreTime, MakeTask],
+  tasks: [MakeTask, <MoreTimeCard key="moretime" />],
   minutes: [Draft, TaskSuggest, Dates],
   documents: [FromFile, Private],
   ask: [Series, NextStep, NoGuess],
