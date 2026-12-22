@@ -286,8 +286,13 @@ export function useMinutesStartCard({
   const recordingReady =
     recordingRead.data?.status === "ready" && !!recordingRead.data.transcript;
   const initial = notesRead.data?.mine.notes ?? draftRead.data?.notes ?? "";
-  const autosave = useNotesAutosave(meetingId, initial);
   const [seeded, setSeeded] = useState(!givenId);
+  const autosave = useNotesAutosave(
+    meetingId,
+    initial,
+    // From the first text on, notes written elsewhere reach the box (#8475).
+    seeded ? notesRead.data?.mine.notes : undefined,
+  );
   // The box starts empty while started minutes' notes are read, then takes
   // them once, before anything is typed. Either read carries the member's
   // own notes; a read that failed doesn't count, so an error never seeds an
