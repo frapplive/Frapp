@@ -4386,7 +4386,7 @@ describe('TaskService', () => {
             requester_id: task.assignee_id,
             from_due_date: task.due_date,
             from_due_at: null,
-          })) as never,
+          })),
         );
 
         const waiting = await service.waitingExtensions('ch-1', 'admin-1', 25);
