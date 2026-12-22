@@ -54,13 +54,13 @@ import {
 import { Button } from "../../ui/button";
 import { Dialog } from "../../ui/dialog";
 import { Face } from "../../ui/face";
+import { type ActionFailure, useFailureToast } from "../../ui/failure-toast";
 import { SearchField } from "../../ui/field";
 import type { MenuEntry } from "../../ui/menu";
 import { Group, Row } from "../../ui/row";
 import { SectionHeader } from "../../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../../ui/states";
 import { S } from "../../ui/symbol";
-import { toast } from "../../ui/toast";
 import { useJoinSession } from "../join/join-session";
 import { OtherLinkForm } from "../join/other-link-form";
 import { AddChapter } from "./add-chapter";
@@ -208,9 +208,33 @@ export function FindChapter() {
     }
   }, [query]);
 
+  const [leaveFailed, setLeaveFailed] = useState<
+    (ActionFailure & { of: "sign-out" | "delete" }) | null
+  >(null);
   const leave = useLeaveAccount({
     onFailed: (line, signOutFailed) =>
-      toast({ line: signOutFailed ? TERMS_PROMPT_COPY.signOutFailed : line }),
+      setLeaveFailed(
+        signOutFailed
+          ? {
+              line: TERMS_PROMPT_COPY.signOutFailed,
+              retry: true,
+              of: "sign-out",
+            }
+          : { line, retry: true, of: "delete" },
+      ),
+  });
+  function signOut() {
+    setLeaveFailed(null);
+    void leave.signOut();
+  }
+  // Deleting asks again first, as the menu's row does.
+  function askToDelete() {
+    setLeaveFailed(null);
+    leave.askToDelete();
+  }
+  useFailureToast(leaveFailed, {
+    track: "find-chapter: leaving failed",
+    retry: leaveFailed?.of === "delete" ? askToDelete : signOut,
   });
   const leaving = leave.leaving !== null;
   useEffect(() => {
@@ -282,14 +306,14 @@ export function FindChapter() {
       detail: email ?? undefined,
       icon: <S.leave />,
       disabled: leaving,
-      onSelect: () => void leave.signOut(),
+      onSelect: signOut,
     },
     {
       label: ACCOUNT_PAGE_WORDS.deleteAccount,
       icon: <S.delete />,
       danger: true,
       disabled: leaving,
-      onSelect: leave.askToDelete,
+      onSelect: askToDelete,
     },
   ];
 
@@ -395,7 +419,7 @@ export function FindChapter() {
               <Button
                 variant="main"
                 pending={leave.leaving === "sign-out"}
-                onClick={() => void leave.signOut()}
+                onClick={signOut}
               >
                 {SIGN_IN_WORDS.signInAnotherWay}
               </Button>
@@ -407,6 +431,7 @@ export function FindChapter() {
                 lead={<Face name={current} shape="thing" />}
                 title={current}
                 label={JOIN_WORDS.open(current)}
+                track="find-chapter: open my chapter"
                 trailing={<S.open aria-hidden="true" className={OPEN_CLASS} />}
                 onOpen={() => router.replace(HOME_PATH)}
               />
@@ -448,6 +473,7 @@ export function FindChapter() {
                   trailing={
                     <S.open aria-hidden="true" className={OPEN_CLASS} />
                   }
+                  track="find-chapter: chapter at my school"
                   onOpen={() =>
                     setOver({ chapter: { name: chapter.name, school: null } })
                   }
@@ -459,6 +485,7 @@ export function FindChapter() {
             <Row
               lead={<S.link aria-hidden="true" className={LEAD_CLASS} />}
               title={FIND_CHAPTER_WORDS.pasteLink}
+              track="find-chapter: paste an invite link"
               onOpen={() => setOver({ chapter: null })}
             />
             {current ? null : (
@@ -469,6 +496,7 @@ export function FindChapter() {
                 lead={<S.council aria-hidden="true" className={LEAD_CLASS} />}
                 title={START_COUNCIL_ENTRY.action}
                 trailing={<S.open aria-hidden="true" className={OPEN_CLASS} />}
+                track="find-chapter: start a council"
                 href={START_COUNCIL_PATH}
               />
             )}
@@ -521,6 +549,7 @@ function Results({
       <Row
         lead={<S.plus aria-hidden="true" className={LEAD_CLASS} />}
         title={FIND_CHAPTER_WORDS.add(typed)}
+        track="find-chapter: add your chapter"
         onOpen={onAdd}
       />
     </Group>
@@ -587,6 +616,7 @@ function Results({
                   trailing={
                     <S.open aria-hidden="true" className={OPEN_CLASS} />
                   }
+                  track="find-chapter: chapter on Frapp"
                   onOpen={() => onJoin(row)}
                 />
               ) : (
@@ -611,6 +641,7 @@ function Results({
                       {FIND_CHAPTER_WORDS.start}
                     </Button>
                   }
+                  track="find-chapter: start chapter"
                   onOpen={() => onStart(row)}
                 />
               );
@@ -643,6 +674,9 @@ function LinkDialog({
         if (!open) onClose();
       }}
       title={chapter ? chapter.name : FIND_CHAPTER_WORDS.pasteLink}
+      track={
+        chapter ? "find-chapter: chapter on Frapp" : "find-chapter: paste link"
+      }
       line={chapter?.school ?? undefined}
       actions={
         chapter ? (

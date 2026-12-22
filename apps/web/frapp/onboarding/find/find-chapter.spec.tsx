@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -88,9 +89,16 @@ const state = vi.hoisted(() => ({
   leaveFailed: null as null | ((line: string, signOutFailed?: boolean) => void),
 }));
 
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("../../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: state.replace, push: state.push }),
   useSearchParams: () => state.params,
+  // The Window's Toaster reads it.
+  usePathname: () => null,
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -424,12 +432,36 @@ describe("Find your chapter on web", () => {
       expect(window.location.search).toBe("");
     });
 
-    it("says so when signing out fails", async () => {
+    it("says so in an error toast when signing out fails, and Try again signs out again", async () => {
       render(<FindChapter />);
-      state.leaveFailed?.("", true);
-      expect(
-        await screen.findByText(TERMS_PROMPT_COPY.signOutFailed),
-      ).toBeInTheDocument();
+      act(() => state.leaveFailed?.("", true));
+      await vi.waitFor(() =>
+        expect(said.toast).toHaveBeenCalledWith(
+          expect.objectContaining({
+            tone: "error",
+            line: TERMS_PROMPT_COPY.signOutFailed,
+            track: "find-chapter: leaving failed",
+          }),
+        ),
+      );
+      said.toast.mock.lastCall?.[0].retry?.();
+      expect(state.signOut).toHaveBeenCalledTimes(1);
+    });
+
+    it("Try again after a failed delete asks the question again, never deletes unasked", async () => {
+      render(<FindChapter />);
+      act(() => state.leaveFailed?.("Couldn't delete it."));
+      await vi.waitFor(() =>
+        expect(said.toast).toHaveBeenCalledWith(
+          expect.objectContaining({
+            tone: "error",
+            line: "Couldn't delete it.",
+          }),
+        ),
+      );
+      said.toast.mock.lastCall?.[0].retry?.();
+      expect(state.askToDelete).toHaveBeenCalledTimes(1);
+      expect(state.signOut).not.toHaveBeenCalled();
     });
 
     it("Delete account asks first", async () => {
@@ -611,7 +643,7 @@ describe("Find your chapter on web", () => {
       expect(rowTitles().at(-1)).toBe(WORDS.add("Kappa"));
     });
 
-    it("asks the directory what typing settled on, after the search's wait, not every key (\"No debouncing\")", async () => {
+    it('asks the directory what typing settled on, after the search\'s wait, not every key ("No debouncing")', async () => {
       // Nothing has settled yet: every key is still inside the wait.
       state.settled = "";
       const page = render(<FindChapter />);

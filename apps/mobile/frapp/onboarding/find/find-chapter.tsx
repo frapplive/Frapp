@@ -54,7 +54,7 @@ import { SectionHeader } from "../../ui/section-header";
 import { Sheet } from "../../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../../ui/states";
 import { Symbol } from "../../ui/symbol";
-import { toast } from "../../ui/toast";
+import { errorToast } from "../../ui/toast";
 import { FOUND_FLOW_PATH, joinFlowPath } from "../join/join-paths";
 import { OtherLinkForm } from "../join/other-link-form";
 import { AddChapter } from "./add-chapter";
@@ -153,7 +153,11 @@ export function FindChapter() {
     try {
       await signOut();
     } catch {
-      toast({ line: TERMS_PROMPT_COPY.signOutFailed });
+      errorToast({
+        line: TERMS_PROMPT_COPY.signOutFailed,
+        track: "find-chapter: sign out failed",
+        retry: () => void out(),
+      });
     } finally {
       setLeaving(false);
     }
@@ -260,7 +264,10 @@ export function FindChapter() {
             onRetry={() => void search.refetch()}
             onJoin={(row) =>
               setOver({
-                chapter: { name: directoryRowName(row), school: row.university },
+                chapter: {
+                  name: directoryRowName(row),
+                  school: row.university,
+                },
               })
             }
             onStart={(row) =>
@@ -304,6 +311,7 @@ export function FindChapter() {
                     lead={<Face name={current} shape="thing" />}
                     title={current}
                     label={JOIN_WORDS.open(current)}
+                    track="find-chapter: open my chapter"
                     trailing={
                       <Symbol name="open" size="small" tint={color.textFaint} />
                     }
@@ -346,10 +354,17 @@ export function FindChapter() {
                       title={chapter.name}
                       meta={FIND_CHAPTER_WORDS.members(chapter.member_count)}
                       trailing={
-                        <Symbol name="open" size="small" tint={color.textFaint} />
+                        <Symbol
+                          name="open"
+                          size="small"
+                          tint={color.textFaint}
+                        />
                       }
+                      track="find-chapter: chapter at my school"
                       onOpen={() =>
-                        setOver({ chapter: { name: chapter.name, school: null } })
+                        setOver({
+                          chapter: { name: chapter.name, school: null },
+                        })
                       }
                     />
                   ))}
@@ -360,6 +375,7 @@ export function FindChapter() {
               <Row
                 lead={<Symbol name="link" tint={color.textMuted} />}
                 title={FIND_CHAPTER_WORDS.pasteLink}
+                track="find-chapter: paste an invite link"
                 onOpen={() => setOver({ chapter: null })}
               />
               {current ? null : (
@@ -371,6 +387,7 @@ export function FindChapter() {
                   trailing={
                     <Symbol name="opens" size="small" tint={color.textMuted} />
                   }
+                  track="find-chapter: start a council"
                   onOpen={() => {
                     void WebBrowser.openBrowserAsync(startCouncilUrl());
                   }}
@@ -418,6 +435,7 @@ function Results({
       <Row
         lead={<Symbol name="plus" tint={color.textMuted} />}
         title={FIND_CHAPTER_WORDS.add(typed)}
+        track="find-chapter: add your chapter"
         onOpen={onAdd}
       />
     </Group>
@@ -484,6 +502,7 @@ function Results({
                   trailing={
                     <Symbol name="open" size="small" tint={color.textFaint} />
                   }
+                  track="find-chapter: chapter on Frapp"
                   onOpen={() => onJoin(row)}
                 />
               ) : (
@@ -503,6 +522,7 @@ function Results({
                       onPress={() => onStart(row)}
                     />
                   }
+                  track="find-chapter: start chapter"
                   onOpen={() => onStart(row)}
                 />
               );
@@ -533,6 +553,9 @@ function LinkSheet({
       open={over !== null}
       onClose={onClose}
       title={chapter ? chapter.name : FIND_CHAPTER_WORDS.pasteLink}
+      track={
+        chapter ? "find-chapter: chapter on Frapp" : "find-chapter: paste link"
+      }
       meta={chapter?.school ?? undefined}
     >
       {chapter ? (

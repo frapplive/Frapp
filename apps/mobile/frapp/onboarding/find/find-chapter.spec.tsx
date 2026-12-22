@@ -86,9 +86,9 @@ vi.mock("@/lib/auth-session", () => ({
   }),
 }));
 vi.mock("../../chat/system-avatar", () => ({ systemAvatar: () => 1 }));
-vi.mock("../../ui/toast", async () => ({
-  ...(await vi.importActual<typeof import("../../ui/toast")>("../../ui/toast")),
-  toast: state.toast,
+vi.mock("../../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));
 
 import { ACCOUNT_PAGE_WORDS, SIGN_IN_WORDS } from "@repo/hooks";
@@ -295,7 +295,8 @@ describe("the phone's Find your chapter", () => {
   const groups = () =>
     content()
       .findAll(
-        (node) => isHost(node, "View") && node.props.accessibilityRole === "list",
+        (node) =>
+          isHost(node, "View") && node.props.accessibilityRole === "list",
       )
       .map((group) => group.findAllByType(Row).map(rowName));
   const rowName = (row: ReactTestInstance) =>
@@ -339,7 +340,8 @@ describe("the phone's Find your chapter", () => {
   const menuRows = () =>
     tree!.root.findAll(
       (node) =>
-        isHost(node, "Pressable") && node.props.accessibilityRole === "menuitem",
+        isHost(node, "Pressable") &&
+        node.props.accessibilityRole === "menuitem",
     );
   async function pick(label: string) {
     await press.press(FIND_CHAPTER_WORDS.account);
@@ -443,7 +445,7 @@ describe("the phone's Find your chapter", () => {
   });
 
   describe("with nothing waiting", () => {
-    it("opens on the title and the search, the keyboard up (\"Keyboard doesn't open\")", () => {
+    it('opens on the title and the search, the keyboard up ("Keyboard doesn\'t open")', () => {
       draw();
       expect(textHeadings(tree!).map((node) => node.props.children)).toEqual([
         FIND_CHAPTER_WORDS.title,
@@ -455,7 +457,7 @@ describe("the phone's Find your chapter", () => {
       );
     });
 
-    it("has one group, of the two other ways in (\"4 of the same buttons\")", () => {
+    it('has one group, of the two other ways in ("4 of the same buttons")', () => {
       draw();
       expect(groups()).toEqual([[FIND_CHAPTER_WORDS.pasteLink, COUNCIL_ROW]]);
       // Rows, not a stack of buttons: nothing is pressed but the two rows.
@@ -511,7 +513,7 @@ describe("the phone's Find your chapter", () => {
     });
   });
 
-  describe("the account's menu (\"Giant delete account and sign out instead of a … menu\")", () => {
+  describe('the account\'s menu ("Giant delete account and sign out instead of a … menu")', () => {
     it("has no Sign out or Delete account on the page: both are the bar's menu's", () => {
       const text = draw();
       const menu = tree!.root.findByType(MoreMenu);
@@ -560,11 +562,19 @@ describe("the phone's Find your chapter", () => {
     // The chapter picked to start goes with every sign-out, whichever screen
     // it is made from: `clearProductQueryCache` (`lib/query-client.spec.ts`).
 
-    it("says so when signing out fails", async () => {
+    it("says so in an error toast when signing out fails, and Try again signs out again", async () => {
       state.signOut.mockRejectedValueOnce(new Error("offline"));
       draw();
       await pick(`${SHELL_WORDS.signOut}. jordan@state.edu`);
-      expect(toasted()).toEqual([TERMS_PROMPT_COPY.signOutFailed]);
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          line: TERMS_PROMPT_COPY.signOutFailed,
+          track: "find-chapter: sign out failed",
+        }),
+      );
+      await act(async () => state.toast.mock.lastCall?.[0].retry?.());
+      expect(state.signOut).toHaveBeenCalledTimes(2);
     });
 
     it("Delete account asks first, then deletes and signs out (Apple 5.1.1(v), #2295)", async () => {
@@ -598,7 +608,12 @@ describe("the phone's Find your chapter", () => {
     it("gives each invite its own Join", async () => {
       state.offers = read([
         INVITE,
-        { ...INVITE, token: "tok/east", chapter_id: "ch-east", chapter_name: "Eastgate" },
+        {
+          ...INVITE,
+          token: "tok/east",
+          chapter_id: "ch-east",
+          chapter_name: "Eastgate",
+        },
       ]);
       draw();
       const joins = press.find(JOIN_WORDS.joinInvite);
@@ -732,8 +747,7 @@ describe("the phone's Find your chapter", () => {
     const results = () =>
       tree!.root.find(
         (node) =>
-          typeof node.type === "string" &&
-          node.props.testID === "find-results",
+          typeof node.type === "string" && node.props.testID === "find-results",
       );
 
     it("keeps the last answer on screen, dimmed, while the next one loads (#3436)", async () => {
@@ -759,7 +773,11 @@ describe("the phone's Find your chapter", () => {
     });
 
     it("states nothing found for a query only once it is answered, not from an earlier empty answer", async () => {
-      state.search = { ...answer([]), isFetching: true, isPlaceholderData: true };
+      state.search = {
+        ...answer([]),
+        isFetching: true,
+        isPlaceholderData: true,
+      };
       draw();
       await look("Zeta");
       const nothing = () =>
@@ -937,7 +955,10 @@ describe("the phone's Find your chapter", () => {
     });
 
     it("gives a long name a second line: the chapter at its end is never cut off", async () => {
-      state.search = answer([NORTHFIELD, { ...NORTHFIELD, id: "dir-on", on_frapp: true }]);
+      state.search = answer([
+        NORTHFIELD,
+        { ...NORTHFIELD, id: "dir-on", on_frapp: true },
+      ]);
       draw();
       await look("Kappa");
       const names = tree!.root.findAll(
@@ -958,17 +979,17 @@ describe("the phone's Find your chapter", () => {
     it.each<[string, () => Search]>([
       ["chapters", () => answer([NORTHFIELD, LAKEVIEW])],
       ["nothing", () => answer([])],
-      [
-        "a failure",
-        () => ({ ...answer([]), data: undefined, isError: true }),
-      ],
-    ])("ends the list with Add and what was typed, when the directory answers %s", async (_, answered) => {
-      state.search = answered();
-      draw();
-      await look("  Kappa Tau ");
-      expect(rows().at(-1)).toBe(FIND_CHAPTER_WORDS.add("Kappa Tau"));
-      expect(words()).not.toContain("Not listed");
-    });
+      ["a failure", () => ({ ...answer([]), data: undefined, isError: true })],
+    ])(
+      "ends the list with Add and what was typed, when the directory answers %s",
+      async (_, answered) => {
+        state.search = answered();
+        draw();
+        await look("  Kappa Tau ");
+        expect(rows().at(-1)).toBe(FIND_CHAPTER_WORDS.add("Kappa Tau"));
+        expect(words()).not.toContain("Not listed");
+      },
+    );
 
     it("Add opens Add your chapter with the organization typed in", async () => {
       state.search = answer([]);
@@ -1178,7 +1199,7 @@ describe("the phone's Find your chapter", () => {
     });
   });
 
-  describe("the search's place (\"Typing moves the search card around as results change\")", () => {
+  describe('the search\'s place ("Typing moves the search card around as results change")', () => {
     /** The search's box and its field, as drawn. */
     const drawn = () => {
       const field = search();

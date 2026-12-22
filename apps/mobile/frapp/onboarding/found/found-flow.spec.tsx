@@ -21,7 +21,6 @@ const state = vi.hoisted(() => ({
   houseLive: vi.fn(),
   pickLogo: vi.fn(async (): Promise<unknown> => ({ status: "cancelled" })),
   setLogo: vi.fn(async (): Promise<unknown> => ({ status: "updated" })),
-  toast: vi.fn(),
 }));
 
 const said = vi.hoisted(() => ({ toast: vi.fn() }));
@@ -78,10 +77,6 @@ vi.mock("@/lib/select-chapter", () => ({
   },
 }));
 vi.mock("@/lib/supabase", () => ({ getSupabaseClient: () => null }));
-vi.mock("../../ui/toast", async () => ({
-  ...(await vi.importActual<typeof import("../../ui/toast")>("../../ui/toast")),
-  toast: state.toast,
-}));
 vi.mock("@/lib/onboarding/chapter-wizard/chapter-logo", () => ({
   pickChapterLogo: () => state.pickLogo(),
   setPickedChapterLogo: () => state.setLogo(),
@@ -236,7 +231,7 @@ describe("the phone's founder's path", () => {
     draw();
   }
   /** What `toast` was last asked to say. */
-  const toasted = () => state.toast.mock.calls.map(([message]) => message.line);
+  const toasted = () => said.toast.mock.calls.map(([message]) => message);
 
   it("opened with no chapter picked, goes to Find your chapter and draws nothing", () => {
     draw();
@@ -399,7 +394,13 @@ describe("the phone's founder's path", () => {
     await toColour();
     await press.press(FOUND_WORDS.open("Northfield"));
     expect(heldFoundingChoice()).toBeNull();
-    expect(toasted()).toEqual([FOUND_WORDS.alreadyOnFrapp]);
+    expect(toasted()).toEqual([
+      expect.objectContaining({
+        tone: "error",
+        line: FOUND_WORDS.alreadyOnFrapp,
+        track: "found-flow: already on Frapp",
+      }),
+    ]);
     // Nothing behind a link straight here: Find is `/join`.
     expect(router.replace).toHaveBeenCalledWith("/join");
     expect(router.back).not.toHaveBeenCalled();
@@ -434,7 +435,9 @@ describe("the phone's founder's path", () => {
     await press.press(FOUND_WORDS.open("Northfield"));
     expect(words()).toContain(FOUND_WORDS.colourTitle("Northfield"));
     expect(heldFoundingChoice()?.directoryId).toBe("dir-north");
-    expect(toasted()).toEqual([]);
+    expect(toasted()).toEqual([
+      expect.objectContaining({ tone: "error", line: expect.any(String) }),
+    ]);
     expect(router.replace).not.toHaveBeenCalled();
     expect(router.back).not.toHaveBeenCalled();
     // The second press opens it.

@@ -342,7 +342,11 @@ describe("The colour", () => {
     await userEvent.click(
       screen.getByRole("button", { name: FOUND_WORDS.open("Northfield") }),
     );
-    await screen.findByRole("alert");
+    await vi.waitFor(() =>
+      expect(said.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ tone: "error", line: expect.any(String) }),
+      ),
+    );
     expect(heldFoundingChoice()).not.toBeNull();
     expect(state.back).not.toHaveBeenCalled();
   });
@@ -354,9 +358,14 @@ describe("The colour", () => {
     await userEvent.click(
       screen.getByRole("button", { name: FOUND_WORDS.open("Northfield") }),
     );
-    expect(
-      await screen.findByText(FOUND_WORDS.alreadyOnFrapp),
-    ).toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(said.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          line: FOUND_WORDS.alreadyOnFrapp,
+        }),
+      ),
+    );
     expect(state.back).toHaveBeenCalledTimes(1);
     expect(heldFoundingChoice()).toBeNull();
     expect(state.select).not.toHaveBeenCalled();
