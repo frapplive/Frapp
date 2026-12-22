@@ -51,7 +51,7 @@ export function retryQuery(failureCount: number, error: unknown): boolean {
  * never for a definitive client refusal (#3100). A 400, 403, 404, 409 or the
  * throttler's 429 is answered the same way every time, so retrying it only
  * re-sends a write the throttler counts and delays the error toast by the
- * backoff. `spec/ui/resilience/api-retry.md` § Retry configuration.
+ * backoff. `spec/ui/resilience/api-retry.md` § Writes.
  *
  * A non-idempotent write that a lost response would turn into a refused retry
  * (a compare-and-set) still sets `retry: false` itself (`docs/hooks/README.md`).

@@ -17,9 +17,9 @@
  *    trap at length. The chat outbox is a `NetworkState` adapter over this
  *    monitor (#1072): one `expo-network` subscription, one `/health` poll.
  *    `DEGRADED` still sends; only OFFLINE queues.
- * 2. **Three failed probes mean OFFLINE, not DEGRADED.** `spec/ui/resilience/connection-state.md`
- *    is explicit: "'OFFLINE': !navigator.onLine OR health check to /health
- *    fails 3 times", with DEGRADED reserved for slow or intermittent. Both
+ * 2. **Three failed probes mean OFFLINE, not DEGRADED.** DEGRADED is
+ *    the one or two before that (`spec/ui/resilience/connection-state.md`
+ *    § Detection Logic). Both
  *    surfaces call the same `deriveConnectionState` in `@repo/validation`; a
  *    429 is reachability, not a failure (`healthProbeIsReachable`).
  *
@@ -327,8 +327,8 @@ export function createConnectionMonitor(
     // response is what clears the count (`spec/ui/resilience/connection-state.md`).
     //
     // For the same reason a confirmed link drop stays OFFLINE when the link
-    // returns: the spec's way out of OFFLINE is "link back AND a /health probe
-    // succeeds", and only the probe clears `linkOffline`. Clearing it here
+    // returns: the spec's way out of OFFLINE is a /health probe that answers,
+    // never the link alone, and only the probe clears `linkOffline`. Clearing it here
     // would show ONLINE, or "Slow connection" from failures the down-link
     // polls left behind, before the API has said anything.
     // The link is back, whatever `/health` goes on to say.

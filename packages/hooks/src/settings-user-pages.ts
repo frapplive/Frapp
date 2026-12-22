@@ -132,7 +132,7 @@ export const INTELLIGENCE_PAGE_WORDS = {
 /**
  * The marks of the outside accounts the two pages list, and of the one outside
  * site an answer's links name. Trademarks, drawn in
- * their owners' colours, never theme tokens (`iconography.md` §1); Apple's
+ * their owners' colours, never theme tokens (`iconography.md` §3); Apple's
  * takes the text's colour. Path data only, so web's SVG and the phone's
  * react-native-svg draw the same artwork.
  */

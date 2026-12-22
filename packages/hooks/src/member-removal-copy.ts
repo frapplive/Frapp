@@ -1,7 +1,7 @@
 /**
  * Remove from chapter's words, on the member profile's `⋯` on web and mobile
  * s13 (2026-11-11), held once so the two surfaces can't describe one removal
- * two ways. `spec/ui/design-system/writing.md` § Members (dashboard) owns them.
+ * two ways.
  */
 
 /** The `⋯` menu row, and the confirmation's destructive button. */

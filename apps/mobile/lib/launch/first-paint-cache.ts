@@ -29,8 +29,8 @@ import { holdBlockFloor } from "./kept-block-floor";
  * the network reconciles underneath (#5768). The phone's counterpart of web's
  * first chunk (`apps/web/lib/chat/first-chunk-cache.ts`): the limits, the
  * tail encoding, the tail filter and the seed are shared with it
- * (`@repo/chat-core/first-chunk`). Its row in the cache table:
- * `spec/ui/resilience/caching.md`.
+ * (`@repo/chat-core/first-chunk`). The rules for what is
+ * kept on a device: `spec/ui/resilience/caching.md` § Cache Layers.
  *
  * Without it every launch waited on the channel list, `/v1/users/me` and the
  * last channel's messages before the launch logo could lift, and the logo's

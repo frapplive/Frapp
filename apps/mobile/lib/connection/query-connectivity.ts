@@ -15,9 +15,8 @@
  *   full, above their retry buttons.
  *
  * With both managers wired, `refetchOnReconnect` (a TanStack default) starts
- * firing and `spec/ui/resilience/caching.md`'s invalidation rows — "Network
- * reconnect → All queries" and "Window focus → All stale queries" — are
- * delivered rather than merely specified. A *server* error is a different
+ * firing: stale queries are read again when the network comes back, and when
+ * the app returns to the front. A *server* error is a different
  * case, which no amount of connectivity signalling fixes: a list recovers from
  * one by a pull (#3385), and the explicit retry controls stay as the way out a
  * member can see.

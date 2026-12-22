@@ -51,7 +51,7 @@ export function isCurrentList(list: DirectoryList): boolean {
  * groups. The values are today's `sort` address values where one exists (its short
  * `points` and `service` read through `offeredSort`'s aliases), so
  * a link from today's Directory keeps its order. Z to A and Fewest points are
- * left out on purpose (MANIFEST § Round 8, "Left out on purpose").
+ * left out on purpose.
  */
 export type DirectorySort =
   "name:asc" | "office" | "order:asc" | "points:desc" | "service:desc" | "year";

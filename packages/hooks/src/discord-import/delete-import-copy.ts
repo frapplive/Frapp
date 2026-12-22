@@ -1,8 +1,7 @@
 import { purgeProgress, type ImportRow } from "./import-progress";
 
 /**
- * The words around deleting an import (#2944). The approved strings are the
- * Discord Import rows of `spec/ui/design-system/writing.md`; what a delete
+ * The words around deleting an import (#2944). What a delete
  * removes and what it keeps is owned by `spec/behavior/chat/README.md`
  * § Imported archive messages, whose wording the confirmation follows.
  */
