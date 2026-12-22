@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { codeOf } from "@repo/api-sdk";
 import {
   aiReportProblem,
   useAiReportPolicy,

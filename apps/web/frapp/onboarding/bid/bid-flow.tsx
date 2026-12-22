@@ -22,7 +22,6 @@ import { BID_WORDS, firstNameOf, maskRushEmail } from "@repo/validation";
 import { timing } from "@repo/theme/tokens";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { signOutCurrentSession } from "@/lib/auth/session";
-import { useNetwork } from "@/lib/providers/network-provider";
 import { HOME_PATH } from "../../routes";
 import { useConfirmDropUploads } from "../../shell/confirm-drop-uploads";
 import { Button } from "../../ui/button";
@@ -113,7 +112,6 @@ export function BidFlow({ token }: { token: string | null }) {
   const declineBid = useDeclineBid();
   const selectChapter = useSelectChapter();
   const { confirmDrop, dialog: confirmDropDialog } = useConfirmDropUploads();
-  const { isOffline } = useNetwork();
 
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [joined, setJoined] = useState<BidAcceptResult | null>(null);

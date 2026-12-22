@@ -1,14 +1,12 @@
 import { aiReportProblem } from "@repo/hooks/use-ai-report";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { codeOf } from "@repo/api-sdk";
 import { useAiReportPolicy, useReportAi } from "@repo/hooks";
 import {
   AI_REPORT_COPY,
   AI_REPORT_NOTE_MAX_LENGTH,
   AI_REPORT_REASONS,
   aiReportAttachedLine,
-  aiReportFailureLine,
   aiReportKeepsText,
   type AiReportReason,
 } from "@repo/validation";
