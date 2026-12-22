@@ -157,7 +157,9 @@ type RowProps = {
    * The title and the meta line may each take two lines: a settings row
    * whose title is a sentence ("Flag adjustments of this many points or
    * more") beside a number box at its end (#7573), on a phone too narrow
-   * for both on one line. Every other row keeps one line (P5.1).
+   * for both on one line; or a row of the sign-ups card in chat, whose
+   * referrer has to read whole (#5985). Every other row keeps one line
+   * (P5.1).
    */
   wrap?: boolean;
   /**
@@ -181,6 +183,11 @@ type RowProps = {
    * start loading (Settings' lists, #7605).
    */
   onPressIn?: () => void;
+  /**
+   * Press and hold, for a row inside something that has its own: a card in
+   * chat, whose message's sheet a hold opens. A row with a `menu` opens that.
+   */
+  onHold?: () => void;
   /** This row's thing is the one that is open or picked. */
   current?: boolean;
   /** The thing's menu: a long press opens it, the same rows as its More button (P7.4). */
@@ -268,6 +275,7 @@ function RowView({
   emphasis = "normal",
   onOpen,
   onPressIn,
+  onHold,
   current = false,
   menu,
   menuAs = "menu",
@@ -378,7 +386,7 @@ function RowView({
       onPressIn?.();
     },
     onPressOut: () => setPressed(false),
-    onLongPress: thing.onLongPress,
+    onLongPress: thing.onLongPress ?? onHold,
   };
   return (
     <View

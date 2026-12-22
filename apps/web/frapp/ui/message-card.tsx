@@ -14,15 +14,18 @@ import { FOCUS_CLASS } from "./focus";
  * cards" doesn't apply to it.
  */
 const CARD_CLASS =
-  "fr:relative fr:mt-1.5 fr:w-full fr:max-w-dialog fr:rounded-group fr:border fr:border-line fr:bg-raised fr:py-3";
+  "fr:relative fr:mt-1.5 fr:w-full fr:max-w-dialog fr:rounded-group fr:border fr:border-line fr:bg-raised";
 /** Room on the left for an event's stripe. */
-const STRIPED_PAD_CLASS = "fr:pr-3.5 fr:pl-6";
-const PLAIN_PAD_CLASS = "fr:px-3.5";
+const STRIPED_PAD_CLASS = "fr:py-3 fr:pr-3.5 fr:pl-6";
+const PLAIN_PAD_CLASS = "fr:py-3 fr:px-3.5";
+/** Rows run edge to edge, clipped to the corners as a `Group`'s are. */
+const FLUSH_CLASS = "fr:overflow-hidden";
 /** The stripe of an event whose type has no colour this client knows. */
 const PLAIN_STRIPE_CLASS = "fr:bg-line-strong";
 
 export function CardShell({
   stripe,
+  flush = false,
   children,
 }: {
   /**
@@ -30,11 +33,16 @@ export function CardShell({
    * where it has none. Polls and tasks have no stripe.
    */
   stripe?: EventColor | "plain";
+  /** No padding of its own, for a card that is a list of `Row`s. */
+  flush?: boolean;
   children: ReactNode;
 }) {
   return (
     <div
-      className={cn(CARD_CLASS, stripe ? STRIPED_PAD_CLASS : PLAIN_PAD_CLASS)}
+      className={cn(
+        CARD_CLASS,
+        flush ? FLUSH_CLASS : stripe ? STRIPED_PAD_CLASS : PLAIN_PAD_CLASS,
+      )}
     >
       {stripe ? (
         <span

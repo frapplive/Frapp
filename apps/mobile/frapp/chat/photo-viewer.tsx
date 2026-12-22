@@ -10,6 +10,7 @@ import {
   type PhotoAction,
   type PhotoPage,
 } from "../ui/photo-pages";
+import { useCopyImageAction } from "../ui/copy-image";
 import { savePhotoAction, usePhotoSaver } from "../ui/photo-save";
 import { errorToast } from "../ui/toast";
 
@@ -31,7 +32,11 @@ function sharePhoto(
       name: `${safeFileStem(photo.filename) || "photo"}.${extension}`,
       mimeType: photo.content_type,
     },
-    { folder: "chat-photos", dialogTitle: MESSAGE_WORDS.photoShare, shouldPresent },
+    {
+      folder: "chat-photos",
+      dialogTitle: MESSAGE_WORDS.photoShare,
+      shouldPresent,
+    },
   );
 }
 
@@ -65,14 +70,15 @@ function usePhotoShare(shownId: string | null) {
 /**
  * A message's photos full screen on the phone (#7570, #8280), in the frame
  * an album's and a task's photos open in too (`ui/photo-pages.tsx`): who
- * sent them, when and "2 of 3" over the photo, and Share, Save, Reply and Go
- * to message in the glass bar, as WhatsApp's viewer offers Reply.
+ * sent them, when and "2 of 3" over the photo, and Share, Copy Image, Save,
+ * Reply and Go to message in the glass bar, as WhatsApp's viewer offers
+ * Reply.
  *
  * It draws the links the row already read, so opening it mints none: the
  * original, with the preview the row drew under it while the original
  * loads. Save puts the photo shown in the camera roll (#6770), dated when
- * its message was sent, as the row's long-press Save dates it; a line over
- * the glass bar says how it went. Reply and Go to message close the viewer
+ * its message was sent, as the row's long-press Save dates it; a toast says
+ * how it went. Reply and Go to message close the viewer
  * first.
  */
 export function PhotoViewer({
@@ -114,6 +120,15 @@ export function PhotoViewer({
   }));
   const shown = openId ? photos.find((photo) => photo.id === openId) : null;
   const { share, sharing } = usePhotoShare(shown?.id ?? null);
+  const copy = useCopyImageAction(
+    shown
+      ? {
+          id: shown.id,
+          url: shown.download_url,
+          contentType: shown.content_type,
+        }
+      : null,
+  );
   const actions: PhotoAction[] = [];
   if (shown) {
     actions.push({
@@ -122,6 +137,7 @@ export function PhotoViewer({
       busy: sharing === shown.id,
       onPress: () => share(shown),
     });
+    if (copy) actions.push(copy);
     const save = savePhotoAction(saver, shown.id, [
       {
         id: shown.id,

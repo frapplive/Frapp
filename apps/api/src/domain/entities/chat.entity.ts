@@ -38,6 +38,10 @@ export const CHAT_MESSAGE_KINDS = [
   // A prospect's yes to a bid in the # Rush channel (#6561). Written only by
   // `BidWelcomeService`; a build that doesn't know it shows `content`.
   'bid_accepted',
+  // The day's sign-ups in the recruitment card channel (#5985): the day, and
+  // nobody's name. Written only by `RushSignupsCardService`,
+  // and it notifies nobody.
+  'rush_signups',
 ] as const;
 export type ChatMessageKind = (typeof CHAT_MESSAGE_KINDS)[number];
 
@@ -62,11 +66,15 @@ export type ChatMessageKind = (typeof CHAT_MESSAGE_KINDS)[number];
  *   (#4713). It notifies nobody (`spec/behavior/ai.md` § Posting an answer to the channel):
  *   the worker returns on it and `decidePush` refuses it, as for `imported`,
  *   so a preference for it could never be consulted.
+ * - **`rush_signups`**: the day's sign-ups in the recruitment card channel
+ *   (#5985). It notifies nobody, as `ask_answer`: whoever a sign-up concerns
+ *   was already told by name (`InterestFormService`).
  */
 export const NON_SETTABLE_NOTIFICATION_KINDS = [
   'loading',
   'imported',
   'ask_answer',
+  'rush_signups',
 ] as const satisfies readonly ChatMessageKind[];
 
 type NonSettableNotificationKind =

@@ -26,6 +26,7 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { CAMERA_ROLL_NAME } from "@/lib/save-photos";
 import { color, opacity, radius, size, space, text } from "../theme";
 import { ActionBar } from "../ui/action-bar";
+import { copyImage, useCopyImageAction } from "../ui/copy-image";
 import { Header } from "../ui/header";
 import { LongPress, type MenuEntry } from "../ui/menu";
 import { PhotoPages, type PhotoPage } from "../ui/photo-pages";
@@ -62,7 +63,7 @@ function photoName(index: number, total: number): string {
  * The header's "..." holds Save all photos for every member, then for the
  * album's maker or an `albums:manage` holder (`can_edit`) Rename, Change
  * cover and Delete album, red, last and confirmed. A photo's long press
- * holds Save to Photos, and for `can_edit` Make cover and Remove from album
+ * holds Copy Image (#8634) and Save to Photos, and for `can_edit` Make cover and Remove from album
  * (confirmed, saying whether it stays in chat). Change cover is a pick, as
  * Google Photos' "Set album cover" is: a line says to pick one, with Cancel,
  * and the next photo pressed is the cover. Offline, the edits stay in the
@@ -264,18 +265,25 @@ function AlbumPage({
 
   const photoEntries = (photo: AlbumPhoto): MenuEntry[] => {
     if (pickingCover) return [];
-    const save: MenuEntry[] = saver.available
-      ? [
-          {
-            label: `Save to ${CAMERA_ROLL_NAME}`,
-            icon: "download",
-            onSelect: () => void saver.save(saveOneKey(photo), [photo]),
-          },
-        ]
-      : [];
-    if (!editable) return save;
+    const keep: MenuEntry[] = [
+      {
+        label: PHOTOS_COPY.copyImage,
+        icon: "copy",
+        onSelect: () => void copyImage(photo),
+      },
+      ...(saver.available
+        ? [
+            {
+              label: `Save to ${CAMERA_ROLL_NAME}`,
+              icon: "download" as const,
+              onSelect: () => void saver.save(saveOneKey(photo), [photo]),
+            },
+          ]
+        : []),
+    ];
+    if (!editable) return keep;
     return [
-      ...save,
+      ...keep,
       ...(photo.id === album.cover_photo_id
         ? []
         : [
@@ -311,6 +319,7 @@ function AlbumPage({
       : null,
   }));
   const shown = viewing ? photos.find((photo) => photo.id === viewing) : null;
+  const copy = useCopyImageAction(shown ?? null);
 
   return (
     <Screen
@@ -391,6 +400,7 @@ function AlbumPage({
         onClose={() => setViewing(null)}
         title={album.title}
         actions={[
+          copy,
           savePhotoAction(saver, shown?.id ?? null, shown ? [shown] : []),
         ].filter((action) => action !== null)}
       />

@@ -1,3 +1,4 @@
+import { takeClipboard } from "@repo/chat-core/copy-image";
 import {
   type CopySource,
   NothingToCopy,
@@ -24,6 +25,8 @@ export async function writeClipboard(
   value: string | CopySource,
   target: string,
 ): Promise<void> {
+  // A picture still on its way must not land over this (`copy-image.ts`).
+  takeClipboard();
   let words: string | Promise<string> = "";
   try {
     // Inside the try: without a secure context `navigator.clipboard` is

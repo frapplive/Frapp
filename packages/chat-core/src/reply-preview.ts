@@ -1,4 +1,8 @@
-import { plainRecordMentions, withoutTitleMarkers } from "@repo/validation";
+import {
+  plainRecordMentions,
+  RUSH_SIGNUPS_CARD_LABEL,
+  withoutTitleMarkers,
+} from "@repo/validation";
 import { FORWARDED_LABEL } from "./forwarded";
 import type { ChatMessageKind, ForwardedFrom, MessageGif } from "./types";
 
@@ -41,6 +45,8 @@ const KIND_LABELS: Partial<Record<ChatMessageKind, string>> = {
   find_time: "Find a time",
   // Posted minutes sent to a channel (#7285).
   minutes: "Minutes",
+  // The day's sign-ups (#5985).
+  rush_signups: RUSH_SIGNUPS_CARD_LABEL,
 };
 
 /**

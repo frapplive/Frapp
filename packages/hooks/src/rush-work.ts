@@ -433,6 +433,8 @@ export const RUSH_FIELD_WORDS = {
   you: "You",
   /** An owner whose name the read no longer has. */
   formerMember: "A former member",
+  /** Takes a prospect nobody has. */
+  claim: "Claim",
 } as const;
 
 /**

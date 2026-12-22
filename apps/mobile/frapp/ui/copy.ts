@@ -1,4 +1,5 @@
 import * as Clipboard from "expo-clipboard";
+import { takeClipboard } from "@repo/chat-core/copy-image";
 import {
   type CopySource,
   NothingToCopy,
@@ -20,6 +21,8 @@ export async function writeClipboard(
   value: string | CopySource,
   target: string,
 ): Promise<void> {
+  // A picture still on its way must not land over this (`copy-image.ts`).
+  takeClipboard();
   try {
     const words = await (typeof value === "string" ? value : value());
     const took = await Clipboard.setStringAsync(words);

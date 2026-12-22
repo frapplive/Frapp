@@ -170,6 +170,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useConfirmTask: () => ({ mutate: vi.fn(), isPending: false }),
   useReleaseTask: () => ({ mutate: vi.fn(), isPending: false }),
   useDeleteTask: () => ({ mutate: vi.fn(), isPending: false }),
+  useTasks: () => ({ data: [] }),
   useUpdateTask: () => ({
     mutate: state.updateTask,
     mutateAsync: vi.fn(),
@@ -491,7 +492,9 @@ describe("Month", () => {
     const today = within(grid)
       .getAllByRole("gridcell")
       .find((cell) => cell.getAttribute("aria-current") === "date")!;
-    expect(within(today).getByRole("button", { name: "1 task due" })).toBeTruthy();
+    expect(
+      within(today).getByRole("button", { name: "1 task due" }),
+    ).toBeTruthy();
     expect(
       within(today)
         .getByRole("link", { name: /Submit|1 task due/ })

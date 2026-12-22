@@ -389,6 +389,7 @@ export * from "./role-rank";
 export * from "./role-summary";
 // The recruitment pipeline's stage categories, closed reasons and limits (#5924).
 export * from "./rush-pipeline";
+export * from "./rush-signups-card";
 // School-email verification (#5929): limits, refusal codes and the step's words.
 export * from "./school-verification";
 export * from "./screen-copy";

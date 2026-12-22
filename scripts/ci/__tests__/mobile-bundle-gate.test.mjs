@@ -41,6 +41,8 @@ const ALLOWED_BEFORE = [
   new RegExp(USES_NODE_SETUP.source, "m"),
   // Reads package.json, package-lock.json and dependabot.yml; builds nothing.
   /^\s*-?\s*run:\s*npm\s+run\s+check:expo-sdk-line\s*$/m,
+  // Reads the package.json files, package-lock.json and Expo's bundled map; builds nothing (#8511).
+  /^\s*-?\s*run:\s*npm\s+run\s+check:react-pin\s+--\s+--require-expo-map\s*$/m,
 ];
 
 /** The step's text without its `name:` line, so a name can't stand in for the command. */
@@ -94,7 +96,7 @@ describe(`${JOB}: the mobile bundle step (#2388)`, () => {
     for (const step of steps.slice(0, exportIndexes[0])) {
       assert.ok(
         ALLOWED_BEFORE.some((re) => re.test(withoutName(step))),
-        `"${step.name}" runs before \`expo export\`; only checkout, node-setup and the read-only SDK-line check may, ` +
+        `"${step.name}" runs before \`expo export\`; only checkout, node-setup and the read-only SDK-line and React-pin checks may, ` +
           "because the EAS worker never builds the shared packages",
       );
     }

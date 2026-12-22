@@ -528,8 +528,9 @@ describe('officer-set channel defaults and DMs (#2771)', () => {
     ).toBe('all');
   });
 
-  describe('a Frapp Intelligence answer posted to the channel (#4713)', () => {
-    // The member who asked chose to put it there; nobody else asked for it.
+  // An answer its asker chose to post (#4713), and the day's sign-ups, each
+  // of which already pushed by name (#5985).
+  describe.each(['ask_answer', 'rush_signups'])('the %s kind', (kind) => {
     it.each([
       ['a channel set to all', ch('general'), false],
       ['a mention', ch('random'), true],
@@ -538,7 +539,7 @@ describe('officer-set channel defaults and DMs (#2771)', () => {
       expect(
         decidePush({
           channel,
-          messageKind: 'ask_answer',
+          messageKind: kind,
           recipientIsPresent: false,
           hasMention,
           preferences: [],
@@ -547,10 +548,8 @@ describe('officer-set channel defaults and DMs (#2771)', () => {
     });
 
     it('reads as off for anything that asks the level directly', () => {
-      expect(defaultLevelFor(ch('general'), 'ask_answer')).toBe('off');
-      expect(defaultLevelFor(ch('dm', { type: 'DM' }), 'ask_answer')).toBe(
-        'off',
-      );
+      expect(defaultLevelFor(ch('general'), kind)).toBe('off');
+      expect(defaultLevelFor(ch('dm', { type: 'DM' }), kind)).toBe('off');
     });
   });
 
@@ -798,7 +797,12 @@ describe('resolveLevel: the chapter-wide "Every message" row (#6372)', () => {
   });
 
   it('leaves the kinds that are off by design off', () => {
-    for (const kind of ['system_audit', 'imported', 'ask_answer']) {
+    for (const kind of [
+      'system_audit',
+      'imported',
+      'ask_answer',
+      'rush_signups',
+    ]) {
       expect(resolveLevel(ch('random'), kind, [everyRow])).toBe('off');
       expect(send(ch('random'), { messageKind: kind })).toBe('skip-level');
     }

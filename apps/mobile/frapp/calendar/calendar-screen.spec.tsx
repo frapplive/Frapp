@@ -29,7 +29,10 @@ const state = vi.hoisted(() => ({
   markDone: vi.fn(() => Promise.resolve()),
   reopen: vi.fn(() => Promise.resolve()),
   updateTask: vi.fn(),
-  toasts: [] as { line: string; action?: { label: string; onAction: () => void } }[],
+  toasts: [] as {
+    line: string;
+    action?: { label: string; onAction: () => void };
+  }[],
   permissions: [] as string[],
   hold: null as string | null,
   scrolledTo: [] as unknown[],
@@ -114,14 +117,11 @@ vi.mock("@repo/hooks/use-task-page", async (importOriginal) => ({
 }));
 // A task row's long press (#8003): the menu over the same reads.
 vi.mock("@repo/hooks/use-task-row-menu", async (importOriginal) => {
-  const { readTaskRows, taskScreenControls } = await import(
-    "@repo/hooks/task-page"
-  );
+  const { readTaskRows, taskScreenControls } =
+    await import("@repo/hooks/task-page");
   const { taskRowMenuGroups } = await import("@repo/hooks/task-row-menu");
   return {
-    ...(await importOriginal<
-      typeof import("@repo/hooks/use-task-row-menu")
-    >()),
+    ...(await importOriginal<typeof import("@repo/hooks/use-task-row-menu")>()),
     useTaskRowMenuModel:
       () =>
       (taskId: string, { group = false }: { group?: boolean } = {}) => {
@@ -143,6 +143,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useConfirmTask: () => ({ mutate: vi.fn(), isPending: false }),
   useReleaseTask: () => ({ mutate: vi.fn(), isPending: false }),
   useDeleteTask: () => ({ mutate: vi.fn(), isPending: false }),
+  useTasks: () => ({ data: [] }),
   useUpdateTask: () => ({ mutate: state.updateTask, isPending: false }),
   useClaimOpenTask: () => ({ mutate: state.claim, isPending: false }),
   // This time last year's Create task accepts through it (#7811).
@@ -653,10 +654,7 @@ describe("the phone's Calendar", () => {
     await press("Chapter meeting");
     await press("Exec meeting");
     // Minutes with no event open on their own screen (#7809).
-    expect(state.pushed).toEqual([
-      "/event?id=e-1",
-      "/meeting?id=m-2",
-    ]);
+    expect(state.pushed).toEqual(["/event?id=e-1", "/meeting?id=m-2"]);
   });
 
   it("lists This time last year under Suggested, a tap opening its form (#7811)", async () => {
@@ -701,9 +699,8 @@ describe("the phone's Calendar", () => {
       "/event-new?suggestion=ly-event",
       "/task-new?suggestion=1",
     ]);
-    const { handedSuggestionChange } = await import(
-      "@/frapp/events/suggestion-change"
-    );
+    const { handedSuggestionChange } =
+      await import("@/frapp/events/suggestion-change");
     expect(handedSuggestionChange()?.seed).toMatchObject({
       title: "Book the formal venue",
       due: "2026-12-20",

@@ -22,7 +22,11 @@ import {
   DELETE_MESSAGE_CONFIRM_TITLE,
   type MemberLookup,
 } from "@repo/chat-core/message-actions";
-import { viewerImages, type ViewerImage } from "@repo/chat-core/attachments";
+import {
+  photoToCopy,
+  viewerImages,
+  type ViewerImage,
+} from "@repo/chat-core/attachments";
 import type { ClosableCardKind } from "@repo/chat-core/chat-client";
 import {
   CLOSE_CARD_QUESTION,
@@ -66,6 +70,7 @@ import { CAMERA_ROLL_NAME, canSavePhotos, savePhotos } from "@/lib/save-photos";
 import { offerPhotosSettings, tellSave } from "@/lib/use-save-photos";
 import { Button } from "../ui/button";
 import { copyText as copyToClipboard } from "../ui/copy";
+import { copyImage } from "../ui/copy-image";
 import { Dialog } from "../ui/dialog";
 import { MenuSheet, type MenuEntry } from "../ui/menu";
 import {
@@ -194,7 +199,8 @@ export type MessageActionsInput = {
  * sheet of their own, where web opens a submenu, and "Pick a day and time"
  * opens web's dialog as a sheet; only the viewer ever sees their reminders.
  * Forward asks only where (`forward-picker.tsx`, #7028) and hands the
- * message and the conversation picked to the screen. Save to Photos (#7567)
+ * message and the conversation picked to the screen. Copy Image (#8634)
+ * copies the photo held, or a message's only one. Save to Photos (#7567)
  * saves a photo message's photos to the camera roll after Copy text, as
  * today's long-press does, and says how it went in a toast. Close sign-ups,
  * Close form and Close Find a time (#7590) ask first, in today's words, then
@@ -210,7 +216,8 @@ export type MessageActionsInput = {
  * else's message open `moderation-sheets.tsx`.
  */
 export function useMessageActions(input: MessageActionsInput): {
-  openActions: (message: ChatMessage) => void;
+  /** Opens the sheet; `fileId` is the file it was held on (#8634). */
+  openActions: (message: ChatMessage, fileId?: string) => void;
   /** The message whose sheet is open, lit above it. */
   heldId: string | null;
   /** Opens the tall emoji picker on a message: the chips' + (#6967). */
@@ -277,6 +284,9 @@ export function useMessageActions(input: MessageActionsInput): {
     }),
   ).mutate;
   const [actingId, setActingId] = useState<string | null>(null);
+  // The file the sheet was held open from: a photo is what Copy Image copies
+  // (#8634).
+  const [actingFileId, setActingFileId] = useState<string | null>(null);
   const [reportingId, setReportingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   // The card whose Close row was picked, while its question is open.
@@ -347,8 +357,12 @@ export function useMessageActions(input: MessageActionsInput): {
     const closable = closeCard
       ? closableCardKind(acting, viewerId, new Date().getTime(), canManage)
       : null;
+    const photo = acting.is_deleted
+      ? null
+      : photoToCopy(actingPhotos, actingFileId);
     const rows = messageMenuRows({
       ...base.rows,
+      canCopyImage: photo !== null,
       // A build without the media library draws no Save (`canSavePhotos`).
       canSavePhotos:
         !acting.is_deleted && actingPhotos.length > 0 && canSavePhotos(),
@@ -388,6 +402,7 @@ export function useMessageActions(input: MessageActionsInput): {
       copyText: copyText
         ? () => copy(copyText, MESSAGE_MENU_WORDS.copied, "Copy message")
         : undefined,
+      copyImage: photo ? () => void copyImage(photo) : undefined,
       savePhotos: () => void savePhotosOf(acting, actingPhotos),
       pin: () =>
         void setPinned?.(id, true).catch(failed(MESSAGE_ACTION_FAILED.pin)),
@@ -451,6 +466,7 @@ export function useMessageActions(input: MessageActionsInput): {
   }, [
     acting,
     actingPhotos,
+    actingFileId,
     viewerId,
     canReply,
     canPost,
@@ -643,10 +659,10 @@ export function useMessageActions(input: MessageActionsInput): {
   );
 
   return {
-    openActions: useCallback(
-      (message: ChatMessage) => setActingId(message.id),
-      [],
-    ),
+    openActions: useCallback((message: ChatMessage, fileId?: string) => {
+      setActingId(message.id);
+      setActingFileId(fileId ?? null);
+    }, []),
     heldId: acting ? actingId : null,
     pickReaction: picker.open,
     node,

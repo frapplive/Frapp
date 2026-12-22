@@ -130,6 +130,7 @@ function weekly(): TaskRowModel {
     displayStatus: "TODO",
     storedStatus: "TODO",
     createdAt: null,
+    groupId: null,
     series: {
       recurrence_rule: `FREQ=WEEKLY;BYDAY=SU;TZID=${Intl.DateTimeFormat().resolvedOptions().timeZone}`,
       next_due_date: day,

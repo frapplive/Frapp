@@ -15,6 +15,7 @@ import { useFieldFailure } from "@repo/hooks/use-failure-line";
 import {
   RUSH_SIGNUPS_WORDS as WORDS,
   rushSignupCodes,
+  rushSignedUpAt,
   rushSignupsToday,
   type RushSignupCode,
 } from "@repo/hooks/rush-signups";
@@ -220,7 +221,7 @@ export function RecruitmentSignups({
                 key={candidate.id}
                 lead={<Face size="medium" name={candidate.display_name} />}
                 title={candidate.display_name}
-                meta={formatTimeOfDay(candidate.created_at)}
+                meta={formatTimeOfDay(rushSignedUpAt(candidate))}
                 trailing={
                   rushMayBeDuplicate(candidate) ? (
                     <StatusSymbol status="duplicate" />

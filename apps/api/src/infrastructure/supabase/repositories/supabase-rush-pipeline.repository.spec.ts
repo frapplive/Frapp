@@ -85,21 +85,26 @@ const note = (id: string, candidate_id: string) => ({
 
 const submission = (
   id: string,
-  candidate_id: string,
+  candidate_id: string | null,
   link: string | null,
   created_at = AT,
-) => ({ id, candidate_id, link_candidate_id: link, created_at });
+) => ({
+  id,
+  candidate_id,
+  link_candidate_id: link,
+  class_year: 2030,
+  referrer_user_id: null,
+  referrer_text: 'Finn',
+  created_at,
+});
 const LATER = '2026-01-02T00:00:00.000Z';
 const twin = (side: 'a' | 'b', n: number) =>
   `0${side}000000-0000-4000-8000-00000000${n}`;
-/** Two sign-ups that offer one hand-added namesake, and two offers over. */
+/** Two sign-ups, and one whose prospect is gone. */
 const submissions = (side: 'a' | 'b', newest: string) => [
-  submission(`sub-${side}-older`, twin(side, 5930), twin(side, 5931)),
+  submission(`sub-${side}-older`, twin(side, 5930), null),
   submission(`sub-${side}`, newest, twin(side, 5931), LATER),
-  submission(`sub-${side}-answered`, newest, null),
-  // A link left this namesake its own submission; the offer came late.
-  submission(`sub-${side}-stale`, newest, twin(side, 5932)),
-  submission(`sub-${side}-linked`, twin(side, 5932), null),
+  submission(`sub-${side}-gone`, null, null, LATER),
 ];
 
 /**
@@ -190,17 +195,19 @@ describe('SupabaseRushPipelineRepository — tenant scope', () => {
       expect(rows.map((r) => r.candidate_id)).toEqual([CANDIDATE_B]);
     });
 
-    it('listNamesakeOffers, the open ones, newest first', async () => {
+    it('listFormSubmissions, those with a prospect, newest first', async () => {
       const rows = await harness.expectTenantScoped(CHAPTER_B, () =>
-        repo.listNamesakeOffers(CHAPTER_B),
+        repo.listFormSubmissions(CHAPTER_B),
       );
-      expect(rows).toEqual([
-        { candidate_id: CANDIDATE_B, link_candidate_id: twin('b', 5931) },
-        {
-          candidate_id: twin('b', 5930),
-          link_candidate_id: twin('b', 5931),
-        },
+      expect(rows.map((r) => [r.candidate_id, r.link_candidate_id])).toEqual([
+        [CANDIDATE_B, twin('b', 5931)],
+        [twin('b', 5930), null],
       ]);
+      expect(rows[0]).toMatchObject({
+        class_year: 2030,
+        referrer_text: 'Finn',
+        created_at: LATER,
+      });
     });
 
     it("listNotes, and none for another chapter's candidate", async () => {
@@ -500,5 +507,75 @@ describe('SupabaseRushPipelineRepository — chapter-wide board reads across pag
     expect(rows.map((r) => r.voter_id)).toEqual(
       pagedNs('ascending').map(other),
     );
+  });
+});
+
+describe("SupabaseRushPipelineRepository — the card channel's once-only notice (#5985)", () => {
+  const CHAN = '0b000000-0000-4000-8000-000000005985';
+  const OTHER_CHAN = '0b000000-0000-4000-8000-000000005986';
+  // `rush_settings` is keyed by chapter, with no `id`; the harness tracks
+  // rows by one, which the repository never reads.
+  const settings = (warned: string | null) => ({
+    id: 'settings',
+    card_channel_id: CHAN,
+    card_channel_warned_at: warned,
+  });
+  const make = (warned: string | null) => {
+    const harness = createTenantHarness({
+      tables: {
+        rush_settings: [
+          inA({ ...settings(warned), id: 'settings-a' }),
+          inB({ ...settings(warned), id: 'settings-b' }),
+        ],
+      },
+    });
+    return {
+      harness,
+      repo: new SupabaseRushPipelineRepository(harness.client),
+      warnedAt: () =>
+        harness.rows('rush_settings').find((r) => r.id === 'settings-b')
+          ?.card_channel_warned_at,
+    };
+  };
+
+  it('claims once, only for the channel still picked, and only its own chapter', async () => {
+    const { harness, repo, warnedAt } = make(null);
+    await expect(
+      harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.claimCardChannelWarning(CHAPTER_B, OTHER_CHAN),
+      ),
+    ).resolves.toBe(false);
+    expect(warnedAt()).toBeNull();
+    await expect(
+      harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.claimCardChannelWarning(CHAPTER_B, CHAN),
+      ),
+    ).resolves.toBe(true);
+    expect(warnedAt()).toEqual(expect.any(String));
+    await expect(
+      harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.claimCardChannelWarning(CHAPTER_B, CHAN),
+      ),
+    ).resolves.toBe(false);
+    expect(
+      harness.rows('rush_settings').find((r) => r.id === 'settings-a')
+        ?.card_channel_warned_at,
+    ).toBeNull();
+  });
+
+  it('releases the mark only for the channel still picked', async () => {
+    const { harness, repo, warnedAt } = make('2026-12-21T00:00:00.000Z');
+    await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.releaseCardChannelWarning(CHAPTER_B, OTHER_CHAN),
+    );
+    expect(warnedAt()).toBe('2026-12-21T00:00:00.000Z');
+    await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.releaseCardChannelWarning(CHAPTER_B, CHAN),
+    );
+    expect(warnedAt()).toBeNull();
+    expect(
+      harness.rows('rush_settings').find((r) => r.id === 'settings-a')
+        ?.card_channel_warned_at,
+    ).toBe('2026-12-21T00:00:00.000Z');
   });
 });

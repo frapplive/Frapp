@@ -353,10 +353,13 @@ describe("submitSeededTaskForm", () => {
 });
 
 describe("saveTaskEdit", () => {
+  const ONE = { id: "t1", groupId: null };
+  const COPY = { id: "t1", groupId: "g1" };
+
   it("sends the body as is for instance scope and toasts saved with no track", async () => {
     const update = vi.fn(async () => undefined);
     const toast = vi.fn();
-    const failure = await saveTaskEdit("t1", { title: "Updated" }, "instance", {
+    const failure = await saveTaskEdit(ONE, { title: "Updated" }, "instance", {
       update,
       toast,
     });
@@ -371,7 +374,7 @@ describe("saveTaskEdit", () => {
   it("sends taskSeriesBody(body) for series scope", async () => {
     const update = vi.fn(async () => undefined);
     const toast = vi.fn();
-    const failure = await saveTaskEdit("t1", { title: "Updated" }, "series", {
+    const failure = await saveTaskEdit(ONE, { title: "Updated" }, "series", {
       update,
       toast,
     });
@@ -386,7 +389,7 @@ describe("saveTaskEdit", () => {
   it("says what failed and why when update throws", async () => {
     const toast = vi.fn();
     const err = { status: 403, message: "No permission" };
-    const failure = await saveTaskEdit("t1", { title: "Updated" }, "instance", {
+    const failure = await saveTaskEdit(ONE, { title: "Updated" }, "instance", {
       update: async () => {
         throw err;
       },
@@ -397,6 +400,37 @@ describe("saveTaskEdit", () => {
       retry: false,
     });
     expect(toast).not.toHaveBeenCalled();
+  });
+
+  it("changes everyone's copy of a task given to several people (#8626)", async () => {
+    const update = vi.fn(async () => undefined);
+    const body = { title: "Updated", due_date: "2026-12-23", due_at: null };
+    await saveTaskEdit(COPY, body, "instance", { update, toast: vi.fn() });
+    expect(update.mock.calls).toEqual([
+      [{ id: "t1", body: { ...body, scope: "group" } }],
+    ]);
+  });
+
+  it("hands over one person's copy alone, after the edit everyone gets", async () => {
+    const update = vi.fn(async () => undefined);
+    await saveTaskEdit(
+      COPY,
+      { title: "Updated", assignee_id: "u2" },
+      "instance",
+      { update, toast: vi.fn() },
+    );
+    expect(update.mock.calls).toEqual([
+      [{ id: "t1", body: { title: "Updated", scope: "group" } }],
+      [{ id: "t1", body: { assignee_id: "u2" } }],
+    ]);
+    update.mockClear();
+    await saveTaskEdit(COPY, { assignee_id: "u2" }, "instance", {
+      update,
+      toast: vi.fn(),
+    });
+    expect(update.mock.calls).toEqual([
+      [{ id: "t1", body: { assignee_id: "u2" } }],
+    ]);
   });
 });
 
