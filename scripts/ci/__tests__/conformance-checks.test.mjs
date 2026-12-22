@@ -855,13 +855,13 @@ test("leaked-password check fails on a Management API error", async () => {
 
 // ── Infisical syncs ─────────────────────────────────────────────────────────
 
-const infisicalFetch = (syncPayload, { loginStatus = 200 } = {}) => async (url) => {
+const infisicalFetch = (syncPayload, { loginStatus = 200, listStatus = 200 } = {}) => async (url) => {
   if (url.includes("universal-auth/login")) {
     return loginStatus === 200
       ? ok({ accessToken: "at" })
       : httpError(loginStatus);
   }
-  return ok(syncPayload);
+  return listStatus === 200 ? ok(syncPayload) : httpError(listStatus);
 };
 
 test("all-succeeded syncs pass", async () => {
@@ -907,6 +907,18 @@ test("a rejected login explains that the credential is present but refused", asy
   });
   assert.equal(result.status, FAIL);
   assert.match(result.detail, /Client ID/);
+});
+
+test("a login that works but may not list the syncs fails, rather than passing on nothing read", async () => {
+  const result = await checkInfisicalSyncs({
+    envSlug: "prod",
+    clientId: "c",
+    clientSecret: "s",
+    projectId: "p",
+    fetchImpl: infisicalFetch({}, { listStatus: 403 }),
+  });
+  assert.equal(result.status, FAIL);
+  assert.match(result.detail, /403/);
 });
 
 test("an unrecognised response shape fails closed rather than reading as healthy", async () => {
